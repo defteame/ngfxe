@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: MPL-2.0
+// What the phone view shows of the machine, in words (`ngfxe_app_proto::status`: the status card's rows, the
+// connectors, the lights' and sound's indicators, the screen's dimming), and the step count under the machine time.
+
+import type { PhoneState, PhoneStatus, RelayHealth } from "../../core/types";
+import { PLUG_STATE } from "../options/connectorWords";
+import { statusLine } from "../options/internet";
+import { SPEED } from "./meterWords";
+import { relayStatus } from "./relayWords";
+import { TAP_FOR_SOUND } from "./heldWords";
+
+export type Tone = "text" | "dim" | "on" | "warn";
+
+export interface StatusRow {
+  label: string;
+  value: string;
+  tone: Tone;
+  /** Signal bars before the value, 0..=4 (the network row). */
+  bars?: number;
+}
+
+/** `HH:MM:SS` of a count of milliseconds. */
+export function clockText(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+}
+
+/** Signal bars for a received level (thresholds −70, −80, −90, −100 dBm). */
+export function barsOf(dbm: number): number {
+  if (dbm >= -70) return 4;
+  if (dbm >= -80) return 3;
+  if (dbm >= -90) return 2;
+  if (dbm >= -100) return 1;
+  return 0;
+}
+
+/** A step count for people: `1,234,567`. */
+export function stepsText(steps: number): string {
+  return Math.trunc(steps).toLocaleString("en-US");
+}
+
+/** The status card's rows in order, and the steps. `relay`: the site's gateway as the web core last reported it (shown
+ *  beside the internet's line while a problem lasts). */
+export function statusRows(s: PhoneStatus, relay: RelayHealth | null = null): StatusRow[] {
+  const rows: StatusRow[] = [];
+  rows.push({ label: "Power", value: s.powered ? "On" : "Off", tone: s.powered ? "on" : "dim" });
+  const light = (l: number) => (s.powered && l !== 0 ? `${l} %` : "Off");
+  rows.push({ label: "Screen light", value: light(s.display_light), tone: "text" });
+  rows.push({ label: "Keypad light", value: light(s.keypad_light), tone: "text" });
+  rows.push(
+    s.vibra
+      ? { label: "Vibra", value: `Running (level ${s.vibra_level})`, tone: "warn" }
+      : { label: "Vibra", value: "Off", tone: "text" },
+  );
+  const sound = s.sound && s.sound_hz !== 0 ? `Tone ${s.sound_hz} Hz` : s.sound ? "Playing" : "Silent";
+  rows.push({ label: "Sound", value: sound, tone: "text" });
+  let battery: string;
+  if (s.battery_cell) {
+    const tail = s.charging ? ", charging" : s.charger ? ", charger in" : "";
+    battery = `${Math.floor(s.battery_permille / 10)}.${s.battery_permille % 10} %${tail}`;
+  } else {
+    const cents = String(Math.floor((s.vbat_mv % 1000) / 10)).padStart(2, "0");
+    battery = `Full (${Math.floor(s.vbat_mv / 1000)}.${cents} V, never drains)${s.charging ? ", charging" : ""}`;
+  }
+  rows.push({ label: "Battery", value: battery, tone: s.charging ? "on" : "text" });
+  switch (s.net) {
+    case "off":
+      rows.push({ label: "Network", value: "Off", tone: "dim" });
+      break;
+    case "searching":
+      rows.push({ label: "Network", value: s.powered ? "Searching…" : "—", tone: "dim", bars: 0 });
+      break;
+    case "registered":
+      rows.push({
+        label: "Network",
+        value: s.net_name === "" ? "Registered" : s.net_name,
+        tone: "text",
+        bars: barsOf(s.net_dbm),
+      });
+      break;
+  }
+  switch (s.call) {
+    case "ringing":
+      rows.push({ label: "Call", value: `Ringing: ${s.call_peer}`, tone: "warn" });
+      break;
+    case "calling":
+      rows.push({ label: "Call", value: `Calling ${s.call_peer}`, tone: "text" });
+      break;
+    case "active":
+      rows.push({ label: "Call", value: `In a call with ${s.call_peer}`, tone: "on" });
+      break;
+    case "clearing":
+      rows.push({ label: "Call", value: "Clearing", tone: "text" });
+      break;
+    case "none":
+      rows.push({ label: "Call", value: "None", tone: "dim" });
+      break;
+  }
+  // the speed, as its choice is named (`Realtime`, `Unlimited`)
+  const speed = SPEED.title;
+  if (s.paused) {
+    rows.push({ label: speed, value: "Paused", tone: "warn" });
+  } else if (s.offscreen) {
+    rows.push({ label: speed, value: `${SPEED.unlimited}, offscreen`, tone: "text" });
+  } else if (s.speed_pct !== 0 && s.fast) {
+    rows.push({ label: speed, value: `${SPEED.unlimited} (${s.speed_pct} %)`, tone: "text" });
+  } else if (s.speed_pct !== 0 && s.speed_pct < 97) {
+    // this computer cannot keep up: shown, not hidden
+    rows.push({ label: speed, value: `${s.speed_pct} % of real time`, tone: "warn" });
+  } else {
+    rows.push({ label: speed, value: s.fast ? SPEED.unlimited : SPEED.realtime, tone: "text" });
+  }
+  rows.push({ label: "Machine time", value: clockText(s.guest_ms), tone: "text" });
+  rows.push({ label: "Steps", value: stepsText(s.steps), tone: "text" });
+  // a live source is shown while the phone has it: this computer's camera or microphone is in use
+  if (s.live_camera !== null) rows.push({ label: "Camera", value: `LIVE: ${s.live_camera}`, tone: "warn" });
+  if (s.live_mic !== null) rows.push({ label: "Microphone", value: `LIVE: ${s.live_mic}`, tone: "warn" });
+  // the internet through this computer: what the host fetched for the phone
+  if (s.internet) {
+    const way = relay === null ? null : relayStatus(relay);
+    rows.push({
+      label: "Internet",
+      value: way === null ? statusLine(s.internet) : `${statusLine(s.internet)}; ${way}`,
+      tone: s.internet.last_error || way !== null ? "warn" : "text",
+    });
+  }
+  return rows;
+}
+
+/** The headset button's state in words (the plugs' are the configuration's, `PLUG_STATE`): it works with the basic
+ *  headset only. */
+const HOOK_WORDS = { none: "No headset", basicOnly: "Basic headset only", down: "Held down", up: "Up" } as const;
+
+/** A connector's state: lit or not, and its words; undefined for a key that is no connector. `identifiedHeadset`: the
+ *  identified headset is in, whose button is not the hook key (the headset's button says it takes the basic one). */
+export function plugState(
+  s: PhoneStatus,
+  name: string,
+  identifiedHeadset = false,
+): { on: boolean; words: string } | undefined {
+  const w = { ...PLUG_STATE, hook: HOOK_WORDS };
+  switch (name) {
+    case "charger":
+      return { on: s.charger, words: !s.charger ? w.charger.out : s.charging ? w.charger.charging : w.charger.in };
+    case "headset":
+      return { on: s.headset, words: s.headset ? w.headset.in : w.headset.out };
+    case "hook":
+      return {
+        on: s.hook,
+        words: s.headset ? (s.hook ? w.hook.down : w.hook.up) : identifiedHeadset ? w.hook.basicOnly : w.hook.none,
+      };
+    case "simout":
+      return { on: s.sim === "in", words: w.sim[s.sim] };
+    default:
+      return undefined;
+  }
+}
+
+type IndicatorKind = "light" | "keys" | "vibra" | "sound";
+
+/** One status bar indicator (the phone's lights, vibra and sound): its value in a few words whose width its slot keeps,
+ *  whether it is lit, and its whole state (tooltip and accessible name). */
+export interface Indicator {
+  kind: IndicatorKind;
+  value: string;
+  lit: boolean;
+  said: string;
+}
+
+/** Where the phone's sound goes on this page: through the speakers (`on`), nowhere because the phone's option says so
+ *  (`off`), or held back by the browser until a click or key (`held`: the autoplay rule). */
+export type SoundOut = "on" | "off" | "held";
+
+/** The status bar's indicators: screen light, keypad light, vibra, sound; a phone that is off lights none. The sound
+ *  shows what the phone plays and, where it is not heard (`out`), that it is off or held and how to hear it (a tap
+ *  under touch, `touch`; a click elsewhere): a silent phone with its sound on is not muted. */
+export function indicators(s: PhoneStatus, out: SoundOut = "on", touch = false): Indicator[] {
+  const on = s.powered;
+  const off = on ? "" : " (the phone is off)";
+  const light = (kind: "light" | "keys", name: string, level: number): Indicator => {
+    const lit = on && level !== 0;
+    return { kind, value: `${lit ? level : 0} %`, lit, said: `${name}: ${lit ? `${level} %` : "off"}${off}` };
+  };
+  const vibra = on && s.vibra;
+  const sound = on && s.sound;
+  const pitch = sound && s.sound_hz !== 0;
+  return [
+    light("light", "Screen light", s.display_light),
+    light("keys", "Keypad light", s.keypad_light),
+    {
+      kind: "vibra",
+      value: vibra ? "On" : "Off",
+      lit: vibra,
+      said: `Vibra: ${vibra ? `running (level ${s.vibra_level})` : "off"}${off}`,
+    },
+    out === "on"
+      ? {
+          kind: "sound",
+          value: pitch ? `${s.sound_hz} Hz` : sound ? "Playing" : "Silent",
+          lit: sound,
+          said: `Sound: ${pitch ? `tone ${s.sound_hz} Hz` : sound ? "playing" : "silent"}${off}`,
+        }
+      : {
+          kind: "sound",
+          value: out === "off" ? "Off" : "Held",
+          lit: false,
+          said:
+            out === "off"
+              ? "Sound: off"
+              : touch
+                ? `Sound held: ${TAP_FOR_SOUND.toLowerCase()}`
+                : "Sound held: click to hear it",
+        },
+  ];
+}
+
+/** The screen as its light fades (the core's rule): the percent the face's views dim it to; screenshots are never
+ *  dimmed. */
+export { dimFactor } from "@ngfxe/core";
+
+/** Whether the phone key at `index` is down (a bit per key; a board has fewer than 53 keys). */
+export function keyDown(s: Pick<PhoneStatus, "keys_down">, index: number): boolean {
+  if (index < 0 || index >= 53) return false;
+  return Math.floor(s.keys_down / 2 ** index) % 2 === 1;
+}
+
+/** A status with nothing on, before the first report. */
+export function emptyStatus(): PhoneStatus {
+  return {
+    powered: false,
+    display_light: 0,
+    keypad_light: 0,
+    vibra: false,
+    vibra_level: 0,
+    sound: false,
+    sound_hz: 0,
+    charger: false,
+    charging: false,
+    headset: false,
+    hook: false,
+    sim: "none",
+    attached: [],
+    vbat_mv: 0,
+    battery_cell: false,
+    battery_permille: 0,
+    net: "off",
+    net_dbm: 0,
+    net_name: "",
+    call: "none",
+    call_peer: "",
+    guest_ms: 0,
+    steps: 0,
+    speed_pct: 0,
+    paused: false,
+    fast: false,
+    offscreen: false,
+    keys_down: 0,
+    live_camera: null,
+    live_mic: null,
+    camera_in_use: false,
+    mic_in_use: false,
+    mic_level: 0,
+    internet: null,
+    not_kept: "",
+    compass: "none",
+  };
+}
+
+/** A failure the window shows with the log's tail and the recovery it offers. */
+export function failed(state: PhoneState): boolean {
+  return typeof state === "object";
+}
+
+/** A failure's title and words (the phone window's failure view). */
+export function failureText(state: PhoneState): { title: string; why: string } | undefined {
+  if (typeof state !== "object") return undefined;
+  if ("refused" in state) return { title: "The phone did not start", why: state.refused.join("\n") };
+  if ("ended" in state) return { title: "Run ended", why: state.ended };
+  if ("broken" in state) return { title: "The phone stopped working", why: state.broken };
+  return { title: "The emulator failed", why: state.panicked };
+}
+
+/** The state's name for the test drivers (`opening`, `running`, `closed`, `failed: …`). */
+export function stateName(state: PhoneState): string {
+  if (typeof state === "string") return state;
+  const f = failureText(state);
+  return `failed: ${f?.title ?? ""}: ${f?.why ?? ""}`;
+}

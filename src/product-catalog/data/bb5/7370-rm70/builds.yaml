@@ -1,0 +1,99 @@
+schema: 7
+designator: "RM-70"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-70"
+    packages: 10
+    mcu_sw_versions: 7
+    first_version: "2.00"
+    last_version: "04.51"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 2
+
+builds:
+  - build: "ae15a8cd6e88918b65c8a30d609806af7be2294b88ea9d4d6507950fe4c9b910"
+    version: "03.52"
+    version_source: "identity-block"
+    date: "16-12-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-70"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm70__03.52.mcusw"
+        size: 11426372
+        sha256: "ae15a8cd6e88918b65c8a30d609806af7be2294b88ea9d4d6507950fe4c9b910"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 908240
+        code_id: "48d6e4f42c7010d74864d3bc5ffee6c6792a73ab8b5e6362733fdb057bbfd33a"
+    packages:
+      - file: "RM-70_DP_2.00__sw-03.52.exe"
+        size: 44559352
+        sha256: "e44f3aea4e94f13bb4e6c2d6a22868e6ca1d2ffc37d7e9b4498aef60d3618720"
+  - build: "b4913f89523293fe3a0520afc3037ede22cf53e06942d8fd2a9339474c15f9a0"
+    version: "03.53"
+    version_source: "identity-block"
+    date: "22-12-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-70"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm70__03.53.mcusw"
+        size: 11426372
+        sha256: "b4913f89523293fe3a0520afc3037ede22cf53e06942d8fd2a9339474c15f9a0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 908240
+        code_id: "48d6e4f42c7010d74864d3bc5ffee6c6792a73ab8b5e6362733fdb057bbfd33a"
+    packages:
+      - file: "RM-70_DP_2.00__sw-03.52.exe"
+        size: 44559352
+        sha256: "e44f3aea4e94f13bb4e6c2d6a22868e6ca1d2ffc37d7e9b4498aef60d3618720"
+  - build: "6e1618e39f3a7a9b35e8b1cb53f66bcd73da16698b122f99ba651231b84c6d78"
+    version: "04.51"
+    version_source: "identity-block"
+    date: "06-10-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-70"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm70__04.51.mcusw"
+        size: 11498264
+        sha256: "6e1618e39f3a7a9b35e8b1cb53f66bcd73da16698b122f99ba651231b84c6d78"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 908240
+        code_id: "8435b4f74a8658e797027c039b1dde48bc085819a14e5f45246e77245c7348ec"
+    packages:
+      - file: "RM-70_DP20_6.00__sw-04.51.exe"
+        size: 17567999
+        sha256: "ae0099d4c351e75fb869ffd6b4449ffddb42a843e9feacd15efadb5ce37c6bd2"

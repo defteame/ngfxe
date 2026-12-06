@@ -1,0 +1,15 @@
+{
+  "restyle": {},
+  "platform": {},
+  "layout": {},
+  "css": {},
+  "token": {
+    "app/Frame.tsx": 1,
+    "features/list/views/TableRow.tsx": 1,
+    "features/list/views/Timeline.tsx": 1
+  },
+  "motion": {},
+  "spacing": {},
+  "height": {},
+  "icon": {}
+}

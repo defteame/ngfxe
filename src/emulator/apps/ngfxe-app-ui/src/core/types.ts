@@ -1,0 +1,552 @@
+// SPDX-License-Identifier: MPL-2.0
+// The app's view of the core. The machine, its display and its sound run in the web core (`@ngfxe/core`); the app is
+// the rest. The app reaches a core only through the `Core` interface below, the machine's (`./wasm.ts`: `@ngfxe/core`'s
+// client or its mock, adapted) or this package's demo core (`./mock.ts`), so components never see which.
+//
+// The data types are the protocol's, generated from the Rust (`ngfxe_app_proto::protocol`) into `@ngfxe/core`:
+// snake_case fields, lowercase variants, `{ cmd: … }` phone commands. The app adds only its own: the key map as the
+// help shows it, the menus' shortcuts, a download, the core's description of itself.
+
+import type {
+  ContentView,
+  DragGuess,
+  ImageTransfer,
+  KeyInput as CoreKeyInput,
+  Model,
+  NgfxeCore,
+  ProbeFiles,
+  ProbeRequest,
+  ProbeResult,
+  RelayHealth,
+  StorageUse,
+} from "@ngfxe/core";
+
+export type {
+  BatteryChoice,
+  BuildProgress,
+  BuildSupport,
+  DieSupport,
+  ConfigApplies,
+  ConfigGroup,
+  ConfigItem,
+  ConfigKind,
+  ContentChoice,
+  FileKind,
+  FileRole,
+  FirmwareFile,
+  FlashMember,
+  FormSupport,
+  ImageCard,
+  ImageRefusal,
+  ImportReport,
+  LeftOut,
+  ImageSource,
+  ImageVariant,
+  ModelSupport,
+  OfferKind,
+  OfferLanguage,
+  OfferRow,
+  Trial,
+  VariantOffer,
+  VibraAhead,
+  VibraHeard,
+  PackageFile,
+  PhoneCard,
+  RevisionSupport,
+  SnapshotInfo,
+  Support,
+  Capability,
+  CallView,
+  CameraChoice,
+  ImageOffer,
+  ImagesSettings,
+  ImageOfferAction,
+  ImageOfferGroup,
+  ImageOfferRow,
+  RegistryChange,
+  RegistryRow,
+  ContentView,
+  ImageTransfer,
+  ItemView,
+  Face,
+  ImportFor,
+  InternetView,
+  KeyFunction,
+  KeyKind,
+  Look,
+  MmsPartView,
+  NetView,
+  Notice,
+  Panel,
+  PhoneCommand,
+  PhoneOptions,
+  PhoneState,
+  PhoneStatus,
+  PickFor,
+  FaceAccessory,
+  FaceConnector,
+  FaceEdge,
+  DrawnLight,
+  FaceLight,
+  FacePose,
+  FaceLightKind,
+  FaceSensor,
+  LightLevel,
+  LightsReport,
+  ProbeFiles,
+  ProbeRequest,
+  ProbeResult,
+  QueueCmd,
+  RefusedBy,
+  RelayHealth,
+  RestartFrom,
+  RouteView,
+  SimChoice,
+  SimHolder,
+  Skin,
+  SkinCap,
+  SkinFormat,
+  SkinKey,
+  SkinKind,
+  SkinLight,
+  SkinOutline,
+  SkinRect,
+  SkinSide,
+  SkinView,
+  Stage,
+  Unavailable,
+  Via,
+  DspMode,
+} from "@ngfxe/core";
+
+import type {
+  BuildProgress,
+  Capability,
+  Face,
+  LightsReport,
+  FirmwareFile,
+  ImportFor,
+  ImportReport,
+  MmsPartView,
+  Notice,
+  PhoneCommand,
+  PhoneState,
+  PhoneStatus,
+  ShortcutName,
+  Skin,
+  SkinFileCopy,
+  SkinLibrary,
+  SkinPackage,
+  SkinSaveFiles,
+  SkinSaved,
+  SkinView,
+  SnapshotInfo,
+  Unavailable,
+  DspMode,
+} from "@ngfxe/core";
+
+/** A package opened for the editor (`Core.skinOpen`): the manifest's canonical text from the core (the page parses it;
+ *  only the core checks and writes packages), each picture's URL by its file, and which pictures are built-in. Built-in
+ *  is judged by bytes, so a duplicate's pictures count too; their credit, licence and terms stay as their publisher
+ *  gave them. */
+export interface SkinOpened {
+  manifest: string;
+  pictures: Readonly<Record<string, string>>;
+  builtin: readonly string[];
+}
+
+/** A skin draft read back for the editor (`Core.skinReadDraft`): what it edits, when it was kept (ms since 1970), its
+ *  document (the manifest's JSON text as kept, unchecked), the editor's own block (JSON text, or null), each new
+ *  picture's URL by its file, and its copies (each a new name for a file the package or the draft has). */
+export interface SkinDraftOpened {
+  id: string;
+  package: string;
+  changed: number;
+  manifest: string;
+  editor: string | null;
+  pictures: Readonly<Record<string, string>>;
+  copies: readonly SkinFileCopy[];
+}
+
+/** The variants a build of the files given offers: the protocol's `firmware_variants` event's fields. */
+export interface Variants {
+  build: string;
+  entries: import("@ngfxe/core").VariantOffer[];
+  why?: string;
+}
+
+/** The host's cameras and microphones (`host_capture`), by name. */
+export interface HostDevices {
+  cameras: string[];
+  mics: string[];
+  /** Why a list could not be had. */
+  error: string | null;
+}
+
+/** The launcher's model, whole (the protocol's `Model`). */
+export type Library = Model;
+
+/** A PC key edge as the page saw it (`KeyboardEvent.code`, down or up, `.repeat`). `textFocus`: another part of the
+ *  page has the keyboard, so a press is not the phone's (its release still is) and the shortcuts are asked. */
+export type KeyInput = CoreKeyInput;
+
+/** What the core made of a key edge (the protocol's `KeyVerdict`, less the commands it already sent). */
+export interface KeyVerdict {
+  /** Keep the key from the browser (`preventDefault()`): a shortcut, or a key the map binds. */
+  prevent: boolean;
+  /** The window shortcut it is, by name (for the app to run). */
+  shortcut: string | null;
+}
+
+/** A file handed to the core with its path relative to what was picked or dropped (a folder's files keep theirs). */
+export interface ImportFile {
+  file: File;
+  path: string;
+}
+
+/** A file the core made for the person: a screenshot, a snapshot, an exported phone. */
+export interface Download {
+  name: string;
+  blob: Blob;
+}
+
+/** What is in front of the running phone's camera, small (the protocol's `camera_preview`). */
+export interface CameraPreview {
+  width: number;
+  height: number;
+  /** `width × height` pixels, RGB888, in base64. */
+  rgb: string;
+}
+
+/** A multimedia message the phone sent (the protocol's `mms_sent`): the MMSC's number for it, its recipients as the
+ *  phone addressed them, its subject, the folder the core wrote its parts to (for people), and its parts in order: a
+ *  text's words, a picture as a `data:` URL. */
+export interface MmsSent {
+  id: number;
+  to: string[];
+  subject: string;
+  folder: string;
+  parts: MmsPartView[];
+}
+
+/** The phone's command that sends it a multimedia message (`mms_in`). */
+export type MmsIn = Extract<PhoneCommand, { cmd: "mms_in" }>;
+
+/** The window's commands, by their `[shortcuts.web]` names: the menus' and the shortcuts'. The app runs them. They are
+ *  the core's shortcut names (`SHORTCUT_NAMES`, generated from `ngfxe_app_model::shortcuts::ShortcutCmd`). */
+export type WindowCommand = ShortcutName;
+
+/** A window command's shortcuts, as the menus show them. */
+export interface ShortcutInfo {
+  command: WindowCommand;
+  /** Its keys, for people (`Alt+Shift+T`), the first the menus show. */
+  keys: string[];
+  /** What it does. */
+  what: string;
+}
+
+/** The key map in use and its words (the Keyboard map page). */
+export interface KeymapInfo {
+  /** Where it is kept, for people. */
+  path: string;
+  /** Its text (`keymap.ini`: the built-in map with the web's `[keys.web]` and `[shortcuts.web]`, or the person's). */
+  text: string;
+  /** The errors of the last read, when it was refused (the map in use is the one before). */
+  errors: string[];
+  notes: string[];
+  /** Each phone key's PC keys, for people (`5`, `Numpad5`), by the phone key's name. */
+  bindings: Record<string, string[]>;
+  /** How many PC keys the map binds. */
+  bound: number;
+}
+
+/** A key-map text checked (the editor's live check). */
+export interface KeymapCheck {
+  errors: string[];
+  notes: string[];
+  bound: number;
+}
+
+/** A live camera or microphone given to the core: the browser's own, through `getUserMedia`. */
+export interface LiveAttached {
+  /** Its name (the track's label), as the phone's status names it while the phone has it. */
+  readonly name: string;
+  /** How it runs (a camera's size and rate, a microphone's), for the phone bar's LIVE pill. */
+  readonly description: string;
+  /** Takes it back: the phone's camera sees its options' scene again, the microphone hears its options' sound. */
+  detach(): void;
+  /** Resolves, with why, once the core no longer has it (taken back, replaced, its stream ended, the core ended). */
+  readonly ended: Promise<string>;
+}
+
+/** What the core says of itself once it is ready. */
+export interface CoreInfo {
+  /** `wasm` (the machine), `mock` (`@ngfxe/core`'s mock: no machine) or `demo` (this package's made-up library). */
+  kind: "wasm" | "mock" | "demo";
+  /** Where the phones are kept (`OPFS`, `IndexedDB`, …). */
+  storage: string;
+  /** Whether the browser promised to keep the page's storage: its word as the core starts
+   *  (`navigator.storage.persisted()`), then its answer to `askStorage` (null: a host that keeps its own files, or no
+   *  word). */
+  persisted: boolean | null;
+  /** Where the host links' WebSockets go. */
+  links: string;
+  /** The core dims the screen itself as its light goes (else the page lays a veil over it). */
+  dims: boolean;
+  /** Lines for the About dialog (the build, the audio, the storage). */
+  about: string[];
+  /** What the core's host can do (the page's sound or the host's, the page's camera, downloads, the pre-built images,
+   *  installing content …): the app shows what the host has, never asking which host it is. */
+  capabilities: readonly Capability[];
+  /** What the host could do but cannot now, and why (the internet through this computer without a relay, or without the
+   *  site's access code): the app shows the option disabled with the reason. */
+  unavailable: readonly Unavailable[];
+  /** How much sound the host queues before it plays, milliseconds (`host_audio`: the desktop's `audio.toml`); null
+   *  where the page keeps its own (per browser). */
+  audioQueue: number | null;
+}
+
+/** What the core tells the app, by event name. */
+export interface CoreEvents {
+  /** The launcher's model changed. */
+  library: Library;
+  /** What an import did. */
+  report: ImportReport;
+  /** A phone is starting: its face and its folder, for people. */
+  opened: { face: Face; folder: string };
+  status: PhoneStatus;
+  /** The phone's lights while they change: each of the face's lights, in order, over the window since the last report
+   *  (its level now, its highest, its mean), at most every 20 ms of host time. */
+  lights: LightsReport;
+  state: PhoneState;
+  notice: Notice;
+  /** Lines the session printed. */
+  log: string[];
+  /** The rewind ring's capture a failure left in the folder. */
+  rewind: { step: number; path: string };
+  /** A file for the person (a screenshot, a snapshot, an exported phone). */
+  download: Download;
+  /** A multimedia message the phone sent: its parts are in the phone's folder too. */
+  mmsSent: MmsSent;
+  /** What is in front of the running phone's camera, small, while previews are wanted (`previewCamera`): `width ×
+   *  height` pixels, RGB888 in base64. */
+  cameraPreview: CameraPreview;
+  /** A picker's file taken into storage (a camera picture, a WAV): what for, and where it is now. */
+  imported: { purpose: ImportFor; path: string };
+  /** The key map in use changed (read again, saved, refused). */
+  keymap: KeymapInfo;
+  /** The core stopped (its worker failed or trapped): why. A new `open` starts it again. */
+  dead: string;
+  /** A pre-built image's download: its progress, then its end. */
+  image: { id: string; transfer: ImageTransfer };
+  /** The install queue changed: each item's route, where it stands, the phone's words. */
+  content: ContentView;
+  /** Files dragged over the host's window (the desktop's shell, whose own drop handling hides the page's drag events):
+   *  what their drop would do, or null once they left or were dropped. */
+  drag: DragGuess | null;
+  /** The host's window was asked to close while a phone runs (the desktop's close button): the app asks as Stop asks,
+   *  and closes the window (`closeWindow`) once the phone has stopped. */
+  closeAsked: null;
+  /** A phone made (`makePhone`, `copyPhone`): its key, once the library lists it. */
+  made: { key: string };
+  /** A phone's snapshots, newest first (asked for, or after one was saved, named or deleted). */
+  snapshots: { key: string; list: SnapshotInfo[] };
+  /** A firmware image's build: its progress, then its end. */
+  build: { build: string; progress: BuildProgress };
+  /** Files offered for a build, identified (a host's own dialog's: `pick("firmware")`). */
+  offered: FirmwareFile[];
+  /** The way to the site's gateway changed (the web core's alone). */
+  gateway: GatewayView;
+  /** The person's skins: after the core is ready and after every change (an import, a deletion, a duplicate, a rename,
+   *  a draft discarded). */
+  skins: Omit<SkinLibrary, "type">;
+}
+
+export type CoreEventName = keyof CoreEvents;
+
+/** The way to the site's gateway, as the web core finds it (its `gateway` event; the desktop's sends none): what the
+ *  page shows of it (nothing while it works), and why the phone's internet and the page's own connections are
+ *  unavailable, if so (null: as `ready` said). */
+export interface GatewayView {
+  health: RelayHealth;
+  internetOff: string | null;
+  relayOff: string | null;
+}
+
+/** What the app takes of `@ngfxe/core`'s `NgfxeCore` as it is (documented there). */
+type CoreAsIs = Pick<
+  NgfxeCore,
+  | "library"
+  | "remember"
+  | "remove"
+  | "reset"
+  | "open"
+  | "setAudioQueue"
+  | "onVibraHeard"
+  | "onVibraAhead"
+  | "focusLost"
+  | "command"
+  | "skinList"
+  | "skinRename"
+  | "skinDiscardDraft"
+  | "skinKeepDraft"
+  | "skinSave"
+  | "skinNew"
+  | "skinCheck"
+  | "skinImportSvg"
+  | "skinExportSvg"
+  | "imageSource"
+  | "cameraCard"
+  | "cameraSource"
+  | "watchUses"
+  | "previewCamera"
+  | "makePhone"
+  | "editPhone"
+  | "copyPhone"
+  | "nameSnapshot"
+  | "removeSnapshot"
+  | "firmware"
+  | "dispose"
+>;
+
+/** What the app takes of `NgfxeCore` as it is, where a core may lack it (the demo core, a host without it). */
+type CoreWhereHad = Partial<
+  Pick<
+    NgfxeCore,
+    | "hash"
+    | "catalog"
+    | "cancelImage"
+    | "queue"
+    | "pick"
+    | "openFolder"
+    | "closeWindow"
+    | "holdClose"
+    | "hostCamera"
+    | "hostMic"
+    | "keepDsp"
+    | "buildImage"
+    | "cancelBuild"
+  >
+>;
+
+/** The core as the app uses it: `NgfxeCore`'s members, then those the app adapts. Calls return at once; the machine
+ *  never waits for the page. */
+export interface Core extends CoreAsIs, CoreWhereHad {
+  /** `NgfxeCore.ready`'s answer as the app describes it. */
+  ready(): Promise<CoreInfo>;
+  /** Asks the browser to keep the page's storage (`NgfxeCore.persist`); null where the core's host keeps its own. The
+   *  store asks once a phone is made, never on load. */
+  askStorage?: () => Promise<boolean | null>;
+  /** `NgfxeCore.on`, over the app's events. */
+  on<E extends CoreEventName>(event: E, cb: (payload: CoreEvents[E]) => void): () => void;
+  /** Lists and identifies everything again (a `library` event follows). */
+  refresh(): void;
+  /** Hands files to the core (`NgfxeCore.import`): images and folders to keep, a camera picture, a WAV, a snapshot. */
+  importFiles(files: ImportFile[], purpose: ImportFor): void;
+  /** `NgfxeCore.exportPhone`: it arrives as a `download`; rejects with why. */
+  exportPhone(key: string): Promise<void>;
+  /** `NgfxeCore.exportImage`: a `download` (or the host's save dialog); rejects with why. */
+  exportImage(key: string, name: string): Promise<void>;
+  /** The DSP every phone this core powers on runs with (`NgfxeCore.dsp`). */
+  dsp(): DspMode;
+  /** Runs every phone from now on with this DSP (the launcher's choice, with no phone running): the machine's core
+   *  starts its other module and resolves once it answers; rejects with why, the core unchanged. The demo core only
+   *  takes the choice. */
+  setDsp?: (dsp: DspMode) => Promise<void>;
+  /** Ends the running phone's session (`NgfxeCore.close`); its state is kept. */
+  closePhone(): void;
+  /** What this browser lacks to show a running phone, in a person's words (null: nothing). */
+  phoneLacks?: () => string | null;
+  /** `NgfxeCore.attachDisplay`, the scale set apart (`displayScale`). */
+  attachDisplay(canvas: HTMLCanvasElement): void;
+  /** Gives the core a canvas for another of the phone's displays (`display`: its index in `Face.displays`, 1 and on);
+   *  the function returned takes it back. Absent on a core that draws the main display alone: the page then marks the
+   *  display as not drawn. */
+  attachSubDisplay?(display: number, canvas: HTMLCanvasElement): () => void;
+  /** The screen's scale, screen pixels per phone pixel. */
+  displayScale(scale: number): void;
+  /** `NgfxeCore.attachAudio`: its sink, or null where the page plays none of the core's sound (the desktop's host plays
+   *  it; the demo has none). */
+  attachAudio(context: AudioContext, queueMs: number, destination?: AudioNode): Promise<AudioNode | null>;
+  /** `NgfxeCore.attachCamera`, the page's stream by its name. */
+  attachCamera(stream: MediaStream, name: string): Promise<LiveAttached>;
+  /** `NgfxeCore.attachMic`, the page's stream by its name, in `context` (null: one of its own). */
+  attachMic(stream: MediaStream, name: string, context: AudioContext | null): Promise<LiveAttached>;
+  /** `NgfxeCore.keyboard`, its verdict in the app's words. */
+  keyboard(key: KeyInput): KeyVerdict;
+  /** `NgfxeCore.pressKey`, a key by its index in the face. */
+  pressKey(key: number, down: boolean): void;
+  /** The window's shortcuts, as the menus show them. */
+  shortcuts(): ShortcutInfo[];
+  /** The key map in use (for the open phone's keys when one runs). */
+  keymap(): Promise<KeymapInfo>;
+  /** `NgfxeCore.checkKeymap`, as the editor shows it: its errors and notes. */
+  checkKeymap(text: string): Promise<KeymapCheck>;
+  /** Saves a key-map text and uses it (a running phone reads it at once); a `keymap` event follows. */
+  saveKeymap(text: string): Promise<KeymapInfo>;
+  /** Reads the key map again (*Reload keyboard map*); a `keymap` event follows. */
+  reloadKeymap(): void;
+  /** The built-in key map's text (rejects where the core does not give it). */
+  builtinKeymap(): Promise<string>;
+  /** Where `view`'s picture of `skin` can be loaded from, or null (the drawn phone then). */
+  skinUrl(skin: Skin, view: SkinView): Promise<string | null>;
+  /** Where a package's picture `file` can be loaded from (a card's): a built-in package's beside the page, a person's
+   *  own from the core; null when there is none. */
+  skinPictureUrl(pkg: SkinPackage, file: string): Promise<string | null>;
+  /** `NgfxeCore.skinExport` of a package as the library lists it (a built-in one's files sent along). */
+  skinExport(pkg: Pick<SkinPackage, "id" | "built_in" | "files">): void;
+  /** `NgfxeCore.skinDuplicate` of a package as the library lists it (`replace`: replaces the person's own skin of that
+   *  id). */
+  skinDuplicate(from: SkinPackage, id: string, title: string, replace?: boolean): Promise<SkinSaved>;
+  /** `NgfxeCore.skinReadDraft`, its new pictures from the core. */
+  skinReadDraft(id: string): Promise<SkinDraftOpened>;
+  /** `NgfxeCore.skinOpen` of a package as the library lists it, its pictures with it. */
+  skinOpen(pkg: SkinPackage): Promise<SkinOpened>;
+  /** `NgfxeCore.skinSaveCopy` of a package as the library lists it (`replace` as `skinDuplicate`'s). */
+  skinSaveCopy(from: SkinPackage, manifest: string, replace?: boolean, more?: SkinSaveFiles): Promise<SkinSaved>;
+  /** The core's counters and anything a test driver reads, as JSON-able data. */
+  debugState(): unknown;
+  /** `NgfxeCore.probe` of an image as a blob; where the core runs no machine (the demo), none. */
+  probe?: (request: ProbeRequest, image: Blob, more?: ProbeFiles) => Promise<ProbeResult>;
+  /** `NgfxeCore.fetchImage`, `replace` the stored file's fate; the demo has none. */
+  fetchImage?: (id: string, replace: boolean) => Promise<string>;
+  /** `NgfxeCore.install` of the page's files; the demo has none. */
+  install?: (files: File[]) => void;
+  /** The host's cameras and microphones (`host_capture`). */
+  devices?: () => Promise<HostDevices>;
+  /** A phone's snapshots, newest first (`""`: the running phone's): also a `snapshots` event. */
+  snapshots(key: string): Promise<{ key: string; list: SnapshotInfo[] }>;
+  /** Files offered for a build, identified (`build_images`): the page's files, or the host's paths. */
+  firmwareFiles?: (files: readonly (File | ImportFile)[] | readonly string[]) => Promise<FirmwareFile[]>;
+  /** `NgfxeCore.firmwareVariants`, in the app's shape. */
+  firmwareVariants?: (build: string, paths: readonly string[]) => Promise<Variants>;
+  /** What the core keeps, by kind, and in a browser what the page keeps beside it (*Storage…*). */
+  storage(): Promise<StorageReport>;
+  /** Removes what no phone uses (`NgfxeCore.removeLeftovers`); resolves with what is kept after. */
+  removeLeftovers(): Promise<StorageReport>;
+  /** Deletes everything the core keeps (`NgfxeCore.clearData`; refused while a phone runs: `use.busy`), then in a
+   *  browser what the page keeps; the page loads again after (`StorageReport.reload`). */
+  clearData(): Promise<StorageReport>;
+}
+
+/** What the page reads of the browser itself (none in the desktop app). */
+export interface BrowserUse {
+  /** The site's usage as the browser counts it (never shown: it can be wrong, `../model/storage/use.ts`), and its
+   *  quota (`estimate()`); null where it cannot say. */
+  usage: number | null;
+  quota: number | null;
+  /** The built-in sounds kept (`ngfxe-sounds/`), bytes. */
+  sounds: number;
+  /** The app's offline files (the service worker's caches), bytes. */
+  offline: number;
+  /** Anything else of the origin's file system (outside the core's and the sounds' folders), bytes. */
+  other: number;
+}
+
+/** What *Storage…* shows: the core's answer, the browser's side (null on the desktop), and after *Clear all data*
+ *  whether the page must load again. */
+export interface StorageReport {
+  use: StorageUse;
+  browser: BrowserUse | null;
+  reload?: boolean;
+}

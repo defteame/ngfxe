@@ -1,0 +1,425 @@
+schema: 7
+
+summary:
+  designator: "NME-3"
+  aliases: []
+  model: "6090"
+  names:
+    - "6090"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+  radio:
+    - "gsm"
+  category: "car-phone"
+  main_asic:
+    - "MAD2 rom4"
+  pmic:
+    - "CCONT 2I"
+  dsp: "LEAD (C54x) with mask ROM, API; one uploaded run a build [C:fw]"
+  ui: null
+  announced: "1999-03-18"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 8
+  mcu_sw_versions: 4
+  first_version: "4.100"
+  last_version: "5.30"
+  census: "joined"
+  builds: 4
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "NME-3"
+    evidence: "[C:fw]"
+    source: "census:dct3 product types"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "dct3"
+      evidence: "[D]"
+      source: "census:dct3 image platform"
+      note: "the image platform generation of the product's packages (the folder)"
+    - value: "the DCT-3 image platform generation by the images: FIASCO flash files with a DCT-3 version block and ARM code"
+      evidence: "[C:fw]"
+      source: "census:dct3 method, the DCT-3 folder"
+  label:
+    value: "\"DCT3 engine\": the baseband chapter says the module is the DCT3 engine, that DCT3 differs from DCT2 in integration (MCU, system ASIC and DSP in one ASIC, MAD), and that the GSM/PCN-specific ASIC is named MAD2"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 27"
+  names:
+    value: "Nokia 6090 car phone by the archive's name; the manual names the radio unit NME-3 (project \"CD949\") with handset RTE-2HJ and cradle CRD-8 [C:fw] [D]"
+    evidence: "[C:fw] [D]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/general.pdf p. 3-6"
+  relations:
+    value: "system module (radio unit) GM8B in two versions, GM8B_06 and GM8B_07; handset module AH89"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/general.pdf p. 4; doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 2"
+  radio:
+    value: "GSM 900, class 2 (8 W); RS-232 data interface with AT commands; car data interface"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/general.pdf p. 3, 8"
+  ui_platform:
+    value: "a separate handset with an 84 x 48 display and a 4 x 4 key matrix (\"Simplex\" style)"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 62-63"
+  announced:
+    value: "1999-03-18"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/199903/777110_5.html (http://web.archive.org/web/20010827140653/http://press.nokia.com/PR/199903/777110_5.html), read 2026-10-10"
+    note: "Nokia's release: dateline '(March 18, 1999)'; 'Nokia has today announced the Nokia 6090, a new powerful car phone'; expected at the announcement: 'The product will be available in the third quarter of 1999'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — Out of scope (car phone). Nokia's 1999 Annual Report lists it among 1999 launches (announcements). No shipping statement found. The 29 Aug 1997 index title 'Nokia Launches a New Powerful GSM Car Phone' is an earlier car phone, not checked against this type."
+  dates:
+    value: "L3/L4 manual Issue 1 dated 10/99 (archive date 1999-11-26); Repair Hints 1.0 (2001-11)"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/general.pdf p. 3"
+  category:
+    value: "car-phone"
+    evidence: "[D]"
+    source: "the catalog: identity.names"
+
+silicon:
+  family:
+    value: "MAD2"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 27"
+  main_asic:
+    - value: "MAD2 ROM4 V25 F731929E C07 TQFP, code 4370551, position D600 (GM8B_06)"
+      evidence: "[C:fw]"
+      source: "doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 15-16"
+    - value: "GM8B_07: MAD2 ROM4 V27 F731929H under the same code, per the matrix"
+      evidence: "[C]"
+      source: "prior:matrix: doc:nme3 L3 L4 Issue 1 1999-11-26/parts.pdf p. 33"
+    - value: "blocks as listed: ARM RISC processor; TI LEAD DSP core with API, serial port, timer, DSP memory; BUSC; system logic (CTSI ...)"
+      evidence: "[C:fw]"
+      source: "doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 27-28"
+  arm_core:
+    - value: "\"ARM RISC processor\" with THUMB (16-bit) and ARM (32-bit) instruction sets"
+      evidence: "[C:fw]"
+      source: "doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 27"
+    - value: "boot starts from the boot ROM inside MAD2; MBUS selects flash mode"
+      evidence: "[C:fw]"
+      source: "doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 38"
+    - value: null
+      evidence: "[U]"
+      note: "endianness is not stated"
+    - value: "by the images: no MMU set-up, ARMv4T forms, big-endian: the ARM7TDMI class"
+      evidence: "[D]"
+      source: "census:dct3 MCU images"
+  clocks:
+    value: "VCTCXO 13 MHz (G300, code 4510213) as system clock for RF and baseband; 32 kHz crystal in sleep mode"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 27; doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 15-16"
+  dsp:
+    - value: "\"TI LEAD DSP core\" with an API (\"Arm Port Interface memory\") for MCU-DSP communication, DSP code download, MCU interrupt vectors (in DSP RAM) and DSP booting"
+      evidence: "[C:fw]"
+      source: "doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 27"
+    - value: "by the images: one run of C54x code in every MCU image (4 distinct, 19968-20992 bytes) -- the code the MCU uploads beside the mask ROM [D]"
+      evidence: "[C:fw] [D]"
+      source: "census:dct3 DSP code"
+  pmic:
+    - value: "CCONT2I WFD163KT64T TQFP64, code 4370479, N700; regulators LP2951, LM2937 (8 V) for the car supply; no CHAPS row in the list read"
+      evidence: "[C:fw]"
+      source: "doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 15-16"
+    - value: "CCONT: VBB 2.8 V, VCOBBA, five RF regulators, SIM regulator 3 V/5 V (SIMPwr), RTC, watchdog"
+      evidence: "[C:fw]"
+      source: "doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 28-32"
+  companions:
+    - value: "COBBA_GJ B09 \"BB ASIC\" TQFP64, code 4370363, N800; parallel RF interface (RFIAD(3:0), RFIDA(11:0), RFIWrX, RFIClk)"
+      evidence: "[C:fw]"
+      source: "doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 15-16; doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 28"
+    - value: "RS-232 driver MAX3237 (N650); audio power amplifier TPA1517 (N500)"
+      evidence: "[C:fw]"
+      source: "doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 15-16"
+    - value: "the handset (module AH89) has its own microcontroller (\"HS MCU\": \"IC, MCU\" TQFP120, code 4370541, 3 V) with an SRAM 32k x 8; it scans the keys, drives the display and a SIM reader, and talks to the radio unit over the M-Bus through the system cable; hook state from a hall switch (TLE4905G) facing a magnet in the cradle"
+      evidence: "[C:fw]"
+      source: "doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 32, 60-63; doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 39; doc:nme3/L3 L4 Issue 1 1999-11-26/general.pdf p. 3; doc:nme3/L3 L4 Issue 1 1999-11-26/ah89v4.pdf p. 2"
+  rf:
+    value: "PLUSSA (TX modulator, RX IF, 2 PLLs) TQFP64, code 4370273, N101; CRFU1A (RX+TX UHF, GSM) SOT401-1, code 4370253, N200; power amplifier 890-915 MHz 23 W 12 V, code 4350151, N254; mixer SLM-090A"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 15-16"
+
+memory:
+  flash:
+    - value: "FLASH 1M x 16, 120 ns, 2.7 V, TSOP48, code 4340509, D602 (16 Mbit)"
+      evidence: "[C:fw]"
+      source: "doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 15-16"
+    - value: "by the images: the MCU image is written from 0x200000 (FIASCO blocks at their address less 0x200000)"
+      evidence: "[C:fw]"
+      source: "census:dct3 MCU images"
+  ram:
+    value: "SRAM 128K x 8, 120 ns, STSOP32, code 4340397, D603 (1 Mbit)"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 15-16"
+  eeprom:
+    value: "serial EEPROM 8K x 8, SO8S, code 4342264, D601; the software keeps its last state there on power loss"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 15-16; doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 35"
+  nand_combo:
+    value: "n/a"
+    evidence: "[D]"
+    note: "flash, SRAM and a serial EEPROM"
+  card:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  user_drive:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+
+parts:
+  display:
+    value: "in the handset: LCD module GD42, 84 x 48 full dot matrix (code 485R003), a \"driver from Phillips\" as printed (type not given)"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 39; doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 63"
+  keypad:
+    value: "handset keys in a 4 x 4 matrix read by the handset MCU"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 62"
+  camera:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  audio:
+    value: "handset earpiece and microphone; handsfree: two outputs and a 6 W audio power amplifier (TPA1517) in the radio unit, 1.5 W at 4 ohm"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/general.pdf p. 3, 8; doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 15-16"
+  fm:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  bluetooth:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  irda:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  usb:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  connector:
+    value: "32-pole system connector (car battery, ignition sense IGNS, car radio mute, antenna motor control, backlight dimming, handsfree speaker and microphone, handset cable); 9-pole data connector (RS-232, AT commands); RF connector; M-Bus and F-Bus for test, flashing and the handset"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/general.pdf p. 3, 5-8; doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 32"
+  vibra:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  lights:
+    value: "handset LEDs (green), with backlight dimming from the car"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 39; doc:nme3/L3 L4 Issue 1 1999-11-26/general.pdf p. 3"
+  sensors:
+    value: "ignition sense; hook detection by a hall switch in the handset and a magnet in the cradle; supply-low interrupt in the handset"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/general.pdf p. 3; doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 60-61; doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 39"
+  battery:
+    value: "two SIM readers: a full-size card in the radio unit (\"big simcard\") and one in the handset; 3 V / 5 V through CCONT"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/general.pdf p. 3; doc:nme3/L3 L4 Issue 1 1999-11-26/techinfo.pdf p. 28"
+  unusual:
+    value: "an 8 W class 2 mobile: 12 V supply, 23 W power amplifier module, VDA car interface signals"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/general.pdf p. 3, 8; doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 15-16"
+
+boards:
+  engine:
+    value: "system module (radio unit) GM8B, code 0201345; handset system module AH89, code 0261940 (PCB AH89, code 9854369); cradle CRD-8"
+    evidence: "[C:fw]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/general.pdf p. 4; doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 39"
+  hwid:
+    value: "GM8B_06 and GM8B_07 (\"GM8B_07 added\" in the front section): MAD2 ROM4 V25 then V27 [C:fw] [C]"
+    evidence: "[C:fw] [C]"
+    source: "doc:nme3/L3 L4 Issue 1 1999-11-26/frontsec.pdf p. 2; doc:nme3/L3 L4 Issue 1 1999-11-26/parts.pdf p. 15; prior:matrix: same parts.pdf p. 33"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "not looked for"
+
+firmware:
+  census:
+    value: "4 builds; depth full: every file of the DCT-3 collection was read; packages: empty 1 ok 7; images by role: mcu 4 ppm 8; versions 4.100 to 5.30; dates 13-08-99 to 04-03-01; every image plain: nothing is enciphered"
+    evidence: "[C:fw]"
+    source: "census:dct3 per product type; the census of 2026-10-09"
+    note: "a build is a distinct MCU image"
+  library:
+    value: "8 packages in the DCT-3 collection; 4 versions, 4.100 to 5.30"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+  versions:
+    value: "4.100, 5.00, 5.13, 5.30"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images (the version block found by its grammar in the data)"
+  core:
+    value: "no build sets up an MMU (no coprocessor-15 pattern); architecture level v4t by the instruction forms: the ARM7TDMI class, probed big-endian"
+    evidence: "[D]"
+    source: "census:dct3 MCU images"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "the flash mapped at 0x200000; the MCU image runs 00200000-002E8A00 to 00200000-002F0C00 (by build); language packs at 0x00380000, letters A B; the market files' erase limits 00200000-003FFFFF; the market files: markets 2 packs 0"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images, language packs"
+  dsp:
+    value: "one run of C54x code in every MCU image: 4 distinct by CodeId, 19968-20992 bytes; it lies 0.89 to 0.90 of the way through the MCU image"
+    evidence: "[C:fw] [D]"
+    source: "census:dct3 DSP code (probe::c54x)"
+    note: "the run is found by its density of C54x opcodes [D]; that it is the code the MCU uploads into the DSP beside its mask ROM is the reading prior work supports [D]; the mask ROM itself is in no package"
+  product_codes:
+    value: "firmware ids in the version blocks: 4131E5E7, 46511C63, BBE3242A, F21D9390"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images"
+
+hardware:
+  - item: "mad2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "c54x-mask-rom"
+    basis: "both"
+    from:
+      - "firmware.dsp"
+      - "silicon.dsp"
+  - item: "ccont"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cobba"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "crfu-summa"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "eeprom-serial"
+    basis: "documents"
+    from:
+      - "memory.eeprom"
+  - item: "display-mono-84x48"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the DSP's mask ROM: in no package; what the uploaded run does beside it"
+      closes_by: "hardware"
+      source: "census:dct3 DSP code"
+
+sources:
+  readings:
+    - "reading:dct3"
+    - "census:dct3"
+  record: []
+  documents:
+    - "doc:nme3: L3/L4 Issue 1 (1999-11), Repair Hints 1.0. Read: general, technical information (baseband, handset), parts list (GM8B_06 ICs, handset). Not read: GM8B_07 list (the matrix's reading used), RF detail, schematics [D] (source: nme3)"
+  documents_status: null
+  web: []

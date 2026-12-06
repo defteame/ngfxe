@@ -1,0 +1,543 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The app's styles (`docs/architecture/apps.md#the-web-app`) over the UI kit's (`@ngfxe/ui-kit/styles.css`: Tailwind
+   CSS v4, the token contract, the variants, the base layer) and the theme's (`@ngfxe/theme-default`: every token's
+   value, the kit's and the app's own, in each mode and density, and its fonts). The app's own tokens (the menu's well,
+   the stage, a key's highlight, the status bar's lamps) are named in the schema (`@ngfxe/ui-tokens`, the emulator's
+   extension) and mapped for Tailwind in its contract (`bg-stage`, …). The page's `<html>` carries the choices:
+   `data-mode` (dark, light or system, resolved in the theme's CSS, so nothing flashes and no inline script runs),
+   `data-hue` and `data-stage` (below). The drawn phone uses the theme's `drawn-*` tokens
+   (`features/phone/face/Face.module.css`). */
+
+@import "@ngfxe/ui-kit/styles.css";
+@import "@ngfxe/brand/styles.css";
+@import "@ngfxe/ui-tokens/contract.emulator.css";
+@import "@ngfxe/theme-default/theme.css";
+
+/* The phone's stage: the backdrop the phone stands on. Each layer is a gradient on the theme's tokens in a box laid out
+   from the scene (`features/phone/stage/Stage.tsx` sets the scene's box --pw, --ph and its floor line --floor; its
+   anchor item's box --ax, --ay, --aw, --ah; that item's screen centre --sx, --sy) and stacked beneath the phone and the
+   dock. With one view shown the scene and its anchor are the phone's box.
+   Three settings (`data-stage`): minimal (the floor's shadow alone); dynamic (*Screen light*: the screen's light round
+   the phone, as a television's ambient backlight throws it); lights (*Phone lights*: the phone's own lights, offered
+   when its face has a light that signals). The default is the theme's rule (`model/stage/rule.ts`). The light is one
+   layer, `.stage-ambient`: its opacity is the light's level, and in it **one halo**, an ellipse centred on the phone
+   and a little larger, even where the phone stands and falling off evenly into the backdrop. Its colour turns smoothly
+   round the phone: the top, right, bottom and left zones' colours, each leaning to the whole picture's, round one conic
+   gradient (`--c-top` … `--c-centre`). `Stage.tsx` writes the level and colours a few times a second
+   (`model/lights/ambient.ts`), each onto its own element and only when changed: a level paints nothing, a colour paints
+   the halo. With nothing lit nothing shows, so a dark screen's stage is Minimal's. No blur, animation or transition: an
+   animation would tick on every frame while the phone runs.
+   Under the gradients, on every setting, **the dither**: `.stage-dither`, the stage's colour with a fine, static
+   blue-noise tile laid over it twice (its levels added, and half a tile along taken away), so each pixel stands within
+   two levels of the stage's colour and their mean is that colour exactly. The gradients' 8-bit steps are lost in it,
+   and nothing looks lighter or darker. Painted once (a background of its own element: no layer, no blend at
+   compositing), one device pixel per tile pixel; under the floor's shadow, and under all of the light while lit; shown
+   a few seconds after the stage.
+   **The light as the person set it** (`model/lights/stageLight.ts` writes these on the stage's element as a slider
+   moves): `--stage-light-strength`, a factor of the theme's `--stage-ambient` (0: no light, the stage then Minimal's,
+   `data-light-off`; 1: the theme's; up to 2), and `--stage-light-saturation`, a factor of each zone's chroma (0: a
+   neutral light of the same lightness; 1: the picture's; up to 2; `data-light-recoloured`: only then are the zones'
+   colours remade, below). At 1 and 1 nothing is written and the stage is unchanged to the pixel.
+   **A developer's dither** (`model/screen/ditherTiles.ts`; `data-dither` on the stage): another kind or amount, its two
+   tiles made by the page; exaggerated ×20 (`data-dither-gain`, for looking only) the same tiles twenty times stronger.
+   And **the banding test strip** (a developer's, never kept): `.stage-strip`, there only while asked for. */
+@layer components {
+  .stage {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* laid over what the stage shows and a margin (`features/phone/stage/Stage.tsx` writes its box and its offset from
+     the scene's corner, --stage-ox and --stage-oy): its layers clipped to it, each placed back by that offset, so no
+     layer is larger than the stage's view, however large the phone */
+  .stage[data-windowed] {
+    inset: auto;
+    overflow: clip;
+  }
+
+  /* the light's layer is the stage's box too: what of its halo lies outside is never part of it */
+  .stage[data-windowed] .stage-ambient {
+    overflow: clip;
+  }
+
+  .stage-floor,
+  .stage-dither,
+  .stage-strip,
+  .stage-ambient > * {
+    position: absolute;
+    top: calc(var(--y) - var(--stage-oy, 0px));
+    left: calc(var(--x) - var(--stage-ox, 0px));
+    width: var(--w);
+    height: var(--h);
+    translate: -50% -50%;
+  }
+
+  /* inside the banding test strip its own boxes, from the strip's corner */
+  .stage-strip > * {
+    --stage-ox: 0px;
+    --stage-oy: 0px;
+  }
+
+  /* the floor: a squashed contact shadow where the phone stands (both settings) */
+  .stage-floor {
+    --x: calc(var(--pw) * 0.5);
+    --y: var(--floor);
+    --w: calc(var(--pw) * 1.02);
+    --h: max(16px, calc(var(--ph) * 0.07));
+    background: radial-gradient(
+      closest-side in oklab,
+      var(--stage-floor),
+      color-mix(in oklab, var(--stage-floor) 45%, transparent) 55%,
+      transparent
+    );
+  }
+
+  /* with several items in a row each stands on its own floor: its box's middle, width, height and where it stands
+     (`features/phone/stage/Stage.tsx` writes them) */
+  .stage-floor[data-item] {
+    --x: var(--fx);
+    --y: var(--fy);
+    --w: calc(var(--fw) * 1.02);
+    --h: max(16px, calc(var(--fh) * 0.07));
+  }
+
+  /* the dither (above) where the floor's shadow is, all the gradient there is with nothing lit (whole to seven tenths
+     of its box's reach, then fading out, so it ends nowhere) */
+  .stage-dither {
+    --x: calc(var(--pw) * 0.5);
+    --y: var(--floor);
+    --w: calc(var(--pw) * 1.5);
+    --h: calc(3 * max(16px, var(--ph) * 0.07));
+    --tile: calc(64px / var(--dppx, 1));
+    mask-image: radial-gradient(closest-side, #000 70%, transparent);
+    background-color: var(--stage);
+    background-image: url("./dither.png"), url("./dither.png");
+    background-position:
+      0 0,
+      calc(var(--tile) / 2) calc(var(--tile) / 2);
+    background-size: var(--tile) var(--tile);
+    background-blend-mode: difference, var(--stage-dither-add);
+    image-rendering: pixelated;
+  }
+
+  /* … and under all of the light while it is lit: the halo's ellipse round the scene's box enlarged by ten sevenths, so
+     its whole seven tenths hold the halo (the halo's tail is dithered to its end, and every item's floor is on dither)
+     and the fading rest lies beyond the light */
+  :root[data-stage="dynamic"] .stage[data-lit]:not([data-light-off]) .stage-dither {
+    --y: calc(var(--ph) * 0.5);
+    --w: calc((var(--pw) + 2 * var(--halo-reach)) / 0.7);
+    --h: calc((var(--ph) + 2 * var(--halo-reach)) / 0.7);
+  }
+
+  /* not in a phone's first moments (`features/phone/stage/Stage.tsx` marks the stage a few seconds on, so the light's
+     first reads do not wait for its first painting); and the measuring tools' switch (`test/shots.mjs`'s `dither`
+     scene, `pace`): the stage without its dither */
+  .stage:not([data-dithered]) .stage-dither,
+  :root[data-dither="off"] .stage-dither {
+    display: none;
+  }
+
+  /* nor while the phone's box eases (`features/phone/stage/sizeMotion.ts` marks it): the ease's layer is as large as
+     all it paints, and the lit dither reaches far past the phone; its mean is the stage's colour, so the stage looks no
+     different for those moments */
+  [data-easing] .stage-dither {
+    visibility: hidden;
+  }
+
+  /* a developer's dither: its two tiles in the default's two places (the one taken away over the one added), both from
+     the tile's corner (what moves each pixel is their difference); the coarse grain a tile pixel to two device pixels;
+     none, none */
+  .stage[data-dither] .stage-dither {
+    background-image: var(--stage-dither-minus), var(--stage-dither-plus);
+    background-position: 0 0;
+  }
+
+  .stage[data-dither="coarse"] .stage-dither {
+    --tile: calc(128px / var(--dppx, 1));
+  }
+
+  .stage[data-dither="none"] .stage-dither {
+    display: none;
+  }
+
+  /* the banding test strip (the dither's steps are too small to judge by eye): a band across the stage behind the
+     phone, the halo's width at the screen's height, of the stage's own colours from its ground (left) to the halo's
+     brightest (right: a white screen's light at the theme's --stage-ambient, at its default strength), laid as the
+     stage's gradients are, over its own `.stage-dither` (every rule of the dither holds there too: its kind, its tiles,
+     not in a phone's first moments, the measuring tools' switch). So the ramp's 8-bit steps show as bands where the
+     dither leaves them, and go where it does not. Opaque, over the halo and the floor. */
+  .stage-strip {
+    --x: calc(var(--ax) + var(--aw) * 0.5);
+    --y: var(--sy);
+    --w: calc(var(--aw) + 2 * var(--halo-reach));
+    --h: max(48px, calc(var(--ah) * 0.12));
+    overflow: hidden;
+    background-color: var(--stage);
+  }
+
+  .stage-strip > .stage-dither {
+    mask-image: none;
+  }
+
+  .stage-strip-light {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to right in oklab,
+      transparent,
+      color-mix(in oklab, white calc(var(--stage-ambient) * 100%), transparent)
+    );
+  }
+
+  /* the light: the phone's box, its opacity the light's level (nothing until the first picture is read) */
+  .stage-ambient {
+    position: absolute;
+    inset: 0;
+    display: none;
+    opacity: 0;
+  }
+
+  :root[data-stage="dynamic"] .stage-ambient {
+    display: block;
+  }
+
+  /* a light of no strength is no light: Minimal's stage, the floor alone */
+  :root[data-stage="dynamic"] .stage[data-light-off] .stage-ambient {
+    display: none;
+  }
+
+  /* its own layer while it is lit: its opacity moves without painting it again */
+  :root[data-stage="dynamic"] .stage[data-lit] .stage-ambient {
+    will-change: opacity;
+  }
+
+  /* Phone lights (`lights`, `model/lights/phoneLights.ts`): the same layers and halo, lit by the phone's own lights
+     instead of its screen, on the same rules as Screen light's */
+  :root[data-stage="lights"] .stage-ambient {
+    display: block;
+  }
+
+  :root[data-stage="lights"] .stage[data-light-off] .stage-ambient {
+    display: none;
+  }
+
+  :root[data-stage="lights"] .stage[data-lit] .stage-ambient {
+    will-change: opacity;
+  }
+
+  :root[data-stage="lights"] .stage[data-lit]:not([data-light-off]) .stage-dither {
+    --y: calc(var(--ph) * 0.5);
+    --w: calc((var(--pw) + 2 * var(--halo-reach)) / 0.7);
+    --h: calc((var(--ph) + 2 * var(--halo-reach)) / 0.7);
+  }
+
+  /* the halo: one ellipse of light centred on the phone (the anchor item), reaching --halo-reach beyond its box on
+     every side. Round the phone its colour is one conic gradient through the four side zones' lights, eased between
+     neighbours (smooth-step stops at 22.5°) so no crease shows along an axis; outwards one radial mask, whole where the
+     phone stands, then an even, eased fall to nothing at the ellipse's edge. A zone's light is its colour at its share
+     (the colour's alpha) times the theme's --stage-ambient (a white light's opacity when whole), lifted for a colour of
+     little luminance (--k-*, 1 to 2.2, scaled by the theme's --stage-ambient-lift); each side leans --halo-lean of the
+     way to the whole picture's colour, so the halo is one light, tinted round the phone. A screen of one colour gives
+     one even radial light. */
+  .stage {
+    --halo-reach: calc(var(--aw) * 0.95);
+    --stage-light-strength: 1;
+    --stage-light-saturation: 1;
+  }
+
+  /* a zone's light: its colour as the light shows it (--s-*: the sampled --c-*, unless the light is recoloured, below)
+     at its share times the theme's --stage-ambient and the person's strength, lifted */
+  .stage-halo {
+    --halo-lean: 45%;
+    --c-top: transparent;
+    --c-right: transparent;
+    --c-bottom: transparent;
+    --c-left: transparent;
+    --c-centre: transparent;
+    --k-top: 1;
+    --k-right: 1;
+    --k-bottom: 1;
+    --k-left: 1;
+    --k-centre: 1;
+    --s-top: var(--c-top);
+    --s-right: var(--c-right);
+    --s-bottom: var(--c-bottom);
+    --s-left: var(--c-left);
+    --s-centre: var(--c-centre);
+    --halo-light: calc(var(--stage-ambient) * var(--stage-light-strength));
+    --l-top: color-mix(
+      in oklab,
+      var(--s-top) calc(var(--halo-light) * (1 + (var(--k-top) - 1) * var(--stage-ambient-lift)) * 100%),
+      transparent
+    );
+    --l-right: color-mix(
+      in oklab,
+      var(--s-right) calc(var(--halo-light) * (1 + (var(--k-right) - 1) * var(--stage-ambient-lift)) * 100%),
+      transparent
+    );
+    --l-bottom: color-mix(
+      in oklab,
+      var(--s-bottom) calc(var(--halo-light) * (1 + (var(--k-bottom) - 1) * var(--stage-ambient-lift)) * 100%),
+      transparent
+    );
+    --l-left: color-mix(
+      in oklab,
+      var(--s-left) calc(var(--halo-light) * (1 + (var(--k-left) - 1) * var(--stage-ambient-lift)) * 100%),
+      transparent
+    );
+    --l-centre: color-mix(
+      in oklab,
+      var(--s-centre) calc(var(--halo-light) * (1 + (var(--k-centre) - 1) * var(--stage-ambient-lift)) * 100%),
+      transparent
+    );
+    --t: color-mix(in oklab, var(--l-centre) var(--halo-lean), var(--l-top));
+    --r: color-mix(in oklab, var(--l-centre) var(--halo-lean), var(--l-right));
+    --b: color-mix(in oklab, var(--l-centre) var(--halo-lean), var(--l-bottom));
+    --l: color-mix(in oklab, var(--l-centre) var(--halo-lean), var(--l-left));
+    --x: var(--sx);
+    --y: calc(var(--ay) + var(--ah) * 0.5);
+    --w: calc(var(--aw) + 2 * var(--halo-reach));
+    --h: calc(var(--ah) + 2 * var(--halo-reach));
+    background: conic-gradient(
+      from 0deg at 50% 50% in oklab,
+      var(--t) 0deg,
+      color-mix(in oklab, var(--t) 84.4%, var(--r)) 22.5deg,
+      color-mix(in oklab, var(--t) 50%, var(--r)) 45deg,
+      color-mix(in oklab, var(--t) 15.6%, var(--r)) 67.5deg,
+      var(--r) 90deg,
+      color-mix(in oklab, var(--r) 84.4%, var(--b)) 112.5deg,
+      color-mix(in oklab, var(--r) 50%, var(--b)) 135deg,
+      color-mix(in oklab, var(--r) 15.6%, var(--b)) 157.5deg,
+      var(--b) 180deg,
+      color-mix(in oklab, var(--b) 84.4%, var(--l)) 202.5deg,
+      color-mix(in oklab, var(--b) 50%, var(--l)) 225deg,
+      color-mix(in oklab, var(--b) 15.6%, var(--l)) 247.5deg,
+      var(--l) 270deg,
+      color-mix(in oklab, var(--l) 84.4%, var(--t)) 292.5deg,
+      color-mix(in oklab, var(--l) 50%, var(--t)) 315deg,
+      color-mix(in oklab, var(--l) 15.6%, var(--t)) 337.5deg,
+      var(--t) 360deg
+    );
+    mask-image: radial-gradient(
+      closest-side,
+      #000 0%,
+      #000 36%,
+      rgb(0 0 0 / 94%) 44%,
+      rgb(0 0 0 / 80%) 52%,
+      rgb(0 0 0 / 62%) 61%,
+      rgb(0 0 0 / 43%) 70%,
+      rgb(0 0 0 / 26%) 79%,
+      rgb(0 0 0 / 13%) 87%,
+      rgb(0 0 0 / 5%) 93%,
+      rgb(0 0 0 / 1.5%) 97%,
+      transparent 100%
+    );
+  }
+
+  /* the light recoloured, where the browser has CSS relative colours (where it has not, the light keeps the picture's
+     colours and the slider says so), keeping each zone's hue and share:
+     - **less** colour (a saturation under 1): its chroma times the saturation at its own lightness (OKLCH); at 0 a
+       neutral light as light as the colour was;
+     - **more** colour (over 1): its whiteness taken away, three quarters of it at 2 (HWB). A zone's colour is its hue
+       at full brightness, already on the gamut's face, so more chroma at its lightness would leave the gamut and be
+       clipped, showing an edge along the halo (tried: a wedge in a strong colour's light); taking white away stays
+       inside, and the halo stays smooth. */
+  @supports (color: oklch(from red l c h)) {
+    .stage[data-light-recoloured="less"] .stage-halo {
+      --s-top: oklch(from var(--c-top) l calc(c * var(--stage-light-saturation)) h);
+      --s-right: oklch(from var(--c-right) l calc(c * var(--stage-light-saturation)) h);
+      --s-bottom: oklch(from var(--c-bottom) l calc(c * var(--stage-light-saturation)) h);
+      --s-left: oklch(from var(--c-left) l calc(c * var(--stage-light-saturation)) h);
+      --s-centre: oklch(from var(--c-centre) l calc(c * var(--stage-light-saturation)) h);
+    }
+
+    .stage[data-light-recoloured="more"] .stage-halo {
+      --halo-white: calc(1 - 0.75 * (var(--stage-light-saturation) - 1));
+      --s-top: hwb(from var(--c-top) h calc(w * var(--halo-white)) b);
+      --s-right: hwb(from var(--c-right) h calc(w * var(--halo-white)) b);
+      --s-bottom: hwb(from var(--c-bottom) h calc(w * var(--halo-white)) b);
+      --s-left: hwb(from var(--c-left) h calc(w * var(--halo-white)) b);
+      --s-centre: hwb(from var(--c-centre) h calc(w * var(--halo-white)) b);
+    }
+  }
+
+  /* the halo drawn on its own canvas in its box, dithered (`features/phone/stage/haloCanvas.ts`: the gradients' steps
+     showed as rings on the light stage), where the browser draws it: the gradients are then only its lights' source,
+     and its fall the mask's (`haloShader.ts`'s `HALO_FALL`) */
+  .stage-halo-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+  }
+
+  .stage[data-halo-drawn] .stage-halo {
+    background: none;
+    mask-image: none;
+  }
+
+  .stage[data-halo-drawn] .stage-halo-canvas {
+    visibility: visible;
+  }
+
+  /* the menu's open section (`features/phone/menu/Scroller.tsx`, on the kit's well surface) scrolls inside itself, and
+     an edge that hides more says so (its sentinels mark it): at the top a shadow cast inward by the head; at the bottom
+     the last rows fade into the well, and the next header (or the foot) casts its shadow up over them. Shades, not a
+     mask, so a card that sticks at the top (the restart card) stays whole. Each fades in 120 ms (at once under reduced
+     motion). */
+  .menu-well {
+    position: relative;
+  }
+
+  .menu-well::before,
+  .menu-well::after {
+    position: absolute;
+    right: 0;
+    left: 0;
+    z-index: 1;
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease-out;
+  }
+
+  .menu-well::before {
+    top: 0;
+    height: 16px;
+    box-shadow: inset 0 8px 8px -8px var(--menu-shade);
+  }
+
+  .menu-well::after {
+    bottom: 0;
+    height: 24px;
+    background: linear-gradient(to top, var(--menu-well), transparent);
+  }
+
+  .menu-well[data-more-above]::before,
+  .menu-well[data-more-below]::after {
+    opacity: 1;
+  }
+
+  /* the header (or the foot) under a well that hides more below: its shadow up over the well's last rows */
+  [data-section-body] + * {
+    transition: box-shadow 120ms ease-out;
+  }
+
+  [data-section-body]:has(> .menu-well[data-more-below]) + * {
+    box-shadow: 0 -8px 12px -8px var(--menu-shade);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .menu-well::before,
+    .menu-well::after,
+    [data-section-body] + * {
+      transition: none;
+    }
+  }
+
+  /* the launcher's thumbnail: a small stage of the same tokens under the phone's picture (no screen to light it) */
+  .thumb-stage {
+    background:
+      radial-gradient(closest-side in oklab, var(--stage-floor), transparent) 50% 97% / 78% 7% no-repeat,
+      var(--stage);
+  }
+
+  /* a tile no phone stands on (a skin that cannot be shown, a picture not had): the stage without its floor's shadow */
+  .thumb-stage[data-tile-empty] {
+    background: var(--stage);
+  }
+}
+
+/* The page on a touch screen, a phone's or a tablet's (`index.html`'s viewport: the device's width, laid out under the
+   system's bars with `viewport-fit=cover`, the on-screen keyboard over the page, never resizing it). A double tap never
+   zooms the page (a pinch still does; the phone's own box takes every touch, `features/phone/PhoneView.tsx`); nothing
+   flashes where a finger lands; the window's content never bounces as a whole (each pane scrolls inside itself);
+   scrolling content keeps clear of the safe areas at the window's sides (a notch in landscape); the bars keep clear of
+   the top's and bottom's (`features/chrome/`). */
+@layer base {
+  html {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  /* the page as tall as the app (`--app-h`, `shared/layout/appHeight.ts`): the dynamic viewport's height, or the
+     screen's in iOS's home-screen app; never `100%` or a viewport-tall fixed box, which WebKit leaves a band under
+     there */
+  html,
+  body,
+  #root {
+    height: var(--app-h, 100dvh);
+  }
+
+  main {
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+}
+
+/* the top bars' focus rings inside their controls (`features/chrome/TopBar.tsx`): a control fills most of the bar's
+   height, so a ring outside it would touch the window's top or be cut by it (or by a strip that clips, a model page's
+   way back). No layer: over each control's own ring */
+[data-top-bar] :focus-visible {
+  outline-offset: var(--focus-offset-inset);
+}
+
+/* a finger's long press on a control selects no words and brings up no callout (iOS's preview, Android's menu): its
+   label is the control's, not text to copy. A link keeps its own (where it goes is worth a menu), and a label round a
+   text field leaves the field its own (iOS Safari keeps text out of a field inside such a label) */
+@layer base {
+  @media (pointer: coarse) {
+    :is(
+      button,
+      label:not(:has(input, textarea, select)),
+      summary,
+      [role="switch"],
+      [role="checkbox"],
+      [role="radio"],
+      [role="tab"],
+      [data-menu-control]
+    ) {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+  }
+}
+
+/* text fields at 16 px under a finger: iOS Safari zooms the whole page into a smaller one, and leaves it zoomed (no
+   layer: over every utility's size) */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* the page held still for screenshots (`?still=1`, `../core/still.ts`): no caret, and nothing moves — every
+   transition and animation at its end at once, as under reduced motion */
+[data-still] {
+  --dur-fast: 0ms;
+  --dur: 0ms;
+  --dur-panel: 0ms;
+  --dur-panel-out: 0ms;
+}
+
+[data-still] *,
+[data-still] *::before,
+[data-still] *::after {
+  caret-color: transparent !important;
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}

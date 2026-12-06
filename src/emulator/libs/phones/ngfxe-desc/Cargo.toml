@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-desc"
+description = "Descriptor types: facts with evidence, silicon, parts, nodes, links, boards, products, pairings, builds, variants, legality"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# Serialisable content caps, so a family's caps can ship as data.
+serde = ["dep:serde"]
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true, optional = true }
+# the framework's values a descriptor states, re-exported: DspImpl, Tag, LightKind, SensorSetting
+ngfxe-emu-core = { workspace = true }
+ngfxe-digest = { workspace = true }   # CodeId: a DSP program's identity (`Build::dsp_programs`)

@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["node", "vite/client"],
+    // the scripts are JavaScript, their tests TypeScript
+    "allowJs": true
+  },
+  // the unit tests (the page's run in happy-dom, under Node), the e2e and its helpers, the scripts, the build's config
+  "include": ["test", "scripts", "vite.config.ts", "src/**/*.test.ts", "src/**/*.test.tsx", "src/test"]
+}

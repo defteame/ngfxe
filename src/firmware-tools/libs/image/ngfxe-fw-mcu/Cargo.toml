@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fw-mcu"
+description = "MCU image facts for the tools and the emulator: header, identity, entry, checksum, landmarks, the PM directory, the DSP image"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-bytes = { workspace = true }
+ngfxe-digest = { workspace = true }
+# the foundation's vocabulary: `Verdict` (`verify`) and the TIKU header's layout; never the knowledge base, where the
+# ladder's steps are (repo-policy.toml's [layers.forbidden])
+ngfxe-fw-core = { workspace = true }
+ngfxe-isa-arm = { workspace = true }
+ngfxe-isa-c55x = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+toml-nostd = { workspace = true }
+
+[dev-dependencies]
+ngfxe-testkit = { workspace = true }
+proptest = { workspace = true }
+
+[[test]]
+name = "corpus"
+harness = false
+
+[[test]]
+name = "pmdir_corpus"
+harness = false       # loud-skip trials: the PM directory against the recorded values

@@ -1,0 +1,2 @@
+A canned plain-text site.
+Its lines are the page's paragraphs.

@@ -1,0 +1,299 @@
+schema: 7
+designator: "RM-25"
+census: "joined"
+
+library:
+  - row: 176
+    designator: "RM-25"
+    packages: 13
+    mcu_sw_versions: 6
+    first_version: "3.0436"
+    last_version: "5.0536"
+    source: "prior:manifest row 176"
+census_packages: 13
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0001:277E"
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "a0975a4b378e1bfae39b2897266b73ba28c8bbbb9f16d9908606dad93e45acc2"
+    version: "3.0436.0"
+    version_source: "sw.txt"
+    date: "03-09-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-25"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM25_29PE304360.C1"
+        size: 29617601
+        sha256: "0da10e50c8559c7c01173ec8a5ffc08f28bcb74e3c6916abef2b3a7db0a85df4"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 456030
+        code_id: "cd059d09377b74ffd6b27a9d698efb42e3edb52883d924d1879512c930e4ddd7"
+    packages:
+      - file: "6260 RM-25/RM-25_EUAF_APAC_dp_v_12.1_mcusw_3.0436.0.exe"
+        size: 90657835
+        sha256: "f3143acc2ab1788f57baea9970445f6de0ec6aa14d2f694cdc9f2af07db90153"
+      - file: "6260 RM-25/RM-25_EUAF_APAC_dp_v_12.3_mcusw_3.0436.0-Nov02-211726.exe"
+        size: 99736139
+        sha256: "37ee5ee7f81e7d785af01f27dee42a6e3b33b9e406a3c88698ef26e759a7d18e"
+  - build: "b0ec323da188874d917ef47dd930e5498c066fd1dfbcd30d40a505a224f246cf"
+    version: "3.0436.5ch"
+    version_source: "sw.txt"
+    date: "29-09-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-25"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM25PE304365.C2"
+        size: 30704371
+        sha256: "1c421cf4ffe023960fca2c71b84275aa68bb408925db9d239878c98a98b67dfe"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 456030
+        code_id: "cd059d09377b74ffd6b27a9d698efb42e3edb52883d924d1879512c930e4ddd7"
+    packages:
+      - file: "6260 RM-25/RM-25_China_dp_v_15.1_mcusw_3.0436.5.exe"
+        size: 24063046
+        sha256: "e977cb4257ba5df208e4fcf8fa07d970e03a335168d990f0657ca45e2c315349"
+  - build: "e08da2e68688328bbd4828b00b64eba0178c69e035913a235416e59c1365e893"
+    version: "3.0448.0"
+    version_source: "sw.txt"
+    date: "03-12-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-25"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM25PE304480.C1"
+        size: 29986691
+        sha256: "e910e75010943f5c497bf98ae386ee553c41f3b83c47ca135f7f719b5366ab46"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 456174
+        code_id: "57beb6562c49402495640c9c86d0bd34890eb4eb52af043f953d428f68e0d51c"
+    packages:
+      - file: "6260 RM-25/RM-25_dp_v_19.2_mcusw3.0448.0.exe"
+        size: 106886342
+        sha256: "77bd26c36968ca583b03908638fa50435c81523195e448f03e6476fcb4e95bf8"
+      - file: "6260 RM-25/RM-25_dp_v_19.3_mcusw3.0448.0.exe"
+        size: 108681214
+        sha256: "0bafecf49317f769b0a2eb25fd927be53c4651bca34e846a8daeb2345bd86afd"
+  - build: "a4ee7064d29b2f12fd0a6db6738ffac02b50b763b7b99a620fdd327cd5ee1e23"
+    version: "3.0452.0ch"
+    version_source: "sw.txt"
+    date: "20-12-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-25"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM25PE304520.C2"
+        size: 30819199
+        sha256: "08d7b49544548ad7462348ac6a5448bdef6b73e6a70af9870c43378e95d67fda"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 456174
+        code_id: "57beb6562c49402495640c9c86d0bd34890eb4eb52af043f953d428f68e0d51c"
+    packages:
+      - file: "6260 RM-25/RM-25_China_dp_v_20.1_mcusw_3.0452.0.exe"
+        size: 51518200
+        sha256: "771cda1c369d361aa894d5f42ba8668c25505d9b9b4485c1fbed79874c20c141"
+      - file: "6260 RM-25/RM-25_dp_v_20_mcusw3_0452ch.exe"
+        size: 48067279
+        sha256: "9246409a98ed48755652452b074b64331337d73ac9840c279f8f3de98e890927"
+  - build: "35fc818d0e578a34a807574397fdce8ec4648e2f42d7c83d92e9aa8b11417ab0"
+    version: "3.0452.0prc"
+    version_source: "sw.txt"
+    date: "20-12-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-25"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM25PE304520.C3"
+        size: 30507523
+        sha256: "bc5c5357833e9e6f11b47a9c25064d864b439ba42523d7c6cf601946678e0171"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 456174
+        code_id: "57beb6562c49402495640c9c86d0bd34890eb4eb52af043f953d428f68e0d51c"
+    packages:
+      - file: "6260 RM-25/RM-25_China_dp_v_20.1_mcusw_3.0452.0.exe"
+        size: 51518200
+        sha256: "771cda1c369d361aa894d5f42ba8668c25505d9b9b4485c1fbed79874c20c141"
+      - file: "6260 RM-25/RM-25_dp_v_20_mcusw3_0452ch.exe"
+        size: 48067279
+        sha256: "9246409a98ed48755652452b074b64331337d73ac9840c279f8f3de98e890927"
+  - build: "74c949c8877c8427ecf7c1c3e59c33801eb0f7afaba5abe702e54b636f481ba6"
+    version: "3.0508.0ch"
+    version_source: "sw.txt"
+    date: "24-02-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-25"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM25PE305080.C2"
+        size: 30823295
+        sha256: "60c7722f87057d31c1fb4178a51b0a9fc179e71404f7fc387428dd77ef8248b4"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 456174
+        code_id: "57beb6562c49402495640c9c86d0bd34890eb4eb52af043f953d428f68e0d51c"
+    packages:
+      - file: "6260 RM-25/RM-25_dp_v_21.1_mcusw3.0508.0ch.exe"
+        size: 32148520
+        sha256: "048b27eb1df6eb8aa22a1071a09a6260be64e08b960ba859062c44f8ce5eb4ee"
+  - build: "edce8ebf12deaa1a60812ff7d67d7cede215eb5f42096dc45645329b4968ffe1"
+    version: "3.0515.0"
+    version_source: "sw.txt"
+    date: "13-04-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-25"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM25PE305150.C1"
+        size: 29990797
+        sha256: "2d32f95a44a621af1e11dd49d78e5997a159bf555b539b2446d41d8182f4e5be"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 456174
+        code_id: "57beb6562c49402495640c9c86d0bd34890eb4eb52af043f953d428f68e0d51c"
+    packages:
+      - file: "6260 RM-25/RM-25_dp_v_23.0_mcusw3.0515.0.exe"
+        size: 122768737
+        sha256: "5fb4c2d3667971db2a1f6092fa101a029da9b0135e5f832cbf4b110f9a0aa98d"
+  - build: "3e5b7813244cb49f5925da7619c1f583b32b22e41265c3275e424ffc4f015b37"
+    version: "5.0536.0"
+    version_source: "sw.txt"
+    date: "01-09-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-25"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM25PE505360.C1"
+        size: 30023605
+        sha256: "f9cde85a585b77e6858e264d3f12f31765b2712a0267cf6831077f4cffeb737e"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 456182
+        code_id: "2d903a6dd598f4b2ad3047f6250b061b6550ffc0369d94f9fcdae2824e4e47e5"
+    packages:
+      - file: "6260 RM-25/RM-25_dp_v_31.0_mcusw5.0536.0.exe"
+        size: 123218832
+        sha256: "c740323f4e52b109b85df2dbde8d5529c77a7f9d02867fd64d830079b6aaea8a"
+      - file: "6260 RM-25/RM-25_dp_v_33.0_mcusw5.0536.0.exe"
+        size: 123391092
+        sha256: "1cdb9eda7f106c926b05b68a3298ddab63ee454aff387077b915651886208719"
+      - file: "6260 RM-25/RM-25_dp_v_34.0_mcusw5.0536.0.exe"
+        size: 124519129
+        sha256: "f982f48fe316cf6b29137c1bba067edbd4768f0d8e99c15f1fb3feb406f983f0"
+  - build: "510af9948f35dffe352704b9f61ed88b96497f7ae3c3f071cb8f98399090e8d9"
+    version: "5.0536.1prc"
+    version_source: "sw.txt"
+    date: "23-09-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-25"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM25PE505361.C3"
+        size: 30548533
+        sha256: "243ec581c1b69f114c8906267fbafae57efe252c24936c5087f862b0c67e052b"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 456182
+        code_id: "2d903a6dd598f4b2ad3047f6250b061b6550ffc0369d94f9fcdae2824e4e47e5"
+    packages:
+      - file: "6260 RM-25/RM-25_dp_v_32.0_mcusw5.0536.1ch.exe"
+        size: 21807973
+        sha256: "506a35ac776385a87937ef804a8b6916521630fe004f361d68ec574bc4a67fdc"

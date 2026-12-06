@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): an MMS message's `Date` counts from 1970. MACHINE_BEHAVIOUR 28 -> 29.
+# The network's clock counts seconds after 2000-01-01 (the cell's epoch; `ngfxe_gsm::sms::scts` reads it so), and the
+# MMSC took that count as the `Date` of the messages it serves, which the MMS format counts from 1970-01-01 [C:doc:
+# OMA-TS-MMS-ENC §7.3.12]: a message at the default cell's epoch (2026-01-01) said 1996-01-01. The MMSC's clock is now
+# the network's plus 946,684,800 s.
+#
+# Fails without it: ngfxe-vnet's `test_mms_retrieved_date_is_the_networks_day` (tests/cell/mms.rs).
+#
+# [C:run] An A/B with --long-scenarios against the camera's 28, nine builds, boot, DR4T, DSP and every scenario of
+# both tiers: the same but for these moves. mms-in and mms-out move on all six builds that run them: their run.out
+# from a message-port trace line's step on, and mms-in's run.err on the 6610i (MCU 04.40) at a firmware poll's
+# diagnostic. Their checkpoints hold: no screen moves. Only an A/B with --long-scenarios runs them.
+# The number moves the identity list of every LLE machine's snapshot: the 7250i, 3220 and 5140 on their own DSP code.
+
+expect boot/nhl4jx-v0541/*.snap#machine
+expect boot/rh37-v0622/*.snap#machine
+expect boot/npl5-v0317/*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine
+expect scenarios/starts/rh37-v0622/**/*.snap#machine
+expect scenarios/starts/npl5-v0317/**/*.snap#machine
+allow scenarios/**/*.snap#machine
+allow plans/**/*.snap#machine
+allow scenarios/mms-in/*/phase1/run.out
+allow scenarios/mms-in/*/phase1/run.err
+allow scenarios/mms-out/*/phase1/run.out

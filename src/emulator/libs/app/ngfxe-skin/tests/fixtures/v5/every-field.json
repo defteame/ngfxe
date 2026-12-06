@@ -1,0 +1,192 @@
+{
+  "schema": "ngfxe.skin/5",
+  "id": "every-field",
+  "title": "Every field of the format, each at least once",
+  "version": 1,
+  "author": "ngfxe",
+  "description": "A fixture: the reader takes it, the schema holds it valid and the canonical writer writes it back as it is. Not a package to install.",
+  "fits": ["AB-12", "AB-13"],
+  "looks": [
+    {
+      "kind": "picture",
+      "id": "photo",
+      "title": "Photo",
+      "swatch": "#2a3b4c",
+      "wears": ["cover"],
+      "views": [
+        {
+          "side": "front",
+          "pose": "open",
+          "picture": {
+            "file": "photo-front.webp",
+            "credit": "ngfxe, 2026",
+            "terms": "Made for the tests.",
+            "licence": "CC-BY-4.0",
+            "sources": [
+              {
+                "url": "https://example.org/every-field/front.jpg",
+                "archive": "https://example.org/archive/every-field/front.jpg"
+              }
+            ],
+            "original": {
+              "file": "photo-front-original.png",
+              "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+              "size": [800, 1600]
+            },
+            "cutout": {
+              "reduce": [400, 800],
+              "ground": "#f0f0f0",
+              "tolerance": 12,
+              "band": 4,
+              "holes": [
+                [
+                  [10, 10],
+                  [14, 10],
+                  [12, 14]
+                ]
+              ]
+            }
+          },
+          "frame": [0, 0, 400, 800],
+          "scale": 4.5,
+          "screens": [
+            {
+              "display": "main",
+              "rect": [100, 100, 210, 120],
+              "rotate": 90
+            }
+          ],
+          "keys": [
+            {
+              "key": "1",
+              "outline": [
+                [100, 420, 8],
+                [160, 420, 8],
+                [160, 460, 8],
+                [100, 460, 8]
+              ]
+            },
+            {
+              "key": "2",
+              "pinned": true,
+              "outline": [
+                [170, 420],
+                [230, 420],
+                [230, 460],
+                [170, 460]
+              ]
+            },
+            {
+              "key": "up",
+              "outline": [
+                [160, 285, 4],
+                [240, 285, 4],
+                {"at": [245, 315], "out": [-5, 1]},
+                {"at": [200, 318.25], "in": [20, 0], "out": [-20, 0], "smooth": true},
+                [155, 315]
+              ]
+            },
+            {
+              "key": "down",
+              "outline": [
+                [155, 345],
+                {"at": [200, 341.75], "in": [-20, 0], "out": [20, 0], "smooth": true},
+                [245, 345],
+                [240, 375, 4],
+                [160, 375, 4.5]
+              ]
+            }
+          ],
+          "caps": [
+            {
+              "keys": ["up", "down"],
+              "pinned": true,
+              "outline": [
+                [150, 280, 10],
+                [250, 280, 10],
+                [250, 380, 10],
+                [150, 380, 10]
+              ],
+              "hole": [
+                [190, 322],
+                [210, 322],
+                [210, 338],
+                [190, 338]
+              ]
+            }
+          ],
+          "lights": [
+            {
+              "light": "keypad",
+              "glow": 6,
+              "outline": [
+                [100, 410],
+                [300, 410],
+                [300, 600],
+                [100, 600]
+              ]
+            }
+          ],
+          "moves": [
+            {
+              "to": "closed",
+              "outline": [
+                [0, 0],
+                [400, 0],
+                [400, 40],
+                [0, 40]
+              ]
+            }
+          ]
+        },
+        {
+          "side": "back",
+          "pose": ["open", "closed"],
+          "picture": {
+            "file": "photo-back.webp",
+            "credit": "Maker press image, 2026",
+            "terms": "For press use only."
+          },
+          "frame": [0, 0, 400, 800],
+          "scale": 4.5
+        }
+      ]
+    },
+    {
+      "kind": "generic",
+      "id": "palette",
+      "title": "Palette",
+      "colours": {
+        "body_top": "#101010",
+        "body_edge": "#303030",
+        "bezel": "#404040",
+        "key": "#505050",
+        "key_down": "#707070",
+        "key_edge": "#808080",
+        "label": "#909090",
+        "label_lit": "#a0a0a0",
+        "sub": "#b0b0b0",
+        "send": "#c0c0c0",
+        "send_down": "#d0d0d0",
+        "end": "#e0e0e0",
+        "end_down": "#f0f0f0"
+      }
+    },
+    {
+      "kind": "model",
+      "id": "model",
+      "title": "Model",
+      "wears": ["cover"],
+      "model": {
+        "file": "phone.glb",
+        "credit": "ngfxe, 2026",
+        "licence": "CC0-1.0",
+        "sources": [
+          {
+            "url": "https://example.org/every-field/phone.glb"
+          }
+        ]
+      }
+    }
+  ]
+}

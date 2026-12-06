@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the UI kit gains a popover (a panel beside its trigger that stays open while its controls
+# are set) and a toolbar (one Tab stop, the arrow keys along it), both Base UI's.
+#
+# Fails without it [C:run]: popover.test.tsx and toolbar.test.tsx. Moves in the shot matrix: the kit's gallery.
+# No machine or A/B output moves.

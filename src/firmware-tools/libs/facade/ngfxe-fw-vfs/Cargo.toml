@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fw-vfs"
+description = "Sessions over firmware inputs: node arena, path grammar, views, registry execution, caches, layouts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-bytes = { workspace = true }
+ngfxe-fw-codec = { workspace = true }
+ngfxe-fw-core = { workspace = true }
+# an extracted member's SHA-256, a long name's tag
+ngfxe-digest = { workspace = true }
+
+[dev-dependencies]
+miniz_oxide = { workspace = true }
+ngfxe-testkit = { workspace = true }
+proptest = { workspace = true }

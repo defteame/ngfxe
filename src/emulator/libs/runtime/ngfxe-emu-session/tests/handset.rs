@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The phone as the network's operator knows it (`ngfxe_emu_session::open::handset`), by the build its image resolves
+//! to: the form of settings its descriptor says the build takes, and a push-to-talk client where its board has the
+//! push-to-talk key. A build no product lists has no form the operator knows.
+
+use ngfxe_assembly::config::{Handset, Takes};
+use ngfxe_emu_session::open::handset;
+
+/// The phone an image of `product` at `version` resolves to, as the operator knows it.
+fn of(product: &str, version: &str) -> Handset {
+    let id = ngfxe_catalogue::FirmwareIdentity {
+        product: Some(product),
+        version: Some(version),
+        product_type: None,
+        key: None,
+    };
+    handset(&ngfxe_catalogue::resolve(&id, None).expect("a machine"))
+}
+
+#[test]
+fn each_phone_is_sent_the_form_its_build_takes() {
+    let cp = |poc| Handset {
+        takes: Some(Takes::Cp),
+        poc,
+    };
+    let ota = Handset {
+        takes: Some(Takes::Ota),
+        poc: false,
+    };
+    for (product, version, want) in [
+        ("RH-20", "4.08", cp(false)),
+        ("RH-20", "6.34", cp(false)),
+        ("RH-37", "6.22", cp(false)),
+        ("NPL-5", "3.17", cp(true)),
+        ("RM-37", "4.40", ota),
+        ("NHL-4JX", "5.41", ota),
+    ] {
+        assert_eq!(of(product, version), want, "{product} {version}");
+    }
+    // a build its product does not list: no form known, the client as its board has it
+    assert_eq!(of("NPL-5", "3.10").takes, None);
+}

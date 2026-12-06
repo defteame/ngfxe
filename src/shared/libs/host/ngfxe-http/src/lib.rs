@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The HTTPS clients' common setup: the platform's roots, rustls on ring, an agent of the caller's settings and a
+//! retry.
+//!
+//! The client is `ureq`, a small blocking one.
+//!
+//! - The roots ([`native_roots`], [`platform_roots`]): the system's store as `rustls-native-certs` reads it, no root
+//!   list bundled, so a private server with its own CA is trusted where the system trusts it. A store that does not
+//!   read gives none: an HTTPS server is then refused, never trusted blindly.
+//! - The TLS ([`tls_config`]): rustls on ring, over the roots given and no others.
+//! - An agent ([`agent`]): the TLS over the roots, and a caller's [`AgentSpec`] (its timeouts, User-Agent, redirects
+//!   and proxy rule); a status is an answer, never an error; no content coding (`Accept-Encoding: identity`).
+//! - A retry ([`retry`]): an attempt made again while its caller calls its error transient.
+//!
+//! Each caller keeps its own settings, errors, loopback hosts, the places it may ask and how it reads a body.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use rustls::pki_types::CertificateDer;
+
+/// The roots as `ureq` takes them.
+pub type Roots = Arc<Vec<ureq::tls::Certificate<'static>>>;
+
+/// The certificates the platform's store trusts, DER, as a rustls root store takes them: none where the store does not
+/// read.
+#[must_use]
+pub fn native_roots() -> Vec<CertificateDer<'static>> {
+    rustls_native_certs::load_native_certs().certs
+}
+
+/// The roots the platform trusts ([`native_roots`]), as `ureq` takes them.
+#[must_use]
+pub fn platform_roots() -> Roots {
+    Arc::new(
+        native_roots()
+            .iter()
+            .map(|c| ureq::tls::Certificate::from_der(c.as_ref()).to_owned())
+            .collect(),
+    )
+}
+
+/// `ureq`'s TLS: rustls on ring, over `roots` and no others.
+#[must_use]
+pub fn tls_config(roots: Roots) -> ureq::tls::TlsConfig {
+    ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::Rustls)
+        .root_certs(ureq::tls::RootCerts::Specific(roots))
+        .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .build()
+}
+
+/// An agent's settings: its caller's own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AgentSpec<'a> {
+    /// To connect.
+    pub connect: Duration,
+    /// To send a request, and to receive a response's head.
+    pub head: Duration,
+    /// To receive a body.
+    pub body: Duration,
+    /// The `User-Agent` (a program's name and version alone: nothing of the person or the computer).
+    pub user_agent: &'a str,
+    /// Redirects followed at most.
+    pub redirects: u32,
+    /// The environment's proxy (`HTTPS_PROXY`, `NO_PROXY` …), or none.
+    pub env_proxy: bool,
+}
+
+/// An agent: the TLS over `roots`, `spec`'s settings.
+#[must_use]
+pub fn agent(roots: &Roots, spec: AgentSpec<'_>) -> ureq::Agent {
+    let mut b = ureq::Agent::config_builder()
+        .timeout_connect(Some(spec.connect))
+        .timeout_send_request(Some(spec.head))
+        .timeout_recv_response(Some(spec.head))
+        .timeout_recv_body(Some(spec.body))
+        .http_status_as_error(false)
+        .accept_encoding("identity")
+        .user_agent(spec.user_agent)
+        .max_redirects(spec.redirects)
+        .tls_config(tls_config(Arc::clone(roots)));
+    if !spec.env_proxy {
+        b = b.proxy(None);
+    }
+    ureq::Agent::new_with_config(b.build())
+}
+
+/// `once` made up to `attempts` times, once at least, while its error is `transient`: its first success, its first
+/// error that is not transient, or its last attempt's error.
+///
+/// # Errors
+/// `once`'s, as above.
+pub fn retry<T, E>(
+    attempts: u32,
+    transient: impl Fn(&E) -> bool,
+    mut once: impl FnMut() -> Result<T, E>,
+) -> Result<T, E> {
+    let mut left = attempts.max(1);
+    loop {
+        left -= 1;
+        match once() {
+            Err(e) if left > 0 && transient(&e) => {}
+            done => return done,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ureq::config::AutoHeaderValue;
+    use ureq::tls::{RootCerts, TlsProvider};
+
+    /// Attempts made, and what `retry` gave, for answers `Ok(n)` or `Err(transient?)` in turn.
+    fn tried(attempts: u32, answers: &[Result<u32, bool>]) -> (usize, Result<u32, bool>) {
+        let mut n = 0;
+        let got = retry(
+            attempts,
+            |&t: &bool| t,
+            || {
+                let a = answers.get(n).copied().unwrap_or(Ok(0));
+                n += 1;
+                a
+            },
+        );
+        (n, got)
+    }
+
+    #[test]
+    fn a_transient_error_is_tried_again_up_to_the_attempts() {
+        assert_eq!(tried(3, &[Ok(7)]), (1, Ok(7)));
+        assert_eq!(tried(3, &[Err(true), Ok(7)]), (2, Ok(7)));
+        assert_eq!(tried(3, &[Err(true), Err(true), Err(true), Ok(7)]), (3, Err(true)));
+        assert_eq!(tried(3, &[Err(true), Err(false), Ok(7)]), (2, Err(false)));
+        assert_eq!(tried(3, &[Err(false), Ok(7)]), (1, Err(false)));
+        assert_eq!(tried(1, &[Err(true), Ok(7)]), (1, Err(true)));
+        assert_eq!(tried(0, &[Err(true), Ok(7)]), (1, Err(true)), "once at least");
+    }
+
+    #[test]
+    fn an_agent_is_its_specs_over_the_roots() {
+        let roots = platform_roots();
+        assert_eq!(roots.len(), native_roots().len());
+        for env_proxy in [true, false] {
+            let spec = AgentSpec {
+                connect: Duration::from_secs(1),
+                head: Duration::from_secs(2),
+                body: Duration::from_secs(3),
+                user_agent: "ngfxe/0.0.1",
+                redirects: 4,
+                env_proxy,
+            };
+            let a = agent(&roots, spec);
+            let c = a.config();
+            let t = c.timeouts();
+            assert_eq!(
+                [t.connect, t.send_request, t.recv_response, t.recv_body],
+                [spec.connect, spec.head, spec.head, spec.body].map(Some)
+            );
+            assert!(!c.http_status_as_error());
+            assert!(matches!(c.accept_encoding(), AutoHeaderValue::Provided(v) if v.as_str() == "identity"));
+            assert!(matches!(c.user_agent(), AutoHeaderValue::Provided(v) if v.as_str() == "ngfxe/0.0.1"));
+            assert_eq!(c.max_redirects(), 4);
+            assert_eq!(c.tls_config().provider(), TlsProvider::Rustls);
+            assert!(matches!(c.tls_config().root_certs(), RootCerts::Specific(r) if Arc::ptr_eq(r, &roots)));
+            assert!(c.tls_config().unversioned_rustls_crypto_provider().is_some());
+            if !env_proxy {
+                assert!(c.proxy().is_none());
+            }
+        }
+    }
+}

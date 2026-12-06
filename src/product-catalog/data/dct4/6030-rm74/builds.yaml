@@ -1,0 +1,378 @@
+schema: 7
+designator: "RM-74"
+census: "joined"
+
+library:
+  - row: 126
+    designator: "RM-74"
+    packages: 19
+    mcu_sw_versions: 10
+    first_version: "03.30"
+    last_version: "05.40"
+    source: "prior:manifest row 126"
+census_packages: 17
+
+flash_ids:
+  - "0020:8804"
+  - "0020:8826"
+  - "0020:882E"
+  - "0020:88C0"
+  - "0089:8874"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "fcd76a4b8fe619fb225fd19c536423b459f407b4f52a348788e043aec2bd1349"
+    version: "y3.30"
+    version_source: "identity-block"
+    date: "16-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-74"
+      - "RM-75"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm74_75__y3.300"
+        size: 7052085
+        sha256: "5b567548cd6d2661063c074bb7ca75187bb7aa2ade926a43b5aa01f74c9722aa"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 438268
+        code_id: "0aa27725193a48c637f222551a7cb0cfe002dac4a72ef7c6318a75cb5229fdf6"
+    packages:
+      - file: "RM-74dp_v_30.00_ams_mcuy3.30.exe"
+        size: 16349867
+        sha256: "435d1d51ca6a51d32723498b7683b1036a3f18a484ec965cfcfc89497e022ce1"
+  - build: "817f362268022efcaad5b232995826d5d50fba1a51bf222dd6855d346dd9137d"
+    version: "y3.31"
+    version_source: "identity-block"
+    date: "23-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-74"
+      - "RM-75"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm74_75__y3.310"
+        size: 7054105
+        sha256: "4f77be9ed2f1e6772ed489141abeb681f0216e09861031a90a6a00c96ecf7de8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 438268
+        code_id: "0d42da09be0a9a53170bddb380fc4752b6f55815da048d3a8872d5c85b57976b"
+    packages:
+      - file: "RM-74dp_v_31.00_ams_mcuy3.31.exe"
+        size: 16360208
+        sha256: "0c8ff52dc4870a22d021c1e3c5c99430cf13bf7b86a84b6d86d54958a78314af"
+  - build: "cb220029540331b494b75548d2e6bc7bdcabe1504591fe048130d680c58bd0b3"
+    version: "y3.32"
+    version_source: "identity-block"
+    date: "28-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-74"
+      - "RM-75"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm74_75__y3.320"
+        size: 7054409
+        sha256: "fb7679117b0b0cd518eb6e9410018c10ee0f8fe4ed84c1206d317ca3e8163fb5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 438268
+        code_id: "06d2db512c99ba1b2386648d87bc4a7497d2cf140f8dca3f201e5eb3310d8035"
+    packages:
+      - file: "RM-74dp_v_34.00_ams_mcuy3.32.exe"
+        size: 16598038
+        sha256: "3f9b3cdcd52f042f63107d8e5653f8eeff2719d9be64967abacd37506d671d8e"
+  - build: "5a9d4e68d47c65b428983a2381e7aadf19f5517ba8c712fd0d7340dcdea36f1c"
+    version: "y3.41"
+    version_source: "identity-block"
+    date: "22-07-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-74"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm74__y3.410"
+        size: 7056613
+        sha256: "46ef29e97c6937c3131299223015c3264c50643f07e65e6c361ab8cb1ae22261"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 438268
+        code_id: "46f1d97869210430f170a41b227262d037521f94ff3071a64392ca97b850692d"
+    packages:
+      - file: "RM-74dp_v_40.00_ams_mcuy3.41.exe"
+        size: 17197510
+        sha256: "842805eb387ddbbfe28acb6a394766974e07b0d1baead060b80eff9d8a7f2fd9"
+      - file: "RM-74dp_v_40.10_ams_mcuy3.41.exe"
+        size: 19017843
+        sha256: "adf135ffc179bbed2ae74b9a5a4f4d815baaa266784fa4043a7a4a8fb566a950"
+  - build: "8fd0cc99d95f1738edbc90a312ca68aacbfaccbb606ec10751df7f478fb07ef1"
+    version: "y3.43"
+    version_source: "identity-block"
+    date: "13-09-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-74"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm74__y3.430"
+        size: 7058097
+        sha256: "e78054e883142fec1f4eb51d3968cadb4fb4a5330dad870f905058672c782b49"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 438268
+        code_id: "d98c1a0e879b845ab0682f7b6fbebde06641d5f42294e1889435f7b1393ec5c4"
+    packages:
+      - file: "RM-74dp_v_46.00_ams_mcuy3.43.exe"
+        size: 17386360
+        sha256: "050073a3be869d7804c4b0c6f4e535b46532b460412880cc50749991060d3cd3"
+      - file: "RM-74dp_v_52.00_ams_mcuy3.43.exe"
+        size: 19481791
+        sha256: "1379c243fe71357cf4f23575dcd787aa0879aaefb67522020bd7ff3962cc448c"
+  - build: "48744772f4c495cdc8d99b1723196995c582f8b9a832c92ecbea2047daaada28"
+    version: "y3.44"
+    version_source: "identity-block"
+    date: "23-11-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-74"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm74__y3.440"
+        size: 7058097
+        sha256: "57b7e7dec6552b25d702f04ccba9ecdf3cdcef54adf094b9f2f7dabad1178f0d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 438268
+        code_id: "62487e4b140c281573bb3305ec115b2f5763b45930260662bce4f3a004f31349"
+    packages:
+      - file: "RM-74dp_v_58.00_ams_mcuy3.44_v2.exe"
+        size: 19639684
+        sha256: "2399f8b6e744c07172d1d3c6df755a6ec81a6f6b1994569ae10331c2165d5e96"
+  - build: "a24c34743a379ff542770ea27c44d72708ef43bb077e5bd3fe1c56f7ea77c720"
+    version: "y4.10"
+    version_source: "identity-block"
+    date: "29-12-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-74"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm74__y4.100"
+        size: 7082339
+        sha256: "7c04cf8fe4a652b35206435861fc4ec22bc14933e01932ec45f83bd2c52c19ac"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 446460
+        code_id: "7793a6158b627067209ce1418082aaeb81b5b60022cabb55e3eb8caa8a06683e"
+    packages:
+      - file: "RM-74dp_v_63.00_preams_mcuy4.10.exe"
+        size: 19912532
+        sha256: "df7041431d5ac13e6d461615d0793b9b12296a1537b354b91bcc7b5b4bb58b61"
+      - file: "RM-74dp_v_66_00_ams_mcuy4_10.exe"
+        size: 19864564
+        sha256: "131a0c8146860a9073cc9bd51403c4808c224a589c147e0083c659f8b3c98a4d"
+      - file: "RM-74dp_v_71_70_ams_mcuy4_10.exe"
+        size: 19751124
+        sha256: "35f84fd4b2046b93c461ecd707ac7ff9024007983b33b503863e7c9e6a9f8fe9"
+      - file: "RM-74dp_v_72_40_ams_mcuy4_10.exe"
+        size: 20318566
+        sha256: "fd587fea8895d9e65aa7d506b4ad9c4a38239223fad6b0b0af0bd48fbb5e47eb"
+  - build: "59e15c96df2624ba396de7615e06b00ef8e7e9e9757bce76a3cbe4e6b3e496b9"
+    version: "5.11"
+    version_source: "identity-block"
+    date: "30-05-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-74"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm74__5.110"
+        size: 7102659
+        sha256: "714242f1d429a7fe48b1d6c5c69512194fe1e7e4e180de9df181f564e19d332b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 446716
+        code_id: "398f8bf738b65630872b26c3cbb479748786e663e8b48da5f4c301381118ff58"
+    packages:
+      - file: "78719021_RM-74dp_v_78_00_ams_eu_mcu5_11.exe"
+        size: 20382152
+        sha256: "8ab07c9b2976d4a2ee2966fe82943444ccee61ad34f7d159bb609cdb7862f90d"
+      - file: "80269402_RM-74dp_v_85_00_AMS_eu_mcu5_11.exe"
+        size: 21018841
+        sha256: "e1f524ac7f430c99585edd9e8737317ac135f229aea9c860955da386f133ad8a"
+      - file: "92149214_RM-74dp_v_90_00_AMS_mcu5_11.exe"
+        size: 21059218
+        sha256: "262d750daf405481010a54fad49d761b2719767d631254933edc8d0f81d11564"
+  - build: "381f9dec419039cd13d179828f754ffa15da3cf7d6ba099d5536b504ef1a40b8"
+    version: "5.20"
+    version_source: "identity-block"
+    date: "27-12-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-74"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm74__5.200"
+        size: 7104187
+        sha256: "acab28b532860f834066d9c969b6608f158c09ca144226590106efd8be8d6d7e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 446716
+        code_id: "1c51cddc85a74c79177298bb1bb8d54c871ed6412942433da6b28ec6dd419afd"
+    packages:
+      - file: "RM-74dp_v_95_00_AMS_mcu5_20.exe"
+        size: 21333373
+        sha256: "b42e36e72e08476fe79a480a922f92c5b7afb2c7e66b07b434c05f950932a4c3"
+  - build: "c48ec22783584e88e238b3019c238d9602189e079fb873dd6e75affa89131e2d"
+    version: "5.40"
+    version_source: "identity-block"
+    date: "15-05-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-74"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm74__5.400"
+        size: 7103455
+        sha256: "1a184c5865885f973ae51eeb3d9301c8866d24e0745f315c4765834f764f60b5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 446716
+        code_id: "864d05d51e0724e503fc4e81e487e005e43f7cf5760a4f93b39d44c9f54f883a"
+    packages:
+      - file: "100102390_RM-74dp_v_101[1].00_ams_mcu5.40.exe"
+        size: 21961673
+        sha256: "5d865aac5e5ab87895c7e8dc5218747452b854036f2c22eb60114db5da108a35"

@@ -1,0 +1,90 @@
+schema: 7
+designator: "RA-6"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RA-6"
+    packages: 40
+    mcu_sw_versions: 6
+    first_version: "07.24.0.3"
+    last_version: "400.34.93"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA LTA SWAP"
+census_packages: 2
+
+builds:
+  - build: "35ed89e2fe111a41a2eb1cfcfc0b13704094bd489a977fc18e3ecf086e36a991"
+    version: "07.24.0.3"
+    version_source: "sw.txt"
+    date: "12-06-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RA-6"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RA6p_072403.C01"
+        size: 56756092
+        sha256: "35ed89e2fe111a41a2eb1cfcfc0b13704094bd489a977fc18e3ecf086e36a991"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446218
+        code_id: "6e9f5dc07a5ca8cc2f5822fe7cfd525747e2cbfaaea94c9cc7e08a0804add26b"
+    packages:
+      - file: "RA-6_EMEA_07.24.0.3_v1.10.exe"
+        size: 280838655
+        sha256: "d8a0c8e8644825c8cc29ddd6dd09b10cf5338595c6bd494445b90df8f5f111d2"
+  - build: "08b06a388a712d45d9c80f275a0ff5d7339f0925a1362335b03564460dbe49d6"
+    version: "400.34.93"
+    version_source: "sw.txt"
+    date: "21-04-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RA-6"
+    asic_ids:
+      - "0003192101001003"
+      - "0003192101001103"
+      - "0003192101001203"
+      - "0003192101002003"
+      - "000C192101001003"
+      - "000C192101001103"
+      - "000C192101001203"
+      - "000C192101002003"
+      - "4003192101001203"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101001203"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "ra6_400.34.93_prd.c00"
+        size: 58688023
+        sha256: "08b06a388a712d45d9c80f275a0ff5d7339f0925a1362335b03564460dbe49d6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445994
+        code_id: "3b5cd67b78eb8a01e904ece0a75d9cd1e4deb9ae082e237a1cf6d2b0b0c7b4ba"
+    packages:
+      - file: "RA-6_EMEA_400.34.93_v8.0.exe"
+        size: 287337678
+        sha256: "10291415960d0f6bd93e7c63fc3e9d613b80be402eccea5b1fb2981ecc453805"

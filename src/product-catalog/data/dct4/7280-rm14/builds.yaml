@@ -1,0 +1,137 @@
+schema: 7
+designator: "RM-14"
+census: "joined"
+
+library:
+  - row: 207
+    designator: "RM-14"
+    packages: 6
+    mcu_sw_versions: 3
+    first_version: "03.22"
+    last_version: "03.27"
+    source: "prior:manifest row 207"
+census_packages: 6
+
+flash_ids:
+  - "0001:8804"
+  - "0001:880C"
+  - "0001:881C"
+  - "0001:883C"
+  - "0001:884C"
+  - "0001:88FC"
+  - "0001:891C"
+  - "0001:897C"
+  - "0001:89AC"
+  - "0004:8894"
+
+builds:
+  - build: "9315fa6b2f5a57d076625dcf7410fd790df84165d41f727f125354e358534579"
+    version: "03.22"
+    version_source: "identity-block"
+    date: "12-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-14"
+      - "RM-34"
+    asic_ids:
+      - "1052"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm14_34_11003.220"
+        size: 7783858
+        sha256: "2f924a0c0d883624e70ff5d1418ef2a6d96eb0ea0cf6d044841781ef73ca52a3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "6610c410ed2cd3253bb9416106631573ee2f6cf6e7b42903ac8cb3a2b7499fc0"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 387212
+        code_id: "2fec0baf2e49ea17aea610ad944e95ac89f2d2966d6139e75865fec383a34860"
+    packages:
+      - file: "RM-14_dp_v_51.0_mcusw03.22.exe"
+        size: 65369090
+        sha256: "2a31b9dee5cdaa4bda9caf7c4994ed0f507ac39364249a37149ff939ab4ef81f"
+  - build: "328a1accc27daa16dd40ac6590f3954012c204e89fc1317318a4c1f900155e14"
+    version: "03.24"
+    version_source: "identity-block"
+    date: "26-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-14"
+      - "RM-34"
+    asic_ids:
+      - "1052"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm14_34_11003.240"
+        size: 7785902
+        sha256: "d59092ee6360fb948323a98e6da6167ecf6dd4f63a56d7bd357b5a112a5dbe7a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "351f075ccb78f4efbc02b1cf94feb6fec42cce15ec4274301e40b3686febd0d2"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 387212
+        code_id: "c75638960890a763705e8ef8299f810296386a9cb265a7d5a99e45c532f33dac"
+    packages:
+      - file: "RM-14_dp_v_59_mcusw03[1].24.exe"
+        size: 73388366
+        sha256: "2f56c61fc630c2312acd86ccaba26129e52f4b0e9ef4583d1ac187baf14ac7e7"
+      - file: "RM-14_dp_v_62_mcusw03.24.exe"
+        size: 96185016
+        sha256: "24814b2621af25439d91cbe2578fde8d7e02064d965e322db47debda517680e8"
+  - build: "64fb60e4a005dac944dc6476af87d8620b3a2a600bacc2695a2a3979f992ad8a"
+    version: "03.27"
+    version_source: "identity-block"
+    date: "14-02-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-14"
+      - "RM-34"
+    asic_ids:
+      - "1052"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm14_34_11003.270"
+        size: 7784858
+        sha256: "04fba0da14448b3835bd2c9f33c9d381765b48eebe5740d6fd493ca39ddf202d"
+        decrypt: "supported"
+      - role: "mcu"
+        name: "rm14_34_11003.270"
+        size: 7784858
+        sha256: "e3f93c80b2fd57313264b8e222d5db32bb936e005acaf759ee54f8a2d066cf7e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "36077eca13cb6e7f030457e8deea71c8f2145d086199e646579aa1b9c6cf9dbc"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 387580
+        code_id: "2c63b801d85a2c6f79255d8fa500279fc66555f2b165d520078852d57d1e33aa"
+    packages:
+      - file: "52157243_RM-14_dp_v_72[1].0_mcusw03.27.exe"
+        size: 104116295
+        sha256: "9f484c243a30673675f08ee8dd7bc61c21ab8161d28eaa0a17b56073e0f0e91b"
+      - file: "52177498_RM-14_dp_v_73[1].0_mcusw03.27.exe"
+        size: 15624248
+        sha256: "330974c36a17a7ca671e03044d6e053cc6b18dc8c447f421fa13ef2659ed020d"
+      - file: "RM-14_dp_v_80.0_mcusw03.27.exe"
+        size: 15801320
+        sha256: "d01d7b8722b411a2bb35382e9f9a6a7a2d6971fc0d9c1c3ea19c7706b288dbea"

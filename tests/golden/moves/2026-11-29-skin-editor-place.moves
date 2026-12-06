@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-29): the skin editor draws a key the view leaves out: the strip offers the drawing tools with
+# their letters, and a row left out has *Place*, which arms a tool and chains to the next row.
+#
+# Fails without it [C:run]: SkinEditor.test.tsx's "Place on volup arms the rounded rectangle ...", and draw.test.ts,
+# pen.test.ts, place.test.ts and the end-to-end scene skin-editor-place. Moves in the shot matrix: every editable
+# skin-editor state; new state skin-editor-place. Shot-matrix baselines retaken. No machine or A/B output moves.

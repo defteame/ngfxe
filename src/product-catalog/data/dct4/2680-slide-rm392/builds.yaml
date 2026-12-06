@@ -1,0 +1,258 @@
+schema: 7
+designator: "RM-392"
+census: "joined"
+
+library:
+  - row: 91
+    designator: "RM-392"
+    packages: 26
+    mcu_sw_versions: 5
+    first_version: "04.56"
+    last_version: "56.17"
+    source: "prior:manifest row 91"
+census_packages: 22
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "30a0febd4226a3b0126c3668c57cb7cff852027f75315ade328c0bfd25038e22"
+    version: "04.56"
+    version_source: "identity-block"
+    date: "02-07-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-392"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm392__04.56.mcusw"
+        size: 12317207
+        sha256: "248590c2c84bacbc4e9b2527fc7ef9e9174f5edc3db81b089dd0db87e479070a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "6013d8d724c039207b6edcadfa0d23451943fef75fb943cf4a3a863fa4720380"
+    packages:
+      - file: "RM-392_DP20_3.00__sw-04.56.exe"
+        size: 51189509
+        sha256: "4a8af83ec753282081b69701669285e1a64acac8af564a2fbcac11eacae29b74"
+      - file: "RM-392_DP20_3.04__sw-04.56.exe"
+        size: 35059729
+        sha256: "d2e9620f09d7504667b88836603cc73481340936036f1d7da0ed0684cef619ba"
+      - file: "RM-393_DP20_3.00_ams_sw-04.56.exe"
+        size: 21308162
+        sha256: "e5c8124535ffc7d6bdfece6d4575e900473734ddbbfc7ca41653e88b24038151"
+      - file: "RM-393_DP20_3.03__sw-04.56.exe"
+        size: 17929368
+        sha256: "a0c7c4afb3fe18a82df0b47aaab9c8dd436d585f32a40ecc0e5290ed0e5cc4e0"
+  - build: "cff50f1fed6ad7f52d3e10f55521a31bf7115b28531012a3636c88b0f17c069f"
+    version: "04.91"
+    version_source: "identity-block"
+    date: "03-09-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-392"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm392__04.91.mcusw"
+        size: 12321879
+        sha256: "9837fbe19a83021c414bfbbc30c35e486a84a5e18c1f3a553d65367501951978"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "874c201a75e9bf71bd37ecec7e0eda88a2692c0a9dc62b054598b67427296b3a"
+    packages:
+      - file: "RM-392_DP20_04.12__sw-04.91.exe"
+        size: 82943604
+        sha256: "2323fd6e3c84b77d5aa0a52943e09c96f76787859e445316833ee36981126c04"
+      - file: "RM-392_DP20_4.00__sw-04.91.exe"
+        size: 69347855
+        sha256: "2629022148c24d0ca24d37a99805d0458dc42aa8232fbcce439d75c198ab7c4d"
+      - file: "RM-393_DP20_4.00__sw-04.91.exe"
+        size: 17936435
+        sha256: "dd31a5df72e9363687753621d69d9fbf9e350a1ebf8271961d517ffe8b963f3a"
+  - build: "ee279f5249f27e3dc62ad1e166b404c75e65f1d1e5087d0afea20788364b39cd"
+    version: "05.28"
+    version_source: "identity-block"
+    date: "05-11-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-392"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm392__05.28.mcusw"
+        size: 12393643
+        sha256: "49dfd1d03d564b832210fa8433c25e67b9af82b4ea7fdf32e1d854fdf5b88188"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "db2a1ad679ab8c8b7e3e946fd0e1393dceb5e925c18bf1ad2efc3f560b5ff033"
+    packages:
+      - file: "RM-392_DP20_4.99__sw-05.28.exe"
+        size: 52273171
+        sha256: "97de5eadd6953d2f9e1747febc8cad305aab7a5030db20bf32fb17eb84097061"
+      - file: "RM-392_DP20_5.00__sw-05.28.exe"
+        size: 52970169
+        sha256: "29f7a83afcb7cf02b37b2965e0826e5b354d5293bbdad0a84fb928e8f2f59a51"
+      - file: "RM-392_dp_5.08__sw-05.28.exe"
+        size: 20464240
+        sha256: "515c9d3ef18917487e8f99c00dc7bdadfff8da1ab64d385dc49ce2fb76f28ab7"
+      - file: "RM-393_DP20_4.99__sw-05.28.exe"
+        size: 21444149
+        sha256: "cfd7c112506a278c07d7ae5302a25db9ab4b968c798b194aaab1bcb210b59181"
+      - file: "RM-393_DP20_5.00__sw-05.28.exe"
+        size: 21541320
+        sha256: "fc3184fcfff0ee88677d9d693c24b56c79eebdec79b0d87cfcfd5372c5dabfeb"
+      - file: "rm393_CareDP_6.0_05.28.exe"
+        size: 26774278
+        sha256: "695777aa311bdc15b964226f8d92f0b33249c1aa7035299fdffa3f7a88d38025"
+      - file: "rm393_CareDP_6.20_05.28.exe"
+        size: 20086971
+        sha256: "bb3e2c5055bd798b4135199d3b77f3a6f26de466889f37d3a9674e6800aaa27d"
+  - build: "5938996040e45bc7c42de86f3d76d3676efd3dd04ce50d0c9e200eacdc832d14"
+    version: "05.40"
+    version_source: "identity-block"
+    date: "18-05-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-500"
+      - "RM-392"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm500__05.40.mcusw"
+        size: 12131465
+        sha256: "a72d0853af906f1b9f9e32c514968f1a86f962f0a3c84714b4860c63e550835b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "3839b5d5068a73e2eb97c32baba7b8a7c722509dcea2cefb23cf77d4a08223e5"
+    packages:
+      - file: "rm500_CareDP_52[1].0_05.40.exe"
+        size: 19688218
+        sha256: "129bb82dd8c37034aeb70ea7f43d341f5a573bb16163abaa042e30a49b8a02b5"
+  - build: "6b2986492dd034d01ebb417727d4a653ca9b593189a93f217ac4d79ab3ed0c18"
+    version: "06.17"
+    version_source: "identity-block"
+    date: "10-03-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-392"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm392__06.17.mcusw"
+        size: 12383473
+        sha256: "20bdfe03a32438acd331c970c74ba2be725558dc7a6780d7bf45c2a73641eb86"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "a0115857c34cb7ad1a9d8bfdde87d715b33147350316c2cfb811ae86a23f732d"
+    packages:
+      - file: "rm392_CareDP_50.10_06.17.exe"
+        size: 21756639
+        sha256: "acabe231a991b7d40b9edeceea1795885422f62e8bd597dc00599ae8e42b9657"
+      - file: "rm392_CareDP_50.30_06.17.exe"
+        size: 25788983
+        sha256: "10bb0313ea1197903e24d5264c3ea61d3bb44120a84c8f22d3e413eeea340257"
+      - file: "rm392_CareDP_50.50_06.17.exe"
+        size: 31497378
+        sha256: "5aa6eb68999c6b6127d19ca87a565b160e2583d4eedd496c95fb81c664e94db7"
+      - file: "rm393_CareDP_50.0_06.17.exe"
+        size: 18627038
+        sha256: "b21460538b4b4e5b02aae207831e0ca014c1e96ba40aca4b9e267c6c2360cd46"
+      - file: "rm393_CareDP_50.10_06.17.exe"
+        size: 27275030
+        sha256: "91f6ad231a7f4fbcc0dd3904e26e60e12fc3aa67116244df041c883a1e077e35"
+  - build: "7ca880d79fef02b2b3116ceb686e2b6195ddc8201d12f5df2ef55b5585a70470"
+    version: "56.17"
+    version_source: "identity-block"
+    date: "24-03-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-392"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm392__56.17.mcusw"
+        size: 12384567
+        sha256: "2e3f25848171ba234c407ff016333fb3768521f4f48d57bbaef0785cd036069c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "e467f30cc21a29ab1a0969ba88fb3bbed26d04f093e20732f7f1683235b13ddd"
+    packages:
+      - file: "RM-392_dp_51.10__sw-56.17.exe"
+        size: 20123041
+        sha256: "afda126eb79b911c42bbe7d4fb6ad6c02cfa30088a195eb661154b01d890e6b4"
+      - file: "rm392_CareDP_50.0_56.17.exe"
+        size: 18974417
+        sha256: "ee71fd961cd0889f1b81e7e277ab34d74bc8df0b0c145259fd1f132e470ac97a"

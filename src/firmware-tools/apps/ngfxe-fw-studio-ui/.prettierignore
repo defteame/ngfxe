@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+dist
+coverage
+node_modules
+# the Markdown follows the repository's own conventions (cargo xtask check-docs), not Prettier's
+*.md

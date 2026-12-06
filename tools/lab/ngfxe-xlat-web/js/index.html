@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ngfxe — the DSP translator in this browser</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          15px/1.4 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        max-width: 60rem;
+      }
+      h1 {
+        font-size: 1.25rem;
+        margin: 0 0 0.25rem;
+      }
+      p {
+        margin: 0.25rem 0 0.75rem;
+      }
+      fieldset {
+        border: 1px solid #8884;
+        border-radius: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+        align-items: center;
+      }
+      label {
+        display: inline-flex;
+        gap: 0.4rem;
+        align-items: center;
+      }
+      input[type="text"] {
+        width: 14rem;
+      }
+      button {
+        font: inherit;
+        padding: 0.4rem 1rem;
+      }
+      table {
+        border-collapse: collapse;
+        margin: 0.75rem 0;
+      }
+      td,
+      th {
+        border-bottom: 1px solid #8884;
+        padding: 0.25rem 0.75rem 0.25rem 0;
+        text-align: left;
+        font-variant-numeric: tabular-nums;
+      }
+      pre {
+        font-size: 12px;
+        white-space: pre-wrap;
+        word-break: break-all;
+        max-height: 50vh;
+        overflow: auto;
+        background: #8881;
+        padding: 0.5rem;
+        border-radius: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>The DSP translator in this browser</h1>
+    <p>
+      A recorded world of the phone's DSP replayed twice in this browser's worker: by the interpreter, and by the
+      translator's code generated as WebAssembly at run time. It reports nanoseconds an instruction and the real-time
+      ratio a call would reach. Pick a world (<code>.xlw</code>) from this device; nothing is sent anywhere.
+    </p>
+    <fieldset>
+      <label>World <input id="files" type="file" accept=".xlw" multiple /></label>
+      <label
+        >Run
+        <select id="cmd">
+          <option value="ab">measure (interleaved)</option>
+          <option value="gate">gate (lockstep)</option>
+          <option value="warm">warm start</option>
+          <option value="entry">a block entry's cost (no world)</option>
+        </select></label
+      >
+      <label>Rounds <input id="rounds" type="number" min="1" max="50" value="10" style="width: 4rem" /></label>
+      <label>Options <input id="cfg" type="text" placeholder="batch=64,group=96000" /></label>
+      <label
+        >Compile
+        <select id="compile">
+          <option value="sync">here, at once</option>
+          <option value="async">here, async</option>
+          <option value="worker">a second worker</option>
+        </select></label
+      >
+      <button id="go" type="button">Run</button>
+    </fieldset>
+    <table id="summary" hidden>
+      <thead>
+        <tr>
+          <th>World</th>
+          <th>Interpreter</th>
+          <th>Translated</th>
+          <th>×</th>
+          <th>DSP alone</th>
+          <th>A call</th>
+          <th>Coverage</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <pre id="out"></pre>
+    <script type="module" src="./page.mjs"></script>
+  </body>
+</html>

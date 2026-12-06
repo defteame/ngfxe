@@ -1,0 +1,134 @@
+schema: 7
+designator: "RM-561"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-561"
+    packages: 55
+    mcu_sw_versions: 8
+    first_version: "07.15"
+    last_version: "09.98"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 3
+
+builds:
+  - build: "c3c55a7326f3fb761099310c8d4126ef159408569265ad0b978dcac9b871f005"
+    version: "07.15"
+    version_source: "identity-block"
+    date: "04-06-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-561"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm561__07.15.mcusw"
+        size: 20338358
+        sha256: "c3c55a7326f3fb761099310c8d4126ef159408569265ad0b978dcac9b871f005"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1617858
+        code_id: "5b9775f875cab88c0b95bc7a6bf7d4b963a750cd0998439a3429fdec77ecc826"
+    packages:
+      - file: "rm561_CareDP_10.1_OperatorDP.exe"
+        size: 184758401
+        sha256: "188e72f4907c1b201e39b54667644102d15c8fab6c7bb246179430348c14f97a"
+  - build: "c9b5b6f9eba509aee25bfe1cec8e545e1eb90a5c98f1f09a63642b010e10a2c4"
+    version: "07.80"
+    version_source: "identity-block"
+    date: "18-08-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-561"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm561__07.80.mcusw"
+        size: 20350601
+        sha256: "c9b5b6f9eba509aee25bfe1cec8e545e1eb90a5c98f1f09a63642b010e10a2c4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1618036
+        code_id: "1af7ce6e6f7b921733237be15bfe6d793c1a7e2fd2fa443eed064c2781ccc4ff"
+    packages:
+      - file: "rm561_CareDP_10.1_OperatorDP.exe"
+        size: 184758401
+        sha256: "188e72f4907c1b201e39b54667644102d15c8fab6c7bb246179430348c14f97a"
+  - build: "4b4d71c74af61dba86604ee8710ba83857bd94a9eb6cfc307932725da2470b63"
+    version: "09.80"
+    version_source: "identity-block"
+    date: "02-12-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-561"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm561__09.80.mcusw"
+        size: 20350025
+        sha256: "4b4d71c74af61dba86604ee8710ba83857bd94a9eb6cfc307932725da2470b63"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1618036
+        code_id: "29e7280104d9dec644b4bedab70a8adcdbbd98cf9b6a0c5839ebfd1342699904"
+    packages:
+      - file: "rm561_CareDP_10.1_OperatorDP.exe"
+        size: 184758401
+        sha256: "188e72f4907c1b201e39b54667644102d15c8fab6c7bb246179430348c14f97a"
+  - build: "f19e2558a01e4b5f53179c3630fadaa8c5a259676fa2ab52ee629ee711be4960"
+    version: "09.98"
+    version_source: "identity-block"
+    date: "06-09-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-561"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm561__09.98.mcusw"
+        size: 20350345
+        sha256: "f19e2558a01e4b5f53179c3630fadaa8c5a259676fa2ab52ee629ee711be4960"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1618036
+        code_id: "29e7280104d9dec644b4bedab70a8adcdbbd98cf9b6a0c5839ebfd1342699904"
+    packages:
+      - file: "rm561_CareDP_13.00_NDT_09.98.exe"
+        size: 69339854
+        sha256: "0d53c13cae92ab36e370a4b0ea9d1dafb09189823975bfa10abae7a7be72e260"
+      - file: "rm561_CareDP_13.17_OperatorDP.exe"
+        size: 27229553
+        sha256: "f1d785d49f449968699a1330f3945c2c51ab4f732ea3db02c648e431baaa8b5b"

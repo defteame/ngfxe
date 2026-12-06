@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-22): the product catalog holds no picture it may not pass on. 19 third-party copies of
+# official pictures, which no licence lets it redistribute, go, with the 13 `same_as` entries that showed them: 32
+# product types have no picture. The catalog's counts, README and ATTRIBUTION.tsv are regenerated. The app, the site
+# and the tests read no catalog picture. No machine or A/B output moves.

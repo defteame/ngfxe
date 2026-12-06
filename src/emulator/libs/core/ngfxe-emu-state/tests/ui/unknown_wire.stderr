@@ -1,0 +1,5 @@
+error: unknown wire encoding `u24`: u8..i64, int, size, bool8, enum8/16/32, bytes
+ --> tests/ui/unknown_wire.rs:7:12
+  |
+7 |     #[wire(u24)]
+  |            ^^^

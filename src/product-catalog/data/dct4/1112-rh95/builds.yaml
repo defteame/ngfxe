@@ -1,0 +1,14 @@
+schema: 7
+designator: "RH-95"
+census: "none"
+
+library:
+  - row: 148
+    designator: "RH-95"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 148"
+
+builds: []

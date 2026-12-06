@@ -1,0 +1,656 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The UPP8M's internal boot ROM (8 KiB at `0x0084_0000`).
+//!
+//! Every byte is a trap (Thumb `0xDEFF`, permanently undefined on ARMv4T) unless an entry is declared. An undeclared
+//! entry announces itself the first time the firmware calls it: returning quietly would be a guess that looks like
+//! success. No dump of the silicon's ROM exists, so each declared entry does what Nokia's x86 builds of the same
+//! firmware put in that call's place.
+//!
+//! The services are code, not hooks: the jump table at the ROM base (`0x0084_0000..0x0084_001F`, two bytes a slot)
+//! branches to Thumb bodies laid at [`BODY_BASE`], which run on the guest CPU and survive snapshots.
+//!
+//! On every reset the ROM lays the exception vectors ([`VECTORS`]), the first boot checkpoint of
+//! `tests/tests/assembled_firmware.rs`.
+//!
+//! State: the `upp.bootrom` section: the image and the declared entries as facts, each entry's call count, the
+//! undeclared entries reached and the trap count.
+
+use alloc::format;
+
+use ngfxe_emu_core::{Diag, Effects, ResultCode, Stream};
+use ngfxe_emu_state::{Skip, Visit, Visitor};
+
+/// The ROM's base address.
+pub const BASE: u32 = 0x0084_0000;
+/// Its size: 8 KiB.
+pub const SIZE: u32 = 0x0000_2000;
+/// Declared entries it holds, and undeclared ones it remembers.
+pub const MAX_ENTRY: usize = 16;
+/// Where the service bodies are laid, as an image offset.
+pub const BODY_BASE: u32 = 0x0000_0100;
+/// Where the body area ends (a Thumb `B` reaches ±2 KiB).
+pub const BODY_END: u32 = 0x0000_0800;
+/// The `upp.bootrom` section's version.
+pub const STATE_VERSION: u32 = 1;
+/// The section's leaf (`upp.bootrom` on a one-node board).
+pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("bootrom", STATE_VERSION);
+
+/// The status word the `k = 14` entry (`0x0084_001D`) returns: bits 4 and 7 set, the R&D bit 8 clear. Nokia's x86
+/// builds of 2003.06–2005.05 store this constant in place of the ROM call \[C\]; the silicon's value is \[U\].
+pub const STATUS_NOKIA_HLE: u32 = 0x0090;
+
+/// The eight exception vectors the ROM lays at `0x00–0x1F`: `LDR PC,[PC,#0x18]`, big-endian. Vector `n` takes its
+/// target from `0x20 + 4n`, the handler table the firmware copies to RAM `0x20`.
+pub const VECTORS: [u8; 0x20] = {
+    let mut v = [0u8; 0x20];
+    let mut i = 0;
+    while i < 0x20 {
+        v[i] = 0xE5;
+        v[i + 1] = 0x9F;
+        v[i + 2] = 0xF0;
+        v[i + 3] = 0x18;
+        i += 4;
+    }
+    v
+};
+
+/// Thumb `BX LR`, big-endian.
+const BX_LR: [u8; 2] = [0x47, 0x70];
+/// The trap: Thumb `0xDEFF`.
+const TRAP: [u8; 2] = [0xDE, 0xFF];
+
+/// What a declared entry does, saved as its number (the section's format).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+#[repr(u32)]
+pub enum Service {
+    /// `BX LR`: returns with r0 as the caller left it.
+    RetR0 = 0,
+    /// `memmove(r0 = dst, r1 = src, r2 = n)`, returns `dst`.
+    Memmove = 1,
+    /// Returns r0 = a declared constant.
+    RetConst = 2,
+}
+
+impl Service {
+    /// Its name in the report.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Service::RetR0 => "ret-r0",
+            Service::Memmove => "memmove",
+            Service::RetConst => "ret-const",
+        }
+    }
+}
+
+/// A declared entry.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Entry {
+    /// As the firmware holds it, Thumb bit included.
+    pub addr: u32,
+    /// Its name (ours; the firmware carries none).
+    pub name: &'static str,
+    /// `RetConst`: the value returned; else 0.
+    pub ret_r0: u32,
+    /// Times the firmware entered it.
+    pub calls: u64,
+    /// The declared behaviour.
+    pub svc: Service,
+    /// Image offset of the body; 0 = in the slot.
+    pub body_off: u32,
+    /// The body's length.
+    pub body_len: u32,
+}
+
+const NO_ENTRY: Entry = Entry {
+    addr: 0,
+    name: "",
+    ret_r0: 0,
+    calls: 0,
+    svc: Service::RetR0,
+    body_off: 0,
+    body_len: 0,
+};
+
+/// Why an entry was refused.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum AddError {
+    /// Sixteen entries already, or the body area is full.
+    Full,
+    /// Outside the ROM, or a body outside the jump table.
+    Invalid,
+}
+
+/// The boot ROM: its image, the entries, the undeclared entries reached and the trap count. The node copies
+/// [`BootRom::image`] into the ROM region's store.
+#[derive(Clone, Debug)]
+pub struct BootRom {
+    image: alloc::boxed::Box<[u8; SIZE as usize]>,
+    entry: [Entry; MAX_ENTRY],
+    nentry: u32,
+    body_next: u32,
+    undeclared: [u32; MAX_ENTRY],
+    n_undeclared: u32,
+    n_trap: u64,
+}
+
+/// The measured service table: every entry the RH-20 firmware enters, with the behaviour Nokia's x86 builds give it.
+const UPP8M_SERVICES: [(u32, &str, Service, u32); 9] = [
+    (0x0084_0001, "brom_memmove", Service::Memmove, 0),
+    (0x0084_000F, "brom_decode", Service::RetR0, 0),
+    (0x0084_0011, "brom_encode", Service::RetR0, 0),
+    (0x0084_0013, "brom_k9", Service::RetR0, 0),
+    (0x0084_0015, "brom_k10", Service::RetR0, 0),
+    (0x0084_0017, "brom_k11", Service::RetR0, 0),
+    (0x0084_001B, "brom_id8", Service::RetR0, 0),
+    (0x0084_001D, "brom_status", Service::RetConst, STATUS_NOKIA_HLE),
+    (0x0084_001F, "brom_k15", Service::RetR0, 0),
+];
+
+/// The documented 04.08 entries plus the measured `0x17`: the pre-service-table ROM of `--bootrom-legacy`.
+const LEGACY_ENTRIES: [(u32, &str); 7] = [
+    (0x0084_000F, "bootrom_e0"),
+    (0x0084_0011, "bootrom_e1"),
+    (0x0084_0013, "bootrom_e2"),
+    (0x0084_001B, "bootrom_e3"),
+    (0x0084_001D, "bootrom_e4"),
+    (0x0084_001F, "bootrom_e5"),
+    (0x0084_0017, "bootrom_measured_0x17"),
+];
+
+/// `memmove(r0 = dst, r1 = src, r2 = n) -> r0 = dst`, byte-wise, overlap-safe, r4 saved: 46 bytes of Thumb.
+const MEMMOVE: [u16; 23] = [
+    0xB411, 0x4288, 0xD909, 0x1880, 0x1889, 0x2A00, 0xD00D, 0x3801, 0x3901, 0x780C, 0x7004, 0x3A01, 0xE7F7, 0x2A00,
+    0xD005, 0x780C, 0x7004, 0x3001, 0x3101, 0x3A01, 0xE7F7, 0xBC11, 0x4770,
+];
+
+impl Default for BootRom {
+    fn default() -> Self {
+        BootRom::new()
+    }
+}
+
+impl BootRom {
+    /// A ROM of traps with no entries. Callers add entries explicitly: a default set would be a guess.
+    #[must_use]
+    pub fn new() -> BootRom {
+        let mut image = alloc::boxed::Box::new([0u8; SIZE as usize]);
+        for pair in image.chunks_exact_mut(2) {
+            pair.copy_from_slice(&TRAP);
+        }
+        BootRom {
+            image,
+            entry: [NO_ENTRY; MAX_ENTRY],
+            nentry: 0,
+            body_next: 0,
+            undeclared: [0; MAX_ENTRY],
+            n_undeclared: 0,
+            n_trap: 0,
+        }
+    }
+
+    /// A ROM with the measured service table, or with `legacy` (`--bootrom-legacy`) the documented 04.08 stubs.
+    #[must_use]
+    pub fn for_node(legacy: bool) -> BootRom {
+        let mut rom = BootRom::new();
+        if legacy {
+            rom.add_legacy_entries();
+        } else {
+            rom.add_upp8m_services();
+        }
+        rom
+    }
+
+    /// The laid image (the ROM region's bytes).
+    #[must_use]
+    pub fn image(&self) -> &[u8; SIZE as usize] {
+        &self.image
+    }
+
+    /// Declares an entry that returns at once: a `BX LR` at the even address.
+    ///
+    /// # Errors
+    ///
+    /// [`AddError::Full`]: sixteen entries already; [`AddError::Invalid`]: an address outside the ROM.
+    pub fn add(&mut self, addr: u32, name: &'static str, ret_r0: u32) -> Result<(), AddError> {
+        if self.nentry as usize >= MAX_ENTRY {
+            return Err(AddError::Full);
+        }
+        let even = addr & !1;
+        if even < BASE || u64::from(even) + 2 > u64::from(BASE) + u64::from(SIZE) {
+            return Err(AddError::Invalid);
+        }
+        let off = (even - BASE) as usize;
+        self.image[off..off + 2].copy_from_slice(&BX_LR);
+        self.entry[self.nentry as usize] = Entry {
+            addr,
+            name,
+            ret_r0,
+            ..NO_ENTRY
+        };
+        self.nentry += 1;
+        Ok(())
+    }
+
+    fn emit16(&mut self, off: u32, h: u16) {
+        let o = off as usize;
+        self.image[o..o + 2].copy_from_slice(&h.to_be_bytes());
+    }
+
+    fn emit32(&mut self, off: u32, w: u32) {
+        let o = off as usize;
+        self.image[o..o + 4].copy_from_slice(&w.to_be_bytes());
+    }
+
+    /// Declares an entry with a service laid as Thumb code.
+    ///
+    /// # Errors
+    ///
+    /// [`AddError::Full`]: sixteen entries already, or no room for the body; [`AddError::Invalid`]: a body's entry
+    /// outside the jump table (a [`Service::RetR0`] entry: as [`BootRom::add`]).
+    pub fn add_service(&mut self, addr: u32, name: &'static str, svc: Service, k: u32) -> Result<(), AddError> {
+        if svc == Service::RetR0 {
+            return self.add(addr, name, 0);
+        }
+        if self.nentry as usize >= MAX_ENTRY {
+            return Err(AddError::Full);
+        }
+        let even = addr & !1;
+        // a body needs a branch in the slot, and the slots are the jump table
+        if !(BASE..BASE + 0x20).contains(&even) {
+            return Err(AddError::Invalid);
+        }
+        let slot = even - BASE;
+        if self.body_next == 0 {
+            self.body_next = BODY_BASE;
+        }
+        let b = (self.body_next + 3) & !3; // 4-aligned bodies
+        let len = match svc {
+            Service::Memmove => {
+                if b + (MEMMOVE.len() as u32) * 2 > SIZE {
+                    return Err(AddError::Full);
+                }
+                for (i, &h) in MEMMOVE.iter().enumerate() {
+                    self.emit16(b + 2 * i as u32, h);
+                }
+                (MEMMOVE.len() * 2) as u32
+            }
+            Service::RetConst => {
+                // ldr r0,[pc,#0] / bx lr / the literal at b + 4
+                self.emit16(b, 0x4800);
+                self.emit16(b + 2, 0x4770);
+                self.emit32(b + 4, k);
+                8
+            }
+            Service::RetR0 => return Err(AddError::Invalid),
+        };
+        if b + len > BODY_END {
+            return Err(AddError::Full);
+        }
+        self.body_next = b + len;
+        // Thumb `B` (T2, imm11) from the slot to the body
+        let d = (b as i32 - (slot as i32 + 4)) / 2;
+        self.emit16(slot, 0xE000 | (d as u32 & 0x7FF) as u16);
+        self.entry[self.nentry as usize] = Entry {
+            addr,
+            name,
+            ret_r0: if svc == Service::RetConst { k } else { 0 },
+            calls: 0,
+            svc,
+            body_off: b,
+            body_len: len,
+        };
+        self.nentry += 1;
+        Ok(())
+    }
+
+    /// The measured UPP8M service table; returns how many were declared.
+    pub fn add_upp8m_services(&mut self) -> u32 {
+        let mut n = 0;
+        for (a, name, svc, k) in UPP8M_SERVICES {
+            if self.add_service(a, name, svc, k).is_ok() {
+                n += 1;
+            }
+        }
+        n
+    }
+
+    /// The documented 04.08 set; returns how many were declared.
+    pub fn add_legacy_entries(&mut self) -> u32 {
+        let mut n = 0;
+        for (a, name) in LEGACY_ENTRIES {
+            if self.add(a, name, 0).is_ok() {
+                n += 1;
+            }
+        }
+        n
+    }
+
+    /// The declared entries.
+    #[must_use]
+    pub fn entries(&self) -> &[Entry] {
+        &self.entry[..self.nentry as usize]
+    }
+
+    /// The undeclared entries reached, in order.
+    #[must_use]
+    pub fn undeclared(&self) -> &[u32] {
+        &self.undeclared[..(self.n_undeclared as usize).min(MAX_ENTRY)]
+    }
+
+    /// Instructions executed at undeclared ROM addresses.
+    #[must_use]
+    pub const fn traps(&self) -> u64 {
+        self.n_trap
+    }
+
+    /// Whether `pc` is a declared entry or inside a declared service body.
+    #[must_use]
+    pub fn is_declared(&self, pc: u32) -> bool {
+        let even = pc & !1;
+        if !covers(even) {
+            return false;
+        }
+        let off = even - BASE;
+        self.entries()
+            .iter()
+            .any(|e| e.addr & !1 == even || (e.body_len != 0 && off >= e.body_off && off < e.body_off + e.body_len))
+    }
+
+    /// Called at each step's tail with the executing pc: counts a declared entry, or records an undeclared one and
+    /// announces it once on stderr. True when `pc` is in the ROM.
+    pub fn observe(&mut self, pc: u32, fx: &mut Effects) -> bool {
+        let even = pc & !1;
+        if !covers(even) {
+            return false;
+        }
+        let n = self.nentry as usize;
+        if let Some(e) = self.entry[..n].iter_mut().find(|e| e.addr & !1 == even) {
+            e.calls += 1;
+            return true;
+        }
+        // inside a declared service body: executing, not entering
+        if self.is_declared(even) {
+            return true;
+        }
+        // undeclared: record each once and keep going
+        self.n_trap += 1;
+        let nu = (self.n_undeclared as usize).min(MAX_ENTRY);
+        if self.undeclared[..nu].contains(&even) {
+            return true;
+        }
+        if nu < MAX_ENTRY {
+            self.undeclared[nu] = even;
+            self.n_undeclared += 1;
+            fx.diag(Diag::Line {
+                stream: Stream::Stderr,
+                text: format!(
+                    "BOOTROM  entered UNDECLARED 0x{even:08X} -- no stub and no evidence (no dump of the ROM is \
+                     used).  This is a finding."
+                ),
+            });
+        }
+        true
+    }
+
+    /// The report: the totals, then a row per declared entry and per undeclared one reached.
+    ///
+    /// # Errors
+    ///
+    /// The writer's.
+    pub fn write_report(&self, f: &mut dyn core::fmt::Write) -> core::fmt::Result {
+        writeln!(
+            f,
+            "bootrom: {} declared entr{}, {} undeclared reached, {} trap(s)",
+            self.nentry,
+            if self.nentry == 1 { "y" } else { "ies" },
+            self.n_undeclared,
+            self.n_trap
+        )?;
+        for e in self.entries() {
+            writeln!(
+                f,
+                "  {:<14} 0x{:08X}  {:<9} calls={}{}",
+                e.name,
+                e.addr,
+                e.svc.name(),
+                e.calls,
+                if e.calls != 0 { "" } else { "   (never called)" }
+            )?;
+        }
+        for u in self.undeclared() {
+            writeln!(f, "  UNDECLARED     0x{u:08X}")?;
+        }
+        Ok(())
+    }
+}
+
+/// Whether `pc` is inside the ROM.
+#[inline]
+#[must_use]
+pub const fn covers(pc: u32) -> bool {
+    (pc & !1).wrapping_sub(BASE) < SIZE
+}
+
+/// The ROM and the image the machine runs (as the node's store holds it), visited as the `upp.bootrom` section.
+pub struct BootRomState<'a> {
+    /// The model.
+    pub rom: &'a mut BootRom,
+    /// The ROM region's bytes.
+    pub image: &'a [u8],
+}
+
+impl Visit for BootRomState<'_> {
+    fn visit(&mut self, v: &mut dyn Visitor) {
+        let rom = &mut *self.rom;
+        v.field("rom->image");
+        v.fact_bytes(self.image, "the boot ROM image");
+        v.field("rom->nentry");
+        v.fact(u64::from(rom.nentry), "the number of declared ROM entries");
+        v.field("rom->body_next");
+        v.fact(u64::from(rom.body_next), "the ROM's service bodies");
+        let n = (rom.nentry as usize).min(MAX_ENTRY);
+        for e in &mut rom.entry[..n] {
+            v.field("e->addr");
+            v.fact(u64::from(e.addr), "a declared ROM entry");
+            v.skip(Skip::Wiring); // name
+            v.field("e->ret_r0");
+            v.fact(u64::from(e.ret_r0), "a ROM entry's return value");
+            v.field("e->calls");
+            v.u64(&mut e.calls);
+            v.field("e->svc");
+            v.fact(e.svc as u64, "a ROM entry's service");
+            v.field("e->body_off");
+            v.fact(u64::from(e.body_off), "a ROM service body");
+            v.field("e->body_len");
+            v.fact(u64::from(e.body_len), "a ROM service body's length");
+        }
+        v.skip(Skip::Unused); // entries past nentry
+        let mut nu = rom.n_undeclared;
+        v.field("n");
+        v.u32(&mut nu);
+        if nu as usize > MAX_ENTRY {
+            v.fail(ResultCode::ErrFormat, format!("{nu} undeclared ROM entries"));
+            return;
+        }
+        v.field("rom->undeclared");
+        v.u32s(&mut rom.undeclared[..nu as usize]);
+        v.skip(Skip::Unused); // undeclared past n
+        if v.loading() && v.ok() {
+            rom.n_undeclared = nu;
+        }
+        v.field("rom->n_trap");
+        v.u64(&mut rom.n_trap);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloc::string::String;
+
+    /// Undeclared ROM is a trap, not a NOP: every halfword, the last included, is `0xDEFF`.
+    #[test]
+    fn the_default_is_a_trap() {
+        let rom = BootRom::new();
+        assert_eq!(rom.entries().len(), 0);
+        let img = rom.image();
+        for off in (0..64).step_by(2) {
+            assert_eq!((img[off], img[off + 1]), (0xDE, 0xFF));
+        }
+        assert_eq!((img[SIZE as usize - 2], img[SIZE as usize - 1]), (0xDE, 0xFF));
+    }
+
+    /// The documented 04.08 entries (six, or more as measured) each hold Thumb `BX LR` and keep the Thumb bit; an
+    /// address outside the ROM is refused.
+    #[test]
+    fn the_declared_entries() {
+        let mut rom = BootRom::new();
+        let n = rom.add_legacy_entries();
+        assert!(n >= 6, "the six documented entries must all be declared");
+        assert_eq!(rom.entries().len(), n as usize);
+        for k in [
+            0x0084_000F,
+            0x0084_0011,
+            0x0084_0013,
+            0x0084_001B,
+            0x0084_001D,
+            0x0084_001F,
+        ] {
+            let off = ((k & !1) - BASE) as usize;
+            assert_eq!(&rom.image()[off..off + 2], &BX_LR, "{k:#010x}");
+        }
+        assert_eq!(rom.entries()[0].addr & 1, 1);
+        assert_eq!(rom.add(0x0100_0000, "nope", 0), Err(AddError::Invalid));
+    }
+
+    /// A pc outside the ROM is ignored; a declared entry counts with or without the Thumb bit; an undeclared one is
+    /// recorded once (even) and counted every time.
+    #[test]
+    fn observe_counts_and_records() {
+        let mut rom = BootRom::new();
+        let _ = rom.add_legacy_entries();
+        let mut fx = Effects::default();
+        assert!(!rom.observe(0x0109_0000, &mut fx));
+        assert!(rom.observe(0x0084_000E, &mut fx));
+        assert!(rom.observe(0x0084_000F, &mut fx));
+        assert_eq!(rom.entries()[0].calls, 2);
+        assert_eq!(rom.traps(), 0);
+        assert!(rom.observe(0x0084_0085, &mut fx));
+        assert!(rom.observe(0x0084_0085, &mut fx));
+        assert_eq!(rom.undeclared(), &[0x0084_0084]);
+        assert_eq!(rom.traps(), 2);
+    }
+
+    /// With the service table, k = 1..6 and 12 keep the trap fill and are not declared, nor is anything past the
+    /// bodies; entering one records it.
+    #[test]
+    fn the_undeclared_slots_still_trap() {
+        let mut rom = BootRom::new();
+        assert_eq!(rom.add_upp8m_services(), 9);
+        for off in [0x02, 0x04, 0x06, 0x08, 0x0A, 0x0C, 0x18] {
+            assert_eq!(&rom.image()[off..off + 2], &TRAP);
+            assert!(!rom.is_declared(BASE + off as u32));
+        }
+        assert!(!rom.is_declared(BASE + 0x1000));
+        assert!(rom.is_declared(BASE));
+        assert!(rom.is_declared(BASE + BODY_BASE + 4));
+        let mut fx = Effects::default();
+        assert!(rom.observe(BASE + 0x0004, &mut fx));
+        assert_eq!(rom.undeclared().len(), 1);
+    }
+
+    /// The laid image: traps everywhere, the jump table's branches, the bodies, the status constant.
+    #[test]
+    fn the_service_table_is_laid_as_recorded() {
+        let rom = BootRom::for_node(false);
+        assert_eq!(rom.entries().len(), 9);
+        let img = rom.image();
+        // an undeclared slot traps (k = 1: 0x00840002)
+        assert_eq!(&img[2..4], &TRAP);
+        // a RET_R0 slot is BX LR (k = 7: 0x0084000E)
+        assert_eq!(&img[0x0E..0x10], &BX_LR);
+        // the memmove slot branches to the first body at 0x100: (0x100 - 4) / 2 = 0x7E
+        assert_eq!(u16::from_be_bytes([img[0], img[1]]), 0xE07E);
+        assert_eq!(u16::from_be_bytes([img[0x100], img[0x101]]), 0xB411);
+        assert_eq!(u16::from_be_bytes([img[0x12C], img[0x12D]]), 0x4770);
+        // the status body follows, 4-aligned at 0x130: ldr r0,[pc,#0]; bx lr; 0x00000090
+        let st = rom.entries().iter().find(|e| e.name == "brom_status").unwrap();
+        assert_eq!((st.body_off, st.body_len, st.ret_r0), (0x130, 8, STATUS_NOKIA_HLE));
+        assert_eq!(&img[0x130..0x138], &[0x48, 0x00, 0x47, 0x70, 0x00, 0x00, 0x00, 0x90]);
+        // the status slot (0x1C) branches to 0x130: (0x130 - 0x20) / 2 = 0x88
+        assert_eq!(u16::from_be_bytes([img[0x1C], img[0x1D]]), 0xE088);
+        assert!(rom.is_declared(0x0084_0101), "inside the memmove body");
+        assert!(!rom.is_declared(0x0084_0003), "k = 1 is not declared");
+    }
+
+    #[test]
+    fn an_undeclared_entry_is_announced_once_and_counted_always() {
+        let mut rom = BootRom::for_node(false);
+        let mut fx = Effects::default();
+        assert!(!rom.observe(0x0100_0000, &mut fx));
+        assert!(rom.observe(0x0084_0001, &mut fx));
+        assert!(rom.observe(0x0084_0102, &mut fx), "a body: executing, not entering");
+        assert_eq!(rom.entries()[0].calls, 1);
+        assert!(rom.observe(0x0084_0003, &mut fx));
+        assert!(rom.observe(0x0084_0002, &mut fx));
+        assert_eq!(rom.undeclared(), &[0x0084_0002]);
+        assert_eq!(rom.traps(), 2);
+        let mut n = 0;
+        fx.drain_diags(|_| n += 1);
+        assert_eq!(n, 1);
+        let mut s = String::new();
+        rom.write_report(&mut s).unwrap();
+        assert!(s.starts_with("bootrom: 9 declared entries, 1 undeclared reached, 2 trap(s)\n"));
+        assert!(s.contains("  brom_memmove   0x00840001  memmove   calls=1\n"));
+        assert!(s.ends_with("  UNDECLARED     0x00840002\n"));
+    }
+
+    #[test]
+    fn the_section_has_the_recorded_size_and_round_trips() {
+        let mut rom = BootRom::for_node(false);
+        rom.entry[0].calls = 7;
+        rom.undeclared[0] = 0x0084_0004;
+        rom.n_undeclared = 1;
+        rom.n_trap = 3;
+        let image = *rom.image();
+        let bytes = ngfxe_emu_state::save(
+            SECTION.name,
+            &mut BootRomState {
+                rom: &mut rom,
+                image: &image,
+            },
+        )
+        .unwrap();
+        // 16 (image) + 8 + 8 + 9 × 48 + 4 + 4 + 8: 476 bytes with no undeclared entry, 480 with one
+        assert_eq!(bytes.len(), 480);
+        let mut back = BootRom::for_node(false);
+        ngfxe_emu_state::load(
+            SECTION.name,
+            &mut BootRomState {
+                rom: &mut back,
+                image: &image,
+            },
+            &bytes,
+        )
+        .unwrap();
+        assert_eq!(back.entries()[0].calls, 7);
+        assert_eq!(back.undeclared(), &[0x0084_0004]);
+        assert_eq!(back.traps(), 3);
+        // another ROM is another machine
+        let mut legacy = BootRom::for_node(true);
+        let limg = *legacy.image();
+        assert!(
+            ngfxe_emu_state::load(
+                SECTION.name,
+                &mut BootRomState {
+                    rom: &mut legacy,
+                    image: &limg
+                },
+                &bytes
+            )
+            .is_err()
+        );
+    }
+}

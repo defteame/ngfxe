@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fuzz"
+description = "The fuzz harnesses: one per parser family, their synthetic seeds, and the stable fuzz smoke that runs them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Every parser the harnesses drive, and the builders of their seeds. A dev crate, so it may reach anything
+# (repo-policy.toml [layers] dev).
+[dependencies]
+ngfxe-app-model = { workspace = true }
+ngfxe-args = { workspace = true }
+ngfxe-bytes = { workspace = true }
+ngfxe-content = { workspace = true }
+ngfxe-cpu-arm = { workspace = true }
+ngfxe-desc = { workspace = true }
+ngfxe-digest = { workspace = true }    # each harness's seed stream (FNV-1a of its name)
+# the registered builds' content caps (the content harness)
+ngfxe-catalogue = { workspace = true, features = ["upp"] }
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-instruments = { workspace = true }
+ngfxe-emu-proto = { workspace = true }
+ngfxe-emu-script = { workspace = true }
+ngfxe-emu-session = { workspace = true }
+ngfxe-emu-spec = { workspace = true }                           # the step-count parser (the session_spec harness)
+ngfxe-emu-state = { workspace = true }
+ngfxe-fmt-archive = { workspace = true, features = ["sevenz"] }
+ngfxe-fmt-dp = { workspace = true }
+ngfxe-fmt-installer = { workspace = true }
+ngfxe-fmt-phoenix = { workspace = true }
+ngfxe-fmt-pm = { workspace = true }
+ngfxe-fmt-ppm = { workspace = true }
+ngfxe-fmt-symbian = { workspace = true }
+ngfxe-fw-codec = { workspace = true, features = ["lzx"] }       # the LZX decoder fuzzed too
+ngfxe-fw-core = { workspace = true }
+ngfxe-fw-crypt = { workspace = true }
+ngfxe-fw-kb = { workspace = true }
+ngfxe-fw-mcu = { workspace = true }
+ngfxe-fw-vfs = { workspace = true }
+ngfxe-gsm = { workspace = true }
+ngfxe-host = { workspace = true }
+ngfxe-images = { workspace = true }                             # the images harness: manifests and gzip members
+ngfxe-registry = { workspace = true }                           # a registry's index and parts (the registry harness)
+ngfxe-ipnet = { workspace = true }                              # the operator's IP network (the ipnet harness)
+ngfxe-pc = { workspace = true }                                 # the PC's readers (pc_link), job outcomes (content)
+ngfxe-ws = { workspace = true }                                 # a WebSocket client's frames (the ws harness)
+ngfxe-phonet = { workspace = true }
+ngfxe-testkit = { workspace = true }
+ngfxe-skin = { workspace = true, features = ["picture"] }       # skins and their pictures (the skin harness)
+ngfxe-transcode = { workspace = true }                          # the gateway harness: its content rules
+ngfxe-xlat = { workspace = true }                               # profile entry fields (xlat_profile's seeds)
+ngfxe-xlat-c55x = { workspace = true }                          # the DSP translator's profile (xlat_profile)
+ngfxe-zip = { workspace = true }                                # the content seeds' JAR, as the content tests write it
+
+[features]
+default = ["lzx-unwinds"]
+# The LZX harness: lzxd asserts on malformed input and the tools catch the panic by unwinding; libFuzzer's panic hook
+# aborts first, so tools/fuzz/ngfxe-fuzz-targets/ builds this crate without it.
+lzx-unwinds = []
+
+[dev-dependencies]
+libtest-mimic = { workspace = true }
+
+# The stable smoke: one trial per harness, so a crash that aborts the process names its harness under nextest.
+[[test]]
+name = "smoke"
+harness = false

@@ -1,0 +1,532 @@
+schema: 7
+
+summary:
+  designator: "RM-272"
+  aliases: []
+  model: "3500 classic"
+  names:
+    - "3500 classic"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPGSM v1.1"
+  pmic:
+    - "Retu"
+    - "Tahvo"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40"
+  announced: "2007-06-18"
+  released: "2007-10"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 12
+  mcu_sw_versions: 4
+  first_version: "05.51"
+  last_version: "07.21"
+  census: "joined"
+  builds: 1
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-272"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 ('BB5.0 with a RAPGSM main processor')"
+      evidence: "[C:fw]"
+      source: "doc:rm272/L3L4 p. 131"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 3500 classic RM-272"
+  names:
+    - value: "Nokia 3500 classic, product type RM-272 (900/1800/1900)"
+      evidence: "[C:fw]"
+      source: "doc:rm272/L3L4 p. 17"
+    - value: "prior:matrix row: 3500 classic RM-272"
+      evidence: "[C]"
+      source: "prior:matrix row 3500 classic RM-272"
+    - value: "the builds' product strings: Nokia 3500c"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "RM-273: same board for GSM 850/1800/1900; one manual; the two differ by band and RF BOM (PA, RX SAW, TX SAW)"
+      evidence: "[C:fw]"
+      source: "doc:rm272/L3L4 p. 17, p. 131"
+    - value: "prior:matrix: two RF BOMs (PA RF9282E6.5 or RPF89002B)"
+      evidence: "[C]"
+      source: "prior:matrix row 3500 classic RM-272"
+    - value: "engine as the 3110 classic RM-237"
+      evidence: "[D]"
+      note: "from the rm237 cells"
+  radio:
+    - value: "GSM 900/1800/1900 (RM-272), EGPRS/GPRS class 10, power class 4; no WCDMA"
+      evidence: "[C:fw]"
+      source: "doc:rm272/L3L4 p. 17, p. 131; doc:rm272/L1L2-1.0 p. 1"
+    - value: "web: 900/1800/1900, US version 850/1800/1900"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3500_classic-2012.php, read 2026-10-09"
+  ui_platform:
+    - value: "'ISA OS 8.0s Platform', Series 40 UI, MIDP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm272/L3L4 p. 17-18"
+    - value: null
+      evidence: "[U]"
+      note: "edition not stated"
+    - value: "Wikipedia says only 'Series 40'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3500_classic, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.0, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2007-06-18"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1133323 (http://web.archive.org/web/20070621052254/http://www.nokia.com/A4136001?newsid=1133323), read 2026-10-10"
+      note: "Nokia's release: dated 'June 18, 2007', Nokia Connection, Singapore: 'Today ... the introduction of the Nokia 6267, Nokia 3500 classic and Nokia 6121 classic'; expected at the announcement: 'expected to begin shipping in the third quarter 2007'"
+    - value: "2007-06"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3500_classic-2012.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2007, June"
+  released:
+    value: "2007-10"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_3500_classic-2012.php, read 2026-10-10"
+    note: "GSMArena (a phone database): Released 2007, October"
+  dates:
+    value: "L3/L4 Issue 1 2007-09; schematics 1.0 2007-08-27; L1/L2 1.0 2007-09-13"
+    evidence: "[C:fw]"
+    source: "archive file names"
+
+silicon:
+  family:
+    - value: "one node: RAPGSM D2800 (display MESSI_CMT, keypad, Bluetooth on GENIO, USB, microSD, camera accelerator)"
+      evidence: "[C:fw]"
+      source: "doc:rm272/Sch1.0 p. 4, p. 6; doc:rm272/L3L4 p. 135, p. 141"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAPGSM, BB5.0; drawn RAPGSM_V1.1PA"
+      evidence: "[C:fw]"
+      source: "doc:rm272/L3L4 p. 131, p. 135; doc:rm272/Sch1.0 p. 4"
+    - value: "prior:matrix: RAPGSM (D2800)"
+      evidence: "[C]"
+      source: "prior:matrix row 3500 classic RM-272"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101001101 010C192101001101"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not named; looked in: doc:rm272/L3L4 ch. 5, doc:rm272/Sch1.0"
+    - value: "ARM926 by the E50 manual for RAPGSM"
+      evidence: "[D]"
+      note: "from the qa cells of E50 RM-170"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "38.4 MHz reference and 32.768 kHz crystal on the sheets"
+      evidence: "[C:fw]"
+      source: "doc:rm272/Sch1.0 p. 3, p. 7"
+    - value: null
+      evidence: "[U]"
+      note: "other figures"
+  dsp:
+    - value: null
+      evidence: "[U]"
+      note: "inside RAPGSM, not named"
+    - value: "Lead3 PH3 by the E50 manual"
+      evidence: "[D]"
+      note: "from the qa cells of E50 RM-170"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 1 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "Retu D2200 (drawn RETU_3.02) + Tahvo N2300 (drawn TAHVO_V5.2_LF)"
+      evidence: "[C:fw]"
+      source: "doc:rm272/L3L4 p. 131, p. 135; doc:rm272/Sch1.0 p. 3"
+    - value: "matrix agrees"
+      evidence: "[C]"
+      source: "prior:matrix row 3500 classic RM-272"
+  companions:
+    - value: "camera accelerator STV0984N D3300"
+      evidence: "[C:fw]"
+      source: "doc:rm272/L3L4 p. 131; doc:rm272/Sch1.0 p. 6"
+    - value: "headphone amplifier TPA4411 N2031, microSD level shifter LP3928, camera supply LM3671, LED driver TPS61061 N2301"
+      evidence: "[C:fw]"
+      source: "doc:rm272/Sch1.0 p. 2-6"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RAPGSM RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "N7505 Ahne (drawn AHNE401A), FEM N7520 PA + antenna switch (drawn RF9282E6.5; second BOM RPF89002B by the matrix), 38.4 MHz, RFBus"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm272/L3L4 p. 131, p. 135; doc:rm272/Sch1.0 p. 7"
+    note: "[C] prior:matrix row 3500 classic RM-272"
+
+memory:
+  flash:
+    - value: "256 Mbit NOR in combo D3000 (drawn 'COMBO 256M NOR + 128M DDR DRAM', K5G5629ATB-SF75); 32 MB flash on the features page"
+      evidence: "[C:fw]"
+      source: "doc:rm272/Sch1.0 p. 4; doc:rm272/L3L4 p. 18, p. 131"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "128 Mbit DDR in the combo (key table 'SDRAM'); 16 MB RAM on the features page"
+    evidence: "[C:fw]"
+    source: "doc:rm272/Sch1.0 p. 4; doc:rm272/L3L4 p. 18"
+  nand_combo:
+    value: "no NAND; NOR + DDR combo D3000 beside the RAP"
+    evidence: "[C:fw]"
+    source: "doc:rm272/Sch1.0 p. 4"
+  card:
+    value: "microSD up to 2 GB, level shifter + ESD filter, push detect"
+    evidence: "[C:fw]"
+    source: "doc:rm272/L3L4 p. 18, p. 139"
+  user_drive:
+    - value: "about 10 MB"
+      evidence: "[C:fw]"
+      source: "doc:rm272/L3L4 p. 18"
+    - value: "8.5 MB"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3500_classic-2012.php, read 2026-10-09"
+
+parts:
+  display:
+    - value: "product page and L1/L2: 128 x 160, 262k colours, 28.4 x 35.5 mm"
+      evidence: "[C:fw]"
+      source: "doc:rm272/L3L4 p. 17; doc:rm272/L1L2-1.0 p. 1"
+    - value: "key table: 'QVGA 240 x 320, 2 in'"
+      evidence: "[C:fw]"
+      source: "doc:rm272/L3L4 p. 131"
+    - value: "the manual disagrees with itself; web: 1.8 in 128 x 160"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3500_classic-2012.php, read 2026-10-09"
+    - value: "matrix took the QVGA reading"
+      evidence: "[C]"
+      source: "prior:matrix row 3500 classic RM-272"
+  keypad:
+    value: "keys on the main PWB, side volume keys, power switch"
+    evidence: "[C:fw]"
+    source: "doc:rm272/L3L4 p. 17, p. 139"
+  camera:
+    value: "2.0 Mpix SMIA85, 8x digital zoom, through STV0984N D3300"
+    evidence: "[C:fw]"
+    source: "doc:rm272/L3L4 p. 131, p. 137; doc:rm272/Sch1.0 p. 6"
+  audio:
+    value: "Retu codec with the RAP; earpiece RDF-07A, IHF Donau or Aura, Clapton microphone; headphone amplifier TPA4411"
+    evidence: "[C:fw]"
+    source: "doc:rm272/L3L4 p. 131, p. 139; doc:rm272/Sch1.0 p. 2"
+  fm:
+    value: "TEA5760 N6100 stereo FM"
+    evidence: "[C:fw]"
+    source: "doc:rm272/L3L4 p. 131, p. 137; doc:rm272/Sch1.0 p. 5"
+  bluetooth:
+    value: "BC4-ROM N6030 (drawn BC4-ROM1.0RDL) on RAP GENIO/GPIO"
+    evidence: "[C:fw]"
+    source: "doc:rm272/L3L4 p. 131, p. 141; doc:rm272/Sch1.0 p. 5"
+  irda:
+    - value: "none: no IR module on the sheets (the features page still lists infrared PC Suite connectivity - carried-over text)"
+      evidence: "[C:fw]"
+      source: "doc:rm272/Sch1.0 p. 1-8; doc:rm272/L3L4 p. 19"
+    - value: "not listed"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3500_classic-2012.php, read 2026-10-09"
+  usb:
+    value: "USB 2.0 full speed, mini-USB X2002"
+    evidence: "[C:fw]"
+    source: "doc:rm272/L3L4 p. 131, p. 141"
+  connector:
+    value: "mini-USB X2002, AV connector X2030, 2.0 mm charger X2000"
+    evidence: "[C:fw]"
+    source: "doc:rm272/L3L4 p. 131"
+  vibra:
+    value: "SMD vibra motor M2100 from Retu"
+    evidence: "[C:fw]"
+    source: "doc:rm272/L3L4 p. 131, p. 140"
+  lights:
+    value: "TPS61061 N2301, one driver for display and keypad LEDs"
+    evidence: "[C:fw]"
+    source: "doc:rm272/L3L4 p. 131, p. 139"
+  sensors:
+    value: "battery NTC on the main board"
+    evidence: "[C:fw]"
+    source: "doc:rm272/L3L4 p. 136"
+  battery:
+    value: "one SIM via Retu; BL-4C 860 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm272/L3L4 p. 131, p. 138, p. 142"
+  unusual:
+    value: "WLAN: none; GPS: none; touch: none; TV-out: none; IrDA: none"
+    evidence: "[C:fw]"
+    source: "doc:rm272/Sch1.0 p. 1-8"
+
+boards:
+  engine:
+    value: "one PWB, monoblock; schematics' board version 2eja_20a"
+    evidence: "[C:fw]"
+    source: "doc:rm272/Sch1.0 p. 1; doc:rm272/L3L4 p. 131"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID not looked for"
+
+firmware:
+  census:
+    value: "1 build; depth sampled: read from 1 package staged from the full library (RM-272_DP20_6.00__sw-07.21.exe); packages: listed 12 ok 1; images by role: content 213 core 1 ppm 43; versions 07.21; dates 05-11-08; decryption none needed, plain 1; builds shared with RM-273; the Care packing lists' versions 07.21 (groups EMEA EURO MEA)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "12 packages named for the type in the full library's listing; 4 versions by name, 05.51 to 07.21; 1 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 12 installers in 12 members, 0.29 GiB; package styles: DP20 x12; software versions by name: 4 (05.51 .. 07.21); data-package versions: 12 (1.00 .. 6.00); variants by name: -"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-272_DP20_6.00__sw-07.21.exe (largest, 50 MB)"
+  versions:
+    value: "07.21"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101001101 010C192101001101 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x20000; partitions written (name=size): CMT NOLO=14140 CMT UPDAPP=261120 CMT DSP0=1114110 CMT MCUSW=13496184 CMT PMM_CONF=1600 CMT SBIF_CONF=1092 CMT SWBL=393216 CMT SUSD=1024 CMT UPDPACK=1048576 CMT PPM=4849664; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v5t CMT:PMM_CONF=none/v4 CMT:SBIF_CONF=none/v4 CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 1 distinct programs by CodeId, 1113134 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "21 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "55 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rapgsm-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ahne"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl4c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 1 of the 12 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2007; S40 (edition [U]); RAPGSM v1.1; none; Retu + Tahvo; oddities: FM; STV0984N camera accelerator; two RF BOMs; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm272/L3L4 (L3_L4 Issue 1 2007-09, 152 p.: p. 17-19, p. 131-143), doc:rm272/Sch1.0 (8 p., text layer), doc:rm272/L1L2-1.0 p. 1; key table rendered (p. 131); missing: parts list, HWID"
+  documents_status: null
+  web: []

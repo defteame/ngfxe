@@ -1,0 +1,1597 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! **The tiers' steps, one typed table**: every step of every tier is a row of [`STEPS`] (key, name, tiers, what it
+//! runs, family, whether its time grows with the builds, whether it is an end-to-end suite), in the order the tiers run
+//! them; `validate` walks the table ([`super::tiers`]). Test binaries run in [`Run::Trial`] rows. What a step runs is
+//! data, which the coverage check (`check-scopes`, [`super::tiers::covers`]) and the timing file (`steps.json`) read.
+//!
+//! **The tiers**: a fast-tier row also runs in the default and long tiers, a default-tier row in the long tier. The A/B
+//! is two rows at one place: the default tier's and its long twin (with the snapshot plans).
+//!
+//! **A row's family** (`--family F`: the rows of F and of none): the family whose builds it runs on, or `None` for a
+//! check of the tree or a test over no build or every family's. **Per build**: its time grows with its builds (the
+//! covering set narrows them once sampling is on, `super::sampling`). **The apps' end-to-end suites** (`gui`): the
+//! default tier runs them only where `gui-path` says the change touches what they test, and says why it skips them.
+
+use std::path::Path;
+
+use anyhow::Result;
+
+use super::ab::ab_gate;
+use super::desktop::{DESKTOP_APP, DESKTOP_STUDIO, TierProgram};
+use super::runner::{Outcome, chip_names_step, fmt_step, midlets_step, scenario_step};
+use super::tiers::{
+    DESKTOP_FACTORY_BUILD, DESKTOP_FOLDER_BUILD, DESKTOP_UNLISTED_BUILD, WEB_UNLISTED_BUILD, archive_step,
+    bench_browser_step, bench_step, clippy_alone_step, clippy_step, deny_step, doctests_step, firmware_trials_step,
+    fuzz_lock_step, gui_path_step, no_std_step, parity_path_step, phonetools_step, rustdoc_step, test_host_tests_step,
+    tests_step, wasm32_clippy_step, wasm32_step, xlat_web_step,
+};
+use crate::r#gen::pairs;
+use crate::util::report::{Check, Report};
+use crate::util::tree::validate_dir;
+use crate::{
+    checks::clippy_conf, checks::debt, checks::docs, checks::facts, checks::globals, checks::guard, checks::headless,
+    checks::layers, checks::model_names, checks::send, checks::size, checks::spdx, checks::unsafe_code, gate::scopes,
+    r#gen::crates, r#gen::products,
+};
+
+/// The tiers a row runs in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum In {
+    /// The fast tier, and so the default and long tiers.
+    Fast,
+    /// The default tier, and so the long tier.
+    Default,
+    /// The default tier only: its twin ([`In::LongTwin`]) runs at its place in the long tier.
+    DefaultOnly,
+    /// The long tier, at its [`In::DefaultOnly`] twin's place among the default tier's rows.
+    LongTwin,
+    /// The long tier.
+    Long,
+    /// The archive tier: the corpus walks.
+    Archive,
+    /// The parity tier: the A/B with every leg.
+    Parity,
+}
+
+impl In {
+    /// Whether a row of this kind runs in `tier` (`validate --tier`'s name).
+    pub(super) fn runs_in(self, tier: &str) -> bool {
+        matches!(
+            (self, tier),
+            (In::Fast, "fast" | "default" | "long")
+                | (In::Default, "default" | "long")
+                | (In::DefaultOnly, "default")
+                | (In::LongTwin | In::Long, "long")
+                | (In::Archive, "archive")
+                | (In::Parity, "parity")
+        )
+    }
+}
+
+/// What a row runs.
+#[derive(Clone, Copy)]
+pub(super) enum Run {
+    /// A check in this process: its report.
+    Check(fn(&Path) -> Result<Report>),
+    /// A check's self-test: its report.
+    SelfTest(fn() -> Report),
+    /// A feature bundle's build or test (`check-features`): cargo's arguments, its log the row's key, and what a
+    /// failure means.
+    Feature(&'static [&'static str], &'static str),
+    /// A tool on `PATH` with its arguments (skipped loudly without it).
+    Tool(&'static str, &'static [&'static str]),
+    /// Test binaries in the gate profile: a trial row.
+    Trial(Trial),
+    /// Anything else: a step of the tree, its log (if it writes one) the row's key.
+    Step(fn(&Path) -> (Outcome, String)),
+}
+
+/// A step of the default and long tiers that runs test binaries in the gate profile — `cargo test --profile gate
+/// --locked -p <package> --test <target>… [-- <args>… --test-threads=N]`; its log is its row's key.
+#[derive(Clone, Copy)]
+pub(super) struct Trial {
+    /// The package and its test targets (`--test`, each).
+    pub(super) package: &'static str,
+    pub(super) tests: &'static [&'static str],
+    /// What follows `--` before the thread count: `--ignored`, the audit's filters, `--skip`, `--exact`.
+    pub(super) args: &'static [&'static str],
+    pub(super) threads: Threads,
+    /// The child's variables.
+    pub(super) envs: &'static [Env],
+    pub(super) harness: Harness,
+    /// What the step needs before it runs: a skip, or the step's failure, without it.
+    pub(super) needs: Needs,
+}
+
+/// How many trials a row's binaries run at once: `--test-threads=N` after `--`, or nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Threads {
+    /// Libtest's own count (nothing passed).
+    Own,
+    /// One at a time (a browser's or WebView2's trial, a replay).
+    One,
+    /// The job quota (`NGFXE_JOBS`, else the host's parallelism: [`crate::util::roots::jobs`]).
+    Quota,
+    /// The job quota, at most N (the trialled builds' runs side by side).
+    QuotaUpTo(usize),
+    /// `NGFXE_JOBS` when it is set, else N (not the host's parallelism).
+    SetOr(usize),
+}
+
+/// A variable a row's child is given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Env {
+    /// A fixed value: a tier's switch or count.
+    Set(&'static str, &'static str),
+    /// The web build the default tier's wasm step made (`target/validate/web`).
+    WebDist(&'static str),
+    /// The variable's own value when it is set and not empty, else the default.
+    OwnOr(&'static str, &'static str),
+    /// The program the row's [`Needs::Program`] built.
+    Program(&'static str),
+}
+
+/// How a row's outcome is read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Harness {
+    /// Libtest's: the step passes or fails as cargo exits.
+    Libtest,
+    /// Libtest-mimic's (`harness = false`): the summary as the step's note, every trial ignored a skip with why
+    /// ([`super::runner::mimic_outcome`]).
+    Mimic,
+}
+
+/// What a row needs before its binaries run.
+#[derive(Clone, Copy)]
+pub(super) enum Needs {
+    Nothing,
+    /// A die in `ngfxe factory`'s cache ([`super::tiers::any_die`]); skipped loudly without one.
+    Die,
+    /// A desktop program built with the tier's host first ([`super::desktop::desktop_build`]), named to the trial by
+    /// an [`Env::Program`].
+    Program(&'static TierProgram),
+    /// The hosted site's relay, `ngfxe-gateway`, built first ([`super::desktop::gateway_build`]), named to the trial by
+    /// an [`Env::Program`] (`NGFXE_GATEWAY_EXE`).
+    Gateway,
+}
+
+/// One row of the table.
+#[derive(Clone, Copy)]
+pub(super) struct Row {
+    /// Its key: unique; its log's name (`target/validate/<key>.log`) where it writes one, its id in `steps.json`.
+    pub(super) key: &'static str,
+    /// Its name, as the tier prints it (`{toolchain}` stands for the toolchain's version).
+    pub(super) name: &'static str,
+    /// The tiers it runs in.
+    pub(super) tier: In,
+    /// What it runs.
+    pub(super) run: Run,
+    /// The family whose builds it runs on, or `None`.
+    pub(super) family: Option<&'static str>,
+    /// Its time grows with the builds it runs on.
+    pub(super) per_build: bool,
+    /// One of the apps' end-to-end suites: run only where `gui-path` says the change touches what it tests.
+    pub(super) gui: bool,
+}
+
+impl Row {
+    /// A row of no family, over no build, not one of the apps' suites.
+    const fn new(key: &'static str, name: &'static str, tier: In, run: Run) -> Row {
+        Row {
+            key,
+            name,
+            tier,
+            run,
+            family: None,
+            per_build: false,
+            gui: false,
+        }
+    }
+
+    /// A check's row of the fast tier: its command's name its key and name, its check what it runs.
+    const fn check_of(c: &'static Check) -> Row {
+        Row::new(c.name, c.name, In::Fast, Run::Check(c.check))
+    }
+
+    /// A check's self-test's row of the fast tier: `<name>-self-test`, `<name> --self-test`.
+    const fn self_test_of(c: &'static Check) -> Row {
+        match &c.self_test {
+            Some(t) => Row::new(t.key, t.name, In::Fast, Run::SelfTest(t.run)),
+            None => panic!("a self-test's row of a check with none"),
+        }
+    }
+
+    /// Of `family`, run on its builds one by one (its time grows with them).
+    const fn on_builds(self, family: &'static str) -> Row {
+        Row {
+            family: Some(family),
+            per_build: true,
+            ..self
+        }
+    }
+
+    /// Of `family`, on one of its builds or none of them one by one.
+    const fn of(self, family: &'static str) -> Row {
+        Row {
+            family: Some(family),
+            ..self
+        }
+    }
+
+    /// One of the apps' end-to-end suites.
+    const fn gui(self) -> Row {
+        Row { gui: true, ..self }
+    }
+
+    /// Its name as the tier prints it.
+    pub(super) fn name(&self) -> String {
+        self.name.replace("{toolchain}", crate::util::workspace::TOOLCHAIN)
+    }
+}
+
+/// Every step of every tier, in order. The feature rows ([`Run::Feature`], run alone by
+/// `check-features`) hold three invariants: cargo unifies features across a build, so a feature only adds; a family is
+/// a build feature that selects crates, never behaviour (the family-feature rule), so with a family off the workspace
+/// still builds and refuses its boards in words; and a package's own targets build with the features they name.
+pub(super) static STEPS: [Row; 175] = [
+    // ---- the fast tier ----------------------------------------------------------------------------------------
+    Row::new("fmt", "fmt", In::Fast, Run::Step(fmt_step)),
+    Row::new("clippy", "clippy", In::Fast, Run::Step(clippy_step)),
+    // what a wasm32 build alone compiles, linted (the native rows never see it)
+    Row::new("clippy-wasm32", "clippy for wasm32 (-D warnings)", In::Fast, Run::Step(wasm32_clippy_step)),
+    // each crate whose clippy lint hangs on a feature its tests turn on, linted alone without it ([clippy].alone)
+    Row::new(
+        "clippy-alone",
+        "clippy alone: the crates whose clippy allows hang on a feature ([clippy].alone)",
+        In::Fast,
+        Run::Step(clippy_alone_step),
+    ),
+    // every test but the firmware tests (the default tier's)
+    Row::new("tests", "tests (unit and device, no firmware trial)", In::Fast, Run::Step(tests_step)),
+    // the tiers' hosts' own tests (each crate declaring `test-host`): the row above turns no crate's features on
+    Row::new(
+        "tests-test-host",
+        "tests with the tier's host: each crate that declares `test-host`, tested with it",
+        In::Fast,
+        Run::Step(test_host_tests_step),
+    ),
+    Row::new("rustdoc", "rustdoc (-D warnings)", In::Fast, Run::Step(rustdoc_step)),
+    Row::new("doctests", "doc tests", In::Fast, Run::Step(doctests_step)),
+    Row::new("wasm32", "wasm32 build", In::Fast, Run::Step(wasm32_step)),
+    Row::new("no_std", "no_std build", In::Fast, Run::Step(no_std_step)),
+    Row::new(
+        "features-all",
+        "check-features: the workspace with every feature",
+        In::Fast,
+        Run::Feature(
+            &["check", "--workspace", "--all-features", "--all-targets", "--locked"],
+            "a feature is not additive -- turning every feature on breaks a crate -- or an item behind one does not build",
+        ),
+    ),
+    Row::new(
+        "features-catalogue",
+        "check-features: the catalogue without a family",
+        In::Fast,
+        Run::Feature(
+            &["check", "-p", "ngfxe-catalogue", "--no-default-features", "--locked"],
+            "ngfxe-catalogue does not build without its upp family (--no-default-features)",
+        ),
+    ),
+    // the assembly's tests without LLE mode: the workspace's run turns its `dsp-lle` on through ngfxe-emu-session, the
+    // web's machine module leaves it off
+    Row::new(
+        "features-assembly-without-lle",
+        "check-features: the assembly's tests without LLE mode",
+        In::Fast,
+        Run::Feature(
+            &["test", "-p", "ngfxe-assembly", "--locked"],
+            "the assembly's tests fail without LLE mode (its feature dsp-lle off, as the web's machine module builds it): a \
+             test, or a slot's default, leans on the workspace's unified features",
+        ),
+    ),
+    // the workspace's run leaves `tiku` off, so a test that takes every registered board for a UPP one fails only here
+    Row::new(
+        "features-assembly-with-tiku",
+        "check-features: the assembly's own tests with the tiku family",
+        In::Fast,
+        Run::Feature(
+            &["test", "-p", "ngfxe-assembly", "--features", "tiku", "--locked"],
+            "the assembly's own tests fail with the tiku family on (its feature tiku): a test takes every registered \
+             board's node for a UPP one",
+        ),
+    ),
+    // the tiku family is in no default bundle, so nothing else builds its tests; the firmware legs are the default
+    // tier's
+    Row::new(
+        "features-tiku-trials",
+        "check-features: the tiku family's boot trial, its legs with no firmware",
+        In::Fast,
+        Run::Feature(
+            &[
+                "test",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_boot",
+                "--locked",
+                "--",
+                "no firmware",
+            ],
+            "the tiku family's boot trial does not build, or a leg that needs no firmware fails",
+        ),
+    ),
+    // another profile's xtask: the running program's own file is in use
+    Row::new(
+        "features-model-names-with-tiku",
+        "check-features: check-no-model-names with the tiku family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "run",
+                "--profile",
+                "firmware",
+                "-p",
+                "xtask",
+                "--features",
+                "tiku",
+                "--locked",
+                "--",
+                "check-no-model-names",
+            ],
+            "a model name the tiku family's products add reaches shared code",
+        ),
+    ),
+    Row::new(
+        "features-chip-names-with-tiku",
+        "check-features: check-no-chip-names with the tiku family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "run",
+                "--profile",
+                "firmware",
+                "-p",
+                "xtask",
+                "--features",
+                "tiku",
+                "--locked",
+                "--",
+                "check-no-chip-names",
+            ],
+            "a chip name the tiku family's products add reaches shared code",
+        ),
+    ),
+    // the default build's `skins check` only notes a tiku package; here it must fit its products' boards
+    Row::new(
+        "features-skins-with-tiku",
+        "check-features: skins check with the tiku family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "run",
+                "--profile",
+                "firmware",
+                "-p",
+                "xtask",
+                "--features",
+                "tiku",
+                "--locked",
+                "--",
+                "skins",
+                "check",
+            ],
+            "a built-in skin package of the tiku family does not fit its products' boards, or a tiku product's default \
+             is not a built-in picture look offered on every board of it",
+        ),
+    ),
+    // the desktop programs alone, with the features the clippy step unified (its artefacts reused)
+    Row::new(
+        "features-desktop-test-host-clippy",
+        "check-features: clippy on the desktop tier's programs",
+        In::Fast,
+        Run::Feature(
+            &[
+                "clippy",
+                "--workspace",
+                "--features",
+                "ngfxe-desktop/test-host,ngfxe-fw-studio/test-host",
+                "--all-targets",
+                "--locked",
+                "--",
+                "-D",
+                "warnings",
+            ],
+            "the desktop tier's programs (ngfxe-desktop and ngfxe-fw-studio, feature test-host) fail clippy -D warnings",
+        ),
+    ),
+    Row::self_test_of(&layers::CHECK),
+    Row::check_of(&layers::CHECK),
+    Row::self_test_of(&crate::checks::unused_deps::CHECK),
+    Row::check_of(&crate::checks::unused_deps::CHECK),
+    Row::self_test_of(&crate::checks::compositions::CHECK),
+    Row::check_of(&crate::checks::compositions::CHECK),
+    Row::self_test_of(&crate::checks::copies::CHECK),
+    Row::check_of(&crate::checks::copies::CHECK),
+    // Each error variant says its own words
+    Row::self_test_of(&crate::checks::errors::CHECK),
+    Row::check_of(&crate::checks::errors::CHECK),
+    Row::self_test_of(&crate::checks::homes::CHECK),
+    Row::check_of(&crate::checks::homes::CHECK),
+    Row::self_test_of(&crate::checks::fuzz_or_lint::CHECK),
+    Row::check_of(&crate::checks::fuzz_or_lint::CHECK),
+    Row::self_test_of(&crate::checks::twins::CHECK),
+    Row::check_of(&crate::checks::twins::CHECK),
+    // no scoped check is vacuous, and every ignored test is run by a step
+    Row::self_test_of(&scopes::CHECK),
+    Row::check_of(&scopes::CHECK),
+    Row::self_test_of(&model_names::CHECK),
+    Row::check_of(&model_names::CHECK),
+    Row::new(
+        "check-no-chip-names-self-test",
+        "check-no-chip-names --self-test",
+        In::Fast,
+        Run::SelfTest(crate::checks::chip_names::self_test),
+    ),
+    Row::new("check-no-chip-names", "check-no-chip-names", In::Fast, Run::Step(chip_names_step)),
+    Row::self_test_of(&crate::checks::reexports::CHECK),
+    Row::check_of(&crate::checks::reexports::CHECK),
+    Row::self_test_of(&globals::CHECK),
+    Row::check_of(&globals::CHECK),
+    Row::self_test_of(&unsafe_code::CHECK),
+    Row::check_of(&unsafe_code::CHECK),
+    Row::self_test_of(&crate::checks::view_orders::CHECK),
+    Row::check_of(&crate::checks::view_orders::CHECK),
+    Row::self_test_of(&crate::checks::flags::CHECK),
+    Row::check_of(&crate::checks::flags::CHECK),
+    Row::check_of(&crate::checks::listings::CHECK),
+    Row::new("check-registry", "registry check", In::Fast, Run::Check(crate::ship::registry::check)),
+    // the skin format as published (its schema) held to the reader: the built-in packages, the fixtures, the refused
+    Row::new("check-skin-schema", "skins schema", In::Fast, Run::Check(crate::checks::skins::schema::check)),
+    Row::self_test_of(&headless::CHECK),
+    Row::check_of(&headless::CHECK),
+    Row::self_test_of(&crate::checks::residue::CHECK),
+    Row::check_of(&crate::checks::residue::CHECK),
+    Row::self_test_of(&crate::checks::citations::CHECK),
+    Row::check_of(&crate::checks::citations::CHECK),
+    Row::self_test_of(&send::CHECK),
+    Row::check_of(&send::CHECK),
+    Row::self_test_of(&debt::CHECK),
+    Row::check_of(&debt::CHECK),
+    Row::self_test_of(&facts::CHECK),
+    Row::check_of(&facts::CHECK),
+    Row::new("metrics-self-test", "metrics --self-test", In::Fast, Run::Check(crate::metrics::self_test)),
+    Row::new("gen-products", "gen products --check", In::Fast, Run::Check(|root| products::run(root, true))),
+    Row::new(
+        "gen-signatures",
+        "gen signatures --check",
+        In::Fast,
+        Run::Check(|root| pairs::run(root, &pairs::SIGNATURES, true, &[])),
+    ),
+    Row::new(
+        "gen-census",
+        "gen census --check",
+        In::Fast,
+        Run::Check(|root| pairs::run(root, &pairs::CENSUS, true, &[])),
+    ),
+    Row::new("gen-ts", "gen ts --check", In::Fast, Run::Check(|root| pairs::run(root, &pairs::TS, true, &[]))),
+    Row::new(
+        "gen-flag-map",
+        "gen flag-map --check",
+        In::Fast,
+        Run::Check(|root| pairs::run(root, &pairs::FLAG_MAP, true, &[])),
+    ),
+    Row::new("gen-crates", "gen crates --check", In::Fast, Run::Check(|root| crates::run(root, true, false, &crate::ship::web::for_the_layout()))),
+    Row::new("gen-env", "gen env --check", In::Fast, Run::Check(|root| crate::r#gen::env::generate(root, true))),
+    Row::new("catalog-check", "catalog check", In::Fast, Run::Check(crate::catalog::check)),
+    Row::new("gen-emulation", "gen emulation --check", In::Fast, Run::Check(|root| crate::r#gen::emulation::run(root, true))),
+    Row::new("npm-licences", "npm licences", In::Fast, Run::Check(crate::ship::npm::licences)),
+    Row::new(
+        "npm-check",
+        "npm check (the web workspace: tsc, Vitest, node:test)",
+        In::Fast,
+        Run::Check(crate::ship::npm::check),
+    ),
+    Row::new("notices-check", "notices check", In::Fast, Run::Check(crate::ship::notices::check)),
+    Row::check_of(&spdx::CHECK),
+    Row::check_of(&size::CHECK),
+    Row::self_test_of(&guard::CHECK),
+    Row::check_of(&guard::CHECK),
+    Row::check_of(&docs::CHECK),
+    Row::new("skins-check", "skins check", In::Fast, Run::Check(|root| crate::checks::skins::check(root, None))),
+    Row::new("sounds-check", "sounds check", In::Fast, Run::Check(crate::checks::sounds::check)),
+    Row::new(
+        "assets-attribution",
+        "assets attribution --check",
+        In::Fast,
+        Run::Check(crate::assets::attribution::check),
+    ),
+    Row::new("clippy-conf", "clippy-conf --check", In::Fast, Run::Check(|root| clippy_conf::run(root, true))),
+    // informational: whether this branch owes the default tier's A/B
+    Row::new(
+        "parity-path",
+        "parity-path (the closure; whether the branch touches it)",
+        In::Fast,
+        Run::Step(parity_path_step),
+    ),
+    // informational: whether the default tier runs the apps' end-to-end suites
+    Row::new(
+        "gui-path",
+        "gui-path (the end-to-end suites' closure; whether the branch touches it)",
+        In::Fast,
+        Run::Step(gui_path_step),
+    ),
+    // `npm run static`: ESLint and Prettier over every package's `static` and tools/browser/'s drivers, the app's CSS
+    // lint and its pins and layers (`npm run deps`); the typecheck and unit tests are the step above's
+    Row::new(
+        "web-static",
+        "web: lint and format (every package of the workspace and the drivers), the app's CSS lint and pins",
+        In::Fast,
+        Run::Check(crate::ship::web_app::gate),
+    ),
+    Row::new("typos", "typos", In::Fast, Run::Tool("typos", &[])),
+    Row::new("taplo", "taplo", In::Fast, Run::Tool("taplo", &["fmt", "--check"])),
+    Row::new("deny", "deny", In::Fast, Run::Step(deny_step)),
+    // the cargo-fuzz targets' lockfile (their own workspace) held current with the crates ngfxe-fuzz reaches
+    Row::new(
+        "fuzz-lock",
+        "the fuzz targets' lockfile current (cargo metadata --locked)",
+        In::Fast,
+        Run::Step(fuzz_lock_step),
+    ),
+    // ---- the default tier -------------------------------------------------------------------------------------
+    // with a family off the workspace still builds and refuses its boards in words
+    Row::new(
+        "features-assembly-no-family",
+        "check-features: the assembly without a family",
+        In::Default,
+        Run::Feature(
+            &["check", "-p", "ngfxe-assembly", "--no-default-features", "--locked"],
+            "ngfxe-assembly does not build without a family and its node crates (--no-default-features)",
+        ),
+    ),
+    Row::new(
+        "features-toy-family",
+        "check-features: the toy family with upp off",
+        In::Default,
+        Run::Feature(
+            &["test", "-p", "ngfxe-catalogue", "--no-default-features", "--test", "toy_family", "--locked"],
+            "the toy family does not resolve with the catalogue's upp off (tests/toy_family.rs, --no-default-features)",
+        ),
+    ),
+    Row::new(
+        "features-family-no-node",
+        "check-features: the upp family's boards without their node crate",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "-p",
+                "ngfxe-assembly",
+                "--no-default-features",
+                "--features",
+                "ngfxe-catalogue/upp",
+                "--lib",
+                "--locked",
+            ],
+            "with the upp family on and its node crate off, a registered board is not refused in words at blank_machine",
+        ),
+    )
+    .of("upp"),
+    Row::new(
+        "features-tiku-alone",
+        "check-features: the tiku family's bundle alone",
+        In::Default,
+        Run::Feature(
+            &[
+                "check",
+                "-p",
+                "ngfxe-assembly",
+                "--no-default-features",
+                "--features",
+                "tiku",
+                "--all-targets",
+                "--locked",
+            ],
+            "ngfxe-assembly does not build with the tiku family's bundle alone (--no-default-features --features tiku)",
+        ),
+    )
+    .of("tiku"),
+    // the family's firmware on its node to its scheduler, and its die made from its package (needs NGFXE_FIRMWARES)
+    Row::new(
+        "features-tiku-boot",
+        "check-features: the tiku family's firmware trials",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_boot",
+                "--test",
+                "tiku_bringup",
+                "--locked",
+            ],
+            "the tiku family's firmware no longer reaches its scheduler on its node, or its bring-up die moved",
+        ),
+    )
+    .of("tiku"),
+    // the app driver's tests and examples as `cargo test -p` builds them: the workspace's run turns its `native` on
+    // through the desktop, so a target that needs a feature it does not name builds only there
+    Row::new(
+        "features-driver-alone",
+        "check-features: the app driver's own tests and examples alone",
+        In::Default,
+        Run::Feature(
+            &["test", "-p", "ngfxe-app-driver", "--locked"],
+            "ngfxe-app-driver's tests or examples do not build or pass alone: a target leans on a feature the workspace \
+             unifies on (the desktop's `native`) instead of naming it (required-features, or a cfg)",
+        ),
+    ),
+    Row::new(
+        "firmware-trials",
+        "firmware trials (the corpus and tools trials fast leaves out)",
+        In::Default,
+        Run::Step(firmware_trials_step),
+    ),
+    Row::new(
+        "golden-trials",
+        "golden trials (boot guard, boot progress, boot order, scratch, keys)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["golden_trials"],
+            args: &[],
+            threads: Threads::Quota,
+            envs: &[Env::Set("NGFXE_GOLDEN_TRIALS", "1")],
+            harness: Harness::Mimic,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // most runs start from the booted phone's snapshot
+    Row::new(
+        "scenarios-default",
+        "scenario tier (default)",
+        In::Default,
+        Run::Step(|root| scenario_step(root, "scenarios-default", &[])),
+    )
+    .on_builds("upp"),
+    // the test MIDlets (tests/midlets) for the trials that offer them, ahead of those rows: the internet row's Java
+    // cells and the web app's own connections
+    Row::new(
+        "midlets",
+        "test MIDlets (tests/midlets, built with a JDK 8 and ProGuard)",
+        In::Default,
+        Run::Step(midlets_step),
+    ),
+    // the internet row (internet_row): on each DSP it offers, every build loads mix.test's deck from the canned internet,
+    // the content adapted and as served, and where it runs Java takes Hello over the air from the operator and from a
+    // site of the internet in both settings, and runs Net test's own connections to the canned echo, each cell within
+    // its measured end and 2 guest seconds; 90 cells of 15 to 100 s each
+    Row::new(
+        "internet",
+        "internet row (every product's page in both content settings on each DSP, a Java app over the air and its own \
+         connections)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["internet_row"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(6),
+            envs: &[],
+            harness: Harness::Mimic,
+            needs: Needs::Die,
+        }),
+    )
+    .on_builds("upp"),
+    // the A/B (super::ab): the default tier's, and its long twin with the snapshot plans
+    Row::new(
+        "parity-ab",
+        "A/B, Rust against Rust",
+        In::DefaultOnly,
+        Run::Step(|root| ab_gate(root, false, false)),
+    ),
+    Row::new(
+        "parity-ab-long",
+        "A/B, Rust against Rust (with the snapshot plans)",
+        In::LongTwin,
+        Run::Step(|root| ab_gate(root, true, false)),
+    ),
+    // every D4SN section equal at the end of the replay
+    Row::new(
+        "replay-trial",
+        "replay trial (a logged session replayed by ngfxe run --replay)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["replay_trial"],
+            args: &["--ignored"],
+            threads: Threads::One,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // on the boards with a camera: the viewfinder shows the pattern, the recorder's DSP hears the tone, each log replays
+    // and is refused without its live inputs
+    Row::new(
+        "live-media",
+        "live media trial (a live camera and microphone on the camera boards)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["live_media"],
+            args: &["--ignored"],
+            threads: Threads::One,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // over the recorded worlds (calls, tunes, search and idle of both DSP families; NGFXE_CACHE/xlat-worlds, private
+    // firmware data outside the tree): every block compared, the end hashes, the coverage floor, snapshots identical
+    Row::new(
+        "xlat-lockstep",
+        "the translator in lockstep with the interpreter over the recorded worlds (xlat_lockstep)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["xlat_lockstep"],
+            args: &[],
+            threads: Threads::Quota,
+            envs: &[Env::Set("NGFXE_XLAT_LOCKSTEP", "1")],
+            harness: Harness::Mimic,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // the same worlds through the translator's browser executor in Node and headless Chrome's worker
+    Row::new(
+        "xlat-web",
+        "the lockstep's wasm half: the browser executor over the recorded worlds in Node and Chrome (xlat-web gate)",
+        In::Default,
+        Run::Step(xlat_web_step),
+    )
+    .on_builds("upp"),
+    // the Rust peer as the PC, `ngfxe run` (the test binary itself) as the phone, wall-clock paced
+    Row::new(
+        "hostlink-fbus",
+        "host links: FBUS Levels 0-1 on the tested builds (hostlink_fbus)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["hostlink_fbus"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(6),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Die,
+        }),
+    ).on_builds("upp"),
+    Row::new(
+        "session-links",
+        "host links under the audit, and a client of ngfxe run (session_links)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["session_links"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(6),
+            envs: &[],
+            harness: Harness::Mimic,
+            needs: Needs::Die,
+        }),
+    ).on_builds("upp"),
+    // an FBUS identify equal to `ngfxe fbus`'s over TCP, infrared turned on by the keys, a discovery and an OBEX
+    // session, the run replayed to the same machine
+    Row::new(
+        "virtual-pc",
+        "the virtual PC: identify, infrared, replay on the tested builds (virtual_pc)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["virtual_pc"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(6),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // by the install flow on the virtual PC: a MIDlet over the cable, launched; a picture over the cable and a tone by
+    // infrared, read back; refusals; the replay; `ngfxe run --install` and its replay
+    Row::new(
+        "content-install",
+        "content install: a MIDlet run, a picture, a tone, refusals, replays on the tested builds (content_install)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["content_install"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(6),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // RH-37's Fun Shell (`--fit cover=fun-shell`) read at 0x1FC as its firmware reads a cover; a snapshot mid-read
+    // restored; about half a minute
+    Row::new(
+        "cover",
+        "the Fun Shell fitted: found, powered and read, restored mid-read (cover_trial)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["cover_trial"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(3),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // HLE and LLE: the same machine with the table and without it (every snapshot, the DR4T trace), its report under
+    // --quiet, its rows in the file; about a minute
+    Row::new(
+        "coverage",
+        "the coverage table on a real boot: the same machine, its report, its rows (coverage_trial)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["coverage_trial"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(2),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // a car kit identified at the Pop-Port (`--fit pop-port=car-kit`) through the accessory-line engine, a snapshot
+    // mid-identification restored; a car kit and a loopset plugged in and out while the phone runs; a snapshot made
+    // without the line restored with it
+    Row::new(
+        "accessory",
+        "an identified accessory: fitted, plugged in and out while the phone runs, a phone made before its line restored with it (accessory_trial)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["accessory_trial"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(2),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // plugged in, out and in again (the idle icon); where the board has the FM receiver, Radio's search stopping on a
+    // station; a few minutes
+    Row::new(
+        "headset",
+        "a basic headset taken on each build and the FM radio heard (headset_trial)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["headset_trial"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(1),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // the core both apps run, its LLE phone natively on one die: a text message through the DSP's own code, a sound
+    // kept whole, the rewind capture on an injected abort, the replay to the same snapshot; about a minute
+    Row::new(
+        "web-dsp",
+        "the app core's LLE phone and its replay, natively (web_dsp)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["web_dsp"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(6),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).of("upp"),
+    // the desktop's core natively on one die (a phone over the protocol, the translator profile, the warm start,
+    // snapshots) and a person's package identified; the factory build is the long tier's
+    Row::new(
+        "desktop-core",
+        "the desktop's core natively: a phone, the LLE warm start, the phones and snapshots, a person's package \
+         (desktop_core)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["desktop_core"],
+            args: &[
+                "--ignored",
+                "--skip",
+                DESKTOP_FACTORY_BUILD,
+                "--skip",
+                DESKTOP_FOLDER_BUILD,
+                "--skip",
+                DESKTOP_UNLISTED_BUILD,
+            ],
+            threads: Threads::QuotaUpTo(6),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).of("upp").gui(),
+    Row::new("linux-leg", "Linux leg (Docker rust:{toolchain})", In::Default, Run::Check(crate::linux::docker::gate)),
+    // its tools fetched by SHA-256 on first use; its tool-free half is also in xtask's tests
+    Row::new(
+        "deploy-check",
+        "deploy check (the pins, the gateway's chart, the workflows)",
+        In::Default,
+        Run::Check(crate::ship::deploy::check::check),
+    ),
+    Row::new("web-build", "wasm build (cargo xtask web)", In::Default, Run::Check(crate::ship::web::build::gate)),
+    // on the build just made: the same folds as native under Node and in headless Chrome's worker, @ngfxe/core's demo
+    // running a phone, the factory module building a die from an installer alone; the page's checks are web-app's
+    Row::new(
+        "web-core",
+        "web: the core in the browser (the boot's folds natively, under Node and in Chrome; @ngfxe/core's demo)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["web_core"],
+            args: &["--ignored"],
+            threads: Threads::One,
+            envs: &[Env::WebDist("NGFXE_WEB_DIST")],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).of("upp").gui(),
+    // the sounds module under Node: every decoding the set names equal to the native one
+    Row::new(
+        "web-sounds",
+        "web: the sounds module's decodings the native ones (sounds_decoders)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["sounds_decoders"],
+            args: &["--ignored", "--skip", "variants_"],
+            threads: Threads::One,
+            envs: &[Env::WebDist("NGFXE_WEB_DIST")],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ),
+    // the app's JavaScript against its budget (scripts/size.mjs); the browser run is `web-app-browser`
+    Row::new(
+        "web-app-size",
+        "web app: its size in the web build (cargo xtask web-app size)",
+        In::Default,
+        Run::Check(|root| crate::ship::web_app::size(root, &validate_dir(root).join("web").join("app"))),
+    ),
+    // the studio page's JavaScript and a visit against their budgets (its `scripts/size.mjs`)
+    Row::new(
+        "studio-size",
+        "the firmware studio's page: its size in the web build (its own budgets)",
+        In::Default,
+        Run::Check(|root| crate::ship::web_app::studio_size(root, &validate_dir(root).join("web").join("studio"))),
+    ),
+    // headless Chrome driving the app on @ngfxe/core's mock and on the machine's core with one die: the boot and keys,
+    // the kept phone in OPFS and IndexedDB, export, a phone folder by picker and drop, the links through `ngfxe
+    // bridge`, the live camera and microphone, a game installed over the emulated cable
+    Row::new(
+        "web-app-browser",
+        "web app: in the browser (web_app: the mock core; the 04.08 die booted, keys, reload, export, import, \
+         links, a game installed)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["web_app"],
+            // a version no build registers built in the browser is the long tier's row's (`web-app-unlisted`)
+            args: &["--ignored", "--skip", WEB_UNLISTED_BUILD],
+            threads: Threads::One,
+            // the relay's trials drive the app through a local gateway, cross-origin
+            envs: &[Env::WebDist("NGFXE_WEB_DIST"), Env::Program("NGFXE_GATEWAY_EXE")],
+            harness: Harness::Libtest,
+            needs: Needs::Gateway,
+        }),
+    ).of("upp").gui(),
+    // headless Chrome driving the studio page over fixtures made in code: the Die view, the keys, the hex view masked
+    // until revealed, exports, the installer walked to its MCU image
+    Row::new(
+        "web-studio-browser",
+        "web studio: in the browser (web_studio: a die and an installer explored)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["web_studio"],
+            args: &["--ignored"],
+            threads: Threads::One,
+            envs: &[Env::WebDist("NGFXE_WEB_DIST")],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).gui(),
+    // the catalog browser's page built with Vite, then its walk in headless Chrome over the test catalog, with a mouse
+    // and a finger (tests/tests/web_catalog.rs; skips loudly without Node or Chrome)
+    Row::new(
+        "web-catalog-browser",
+        "web catalog: in the browser (web_catalog: the lists, a product type, the comparison, a phone's window)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["web_catalog"],
+            args: &["--ignored"],
+            threads: Threads::One,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).gui(),
+    // the shell built with the tier's host (`profile.gate`, `test-host`: its dialogs answered from a script), its page
+    // driven in WebView2 over the DevTools protocol with the web tier's helpers
+    Row::new(
+        "desktop-app",
+        "desktop app: end to end in WebView2 (desktop_app: a phone, the dialogs, a skin, content and drags, \
+         pre-built images, both DSP modes on DSP families A and B, the links)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["desktop_app"],
+            args: &["--ignored"],
+            threads: Threads::One,
+            envs: &[Env::Program("NGFXE_DESKTOP_EXE")],
+            harness: Harness::Libtest,
+            needs: Needs::Program(&DESKTOP_APP),
+        }),
+    ).of("upp").gui(),
+    // built with the tier's host, its page driven in WebView2: a deep link, Open…, a drop, an export and one refused
+    // inside the work tree, the recent list after a restart
+    Row::new(
+        "desktop-studio",
+        "desktop studio: end to end in WebView2 (desktop_studio: a deep link, dialogs, a drop, exports, recent)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["desktop_studio"],
+            args: &["--ignored"],
+            threads: Threads::One,
+            envs: &[Env::Program("NGFXE_STUDIO_EXE")],
+            harness: Harness::Libtest,
+            needs: Needs::Program(&DESKTOP_STUDIO),
+        }),
+    ).gui(),
+    // Chrome's fake camera and microphone through @ngfxe/core's attachCamera and attachMic into the viewfinder and voice
+    // recorder; the live media kept beside the logs and read back as a replay reads them
+    Row::new(
+        "web-live",
+        "web: a live camera and microphone in the browser (web_live)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["web_live"],
+            args: &["--ignored"],
+            threads: Threads::One,
+            envs: &[Env::WebDist("NGFXE_WEB_DIST")],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).of("upp").gui(),
+    Row::new("metrics", "metrics (measured over the corpus)", In::Default, Run::Check(crate::metrics::gate)),
+    // the boots side by side within the job quota, the step counts in the tier's variable; a tested build's die missing
+    // beside others fails
+    Row::new(
+        "audit-sampled",
+        "audit (sampled) over the tested builds' boots to idle (400 M steps each), and its negative control",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["audit_boots"],
+            args: &["--ignored", "sampled"],
+            threads: Threads::QuotaUpTo(6),
+            envs: &[Env::Set("NGFXE_AUDIT_STEPS", "400M")],
+            harness: Harness::Mimic,
+            needs: Needs::Die,
+        }),
+    ).on_builds("upp"),
+    // ---- the long tier ----------------------------------------------------------------------------------------
+    Row::new(
+        "scenarios-long",
+        "scenario tier (long)",
+        In::Long,
+        Run::Step(|root| scenario_step(root, "scenarios-long", &["--only-long"])),
+    )
+    .on_builds("upp"),
+    // the same scripts and goldens on each build's die laid from its installer alone (`<build>-bare`), so such a build
+    // stays one the tests run; about 7 and 19 minutes at two runs at once
+    Row::new(
+        "scenarios-bare",
+        "scenario tier (default) on the dies laid without a product file",
+        In::Long,
+        Run::Step(|root| scenario_step(root, "scenarios-bare", &["--no-product-file"])),
+    )
+    .on_builds("upp"),
+    Row::new(
+        "scenarios-bare-long",
+        "scenario tier (long) on the dies laid without a product file",
+        In::Long,
+        Run::Step(|root| scenario_step(root, "scenarios-bare-long", &["--only-long", "--no-product-file"])),
+    )
+    .on_builds("upp"),
+    // sessions replayed with the network off to the same machine: internet-page's, internet-served's, and a Java app's
+    // link through the canned relay (its format 17 log)
+    Row::new(
+        "internet-replay",
+        "internet replay (a canned internet's pages, the log replayed with no network)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["internet_replay"],
+            args: &["--ignored"],
+            threads: Threads::One,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // two processes joined over a loopback port; each side's log replayed alone to its machine byte for byte
+    Row::new(
+        "poc-link",
+        "push-to-talk link (two phones, two processes, each log replayed alone)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["poc_link"],
+            args: &[],
+            threads: Threads::One,
+            envs: &[Env::Set("NGFXE_POC_LINK", "1")],
+            harness: Harness::Mimic,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // a run started from a snapshot prints what a booted one does, line for line
+    Row::new(
+        "scenarios-starts",
+        "snapshot starts (a restored run is the booted one)",
+        In::Long,
+        Run::Step(|root| {
+            scenario_step(
+                root,
+                "scenarios-starts",
+                &["--snapshot-check", "menu-scroll", "call-in", "settings-persist"],
+            )
+        }),
+    )
+    .on_builds("upp"),
+    // the 15 snapshot plans, the --pc-hist B2 leg included
+    Row::new(
+        "snapshot-plans",
+        "snapshot plans (15, byte-identical restores)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["snapshot_plans"],
+            args: &[],
+            threads: Threads::Quota,
+            envs: &[Env::Set("NGFXE_SNAPSHOT_PLANS", "1")],
+            harness: Harness::Mimic,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // each die equal to its shard's, its stage A and FINAL dies to the laid dies' golden; ~3 G steps a build
+    Row::new(
+        "factory-build",
+        "the factory: the tested builds' dies built by ngfxe factory (in process)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["factory"],
+            args: &["--ignored"],
+            threads: Threads::SetOr(3),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // a person's package built into the reference die byte for byte, and a phone of it run; ~30 s
+    Row::new(
+        "desktop-core-factory",
+        "the factory's desktop half: a firmware image built from a person's package, from a person's folder, and of a version \
+         no build registers, by the desktop's core (desktop_core)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["desktop_core"],
+            args: &[
+                "--ignored",
+                "--exact",
+                DESKTOP_FACTORY_BUILD,
+                DESKTOP_FOLDER_BUILD,
+                DESKTOP_UNLISTED_BUILD,
+            ],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).of("upp"),
+    // a version no build registers, built in the browser from its installer alone by the factory's LLE module and run
+    // to idle (~90 s)
+    Row::new(
+        "web-app-unlisted",
+        "web app: a version no build registers built in the browser (web_app)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["web_app"],
+            args: &["--ignored", "--exact", WEB_UNLISTED_BUILD],
+            threads: Threads::One,
+            envs: &[Env::WebDist("NGFXE_WEB_DIST")],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).of("upp").gui(),
+    // the Rust peer as the PC; gnokii and Gammu in Docker are the next step's
+    Row::new(
+        "hostlink-irda",
+        "host links: the IrDA flows on the tested builds (hostlink_irda)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["hostlink_irda"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(6),
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Die,
+        }),
+    ).on_builds("upp"),
+    Row::new(
+        "phonetools",
+        "host links: gnokii and Gammu (Docker, tools/xtask/docker/phonetools)",
+        In::Long,
+        Run::Step(phonetools_step),
+    )
+    .on_builds("upp"),
+    // every vector of the ARM core's SingleStepTests (NGFXE_SINGLESTEP_MAX=0: no cap)
+    Row::new(
+        "singlestep-all",
+        "SingleStepTests (all 2.25 M vectors)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-cpu-arm",
+            tests: &["singlestep"],
+            args: &[],
+            threads: Threads::Own,
+            envs: &[Env::Set("NGFXE_SINGLESTEP_MAX", "0")],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ),
+    Row::new(
+        "audit-full",
+        "audit (full) over the tested builds' boots' first 20 M steps",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["audit_boots"],
+            args: &["--ignored", "full"],
+            threads: Threads::QuotaUpTo(6),
+            envs: &[Env::Set("NGFXE_AUDIT_FULL_STEPS", "20M")],
+            harness: Harness::Mimic,
+            needs: Needs::Die,
+        }),
+    ).on_builds("upp"),
+    Row::new(
+        "bench",
+        "bench (Rust against Rust: the base commit, every class at its A/A floor)",
+        In::Long,
+        Run::Step(bench_step),
+    ),
+    Row::new(
+        "bench-browser",
+        "bench --browser (the speed in the browser: the busy classes in the worker, 26 M steps/s, reported)",
+        In::Long,
+        Run::Step(bench_browser_step),
+    ),
+    Row::new("radare2-compare", "dsp r2-compare: the decoder against a stock radare2", In::Long, Run::Check(crate::dsp::gate)),
+    // whole boots to main's first idle; the ISR traces and the boots' first records are the default tier's
+    Row::new(
+        "c55x-replay-boots",
+        "the trace replay: the tested builds' LSD1 traces replayed on the reference (c55x_replay)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["c55x_replay"],
+            args: &["--ignored"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // liveness over 200 guest seconds (no reset, a PN_ALIVE answered, or the build's pinned open clause) and
+    // determinism (two runs to 400 M steps identical, three saves going on identically); the STI test is the default
+    // tier's
+    Row::new(
+        "lle-liveness-determinism",
+        "the LLE machine's liveness over 200 s and determinism to 400 M steps (lle_runs)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["lle_runs"],
+            args: &["--ignored"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // 30-minute soaks: --dsp lle under the strict watchdog (no DSP reset, no starvation, every PN_ALIVE probe answered
+    // or the pinned open clause) and --dsp shadow (nothing missing, extra or outside a window but the pinned mismatches),
+    // a shadow run equal to the lle run at 16 points, the calibration race's controls. The longest step: 06.34's MIDI
+    // loop keeps both cores busy
+    Row::new(
+        "lle-soaks",
+        "the 30-minute soaks (lle, shadow), a shadow run the lle run, the calibration race (lle_soak)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["lle_soak"],
+            args: &["--ignored"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // F3, E8 and E9 in Shadow over the scenarios' key sequences (voice-recorder and voice-tag on DSP family A), the
+    // tones within one analysis bin and the tunes' onsets after a fitted tempo (verdicts pinned as measured), the codec
+    // path's and the mixer's formats as HLE mode's
+    Row::new(
+        "lle-sound",
+        "sound through the DSP -- the dialogues in Shadow, the tones and the onsets, the codec path (lle_sound)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["lle_sound"],
+            args: &["--ignored"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // T00-T20 and T22 on 04.08 in the eight modes, MR475 phased as pinned; needs NGFXE_ORACLE_AMR
+    Row::new(
+        "dsp-amr",
+        "the DSP's AMR codec bit for bit on the 26.074 sequences, the run of record (dsp_amr)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["dsp_amr"],
+            args: &["--ignored"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // heard, band scan, FCCH and SCH, BCCH, camped, access, assignment, registration, measurement reports, DRX, paged;
+    // 65 tests, about half an hour with two jobs
+    Row::new(
+        "lle-ladder",
+        "the radio ladder through the DSP's own code on the tested builds (lle_ladder)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["lle_ladder"],
+            args: &["--ignored"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // the setting, HLE's attach as the control, packet access, DSP_GPRS, the PDCH both ways, the attach; 14 tests, about
+    // six minutes with two jobs
+    Row::new(
+        "lle-gprs",
+        "GPRS through the DSP's own code on the tested builds (lle_gprs)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["lle_gprs"],
+            args: &["--ignored"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // the decoder built for AVX2 and for wasm's simd128 (two builds of their own): every decoding equal to the native
+    // one
+    Row::new(
+        "long-sounds-variants",
+        "the built-in sounds' decodings in the AVX2 and simd128 builds (sounds_decoders)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["sounds_decoders"],
+            args: &["--ignored", "variants_"],
+            threads: Threads::One,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ),
+    // the long legs: each binary's `--ignored` tests but its speed smokes (run by hand), `NGFXE_JOBS` at a time
+    Row::new(
+        "long-lle-codecs",
+        "the sound's long legs: the codecs' every test sequence on the tested builds, the echo (lle_codecs)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["lle_codecs"],
+            args: &["--ignored", "--skip", "speed smoke"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    Row::new(
+        "long-lle-shadow",
+        "the soaks' long legs: Shadow to 200 s, the batch under Shadow, the calibration pair on the tested builds \
+         (lle_shadow)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["lle_shadow"],
+            args: &["--ignored", "--skip", "speed smoke"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    Row::new(
+        "long-lle-batch",
+        "the batch's long leg: the batch exact over three idle band scans (lle_batch)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["lle_batch"],
+            args: &["--ignored", "--skip", "speed smoke"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    Row::new(
+        "long-lle-interleave",
+        "the interleave's long leg: the interleaved batch, the skip and the lead exact to 400 M steps (lle_interleave)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["lle_interleave"],
+            args: &["--ignored", "--skip", "speed smoke"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    Row::new(
+        "long-lle-rf",
+        "the RF front end's long leg: into DSP family A's second band scan (lle_rf)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["lle_rf"],
+            args: &["--ignored", "--skip", "speed smoke"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    Row::new(
+        "long-lle-speech",
+        "the sound's speech legs: the voice tag, Shadow, the levels, the timing on DSP family A (lle_speech)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["lle_speech"],
+            args: &["--ignored", "--skip", "speed smoke"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    Row::new(
+        "long-hle-speech",
+        "the long leg: HLE mode's speech server against the DSP's code (hle_speech)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["hle_speech"],
+            args: &["--ignored", "--skip", "speed smoke"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    Row::new(
+        "long-hle-audio",
+        "the long leg: HLE mode's sound against the DSP's on the tested builds (hle_audio)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["hle_audio"],
+            args: &["--ignored", "--skip", "speed smoke"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).on_builds("upp"),
+    // the heavy runs (the smoke runs are the fast tier's); NGFXE_DIFF_SCALE multiplies their sizes (default 2: 10⁸
+    // compared boundaries)
+    Row::new(
+        "differential-heavy",
+        "the core against the N-version reference: the decode, row, program and mode differentials (c55x_decode, _rows, _sequences, _modes)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["c55x_decode", "c55x_rows", "c55x_sequences", "c55x_modes"],
+            args: &["--ignored"],
+            threads: Threads::Own,
+            envs: &[Env::OwnOr("NGFXE_DIFF_SCALE", "2")],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ),
+    Row::new("fuzz-smoke", "fuzz smoke (cargo-fuzz)", In::Long, Run::Check(crate::linux::fuzz::gate)),
+    Row::new(
+        "guard-history",
+        "guard --history",
+        In::Long,
+        Run::Check(|root| guard::check_commits(root, true)),
+    ),
+    // ---- the archive tier: the corpus walks (super::tiers::archive_step) ---------------------------------------
+    Row::new("archive", "archive: the corpus walks (every archive-tier trial)", In::Archive, Run::Step(archive_step)),
+    // ---- the parity tier (super::ab) ----------------------------------------------------------------------------
+    Row::new(
+        "parity-tier-ab",
+        "parity: A/B, Rust against Rust, the base commit (--long: every leg, the snapshot plans)",
+        In::Parity,
+        Run::Step(|root| ab_gate(root, true, true)),
+    ),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::{Run, STEPS};
+
+    /// Every self-test row of the table passes (`cargo test -p xtask` runs each once, as the fast tier does).
+    #[test]
+    fn every_self_test_row_passes() {
+        let mut n = 0;
+        for s in &STEPS {
+            if let Run::SelfTest(f) = s.run {
+                let r = f();
+                assert!(r.ok(), "{}: {:#?}", s.key, r.failures);
+                n += 1;
+            }
+        }
+        assert!(n >= 16, "{n} self-test rows");
+    }
+}

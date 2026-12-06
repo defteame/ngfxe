@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): the kit's parts made one with its rules (`docs/architecture/ui.md`'s outlines, states,
+# overlays and the palette).
+#
+# Focus: a check box, a radio and a switch take the ring on their edge, empty or chosen, a slider on its thumb (they
+# stood 2 px apart, a grey switch inside a blue ring); a search field's clear button lays its ring over the field's edge
+# (its ring stood inside the field, the field's grey edge beside it). A dialog or a sheet a pointer opened takes the
+# focus itself, no ring on its first select or switch; a palette's chosen row shows its ring once a key is used.
+#
+# Steps: a boxed or note disclosure's hover and pressed steps lie over its tint as a track's (they stacked to 1.5:1);
+# the palette's hint drawn as its icon keeps its tint; the quiet destructive button takes the ghost's steps; a segment
+# or tab not chosen, a form section's head, an info toggle, a check, a radio and a switch answer a press at once. A
+# disabled primary or destructive button is the quiet tint with the secondary words (its white words at half strength
+# stood under 3:1 on its own fill).
+#
+# Overlays: the confirmation in the dialog frame's room (the head 20 px from the top, the foot 16 px above the end);
+# a stacked foot's start action full width under the others, in its own colour (a ghost there was grey), a disabled
+# primary's reason over it; an info dialog with an action of its own keeps its phone Close; a head with no body draws
+# no line; a menu's action sheet opened inside a sheet or a dialog stands in it (its rows could not be pressed, or a
+# press closed the sheet); an action sheet's groups apart by a band of the tint, and the sheet the whole width of a
+# phone-shaped window; a tooltip clear of the window's edge by 8 px, never for the focus an overlay gives back, never
+# over an overlay; a menu trigger in a tooltip shows its open fill under a mouse too.
+#
+# Palette and parts: cards on a floating surface stand on its fill (darker than it, they read as holes in the dark);
+# the secondary words a hair firmer (light 0.49, dark 0.68), so they keep 4.5:1 on the well's tint and on a badge in a
+# lit row; the palette's field line at the control's 3:1 and a greyed row's reason as its second line; a losing
+# choice in its tone's tint, a lone title level with its icon, a short title kept whole; a row's facts each kept whole
+# with its dot, its tag on its title's first line, a list column no row fills taking no room; a form section's head
+# lines packed together; the last check in a form row with no room under it; a table's scroller with room for a ring;
+# the gallery's desktop bar drawn as the shells draw it (Home first, the links where Stop stood).
+#
+# Fails without it [C:run]: menus.test.tsx's action sheet inside a sheet and a dialog, open-focus.test.tsx,
+# focus-ring.test.tsx's edge rings, form-row.test.tsx's last check, lists.test.tsx's facts, bars.test.tsx's icon-only
+# hint, tokens' checks (the well's tint, a badge on a lit row, the pressed step over a tint, a card's steps on a
+# floating surface, the secondary words on the destructive tint). Moves in the shot matrix: nearly every state by the
+# secondary words' step; most visibly the kit-states strips (focus, pressed, hover), kit-open-*, the dialogs (stop,
+# privacy, ota, mms, storage, notices, skins-*), the action sheets (home-*-menu, skins-menu), the rows (home*,
+# skins-draft*), new-phone* and configure* (the forms' rhythm, the radio cards in dark). No machine or A/B output moves.
+#
+# The catalog: the search form's last check row (Search statements and notes too) with no room under it, so the tables
+# under it stand 6 px higher, at 1440 and 820:
+#   catalog/empty-list
+#   catalog/failed-cell
+#   catalog/failed-query
+#   catalog/query-waits

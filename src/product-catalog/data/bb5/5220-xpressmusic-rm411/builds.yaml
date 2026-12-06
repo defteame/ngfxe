@@ -1,0 +1,221 @@
+schema: 7
+designator: "RM-411"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-411"
+    packages: 18
+    mcu_sw_versions: 7
+    first_version: "04.00"
+    last_version: "07.23"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 3
+
+builds:
+  - build: "8739e5ed727bf81c1d167b61af2bdbbd5c34a5076995d580f6c01053abddbee6"
+    version: "04.00"
+    version_source: "identity-block"
+    date: "13-06-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-411"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm411__04.00.mcusw"
+        size: 20776887
+        sha256: "8739e5ed727bf81c1d167b61af2bdbbd5c34a5076995d580f6c01053abddbee6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1617330
+        code_id: "eb1f0e0df81146e8930cc4229409fa61e2cd51fd9ccf7444ad949e34047269f0"
+    packages:
+      - file: "rm411_CareDP_7.10_07.23.exe"
+        size: 181351351
+        sha256: "a43319a87605d30c9028b55e99e1a7b9786f20f64deabf09ee97f571147d285f"
+  - build: "d82c476d9206e48b4a6a9f53e3a75044088c73b1b1d09774ba5762c80f2a9a6a"
+    version: "04.86"
+    version_source: "identity-block"
+    date: "08-08-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-411"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm411__04.86.mcusw"
+        size: 20780874
+        sha256: "d82c476d9206e48b4a6a9f53e3a75044088c73b1b1d09774ba5762c80f2a9a6a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1617168
+        code_id: "6fd0928167f5c72e81360c5efc7b98290615f1110be3ef9d2aefe3c81acb10d2"
+    packages:
+      - file: "RM-410_DP20_3.00__sw-04.86.exe"
+        size: 34029773
+        sha256: "7ff0156ae2cce2ae1bbd90b3191ac2fbacadbdee54611d44bb482ae5b7fa3448"
+      - file: "rm411_CareDP_7.10_07.23.exe"
+        size: 181351351
+        sha256: "a43319a87605d30c9028b55e99e1a7b9786f20f64deabf09ee97f571147d285f"
+  - build: "fbe0594a69375dab81fa94b39d66f40e18687df7ea69c59cff9d3787b97ba2f7"
+    version: "04.92"
+    version_source: "identity-block"
+    date: "03-09-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-411"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm411__04.92.mcusw"
+        size: 20794826
+        sha256: "fbe0594a69375dab81fa94b39d66f40e18687df7ea69c59cff9d3787b97ba2f7"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1617168
+        code_id: "6fd0928167f5c72e81360c5efc7b98290615f1110be3ef9d2aefe3c81acb10d2"
+    packages:
+      - file: "rm411_CareDP_7.10_07.23.exe"
+        size: 181351351
+        sha256: "a43319a87605d30c9028b55e99e1a7b9786f20f64deabf09ee97f571147d285f"
+  - build: "46726f267112262bd2fd8d8eaa9435ce03f373b84f61cd5deedee2c89389f6bd"
+    version: "05.20"
+    version_source: "identity-block"
+    date: "15-10-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-411"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm411__05.20.mcusw"
+        size: 20816816
+        sha256: "46726f267112262bd2fd8d8eaa9435ce03f373b84f61cd5deedee2c89389f6bd"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1617222
+        code_id: "82fc542bd9274a7a3d4f4c572a6ef4a02f84f1eed89806b6191de663ca2d447b"
+    packages:
+      - file: "rm411_CareDP_7.10_07.23.exe"
+        size: 181351351
+        sha256: "a43319a87605d30c9028b55e99e1a7b9786f20f64deabf09ee97f571147d285f"
+  - build: "bf11223ed8e15cd750ce00a3d5ec536028bf8785780553b84d57a2a851b67d0c"
+    version: "05.63"
+    version_source: "identity-block"
+    date: "12-01-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-411"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm411__05.63.mcusw"
+        size: 20828912
+        sha256: "bf11223ed8e15cd750ce00a3d5ec536028bf8785780553b84d57a2a851b67d0c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1617290
+        code_id: "ebd448ed8a929622fd5bca8e1c1b1b81edb1135f0bac9a2594a37ebb3b2acab9"
+    packages:
+      - file: "rm411_CareDP_7.10_07.23.exe"
+        size: 181351351
+        sha256: "a43319a87605d30c9028b55e99e1a7b9786f20f64deabf09ee97f571147d285f"
+  - build: "eb12b6f30b48efcd7ef62543f783c60ce286ff77397540eb44028549fe3ab7fd"
+    version: "06.51"
+    version_source: "identity-block"
+    date: "23-03-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-411"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm411__06.51.mcusw"
+        size: 20852438
+        sha256: "eb12b6f30b48efcd7ef62543f783c60ce286ff77397540eb44028549fe3ab7fd"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1617290
+        code_id: "cd09e058ccc0b12d704d589ceecd3085829232d02bf943e5d084bf431415ebf2"
+    packages:
+      - file: "rm411_CareDP_7.10_07.23.exe"
+        size: 181351351
+        sha256: "a43319a87605d30c9028b55e99e1a7b9786f20f64deabf09ee97f571147d285f"
+  - build: "203f8cb6ee03fb001350239e7262d4ddc5bc208b3ee8faa4631bd497a317b9e3"
+    version: "07.23"
+    version_source: "identity-block"
+    date: "17-07-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-411"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm411__07.23.mcusw"
+        size: 20889276
+        sha256: "203f8cb6ee03fb001350239e7262d4ddc5bc208b3ee8faa4631bd497a317b9e3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1618036
+        code_id: "d59358fa76018c98ef428bd5bf0a5432fe3f49718e98743311850c14ad71e2b1"
+    packages:
+      - file: "rm411_CareDP_7.50_07.23.exe"
+        size: 28238562
+        sha256: "678880c6ce8287ea2897dfca213b99d8f7d062c901e3006081a7412fa50a2027"

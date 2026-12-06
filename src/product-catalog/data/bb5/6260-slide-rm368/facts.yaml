@@ -1,0 +1,506 @@
+schema: 7
+
+summary:
+  designator: "RM-368"
+  aliases: []
+  model: "6260 slide"
+  names:
+    - "6260 slide"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPUYAMA v1.11"
+  pmic:
+    - "PEARL v2.2E"
+  dsp: "RAP DSP, its program in DSP0, MDI + LDSP [U]"
+  ui: "S40 6th"
+  announced: "2008-11-25"
+  released: "2009-04"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 8
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-368"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    value: "BB5: 'In BB5.44, two main clocks...'; RAPU line"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm368/L3L4 p. 171"
+    note: "[C] prior:matrix row 6260 slide RM-368"
+  names:
+    value: "Nokia 6260 slide, product type RM-368"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm368/L3L4 p. 1, p. 17"
+    note: "[C] prior:matrix row 6260 slide RM-368"
+  relations:
+    value: "no sibling type in the archive"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 1"
+  radio:
+    - value: "GSM/EDGE 850/900/1800/1900 + WCDMA I, II, VIII; HSDPA cat 9 (10.2 Mbit/s), HSUPA cat 5 (2.0 Mbit/s); WLAN"
+      evidence: "[C:fw]"
+      source: "doc:rm368/L3L4 p. 17-18; doc:rm368/L1L2 p. 1"
+    - value: "UMTS 850/2100"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6260_Slide, read 2026-10-09"
+    - value: "HSDPA 900/1900/2100"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6260_slide-2613.php, read 2026-10-09"
+      note: "band lists disagree"
+  ui_platform:
+    - value: "'S40 PR8.1'"
+      evidence: "[C:fw]"
+      source: "doc:rm368/L1L2 p. 1"
+    - value: "Series 40 6th Edition"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6260_Slide, read 2026-10-09"
+    - value: "S40 6th edition"
+      evidence: "[W]"
+      source: "https://mobile-review.com/review/nokia-6260slide.shtml, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2008-11-25"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1272718 (http://web.archive.org/web/20081205010616/http://www.nokia.com/A4136001?newsid=1272718), read 2026-10-10"
+      note: "Nokia's release: dated 'November 25, 2008': 'Nokia introduces the Nokia 6260 slide'; published over the second statement: Wikipedia's infobox gives 24 November 2008; Nokia's own release is dated 25 November 2008 - Nokia's is shown.; expected at the announcement: 'expected to begin shipping at the beginning of 2009'"
+    - value: "2008-11"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6260_slide-2613.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2008, November"
+  released:
+    - value: "2009-04"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6260_slide-2613.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Released 2009, April"
+    - value: "2009-04"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6260_Slide, read 2026-10-10"
+      note: "Wikipedia: infobox 'available' field: 'April 2009'"
+  dates:
+    value: "schematics 1.0 2009-01-13; L1/L2 1.0 2009-01-14; L3/L4 Issue 1 02/2009"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 2; doc:rm368/Sch p. 1"
+
+silicon:
+  family:
+    - value: "one chip: D2800 'RAPU' in the text, drawn RAPUYAMA; the block diagram draws one 'RAPU + YAMA' box with RAPU and YAMA inside; it owns display (RFBI to a display buffer), keys (I2C IO expander + GENIOs), cameras (CCP, I2C), USB (ULPI), WLAN (SPI), GPS, Bluetooth (UART + PCM), FM (I2C), TV-out"
+      evidence: "[C:fw]"
+      source: "doc:rm368/L3L4 p. 165, p. 167 (rendered); doc:rm368/Sch p. 2"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 drawn 'RAPUYAMA_V1.11_PR_RITSA_BGA401' (BGA-401)"
+      evidence: "[C:fw]"
+      source: "doc:rm368/Sch p. 2 (rendered crop)"
+    - value: "'RAPU' in the table and text"
+      evidence: "[C:fw]"
+      source: "doc:rm368/L3L4 p. 165"
+    - value: "prior:matrix: RAPU"
+      evidence: "[C]"
+      source: "prior:matrix row 6260 slide RM-368"
+    - value: "by the images: the containers accept the ASIC-id entries 000000A000000028 0400000200000000 0400030000000002 6003192102011104 6003192102021104 600C192102011104 600C192102021104"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      source: "doc:rm368/L3L4 p. 165-182"
+      note: "not in the documents"
+    - value: null
+      evidence: "[U]"
+      note: "an 'ARM11 468 MHz' figure appeared only in a search-result summary, not on the GSMArena page itself"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "BB5.44: 38.4 MHz VCTCXO G7500; 32.768 kHz sleep clock from the EM ASIC N2200; SMPS Clk 2.4 MHz RAPU -> N2200; CLK600 from N2200's RC oscillator or RAPU; a separate 38.4 MHz TCXO G6380 for Bluetooth and WLAN (CWSCLK1); GPS TCXO 16.368 MHz G6200; SysClk 19.2 MHz to the display buffer and TV-out engine"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 171; doc:rm368/Sch p. 2, p. 4, p. 5 (rendered)"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named; and a partition LDSP [U]"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "one EM ASIC N2200: 'PEARL ... the main audio and energy management controller' (drawn PEARL_V2.2E on a sheet titled 'GAZOO, Audio, AV Connector, SIM, Battery'; the regulator table names 'Pearl/Gazoo'): VBACK, VSIM1, VAUX1/2, VANA, VR1, VRFC, VRCP1, VREF, VCORE 1.25 V, VOUT 2.5 V, VMEM 2.9 V (microSD); charger, SIM, microSD interface, earpiece / stereo IHF / vibra drivers, display backlight; CBUS to RAPU"
+      evidence: "[C:fw]"
+      source: "doc:rm368/L3L4 p. 60, p. 165, p. 169-170, p. 173, p. 176, p. 181; doc:rm368/Sch p. 1, p. 3"
+    - value: "prior:matrix: PEARL"
+      evidence: "[C]"
+      source: "prior:matrix row 6260 slide RM-368"
+  companions:
+    - value: "TV-out graphics engine D2450 (CVBS, NTSC/PAL, 8-bit parallel from RAPU, LP5952 core supply, video switch N2450); display I/F converter N2500 (display buffer with 8 Mbit frame memory, RFBI in, serial differential out); USB transceiver D3300 (ULPI); keyboard IO expander (I2C0 0x44); navi-key controller (I2C0 0x59); LED driver (I2C1 0x33); part names not printed [U] [C:fw]"
+      evidence: "[U] [C:fw]"
+      source: "doc:rm368/L3L4 p. 165, p. 175-176; doc:rm368/Sch p. 4 (rendered)"
+    - value: "by the images: the chip names the software spells: GAZOO RAP3 RAP3NAND RAPUYAMA RETU UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "N7500 VAPAUS RF IC; FEM N7520 quad band; WCDMA PA N7540; VCTCXO G7500; GSM balun T7520; RAPU has diversity RX IQ pins (DRX*)"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm368/L3L4 p. 127, p. 165; doc:rm368/Sch p. 2, p. 8"
+    note: "[C] prior:matrix row 6260 slide RM-368"
+
+memory:
+  flash:
+    - value: "conflict: 'Combo 512 M DDR + 1 M M3 (stacked with RAPU)' D3000 in the table"
+      evidence: "[C:fw]"
+      source: "doc:rm368/L3L4 p. 165 (rendered)"
+    - value: "the schematic draws D3000 'COMBO 32Mx32 DDR / 128Mx16 M3' (1 Gbit DDR + 2 Gbit M3 [D]) [C:fw]"
+      evidence: "[D] [C:fw]"
+      source: "doc:rm368/Sch p. 2 (rendered crop)"
+    - value: "no NOR"
+      evidence: "[D]"
+  ram:
+    value: "DDR in the combo: 512 Mbit by the table, 1 Gbit (32Mx32) by the schematic"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 165; doc:rm368/Sch p. 2"
+  nand_combo:
+    - value: "M3 (OneNAND-class) + DDR combo D3000 stacked with RAPU; 256 MB internal by a spec sheet"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6260_Slide, read 2026-10-09"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD on the separate micro PWB: RAPU <-> EM ASIC (level shifting in PEARL) <-> card; push detect; camera-lid switch on the same PWB"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 173, p. 179; doc:rm368/Sch p. 2-3"
+  user_drive:
+    - value: "200 MB"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6260_slide-2613.php, read 2026-10-09"
+    - value: "256 MB / 200 MB"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6260_Slide, read 2026-10-09"
+
+parts:
+  display:
+    - value: "2.4 in HVGA 320x480, 16M colours, active 33.6 x 50.4 mm, through the I/F converter N2500 (8 Mbit frame memory) on a board-to-board X1550"
+      evidence: "[C:fw]"
+      source: "doc:rm368/L3L4 p. 17, p. 176; doc:rm368/L1L2 p. 1; doc:rm368/Sch p. 4"
+    - value: "LCD"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6260_Slide, read 2026-10-09"
+  keypad:
+    value: "slide; I2C IO expander scans main keys, capture and volume (interrupt to RAPU); side keys and GPS key on RAPU GENIOs; 'multidimensional navi key' on I2C with interrupt GenIO42"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 17, p. 176"
+  camera:
+    value: "5 Mpix AF Carl Zeiss with double LED flash + VGA video-call camera, both 'connected directly to RAPU' on CCP and I2C port 0; no accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 17, p. 179; doc:rm368/L1L2 p. 1; doc:rm368/Sch p. 2, p. 7"
+  audio:
+    value: "two digital microphones into RAPU; earpiece, stereo IHF and vibra driven by the EM ASIC; a separate stereo amplifier for the AV jack; 'active noise cancelling (upload)'"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 17, p. 181"
+  fm:
+    value: "FM 87.5-108 / 76-90 MHz with RDS in the BTHFMRDS2.1M module D6000, I2C2 control, FM_IRQ on GenIO23, audio to the EM ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 165, p. 182; doc:rm368/Sch p. 2, p. 5"
+  bluetooth:
+    value: "BTHFMRDS2.1M module D6000: UART on GenIO47-50, PCM on GenIO82-85, own 38.4 MHz TCXO shared with WLAN, antenna shared with WLAN; Bluetooth 2.0 EDR"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 17, p. 171, p. 181-182; doc:rm368/L1L2 p. 1; doc:rm368/Sch p. 2, p. 5 (rendered)"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 17-18"
+  usb:
+    value: "USB 2.0 high speed (480 Mbit/s) through transceiver D3300 on RAPU's ULPI port; micro-USB X3300 for data, charging, headset"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 17, p. 165, p. 174; doc:rm368/Sch p. 2"
+  connector:
+    value: "micro-USB X3300, 2 mm charger, 2.5 mm AV (stereo audio + CVBS on pin 3), microSD X3250, SIM, battery X2070 Tabby, board-to-board X1550"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 17, p. 165-166, p. 175"
+  vibra:
+    value: "driven by the EM ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 181"
+  lights:
+    value: "display backlight from the EM ASIC; key LEDs via an I2C LED driver; dual LED flash"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 176"
+  sensors:
+    value: "slide MR (Hall) sensor N6500; ALS (calibrated); accelerometer interrupt net AccInt1 on the RAPU sheet"
+    evidence: "[C:fw]"
+    source: "doc:rm368/L3L4 p. 165, p. 177; doc:rm368/Sch p. 2"
+  battery:
+    - value: "one SIM, 1.8 V / 3.0 V, RAPU <-> EM ASIC <-> contacts"
+      evidence: "[C:fw]"
+      source: "doc:rm368/L3L4 p. 173"
+    - value: "BL-5F 950 mAh, Tabby X2070"
+      evidence: "[C:fw]"
+      source: "doc:rm368/L3L4 p. 165, p. 168"
+  unusual:
+    value: "WLAN: N6300 802.11g, SPI from RAPU, firmware downloaded at switch-on, BT coexistence lines (chip not named [U]); GPS: N6200 on RAPU with SAW 1575.42 MHz and 16.368 MHz TCXO (chip not named [U]); HSPA; TV-out; HVGA; high-speed USB; multidimensional navi key [C:fw]"
+    evidence: "[U] [C:fw]"
+    source: "doc:rm368/L3L4 p. 17-18, p. 175, p. 178; doc:rm368/Sch p. 5 (rendered)"
+
+boards:
+  engine:
+    - value: "main PWB 2nta, UI PWB 2ntd, flash PWB 2ntf, micro PWB 2ntm (microSD), top flex 2ntb, camera flex 2ntc, capture-key flex 2ntk"
+      evidence: "[C:fw]"
+      source: "doc:rm368/L3L4 p. 165 (rendered)"
+    - value: "schematic board 2nta_09a, flex 2ntb_04a / 2ntd_06"
+      evidence: "[C:fw]"
+      source: "doc:rm368/Sch p. 1, p. 7, p. 10"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 2 packages staged from the full library (rm368_CareDP_2.0_MEA.exe, rm368_CareDP_5.0_Europe.exe); packages: listed 8 ok 2; images by role: core 2 ppm 12 user-area 96; versions 04.32 to 07.20; dates 11-02-09 to 23-04-09; decryption none needed, plain 2; the Care packing lists' versions 04.32 07.20"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "8 packages named for the type in the full library's listing; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 8 installers in 8 members, 0.84 GiB; package styles: CareDP x8; software versions by name: 0 (- .. -); data-package versions: 6 (2.0 .. 5.0); variants by name: MEA x5; EUROPE x2; SWAP x1"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm368_CareDP_5.0_Europe.exe (largest, 189 MB); rm368_CareDP_2.0_MEA.exe (earliest, 85 MB)"
+  versions:
+    value: "04.32, 07.20"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 000000A000000028 0400000200000000 0400030000000002 6003192102011104 6003192102021104 600C192102011104 600C192102021104 (the middle digits 000200, 00A000, 030000, 192102); by build: 04.32: 6003192102011104 600C192102011104; 07.20: 0400000200000000 6003192102011104 6003192102021104 600C192102011104 600C192102021104"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0xA0000; partitions written (name=size): CMT ADA=6860 CMT RAP3NAND=82888 CMT UPDAPP=1572864 CMT DSP0=2621440 CMT LDSP=262144 CMT MCUSW=25427968 CMT ISA+DYNSW=7077888 CMT SWBL=1835008 CMT SUSD=262144 CMT PPM=10354688 CMT ISA-USER=204472320 CMT PMM=7864320; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat; flash algorithms XSR 1.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:LDSP=none/v4 CMT:RAP3NAND=arm9/v5t CMT:UPDAPP=arm11/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 2620464 bytes; the interface the software names: MDI; a second DSP-named partition LDSP (262144 bytes): what it holds is not read"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "39 self-tests named in a build: ST_AMB_LIGHT_SENSOR_TEST ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_WAKEUP_TEST ST_BT_WLAN_COEXISTENCE_TEST ST_CAMERA_AUTOFOCUS_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_DIGIMIC_TEST ST_EAR_DATA_LOOP_TEST ST_IIC_TEST ST_KELVIN_AUDIO_TEST ST_KELVIN_BATVOLTAGE_TEST ST_KELVIN_CAPACITOR_TEST ST_KELVIN_CHARGING_TEST ST_KELVIN_MISC_TEST ST_KELVIN_VIBRA_TEST ST_KELVIN_XEAR_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_CONTROLLER_TEST ST_LCD_TEST ST_LED_CONTROLLER_TEST ST_LED_FLASH_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_NAVISCROLL_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SEC_CAMERA_IF_TEST ST_SIM_CLK_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_TVOUT_IF_TEST ST_UEM_CBUS_IF_TEST ST_USB_LOOP_TEST ST_WLAN_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "69 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rapuyama-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "pearl"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "rap-ldsp"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "vapaus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-320x480"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 8 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+    - question: "what the LDSP partition holds (5,632 bytes written in every core)"
+      closes_by: "firmware"
+      source: "census:bb5 DSP"
+  remarks:
+    value: "reading:bb5 summary: 2008; S40 6th (PR8.1); RAPUYAMA v1.11; none (YAMA inside the RAPUYAMA); PEARL v2.2E (Gazoo); oddities: WLAN, GPS, HSPA, HVGA, TV-out, HS USB; confidence medium (memory size disputed)"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm368/L3L4 (p. 1-2, 17-18, 60, 127, 165-182; p. 165, 167 rendered), doc:rm368/L1L2 p. 1, doc:rm368/Sch (all 10 sheets' text; p. 2 crop, p. 4, p. 5 rendered); missing: WLAN, GPS, TV-out, display-buffer and USB part names, parts list, HWID, core description"
+  documents_status: null
+  web: []

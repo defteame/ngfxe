@@ -1,0 +1,189 @@
+# SPDX-License-Identifier: MPL-2.0
+# The requests measured [C:run] that the transcoder's tests tell apart (src/adapt.rs), one block a request: `== ` and
+# what made it, then `wsp-own:` (for a method of a WSP session, whether it named its own Accept: true, false or none)
+# and `app:` (whether an app's), then its headers as the gateway read them, one a line (an Accept of many types cut to
+# its first ones; the Host left out); a blank line ends the block.
+
+== 6220 04.08 browser page
+wsp-own: none
+app: false
+Accept: text/vnd.wap.wml, application/vnd.wap.wmlscriptc, application/vnd.wap.xhtml+xml
+Accept-Charset: ISO-8859-1, US-ASCII, UTF-8;q=0.800, ISO-10646-UCS-2;q=0.600
+Accept-Language: en
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N6220r200.xml"
+Cookie2: $Version="1"
+Accept-Encoding: gzip, deflate
+Proxy-Connection: Keep-Alive
+User-Agent: Nokia6220/2.0 Profile/MIDP-1.0 Configuration/CLDC-1.0
+
+== 6220 04.08 browser picture
+wsp-own: none
+app: false
+Accept: image/vnd.wap.wbmp, image/gif, image/jpg, image/jpeg, image/png
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N6220r200.xml"
+Cookie2: $Version="1"
+Accept-Encoding: gzip, deflate
+Proxy-Connection: Keep-Alive
+User-Agent: Nokia6220/2.0 Profile/MIDP-1.0 Configuration/CLDC-1.0
+
+== 6220 04.08 browser page, reloaded
+wsp-own: none
+app: false
+Accept: text/vnd.wap.wml, application/vnd.wap.wmlscriptc, application/vnd.wap.xhtml+xml
+Accept-Charset: ISO-8859-1, US-ASCII, UTF-8;q=0.800, ISO-10646-UCS-2;q=0.600
+Accept-Language: en
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N6220r200.xml"
+Cookie2: $Version="1"
+Accept-Encoding: gzip, deflate
+Proxy-Connection: Keep-Alive
+Pragma: no-cache
+User-Agent: Nokia6220/2.0 Profile/MIDP-1.0 Configuration/CLDC-1.0
+
+== 6220 04.08 browser picture, reloaded
+wsp-own: none
+app: false
+Accept: image/vnd.wap.wbmp, image/gif, image/jpg, image/jpeg, image/png
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N6220r200.xml"
+Cookie2: $Version="1"
+Accept-Encoding: gzip, deflate
+Proxy-Connection: Keep-Alive
+Pragma: no-cache
+User-Agent: Nokia6220/2.0 Profile/MIDP-1.0 Configuration/CLDC-1.0
+
+== 6220 04.08 installer
+wsp-own: none
+app: true
+Accept: text/vnd.sun.j2me.app-descriptor, application/java, application/java-archive
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N6220r200.xml"
+Cookie2: $Version="1"
+Accept-Encoding: gzip, deflate
+Proxy-Connection: Keep-Alive
+Pragma: no-cache
+User-Agent: Nokia6220/2.0 Profile/MIDP-1.0 Configuration/CLDC-1.0
+
+== 6220 04.08 Java
+wsp-own: none
+app: true
+Accept: */*
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N6220r200.xml"
+Cookie2: $Version="1"
+Accept-Encoding: gzip, deflate
+Proxy-Connection: Keep-Alive
+Pragma: no-cache
+User-Agent: Nokia6220/2.0 Profile/MIDP-1.0 Configuration/CLDC-1.0
+
+== 6220 04.08 Java, Accept: text/html
+wsp-own: none
+app: true
+Accept: text/html
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N6220r200.xml"
+Cookie2: $Version="1"
+Accept-Encoding: gzip, deflate
+Proxy-Connection: Keep-Alive
+Pragma: no-cache
+User-Agent: Nokia6220/2.0 Profile/MIDP-1.0 Configuration/CLDC-1.0
+
+== 3220 06.22 browser page
+wsp-own: none
+app: false
+Accept: application/vnd.wap.wmlscriptc, text/vnd.wap.wml, application/vnd.wap.xhtml+xml
+Accept-Charset: ISO-8859-1, US-ASCII, UTF-8; Q=0.8, ISO-10646-UCS-2; Q=0.6
+Accept-Language: en
+Cookie2: $Version="1"
+Accept-Encoding: gzip, deflate
+Proxy-Connection: Keep-Alive
+User-Agent: Nokia3220/2.0 (06.22) Profile/MIDP-2.0 Configuration/CLDC-1.1
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N3220r100.xml"
+
+== 3220 06.22 browser picture
+wsp-own: none
+app: false
+Accept: image/vnd.wap.wbmp, image/gif, image/jpg, image/jpeg, image/png, image/bmp, image/x-bmp
+Cookie2: $Version="1"
+Accept-Encoding: gzip, deflate
+Proxy-Connection: Keep-Alive
+User-Agent: Nokia3220/2.0 (06.22) Profile/MIDP-2.0 Configuration/CLDC-1.1
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N3220r100.xml"
+
+== 3220 06.22 Java
+wsp-own: none
+app: true
+Connection: Keep-Alive
+User-Agent: Nokia3220/2.0 (06.22) Profile/MIDP-2.0 Configuration/CLDC-1.1
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N3220r100.xml"
+
+== 3220 06.22 Java, Accept: text/html
+wsp-own: none
+app: true
+Accept: text/html
+Connection: Keep-Alive
+User-Agent: Nokia3220/2.0 (06.22) Profile/MIDP-2.0 Configuration/CLDC-1.1
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N3220r100.xml"
+
+== 5140 03.17 browser page
+wsp-own: none
+app: false
+Accept: application/vnd.wap.wmlscriptc, text/vnd.wap.wml, application/vnd.wap.xhtml+xml
+Accept-Charset: ISO-8859-1, US-ASCII, UTF-8;q=0.800, ISO-10646-UCS-2;q=0.600
+Accept-Language: en
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N5140r100.xml"
+Cookie2: $Version="1"
+Accept-Encoding: gzip, deflate
+Proxy-Connection: Keep-Alive
+User-Agent: Nokia5140/2.0 (3.17) Profile/MIDP-2.0 Configuration/CLDC-1.1
+
+== 5140 03.17 browser picture
+wsp-own: none
+app: false
+Accept: image/vnd.wap.wbmp, image/gif, image/jpg, image/jpeg, image/png
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N5140r100.xml"
+Cookie2: $Version="1"
+Accept-Encoding: gzip, deflate
+Proxy-Connection: Keep-Alive
+User-Agent: Nokia5140/2.0 (3.17) Profile/MIDP-2.0 Configuration/CLDC-1.1
+
+== 5140 03.17 Java
+wsp-own: none
+app: true
+User-Agent: UNTRUSTED/1.0
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N5140r100.xml"
+Proxy-Connection: Keep-Alive
+Pragma: no-cache
+
+== 5140 03.17 Java, Accept: text/html
+wsp-own: none
+app: true
+Accept: text/html
+User-Agent: UNTRUSTED/1.0
+x-wap-profile: "http://nds1.nds.nokia.com/uaprof/N5140r100.xml"
+Proxy-Connection: Keep-Alive
+Pragma: no-cache
+
+== 6610i 04.40 browser page or picture
+wsp-own: false
+app: false
+Accept: text/css
+Accept: application/vnd.wap.wmlscriptc
+Accept: text/vnd.wap.wml
+Accept-Language: en
+Accept-Charset: iso-8859-1
+Profile: http://nds1.nds.nokia.com/uaprof/N6610ir100.xml
+User-Agent: Nokia6610I/1.0 (4.40) Profile/MIDP-1.0 Configuration/CLDC-1.0
+
+== 6610i 04.40 Java
+wsp-own: true
+app: true
+Accept-Language: en
+Accept-Charset: iso-8859-1
+Profile: http://nds1.nds.nokia.com/uaprof/N6610ir100.xml
+User-Agent: Nokia6610I/1.0 (4.40) Profile/MIDP-1.0 Configuration/CLDC-1.0
+Accept: */*
+
+== 6610i 04.40 Java, Accept: text/html
+wsp-own: true
+app: true
+Accept-Language: en
+Accept-Charset: iso-8859-1
+Profile: http://nds1.nds.nokia.com/uaprof/N6610ir100.xml
+User-Agent: Nokia6610I/1.0 (4.40) Profile/MIDP-1.0 Configuration/CLDC-1.0
+Accept: text/html

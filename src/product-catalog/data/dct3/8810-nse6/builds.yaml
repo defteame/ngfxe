@@ -1,0 +1,73 @@
+schema: 7
+designator: "NSE-6"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSE-6"
+    packages: 4
+    mcu_sw_versions: 2
+    first_version: "05.00"
+    last_version: "06.02"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 4
+
+builds:
+  - build: "1adab0af97935d2ad8fc180c536679063cc40c3b6a3e335a1199b7b06903b22e"
+    version: "05.00"
+    version_source: "version-block"
+    date: "29-09-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-6"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nse67015.000"
+        size: 1508984
+        sha256: "38b398cc55d64e3baa805782240c9d95e2101c96d47697406e5e52fa60406b18"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002EAC00"
+        size: 20992
+        code_id: "007a198dcb5f3a214cef4b7f2cb6fd7b8982edead8ea039f4e0ee75f18b7998d"
+    packages:
+      - file: "nse6_500.exe"
+        size: 2605056
+        sha256: "3ca306d84cc91cec6d6fc06e0b8a0f99f7ceec149e82f5e8e589fb2dbf5467a8"
+      - file: "nse6_500.zip"
+        size: 2543137
+        sha256: "0fe4fe2bba3aa8ccb0162c68bff36c503b3e2fdd77c1167e351aa61cb1f07465"
+  - build: "fea5e98513d5192785534475c0bddbabf5928ac4fcc384c9f4b4f7c0fc417532"
+    version: "06.02"
+    version_source: "version-block"
+    date: "31-03-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-6"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "NSE67016.020"
+        size: 1508984
+        sha256: "b3901493a1bda9910464e3c881461846b1cc81efdc5ef1bef299f87c930d3ee8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002E7C00"
+        size: 20992
+        code_id: "ddd21b0bacc90f51e0af38002be11431f2977207d489b01893370f94d7d40f07"
+    packages:
+      - file: "nse6_602.exe"
+        size: 1351680
+        sha256: "abc2fa6a0b1b0f5e33206c7ffb5ce17e81ab46e155733584e23aa3459b3349e9"
+      - file: "nse6_v6.02.exe"
+        size: 1312185
+        sha256: "a22587255b626430335d23fb8ea689e19360d167c723d3aa83f3a1adb1a5f672"

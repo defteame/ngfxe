@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- The emulator's web page: the app (React) and, in its worker, the core. No inline script: every server of the
+     page sends `script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' …; frame-ancestors 'none'`. -->
+<html lang="en" data-mode="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual"
+    />
+    <!-- dark unless this browser keeps the light or the system's mode (public/appearance.js sets it before the first
+         frame) -->
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="ngfxe: an emulator of Nokia DCT-4 (and beyond) phones, in the browser" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- installable (src/features/pwa): the manifest fetched with the site's cookies, which a gated site's edge asks
+         of every path; the browser's bars take the theme's colour (src/store/install.ts); a home-screen app on iOS is
+         full screen, its bars over the page -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <meta name="theme-color" content="#0e0e0e" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ngfxe" />
+    <title>ngfxe</title>
+    <!-- the colour mode this browser keeps, set before the first frame (public/appearance.js) -->
+    <script src="/appearance.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Turn on JavaScript to run ngfxe.</noscript>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): a phone's zip dropped on the page under a name that says nothing goes to the list of
+# phones: the drop router (`model/input/dropRoute.ts`) reads a zip's directory for a phone folder's medium.
+#
+# Fails without it [C:run]: `dropRoute.test.ts`'s "a dropped zip whose name says nothing". No machine or A/B output
+# moves.

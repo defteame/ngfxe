@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MPL-2.0
+# satellites: checks out ngfxe's submodule, modules/ngfxe-assets, at the commit ngfxe's tree names (its gitlink), with
+# that repository's read deploy key while it is private (the secret NGFXE_ASSETS_KEY, passed in) or the job's own
+# token once it is public (no key given). Every job that builds or checks the tree runs it right after its checkout:
+# xtask refuses a tree without its submodule.
+name: satellites
+description: ngfxe's submodule, at the commit its gitlink names
+inputs:
+  assets-key:
+    description: the assets' read deploy key (empty once that repository is public)
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: the commit ngfxe's tree names for its submodule
+      id: links
+      shell: bash
+      run: |
+        echo "assets=$(git rev-parse HEAD:modules/ngfxe-assets)" >> "$GITHUB_OUTPUT"
+    - name: the assets, at its gitlink's commit
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: ${{ github.repository_owner }}/ngfxe-assets
+        ref: ${{ steps.links.outputs.assets }}
+        path: modules/ngfxe-assets
+        ssh-key: ${{ inputs.assets-key }}
+        persist-credentials: false

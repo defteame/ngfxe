@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: MPL-2.0
+// The sound's way out: the AudioWorklet module (./audio-worklet.ts, bundled by the app's Vite as a worker entry:
+// `?worker&url`) loaded into the page's AudioContext, a node of it connected to the destination. Its port goes to the
+// core, which posts the phone's PCM there, never through the page. The client imports this module lazily, when an app
+// attaches sound, so nothing else depends on the bundler's worker support.
+
+import workletUrl from "./audio-worklet.ts?worker&url";
+import type { MotorModel } from "./motor.ts";
+
+/** The processor's name (./audio-worklet.ts registers it; that module can run only in a worklet, so it is not
+ *  imported here). */
+const WORKLET_NAME = "ngfxe-pcm";
+
+/** A PCM sink node on `context` (the worklet loaded first), its sound (output 0) connected to `destination` (default:
+ *  the context's). `queueMs`: the sound queued after a silence (0 off); `motor`: the model its second output follows
+ *  (./motor.ts's `MOTOR_OUTPUT`; none: zeros), which is connected to nothing here. */
+export async function sinkNode(
+  context: AudioContext,
+  destination?: AudioNode,
+  queueMs = 0,
+  motor?: MotorModel,
+): Promise<AudioWorkletNode> {
+  await context.audioWorklet.addModule(workletUrl);
+  const node = new AudioWorkletNode(context, WORKLET_NAME, {
+    numberOfInputs: 0,
+    numberOfOutputs: 2,
+    outputChannelCount: [1, 2],
+    parameterData: { queue: queueMs / 1000 },
+    processorOptions: { motor: motor ?? null },
+  });
+  node.connect(destination ?? context.destination);
+  return node;
+}
+
+/** Sets a `sinkNode` node's queue from now, milliseconds. */
+export function setSinkQueue(node: AudioWorkletNode, queueMs: number): void {
+  node.parameters.get("queue")?.setValueAtTime(queueMs / 1000, node.context.currentTime);
+}

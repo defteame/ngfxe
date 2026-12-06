@@ -1,0 +1,324 @@
+schema: 7
+
+summary:
+  designator: "NPM-6U"
+  aliases: []
+  model: "5100"
+  names:
+    - "5100"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2002-11-04"
+  released: "2003-Q1"
+  form_factor: "bar"
+  line: "active"
+  weight_g: 104
+  size_mm: "108.5 x 49.5 x 22"
+  volume_cc: 89
+  display_in: null
+  battery_mah: 720
+  photos: 14
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 1
+  documents: "none"
+
+about:
+  same_as: "NPM-6"
+  variant:
+    value: >-
+      A product type known only from the 5100's firmware: the census finds it named by NPM-6's builds and counts one
+      build for it, software 3.05 dated 21 February 2003, which serves NPM-6 as well. No service document, release or
+      guide read names it, the user's guide declares the 5100 as NPM-6, and the library's record has no row for it, so
+      what sets it apart from NPM-6 is not known. Nokia's American site listed the 5100 as coming soon in August 2003,
+      on the same 900, 1800 and 1900 MHz bands as elsewhere; no source read ties NPM-6U to that market or to any other.
+    evidence: "[C:fw] [C] [W]"
+    source: "the catalog: identity.designator, identity.relations, firmware.census, firmware.library, open_questions.questions; nokia-guide-5100 (its declaration of conformity); nokia-usa-5100"
+
+spec:
+  same_as: "NPM-6"
+
+photos:
+  - same_as: "NPM-6"
+    note: "the same model as NPM-6, whose builds it shares; its photo shown"
+
+identity:
+  designator:
+    - value: "NPM-6U"
+      evidence: "[C:fw]"
+      source: "census:dct4 for the catalog (the designators the images name)"
+    - value: "the builds' identity field spells the type `NPM-6`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  names:
+    value: "the builds' product strings: Nokia 5100"
+    evidence: "[C:fw]"
+    source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "named by the builds of NPM-6, each of which serves both product types"
+    evidence: "[C:fw]"
+    source: "census:dct4 roll-up (a shared build counts under each type it serves)"
+  radio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  ui_platform:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  announced:
+    value: "2002-11-04"
+    evidence: "[D]"
+    source: "the catalog: NPM-6"
+    note: "inherited from NPM-6 (the 5100): no announcement of this type's own found; NPM-6X (a combo-memory build) and NPM-6U (named by NPM-6's builds) are types of the same product (the catalog)"
+  released:
+    value: "2003-Q1"
+    evidence: "[D]"
+    source: "the catalog: NPM-6"
+    note: "inherited from NPM-6 (the 5100): no release of this type's own found; NPM-6X (a combo-memory build) and NPM-6U (named by NPM-6's builds) are types of the same product (the catalog)"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+
+silicon:
+  family:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  main_asic:
+    value: "by the images: the containers accept the ASIC ids 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+    note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  dsp:
+    value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 7 parts of 5 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+
+parts:
+  display:
+    value: "by the images: the display drivers lcd_color, lcd_color_sed15g10ito"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  keypad:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NPM-6"
+
+firmware:
+  census:
+    value: "1 build; versions 3.05; dates 21-02-03; decryption supported 1; builds shared with NPM-6"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "no row of prior work: the type is not in prior:manifest"
+    evidence: "[C]"
+    source: "prior:manifest"
+  versions:
+    value: "3.05"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0004:227E 0020:88BE 0089:8874 0089:8876 00EC:22F0 00EC:22F2"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 1; bytes: dsp 392956; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "22 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "48 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "32 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll; display lcd_color, lcd_color_sed15g10ito; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "upp-core-with-mmu-setup"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-sed15g10ito"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "upp-unnamed"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "what separates NPM-6U from NPM-6 (a market, band or operator variant): no document read names it, and the two share every build the census reads"
+      closes_by: "documents"
+      source: "census:dct4 for the catalog"
+
+sources:
+  readings:
+    - "census:dct4"
+  record: []
+  documents: []
+  documents_status: "no document of this product type in the collection was read; the type is known from the firmware library's images only"
+  web: []

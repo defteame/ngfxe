@@ -1,0 +1,171 @@
+schema: 7
+designator: "NAM-2"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NAM-2"
+    packages: 5
+    mcu_sw_versions: 4
+    first_version: "05.21"
+    last_version: "05.84"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 4
+
+builds:
+  - build: "ec549e1085beb97d2139ec81ad3b6fb20110b66070953801b28d48c90c562915"
+    version: "05.21"
+    version_source: "version-block"
+    date: "04-03-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NAM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nam205.210"
+        size: 1443376
+        sha256: "e19643a04d242b1794aaeed0a855e1f700a4116bf86ba1aaec23acbaad38c9f3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00314E00"
+        size: 28160
+        code_id: "396f906c36739a7388d1d4b5120f824b75d1aba99ef98a7f46f53e9dea17c391"
+    packages:
+      - file: "NAM-2_MCU_v5.21.EXE"
+        size: 8330932
+        sha256: "8d53e0ccced4c510707ee752f2b66129f033fc8762082e7f4b29a80653d2d99a"
+  - build: "231554091e3356f87069cd9c5a652d5b97c41eb80d777667bf47171d6b4c3301"
+    version: "05.49"
+    version_source: "version-block"
+    date: "02-07-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NAM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nam205.49_"
+        size: 1508984
+        sha256: "ada94cc9267b3ee5d3a9800240ccddaf26015633dcead9fc13b2b462ab14c800"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00314A00"
+        size: 28672
+        code_id: "1a4c6df712603c9f493b52f52d5bf258b218dc6808c5cf8a075dcbb193a73e25"
+    packages:
+      - file: "NAM-2_MCU_v5.49-Sep01-084057.EXE"
+        size: 12347654
+        sha256: "45cbd1d682d040ac56cc3e980def257388eaa523884c2dca77de0fa8908f1bd7"
+  - build: "2c40bc5271211d4284c6047a7e842821508235a2a80929642fbd61997687dff0"
+    version: "05.49"
+    version_source: "version-block"
+    date: "02-07-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NAM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nam205.490"
+        size: 1443376
+        sha256: "d4c908d3e6c998e8a1943314e2482b017bef89a4e15c7d7d918be8f4dd765509"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00314A00"
+        size: 28672
+        code_id: "1a4c6df712603c9f493b52f52d5bf258b218dc6808c5cf8a075dcbb193a73e25"
+    packages:
+      - file: "NAM-2_MCU_v5.49-Sep01-084057.EXE"
+        size: 12347654
+        sha256: "45cbd1d682d040ac56cc3e980def257388eaa523884c2dca77de0fa8908f1bd7"
+  - build: "4713f9d2bc4fa63a2abc124cdf0dee6cefd2712a73dc552c81f2e5505f66e1d6"
+    version: "05.49"
+    version_source: "version-block"
+    date: "02-07-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NAM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nam20549.out"
+        size: 1896203
+        sha256: "4713f9d2bc4fa63a2abc124cdf0dee6cefd2712a73dc552c81f2e5505f66e1d6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00315000"
+        size: 28672
+        code_id: "678906495c4a5de96b4c5f7502f8a71989e773202257f1f30839554616dcad01"
+    packages:
+      - file: "NAM-2_MCU_v5.49-Sep01-084057.EXE"
+        size: 12347654
+        sha256: "45cbd1d682d040ac56cc3e980def257388eaa523884c2dca77de0fa8908f1bd7"
+  - build: "35a701aa7a274de2b0af9b173e2dc29a6961bd7c486955f7bc3dc6255af253c2"
+    version: "05.56"
+    version_source: "version-block"
+    date: "30-09-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NAM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nam205.560"
+        size: 1443376
+        sha256: "9b3e74a74896ba641d48e7e44758bdd7c12b1967746420f2f711eadd72ef7fc8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00314C00"
+        size: 28672
+        code_id: "8687a52f8109518564a61368bd6dd1af2f3140c358598b6ed1f1d797f0bab12d"
+    packages:
+      - file: "NAM-2_MCU_v5.56.EXE"
+        size: 9144570
+        sha256: "519fbf1972125350d2e35c1f2f3f114e44a398525a500d6cd0f10a6144a2fa73"
+  - build: "bf43b6cd40f532c37bb2408ce69c3b04e1bf7db3c8c21be10b6a9e81d7ea3921"
+    version: "05.84"
+    version_source: "version-block"
+    date: "19-05-04"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NAM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nam205.840"
+        size: 1443376
+        sha256: "6382beb1f8ba2d768f53ccc3111586657f26eff961900249c69061cb710db283"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00315000"
+        size: 28672
+        code_id: "ef6a3bdc330f35c0c9235aad27860510b8b069df318f9ec54e65e735f78a22a2"
+    packages:
+      - file: "NAM-2_MCU_v5.84.EXE"
+        size: 9144980
+        sha256: "b02edefbbc4921c112a73b7b5b994f90496174996d07047b3e2f124a424619b2"

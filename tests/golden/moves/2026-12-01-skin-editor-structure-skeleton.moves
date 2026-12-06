@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the skin editor's caps are a layer of their own (*Caps* in the View menu).
+#
+# Fails without it [C:run]: structure.test.ts. Moves in the shot matrix: the View menu's state. Shot-matrix baselines
+# retaken. No machine or A/B output moves.

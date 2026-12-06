@@ -1,0 +1,526 @@
+schema: 7
+designator: "RM-51"
+census: "joined"
+
+library:
+  - row: 173
+    designator: "RM-51"
+    packages: 21
+    mcu_sw_versions: 11
+    first_version: "3.0505"
+    last_version: "5.0717"
+    source: "prior:manifest row 173"
+census_packages: 20
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0001:277E"
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:2250"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+
+builds:
+  - build: "3d0e12a182e8167deb14cfbb45331545ae9d287ace0d601ee96032d691d02768"
+    version: "3.0505.2"
+    version_source: "sw.txt"
+    date: "19-02-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE305052.C1"
+        size: 29031163
+        sha256: "a606f557ef24f50922db56faf28cf0f045c69d8f2b1e70248b4285445e643ed0"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467458
+        code_id: "0bfcacda71afb73905ff7285d0c214e9793c2b07f3025a5d189e78b77301d418"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_19.0_mcusw3.0505.2.exe"
+        size: 125872147
+        sha256: "87c6217cd6cbee802a0265f3921adb19070d9f6a1622f929f2a183c9c90cf218"
+  - build: "d0a83038555073c45bf7c1f5bc9f1068fe8088d53ca49150ae7fa88ad37867eb"
+    version: "3.0510.0ch"
+    version_source: "sw.txt"
+    date: "05-03-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE305100.C2"
+        size: 30351685
+        sha256: "c7cbf3c1f89356ac2809622257677408547d9e71130a2e0e119473e75fcd8ee0"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467458
+        code_id: "0bfcacda71afb73905ff7285d0c214e9793c2b07f3025a5d189e78b77301d418"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_17.0_mcusw3.0510.0ch.exe"
+        size: 28101263
+        sha256: "5fe7b600107802db7bf5a8816dd27d27d499c2446195b4d7c9dfd752517eeadf"
+  - build: "04e8598495ca635fedf4b91a0359477735098781611df2e84e0f92f0c4071d78"
+    version: "3.0512.0ch"
+    version_source: "sw.txt"
+    date: "23-03-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE305120.C2"
+        size: 30314771
+        sha256: "74f009ad3eb52cfea1bcc34594ff23ace262003ca3a508b94a545e51b9309680"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467458
+        code_id: "0bfcacda71afb73905ff7285d0c214e9793c2b07f3025a5d189e78b77301d418"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_22.0_mcusw3.0512.0ch.exe"
+        size: 30676774
+        sha256: "7137c6b19a64187262f58fdba3f86b673062fa05a01a4e8756f714817474f28a"
+  - build: "ef5c6dd1abf00ab3cbdb2e0cacf59ff2b91e8f5690012dcab1e114e7f70a2c56"
+    version: "3.0515.0ch"
+    version_source: "sw.txt"
+    date: "15-04-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE305150.C2"
+        size: 30318877
+        sha256: "92203eb09b8e508c95593302bdc1c9307cb21eb267ccb3636e4d7a9a3485b650"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467458
+        code_id: "0bfcacda71afb73905ff7285d0c214e9793c2b07f3025a5d189e78b77301d418"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_24_mcusw3_0515.exe"
+        size: 42290451
+        sha256: "919b41f43028450f15d7c0b2e5215ab2dc25aee529182ebbab210b9175988e58"
+  - build: "d8440b4ff33b70e727f9ad9de32925bd23ce14917d0203c73453aa50236296c9"
+    version: "3.0517.1"
+    version_source: "sw.txt"
+    date: "27-05-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE305171.C1"
+        size: 27911585
+        sha256: "ba6db8f9d7c97c7d337a82f972c64dccbcf084167a6b42705e8cea2222e6952f"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467458
+        code_id: "0bfcacda71afb73905ff7285d0c214e9793c2b07f3025a5d189e78b77301d418"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_27.0_mcusw3.0517.1.exe"
+        size: 208493486
+        sha256: "312843a9310d656723b9cc0e09bdbe8c4307c28f6ffacbf80ef8640746d709ef"
+  - build: "2a54f5dc7089860680cfd11d14556b4a796695898382fa6b31bab78db99a4e42"
+    version: "4.0526.0ch"
+    version_source: "sw.txt"
+    date: "22-06-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE405260.C2"
+        size: 30355781
+        sha256: "f58c32bc231da2022332df4e24d4f9cc1f5c23b45580945e8ad4d14f4bbcb0f7"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467478
+        code_id: "213264dc0008bb35aec9d9a3d54a5af5bcc6f584a4c1b5ecc62a93fb1cc4bd9b"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_32.1_mcusw4.0526.0ch.exe"
+        size: 45392341
+        sha256: "e1ebbd5b86a4bf727e46c72b6cf57015de7cc8f2467d532de82cd47c862a2822"
+  - build: "719b31aa509414e5645b17cb77c4f13f1e8da0e0525879e64d2ed7ce724d32bd"
+    version: "4.0526.2"
+    version_source: "sw.txt"
+    date: "15-08-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE405262.C1"
+        size: 27940297
+        sha256: "d258cbef4d3dad0d082f6fefc478742dc6992dabf8eb0010eec3144e3e9d2685"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467478
+        code_id: "213264dc0008bb35aec9d9a3d54a5af5bcc6f584a4c1b5ecc62a93fb1cc4bd9b"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_35.0_mcusw4.0526.2.exe"
+        size: 271515444
+        sha256: "dac2c4658182e21f1aba5bd8eb7534bacb9a61acd9e72c8cf5bfe8228b13b9e9"
+      - file: "3230 RM-51/RM-51_dp_v_39.0_mcusw4.0537.0.exe"
+        size: 292838051
+        sha256: "1674d38235e8d99f32f136c57dc63c3467ed74fc9ee9a54eac00e03622ae0074"
+  - build: "b6277f16266f15e93d24007f0f0ed15a3c221dfee022692c4095961e8f11473c"
+    version: "4.0537.0"
+    version_source: "sw.txt"
+    date: "19-09-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE405370.C1"
+        size: 27944393
+        sha256: "62ccfecdfe1afe34846766c00efbd920ae85161161c323a82bcda6996a339b9c"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467538
+        code_id: "a4241aa0c0748cabc7adc82a9b3d630871384aa5e52615720d82dc105a65e19b"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_37.0_mcusw4.0537.0.exe"
+        size: 275103646
+        sha256: "cf546fec8fd910b1efd2247278f97a75ce9a6596a2ee7139d312132dabba5ffa"
+      - file: "3230 RM-51/RM-51_dp_v_39.0_mcusw4.0537.0.exe"
+        size: 292838051
+        sha256: "1674d38235e8d99f32f136c57dc63c3467ed74fc9ee9a54eac00e03622ae0074"
+  - build: "5dec84591fb9832c5d77f0878c1e8d5540e4d1970a5dfff5361c16d9864dd447"
+    version: "4.0537.0ch"
+    version_source: "sw.txt"
+    date: "20-09-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE405370.C2"
+        size: 30351685
+        sha256: "14f63cad0a8f8bb5c9ac3c054acff28ed3833534357da127a8639747191d5935"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467538
+        code_id: "a4241aa0c0748cabc7adc82a9b3d630871384aa5e52615720d82dc105a65e19b"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_37.1_mcusw4.0537.0ch.exe"
+        size: 45452596
+        sha256: "dd3630ffea648853a5af7ae6b560df8dafa27d3c073fc3c4117ea3cef5642848"
+  - build: "1df27a2dba4f96955c4123074fdbfb5783d08eb570e57c935f5dfdf0d8077a9e"
+    version: "5.0604.0"
+    version_source: "sw.txt"
+    date: "23-01-06"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE506040.C1"
+        size: 27944393
+        sha256: "b0f5b88f9b536fe642b8990ee12e5a495b3768eed23ef986e4db83c66f2a8bde"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467538
+        code_id: "a4241aa0c0748cabc7adc82a9b3d630871384aa5e52615720d82dc105a65e19b"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_43.0_mcusw5.0604.0.exe"
+        size: 337026307
+        sha256: "882b3219ba9214ac91f3bf8c814d600eec419216267d53c56a2ecf4d47dfeaf5"
+      - file: "3230 RM-51/RM-51_dp_v_45.0_mcusw5.0614.0.exe"
+        size: 305786729
+        sha256: "0251291f8ccfb6cd1c4e9b17a64347430fee6900c5f1988761164fde6618d787"
+  - build: "ad5e07745dd963937d76766449e651cea929a26274a9278c2e8e711ff489c4ef"
+    version: "5.0604.0ch"
+    version_source: "sw.txt"
+    date: "23-01-06"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE506040.C2"
+        size: 30351685
+        sha256: "64db61caf4510810bd7dbc758d4705204020bb681484eae584cbb7ec50b4101c"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467538
+        code_id: "a4241aa0c0748cabc7adc82a9b3d630871384aa5e52615720d82dc105a65e19b"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_43.0_mcusw5.0604.0.exe"
+        size: 337026307
+        sha256: "882b3219ba9214ac91f3bf8c814d600eec419216267d53c56a2ecf4d47dfeaf5"
+      - file: "3230 RM-51/RM-51_dp_v_43.1_mcusw5.0604.0ch.exe"
+        size: 48105465
+        sha256: "aa260dd98862e5cad4cd20103c2bcbfcca7fab145eb0b7f02c9ab2794e3022c1"
+      - file: "3230 RM-51/RM-51_dp_v_45.1_mcusw5.0614.0ch.exe"
+        size: 65540821
+        sha256: "3cd8c65a2885255c0da3539309d63fe615a21583f389b6da3c6b9e60aad1f12b"
+  - build: "f15275809239b396510c2a06fcdcca9f127b5d2f007378f97afce55637fedcfb"
+    version: "5.0614.0"
+    version_source: "sw.txt"
+    date: "22-03-06"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE506140.C1"
+        size: 27944393
+        sha256: "27233e1506811c6a579f27edc4b604a77d8e21625a60f8fe14d1298f58c6d3e9"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467538
+        code_id: "a4241aa0c0748cabc7adc82a9b3d630871384aa5e52615720d82dc105a65e19b"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_44_0_mcusw5_0614_0.exe"
+        size: 299284441
+        sha256: "7d9a68653f623b44bc8d1fdc27714730bdd35cb08abed1d6a8a1d146908d0e94"
+      - file: "3230 RM-51/RM-51_dp_v_45.0_mcusw5.0614.0.exe"
+        size: 305786729
+        sha256: "0251291f8ccfb6cd1c4e9b17a64347430fee6900c5f1988761164fde6618d787"
+  - build: "f600e837690aa3d9816a3c011c17e4dbf1787987245b42683b97bf81d84237da"
+    version: "5.0614.0ch"
+    version_source: "sw.txt"
+    date: "30-03-06"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE506140.C2"
+        size: 30351685
+        sha256: "44dbb24ddf0774aefd9446fcd021159d47f1e626e8c4376d935fd15a02a2fe78"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467538
+        code_id: "a4241aa0c0748cabc7adc82a9b3d630871384aa5e52615720d82dc105a65e19b"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_44_1_mcusw5_0614_0ch.exe"
+        size: 48203459
+        sha256: "d25214de492ea094ddb91eb0268494db1715e992d95dc0e40f473a24eab19d2a"
+      - file: "3230 RM-51/RM-51_dp_v_45.1_mcusw5.0614.0ch.exe"
+        size: 65540821
+        sha256: "3cd8c65a2885255c0da3539309d63fe615a21583f389b6da3c6b9e60aad1f12b"
+  - build: "d97c211fc9a99bf7922154aa25b4255be9d8c26871bfe0ce7cbb88e65e26a7fd"
+    version: "5.0625.0"
+    version_source: "sw.txt"
+    date: "27-06-06"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE506250.C1"
+        size: 27948499
+        sha256: "cdd132ffda816f35f873a8f434b50855df9c7442f179ae96c8cabbe79ad701a3"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467538
+        code_id: "a4241aa0c0748cabc7adc82a9b3d630871384aa5e52615720d82dc105a65e19b"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_46.0_mcusw5.0625.0.exe"
+        size: 299241455
+        sha256: "a4aba5c80b0f1b9fb241b7a89253cd0e6193af8d32fb9b897c3305c743f89c4b"
+  - build: "5838f92aa9663b6e8d3aaf28adb377d5bcc3d30f9f0709e026f95b9749a53208"
+    version: "5.0625.0ch"
+    version_source: "sw.txt"
+    date: "27-06-06"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE506250.C2"
+        size: 30355781
+        sha256: "00975e4dc96953f0af7fcdc3c1ef0b819640c3a24ea9b2de99e04c9b214a1ebd"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467538
+        code_id: "a4241aa0c0748cabc7adc82a9b3d630871384aa5e52615720d82dc105a65e19b"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_46.1_mcusw5.0625.0ch.exe"
+        size: 50026480
+        sha256: "d86d71b35f8b53a65bfe356618148a58e86202f2e33a750273c9705c80060382"
+  - build: "880cd86ca8dbd482156ca092ff64595ab149f8681f8b2d26971d404bffc84937"
+    version: "5.0717.0"
+    version_source: "sw.txt"
+    date: "28-03-07"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE507170.C1"
+        size: 27948499
+        sha256: "1d8cecccad5bedc3f1c80ef09c4c20fa417340d3985fbb25459af8c8778d6f89"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467538
+        code_id: "a4241aa0c0748cabc7adc82a9b3d630871384aa5e52615720d82dc105a65e19b"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_48.0_mcusw5.0717.0.exe"
+        size: 305567637
+        sha256: "8143971d074bb485628efb25bfeac8d01879963a69385abe0323bff1ceadbcdb"
+  - build: "c64ba54e61fe3739fa7b993269bd62f36e966a94140a791c3c8a124370de1343"
+    version: "5.0717.0ch"
+    version_source: "sw.txt"
+    date: "04-05-07"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RM-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM51PE507170.C2"
+        size: 30359887
+        sha256: "c507c7322d4e39a06a8c69ac6c1576b027fa232ca91d8fd8871c508496dd383c"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 467538
+        code_id: "a4241aa0c0748cabc7adc82a9b3d630871384aa5e52615720d82dc105a65e19b"
+    packages:
+      - file: "3230 RM-51/RM-51_dp_v_48.0_mcusw5.0717.0ch.exe"
+        size: 49860808
+        sha256: "8d13bfc6f82491e2268fe90b8479a86aa7985ab5c57c10bd36e7c2a20f709331"

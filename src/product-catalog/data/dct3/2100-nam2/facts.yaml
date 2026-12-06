@@ -1,0 +1,427 @@
+schema: 7
+
+summary:
+  designator: "NAM-2"
+  aliases: []
+  model: "2100"
+  names:
+    - "2100"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "MAD2WD1 v16"
+  pmic:
+    - "CCONT 2M"
+  dsp: "LEAD (C54x) with mask ROM, API; one uploaded run a build [C:fw]"
+  ui: null
+  announced: "2002-11-04"
+  released: "2003-Q1"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 5
+  mcu_sw_versions: 4
+  first_version: "05.21"
+  last_version: "05.84"
+  census: "joined"
+  builds: 6
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "NAM-2"
+    evidence: "[C:fw]"
+    source: "census:dct3 product types"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "dct3"
+      evidence: "[D]"
+      source: "census:dct3 image platform"
+      note: "the image platform generation of the product's packages (the folder)"
+    - value: "the DCT-3 image platform generation by the images: FIASCO flash files with a DCT-3 version block and ARM code"
+      evidence: "[C:fw]"
+      source: "census:dct3 method, the DCT-3 folder"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "neither \"DCT3\" nor \"DCT3.5\" is printed in the system, UI or parts chapters read (searched); by its ASIC set (MAD2WD1, CCONT, COBBA-GJP, HAGAR) it is a DCT-3 design issued in 2003"
+  names:
+    value: "Nokia 2100 by the archive's name; the manual names the type NAM-2 [C:fw] [D]"
+    evidence: "[C:fw] [D]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 4"
+  relations:
+    - value: "one type NAM-2; module DF9 in two codes (0201896 and \"DF9 (03a)\" 0201910)"
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/5-nam2-parts.pdf p. 1-4"
+    - value: "the 3610 (NAM-1) is a sibling by designator: its archive holds only schematics, headed \"DF8v.05&06 NAM-1\", with the same signal names (COBBAIF, CCONTCSX, HAGAR_RESET_X) [C:fw] [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:nam1/Schematics Issue 1 2002-07/12-nam1-schem.pdf p. 1-3"
+  radio:
+    value: "dual band GSM 900 (including EGSM) / GSM 1800; GSM 900 phase 2 power class 4 (2 W)"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 4"
+  ui_platform:
+    value: "full graphic display; \"Jack style UI with two soft keys\""
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 4"
+  announced:
+    value: "2002-11-04"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200211/880070_5.html (http://web.archive.org/web/20021106125026/http://press.nokia.com/PR/200211/880070_5.html), read 2026-10-10"
+    note: "Nokia's release: dateline '(November 04, 2002)'; 'Nokia today introduced'; expected at the announcement: 'expected to be commercially available during the first quarter of 2003 in Europe, Africa, Middle East and Asia Pacific'"
+  released:
+    - value: "2003-Q1"
+      evidence: "[W]"
+      source: "https://www.sec.gov/Archives/edgar/data/924613/000110465903006667/j9599_6k.htm, read 2026-10-10"
+      note: "Nokia's report: Q1 2003 results (6-K, 17 Apr 2003): 'During the first quarter ... shipments of eight new models, including ... the Nokia 2100'"
+    - value: "2003-Q1"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_2100-366.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2003, Q1; Released 2003, Q1"
+  dates:
+    value: "L1/L2 manual 1.0 (2003-03), L3/L4 manual Issue 2 (2003-02), schematics 2.0 (2003-07)"
+    evidence: "[C:fw]"
+    source: "nam2"
+
+silicon:
+  family:
+    value: "MAD2WD1 (four baseband ASICs: CHAPS, CCONT, COBBA-GJP, MAD2WD1)"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 6"
+  main_asic:
+    - value: "MAD2WD1 V16 F741541F, code 4370687, position D200"
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/5-nam2-parts.pdf p. 9-10"
+    - value: "blocks as listed: ARM RISC processor; TI Lead DSP core with API; BUSC; system logic incl. PUP and Flexpool"
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 21-22"
+  arm_core:
+    - value: "\"ARM RISC processor\" with THUMB (16-bit) and ARM (32-bit) instruction sets"
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 21"
+    - value: "boot: boot ROM if GenSDIO is low, external memory if high; MBUS low starts flash programming"
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 19, 23"
+    - value: null
+      evidence: "[U]"
+      note: "endianness is not stated"
+    - value: "by the images: no MMU set-up, ARMv4T forms, big-endian: the ARM7TDMI class"
+      evidence: "[D]"
+      source: "census:dct3 MCU images"
+  clocks:
+    value: "MAD2 text: 13 MHz system clock \"from the 13 MHz VCXO\", 6.5 or 13 MHz for the MCU, DSP clock 45.5 MHz; the RF part runs a 26 MHz VCTCXO (G830, code 4510261) [C:fw] [D]"
+    evidence: "[C:fw] [D]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 22, 26, 28; doc:nam2/L3 L4 Issue 2 2003-02/5-nam2-parts.pdf p. 9-10"
+  dsp:
+    - value: "\"TI Lead DSP core\" with API for MCU-DSP communication and DSP code download"
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 21"
+    - value: "\"the MAD2WD1 used in NAM-2 includes 16 kB RAM, and 80 kB ROM memory\" (the 8210-class manuals print the same figures in kW)"
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 22"
+    - value: "by the images: one run of C54x code in every MCU image (5 distinct, 28160-28672 bytes) -- the code the MCU uploads beside the mask ROM [D]"
+      evidence: "[C:fw] [D]"
+      source: "census:dct3 DSP code"
+  pmic:
+    - value: "CCONT2M, code 4370719, N100; CHAPS V2.0, code 4370621, N101"
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/5-nam2-parts.pdf p. 9-10"
+    - value: "CCONT: SIM interface 3 V/5 V, V5V, RTC; MAD reaches it over \"a serial data bus\""
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 7, 15, 20"
+  companions:
+    - value: "COBBA_GJP V4.1 V257JG64, code 4370793, N250"
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/5-nam2-parts.pdf p. 9-10"
+    - value: "UISWITCH ASIC TSSOP20, code 4370433, N310"
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/5-nam2-parts.pdf p. 9-10"
+    - value: "n/a"
+      evidence: "[D]"
+      note: "one MAD2WD1; no other processor in the parts lists"
+  rf:
+    value: "HAGAR 5 LFBGA80, code 4370781, N505; power amplifier 880-915/1710-1785 MHz N702, code 4350203; VCO G800, code 4350249; VCTCXO 26 MHz G830"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/5-nam2-parts.pdf p. 9-10; doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 28-31"
+
+memory:
+  flash:
+    - value: "flash program memory 16 Mbit (1024k x 16), in one combo package with the SRAM"
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 22"
+    - value: "\"COMBO MEMORY 16Mx16/2Mx16\" uBGA72, code 4340747, position D210"
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/5-nam2-parts.pdf p. 9-10"
+    - value: "external address space 4 MB on MCUAd0-21, 8/16-bit data bus; no base address printed"
+      evidence: "[C:fw]"
+      source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 23"
+    - value: "by the images: the MCU image is written from 0x200000 (FIASCO blocks at their address less 0x200000)"
+      evidence: "[C:fw]"
+      source: "census:dct3 MCU images"
+  ram:
+    value: "SRAM 2048 kbit (128k x 16), in the combo package"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 22-23"
+  eeprom:
+    value: "no EEPROM part: non-volatile data in the flash by EEPROM emulation software"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 23"
+  nand_combo:
+    value: "NOR flash + SRAM combo package (uBGA72) - not NAND"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 22; doc:nam2/L3 L4 Issue 2 2003-02/5-nam2-parts.pdf p. 9-10"
+  card:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no card interface in the documents read"
+  user_drive:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no file store is described"
+
+parts:
+  display:
+    value: "LCD module with a chip-on-glass driver whose display RAM is 96 x 54 (\"96X54 RAM\"), no character ROM; connected to the UI board with a connector"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/4-nam2-uif.pdf p. 11"
+  keypad:
+    value: "5 rows x 5 columns scanned by MAD: digits, *, #, two soft keys, up, down, send, end/mode; power key (micro switch) on ROW4 and to CCONT"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/4-nam2-uif.pdf p. 12-13"
+  camera:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  audio:
+    value: "earpiece and microphone on COBBA; buzzer B301 (code 5140211); headset detection HeadDet/HookDet"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/5-nam2-parts.pdf p. 4, 9-10; doc:nam2/L3 L4 Issue 2 2003-02/4-nam2-uif.pdf p. 9-11"
+  fm:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  bluetooth:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  irda:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no IR section in the system or UI chapters and no IrDA part in the parts list"
+  usb:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  connector:
+    value: "system connector with headset/PPH-1 handsfree detection; flash programming over MBUS/FBUS"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/4-nam2-uif.pdf p. 9-11; doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 19"
+  vibra:
+    value: "vibra alerting device: a \"Vibra\" line and section in the UI chapter; \"a buzzer and an external vibra alert control signals are generated by the MAD with separate PWM outputs\""
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/4-nam2-uif.pdf p. 3-4; doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 7"
+  lights:
+    value: "display: 3 LEDs at the bottom; keyboard: 6 LEDs; one LIGHT signal for both"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/4-nam2-uif.pdf p. 13"
+  sensors:
+    value: "headset and hook detection (HeadDet, HookDet)"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/4-nam2-uif.pdf p. 9-11"
+  battery:
+    value: "small SIM under the back cover; 3 V and 5 V; regulator in CCONT"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 4, 7, 15"
+  unusual:
+    value: "back-mounted internal antenna, no external antenna connector"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/3-nam2-syst.pdf p. 4"
+
+boards:
+  engine:
+    value: "system/RF module DF9 (code 0201896; \"DF9 (03a)\" code 0201910)"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/5-nam2-parts.pdf p. 1-4"
+  hwid:
+    value: "two parts lists: DF9 (0201896) and DF9 03a (0201910)"
+    evidence: "[C:fw]"
+    source: "doc:nam2/L3 L4 Issue 2 2003-02/5-nam2-parts.pdf p. 1-4"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "no software prerequisite tied to a hardware version in the chapters read (service bulletins not read)"
+
+firmware:
+  census:
+    value: "6 builds; depth full: every file of the DCT-3 collection was read; packages: ok 5; images by role: mcu 6 ppm 90; versions 05.21 to 05.84; dates 04-03-03 to 19-05-04; every image plain: nothing is enciphered"
+    evidence: "[C:fw]"
+    source: "census:dct3 per product type; the census of 2026-10-09"
+    note: "a build is a distinct MCU image"
+  library:
+    value: "5 packages in the DCT-3 collection; 4 versions, 05.21 to 05.84"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+  versions:
+    value: "05.21, 05.49, 05.56, 05.84"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images (the version block read)"
+  core:
+    value: "no build sets up an MMU (no coprocessor-15 pattern); architecture level v4t by the instruction forms: the ARM7TDMI class, probed big-endian"
+    evidence: "[D]"
+    source: "census:dct3 MCU images"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "the flash mapped at 0x200000; the MCU image runs 00200000-00360000 to 003F0000-00400000 (by build); language packs at 0x00360000, letters A B C D E F G H I J K L M N O P R S T U V W Y; the market files' erase limits 00200000-003FBFFF; the market files: markets 35 packs 0"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images, language packs"
+  dsp:
+    value: "one run of C54x code in every MCU image: 5 distinct by CodeId, 28160-28672 bytes; it lies 0.54 to 0.79 of the way through the MCU image"
+    evidence: "[C:fw] [D]"
+    source: "census:dct3 DSP code (probe::c54x)"
+    note: "the run is found by its density of C54x opcodes [D]; that it is the code the MCU uploads into the DSP beside its mask ROM is the reading prior work supports [D]; the mask ROM itself is in no package"
+  product_codes:
+    value: "firmware ids in the version blocks: BFD538C5, CB6AFA8A, D00B014F, E22BB705"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images"
+
+hardware:
+  - item: "mad2wd1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "c54x-mask-rom"
+    basis: "both"
+    from:
+      - "firmware.dsp"
+      - "silicon.dsp"
+  - item: "ccont"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cobba"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the DSP's mask ROM: in no package; what the uploaded run does beside it"
+      closes_by: "hardware"
+      source: "census:dct3 DSP code"
+
+sources:
+  readings:
+    - "reading:dct3"
+    - "census:dct3"
+  record: []
+  documents:
+    - "doc:nam2: L1/L2 1.0 (2003-03), L3/L4 Issue 2 (2003-02), repair hints 1.0 and 2.0, schematics 2.0, service bulletins. Read: system module, UI chapter, parts list IC rows, general. Not read: bulletins, schematics, repair hints. The sibling doc:nam1 holds schematics only [D] (source: nam2, nam1)"
+  documents_status: null
+  web: []

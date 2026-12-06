@@ -1,0 +1,86 @@
+schema: 7
+designator: "RM-632"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-632"
+    packages: 130
+    mcu_sw_versions: 8
+    first_version: "041.021"
+    last_version: "071.003"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EURO1 EURO2 EURO3 EUROPE1 EUROPE2 EUROPE3 MEA SEAP UMA"
+census_packages: 2
+
+builds:
+  - build: "536e0c29be43db8a03d6134567427364a4eb1fb7cd69fddee902d3d10f2aa0eb"
+    version: "042.014"
+    version_source: "sw.txt"
+    date: "15-Dec-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-632"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm632_042.014_prd.core.fpsx"
+        size: 104933784
+        sha256: "536e0c29be43db8a03d6134567427364a4eb1fb7cd69fddee902d3d10f2aa0eb"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875204
+        code_id: "3f7664260f324b27a8e3fdd5fb9180fdafa6204f8004d99b91473faedd60a1f8"
+    packages:
+      - file: "RM-632_EURO1_042.014_v4.0.exe"
+        size: 510276407
+        sha256: "a4185a7addf339b6cba66ca1af4470fdb0a572952d921531288ff23dc12e718d"
+  - build: "c1c1cc79e14add0539f96e905e2c80ce6bb8f34c867f8af3b3d0ad2327153bff"
+    version: "071.003"
+    version_source: "sw.txt"
+    date: "20-May-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-632"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm632_071.003_prd.core.fpsx"
+        size: 107954295
+        sha256: "c1c1cc79e14add0539f96e905e2c80ce6bb8f34c867f8af3b3d0ad2327153bff"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "144c6f90a789ed96145dbc0332eef287a333a12197927ac5ddbc26cd1c61791a"
+    packages:
+      - file: "RM-632_EURO1_071.003_v5.0.exe"
+        size: 488657856
+        sha256: "0d9993f52ae41df3bfb902cef3e33d3f794e7746f11cd9eabfb903708a27847d"

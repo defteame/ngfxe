@@ -1,0 +1,808 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# SCRIPTS FOR THE MENU SET `rh37` (the 3220's builds; builds.toml's `menus`): the scenarios' scripts, options and
+# logs for these builds (or for one build, where it differs) and the macros' variants. The scenarios are defined in
+# scenarios.toml; the runner merges this file into its [scenario.X] and [macros] tables and refuses a key both files
+# hold.
+#
+# The 3220's menus are Series 40's second edition: `select`, the five-way key's centre, is the middle soft key (the
+# idle's "Menu", a list's "Select", a dialogue's "OK"); the left soft key is the idle's "Go to" and a screen's
+# "Options"; the right one "Names", "Back" or "Exit". The main menu: 1 Messages, 2 Call register, 3 Contacts,
+# 4 Settings, 5 Gallery, 6 Media, 7 Organiser, 8 Applications, 9 Web, 10 Net monitor.
+
+[scenario.menu-scroll]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu-1 new
+key down
+screen menu-2 new
+key down
+screen menu-3 new
+key up
+screen menu-2 new
+key rsk
+screen idle-again region={softkeys} new
+end
+"""
+
+[scenario.power-off]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key power
+screen profiles new
+key select
+off timeout=1000M
+"""
+
+[scenario.sms-in]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received new timeout=1500M
+key select
+screen message new timeout=1500M
+end
+"""
+
+[scenario.sms-out]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key select
+screen messages new
+key select
+screen create-message new
+key select
+screen editor region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+key 4
+key 6*3
+screen typed region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+mark typed-view
+key select
+screen number region=0,0,128,40 still=0,0,128,40 timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+mark number-view
+key select
+screen typed region=0,0,128,12 still=0,0,128,12 settle=200M timeout=2000M new
+end
+"""
+
+[scenario.pin-at-boot]
+script-rh37 = """
+screen pin-prompt settle=100M timeout=1500M
+type 0000
+screen pin-typed region={softkeys} still={softkeys} new
+key select
+wait 30M
+mark code-error
+wait 120M
+screen pin-prompt new
+type 1234
+screen pin-typed region={softkeys} still={softkeys} new
+key select
+screen idle region={softkeys} settle=100M timeout=2000M new
+end
+"""
+
+[scenario.menu-tour]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen m01-first new
+key select
+screen m01-open new
+key rsk
+screen m01 new
+key down
+screen m02 new
+key select
+screen m02-open new
+key rsk
+screen m02 new
+key down
+screen m03 new
+key select
+screen m03-open new
+key rsk
+screen m03 new
+key down
+screen m04 new
+key select
+screen m04-open new
+key rsk
+screen m04 new
+key down
+screen m05 new
+key select
+screen m05-open new
+key rsk
+screen m05 new
+key down
+screen m06 new
+key select
+screen m06-open new
+key rsk
+screen m06 new
+key down
+screen m07 new
+key select
+screen m07-open new
+key rsk
+screen m07 new
+key down
+screen m08 new
+key select
+screen m08-open new
+key rsk
+screen m08 new
+key down
+screen m09 new
+key select
+screen m09-open new
+key rsk
+screen m09 new
+key down
+screen m10 new
+key down
+screen m01-wrap new
+key rsk
+screen idle-again region={softkeys} new
+end
+"""
+
+[scenario.soak]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu-1 new
+key down
+screen menu-2 new
+key rsk
+screen idle-again region={softkeys} new
+repeat 29
+wait 1400M
+key select
+screen _menu new
+key down
+screen menu-2 new
+key rsk
+screen idle-again region={softkeys} new
+endrepeat
+end
+"""
+
+[scenario.gallery-picture]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*4
+screen gallery-item new
+key select
+screen folders new
+key down*3
+screen folders-graphics new
+key select
+screen graphics region=0,0,128,12 still=0,0,128,12 new timeout=1500M
+key select
+screen clip-arts region=0,0,128,12 still=0,0,128,12 new timeout=1500M
+key select
+screen picture new timeout=1500M
+key rsk
+screen clip-arts region=0,0,128,12 still=0,0,128,12 new timeout=1500M
+end
+"""
+
+[scenario.java-game]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key select
+screen menu new
+key down*7
+screen applications-item new
+key select
+screen applications new
+key select
+screen games new
+key select
+screen game-list new
+key select
+screen game-splash new timeout=1500M
+screen game-menu new timeout=1500M
+key select
+wait 150M
+mark level-1
+key right hold=26M
+mark rolled
+end
+"""
+
+[scenario.alarm]
+# "Switch the phone on?" is answered No, so the phone switches off again. With Yes, 06.22 resets itself
+# (hw_reset_generate), a planned reset the runner counts only where the landmark set resolves that routine, and the
+# image platform's set does not on 06.22 (4 of 6 landmarks).
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key select
+screen menu new
+key down*6
+screen organiser-item new
+key select
+screen organiser new
+key select
+screen alarm-clock new
+key select
+screen alarm-time new
+type 1001
+screen alarm-typed new
+key select
+screen alarm-on new
+screen alarm-list new timeout=900M
+key rsk
+screen alarm-back-1 new
+key rsk
+screen alarm-back-2 new
+key rsk
+screen idle-alarm-set region=0,0,128,12 new
+key power hold=40M
+off timeout=1000M
+screen dark new
+screen _powering region={softkeys} timeout=3000M new
+screen alarm region={softkeys} still={softkeys} timeout=1500M new
+mark alarm-view
+key lsk
+screen switch-on new
+key rsk
+off timeout=1000M
+"""
+
+# The 3220 takes the operator's settings as OMA client provisioning: the scripts walk the note's Show and the details'
+# Save, then Web > Home.
+[scenario.settings-in]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key select
+screen details new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+end
+"""
+
+[scenario.browser-home]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key select
+screen details new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+use set-clock
+key select
+screen menu new
+key down*8
+screen web-item new
+key select
+screen web new
+key select
+screen page region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+end
+"""
+
+[scenario.browser-gateway]
+# The home page (its one link focused by a press down), About this network (Sample of the web focused), the sample
+# (its top story focused), the story (its Name field focused); a press each to Comment, the choice and Post, sent
+# with the middle key.
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key select
+screen details new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+use set-clock
+key select
+screen menu new
+key down*8
+screen web-item new
+key select
+screen web new
+key select
+screen page region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+wait 600M
+key down
+wait 100M
+screen home-link new
+key select
+wait 200M
+screen about region=0,12,128,100 still=0,12,128,100 settle=100M timeout=8000M new
+wait 600M
+key select
+wait 200M
+screen sample region=0,12,128,100 still=0,12,128,100 settle=200M timeout=8000M new
+wait 600M
+key select
+wait 200M
+screen story region=0,12,128,100 still=0,12,128,100 settle=100M timeout=8000M new
+wait 800M
+key down
+wait 60M
+screen story-comment region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+key down
+wait 60M
+screen story-choice region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+key down
+wait 60M
+screen story-post region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+key select
+wait 200M
+screen thanks region=0,12,128,100 still=0,12,128,100 settle=100M timeout=8000M new
+wait 600M
+end
+"""
+
+[scenario.settings-cp]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key select
+screen details new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+use set-clock
+key select
+screen menu new
+key down*8
+screen web-item new
+key select
+screen web new
+key select
+screen page region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+end
+"""
+
+[scenario.camera]
+# Media > Camera opens the viewfinder at once (no list of modes); the photo is saved to Gallery > Images ("Saving to
+# Images") and shown; Back to the main menu, then Gallery > Images > the photo opened.
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*5
+screen media-item new
+key select
+screen media new
+key select
+screen viewfinder new timeout=1500M
+key select
+screen photo new timeout=1500M
+key rsk
+screen viewfinder-after new timeout=1500M
+key rsk
+screen media new
+key rsk
+screen media-item new
+key up
+screen gallery-item new
+key select
+screen folders new
+key select
+screen images new
+key select
+screen photo-open new timeout=1500M
+end
+"""
+
+# Media > Voice recorder > Record: "Recording", judged on its title (its clock and bar below move); Stop: "Saved to
+# Recordings" and the recorder's list; Play last recorded plays it to its end (Pause and Stop turn to Play and Back).
+# The microphone hears the runner's word (`args-rh37`). The DSP runs its own code alone, which prints no stand-in
+# line, hence no log (`log-rh37`).
+[scenario.voice-recorder]
+args-rh37 = ["--mic", "{word}"]
+log-rh37 = []
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*5
+screen media-item new
+key select
+screen media new
+key down
+screen media-recorder new
+key select
+screen recorder new
+key select
+screen recording region=0,0,128,60 still=0,0,128,60 timeout=300M new
+wait 130M
+key rsk
+screen stopped settle=100M timeout=600M new
+key down*2
+screen replay-item new
+key select
+screen replaying region={softkeys} still={softkeys} timeout=300M new
+screen replayed region={softkeys} still={softkeys} timeout=600M new
+screen replay-end timeout=300M
+end
+"""
+
+# voice-recorder's path with no --mic: the microphone's built-in sample.
+[scenario.voice-recorder-built-in]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*5
+screen media-item new
+key select
+screen media new
+key down
+screen media-recorder new
+key select
+screen recorder new
+key select
+screen recording region=0,0,128,60 still=0,0,128,60 timeout=300M new
+wait 130M
+key rsk
+screen stopped settle=100M timeout=600M new
+key down*2
+screen replay-item new
+key select
+screen replaying region={softkeys} still={softkeys} timeout=300M new
+screen replayed region={softkeys} still={softkeys} timeout=600M new
+screen replay-end timeout=300M
+end
+"""
+
+# Media > Camera opens the photo viewfinder; Options > Change mode > Video gives the video viewfinder; Record, Stop:
+# Video000.3gp is saved and shown; Play plays it to its end (Pause and Stop turn to Play and Back). The microphone
+# hears the runner's word. The camera model's only unknown commands are 06.22's register-level probe (`11 72 0A 01`
+# and sixty `10 40 08`, 123 bytes, the last 0x08), which the 3220's v3.x part does not answer; the DSP's own code
+# prints no stand-in line.
+[scenario.camera-video]
+args-rh37 = ["--camera", "{scene}", "--mic", "{word}"]
+log-rh37 = ['^camera .*\(register writes \d+, unknown 123 -- see last_unknown,',
+            '^camera    last unknown command 0x08$']
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*5
+screen media-item new
+key select
+screen media new
+key select
+screen viewfinder new timeout=1500M
+key lsk
+screen camera-options new
+key select
+screen camera-modes new
+key down*3
+screen camera-video new
+key select
+screen video-view timeout=600M new
+key select
+screen recording region=0,12,128,116 still=0,12,128,116 timeout=300M new
+wait 130M
+key rsk
+screen clip settle=50M timeout=900M new
+key select
+screen clip-playing region={softkeys} still={softkeys} timeout=300M new
+screen clip-played region={softkeys} still={softkeys} timeout=900M new
+screen clip-end timeout=300M
+end
+"""
+
+[scenario.gallery-tones-stop]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*4
+screen gallery-item new
+key select
+screen folders new
+key down*4
+screen folders-tones new
+key select
+screen tones new
+key select
+screen _player region=0,12,128,116 still=0,12,128,116 timeout=600M new
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 26755554
+key rsk
+screen stopped timeout=600M new
+key rsk
+screen tones new
+wait 400M
+end
+"""
+
+[scenario.gallery-tones]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*4
+screen gallery-item new
+key select
+screen folders new
+key down*4
+screen folders-tones new
+use three-tones
+end
+"""
+
+# The settings (one note: Show, then Save), the clock, then the message's note at the idle screen (notified once the
+# clock is set: `args-rh37`) and the message (Show: the centre key), once its slide has played.
+[scenario.mms-in]
+args-rh37 = ["--net", "gprs=1,internet=operator", "--mms-in", "5500M:+15551234:Hello from the network:{scene}"]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key select
+screen details new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+use set-clock
+screen mms-received region=16,48,90,24 settle=30M timeout=6000M new
+key select
+screen mms-shown region=0,12,128,100 still=0,12,128,100 settle=300M timeout=2000M new
+end
+"""
+
+# The settings and the clock as in mms-in; Messages > Create message > Multimedia msg.; a text; Options > Insert >
+# Image: Graphics, its third item, Options > Insert; Send (the centre key) > Phone number, 5550100, OK. End at once;
+# the echo's note a minute later, Show.
+[scenario.mms-out]
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key select
+screen details new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+use set-clock
+key select
+screen menu new
+key select
+screen messages new
+key select
+screen create-message new
+key down
+screen create-mms new
+key select
+screen editor region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+type 46
+screen typed region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+key lsk
+screen editor-options new
+key select
+screen editor-insert new
+key select
+screen gallery timeout=1500M new
+key down*3
+screen gallery-graphics new
+key select
+screen graphics timeout=1500M new
+key down*2
+screen graphics-picture new
+key lsk
+screen picture-options timeout=1500M new
+key select
+wait 500M
+screen with-picture region=0,0,128,12 still=0,0,128,12 timeout=1500M
+key select
+screen send-to new
+key select
+wait 300M
+type 5550100
+wait 100M
+screen number region={softkeys} still={softkeys} timeout=1500M new
+key select
+wait 300M
+key end
+wait 500M
+screen _idle-again region=16,48,90,24 settle=100M timeout=1500M
+screen echo-received region=16,48,90,24 settle=30M timeout=4000M new
+key select
+screen echo-shown region=0,12,128,100 still=0,12,128,100 settle=300M timeout=2000M new
+end
+"""
+
+[macros]
+# three-tones as in scenarios.toml; the 3220's player starts each melody itself.
+three-tones-rh37 = """
+key select
+screen tones new
+key select
+screen _player region=0,12,128,116 still=0,12,128,116 timeout=600M new
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 26M
+key rsk
+screen stopped timeout=600M new
+key rsk
+screen tones new
+key down
+screen tones-2 new
+key select
+screen _player region=0,12,128,116 still=0,12,128,116 timeout=600M new
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 26M
+key rsk
+screen stopped-2 timeout=600M new
+key rsk
+screen tones-2 new
+key down
+screen tones-3 new
+key select
+screen _player region=0,12,128,116 still=0,12,128,116 timeout=600M new
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 26M
+key rsk
+screen stopped-3 timeout=600M new
+key rsk
+screen tones-3 new
+"""
+# set-clock: Settings > Time and date settings, the clock to 10:00 (time zone GMT, the first offered) and the date to
+# 23-09-2026. The Time and date list shows the seconds ticking (a checkpoint there would wait until the help text
+# covers it), so its first view pins only the title bar and its second nothing.
+set-clock-rh37 = """
+key select
+screen _clk-menu timeout=900M
+key down*3
+key select
+screen clk-settings new
+key down*6
+key select
+screen clk-timedate region=0,0,128,12 new
+key select
+screen clk-clock new
+key down
+key select
+screen clk-time new
+type 1000
+screen clk-time-typed new
+key select
+screen clk-zone new
+key select
+wait 60M
+key down
+key select
+screen clk-date-menu new
+key down
+key select
+screen clk-date new
+type 23092026
+screen clk-date-typed new
+key select
+wait 130M
+key end
+screen clk-idle region={softkeys} new
+"""
+# welcome: the operator's settings saved (as in browser-home)
+welcome-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key select
+screen details new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+"""
+# inet-goto: Web > Go to address (the seventh item), the address editor after "http://"; its cursor blinks, so the
+# checkpoint pins its prompt alone
+inet-goto-rh37 = """
+use welcome
+use set-clock
+key select
+screen menu new
+key down*8
+screen web-item new
+key select
+screen web new
+key down*6
+screen web-goto new
+key select
+screen editor region=0,12,128,18 still=0,12,128,18 new timeout=600M
+"""
+inet-deck-rh37 = """
+use inet-goto
+use type-mix
+wait 40M
+key select
+screen deck region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+end
+"""
+ota-hello-rh37 = """
+use welcome
+use set-clock
+key select
+screen menu new
+key down*8
+screen web-item new
+key select
+screen web new
+key select
+screen home region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+use ota-link
+screen at-hello region=0,12,128,100 still=0,12,128,100 settle=30M timeout=600M
+use ota-install
+screen hello region=0,12,128,100 still=0,12,128,100 settle=100M timeout=3000M new
+end
+"""
+ota-install-rh37 = """
+key select
+screen unknown-source settle=30M timeout=2000M new
+key lsk
+screen download settle=30M timeout=2000M new
+key select
+screen saved settle=30M timeout=8000M new
+key lsk
+"""
+app-hello-rh37 = """
+use inet-goto
+use type-ota
+wait 40M
+key select
+screen apps region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+use ota-install
+screen hello region=0,12,128,100 still=0,12,128,100 settle=100M timeout=3000M new
+end
+"""
+app-jnet-rh37 = """
+use inet-goto
+use type-jnet
+wait 40M
+key select
+screen apps region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+use ota-install
+screen allow settle=100M timeout=3000M new
+key lsk
+screen results region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+end
+"""
+
+[scenario.internet-deck]
+script-rh37 = """
+use inet-deck
+"""
+
+[scenario.internet-deck-served]
+script-rh37 = """
+use inet-deck
+"""
+
+[scenario.internet-ota]
+script-rh37 = """
+use ota-hello
+"""
+
+[scenario.internet-app]
+script-rh37 = """
+use app-hello
+"""
+
+[scenario.internet-app-served]
+script-rh37 = """
+use app-hello
+"""
+
+[scenario.internet-jnet]
+script-rh37 = """
+use app-jnet
+"""

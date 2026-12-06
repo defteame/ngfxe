@@ -1,0 +1,422 @@
+schema: 7
+
+summary:
+  designator: "RH-71"
+  aliases: []
+  model: "2125"
+  names:
+    - "2125"
+    - "2125i"
+    - "2126"
+    - "2126i"
+    - "2128i"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.2/4.3/4.31"
+  pmic:
+    - "UEMC v4.4"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S40 1st (96x65)"
+  announced: "2005-06-13"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 4
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/2125-rh71/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/*/europe.nokia.com/press/public/global/phone/2125/*"
+    image_url: "https://web.archive.org/web/20051029235426id_/http://europe.nokia.com/press/public/global/phone/2125/01_2125_lowres.jpg"
+    date_read: "2026-10-09"
+    sha256: "d32521610fbfbdba2394bd5cf6d105cea99ad0046f48458bc2d9d8d6850acfde"
+    bytes: 33051
+    width: 336
+    height: 550
+    file_sha256: "0e3f7d05ba4f8c30f6a751c33cc4d2ced9272f392cde8dba65c8a735598c187b"
+    file_bytes: 17266
+    file_width: 336
+    file_height: 550
+    note: "silver, front on, colour display, white ground; Nokia press photo; only a low-resolution copy is archived"
+
+identity:
+  designator:
+    value: "RH-71"
+    evidence: "[C]"
+    source: "prior:manifest row 65"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (the baseband chapter names a 'DCT4' engine)"
+    evidence: "[C:fw]"
+    source: "Z/08rh71bb p.5"
+  names:
+    value: "2125 / 2125i / 2126 / 2126i / 2128i, all type RH-71"
+    evidence: "[C:fw]"
+    source: "Z/02rh71gen p.3"
+  relations:
+    value: "one product type, two parts lists: 2125/2126 without GPS, 2125i/2126i/2128i with the TWL5001 GPS engine"
+    evidence: "[C:fw]"
+    source: "Z/03rh71parts p.4-17, p.19-33; prior:matrix"
+  radio:
+    value: "CDMA 800 / CDMA 1900 + AMPS (tri-mode); GPS for E-911 on the 'i' models"
+    evidence: "[C:fw]"
+    source: "Z/02rh71gen p.3; Z/08rh71bb p.5"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named"
+    - value: "96x68 colour display, Openwave 4.1 browser, MIDI ring tones, QCELP"
+      evidence: "[C:fw]"
+      source: "Z/02rh71gen p.3"
+    - value: "S40 1st (96x65)"
+      evidence: "[D]"
+      source: "prior:manifest row 65"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2005-06-13"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200506/998185_5.html (http://web.archive.org/web/20060521002828/http://press.nokia.com/PR/200506/998185_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Simple Pleasures: Nokia introduces seven new mobile phones' (Nokia Connection 2005): the Nokia 2125 [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to begin shipping in the third quarter of 2005'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports. RH-71 is also sold as the 2125i, 2126, 2126i and 2128i"
+  dates:
+    value: "L3/L4 manual Issue 1 dated 08/2005"
+    evidence: "[C:fw]"
+    source: "Z/02rh71gen p.3"
+
+silicon:
+  family:
+    value: "upp (the 'i' models add the auxiliary GPS baseband ASIC)"
+    evidence: "[C:fw]"
+    source: "Z/08rh71bb p.5; Z/03rh71parts p.26"
+  main_asic:
+    - value: "UPP8M v4.2/v4.3/4.31 C027 12x12 UBGA144, D2800 (no part code column)"
+      evidence: "[C:fw]"
+      source: "Z/03rh71parts p.12, p.26"
+    - value: "text: 'UPP8Mv4.2'"
+      evidence: "[C:fw]"
+      source: "Z/08rh71bb p.5"
+  main_asic_alternatives:
+    value: "the parts list names three acceptable revisions in one row: v4.2 / v4.3 / v4.31"
+    evidence: "[C:fw]"
+    source: "Z/03rh71parts p.12"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "not stated"
+  clocks:
+    value: "VCTCXO 19.2 MHz G7200 to UPP pin M5; CBUS 1.2 MHz; DBUS 9.6 MHz; sleep clock 32.768 kHz from UEMC; GPS TCXO 16.368 MHz ('i' models)"
+    evidence: "[C:fw]"
+    source: "Z/08rh71bb p.5, p.12-16; Z/03rh71parts p.6, p.12, p.28"
+  dsp:
+    - value: "one DSP inside UPP (type not named); DBUS 9.6 MHz carries DSP-UEMC traffic, CBUS 1.2 MHz MCU-UEMC"
+      evidence: "[C:fw]"
+      source: "Z/08rh71bb p.5, p.15"
+      note: "'i' models: TWL5001 GPS baseband ASIC as a second processor"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 65)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMC 4.4 LF W/DOG ENA VCORE1V5 ('Universal Energy Management cost reduction'), D2200, with an external core DC/DC LM3661 1.35/1.05 V N2300"
+    evidence: "[C:fw]"
+    source: "Z/03rh71parts p.12, p.14; Z/08rh71bb p.5"
+  companions:
+    value: "core-voltage DC/DC LM3661; white LED driver DC/DC TK65600 N2400 (LCD, keypad and flashlight); 'i' models: TWL5001 GPS BB ASIC V2.0 UBGA143 D6200 + GPS RX TRF5101 PG2.1 + TCXO 16.368 MHz"
+    evidence: "[C:fw]"
+    source: "Z/03rh71parts p.14, p.26, p.28; Z/08rh71bb p.22"
+  rf:
+    value: "JUPITER D4 PMB3365G VQFN-40 N7000 (TX); BATMAN RF RX ASIC STB7102FTR N7100; ALFRED LNA/mixer VQFN-24 N7160; PAs RF3449 (CDMA 800) N7301 and RF3448 (CDMA 1900) N7302; VCTCXO 19.2 MHz"
+    evidence: "[C:fw]"
+    source: "Z/03rh71parts p.12, p.14"
+
+memory:
+  flash:
+    value: "64 Mbit NOR in the combo"
+    evidence: "[C:fw]"
+    source: "Z/03rh71parts p.12; Z/08rh71bb p.5"
+  ram:
+    value: "16 Mbit UTRAM in the combo (+ UPP8M internal RAM)"
+    evidence: "[C:fw]"
+    source: "Z/03rh71parts p.12"
+  nand_combo:
+    value: "combo 'COMBO 64M NOR + 16M UTRAM FBGA44 PBFREE', D3000 (no NAND); text: '64/16MB combo-flash memory'"
+    evidence: "[C:fw]"
+    source: "Z/03rh71parts p.12; Z/08rh71bb p.5"
+  card:
+    - value: "none"
+      evidence: "[D]"
+    - value: "RUIM card slot"
+      evidence: "[C:fw]"
+      source: "Z/02rh71gen p.3"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    value: "colour LCD, '96 x 68' in the general chapter, 'LCD 98 x 70' in the parts list; 9-bit serial data transfer"
+    evidence: "[C:fw]"
+    source: "Z/02rh71gen p.3; Z/03rh71parts p.4; Z/08rh71bb p.22"
+  keypad:
+    value: "ITU-T keymat on the UPP matrix through a keyboard-interface ASIP Z2400; power key on UEMC PWRONX outside the matrix"
+    evidence: "[C:fw]"
+    source: "Z/03rh71parts p.4, p.17; Z/08rh71bb p.9"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "earpiece; IHF (2-way hands-free) speaker driven by AF amplifier LM4990 N2100; MIDI ring tones, QCELP"
+    evidence: "[C:fw]"
+    source: "Z/02rh71gen p.3; Z/03rh71parts p.4, p.14; Z/08rh71bb p.22"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "Pop-Port pins shared (USB D+/Fbus Rx, USB D-/Fbus Tx, USB Vbus listed in the pin-out); no USB IC in the parts list"
+    evidence: "[C:fw]"
+    source: "Z/08rh71bb p.23"
+  connector:
+    value: "Pop-Port system connector 14-pole X2001; battery connector 3-pole; RUIM"
+    evidence: "[C:fw]"
+    source: "Z/08rh71bb p.23; Z/03rh71parts p.17"
+  vibra:
+    value: "internal vibra, supplied from VBAT"
+    evidence: "[C:fw]"
+    source: "Z/02rh71gen p.3; Z/08rh71bb p.10"
+  lights:
+    value: "1 LED for the LCD + 4 keypad LEDs through the LED driver enabled by KLIGHT; flashlight (white LED) driven by the same white-LED driver under UEMC control"
+    evidence: "[C:fw]"
+    source: "Z/08rh71bb p.22"
+  sensors:
+    value: "BSI/BTEMP"
+    evidence: "[C:fw]"
+    source: "Z/08rh71bb p.11"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "flashlight; UEMC (cost-reduced UEM) with external switching core regulator; one product type in GPS and non-GPS builds"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "engine module I010 (no code); 'Parts List - Version 003' for both builds"
+    evidence: "[C:fw]"
+    source: "Z/03rh71parts p.4; prior:matrix"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (2125-2125i.zip, 5 packages; 2126.zip, 1 package); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 1 package byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "4 packages; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 65"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its UPP image decrypts end to end"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemc"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ruim"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "gps-twl5001"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-96x68"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor64-utram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "identity.names"
+      kind: "record"
+      record: "one sales model each (prior:manifest rows 65, 70)"
+      finding: "one type covers five (RH-71) and four (RH-55) sales models with GPS and no-GPS builds; RH-55 also spans three memory fits (discrete 64/4, combo 64/16, combo 128/16) and two UPP revisions (V4.1E on the 6015, V4.2E on the 'i' models)"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 65
+      designator: "RH-71"
+      family: "UPP8M v4.x"
+      model: "2125 / 2126"
+      network: "CDMA"
+      main_asic: "UPP8M v4.2"
+      companion: "UEMC v4.4"
+      packages: 4
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "Z = doc:rh71 :: L3 L4 Issue 1 2005-08 (10 chapters: no system-module chapter; baseband and RF description/troubleshooting chapters 08 and 09) + schematics"
+  documents_status: "present (L3/L4 Issue 1, schematics); no part codes in the parts list; no L1/L2, no service bulletins"
+  web: []

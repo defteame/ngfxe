@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: MPL-2.0
+// The app's feature flags resolved: the order, the aliases, who may override what where, values skipped, the host
+// switches (the Rust's `flags::switches`, case for case), and the Page flag (the registry's kill switch) both ways.
+
+import { FLAGS, type EnvFile } from "@ngfxe/core";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { flagOf, hostSwitches, overridden, parseText, pageFlags, resolveFlags, setPage, type Flags } from "./flags";
+
+const env = (overrides: "any" | "listed", flags: EnvFile["flags"] = {}): EnvFile => ({
+  schema: "ngfxe.env/1",
+  env: overrides === "any" ? "dev" : "prod",
+  public: false,
+  overrides,
+  flags,
+});
+
+describe("the flags", () => {
+  afterEach(() => {
+    setPage(null, resolveFlags("", null, null));
+  });
+
+  it("are the registry's defaults with nothing said", () => {
+    const f = resolveFlags("", null, null);
+    for (const x of FLAGS) {
+      expect(f[x.key as keyof Flags]).toEqual({ value: x.value.default, source: "default" });
+    }
+    expect(Object.isFrozen(f) && Object.isFrozen(f["dsp.xlat"])).toBe(true);
+    expect(overridden(f)).toBe(false);
+  });
+
+  it("resolve the address over this browser over the environment over the default", () => {
+    const e = env("any", { "images.premade": false });
+    expect(resolveFlags("", e, null)["images.premade"]).toEqual({ value: false, source: "env" });
+    // images.premade may be overridden by nobody: the environment's stands
+    expect(resolveFlags("?flag.images.premade=on", e, { "images.premade": true })["images.premade"].source).toBe("env");
+    const stored = { "dsp.xlat_maker": "rounds" };
+    expect(resolveFlags("", e, stored)["dsp.xlat_maker"]).toEqual({ value: "rounds", source: "browser" });
+    expect(resolveFlags("?xlatmaker=warm0", e, stored)["dsp.xlat_maker"]).toEqual({
+      value: "warm0",
+      source: "address",
+    });
+    // the general form after the alias
+    expect(resolveFlags("?xlatmaker=warm0&flag.dsp.xlat_maker=off", e, stored)["dsp.xlat_maker"].value).toBe("off");
+    expect(overridden(resolveFlags("?xlat=off", e, null))).toBe(true);
+  });
+
+  it("read today's addresses as before: the aliases", () => {
+    const f = resolveFlags(
+      "?xlat=off&xlatring=off&mcuxlat=on&trace-ports=on&measure&core=mock&xlatmakers=3",
+      null,
+      null,
+    );
+    expect(f["dsp.xlat"].value).toBe(false);
+    expect(f["dsp.xlat_ring"].value).toBe(false);
+    expect(f["mcu.xlat"].value).toBe("on");
+    expect(f["debug.trace_ports"].value).toBe(true);
+    expect(f["debug.measure"].value).toBe(true);
+    expect(f["debug.core"].value).toBe("mock");
+    expect(f["dsp.xlat_makers"].value).toBe(3);
+  });
+
+  it("pass over a value that is not the flag's, and an unknown key", () => {
+    const f = resolveFlags("?xlat=maybe&xlatmakers=0&core=other&flag.no.such=1", env("any", { "no.such": true }), {
+      "dsp.xlat": "off",
+    });
+    expect(f["dsp.xlat"]).toEqual({ value: true, source: "default" });
+    expect(f["dsp.xlat_makers"].source).toBe("default");
+    expect(f["debug.core"].value).toBe("wasm");
+    const makers = flagOf("dsp.xlat_makers");
+    expect(makers && parseText(makers, "2.5")).toBeUndefined();
+  });
+
+  it("let prod's address set what anyone may, and not what only local and dev may", () => {
+    const prod = env("listed");
+    const f = resolveFlags("?xlat=off&links=ws://127.0.0.1:8432&images=https://x.test/", prod, null);
+    expect(f["dsp.xlat"].source).toBe("address");
+    expect(f["debug.links"].source).toBe("default");
+    expect(f["debug.images"].source).toBe("default");
+    const dev = resolveFlags("?links=ws://127.0.0.1:8432", env("any"), null);
+    expect(dev["debug.links"]).toEqual({ value: "ws://127.0.0.1:8432", source: "address" });
+  });
+
+  it("make the core's host switches as the Rust does", () => {
+    expect(hostSwitches(resolveFlags("", null, null))).toEqual({ speed: [], log: [] });
+    const s = hostSwitches(resolveFlags("?xlat=off&mcuxlat=off&trace-ports=on&store=memory", null, null));
+    // the host's log switch rides apart from the node's speed switches: the host's log, never the node's
+    expect(s).toEqual({ xlat: false, speed: [{ name: "mcu-xlat", on: false }], log: ["trace-ports"] });
+  });
+
+  it("are the page's, fixed when it starts", () => {
+    expect(pageFlags()["images.premade"].value).toBe(true);
+    setPage(env("any"), resolveFlags("?core=demo", env("any"), null));
+    expect(pageFlags()["debug.core"].value).toBe("demo");
+  });
+});

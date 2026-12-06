@@ -1,0 +1,506 @@
+schema: 7
+
+summary:
+  designator: "RM-122"
+  aliases: []
+  model: "6110 Navigator"
+  names:
+    - "6110 Navigator"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPIDO YAWE v1.12"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in SOS*DSP0, MDI"
+  ui: "S60 3rd FP1"
+  announced: "2007-02-12"
+  released: "2007-06"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 26
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 5
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-122"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.5"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    value: "BB5 ('In BB5, two main clocks ...', 'CBUS is a main system control bus in BB5')"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 179, p. 182"
+  names:
+    value: "Nokia 6110 Navigator, a slide phone with built-in GPS (the manuals print 'RM-122')"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm122/L3L4-Iss2 p. 15"
+    note: "[C] prior:matrix row 6110 Navigator RM-122"
+  relations:
+    - value: "no sibling type in the archive or the manuals"
+      evidence: "[C:fw]"
+      source: "doc:rm122/L3L4-Iss2 p. 15-18"
+    - value: "nearest by hardware: the 6120 classic family (same RAPIDOYAWE v1.12, same combo) and the 6650 fold (same GPS5300)"
+      evidence: "[D]"
+      note: "from the schematics' labels"
+  radio:
+    value: "EGSM 850/900/1800/1900 + WCDMA 2100 with HSDPA up to 3.6 Mbit/s; WCDMA 384/384 kbit/s; EGPRS class B, multislot class 32; DTM class 11"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 15-16"
+  ui_platform:
+    - value: "Symbian OS, S60 3rd Edition Feature Pack 1 ('S60, release 3.1'); MIDP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm122/L3L4-Iss2 p. 15, p. 17"
+    - value: "Symbian OS 9.2"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6110_Navigator, read 2026-10-09"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0 Series60v3.1"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2007-02-12"
+      evidence: "[W]"
+      source: "http://www.nokia.com/press/press-releases/showpressrelease?newsid=1104217 (http://web.archive.org/web/20100710044847/http://www.nokia.com/press/press-releases/showpressrelease?newsid=1104217), read 2026-10-10"
+      note: "Nokia's release: dated 'February 12, 2007', 3GSM World Congress, Barcelona: 'Nokia introduced the new Nokia 6110 Navigator'; expected at the announcement: 'expected to begin shipping in the second quarter of 2007'"
+    - value: "2007-02"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6110_navigator-1861.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2007, February"
+  released:
+    - value: "2007-06"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1133324 (http://web.archive.org/web/20070621141937/http://www.nokia.com/A4136001?newsid=1133324), read 2026-10-10"
+      note: "Nokia's release: Nokia's release dated 'June 15, 2007': 'The Nokia 6110 Navigator, which began shipping this week'; market: Europe, Asia, Middle East, selected Latin American countries"
+    - value: "2007-07"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1140680 (http://web.archive.org/web/20070904194306/http://www.nokia.com/A4136001?newsid=1140680), read 2026-10-10"
+      note: "Nokia's release: Nokia's release of 19 Jul 2007: 'the Nokia 6110 Navigator, which has begun shipping in select markets'"
+  dates:
+    value: "schematics 1.0 2007-04-20; L1/L2 4.0 2007-07-25; L3/L4 Issue 2 2007-09"
+    evidence: "[C:fw]"
+    source: "archive file names"
+
+silicon:
+  family:
+    - value: "one node, not two: the RAPIDOYAWE (D2800) is 'the main digital baseband ASIC' with WCDMA/HSDPA and GSM/EDGE and runs S60; no application processor"
+      evidence: "[C:fw]"
+      source: "doc:rm122/L3L4-Iss2 p. 173, p. 187"
+    - value: "on the RAPIDO: the GPS receiver ('connected to RAPIDO ASIC'), the display (24-pin connector), one key matrix on its GenIOs, the camera accelerator, microSD (level shifter), USB/FBUS through BETTY, the Bluetooth/FM module, the digital microphone, SIM through AVILMA"
+      evidence: "[C:fw]"
+      source: "doc:rm122/L3L4-Iss2 p. 179, p. 181-185, p. 189"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAPIDOYAWE V1.12 PA (schematic label RAPIDOYAWE_V1.12_PA_385ZWK): the RAPIDO processor with the YAWE HSDPA-logic chip stacked on it; the key-components table prints 'RAPIDO', the prose 'RAPIDOYawe'"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm122/L3L4-Iss2 p. 173, p. 187; doc:rm122/Sch1.0 p. 4"
+      note: "[C] prior:matrix row 6110 Navigator RM-122"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia code not printed"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101011105 4003192101021103 4003192101021105 4003192101031103 4003192101031105 400C192101002003 400C192101011103 400C192101011105 400C192101021103 400C192101021105 400C192101031103 400C192101031105"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in this manual ('3G Radio Application Processor'); looked in: doc:rm122/L3L4-Iss2 p. 187"
+    - value: "ARM11, 369 MHz"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6110_Navigator, read 2026-10-09"
+    - value: "the 5730's page names the 369 MHz ARM11 engine 'Freescale MXC300-30'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5730_XpressMusic, read 2026-10-09"
+    - value: "reading:bb5: the E71 manual describes the RAPIDO as an ARM1136 with a 256 kbyte L2 cache and one DSP megacell"
+      evidence: "[C:fw]"
+      source: "doc:rm346/Iss2 p. 184"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "38.4 MHz RF clock from the VCTCXO G7501; 32.768 kHz sleep clock from AVILMA's crystal oscillator; SMPS Clk 2.4 MHz from RAPIDO to BETTY (0 in deep sleep); BT Clk 38.4 MHz from the AHNEUS RF ASIC to the Bluetooth chip; CBUS clock 2.4 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm122/L3L4-Iss2 p. 179, p. 182"
+    - value: "core clock: ARM11, 369 MHz"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6110_Navigator, read 2026-10-09"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (SOS*DSP0), 5 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    value: "N2200 AVILMA (schematic AVILMA_1.05C): start-up and reset logic, charger detection, battery monitor, 32.768 kHz clock, RTC with back-up battery G2200 (414 size), SIM interface, stereo audio codecs and amplifiers, ADC, regulators, vibra interface; N2300 BETTY (schematic BETTY_V2.1_V2.2_LFA): core supply generation, charge control, USB/FBUS level shifter and regulator, battery current gauge, backlight LED driver; both on CBUS under the RAPIDO (four-wire, half-duplex, 2.4 MHz)"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 173, p. 182, p. 187-188; doc:rm122/Sch1.0 p. 3, p. 2"
+  companions:
+    - value: "D1500 camera accelerator STV0984N ('HWA STV984N'); N5001 GPS ASIC GPS5300 with its TCXO G6200; stereo class-D speaker amplifier TPA2012D2; headphone amplifier TPA4411; flash-LED driver BD6160; microSD level shifter LP3929; three LED drivers"
+      evidence: "[C:fw]"
+      source: "doc:rm122/L3L4-Iss2 p. 173, p. 185, p. 188; doc:rm122/Sch1.0 p. 2-3, p. 6-7"
+    - value: "by the images: the chip names the software spells: BCM2048 BETTY RAP3G RAP3NAND RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "RF ASIC N7505 Ahneus (AHNEUS204A); GSM front-end module N7520, quad band (RF9283); WCDMA PA N7540 (RF3278); VCTCXO G7501; baluns T7502 (GSM), T7580 (WCDMA)"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 173; doc:rm122/Sch1.0 p. 8"
+
+memory:
+  flash:
+    value: "1 Gbit 'M3' NAND inside the combo D3000 (Samsung K5W1G13ACB-SK75 on the schematic); no NOR part"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 173, p. 188; doc:rm122/Sch1.0 p. 4"
+  ram:
+    value: "512 Mbit DDR SDRAM inside the combo D3000"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 173, p. 188"
+  nand_combo:
+    - value: "one combo D3000 = 512 Mbit DDR + 1 Gbit M3 NAND ('the application memory')"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm122/L3L4-Iss2 p. 173, p. 188"
+      note: "[C] prior:matrix row 6110 Navigator RM-122"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD, hot swap, through an external level shifter with ESD filter (VMMC 2.85 V; VIO 1.8 V) on the RAPIDO's MMC/SD interface; up to 2 GB; 512 MB card in the box"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 16, p. 183"
+  user_drive:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in the pages read"
+    - value: "35 MB internal"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6110_Navigator, read 2026-10-09"
+
+parts:
+  display:
+    value: "one: 2.2 inch QVGA active TFT, 16.7M colours (320 x 240), 24-pin board-to-board connector; TV-out: none"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 15, p. 184"
+  keypad:
+    value: "numeric keys and side switches on the engine PWB (lower block), function keys on the UI flex 1SD, a Navigator key - 'all keys are connected to same keymatrix made with RAPIDO Genios'; slide state from a magnetic switch; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 16, p. 185, p. 187"
+  camera:
+    value: "two: main 2 megapixel (SMIA95), 4x digital zoom, LED flash, lens cover; second CIF camera for video calls; accelerator D1500 STV0984N"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 15-16, p. 173, p. 183-184"
+  audio:
+    value: "'built around RAPIDO and the mixed-signal ASIC Avilma': 7 x 11 mm earpiece, a digital MEMS microphone on the RAPIDO, stereo speakers on a class-D amplifier TPA2012D2, 2.5 mm AV connector with ECI (headphone amplifier TPA4411 on the schematic)"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 16, p. 188-191; doc:rm122/Sch1.0 p. 2-3"
+  fm:
+    value: "in the same chip/module as Bluetooth (BTHFM2.0 module D6000), controlled by the MCU software over I2C, headset wires as antenna"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 173, p. 181"
+  bluetooth:
+    value: "D6000 BTHFM2.0 module (BTHFMRDS2.0M on the schematic), Bluetooth 2.0 with A2DP / AVRCP; UART and PCM to the RAPIDO, 38.4 MHz clock from the RF ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 173, p. 179, p. 181; doc:rm122/Sch1.0 p. 3"
+  irda:
+    value: "none (no IrDA row in the key-components table)"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 173"
+  usb:
+    value: "mini-USB, USB 2.0 full speed (12 Mbit/s); USB and FBUS multiplexed between BETTY and the RAPIDO"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 16, p. 181-182"
+  connector:
+    value: "mini-USB; 2.0 mm charger plug; 2.5 mm AV connector with ECI; microSD; SIM; battery X2070; RF connector X7501"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 16, p. 173, p. 175, p. 194"
+  vibra:
+    value: "vibra motor on the EM ASIC N2200 (AVILMA's vibra interface)"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 188, p. 193"
+  lights:
+    value: "three LED drivers: display backlight, function keys (upper block), numeric keyboard (lower block), dimmed from the ambient-light reading"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 185-186"
+  sensors:
+    value: "ambient light: a phototransistor with an NTC for temperature compensation (not calibratable in service); slide detection by a magnet and a magnetic sensor; battery temperature NTC"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 16, p. 186-187"
+  battery:
+    value: "one SIM, reachable only with the battery out, 1.8 / 3 V: RAPIDO <-> AVILMA (N2200) <-> SIM reader; battery BP-5M 900 mAh, 3-pole connector X2070 (VBAT, BSI, GND; 'Tabby blade'); charging through the 2.0 mm plug, controlled by BETTY (N2300)"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 173, p. 174, p. 175, p. 182"
+  unusual:
+    value: "GPS: N5001 GPS5300 (TI NaviLink-family part by its name [S]) with TCXO G6200, antenna at the top of the slide, A-GPS (OMA SUPL); slide; WLAN: none; touch: none; TV-out: none [C:fw]"
+    evidence: "[S] [C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 15-16, p. 173, p. 179-180; doc:rm122/Sch1.0 p. 6"
+
+boards:
+  engine:
+    value: "System/RF module 1SB in the lower block (schematic board 1sb_17); upper block module 1SC (board 1sc_14); upper block flex 1YN, lower block flex 1YM, UI flex 1SD"
+    evidence: "[C:fw]"
+    source: "doc:rm122/L3L4-Iss2 p. 17-18; doc:rm122/Sch1.0 p. 1, p. 6"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no HWID table at this depth"
+
+firmware:
+  census:
+    value: "5 builds; depth sampled: read from 2 packages staged from the full library (rm122_CareDP_15.0_EMEA.exe, rm122_CareDP_17.0_EMEA (2).exe); packages: listed 26 ok 2; images by role: core 5 erase-only 3 user-area 8 variant 49; versions 03.58 to 06.02; dates 20-06-07 to 03-04-09; decryption none needed, plain 5; the Care packing lists' versions 03.58 04.22 05.11 06.02 (groups BTR Transceiver EMEA EMEA_Default EMEA_Variants EURO)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "26 packages named for the type in the full library's listing; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 26 installers in 26 members, 1.99 GiB; package styles: CareDP x26; software versions by name: 0 (- .. -); data-package versions: 19 (1.00 .. 17.0); variants by name: EMEA x20; APAC x4; LTA x2"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm122_CareDP_15.0_EMEA.exe (largest, 211 MB); rm122_CareDP_17.0_EMEA (2).exe (latest, 72 MB)"
+  versions:
+    value: "03.58, 04.22, 05.11, 06.02; the cellular engine's own identity blocks: 03.58, 04.22, 04.53, 05.11, 06.02"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101011105 4003192101021103 4003192101021105 4003192101031103 4003192101031105 400C192101002003 400C192101011103 400C192101011105 400C192101021103 400C192101021105 400C192101031103 400C192101031105 (the middle digits 192101); by build: 03.58 to 04.22: 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101011105 4003192101021103 4003192101021105 400C192101002003 400C192101011103 400C192101011105 400C192101021103 400C192101021105; 05.11 to 06.02: 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101011105 4003192101021103 4003192101021105 4003192101031103 4003192101031105 400C192101002003 400C192101011103 400C192101011105 400C192101021103 400C192101021105 400C192101031103 400C192101031105; (no version): 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101011105 4003192101021103 4003192101021105 4003192101031103 400C192101002003 400C192101011103 400C192101011105 400C192101021103 400C192101021105 400C192101031103 400C192101031105"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT ADA=9728 CMT RAP3NAND=114688 CMT SOS*UPDAPP=1058087 CMT SOS*DSP0=1572864 CMT SOS*ISASW=2470919 CMT SOS*CORE=9961472 CMT SOS+ROFS=45613056 CMT SWBL=1835008 CMT SUSD1=131072 CMT SUSD2=131072 CMT SOS*ENO=3145728 CMT SOS+ROFX=22020096 CMT SOS-USER=39583744 CMT SOS-PMM=1441792 CMT SOS-CRASH=131072; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat rofs rofx rom.eka2; flash algorithms XSR 1.5"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:RAP3NAND=arm9/v5t CMT:SOS*UPDAPP=none/v4"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (SOS*DSP0): 5 distinct programs by CodeId, 1445948-1446172 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "12 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "45 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "25 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio; clock wdog; dsp-interface mdi_rap3g; flash flash; the files: hw_aci.c hw_ad.c hw_audio.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_mdi_rap3g.c hw_misc.c hw_pmm.c hw_radio_acl_bcm2048.c hw_radio_acl_tea5761.c hw_radio_bcm2048.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0 Series60v3.1; device drivers in the ROM's listing: aamdaifdriver.ldd bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd camsecondarypdd.pdd custom.ldd d_display.ldd dataport.csy ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy elocal.fsy elocd.ldd erawfs.fsy erofs.fsy esound.ldd eusbc.ldd iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd mednand.pdd medsd.pdd minkda.ldd msfs.fsy nokiaiscdriver.ldd nokiaiscdriverextension.ldd phonetsy.tsy rebootdriver.ldd sdramcrashloggerext.ldd secldd.ldd sim.tsy sisadriver.ldd test.ldd usbisa.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapido-yawe-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ahneus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-320x240"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 26 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2007; S60 3rd FP1; RAPIDO YAWE v1.12; none; AVILMA + BETTY; oddities: slide, GPS5300, CIF front camera; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: L3L4-Iss2 = `L3 L4 Issue 2 2007-09/6110_navigator_sm_RM-122_l3l4.pdf` (210 p.: general p. 15-18, system module p. 173-196); Sch1.0 = `Schematics 1.0 2007-04-20/6110_RM-122_schematics_V1_0.pdf` (10 sheets, labels only); L1L2-4.0 = `L1 L2 4.0 2007-07-25` (p. 1). Not read: troubleshooting chapters. Missing: a parts list with Nokia codes, HWID information"
+  documents_status: null
+  web: []

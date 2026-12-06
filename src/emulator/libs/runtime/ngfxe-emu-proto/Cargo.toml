@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-emu-proto"
+description = "The session protocol, readable without a machine: commands, events, options, saved formats, the PCM data plane, stamp ids"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Seeded values of every API type for this crate's round-trip tests and the session's replay test; never in a product.
+testing = ["dep:ngfxe-digest"]
+
+[dependencies]
+serde = { workspace = true }
+postcard = { workspace = true }
+# octet fields as byte strings: one copy instead of a call per octet
+serde_bytes = { workspace = true }
+# the data plane's little-endian header fields; hex in the wire tests
+ngfxe-bytes = { workspace = true }
+# the network words hosts share with the machine (`--net` choices, `relay`, `internet`, `poc`, `gateway`), re-exported
+ngfxe-net-vocab = { workspace = true, features = ["serde"] }
+# SplitMix64 for `testing`
+ngfxe-digest = { workspace = true, optional = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+# the saved words' JSON names, pinned
+serde_json = { workspace = true }
+# `testing` for this crate's round-trip tests
+ngfxe-emu-proto = { workspace = true, features = ["testing"] }

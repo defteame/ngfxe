@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: MPL-2.0
+# The mutation tests' scoped cargo-mutants run over the core. From the workspace root, with cargo-mutants installed
+# (MIT; a host tool like nextest, never a dependency or vendored):
+#
+#   cargo mutants -p ngfxe-cpu-c55x --config src/emulator/libs/cpu/ngfxe-cpu-c55x/mutants.toml -j 2 --jobserver-tasks 6 -o DIR
+#
+# Leave CARGO_TARGET_DIR unset: each job builds in its own copy of the tree. The reference's run is
+# tools/c55x/ngfxe-c55x-ref/mutants.toml.
+
+# The semantics: the units, the executor, the step and its boundary, the clock's arithmetic, the register file, the
+# status layout, the MMR map and the pre-decoder's pairing. Not the plumbing: the bare harness, LSD1, the section, the
+# Processor glue, the cost model, the tripwires' counters, the stop reports, the configuration presets, the fault table.
+examine_globs = [
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/unit.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/unit/**/*.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/exec.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/exec/*.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/cpu.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/clock.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/regs.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/status.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/mmr.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/predecode.rs",
+]
+# the D unit's hand-derived vectors are tests (cfg(test)), not semantics
+exclude_globs = ["src/emulator/libs/cpu/ngfxe-cpu-c55x/src/unit/d/tests/**"]
+
+# The test slice every mutant runs (`cargo test -p ngfxe-cpu-c55x` with these targets): the unit tests, the worked
+# examples and the hand-derived suites; section, whose load checks the register file (FlowState::valid, Regs::mask);
+# waits, for the memory's cost the step charges (Clock::cycles_of, the set-up fetches); soft_dual; stall; and
+# n_version's differentials and mode matrices at the fast tier's seeds and sizes (ignored in ordinary runs).
+# Not the die trials (smoke, p_firmware): without the dies they skip loudly, so a run's kills would depend on the host;
+# the trace replay covers the firmware's paths in the long tier. Not the bare harness's or LSD1's own tests.
+test_package = ["ngfxe-cpu-c55x"]
+additional_cargo_test_args = [
+  "--lib",
+  "--test",
+  "examples",
+  "--test",
+  "a_unit",
+  "--test",
+  "addressing",
+  "--test",
+  "dual_pointer",
+  "--test",
+  "p_flow",
+  "--test",
+  "p_interrupt",
+  "--test",
+  "p_repeat",
+  "--test",
+  "p_xcc",
+  "--test",
+  "page",
+  "--test",
+  "pairs",
+  "--test",
+  "predecode",
+  "--test",
+  "processor",
+  "--test",
+  "section",
+  "--test",
+  "status",
+  "--test",
+  "stops",
+  "--test",
+  "waits",
+  "--test",
+  "soft_dual",
+  "--test",
+  "stall",
+  "--test",
+  "n_version",
+  "--",
+  "--include-ignored",
+  "--test-threads",
+  "4",
+]
+# no debug info: less to link in each mutant's rebuild; the tests run the same
+additional_cargo_args = ["--config", "profile.test.debug=0", "--config", "profile.dev.debug=0"]
+# the timeout's floor for a mutant that loops forever; the baseline's time sets the rest
+minimum_test_timeout = 60

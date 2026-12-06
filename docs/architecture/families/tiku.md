@@ -1,0 +1,50 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# The `tiku` family
+
+The DCT-4 phones on Nokia's TIKU and TIKUEDGE dies: what ngfxe builds of the family, what each stage of the first
+phone's boot needs, and the phones it registers. The family's facts (its dies, the chip's own tables as the images list
+them) are [the product catalog's page](../../../src/product-catalog/data/dct4/family-tiku.md); what each of its phones
+costs to emulate is [hardware coverage](../hardware-coverage.md).
+
+The family is being brought up. Its products crate `ngfxe-products-tiku` (the 6230, `RH-12`, with three boards and the
+library's eleven builds, each `Bringup`), its node crate `ngfxe-node-tiku`, its block crates `ngfxe-ip-tiku` and
+`ngfxe-ip-wd2`, and the assembly's feature `tiku`, which no default bundle turns on. The node runs the 6230's own
+firmware to its idle screen, both DSPs on their own code, and plays its tones; the radio, the cable and the memory card
+are not modelled ([the node's README](../../../src/emulator/libs/nodes/ngfxe-node-tiku/README.md)). A phone after the
+6230 is data where its die, its parts and its lay procedure are the 6230's.
+
+## The boot, stage by stage
+
+The 6230's boot passes these stages, each a state the emulator must reach: B2 the first device access, B3 the
+MMU on, B4 the scheduler up, B5 the power-up self-tests passing on their own, B6 the display initialised,
+B7 the idle screen, B8 both DSPs at their idle, B9 a camp and a call, B10 a tone, F the factory's
+first boot (the NAND formatted, the content pack unpacked), B11 an application installed, B12 the browser and
+the camera. The table lists them in the order a bring-up needs them, each with what must work first (until its row, a
+block is a store or a stub that refuses) and its evidence: *img* the image's own code and tables, *doc* Nokia's
+documents, *pub* a public manual, *sib* a model the UPP line already has.
+
+| Stage | Needs working first | Evidence |
+|---|---|---|
+| B2 | the TI925T, little-endian, with its coprocessor operations; the bus's little-endian view and the DSPs' windows; entry at the header's entry word and the on-chip ROM's two services; CTSI with nine banks; the NOR's reads, the SDRAM, the on-chip RAM; the image's tables read | pub, img, sib |
+| B3 | the MMU: sections, access bits, single-entry invalidation | pub, img |
+| B4 | the interrupt controllers, the timers and the 32 kHz clocks; PUP, UIF with CBUS, SIMIF; for their start-up handshakes the PLLs and STI, BRAIN, DSPMIF with the die's id, the NOR's identity (the flash-part table), the UEME's two register banks (the power-up reason reads a normal battery), the radio chip and the SIM; the board, the builds and their variants as data | img, sib, doc |
+| B8 | the two DSPs on their own code; DSPMIF, the PLLs, STI and BRAIN working; the radio DSP's blocks and the channel between the DSPs as stores | img, sib |
+| B5 | for the self-tests: ACCIF, the pin functions, GPIO, the camera port, the NAND adapter, the keys (the matrix and the three lines), the FM tuner on pins | img, doc, sib |
+| B6 | SDMA, the display port, the panel's controller (Sharp's or Seiko's) | img |
+| B7 | the idle gate; the API RAMs with the MDI; the pin functions, GPIO, the UEME and the keys working | img, sib, doc |
+| B9 | the radio DSP's blocks, the channel between the DSPs, the radio chip, the network outside the node | img, sib |
+| B10 | the codec's sound to the host, the amplifier's enable | img, sib |
+| F | the lay with the packages' files; ACCIF; the NOR's erase and program; the NAND adapter; the paged store, NAND and FAT images | img, doc |
+| B11 | the card port and the card, the USB device block, Bluetooth with a peer, infrared | img, pub |
+| B12 | the camera port and its sensor; the DSPs' video helpers | img, pub |
+
+## The phones registered
+
+The products crate registers the 6230; the 6230b, its North American variant on a second bill of materials of the same
+board, has a catalog folder and is not registered.
+
+| Product | Its catalog folder |
+|---|---|
+| the 6230 `RH-12` | [6230-rh12](../../../src/product-catalog/data/dct4/6230-rh12/facts.yaml) |
+| the 6230b `RH-28` | [6230b-rh28](../../../src/product-catalog/data/dct4/6230b-rh28/facts.yaml) |

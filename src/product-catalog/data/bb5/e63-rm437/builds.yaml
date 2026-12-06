@@ -1,0 +1,165 @@
+schema: 7
+designator: "RM-437"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-437"
+    packages: 150
+    mcu_sw_versions: 11
+    first_version: "3.0"
+    last_version: "510.21.010"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC ENOSW EURO LIGHT MEA SWAP"
+census_packages: 2
+
+builds:
+  - build: "01ecdb28ca6763ec112e578eaf93ae7364a2af2355ac2051b64878e14e841c8c"
+    version: "100.21.110"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM437_ENO_008.07.45_100.71.844.1.011.fpsx"
+        size: 7118462
+        sha256: "01ecdb28ca6763ec112e578eaf93ae7364a2af2355ac2051b64878e14e841c8c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1724932
+        code_id: "b7d83586a78c1cbd934240310c3e22eb257568a8ec7200ad45a4d5b2f47edde3"
+    packages:
+      - file: "RM-437_SWAP_100.21.110_v2.0.exe"
+        size: 626166830
+        sha256: "9be869fd7b0537a430520954b060a4ff24c4d197c54428e5ce1932039420c00b"
+  - build: "df603f008be09800b6b369771711bf5079e9c931bdeca8abb19dd9501f8d906b"
+    version: "100.21.110"
+    version_source: "sw.txt"
+    date: "14-11-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-437"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm437_100.21.110_prd.c00"
+        size: 63473416
+        sha256: "df603f008be09800b6b369771711bf5079e9c931bdeca8abb19dd9501f8d906b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1724972
+        code_id: "8ecdd40adea7d5598b635641f640cd31f7535551bee40fb77e4812e1d449b77d"
+    packages:
+      - file: "RM-437_SWAP_100.21.110_v2.0.exe"
+        size: 626166830
+        sha256: "9be869fd7b0537a430520954b060a4ff24c4d197c54428e5ce1932039420c00b"
+  - build: "5889efbc7e3f0e6f8e7598a41b5a1057eeb80ae7281caf04d2cb713dd2d5b4b7"
+    version: "510.21.010"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM437_ENO_008.07.45_100.71.952.a018.fpsx"
+        size: 1611472
+        sha256: "5889efbc7e3f0e6f8e7598a41b5a1057eeb80ae7281caf04d2cb713dd2d5b4b7"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-437_EURO_510.21.010_v15.0.exe"
+        size: 522956047
+        sha256: "ddab3a88a8f7cc32d5ebfc3f990eb376c19b4663e7202171c8fb44549a59ba20"
+  - build: "7279862d9e90278181693eef81e96aa1124bda9cd3bde16342125238f19501d1"
+    version: "510.21.010"
+    version_source: "sw.txt"
+    date: "28-03-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-437"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm437_510.21.010_prd.c00"
+        size: 66509955
+        sha256: "7279862d9e90278181693eef81e96aa1124bda9cd3bde16342125238f19501d1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1724876
+        code_id: "24b6c1c57b99b231f942fa988dbab68cbb17550f87ab7e5c4c85f143c5ff9442"
+    packages:
+      - file: "RM-437_EURO_510.21.010_v15.0.exe"
+        size: 522956047
+        sha256: "ddab3a88a8f7cc32d5ebfc3f990eb376c19b4663e7202171c8fb44549a59ba20"

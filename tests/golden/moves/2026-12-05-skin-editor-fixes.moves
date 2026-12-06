@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): the skin editor's look fixed where a full visual run found it off.
+#
+# - Its menus are the kit's: under a finger an action sheet, not a dropdown; a row's reason (Export…'s, Save a copy…'s)
+#   its second line; a menu's name its title, not a first row of its own.
+# - A finger's sizes under a finger alone: under a mouse the top row, the tool strip and the structure keep the kit's
+#   sizes in the comfortable density too; no key letter on a tool.
+# - Fit takes the canvas's height where the zoom's cluster in its corner leaves it free, the frame in the canvas's
+#   middle.
+# - A phone turned on its side reads the view's rows beside the canvas, its top row on one line.
+# - The structure: a row's name on one line under a pointer, cut; the view shown whole in sight in the skin part; the
+#   skin part's rows whole where its share holds them; a name edited in place inset in its row; a dragged look scrolls
+#   the skin part at its edge, so the drop line comes into sight.
+# - The properties scroll only where their rows overflow, not for their end padding; the skin's id the larger share
+#   beside its version.
+# - The foot bar on one baseline, "Fits AB-12" without a full stop, the hint broken only between its pairs.
+# - The placing chip one of the canvas foot's clusters; a note's number in the note's tone.
+# - The editor's top bar gives way as the Skin editor page's does (its palette a field from 1024 px).
+# - The matrix's hover state keeps the pointer on the key, so the key's hover is shot.
+#
+# Fails without it: SkinEditor.test.tsx, Structure.test.tsx, Canvas.test.tsx, CanvasBars.test.tsx, viewport.test.ts and
+# PackageDetails.test.tsx. No machine or A/B output moves.
+#
+# The shots it moves, in the shot matrix, one state a line, at every window, turned and in the comfortable and compact
+# densities (the foot bar and the fitted phone on every one; its menus, structure, properties and chips where they
+# show):
+# - skin-editor
+# - skin-editor-anchors
+# - skin-editor-axis
+# - skin-editor-box-after
+# - skin-editor-box-armed
+# - skin-editor-box-mid
+# - skin-editor-changed
+# - skin-editor-copy
+# - skin-editor-copy-refused
+# - skin-editor-corner
+# - skin-editor-curve
+# - skin-editor-dark
+# - skin-editor-delete-after
+# - skin-editor-ellipse-after
+# - skin-editor-ellipse-armed
+# - skin-editor-ellipse-mid
+# - skin-editor-finding-badge
+# - skin-editor-findings
+# - skin-editor-guides
+# - skin-editor-handle-after
+# - skin-editor-handle-drag
+# - skin-editor-handle-hover
+# - skin-editor-hover
+# - skin-editor-import-preview
+# - skin-editor-key
+# - skin-editor-left
+# - skin-editor-marquee
+# - skin-editor-marquee-after
+# - skin-editor-menu
+# - skin-editor-mirror
+# - skin-editor-mirror-ghost
+# - skin-editor-mirror-unanswering
+# - skin-editor-mirror-unlinked
+# - skin-editor-nodes
+# - skin-editor-pen-armed
+# - skin-editor-pen-close
+# - skin-editor-pen-closed
+# - skin-editor-pen-mid
+# - skin-editor-place
+# - skin-editor-point-after
+# - skin-editor-point-drag
+# - skin-editor-point-hover
+# - skin-editor-point-selected
+# - skin-editor-pose-open
+# - skin-editor-pose-tabs
+# - skin-editor-properties-over
+# - skin-editor-radius-after
+# - skin-editor-radius-drag
+# - skin-editor-radius-hover
+# - skin-editor-reshape-after
+# - skin-editor-reshape-armed
+# - skin-editor-reshape-mid
+# - skin-editor-resume
+# - skin-editor-scale-refused
+# - skin-editor-shortcuts
+# - skin-editor-side-after
+# - skin-editor-side-bend
+# - skin-editor-side-hover
+# - skin-editor-snaps
+# - skin-editor-splitter
+# - skin-editor-structure-locked
+# - skin-editor-structure-partner
+# - skin-editor-structure-reveal
+# - skin-editor-svg
+# - skin-editor-zoom
+# - skin-editor-zoom-64
+# - skin-editor-zoom-64-svg
+# - skin-structure-add-look
+# - skin-structure-add-picture-look
+# - skin-structure-add-view
+# - skin-structure-copy-outlines
+# - skin-structure-crumb-look
+# - skin-structure-crumb-view
+# - skin-structure-delete-asked
+# - skin-structure-drop-line
+# - skin-structure-duplicate-view
+# - skin-structure-folded
+# - skin-structure-generic
+# - skin-structure-kind-asked
+# - skin-structure-list-hidden
+# - skin-structure-list-menu
+# - skin-structure-look
+# - skin-structure-look-menu
+# - skin-structure-open
+# - skin-structure-package
+# - skin-structure-partner
+# - skin-structure-rename
+# - skin-structure-rename-shape
+# - skin-structure-two-looks
+# - skin-structure-view-menu

@@ -1,0 +1,91 @@
+schema: 7
+designator: "RM-559"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-559"
+    packages: 181
+    mcu_sw_versions: 10
+    first_version: "10.5.089"
+    last_version: "32.0.002"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS APAC CHINA EUROPE KOREA MEA SEAP WAPI"
+census_packages: 2
+
+builds:
+  - build: "8ad85c0b0e43c61685e5e958df08812fbfd01ee2d964857f7d05b9d34b8ff715"
+    version: "21.0.004"
+    version_source: "sw.txt"
+    date: "05-06-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-559"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-559_21.0.004_prd.core.C00"
+        size: 111691918
+        sha256: "8ad85c0b0e43c61685e5e958df08812fbfd01ee2d964857f7d05b9d34b8ff715"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817536
+        code_id: "f218e54a21a3306a278634a101cc0c6acdbdc8e134612b7c4443b7724ef2c74c"
+    packages:
+      - file: "RM-559_CHINA_21.0.004_v5.02.exe"
+        size: 242028486
+        sha256: "da75e7cf322cc8f1976378f9c17df5fb18a3e9508c6d52b72010574ef6f8551a"
+  - build: "ff378f5bf330b08689b0eabadf34a65a0fe9573b5c53acbc65d349189f892694"
+    version: "32.0.002"
+    version_source: "sw.txt"
+    date: "19-04-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-559"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-559_32.0.002_prd.core.C00"
+        size: 114892916
+        sha256: "ff378f5bf330b08689b0eabadf34a65a0fe9573b5c53acbc65d349189f892694"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817536
+        code_id: "e9d2fa47df15b73e176f1324b30c0042b2e57b4947a09ede91efa64e211a9ced"
+    packages:
+      - file: "RM-559_EUROPE_32.0.002_v10.0.exe"
+        size: 181996708
+        sha256: "c5f5e4096e59a20d5932df16ffd39cf562895b76c8c6a9fe0be3655ef7a7b93c"

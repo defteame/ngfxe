@@ -1,0 +1,470 @@
+schema: 7
+
+summary:
+  designator: "NHM-3"
+  aliases: []
+  model: "6250"
+  names:
+    - "6250"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "MAD2WD1 v16 rom6"
+  pmic:
+    - "CCONT 2M"
+    - "CCONT 2I"
+  dsp: "LEAD (C54x) with mask ROM, API; one uploaded run a build [C:fw]"
+  ui: null
+  announced: "2000-02-23"
+  released: "2000"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 3
+  mcu_sw_versions: 3
+  first_version: "05.00"
+  last_version: "05.03"
+  census: "joined"
+  builds: 3
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "NHM-3"
+    evidence: "[C:fw]"
+    source: "census:dct3 product types"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "dct3"
+      evidence: "[D]"
+      source: "census:dct3 image platform"
+      note: "the image platform generation of the product's packages (the folder)"
+    - value: "the DCT-3 image platform generation by the images: FIASCO flash files with a DCT-3 version block and ARM code"
+      evidence: "[C:fw]"
+      source: "census:dct3 method, the DCT-3 folder"
+  label:
+    - value: "\"DCT3\" only in the vocabulary entry for CCONT"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 4"
+    - value: "\"DCT3.5\" not printed"
+      evidence: "[D]"
+      note: "gp search \"DCT\" over System.pdf: one hit, p. 4"
+  names:
+    value: "\"Nokia 6250\" (\"TRANSCEIVER NHM-3NX NOKIA 6250 (0504420)\")"
+    evidence: "[C:fw]"
+    source: "doc:nhm3/L3 L4 Issue 1 2000-11/GenInfOrig.pdf p. 3; doc:nhm3/Service Bulletins/Spare parts list and SWAP packages for NHM-3.pdf p. 1"
+  relations:
+    - value: "NHM-3NX"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/Service Bulletins/Spare parts list and SWAP packages for NHM-3.pdf p. 1"
+    - value: "relative of NPE-3: schematics differ only in a few points and almost all item codes are the same; different system connector (on a flex foil), battery connector, SIM holder / shield and antenna construction"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 27"
+  radio:
+    - value: "E-GSM 900 + GSM 1800 dual band; power class 4 (EGSM900)"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/GenInfOrig.pdf p. 4; doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 24, 25"
+    - value: "HSCSD / GPRS only in the MAD2WD1 vocabulary entry; WAP only in bulletins"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 4; doc:nhm3/Service Bulletins/nhm3-022.pdf p. 1"
+  ui_platform:
+    value: null
+    evidence: "[U]"
+    note: "unknown; keys and UI are not described in System.pdf or GenInfOrig.pdf; display 96 x 60"
+  announced:
+    value: "2000-02-23"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200002/775110_5.html (http://web.archive.org/web/20011124095035/http://press.nokia.com/PR/200002/775110_5.html), read 2026-10-10"
+    note: "Nokia's release: dateline '(February 23, 2000)'; 'Nokia has today added a new product category of tough products ... the Nokia 6250'; expected at the announcement: 'expected to become available during the third quarter of 2000'"
+  released:
+    value: "2000"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_6250-13.php, read 2026-10-10"
+    note: "GSMArena (a phone database): Announced 2000; Released 2000"
+  dates:
+    value: "L3/L4 original 11/00 (general information 10/00); first spare-parts bulletin 15.11.00"
+    evidence: "[C:fw]"
+    source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 2; doc:nhm3/L3 L4 Issue 1 2000-11/GenInfOrig.pdf p. 3; doc:nhm3/Service Bulletins/Spare parts list and SWAP packages for NHM-3.pdf p. 1"
+
+silicon:
+  family:
+    value: "MAD2WD1 (\"version of MAD2PR1 modified for HSCSD & GPRS, same pin out as MAD2PR1\")"
+    evidence: "[C:fw]"
+    source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 4, 5"
+  main_asic:
+    - value: "MAD2WD1, D301, \"Mad2wd1 v16 rom6 f741541h ubga144\" code 4370687; 144-pin BGA, 0.8 mm pitch"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 5, 49"
+    - value: "contains the system ASIC, the ARM and the DSP (\"Lead megamodule\"); modules named: CTSI, MFI, UIF"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 4, 5"
+  arm_core:
+    - value: "\"The ARM\": able to run at 26 MHz, a PLL doubles the frequency"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; core type, Thumb, byte order, boot ROM not described; gp \"ARM7|TDMI|endian\": no hit"
+    - value: "by the images: no MMU set-up, ARMv4T forms, big-endian: the ARM7TDMI class"
+      evidence: "[D]"
+      source: "census:dct3 MCU images"
+  clocks:
+    - value: "VCTCXO 26 MHz, G602 \"VCTCXO 26 M\" code 4510261; RFC reaches MAD2WD1 through a divider as 13 MHz; block diagram label \"13MHz CLK\"; RFIclk 13 MHz to COBBA_GJP"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 6, 12, 15, 29, 47"
+    - value: "32 kHz clock generated by CCONT (sleep mode and RTC); crystal B110 32.768 k code 4510293"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 5, 47"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; MCU clock actually used and DSP clock are not printed"
+  dsp:
+    - value: "\"Lead megamodule\" inside MAD2WD1 with 16 kW of RAM and 80 kW of ROM (a RAM version with 112 kW for R&D)"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; DSP code download and the MCU-DSP interface name are not described in this chapter"
+    - value: "by the images: one run of C54x code in every MCU image (3 distinct, 28672-29184 bytes) -- the code the MCU uploads beside the mask ROM [D]"
+      evidence: "[C:fw] [D]"
+      source: "census:dct3 DSP code"
+  pmic:
+    - value: "CCONT, N102, \"Ccont 2m wfd163mg64t/8 lfbga8x8\" code 4370719 (manual); the first spare list prints \"CCONT2I WFD163KG64T/8 LFBGA8X8\" code 4370467"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 49; doc:nhm3/Service Bulletins/Spare parts list and SWAP packages for NHM-3.pdf p. 4"
+    - value: "CCONT provides: 7 RF regulators, 2.8 V baseband output, core voltage for MAD2WD1, +5 V, SIM interface 3 V/5 V, 32 kHz clock, RTC, backup voltage to the RAM, VIRDA"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 5, 15, 18"
+    - value: "CHAPS (BGA), N100, \"Chaps v2.0 u423v20g36t lbga6x6\" code 4370621; reset IC D100 MC33460 code 4340767"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 6, 49"
+  companions:
+    - value: "COBBA_GJP, N240, \"Cobba_gjp v4.1 v257bg64t/8 bga64\" code 4370643; serial connections to MAD2WD1 (the 20-pin parallel MAD2-COBBA_GJ interface replaced by a 5-pin serial interface: RFIclk, COBBACSX, COBBASD ...)"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 5, 15, 49"
+    - value: "D370 dual bus buffer TC7W126F code 4340369; D302 single inverter 7SZ04 code 4340845; N501 regulator LP2980"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 49"
+    - value: "n/a"
+      evidence: "[D]"
+      note: "baseband block diagram: MAD2WD1, COBBA_GJP, CCONT, CHAPS, memories: doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 6"
+  rf:
+    - value: "HAGAR direct-conversion dual-band RF IC, N500 \"Hagar 3 sttza8hg80t lfbga80\" code 4370667; PLL in HAGAR; no intermediate frequency"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 24, 28, 29, 49"
+    - value: "PA N800 \"IC, pow.amp. 3.5 V\" code 4350203 (880-915/1710-1785 MHz); VCO 3420-3840 MHz code 4350261; VCTCXO 26 MHz G602; internal PIFA antenna"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 25, 47, 49; doc:nhm3/Service Bulletins/Spare parts list and SWAP packages for NHM-3.pdf p. 4"
+
+memory:
+  flash:
+    - value: "the chapter prints \"2Mbit FLASH\"; D311 \"IC, flash mem. UBGA48\" code 4340597"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 6, 49"
+    - value: "code 4340597 = \"FLASH 2MX16 115NS 2.7V B3 UBGA48\""
+      evidence: "[C:fw]"
+      source: "doc:nhm3/Service Bulletins/Spare parts list and SWAP packages for NHM-3.pdf p. 4"
+    - value: "so 32 Mbit; \"2Mbit\" is a misprint of the chapter"
+      evidence: "[D]"
+      note: "part description 2M x 16 for the code the chapter's own parts list gives; the NPE-3 chapter prints 32 Mbit for the same code"
+    - value: "MCUAd21 is externally inverted (stated as a software demand); programming voltage from Vbb, 12 V through panel contacts in production"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 6, 16"
+    - value: "by the images: the MCU image is written from 0x200000 (FIASCO blocks at their address less 0x200000)"
+      evidence: "[C:fw]"
+      source: "census:dct3 MCU images"
+  ram:
+    value: "4 Mbit RAM; D310 \"IC, SRAM CSP48\" code 4340787 = \"SRAM 512KX8 100NS 2.7-3.3 CSP48\"; backed by the RTC backup battery through CCONT"
+    evidence: "[C:fw]"
+    source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 5, 6, 15, 49; doc:nhm3/Service Bulletins/Spare parts list and SWAP packages for NHM-3.pdf p. 4"
+  eeprom:
+    value: "no EEPROM part: emulated in flash"
+    evidence: "[C:fw]"
+    source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 6"
+  nand_combo:
+    value: "n/a"
+    evidence: "[D]"
+    note: "memories are one NOR flash and one SRAM: doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 6, 49"
+  card:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no card interface: doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 6"
+  user_drive:
+    value: "n/a"
+    evidence: "[D]"
+    note: "non-volatile data in the flash-emulated EEPROM: doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 6"
+
+parts:
+  display:
+    value: "96 x 60 pixels; based on the \"Scorpion\" LCD module (same resolution), driver with the same interface (IC name not printed), connected by a 12-line foil; signals LCDCDX, LCDCSX, LCDRSTX, serial clock and data, VOUT; \"LCD display module assy dmc02837\" code 4850151"
+    evidence: "[C:fw]"
+    source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 20, 21, 49"
+  keypad:
+    value: null
+    evidence: "[U]"
+    note: "unknown; not described in System.pdf; the NPE-3 repair hints (ROW(4:0)/COL(4:0)) are said to apply to NHM-3 as well: doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 27"
+  camera:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no camera block: doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 6"
+  audio:
+    value: "loudspeaker driven directly by COBBA (membrane sealed); omnidirectional microphone to COBBA (membrane sealed); buzzer NMP code 5140195 on a transistor from a PWM port, spring connector, membrane sealed"
+    evidence: "[C:fw]"
+    source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 6"
+  fm:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no FM IC in the parts list: doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 49"
+  bluetooth:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no such part: doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 49"
+  irda:
+    value: "IrDA module N371 \"TFDS 4400 IRDA 115.2K 2V7 Sideview\" code 4860035 (the 6210 uses TFDU4100); activated by VIRDA from CCONT; to the MAD2WD1 AccIf over FBUS (a dual bus buffer D370 is in the parts list); SIR up to 115.2 kbit/s; FBUS unusable for cable accessories while IR is selected"
+    evidence: "[C:fw]"
+    source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 18, 19, 49"
+  usb:
+    value: "n/a"
+    evidence: "[D]"
+    note: "system connector signals are charger, audio, MBUS, FBUS: doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 9, 10"
+  connector:
+    value: "system connector on a foil, joined to the PCB by a 30-pin FPC connector X100 code 5469139 (MBUS, FBUS_RX, FBUS_TX, audio, charger, VBATIR and VIBRAGND); battery connector Vbatt/BSI/Btemp/GND; SIM connector X160; floating RF connector X900 code 5420033; production test interface FBUS_TX, FBUS_RX, MBUS, VPP"
+    evidence: "[C:fw]"
+    source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 8, 9, 10, 17, 18, 23, 49"
+  vibra:
+    value: "internal vibra motor on its own MAD2WD1 PWM output; supply VBATIR and VIBRAGND on FPC pins 29 / 30; limits 128 mA rms, 2 V rms"
+    evidence: "[C:fw]"
+    source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 5, 7, 10"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "unknown; not described in System.pdf (looked for LED/light); see NPE-3"
+  sensors:
+    value: "battery BSI and BTEMP"
+    evidence: "[C:fw]"
+    source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 17"
+  battery:
+    value: "small 3 V and 5 V SIM through CCONT; SIM connector code 5409145 (X160); SIM removal detection on the BSI contact"
+    evidence: "[C:fw]"
+    source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 5, 16, 17, 18, 49"
+  unusual:
+    - value: "dust-, water- and drop-resistant build with sealed speaker, buzzer and microphone"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/GenInfOrig.pdf p. 3; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 27"
+    - value: "internal PIFA antenna; internal Li-ion battery BLL-2 1200 mAh; RTC backup battery also backs the RAM; \"Lead megamodule\" sizes printed"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 5, 25; doc:nhm3/L3 L4 Issue 1 2000-11/GenInfOrig.pdf p. 4"
+
+boards:
+  engine:
+    - value: "system module SM4 code 0201490 (parts list EDMS Issue 3.13); PCB SM4 43.9 x 122.85 x 1.0 code 9854463"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 2, 36, 49"
+    - value: "schematics set is version 15 of SM4"
+      evidence: "[D]"
+      note: "file name sm4v15.pdf in the manual folder; sheets not rendered"
+  hwid:
+    - value: "layout SM4_18 or later has the GSM1800 audio fix (C203/C236) built in"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/Service Bulletins/Audio quality improvement.pdf p. 1"
+    - value: "CCONT 2I in the first spare list, CCONT 2M in the manual parts list"
+      evidence: "[C:fw]"
+      source: "doc:nhm3/Service Bulletins/Spare parts list and SWAP packages for NHM-3.pdf p. 4; doc:nhm3/L3 L4 Issue 1 2000-11/System.pdf p. 49"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; no hardware-ID chart found"
+  sw_prerequisites:
+    - value: "energy-management calibration of NHM-3 needs service software dll 311.04.00 or later (a tool version, not MCU software)"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 27"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; no MCU-software-to-hardware tie found in the nhm3 bulletins searched"
+
+firmware:
+  census:
+    value: "3 builds; depth full: every file of the DCT-3 collection was read; packages: ok 3; images by role: mcu 3 ppm 44; versions 05.00 to 05.03; dates 16-06-01 to 06-12-01; every image plain: nothing is enciphered"
+    evidence: "[C:fw]"
+    source: "census:dct3 per product type; the census of 2026-10-09"
+    note: "a build is a distinct MCU image"
+  library:
+    value: "3 packages in the DCT-3 collection; 3 versions, 05.00 to 05.03"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+  versions:
+    value: "05.00, 05.02, 05.03"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images (the version block found by its grammar in the data)"
+  core:
+    value: "no build sets up an MMU (no coprocessor-15 pattern); architecture level v4t by the instruction forms: the ARM7TDMI class, probed big-endian"
+    evidence: "[D]"
+    source: "census:dct3 MCU images"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "the flash mapped at 0x200000; the MCU image runs 00200000-0052A600 to 00200000-0052AA00 (by build); language packs at 0x00530000, letters A B C D E F G H I J L O Q R S; the market files' erase limits 00200000-005EFFFF; the market files: markets 21 packs 15"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images, language packs"
+  dsp:
+    value: "one run of C54x code in every MCU image: 3 distinct by CodeId, 28672-29184 bytes; it lies 0.03 to 0.03 of the way through the MCU image"
+    evidence: "[C:fw] [D]"
+    source: "census:dct3 DSP code (probe::c54x)"
+    note: "the run is found by its density of C54x opcodes [D]; that it is the code the MCU uploads into the DSP beside its mask ROM is the reading prior work supports [D]; the mask ROM itself is in no package"
+  product_codes:
+    value: "firmware ids in the version blocks: 008CEA50, 778BEDF9, D03F562F"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images"
+
+hardware:
+  - item: "mad2wd1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "c54x-mask-rom"
+    basis: "both"
+    from:
+      - "firmware.dsp"
+      - "silicon.dsp"
+  - item: "ccont"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cobba"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "display-mono-96x60"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts:
+    - about: "sources.documents"
+      kind: "record"
+      record: "no parts list (prior:matrix)"
+      finding: "parts lists exist (the 6210's MAD is on its schematic and in a bulletin)"
+      source: "reading:dct3"
+  questions:
+    - question: "the DSP's mask ROM: in no package; what the uploaded run does beside it"
+      closes_by: "hardware"
+      source: "census:dct3 DSP code"
+
+sources:
+  readings:
+    - "reading:dct3"
+    - "census:dct3"
+  record: []
+  documents:
+    - "archive holds: L3/L4 Issue 1 2000-11 (System with parts list SM4, general, troubleshooting, schematics sm4v15, an \"alt\" set of the same chapters), Schematics Issue 1, Quick Repair Hints and Repair Hints shared with NPE-3, Service Bulletins [D] (toc.py nhm3) ;; read: System.pdf (p. 4-7, 8-23 by search, 24-29 by search, parts list p. 36-49), GenInfOrig p. 3-5, bulletins SB-002 (spare list), SB-015; the updated spare list SB-027 has its code column shifted in the text layer and was not used for codes [D] (reading log) ;; not read: troubleOriginal, the \"alt\" chapter set, schematics (almost no text layer) [D] (toc.py nhm3)"
+  documents_status: null
+  web: []

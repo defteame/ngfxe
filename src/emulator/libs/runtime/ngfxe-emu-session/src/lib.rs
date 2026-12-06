@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Every frontend's way into the machine: the runtime that opens, runs and commands a phone, in the protocol's values.
+//! Those values (the options, commands, events, report, and the replay log's header and records) are
+//! `ngfxe-emu-proto`'s: a frontend takes them from there, and the session re-exports none. This crate is the runtime
+//! over them:
+//!
+//! - [`SessionOptions`]: every command-line option as data, one field each, filled by `ngfxe-args` from `ngfxe run`'s
+//!   flags or by an app's launcher. The options judged only after the image is read keep their spelling, and [`spec`]
+//!   parses each at its point in the open. [`identity_list`] and [`mode_identities`] hash the machine-shaping ones.
+//! - [`SessionInputs`]: the bytes the options name, as data. A read failure is data too, reported at its point in the
+//!   open ([`inputs`]).
+//! - [`Command`], [`Event`], [`Report`]: each command names its slot of the step; each printed line is an event.
+//!   [`Status`], [`GuestDuration`], [`RunStop`], [`OpenError`] and [`Finish`] are the session's own.
+//! - [`replay`]: the log keyed `(epoch, step)`: what a command is logged as ([`replay::entry_of`]), a live input's
+//!   blob, and the player that gives the records back.
+//! - [`open`]: [`Session::open`]'s build, and an image opener for each image platform, chosen by reading the image
+//!   ([`open::platform`]). [`open::dct4`] reads an image into its identity, its board, the laid media and its
+//!   landmarks; [`open::tiku`] lays a TIKU image raw on its NOR. [`open::entry_only`] answers `ngfxe identify` with no
+//!   machine.
+//! - [`probes`]: the probes' options as the machine's configuration, and the report sections of the probes,
+//!   `--watch-pc` and the outputs.
+//! - [`surface`]: the user's surface ([`Session::panel`], [`Session::network`], [`Session::media`],
+//!   [`Session::sounds`], [`Session::microphones`], [`Session::cameras`]), each read from the node that owns it, and
+//!   the nodes' inspectors ([`Session::inspectors`], [`Session::inspect`]). [`snapshot`]: a snapshot file's format,
+//!   schema and die. [`trace`]: an LST1 trace replayed on the machine's core.
+//!
+//! Host-free and `Send`: nothing here reads a clock, a file or the environment; paths are data.
+
+extern crate alloc;
+
+use ngfxe_emu_proto::api::{Command, Event, ReplayHeader, ReplayRecord, Report};
+use ngfxe_emu_proto::options::SessionOptions;
+
+pub(crate) mod accessory;
+pub(crate) mod api;
+mod command;
+mod drivers;
+pub mod dsp;
+mod end;
+pub(crate) mod identity;
+pub mod inputs;
+pub(crate) mod internet;
+pub mod live;
+pub(crate) mod mms;
+pub mod open;
+pub mod probes;
+pub(crate) mod relay;
+pub mod replay;
+mod session;
+pub mod snapshot;
+pub(crate) mod sounds;
+pub mod surface;
+pub mod trace;
+
+pub use api::{Finish, GuestDuration, OpenError, RunStop, Status};
+pub use identity::{IdentityFacts, fold_mode, identity_list, mode_identities};
+/// The machine-behaviour numbers of a SoC line (its node crate's) and of a board: what the factory keys a die by and
+/// the images name one by. Re-exported from `ngfxe-assembly`: hosts reach the machine only through the session.
+pub use ngfxe_assembly::{behaviour, board_behaviour};
+
+/// The machine-behaviour number of the registered board `id` ([`board_behaviour`]): what an app holding only a board's
+/// id judges a kept phone by. `None` for a board this build does not register or links no node crate for.
+#[must_use]
+pub fn behaviour_of_board(id: &str) -> Option<u32> {
+    ngfxe_catalogue::CATALOGUE.board(id).and_then(board_behaviour)
+}
+pub use inputs::{CoverSuiteFiles, Input, InputError, InputWhy, SessionInputs};
+pub use live::LiveStatus;
+/// Makes LLE mode's DSP translator on a second worker in the browser (feature `xlat-wasm`).
+#[cfg(all(feature = "xlat-wasm", target_arch = "wasm32", target_os = "unknown"))]
+pub use ngfxe_assembly::XlatMaker;
+/// How a build takes the operator's settings over the air ([`Session::settings_ota`]).
+pub use ngfxe_desc::content::SettingsOta;
+/// The frontend's way to start a thread ([`SessionInputs::spawn`]).
+pub use ngfxe_emu_core::build::{Job, Spawner};
+/// A message the scripted PC on the FBUS cable received from the phone ([`Session::drain_fbus_received`]).
+pub use ngfxe_emu_script::fbus::FbusReceived;
+/// Re-exported from `ngfxe-emu-spec`: the late options' parsers ([`spec`]) and the C runtime's number syntax as MSVC
+/// reads it ([`cnum`]).
+pub use ngfxe_emu_spec::{cnum, spec};
+pub use session::{AUDIO_RATE, Frame, Session, snap_path};
+pub use surface::Inspector;
+
+/// The machine-behaviour number of the reference boards (the UPP node's): what a reader with no board in hand judges
+/// by. A machine's own number is its node kind's ([`board_behaviour`]).
+pub const MACHINE_BEHAVIOUR: u32 = ngfxe_assembly::BEHAVIOUR_OF_RECORD;
+
+// Every type a session thread or a worker takes or gives is `Send` and `Sync`. `Session: Send` is asserted in
+// `session.rs`.
+const _: () = {
+    const fn send_sync<T: Send + Sync>() {}
+    send_sync::<SessionOptions>();
+    send_sync::<SessionInputs>();
+    send_sync::<Command>();
+    send_sync::<Event>();
+    send_sync::<Status>();
+    send_sync::<Report>();
+    send_sync::<RunStop>();
+    send_sync::<OpenError>();
+    send_sync::<Finish>();
+    send_sync::<ReplayHeader>();
+    send_sync::<ReplayRecord>();
+    send_sync::<FbusReceived>();
+};

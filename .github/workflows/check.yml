@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MPL-2.0
+# check: on a pull request, and on a push to main that touches the ways to run ngfxe, the gateway or the workflows:
+# `cargo xtask deploy check` (the pins' age, the gateway's chart rendered with each ci/ values file and held to its
+# rules and schemas, these workflows' rules and actionlint, shellcheck on the shell scripts). No environment and no
+# secret but the submodule's read key while its repository is private, so a pull request's run holds nothing else to
+# take. Off until vars.NGFXE_ACTIONS is `on`.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - deploy/**
+      - src/hosting/**
+      - .github/workflows/**
+      - .github/actions/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy-check:
+    if: vars.NGFXE_ACTIONS == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - name: deploy check
+        run: cargo xtask deploy check

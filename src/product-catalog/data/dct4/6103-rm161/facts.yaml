@@ -1,0 +1,720 @@
+schema: 7
+
+summary:
+  designator: "RM-161"
+  aliases: []
+  model: "6103"
+  names:
+    - "6103"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.2E"
+    - "UPP8M v4.3"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2006-01-05"
+  released: null
+  form_factor: "fold"
+  line: null
+  weight_g: 97
+  size_mm: "85 x 45 x 24"
+  volume_cc: null
+  display_in: "1.8"
+  battery_mah: 760
+  photos: 2
+  packages: 10
+  mcu_sw_versions: 7
+  first_version: "04.61"
+  last_version: "05.22"
+  census: "joined"
+  builds: 5
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6103 was the fold of the 6101 (RM-76) with Bluetooth added and a new look, announced by Nokia on 5
+      January 2006 in Las Vegas together with the 6102i (RM-162). It kept the compact size, the ease of use and the
+      features of the 6101: a VGA camera with its own key, two colour screens with animated wallpapers and screen
+      savers, Nokia Xpress audio messaging, voice dialling and recording, a hands-free speaker, contacts and a calendar
+      that synchronise, an FM radio, and downloadable MIDI and MP3 ringing tones, themes and games. Bluetooth let it
+      work with wireless headsets and car kits. Nokia planned it for the first quarter of 2006 at about 200 euros before
+      taxes and subsidies, in a version for 900, 1800 and 1900 MHz, mainly for Europe, Africa and Asia, and one for 850,
+      1800 and 1900 MHz, mainly for the Americas.
+    evidence: "[W]"
+    source: "nokia-2006-01-05"
+  lineup:
+    value: >-
+      Nokia presented the pair as Bluetooth versions of the 6101 and the 6102, two phones it called extremely
+      successful; the 6102i kept the 6102's design and the 6103 took a new one. On the same day Nokia announced three
+      wireless headsets. Forum Nokia listed the 6103 for China, the Americas, Asia-Pacific and Europe, on the 2nd
+      Edition of Series 40, with GSM 900, 1800 and 1900 MHz. In the United States Nokia USA sold a 6103 with T-Mobile on
+      850, 1800 and 1900 MHz, the version the catalog keeps with the 6102i as RM-162. Mobile-Review, in May 2006, put
+      its price at about 240 dollars, 20 to 25 dollars above the 6101. Less than six weeks after the announcement Nokia
+      unveiled the 6131 (RM-115), the fold that Wikipedia names as the 6103's successor.
+    evidence: "[W] [D] [C:fw]"
+    source: "nokia-2006-01-05; nokia-forum-6103; nokiausa-6103; mobile-review-2006-05-05; wikipedia-6103 (the successor); the catalog: RM-162 identity.names, RM-162 identity.radio, RM-115 identity.announced"
+    note: "less than six weeks: 39 days, from 5 January to 13 February 2006, the 6131's announcement in the catalog; the T-Mobile 6103 read as RM-162 from its bands and the catalog's names of RM-162 (6102i, 6103b)"
+  design:
+    value: >-
+      Outwardly it is the 6101's clamshell, 85 x 45 x 24 mm and 97 grams, in a new skin: Mobile-Review found a rougher
+      surface with a rubbery feel in place of the 6101's, on which fingerprints had stayed, a decorative silver cover on
+      the front panel and a reshaped aerial, cut off at the top and capped with metal; Nokia's guide warns that the
+      aerial's cap and the side keys may contain nickel. The review saw a single colour scheme and thought the phone now
+      more to men's taste; GSMArena lists black and red. Inside the fold are the 6101's keys, their faces now looking
+      cut into the plastic, under a 128 x 160 colour screen, with the outer display of 96 x 65 pixels on the lid. The
+      volume key is on the left, the push-to-talk and camera key and the infrared port on the right, and the Pop-Port
+      and the charger socket at the base; the fold opens to about 155 degrees.
+    evidence: "[W]"
+    source: "mobile-review-2006-05-05 (the size, the weight, the surface, the cover, the aerial, the colour, the keys); mobile-review-2005-09-27 (the 6101's surface); nokia-guide-6103 (the nickel, the keys, the fold); gsmarena-2006 (black and red)"
+  inside:
+    value: >-
+      Inside it is the 6101's design with Bluetooth added on an engine board of its own, 1UF, in place of 1LG, while the
+      board in the lid, 1LH, is shared. The Bluetooth radio is a single CSR BlueCore4-ROM chip on the processor's
+      general-purpose lines and the power chip, fed with a buffered 26 MHz reference and the 32 kHz sleep clock. The
+      rest is the 6101's: a UPP8M version 4 processor, 4.2E in the parts list and 4.3 in the key-component table, with
+      an ARM7 core and a Lead3 signal processor, the lead-free UEMEK version 2.0 power chip with its hands-free
+      amplifier, a Helgo radio chip, 128 Mbit of NOR flash and 16 Mbit of pseudo-static RAM in one package, two displays
+      on one bus, the STV0900 camera accelerator, a TEA5761 FM receiver and an infrared module. White LEDs light its
+      keypad where the 6101's are blue, and there is still no USB.
+    evidence: "[C:fw]"
+    source: "the catalog: identity.relations, boards.engine, parts.bluetooth, silicon.companions, silicon.main_asic, silicon.arm_core, silicon.dsp, silicon.pmic, silicon.rf, memory.nand_combo, parts.display, parts.camera, parts.fm, parts.irda, parts.lights, parts.usb"
+  reception:
+    value: >-
+      Mobile-Review's review of 5 May 2006 found few changes from the 6101 but welcomed them: a rougher surface that
+      made the phone easier to hold, the reshaped aerial, a better stereo headset, the HS-23, in every box, and a
+      Bluetooth link that paired, swapped files and served hands-free sets without trouble. It judged the screens
+      average as before, the outer one fading in sunshine, the e-mail client poor and the camera and video middling, and
+      regretted that the memory, 4.2 MB, had shrunk rather than grown and that the aerial stayed. Bluetooth with voice
+      dialling and EDGE would win it buyers, the review thought, at about 240 dollars.
+    evidence: "[W]"
+    source: "mobile-review-2006-05-05"
+  after:
+    value: >-
+      The library holds five builds of its software, MCU software 04.61 to 05.22, dated from 8 February 2006 to 24 May
+      2007, each of them serving the 6102i (RM-162) as well. In January 2007 Nokia and Yahoo! named the 6103, with the
+      6131 and the 5300 XpressMusic (RM-146), among the Series 40 phones on which Yahoo! Go for Mobile 2.0 could be
+      downloaded from that day. Wikipedia's infobox names the 6131 (RM-115), which Nokia announced on 13 February 2006,
+      as its successor, without a reference.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2007-01-08-d; wikipedia-6103; the catalog: firmware.census, firmware.versions, RM-115 identity.announced"
+    note: "no Nokia source read names a successor"
+  notable:
+    - value: >-
+        Its Bluetooth came as one BlueCore4-ROM chip on a new engine board, 1UF, while the board in the lid, 1LH, stayed
+        the 6101's
+      evidence: "[C:fw]"
+      source: "the catalog: parts.bluetooth, boards.engine"
+    - value: >-
+        Nokia's guide gives it Bluetooth 2.0 with EDR and nine profiles, SIM access among them, while Nokia USA's page
+        and Mobile-Review's sample gave version 1.2
+      evidence: "[W]"
+      source: "nokia-guide-6103; nokiausa-6103-features; mobile-review-2006-05-05"
+    - value: >-
+        Its builds name three self-tests more than the 6101's, for the Bluetooth wake-up and the short-range radio's
+        link and audio lines: 23 against 20
+      evidence: "[C:fw] [D]"
+      source: "the catalog: firmware.self_tests, RM-76 firmware.self_tests"
+      note: "the three: ST BT WAKEUP TEST, ST LPRF IF TEST and ST LPRF AUDIO LINES TEST, in the 6103's list and not in the 6101's"
+    - value: >-
+        With the 6131 and the 5300 XpressMusic, it was among the first Nokia phones that could download Yahoo! Go for
+        Mobile 2.0, from 8 January 2007
+      evidence: "[W]"
+      source: "nokia-2007-01-08-d"
+
+spec:
+  form_factor:
+    value: "fold"
+    evidence: "[W]"
+    source: "nokia-2006-01-05; nokia-guide-6103 (the fold)"
+    note: "Nokia's release: 'compact mid-range fold-style phones'"
+  dimensions:
+    value: "85 x 45 x 24 mm"
+    evidence: "[W]"
+    source: "mobile-review-2006-05-05; gsmarena-2006; nokiausa-6103-features"
+    note: "Nokia USA's 3.35 x 1.77 x 0.94 inches, for its 6103 on 850, 1800 and 1900 MHz, is 85.1 x 45.0 x 23.9 mm; no source read gives a volume"
+  weight:
+    value: "97 g"
+    evidence: "[W]"
+    source: "nokiausa-6103-features (3.42 ounces); mobile-review-2006-05-05; gsmarena-2006"
+    note: "Nokia USA's 3.42 ounces, for its 6103 on 850, 1800 and 1900 MHz, is 97.0 g"
+  display:
+    value: "1.8 in, 128 x 160 pixels, 65,536 colours, active matrix (TFT); an outer display of 96 x 65 pixels in 4,096 colours, passive matrix (CSTN)"
+    evidence: "[W] [D] [C:fw]"
+    source: "nokiausa-6103-features (the pixels, the colours); nokia-forum-6103; gsmarena-2006 (28 x 35 mm); mobile-review-2006-05-05 (TFT, CSTN); the catalog: parts.display"
+    note: "the inches derived from GSMArena's 28 x 35 mm: a diagonal of 44.8 mm, 1.76 in, as Nokia USA gives the 6101's active area; the service manual's glasses are 132 x 162 (128 x 160 in its parts list) and 98 x 67"
+  battery:
+    - value: "BL-4C, Li-Ion, 760 mAh"
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-6103 (the BL-4C); the catalog: RM-162 parts.battery, RM-76 parts.battery (760 mAh by the L1/L2 manuals); mobile-review-2006-05-05 (760 mAh)"
+      note: "the catalog has no battery cell of RM-161's own; the L1/L2 manual for RM-161 and RM-162 gives the BL-4C 760 mAh"
+    - value: "Li-Ion, 820 mAh"
+      evidence: "[W]"
+      source: "nokiausa-6103-features; gsmarena-2006"
+      note: "Nokia USA's page for its 6103 on 850, 1800 and 1900 MHz and GSMArena; disagrees with the service manual's 760 mAh; not published"
+  endurance:
+    - value: "talk up to 4 h; standby up to 14 days"
+      evidence: "[W]"
+      source: "nokiausa-6103-features"
+      note: "Nokia USA's figures for its 6103 on 850, 1800 and 1900 MHz; no European Nokia page was read; Mobile-Review's sample lasted about two days in Moscow"
+    - value: "talk up to 4 h; standby up to 350 h"
+      evidence: "[W]"
+      source: "gsmarena-2006; mobile-review-2006-05-05"
+      note: "the review gives them as the maker's figures; the standby time disagrees with Nokia USA's 14 days (336 h); not published"
+  camera:
+    value: "VGA, 640 x 480 pixels, JPEG, in standard, portrait and night modes with three quality settings; video clips in 3GP, 128 x 96 pixels at 8 frames a second, H.263 with AMR sound; a key of its own; the outer display as the viewfinder for self-portraits"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-6103-features; nokia-forum-6103 (the frame rate); nokia-guide-6103 (JPEG, 3GP, the self-portraits); the catalog: parts.camera"
+  memory:
+    value: "4.2 MB shared by contacts, messages, pictures, tones, the calendar and Java applications; up to 500 contacts; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-6103-features; gsmarena-2006; mobile-review-2006-05-05; the catalog: memory.card"
+    note: "Forum Nokia gives 4 MB of shared memory for storage, a heap of 512 KB and Java archives up to 128 KB; Mobile-Review put the 4.2 MB at 400 kB below the 6101's"
+  connectivity:
+    - value: "GSM 900/1800/1900 with EDGE (class 6, up to 177.6 kbit/s), GPRS (class 10) and HSCSD (up to 43.2 kbit/s); Bluetooth 2.0 with EDR and nine profiles, from headsets and hands-free car kits to dial-up networking and SIM access; infrared; the Pop-Port connector with a data cable for a computer; PC Suite and SyncML; no USB device"
+      evidence: "[W] [C:fw]"
+      source: "nokia-2006-01-05 (the bands); nokia-guide-6103 (Bluetooth, the profiles); nokiausa-6103-features (the speeds, PC Suite, SyncML); the catalog: identity.radio, parts.bluetooth, parts.irda, parts.connector, parts.usb"
+    - value: "Bluetooth 1.2"
+      evidence: "[W]"
+      source: "nokiausa-6103; nokiausa-6103-features; mobile-review-2006-05-05"
+      note: "Nokia USA's footnote, for its 6103 on 850, 1800 and 1900 MHz, with the same nine profiles, and Mobile-Review's sample, which listed five; disagrees with Nokia's guide for RM-161 (Bluetooth 2.0 with EDR); not published"
+  media:
+    value: "FM stereo radio, the headset's lead as aerial; ringing tones in 24-voice MIDI, True Tones and MP3; Nokia Xpress audio messages; push to talk; multimedia messages, e-mail (POP3, IMAP4, SMTP) and instant messages with presence; an XHTML browser (WAP 2.0); Java (MIDP 2.0, CLDC 1.1) with Canal Control, Golf Tour and Solitaire installed; a voice recorder of up to 5 minutes; voice dialling and voice commands; a video player; a hands-free speaker; animated screen savers and themes"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2006-01-05; nokiausa-6103-features; nokia-forum-6103 (24 voices, Java); nokia-guide-6103 (the recorder); mobile-review-2006-05-05 (the games); the catalog: firmware.java, parts.fm"
+  colours:
+    - value: "black, with a silver cover on the front panel"
+      evidence: "[W]"
+      source: "gsmarena-2006 (black); mobile-review-2006-05-05 (one colour, the silver cover)"
+      note: "no Nokia source read names its colours; the catalog's lead picture, from Nokia's press photo bank, shows a black phone"
+    - value: "red"
+      evidence: "[W]"
+      source: "gsmarena-2006"
+      note: "GSMArena lists black and red; Mobile-Review found one colour only; not published"
+  price:
+    - value: "EUR 200, expected retail price, before taxes and subsidies"
+      evidence: "[W]"
+      source: "nokia-2006-01-05"
+      note: "Nokia's release: 'expected to retail for approximately' 200 euros 'before applicable taxes or subsidies'"
+    - value: "USD 240, average retail price in May 2006"
+      evidence: "[W]"
+      source: "mobile-review-2006-05-05"
+      note: "the review's figure, 20 to 25 dollars above the 6101's; a later price, not a disagreement"
+  market:
+    value: "Europe, Africa and Asia-Pacific"
+    evidence: "[W]"
+    source: "nokia-2006-01-05"
+    note: "Nokia's release: the GSM 900/1800/1900 version 'primarily for markets in Europe, Africa and Asia', the 850 version for the Americas; planned for the first quarter of 2006; Forum Nokia lists China, the Americas, Asia-Pacific and Europe"
+  line:
+    value: null
+    evidence: "[U]"
+    note: "no Nokia category word read: Nokia's release calls the two phones mid-range folds, and its spokesman headed Nokia's products of broad appeal; neither is a line of the 2003 annual report's kind"
+  predecessor:
+    value: "the 6101 (RM-76)"
+    evidence: "[W]"
+    source: "mobile-review-2006-05-05; wikipedia-6103; nokia-2006-01-05"
+    note: "Mobile-Review calls the 6101 its predecessor, and Wikipedia's infobox names it; Nokia's release builds the 6103 on the 6101"
+  successor:
+    value: "the 6131 (RM-115)"
+    evidence: "[W]"
+    source: "wikipedia-6103"
+    note: "Wikipedia's infobox alone, without a reference; no Nokia source read names one"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's reports of 2006 name the 6101 and 6102 among mid-range phones doing well, not the 6103"
+  sales_package:
+    value: "the phone, a battery, a charger, the HS-23 stereo headset and the user's guide"
+    evidence: "[W]"
+    source: "mobile-review-2006-05-05"
+    note: "the review's sample, in Russia; its list also names an adapter for older chargers while its text says the 6103 came with a charger for the new socket and no adapter; Nokia's guide for the 6103, unlike the 6101's, does not say the CA-44 adapter comes with the phone"
+
+photos:
+  - file: "dct4/6103-rm161/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060209021055/http://nds2.photos.nokia.com/press/public/global/phone/6103/6103_01.zip"
+    image_url: "https://web.archive.org/web/20060209021055id_/http://nds2.photos.nokia.com/press/public/global/phone/6103/6103_01.zip"
+    date_read: "2026-10-09"
+    sha256: "f8a059f5fce60694dcb398d96339bced65b0e6afa5f2584e91e0ff7cf2f12e48"
+    bytes: 2206296
+    width: 1963
+    height: 3425
+    file_sha256: "1b87f95781da79a4d6ebe8b7e92513c41eaba16defc84b51622ac452a24e7949"
+    file_bytes: 42006
+    file_width: 688
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: closed (front); black, fold closed, front; Nokia press photo, from the press photo bank's high-resolution ZIP"
+  - file: "dct4/6103-rm161/group-black.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060827200612/http://www.forum.nokia.com/devices/6103"
+    image_url: "https://web.archive.org/web/20070216235447id_/http://www.forum.nokia.com/devices/pics/6103_main.jpg"
+    date_read: "2026-10-12"
+    sha256: "d025c36fcc3e026624518f34020e8088ced12e70a32d083dab00f056c3f4f398"
+    bytes: 13144
+    width: 302
+    height: 189
+    file_sha256: "bcebbd38f2e2d2e5cb5e35cf180b6b90a033b3455138860742ac4383f8c890ed"
+    file_bytes: 7274
+    file_width: 302
+    file_height: 189
+    note: "three phones side by side, black with the silver front cover: closed front on, half open at an angle, open front on (the half-open and open poses are held nowhere else), white ground; Forum Nokia's device picture 6103_main, the only copy found (its three detail pictures are 70 px squares)"
+
+identity:
+  designator:
+    value: "RM-161"
+    evidence: "[C]"
+    source: "prior:manifest row 75"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "the manual labels it 'DCT4.5' on a 'DCT4/4.5' engine (UEMEK attributed to DCT4.5, UPP to DCT4) and elsewhere 'DCT-4 generation' baseband"
+    evidence: "[C:fw]"
+    source: "Z p.287-288"
+    note: "a UPP8M phone, DCT-4 in prior:work's sense"
+  names:
+    - value: "6103 (RM-161)"
+      evidence: "[C:fw]"
+      source: "Z p.18"
+    - value: "the builds' product strings: Nokia 6103"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RM-76 (6101/6102) is the same design without Bluetooth, engine board 1LG vs 1UF; RM-77/RM-162 are the 850 MHz US versions (6102i = RM-162)"
+    evidence: "[C:fw]"
+    source: "Z p.11, p.17-18, p.287"
+  radio:
+    value: "GSM 900/1800/1900 triple band; GPRS class 10, EGPRS (EDGE) class 6, HSCSD/CSD"
+    evidence: "[C:fw]"
+    source: "Z p.17, p.20"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named in the pages read; fold phone with two colour displays, 5-way navigation"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2006-01-05"
+    evidence: "[W]"
+    source: "https://www.sec.gov/Archives/edgar/data/924613/000110465906005746/a06-4243_16k.htm, read 2026-10-10"
+    note: "Nokia's release: Nokia's release dated 5 January 2006, as enclosed in its Form 6-K (Las Vegas): 'today announced the Nokia 6102i and Nokia 6103' [SEC EDGAR, Nokia's Form 6-K]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "manual Issue 1 06/2005 (RM-76), Issue 2 02/2006 (RM-161 added); schematics 1.0 2006-01-12"
+    evidence: "[C:fw]"
+    source: "Z p.2; zip folders"
+
+silicon:
+  family:
+    value: "upp, plus a Bluetooth single-chip"
+    evidence: "[C:fw]"
+    source: "Z p.287, p.310"
+  main_asic:
+    - value: "UPP8M V4.2E C027 10x10 173UBGA (PBGA_N173), D2800, no part code column"
+      evidence: "[C:fw]"
+      source: "Z p.58"
+    - value: "the key-components table prints 'UPP8Mv4.3'"
+      evidence: "[C:fw]"
+      source: "Z p.292"
+    - value: "by the images: the containers accept the ASIC ids 1130 1131 2140 2141 2142 2143 3160 3161"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "parts list V4.2E vs key-components table v4.3 in the same manual"
+    evidence: "[C:fw]"
+    source: "Z p.58, p.292"
+  arm_core:
+    - value: "ARM7 RISC MCU core, max 50 MHz"
+      evidence: "[C:fw]"
+      source: "Z p.293"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz from the RF ASIC (VCTCXO 26 MHz), DSP and MCU PLLs multiply it; CBUS 1 MHz; DBUS 13 MHz; 32 kHz sleep clock (also FM radio reference and Bluetooth SleepClk); camera/HWA 13 MHz; UPP core 1.35 V"
+    evidence: "[C:fw]"
+    source: "Z p.58, p.288, p.302, p.310, p.314"
+  dsp:
+    - value: "one DSP inside UPP: LEAD3 16-bit core, 32-bit interface, max 200 MHz"
+      evidence: "[C:fw]"
+      source: "Z p.293"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 75)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMEK V2.0 LF WDENA TFBGA244, D2200; 7 BB LDOs + 7 RF regulators, integrated IHF audio amplifier, RTC with cell capacitor G2400"
+    evidence: "[C:fw]"
+    source: "Z p.58, p.288, p.292, p.299"
+  companions:
+    value: "CBUS device: FM radio TEA5761 (the manual states that the phone talks to the FM radio over CBUS); Bluetooth BC04-ROM N6030 on UPP GenIO + dedicated UEMEK lines; camera HW accelerator STV0900BE D1470 on the flap PWB; LED step-up DC/DC; hall sensor"
+    evidence: "[C:fw]"
+    source: "Z p.61, p.69, p.292, p.310, p.314"
+  rf:
+    value: "HELGO86G LB TFBGA88 N7500; PA PF09015B GSM/EDGE N7700 (two PA BOMs); VCTCXO 26 MHz"
+    evidence: "[C:fw]"
+    source: "Z p.58-61, p.243; prior:matrix"
+
+memory:
+  flash:
+    - value: "128 Mbit (8M x 16) muxed burst multi-bank NOR in the combo"
+      evidence: "[C:fw]"
+      source: "Z p.294"
+    - value: "by the images: the flash driver lists 6 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit muxed PSRAM in the combo + 8 Mbit SRAM (PDRAM) inside UPP"
+    evidence: "[C:fw]"
+    source: "Z p.293-294"
+  nand_combo:
+    value: "combo 'COMBO 128M NOR + 16M PSRAM TFBGA44 8Mx16/1Mx16', D3000 (44-ball FBGA; no NAND)"
+    evidence: "[C:fw]"
+    source: "Z p.58, p.292, p.294; prior:matrix"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    value: "two displays on the UI (flap) PWB sharing control/data lines: main 'Suez' active matrix 64k colours 132x162 (parts: 'LCD Display 128 x 160'), secondary 'Malta2' passive matrix 4k colours 98x67 (parts: 67 x 98); 3 white LEDs each"
+    evidence: "[C:fw]"
+    source: "Z p.29, p.287-288, p.302-305"
+  keypad:
+    value: "fold; ITU-T + 5-way navigation with select on the UPP KEYB(10:0) bus as a 5x4 matrix, COL5 on GENIO0, function key on GENIO2, power key on PWRONX"
+    evidence: "[C:fw]"
+    source: "Z p.20, p.287, p.309"
+  camera:
+    value: "VGA camera module (480 x 640) with hardware accelerator STV0900BE (CCP/CCI, 13 MHz)"
+    evidence: "[C:fw]"
+    source: "Z p.29, p.69, p.300-302"
+  audio:
+    value: "earpiece; IHF speaker on the amplifier integrated in UEMEK (speech, polyphonic ring tones, alerts); the feature list gives AMR and 24 MIDI tones; stereo headset via Pop-Port"
+    evidence: "[C:fw]"
+    source: "Z p.287, p.298-299"
+  fm:
+    value: "TEA5761UK N6156 (stereo, single chip), controlled over CBUS, 32 kHz reference from UPP sleep clock, runs in phone sleep mode; headset as antenna"
+    evidence: "[C:fw]"
+    source: "Z p.61, p.313-314"
+  bluetooth:
+    value: "CSR BC04-ROM ('BC4-ROM1.0RDL' CSP47, N6030), RM-161/162 only; 4 UART pins + 4 PCM pins + 4 control pins on UPP GenIO and UEMEK lines, 26 MHz buffered reference + 32 kHz sleep clock, VBAT-powered"
+    evidence: "[C:fw]"
+    source: "Z p.21, p.61, p.292, p.310"
+  irda:
+    value: "IrDA module 'IRDA 1.15MBPS 2.2MM' (RPM960-class footprint) on the engine board, supplied from VBAT"
+    evidence: "[C:fw]"
+    source: "Z p.21, p.61, p.289, p.295"
+  usb:
+    value: "not supported (stated in the system connector section)"
+    evidence: "[C:fw]"
+    source: "Z p.315"
+  connector:
+    value: "Pop-Port system connector (ACI, power out, stereo audio, FBUS) + 2 mm mini DC jack"
+    evidence: "[C:fw]"
+    source: "Z p.20-21, p.287, p.315-317"
+  vibra:
+    value: "yes, SMD at the bottom end, UEMEK PWM"
+    evidence: "[C:fw]"
+    source: "Z p.302"
+  lights:
+    value: "3 white LEDs for the main display + 3 for the secondary display through a step-up constant-current driver, switched between displays by three transistors under a GENIO; keypad LEDs separately on the engine board (white on RM-161, blue on RM-76)"
+    evidence: "[C:fw]"
+    source: "Z p.311"
+  sensors:
+    value: "hall sensor on the engine board + magnet in the flap for flap position (open-collector output)"
+    evidence: "[C:fw]"
+    source: "Z p.287, p.314"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "FM radio as a CBUS device that keeps running in sleep; two displays on one shared bus"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "engine PWB 1UF (component list 1ufa_30a; RM-76 uses 1LG / 1lga_50a), flap PWB 1LH (1lha_50a); engine board 8 layers, flap board 4 layers"
+    evidence: "[C:fw]"
+    source: "Z p.18, p.49, p.68, p.289"
+  hwid:
+    - value: null
+      evidence: "[U]"
+      note: "no HWID in the pages read"
+    - value: "MCU SW in the RM-76 bulletins 3.35 to 5.22"
+      evidence: "[C:fw]"
+      source: "zip listing of bulletins"
+
+firmware:
+  census:
+    value: "5 builds; packages that name the type: ok 9; more on its shelf that name no type: ok 8; images by role: content 207 mcu 4 ppm 85; versions 04.61 to 05.22; dates 08-02-06 to 24-05-07; decryption supported 5; builds shared with RM-162"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "10 packages; 7 MCU SW versions, 04.61 to 05.22"
+    evidence: "[C]"
+    source: "prior:manifest row 75"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "04.61, 04.62, 04.90, 04.93, 05.22"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2140 2141 2142 2143 3160 3161; by build: 04.61 to 04.93: 1130 1131 2140 2141 2142 2143; 05.22: 1130 1131 2140 2141 2142 2143 3160 3161"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:882E 0089:8809 00EC:22E8 00EC:22F8 0020:8804"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 5; bytes: dsp 595708; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "23 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "57 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "294 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "silicon.companions"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "ir-rpm960"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "identity.label"
+      kind: "record"
+      record: "DCT-4 (prior:work keeps 'DCT-4.5' for TIKU; prior:matrix labels it 'DCT4')"
+      finding: "the manual calls its own engine 'DCT4.5' (the UEMEK or UEMCR attributed to DCT4.5, the UPP to DCT4): Nokia's use of the label is wider than prior work's"
+      source: "reading:dct4"
+    - about: "silicon.main_asic"
+      kind: "documents"
+      record: null
+      finding: "parts list 'UPP8M V4.2E', key-component table 'UPP8Mv4.3'"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 75
+      designator: "RM-161"
+      family: "UPP8M v4.x"
+      model: "6103"
+      network: "GSM"
+      main_asic: "UPP8M v4.2E"
+      companion: "UEMEK v2.0"
+      packages: 10
+      mcu_sw_versions: 7
+      first_version: "04.61"
+      last_version: "05.22"
+  documents:
+    - "Z = doc:rm76 :: L3 L4 Issue 2 2006-02 RM-76 RM-161 / 60113922_rm76_161_issue2.pdf (372 pages, one file; page numbers are PDF pages); also L1/L2 1.0-3.0, schematics for RM-161/RM-162 1.0 2006-01-12, RM-76 service bulletins"
+  documents_status: "present (L1/L2, L3/L4 Issue 2, schematics); no part codes in the component lists; service bulletins are indexed to RM-76"
+  web:
+    - key: "nokia-2006-01-05"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia makes two of its most popular phones even better with Bluetooth technology"
+      date: "2006-01-05"
+      url: "http://press.nokia.com/PR/200601/1028868_5.html"
+      archived: "http://web.archive.org/web/20060110110225/http://press.nokia.com/PR/200601/1028868_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2007-01-08-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia and Yahoo! Extend Relationship to Bring Yahoo! Go for Mobile 2.0 to Nokia Devices"
+      date: "2007-01-08"
+      url: "http://www.nokia.com/A4136001?newsid=1096857"
+      archived: "http://web.archive.org/web/20070208130636/http://www.nokia.com:80/A4136001?newsid=1096857"
+      read: "2026-10-10"
+    - key: "nokia-guide-6103"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6103 User Guide, 9245707 Issue 1"
+      date: "2006"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_6103_UG_en.pdf"
+      archived: "http://web.archive.org/web/20060324020451/http://nds1.nokia.com/phones/files/guides/Nokia_6103_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-forum-6103"
+      kind: "nokia"
+      publisher: "Forum Nokia"
+      title: "Device Details -- Nokia 6103"
+      date: null
+      url: "http://www.forum.nokia.com/devices/6103"
+      archived: "http://web.archive.org/web/20060827200612/http://www.forum.nokia.com:80/devices/6103"
+      read: "2026-10-12"
+    - key: "nokiausa-6103"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6103 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6103"
+      archived: "http://web.archive.org/web/20060902160343/http://www.nokiausa.com:80/phones/6103"
+      read: "2026-10-12"
+    - key: "nokiausa-6103-features"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6103 Phone Features"
+      date: null
+      url: "http://www.nokiausa.com/phones/6103/0,7747,feat:1,00.html"
+      archived: "http://web.archive.org/web/20060716074718/http://www.nokiausa.com:80/phones/6103/0,7747,feat:1,00.html"
+      read: "2026-10-12"
+    - key: "mobile-review-2006-05-05"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review of GSM handset Nokia 6103"
+      date: "2006-05-05"
+      url: "http://www.mobile-review.com/review/nokia-6103-en.shtml"
+      archived: "http://web.archive.org/web/20060516170156/http://www.mobile-review.com:80/review/nokia-6103-en.shtml"
+      read: "2026-10-12"
+    - key: "mobile-review-2005-09-27"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review GSM phone Nokia 6101"
+      date: "2005-09-27"
+      url: "http://www.mobile-review.com/review/nokia-6101-en.shtml"
+      archived: "http://web.archive.org/web/20051013063751/http://www.mobile-review.com:80/review/nokia-6101-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2006"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6103 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6103-1403.php"
+      archived: "http://web.archive.org/web/20060611214912/http://www.gsmarena.com:80/nokia_6103-1403.php"
+      read: "2026-10-12"
+    - key: "wikipedia-6103"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6103"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6103"
+      archived: null
+      read: "2026-10-12"

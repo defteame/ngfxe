@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): the demo core's skins describe what their looks show ("Graphite, blue and red, each from
+# the front. The demo core's own drawings.") instead of repeating the card's title.
+#
+# Moves in the shot matrix: skins-library-look and skins-library-preview at every width; skins-library-delete-old at
+# 1024 and 1440; skins-library, skins-library-editor and skins-library-menu at 1440 (where the cards show the
+# description's second line). Shot-matrix baselines retaken. No machine or A/B output moves.

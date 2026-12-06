@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the Skins page on the kit's parts. A gallery row's cards share their rows; a card's badge
+# alone says its state (Can't be used, N to fix, Checks pass); a skin this version cannot use says why in one line,
+# Export and Delete… its buttons; every tile stands on the phones' stage. Import… and Import folder… stand in My skins'
+# head; drafts are list rows; the storage line goes. Delete… and Discard… ask as confirmations; Duplicate… and Rename…
+# stack their fields, a refusal under its field.
+#
+# Fails without it [C:run]: 16 of the 41 tests in the 4 files it touches. Moves in the shot matrix: every skins-*
+# state; skins-library-menu-old is now skins-library-delete-old. Shot-matrix baselines retaken. No machine or A/B
+# output moves.

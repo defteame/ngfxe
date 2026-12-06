@@ -1,0 +1,29 @@
+{
+  "name": "@ngfxe/host-web",
+  "version": "0.3.1",
+  "private": true,
+  "description": "What a page shares with both desktop programs' shells: the transport to a core, the desktop window, the updates",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    "./transport": "./src/transport.ts",
+    "./tauri": "./src/tauri.ts",
+    "./desktop": "./src/desktop.ts",
+    "./update": "./src/update.ts",
+    "./early": "./src/early.ts",
+    "./text": "./src/text.ts",
+    "./download": "./src/download.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint --max-warnings 0 .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "static": "npm run lint && npm run format:check",
+    "test": "node ../../../../../vitest-run.mjs run",
+    "check": "npm run typecheck && npm run static && npm run test"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.12.0"
+  }
+}

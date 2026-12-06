@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-28): a draft keeps the mirror's state (axes set by hand, the lock, the pairs kept apart) in
+# the editor's block, and a resumed draft has it back.
+#
+# Fails without it [C:run]: drafts.test.ts and SkinEditor.test.tsx's "a draft resumed brings the mirror's lock and its
+# unlinks back". No shot moves. No machine or A/B output moves.

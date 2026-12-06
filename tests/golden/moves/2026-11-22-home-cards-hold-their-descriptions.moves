@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-22): Home's model cards hold their descriptions. Each card is the containing block of its
+# screen-reader description, so the document no longer scrolls and Home's rows no longer shift 10 px as the cards come
+# [C:run: 758 x 482, 3 runs a build].
+#
+# Fails without it [C:run]: Home.test.tsx's "keeps each model card's description inside its card ...". No shot moves
+# (988 shots with Home beneath them equal the baseline). No machine or A/B output moves.

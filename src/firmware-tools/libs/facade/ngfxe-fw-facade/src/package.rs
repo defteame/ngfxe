@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A data package's members, found the way the emulator's factory sees them: the installer → its PE overlay → the
+//! InstallShield set (`…!/@overlay!/Disk1/@is/`) → a solid `.dpc` where the payload sits in one → the named member.
+//!
+//! - [`find`]: a member by name, breadth first, descending only through transport containers ([`transport`]),
+//!   directories and views, never into a payload (a name inside a flash file is never a member).
+//! - [`bytes`]: a member's bytes.
+//! - [`top_level`]: the files at the top of the installation set (where the factory reads the package's `*.ini`).
+//! - [`beside`]: the files beside a member: that directory for a package with no installation set (unpacked into a
+//!   folder, or an archive of one).
+//! - [`flash_set`]: the files Phoenix would flash for a product code, by the package's own manifests (the product-type
+//!   INI's flash templates, the product code's INI, `ngfxe-fmt-dp`'s variant resolver), and the MCU version the type
+//!   INI states. A package of a build no catalogue lists is read this way, by structure and the tools' identity, never
+//!   by a file's name. The product-type INI is looked up by the product's designator (`rh_20.ini` is `RH-20`'s; a
+//!   build's image may spell another type's); the product code's INI names its type, which chooses among the products a
+//!   package serves.
+//! - [`variants()`]: the package's variants: its product-code files read in one walk, each resolved as [`flash_set`]
+//!   resolves one, rows that lay the same files as one entry, each distinct pack opened once.
+
+use std::collections::VecDeque;
+
+use ngfxe_fmt_dp::ini::Ini;
+use ngfxe_fmt_dp::manifest::{ProductCodeIni, ProductTypeIni, product_type_file_name};
+use ngfxe_fmt_dp::resolve::{VariantSelector, resolve};
+use ngfxe_fw_core::format::FormatRole;
+use ngfxe_fw_core::{Error, FormatId, NodeId, OpCtx, Source};
+
+use crate::Session;
+
+mod variants;
+
+/// A language of a pack, as a variant's entry and `identify` name it (the tools' protocol's).
+pub use ngfxe_fw_proto::identify::LanguageFacts;
+use variants::Files;
+pub use variants::{PackageVariant, VariantRow, variants};
+
+/// How deep [`find`] descends (format descents and directories).
+const MAX_DEPTH: usize = 8;
+
+/// The last segment of a VFS path (a name, or a view such as `@is`).
+#[must_use]
+pub fn last_segment(path: &str) -> &str {
+    path.rsplit(['/', '!']).find(|s| !s.is_empty()).unwrap_or(path)
+}
+
+/// Whether a node of `format` carries other files (an installer, an archive, a `.dpc`), as the format declares
+/// ([`FormatRole::Transport`]): a walk for a package's members descends it, never a payload. `None` for an id no plain
+/// format of the session's registry has (a set format's, `installer.isc`, an `@is` view's): a walk judges that node by
+/// what it is (a view, a directory).
+#[must_use]
+pub fn transport(s: &Session, format: FormatId) -> Option<bool> {
+    s.registry().format(format).map(|f| f.role() == FormatRole::Transport)
+}
+
+/// Whether the walk descends into `n`: a transport container (an installer, an archive, a `.dpc`) or, of no plain
+/// format, the root, a view, a directory.
+fn descends(s: &Session, n: NodeId, depth: usize, path: &str, ctx: &OpCtx<'_>) -> bool {
+    let format = s.interpretation(n, ctx).ok().flatten().map(|c| c.format);
+    match format.and_then(|f| transport(s, f)) {
+        Some(t) => t,
+        None => depth == 0 || last_segment(path).starts_with('@') || s.node(n).is_ok_and(|x| x.source.is_none()),
+    }
+}
+
+/// The node named `name` (ASCII case-insensitive) under `root`, breadth first through transport containers, directories
+/// and views. A container this build cannot open (an LZX engine cabinet) is passed over: it is not where a payload is.
+///
+/// # Errors
+/// [`Error::NotFound`] when no node has the name; what reading a node's path fails with.
+pub fn find(s: &Session, root: NodeId, name: &str, ctx: &OpCtx<'_>) -> Result<NodeId, Error> {
+    let mut q = VecDeque::from([(root, 0usize)]);
+    while let Some((n, depth)) = q.pop_front() {
+        let path = s.path_of(n)?;
+        let path = path.as_str();
+        if depth > 0 && last_segment(path).eq_ignore_ascii_case(name) {
+            return Ok(n);
+        }
+        if depth > MAX_DEPTH || !descends(s, n, depth, path, ctx) {
+            continue;
+        }
+        if let Ok(kids) = s.children(n, ctx) {
+            q.extend(kids.iter().map(|k| (*k, depth.saturating_add(1))));
+        }
+    }
+    Err(Error::NotFound)
+}
+
+/// A node's bytes, whole.
+///
+/// # Errors
+/// [`Error::InvalidArg`] for a node without bytes (a directory, a set view); what reading fails with; a node the host
+/// cannot hold is [`Error::NoMem`], or [`Error::Limit`] past its address space.
+pub fn bytes(s: &Session, n: NodeId) -> Result<Vec<u8>, Error> {
+    let node = s.node(n)?;
+    let src = node.source.as_ref().ok_or(Error::InvalidArg {
+        what: "a node without bytes (a directory or a set view)",
+    })?;
+    source_bytes(src)
+}
+
+/// A source's bytes, whole, through fw-core's bounded read; the facade reads every whole node or space into memory
+/// through it.
+///
+/// # Errors
+/// What reading fails with; a buffer the host cannot allocate is [`Error::NoMem`], a source too large for its address
+/// space [`Error::Limit`].
+pub(crate) fn source_bytes(src: &Source) -> Result<Vec<u8>, Error> {
+    ngfxe_fw_core::read::read_upto(src, 0, src.len())
+}
+
+/// The files at the top of the package's installation set, `(name, node)` in the set's order: the children of the
+/// first InstallShield set view (`@is`) under `root` that carry bytes (directories left out). Empty when the package
+/// has no InstallShield set.
+///
+/// # Errors
+/// What walking the package fails with.
+pub fn top_level(s: &Session, root: NodeId, ctx: &OpCtx<'_>) -> Result<Vec<(String, NodeId)>, Error> {
+    let set = match find(s, root, "@is", ctx) {
+        Ok(n) => n,
+        Err(Error::NotFound) => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    let mut out = Vec::new();
+    for k in s.children(set, ctx)?.iter() {
+        let node = s.node(*k)?;
+        if node.source.is_none() {
+            continue;
+        }
+        let path = s.path_of(*k)?;
+        out.push((last_segment(path.as_str()).to_owned(), *k));
+    }
+    Ok(out)
+}
+
+/// The files that lie beside the member `name` (ASCII case-insensitive, found as [`find`] finds it) under `root`,
+/// `(name, node)` in their directory's order, the member among them: the children with bytes of the node it is listed
+/// under (a folder, or the top of its archive or set). For a package with no installation set this is the directory
+/// [`top_level`] is for an installer: the one its `*.ini` lie in, beside its flash files. Empty when no node has the
+/// name.
+///
+/// # Errors
+/// What walking the package fails with.
+pub fn beside(s: &Session, root: NodeId, name: &str, ctx: &OpCtx<'_>) -> Result<Vec<(String, NodeId)>, Error> {
+    let member = match find(s, root, name, ctx) {
+        Ok(n) => n,
+        Err(Error::NotFound) => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    let Some(folder) = s.node(member)?.parent else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::new();
+    for k in s.children(folder, ctx)?.iter() {
+        let node = s.node(*k)?;
+        if node.source.is_none() {
+            continue;
+        }
+        let path = s.path_of(*k)?;
+        out.push((last_segment(path.as_str()).to_owned(), *k));
+    }
+    Ok(out)
+}
+
+/// What a package flashes for one product (code), as [`flash_set`] reads it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FlashFiles {
+    /// The MCU SW version the product-type INI states (`[Flashing] ImageFileVersion`, `"05.15"`).
+    pub version: Option<String>,
+    /// The solid archive the members sit in (`flashfiles.dpc`), when they sit in one.
+    pub container: Option<String>,
+    /// The MCU flash file.
+    pub mcu: Option<String>,
+    /// The language pack (PPM) of the variant.
+    pub ppm: Option<String>,
+    /// The content pack (UCP) of the variant.
+    pub content: Option<String>,
+    /// The product code's description (its group, `"Euro G"`).
+    pub group: Option<String>,
+    /// The product type the product code's INI names (`[ProductInfo] ProductType`), where a code was given and its INI
+    /// names one: a product-type hint where one package holds several products' files.
+    pub product_type: Option<String>,
+}
+
+/// The files `root`'s package flashes for the product `designator` (`"RH-20"`: the product's own, its product-type
+/// INI's name) and, when given, the product code `code` (`"0510966"`; without one, the MCU image alone is named).
+///
+/// # Errors
+/// [`Error::NotFound`] for a package of another product; what walking or reading the package fails with.
+pub fn flash_set(
+    s: &Session,
+    root: NodeId,
+    designator: &str,
+    code: Option<&str>,
+    ctx: &OpCtx<'_>,
+) -> Result<FlashFiles, Error> {
+    // the folder: the set's top-level files, then the members of each solid .dpc at the top
+    let files = Files::over(s, top_level(s, root, ctx)?, ctx)?;
+    let type_ini = files
+        .named(&product_type_file_name(designator))
+        .ok_or(Error::NotFound)?;
+    let t = ProductTypeIni::from_ini(&Ini::parse(&bytes(s, type_ini)?)).ok_or(Error::NotFound)?;
+    let v = match code.and_then(|c| files.named(&format!("{c}.ini"))) {
+        Some(k) => ProductCodeIni::from_ini(&Ini::parse(&bytes(s, k)?)),
+        None => None,
+    };
+    let sel = match code {
+        Some(c) => VariantSelector::Code(c.to_owned()),
+        None => VariantSelector::Letter(t.default_ppm_id.clone().unwrap_or_default()),
+    };
+    let set = resolve(&t, v.as_ref(), &sel, &files.folder());
+    let mcu = set.mcu.file.clone();
+    let container = mcu
+        .as_deref()
+        .and_then(|m| files.member(m))
+        .and_then(|(_, dpc)| dpc.map(str::to_owned));
+    Ok(FlashFiles {
+        version: t.image_file_version.clone(),
+        container,
+        mcu,
+        ppm: code.and(set.ppm.file.clone()),
+        content: code.and(set.content.file.clone()),
+        product_type: v.as_ref().and_then(|v| v.product_type.clone()),
+        group: v.and_then(|v| v.description),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use ngfxe_bytes::{IoError, ReadAt};
+    use ngfxe_fw_core::{Error, Source};
+
+    use super::source_bytes;
+
+    /// A source that says it holds more bytes than any allocation can (past `isize::MAX`).
+    struct Vast;
+
+    impl ReadAt for Vast {
+        fn len(&self) -> u64 {
+            1 << 63
+        }
+
+        fn read_at(&self, _off: u64, _buf: &mut [u8]) -> Result<usize, IoError> {
+            Ok(0)
+        }
+    }
+
+    /// A whole read the host cannot hold is refused as an error, never an abort or a panic.
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn a_whole_read_the_host_cannot_hold_is_refused() {
+        let src: Source = Arc::new(Vast);
+        assert_eq!(source_bytes(&src), Err(Error::NoMem { wanted: 1 << 63 }));
+    }
+}

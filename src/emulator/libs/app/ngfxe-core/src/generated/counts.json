@@ -1,0 +1,38 @@
+{
+  "content_type": "text/plain",
+  "count_max": 86400,
+  "dsp": [
+    "hle",
+    "lle"
+  ],
+  "failures": [
+    "panic",
+    "core_died",
+    "load_error",
+    "phone_failed"
+  ],
+  "models": [
+    "5100",
+    "6220",
+    "6610i",
+    "7250",
+    "7250i"
+  ],
+  "octets_max": 2048,
+  "other": "other",
+  "path": "/api/counts/v1",
+  "period_s_max": 86400,
+  "rate": {
+    "burst": 3,
+    "refill_s": 300
+  },
+  "schema": "ngfxe.counts/1",
+  "speed": [
+    "lt25",
+    "25to50",
+    "50to75",
+    "75to97",
+    "realtime"
+  ],
+  "wire": 1
+}

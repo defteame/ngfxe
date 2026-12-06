@@ -1,0 +1,546 @@
+schema: 7
+designator: "RM-159"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-159"
+    packages: 202
+    mcu_sw_versions: 12
+    first_version: "10.0.018"
+    last_version: "99.99.999"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC ENO EURO LTA MEA NAM ORANGE SWAP"
+census_packages: 48
+
+builds:
+  - build: "2ed195016946acbb29c8f5312e3d39b33de125d1c8c2755b200d8bdc58e0cda7"
+    version: "10.0.018"
+    version_source: "sw.txt"
+    date: "15-03-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-159"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-159_10.0.018_PR.C0R"
+        size: 63613682
+        sha256: "2ed195016946acbb29c8f5312e3d39b33de125d1c8c2755b200d8bdc58e0cda7"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445770
+        code_id: "5ee5a22ecb5f421a9198c470683ec604871de347b7f3b1b8e23e2d078e23d469"
+    packages:
+      - file: "RM-159_EURO_10.0.018_v1.0.exe"
+        size: 118877709
+        sha256: "6a51d4cfca50d1565153ae641a8a52b90043613a6db1ebe11a67865d152c1765"
+      - file: "RM-159_EURO_10.0.018_v1.04.exe"
+        size: 87789647
+        sha256: "32620f1b636fa7397f74cc6decc6fca97f6c5826303f70473b0e495a1dc9b764"
+      - file: "RM-159_MEA_10.0.018_v1.0.exe"
+        size: 80869552
+        sha256: "68639fc36cebcdbfde5ca8929c817d36769d387f2545f5b53b96a07bea5935fd"
+  - build: "5eb0774b6e2574816ea4ecdb6d7421a244467a8d30f583d7389d3d48f8d9fcdf"
+    version: "11.0.026"
+    version_source: "sw.txt"
+    date: "17-04-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-159"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-159_11.0.026_PR.C0R"
+        size: 63642181
+        sha256: "5eb0774b6e2574816ea4ecdb6d7421a244467a8d30f583d7389d3d48f8d9fcdf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445758
+        code_id: "7aae04bbbb22f459d9ac1b8e3120c6a2cea4a6f9c7f72594182008c644a6647e"
+    packages:
+      - file: "RM-159_APAC_11.0.026_v2.0.exe"
+        size: 106527669
+        sha256: "e768a746162e0cf7965bbf81644022aa19bcb4d7fe1e2f50be1f9ef773bed530"
+      - file: "RM-159_EURO_11.0.026_v2.0.exe"
+        size: 118984445
+        sha256: "2a9af9297e5b6d3d70fde1dd84466d8de082e636648a25c2f592b1daae917878"
+      - file: "RM-159_LTA_11.0.026_v1.0.exe"
+        size: 74400345
+        sha256: "2fad0044be72d29ae5ec6e141f8d15f7f26050925c72b5c4a4341ae04d76e367"
+      - file: "RM-159_MEA_11.0.026_v2.0.exe"
+        size: 80931666
+        sha256: "09d89d079c08310e1d3443bb2ebd275f45d75d51f5370123b9b3fd529afad58e"
+  - build: "3d2b350e7428731e8811086b96d06db7f5735864f29e360b4f993b56d3d28808"
+    version: "12.0.013"
+    version_source: "sw.txt"
+    date: "19-06-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-159"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-159_12.0.013_PR.C0R"
+        size: 63262432
+        sha256: "3d2b350e7428731e8811086b96d06db7f5735864f29e360b4f993b56d3d28808"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446218
+        code_id: "0a69a0bb066d041e725b9cacec3d86a06d0b992485b54a0ad1ccefe496396340"
+    packages:
+      - file: "RM-159_EURO_12.0.013_v3.0.exe"
+        size: 121078184
+        sha256: "86af9a1ef04ddf931b1fb815afba5c25195dcb3cfc5d95086cc14c006422b907"
+      - file: "RM-159_EURO_12.0.013_v3.12.exe"
+        size: 112858164
+        sha256: "736f817b995a823336e157790c2ed67c8555a7b2ee0fa1c771e2af6fc2082d50"
+      - file: "RM-159_EURO_12.0.013_v3.14.exe"
+        size: 120853399
+        sha256: "5c2e1f23872a10279d235fe373c9a1086215cb4692faa5b2eb8ec291fd1e6b0d"
+      - file: "RM-159_MEA_12.0.013_v3.0.exe"
+        size: 81244248
+        sha256: "9a68e40ddf85fd8abf91b6f9769900129d28b9e4db4770b932c35044a4b76a56"
+      - file: "RM-159_MEA_12.0.013_v3.03.exe"
+        size: 81177533
+        sha256: "0e281a8b84f40b85af17243b0b6311890252aaaeee76d8dad96c90af6e8cf406"
+  - build: "0c1fbc1ecdd4a38e21745640bc3e888f1045772c2c50f54b58191e9c67172907"
+    version: "12.0.014"
+    version_source: "sw.txt"
+    date: "13-07-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-159"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-159_12.0.014_PR.C0R"
+        size: 63262432
+        sha256: "0c1fbc1ecdd4a38e21745640bc3e888f1045772c2c50f54b58191e9c67172907"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446218
+        code_id: "0a69a0bb066d041e725b9cacec3d86a06d0b992485b54a0ad1ccefe496396340"
+    packages:
+      - file: "RM-159_DP_12.0.014_v4.0.exe"
+        size: 82201469
+        sha256: "88cfd1aea4115023c256f0e43320badaaf0a307ac57ba7cc7b66447c4f0b0e87"
+  - build: "9ea89e2f5a1317888247c692d85ee4290fa80f906fe8f726a81e7a3e8b05e0c3"
+    version: "13.0.003"
+    version_source: "sw.txt"
+    date: "10-01-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-159"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-159_13.0.003_PR.C0R"
+        size: 69814196
+        sha256: "9ea89e2f5a1317888247c692d85ee4290fa80f906fe8f726a81e7a3e8b05e0c3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446098
+        code_id: "a31709fe9e86ddc211fab8b467510a1bb09c9cd8be0df5265ab772d4cbe5e33d"
+    packages:
+      - file: "RM-159_EURO_13.0.003_v1.0.exe"
+        size: 70724224
+        sha256: "c840df1cd8082547e73b470e9ed63fda0921f4e7c9cd3be584e1bca96bf73661"
+      - file: "RM-159_Orange_13.0.003_v2.0.exe"
+        size: 71156009
+        sha256: "7fa352a1a8f2857ab852dd9a535a78384e999d2c07826df2ecb9ec3fcceab66e"
+      - file: "RM-159_SWAP_13.0.003_v2.0.exe"
+        size: 72448399
+        sha256: "3dad73985f1e37fc12c8a4325e3596de1eb4ed7e2ffe313b0e9fe8c0417e2324"
+      - file: "RM-159_SWAP_13.0.003_v2.01.exe"
+        size: 72351453
+        sha256: "e3e8f6826a8d8a84980dfcea0fb3b54cecd976fbe396e64d0e3d6fae4e466389"
+      - file: "RM-159_SWAP_13.0.003_v2.0_v2.exe"
+        size: 72485323
+        sha256: "ca4c1ababc262111f75bd798f3c5ab50eda8e2993c171c6016bd1e322223f42b"
+  - build: "f9467cfeb055a37d65658881a8f695a96453c245c0aa55df85a32fa752a1b8c2"
+    version: "14.0.001"
+    version_source: "sw.txt"
+    date: "19-02-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-159"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-159_14.0.001_PR.C0R"
+        size: 69814324
+        sha256: "f9467cfeb055a37d65658881a8f695a96453c245c0aa55df85a32fa752a1b8c2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446098
+        code_id: "a31709fe9e86ddc211fab8b467510a1bb09c9cd8be0df5265ab772d4cbe5e33d"
+    packages:
+      - file: "RM-159_EURO_14.0.001_v7.00.exe"
+        size: 82226836
+        sha256: "6e543acec521afe57d7056e6500a6dfcfd50ec4c02ee7938b659a6eefdc32709"
+  - build: "1f44c30c0dcc7d4d60bf4b5703eaad1c0711a4fde973eb96fe4beace84f8def9"
+    version: "20.0.015"
+    version_source: "sw.txt"
+    date: "13-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-159"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-159_20.0.015_PR.C0R"
+        size: 72808143
+        sha256: "1f44c30c0dcc7d4d60bf4b5703eaad1c0711a4fde973eb96fe4beace84f8def9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446098
+        code_id: "a31709fe9e86ddc211fab8b467510a1bb09c9cd8be0df5265ab772d4cbe5e33d"
+    packages:
+      - file: "RM-159_EURO_20.0.015_v4.0.exe"
+        size: 125479450
+        sha256: "544f4eb2bfb0062cb2c67a5cc231822d8e4dec420c334e491dcd1ca1495d1c3e"
+      - file: "RM-159_EURO_20.0.015_v4.05.exe"
+        size: 124864095
+        sha256: "4a06e4916a6a064849b0d22661fc52804b0fb191d363e7858c227160dfa1cb6a"
+      - file: "RM-159_EURO_20.0.015_v4.09.exe"
+        size: 74701179
+        sha256: "de0a79484b322af472989d6bf49a3658cfb93a380ef91a26a72f995137984dcf"
+      - file: "RM-159_MEA_20.0.015_v4.0.exe"
+        size: 98834632
+        sha256: "2fd5b8ee1772cb7652ecae82f92dc0e169e8175618b3071a29a5566be0427e5f"
+      - file: "RM-159_MEA_20.0.015_v4.02.exe"
+        size: 98580965
+        sha256: "e16fd0f56224e2d579bcec71e1864ad935b6dbf61ca07186ab697df962c56eb0"
+      - file: "RM-159_NAM_20.0.015_v4.0.exe"
+        size: 74650698
+        sha256: "e77351c26f223f679632e94a852f62e31646870876259a0edf53b8c8f1b71831"
+  - build: "211a3cce914cdfbfbc6bbd8b275092ff0413c5c016b6086257d6a1712eaa90d3"
+    version: "21.0.016"
+    version_source: "sw.txt"
+    date: "14-02-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-159"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-159_21.0.016_PR.C0R"
+        size: 74119155
+        sha256: "211a3cce914cdfbfbc6bbd8b275092ff0413c5c016b6086257d6a1712eaa90d3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446234
+        code_id: "24020768796d8f4cc3e1a0a15d71e0281cf0f1466a2101ce9b25282c21d509ca"
+    packages:
+      - file: "RM-159_APAC_21.0.016_v5.0.exe"
+        size: 117373986
+        sha256: "46c2143c6f4a4a4eab2b3c5227472c31a78c9acd4e80c219a82ba757425e6b79"
+      - file: "RM-159_EURO_21.0.016_v5.0.exe"
+        size: 126697148
+        sha256: "ea36731f496ddd7703fe84137e8fec4bdbd1369cebde721a878b8d5d8cf7c655"
+      - file: "RM-159_EURO_21.0.016_v5.15.exe"
+        size: 75690747
+        sha256: "e1b7780d75cb14f6d88baf0d86b6a8af37576f0685c3e0dffc381136eb48a3b6"
+      - file: "RM-159_MEA_21.0.016_v5.0.exe"
+        size: 99936231
+        sha256: "5bfa2ce662d75e5699548e6e7810f0e938d75b2cd5bb3aec9ed7723079e74322"
+      - file: "RM-159_NAM_21.0.016_v5.00.exe"
+        size: 75271772
+        sha256: "07c4a83fbcf9614c864bb48e810ebb7202a9f4f5e8df7e9d0bd97ff9b17b0726"
+  - build: "26e18e2c18c2aee4f0ed9f166ce6ced448a61f24feecdc5f162b8af16015236e"
+    version: "30.0.015"
+    version_source: "sw.txt"
+    date: "15-07-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-159"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-159_30.0.015_PR.C0R"
+        size: 73756260
+        sha256: "26e18e2c18c2aee4f0ed9f166ce6ced448a61f24feecdc5f162b8af16015236e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445938
+        code_id: "ff45be56cbc895f83ddf15ee2ff8e799a590908a201b955d9560c6b35e6ba444"
+    packages:
+      - file: "RM-159_APAC_30.0.015_v6.0 (2).exe"
+        size: 157340548
+        sha256: "7e30f1bd3bd0c03207476447ef458954a48201a7d0bb4da9b41031c06bb88240"
+      - file: "RM-159_EURO_30.0.015_v6.0.exe"
+        size: 127184781
+        sha256: "a65ad41b7c53b6882a4ff36ac84191ac16316f8d3616682da7c091448893a41e"
+      - file: "RM-159_EURO_30.0.015_v6.17.exe"
+        size: 114249554
+        sha256: "0198de3ef53a33e1e478aec39e6a47c6881e724e9a34891313ebec760f027134"
+      - file: "RM-159_MEA_30.0.015_v6.0.exe"
+        size: 101649021
+        sha256: "9ef0ff231050ac7dca1242ec39e42f118edd3fe62b47b36da1fbd9ab456e020b"
+      - file: "RM-159_MEA_30.0.015_v6.01.exe"
+        size: 123560150
+        sha256: "40d00fe9cd735c271801ede31a7b9178978d98fb1a89cb136d11fc1e54406501"
+  - build: "87a6b924a480c32d62402da60b34889e971dc67cb6448d8b96e119c9c1b70421"
+    version: "31.0.017"
+    version_source: "sw.txt"
+    date: "16-12-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-159"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-159_31.0.017_PR.C0R"
+        size: 73706634
+        sha256: "87a6b924a480c32d62402da60b34889e971dc67cb6448d8b96e119c9c1b70421"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445994
+        code_id: "854dc2f5858de9d3de35623e7b7cab242b0be33953a70221198296efa239a7ea"
+    packages:
+      - file: "RM-159_APAC_31.0.017_v7.0.exe"
+        size: 173893757
+        sha256: "44663870e992382116290340697df6df30360b168e745dc328058804fedb13c5"
+      - file: "RM-159_APAC_31.0.017_v7.10.exe"
+        size: 258101118
+        sha256: "f8763312995a54f03c2c4f1ef5c27031b036a870bc6f9b35bf767eb70770e521"
+      - file: "RM-159_EURO_31.0.017_v7.0.exe"
+        size: 144814314
+        sha256: "b5b13b9fb88ae5528c90d2390d879a7e62b963a712bce40ed616bcfa5b822ca9"
+      - file: "RM-159_EURO_31.0.017_v7.15.exe"
+        size: 150922970
+        sha256: "06814befededce63b6865048da151c70444f062970599838903299c04166903a"
+      - file: "RM-159_LTA_31.0.017_v7.0.exe"
+        size: 89314292
+        sha256: "2dfbdfff2f278d982ccc2ba271a16493f4712c478d4e1be4483d167b4b38a5d5"
+      - file: "RM-159_MEA_31.0.017_v7.0.exe"
+        size: 124489612
+        sha256: "5fc9ca3a205cc95d053dd9192cc4078c0a57b552f2cfe08fe92511d68eddb45b"
+  - build: "fb98637397313cf61ff3190275bc76cb44738dbdc25bdc9f573dc05523629c5a"
+    version: "35.0.002"
+    version_source: "sw.txt"
+    date: "18-11-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-159"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-159_35.0.002_PR.C0R"
+        size: 73710930
+        sha256: "fb98637397313cf61ff3190275bc76cb44738dbdc25bdc9f573dc05523629c5a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445994
+        code_id: "8a07835b1fcd8d616266f4beeebb82d72db303f3b6eeee8588203f68dd6e74de"
+    packages:
+      - file: "RM-159_APAC_35.0.002_v8.0.exe"
+        size: 173933550
+        sha256: "258043c0d87139e67b5fd225cd2fac8cc113dd218e5850d93ddfe3e9a4d27e71"
+      - file: "RM-159_EURO_35.0.002_v8.0.exe"
+        size: 144652316
+        sha256: "ad0d92d9fbec402e3d667efa7c90f77cd09c2263ecc1bc43bdf0c5fe4e90b487"
+      - file: "RM-159_LTA_35.0.002_v8.0.exe"
+        size: 89309100
+        sha256: "6d42626507f707927d53ed8b583cacfd4a0be83d308735e8e02c594526e63602"
+      - file: "RM-159_MEA_35.0.002_v8.0.exe"
+        size: 124180366
+        sha256: "fca346f1c9303f182cb618a2651f4f69daadeef80a8a81dea90c7e6b92c83499"
+      - file: "RM-159_NAM_35.0.002_v8.0.exe"
+        size: 90351572
+        sha256: "f59004f7d5d6a41600b7f0449e691054bd7ee39e3d283e886c4a3b43d4709d00"
+  - build: "7e0ef676a4110e84e9d62de38d4c3cfbfbc1e411561298596f04a159a29f7cc9"
+    version: "99.99.999"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm_159_ENO_x_2007wk02v0.070.fpsx"
+        size: 8611935
+        sha256: "7e0ef676a4110e84e9d62de38d4c3cfbfbc1e411561298596f04a159a29f7cc9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445770
+        code_id: "172bb35b9bd44530d1c8e9d59a00e627feb1207e235c6f0bb0c112cc47a836b7"
+    packages:
+      - file: "RM-159_ENO_99.99.999_v2.0.exe"
+        size: 7586098
+        sha256: "38130a6fe8ef3379266340dae81af8dd80d6a9b150ac8e1a9794f7ce6fa1d0fb"
+  - build: "9cbc210cebfa6e9496c6152e5cd2d632d030e01d7e45954e3df49c85a4c47c15"
+    version: "99.99.999"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm159_ENO_x_Cust2008wk14updv0.010_sos.fpsx"
+        size: 2793262
+        sha256: "9cbc210cebfa6e9496c6152e5cd2d632d030e01d7e45954e3df49c85a4c47c15"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-159_ENO_99.99.999_v3.01.exe"
+        size: 4558221
+        sha256: "778f822ccb0aacb9566fc26895d939c6ddb1b7cd65c8ba9cf94f75ebd88cde81"

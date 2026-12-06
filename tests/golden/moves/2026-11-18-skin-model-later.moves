@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): a 3D model skin (kind `model`: a glTF binary with its cameras and bindings, read and never
+# shown) is refused by name in ngfxe.skin/4 ("a 3D model skin is a later version's"), as are a skin's `model` and
+# `bind`. Its types, reader, writer and checks go, and `SkinKind` loses `model`. No package of the tree had one [C: the
+# assets' skin.json files and the tests' drawn package]. No A/B output moves.

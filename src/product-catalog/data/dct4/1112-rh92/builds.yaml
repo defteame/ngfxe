@@ -1,0 +1,226 @@
+schema: 7
+designator: "RH-92"
+census: "joined"
+
+library:
+  - row: 134
+    designator: "RH-92"
+    packages: 5
+    mcu_sw_versions: 5
+    first_version: "05.01"
+    last_version: "06.46"
+    source: "prior:manifest row 134"
+census_packages: 5
+
+flash_ids:
+  - "0020:8828"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "00EC:2227"
+  - "00EC:2268"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "011a71cb46f8a43aecc439ca91b15fd1058ad2b8039a4a23854e6a80491aa6b9"
+    version: "5.01"
+    version_source: "identity-block"
+    date: "03-27-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-92"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh92_05.010"
+        size: 1785160
+        sha256: "9bc099fd2c256591ae0bd4ec001069a4c7121857fb11a9a07bc40fe98a37baa5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 323324
+        code_id: "5ac2be29cbf2692bd455468c70637f37389a339a816c5d5e7ebf4eaafd96297b"
+    packages:
+      - file: "RH-92_dp_v_00_22_MCUSW5_01.exe"
+        size: 5353890
+        sha256: "6555ebded99d52b14f38236604ef10bcaea106502d09bab0f68175f8aa445f42"
+  - build: "f30481b46dfc34bda83c6013a7e770e5dbf27df767b6d7c4f91dc8e2459e85b2"
+    version: "5.53"
+    version_source: "identity-block"
+    date: "07-20-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-92"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh92_05.530"
+        size: 1847844
+        sha256: "4d63a4aec34d6dc9ffa6ad793062c71adebf926c1e39baab2d06238aab142aa0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 384764
+        code_id: "2772c4196027914863c3a013d935432725e9d9a5bb21813da2f6c7fe33b35e2c"
+    packages:
+      - file: "RH-92_dp_v_03_02_MCUSW5_53.exe"
+        size: 5461093
+        sha256: "ede473c9ed99f2ed5fd47f69400c68515ad225d1c326da9f3db8298961dd0404"
+  - build: "73eb2cd36d6d3891acfc9a127cf9fc41153f53fd4c59474a25baa8705fdb87a2"
+    version: "5.55"
+    version_source: "identity-block"
+    date: "09-01-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-92"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh92_05.550"
+        size: 1847592
+        sha256: "15e3df1f774f48643c8880bd9926e44a2c0e153840b5ef81dcbd7e9b61b97441"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 384764
+        code_id: "db6f9194af6a2d45630b0022f46941127b0d85f8263e1d8021b8e3db9f824909"
+    packages:
+      - file: "RH-92_dp_v_04_51_MCUSW5_55.exe"
+        size: 5489721
+        sha256: "54b667428582925ce4c192cf4e5dcc15caa12668bcb1a1a67dab9aa07237143b"
+  - build: "7f94529b3e94070ef3c443900fd3c4e25f06249c471dc04317d4601ec7d8261c"
+    version: "6.00"
+    version_source: "identity-block"
+    date: "10-24-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-92"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh92_06.000"
+        size: 1853166
+        sha256: "7ec889659e1c580ea642e43516dd1b680bcbcc4452724d0038183688ef995026"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 384764
+        code_id: "a429ff38b421a4ada2e9e9d54798c2bd9ec3987bcef96f004105ded93c89a229"
+    packages:
+      - file: "RH-92_dp_v_07_03_MCUSW6_00.exe"
+        size: 5538061
+        sha256: "68c885dbe7f849f02836f391653d1e9f2b3fc7901cdd91c37971199b4b32f8bf"
+  - build: "dd7f11b2721dd2d52ca902433222a423803776d027c0f0b16cbdd954b4b9bae5"
+    version: "6.46"
+    version_source: "identity-block"
+    date: "03-22-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-92"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh92_06.460"
+        size: 1835306
+        sha256: "f2b59c688c11ea3ed7163a9c2b8402f2f558be538c65702d8cfff94284614434"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 384764
+        code_id: "b6ccf222797239696d5c475a23a0271335ff225a0be640f91bbaa22d90810127"
+    packages:
+      - file: "RH-92_dp_v_11_00_MCUSW6_46.exe"
+        size: 5566998
+        sha256: "099b4e0dd0395f45d7135efd5d9ef50503c9b0637a038e7b0ea0470d4211c72f"

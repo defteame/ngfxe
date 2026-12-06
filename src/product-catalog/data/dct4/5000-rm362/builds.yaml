@@ -1,0 +1,250 @@
+schema: 7
+designator: "RM-362"
+census: "joined"
+
+library:
+  - row: 97
+    designator: "RM-362"
+    packages: 12
+    mcu_sw_versions: 7
+    first_version: "03.50"
+    last_version: "06.33"
+    source: "prior:manifest row 97"
+census_packages: 11
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "6f72ce2f792d21d0bff2a67e6e00ef26be0240b491cc9a61bd500e4eb62071cf"
+    version: "03.50"
+    version_source: "identity-block"
+    date: "11-04-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-362"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm362__03.50.mcusw"
+        size: 12283733
+        sha256: "849f133edd88bed4857746db26e95a88609352b52976ea737b79e20cdf261f63"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "e65bf738c46a96e39164572d237cb7a1bb91d433bb023e338f671d795dde8041"
+    packages:
+      - file: "RM-362_DP20_3.00__sw-03.50.exe"
+        size: 40388614
+        sha256: "2374c23ff20ba43bbb91370c020065a1cff94a08693cee6faaea8fba0b8fb818"
+      - file: "RM-362_DP20_3.10__sw-03.50.exe"
+        size: 72523526
+        sha256: "7898b46e8f62b2089a6e43d8a9a982688c02187562af713326f725ce4980df43"
+  - build: "73e2a6f9b19f6fa95edc03c8052b0ce2b02ec3e2ff401bd651aa963e9c4f2982"
+    version: "04.60"
+    version_source: "identity-block"
+    date: "03-07-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-362"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm362__04.60.mcusw"
+        size: 12301523
+        sha256: "b1fea86c847ffe03f1de0bd97a00a81cd6b0d97b3a5d52521b6ff2af8e5e4339"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "1f205a45650fe97c8182d157f7c55835a9a9d38d5b83562d6a6458e3608b4854"
+    packages:
+      - file: "RM-362_DP20_3.00__sw-04.60.exe"
+        size: 61311880
+        sha256: "883e7253c02c75428de6c63f561190b7f1ee637b418c1a0ce9ca0d488b067168"
+  - build: "f1e9a046bdbfd2fb800f227befbf5ebc5ae6920c608228ad792a969530327351"
+    version: "04.89"
+    version_source: "identity-block"
+    date: "13-08-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-362"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm362__04.89.mcusw"
+        size: 12373773
+        sha256: "2b1fe385b2173f4f93d5796bab4dd4bca72f58c7cfbf2b7fd5270126207eaa8f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "18ac1b6b7a32bec86178586c2f58dbe5da45096ee84c4ca93728bcad5fdfe447"
+    packages:
+      - file: "RM-362_DP20_4.00__sw-04.89.exe"
+        size: 73652945
+        sha256: "9cfddbf121dcc3d073785804d850f10fabf6ce516a34df1e67765913767113b2"
+      - file: "RM-362_DP20_6.00__sw-04.89.exe"
+        size: 92650491
+        sha256: "86904c72899f301a23367a32a471515e24614436408e564b27fabe391cfa3f20"
+  - build: "848ede905a145f80686416c17b2f23d9daecccb2e62d59c190c3f3a9b9a6459c"
+    version: "05.27"
+    version_source: "identity-block"
+    date: "05-11-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-362"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm362__05.27.mcusw"
+        size: 12403759
+        sha256: "48e470286f614b238c3a06c0cb253f1cbab803ada0f176e381e58aeecc9b473e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "cccdfdd6d617297342e8bc7a29091105714976a20f5f75aef0f8093207f526e1"
+    packages:
+      - file: "RM-362_DP20_5.00__sw-05.27.exe"
+        size: 91993834
+        sha256: "12489be866774a9815e84280681b38230866ffe626ad87d2deeafdf348d29154"
+  - build: "9807ee53156049cf09f41e92f2f7186d4f1d824e422f556d90344e6e7f0937d7"
+    version: "05.45"
+    version_source: "identity-block"
+    date: "11-12-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-362"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm362__05.45.mcusw"
+        size: 12404027
+        sha256: "ed8b891bd4f86e997f9e4acbc32a4d55a4a08bd1a3c472f292e893e1dae5b152"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "87f1dd764b6f2d080d7fe51c8b8fe258a5862c0efa9ecaba9df702ba537b222b"
+    packages:
+      - file: "RM-362_DP20_6.01__sw-05.45.exe"
+        size: 94942330
+        sha256: "909914e35e11060f08f940b212e85fdaeb59784516b0c55384683fb98e7b99f6"
+      - file: "RM-362_DP20_7.00__sw-05.45.exe"
+        size: 94960562
+        sha256: "9aab912a4f3c9498d64677f1ead10187bc5a6313245056a0877dd00e9c7fe9d1"
+  - build: "c5164abfe04e03e832512190a1a1b03274348734789658e2af889323ff88e6f6"
+    version: "06.31"
+    version_source: "identity-block"
+    date: "24-03-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-362"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm362__06.31.mcusw"
+        size: 12443959
+        sha256: "de8c5751c79c3f45cb64d97cc00338791a08aad91c530072707ddc466a4354b6"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "b4b125c05d398527bde373afa35c631c29adb42e05ff36400f771ce135cab3b5"
+    packages:
+      - file: "rm362_CareDP_50.0_06.31.exe"
+        size: 68552276
+        sha256: "a9361b9d3e7c3e67af3da3cc884d543a0595c84e147d8ca2741d5986e0e4c6df"
+      - file: "rm362_CareDP_50.10_06.31.exe"
+        size: 102801166
+        sha256: "314f3296541a0496d0370de378b8ce1609ae3d61db95e8b75f75d15d795369d9"
+  - build: "27631a10aefa2e5b5be48ff005e50b864d4c3a9402fc61c9b4056c7979ccdfd2"
+    version: "06.33"
+    version_source: "identity-block"
+    date: "20-11-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-362"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm362__06.33.mcusw"
+        size: 12443911
+        sha256: "305d24ec1b464db3d1456db283c409cadd8edb13fbc09d08c1a8fa46ec7f0cd9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "0a106d71a71690033eecef16bf3f438b716e07dbe6b0ad809abf609464fbc547"
+    packages:
+      - file: "rm362_CareDP_53.0_OperatorDP.exe"
+        size: 25569510
+        sha256: "40cf6fd6fbe10a1dfb7a858bae577c131f274d6a85086e689a4137adb42daebe"

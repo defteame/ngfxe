@@ -1,0 +1,71 @@
+schema: 7
+designator: "RM-289"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-289"
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "4.0"
+    last_version: "05.00"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 1
+
+builds:
+  - build: "973a2ef8ab332ec26dcbabce8e2ec4d181897d93fe8ea206601d9721b5d2a7b0"
+    version: "03.31"
+    version_source: "identity-block"
+    date: "01-08-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-289"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm289__03.31.mcusw"
+        size: 18919109
+        sha256: "973a2ef8ab332ec26dcbabce8e2ec4d181897d93fe8ea206601d9721b5d2a7b0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1406644
+        code_id: "6894ce476b7f5b4df4d93d95743c8753023183b425e8cf1a3a0a9f08edfbe5f2"
+    packages:
+      - file: "6555B_ATT_05.00.exe"
+        size: 46960688
+        sha256: "fe305c4104bb6cedeb63790d68414d5ef0dcbbe938e3f5471b9a122f78947b12"
+  - build: "52b5aaf4dd5115e92ccc1451d02bd6978563cefa5a644aee9cd1f0be053437f2"
+    version: "03.43"
+    version_source: "identity-block"
+    date: "16-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-289"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm289__03.43.mcusw"
+        size: 18599324
+        sha256: "52b5aaf4dd5115e92ccc1451d02bd6978563cefa5a644aee9cd1f0be053437f2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1406644
+        code_id: "8382ce8e8c6e8eb4deadf6bd6d7468bb5ad64f3f2d73b6697ad62287567ab2b6"
+    packages:
+      - file: "6555B_ATT_05.00.exe"
+        size: 46960688
+        sha256: "fe305c4104bb6cedeb63790d68414d5ef0dcbbe938e3f5471b9a122f78947b12"

@@ -1,0 +1,50 @@
+schema: 7
+designator: "RM-775"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-775"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "06.50"
+    last_version: "06.50"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT"
+census_packages: 1
+
+builds:
+  - build: "a2e66666e38aeff9543fd928745bb43a3ce893570720214f9c8ec413a0391469"
+    version: "06.50"
+    version_source: "identity-block"
+    date: "10-06-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-775"
+    asic_ids:
+      - "0003192103002107"
+      - "0003192103022107"
+      - "000C192103002107"
+      - "000C192103022107"
+      - "000C192103032108"
+      - "4003192103022107"
+      - "4003192103032108"
+      - "400C192103022107"
+      - "400C192103032108"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm775__06.50.mcusw"
+        size: 32024765
+        sha256: "a2e66666e38aeff9543fd928745bb43a3ce893570720214f9c8ec413a0391469"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x004C0000"
+        size: 2620464
+        code_id: "7df7bec3c6177382ef248dcbcbb7d851fd26f283068872d9201cc19ca9355a75"
+    packages:
+      - file: "rm775_CareDP_1.00_NDT_06.50.exe"
+        size: 71954982
+        sha256: "3d5e98d7ea863f3ae1419b7a5fa1e546c66bf9e35f5142079da120817fa691ca"

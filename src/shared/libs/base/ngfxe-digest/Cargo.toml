@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-digest"
+description = "Checksums and hashes both tracks share: FNV-1a and named folds, sums, CRCs, MD5, SHA-1, SHA-256, HMAC, SplitMix64, CodeId"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# hex read and written (`ngfxe_bytes::hex`), re-exported as `Hex` and `unhex`
+ngfxe-bytes = { workspace = true }
+md-5 = { workspace = true }
+sha1 = { workspace = true }
+sha2 = { workspace = true }
+
+[dev-dependencies]
+# the table CRC-32 checked against the streaming one
+crc32fast = { workspace = true }

@@ -1,0 +1,551 @@
+schema: 7
+
+summary:
+  designator: "RM-78"
+  aliases: []
+  model: "6280"
+  names:
+    - "6280"
+    - "6288"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAP3G v2.1"
+    - "RAP3G v3.0"
+  pmic:
+    - "Retu"
+    - "Tahvo"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 3rd"
+  announced: "2005-06-13"
+  released: "2005-12"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 34
+  mcu_sw_versions: 15
+  first_version: "03.36"
+  last_version: "348.0"
+  census: "joined"
+  builds: 3
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-78"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 ('In BB5.0' in the clocking text; RAP3G with Retu + Tahvo)"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 221, p. 226"
+    - value: "prior:matrix row: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 6280 RM-78"
+  names:
+    - value: "Nokia 6280 (RM-78)"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 1; prior:matrix row 6280 RM-78"
+    - value: "the library's listing puts the 6288 under RM-78 as well - no document of the collection names the 6288"
+      evidence: "[D]"
+      note: "from the listing key 6280_6288"
+    - value: "the builds' product strings: Nokia 6280; Nokia 6288"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "6282 RM-79: the sibling of the same L1/L2 manual; the VGA front camera and several mechanical parts are marked 'only 6280 RM-78'"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm78/L1L2 p. 6-7"
+      note: "[C] prior:matrix row 6280 RM-78"
+    - value: "6288: announced 20 September 2006 as the 6280 with a 1100 mAh battery instead of 970 mAh, a 512 MB card in the box instead of 64 MB and added video features - same size, display and cameras"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6288__slightly_updated_6280-news-220.php, read 2026-10-09"
+    - value: "6288 RM-268: a second type of the 6288 with no document; two main boards exist under RM-78 itself: 1mda (original) and 1mdm (new, RF parts changed)"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 2"
+  radio:
+    value: "WCDMA 2100 + EGSM 900 / 1800 / 1900; EDGE release 99 and GPRS multislot class 10 (class B and C); HSCSD, CSD; speech FR, EFR, AMR, WB-AMR; HSDPA not named"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 17-18, p. 20-21"
+  ui_platform:
+    - value: "'Nokia series 40'"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 18"
+    - value: "Series 40 3rd Edition"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6280_Series, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.0, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2005-06-13"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200506/998185_5.html (http://web.archive.org/web/20060521002828/http://press.nokia.com/PR/200506/998185_5.html), read 2026-10-10"
+      note: "Nokia's release: dated 'June 13, 2005' (Nokia Connection 2005); title 'Simple Pleasures: Nokia introduces seven new mobile phones'; expected at the announcement: 'expected to begin shipping in the fourth quarter of 2005'"
+    - value: "2005-06"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6280-1199.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2005, June"
+  released:
+    value: "2005-12"
+    evidence: "[W]"
+    source: "https://www.fonearena.com/blog/283/nokia-6280-is-now-shipping-across-europe.html, read 2026-10-10"
+    note: "the press: post dated December 23, 2005 (citing infoSync World): 'Now shipping in European markets'; market: Europe; published over the second statement: Wikipedia's infobox (Nokia 6280 Series) prints 'June 2005 (3), August 2005 (Vodafone), October 2005 (O2 UK)' as availability - June 2005 is the announcement; not supported by Nokia's 'expected ... fourth quarter of 2005'. December 2005 is shown (the date of the report; shipping had begun by then)."
+  dates:
+    value: "L3/L4 Issue 1 10/2005, Issue 2 11/2006; schematics 1.0 2005-10-06 and 2.0 2006-08-23; L1/L2 5.0 2006-01-19"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 2; archive file names"
+
+silicon:
+  family:
+    - value: "one node: RAP3G runs the modem and Series 40; it owns the display, both key groups, miniSD, USB (through Tahvo's transceiver), IrDA, the SIM logic and the Bluetooth/FM module"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 221, p. 227, p. 231-233; doc:rm78/Sch2 p. 5"
+    - value: "'Golden Eye' on the UI board is an imaging co-processor, not an application node: it takes the back camera's CCP pairs and the front camera's 8-bit parallel data and returns a CCP stream to RAP3G, which controls it over a 4-wire SPI with one interrupt line each way, a clock and a reset"
+      evidence: "[C:fw]"
+      source: "doc:rm78/Sch2 p. 6, p. 8; doc:rm78/L3L4 p. 230"
+    - value: "the manual's 'Golden Eye APE', 'application ASIC ... for Symbian applications' and 'OMAP1710 troubleshooting' wordings are carried-over text"
+      evidence: "[D]"
+      note: "from the block diagram p. 221 and the schematics"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "RAP3G, D2800: lettered RAP3G_V2.1E_EA on schematic 1.0 (2005-10) and RAP3G_V3.0E_PA on schematic 2.0 (2006-08); no line in the parts lists"
+      evidence: "[C:fw]"
+      source: "doc:rm78/Sch1 p. 5; doc:rm78/Sch2 p. 5; doc:rm78/L3L4 p. 221"
+    - value: "prior:matrix row: RAP3G with Golden Eye (OMAP) as co-processor"
+      evidence: "[C]"
+      source: "prior:matrix row 6280 RM-78"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101003000 010C192101003000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in the documents"
+    - value: "'ARM9 229 MHz'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6280_Series, read 2026-10-09"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz VCTCXO (RF clock = main system clock); 32.768 kHz sleep clock from Retu's crystal; SMPS Clk 2.4 MHz RAP3G to Tahvo (Tahvo's own RC 600 kHz at start-up); CLK600 600 kHz from Tahvo; BT Clk 38.4 MHz from the RF ASIC (the text says 'HINKU'); USB full speed 12 Mbit/s; memory symbols rated SDRAM 133 MHz, NOR 66 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 223, p. 226-227, p. 245; doc:rm78/Sch2 p. 5"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 3 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 Retu (RETU_3.02 on the schematic: audio codec and amplifiers, SIM interface, RTC and 32 kHz, PWRONX, vibra, regulators VIO / VANA / VDRAM / VAUX / VSIM1 / VR1 / VRFC / VRCP1-2 / Vback) + N2300 Tahvo (TAHVO_V5.0 on the schematic, 'TAHVO v5.2 LF TFBGA84' in the parts list: VCORE SMPS 1.05-1.40 V, charging, VOUT 2.5 V, FBUS/USB level shifter)"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 39, p. 221-225; doc:rm78/Sch2 p. 3-4"
+    - value: "prior:matrix row: RETU + TAHVO v5.2"
+      evidence: "[C]"
+      source: "prior:matrix row 6280 RM-78"
+  companions:
+    - value: "'Golden Eye' imaging co-processor under a non-removable shield on the UI board (no part number printed; a fault means a board swap)"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 127, p. 221; doc:rm78/Sch2 p. 8"
+    - value: "the 7390's schematic letters the same name OMAP-DM290_GOLDENEYE"
+      evidence: "[D]"
+      note: "from doc:rm140/Sch p. 4"
+    - value: "N3200 LP3928 level shifter + regulator (miniSD); LP3987 2.85 V regulators; camera-flash boost converter TPS61058; hall switch SH248CSP N2430"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 39, p. 50; doc:rm78/Sch2 p. 5-7"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RAPGSM RAPIDO RETU TAHVO UEM UEMC UEMCLITE UEMCR UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "board 1mda: RF system module PIHI N7500 (PIHI_2.11 on the schematic, PIHI2.22 in the parts list), GSM PA RF9282E6.1 / E6.2 (N7520), WCDMA PA RF9372 (N7540) with DC/DC LM3202 (N7541); board 1mdm: AHNE401A transceiver N7505 (TFBGA144) with RF9282E6.3 and RF9372E5.2; 38.4 MHz VCTCXO, separate Rx and Tx synthesizers on RFBus"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 39, p. 50, p. 239-245; doc:rm78/Sch2 p. 9-10"
+    - value: "prior:matrix row: AHNE401A (N7505) and PIHI2.22 (N7500)"
+      evidence: "[C]"
+      source: "prior:matrix row 6280 RM-78"
+
+memory:
+  flash:
+    - value: "D3001: NOR 256 Mbit (16M x 16, 1.8 V; schematic symbol 'NOR 256MBIT', 66 MHz), its own package"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 37, p. 48; doc:rm78/Sch2 p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "part number not printed"
+    - value: null
+      evidence: "[U]"
+      note: "the 6288's flash size is in no source I read"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "D3000: SDRAM 128 Mbit (8M x 16, 1.8 V; symbol rated 133 MHz), its own package, on VDRAM 1.82 V"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 37, p. 48, p. 126; doc:rm78/Sch2 p. 5"
+  nand_combo:
+    value: "none: NOR and SDRAM are two discrete packages on RAP3G, no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 37, p. 221; doc:rm78/Sch2 p. 5"
+  card:
+    - value: "miniSD, hot swap, on RAP3G's SD lines (4 data + CMD + CLK, direction pins) through N3200 (LP3928 level shifter + VMMC 2.85 V) and an ESD filter; push-push connector X3200"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 17, p. 43, p. 226; doc:rm78/Sch2 p. 5"
+    - value: "by the images: the card driver mmc_ti"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  user_drive:
+    - value: "6 MB of flash for user data + miniSD (a 64 MB card in the 6280's box)"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 17-18"
+    - value: "a 512 MB card in the 6288's box"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6288-1711.php, read 2026-10-09"
+
+parts:
+  display:
+    - value: "one: QVGA 320 x 240, 262k colours, 2.2 in (33.48 x 44.64 mm); 24-pin board-to-board connector; driven by RAP3G; supply 2V8_FM_LCD"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 17, p. 221, p. 231"
+    - value: "the paragraph's 'built-in RAM 176 x 208' line is carried-over text"
+      evidence: "[D]"
+      note: "from the 320 x 240 panel"
+    - value: "by the images: the display drivers lcd_color, lcd_color_singlegeneric, lcd_gen_messi, lcd_twin_qvga"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  keypad:
+    - value: "slide phone: 4 x 4 key matrix on the main board (Key-ASIP Z2580); 5-way scroll, soft keys, send and end on the UI board, one line each (Key-ASIP Z3300); side volume/zoom, camera key, Push-to-Talk key; power key on Retu PWRONX; slide position by hall switch N2430; touch: none"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 17, p. 141, p. 222, p. 232"
+    - value: "by the images: the keypad driver kbd_slide"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  camera:
+    value: "back: 2 Mpix (1600 x 1200) CCP module with a 4-LED flash, I2C control; front: VGA (640 x 480) CMOS for video calls (6280 only, not the 6282), through a 1.8 / 2.8 V level shifter; both feed Golden Eye, which feeds RAP3G over CCP"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 17, p. 228-231; doc:rm78/Sch2 p. 8"
+  audio:
+    value: "RAP3G + Retu codec; 8 mm earpiece, 16 mm IHF speaker on Retu's own pulse-modulated amplifier, electret microphone; stereo out and microphone in on the Pop-Port"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 233-237"
+  fm:
+    value: "stereo FM receiver inside the BTHFM1.0 module D6000 (Murata LBMA48EBR2), headset lead as antenna, 2V8_FM_LCD regulator; Visual Radio"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 18, p. 37, p. 238-239; doc:rm78/Sch2 p. 7"
+  bluetooth:
+    - value: "Bluetooth 1.2 by the manual, in the BTHFM1.0 module D6000: UART + PCM to RAP3G, 38.4 MHz clock from the RF ASIC, VBAT + VIO"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 18, p. 226, p. 238"
+    - value: "Bluetooth 2.0 with A2DP on the 6288"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6288-1711.php, read 2026-10-09"
+  irda:
+    value: "IR module N2600, 1.15 Mbit/s (RPM960-H14E3A on the schematic), on RAP3G, supplied from VAUX"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 18, p. 50, p. 126; doc:rm78/Sch2 p. 5"
+  usb:
+    value: "USB 2.0 full speed (12 Mbit/s), controller in RAP3G, level shifting in Tahvo (its regulator gives 3.42 V in USB mode), on the Pop-Port"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 18, p. 225, p. 227"
+  connector:
+    - value: "Pop-Port (14 pins: charge, ACI, Vout, USB/FBUS, stereo audio), 2 mm charger plug, miniSD, SIM under the battery, 3-pole battery connector, camera connector and board-to-board connector X3301 to the UI board on the main board"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 18, p. 222, p. 236-237; doc:rm78/Sch2 p. 6"
+    - value: "camera module socket X1000"
+      evidence: "[C]"
+      source: "prior:matrix row 6280 RM-78"
+  vibra:
+    value: "vibra motor M2100 on Retu's VibraP/VibraN PWM outputs"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 39, p. 236"
+  lights:
+    value: "two external LED drivers (16 V and 8 V outputs) for the display and key backlights (2 LEDs on each keyboard) and a separate flash-light supply; all off in sleep"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 225, p. 232"
+  sensors:
+    value: "hall switch for the slide (N2430); battery temperature NTC on the main board (BTEMP)"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 141, p. 222"
+  battery:
+    - value: "one SIM under the battery, 1.8 / 3 V on Retu's SIM1 interface (logic in RAP3G, detection by BSI); BP-6M, 3-pole, 970 mAh in the 6280's box (900 / 970 / 1100 mAh named)"
+      evidence: "[C:fw]"
+      source: "doc:rm78/L3L4 p. 18, p. 221, p. 227-228"
+    - value: "1100 mAh with the 6288"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6288-1711.php, read 2026-10-09"
+  unusual:
+    value: "WLAN: none; GPS: none; touch: none; TV-out: none; a one-node Series 40 WCDMA phone with an imaging co-processor between both cameras and the engine; two RF generations (the PIHI module, then Ahne) under one product type"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 2, p. 17-18, p. 221"
+
+boards:
+  engine:
+    value: "main board 1mda (original; schematics 1mda_04a / 1mda_04, layout 1mda_05a) or 1mdm (new; 1mdm_01) + UI module 1mdd_04, joined by an 80-pin board-to-board connector (X3301 on the main board, X3310 on the UI board)"
+    evidence: "[C:fw]"
+    source: "doc:rm78/L3L4 p. 2, p. 54-56; doc:rm78/Sch2 p. 1, p. 6, p. 8"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "the archive's HWID overview bulletin was not read"
+
+firmware:
+  census:
+    value: "3 builds; depth sampled: read from 3 packages staged from the full library (RM-78_CareDP_357.0_Global.exe, RM-78_dp_v_123.0_mcusw03.36.exe, RM-78_dp_v_220.0_mcusw03.81.exe); packages: listed 34 ok 3; images by role: content 47 core 3 ppm 51; versions 03.36 to 06.43; dates 05-12-05 to 30-03-07; decryption none needed, plain 3; builds shared with RM-79; the Care packing lists' versions 03.36 V 03.81 V 06.43"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "34 packages named for the type in the full library's listing; 15 versions by name, 03.36 to 348.0; 3 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 31 installers in 34 members, 1.76 GiB; package styles: dp_v x24; CareDP x5; non-exe x3; mcusw x2; software versions by name: 12 (03.36 .. 06.43); data-package versions: 29 (112.0 .. 357.0); variants by name: GLOBAL x5; EMEA x1; EUROPE x1"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-78_dp_v_220.0_mcusw03.81.exe (largest, 141 MB); RM-78_CareDP_357.0_Global.exe (latest, 17 MB); RM-78_dp_v_123.0_mcusw03.36.exe (earliest, 61 MB)"
+  versions:
+    value: "03.36, 03.81, 06.43"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101003000 010C192101003000 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x20000, CMT 0x400; partitions written (name=size): CMT NOLO=10732 CMT UPDAPP=261120 CMT DSP0=1405520 CMT MCUSW=14976264 CMT PMM_CONF=1568 CMT SBIF_CONF=1092 CMT SWBL=393216 CMT SUSD=1024 CMT PPM=5242880 CMT UPDPACK=1048576 CMT RAP3=0; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v4t CMT:PMM_CONF=none/v4 CMT:SBIF_CONF=none/v4 CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 3 distinct programs by CodeId, 1393218-1404544 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "23-24 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_IRDA_LED_STRESS_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SEC_CAMERA_IF_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "64 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "34 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; card mmc_ti; clock timers, wdog; display lcd_color, lcd_color_singlegeneric, lcd_gen_messi, lcd_twin_qvga; dsp-interface mdi_rap3g; flash flash; indicators light; keypad kbd_slide; the files: hw_aci.c hw_ad.c hw_ave.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_kasumi.c hw_kbd_slide.c hw_lcd_color.c hw_lcd_color_singlegeneric.c hw_lcd_gen_messi.c hw_lcd_twin_qvga.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmc_ti.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_timers.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rap3g-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "rap3g-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "dm290"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ahne"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pihi"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-320x240"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bp6m"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 3 of the 34 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2005 (6280); 2006 (6288); S40 3rd; RAP3G v2.1 / v3.0; none (imaging co-processor 'Golden Eye', OMAP-DM290 by the 7390's schematic); Retu + Tahvo; oddities: one-node S40 WCDMA; Golden Eye camera co-processor on the UI board; two main boards (PIHI RF, then Ahne); discrete NOR + SDRAM; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm78/L3L4 = L3/L4 Issue 2 2006-11 (268 p.: general p. 17-22, system module p. 221-245; parts rows p. 37-53 searched; p. 221 rendered); doc:rm78/Sch2 = schematics 2.0 2006-08-23 (14 p.; p. 5, 6, 8 rendered); doc:rm78/Sch1 = schematics 1.0 2005-10-06 (labels only); doc:rm78/L1L2 = L1/L2 5.0 2006-01-19 (searched). Missing: any document on the 6288; Golden Eye's part number; RAP3G's core and DSP; the HWID bulletin"
+  documents_status: null
+  web: []

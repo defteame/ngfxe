@@ -1,0 +1,382 @@
+schema: 7
+designator: "RM-9"
+census: "joined"
+
+library: []
+census_packages: 23
+
+flash_ids:
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+
+builds:
+  - build: "9e97c5a7deec5d5e957d6107fef2cd92f58573c3da1bf55824c9b5233b7b842f"
+    version: "03.22"
+    version_source: "identity-block"
+    date: "25-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-47"
+      - "RM-48"
+      - "RM-85"
+      - "RM-8"
+      - "RM-9"
+    asic_ids:
+      - "1051"
+      - "1052"
+    block_table: "2b3baf6bfc6db434db8bf6a4ac604aa76936004fc41e19be5009e451974846a6"
+    images:
+      - role: "mcu"
+        name: "rm47_48b40pra03.220"
+        size: 9072206
+        sha256: "0174679573429faa2e7a1e6e74b9060381684d6dc96c0324009cc5f076d8e249"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00800000"
+        size: 655360
+        code_id: "c00273030dd2251c0e0e8c18ebcca0dc76efc52317d717896b84dfc879f9e5ed"
+      - slot: "cdsp"
+        at: "0x008A0000"
+        size: 388260
+        code_id: "654dcfe1f723e680a3f92c6d52697defc4da510b53867cf078e98f9294e252f2"
+    packages:
+      - file: "RM-47_DP_ver_01_03_mcusw_03_211_&_03_22_EMEA.exe"
+        size: 48126379
+        sha256: "31b26a5c1a942e7e2afab7e986945fa2e71226025d167cb763d063d7f6759f1b"
+      - file: "RM-47_DP_ver_01_04_mcusw_03_211-03_22_EMEA.exe"
+        size: 57929127
+        sha256: "69571b6f9d8e5bf4d60aa891dc73411eeefd32348a5dc3f88e6cf930314ec6eb"
+      - file: "RM-47_DP_ver_01_05_mcusw_03_211_and_03_22_EMEA.exe"
+        size: 79270799
+        sha256: "93c07a9b9d053f0717194efcae612fa6e3ae6e9008ba2168761e39f230af00a7"
+      - file: "RM-47_DP_ver_02_00_mcusw_03_22_APAC.exe"
+        size: 51055456
+        sha256: "0e2dea1373f2253d169786e8d792286d1bb1d50f169148ff12fd70dfb221ec6e"
+  - build: "fa09aa63fcfb73db708eb87aff16c75e6f691e228a8b61af6dc73fd04888a665"
+    version: "03.22"
+    version_source: "identity-block"
+    date: "25-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-8"
+      - "RM-47"
+      - "RM-48"
+      - "RM-85"
+      - "RM-9"
+    asic_ids:
+      - "1051"
+      - "1052"
+    block_table: "2b3baf6bfc6db434db8bf6a4ac604aa76936004fc41e19be5009e451974846a6"
+    images:
+      - role: "mcu"
+        name: "rm8_9b40prb03.220"
+        size: 9071302
+        sha256: "a293fbc8cbb65e7779ba282b268d79fa9a1cdc90395947aca3f135df5857c47c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00800000"
+        size: 655360
+        code_id: "e928e097c12ec6f724895722c1988481deb9df77412806abb2aff13e3813aa90"
+      - slot: "cdsp"
+        at: "0x008A0000"
+        size: 388260
+        code_id: "6440936a4f5124f03867a47aabcefe423eb74e9253717e892945dd34849ca317"
+    packages:
+      - file: "RM-8_DP_ver_01_00_mcusw_03_22_APAC.exe"
+        size: 67464291
+        sha256: "c30633826ee93954356091621a56774ceccd05e36459af53b1c7ec4bc7cd18e1"
+      - file: "RM-8_DP_ver_01_00_mcusw_03_22_EMEA.exe"
+        size: 44298662
+        sha256: "4e7d1542f3e29e45802591cf7087f4d9ed3733268c8e919377055b48c9d99976"
+  - build: "6f7c70f2f0634872f130da0583de43d5a7bae152b40d102ec70d7efe33ebf31c"
+    version: "03.24"
+    version_source: "identity-block"
+    date: "04-04-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-8"
+      - "RM-47"
+      - "RM-48"
+      - "RM-85"
+      - "RM-9"
+    asic_ids:
+      - "1051"
+      - "1052"
+    block_table: "2b3baf6bfc6db434db8bf6a4ac604aa76936004fc41e19be5009e451974846a6"
+    images:
+      - role: "mcu"
+        name: "rm8_9b40prb03.240"
+        size: 9077158
+        sha256: "58748109a776f895d2ddba8fce75aa0f76336d1459c8f2db45e79229ee3ba3f9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00800000"
+        size: 655360
+        code_id: "0d0e0c7006c862b2777bf940613c9ad86f04db97c1ccc4d64026d6f45a4febb9"
+      - slot: "cdsp"
+        at: "0x008A0000"
+        size: 388324
+        code_id: "809cba3b93e922c3867d0d88d239df44c3365ad4a2d9c2e8111ba109abea8a19"
+    packages:
+      - file: "46226150_RM-8_DP_ver_04_00_mcusw_03_24_LTA.exe"
+        size: 21370186
+        sha256: "5aae4184589a988e343e967e8c5e6f4e09b69526dc4154a0dfe0fbf518544717"
+      - file: "RM-8_DP_ver_04_00_mcusw_03_24_APAC.exe"
+        size: 70559836
+        sha256: "5654dd62cc7a565e3d5cbfba48741ca78bb48550183b7ab791fd57763d7166cb"
+      - file: "RM-8_DP_ver_04_00_mcusw_03_24_EMEA.exe"
+        size: 81500614
+        sha256: "f89fcaa226f2d5cdf3545b56fbd5793dc295e5126ae928ef2a53cbcbb4e9e908"
+      - file: "RM-8_EMEA_5.0_mcusw3.24.exe"
+        size: 19591083
+        sha256: "d817baa21a69beaafbdbced68b6c024fc95d3d1434399ab66d652264228a6d45"
+      - file: "RM-8_EMEA_6.0_03.24.exe"
+        size: 20596927
+        sha256: "0ebbc5beb4eb7355917506b638ef1989c1e870afa358cbe892e07ff7e761bef5"
+  - build: "f7dba78976b4ab4b58ed41d977b650059fef1a92bd796d5245b29665665a6158"
+    version: "03.24"
+    version_source: "identity-block"
+    date: "04-04-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-47"
+      - "RM-48"
+      - "RM-85"
+      - "RM-8"
+      - "RM-9"
+    asic_ids:
+      - "1051"
+      - "1052"
+    block_table: "2b3baf6bfc6db434db8bf6a4ac604aa76936004fc41e19be5009e451974846a6"
+    images:
+      - role: "mcu"
+        name: "rm47_48b40pra03.240"
+        size: 9078072
+        sha256: "e8153d023cba57fa6b6776af80266863eb8887fdaac4b3ff0b51dfe6cfc98e99"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00800000"
+        size: 655360
+        code_id: "2748e5452a2e7eaa4ff446263330335fa40afa7e89a76f7d082b3d04a548b509"
+      - slot: "cdsp"
+        at: "0x008A0000"
+        size: 388324
+        code_id: "2531b9a9f9136a6b8ffcddb0303f7a3e6c43b299735e7294243d5d3559f3b57d"
+    packages:
+      - file: "45913139_RM-47_DP_ver_04_00_mcusw_03_24_LTA.exe"
+        size: 14925935
+        sha256: "099044c531928842274342dc0a391241c86e2b6044317a31be0eef75097cadc7"
+      - file: "RM-47_DP_ver_04_00_mcusw_03_24_APAC.exe"
+        size: 59107667
+        sha256: "0898bb7ac7873134064c6fb2993608c740bc0d3f4549243b83d5f97431a63bfc"
+      - file: "RM-47_DP_ver_04_00_mcusw_03_24_EMEA.exe"
+        size: 104530918
+        sha256: "b29c0e448dece0c9bd631402c4c2663e31134b1cd1e32db084a4935200bdcf1d"
+      - file: "RM-47_EMEA_5.0.exe"
+        size: 22648011
+        sha256: "9f12f9eea43179e46a92cb6b525b8ac96b10d9b3e9695cdba666289c2575f1fc"
+      - file: "RM-48_DP_ver_02_00_mcusw_03_24_US_LTA.exe"
+        size: 16372855
+        sha256: "c6fec3e9c350d30591cfa20254a91fb683da9af409e8a15eafeef1f85b7559ae"
+  - build: "2adf50d2b67f539e15043a24c7b63ab104dee615eb2b89c4aa613ec7edb8984e"
+    version: "03.25"
+    version_source: "identity-block"
+    date: "18-08-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-47"
+      - "RM-48"
+      - "RM-85"
+      - "RM-8"
+      - "RM-9"
+    asic_ids:
+      - "1051"
+      - "1052"
+    block_table: "2b3baf6bfc6db434db8bf6a4ac604aa76936004fc41e19be5009e451974846a6"
+    images:
+      - role: "mcu"
+        name: "rm47_48b40pra03.250"
+        size: 9079316
+        sha256: "339cfdd97aaa0a0448cf940a91ac4e9e9b6ddd46824dcf489a8b17a94e97b86b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00800000"
+        size: 655360
+        code_id: "7ce77435e63c8e53d3ead67d93e99d66d377cee4f33db32bc3d1982d8913da02"
+      - slot: "cdsp"
+        at: "0x008A0000"
+        size: 388324
+        code_id: "e3ecaca4bd42dc97b9d0cbbcbb157f65e6eba5ed39e58859f549ad2415f50618"
+    packages:
+      - file: "RM-47_EMEA_6.0.exe"
+        size: 19042706
+        sha256: "e4397b656df37106844defdad03ace5c4611f8a8466021de794413c8e4c3809d"
+      - file: "RM-47_EMEA_APAC_LTA_8.0.exe"
+        size: 22798393
+        sha256: "5045f99601c73a9b8d7092f15bbfc28cd27ced1cac2e03b7b1bbefe768fbe177"
+  - build: "32c8d7d9139779c1531ece1030024cf72d14ff66ff962c05558e41a5d5d8af62"
+    version: "03.25"
+    version_source: "identity-block"
+    date: "18-08-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-8"
+      - "RM-47"
+      - "RM-48"
+      - "RM-85"
+      - "RM-9"
+    asic_ids:
+      - "1051"
+      - "1052"
+    block_table: "2b3baf6bfc6db434db8bf6a4ac604aa76936004fc41e19be5009e451974846a6"
+    images:
+      - role: "mcu"
+        name: "rm8_9b40prb03.250"
+        size: 9078284
+        sha256: "1f0c3d1886ba21165d56e834cb5a0beef699b77b05304587a3255376fac64ca4"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00800000"
+        size: 655360
+        code_id: "333f3d8bced3d4b950adfbc83917a9dfdf3b0a0fb1329e260a92df3c66f05ae5"
+      - slot: "cdsp"
+        at: "0x008A0000"
+        size: 388324
+        code_id: "f83f6a114ab8a61b0df03206c710ef1686f552e773f5c2879a54c2110d9b512b"
+    packages:
+      - file: "RM-8_APAC_7.0.exe"
+        size: 17215838
+        sha256: "c45194970ed459d023a362d1689e0eeeb53f6b289f326baf0569b7550f9fa1ae"
+      - file: "RM-8_EMEA_7.0.exe"
+        size: 19938744
+        sha256: "c2a504168076a7ff3d155773a237e8b0c0ee5efd855d0e155c71a6fdb1a6d134"
+  - build: "4ec5da136d2264525c8cedae79defe018a2b1507adc2d199cf1e347568299353"
+    version: "03.26"
+    version_source: "identity-block"
+    date: "13-10-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-8"
+      - "RM-47"
+      - "RM-48"
+      - "RM-85"
+      - "RM-9"
+    asic_ids:
+      - "1051"
+      - "1052"
+    block_table: "2b3baf6bfc6db434db8bf6a4ac604aa76936004fc41e19be5009e451974846a6"
+    images:
+      - role: "mcu"
+        name: "rm8_9b40prb03.260"
+        size: 9078540
+        sha256: "a37f1d96592bb84b3775265f01b5ec5b326b70f2c229e190b93f83033962d9f8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00800000"
+        size: 655360
+        code_id: "245f8c4a628d55d776b7f9df0c9572951d1448892bec323d86b5dd0b0f5eb3e6"
+      - slot: "cdsp"
+        at: "0x008A0000"
+        size: 388324
+        code_id: "d996aa244e9d482727250bc0d371a79968d3d0f8b5c7cf25ae4f63c1d03d8e14"
+    packages:
+      - file: "RM-8_EMEA_8.0.exe"
+        size: 14878701
+        sha256: "6e80b6f90b0625ccecdf6d7f776a2c6b5339404c8a72f074d6a645796ed3162a"
+  - build: "c4deff6f9f944df4de9b75e7b0789db20efe3ca0fe9d848c561d5a09b3d40c49"
+    version: "03.26"
+    version_source: "identity-block"
+    date: "13-10-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-47"
+      - "RM-48"
+      - "RM-85"
+      - "RM-8"
+      - "RM-9"
+    asic_ids:
+      - "1051"
+      - "1052"
+    block_table: "2b3baf6bfc6db434db8bf6a4ac604aa76936004fc41e19be5009e451974846a6"
+    images:
+      - role: "mcu"
+        name: "rm47_48b40pra03.260"
+        size: 9079444
+        sha256: "0308b3d8103238419a2c0e39f10d9340ee7b93323adfc8ca81ec05c8dd585a94"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00800000"
+        size: 655360
+        code_id: "ae1c4d7bf31669e752b653381ac8a07c7e8cff99da27e17f7923332477274521"
+      - slot: "cdsp"
+        at: "0x008A0000"
+        size: 388324
+        code_id: "f750dce85ac9773a1c46cea26875e9d901e523e81f369a41cc39f744119aeb2b"
+    packages:
+      - file: "RM-47_EMEA_9.0.exe"
+        size: 13914873
+        sha256: "75c0a643d7fd96874f9b88a647d4b648763973b07fe321d3b4de221b1a671f3a"
+  - build: "07d9003313b47af0b29f5dd1c392887169c27f5cb1047c8de5312c9caddf454f"
+    version: "03.211"
+    version_source: "identity-block"
+    date: "11-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-47"
+      - "RM-48"
+      - "RM-85"
+      - "RM-8"
+      - "RM-9"
+    asic_ids:
+      - "1051"
+      - "1052"
+    block_table: "2b3baf6bfc6db434db8bf6a4ac604aa76936004fc41e19be5009e451974846a6"
+    images:
+      - role: "mcu"
+        name: "rm47_48b40pra03.2110"
+        size: 9071198
+        sha256: "16a0bfd7f8ef6d89cd07d69d127a491d1050e4c78795c22cd5a4fd387e14f2d8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00800000"
+        size: 655360
+        code_id: "9ea9357a5cb1afae589e487245db8d3207a21d4063a6ab01ea044f4ef2855dbb"
+      - slot: "cdsp"
+        at: "0x008A0000"
+        size: 388260
+        code_id: "513111a5bc0fd4afd675a830dfdb0bcbf30a243369852d86b8ad1a9a7cdf4ba9"
+    packages:
+      - file: "RM-47_DP_ver_01_00_mcusw_03_211_EMEA.exe"
+        size: 37196561
+        sha256: "2dadf704c912460a4bd17ef92971fc76f8a74e4a818d54220857e6df7a2b5141"

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-parts"
+description = "The part catalogue: dies, companions, memories, panels, cameras and the other parts boards fit — never products"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-desc = { workspace = true }
+
+[features]
+# Part data for the later families' descriptor sketches (src/sketches/), which no registered board fits. Data only;
+# additive (`cargo xtask check-features`).
+sketches = []

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-emu-factory"
+description = "The die factory: recipes from the catalogue, the build procedures, content extraction, the factory set, stamps, the die cache"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the phone's runs, as sessions in process
+ngfxe-emu-session = { workspace = true }
+# the procedure's revision and the stamp's schema id, for hosts that do not link the factory
+ngfxe-emu-proto = { workspace = true }
+# the inputs: installer -> .dpc -> Phoenix -> DCT4Crypt -> MCU, the windows, .pm -> PMM, the FileManager check
+ngfxe-fw-facade = { workspace = true }
+ngfxe-fw-core = { workspace = true }
+ngfxe-bytes = { workspace = true }
+ngfxe-digest = { workspace = true }
+# the builds and their pins, the boards their dies are laid on, the support table
+ngfxe-catalogue = { workspace = true, features = ["upp"] }
+ngfxe-desc = { workspace = true }
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true }

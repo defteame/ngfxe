@@ -1,0 +1,516 @@
+schema: 7
+
+summary:
+  designator: "RM-304"
+  aliases: []
+  model: "5310 XpressMusic"
+  names:
+    - "5310 XpressMusic"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPS v3.01"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 5th FP1"
+  announced: "2007-08-29"
+  released: "2007"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 8
+  mcu_sw_versions: 3
+  first_version: "05.91"
+  last_version: "08.32"
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    - value: "RM-304"
+      evidence: "[C:fw]"
+      source: "census:bb5 product types; the listing of the full library"
+      note: "the library's product type: its packages' names and its images name it"
+    - value: "the builds' identity field spells the type `RM-303`"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 (RAP + AVILMA/BETTY engine)"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L3L4 p. 103"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 5310 XpressMusic RM-303"
+  names:
+    - value: "Nokia 5310 XpressMusic, product type RM-304"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L1L2-2.0 p. 1"
+    - value: "prior:matrix row: 5310 XpressMusic RM-304"
+      evidence: "[C]"
+      source: "prior:matrix row 5310 XpressMusic RM-304"
+  relations:
+    value: "RM-303: same manual and board; L1/L2 band split RM-303 900/1800/1900, RM-304 850/1800/1900"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm303/L1L2-2.0 p. 1"
+    note: "[C] prior:matrix row 5310 XpressMusic RM-304"
+  radio:
+    - value: "GSM 850/1800/1900 by the L1/L2"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L1L2-2.0 p. 1"
+    - value: "the L3/L4 is headed RM-303 and gives 850/900/1800/1900"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L3L4 p. 17-18"
+  ui_platform:
+    - value: "Series 40"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L1L2-2.0 p. 1"
+    - value: "Series 40 5th Edition Feature Pack 1"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5310, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    value: "2007-08-29"
+    evidence: "[D]"
+    source: "the catalog: RM-303"
+    note: "inherited from RM-303 (the 5310 XpressMusic): no announcement of this type's own found; US: T-Mobile USA's and Nokia's release of 21 May 2008 (nokia.com newsid 1221234): 'will be available beginning May 28, 2008'. Which of RM-303 / RM-304 is the US (850/1800/1900) version is not established here; both inherit the model's dates."
+  released:
+    value: "2007"
+    evidence: "[D]"
+    source: "the catalog: RM-303"
+    note: "inherited from RM-303 (the 5310 XpressMusic): no release of this type's own found; US: T-Mobile USA's and Nokia's release of 21 May 2008 (nokia.com newsid 1221234): 'will be available beginning May 28, 2008'. Which of RM-303 / RM-304 is the US (850/1800/1900) version is not established here; both inherit the model's dates."
+  dates:
+    value: "L3/L4 1.0 2007-09; schematics 1.0 2007-09-04; L1/L2 2.0 2007-09-24"
+    evidence: "[C:fw]"
+    source: "archive file names"
+
+silicon:
+  family:
+    - value: "one node: RAP 'main digital baseband ASIC' for GSM EDGE; display (MESSI_CMT), keypad (KEYB_CMT), camera (CCP on the RAP), microSD, BT/FM, DAC33 on I2S all on the RAP"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L3L4 p. 103; doc:rm303/Sch1.0 p. 2, p. 4-6"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "key table: 'RAP3GS v23.1' D2800"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L3L4 p. 103"
+    - value: "schematic: D2800 drawn RAPS_V3.01_MREFLEX_EPA, sheets titled 'RAPS'"
+      evidence: "[C:fw]"
+      source: "doc:rm303/Sch1.0 p. 4"
+    - value: "table and sheet differ in name; prior:matrix: RAP3GS v23.1"
+      evidence: "[C]"
+      source: "prior:matrix row 5310 XpressMusic RM-303"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101003000 010C192101013000 030C192101033000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not named; looked in: doc:rm303/L3L4 ch. 5, doc:rm303/Sch1.0"
+    - value: "'ARM9 @ 230 MHz (for apps)'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5310, read 2026-10-09"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "32.768 kHz crystal on the sheets"
+      evidence: "[C:fw]"
+      source: "doc:rm303/Sch1.0 p. 3-4"
+    - value: null
+      evidence: "[U]"
+      note: "RF reference and other figures"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 AVILMA (drawn AVILMA_1.05C; mainly audio, power key, SIM) + N2300 BETTY (drawn BETTY_V2.1_V2.2_LFA; energy management)"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L3L4 p. 103, p. 107-109; doc:rm303/Sch1.0 p. 3"
+    - value: "matrix agrees"
+      evidence: "[C]"
+      source: "prior:matrix row 5310 XpressMusic RM-303"
+  companions:
+    - value: "audio DAC TLV320DAC33 N2100, headphone amplifier TPA6130A2 N2000, stereo class-D IHF amplifier TPA2012D2 N2151, ambient light sensor SFH3710 V2400, LED driver TPS61061"
+      evidence: "[C:fw]"
+      source: "doc:rm303/Sch1.0 p. 2-3"
+    - value: "the manual says a 'hardware accelerator is used as a camera accelerator' but no accelerator is drawn - the camera connector X3300 sits on RAPS CCP pins"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L3L4 p. 103; doc:rm303/Sch1.0 p. 4"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RAPGSM RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N1001 'RF IC' (drawn RF9006E3.2), N1002 quad-band front-end module (drawn RF3250_E10.2)"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L3L4 p. 103; doc:rm303/Sch1.0 p. 8"
+    - value: "not Ahne/Ahneus; the RFxxxx numbers look like RF Micro Devices parts, possibly the Polaris family, whose Polaris 3 transceiver was expected to ramp at Nokia in 2008"
+      evidence: "[S]"
+      source: "https://compoundsemiconductor.net/article/84722/Analysts_promote_RFMD_on_Nokia_and_Motorola_ramps, read 2026-10-09"
+      note: "context:"
+    - value: "prior:matrix: 'RF IC (N1001) - not named further'"
+      evidence: "[C]"
+      source: "prior:matrix row 5310 XpressMusic RM-303"
+
+memory:
+  flash:
+    - value: "512 Mbit NOR in combo D3000 stacked with the RAP (key table D2802; drawn 'COMBO 32Mx16 NOR', K5G1257ATM-DF75 at D3000)"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L3L4 p. 103; doc:rm303/Sch1.0 p. 4"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "256 Mbit DRAM in the combo ('16Mx16 DDR DRAM')"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L3L4 p. 103; doc:rm303/Sch1.0 p. 4"
+    - value: "32 MB system RAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5310, read 2026-10-09"
+  nand_combo:
+    value: "no NAND; NOR + DDR combo stacked on the RAP"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 103"
+  card:
+    - value: "microSD hot swap, level shifter + ESD filter, VMMC 2.85 V; 'up to 32GM' in the L3/L4, max 4 GB in the L1/L2"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L3L4 p. 17, p. 110; doc:rm303/L1L2-2.0 p. 1"
+    - value: "microSDHC up to 32 GB"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5310, read 2026-10-09"
+  user_drive:
+    value: "30 MB"
+    evidence: "[W]"
+    source: "https://en.wikipedia.org/wiki/Nokia_5310, read 2026-10-09"
+
+parts:
+  display:
+    value: "2 in 240 x 320, 16M colours, 24-pin board-to-board"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 17, p. 110"
+  keypad:
+    value: "rows GENIO32-37, columns GENIO39-42; dedicated music keys, side volume/zoom keys"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 17, p. 110"
+  camera:
+    value: "2 Mpix, 4x digital zoom (the product page says auto focus) on connector X3300 at the RAPS CCP"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 17; doc:rm303/L1L2-2.0 p. 1; doc:rm303/Sch1.0 p. 4"
+  audio:
+    value: "AVILMA: earpiece, vibra, IHF amplifier control; two IHF speakers on TPA2012D2; digital microphone straight to the RAP; music path RAP to DAC33 (about 85 ms FIFO) to TPA6130A2 to the 3.5 mm AV jack"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 111-113; doc:rm303/Sch1.0 p. 2-3"
+  fm:
+    - value: "RDS stereo radio"
+      evidence: "[C:fw]"
+      source: "doc:rm303/L3L4 p. 17"
+    - value: "on the BCM2048 (FMRADIO bus to the 'BTFM module' sheet)"
+      evidence: "[C:fw]"
+      source: "doc:rm303/Sch1.0 p. 5"
+  bluetooth:
+    value: "BCM2048 N6000 (drawn BCM2048KUBGT), Bluetooth 2.0, PCM + UART, own antenna"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 17, p. 103, p. 115; doc:rm303/Sch1.0 p. 5"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 17-18"
+  usb:
+    value: "USB 2.0 full speed, micro-USB X2080 (data, charging, audio)"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 103, p. 108"
+  connector:
+    value: "micro-USB X2080, 3.5 mm AV (six-pin with PLUG_DET), charger connector, battery blade X2070"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 103, p. 107, p. 112-113"
+  vibra:
+    value: "from AVILMA N2200"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 111"
+  lights:
+    value: "display backlight 4 LEDs, keypad top-lit by 12 LEDs; TPS61061"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 110; doc:rm303/Sch1.0 p. 3"
+  sensors:
+    value: "ambient light sensor (photo transistor SFH3710 V2400) read by N2200; battery temperature from the UI flex"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 107, p. 111; doc:rm303/Sch1.0 p. 3"
+  battery:
+    value: "one SIM, 1.8/3 V via AVILMA, detection by BSI; BL-4CT 860 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 103, p. 106, p. 109"
+  unusual:
+    value: "WLAN: none; GPS: none; touch: none; TV-out: none; DAC33 music path; RF engine N1001/N1002 instead of Ahne/Ahneus"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 17, p. 111; doc:rm303/Sch1.0 p. 8"
+
+boards:
+  engine:
+    value: "main board 2aza in the key table, 'Board version: 2dda_30a' on the schematics"
+    evidence: "[C:fw]"
+    source: "doc:rm303/L3L4 p. 103; doc:rm303/Sch1.0 p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "the two disagree; HWID"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 2 packages staged from the full library (RM-304_DP20_3.10__sw-05.91.exe, RM-304_DP20_5.00__sw-08.32.exe); packages: listed 8 ok 2; images by role: content 37 core 2 ppm 4; versions 03.63 to 08.32; dates 24-10-07 to 23-07-08; decryption none needed, plain 2; builds shared with RM-303; the Care packing lists' versions 03.63 05.91 08.32"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "8 packages named for the type in the full library's listing; 3 versions by name, 05.91 to 08.32; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 8 installers in 8 members, 0.19 GiB; package styles: DP20 x8; software versions by name: 3 (05.91 .. 08.32); data-package versions: 8 (3.00 .. 5.00); variants by name: -"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-304_DP20_3.10__sw-05.91.exe (largest, 37 MB); RM-304_DP20_5.00__sw-08.32.exe (latest, 22 MB)"
+  versions:
+    value: "03.63, 08.32"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101003000 010C192101013000 030C192101033000 (the middle digits 192101); by build: 03.63: 0103192101003000 010C192101013000; 08.32: 0103192101003000 010C192101013000 030C192101033000"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x40000; partitions written (name=size): CMT NOLO=15564 CMT UPDAPP=389120 CMT DSP0=1179648 CMT MCUSW=16144056 CMT SWBL=524288 CMT SUSD=4096 CMT NOR_DATA_CF=1156 CMT PPM=6815744; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 1178668-1178672 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "23 self-tests named in a build: ST_AMB_LIGHT_SENSOR_TEST ST_BACKLIGHT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "54-55 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "raps-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "dac33"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "tpa6130"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "rf9006"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl4ct"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 8 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2007; S40 5th FP1; RAPS v3.01 (key table: 'RAP3GS v23.1'); none; AVILMA + BETTY; oddities: DAC33 music path; RF9006 RF IC; ALS; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm303/L3L4 (1.0 2007-09, 122 p.: p. 17-18, p. 101-116), doc:rm303/Sch1.0 (10 p., text layer; RF sheet word positions), doc:rm303/L1L2-2.0 p. 1; missing: RF IC name in the text, HWID"
+  documents_status: null
+  web: []

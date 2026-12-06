@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-20): the skin editor shows the core's check live (`Core.skinCheck`, 300 ms after a change
+# rests): the top row's count ("All checks pass", "N to fix", "Not checked") shows the findings in the core's words.
+#
+# Fails without it [C:run]: SkinEditor.test.tsx's "is checked by the core as it opens and as it changes", and
+# session.test.ts and mockSkinCheck.test.ts. Moves in the shot matrix: the editable skin-editor states; new state
+# skin-editor-findings. No machine or A/B output moves.

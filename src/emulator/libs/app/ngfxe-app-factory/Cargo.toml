@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-app-factory"
+description = "The factory's answers in the app's protocol for both hosts: a file identified, the variants offered, the factory's table"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The desktop's core (`ngfxe-app-driver`) and the browser's factory module (`ngfxe-web-factory`) map the factory's
+# answers through it, so it builds on every target, wasm32 included.
+[dependencies]
+# the protocol types the page reads (`ngfxe_app_proto::support`)
+ngfxe-app-proto = { workspace = true }
+# a person's file identified, the variants offered (`personal`), the catalogue's table (`support`)
+ngfxe-emu-factory = { workspace = true }
+
+[dev-dependencies]
+# the table checked against the catalogue's own JSON
+serde_json = { workspace = true }

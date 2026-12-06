@@ -1,0 +1,600 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! An image identified the way the machine identifies it (`ngfxe identify`'s facts), with no machine built or linked:
+//! the image staged and its identity block read in its MCU span by the firmware tools (`ngfxe-fw-write`,
+//! `ngfxe-fw-mcu`), paired with a board by the catalogue (its pairing and legality), that board's card read from its
+//! descriptors' roles (`ngfxe_catalogue::card`), the die's base checked against the address the image is linked for,
+//! its entry decoded as `ngfxe identify` decodes it, its size against the board's NOR: the steps `Session::open` takes
+//! first, in its order and with its words. Tests hold the two equal: every registered board's card against the facts
+//! its node builds from, the registered builds' dies against the assembly's resolution
+//! (`tests/tests/app_shell_card.rs`). Every name shown comes from the image or the catalogue; a refusal reads as the
+//! launcher's words for `ngfxe run`'s.
+//!
+//! Bytes in, facts out: the caller reads the file (natively `crate::native::images` reads the die caches and the recent
+//! list; on the web the machine worker reads OPFS). The die caches' names are here too as pure functions of a path:
+//! each build's current die is `<cache>/<build>/r<N>/final.nor` of its newest factory revision (a die of an older
+//! revision is not the build's), else `<cache>/<build>/final.nor`.
+
+use std::path::{Path, PathBuf};
+
+use ngfxe_catalogue::card::BoardCard;
+use ngfxe_catalogue::{FirmwareIdentity, Refusal, RefusalKind};
+use ngfxe_desc::content::{ContentCaps, Transport};
+use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
+use ngfxe_fw_write::lay::{Content, Input as LayInput};
+
+use crate::face;
+use ngfxe_app_model::content::{SendWay, Via};
+use ngfxe_app_model::folder::ImageStamp;
+use ngfxe_app_model::options::BoardTraits;
+use ngfxe_app_proto::face::Face;
+use ngfxe_app_proto::library::ImageRefusal;
+use ngfxe_emu_proto::factory::{self, rev_number};
+
+/// The largest file the machine stages (the laying's, [`ngfxe_fw_write::lay::STAGE_MAX`]).
+pub const STAGE_MAX: u64 = ngfxe_fw_write::lay::STAGE_MAX as u64;
+
+/// An image, identified.
+#[derive(Clone, Debug, Default)]
+pub struct PhoneImage {
+    /// The file.
+    pub path: PathBuf,
+    /// Shown: the build's folder for a die of a cache, else the file's name.
+    pub name: String,
+    /// Found in a die cache.
+    pub from_cache: bool,
+    /// Its length.
+    pub size: u64,
+    /// Identified, paired, decodes: it can run.
+    pub ok: bool,
+    /// A whole die (`--flash`), else an MCU image (`--firmware`: no language pack, no content).
+    pub whole_die: bool,
+    /// The identity block's product (`RH-20`).
+    pub product: String,
+    /// Its MCU SW version.
+    pub version: String,
+    /// Its date.
+    pub date: String,
+    /// The decoded entry.
+    pub entry: Option<u32>,
+    /// Why it cannot run (when not `ok`).
+    pub why: String,
+    /// The kind of that refusal, where a page words it by kind.
+    pub refusal: Option<ImageRefusal>,
+    /// Whether what it is was judged from the file itself: its bytes identified ([`identify_bytes`]), or its size, read
+    /// from the file, one no image has ([`size_refusal`]). `false` where the file could not be read (gone, held
+    /// elsewhere, not opened): its `why` then says so, and nothing of what it holds
+    /// (`crate::intake::Models::unusable`).
+    pub judged: bool,
+    /// The SHA-256 of its content (the phone folder's hash).
+    pub sha256: [u8; 32],
+    /// The machine it resolves to (when `ok`).
+    pub machine: Option<MachineInfo>,
+    /// The factory's stamp beside it (`stamp.json`), when there is one: its build, revision and SHA-256.
+    pub factory: Option<(String, u32, String)>,
+    /// The variant its stamp names, where the factory made it of another than the product's reference variant: the
+    /// variant's name ([`factory_variant_of`]).
+    pub variant: Option<String>,
+    /// The DSP choices a launcher offers (`hle`, `lle`), its default first (when `ok`): its registered build's offer,
+    /// the stand-in only for a program it admits; for an image no registered build names, the DSP's own code alone
+    /// (`ngfxe_catalogue::support::dsp_offer`).
+    pub dsp: Vec<String>,
+}
+
+/// The machine an image resolves to, for the machine panel.
+#[derive(Clone, Debug, Default)]
+pub struct MachineInfo {
+    /// The board's id.
+    pub board_id: String,
+    /// Its title.
+    pub board_title: String,
+    /// The silicon, id and title.
+    pub silicon: String,
+    /// The companion, id and title.
+    pub companion: String,
+    /// What is fitted (`screen 128 x 128, 23 keys, a camera`; a board with signalling lights adds
+    /// `…, 4 signal lights`).
+    pub fitted: String,
+    /// The machine configuration and its hash (`ngfxe identify`'s).
+    pub config: String,
+    /// What the options need to know of the board.
+    pub traits: BoardTraits,
+    /// The phone as the window draws it.
+    pub face: Face,
+}
+
+impl PhoneImage {
+    /// An image at `path` not identified yet: its name from the path (`image_name`).
+    #[must_use]
+    pub fn at(path: &Path) -> PhoneImage {
+        PhoneImage {
+            path: path.to_path_buf(),
+            name: image_name(path),
+            ..PhoneImage::default()
+        }
+    }
+
+    /// The SHA-256, hex.
+    #[must_use]
+    pub fn sha256_hex(&self) -> String {
+        ngfxe_digest::HexDigits::<64>::of(&self.sha256).to_string()
+    }
+
+    /// The phone folder's name for it.
+    #[must_use]
+    pub fn slug(&self) -> String {
+        ngfxe_app_model::folder::slug(&self.product, &self.version, &self.sha256)
+    }
+
+    /// The record a phone folder made from it keeps.
+    #[must_use]
+    pub fn stamp(&self) -> ImageStamp {
+        let (build, factory, factory_stamp) = self.factory.clone().unwrap_or_default();
+        ImageStamp {
+            source: self.path.display().to_string(),
+            size: self.size,
+            sha256: self.sha256_hex(),
+            product: self.product.clone(),
+            version: self.version.clone(),
+            build,
+            factory,
+            factory_stamp,
+            imported_from: String::new(),
+        }
+    }
+}
+
+/// The build folder of a die in a cache: the folder above a revision's (`<cache>/<build>/r<N>/final.nor`), else the
+/// die's own folder (`<cache>/<build>/final.nor`).
+#[must_use]
+fn build_dir(die: &Path) -> Option<PathBuf> {
+    let d = die.parent()?;
+    let named = d.file_name()?.to_string_lossy().into_owned();
+    if rev_number(&named).is_some() {
+        d.parent().map(Path::to_path_buf)
+    } else {
+        Some(d.to_path_buf())
+    }
+}
+
+/// The name shown for an image: a cache's die is named by its build.
+#[must_use]
+fn image_name(path: &Path) -> String {
+    let base = path
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    if factory::is_die(&base)
+        && let Some(b) = build_dir(path).and_then(|b| b.file_name().map(|n| n.to_string_lossy().into_owned()))
+    {
+        return b;
+    }
+    base
+}
+
+/// A model's marketing name from the catalogue, by the type designator an image's identity block carries (`RH-20` →
+/// `Nokia 6220`); the designator itself where the catalogue names none.
+#[must_use]
+pub fn model_name(designator: &str) -> String {
+    ngfxe_catalogue::CATALOGUE
+        .products()
+        .find(|p| p.designator == designator)
+        .map_or(designator, |p| p.model_name())
+        .to_owned()
+}
+
+/// A model for people: its marketing name and its type designator (`Nokia 6220 (RH-20)`); `?` for none.
+#[must_use]
+pub fn model_words(designator: &str) -> String {
+    if designator.is_empty() {
+        return "?".to_owned();
+    }
+    let name = model_name(designator);
+    if name == designator {
+        name
+    } else {
+        format!("{name} ({designator})")
+    }
+}
+
+/// A hardware revision for people, by its board's id (`rh20-0901` → `HWID 0901`, or `HWID 0901..0903` for a range): the
+/// catalogue's HWID, else the board's id (`ngfxe_catalogue::support::revision_name`); nothing for no board.
+#[must_use]
+pub fn revision_words(board_id: &str) -> String {
+    ngfxe_catalogue::CATALOGUE
+        .board(board_id)
+        .map_or_else(|| board_id.to_owned(), ngfxe_catalogue::support::revision_name)
+}
+
+/// The firmware for people (`V 04.08`): the MCU SW version as the identity block spells it, keeping its leading letter
+/// (a build's `a4.08`).
+#[must_use]
+pub fn firmware_words(version: &str) -> String {
+    if version.is_empty() {
+        "?".to_owned()
+    } else {
+        format!("V {version}")
+    }
+}
+
+/// The factory's `stamp.json` bytes read: its build, its revision (`key.factory`) and its SHA-256.
+#[must_use]
+pub fn factory_stamp_of(bytes: &[u8]) -> Option<(String, u32, String)> {
+    let v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let build = v.get("build")?.as_str()?.to_owned();
+    let rev = v
+        .get("key")
+        .and_then(|k| k.get("factory"))
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|n| u32::try_from(n).ok())
+        .unwrap_or(0);
+    Some((build, rev, ngfxe_digest::sha256_hex(bytes).to_string()))
+}
+
+/// The variant the factory's `stamp.json` bytes name: the stamp's `variant.name`, else its group, else its language
+/// pack's letter; `None` for a stamp of the product's reference variant (which names none).
+#[must_use]
+pub fn factory_variant_of(bytes: &[u8]) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let variant = v.get("variant")?;
+    let text = |k: &str| variant.get(k).and_then(serde_json::Value::as_str).map(str::to_owned);
+    text("name")
+        .or_else(|| text("group"))
+        .or_else(|| text("letter").map(|l| format!("language pack {l}")))
+        .or_else(|| Some(String::from("another variant")))
+}
+
+/// The machine panel's facts of a board.
+#[must_use]
+fn machine_info(facts: &BoardCard, config: String, ident: Option<(&str, &str, &str)>, image: &str) -> MachineInfo {
+    let face = face::face_of(facts, ident, image);
+    let mut fitted = format!("screen {} x {}, {} keys", face.lcd_w, face.lcd_h, face.key_count());
+    if facts.camera {
+        fitted.push_str(", a camera");
+    }
+    if facts.ir {
+        fitted.push_str(", IrDA");
+    }
+    // its signalling lights, which make the stage offer Phone lights, counted by group (a grip's two colours are one)
+    let mut groups: Vec<&str> = face
+        .lights
+        .iter()
+        .filter(|l| l.signals)
+        .map(|l| l.group.as_str())
+        .collect();
+    groups.sort_unstable();
+    groups.dedup();
+    match groups.len() {
+        0 => {}
+        1 => fitted.push_str(", a signal light"),
+        n => fitted.push_str(&format!(", {n} signal lights")),
+    }
+    if let Some(p) = facts.panels.first() {
+        fitted.push_str(&format!(", panel {p}"));
+    }
+    MachineInfo {
+        board_id: facts.board_id.to_owned(),
+        board_title: facts.board_title.to_owned(),
+        silicon: format!("{} -- {}", facts.silicon_id, facts.silicon_title),
+        companion: format!("{} -- {}", facts.companion_id, facts.companion_title),
+        fitted,
+        config,
+        traits: BoardTraits {
+            battery_pack: facts.battery,
+            camera: facts.camera,
+            ir: facts.ir,
+            cover: facts.cover,
+            cover_shell: facts.cover_shell,
+            pop_port: facts.pop_port,
+        },
+        face,
+    }
+}
+
+/// Why a file of `size` bytes cannot be an image, before it is read (the staging limits): its kind and words, or `None`.
+#[must_use]
+pub fn size_refusal(size: u64) -> Option<(ImageRefusal, String)> {
+    if size == 0 {
+        return Some((ImageRefusal::Unreadable, "cannot be read".to_owned()));
+    }
+    if !(0x200..=STAGE_MAX).contains(&size) {
+        return Some((ImageRefusal::NotAnImage, format!("is {size} bytes: not a phone image")));
+    }
+    None
+}
+
+/// The machine an image resolves to.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ImageMachine {
+    /// The board and its machine.
+    pub card: BoardCard,
+    /// The image's identity, when it carries one.
+    pub ident: Option<FwIdent>,
+    /// The machine configuration's id (`board+silicon+companion`).
+    pub config_id: String,
+    /// Its hash.
+    pub config_hash: u64,
+    /// The image's decoded entry, when it decodes.
+    pub entry: Option<u32>,
+    /// What a launcher offers to run its DSP, its default first ([`PhoneImage::dsp`]).
+    pub dsp: Vec<String>,
+    /// The identified accessories its board's connectors take that its build's own table holds, by id: the ones its
+    /// firmware identifies (none where the image is no reference build, or its build's table is not read).
+    pub identified: Vec<&'static str>,
+    /// The way its menus take its browser to the operator's home page: its build's content caps' measured fact
+    /// (`ContentCaps::browser_home`); `None` for a build the catalogue does not list, or one not measured.
+    pub browser_home: Option<&'static str>,
+    /// The ways its build takes content by ([`send_ways`]); none for a build the catalogue does not list.
+    pub send_ways: Vec<SendWay>,
+}
+
+/// The ways a build's content caps take content by, the cable first, each with the person's steps on the phone first
+/// (turning infrared on): what the face offers the install queue's *Send by*.
+#[must_use]
+pub fn send_ways(caps: &ContentCaps) -> Vec<SendWay> {
+    let mut ways: Vec<SendWay> = caps
+        .transports
+        .iter()
+        .map(|t| SendWay {
+            via: match t.transport {
+                Transport::Fbus => Via::Cable,
+                Transport::Irda => Via::Infrared,
+            },
+            before: t.before.iter().map(|s| s.text.to_owned()).collect(),
+        })
+        .collect();
+    ways.sort_by_key(|w| w.via != Via::Cable);
+    ways
+}
+
+/// Why an image resolves to no machine.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum ResolveError {
+    /// It carries identity blocks for two products, and no board names the machine.
+    TwoProducts,
+    /// The catalogue refused the board, in its words.
+    Catalogue(Refusal),
+    /// Any other refusal — the staging's, the silicon's link base, a fact the card needs — in its words.
+    Other(String),
+}
+
+/// The machine the whole-die or MCU image `bytes` (named `name` in a refusal) resolves to, with no board named: the
+/// refusals in their fixed order (the image's size, two products, the catalogue's refusal, a silicon that decodes the
+/// flash elsewhere than the image is linked).
+///
+/// # Errors
+///
+/// [`ResolveError`]: why it resolves to none.
+pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveError> {
+    let staged = ngfxe_fw_write::lay::stage(&LayInput {
+        name,
+        content: Content::Bytes(bytes),
+    })
+    .map_err(|r| ResolveError::Other(r.to_string()))?;
+    let facts = ngfxe_fw_mcu::image_facts(staged);
+    let identity = match &facts.identity {
+        Ok(id) => FirmwareIdentity {
+            product: Some(&id.product),
+            version: Some(&id.version),
+            product_type: None,
+            key: None,
+        },
+        Err(IdentError::TwoProducts { .. }) => return Err(ResolveError::TwoProducts),
+        Err(_) => FirmwareIdentity::default(),
+    };
+    let r = ngfxe_catalogue::resolve(&identity, None).map_err(ResolveError::Catalogue)?;
+    let card = ngfxe_catalogue::card::card(&r).map_err(ResolveError::Other)?;
+    let linked = ngfxe_fw_mcu::DCT4_LINK_BASE;
+    if card.flash_base != linked {
+        return Err(ResolveError::Other(format!(
+            "{name} is linked for flash at 0x{linked:08X}; silicon {} decodes it at 0x{:08X}",
+            card.silicon_id, card.flash_base
+        )));
+    }
+    Ok(ImageMachine {
+        card,
+        ident: facts.identity.ok(),
+        config_id: r.machine_config_id(),
+        config_hash: r.machine_config_hash(),
+        entry: facts.entry.ok(),
+        dsp: ngfxe_catalogue::support::dsp_offer(&ngfxe_catalogue::CATALOGUE, r.build, r.pairing, r.board),
+        identified: r
+            .board
+            .connectors
+            .iter()
+            .flat_map(|c| c.options.iter())
+            .filter(|a| {
+                a.kind
+                    .identity()
+                    .is_some_and(|id| r.build.and_then(|b| b.accessory_ids).is_some_and(|t| t.holds(id)))
+            })
+            .map(|a| a.id)
+            .collect(),
+        browser_home: r.build.and_then(|b| b.content).and_then(|c| c.browser_home.value()),
+        send_ways: r.build.and_then(|b| b.content).map(send_ways).unwrap_or_default(),
+    })
+}
+
+/// The identity block the image `bytes` (named `name`) carries in its MCU span, read as [`image_machine`] reads it, the
+/// image staged first: what names an image's firmware whether or not a machine takes it; `None` for bytes the staging
+/// refuses.
+#[must_use]
+pub fn identity_of(name: &str, bytes: &[u8]) -> Option<Result<FwIdent, IdentError>> {
+    let staged = ngfxe_fw_write::lay::stage(&LayInput {
+        name,
+        content: Content::Bytes(bytes),
+    })
+    .ok()?;
+    Some(ngfxe_fw_mcu::image_facts(staged).identity)
+}
+
+/// The identified accessories `face` offers: those of `known` that the build's own table holds
+/// ([`ImageMachine::identified`]), the only ones its firmware identifies and so the only ones that plug in.
+fn known_accessories(face: &mut Face, known: &[&str]) {
+    for c in &mut face.connectors {
+        c.options.retain(|a| !a.identified || known.contains(&a.id.as_str()));
+    }
+}
+
+/// Identifies a whole file's bytes into `out` (whose path and name are set), as a listing does: its size judged first
+/// ([`size_refusal`]: nothing read of a size no image has), then its bytes ([`identify_bytes`]). Never fails (what
+/// cannot run says why); the verdict is the file's own ([`PhoneImage::judged`]).
+pub fn identify_file(out: &mut PhoneImage, bytes: &[u8]) {
+    out.size = bytes.len() as u64;
+    out.judged = true;
+    match size_refusal(out.size) {
+        Some((kind, why)) => (out.refusal, out.why) = (Some(kind), why),
+        None => identify_bytes(out, bytes),
+    }
+}
+
+/// Identifies an image's bytes into `out` (whose path and name are set). Never fails: an image that cannot run says
+/// why.
+#[inline(never)]
+pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
+    out.size = bytes.len() as u64;
+    out.judged = true;
+    out.sha256 = ngfxe_digest::sha256(bytes);
+    let name = out.path.display().to_string();
+    let res = match image_machine(&name, bytes) {
+        Ok(r) => Box::new(r),
+        Err(e) => {
+            out.why = match e {
+                ResolveError::TwoProducts => {
+                    "carries identity blocks for two different products (the runner needs --board)".to_owned()
+                }
+                ResolveError::Catalogue(refusal) if refusal.kind == RefusalKind::NoIdentity => {
+                    out.refusal = Some(ImageRefusal::NoIdentity);
+                    "has no identity block: not a DCT-4 MCU image, or an encrypted one".to_owned()
+                }
+                ResolveError::Catalogue(refusal) => refusal.why,
+                ResolveError::Other(why) => why,
+            };
+            return;
+        }
+    };
+    if let Some(id) = &res.ident {
+        out.product.clone_from(&id.product);
+        out.version.clone_from(&id.version);
+        out.date.clone_from(&id.date);
+    }
+    out.entry = res.entry;
+    if res.entry.is_none() {
+        "does not decode as a DCT-4 MCU image (an encrypted image looks like this)".clone_into(&mut out.why);
+        return;
+    }
+    let flash = u64::from(res.card.flash_bytes);
+    if out.size > flash {
+        out.why = format!("is {} bytes; board {}'s NOR is {flash}", out.size, res.card.board_id);
+        return;
+    }
+    out.whole_die = out.size == flash;
+    out.dsp.clone_from(&res.dsp);
+    let config = format!("{} (hash {:016X})", res.config_id, res.config_hash);
+    let ident = res
+        .ident
+        .as_ref()
+        .map(|i| (i.product.as_str(), i.version.as_str(), i.date.as_str()));
+    let mut machine = machine_info(&res.card, config, ident, &name);
+    known_accessories(&mut machine.face, &res.identified);
+    machine.face.browser_home = res.browser_home.map(str::to_owned);
+    machine.face.send_ways.clone_from(&res.send_ways);
+    out.machine = Some(machine);
+    out.ok = true;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The identified accessories a face offers are the ones the build's own table holds: the others go, and every
+    /// accessory a key carries stays.
+    #[test]
+    fn a_face_offers_the_identified_accessories_its_build_knows() {
+        let mut face = crate::launch::tests::three_connectors();
+        known_accessories(&mut face, &["car-kit"]);
+        let ids: Vec<&str> = face.connectors[1].options.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, ["headset", "car-kit"]);
+        known_accessories(&mut face, &[]);
+        assert_eq!(
+            face.connectors[1].options.len(),
+            1,
+            "a build whose table is not read: none"
+        );
+        assert_eq!(face.connectors[0].options.len() + face.connectors[2].options.len(), 2);
+    }
+
+    #[test]
+    fn revisions_and_build_names() {
+        assert_eq!(rev_number("r3"), Some(3));
+        assert_eq!(rev_number("R12"), Some(12));
+        assert_eq!(rev_number("r"), None);
+        assert_eq!(rev_number("rx"), None);
+        assert_eq!(rev_number("work"), None);
+        let p = Path::new("/c/ab12-0100/r3/final.nor");
+        assert_eq!(image_name(p), "ab12-0100");
+        assert_eq!(image_name(Path::new("/c/ab12-0100/final.nor")), "ab12-0100");
+        assert_eq!(image_name(Path::new("/x/my.bin")), "my.bin");
+        assert_eq!(build_dir(p).as_deref(), Some(Path::new("/c/ab12-0100")));
+        assert_eq!(
+            build_dir(Path::new("/c/ab12-0100/final.nor")).as_deref(),
+            Some(Path::new("/c/ab12-0100"))
+        );
+    }
+
+    #[test]
+    fn a_factory_stamp_reads() {
+        let s = br#"{"build":"ab12-0100","key":{"factory":3}}"#;
+        let (b, r, h) = factory_stamp_of(s).unwrap();
+        assert_eq!((b.as_str(), r, h.len()), ("ab12-0100", 3, 64));
+        assert!(factory_stamp_of(b"{}").is_none());
+        // a variant's stamp names it; a reference die's names none
+        assert_eq!(factory_variant_of(s), None);
+        let v = br#"{"build":"ab12-0100-0510960","variant":{"name":"Euro E","group":"Euro E","letter":"E"}}"#;
+        assert_eq!(factory_variant_of(v).as_deref(), Some("Euro E"));
+        let l = br#"{"build":"ab12-0100-pack-e","variant":{"letter":"E","languages":["EN00"]}}"#;
+        assert_eq!(factory_variant_of(l).as_deref(), Some("language pack E"));
+    }
+
+    /// The machine panel's *Fitted* row names a board's signalling lights, by group, exactly where its face lists them,
+    /// and some registered board has them.
+    #[test]
+    fn the_fitted_row_names_the_lights_that_signal() {
+        let mut lit = 0;
+        for b in ngfxe_catalogue::CATALOGUE.boards() {
+            let card = ngfxe_catalogue::card::board_card(b.id).unwrap();
+            let info = machine_info(&card, String::new(), None, "synthetic");
+            let mut groups: Vec<&str> = info
+                .face
+                .lights
+                .iter()
+                .filter(|l| l.signals)
+                .map(|l| l.group.as_str())
+                .collect();
+            groups.sort_unstable();
+            groups.dedup();
+            let named = info.fitted.contains("signal light");
+            assert_eq!(named, !groups.is_empty(), "{}: {}", b.id, info.fitted);
+            if groups.len() > 1 {
+                assert!(
+                    info.fitted.contains(&format!(", {} signal lights", groups.len())),
+                    "{}",
+                    info.fitted
+                );
+                lit += 1;
+            }
+        }
+        assert!(lit > 0, "no registered board has lights that signal");
+    }
+
+    #[test]
+    fn sizes_are_judged_before_reading() {
+        assert_eq!(
+            size_refusal(0),
+            Some((ImageRefusal::Unreadable, "cannot be read".to_owned()))
+        );
+        assert_eq!(size_refusal(0x1FF).map(|r| r.0), Some(ImageRefusal::NotAnImage));
+        assert!(size_refusal(0x1FF).is_some());
+        assert!(size_refusal(STAGE_MAX + 1).is_some());
+        assert!(size_refusal(0x100_0000).is_none());
+    }
+}

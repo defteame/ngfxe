@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-01): a basic headset on a ready Pop-Port reaches the phone. MACHINE_BEHAVIOUR 18 -> 19. A
+# phone made with its Pop-Port's accessory line ready (`--fit pop-port=empty`, or an identified accessory fitted: the
+# apps make every new phone so) read ADC channel 5, the accessory line, from the identified accessory's model alone. A
+# basic headset pulls the line to about 0 V on the power chip, which the phone never saw: the HEAD event came, the
+# firmware powered the line, read it released and took no headset (no idle icon, no Enhancement settings, Radio asking
+# for an enhancement) [C:run]. The line is one wire: the lower of the power chip's reading and the identified
+# accessory's [D]. No section's layout changes; no die moves.
+#
+# Fails without it: `ngfxe-node-upp`'s `a_basic_headset_pulls_the_line_of_a_ready_pop_port` and the headset trial
+# (tests/tests/headset_trial.rs: plugged in, out and in again on each UPP build made as the apps make it).
+#
+# No A/B run both fits the Pop-Port and plugs a basic headset. Only the bump moves, in the snapshots' `machine` section
+# on the 7250i, 3220 and 5140.
+
+expect boot/nhl4jx-v0541/*.snap#machine
+expect boot/npl5-v0317/*.snap#machine
+expect boot/rh37-v0622/*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine
+expect scenarios/starts/npl5-v0317/**/*.snap#machine
+expect scenarios/starts/rh37-v0622/**/*.snap#machine

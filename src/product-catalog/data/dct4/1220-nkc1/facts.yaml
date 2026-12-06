@@ -1,0 +1,620 @@
+schema: 7
+
+summary:
+  designator: "NKC-1"
+  aliases:
+    - "NKC-1X"
+  model: "1220"
+  names:
+    - "1220"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "tdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP v2.3"
+  pmic:
+    - "UEMK v4.4"
+  dsp: "Lead3 ph2+, MDI [U]; TDMA L1"
+  ui: "S30"
+  announced: "2002-04-18"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 7
+  mcu_sw_versions: 7
+  first_version: "05.01"
+  last_version: "09.08"
+  census: "joined"
+  builds: 7
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    - value: "NKC-1"
+      evidence: "[C]"
+      source: "prior:manifest row 150"
+      note: "the library's product type (prior:manifest)"
+    - value: "NKC-1X"
+      evidence: "[C:fw]"
+      source: "reading:dct4 (#150); reading:dct4 row 108"
+      note: "the manual and its archive are titled NKC-1X; the library's product type reads NKC-1 (prior:manifest row 108)"
+    - value: "the images, manifests and paths of the library name `NKC-1` and never `NKC-1X`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    - value: "DCT-4"
+      evidence: "[D]"
+      note: "UPP + UEMK pair, CBUS/DBUS; label not printed in the pages read"
+    - value: "DCT-4"
+      evidence: "[C]"
+      source: "prior:matrix"
+      note: "read under the designator NKC-1X"
+    - value: "the system connector is named the DCT4 system connector"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/3-nkc1x-sys p. 10"
+      note: "read under the designator NKC-1X"
+  names:
+    - value: "1220 (the manual and zip are titled NKC-1X; the library's product type reads NKC-1)"
+      evidence: "[C:fw]"
+      source: "Z/2-nkc1x-gen p.3; zip name"
+    - value: "Nokia 1220"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/1-nkc1x-foreword p. 1"
+      note: "read under the designator NKC-1X"
+  relations:
+    - value: "same silicon set as the 2220 RH-42 (UPP 4370811, UEMK 4370825, Taco 4370915, flash 4341439, PA RF9270) and the same 84x48 display and text; engine module ST6 [C:fw]/ [D]"
+      evidence: "[C:fw] [D]"
+      source: "Z/4-nkc1x-parts p.6; Z/3-nkc1x-sys p.7; prior:matrix RH-42 row"
+    - value: null
+      evidence: "[U]"
+      note: "none stated; read under the designator NKC-1X"
+  radio:
+    - value: "TDMA 800 single band + AMPS"
+      evidence: "[C:fw]"
+      source: "Z/2-nkc1x-gen p.3, p.7"
+    - value: "TDMA 800 MHz single band + AMPS"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/2-nkc1x-gen p. 3, 7"
+      note: "read under the designator NKC-1X"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named"
+    - value: "'UI with two soft keys', monochrome 84x48"
+      evidence: "[C:fw]"
+      source: "Z/3-nkc1x-sys p.7, p.15"
+    - value: null
+      evidence: "[U]"
+      note: "platform not named; read under the designator NKC-1X"
+    - value: "UI with two soft keys"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/3-nkc1x-sys p. 7"
+      note: "read under the designator NKC-1X"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2002-04-18"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200204/856135_5.html (http://web.archive.org/web/20020608040719/http://press.nokia.com/PR/200204/856135_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia … today announced the new Nokia 1220 and Nokia 1260 wireless phones' (Irving, Texas) [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "L3/L4 manual Issue 1 dated 02/2003"
+    evidence: "[C:fw]"
+    source: "Z/4-nkc1x-parts p.1"
+
+silicon:
+  family:
+    - value: "upp"
+      evidence: "[C:fw]"
+      source: "Z/3-nkc1x-sys p.13"
+    - value: "upp"
+      evidence: "[D]"
+      note: "read under the designator NKC-1X"
+  main_asic:
+    - value: "UPP V2.3, marking F741809C C05, UBGA144, D400, code 4370811"
+      evidence: "[C:fw]"
+      source: "Z/4-nkc1x-parts p.6"
+    - value: "text names the ASIC 'UPPv4M' with a RAM size of 4M"
+      evidence: "[C:fw]"
+      source: "Z/3-nkc1x-sys p.13"
+      note: "fills Appendix A's blank main-ASIC cell"
+    - value: "parts list: UPP V2.3, marking F741809C C05, UBGA144, D400, code 4370811"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/4-nkc1x-parts p. 6"
+      note: "read under the designator NKC-1X"
+    - value: "system chapter: named UPPv4M, RAM size 4 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/3-nkc1x-sys p. 13"
+      note: "read under the designator NKC-1X"
+    - value: "by the images: the containers accept the ASIC ids 0010 0011 1010 1015 1021 1201 2201"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "none documented"
+    evidence: "[D]"
+    source: "the parts lists, schematics and bulletins cited in main_asic; none of them names an alternative"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated"
+    - value: null
+      evidence: "[U]"
+      note: "ARM core; read under the designator NKC-1X"
+    - value: "by the images: every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    - value: "VCTCXO 19.44 MHz G790 4510307; CBUS 1.08 MHz TDMA (1.0 MHz GSM in the shared text); DBUS programmable; sleep crystal 32.768 kHz B200 4510303"
+      evidence: "[C:fw]"
+      source: "Z/4-nkc1x-parts p.6; Z/3-nkc1x-sys p.12, p.45"
+    - value: "VCTCXO 19.44 MHz G790 4510307 as RF and baseband clock; crystal 32.768 kHz B200"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/4-nkc1x-parts p. 6; 3-nkc1x-sys p. 45-46"
+      note: "read under the designator NKC-1X"
+  dsp:
+    - value: "one DSP inside UPP (type not named); DBUS (UEM-DSP), CBUS (UEM-MCU)"
+      evidence: "[C:fw]"
+      source: "Z/3-nkc1x-sys p.12-13"
+    - value: "DSP inside UPP (Brain/Body partition, PDRAM)"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/3-nkc1x-sys p. 13"
+      note: "read under the designator NKC-1X"
+    - value: null
+      evidence: "[U]"
+      note: "details; read under the designator NKC-1X"
+    - value: "Lead3 ph2+, MDI [U]; TDMA L1"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 150)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "UEMK 4.4 W-DOG ENA TO21 TFBGA168, D200, code 4370825"
+      evidence: "[C:fw]"
+      source: "Z/4-nkc1x-parts p.6"
+      note: "fills Appendix A's blank companion cell"
+    - value: "UEMK 4.4 W-DOG ENA TO21, TFBGA168, D200, code 4370825"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/4-nkc1x-parts p. 6"
+      note: "read under the designator NKC-1X"
+  companions:
+    - value: "none beyond UEMK"
+      evidence: "[C:fw]"
+      source: "Z/3-nkc1x-sys p.10"
+    - value: "none"
+      evidence: "[D]"
+      note: "parts list; read under the designator NKC-1X"
+  rf:
+    - value: "TACO_V3 TZC8BRTT TFBGA108 N801 4370915; PA RF9270 TDMA 800 N901 4350401; VCO G780 4350279; VCTCXO 19.44 MHz"
+      evidence: "[C:fw]"
+      source: "Z/4-nkc1x-parts p.6"
+    - value: "TACO_V3 TZC8BRTT, TFBGA108, N801, code 4370915; PA RF9270 TDMA800 N901 4350401; VCO 2 GHz G780 4350279"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/4-nkc1x-parts p. 6"
+      note: "read under the designator NKC-1X"
+
+memory:
+  flash:
+    - value: "FLASH 1Mx16 1.8 V/1.8 V TFBGA48 (16 Mbit), D450, code 4341439"
+      evidence: "[C:fw]"
+      source: "Z/4-nkc1x-parts p.6; Z/3-nkc1x-sys p.10, p.13"
+    - value: "FLASH 1Mx16 1.8V/1.8V, TFBGA48, D450, code 4341439"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/4-nkc1x-parts p. 6"
+      note: "read under the designator NKC-1X"
+    - value: "16 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/3-nkc1x-sys p. 10, 13"
+      note: "read under the designator NKC-1X"
+    - value: "by the images: the flash driver lists 9 parts of 4 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "no external RAM; UPP internal RAM 4 Mbit"
+      evidence: "[C:fw]"
+      source: "Z/3-nkc1x-sys p.13"
+    - value: "UPP-internal 4 Mbit; no external RAM listed"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/3-nkc1x-sys p. 13; 4-nkc1x-parts p. 6"
+      note: "read under the designator NKC-1X"
+  nand_combo:
+    - value: "none"
+      evidence: "[D]"
+      note: "no combo and no NAND part in the parts list / schematic cited in flash and ram"
+    - value: "none"
+      evidence: "[C:fw]"
+      source: "same parts list"
+      note: "read under the designator NKC-1X"
+  card:
+    - value: "none"
+      evidence: "[D]"
+    - value: "none in the documents read"
+      evidence: "[D]"
+      note: "no card connector in the parts list or feature list; read under the designator NKC-1X"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    - value: "monochrome 'GD46' 84x48 full dot matrix graphical display"
+      evidence: "[C:fw]"
+      source: "Z/3-nkc1x-sys p.15"
+    - value: "B/W \"GD46\" 84 x 48 full dot matrix, COG driver, suppliers Seiko Epson and Philips; LCD module code 4850271"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/3-nkc1x-sys p. 15; 5-nkc1x-variants p. 4"
+      note: "read under the designator NKC-1X"
+    - value: "by the images: the display drivers lcd_om6211, lcd_sed15a5"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "ITU-T + Send/End + scroll + two soft keys in the UPP matrix behind an EMI filter (Jack style, no side volume keys); power key to UEM PWRONX"
+      evidence: "[C:fw]"
+      source: "Z/3-nkc1x-sys p.15-16, p.25"
+    - value: "two soft keys; metal-dome key detection matrix on UPP lines; side key S300"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/3-nkc1x-sys p. 7, 16; 4-nkc1x-parts p. 6"
+      note: "read under the designator NKC-1X"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    - value: "13 mm earpiece (Philips Speaker Systems) B301 5140067; buzzer 98 dB 2.5 kHz B300 5140203 (Star; UEM PWM); no IHF"
+      evidence: "[C:fw]"
+      source: "Z/4-nkc1x-parts p.6; Z/3-nkc1x-sys p.18"
+    - value: "buzzer B300 5140203; speaker B301 5140067"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/4-nkc1x-parts p. 6"
+      note: "read under the designator NKC-1X"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    - value: "none"
+      evidence: "[D]"
+    - value: "by the images: the bluetooth driver ollie"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  irda:
+    - value: "none fitted [D]: no IR module in the parts list; the UEM driver list names buzzer, display and keyboard LEDs only [C:fw]"
+      evidence: "[D] [C:fw]"
+      source: "Z/4-nkc1x-parts p.6; Z/3-nkc1x-sys p.13"
+    - value: "none"
+      evidence: "[D]"
+      note: "IrDA appears only in the glossary; read under the designator NKC-1X"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    - value: "system connector assembly X100 5409209 ('SPR.5AF+5DC+MIC'); HeadInt accessory detection; HFM-8 external microphone support"
+      evidence: "[C:fw]"
+      source: "Z/4-nkc1x-parts p.6; Z/3-nkc1x-sys p.21-22"
+    - value: "DCT4 system connector X100 5409209 (5AF+5DC+MIC); FBUS/MBUS"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/4-nkc1x-parts p. 6; 3-nkc1x-sys p. 10"
+      note: "read under the designator NKC-1X"
+  vibra:
+    - value: null
+      evidence: "[U]"
+      source: "Z/3-nkc1x-sys p.13"
+      note: "not found in the parts list or the UEM driver list (no vibra driver named)"
+    - value: null
+      evidence: "[U]"
+      note: "not found in the parts list read; read under the designator NKC-1X"
+  lights:
+    - value: "10 green LEDs (Osram LGM470): 6 keyboard + 4 display, UEM Klight/Dlight PWM"
+      evidence: "[C:fw]"
+      source: "Z/3-nkc1x-sys p.16-17"
+    - value: "display and keyboard LEDs (one UEM driver shared with the buzzer); LEDs mounted through holes in the PWB"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/3-nkc1x-sys p. 13, 17"
+      note: "read under the designator NKC-1X"
+  sensors:
+    - value: "BSI/BTEMP"
+      evidence: "[D]"
+    - value: "none stated"
+      evidence: "[D]"
+      note: "read under the designator NKC-1X"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    - value: "none noted"
+      evidence: "[D]"
+      note: "nothing beyond the cells of this row"
+    - value: "84 x 48 display class (the DCT-3-era size) on a DCT-4 engine; TDMA RF IC Taco; inventory level only (out of scope)"
+      evidence: "[D]"
+      note: "from the cells of this row; read under the designator NKC-1X"
+
+boards:
+  engine:
+    - value: "engine module 'ST6'"
+      evidence: "[C:fw]"
+      source: "Z/3-nkc1x-sys p.7"
+    - value: "engine module ST6"
+      evidence: "[C:fw]"
+      source: "doc:nkc1x/L3L4 Iss1 2003-02/3-nkc1x-sys p. 7"
+      note: "read under the designator NKC-1X"
+  hwid:
+    - value: null
+      evidence: "[U]"
+      note: "none in the documents"
+    - value: null
+      evidence: "[U]"
+      note: "read under the designator NKC-1X"
+
+firmware:
+  census:
+    value: "7 builds; packages that name the type: ok 7; more on its shelf that name no type: ok 1; images by role: loader 52 mcu 7 ppm 21; versions 5.01 to 6.65; dates 30-12-02 to 26-03-04; decryption failed 3 supported 4"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    - value: "7 packages; 7 MCU SW versions, 05.01 to 09.08"
+      evidence: "[C]"
+      source: "prior:manifest row 150"
+    - value: "no package in the library"
+      evidence: "[C]"
+      source: "prior:manifest row 108, as NKC-1X"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "5.01, 6.00, 6.64, 6.65"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0010 0011 1010 1015 1021 1201 2201; by build: 5.01 to 6.00: 0010 0011 1010 1015; 6.64: 0010 0011 1010 1015 1021 1201 2201; 6.65: 0010 0011 1010 1015; (no version): 1201 2201"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0001:22D1 0004:227E 0020:88DA 0020:88DC 0020:88DE 0089:8872 0089:8874 0089:8876"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 261884; head (count/first byte/fill): dsp 00B7/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "14-15 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PSN_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "27-30 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "33 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; bluetooth ollie; clock pll; display lcd_om6211, lcd_sed15a5; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "133 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp4m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "display-mono-84x48"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "upp-core-with-mmu-setup"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-head-00b7"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-om6211"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-sed15a5"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "bt-driver-ollie"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP v2.3 (prior:manifest row 108, as NKC-1X)"
+      finding: "parts list 'UPP V2.3 F741809C'; system chapter 'UPPv4M, RAM size 4M' -- the same device under two names"
+      source: "reading:dct4: parts p. 6; sys p. 13"
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "family 'UPP v2.3/2.4 (TDMA/low)' (prior:manifest)"
+      finding: "the part printed 'UPP V2.3 / V2.4 F741809C', code 4370811, is named UPPv4M (RAM size 4M) in all three system-module chapters: prior work's family is the UPP4M family"
+      source: "reading:dct4"
+    - about: "silicon.arm_core"
+      kind: "firmware"
+      record: "ARM7TDMI, big-endian, for every UPP die (prior:work the families)"
+      finding: "every build of this product type sets up an MMU through coprocessor 15 -- the main id and cache-type registers read, the control register, the translation-table base, the domain register and a c15 register written; its builds carry no linker region table. What core runs that code, and whether it is reached, is not read [U]"
+      source: "census:dct4 core, against prior work"
+    - about: "firmware.census"
+      kind: "firmware"
+      record: "prior work's DCT-4 MCU images 'all readable but one' (prior:work method)"
+      finding: "3 of this product type's 7 builds stay encrypted: the tools' own key recovery finds no key for them"
+      source: "census:dct4 decryption, against prior work"
+  questions:
+    - question: "what core runs the MMU set-up of these builds, and is the code reached: an ARM7TDMI has no system-control coprocessor"
+      closes_by: "hardware"
+      source: "census:dct4 core"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 150
+      designator: "NKC-1"
+      family: "UPP-class (not in the matrix)"
+      model: "1220"
+      network: "TDMA"
+      main_asic: null
+      companion: null
+      packages: 7
+      mcu_sw_versions: 7
+      first_version: "05.01"
+      last_version: "09.08"
+    - row: 108
+      designator: "NKC-1X"
+      family: "UPP v2.3/2.4 (TDMA/low)"
+      model: "1220"
+      network: "TDMA"
+      main_asic: "UPP v2.3"
+      companion: "UEMK v4.4"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "Z = doc:nkc1x :: L3 L4 Issue 1 2003-02 (11 chapters incl. schematics)"
+    - "NKC-1X: doc:nkc1x: L3/L4 Issue 1 2003-02 (11 chapters); no L1/L2, no bulletins (archive listing read 2026-10-08)"
+  documents_status: "present (L3/L4 Issue 1, titled NKC-1X); not in the hardware matrix - this row supplies the silicon"
+  web: []

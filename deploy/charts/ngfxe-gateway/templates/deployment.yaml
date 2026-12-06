@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: MPL-2.0
+# The gateway: restricted and read-only, no service-account token, no gap at a rollout (maxUnavailable: 0), health on
+# the admin port. A new configuration rolls it (the checksum); a new chart version alone does not (the pod's labels
+# carry none). A stop drops nothing in flight: out of the Service first, SIGTERM after a pause, the drain inside the
+# grace (values.yaml's `stop`). Names with a dot are asked as they are (ndots 1): the gateway resolves only public
+# names, never the cluster's, so the search domains' lookups would be waste.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "ngfxe-gateway.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "ngfxe-gateway.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ngfxe-gateway.podLabels" . | nindent 8 }}
+      annotations:
+        ngfxe.com/config: {{ include "ngfxe-gateway.config" . | sha256sum | trunc 16 | quote }}
+    spec:
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ include "ngfxe-gateway.stop" . }}
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "1"
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: {{ include "ngfxe-gateway.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: {{ .Release.Name }}
+            {{- with .Values.gate.secretName }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
+          ports:
+            - name: api
+              containerPort: 8080
+              protocol: TCP
+            - name: admin
+              containerPort: 8081
+              protocol: TCP
+            # GET /metrics alone: what a scraper is let reach, never the admin port
+            - name: metrics
+              containerPort: 8082
+              protocol: TCP
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.stop.preStopSeconds }}
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: admin
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: admin
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          {{- if or .Values.log.enabled .Values.abuse.enabled }}
+          volumeMounts:
+            {{- if .Values.log.enabled }}
+            - name: log
+              mountPath: /log
+            {{- end }}
+            {{- if .Values.abuse.enabled }}
+            # the abuse store: its own folder, never the log's, never log-tail's
+            - name: abuse
+              mountPath: /abuse
+            {{- end }}
+          {{- end }}
+        {{- if and .Values.log.enabled .Values.log.ship }}
+        # the day's lines on standard output, unchanged: today's file followed (from the moment this starts, or from
+        # its start once the day turns), the next day's at UTC midnight; a stop ends it at once
+        - name: log-tail
+          image: {{ .Values.log.tailImage }}
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              day=""; pid=""
+              trap 'kill $pid 2>/dev/null; exit 0' TERM INT
+              while :; do
+                d=$(date -u +%F)
+                if [ "$d" != "$day" ]; then
+                  [ -n "$pid" ] && kill "$pid" 2>/dev/null
+                  if [ -z "$day" ]; then from=0; else from=+1; fi
+                  day=$d
+                  tail -n "$from" -F "/log/$day.log" 2>/dev/null &
+                  pid=$!
+                fi
+                sleep 30 & wait $!
+              done
+          resources:
+            requests:
+              memory: 8Mi
+              cpu: 5m
+            limits:
+              memory: 16Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: log
+              mountPath: /log
+              readOnly: true
+        {{- end }}
+      {{- if or .Values.log.enabled .Values.abuse.enabled }}
+      volumes:
+        {{- if .Values.log.enabled }}
+        - name: log
+          emptyDir:
+            sizeLimit: {{ .Values.log.sizeLimit }}
+        {{- end }}
+        {{- if .Values.abuse.enabled }}
+        - name: abuse
+          emptyDir:
+            sizeLimit: {{ .Values.abuse.sizeLimit }}
+        {{- end }}
+      {{- end }}

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-09-29): HLE mode's speech server (E8) answers as the DSP's code does. Acknowledgements come at
+# the DSP's next frame without payload; a voice tag's listening is answered at once and its word judged at E8/07 (a
+# silent tag: E8/09 [0008], "Voice too quiet, try again?"); the model has the DSP's size and pieces; a recording's
+# frames are numbered by frames; the player's answers are paced and its end comes at once; voice dialling is answered
+# (E8/0F, E8/12, E8/15). MACHINE_BEHAVIOUR 4 -> 5.
+#
+# No default-tier run reaches the speech server: only the dsp section's layout moves (version 7), in every snapshot.
+
+# The boot's snapshots.
+expect boot/*/s-*.snap#dsp,header
+expect boot/*/s.snap#dsp,header
+
+# The starts' snapshots.
+expect scenarios/starts/**/*.snap#dsp,header
+
+# Snapshot plans (`--long` only, so allowed).
+allow plans/**/*.snap#dsp,header
+
+# The long tier's speech scenarios (`--long-scenarios` only, so allowed): the voice tags' dialogue and screens ("Speak
+# now", "Voice too quiet, try again?"; the base fails the new checkpoints vt-speak and vt-too-quiet), the recorder's
+# and the video clip's dialogue, and every run's speech line.
+allow scenarios/voice-tag/**
+allow scenarios/voice-tag-silent/**
+allow scenarios/voice-recorder/**
+allow scenarios/camera-video/**

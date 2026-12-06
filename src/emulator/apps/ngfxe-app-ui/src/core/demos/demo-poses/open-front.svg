@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="1760" viewBox="0 0 600 1760">
+  <!-- SPDX-License-Identifier: CC0-1.0 -->
+  <!-- the demo core's two-pose phone (open-front.svg): a drawing of the package `demo-poses`, its keys and moves where its manifest places them -->
+  <defs>
+  <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#e4e8ee"/>
+  <stop offset="0.5" stop-color="#b8bec8"/>
+  <stop offset="1" stop-color="#8d949f"/>
+  </linearGradient>
+  <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0" stop-color="#7d8490"/>
+  <stop offset="0.08" stop-color="#c9ced6"/>
+  <stop offset="0.92" stop-color="#c9ced6"/>
+  <stop offset="1" stop-color="#7d8490"/>
+  </linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#1d2229"/>
+  <stop offset="1" stop-color="#0b0d10"/>
+  </linearGradient>
+  <linearGradient id="key" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#f4f6f9"/>
+  <stop offset="1" stop-color="#cfd4db"/>
+  </linearGradient>
+  </defs>
+  <rect x="64" y="56" width="472" height="890" rx="70" fill="url(#shell)" stroke="#6f7682" stroke-width="4"/>
+  <rect x="112" y="226" width="376" height="412" rx="24" fill="url(#glass)"/>
+  <rect x="140" y="260" width="320" height="320" fill="#a9b98a"/>
+  <rect x="250" y="140" width="100" height="10" rx="5" fill="#59606b"/>
+  <rect x="96" y="934" width="408" height="58" rx="29" fill="url(#edge)" stroke="#6f7682" stroke-width="3"/>
+  <rect x="150" y="956" width="300" height="14" rx="7" fill="#9aa1ab"/>
+  <rect x="64" y="1000" width="472" height="704" rx="70" fill="url(#shell)" stroke="#6f7682" stroke-width="4"/>
+  <circle cx="300" cy="1109" r="76" fill="#d3d8df" stroke="#8d949f" stroke-width="3"/>
+  <circle cx="300" cy="1109" r="30" fill="#b8bec8"/>
+  <path d="M 118 1054 C 118 1046.268 124.268 1040 132 1040 L 216 1040 C 223.732 1040 230 1046.268 230 1054 L 230 1078 C 230 1085.732 223.732 1092 216 1092 L 132 1092 C 124.268 1092 118 1085.732 118 1078 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <path d="M 482 1054 C 482 1046.268 475.732 1040 468 1040 L 384 1040 C 376.268 1040 370 1046.268 370 1054 L 370 1078 C 370 1085.732 376.268 1092 384 1092 L 468 1092 C 475.732 1092 482 1085.732 482 1078 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <path d="M 118 1144 C 118 1129.641 129.641 1118 144 1118 L 204 1118 C 218.359 1118 230 1129.641 230 1144 L 230 1152 C 230 1166.359 218.359 1178 204 1178 L 144 1178 C 129.641 1178 118 1166.359 118 1152 Z" fill="#3f9b5a" stroke="#7d8490" stroke-width="2"/>
+  <path transform="rotate(-45 174 1148)" fill="#ffffff" d="M 154 1143 Q 174 1133 194 1143 L 190 1153 L 182 1149 L 166 1149 L 158 1153 Z"/>
+  <path d="M 370 1144 C 370 1129.641 381.641 1118 396 1118 L 456 1118 C 470.359 1118 482 1129.641 482 1144 L 482 1152 C 482 1166.359 470.359 1178 456 1178 L 396 1178 C 381.641 1178 370 1166.359 370 1152 Z" fill="#c4473f" stroke="#7d8490" stroke-width="2"/>
+  <path transform="rotate(135 426 1148)" fill="#ffffff" d="M 406 1143 Q 426 1133 446 1143 L 442 1153 L 434 1149 L 418 1149 L 410 1153 Z"/>
+  <path d="M 262 1044 L 338 1044 L 300 1082 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <path d="M 262 1174 L 338 1174 L 300 1136 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <path d="M 248 1070 L 248 1148 L 286 1109 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <path d="M 352 1070 L 352 1148 L 314 1109 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <path d="M 118 1248 C 118 1238.059 126.059 1230 136 1230 L 208 1230 C 217.941 1230 226 1238.059 226 1248 L 226 1290 C 226 1299.941 217.941 1308 208 1308 L 136 1308 C 126.059 1308 118 1299.941 118 1290 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <g fill="none" stroke="#2b3038" stroke-width="3.78" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="168.6,1258.8 173.7,1252 173.7,1286"/>
+  </g>
+  <path d="M 246 1248 C 246 1238.059 254.059 1230 264 1230 L 336 1230 C 345.941 1230 354 1238.059 354 1248 L 354 1290 C 354 1299.941 345.941 1308 336 1308 L 264 1308 C 254.059 1308 246 1299.941 246 1290 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <g fill="none" stroke="#2b3038" stroke-width="3.78" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="291.5,1252 308.5,1252 308.5,1269 291.5,1269 291.5,1286 308.5,1286"/>
+  </g>
+  <path d="M 374 1248 C 374 1238.059 382.059 1230 392 1230 L 464 1230 C 473.941 1230 482 1238.059 482 1248 L 482 1290 C 482 1299.941 473.941 1308 464 1308 L 392 1308 C 382.059 1308 374 1299.941 374 1290 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <g fill="none" stroke="#2b3038" stroke-width="3.78" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="419.5,1252 436.5,1252 436.5,1286 419.5,1286"/>
+  <polyline points="422.9,1269 436.5,1269"/>
+  </g>
+  <path d="M 118 1352 C 118 1342.059 126.059 1334 136 1334 L 208 1334 C 217.941 1334 226 1342.059 226 1352 L 226 1394 C 226 1403.941 217.941 1412 208 1412 L 136 1412 C 126.059 1412 118 1403.941 118 1394 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <g fill="none" stroke="#2b3038" stroke-width="3.78" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="163.5,1356 163.5,1373 180.5,1373"/>
+  <polyline points="180.5,1356 180.5,1390"/>
+  </g>
+  <path d="M 246 1352 C 246 1342.059 254.059 1334 264 1334 L 336 1334 C 345.941 1334 354 1342.059 354 1352 L 354 1394 C 354 1403.941 345.941 1412 336 1412 L 264 1412 C 254.059 1412 246 1403.941 246 1394 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <g fill="none" stroke="#2b3038" stroke-width="3.78" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="308.5,1356 291.5,1356 291.5,1373 308.5,1373 308.5,1390 291.5,1390"/>
+  </g>
+  <path d="M 374 1352 C 374 1342.059 382.059 1334 392 1334 L 464 1334 C 473.941 1334 482 1342.059 482 1352 L 482 1394 C 482 1403.941 473.941 1412 464 1412 L 392 1412 C 382.059 1412 374 1403.941 374 1394 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <g fill="none" stroke="#2b3038" stroke-width="3.78" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="436.5,1356 419.5,1356 419.5,1390 436.5,1390 436.5,1373 419.5,1373"/>
+  </g>
+  <path d="M 118 1456 C 118 1446.059 126.059 1438 136 1438 L 208 1438 C 217.941 1438 226 1446.059 226 1456 L 226 1498 C 226 1507.941 217.941 1516 208 1516 L 136 1516 C 126.059 1516 118 1507.941 118 1498 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <g fill="none" stroke="#2b3038" stroke-width="3.78" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="163.5,1460 180.5,1460 170.3,1494"/>
+  </g>
+  <path d="M 246 1456 C 246 1446.059 254.059 1438 264 1438 L 336 1438 C 345.941 1438 354 1446.059 354 1456 L 354 1498 C 354 1507.941 345.941 1516 336 1516 L 264 1516 C 254.059 1516 246 1507.941 246 1498 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <g fill="none" stroke="#2b3038" stroke-width="3.78" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="291.5,1460 308.5,1460 308.5,1494 291.5,1494 291.5,1460"/>
+  <polyline points="291.5,1477 308.5,1477"/>
+  </g>
+  <path d="M 374 1456 C 374 1446.059 382.059 1438 392 1438 L 464 1438 C 473.941 1438 482 1446.059 482 1456 L 482 1498 C 482 1507.941 473.941 1516 464 1516 L 392 1516 C 382.059 1516 374 1507.941 374 1498 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <g fill="none" stroke="#2b3038" stroke-width="3.78" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="436.5,1477 419.5,1477 419.5,1460 436.5,1460 436.5,1494 419.5,1494"/>
+  </g>
+  <path d="M 118 1560 C 118 1550.059 126.059 1542 136 1542 L 208 1542 C 217.941 1542 226 1550.059 226 1560 L 226 1602 C 226 1611.941 217.941 1620 208 1620 L 136 1620 C 126.059 1620 118 1611.941 118 1602 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <g fill="none" stroke="#2b3038" stroke-width="3.78" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="172,1570.8 172,1591.2"/>
+  <polyline points="163.5,1575.9 180.5,1586.1"/>
+  <polyline points="163.5,1586.1 180.5,1575.9"/>
+  </g>
+  <path d="M 246 1560 C 246 1550.059 254.059 1542 264 1542 L 336 1542 C 345.941 1542 354 1550.059 354 1560 L 354 1602 C 354 1611.941 345.941 1620 336 1620 L 264 1620 C 254.059 1620 246 1611.941 246 1602 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <g fill="none" stroke="#2b3038" stroke-width="3.78" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="291.5,1564 308.5,1564 308.5,1598 291.5,1598 291.5,1564"/>
+  </g>
+  <path d="M 374 1560 C 374 1550.059 382.059 1542 392 1542 L 464 1542 C 473.941 1542 482 1550.059 482 1560 L 482 1602 C 482 1611.941 473.941 1620 464 1620 L 392 1620 C 382.059 1620 374 1611.941 374 1602 Z" fill="url(#key)" stroke="#7d8490" stroke-width="2"/>
+  <g fill="none" stroke="#2b3038" stroke-width="3.78" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="424.6,1567.4 424.6,1594.6"/>
+  <polyline points="431.4,1567.4 431.4,1594.6"/>
+  <polyline points="419.5,1575.9 436.5,1575.9"/>
+  <polyline points="419.5,1586.1 436.5,1586.1"/>
+  </g>
+</svg>

@@ -1,0 +1,81 @@
+schema: 7
+designator: "RA-8"
+census: "joined"
+
+library:
+  - row: 217
+    designator: "RA-8"
+    packages: 8
+    mcu_sw_versions: 2
+    first_version: "02.15"
+    last_version: "04.21"
+    source: "prior:manifest row 217"
+census_packages: 2
+
+flash_ids:
+  - "00EC:2250"
+  - "00EC:22FA"
+
+builds:
+  - build: "84625f21dde07537a0272a4395f8c1678470efb46bf2c3f9a5782c486041b6a9"
+    version: "2.15.01"
+    version_source: "identity-block"
+    date: "02-12-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RA-8"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RA8_5500.1501"
+        size: 2410458
+        sha256: "de626a01012604e249114652a5ad1bd309f6f2db1ee2099fab01d7431f81e0f0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "24cf5b8646c30f0e14e2a07626fa04b66558513b4995292fcfda28e8060dc118"
+    packages:
+      - file: "9300i RA-8/RA-8_EMEA_1.0.exe"
+        size: 75901343
+        sha256: "f3ea9b364d49c565089fd0f97a1b697d6db1c05ff65dcb6d2597a023064047c5"
+  - build: "c8fc588da66a26010c8907be34394333df0ad06d83cecc1f7c6ba117ebfb58d4"
+    version: "4.21.40"
+    version_source: "identity-block"
+    date: "27-04-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RA-8"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RA8_6270.2140"
+        size: 2410990
+        sha256: "f8deb7b02f3ee3737cce7d5c6adaff6fee7fc2106f5d3202499507d02031ce91"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "c21e56265bcaf825a2aeb775658a8a2ab4845b17f5af25e3e528024fb7f07ba1"
+    packages:
+      - file: "9300i RA-8/RA-8_EMEA_2.0_ccs.exe"
+        size: 48087022
+        sha256: "51f1903c599836dc5b96a6ae2ac1ab5a97930e7822be8bf9371b407b6fcf656c"

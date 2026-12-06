@@ -1,0 +1,25 @@
+# The table reach (tests/tests/dsp_tables.rs): per build, the indirect transfers of the reached
+# code resolved statically (ngfxe-fw-analyze::c55x::tables: the switch jump tables, the function tables filled by the C
+# runtime's initialisation records, the calls left open) and the Lead3 descent through them until no new table appears.
+# Hash-only (public): counts and SHA-256 prefixes (16 hex digits) of each measurement's canonical text; never a firmware
+# byte. Re-record with NGFXE_TRIAL_RECORD (a directory outside the tree).
+# A phone added is recorded by ngfxe alone with NGFXE_TRIAL_RECORD (the 7250i's 5.41; the 3220's 06.22; the 5140's
+# 3.17).
+nhl4jx-v0541	table-reach	insns 117060 bytes 351814 covered 351814 stops 0 [] sha c29ab7dc087a26bb
+nhl4jx-v0541	tables	switch 17 bounded 15 entries 292 functions 3 entries 27 distinct 18 open-calls 9 open-jumps 0 sha dba4749c191c9f63
+npl5-v0317	tables	switch 30 bounded 26 entries 418 functions 3 entries 30 distinct 31 open-calls 16 open-jumps 0 sha 5ddbf4defba1fa37
+npl5-v0317	table-reach	insns 130837 bytes 394834 covered 394834 stops 0 [] sha cd694f4c46a26945
+rh20-0408	table-reach	insns 135912 bytes 408738 covered 408738 stops 0 [] sha a49c34990334c508
+rh20-0408	tables	switch 26 bounded 22 entries 389 functions 3 entries 30 distinct 27 open-calls 16 open-jumps 0 sha 89b97e2da8feebf6
+rh20-0634	table-reach	insns 136033 bytes 409186 covered 409186 stops 0 [] sha 395ccc9fcc8dba78
+rh20-0634	tables	switch 26 bounded 22 entries 389 functions 3 entries 30 distinct 27 open-calls 16 open-jumps 0 sha fdb459e480339827
+rh37-v0622	table-reach	insns 132233 bytes 396283 covered 396283 stops 0 [] sha 448ea15967e3eccf
+rh37-v0622	tables	switch 29 bounded 25 entries 410 functions 3 entries 30 distinct 30 open-calls 15 open-jumps 0 sha e46487d7b57eade5
+rm37-0310	table-reach	insns 117100 bytes 351952 covered 351952 stops 0 [] sha 9c1656d8ff0999d4
+rm37-0310	tables	switch 17 bounded 15 entries 292 functions 3 entries 27 distinct 18 open-calls 9 open-jumps 0 sha 8d98e25956fc2bb6
+rm37-0410	table-reach	insns 117100 bytes 351952 covered 351952 stops 0 [] sha 9c1656d8ff0999d4
+rm37-0410	tables	switch 17 bounded 15 entries 292 functions 3 entries 27 distinct 18 open-calls 9 open-jumps 0 sha 8d98e25956fc2bb6
+rm37-0420	table-reach	insns 117100 bytes 351952 covered 351952 stops 0 [] sha 9c1656d8ff0999d4
+rm37-0420	tables	switch 17 bounded 15 entries 292 functions 3 entries 27 distinct 18 open-calls 9 open-jumps 0 sha 8d98e25956fc2bb6
+rm37-0440	table-reach	insns 117100 bytes 351952 covered 351952 stops 0 [] sha 9c1656d8ff0999d4
+rm37-0440	tables	switch 17 bounded 15 entries 292 functions 3 entries 27 distinct 18 open-calls 9 open-jumps 0 sha 8d98e25956fc2bb6

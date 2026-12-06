@@ -1,0 +1,26 @@
+# The grammars the catalog and the emulator share, as cases each holds its own code to: a source id (`ok` or
+# `refused`), a designator's slug, a product folder (`<model>|<designator>`). Read by this crate's tests and by xtask's.
+grammar	input	output
+source-id	census:dct4	ok
+source-id	doc:zz37-b	ok
+source-id	prior:manifest	ok
+source-id	web:forum-nokia-devices	ok
+source-id	survey:dossiers	ok
+source-id	census	refused
+source-id	doc:ZZ37	refused
+source-id	doc:	refused
+source-id	doc:a--b	refused
+source-id	doc:a-	refused
+source-id	plan:0011	refused
+source-id	ngfxe:x1	refused
+source-id	design:architecture	refused
+source-id	scope:radio	refused
+designator-slug	RH-20	rh20
+designator-slug	NHL-2NA	nhl2na
+designator-slug	RM-1_x	rm1x
+designator-slug	NAM-2	nam2
+folder	6220|RH-20	6220-rh20
+folder	N-Gage QD|RH-29	n-gage-qd-rh29
+folder	3109 classic|RM-274	3109-classic-rm274
+folder	5800 XpressMusic|RM-356	5800-xpressmusic-rm356
+folder	X-Ray  QD |ZZ_12AB	x-ray-qd-zz12ab

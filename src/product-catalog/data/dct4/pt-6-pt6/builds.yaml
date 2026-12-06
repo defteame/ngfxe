@@ -1,0 +1,514 @@
+schema: 7
+designator: "PT-6"
+census: "joined"
+
+library:
+  - row: null
+    designator: "PT-6"
+    packages: 4
+    mcu_sw_versions: 18
+    first_version: "3.20"
+    last_version: "4.24"
+    source: "the DCT-3 collection: census:dct3 the DCT-3 folder, product types"
+census_packages: 4
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0001:277E"
+  - "0020:88BE"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:2250"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "3728dce97fa2a39e648170a476c5310c91453e94776690e82b723f330d0d2b02"
+    version: "3.20"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_3.20_euroA.flashme"
+        size: 22215309
+        sha256: "31b5c348396c758ac52c52240311e7ccae506099d6399d05118858f9fa473506"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_1_0_MCUSW3.2.exe"
+        size: 51771130
+        sha256: "733ab61524485227b178d2b0dfb2c477e0ddaa6441e45e4a846cc62e1691cf7c"
+  - build: "c0170a1181513b9cb26c9736603d1faa015f13d5d2d8f16ae378dec03075c04e"
+    version: "3.21"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_3.21_euroB.flashme"
+        size: 22272723
+        sha256: "2b38c52d67981e699165f39991d65b98c3bbb5baa98bc1c7c5db850fad00f899"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_1_0_MCUSW3.2.exe"
+        size: 51771130
+        sha256: "733ab61524485227b178d2b0dfb2c477e0ddaa6441e45e4a846cc62e1691cf7c"
+  - build: "08ad1cb952207bdb13b81ef6060ba4e91dc4ec9db1359a2351144c5f9d444236"
+    version: "3.22"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_3.22_euroC.flashme"
+        size: 22268617
+        sha256: "ad14af0e3be01ee4ea7288b06079d1e149e7a20efef79421d6e7a2b32992c210"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_1_0_MCUSW3.2.exe"
+        size: 51771130
+        sha256: "733ab61524485227b178d2b0dfb2c477e0ddaa6441e45e4a846cc62e1691cf7c"
+  - build: "e85c48d8688edcba3a067abde94ca944bc5c3d28c324592073a350a39313bb19"
+    version: "3.23"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_3.23_asia.flashme"
+        size: 22104577
+        sha256: "82e247d2aa5833c160e3c6456f5848829e80f19a0116c0913e9545365f4e9e66"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_1_0_MCUSW3.2.exe"
+        size: 51771130
+        sha256: "733ab61524485227b178d2b0dfb2c477e0ddaa6441e45e4a846cc62e1691cf7c"
+  - build: "ecb35bbdb007055caaa831e0bce4263621bb2685c7a00dd261861579f08fc5b6"
+    version: "4.00"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.00_euroA.flashme"
+        size: 22215309
+        sha256: "3c6f7c675df8606c10f8b0f28cab4fd3b315809a9227655885aead2fdbee0de6"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_2_0_MCUSW4.0-May11-132806.exe"
+        size: 51840372
+        sha256: "aac267699602b7614d327e9e20323605ebbf0dac91a3d5c624bc5ba9a89e62f2"
+  - build: "9adfb2a2150022cc4b5c7d0ec3c19361dad8d12303d4dbba6733ccff6f4907f6"
+    version: "4.01"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.01_euroB.flashme"
+        size: 22272723
+        sha256: "f1b25915d3fe225ab5969182e9e7248b69388d86af7c8d7526e376bbec13e254"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_2_0_MCUSW4.0-May11-132806.exe"
+        size: 51840372
+        sha256: "aac267699602b7614d327e9e20323605ebbf0dac91a3d5c624bc5ba9a89e62f2"
+  - build: "1b6f056d542e122c2ff1cfea5bf40437769fe4ff657f17afe90ad978ae549972"
+    version: "4.02"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.02_euroC.flashme"
+        size: 22268617
+        sha256: "98fa0ba96826f14201b3e34079e5edf8c59381637a0fe4b50f366f68ea2237a9"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_2_0_MCUSW4.0-May11-132806.exe"
+        size: 51840372
+        sha256: "aac267699602b7614d327e9e20323605ebbf0dac91a3d5c624bc5ba9a89e62f2"
+  - build: "f39b3f54362e6a47232298b8839504a00f25cb55d5cfa59ef66f321f937dbc14"
+    version: "4.03"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.03_asia.flashme"
+        size: 22100481
+        sha256: "79e452470e0b903cbcd0dfa8338005fce75e888bf8c3c578676442e6da33ef3f"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_2_0_MCUSW4.0-May11-132806.exe"
+        size: 51840372
+        sha256: "aac267699602b7614d327e9e20323605ebbf0dac91a3d5c624bc5ba9a89e62f2"
+  - build: "919b9586a4e354e3c4546145c964226639f8ceb4a2a0e59fb33e70693d278c0d"
+    version: "4.10"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.10_euroA.flashme"
+        size: 22215309
+        sha256: "7e1b51b74e678e9c88ce914fc2eecdae38cc03154d6b7d05bb3fc740d463fe0b"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_3_0_MCUSW4.1.exe"
+        size: 64429703
+        sha256: "3fc671b4576980390c45501b294780894d4e5706d2a43a33ab1ba34513c008a4"
+  - build: "03705f0660bf7f1c8adbc974bbd655a81690f5542aeebb14e5e225b5a48bbf24"
+    version: "4.11"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.11_euroB.flashme"
+        size: 22272723
+        sha256: "4c9456422169ea797c4c4cf44aff7dbd79b2711192cdfa25296b5eb4eda8b310"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_3_0_MCUSW4.1.exe"
+        size: 64429703
+        sha256: "3fc671b4576980390c45501b294780894d4e5706d2a43a33ab1ba34513c008a4"
+  - build: "0e98d546d3faa26b8219f49c4170acf99f955c8e7e28ee59ec97f8074556fe66"
+    version: "4.12"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.12_euroC.flashme"
+        size: 22268617
+        sha256: "aa6e276c6e75535e549f0bcdeacaa34bb497e5b1b08c15fe6431e9e04488f6aa"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_3_0_MCUSW4.1.exe"
+        size: 64429703
+        sha256: "3fc671b4576980390c45501b294780894d4e5706d2a43a33ab1ba34513c008a4"
+  - build: "5e800a93f4605cc2532030022b3bba75f0cd092f349ca34ddd0853dc42685d81"
+    version: "4.13"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.13_asia.flashme"
+        size: 22100481
+        sha256: "a3dd56a4bb9016fe6787e2f8426dfddfa1d1bca9aea55666a559747785f2e526"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_3_0_MCUSW4.1.exe"
+        size: 64429703
+        sha256: "3fc671b4576980390c45501b294780894d4e5706d2a43a33ab1ba34513c008a4"
+  - build: "014e770a9d296163d1b02f8f9cd398912cf501b2699ddf8bb246e9d7f8861b69"
+    version: "4.14"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.14_euroW.flashme"
+        size: 22219405
+        sha256: "dbfacab4c5d7b4ec7f03eb25dfd5b5b8cd3d88d6c985dd464ca7a1da51d9feb2"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_3_0_MCUSW4.1.exe"
+        size: 64429703
+        sha256: "3fc671b4576980390c45501b294780894d4e5706d2a43a33ab1ba34513c008a4"
+  - build: "2834ab7be10ce467c65d3606b0110e58d7ac509034b77a4f52282825d61b3c96"
+    version: "4.20"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.20_euroA.flashme"
+        size: 22215309
+        sha256: "6ce443a9e2f32aca9f0a5656e3f1727b8cf0f2695c79c9e091ea5768138fc0c6"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_4_0_MCUSW4.2.exe"
+        size: 64431915
+        sha256: "f683aeee7585fd90f0fb2c72fab16fee2e302fe9108539be2133d16096b41b8a"
+  - build: "7b74e7ed9e157895e215d5e72246e223517a0d93491af32dff80bd65ca0eec82"
+    version: "4.21"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.21_euroB.flashme"
+        size: 22272723
+        sha256: "b97bc1c9182354091add023500922c8db38c8922ae78b0f58bd519859442dd87"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_4_0_MCUSW4.2.exe"
+        size: 64431915
+        sha256: "f683aeee7585fd90f0fb2c72fab16fee2e302fe9108539be2133d16096b41b8a"
+  - build: "e035fcad097f01d773f7fc005fd82beb4cb92a7a14fedb496441842b686f92b5"
+    version: "4.22"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.22_euroC.flashme"
+        size: 22268617
+        sha256: "e3ee0d331357440386949d8d50e024b003dc84ad6d59f0df388eb11a58bda317"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_4_0_MCUSW4.2.exe"
+        size: 64431915
+        sha256: "f683aeee7585fd90f0fb2c72fab16fee2e302fe9108539be2133d16096b41b8a"
+  - build: "b4a50f34e661f4fd81813b4d9ba066b42d468e57b75a446d84d6d3cbd359cf9f"
+    version: "4.23"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.23_asia.flashme"
+        size: 22100481
+        sha256: "d7f9972a1c8dac17a2daa3cda098c4d8ee87312e06ba273196ff717393372f68"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_4_0_MCUSW4.2.exe"
+        size: 64431915
+        sha256: "f683aeee7585fd90f0fb2c72fab16fee2e302fe9108539be2133d16096b41b8a"
+  - build: "40b91825f83c981e78c44b33c094406375343085db99d8059c201b0b14d58489"
+    version: "4.24"
+    version_source: "identity-block"
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "pt6pe_4.24_euroW.flashme"
+        size: 22219405
+        sha256: "ae956003e43091318e4932d2d71c66acf05fe4efc031a588e6ad5991a779993f"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 442998
+        code_id: "2a3b9651243e4d39d8f1c641e8c2760ea575325ac85e399c408296abb83bee37"
+    packages:
+      - file: "PT-6_dp_v_4_0_MCUSW4.2.exe"
+        size: 64431915
+        sha256: "f683aeee7585fd90f0fb2c72fab16fee2e302fe9108539be2133d16096b41b8a"

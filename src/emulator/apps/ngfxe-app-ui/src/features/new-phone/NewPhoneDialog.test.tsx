@@ -1,0 +1,344 @@
+// SPDX-License-Identifier: MPL-2.0
+// A phone made of a firmware image on the demo core, the same way wherever one is made: *Start* opens one dialog (its
+// name, what it is made from, every setting in closed sections, the hardware revision where its firmware runs on more
+// than one), then Start (Enter in the name) or Cancel (Escape).
+
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { App } from "../../app/App";
+import { defaultOptions } from "../../model/options/options";
+import { type Harness, renderIn, running, started } from "../../test/harness";
+import { modelPage as openModelPage } from "../../test/app";
+import { RESET_WHY } from "./NewPhoneDialog";
+
+const IMAGE = "dies/ab12-0100/r3/final.nor";
+const FIRMWARE = "V 01.00 (01-01-26)";
+/** Its row's name: the version and date, the revision, where it came from. */
+const LABEL = `${FIRMWARE} · HWID 0100 · Registry`;
+
+type User = ReturnType<typeof userEvent.setup>;
+
+/** Home, then the Demo Phone's page from *Start new*: its registry row that is here. */
+async function modelPage() {
+  const { h, user } = await openModelPage();
+  const images = await screen.findByRole("list", { name: "Flash images of the Demo Phone" });
+  const row = within(images).getByRole("listitem", { name: LABEL });
+  return { h, user, row };
+}
+
+/** Options a phone last used that are none of a new phone's defaults (the launcher's memory, `gui.toml`). */
+function lastUsed(h: Harness) {
+  const lib = h.store.getState().library;
+  if (!lib) throw new Error("no library");
+  act(() => {
+    h.store.setState({
+      library: {
+        ...lib,
+        defaults: { ...lib.defaults, sound: false, scale: 3, sim: "none", look: "drawn", keep_state: false },
+      },
+    });
+  });
+}
+
+/** What a new phone's options hold of those: the defaults'. */
+function asNew() {
+  const d = defaultOptions();
+  return { sound: d.sound, scale: d.scale, sim: d.sim, look: d.look, keep_state: d.keep_state };
+}
+
+/** The row's Start: the new phone's dialog. */
+async function configure(user: User, row: HTMLElement) {
+  await user.click(within(row).getByRole("button", { name: `Start a new phone instance from ${LABEL}` }));
+  return screen.findByRole("dialog", { name: "New phone instance" });
+}
+
+/** The dialog's section `title` (its heading's button) and the section. */
+function section(dialog: HTMLElement, title: string) {
+  const head = within(dialog).getByRole("button", { name: title });
+  const s = head.closest("[data-config-section]");
+  if (!(s instanceof HTMLElement)) throw new Error(`no section ${title}`);
+  return { head, s };
+}
+
+describe("a flash image's one action", () => {
+  it("Start, the row's outline action, then Export flash image and Remove; no Configure and start", async () => {
+    const { row } = await modelPage();
+    const buttons = within(row).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent.trim() || b.getAttribute("aria-label"))).toEqual([
+      "Start",
+      `Export flash image ${LABEL}`,
+      `Remove ${LABEL}`,
+    ]);
+    const [start] = buttons;
+    expect(start).toHaveAttribute("data-variant", "outline");
+    expect(start).toHaveAttribute("data-size", "sm");
+    // its name says it all: no tooltip
+    expect(start).not.toHaveAttribute("title");
+    expect(within(row).queryByRole("button", { name: /Configure and start/ })).toBeNull();
+    expect(row.querySelector("[data-configure-new]")).toBeNull();
+  });
+
+  it("Start opens the new phone's dialog; its Start makes a phone with the defaults and its name, and starts it", async () => {
+    const { h, user, row } = await modelPage();
+    lastUsed(h);
+    const dialog = await configure(user, row);
+    expect(h.store.getState().phone).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    await running(h);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const phone = h.store.getState().phone;
+    expect(phone?.key).toBe("phone:demo-phone-v-01-00");
+    expect(h.store.getState().library?.phones.find((p) => p.key === phone?.key)?.image).toBe(IMAGE);
+    // a new phone's defaults, not the last phone's options
+    expect(phone?.options).toMatchObject(asNew());
+  });
+});
+
+describe("Start's dialog", () => {
+  it("gives the keyboard back to the row's Start when it closes with no phone made, by Cancel or by Escape", async () => {
+    const { h, user, row } = await modelPage();
+    const start = within(row).getByRole("button", { name: `Start a new phone instance from ${LABEL}` });
+    // the keyboard on Start, Enter: the dialog; Cancel
+    start.focus();
+    await user.keyboard("{Enter}");
+    let dialog = await screen.findByRole("dialog", { name: "New phone instance" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(start).toHaveFocus();
+    // again, closed by Escape
+    await user.keyboard("{Enter}");
+    dialog = await screen.findByRole("dialog", { name: "New phone instance" });
+    expect(within(dialog).getByLabelText("Name")).toHaveFocus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(start).toHaveFocus();
+    expect(h.store.getState().phone).toBeNull();
+  });
+
+  it("holds the name, then every setting in sections, closed, each with its line; Start and Cancel; no other page", async () => {
+    const { h, user, row } = await modelPage();
+    const phones = h.store.getState().library?.phones.length;
+    const dialog = await configure(user, row);
+    expect(h.store.getState().route).toBe("model");
+    expect(within(dialog).getByLabelText("Name")).toHaveValue("Demo Phone V 01.00");
+    expect(within(dialog).getByLabelText("Name")).toHaveFocus();
+    expect(dialog.querySelector("[data-made-from]")).toHaveTextContent(/^V 01\.00 · HWID 0100 · 16\.8 MB$/);
+    // its body keeps a focused control's ring in view at its edges
+    expect(dialog.querySelector("[data-new-phone-body]")).toHaveAttribute("data-focus-room");
+    // six sections, every one closed, its values in a line; nothing changed yet, nothing to reset
+    const sections = [...dialog.querySelectorAll<HTMLElement>("[data-config-section]")];
+    expect(sections.map((s) => s.dataset.configSection)).toEqual(["phone", "network", "sim", "media", "looks", "pc"]);
+    for (const s of sections) {
+      expect(s.querySelector('[role="region"]')).toHaveAttribute("hidden");
+      expect(s).not.toHaveAttribute("data-changed");
+      expect(s.querySelector("[data-summary]")?.textContent).not.toBe("");
+    }
+    const reset = within(dialog).getByRole("button", { name: "Reset to defaults" });
+    expect(reset).toBeDisabled();
+    // its reason beside it, in sight (a finger raises no tooltip), and read with it
+    expect(dialog.querySelector("[data-reset-why]")).toHaveTextContent(RESET_WHY);
+    expect(reset).toHaveAccessibleDescription(RESET_WHY);
+    // no summary sentence of its own, no link to a second form, no Create without a start
+    expect(dialog.querySelector("[data-ready]")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /Customize/ })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Create/ })).toBeNull();
+    // its buttons last (before the dialog's own close): Cancel, then Start, the primary
+    const footer = within(dialog)
+      .getAllByRole("button")
+      .map((b) => b.textContent.trim())
+      .filter((t) => t !== "")
+      .slice(-2);
+    expect(footer).toEqual(["Cancel", "Start"]);
+    // none without a name, said beside the buttons
+    await user.clear(within(dialog).getByLabelText("Name"));
+    expect(within(dialog).getByRole("button", { name: "Start" })).toHaveAttribute("title", "Name needed");
+    expect(within(dialog).getByRole("button", { name: "Start" })).toBeDisabled();
+    expect(dialog.querySelector('[data-slot="dialog-footer-start"]')).toHaveTextContent("Name needed");
+    // Cancel: nothing made, the model's page as it was
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(h.store.getState().flow.configuring).toBe(false);
+    expect(h.store.getState().library?.phones.length).toBe(phones);
+  });
+
+  it("is given up by Escape, nothing made", async () => {
+    const { h, user, row } = await modelPage();
+    const phones = h.store.getState().library?.phones.length;
+    await configure(user, row);
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(h.store.getState().flow.configuring).toBe(false);
+    expect(h.store.getState().library?.phones.length).toBe(phones);
+  });
+
+  it("starts from a new phone's defaults whatever the last phone used: no section marked, nothing to reset", async () => {
+    const { h, user, row } = await modelPage();
+    lastUsed(h);
+    const dialog = await configure(user, row);
+    expect(h.store.getState().draft).toMatchObject(asNew());
+    expect(dialog.querySelectorAll("[data-config-section][data-changed]")).toHaveLength(0);
+    expect(within(dialog).getByRole("button", { name: "Reset to defaults" })).toBeDisabled();
+  });
+
+  it("makes and starts the phone by Enter in its name", async () => {
+    const { h, user, row } = await modelPage();
+    const dialog = await configure(user, row);
+    const name = within(dialog).getByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Pocket phone{Enter}");
+    await running(h);
+    expect(h.store.getState().phone?.key).toBe("phone:pocket-phone");
+    expect(h.store.getState().flow.configuring).toBe(false);
+  });
+
+  it("a setting changed in a closed section: marked, said in its line, reset; changed again, the phone runs with it", async () => {
+    const { h, user, row } = await modelPage();
+    const dialog = await configure(user, row);
+    const name = within(dialog).getByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Desk phone");
+    const media = section(dialog, "Sound and media");
+    expect(media.head).toHaveAttribute("aria-expanded", "false");
+    expect(media.s.querySelector("[data-summary]")?.textContent).toMatch(/^Sound on · microphone: /);
+    // opened, the sound turned off: marked as changed, its line saying so once closed
+    await user.click(media.head);
+    expect(media.head).toHaveAttribute("aria-expanded", "true");
+    await user.click(within(media.s).getByRole("checkbox", { name: "Enable phone sound" }));
+    expect(media.s).toHaveAttribute("data-changed");
+    await user.click(media.head);
+    expect(media.s.querySelector("[data-summary]")?.textContent).toMatch(/^Sound off · /);
+    expect(media.head).toHaveAccessibleDescription(/^Changed Sound off · /);
+    // reset: the defaults back, nothing marked
+    const reset = within(dialog).getByRole("button", { name: "Reset to defaults" });
+    expect(reset).toBeEnabled();
+    expect(dialog.querySelector("[data-reset-why]")).toBeNull();
+    await user.click(reset);
+    expect(h.store.getState().draft.sound).toBe(true);
+    expect(media.s).not.toHaveAttribute("data-changed");
+    expect(reset).toBeDisabled();
+    expect(reset).toHaveAccessibleDescription(RESET_WHY);
+    // changed again, then Start: the phone made with it, named as typed, and running
+    await user.click(media.head);
+    await user.click(within(media.s).getByRole("checkbox", { name: "Enable phone sound" }));
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    await running(h);
+    const phone = h.store.getState().phone;
+    expect(phone?.key).toBe("phone:desk-phone");
+    expect(phone?.options.sound).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("marks no kind but what is fixed once made, and keeps a row's long help behind its own ⓘ", async () => {
+    const { user, row } = await modelPage();
+    const dialog = await configure(user, row);
+    // no legend, no ⓘ of its own: the configuration's head and its reset alone
+    expect(within(dialog).queryByRole("button", { name: /marks/ })).toBeNull();
+    expect(dialog).not.toHaveTextContent(/: at once|: next start/);
+    expect(within(dialog).getByRole("heading", { name: "Configuration" })).toBeInTheDocument();
+    const net = section(dialog, "Network and internet");
+    await user.click(net.head);
+    expect(net.s.querySelector('[data-slot="caption"]')).toBeNull();
+    expect(net.s.querySelector('[data-note="poc"]')).toBeNull();
+    // the reasons the internet beyond the operator and the direct connections are off: in sight (the demo's host has
+    // neither)
+    expect(net.s.querySelector('[data-reason="internet_host"]')).not.toHaveAttribute("hidden");
+    expect(net.s.querySelector('[data-reason="relay"]')).not.toHaveAttribute("hidden");
+    // the push-to-talk service is the operator network's: its help behind the network row's ⓘ
+    await user.click(within(net.s).getByRole("button", { name: "About Network" }));
+    expect(net.s.querySelector('[data-note="poc"]')).not.toBeNull();
+  });
+
+  it("offers the hardware revision where the firmware runs on more than one: the Phone section's first row", async () => {
+    const { h, user, row } = await modelPage();
+    const dialog = await configure(user, row);
+    const phone = section(dialog, "Phone");
+    // closed, its line names the revision first
+    expect(phone.s.querySelector("[data-summary]")?.textContent).toMatch(/^HWID 0100 · /);
+    await user.click(phone.head);
+    const revisions = within(phone.s).getByRole("radiogroup", { name: "Hardware revision (HWID)" });
+    // fixed once the phone is made: said, and the chosen one's title under it
+    expect(revisions).toHaveAccessibleDescription("Can't change later");
+    expect(phone.s.querySelector("[data-revision-note]")).toHaveTextContent("Demo Phone (AB-12), HWID 0100");
+    expect(within(revisions).getAllByRole("radio")).toHaveLength(2);
+    expect(within(revisions).getByRole("radio", { name: "0100" })).toHaveAttribute("aria-checked", "true");
+    await user.click(within(revisions).getByRole("radio", { name: "0200" }));
+    await user.click(phone.head);
+    expect(phone.s.querySelector("[data-summary]")?.textContent).toMatch(/^HWID 0200 · /);
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    await running(h);
+    // made as the revision chosen
+    const made = h.store.getState().library?.phones.find((p) => p.key === h.store.getState().phone?.key);
+    expect(made?.revision).toBe("HWID 0200");
+  });
+});
+
+describe("a new phone's DSP", () => {
+  it("is LLE, the phone's own DSP code, whatever the page runs; the offer's first where its build has no LLE", async () => {
+    // the page on the stand-in (the last phone ran HLE)
+    const h = await started({ tickMs: 20 });
+    await h.store.getState().setDsp("hle");
+    expect(h.store.getState().dsp).toBe("hle");
+    renderIn(h, <App />);
+    const offered = (dsp: string[]) => {
+      const lib = h.store.getState().library;
+      if (!lib) throw new Error("no library");
+      act(() => {
+        h.store.setState({
+          library: { ...lib, images: lib.images.map((i) => (i.key === IMAGE ? { ...i, dsp } : i)) },
+        });
+      });
+    };
+    const open = async () => {
+      act(() => {
+        h.store.getState().configureNew(IMAGE);
+      });
+      return screen.findByRole("dialog", { name: "New phone instance" });
+    };
+    const closed = () => {
+      act(() => {
+        h.store.getState().closeNew();
+      });
+    };
+    // a build offering LLE alone: LLE
+    offered(["lle"]);
+    await open();
+    expect(h.store.getState().flow.dsp).toBe("lle");
+    closed();
+    // a build offering the stand-in alone: its first, and nothing marked against it
+    offered(["hle"]);
+    let dialog = await open();
+    expect(h.store.getState().flow.dsp).toBe("hle");
+    expect(dialog.querySelectorAll("[data-config-section][data-changed]")).toHaveLength(0);
+    closed();
+    // a build offering both: LLE chosen, its line says so, nothing marked, nothing to reset
+    offered(["lle", "hle"]);
+    dialog = await open();
+    expect(h.store.getState().flow.dsp).toBe("lle");
+    expect(dialog.querySelector('[data-config-section="phone"] [data-summary]')).toHaveTextContent(/LLE DSP/);
+    expect(dialog.querySelectorAll("[data-config-section][data-changed]")).toHaveLength(0);
+    expect(within(dialog).getByRole("button", { name: "Reset to defaults" })).toBeDisabled();
+    // started: the core's other module loaded first, said, then the phone runs on LLE
+    const said: string[] = [];
+    const off = h.store.subscribe((st) => {
+      const t = st.message?.text;
+      if (t !== undefined && said.at(-1) !== t) said.push(t);
+    });
+    const user = userEvent.setup();
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    await running(h);
+    off();
+    expect(said).toContain("Loading LLE (about 1.8 MB the first time)…");
+    expect(h.store.getState().dsp).toBe("lle");
+    expect(h.deps.stored.get("ngfxe.dsp")).toBe("lle");
+  });
+});

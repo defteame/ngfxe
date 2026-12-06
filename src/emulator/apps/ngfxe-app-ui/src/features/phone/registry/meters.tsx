@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: MPL-2.0
+// The running phone's status meters, one registration each (`docs/architecture/ui.md#how-to-add`; the kit's registry
+// slots): what draws it, the places it stands in (the desktop's status bar, `bar`; the phone's status line, `line`, its
+// meters a finger's 44 px), its group (a rule between groups) and whether it shows now. `../meters/StatusItems.tsx`
+// lays a place's meters out; a meter added here is in every place it names.
+
+import type { Slot } from "@ngfxe/ui-kit/registry";
+import type { PhoneStatus, DspMode } from "../../../core/types";
+import type { SoundOut } from "../../../model/status/status";
+import type { BarShape } from "../../../shared/layout/shell";
+import { Clock } from "../meters/Clock";
+import { DspMeter } from "../meters/DspMeter";
+import { Indicators } from "../meters/Indicators";
+import { LiveLamps } from "../meters/LiveLamps";
+import { LivePill } from "../meters/LivePill";
+import { NetworkMeter } from "../meters/NetworkMeter";
+import { NotKeptMark } from "../meters/NotKeptMark";
+import { RelayMeter } from "../meters/RelayMeter";
+import { SpeedMeter } from "../meters/SpeedMeter";
+
+/** Where a meter stands: the desktop's status bar or the phone's status line. */
+export type MeterPlace = "bar" | "line";
+
+/** What a meter is drawn from: the phone's status, the DSP, the place's room, where the sound goes, and the place
+ *  itself. */
+export interface MeterProps {
+  status: PhoneStatus;
+  dsp: DspMode;
+  shape: BarShape;
+  sound: SoundOut;
+  place: MeterPlace;
+}
+
+/** This device's camera or microphone is the phone's now. */
+const liveNow = ({ status }: Pick<MeterProps, "status">) => status.live_camera !== null || status.live_mic !== null;
+
+/** On a phone's narrow bar (no room for the cell's name) the network and sound give way to the camera and microphone
+ *  lamps while either is in use: the speed and what is live first, on one line. */
+const roomBeside = (p: MeterProps) => p.place !== "line" || p.shape.cell || !liveNow(p);
+
+/** A meter's registration: the kit's slot, its group, and whether it shows now (none: always). */
+export type Meter = Slot<MeterPlace, MeterProps> & {
+  group: "machine" | "lamps" | "live" | "clock";
+  shows?: (p: MeterProps) => boolean;
+};
+
+/** An indicator's lamp alone (one constant list each, so the meter renders only when what it shows changes). */
+const LAMPS = { light: ["light"], keys: ["keys"], vibra: ["vibra"], sound: ["sound"] } as const;
+
+function Dsp({ dsp, shape }: MeterProps) {
+  return <DspMeter dsp={dsp} words={shape.words} />;
+}
+function Speed({ status, shape }: MeterProps) {
+  return <SpeedMeter status={status} words={shape.words} />;
+}
+function Network({ status, shape }: MeterProps) {
+  return <NetworkMeter status={status} cell={shape.cell} />;
+}
+function Relay({ status, shape }: MeterProps) {
+  return <RelayMeter status={status} words={shape.words} />;
+}
+function Light({ status, shape, sound }: MeterProps) {
+  return <Indicators status={status} levels={shape.levels} out={sound} only={LAMPS.light} />;
+}
+function Keys({ status, shape, sound }: MeterProps) {
+  return <Indicators status={status} levels={shape.levels} out={sound} only={LAMPS.keys} />;
+}
+function Vibra({ status, shape, sound }: MeterProps) {
+  return <Indicators status={status} levels={shape.levels} out={sound} only={LAMPS.vibra} />;
+}
+function Sound({ status, shape, sound }: MeterProps) {
+  return <Indicators status={status} levels={shape.levels} out={sound} only={LAMPS.sound} />;
+}
+function Live({ status, shape }: MeterProps) {
+  return <LivePill camera={status.live_camera} mic={status.live_mic} words={shape.live} />;
+}
+function Lamps({ status }: MeterProps) {
+  return <LiveLamps camera={status.live_camera} mic={status.live_mic} />;
+}
+/** Why the state is not kept: none from a core older than the field. */
+export const notKept = (status: PhoneStatus) => (status.not_kept as string | undefined) ?? "";
+
+function NotKept({ status }: MeterProps) {
+  return <NotKeptMark why={notKept(status)} />;
+}
+function Time({ status, shape }: MeterProps) {
+  return <Clock ms={status.guest_ms} count={status.steps} steps={shape.steps} />;
+}
+
+/** The meters, in order. */
+export const METERS: readonly Meter[] = [
+  { id: "dsp", group: "machine", at: ["bar"], View: Dsp },
+  { id: "speed", group: "machine", at: ["bar", "line"], View: Speed },
+  { id: "network", group: "machine", at: ["bar", "line"], View: Network, shows: roomBeside },
+  { id: "relay", group: "machine", at: ["bar", "line"], View: Relay },
+  { id: "lamps-live", group: "live", at: ["line"], View: Lamps, shows: liveNow },
+  { id: "light", group: "lamps", at: ["bar"], View: Light },
+  { id: "keys", group: "lamps", at: ["bar"], View: Keys },
+  { id: "vibra", group: "lamps", at: ["bar"], View: Vibra },
+  { id: "sound", group: "lamps", at: ["bar", "line"], View: Sound, shows: roomBeside },
+  { id: "live", group: "live", at: ["bar"], View: Live, shows: liveNow },
+  { id: "not-kept", group: "live", at: ["bar", "line"], View: NotKept, shows: ({ status }) => notKept(status) !== "" },
+  { id: "clock", group: "clock", at: ["bar", "line"], View: Time, shows: ({ shape }) => shape.clock },
+];

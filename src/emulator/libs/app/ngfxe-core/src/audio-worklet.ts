@@ -1,0 +1,461 @@
+// SPDX-License-Identifier: MPL-2.0
+// The PCM sink. The core owns this processor's port (the page transferred the node's end to it) and posts 16 kHz PCM
+// chunks to it (./pcm.ts), so sound never crosses the page's main thread. The processor resamples to the context's rate
+// by linear interpolation, the ratio steered by at most ±0.5 % toward the target fill (a twin of
+// src/emulator/libs/app/ngfxe-app-driver/src/native/resample.rs), and reports its counters on the same port every
+// quarter second.
+//
+// The target fill is 50 ms in a 4.1 s ring (./audio-ring.ts). After a stall the fill is resynchronised, not steered:
+// past twice the target (the burst after a stall) it is trimmed to the target, counted apart from overflow. The core
+// sends "flush" on a pause, a restore and the end of full speed: the ring empties and nothing counts as an underrun
+// until it is primed again. While the context does not render (suspended until the person's first click) and after a
+// gap in rendering, only the newest target's worth is kept: stale sound is latency.
+//
+// The gaps a listener hears are logged: each run dry from its first silent sample until the ring is primed again,
+// each resync's trim, and each stop of the worklet's own rendering past 100 ms. They go out as
+// `[WORKLET_REPORT.gaps, (start ms, length µs, kind)…]` with the counters, on Date.now()'s clock (kinds: `GAP_KINDS`).
+//
+// The queue: the page's setting, this node's `queue` parameter in seconds (0 off, 0.4, 0.8, 1.5, 2; 1.5 by default,
+// kept per browser). A sound that starts after 300 ms of silence, with only silence queued and no key in the last
+// 300 ms (the core posts each key: a key's own sound plays at once), waits until that much of it is queued: a later
+// start nobody hears buys a cushion against the machine's slow stretches. The ring then holds that much (its goal),
+// silences included, so a rest keeps its length and the next sound has its cushion at once. The goal falls back to
+// the target when the cushion is spent (a run dry re-primes at the target, so no gap is longer than without a queue)
+// and at a key (the queue is cut back to the target, so the key's sound, or the melody or ring it stops, is heard at
+// once; logged as a trim). The desktop's ring does the same (src/emulator/libs/app/ngfxe-app-driver/src/native/audio.rs).
+// Also logged: each queued sound's wait (kind 13) and each key's sound played at once (kind 14).
+//
+// A "vibra-on" counts as a loud sample (`loud`). After 300 ms of silence it is the onset and queues like sound, so the
+// sound after it keeps the machine's spacing however late it reaches the sink. Otherwise it restarts the 300 ms quiet
+// count, so no later onset leaves it behind. A start with no sound after it waits the queue too.
+//
+// The vibra in the sound (./motor.ts): the core's states are placed in the ring where the sound before them ends and
+// taken where it plays, or at once where the ring lets it go unplayed (a trim, a key's cut, a flush, a drop before
+// rendering); states sent in the silence an onset drops are kept ahead of the sound (up to the queue's worth). The
+// motor's speed and the buzz's envelope go sample by sample on the node's second output (two channels, when the page
+// gave the motor's model), and each heard state goes to the page's own port.
+
+import { AUDIO_QUEUE_MAX_MS, CAPACITY, IN_RATE, TARGET } from "./audio-ring.ts";
+import { GAP_KINDS, SOUND_RING, WORKLET_COUNTER, WORKLET_REPORT } from "./generated/protocol.ts";
+import { AHEAD, isPagePort, Motor, motorModelOf, vibraCode, VibraMarks, vibraOf, type VibraState } from "./motor.ts";
+import { PCM_HEADER } from "./pcm.ts";
+
+// The AudioWorkletGlobalScope's own names (this module runs there, not in a window).
+declare const sampleRate: number;
+declare const currentTime: number;
+declare abstract class AudioWorkletProcessor {
+  readonly port: MessagePort;
+  constructor(options?: { processorOptions?: unknown });
+  abstract process(
+    inputs: Float32Array[][],
+    outputs: Float32Array[][],
+    parameters: Record<string, Float32Array>,
+  ): boolean;
+}
+declare function registerProcessor(name: string, ctor: new () => AudioWorkletProcessor): void;
+/** A parameter a processor declares (the Web Audio API's `AudioParamDescriptor`, not in this scope's types). */
+interface ParamDescriptor {
+  name: string;
+  defaultValue: number;
+  minValue: number;
+  maxValue: number;
+  automationRate: "a-rate" | "k-rate";
+}
+
+/** The processor's name; audio.ts repeats it (it cannot import this module, which only a worklet can run). */
+const WORKLET_NAME = "ngfxe-pcm";
+
+// Below this a sample is silence for the queue's onsets (-42 dBFS: a lone sample of 65 during a call's setup held off
+// the onset after it); the quiet that makes a loud sample an onset (300 ms of input); and no onset this soon after a
+// key. Every host's rules (`SOUND_RING`).
+const QUIET = SOUND_RING.quiet / 32768;
+const ONSET_QUIET = SOUND_RING.onset_quiet;
+const KEY_HOLDOFF_MS = SOUND_RING.key_holdoff_ms;
+const MAX_STEER = 0.005;
+const GAIN = 0.01;
+const SMOOTHING = 0.05;
+
+class NgfxePcm extends AudioWorkletProcessor {
+  private readonly ring = new Float32Array(CAPACITY);
+  private head = 0;
+  private count = 0;
+  private readonly step = IN_RATE / sampleRate;
+  private pos = 0;
+  private cur = 0;
+  private next = 0;
+  private fillAvg = 0;
+  private steer = 0;
+  private primed = false;
+  private underrunEvents = 0;
+  private underrunSamples = 0;
+  private overflow = 0;
+  private received = 0;
+  private flushed = 0;
+  private trims = 0;
+  private trimmed = 0;
+  private quanta = 0;
+  private lastRender = 0; // Date.now() of the last render quantum; 0: not rendering yet
+  private gapStart = 0; // Date.now() at the first silent sample of a run dry not yet over; 0: none
+  private gapSamples = 0; // its output samples of silence so far
+  private gaps: number[] = []; // [start ms, length µs, kind] … not yet posted
+  private queue = 0; // samples; 0: off (the node's `queue` parameter)
+  private goal = TARGET; // the fill the ring primes to and steers toward: TARGET, or a queued sound's
+  private sinceLoud = 1 << 30; // input samples since the last loud one
+  private keyAt = 0; // Date.now() of the last key the core said
+  private onsets = 0;
+  private onsetAt = 0; // Date.now() of a queued onset not playing yet; 0: none
+  private readonly reportEvery = Math.max(1, Math.round((sampleRate * 0.25) / 128));
+  // the vibra in the sound (module head): its marks, the motor where the page gave its model, the page's port, and the
+  // states taken for the next quantum: [output sample, 1 on | 0 off]…
+  private readonly marks = new VibraMarks();
+  private readonly motor: Motor | null;
+  private page: MessagePort | null = null;
+  private saidOns = 0; // the queued on count last sent to the page (./motor.ts)
+  private readonly changes: number[] = [];
+
+  /** The page's setting (module head): the sound queued before it plays, seconds. */
+  static get parameterDescriptors(): ParamDescriptor[] {
+    return [
+      { name: "queue", defaultValue: 0, minValue: 0, maxValue: AUDIO_QUEUE_MAX_MS / 1000, automationRate: "k-rate" },
+    ];
+  }
+
+  constructor(options?: { processorOptions?: unknown }) {
+    super(options);
+    const model = motorModelOf((options?.processorOptions as { motor?: unknown } | undefined)?.motor);
+    this.motor = model ? new Motor(model, sampleRate) : null;
+    this.port.onmessage = (event: MessageEvent) => {
+      const vibra = vibraOf(event.data);
+      if (event.data === "flush") {
+        this.flush();
+      } else if (event.data === "key") {
+        this.keyAt = Date.now();
+        this.cutQueue();
+      } else if (vibra !== undefined) {
+        // placed where the sound before it ends; an on is also a sound's start (module head: placed first, so an onset
+        // keeps it); taken at once if all that sound has gone
+        this.marks.place(vibra);
+        if (vibra === true) this.loud();
+        this.take(this.marks.pass(), 0);
+      } else if (event.ports.length > 0) {
+        this.takePort(event.data, event.ports);
+      } else {
+        this.push(event.data);
+      }
+    };
+  }
+
+  // The page's own port: the first the page's message carries (module head); a later one, or one that comes otherwise,
+  // is closed unheard. Once taken, it hears the current state, if one is carried.
+  private takePort(data: unknown, ports: readonly MessagePort[]): void {
+    const page = ports[0];
+    if (this.page !== null || !isPagePort(data, ports) || page === undefined) {
+      for (const p of ports) p.close();
+      return;
+    }
+    this.page = page;
+    if (this.marks.heard !== null) page.postMessage([vibraCode(this.marks.heard), currentTime]);
+    if (this.marks.ons > 0) page.postMessage([AHEAD, currentTime, this.marks.ons]);
+  }
+
+  // A taken state (`VibraMarks.pass`: undefined if none changed) at output sample `i` of the next quantum (0: between
+  // quanta): the motor follows it from there and the page hears it at that sample's time, with the queued on count if
+  // that changed.
+  private take(state: VibraState | undefined, i: number): void {
+    const t = currentTime + i / sampleRate;
+    if (state !== undefined) {
+      this.changes.push(i, state === true ? 1 : 0);
+      this.page?.postMessage([vibraCode(state), t]);
+    }
+    this.sayOns(t);
+  }
+
+  // Sends the queued on count (./motor.ts) to the page at `t` if it changed: a placed on at once (so the page readies
+  // what follows the motor before its sound plays), a taken one with its state.
+  private sayOns(t: number): void {
+    const ons = this.marks.ons;
+    if (ons === this.saidOns) return;
+    this.saidOns = ons;
+    this.page?.postMessage([AHEAD, t, ons]);
+  }
+
+  // `n` samples dropped unplayed (a flush, trim, cut or drop): their states are taken at once.
+  private letGo(n: number): void {
+    this.take(this.marks.pass(n), 0);
+  }
+
+  private flush(): void {
+    this.closeGap(); // a pause or a restore ends the silence a listener heard as a gap
+    this.letGo(this.count);
+    this.flushed += this.count;
+    this.head = 0;
+    this.count = 0;
+    this.primed = false;
+    this.goal = TARGET;
+    this.onsetAt = 0;
+  }
+
+  // A key while a queued sound waits (module head): the queue is cut back to the target, so the key's own sound, or the
+  // sound it stops, is heard at once; logged as a trim (kind 2).
+  private cutQueue(): void {
+    if (this.goal > TARGET) {
+      this.keepNewest(TARGET, true);
+      this.goal = TARGET;
+      this.fillAvg = TARGET;
+    }
+  }
+
+  // A sound's start: a loud sample about to be stored, or a vibra-on just placed (module head). After 300 ms of
+  // silence, with only silence queued, the queue on, the ring at its target and no key in the last 300 ms, it is the
+  // onset: the queued silence is dropped (except around states sent in it: below), playing resumes once the queue's
+  // samples are in, and the wait is logged (kind 13); a key's own sound, never queued, is logged too (kind 14). Either
+  // way the quiet count restarts here.
+  private loud(): void {
+    if (this.queue > 0 && this.goal === TARGET && this.sinceLoud >= ONSET_QUIET && this.sinceLoud >= this.count) {
+      const now = Date.now();
+      if (now - this.keyAt > KEY_HOLDOFF_MS) {
+        // an open run dry was silence (nothing loud for 300 ms): nobody heard it, and the queue starts here
+        this.gapStart = 0;
+        this.gapSamples = 0;
+        // states sent in that silence belong just ahead of the queued sound: only the silence before the first is
+        // dropped, the rest kept and played as the machine timed it, at most the queue's worth (./motor.ts)
+        const goal = Math.max(TARGET, this.queue);
+        const drop = this.marks.onset(this.count, goal);
+        this.flushed += drop;
+        this.head = (this.head + drop) % CAPACITY;
+        this.count -= drop;
+        this.primed = false;
+        this.goal = goal;
+        this.onsets++;
+        this.onsetAt = now;
+      } else {
+        this.logGap(now, 0, GAP_KINDS.key_at_once);
+      }
+    }
+    this.sinceLoud = 0;
+  }
+
+  private push(buffer: unknown): void {
+    if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < PCM_HEADER) {
+      return;
+    }
+    const samples = new Int16Array(buffer, PCM_HEADER);
+    // eslint-disable-next-line @typescript-eslint/prefer-for-of -- the audio thread: an indexed loop makes no iterator
+    for (let i = 0; i < samples.length; i++) {
+      const v = (samples[i] ?? 0) / 32768;
+      if (Math.abs(v) >= QUIET) {
+        this.loud();
+      } else {
+        this.sinceLoud++;
+      }
+      if (this.count === CAPACITY) {
+        this.overflow++;
+        continue;
+      }
+      this.ring[(this.head + this.count) % CAPACITY] = v;
+      this.count++;
+      this.marks.written++;
+    }
+    this.received += samples.length;
+    if (this.lastRender === 0) {
+      this.keepNewest(TARGET, false); // not rendering yet (suspended until a click): only the newest samples
+    }
+  }
+
+  // Drops all but the newest `keep` samples: stale sound is latency. A resync (after a burst) counts apart from a flush
+  // (before rendering, after a gap).
+  private keepNewest(keep: number, resync: boolean): void {
+    if (this.count > keep) {
+      const drop = this.count - keep;
+      this.letGo(drop);
+      this.head = (this.head + drop) % CAPACITY;
+      this.count = keep;
+      if (resync) {
+        this.trims++;
+        this.trimmed += drop;
+        this.logGap(Date.now(), (drop * 1e6) / IN_RATE, GAP_KINDS.trim);
+      } else {
+        this.flushed += drop;
+      }
+    }
+  }
+
+  private pop(): number | undefined {
+    if (this.count === 0) {
+      return undefined;
+    }
+    const v = this.ring[this.head];
+    this.head = (this.head + 1) % CAPACITY;
+    this.count--;
+    this.marks.read++;
+    return v;
+  }
+
+  process(_inputs: Float32Array[][], outputs: Float32Array[][], parameters: Record<string, Float32Array>): boolean {
+    this.queue = Math.round((parameters.queue?.[0] ?? 0) * IN_RATE);
+    const out = outputs[0]?.[0];
+    if (!out) {
+      return true;
+    }
+    const now = Date.now();
+    if (this.lastRender !== 0 && now - this.lastRender > 100 && this.primed) {
+      this.logGap(this.lastRender, (now - this.lastRender) * 1000, GAP_KINDS.stalled); // the worklet's rendering stopped
+    }
+    if (this.lastRender === 0 || now - this.lastRender > 100) {
+      const heard = this.lastRender !== 0 && this.primed;
+      this.keepNewest(this.goal, false); // what is queued past the goal is latency, not sound
+      this.primed = false;
+      if (heard && this.count < this.goal) this.goal = TARGET; // the cushion spent: primed again at the target
+      if (heard && this.count < TARGET && this.gapStart === 0) {
+        this.gapStart = now; // the re-priming's silence after the stop is heard too
+        this.gapSamples = 0;
+      }
+    }
+    this.lastRender = now;
+    if (this.primed && this.count > 2 * this.goal) {
+      this.keepNewest(this.goal, true); // the burst after a stall: resynchronised, not steered
+      this.fillAvg = this.goal;
+    }
+    const fill = this.count;
+    if (!this.primed) {
+      if (fill < this.goal) {
+        out.fill(0);
+        if (this.gapStart !== 0) this.gapSamples += out.length;
+        this.renderMotor(outputs[1]);
+        this.report(fill);
+        return true;
+      }
+      this.closeGap();
+      if (this.onsetAt !== 0) {
+        this.logGap(this.onsetAt, (Date.now() - this.onsetAt) * 1000, GAP_KINDS.queue_wait); // the queued sound's wait
+        this.onsetAt = 0;
+      }
+      this.primed = true;
+      this.fillAvg = fill;
+      this.pos = 0;
+      this.cur = this.pop() ?? 0;
+      this.next = this.pop() ?? this.cur;
+      if (this.marks.read >= this.marks.next) this.take(this.marks.pass(), 0);
+    }
+    this.fillAvg += (fill - this.fillAvg) * SMOOTHING;
+    const error = (this.fillAvg - this.goal) / this.goal;
+    this.steer = Math.max(-MAX_STEER, Math.min(MAX_STEER, error * GAIN));
+    const step = this.step * (1 + this.steer);
+    let starved = false;
+    let missing = 0;
+    for (let i = 0; i < out.length; i++) {
+      if (starved) {
+        out[i] = 0;
+        missing++;
+        continue;
+      }
+      out[i] = this.cur + (this.next - this.cur) * this.pos;
+      this.pos += step;
+      while (this.pos >= 1) {
+        this.pos -= 1;
+        this.cur = this.next;
+        const v = this.pop();
+        if (v === undefined) {
+          starved = true;
+          break;
+        }
+        this.next = v;
+        // a state whose sound has played: taken at this output sample (checked once per pop)
+        if (this.marks.read >= this.marks.next) this.take(this.marks.pass(), i);
+      }
+    }
+    if (starved) {
+      this.underrunEvents++;
+      this.underrunSamples += missing;
+      this.primed = false;
+      this.goal = TARGET; // the cushion spent: primed again at the target, no gap longer than without a queue
+      if (this.gapStart === 0) {
+        this.gapStart = now + ((out.length - missing) * 1000) / sampleRate;
+        this.gapSamples = 0;
+      }
+      this.gapSamples += missing;
+    }
+    this.renderMotor(outputs[1]);
+    this.report(fill);
+    return true;
+  }
+
+  // The motor's speed and envelope on the second output's two channels, sample by sample, each taken state followed
+  // from its sample on. A resting motor's quantum is zeros at once, and so is every quantum without the page's model.
+  private renderMotor(control: Float32Array[] | undefined): void {
+    const changes = this.changes;
+    const m = this.motor;
+    const speed = control?.[0];
+    const level = control?.[1];
+    if (m === null || speed === undefined) {
+      if (m !== null) for (let c = 1; c < changes.length; c += 2) m.set(changes[c] === 1);
+      changes.length = 0;
+      speed?.fill(0);
+      level?.fill(0);
+      return;
+    }
+    if (changes.length === 0 && m.resting) {
+      speed.fill(0);
+      level?.fill(0);
+      return;
+    }
+    let c = 0;
+    for (let i = 0; i < speed.length; i++) {
+      while (c < changes.length && (changes[c] ?? 0) <= i) {
+        m.set(changes[c + 1] === 1);
+        c += 2;
+      }
+      m.step();
+      speed[i] = m.speed;
+      if (level) level[i] = m.level;
+    }
+    // a state taken past the quantum's last sample (none: a quantum's samples are its indices) followed at once
+    for (; c < changes.length; c += 2) m.set(changes[c + 1] === 1);
+    changes.length = 0;
+  }
+
+  private logGap(start: number, us: number, kind: number): void {
+    if (this.gaps.length < 3 * 64) this.gaps.push(start, Math.round(us), kind);
+  }
+
+  // a run dry is over: its silence, from its first silent sample until the ring is primed again (or a flush)
+  private closeGap(): void {
+    if (this.gapStart !== 0) {
+      this.logGap(this.gapStart, (this.gapSamples * 1e6) / sampleRate, GAP_KINDS.ran_dry);
+      this.gapStart = 0;
+      this.gapSamples = 0;
+    }
+  }
+
+  // the gaps since the last report, then the counters at their places, as the core reads them (ngfxe-app-driver's
+  // `on_worklet`: `WORKLET_REPORT`, `WORKLET_COUNTER`)
+  private report(fill: number): void {
+    this.quanta++;
+    if (this.quanta % this.reportEvery !== 0) {
+      return;
+    }
+    if (this.gaps.length > 0) {
+      this.port.postMessage(new Float64Array([WORKLET_REPORT.gaps, ...this.gaps]));
+      this.gaps = [];
+    }
+    const c = new Float64Array(WORKLET_REPORT.counters_len);
+    c[0] = WORKLET_REPORT.counters;
+    c[WORKLET_COUNTER.rate] = sampleRate;
+    c[WORKLET_COUNTER.underrun_events] = this.underrunEvents;
+    c[WORKLET_COUNTER.underrun_samples] = this.underrunSamples;
+    c[WORKLET_COUNTER.fill] = fill;
+    c[WORKLET_COUNTER.target] = TARGET;
+    c[WORKLET_COUNTER.steer_ppm] = Math.round(this.steer * 1e6);
+    c[WORKLET_COUNTER.overflow] = this.overflow;
+    c[WORKLET_COUNTER.received] = this.received;
+    c[WORKLET_COUNTER.flushed] = this.flushed;
+    c[WORKLET_COUNTER.trims] = this.trims;
+    c[WORKLET_COUNTER.trimmed] = this.trimmed;
+    this.port.postMessage(c);
+  }
+}
+
+registerProcessor(WORKLET_NAME, NgfxePcm);
+
+// a module (its names are its own), loaded by URL: nothing to export
+export {};

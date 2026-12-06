@@ -1,0 +1,332 @@
+schema: 7
+
+summary:
+  designator: "RM-193"
+  aliases: []
+  model: "2865"
+  names:
+    - "2865"
+    - "2865i"
+  generation: "dct4"
+  family: "tiku"
+  nodes:
+    - "tiku"
+  radio:
+    - "cdma"
+  category: "phone"
+  main_asic:
+    - "TIKUEDGE v2.0"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "C-DSP + A-DSP (Lead3) + DCT/ME; CDMA L1"
+  ui: null
+  announced: "2006-04-05"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "partial"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-193"
+    evidence: "[C:fw]"
+    source: "reading:dct4; prior:matrix (`doc:rm193`)"
+    note: "the service archive's name; no image of the library names it (its shelf is locked)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "reading:dct4; prior:matrix (`doc:rm193`)"
+    note: "by its main ASIC, a TIKUEDGE: no package of it was opened"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  names:
+    value: "2865, 2865i"
+    evidence: "[C:fw]"
+    source: "reading:dct4; prior:matrix (`doc:rm193`)"
+  relations:
+    value: "sibling of the 2855 / 2855i (RM-124), which the documents cover and the library does not hold"
+    evidence: "[C:fw]"
+    source: "reading:dct4; prior:matrix (`doc:rm193`)"
+  radio:
+    value: "CDMA"
+    evidence: "[C:fw]"
+    source: "reading:dct4; prior:matrix (`doc:rm193`)"
+  ui_platform:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  announced:
+    value: "2006-04-05"
+    evidence: "[W]"
+    source: "https://www.sec.gov/Archives/edgar/data/924613/000110465906030439/a06-10809_16k.htm, read 2026-10-10"
+    note: "Nokia's release: Nokia's CTIA 2006 release, as enclosed in its Form 6-K: 'Today's announcements include … the Nokia 2865/2865i phone' [SEC EDGAR, Nokia's Form 6-K]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+
+silicon:
+  family:
+    value: "TIKU: a TIKUEDGE v2.0 phone"
+    evidence: "[C:fw]"
+    source: "reading:dct4; prior:matrix (`doc:rm193`)"
+  main_asic:
+    value: "TIKUEDGE v2.0 LF C027 GZG289, marking F761932: the only printed marking of the v2.0 die"
+    evidence: "[C:fw]"
+    source: "reading:dct4; prior:matrix (`doc:rm193`)"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  dsp:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  pmic:
+    value: "UEMEK v2.0 (printed UEMEK2v0)"
+    evidence: "[C:fw]"
+    source: "reading:dct4; prior:matrix (`doc:rm193`)"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+
+memory:
+  flash:
+    value: "a 256 Mbit NOR"
+    evidence: "[C:fw]"
+    source: "reading:dct4; prior:matrix (`doc:rm193`)"
+  ram:
+    value: "discrete SDRAM"
+    evidence: "[C:fw]"
+    source: "reading:dct4; prior:matrix (`doc:rm193`)"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+
+parts:
+  display:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  keypad:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "not read: the documents of this product type were met in a note of the TIKU pass, not read cell by cell"
+
+firmware:
+  census:
+    value: "no build read: the packages lie on a locked shelf (2865.zip, 1 package); nothing inside them was read"
+    evidence: "[C:run]"
+    source: "census:dct4 out-of-scope packages"
+    note: "the shelf is matched to the product type by its model number [D]"
+  library:
+    value: "no row of prior work: the type is not in prior:manifest"
+    evidence: "[C]"
+    source: "prior:manifest"
+
+hardware:
+  - item: "tikuedge-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "nor256"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "everything but the main ASIC, the PMIC and the memory: the 2865's documents were not read cell by cell, and its one package is on a locked shelf"
+      closes_by: "documents"
+      source: "reading:dct4; census:dct4 out-of-scope packages"
+
+sources:
+  readings:
+    - "reading:dct4"
+  record: []
+  documents:
+    - "`doc:rm193`: the parts list (through the hardware matrix, slice 03)"
+  documents_status: "the archive is in the collection; the TIKU pass read its parts list for the main ASIC, the PMIC and the memory only"
+  web: []

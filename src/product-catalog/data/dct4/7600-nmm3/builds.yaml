@@ -1,0 +1,199 @@
+schema: 7
+designator: "NMM-3"
+census: "joined"
+
+library:
+  - row: 209
+    designator: "NMM-3"
+    packages: 15
+    mcu_sw_versions: 5
+    first_version: "03.01"
+    last_version: "04.05"
+    source: "prior:manifest row 209"
+census_packages: 10
+
+flash_ids:
+  - "0020:8826"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "6a581a27abee76f1a6d92ae43b36e0233d91d609e57adf21c330254d5df12362"
+    version: "03.01"
+    version_source: "identity-block"
+    date: "15-12-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NMM-3"
+    asic_ids:
+      - "10C6"
+      - "10CE"
+    block_table: "c9018e9a79e0548d877f1408a01def3e38061813af9cb9c93afc31e61de3eb1e"
+    images:
+      - role: "mcu"
+        name: "nmm3_03.010_bt"
+        size: 10271695
+        sha256: "2258f32334213fd19225c1652ecf91401f19c6f9ba8835f1c16546557b1fdd93"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00800000"
+        size: 1048575
+        code_id: "2852620c9489d275c6d4e008fe105c8f111602c56df93fa59f3ff15a16ef496f"
+      - slot: "cdsp"
+        at: "0x00900000"
+        size: 515536
+        code_id: "bb616cafce8e952280f1fd7efdd4b6a9abafcb9bfa7843e17d74e8dd24fdf3c8"
+    packages:
+      - file: "nmm3_301_001.exe"
+        size: 22075789
+        sha256: "a17b2f3e15a8847f830cbbb2724c2957dbe4abb7e5c9708d185911d1d506d02b"
+  - build: "30fe201145ea6f8453f75ad797f1c1ce91e4839f6839c78b018627c5b76ddd15"
+    version: "03.05"
+    version_source: "identity-block"
+    date: "30-01-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NMM-3"
+    asic_ids:
+      - "10C6"
+      - "10CE"
+    block_table: "c9018e9a79e0548d877f1408a01def3e38061813af9cb9c93afc31e61de3eb1e"
+    images:
+      - role: "mcu"
+        name: "nmm3_03.050_bt"
+        size: 10271695
+        sha256: "db0269de0bdc2a68827c08cfdeb35b17ef4d3aff43197c4f1b029b4744bb26f8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00800000"
+        size: 1048576
+        code_id: "e1d009179d88d83577b5f78f278ca274f5ec92fdc8de7b9ae4b6eb9bddcd3ce8"
+      - slot: "cdsp"
+        at: "0x00900000"
+        size: 515536
+        code_id: "0404dc5ef0bdab03ab1c332d23f87b30ae3d926789426cfbd9cfff09b906640d"
+    packages:
+      - file: "NMM-3_dp_V_2_0_MCUSW_3_05-Feb23-145628.exe"
+        size: 46888532
+        sha256: "9f9e31817f43aa72179941e52f441d400d0c85e38d0e970c2f0a29198cb494e5"
+  - build: "d2abc73b4e7a0710f7668794be4142f4e154e681a582a97c2200eeb23738fcaa"
+    version: "04.03"
+    version_source: "identity-block"
+    date: "18-05-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NMM-3"
+    asic_ids:
+      - "10C6"
+      - "10CE"
+    block_table: "c9018e9a79e0548d877f1408a01def3e38061813af9cb9c93afc31e61de3eb1e"
+    images:
+      - role: "mcu"
+        name: "nmm3_04.030_bt"
+        size: 10400043
+        sha256: "256d7ce025a89feffbdc2bcd8b6280d5ffd76755899ff80bf54f813a6f348455"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "cdsp"
+        at: "0x00880000"
+        size: 524288
+        code_id: "6e084bb6e5935844ade5444740eedbd31e6c98287e8c5d3cd5b089708d59b059"
+      - slot: "adsp"
+        at: "0x00900000"
+        size: 643780
+        code_id: "2e9dc926d4e1b072dec251ed6821d94171de6ba8029094ac2e0275d538bf73d8"
+    packages:
+      - file: "NMM-3_dp_v5.00_APAC_AMS_MCUSW_0403.exe"
+        size: 31574907
+        sha256: "33ccff097493b9ca6f0cf42b16c866b35a984298c024bbf0c7b84f9e4873727e"
+      - file: "NMM-3_dp_v5.00_EMEA_AMS_MCUSW_0403-Dec02-223109_001.exe"
+        size: 26321649
+        sha256: "f6ebc2e0e6fa6394e18dafeb30cb8c5fa9b46281835fe0566b80ae9996145881"
+      - file: "NMM-3_dp_v6.00_APAC_AMS_MCUSW_0403.exe"
+        size: 31574942
+        sha256: "35bdb75373a179fe27eadba6c5492a87735b2f9989e887f6e5504fad132f77f2"
+      - file: "nmm3_403.exe"
+        size: 26321629
+        sha256: "bc0b07a8abd7a1d1f0a00ff26cd9d4399cc905e9c197d189ed54de1262f03c84"
+  - build: "786f4eaeabeb09e48f0c1f59dae1e01ff25bacf27ea4139a5a486fdfc349c131"
+    version: "04.04"
+    version_source: "identity-block"
+    date: "09-06-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NMM-3"
+    asic_ids:
+      - "10C6"
+      - "10CE"
+    block_table: "c9018e9a79e0548d877f1408a01def3e38061813af9cb9c93afc31e61de3eb1e"
+    images:
+      - role: "mcu"
+        name: "nmm3_04.040_bt"
+        size: 10400043
+        sha256: "8aa4fe1a709e5019e533c80cfd2061546bd432282c430f3231ec792522f0d174"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "cdsp"
+        at: "0x00880000"
+        size: 524288
+        code_id: "8943ca839c242931b534a39ab2d85804bdd8a572bc01efd714ff6534bb7be76f"
+      - slot: "adsp"
+        at: "0x00900000"
+        size: 643780
+        code_id: "5eb4b101eb75b80fc4f8f28a910bd98061b046b3fcab06455a943561b53c519e"
+    packages:
+      - file: "NMM-3_5.0_TMO_2_6_Wk24.exe"
+        size: 13590313
+        sha256: "dc5a7d593204675ed136cc4626c2b62d8b0e2df8dc98ca4f35c453835e569c7e"
+  - build: "78b78f5b7abec4bb13ccf1b60c71b1020956d2722309c462ac87d519baf25402"
+    version: "04.05"
+    version_source: "identity-block"
+    date: "17-06-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NMM-3"
+    asic_ids:
+      - "10C6"
+      - "10CE"
+    block_table: "c9018e9a79e0548d877f1408a01def3e38061813af9cb9c93afc31e61de3eb1e"
+    images:
+      - role: "mcu"
+        name: "nmm3_04.050_bt"
+        size: 10400043
+        sha256: "d0f14a8289a19fad5c78aa94a8cbd31431de668becb838895324e269fee3286b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "cdsp"
+        at: "0x00880000"
+        size: 524288
+        code_id: "f62d8e772ae04281b05104f5f8e38ecb00a6ffdbc418117018f9806ab097e559"
+      - slot: "adsp"
+        at: "0x00900000"
+        size: 643780
+        code_id: "7695aba486ca228e59632ed6ccf9ff9611cc29d6ca44f24ece53b670495996fd"
+    packages:
+      - file: "NMM-3_dp_v_7.0_Singapore_CV_04.05_001.exe"
+        size: 13646684
+        sha256: "d6e91918a17b97df92e208a04351a9f83f5aa5e62a3f3bde8c24c3d8d609a5e9"
+      - file: "NMM-3_dp_v_7.0_o2_DE_04.05.exe"
+        size: 13614080
+        sha256: "b9569f0315858a3def4139a03269e9d341d393571d54ec2252b174113b7e025e"
+      - file: "NMM-3_dp_v_7.1_3_UK_04.05.exe"
+        size: 13631731
+        sha256: "edfc81b806974bcdc200c27e18f0b5bce04d3a7eb6af663f7d2749d4f3d2057f"

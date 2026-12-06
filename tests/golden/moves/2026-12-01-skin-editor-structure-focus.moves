@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the skin editor's structure keeps the focus on the row acted on, and its fields and
+# dialogs say what they want.
+#
+# Fails without it [C:run]: Structure.test.tsx's focus kept on the row acted on, and its colour, credit and copy tests;
+# structureOps.test.ts's generic look shown. Moves in the shot matrix: a generic look's properties, the structure's
+# dialogs, and the states whose focus follows a row. Shot-matrix baselines retaken. No machine or A/B output moves.

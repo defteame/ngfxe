@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-http"
+description = "The HTTPS clients' common setup: the platform's roots, rustls on ring, an agent of the caller's settings and a retry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# In the shared host services, so the updates crate and the tools track reach it. Native only (repo-policy.toml [wasm]).
+
+[lints]
+workspace = true
+
+[dependencies]
+# a small, well-known blocking client
+ureq = { workspace = true }
+# TLS on ring (no aws-lc: no cmake or NASM to build)
+rustls = { workspace = true }
+# the platform's trust store (no bundled root list)
+rustls-native-certs = { workspace = true }

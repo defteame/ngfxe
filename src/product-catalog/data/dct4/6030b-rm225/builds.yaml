@@ -1,0 +1,123 @@
+schema: 7
+designator: "RM-225"
+census: "joined"
+
+library:
+  - row: 162
+    designator: "RM-225"
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "05.24"
+    last_version: "05.27"
+    source: "prior:manifest row 162"
+census_packages: 3
+
+flash_ids:
+  - "0020:8826"
+  - "0020:882E"
+  - "0020:88C0"
+  - "0089:8809"
+  - "0089:8874"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "c5cf102e306249567a1d57f9996e35e79b8d1fa28e88b6b158b21402b53b88be"
+    version: "5.24"
+    version_source: "identity-block"
+    date: "16-08-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-225"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm225__5.240"
+        size: 7842633
+        sha256: "bb38d15bd61254f84499a9b4a376ba668db81cb0812869732f5e2f85ed6fe2ea"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 446716
+        code_id: "f7449164aa57cef61c35c6a2dee647ae86141d0e58c194a0b30c2f75f211afa9"
+    packages:
+      - file: "6030b_RM-225_dp_54.00_AMS_sw-5.24.exe"
+        size: 13705010
+        sha256: "f379f96add24dad605c660e316d2413ea16b17e15fb5c3718e244ca17990c0dd"
+  - build: "9ce5db75b7b922a20dda1f888cf970e3900593ab8dfdc9933c53b8d9762891a9"
+    version: "5.25"
+    version_source: "identity-block"
+    date: "21-08-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-225"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm225__5.250"
+        size: 7737927
+        sha256: "acdb259cea7105039046e66405162138e19723e4b955786173096ddf2578d3d3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 446716
+        code_id: "153090cde773efcddac77eb751477bdaf785082a6ef9312068c933951167e0f8"
+    packages:
+      - file: "6030b_RM-225_dp_55_00_AMS_sw5_25.exe"
+        size: 13571643
+        sha256: "bedeaf2d1cc345d2fee6f24190315f686be4d6cb53f16162164dfbf3594f86dd"
+  - build: "e58c6db26a3c58beaa867f4944ba864642e67c9061fc92ce9de9cdc6cc1349b4"
+    version: "5.27"
+    version_source: "identity-block"
+    date: "14-02-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-225"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm225__5.270"
+        size: 7842877
+        sha256: "b523ec9f4172ad3ca2e411a5ac588f58d729ae5e19442ff771cfbcc031c78412"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 446716
+        code_id: "16ecdfd64c5862d3ba6285def897574b643e013fbb71c2877a16b5fa927971a9"
+    packages:
+      - file: "RM-225_dp_61_00_AMS_sw5_27.exe"
+        size: 13944613
+        sha256: "2f427bff6e505e6d99d089d774b1109a23408a6fdb7919aa141acc99f3a34031"

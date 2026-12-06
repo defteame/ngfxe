@@ -1,0 +1,17 @@
+schema: 7
+designator: "RM-96"
+census: "locked"
+
+library:
+  - row: 193
+    designator: "RM-96"
+    packages: 1
+    mcu_sw_versions: 0
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 193"
+
+locked_shelves:
+  - "6152.zip (1)"
+
+builds: []

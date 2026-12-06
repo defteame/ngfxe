@@ -1,0 +1,14 @@
+schema: 7
+designator: "RM-591"
+census: "none"
+
+library:
+  - row: 79
+    designator: "RM-591"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 79"
+
+builds: []

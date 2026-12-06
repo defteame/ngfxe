@@ -1,0 +1,341 @@
+schema: 7
+
+summary:
+  designator: "RM-95"
+  aliases: []
+  model: "6021"
+  names:
+    - "6021"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2005-03-01"
+  released: null
+  form_factor: "bar"
+  line: "classic"
+  weight_g: 88
+  size_mm: "106 x 44 x 20"
+  volume_cc: 73
+  display_in: "1.5"
+  battery_mah: 760
+  photos: 8
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 7
+  documents: "none"
+
+about:
+  same_as: "RM-94"
+  inside:
+    value: >-
+      No service document of RM-95 is in the catalog, so what it knows of the type's insides comes from the seven builds
+      it shares with RM-94: they accept the same processor ids, carry the same display drivers and the same driver for
+      the joystick keypad, know the same six flash parts and name the same 21 self-tests, a Bluetooth wake-up test among
+      them. The board, the chips, the memory and the bands of RM-95 are not recorded.
+    evidence: "[C:fw]"
+    source: "the catalog: firmware.census, firmware.asic_ids, parts.display, parts.keypad, memory.flash, firmware.self_tests, boards.engine, silicon.rf, identity.radio"
+  variant:
+    value: >-
+      RM-95 is a second product type of the 6021 that the catalog knows only from the software library: each of the
+      6021's seven builds, MCU software 3.83 to 5.22 of 21 March 2005 to 23 May 2007, serves both RM-94 and RM-95, and
+      the builds spell the type RM-94 in their identity field. No source read says what makes it a type of its own,
+      whether bands, a market or an operator. Nokia's release, its data sheet and Nokia Germany's pages describe one
+      tri-band phone; the declarations of conformity in the European and the Asia-Pacific user guides name RM-94 alone;
+      and the catalog holds no service document, record row or announcement of RM-95.
+    evidence: "[C:fw] [W]"
+    source: "the catalog: firmware.census, firmware.versions, identity.designator, identity.relations, identity.label, firmware.library; nokia-2005-03-01; nokia-com-6021-factsheet; nokia-de-6021; nokia-guide-6021; nokia-guide-6021-apac"
+    note: "looked for in vain: a user guide or page of Nokia USA for the 6021 (the archive holds none), the FCC's equipment search and fccid.io (neither read), Nokia's declarations of conformity index (captures of 2001 and 2002 only)"
+
+spec:
+  same_as: "RM-94"
+  connectivity:
+    value: null
+    evidence: "[U]"
+    note: "the bands of RM-95 are not recorded (its identity.radio is unknown); the builds it shares with RM-94 name Bluetooth and infrared self-tests; the 6020's builds are likewise shared with the 6020b (RM-31), its type for GSM 850, 1800 and 1900 MHz"
+  market:
+    value: null
+    evidence: "[U]"
+    note: "no source read names a market for RM-95; Nokia's release, data sheet, guides and Nokia Germany's pages describe the 6021 of RM-94"
+
+photos:
+  - same_as: "RM-94"
+    note: "the same model as RM-94, whose builds it shares; its photo shown"
+
+identity:
+  designator:
+    - value: "RM-95"
+      evidence: "[C:fw]"
+      source: "census:dct4 for the catalog (the designators the images name)"
+    - value: "the builds' identity field spells the type `RM-94`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  names:
+    value: "the builds' product strings: Nokia 6021"
+    evidence: "[C:fw]"
+    source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "named by the builds of RM-94, each of which serves both product types"
+    evidence: "[C:fw]"
+    source: "census:dct4 roll-up (a shared build counts under each type it serves)"
+  radio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  ui_platform:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  announced:
+    value: "2005-03-01"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200503/982678_5.html (http://web.archive.org/web/20061215210029/http://press.nokia.com/PR/200503/982678_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'Mobile Trio: Nokia strengthens mid-range portfolio with three new products': 'Nokia today unveiled three new mobile phones' (the 6230i, 6021 and 6030); expected at the announcement: 'expected to start shipping in the second quarter' of 2005"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports. RM-95 is named by RM-94's builds (the catalog) || on sale by 2005-11-23 (https://www.teltarif.de/arch/2005/kw47/s19522.html: teltarif.de, published 2005-11-23: Base customers 'erhalten ... kostenlos ein Nokia 6021') — an upper bound, not the first sale, so not published"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+
+silicon:
+  family:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  main_asic:
+    value: "by the images: the containers accept the ASIC ids 1130 1131 2140 2141 2142 2143 3160 3161"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+    note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  dsp:
+    value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 6 parts of 3 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+
+parts:
+  display:
+    value: "by the images: the display drivers lcd_color, lcd_color_amazon"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "by the images: the keypad driver kbd_genio"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-94"
+
+firmware:
+  census:
+    value: "7 builds; versions 03.83 to 05.22; dates 21-03-05 to 23-05-07; decryption supported 7; builds shared with RM-94"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "no row of prior work: the type is not in prior:manifest"
+    evidence: "[C]"
+    source: "prior:manifest"
+  versions:
+    value: "03.83, 03.93, 04.10, 04.50, 04.80, 04.90, 05.22"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2140 2141 2142 2143 3160 3161; by build: 03.83 to 04.90: 1130 1131 2140 2141 2142 2143; 05.22: 1130 1131 2140 2141 2142 2143 3160 3161"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x03200000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:882E 0089:8809 00EC:22F8 00EC:22E8 0020:8804"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 7; bytes: dsp 594428-596476; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "21 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "56 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll, wdog; display lcd_color, lcd_color_amazon; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd_genio; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-amazon"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "upp-unnamed"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "what separates RM-95 from RM-94 (a market, band or operator variant): no document read names it, and the two share every build the census reads"
+      closes_by: "documents"
+      source: "census:dct4 for the catalog"
+
+sources:
+  readings:
+    - "census:dct4"
+  record: []
+  documents: []
+  documents_status: "no document of this product type in the collection was read; the type is known from the firmware library's images only"
+  web: []

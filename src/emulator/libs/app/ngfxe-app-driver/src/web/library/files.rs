@@ -1,0 +1,577 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Files in and out of this browser's storage: what the person picked or dropped taken in (folders and an exported
+//! instance's zip included), a row removed or reset, *Export phone instance*'s archive, *Export flash image…*'s file, a
+//! file's hash.
+
+use std::path::Path;
+
+use ngfxe_app_model::command::{NotDeleted, Notice, PhoneCmd};
+use ngfxe_app_proto::protocol::{Event, ImportReport, LeftOut};
+use wasm_bindgen::JsValue;
+
+use super::config::save_recent;
+use super::scan::{refresh, row};
+use super::{NO_STORE, STAGE_MS, not_answered, now_unix, store_of, wait_for_keeper, within};
+use crate::exported::{self, Taken};
+use crate::keeper_wait;
+use crate::web::phone_command;
+use crate::web::{Shared, answer, failed, files, notice};
+use ngfxe_app_model::store::layout::{self, DIES, IMAGES, PhoneDir, Place};
+use ngfxe_app_proto::protocol::ImportFor;
+use ngfxe_app_shell::cards::RowKey;
+use ngfxe_app_shell::intake;
+use ngfxe_app_shell::kept;
+use ngfxe_app_shell::storage::Storage as _;
+use ngfxe_app_shell::web::store::Store;
+use ngfxe_app_shell::zip::Instance;
+use ngfxe_emu_proto::factory;
+
+/// A picker's or a drop's images and folders taken into storage ([`layout::classify`]), with a report. Whatever would
+/// be an image (a lone file, a folder's image-named file, a die cache's die) is first judged from its bytes
+/// (`ngfxe_app_shell::intake`): only an image a phone ngfxe runs takes is kept, any other left out with the reason, and
+/// a die left out takes what its revision folder holds beside it (stamp, origin, profile). The rest of a phone's set (a
+/// phone folder's files, an exported phone's zip) is taken as it comes.
+pub(super) async fn import(w: &Shared, paths: &[String], files: &[JsValue]) {
+    let Some(store) = store_of(w) else {
+        failed(w, format!("Import: {NO_STORE}: nothing taken in"));
+        return;
+    };
+    let places = layout::classify(paths);
+    // what the storage refused
+    let mut report = Vec::new();
+    let mut skipped = Vec::new();
+    let (mut images, mut dies) = (0, 0);
+    // the dies first: each judged, kept whole where a phone takes it, its folder left out where none does
+    let mut left = Vec::new();
+    // the models ngfxe runs, read once for all the files judged
+    let models = intake::Models::read();
+    let judged = Box::pin(take_dies(&models, &store, &places, files, paths, &mut left)).await;
+    dies += judged.taken.len();
+    let mut phones_new = std::collections::BTreeSet::new();
+    let mut phones_refused = std::collections::BTreeSet::new();
+    let mut taken: Vec<String> = store
+        .list(IMAGES)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(n, _)| n)
+        .collect();
+    for (i, ((place, file), given)) in places.into_iter().zip(files).zip(paths).enumerate() {
+        let shown = files::name_of(file, given);
+        // *Export phone instance*'s zip, by its name or by what it holds whatever its name (`crate::exported`; a zip is
+        // never a flash image): its one phone folder taken in, a `.zip` of none refused; any other file by its place
+        let first = files::head(file, SIGNATURE_LEN).await.unwrap_or_default();
+        if exported::worth_reading(&shown, &first) {
+            match Box::pin(import_zip(&store, file, &shown)).await {
+                Some(Ok(folder)) => {
+                    phones_new.insert(folder);
+                    continue;
+                }
+                Some(Err(line)) => {
+                    report.push(line);
+                    continue;
+                }
+                None => {}
+            }
+        }
+        match place {
+            Place::Image(p) => {
+                let name = layout::name_of(&p).to_owned();
+                let free = layout::free_name(&name, |n| taken.iter().any(|t| t == n));
+                match Box::pin(take_image(&models, &store, file, &shown, &format!("{IMAGES}/{free}"))).await {
+                    Ok(()) => {
+                        taken.push(free);
+                        images += 1;
+                    }
+                    Err(line) => left.push(line),
+                }
+            }
+            // a die taken or left out by its judgement (above), and what its folder holds beside it with it
+            Place::Die(_) if judged.taken.contains(&i) => {}
+            Place::Die(p) if judged.refused.iter().any(|d| d == layout::parent_of(&p)) => {}
+            Place::Die(p) => {
+                if let Err(e) = copy_file(&store, file, p.clone()).await {
+                    report.push(LeftOut::new(p, e));
+                }
+            }
+            Place::Phone { folder, rel } => {
+                let d = PhoneDir::of(&folder);
+                if phones_refused.contains(&folder) {
+                    continue;
+                }
+                if !phones_new.contains(&folder) && store.exists(&d.die()).await {
+                    report.push(LeftOut::new(
+                        folder.clone(),
+                        "a phone of that name is kept here already: not overwritten (Reset it first, or rename the \
+                         folder)",
+                    ));
+                    phones_refused.insert(folder);
+                    continue;
+                }
+                phones_new.insert(folder.clone());
+                if let Err(e) = copy_file(&store, file, format!("{}/{rel}", d.path)).await {
+                    report.push(LeftOut::new(format!("{folder}/{rel}"), e));
+                }
+            }
+            Place::Skip(why) => skipped.push(why),
+        }
+    }
+    let mut notes = Vec::new();
+    if !skipped.is_empty() {
+        notes.push(format!(
+            "{} file(s) left out, e.g. {}",
+            skipped.len(),
+            skipped.first().map_or("", String::as_str)
+        ));
+    }
+    // each file judged and left out, then what the storage refused
+    left.extend(report);
+    let report = ImportReport {
+        images: u32::try_from(images + dies).unwrap_or(u32::MAX),
+        phones: u32::try_from(phones_new.len()).unwrap_or(u32::MAX),
+        left_out: left,
+        notes,
+    };
+    // the library first: a page's import ends at the report, so the rows it took in are listed by then (boxed: the
+    // list's future is large and would otherwise sit in this frame)
+    Box::pin(refresh(w)).await;
+    answer(w, Event::ImportReport(Box::new(report)));
+}
+
+/// How many of a file's first bytes the import looks at: a zip's signature's (`crate::exported`).
+const SIGNATURE_LEN: u32 = 4;
+
+/// An image taken into storage at `dst` once judged (`ngfxe_app_shell::intake`): read whole (one larger than any image
+/// is judged by size alone, never read), judged, and written whole or not at all; else the file (`shown`) left out,
+/// with the reason. `models`: the models ngfxe runs.
+async fn take_image(
+    models: &intake::Models,
+    store: &Store,
+    file: &JsValue,
+    shown: &str,
+    dst: &str,
+) -> Result<(), LeftOut> {
+    if let Some(l) = files::size_of(file).and_then(|n| intake::too_large(shown, n)) {
+        return Err(l);
+    }
+    let bytes = files::read(file).await.map_err(|e| LeftOut::new(shown, e))?;
+    intake::judge(models, Path::new(dst), shown, &bytes)?;
+    store.write(dst, &bytes).await.map_err(|e| LeftOut::new(shown, e))
+}
+
+/// The dies an import judged first, by index among its files: each one taken, and the revision folders whose die was
+/// left out (what they hold beside it goes with it).
+struct Dies {
+    /// The dies taken.
+    taken: Vec<usize>,
+    /// The folders of the dies left out.
+    refused: Vec<String>,
+}
+
+/// Judges and takes the dies among an import's `places` (a die cache's `final.nor`s) first ([`take_image`]): each a
+/// phone ngfxe runs takes written whole, each other left out (`left`), named by its path in what was picked or dropped.
+async fn take_dies(
+    models: &intake::Models,
+    store: &Store,
+    places: &[Place],
+    files: &[JsValue],
+    paths: &[String],
+    left: &mut Vec<LeftOut>,
+) -> Dies {
+    let mut d = Dies {
+        taken: Vec::new(),
+        refused: Vec::new(),
+    };
+    for (i, (place, (file, given))) in places.iter().zip(files.iter().zip(paths)).enumerate() {
+        let Place::Die(p) = place else { continue };
+        if !factory::is_die(layout::name_of(p)) {
+            continue;
+        }
+        let shown = layout::clean(given).unwrap_or_else(|| given.clone());
+        match Box::pin(take_image(models, store, file, &shown, p)).await {
+            Ok(()) => d.taken.push(i),
+            Err(line) => {
+                left.push(line);
+                d.refused.push(layout::parent_of(p).to_owned());
+            }
+        }
+    }
+    d
+}
+
+/// *Export phone instance*'s zip taken in (`crate::exported`: its one phone folder): each file written into the phone's
+/// folder in storage, never over a kept phone; returns the folder's name, or the file left out, or `None` for a file
+/// that is no phone's zip and not named a zip (its place decides).
+async fn import_zip(store: &Store, file: &JsValue, shown: &str) -> Option<Result<String, LeftOut>> {
+    let bytes = match files::read(file).await {
+        Ok(b) => b,
+        Err(e) => return Some(Err(LeftOut::new(shown, e))),
+    };
+    let i = match exported::take(shown, &bytes) {
+        Taken::Phone(i) => i,
+        Taken::Refused(e) => return Some(Err(LeftOut::new(shown, e))),
+        Taken::Other => return None,
+    };
+    Some(keep_instance(store, i, shown).await)
+}
+
+/// An exported phone's files written into its folder in storage, never over a kept phone: the folder's name, else the
+/// file left out.
+async fn keep_instance(store: &Store, i: Instance, shown: &str) -> Result<String, LeftOut> {
+    let d = PhoneDir::of(&i.folder);
+    if store.exists(&d.die()).await {
+        return Err(LeftOut::new(
+            shown,
+            format!(
+                "its phone instance ({}) is kept here already: not overwritten",
+                i.folder
+            ),
+        ));
+    }
+    for (rel, b) in &i.files {
+        store
+            .write(&format!("{}/{rel}", d.path), b)
+            .await
+            .map_err(|e| LeftOut::new(shown, format!("{}/{rel}: {e}", i.folder)))?;
+    }
+    Ok(i.folder)
+}
+
+/// Copies a picked file into storage at `dst`, whole and at once (`Store::begin`: a page closed mid-way leaves no part
+/// of it); returns `dst`.
+async fn copy_file(store: &Store, file: &JsValue, dst: String) -> Result<String, String> {
+    let w = store.begin(&dst).await?;
+    match files::copy_into(file, w.file()).await {
+        Ok(_) => w.commit().await.map(|()| dst),
+        Err(e) => {
+            w.abandon().await;
+            Err(e)
+        }
+    }
+}
+
+pub(super) async fn remove(w: &Shared, key: &str) {
+    let Some(store) = store_of(w) else { return };
+    let row = RowKey::parse(key);
+    if let RowKey::Skin(id) = row {
+        match crate::web::skins::remove(w, id).await {
+            Ok(()) => notice(w, Notice::info(format!("The skin {id} is removed"))),
+            Err(e) => notice(w, Notice::error(format!("The skin {id} is not removed: {e}"))),
+        }
+        Box::pin(crate::web::skins::library(w)).await;
+    } else if row.is_phone() {
+        // a phone, all of it
+        return Box::pin(crate::web::phones::remove(w, key)).await;
+    } else if key.starts_with(IMAGES) {
+        // a flash image file the person imported: a storage refusal is reported (the desktop's words), and the library
+        // lists what stays
+        if let Err(e) = store.remove(key).await {
+            notice(w, Notice::not_deleted(NotDeleted::Image(e)));
+        } else {
+            w.borrow_mut().images.remove(key);
+            w.borrow_mut().recent.remove(key, false);
+            save_recent(w).await;
+        }
+    } else if let Some(rest) = key.strip_prefix(DIES).and_then(|r| r.strip_prefix('/'))
+        && factory::is_die(layout::name_of(key))
+        && !rest.starts_with('.')
+    {
+        // a die cache's die (a flash image deleted, a download removed): its revision's folder, with its stamp and
+        // origin; a storage refusal is reported
+        let dir = layout::parent_of(key).to_owned();
+        match store.remove(&dir).await {
+            Ok(()) => w.borrow_mut().images.retain(|p, _| !p.starts_with(&dir)),
+            Err(e) => notice(w, Notice::not_deleted(NotDeleted::Image(e))),
+        }
+    }
+    refresh(w).await;
+}
+
+pub(super) async fn reset(w: &Shared, key: &str) {
+    let Some(store) = store_of(w) else { return };
+    if let Some((_, d)) = row(w, &store, key).await {
+        // the kept state, and which machine behaviour wrote it
+        for p in [d.die(), d.rtc(), format!("{}/{}", d.path, kept::FILE)] {
+            let _ = store.remove(&p).await;
+            w.borrow_mut().images.remove(&p);
+        }
+    }
+    refresh(w).await;
+}
+
+/// A file of a folder to export: through its one handle (a file open here is shared), else, when another tab's core
+/// holds it (the phone runs there), read as it stands without a handle.
+async fn read_any(store: &Store, path: &str) -> Result<Option<Vec<u8>>, String> {
+    match store.read(path).await {
+        Ok(b) => Ok(b),
+        Err(_) => store.read_unheld(path).await,
+    }
+}
+
+/// A phone folder's die and journal as Export reads them ([`ngfxe_app_shell::journal::read_committed`]): a file open
+/// here through its one handle, one another tab holds as it stands.
+struct Kept<'a> {
+    store: &'a Store,
+    dir: &'a PhoneDir,
+}
+
+impl ngfxe_app_shell::journal::FolderReads for Kept<'_> {
+    async fn journal(&self) -> Vec<Vec<u8>> {
+        let mut out = Vec::new();
+        for p in &self.dir.journal() {
+            out.push(read_any(self.store, p).await.ok().flatten().unwrap_or_default());
+        }
+        out
+    }
+
+    async fn die(&self) -> Result<Option<Vec<u8>>, String> {
+        read_any(self.store, &self.dir.die()).await
+    }
+}
+
+/// Export given up: `stage`, what it was doing, did not answer in [`STAGE_MS`].
+fn unanswered(stage: &str) -> String {
+    format!("Export: {}: nothing exported", not_answered(stage))
+}
+
+/// *Export phone instance*: a row's phone folder (an empty key: the running phone's) as a zip download, its kept state
+/// written first. The zip holds the folder's state as last committed (its die read between two agreeing reads of its
+/// journal, with the journal's newest record laid over it, [`Kept`]; never the journal itself), so never a mix of two
+/// moments, whether the phone runs here, in another tab or nowhere; if the running phone's state could not be kept
+/// since, it says the zip holds the older one. It never fails silently: a stage the storage does not answer in time
+/// ([`STAGE_MS`]; the keeper's wait: [`crate::keeper_wait`]), a folder not listed or a zip not made each ends it with
+/// an error naming what, exporting nothing.
+pub(super) async fn export(w: &Shared, key: &str) {
+    let Some(store) = store_of(w) else {
+        failed(w, format!("Export: {NO_STORE}: nothing exported"));
+        return;
+    };
+    let running = w.borrow().phone.as_ref().map(|p| p.dir().to_owned());
+    let dir = if key.is_empty() {
+        match running.clone() {
+            Some(d) => PhoneDir { path: d },
+            None => {
+                failed(w, "Export: no phone runs: nothing exported");
+                return;
+            }
+        }
+    } else {
+        match within(STAGE_MS, row(w, &store, key)).await {
+            Some(Some((_, d))) => d,
+            Some(None) => {
+                failed(
+                    w,
+                    format!("Export: {key} is not in this browser's storage: nothing exported"),
+                );
+                return;
+            }
+            None => {
+                failed(w, unanswered("finding the phone in this browser's storage"));
+                return;
+            }
+        }
+    };
+    let mut unkept_since = None;
+    if running.as_deref() == Some(dir.path.as_str()) {
+        unkept_since = crate::web::with_phone(w, |p, host| {
+            p.command(PhoneCmd::Persist, host);
+            p.unkept_since()
+        })
+        .flatten();
+    }
+    // what the keeper was given before now (a snapshot or a screenshot just taken) goes into the zip too: never a zip
+    // without it
+    if let Some(words) = keeper_wait::given_up(wait_for_keeper(w).await) {
+        failed(w, words);
+        return;
+    }
+    let files = match within(STAGE_MS, store.walk(&dir.path)).await {
+        Some(Ok(files)) => files,
+        Some(Err(e)) => {
+            failed(
+                w,
+                format!("Export: the phone's files were not listed: {e}: nothing exported"),
+            );
+            return;
+        }
+        None => {
+            failed(w, unanswered("listing the phone's files"));
+            return;
+        }
+    };
+    // the die as committed, its journal never in the zip (a file open is read through its one handle)
+    let journal_paths = dir.journal();
+    let die_path = dir.die();
+    let mut zip = ngfxe_app_shell::zip::Zip::new();
+    let unix = u64::try_from(now_unix()).unwrap_or(0);
+    let slug = dir.slug().to_owned();
+    for rel in files {
+        let path = format!("{}/{rel}", dir.path);
+        if journal_paths.contains(&path) {
+            continue;
+        }
+        // a file open here (the running phone's kept die, the log the keeper is writing) is read through its one handle
+        // (`store`'s owners), never a second
+        let read = if path == die_path {
+            let kept = Kept {
+                store: &store,
+                dir: &dir,
+            };
+            within(STAGE_MS, ngfxe_app_shell::journal::read_committed(&kept)).await
+        } else {
+            within(STAGE_MS, read_any(&store, &path)).await
+        };
+        let Some(read) = read else {
+            failed(w, unanswered(&format!("reading {rel}")));
+            return;
+        };
+        let b = match read {
+            Ok(Some(b)) => b,
+            // gone since the walk (a replay pruned)
+            Ok(None) => continue,
+            Err(e) => {
+                notice(w, Notice::error(format!("Export: {rel} left out: {e}")));
+                continue;
+            }
+        };
+        if let Err(e) = zip.add(&format!("{slug}/{rel}"), &b, unix) {
+            failed(w, format!("Export: {e}: nothing exported"));
+            return;
+        }
+    }
+    match zip.finish() {
+        // handed to the page as a file, else said in Export's words (the page waits for those)
+        Ok(b) => {
+            let name = format!("{slug}.zip");
+            if !crate::web::try_download(w, &name, &b, "application/zip") {
+                failed(
+                    w,
+                    format!("Export: the browser would not make a file of {name}: nothing exported"),
+                );
+                return;
+            }
+        }
+        Err(e) => {
+            failed(w, format!("Export: {e}: nothing exported"));
+            return;
+        }
+    }
+    if let Some(since) = unkept_since {
+        let ago = now_unix().saturating_sub(since).max(0);
+        notice(
+            w,
+            Notice::error(format!(
+                "Export holds this phone as last kept, {ago} s ago: what it did since could not be kept. Save a \
+                 snapshot to keep it."
+            )),
+        );
+    }
+}
+
+/// *Export flash image…*: a flash image's bytes as kept, downloaded under `name` (a die's own file name is `final.nor`
+/// whatever its firmware, so the page names it). Imported again, the file is an image like any other. Like *Export
+/// phone instance*, it never fails silently: its read is bounded ([`STAGE_MS`]), a download the browser cannot make is
+/// reported, and every ending with nothing exported says so ("...: nothing exported", the words the page's wait knows).
+pub(super) async fn export_image(w: &Shared, key: &str, name: &str) {
+    let Some(store) = store_of(w) else {
+        failed(w, format!("Export flash image: {NO_STORE}: nothing exported"));
+        return;
+    };
+    let why = match within(STAGE_MS, store.read(key)).await {
+        Some(Ok(Some(b))) => {
+            if crate::web::try_download(w, name, &b, "application/octet-stream") {
+                return;
+            }
+            format!("the browser would not make a file of {name}")
+        }
+        Some(Ok(None)) => format!("{key} is not in this browser's storage"),
+        Some(Err(e)) => e,
+        None => not_answered(&format!("reading {key}")),
+    };
+    failed(w, format!("Export flash image: {why}: nothing exported"));
+}
+
+/// A stored file's SHA-256 and size (the running phone's kept die read through its open handle: `store`'s owners).
+pub(super) async fn hash_file(w: &Shared, path: &str) {
+    // its failure is its own answer's (`error`): the page waits for the path's hash
+    let Some(store) = store_of(w) else {
+        answer(
+            w,
+            Event::Hash {
+                path: path.to_owned(),
+                size: None,
+                sha256: None,
+                error: Some(NO_STORE.to_owned()),
+            },
+        );
+        return;
+    };
+    let bytes = store.read(path).await.ok().flatten();
+    let e = match bytes {
+        Some(b) => Event::Hash {
+            path: path.to_owned(),
+            size: Some(b.len() as u64),
+            sha256: Some(ngfxe_digest::sha256_hex(&b).to_string()),
+            error: None,
+        },
+        None => Event::Hash {
+            path: path.to_owned(),
+            size: None,
+            sha256: None,
+            error: Some("no such file".to_owned()),
+        },
+    };
+    answer(w, e);
+}
+
+/// A picker's file for the camera, the microphone or a snapshot taken into storage: the `imported` answer and the
+/// report's note, else the file left out.
+pub(super) async fn import_one(
+    w: &Shared,
+    purpose: ImportFor,
+    file: &JsValue,
+    path_hint: &str,
+) -> Result<String, LeftOut> {
+    let Some(store) = w.borrow().store.clone() else {
+        return Err(LeftOut::new(path_hint, NO_STORE));
+    };
+    let dir = match purpose {
+        ImportFor::Snapshot => w
+            .borrow()
+            .phone
+            .as_ref()
+            .map_or_else(|| layout::MEDIA.to_owned(), |p| format!("{}/snapshots", p.dir())),
+        _ => layout::MEDIA.to_owned(),
+    };
+    let names: Vec<String> = store
+        .list(&dir)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(n, _)| n)
+        .collect();
+    let given = files::name_of(file, path_hint);
+    let name = layout::free_name(&given, |n| names.iter().any(|x| x == n));
+    let path = format!("{dir}/{name}");
+    let r = copy_file(&store, file, path.clone()).await;
+    match r {
+        Ok(_) => {
+            answer(
+                w,
+                Event::Imported {
+                    purpose,
+                    path: path.clone(),
+                },
+            );
+            if purpose == ImportFor::Snapshot {
+                phone_command(w, PhoneCmd::LoadSnapshot(Some(path.clone())));
+            }
+            Ok(format!("{given}: {path}"))
+        }
+        Err(e) => {
+            notice(w, Notice::error(format!("{given} not imported: {e}")));
+            Err(LeftOut::new(given, e))
+        }
+    }
+}

@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor's "?" sheet lists copy, cut and paste, and says Shift+L and Ctrl+A as
+# they act.
+#
+# Fails without it [C:run]: SkinEditor.test.tsx's "shows its keys and its marks' legend by ? ...". Moves in the shot
+# matrix: the sheet's state. Shot-matrix baselines retaken. No machine or A/B output moves.

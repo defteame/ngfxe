@@ -1,0 +1,117 @@
+schema: 7
+designator: "RM-524"
+census: "joined"
+
+library:
+  - row: 161
+    designator: "RM-524"
+    packages: 15
+    mcu_sw_versions: 2
+    first_version: "03.75"
+    last_version: "05.01"
+    source: "prior:manifest row 161"
+census_packages: 14
+
+flash_ids:
+  - "0020:8828"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "00EC:2227"
+  - "00EC:2254"
+  - "00EC:2268"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "bd704ec058adaf65eaadbe18a4f94e605176ebf64bc3f854edaa33ad64de1eb3"
+    version: "03.75"
+    version_source: "identity-block"
+    date: "21-04-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-524"
+    asic_ids:
+      - "2293"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm524_003.750"
+        size: 2490272
+        sha256: "c6064069ef54a39ad288f121471560d752cf769ee8ea1876849737747acae8c7"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 380924
+        code_id: "fdd7d1c5537847ef57560297124d28cb0cb626d295c4eeb1824b34e95cd37c01"
+    packages:
+      - file: "RM-524_dp_v_01_01_MCUSW03_75.exe"
+        size: 192116049
+        sha256: "b91e09d57609db6ff92ce30e907717205959d184a0bc8004aac1eb9e410ef2b4"
+      - file: "RM-524_dp_v_01_06_MCUSW03_75_Care.exe"
+        size: 7170967
+        sha256: "6c28a16c561013eb522a0f604d50c7ab2c4e0a96de0f8ee1e9a1b5822393b913"
+      - file: "RM-524_dp_v_01_08_MCUSW03_75.exe"
+        size: 7628301
+        sha256: "6e986852c3f68a436e57a4cf48262a0180c5ce3b39f91759aed735f2cd6e1f1e"
+      - file: "RM-524_dp_v_1_02_MCUSW03_75.exe"
+        size: 192209087
+        sha256: "ef8a9b48bf35f10075ca48b4c936f6b618da78c9d42635ed95a4eebdc46443c1"
+      - file: "RM-524_dp_v_1_04_MCUSW03_75.exe"
+        size: 8146099
+        sha256: "94f0b1c31972daf1d540545a48f4f60563da49ae5964a6ae7bb457ea627075be"
+      - file: "RM-524_dp_v_1_05_MCUSW03_75.exe"
+        size: 8359607
+        sha256: "8d9553ebaea1a1a4dcbbee29c425ac0728e21b2e50c5457250a379c3ab9927c6"
+  - build: "56546f15802da603f6ead7339814e0492937a4332d5315ff91164bcd58f45864"
+    version: "05.01"
+    version_source: "identity-block"
+    date: "23-09-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-524"
+    asic_ids:
+      - "2293"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm524_005.010"
+        size: 2489752
+        sha256: "5803a4e830288280293ade3e087fb8313a62ccb8cb15512205f37db4b02deb35"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381180
+        code_id: "22f7cb5eea102c0dea5fd6ad56670a907eedcdbcf065a919f509b139b42c0b79"
+    packages:
+      - file: "RM-524_dp_v_03_00_MCUSW05_01.exe"
+        size: 192138699
+        sha256: "18e3feca911840794097b57c04f9a24dac9a7291b37335298890d34a4229ad10"
+      - file: "RM-524_dp_v_03_10_MCUSW05_01_Care.exe"
+        size: 10661234
+        sha256: "a7e7c34f311620bb2093a4dddd0824eb383e272f84202480fd47c8ce9c767e66"
+      - file: "RM-524_dp_v_03_20_MCUSW05_01_Care.exe"
+        size: 7696817
+        sha256: "daa07f23adc92b7239dad462fcd973837586e2a35f7aaaf666c787540b62744c"
+      - file: "RM-524_dp_v_03_30_MCUSW05_01_Care.exe"
+        size: 7752749
+        sha256: "c8fb31481fa7c9de517d96350cd4c9a4af09f427016b14c8c8a0a958b2097292"
+      - file: "RM-524_dp_v_03_40_MCUSW05_01_Care.exe"
+        size: 7746718
+        sha256: "14845d4e4215d9d2abc83c36556cbc72bdf2eb517a48dd1b8f5b4460f620053b"
+      - file: "RM-524_dp_v_03_50_MCUSW05_01_Care.exe"
+        size: 7770746
+        sha256: "4eadfed4b7c6efca8d7c6c780accf617793ba28aee9e8134773bc48c640d57c1"
+      - file: "RM-524_dp_v_03_60_MCUSW05_01_Care.exe"
+        size: 7592357
+        sha256: "131290f7c7d96b1a765650193da8e1ff30f5d3ecf24b25d7faee3d9883f9291d"
+      - file: "RM-524_dp_v_03_80_MCUSW05_01_Care.exe"
+        size: 22326708
+        sha256: "1f9e326e4864838f43ac95e8e40563844516ecaed751fa008533d0ad6a78b6ce"

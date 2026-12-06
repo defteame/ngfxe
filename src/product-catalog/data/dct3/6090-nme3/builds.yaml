@@ -1,0 +1,128 @@
+schema: 7
+designator: "NME-3"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NME-3"
+    packages: 8
+    mcu_sw_versions: 4
+    first_version: "4.100"
+    last_version: "5.30"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 7
+
+builds:
+  - build: "3818f942ebe2e037ad408c7f31bc8ad1ce6f2755a2ca7bf121d0c2d25eda9381"
+    version: "4.100"
+    version_source: "version-block"
+    date: "13-08-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NME-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nme3_4.100"
+        size: 987201
+        sha256: "235c2d47fa8abff4bd6562f58e6bad7b041f52130e272f4ca3132404de24e17d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002D8200"
+        size: 19968
+        code_id: "b414566164a91a8a9393ecb0e76bedebe1534c0e68c5a58019ba082eb1650724"
+    packages:
+      - file: "nme-3_v4.10.exe"
+        size: 1071835
+        sha256: "e06b60c170b8a01965388b3583af63d66d9129b31d72db481c5d2ff0e5a8ca79"
+  - build: "7f73559fa245056d2281d1d8e42d5526c5997b44243dd21184bfdac357fc302c"
+    version: "5.00"
+    version_source: "version-block"
+    date: "30-11-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NME-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nme3_5.000"
+        size: 983352
+        sha256: "a11b4ec4f232bacd05cc39cc6d4cd48efcd248820fcd581391039cdb2ea68a11"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002D7400"
+        size: 19968
+        code_id: "dc0951b6d7b2367f80234d1df0d06cd400c5c404111b57e0403c50abe0880466"
+    packages:
+      - file: "nme-3_v5.00.exe"
+        size: 1080670
+        sha256: "e35a3ca25ab5277c3e420fd9fdf0ac04bf46e92fe889a066cbe59f4bffcca4da"
+      - file: "nme3_mcu500.zip"
+        size: 1010479
+        sha256: "d51b5c43f42e3bc7b5e97493f488e9f3896afe4ac1d0e6fc3e7b80ca7651078e"
+  - build: "65eb64508661a421238b48fd2af78dc983ec8db25dbae2b323865575932833b6"
+    version: "5.13"
+    version_source: "version-block"
+    date: "27-07-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NME-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nme3_5.130"
+        size: 953885
+        sha256: "2329aede9587378d0b4326e3b634f22b3004a02f792f6987a0e72a2b3cd9fc96"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002D0000"
+        size: 19968
+        code_id: "1ac1f86d25890a64e752c84210c75b6613c58aa9e4b9ace137327a9f53092cc4"
+    packages:
+      - file: "nme-3_v5.13.exe"
+        size: 1065300
+        sha256: "e724ea8a7b97e2f174df95e3cbdb8a04675af009f0d777f98a6dbc3e54d890bc"
+  - build: "fbfc21718716e7c91c3968bf83777ff4079837bfe843edd05aec607e583dd6f4"
+    version: "5.30"
+    version_source: "version-block"
+    date: "04-03-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NME-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nme3_5.300"
+        size: 956957
+        sha256: "d001ac468f8dc4ea06bc24bed43750c98684e715499f1bda9f3ba21727dd2427"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002D0A00"
+        size: 20992
+        code_id: "a4238e6616f8864d5df582e37d53ce2b869464e3afbff3a01fd7a21ada569d75"
+    packages:
+      - file: "Nme3_Mcu_Sw_install.exe"
+        size: 1028162
+        sha256: "b40e20a9010f19e80a2d8624397b2730975525388dac361b0618dbfcb850cbd3"
+      - file: "nme-3_v5.30.exe"
+        size: 1067553
+        sha256: "928f729d749c7c509ba9931fc631eb26b3ec0712c8a9424e1c32d5cd50461656"
+      - file: "nme3_530.exe"
+        size: 1060864
+        sha256: "9b82c39b2a1c36f04167c46a8c8f723c5e8d13ae9e58afcf47981bcea1330057"

@@ -1,0 +1,563 @@
+schema: 7
+
+summary:
+  designator: "RH-60"
+  aliases: []
+  model: "2600b"
+  names:
+    - "2600b"
+    - "2600"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.6/2.10"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40"
+  announced: "2004-06-14"
+  released: "2004-Q4"
+  form_factor: "bar"
+  line: "entry"
+  weight_g: 90
+  size_mm: "106.9 x 46.7 x 20.1"
+  volume_cc: null
+  display_in: "1.5"
+  battery_mah: 850
+  photos: 4
+  packages: 3
+  mcu_sw_versions: 3
+  first_version: "03.26"
+  last_version: "05.24"
+  census: "joined"
+  builds: 3
+  documents: "full"
+
+about:
+  same_as: "RH-59"
+  inside:
+    value: >-
+      Inside it is the board of the 2600, 1HH in its version 06, which serves both types: a UPP processor that the
+      schematic labels UPP8M version 2.6 or 2.10, though the system chapter gives no version and credits it with only 2
+      Mbit of internal SRAM, a UEMK power chip with six baseband and seven radio regulators, and a Mjoelner radio chip
+      that supplies the 26 MHz clock. Its software sits in 32 Mbit of external burst flash, and no external RAM is
+      named. An LM4890 amplifier drives the speaker and a TK11851 converter the lights of the display and keys, and the
+      baseband diagram has a flashlight block. The battery is a BL-5C of 850 mAh, an NTC on the board watches its
+      temperature, and the system connector with a DC jack takes the charger and a headset with a 2.5 mm plug. There is
+      no camera, radio, infrared, Bluetooth or USB; from MCU software 5.24 the builds support a new, unnamed UPP chip.
+    evidence: "[C:fw]"
+    source: "the catalog: boards.engine, silicon.main_asic, silicon.pmic, silicon.rf, silicon.clocks, memory.flash, memory.ram, silicon.companions, parts.lights, parts.unusual, parts.battery, parts.sensors, parts.connector, parts.camera, parts.fm, parts.irda, parts.bluetooth, parts.usb, silicon.main_asic_alternatives"
+  after:
+    value: >-
+      Wikipedia's infobox names the 1650 (RM-305) as the successor of the 2600 without saying which type it means, and
+      no source read names what followed the American 2600. The library holds three builds of RH-60, MCU software 3.26,
+      4.43 and 5.24, dated from 23 September 2004 to 26 August 2005; the last bears the number of the RH-59 software
+      whose data package, by a service bulletin for RH-59, added support for a new UPP chip, while the builds of RH-59
+      run on to 6.42 of 30 June 2006.
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-2600; the catalog: firmware.census, firmware.versions, silicon.main_asic_alternatives, RH-59 firmware.census"
+    note: "the builds' dates as their identity blocks spell them: 23-09-04 day first, 01-26-05 and 08-26-05 month first"
+  variant:
+    value: >-
+      The 2600b was the 2600 for the GSM 850 and 1900 MHz networks of the Americas, where RH-59 works on 900 and 1800.
+      Nokia announced the 2600 with both pairs of bands on 14 June 2004, and Nokia Germany's page listed this type for
+      North America. Nokia USA sold it simply as the Nokia 2600, in shops only and through Tracfone, by February 2005,
+      and gave it 90 grams, an 820 mAh battery, up to 3 hours of talk and up to 16 days of standby; Nokia's US guide, in
+      English, Spanish and Portuguese, covers both types and adds a menu for prepaid service. The service manual treats
+      RH-59 and RH-60 as one unit on one board, 1HH in its version 06, and the library holds three builds of RH-60 of
+      its own.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2004-06-14-g; nokia-de-2600; nokiausa-2600; nokiausa-2600-features; nokia-guide-2600-us; the catalog: identity.radio, identity.relations, identity.names, boards.engine, firmware.census"
+  notable:
+    - value: >-
+        Nokia USA sold it as the Nokia 2600, in shops only, with Tracfone as its one service provider
+      evidence: "[W]"
+      source: "nokiausa-2600; nokiausa-2600-features"
+    - value: >-
+        Its builds stop at MCU software 5.24, the number of the RH-59 software whose data package, by a bulletin for
+        RH-59, added support for a new, unnamed UPP chip; those of RH-59 went on to 6.42
+      evidence: "[C:fw]"
+      source: "the catalog: firmware.versions, silicon.main_asic_alternatives, RH-59 firmware.versions"
+    - value: >-
+        Nokia's US guide, written for both types in English, Spanish and Portuguese, lists a TTY/TDD adapter, the HDA-9,
+        among the phone's enhancements
+      evidence: "[W]"
+      source: "nokia-guide-2600-us"
+
+spec:
+  same_as: "RH-59"
+  dimensions:
+    - value: "106.9 x 46.7 x 20.1 mm"
+      evidence: "[W] [D]"
+      source: "nokiausa-2600-features"
+      note: "Nokia USA's 4.21 x 1.84 x 0.79 inches, converted; no volume given"
+    - value: "107.7 x 46.9 x 20.3 mm; 78 cc"
+      evidence: "[W]"
+      source: "nokia-guide-2600-us"
+      note: "Nokia's US guide, for both types; disagrees with Nokia USA's page; not published"
+  weight:
+    - value: "90 g"
+      evidence: "[W]"
+      source: "nokia-guide-2600-us; nokiausa-2600-features (3.17 ounces)"
+      note: "the guide, written for both types: 90 g with the BL-5C battery; Nokia USA's 3.17 ounces are 89.9 g"
+    - value: "96 g"
+      evidence: "[W]"
+      source: "nokia-de-2600"
+      note: "Nokia Germany's page, which lists both pairs of bands, and the figure published for the 2600 (RH-59); disagrees with Nokia USA and the US guide; not published"
+  battery:
+    - value: "BL-5C, Li-Ion, 850 mAh"
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-2600-us; the catalog: parts.battery"
+    - value: "Li-Ion, 820 mAh"
+      evidence: "[W]"
+      source: "nokiausa-2600-features"
+      note: "Nokia USA's page; disagrees with the BL-5C of 850 mAh in Nokia's US guide and the service manual; not published"
+  endurance:
+    - value: "talk up to 3 h; standby up to 16 days"
+      evidence: "[W]"
+      source: "nokiausa-2600-features"
+    - value: "talk 2 to 3 h; standby 100 to 250 h"
+      evidence: "[W]"
+      source: "nokia-guide-2600-us"
+      note: "Nokia's US guide, for the BL-5C in both types; its standby time disagrees with Nokia USA's; not published"
+  connectivity:
+    value: "GSM 850/1900; no GPRS; one system connector for the charger and a headset; a TTY/TDD adapter, the HDA-9, among its enhancements; no infrared, no Bluetooth, no USB"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.radio, parts.connector, parts.irda, parts.bluetooth, parts.usb; nokiausa-2600-features (GSM 850/1900); nokia-guide-2600-us (the adapter); gsmarena-2026 (no GPRS)"
+  price:
+    value: null
+    evidence: "[U]"
+    note: "Nokia USA's page of February 2005 sold it in shops only, through Tracfone, and gives no price; the German prices of the 2600 are those of RH-59"
+  market:
+    value: "the Americas"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-2600; nokia-de-2600 (North America); the catalog: identity.radio"
+    note: "Nokia Germany lists the 850/1900 type for North America; Nokia USA sold it through Tracfone by February 2005; its US guide is in English, Spanish and Portuguese"
+  predecessor:
+    value: null
+    evidence: "[U]"
+    note: "Wikipedia's infobox names the 2300 (RM-4) as the predecessor of the 2600 without saying which type it means, and the catalog holds no 850/1900 type of the 2300; no source read names one for the 2600b"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "Wikipedia's infobox names the 1650 (RM-305) as the successor of the 2600 without saying which type it means; no source read names one for the 2600b"
+
+photos:
+  - same_as: "RH-59"
+    note: "the 850/1900 type of the 2600 (2600b), on the same board: the same casing"
+
+identity:
+  designator:
+    value: "RH-60"
+    evidence: "[C]"
+    source: "prior:manifest row 114"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4: DCT4-generation UEM/UPP baseband with Mjoelner RF per the system chapter"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9"
+  names:
+    value: "2600b (the manual treats RH-59 = 2600 and RH-60 as one unit: \"RH-59/60 (Nokia 2600)\")"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/01-RH59_60-general p. 5; prior:matrix"
+  relations:
+    value: "RH-59 = 2600 (900/1800); RH-60 = the 850/1900 type; one board 1hh_06 for both"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/01-RH59_60-general p. 5; doc:rh59/L3 L4 Issue 1 2004-09/08-RH59_60-schematics p. 1"
+  radio:
+    value: "dual band GSM 850 / 1900 for RH-60 (RH-59: EGSM 900 / 1800)"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/01-RH59_60-general p. 5, 10; doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9, 27"
+  ui_platform:
+    - value: "not named; 128x128 colour display, \"common phone platform\""
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3 L4 Issue 1 2004-09/01-RH59_60-general p. 5, 11"
+    - value: "S40"
+      evidence: "[S]"
+      source: "prior:manifest row 114"
+      note: "the edition is unknown"
+  announced:
+    value: "2004-06-14"
+    evidence: "[D]"
+    source: "the catalog: RH-59"
+    note: "inherited from RH-59 (the 2600): no announcement of this type's own found; the GSM 850/1900 type of the 2600 (the catalog): no announcement or release of its own found"
+  released:
+    value: "2004-Q4"
+    evidence: "[D]"
+    source: "the catalog: RH-59"
+    note: "inherited from RH-59 (the 2600): no release of this type's own found; the GSM 850/1900 type of the 2600 (the catalog): no announcement or release of its own found"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP8M v2.x by the schematic label)"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/08-RH59_60-schematics p. 6"
+  main_asic:
+    - value: "schematic label \"UPP8M_V2.6_2.10\" (sheet \"UPP, Combo memory\", board 1hh_06a); the system chapter gives no version and says the UPP has \"internal SRAM with 2 Mbit\""
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3 L4 Issue 1 2004-09/08-RH59_60-schematics p. 6; doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 23"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1021 1120 1201 2201 1130 1131 2140 2142"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "RH-59 data package v20.00 (MCU SW 5.24) adds \"support for new UPP ASIC\" - a later, unnamed UPP version"
+    evidence: "[C:fw]"
+    source: "doc:rh59/Service Bulletins/rh59-009 p. 1"
+  arm_core:
+    - value: "DSP + MCU in UPP with PLLs; internal SRAM (PDRAM/SARAM named in the abbreviations)"
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 7-8, 10"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz from the RF ASIC Mjoelner (VCXO), divided by two in UPP to the 13 MHz system clock; 32 kHz sleep clock to UEM RTC and UPP; LCD/camera serial clock up to 4 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 10-11, 18, 26"
+  dsp:
+    - value: "one DSP inside UPP; UEM over CBUS/DBUS"
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 114)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK (schematic sheet \"UEMK\"; the text says UEM: 6 BB + 7 RF regulators)"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/08-RH59_60-schematics p. 2; doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9"
+  companions:
+    value: "audio amplifier LM4890 for the speaker; LED DC/DC TK11851"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/08-RH59_60-schematics p. 4, 7"
+  rf:
+    value: "Mjoelner RF ASIC (supplies the 26 MHz clock)"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9-10"
+
+memory:
+  flash:
+    - value: "external burst flash 32 Mbit (4 Mbyte), schematic label \"FLASH 2Mx16\""
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9, 23; doc:rh59/L3 L4 Issue 1 2004-09/08-RH59_60-schematics p. 6"
+    - value: "by the images: the flash driver lists 6 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "no external RAM named in the text (the schematic sheet is titled \"UPP, Combo memory\" but labels only the flash); UPP internal RAM"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 23; doc:rh59/L3 L4 Issue 1 2004-09/08-RH59_60-schematics p. 2, 6"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "none confirmed"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    value: "colour display 128x128 on the UPP LCD serial interface (LCDCSX, LCDCAMCLK, LCDCAMTXDA lines)"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/01-RH59_60-general p. 11; doc:rh59/L3 L4 Issue 1 2004-09/08-RH59_60-schematics p. 6"
+  keypad:
+    value: "ITU-T keypad with the power key integrated in the keypad; keyboard pads with grounded outer ring"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/01-RH59_60-general p. 11; doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 22"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/01-RH59_60-general p. 11"
+  audio:
+    value: "earpiece and mic on UEM; one speaker via LM4890 (the block diagram shows speaker and buzzer blocks) ; headset / plug-and-play handsfree on the system connector"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9, 19; doc:rh59/L3 L4 Issue 1 2004-09/08-RH59_60-schematics p. 4"
+  fm:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/01-RH59_60-general p. 11"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9"
+  usb:
+    value: "none (MBus/FBus)"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9"
+  connector:
+    value: "DCT-4 system connector X102 + DC jack (headset HDC-5 with 2.5 mm plug as accessory)"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9, 14, 19; doc:rh59/L3 L4 Issue 1 2004-09/01-RH59_60-general p. 8"
+  vibra:
+    value: "\"e-vibra\" on the PWB bottom, UEM driver"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 23"
+  lights:
+    value: "display/keypad LEDs via TK11851 on DLIGHT; a \"Flashlight\" block on the baseband block diagram"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9; doc:rh59/L3 L4 Issue 1 2004-09/08-RH59_60-schematics p. 7"
+  sensors:
+    value: "NTC on the PWB for battery temperature"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 16"
+  battery:
+    value: "BL-5C Li-Ion 850 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/01-RH59_60-general p. 8, 10"
+  unusual:
+    value: "flashlight block; power key in the keypad matrix area"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 9, 22"
+
+boards:
+  engine:
+    value: "board version 1hh_06 (schematics / layouts 1hh_06a)"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/08-RH59_60-schematics p. 1-3"
+  hwid:
+    value: "RH-59: MCU SW 5.24 (data package v20.00) adds support for a new UPP ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rh59/Service Bulletins/rh59-009 p. 1"
+
+firmware:
+  census:
+    value: "3 builds; packages that name the type: ok 3; images by role: data-file 20 loader 42 mcu 3; versions 3.26 to 5.24; dates 23-09-04 to 08-26-05; decryption supported 3"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "3 packages; 3 MCU SW versions, 03.26 to 05.24"
+    evidence: "[C]"
+    source: "prior:manifest row 114"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.26, 4.43, 5.24"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1021 1120 1201 2201 1130 1131 2140 2142; by build: 3.26: 0120 0121 1021 1120 1201 2201; 4.43 to 5.24: 0120 0121 1021 1120 1130 1131 1201 2140 2142 2201"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x00022000, 0x000E0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8828 0020:88C0 0020:88DA 00EC:22F0 00EC:22FA 00EC:2227"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 3; bytes: dsp 272380-281852; head (count/first byte/fill): dsp 00FF/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "14 self-tests named in a build: ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_PPM_VALIDITY_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "22 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "32 hardware drivers named by source file in a build; by kind: audio audio, buzz; clock pll; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim_emulator"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "23 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lead3-head-00ff"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "'UPP (rev unstated)', 'UEM' (prior:manifest row 114)"
+      finding: "schematic labels UPP8M_V2.6_2.10 and UEMK, board 1hh_06"
+      source: "reading:dct4: L3/L4 08-schematics p. 2, 6"
+    - about: "memory.ram"
+      kind: "documents"
+      record: null
+      finding: "the system chapter's '2 Mbit internal SRAM' beside a schematic labelled UPP8M"
+      source: "reading:dct4"
+  questions: []
+  remarks:
+    value: "prior:work/prior:matrix: \"UPP (rev unstated)\", \"UEM\" - the L3/L4 schematics chapter labels the parts UPP8M_V2.6_2.10 and UEMK; inside the manual, the system chapter's \"internal SRAM with 2 Mbit\" does not fit an 8 Mbit UPP8M"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3 L4 Issue 1 2004-09/08-RH59_60-schematics p. 2, 6; doc:rh59/L3 L4 Issue 1 2004-09/07-RH59_60-sysmo p. 23"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 114
+      designator: "RH-60"
+      family: "UPP (rev unstated)"
+      model: "2600 / 2600b"
+      network: "GSM"
+      main_asic: "UPP"
+      companion: "UEM"
+      packages: 3
+      mcu_sw_versions: 3
+      first_version: "03.26"
+      last_version: "05.24"
+  documents:
+    - "L3/L4 Issue 1 (2004-09) whose parts chapter refers to the bulletins instead of listing components; schematics inside the L3/L4; L1/L2 1.0; repair hints; 16 bulletins (RH-59) (doc:rh59)"
+  documents_status: null
+  web:
+    - key: "nokia-2004-06-14-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia expands entry-level portfolio with the launch of Nokia 2650 phone and Nokia 2600 phone"
+      date: "2004-06-14"
+      url: "http://press.nokia.com/PR/200406/948871_5.html"
+      archived: "http://web.archive.org/web/20040616133642/http://press.nokia.com/PR/200406/948871_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-2600-us"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 2600 User Guide, part no. 9232833, issue 1"
+      date: "2004"
+      url: "http://downloads.nokiausa.com/userguides/2600.PDF"
+      archived: "http://web.archive.org/web/20050210180333/http://downloads.nokiausa.com:80/userguides/2600.PDF"
+      read: "2026-10-12"
+    - key: "nokia-de-2600"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 2600 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/2600/funktionen/113330.html"
+      archived: "http://web.archive.org/web/20041124215828/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/2600/funktionen/113330.html"
+      read: "2026-10-12"
+    - key: "nokiausa-2600"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 2600 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/2600"
+      archived: "http://web.archive.org/web/20050225021913/http://www.nokiausa.com:80/phones/2600"
+      read: "2026-10-12"
+    - key: "nokiausa-2600-features"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 2600 Phone (Phone Features)"
+      date: null
+      url: "http://www.nokiausa.com/phones/2600/0,2803,feat:1,00.html"
+      archived: "http://web.archive.org/web/20050305171249/http://www.nokiausa.com:80/phones/2600/0,2803,feat:1,00.html"
+      read: "2026-10-12"
+    - key: "gsmarena-2026"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 2600 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_2600-814.php"
+      archived: null
+      read: "2026-10-10"
+    - key: "wikipedia-2600"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 2600"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_2600"
+      archived: null
+      read: "2026-10-12"

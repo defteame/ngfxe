@@ -1,0 +1,692 @@
+schema: 7
+
+summary:
+  designator: "RM-160"
+  aliases: []
+  model: "N95"
+  names:
+    - "N95"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+    - "omap2"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPIDO YAWE V1.12"
+    - "OMAP2420"
+  pmic:
+    - "AVILMA 1.05C"
+    - "BETTY V2.2"
+    - "Menelaus1 V2.2"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S60 3rd FP1"
+  announced: "2007-08-29"
+  released: "2007-09-26"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 9
+  mcu_sw_versions: 4
+  first_version: "10.2.006"
+  last_version: "35.2.001"
+  census: "joined"
+  builds: 4
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-160"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.5"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "design schematics: cellular block \"BB54X\", project \"BB5.4x\" / \"BB5.4X\", APE sheets \"RELEASE3.1\", product \"AALTO\""
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 1, 35, 42"
+    - value: "engines named \"CellMo engine (WG4.1M)\" and \"Rel3.1 engine\""
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 161"
+  names:
+    value: "Nokia N95 (\"RM-160 (Nokia N95; L3&4)\")"
+    evidence: "[C:fw]"
+    source: "doc:rm159/160/L3L4 p. 1, 15"
+  relations:
+    - value: "RM-159 = the WCDMA2100 N95 (BL-5F 950 mAh, PWB 1TB_13); RM-160 differs by WCDMA V (850) + II (1900), battery BL-6F 1200 mAh, PWB 2ES_03, and on its schematics a larger APE combo memory (32Mx32 DDR), CMT ASIC version V1.12, accelerometer LIS302DL, flash driver AS3685A"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 15, 20; doc:rm159/Sch160 p. 1, 4, 13, 20, 38"
+    - value: "RM-245 = 2G-only, WLAN-less variant on the RM-159 schematic set"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch3.0 p. 4, 8, 12"
+    - value: "RM-320 / RM-321 = N95 8GB, whose schematics show the same D5000 part as RM-160 (KAT00F00RA-D466) plus an 8 GB mass-memory part on the second card slot"
+      evidence: "[C:fw]"
+      source: "doc:rm159/320/Sch p. 4, 6"
+  radio:
+    - value: "GSM850 / EGSM900 / GSM1800 / GSM1900 + WCDMA V (850: Tx 824-849, Rx 869-894 MHz) + WCDMA II (1900: Tx 1850-1910, Rx 1930-1990 MHz)"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 15, 20, 21"
+    - value: "3GPP Release 5, HSDPA 3.6 Mbps DL / 384 kbps UL; EGPRS class B multislot class 32, DTM class A multislot class 11; GSM power class 4 (850/900) and class 1 (1800/1900); WCDMA Tx -50…+24 dBm in both bands"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 15, 21"
+    - value: "Bluetooth 2.0 + EDR, WLAN 802.11b/g, GPS, FM"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 15, 18"
+  ui_platform:
+    - value: "Symbian OS 9.2; \"Nokia Series 60, 3rd edition, feature pack 3.1\" as printed; MIDP 2.0 + CLDC 1.1"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 15, 18"
+    - value: "modem = ISA, application processor = Symbian"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 157"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0 Series60v3.1"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    value: "2007-08-29"
+    evidence: "[W]"
+    source: "https://www.lightreading.com/cable-technology/nokia-launches-new-n95, read 2026-10-10"
+    note: "the press: Light Reading, 29 August 2007, 'Nokia Launches New N95' (Nokia's release reprinted): 'the new North American optimized Nokia N95'"
+  released:
+    value: "2007-09-26"
+    evidence: "[W]"
+    source: "https://techcrunch.com/2007/09/26/nokia-releases-3g-n95-into-the-us/, read 2026-10-10"
+    note: "the press: TechCrunch, 26 September 2007, 'Nokia Releases 3G N95 Into The US': 'released the unlocked N95 into the wild today' (Nokia stores NYC, Chicago; $700); market: United States"
+  dates:
+    - value: "L3/L4 service manual Issue 1, 08/2007"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 2"
+    - value: "design schematic sheets redrawn 15-May-07 (designer dates 2003-2005 on the individual sheets)"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 1, 8"
+    - value: "L1/L2 manual 6.0 of 12.Sept.2007 adds RM-160, 7.0 16.Oct.2007"
+      evidence: "[C:fw]"
+      source: "doc:rm159/L1L2-7.0 p. 2"
+
+silicon:
+  family:
+    - value: "Two nodes, as RM-159"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 157"
+    - value: ": CMT = RAPIDOYAWE D2800 (ISA modem) with combo D3000; APE = OMAP2420 D4800 (Symbian) with PoP combo D5000. Link, from RM-160's own sheets: \"APE-CMT INTERFACE\" — MESSI_CMT(25:0) bits 0-7 = CAFlag, ACReady, CAData, CAWake, ACFlag, CAReady, ACData, ACWake on RAPIDO genio16, 17, 18, 19, 20, 21, 22, 29, joined to SSI1_APE(8:0) of the OMAP (ssi1_flag_rx = CAFlag, ssi1_dat_rx = CAData, ssi1_rdy_tx = CAReady, gpio_62 = CAWake, ssi1_flag_tx = ACFlag, ssi1_dat_tx = ACData, ssi1_rdy_rx = ACReady, ssi1_wake = ACWake), test points J5500-J5507; a_sync from RAPIDO genio62 to OMAP GPIO0 (\"APE_CMT DSP INTERRUPT (A_SYNC)\")"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 3, 8, 41"
+    - value: "PUSL(7:0) to SYS_APE: SysClk 19.2 MHz into sys_xtalin, CLKREQ (sys_clkreq) through buffer D5500 to APESleepX, SleepClk through D5500 to Buffered_32kCLK (sys_32k), PurX to nResPwrOn, RstX; nResWarm, nIRQ and nVMode on the Menelaus side"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 3, 8"
+    - value: "power-up order with the CMT as master, as RM-159"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 161"
+    - value: "the OMAP sheet notes \"flashing from SSI1/UART3\" in its boot-configuration remark"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 3"
+    - value: "ownership of parts as RM-159"
+      evidence: "[D]"
+      note: "from: identical system-module text doc:rm159/160/L3L4 p. 157-179 and matching sheet structure doc:rm159/Sch160 p. 2, 14, 35"
+    - value: "by the images: a cellular engine on NOR beside an application engine on NAND whose flash algorithm is 'OMAP2420 UNISTORE-II-1.5.1 ALG'"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "CMT: D2800 RAPIDOYAWE_V1.12_PA_385ZWK, Nokia code 4377476"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 38"
+    - value: null
+      evidence: "[U]"
+      note: "\"YAWE\": not explained; see RM-159; the symbol again has VDDS_RAPIDO_YAWE balls doc:rm159/Sch160 p. 38"
+    - value: "APE: D4800 OMAP2420POP_PS2.2_N1, Nokia code 4373477, with \"POP3 memory\" D5000 stacked on top"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 3, 4"
+    - value: null
+      evidence: "[U]"
+      note: "package / marking details beyond the labels: not in the RM-160 documents; no parts list"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101001003 0003192101001103 4003192101002003 4003192101011103 4003192101021103 4003192101031103 400C192101002003 400C192101011103 400C192101021103 400C192101031103"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "by the images: the application engine's flash algorithm is 'OMAP2420 UNISTORE-II-1.5.1 ALG', its containers accept the hardware ids 24200705"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement, SoC"
+      note: "the algorithm's name is the processor's by its token only [D]"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated for RAPIDOYAWE or OMAP2420 (looked in: 160/L3L4 whole, Sch160 all 58 sheets)"
+    - value: "WLAN STLC4550 baseband: ARM9-based MAC"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 165"
+    - value: "core supplies: VCORE (RAPIDO) from N2390, VCORE_APE from Menelaus 1.4/1.2/1.05 V in the power figure"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 160"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "As RM-159"
+      evidence: "[D]"
+      note: "from: identical clocking text and figure doc:rm159/160/L3L4 p. 161-162"
+    - value: ": 38.4 MHz VCTCXO G7501 (NKG3176D, code 4520105) to RAPIDO, 19.2 MHz SysClk from RAPIDO to OMAP, 32.768 kHz from AVILMA (crystal B2200) buffered by D5500 for the APE side, SMPSClk 2.4 MHz, 9.6 MHz camera clock from the DM290"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 161, 162; doc:rm159/Sch160 p. 8, 58"
+    - value: "WLAN/Bluetooth oscillator G6450 KT21P-UCW28N 38.400 MHz with LDO N6453 TK63128B-G"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 24"
+    - value: "GPS TCXO G6200 KT21F-CCW25A 16.368 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 50"
+    - value: "card clock 24 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 169"
+    - value: null
+      evidence: "[U]"
+      note: "PLL / core frequencies: not stated"
+  dsp:
+    - value: null
+      evidence: "[U]"
+      note: "as to number and kind (looked in: 160/L3L4, Sch160)"
+    - value: "names only: self-tests ST_CDSP_* on the CMT"
+      evidence: "[D]"
+      note: "from: doc:rm159/160/L3L4 p. 132"
+    - value: "net label \"APE_CMT DSP INTERRUPT (A_SYNC)\" on OMAP GPIO0"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 3"
+    - value: "camera processor OMAP-DM290_GOLDENEYE D5410 (code 4346339) with SDRAM D5411"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 12"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 4 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 AVILMA_1.05C (sheet \"Vilma\") and N2300 BETTY_V2.1_V2.2_LFA (\"BETTY VCore not in use\") on CBUS from RAPIDO; N2390 \"DC_DC_FOR_RAPIDO\" (code 4346477; sheet \"Reference schematic for barracuda\"; power figure LM3662 / TPS62350): VSEL = SleepX, EN = RstX, SDA/SCL = GenIO48/GenIO51, SYNC tied to ground; N4200 MENELAUS1_V2.2 on OMAP I2C1 with outputs VCORE_APE, VIO_APE, V15_APE, V18_APE, V28_APE, VAUX_APE, VPLL_APE, VADAC_APE, VREF05_APE, VMMC_APE and the card transceiver (\"MC Slot2 not used\")"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 5, 44, 45, 46; doc:rm159/160/L3L4 p. 160"
+    - value: "roles (regulators, RTC, charger, codec, SIM, USB transceiver) as RM-159"
+      evidence: "[D]"
+      note: "from: identical text doc:rm159/160/L3L4 p. 158-170"
+  companions:
+    - value: "As RM-159"
+      evidence: "[D]"
+      note: "from: matching sheets"
+    - value: "with RM-160's own labels: CMT I2C on genio48/genio51 (FCI_CMT; pull-ups R2852/R2853) to FM, GPS and N2390; APE I2C1 to Menelaus and temperature sensor N4801 TMP105YZCR (alert on GPIO125); APE I2C2 to accelerometer N1100; SPI1 to the DM290 (a LoSSI reservation shares it), SPI2 to WLAN"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 2, 3, 9, 20, 41, 46"
+    - value: "LED drivers N1150 LM2796TLX and N1151 TPS61061YZFR; camera flash driver D5451 AS3685A (RM-159 has N5451 TK11892F); AF/shutter driver N5452 AD5801BCBZ; CCP switches N5400/N5401 TS3DS26227YZTR; buffers D5390, D5500 74LVC2G34YZTR (code 4346237); OR gate D6450 74LVC1G32YZTR; video amplifier N5650 OPA361AIDCKR; DC/DC N7590 LM3206TLX and N7541 LM3202TLX"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 7, 8, 10, 11, 13, 18, 24, 58"
+    - value: "the \"display_accelerator\" block is empty"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 9"
+    - value: "by the images: the chip names the software spells: BCM2048 BCM2408 BETTY OMAP2420 RAP3 RAP3G RAPIDO RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "RF ASIC N7505 AHNEUS204A; GSM front-end module / PA N7520 RF9283E4.2; WCDMA PA N7540 RF3278E4.1 with DC/DC N7541 LM3202TLX; RF IC DC/DC N7590 LM3206TLX; VCTCXO G7501 NKG3176D 38.4 MHz (code 4520105)"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 58; doc:rm159/160/L3L4 p. 128, 180"
+    - value: "band parts: Z7540 duplexer for WCDMA low band (also RX SAW GSM850; SAYZZ836MCA0F40R13), Z7541 duplexer WCDMA high band, Z7580 RX SAW WCDMA high band (SAFEL1G96CL0F40R13), Z7582 TX SAW (B39192B9312N410, 836.5/1880 MHz), Z7501 SAWEP1G84CM0F04, Z7503, Z7504 942.5 MHz, baluns T7502, T7580"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 58; doc:rm159/160/L3L4 p. 128"
+    - value: "RF to baseband buses RFCLK, RFCTRL, RFCONV, TXC as RM-159"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 35"
+
+memory:
+  flash:
+    - value: "CMT: NOR half of D3000 S72NS128PD0AJBLGX \"COMBO 8Mx16 NOR + 8Mx16 DDR DRAM\", Nokia code 4347136 (\"shrink combo code\"), multiplexed address/data NOR; address lines 16-24 are multiplexed with SDRAM data lines inside RAPIDOYAWE"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 40"
+    - value: "APE: M3 half (128Mx16 = 2 Gbit) of PoP D5000 KAT00F00RA-D466, Nokia code 4347989, on the GPMC bus; boot straps set for \"boot from 16-bit MuxedOneNAND\", interrupt \"MuxOneNAND INT0\" on OMAP GPIO26; the sheet title says \"2G M1N\", the manual text \"2G NAND\""
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 3, 4; doc:rm159/160/L3L4 p. 157"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "CMT: 8Mx16 (128 Mbit) DDR in D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 40"
+    - value: "APE: DDR in PoP D5000 — the part label reads \"COMBO 32MX32 DDR\" (1 Gbit) while the sheet title and the manual text say 512M DDR; both readings recorded"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 4; doc:rm159/160/L3L4 p. 157"
+    - value: "camera processor: D5411 K4M28163PH-KG75 \"SDRAM 8MX16\", code 4347657"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 12"
+  nand_combo:
+    - value: "D3000 = NOR + DDR in one package (CMT); D5000 = DDR + M3 \"POP3 memory stacked on top of D4800 OMAP2420POP\""
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 4, 40"
+    - value: "mass memory: none (card slot 2 of Menelaus unused)"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 5"
+    - value: "EEPROM: none seen"
+      evidence: "[D]"
+      note: "from: Sch160 sheets"
+    - value: "by the images: the builds write the application engine's NAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "As RM-159: microSD on connector X5250, host OMAP2420 MMC block, transceiver in Menelaus N4200 slot 1, VMMC_APE, filter EMIF09-SD01F3, 24 MHz, pre-warning (\"CD pre warning\") on OMAP GPIO33"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 169; doc:rm159/Sch160 p. 3, 5, 6, 15"
+    - value: "enhancement list: microSD 128 MB - 2 GB"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 19"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "looked in: 160/L3L4, L1L2-6.0/7.0"
+
+parts:
+  display:
+    - value: "As RM-159: 2.6\" QVGA 240 x 320 TFT, up to 16.7M colours, built-in RAM, MeSSI-8 from the application processor"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 16, 177"
+    - value: "on the sheets: DISPLAY_APE from the OMAP dss pins to MESSI0_CONN (8/16 data lines, RDX, WRX, D/CX, CS0, TE0, reset on GPO30); a second MeSSI port, LoSSI, CDP and ViSSI connections are drawn but the display-accelerator block is \"empty\""
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 9"
+    - value: "TV-out: OMAP tv_cvbs through N5650 OPA361AIDCKR (enable on OMAP GPIO6) and filter EMIF01-TV01F3 to COMP_VIDEO / AV connector"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 3, 10; doc:rm159/160/L3L4 p. 170"
+  keypad:
+    - value: "As RM-159 (7 x 5 matrix, three keyboards, side keys, power key on AVILMA PWRONX)"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 179"
+    - value: "on RM-160's sheets the rows are OMAP GPIO28, 23, 69, 70, 27, 68, 58 (row 6 on GPIO58, where the RM-159 schematic shows GPIO8) and the columns GPIO117, 94, 115, 96, 95"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 3, 17"
+    - value: "no touch screen"
+      evidence: "[D]"
+  camera:
+    - value: "As RM-159: 5 MP autofocus main camera (\"Shark\") behind camera processor D5410 OMAP-DM290_GOLDENEYE (code 4346339) with SDRAM D5411; front CIF camera on LOWRES_CCP through switches N5400/N5401"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 171, 172; doc:rm159/Sch160 p. 11, 12, 21"
+    - value: "DM290 control lines on the OMAP: SPI1, GE_RSTn GPIO92, GE_PWRDWN GPIO67, GE_INT_TO_OMAP GPIO102, INT_TO_GE GPIO124, CCP switch GPIO9, front-camera shutdown GPO29"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 3"
+    - value: "flash driver D5451 AS3685A (differs from RM-159), AF/shutter driver N5452 AD5801BCBZ"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 13"
+    - value: null
+      evidence: "[U]"
+      note: "boot method of the DM290: not stated"
+  audio:
+    - value: "As RM-159"
+      evidence: "[D]"
+      note: "from: identical text doc:rm159/160/L3L4 p. 172-176"
+    - value: ": codec in AVILMA N2200 fed by RAPIDO; IHF amplifier N2120 TPA2012D2; headphone amplifier N2000 TPA4411YZHR; switches N2001, N2002, N2030, N2031 TS5A6542; AV connector X2001; digital-microphone lines (DMIC) exist on RAPIDO genio41/42/52 but no digital microphone is drawn"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 41, 53, 55"
+  fm:
+    value: "N6156 TEA5761UK_N4B, I2C from RAPIDO (FM_I2C on genio48/51), interrupt FM_INTX on genio45, audio to AVILMA Mic3P/Mic3PR"
+    evidence: "[C:fw]"
+    source: "doc:rm159/Sch160 p. 26, 29, 32, 41; doc:rm159/160/L3L4 p. 163"
+  bluetooth:
+    value: "N6030 BC4-ROM1.0RDL, Nokia code 4376495 (sheet \"BTHPERF 2.3 (BC4 ROM1.0) with balun\"); UART to the APE (LPRF_APE: OMAP UART1, BT_RESETX GPIO113, BT_WAKEUP GPIO118, host wake GPIO98), PCM to RAPIDO, WLAN coexistence lines, clock request BT_ClkReq on RAPIDO genio55"
+    evidence: "[C:fw]"
+    source: "doc:rm159/Sch160 p. 3, 26, 27, 41"
+  irda:
+    value: "N4600 TFBS5700-TR3 (\"IRDA MIR XSmall\"), on OMAP UART3 (IRSD, IRTXD, IRRXD); text: SIR 9600 bit/s"
+    evidence: "[C:fw]"
+    source: "doc:rm159/Sch160 p. 16; doc:rm159/160/L3L4 p. 168"
+  usb:
+    value: "USB 2.0 full speed; OMAP usb0 pins through buffers D5390 to BETTY N2300's transceiver (INTUSB), connector X3300 with filter EMIF02-USB01F2; the INTUSB lines also go to RAPIDO's FBUS/USB pins, RAPIDO's ULPI inputs tied to ground"
+    evidence: "[C:fw]"
+    source: "doc:rm159/160/L3L4 p. 167; doc:rm159/Sch160 p. 7, 42, 52"
+  connector:
+    - value: "As RM-159: mini-USB X3300, 3.5 mm AV connector X2001, charger plug X2000, battery connector X2070 (VBAT, GND, BSI), SIM X2700, microSD X5250"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 15, 52, 55, 57"
+    - value: "production test pads; CMT JTAG + XTI pads (J3100-J3113), APE JTAG + ETK/STI pads (J5100-J5127)"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 19, 51, 56"
+  vibra:
+    value: "M2100 KHN4NX1RA (code 6801147) on AVILMA's vibra outputs"
+    evidence: "[C:fw]"
+    source: "doc:rm159/Sch160 p. 44, 53"
+  lights:
+    value: "As RM-159: N1151 TPS61061YZFR for display + S60 LEDs (PWM from BETTY, GenOut1), N1150 LM2796TLX for ITU / MM / side-key LEDs, controlled by RAPIDO genio67 (charge-pump enable), genio49 (ITU), genio56 (MM), genio59 (volume keys), genio60 (imaging key), genio66 (shutter key)"
+    evidence: "[C:fw]"
+    source: "doc:rm159/Sch160 p. 18, 41; doc:rm159/160/L3L4 p. 177, 178"
+  sensors:
+    value: "Hall switches N1101 (hall 1, OMAP GPIO97) and N1102 (hall 2, OMAP GPIO47), SH248CSP; accelerometer N1100 LIS302DL (code 4605987) on I2C2 with INT1 to an OMAP GPIO (sheet 20: bit 24; sheet 3 annotation: GPIO11); temperature sensor N4801 TMP105 on I2C1; light sensor read by AVILMA"
+    evidence: "[C:fw]"
+    source: "doc:rm159/Sch160 p. 3, 20; doc:rm159/160/L3L4 p. 172, 179"
+  battery:
+    - value: "SIM as RM-159 (RAPIDO + AVILMA, X2700)"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 168"
+    - value: "battery BL-6F 1200 mAh Li-ion, 3-pole, BSI 100k (the L1/L2 manuals 6.0/7.0 instead list BL-5F for RM-160 — both recorded)"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 18, 20, 170; doc:rm159/L1L2-7.0 p. 1"
+    - value: "charging by BETTY as RM-159"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 170"
+  unusual:
+    - value: "WLAN: N6300 STLC4550 + N6301 RF5924_ES3.5 (\"WLAN Gen 2.5\"), on OMAP SPI2, host interrupt GPIO87, reset/power-up GPO31, clock request Wlan_ClkReq on RAPIDO genio44"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 3, 23, 24, 41"
+    - value: "GPS: N6200 GPS5300 (\"GPS Cost 3.0 / Solo Cost 3.0 reference\") on RAPIDO: genio48/51 I2C, genio25 GPS_INT, genio57 GPS_ENA, genio61 GPS_TIMESTAMP, TXP as PA enable"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 41, 49, 50"
+    - value: "TV-out and DM290 as RM-159; reserved but unused: RFID, DVB-H SPI, second card slot, second display, display accelerator"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 1, 5, 9, 48"
+    - value: "test interfaces: CMT JTAG / ETM / XTI, APE JTAG / ETK (STI)"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 19, 51"
+    - value: "self-tests as RM-159"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 132"
+
+boards:
+  engine:
+    - value: "System PWB 2ES, drawing \"AALTO 2ES_03\" (58 sheets)"
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 1"
+    - value: "module split as RM-159 (transceiver + UI/slide module)"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 157"
+    - value: null
+      evidence: "[U]"
+      note: "slide PWB and flash flex codes for RM-160: not in the documents read; Sch160 covers the main PWB only"
+    - value: "no parts list in the RM-160 manual"
+      evidence: "[C:fw]"
+      source: "doc:rm159/160/L3L4 p. 9"
+    - value: "the only RM-160 note tied to hardware options: \"R7522 assembled if RFMD PAs used, not assembled if Skyworks PAs used\""
+      evidence: "[C:fw]"
+      source: "doc:rm159/Sch160 p. 58"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID values: none stated; looked in: 160/L3L4, Sch160, L1L2-6.0/7.0"
+
+firmware:
+  census:
+    value: "4 builds; depth full: every package of the subset was read; packages: listed 9 ok 9; images by role: core 4 user-area 7 variant 12; versions 10.2.006 to 35.2.001; dates 22-08-07 to 13-10-09; decryption none needed, plain 4; the Care packing lists' versions 10.2.006 11.2.009 20.2.011 35.2.001 (groups NAM)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "9 packages named for the type in the full library's listing; 4 versions by name, 10.2.006 to 35.2.001; 9 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "library: `N95 RM-160.zip`, 0.62 GB"
+      evidence: "[C]"
+      source: "census:bb5 listing of the BB5 subset (2026-10-09, 60 entries)"
+      note: "contents (versions, variants, image roles, partitions): the census"
+  versions:
+    value: "10.2.006, 11.2.009, 20.2.011, 35.2.001; the cellular engine's own identity blocks: 06wk41v57.1, 06wk41v57.4"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101001003 0003192101001103 4003192101002003 4003192101011103 4003192101021103 4003192101031103 400C192101002003 400C192101011103 400C192101021103 400C192101031103 (the middle digits 192101); by build: 10.2.006: 4003192101002003 4003192101011103 4003192101021103 400C192101002003 400C192101011103 400C192101021103; 11.2.009 to 35.2.001: 4003192101002003 4003192101011103 4003192101021103 4003192101031103 400C192101002003 400C192101011103 400C192101021103 400C192101031103; the application engine's flash algorithm 'OMAP2420 UNISTORE-II-1.5.1 ALG' accepts the hardware ids 24200705"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR APE NAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT NOLO=18112 CMT UPDAPP=261120 CMT DSP0=1447194 CMT MCUSW=3990260 APE X-LOADER=36352 APE SOS+XZIP=36864 APE SOS+UPDAPP=1490944 APE SOS*CORE=9505792 APE SOS+ROFS=44899328 CMT SWBL=655360 CMT SUSD=1024 CMT VECTORS=1696 CMT UPDPACK=6684672 APE SOS+CORE=42388992; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: fat rofs rofx rom.eka2; flash algorithms XSR 1.5"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): APE:SOS+XZIP=none/v4t APE:X-LOADER=arm9/v5t APE:X-LOADER=none/v4 CMT:NOLO=none/v5t CMT:UPDAPP=arm11/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 4 distinct programs by CodeId, 1445938-1446218 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "16 self-tests named in a build: ST_APE_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CMT_APE_WAKEUP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "43 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "27 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio; clock wdog; dsp-interface mdi_rap3g; flash flash; the files: hw_aci.c hw_ad.c hw_audio.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_l2.c hw_mdi_rap3g.c hw_misc.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_version.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0 Series60v3.1; device drivers in the ROM's listing: accelerometerldd.ldd accelerometerpdd.pdd bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd camparifpdd.pdd campdd.pdd custom.ldd d_display.ldd d_powerapi.ldd dataport.csy dvfs_interface.ldd ebridgeutil.ldd ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy ehwa.ldd ehwaomap.pdd elocal.fsy elocd.ldd erawfs.fsy erofs.fsy euart.pdd eusbc.ldd ircomm.csy iscisimultiplexer.ldd medint.pdd mednand.pdd medsd.pdd memoryaccess.ldd msfs.fsy nokiaiscdriver.ldd nokiaiscdriverextension.ldd omaplcd.ldd phonetsy.tsy rebootdriver.ldd sdramcrashloggerext.ldd secldd.ldd services.ldd sim.tsy sosadlserver.ldd stildd.ldd upinsdrv.ldd usbisa.ldd wlanldd.ldd wlanpdd.pdd xbus.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapido-yawe-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "omap2420"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "menelaus"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "link-cmt-ape"
+    basis: "documents"
+    from:
+      - "silicon.family"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "stlc45x0"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "tmp105"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "dm290"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "ahneus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "documents"
+    from:
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "nand"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "Read: 160/L3L4 = L3_L4_Issue_1_2007-08_RM-160__Nokia_N95_RM160_SM_Level_3_4.pdf (182 p.; no parts list, no schematics chapter; system module p. 155-180 identical to RM-159's except the battery); Sch160 = Schematics_RM-160__N95_RM-160_schematics_l3.pdf (58 hierarchical design sheets of PWB 2ES_03, with some Nokia codes); L1L2-6.0 / -7.0 [C:fw]. Missing for RM-160 [U]: parts list, slide-PWB and flex schematics, HWID list, bulletins specific to RM-160"
+  documents_status: "doc:rm159; WCDMA 850/1900 type; own L3/L4 and schematics"
+  web: []

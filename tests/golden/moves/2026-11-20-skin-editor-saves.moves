@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-20): the skin editor saves. *Save* (`skin_save`) saves a person's own changed package in place
+# a version up, its reason beside it when off; *Save as copy…* (`skin_save_copy`) saves one of the person's own and goes
+# on with it.
+#
+# Fails without it [C:run]: SkinEditor.test.tsx's "saves a person's own package in place" and "saves a built-in package
+# as a copy", and session.test.ts's "keeps a save with the history". Moves in the shot matrix: every editable
+# skin-editor state; new states skin-editor-copy and skin-editor-copy-refused. No machine or A/B output moves.

@@ -1,0 +1,177 @@
+schema: 7
+designator: "NEM-1"
+census: "joined"
+
+library:
+  - row: 19
+    designator: "NEM-1"
+    packages: 11
+    mcu_sw_versions: 6
+    first_version: "04.05"
+    last_version: "05.50"
+    source: "prior:manifest row 19"
+census_packages: 9
+
+flash_ids:
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "d15d736e716f19de0374d18e750e793b6045fd270cafd8cea35ac521b73b588c"
+    version: "4.05"
+    version_source: "identity-block"
+    date: "04-06-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NEM-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nem1_4.050"
+        size: 5963416
+        sha256: "43f751bcd9535f4658a250c8a023f8d3a5dad90895004e446bae9bc771129af8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "3a088b5bbef6d6f7fb982448188c2dd9b812697b9ab96c8d273cdc55bbda3470"
+    packages:
+      - file: "nem-1_dp_v_2.0_SW4.05.exe"
+        size: 39050342
+        sha256: "fc2f4fa3cbc365e917e5af9f35470c85d87dd6db6718b85dc8d7ade0569b095a"
+      - file: "nem-1_dp_v_2.3_SW4.05-Aug02-141830.exe"
+        size: 39088633
+        sha256: "d5b3b77850e219f1f830873749aacc8c4491f9336bc5c211a4326708c60352ef"
+  - build: "6ebac8997665883dab0021e1248a9e6ce84f6ec2a11e00c923da735528f70289"
+    version: "4.07"
+    version_source: "identity-block"
+    date: "17-06-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NEM-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nem1_4.070"
+        size: 5961112
+        sha256: "5457218aa8f1101b064b4d839835eb6e3fca3ebef5c6c9ce1eedc33cda9420e2"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "016c90fc7289da62ef433e230e9242c44742f4f577779a3b0b2d563b633b5154"
+    packages:
+      - file: "nem1_407.exe"
+        size: 39257277
+        sha256: "a3db5176b6c654dab699141470d0a3f8617a079d6d9c4da2703bcaed95c3880a"
+  - build: "b457c2b2a1468b46d73a2a8f7e3ffb12a69cf3dce56097fbee9a24056d443cfd"
+    version: "4.25"
+    version_source: "identity-block"
+    date: "24-07-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NEM-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nem1_4.250"
+        size: 5989520
+        sha256: "3aeb5c01b91f9412c0bb79222025dc19caec9d27d15e209426155f9653785ba3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "59cb494fc86384acb6d65d5919f3b64cd4d523f3663927fd1fb4d04e20015071"
+    packages:
+      - file: "nem-1_dp_v_5.1_SW4.25-Oct17-090828.exe"
+        size: 40047251
+        sha256: "fd893687e1fe668134dfbab49e1e04fa5ee529e66e25a250444eae9766693bf8"
+      - file: "nem1_425.exe"
+        size: 39911424
+        sha256: "03497046ccdfb0451d00f23081b4a003f25f84ea2f2a600c2afe133b8f81c655"
+  - build: "9186f5d8b939b9648914fa89702344f9e896a000aab70d2bbdde608a8ad72f49"
+    version: "4.62"
+    version_source: "identity-block"
+    date: "13-11-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NEM-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nem1_4.620"
+        size: 5987492
+        sha256: "6ac8ce2c1f8423454ee555fa947b760702ac341b703f1d0e4a08012b933bbe21"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "0f433ff634a3d7e8370a8833ac87dfa9b378b8f3bb90e6179b8e78e8c7e4be34"
+    packages:
+      - file: "NEM-1_dp_v_8.4_SW4.62.exe"
+        size: 39239709
+        sha256: "4b93d60d3d3a12376aef6ed4efab1f18dfff3f5571610c598396f9b40cae0396"
+      - file: "NEM-1_dp_v_8.5_SW4.62-May05-142842.exe"
+        size: 39241701
+        sha256: "405a7e9781c671e17c0ffb71a6024640ef08a417a4e7fc2f55ef9b92ded7cf7b"
+      - file: "NEM-1_dp_v_8.6_EMEA_SW4.62-Jun21-161753.exe"
+        size: 39504772
+        sha256: "8901d4774d7415eb553043e4d0225adfaa4e7705fbc30d9536d87d6aec162069"
+  - build: "41e1636998613d6b19a70a25ac443a2794b9146c35d8cbabe749715d8e97cf77"
+    version: "5.20"
+    version_source: "identity-block"
+    date: "27-05-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NEM-1"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nem1_5.200"
+        size: 5987980
+        sha256: "673227559e4838644481aca41dc95b9bbc99bf992d882c5ae1aa7dd2682ce546"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "6b678d8100a694e04d2b7c6095c2df90afb3e8c532f52cca28c82d8e1b1cb2be"
+    packages:
+      - file: "nem-1_dp_APAC_v_10.0_SW5.20.exe"
+        size: 39299237
+        sha256: "b99f98545f5eb63df527bb7b5f772934987e84694194f9db196a306c6b27cbb8"

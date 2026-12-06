@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The virtual PC at a running phone's far ends: the cable lent to the PC's module, and the exchange with it once a
+//! slice ([`PcIn`], [`PcOut`]).
+
+use ngfxe_app_model::content::cable::{Exchanged, PcIdent, Seen};
+use ngfxe_emu_proto::common::LinkId;
+use ngfxe_hostlink::frontend::guest_of;
+use ngfxe_hostlink::{Endpoint, PcCable};
+
+use super::Phone;
+use super::host::Host;
+
+/// A link's far end in the driver: a tool's endpoint `E` and the cable lent to the PC's module, one at a time.
+pub type Far<E> = ngfxe_hostlink::Far<E, PcCable>;
+
+/// What the running phone's cables hand the PC module once a slice (`docs/architecture/apps.md#content-install`): the
+/// machine's guest time and step, and each link's news.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PcIn {
+    /// The guest time at the step the slice ended at, nanoseconds (`ngfxe_hostlink::frontend::guest_of`): the PC
+    /// module's clock.
+    pub guest_ns: u64,
+    /// The machine's step (the PC module's lines say it).
+    pub steps: u64,
+    /// FBUS's news since the last exchange, then IrDA's.
+    pub links: [Seen; 2],
+}
+
+/// What the PC module answers an exchange: its bytes for the phone, the links whose cable it wants, its step lines, and
+/// whether it has work.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PcOut {
+    /// The exchange's answer.
+    pub exchanged: Exchanged,
+    /// It has work: the next slice exchanges again.
+    pub busy: bool,
+}
+
+impl<E: Endpoint> Phone<E> {
+    /// Whether the PC's own module has a cable: the slices are then a link pump's, unpaced.
+    pub(super) fn pc_active(&self) -> bool {
+        self.links.pc_active()
+    }
+
+    /// The running phone as the browser's PC module needs it: its image's identity and the links its board has.
+    #[must_use]
+    pub fn pc_ident(&self) -> PcIdent {
+        let (product, version) = self.s.image_identity().map_or_else(
+            || (String::new(), String::new()),
+            |id| (id.product.clone(), id.version.clone()),
+        );
+        PcIdent {
+            product,
+            version,
+            links: [self.s.link_available(LinkId::FBUS), self.s.link_available(LinkId::IR)],
+        }
+    }
+
+    /// The PC's module was given work (files, a command): the next slice exchanges with it, whether or not a cable has
+    /// news.
+    pub fn pc_wake(&mut self) {
+        self.pc_awake = true;
+    }
+
+    /// The exchange with the PC's module: between a slice's events (the phone's bytes are in the cables) and its poll,
+    /// which takes the PC's bytes out as the session's commands.
+    pub(super) fn pc_exchange<H: Host>(&mut self, h: &mut H) {
+        if !(self.pc_awake || self.links.pc_busy() || self.links.pc_active()) {
+            return;
+        }
+        const IDS: [LinkId; 2] = [LinkId::FBUS, LinkId::IR];
+        const NAMES: [&str; 2] = ["FBUS", "IrDA"];
+        let guest_ns = u64::try_from(guest_of(&self.s).as_nanos()).unwrap_or(u64::MAX);
+        let mut x = PcIn {
+            guest_ns,
+            steps: self.s.steps(),
+            links: [Seen::default(), Seen::default()],
+        };
+        for (l, id) in x.links.iter_mut().zip(IDS) {
+            l.held = self.links.link_ref(id).is_some_and(|link| link.endpoint().pc_holds());
+            (l.bytes, l.notes, l.replugged) = self.links.cable_take(id);
+        }
+        let Some(out) = h.pc(&x) else {
+            self.pc_awake = false;
+            return;
+        };
+        let steps = self.s.steps();
+        let Exchanged {
+            out: bytes,
+            want,
+            mut lines,
+        } = out.exchanged;
+        for (k, id) in IDS.into_iter().enumerate() {
+            if want[k] && self.s.link_available(id) {
+                if let Some(c) = self.links.cable_attach(id) {
+                    self.s.command(c);
+                    lines.push(format!(
+                        "PC        step {steps} the {} link opened for the virtual PC",
+                        NAMES[k]
+                    ));
+                }
+            } else {
+                self.links.cable_detach(id);
+            }
+            if !bytes[k].is_empty() {
+                self.links.cable_give(id, &bytes[k]);
+            }
+        }
+        self.pc_awake = out.busy;
+        self.log(h, lines);
+    }
+}

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-03): each section of the running phone's menu opens at its top. The panel and the phone's sheet
+# give each section a scroller of its own, so a section no longer opens where the one before it was left scrolled; a
+# section keeps its place while it stays open.
+#
+# The test that fails without it [C:run]: MenuPanel.test.tsx "opens each section at its top, and keeps a section's place
+# while it stays open" (1 of the 23 tests in the file it changes).
+#
+# The shots it moves, in the shot matrix: phone-section-keyboard where the panel stands beside the stage (1024 px and
+# up, under either pointer), now at its top where it opened mid-list after Configuration. No other state moves: the
+# 820 px drawer and the phone's sheet already opened Keyboard at its top. No machine or A/B output moves.

@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: MPL-2.0
+// The site's Worker (the landing: `wrangler deploy --config <this, copied beside the built site> --name <the
+// environment's Worker>`): the built page in ./site as static files, no script. Never a workers.dev or preview
+// address: the site is reached only at its own host, dev's behind its access code's rule, prod's public.
+{
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./site" }
+}

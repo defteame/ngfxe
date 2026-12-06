@@ -1,0 +1,397 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The registry: a machine's models by stable name, and the registry buffer they save into.
+//!
+//! **The buffer**: a `u32` section count, then per section a `u16` name length, the name, a `u32` version, a `u64`
+//! payload length and the payload, all little-endian, in registration order.
+//!
+//! **A load refuses before touching any model**: an unknown, duplicated, truncated or trailing section, a model the
+//! snapshot lacks (unless optional), or another version. Then the models load **in registration order**, not file
+//! order, since a model may re-derive state from an earlier one (the CPU's fetch window from the regions). Each visit
+//! must consume its section exactly. Bad input is a refusal, never a panic.
+//!
+//! **The machine is not in the registry**, which keeps names and versions, not `(fn, self)` pointers. The machine
+//! visits section `i` when asked ([`SectionSource`]): a `match` on the index, with split borrows the borrow checker
+//! can see.
+
+use alloc::borrow::ToOwned;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
+
+use ngfxe_emu_core::{ResultCode, Visit, VisitError, Visitor};
+
+use crate::visitors::{Loader, Saver};
+
+/// A name must be shorter than this (40 bytes with a terminating NUL).
+pub const NAME_MAX: usize = 40;
+// a name a node composes or a machine writes whole always fits (`ngfxe_emu_core::section::SectionName`)
+const _: () = assert!(ngfxe_emu_core::SectionName::MAX + 1 == NAME_MAX);
+/// Entries a registry holds.
+pub const MAX_ENTRIES: usize = 128;
+
+/// One registered section.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Entry {
+    /// The stable name a section is found by.
+    pub name: String,
+    /// The model's version; a section written by another version is refused.
+    pub version: u32,
+    /// Whether a snapshot may lack it (the model then keeps the state it has).
+    pub optional: bool,
+}
+
+/// A machine's sections, in registration (visit and load) order.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Registry {
+    entries: Vec<Entry>,
+}
+
+/// What the registry visits: the machine, section by section.
+pub trait SectionSource {
+    /// Visits section `index` (its registration index) with `v`.
+    fn visit_section(&mut self, index: usize, v: &mut dyn Visitor);
+
+    /// Called once every section has loaded, to re-derive what is not state: a restore resets the step's caches
+    /// (`quiet_until`, the cached interrupt lines, `plain_until`) and the CPU re-derives its fetch window. Not called
+    /// after a refusal.
+    fn loaded(&mut self) {}
+}
+
+impl<F: FnMut(usize, &mut dyn Visitor)> SectionSource for F {
+    fn visit_section(&mut self, index: usize, v: &mut dyn Visitor) {
+        self(index, v);
+    }
+}
+
+/// A list of models, one per section in registration order (tests and small machines).
+impl SectionSource for [&mut dyn Visit] {
+    fn visit_section(&mut self, index: usize, v: &mut dyn Visitor) {
+        match self.get_mut(index) {
+            Some(m) => m.visit(v),
+            None => v.fail(ResultCode::ErrInval, format!("no model for section {index}")),
+        }
+    }
+}
+
+fn err(code: ResultCode, why: String) -> VisitError {
+    VisitError { code, why }
+}
+
+impl Registry {
+    /// An empty registry.
+    #[must_use]
+    pub const fn new() -> Registry {
+        Registry { entries: Vec::new() }
+    }
+
+    /// The registered sections.
+    #[must_use]
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    /// The index of section `name`.
+    #[must_use]
+    pub fn find(&self, name: &str) -> Option<usize> {
+        self.entries.iter().position(|e| e.name == name)
+    }
+
+    /// Registers a model; returns its index.
+    ///
+    /// # Errors
+    ///
+    /// `ERR_INVAL` for an empty name, a name of [`NAME_MAX`] bytes or more, or a name already registered;
+    /// `ERR_NOMEM` when [`MAX_ENTRIES`] are registered.
+    pub fn register(&mut self, name: &str, version: u32) -> Result<usize, VisitError> {
+        self.add(name, version, false)
+    }
+
+    /// Registers a model a snapshot may lack: an instrument the run may add at a restore, never a model of the
+    /// machine.
+    ///
+    /// # Errors
+    ///
+    /// As [`Registry::register`].
+    pub fn register_optional(&mut self, name: &str, version: u32) -> Result<usize, VisitError> {
+        self.add(name, version, true)
+    }
+
+    fn add(&mut self, name: &str, version: u32, optional: bool) -> Result<usize, VisitError> {
+        if name.is_empty() || name.len() >= NAME_MAX {
+            return Err(err(
+                ResultCode::ErrInval,
+                format!("a section name must be 1..{NAME_MAX} bytes: '{name}'"),
+            ));
+        }
+        if self.find(name).is_some() {
+            return Err(err(
+                ResultCode::ErrInval,
+                format!("section '{name}' is registered twice"),
+            ));
+        }
+        if self.entries.len() >= MAX_ENTRIES {
+            return Err(err(
+                ResultCode::ErrNomem,
+                format!("the registry holds {MAX_ENTRIES} sections"),
+            ));
+        }
+        self.entries.push(Entry {
+            name: name.to_owned(),
+            version,
+            optional,
+        });
+        Ok(self.entries.len() - 1)
+    }
+
+    /// Saves every section into one registry buffer.
+    ///
+    /// # Errors
+    ///
+    /// The first visit's failure, worded `"saving <name>: <why>"`.
+    pub fn save<S: SectionSource + ?Sized>(&self, m: &mut S) -> Result<Vec<u8>, VisitError> {
+        self.framed(|i, e, buf| {
+            let mut s = Saver::appending(&e.name, buf);
+            m.visit_section(i, &mut s);
+            s.into_parts()
+        })
+    }
+
+    /// Frames a registry buffer for every save ([`Registry::save`], [`record`](crate::schema::record)): the section
+    /// count, then each section's name, version and length around the payload `visit` appends.
+    /// `visit(index, entry, buf)` returns the buffer and the visit's first failure, if any.
+    ///
+    /// # Errors
+    ///
+    /// The first visit's failure, worded `"saving <name>: <why>"`.
+    pub(crate) fn framed(
+        &self,
+        mut visit: impl FnMut(usize, &Entry, Vec<u8>) -> (Vec<u8>, Option<VisitError>),
+    ) -> Result<Vec<u8>, VisitError> {
+        let mut buf = Vec::new();
+        buf.extend_from_slice(&(self.entries.len() as u32).to_le_bytes());
+        for (i, e) in self.entries.iter().enumerate() {
+            buf.extend_from_slice(&(e.name.len() as u16).to_le_bytes());
+            buf.extend_from_slice(e.name.as_bytes());
+            buf.extend_from_slice(&e.version.to_le_bytes());
+            let len_at = buf.len();
+            buf.extend_from_slice(&[0u8; 8]);
+            let start = buf.len();
+            let (b, failed) = visit(i, e, buf);
+            buf = b;
+            if let Some(f) = failed {
+                return Err(err(f.code, format!("saving {}: {}", e.name, f.why)));
+            }
+            let len = (buf.len() - start) as u64;
+            buf[len_at..start].copy_from_slice(&len.to_le_bytes());
+        }
+        Ok(buf)
+    }
+
+    /// Loads every section from a registry buffer, by the module's rules. A refusal after the first model loaded can
+    /// leave the machine partly restored: the caller must not run it.
+    ///
+    /// # Errors
+    ///
+    /// The refusal, with its code and text.
+    pub fn load<S: SectionSource + ?Sized>(&self, m: &mut S, input: &[u8]) -> Result<(), VisitError> {
+        let found = self.index(input)?;
+        for (i, e) in self.entries.iter().enumerate() {
+            let Some((range, _)) = found[i].clone() else { continue };
+            let payload = &input[range];
+            let mut l = Loader::new(&e.name, payload);
+            m.visit_section(i, &mut l);
+            let left = l.remaining();
+            if let Some(f) = l.into_error() {
+                return Err(err(f.code, format!("loading {}: {}", e.name, f.why)));
+            }
+            if left != 0 {
+                return Err(err(
+                    ResultCode::ErrFormat,
+                    format!(
+                        "loading {}: {} of its {} bytes were not read -- the visit and the section disagree",
+                        e.name,
+                        left,
+                        payload.len()
+                    ),
+                ));
+            }
+        }
+        m.loaded();
+        Ok(())
+    }
+
+    /// Checks a registry buffer against this registry without loading anything: every refusal
+    /// [`Registry::load`] makes before it touches a model. Returns, per entry, the payload's range and version
+    /// (`None` for an absent optional section).
+    ///
+    /// # Errors
+    ///
+    /// The refusal, with its code and text.
+    #[allow(clippy::type_complexity)]
+    pub fn index(&self, input: &[u8]) -> Result<Vec<Option<(core::ops::Range<usize>, u32)>>, VisitError> {
+        let mut found: Vec<Option<(core::ops::Range<usize>, u32)>> = vec![None; self.entries.len()];
+        for s in Framing::new(input) {
+            let s = s?;
+            let Some(idx) = self.entries.iter().position(|e| e.name.as_bytes() == s.name) else {
+                return Err(err(
+                    ResultCode::ErrMismatch,
+                    format!(
+                        "the snapshot has a section '{}' this machine has no model for",
+                        s.name_lossy()
+                    ),
+                ));
+            };
+            if found[idx].is_some() {
+                return Err(err(
+                    ResultCode::ErrFormat,
+                    format!("section '{}' appears twice", s.name_lossy()),
+                ));
+            }
+            found[idx] = Some((s.range, s.version));
+        }
+        for (i, e) in self.entries.iter().enumerate() {
+            match &found[i] {
+                None if e.optional => {}
+                None => {
+                    return Err(err(
+                        ResultCode::ErrMismatch,
+                        format!("this machine has a model '{}' the snapshot does not carry", e.name),
+                    ));
+                }
+                Some((_, v)) if *v != e.version => {
+                    return Err(err(
+                        ResultCode::ErrMismatch,
+                        format!(
+                            "'{}' was saved by version {} of its model; this build's is {}",
+                            e.name, v, e.version
+                        ),
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+        Ok(found)
+    }
+}
+
+/// One section of a registry buffer, as [`Framing`] finds it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Framed<'a> {
+    /// Its index in the buffer.
+    pub index: u32,
+    /// Its name, as it is compared: the bytes up to the first NUL.
+    pub name: &'a [u8],
+    /// Its version.
+    pub version: u32,
+    /// Its payload's range in the buffer.
+    pub range: core::ops::Range<usize>,
+}
+
+impl Framed<'_> {
+    /// The name for messages: the bytes up to the NUL.
+    #[must_use]
+    pub fn name_lossy(&self) -> String {
+        String::from_utf8_lossy(self.name).into_owned()
+    }
+}
+
+/// Walks a registry buffer's sections, checking each frame; a final item refuses trailing bytes. Needs no machine.
+#[derive(Clone, Debug)]
+pub struct Framing<'a> {
+    input: &'a [u8],
+    pos: usize,
+    k: u32,
+    n: u32,
+    done: bool,
+}
+
+impl<'a> Framing<'a> {
+    /// Walks `input`.
+    #[must_use]
+    pub fn new(input: &'a [u8]) -> Framing<'a> {
+        Framing {
+            input,
+            pos: 0,
+            k: 0,
+            n: 0,
+            done: false,
+        }
+    }
+
+    fn le_at(&self, at: usize, width: usize) -> u64 {
+        let mut x = 0u64;
+        for i in 0..width {
+            x |= u64::from(self.input[at + i]) << (8 * i);
+        }
+        x
+    }
+}
+
+impl<'a> Iterator for Framing<'a> {
+    type Item = Result<Framed<'a>, VisitError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.done {
+            return None;
+        }
+        let in_len = self.input.len();
+        if self.pos == 0 && self.k == 0 && self.n == 0 {
+            if in_len < 4 {
+                self.done = true;
+                return Some(Err(err(ResultCode::ErrFormat, "no section count".into())));
+            }
+            self.n = self.le_at(0, 4) as u32;
+            self.pos = 4;
+        }
+        if self.k == self.n {
+            self.done = true;
+            if self.pos != in_len {
+                return Some(Err(err(
+                    ResultCode::ErrFormat,
+                    format!("{} bytes after the last section", in_len - self.pos),
+                )));
+            }
+            return None;
+        }
+        let k = self.k;
+        if in_len - self.pos < 2 {
+            self.done = true;
+            return Some(Err(err(ResultCode::ErrFormat, format!("section {k} is cut short"))));
+        }
+        let nl = self.le_at(self.pos, 2) as usize;
+        self.pos += 2;
+        if nl == 0 || nl >= NAME_MAX || in_len - self.pos < nl + 12 {
+            self.done = true;
+            return Some(Err(err(ResultCode::ErrFormat, format!("section {k} has a bad name"))));
+        }
+        let raw = &self.input[self.pos..self.pos + nl];
+        let name = raw.split(|&b| b == 0).next().unwrap_or(raw);
+        self.pos += nl;
+        let version = self.le_at(self.pos, 4) as u32;
+        self.pos += 4;
+        let len = self.le_at(self.pos, 8);
+        self.pos += 8;
+        let left = (in_len - self.pos) as u64;
+        if len > left {
+            self.done = true;
+            return Some(Err(err(
+                ResultCode::ErrFormat,
+                format!(
+                    "section {} runs past the end of the snapshot",
+                    String::from_utf8_lossy(name)
+                ),
+            )));
+        }
+        let range = self.pos..self.pos + len as usize;
+        self.pos = range.end;
+        self.k += 1;
+        Some(Ok(Framed {
+            index: k,
+            name,
+            version,
+            range,
+        }))
+    }
+}

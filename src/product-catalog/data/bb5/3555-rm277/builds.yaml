@@ -1,0 +1,127 @@
+schema: 7
+designator: "RM-277"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-277"
+    packages: 3
+    mcu_sw_versions: 2
+    first_version: "03.41"
+    last_version: "03.44"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 1
+
+builds:
+  - build: "38948d28805a3a371c84fa9032e532f71e983787422028cd68fb2ec0562b38cb"
+    version: "03.31"
+    version_source: "identity-block"
+    date: "31-07-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-277"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm277__03.31.mcusw"
+        size: 18282592
+        sha256: "38948d28805a3a371c84fa9032e532f71e983787422028cd68fb2ec0562b38cb"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1406644
+        code_id: "dc73352049e2210c504e6e3af1404ea2e906dd516dfa98c84423b8ac1840bae5"
+    packages:
+      - file: "3555c_03.44.exe"
+        size: 78410790
+        sha256: "5b7238db11e18ab451999f6a8c1c627be38a9ee2d87939e0ac33d33a25f780cb"
+  - build: "3708e941ebd3c2e9f412a02f27767ace3088793a35fd881dfa74dc6e7236e6eb"
+    version: "03.38"
+    version_source: "identity-block"
+    date: "05-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-277"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm277__03.38.mcusw"
+        size: 17934609
+        sha256: "3708e941ebd3c2e9f412a02f27767ace3088793a35fd881dfa74dc6e7236e6eb"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1406644
+        code_id: "c686f9d5062229a84043a8ec5b5b69f016b447d68b85bb25a11ae087e7bbfc41"
+    packages:
+      - file: "3555c_03.44.exe"
+        size: 78410790
+        sha256: "5b7238db11e18ab451999f6a8c1c627be38a9ee2d87939e0ac33d33a25f780cb"
+  - build: "6d642bdc2d4f9554f53e281e1f50ed37e526e509af413c3707e4e5758a0a1875"
+    version: "03.41"
+    version_source: "identity-block"
+    date: "11-01-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-277"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm277__03.41.mcusw"
+        size: 18069801
+        sha256: "6d642bdc2d4f9554f53e281e1f50ed37e526e509af413c3707e4e5758a0a1875"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1406644
+        code_id: "bf0d8816ce15745ac5ba6e413bf1ae02eb55ebf52a369dbc736d78186815f956"
+    packages:
+      - file: "3555c_03.44.exe"
+        size: 78410790
+        sha256: "5b7238db11e18ab451999f6a8c1c627be38a9ee2d87939e0ac33d33a25f780cb"
+  - build: "4d1258eff2b0207b874a736f3b4e83967a99aa82bf5a00a586e667ef0c497006"
+    version: "03.44"
+    version_source: "identity-block"
+    date: "30-04-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-277"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm277__03.44.mcusw"
+        size: 18069801
+        sha256: "4d1258eff2b0207b874a736f3b4e83967a99aa82bf5a00a586e667ef0c497006"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1406644
+        code_id: "bf0d8816ce15745ac5ba6e413bf1ae02eb55ebf52a369dbc736d78186815f956"
+    packages:
+      - file: "3555c_03.44.exe"
+        size: 78410790
+        sha256: "5b7238db11e18ab451999f6a8c1c627be38a9ee2d87939e0ac33d33a25f780cb"

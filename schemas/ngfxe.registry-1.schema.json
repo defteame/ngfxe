@@ -1,0 +1,403 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ngfxe.com/schemas/ngfxe.registry-1.schema.json",
+  "title": "ngfxe registry, version 1",
+  "description": "A registry's index (ngfxe.registry/1), its parts (ngfxe.registry.part/1) and the index's signature file (ngfxe.sig/1): a list of downloads, each an entry of a kind with its files checked by SHA-256. Described in docs/formats/registry.md. A reader also holds what a schema cannot state: a document's size (at most 16 MiB), entry ids unique across the index and its parts, the number of entries in all, how relative URLs resolve, a part's SHA-256, the signature itself. Unknown fields are allowed and ignored. An entry of a kind not defined here is held to the common envelope alone; a reader skips kinds it does not know.",
+  "type": "object",
+  "required": ["schema"],
+  "properties": {
+    "schema": { "enum": ["ngfxe.registry/1", "ngfxe.registry.part/1", "ngfxe.sig/1"] }
+  },
+  "if": {
+    "properties": { "schema": { "const": "ngfxe.registry.part/1" } },
+    "required": ["schema"]
+  },
+  "then": { "$ref": "#/$defs/part" },
+  "else": {
+    "if": {
+      "properties": { "schema": { "const": "ngfxe.sig/1" } },
+      "required": ["schema"]
+    },
+    "then": { "$ref": "#/$defs/signature" },
+    "else": { "$ref": "#/$defs/index" }
+  },
+  "$defs": {
+    "index": {
+      "description": "The registry's index: the document at the registry's URL.",
+      "type": "object",
+      "required": ["schema", "name", "updated", "sequence", "entries"],
+      "properties": {
+        "schema": { "const": "ngfxe.registry/1" },
+        "name": { "$ref": "#/$defs/shortText", "description": "The registry's name, as the apps show it." },
+        "description": { "$ref": "#/$defs/text", "maxLength": 1000 },
+        "publisher": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "$ref": "#/$defs/shortText" },
+            "url": { "$ref": "#/$defs/https" }
+          }
+        },
+        "homepage": { "$ref": "#/$defs/https" },
+        "terms": { "$ref": "#/$defs/https", "description": "A page saying on what terms the files are offered." },
+        "takedown": {
+          "description": "Where a rights holder asks for a file's removal: a page, or an e-mail address.",
+          "anyOf": [{ "$ref": "#/$defs/https" }, { "$ref": "#/$defs/mailto" }]
+        },
+        "updated": { "$ref": "#/$defs/timestamp" },
+        "sequence": {
+          "description": "Higher at each publication (the publish time in seconds): a reader refuses a signed index whose sequence is lower than the last it accepted from the registry.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "producer": {
+          "type": "object",
+          "description": "The program that wrote the index; informational.",
+          "required": ["name", "version"],
+          "properties": {
+            "name": { "$ref": "#/$defs/shortText" },
+            "version": { "$ref": "#/$defs/shortText" }
+          }
+        },
+        "signing": {
+          "type": "object",
+          "description": "The index is signed; its signature is at the index's URL with .sig added (ngfxe.sig/1). This key is what the publisher states; a reader trusts only a key it has pinned or built in.",
+          "required": ["scheme", "key"],
+          "properties": {
+            "scheme": { "const": "ed25519" },
+            "key": { "$ref": "#/$defs/key" }
+          }
+        },
+        "parts": {
+          "type": "array",
+          "maxItems": 256,
+          "items": { "$ref": "#/$defs/partRef" }
+        },
+        "entries": {
+          "type": "array",
+          "maxItems": 100000,
+          "items": { "$ref": "#/$defs/entry" }
+        }
+      }
+    },
+    "part": {
+      "description": "A part of a registry's index: more entries, at the URL the index names with its size and SHA-256. A part's own parts are not read.",
+      "type": "object",
+      "required": ["schema", "entries"],
+      "properties": {
+        "schema": { "const": "ngfxe.registry.part/1" },
+        "updated": { "$ref": "#/$defs/timestamp" },
+        "entries": {
+          "type": "array",
+          "maxItems": 100000,
+          "items": { "$ref": "#/$defs/entry" }
+        }
+      }
+    },
+    "partRef": {
+      "type": "object",
+      "required": ["url", "size", "sha256"],
+      "properties": {
+        "url": { "$ref": "#/$defs/url" },
+        "size": { "type": "integer", "minimum": 1, "maximum": 16777216 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "title": { "$ref": "#/$defs/shortText" },
+        "kinds": {
+          "description": "The kinds of the part's entries; absent or empty: any. A reader asks for a part only when it reads one of them.",
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/kindId" }
+        },
+        "products": {
+          "description": "The products the part's entries are for; absent or empty: any.",
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/designator" }
+        },
+        "count": { "type": "integer", "minimum": 0, "description": "How many entries it holds; informational." }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "required": ["id", "kind", "title", "files", "licence", "added", "data"],
+      "properties": {
+        "id": { "$ref": "#/$defs/safeName", "description": "Unique in the registry (its index and parts together)." },
+        "kind": { "$ref": "#/$defs/kindId" },
+        "title": { "$ref": "#/$defs/shortText" },
+        "version": { "$ref": "#/$defs/shortText", "description": "The content's own version, for people." },
+        "description": {
+          "$ref": "#/$defs/text",
+          "maxLength": 4000,
+          "description": "Plain text; a list's row shows its first line."
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/file" }
+        },
+        "previews": {
+          "description": "Pictures of the content, fetched only to be shown.",
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "allOf": [
+              { "$ref": "#/$defs/file" },
+              {
+                "properties": {
+                  "type": { "enum": ["image/png", "image/webp", "image/jpeg"] },
+                  "size": { "maximum": 2097152 }
+                },
+                "not": { "required": ["encoding"] }
+              }
+            ]
+          }
+        },
+        "licence": { "$ref": "#/$defs/licence" },
+        "notice": { "$ref": "#/$defs/line", "maxLength": 500, "description": "Whose it is, or the credit asked for." },
+        "added": { "$ref": "#/$defs/timestamp" },
+        "updated": { "$ref": "#/$defs/timestamp" },
+        "tags": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$" }
+        },
+        "categories": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}(/[a-z0-9][a-z0-9-]{0,31}){0,2}$" }
+        },
+        "requires": {
+          "type": "object",
+          "properties": {
+            "ngfxe": {
+              "description": "The oldest ngfxe that reads the entry fully.",
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,4})\\.(0|[1-9][0-9]{0,4})\\.(0|[1-9][0-9]{0,4})$"
+            },
+            "products": {
+              "description": "The products it is for (type designators); absent or empty: any.",
+              "type": "array",
+              "maxItems": 64,
+              "items": { "$ref": "#/$defs/designator" }
+            }
+          }
+        },
+        "links": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "required": ["rel", "id"],
+            "properties": {
+              "rel": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+              "id": { "$ref": "#/$defs/safeName" },
+              "registry": { "$ref": "#/$defs/https", "description": "Another registry's index; absent: this one." }
+            }
+          }
+        },
+        "data": { "type": "object", "description": "The kind's own fields." }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "flash-image/1" } }, "required": ["kind"] },
+          "then": { "$ref": "#/$defs/flashImage1" }
+        }
+      ]
+    },
+    "file": {
+      "type": "object",
+      "required": ["role", "size", "sha256", "type"],
+      "anyOf": [{ "required": ["path"] }, { "required": ["urls"] }],
+      "properties": {
+        "role": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+          "description": "What the file is to its kind."
+        },
+        "name": { "$ref": "#/$defs/safeName", "description": "Its name where it is installed; unique in its entry." },
+        "path": { "$ref": "#/$defs/relative", "description": "Relative to the document that lists it; tried first." },
+        "urls": {
+          "description": "Further places with the same bytes, tried in order after path.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/url" }
+        },
+        "size": { "type": "integer", "minimum": 0, "maximum": 1073741824, "description": "Bytes as they come down." },
+        "sha256": { "$ref": "#/$defs/sha256", "description": "Of the bytes as they come down." },
+        "type": { "type": "string", "pattern": "^[a-z]+/[a-z0-9][a-z0-9.+-]{0,126}$" },
+        "encoding": { "const": "gzip", "description": "One gzip member (RFC 1952), unpacked after the check." },
+        "unpacked": {
+          "type": "object",
+          "required": ["size", "sha256"],
+          "properties": {
+            "size": { "type": "integer", "minimum": 0, "maximum": 1073741824 },
+            "sha256": { "$ref": "#/$defs/sha256" }
+          }
+        }
+      },
+      "dependentRequired": { "encoding": ["unpacked"], "unpacked": ["encoding"] }
+    },
+    "flashImage1": {
+      "description": "flash-image/1: a phone's whole flash memory in one file, as ngfxe's factory makes it (a die), published by ngfxe factory publish.",
+      "required": ["requires"],
+      "properties": {
+        "requires": { "required": ["products"], "properties": { "products": { "minItems": 1 } } },
+        "files": {
+          "prefixItems": [
+            {
+              "description": "The die as one gzip member.",
+              "properties": {
+                "role": { "const": "image" },
+                "size": { "minimum": 1, "maximum": 67121152 },
+                "unpacked": { "properties": { "size": { "minimum": 1, "maximum": 67108864 } } }
+              },
+              "required": ["encoding", "unpacked"]
+            }
+          ],
+          "items": {
+            "if": { "properties": { "role": { "const": "stamp" } }, "required": ["role"] },
+            "then": {
+              "description": "The factory's stamp, served as it is.",
+              "properties": { "size": { "minimum": 1, "maximum": 1048576 } },
+              "not": { "required": ["encoding"] }
+            }
+          },
+          "contains": { "properties": { "role": { "const": "stamp" } }, "required": ["role"] },
+          "minContains": 0,
+          "maxContains": 1
+        },
+        "data": {
+          "type": "object",
+          "required": ["product", "model", "firmware", "build", "board", "factory", "machine_behaviour"],
+          "properties": {
+            "product": {
+              "$ref": "#/$defs/shortText",
+              "description": "The type designator in the image's identity block."
+            },
+            "model": { "$ref": "#/$defs/shortText", "description": "The marketing name." },
+            "firmware": {
+              "$ref": "#/$defs/shortText",
+              "description": "The MCU software version as the identity block spells it."
+            },
+            "firmware_date": { "$ref": "#/$defs/longerText" },
+            "build": { "$ref": "#/$defs/safeName", "description": "The factory's build: the die cache's folder." },
+            "board": {
+              "$ref": "#/$defs/shortText",
+              "description": "The board (hardware revision) the image resolves to."
+            },
+            "board_title": { "$ref": "#/$defs/longerText" },
+            "hwid": {
+              "description": "The board's HWID, first or first..last; null when not known.",
+              "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/someText", "maxLength": 32 }]
+            },
+            "factory": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+            "machine_behaviour": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+            "made": {
+              "$ref": "#/$defs/longerText",
+              "description": "When the die was made, as the factory writes it (a UTC time); empty when unknown."
+            }
+          }
+        }
+      }
+    },
+    "signature": {
+      "description": "An index's detached signature: Ed25519 (RFC 8032) over the index's exact bytes, by the key named.",
+      "type": "object",
+      "required": ["schema", "key", "signature"],
+      "properties": {
+        "schema": { "const": "ngfxe.sig/1" },
+        "key": { "$ref": "#/$defs/key" },
+        "signature": { "type": "string", "pattern": "^[0-9a-f]{128}$" }
+      }
+    },
+    "key": {
+      "description": "An Ed25519 public key: 32 bytes in lower-case hexadecimal.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "kindId": {
+      "description": "A kind's name and its major version: flash-image/1.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}/[1-9][0-9]{0,2}$"
+    },
+    "designator": {
+      "description": "A product's type designator: RH-20, NHL-4JX.",
+      "type": "string",
+      "pattern": "^[A-Z]{2,4}-[0-9A-Z]{1,5}$"
+    },
+    "safeName": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"
+    },
+    "someText": {
+      "description": "Not only whitespace (Unicode's White_Space), no control character.",
+      "type": "string",
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*[^ \\u0000-\\u001f\\u007f-\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000][^\\u0000-\\u001f\\u007f-\\u009f]*$"
+    },
+    "shortText": {
+      "description": "1 to 80 characters, not only whitespace, no control character.",
+      "$ref": "#/$defs/someText",
+      "maxLength": 80
+    },
+    "longerText": {
+      "description": "Empty, or 1 to 200 characters, not only whitespace, no control character.",
+      "anyOf": [{ "const": "" }, { "$ref": "#/$defs/someText", "maxLength": 200 }]
+    },
+    "line": {
+      "description": "One line: no control character.",
+      "type": "string",
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+    },
+    "text": {
+      "description": "Plain text: lines, no other control character.",
+      "type": "string",
+      "pattern": "^[^\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f]*$"
+    },
+    "timestamp": {
+      "description": "UTC, to the second.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "licence": {
+      "description": "An SPDX licence expression (LicenseRef- names included), or NOASSERTION when none is stated.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9.+:() -]*[A-Za-z0-9.+:()-][A-Za-z0-9.+:() -]*$"
+    },
+    "relative": {
+      "description": "A relative path: segments of A-Z a-z 0-9 . _ ~ + -, never empty, . or ..; no query, no fragment.",
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^(?!\\.\\.?(/|$))[A-Za-z0-9._~+-]+(/(?!\\.\\.?(/|$))[A-Za-z0-9._~+-]+)*$"
+    },
+    "absolute": {
+      "description": "An http or https URL, its scheme in any case: printable ASCII, and after :// something that does not start with /.",
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[\\x21-\\x2e\\x30-\\x7e][\\x21-\\x7e]*$"
+    },
+    "url": {
+      "anyOf": [{ "$ref": "#/$defs/relative" }, { "$ref": "#/$defs/absolute" }]
+    },
+    "https": {
+      "description": "An absolute URL whose scheme is https, in any case.",
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^[Hh][Tt][Tt][Pp][Ss]://[\\x21-\\x2e\\x30-\\x7e][\\x21-\\x7e]*$"
+    },
+    "mailto": {
+      "description": "mailto: and an address holding an @ and no space. A reader counts its 320 in bytes; maxLength counts characters.",
+      "type": "string",
+      "maxLength": 320,
+      "pattern": "^mailto:[^ ]*@[^ ]*$"
+    }
+  }
+}

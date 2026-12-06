@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-19): the browser's page takes a file as the factory's module identified it, `kind` included,
+# as the desktop does; a file a build does not take is said in *Build*'s amber "not taken" words on both hosts.
+#
+# Fails without it [C:run]: `factory.test.ts`. No machine or A/B output moves.

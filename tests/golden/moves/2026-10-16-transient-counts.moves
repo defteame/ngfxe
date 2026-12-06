@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A report line that moves once (2026-10-16): the run report drops the MDI state machine's look count. `mdi.sm N
+# look(s); 0x428 (m2d, v14's source) ...` becomes `mdi.sm 0x428 (m2d, v14's source) ...`; nothing else moves.
+# `MdiSm::n_looks` is a transient count, not state, so every change of the node's batching moved it alone
+# (2026-10-15-nop-wait-looks.moves). The bench's `run` prints it (`UppNode::mdi_looks`). MACHINE_BEHAVIOUR stays 11.
+#
+# 46 units move, all on the 3220 and the 7250i (LLE mode by default): the 43 of the 2026-10-15 file, the DR4T leg on
+# both builds and the 7250i's DSP log. The six stand-in builds print no such line.
+# The boot's end report.
+expect boot/nhl4jx-v0541/boot.out
+expect boot/rh37-v0622/boot.out
+
+# The DSP log's end report: both builds'.
+expect dsp/nhl4jx-v0541/dsp.out
+expect dsp/rh37-v0622/dsp.out
+
+# The DR4T run's end report: both builds'.
+expect dr4t/nhl4jx-v0541/dr4t.out
+expect dr4t/rh37-v0622/dr4t.out
+
+# The default scenario tier: each run's stdout and the starts' makers' reports.
+expect scenarios/alarm/nhl4jx-v0541/phase*/run.out
+expect scenarios/boot-idle/nhl4jx-v0541/phase*/run.out
+expect scenarios/call-far-end/nhl4jx-v0541/phase*/run.out
+expect scenarios/call-in/nhl4jx-v0541/phase*/run.out
+expect scenarios/call-out/nhl4jx-v0541/phase*/run.out
+expect scenarios/camera/nhl4jx-v0541/phase*/run.out
+expect scenarios/charger/nhl4jx-v0541/phase*/run.out
+expect scenarios/gallery-picture/nhl4jx-v0541/phase*/run.out
+expect scenarios/gallery-tones-stop/nhl4jx-v0541/phase*/run.out
+expect scenarios/java-game/nhl4jx-v0541/phase*/run.out
+expect scenarios/menu-scroll/nhl4jx-v0541/phase*/run.out
+expect scenarios/menu-tour/nhl4jx-v0541/phase*/run.out
+expect scenarios/pin-at-boot/nhl4jx-v0541/phase*/run.out
+expect scenarios/power-off/nhl4jx-v0541/phase*/run.out
+expect scenarios/power-on/nhl4jx-v0541/phase*/run.out
+expect scenarios/settings-in/nhl4jx-v0541/phase*/run.out
+expect scenarios/settings-persist/nhl4jx-v0541/phase*/run.out
+expect scenarios/sms-in/nhl4jx-v0541/phase*/run.out
+expect scenarios/sms-out/nhl4jx-v0541/phase*/run.out
+expect scenarios/starts/nhl4jx-v0541/*/maker-*.txt
+expect scenarios/alarm/rh37-v0622/phase*/run.out
+expect scenarios/boot-idle/rh37-v0622/phase*/run.out
+expect scenarios/call-far-end/rh37-v0622/phase*/run.out
+expect scenarios/call-in/rh37-v0622/phase*/run.out
+expect scenarios/call-out/rh37-v0622/phase*/run.out
+expect scenarios/camera/rh37-v0622/phase*/run.out
+expect scenarios/charger/rh37-v0622/phase*/run.out
+expect scenarios/gallery-picture/rh37-v0622/phase*/run.out
+expect scenarios/gallery-tones-stop/rh37-v0622/phase*/run.out
+expect scenarios/java-game/rh37-v0622/phase*/run.out
+expect scenarios/menu-scroll/rh37-v0622/phase*/run.out
+expect scenarios/menu-tour/rh37-v0622/phase*/run.out
+expect scenarios/pin-at-boot/rh37-v0622/phase*/run.out
+expect scenarios/power-off/rh37-v0622/phase*/run.out
+expect scenarios/power-on/rh37-v0622/phase*/run.out
+expect scenarios/settings-cp/rh37-v0622/phase*/run.out
+expect scenarios/settings-persist/rh37-v0622/phase*/run.out
+expect scenarios/sms-in/rh37-v0622/phase*/run.out
+expect scenarios/sms-out/rh37-v0622/phase*/run.out
+expect scenarios/starts/rh37-v0622/*/maker-*.txt

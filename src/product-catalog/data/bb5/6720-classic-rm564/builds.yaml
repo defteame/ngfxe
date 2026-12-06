@@ -1,0 +1,79 @@
+schema: 7
+designator: "RM-564"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-564"
+    packages: 5
+    mcu_sw_versions: 3
+    first_version: "11.0"
+    last_version: "031.022"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APPROVALDP EUROPE SEAP"
+census_packages: 1
+
+builds:
+  - build: "3cbd4ae627d14a41a69dbdc297f4622fed775a29cdbcdaa98b35b4c6bc781ddf"
+    version: "031.022"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm564_A_10w20v0.010.fpsx"
+        size: 2418894
+        sha256: "3cbd4ae627d14a41a69dbdc297f4622fed775a29cdbcdaa98b35b4c6bc781ddf"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-564_SEAP_031.022_v4.02.exe"
+        size: 91252205
+        sha256: "463b565319db1a88f6781f451aec5f23df0bdce4bd1c6ecacb92ea7dfbada6dd"
+  - build: "e1ab706cdb944325bab811edce8c977bba414567ecdd6c157d314efb048afd3c"
+    version: "031.022"
+    version_source: "sw.txt"
+    date: "06-Apr-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-564"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm564_031.022_prd.core.fpsx"
+        size: 91919540
+        sha256: "e1ab706cdb944325bab811edce8c977bba414567ecdd6c157d314efb048afd3c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1827232
+        code_id: "0cb3984ed3272b1b019a786c6bddf8b8e7c752c959766d5ae6d31f878c4dd2bc"
+    packages:
+      - file: "RM-564_SEAP_031.022_v4.02.exe"
+        size: 91252205
+        sha256: "463b565319db1a88f6781f451aec5f23df0bdce4bd1c6ecacb92ea7dfbada6dd"

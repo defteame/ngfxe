@@ -1,0 +1,124 @@
+schema: 7
+designator: "NPL-3"
+census: "joined"
+
+library:
+  - row: 55
+    designator: "NPL-3"
+    packages: 6
+    mcu_sw_versions: 3
+    first_version: "03.10"
+    last_version: "04.22"
+    source: "prior:manifest row 55"
+census_packages: 5
+
+flash_ids:
+  - "0001:227E"
+  - "0004:227E"
+  - "0020:88C0"
+  - "0020:88DC"
+  - "0089:8808"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22FA"
+
+builds:
+  - build: "63d407626cb6f6147f624c686ffe1bb2acff30e3582498796eb943bc7410b4de"
+    version: "3.10"
+    version_source: "identity-block"
+    date: "12-05-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-3"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+      - "1131"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npl360pr03.100"
+        size: 6109923
+        sha256: "6371c6a83392e1bb351fdabbf8fe3f01d0ca25d5a6b7fe2bbf7eba6a0c6a3769"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 499452
+        code_id: "04957fd462d5b243506bb3f2d0b38d1ecae74b47a38875edcc422bcdee92a995"
+    packages:
+      - file: "NPL-3_v_6_4_mcusw_03_10.exe"
+        size: 8754442
+        sha256: "fe12c8d342e5ff40c6ba690d1d74e7439d5ff6ec08bf3b7cade503617136092c"
+      - file: "NPL-3_v_7_0_mcusw_03_10.exe"
+        size: 8761076
+        sha256: "acfa2b9b5a98017f8c141eacd9b5d4a1a0c3f5f10721a08cb77f4cc8ed451b38"
+      - file: "npl-3_dp_ver3.0_mcusw_03.10.exe"
+        size: 9256095
+        sha256: "0f8745510ec7351c2d55132cc7d16913156da75ffdefef5f599a835a8944987e"
+  - build: "6c5fc08e0b1b2a41c095c8bd8da4f7534ab3894da86bcd62b408f3e974ab15dc"
+    version: "3.11"
+    version_source: "identity-block"
+    date: "16-09-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-3"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+      - "1131"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npl360pr03.110"
+        size: 6112055
+        sha256: "d7945bf752d4680ebc83baa5fb0b15b2c601fbeeae71261a76d168eccf9f8d94"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 499452
+        code_id: "8536fb60d5c2eb13676a6ce4e7b9e48ccc74a1f3cd7cf20972b008eb3f5d1645"
+    packages:
+      - file: "NPL-3_v_6_3_mcusw_03_11.exe"
+        size: 8574803
+        sha256: "9655de6bd4fd41bf8a1b11f8806f59825b632e1eaba70d1264e377ba8fff844f"
+  - build: "38dbc693915669756dc1cef01d76609527cd6c869670bfda3bf3c9045c2b2d34"
+    version: "4.22"
+    version_source: "identity-block"
+    date: "19-04-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-3"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "npl360pr04.220"
+        size: 6033031
+        sha256: "86781013e02c763717a11d791e8d588269971f59f5b3147b9631fb17e083b725"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 499452
+        code_id: "91c9e1c604a9e3946c00f3e96082e6e427afe15d15459fc766cfa26c9335ca87"
+    packages:
+      - file: "NPL-3_v_10_0_mcusw_04_22.exe"
+        size: 9351223
+        sha256: "27b4678333f456cc3219fec491d04389c75595bd647e6a3d0275eb818c36457b"

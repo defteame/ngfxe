@@ -1,0 +1,161 @@
+# the trace replay (tests/tests/c55x_replay.rs): per build, the core's LSD1 traces -- the boot's first records
+# (the default tier), the whole boot to main's first idle (the long tier), each live vector's handler from that idle,
+# and the three soft-dual deciding calls from that idle (tests/tests/soft_dual) --
+# replayed on the N-version reference (ngfxe-c55x-ref) with the recorded reads injected: the records, the reference's
+# steps, the divergences and a hash of their triaged classes, the trace's hash.
+# Hash-only (public). Re-record with NGFXE_TRIAL_RECORD (a directory outside the tree).
+# A phone added is recorded by ngfxe alone with NGFXE_TRIAL_RECORD (the 7250i's 5.41, no soft-dual rows -- its
+# kernels are not read; the 3220's 06.22, the later DSP generation's, no soft-dual rows either; the 5140's 3.17, the
+# same).
+nhl4jx-v0541	replay boot-prefix	records 100000 steps 100001 divergences 0 classes - trace 65cba6796dec36b2
+nhl4jx-v0541	replay full-boot	records 347870 steps 347871 divergences 0 classes - trace 65cba6796dec36b2
+nhl4jx-v0541	replay isr v02	records 351 steps 352 divergences 0 classes - trace f09284c16e83ef8f
+nhl4jx-v0541	replay isr v03	records 108 steps 109 divergences 0 classes - trace 30423bd964b4ea7e
+nhl4jx-v0541	replay isr v04	records 564 steps 565 divergences 0 classes - trace 2e97f22a519e121b
+nhl4jx-v0541	replay isr v06	records 126 steps 127 divergences 0 classes - trace 5be2691b5ffaf704
+nhl4jx-v0541	replay isr v07	records 156 steps 157 divergences 0 classes - trace aac5e7c271fd7574
+nhl4jx-v0541	replay isr v09	records 109 steps 110 divergences 0 classes - trace adbb0bda727b966b
+nhl4jx-v0541	replay isr v10	records 166 steps 167 divergences 0 classes - trace 03200434d44e80e9
+nhl4jx-v0541	replay isr v12	records 103 steps 104 divergences 0 classes - trace c7a35a2dc09cf910
+nhl4jx-v0541	replay isr v13	records 101 steps 102 divergences 0 classes - trace 91b4d95dd447047a
+nhl4jx-v0541	replay isr v14	records 24 steps 25 divergences 0 classes - trace ac7ae99b39aa57c5
+nhl4jx-v0541	replay isr v15	records 65668 steps 65669 divergences 0 classes - trace 3cc72e98283aab0a
+nhl4jx-v0541	replay isr v24	records 36 steps 37 divergences 0 classes - trace aba6051d3e32f763
+nhl4jx-v0541	replay isr v27	records 19 steps 19 divergences 0 classes - trace fd5c9cc2262eca23
+npl5-v0317	replay boot-prefix	records 100000 steps 100001 divergences 0 classes - trace c29d5db55d4a7847
+npl5-v0317	replay isr v02	records 2163 steps 2164 divergences 0 classes - trace 5ec6c611aea5e2a2
+npl5-v0317	replay isr v03	records 1955 steps 1956 divergences 0 classes - trace 3f7c1053d0fbec86
+npl5-v0317	replay isr v04	records 1999914 steps 1999915 divergences 0 classes - trace 6ed2ef3e0a275654
+npl5-v0317	replay isr v06	records 1992 steps 1993 divergences 0 classes - trace e704ca7f5d2f0e32
+npl5-v0317	replay isr v07	records 2021 steps 2022 divergences 0 classes - trace f035ff97c27eff55
+npl5-v0317	replay isr v09	records 1954 steps 1955 divergences 0 classes - trace 1df888d61ac28b56
+npl5-v0317	replay isr v10	records 2031 steps 2032 divergences 0 classes - trace 350f0eb2a2a403f8
+npl5-v0317	replay isr v12	records 1948 steps 1949 divergences 0 classes - trace e8d20d0e7690c15c
+npl5-v0317	replay isr v13	records 2023 steps 2024 divergences 0 classes - trace 9718fbbc9f802a45
+npl5-v0317	replay isr v14	records 1869 steps 1870 divergences 0 classes - trace 46863c3f513aa70a
+npl5-v0317	replay isr v15	records 67533 steps 67534 divergences 0 classes - trace 0d605e84b68f04d2
+npl5-v0317	replay isr v24	records 1881 steps 1882 divergences 0 classes - trace d943102f3c488c1d
+npl5-v0317	replay isr v27	records 19 steps 19 divergences 0 classes - trace 0818816cc2f66a5c
+rh20-0408	replay boot-prefix	records 100000 steps 100001 divergences 0 classes - trace d0e0aaf78b17e8b6
+rh20-0408	replay full-boot	records 372632 steps 372633 divergences 0 classes - trace d0e0aaf78b17e8b6
+rh20-0408	replay isr v02	records 376 steps 377 divergences 0 classes - trace 1a9bd63a0b4062b5
+rh20-0408	replay isr v03	records 135 steps 136 divergences 0 classes - trace a9ed79a73345970b
+rh20-0408	replay isr v04	records 589 steps 590 divergences 0 classes - trace 0adbf9c9d903f71b
+rh20-0408	replay isr v06	records 176 steps 177 divergences 0 classes - trace 905b372eca8d0604
+rh20-0408	replay isr v07	records 206 steps 207 divergences 0 classes - trace 2e010b0c1958aa4d
+rh20-0408	replay isr v09	records 134 steps 135 divergences 0 classes - trace 096f06738ad21ca2
+rh20-0408	replay isr v10	records 216 steps 217 divergences 0 classes - trace 44687f894fa91fc8
+rh20-0408	replay isr v12	records 128 steps 129 divergences 0 classes - trace 76878119617d93d8
+rh20-0408	replay isr v13	records 208 steps 209 divergences 0 classes - trace c97362cf813c0f94
+rh20-0408	replay isr v14	records 49 steps 50 divergences 0 classes - trace 148d0ef177020272
+rh20-0408	replay isr v15	records 65718 steps 65719 divergences 0 classes - trace 855d84b1dd1ca053
+rh20-0408	replay isr v24	records 61 steps 62 divergences 0 classes - trace 0bd0e4d027c8720c
+rh20-0408	replay isr v27	records 19 steps 19 divergences 0 classes - trace 1408615df5cdd3e5
+rh20-0408	replay soft-dual discard	records 58 steps 58 divergences 0 classes - trace 43d069502119904f
+rh20-0408	replay soft-dual distance	records 184 steps 184 divergences 0 classes - trace abb2c80f90a91a21
+rh20-0408	replay soft-dual fir	records 85 steps 85 divergences 0 classes - trace 4c3914ac07ae20c8
+rh20-0634	replay boot-prefix	records 100000 steps 100001 divergences 0 classes - trace f81f7ff5b6972cd8
+rh20-0634	replay full-boot	records 372741 steps 372742 divergences 0 classes - trace f81f7ff5b6972cd8
+rh20-0634	replay isr v02	records 351 steps 352 divergences 0 classes - trace eb3c455cfce6ec54
+rh20-0634	replay isr v03	records 110 steps 111 divergences 0 classes - trace 5755727ada23c67f
+rh20-0634	replay isr v04	records 564 steps 565 divergences 0 classes - trace e8e2c843be512dd9
+rh20-0634	replay isr v06	records 151 steps 152 divergences 0 classes - trace 4ea802ff74ada514
+rh20-0634	replay isr v07	records 181 steps 182 divergences 0 classes - trace 7b410182852243d5
+rh20-0634	replay isr v09	records 109 steps 110 divergences 0 classes - trace 447b4966d1831c6c
+rh20-0634	replay isr v10	records 191 steps 192 divergences 0 classes - trace bb7ba0a0c5126fc4
+rh20-0634	replay isr v12	records 103 steps 104 divergences 0 classes - trace fe2de19b3ec7af99
+rh20-0634	replay isr v13	records 183 steps 184 divergences 0 classes - trace c9727a49c78688e4
+rh20-0634	replay isr v14	records 24 steps 25 divergences 0 classes - trace bef8a281417305cf
+rh20-0634	replay isr v15	records 65693 steps 65694 divergences 0 classes - trace e2651cce71810e14
+rh20-0634	replay isr v24	records 36 steps 37 divergences 0 classes - trace ffcc9314dee5e112
+rh20-0634	replay isr v27	records 19 steps 19 divergences 0 classes - trace ec442d051c31164c
+rh20-0634	replay soft-dual discard	records 58 steps 58 divergences 0 classes - trace 5b66a35181833dcf
+rh20-0634	replay soft-dual distance	records 184 steps 184 divergences 0 classes - trace e3b8d5f1eb555c50
+rh20-0634	replay soft-dual fir	records 85 steps 85 divergences 0 classes - trace e3c765732834d972
+rh37-v0622	replay boot-prefix	records 100000 steps 100001 divergences 0 classes - trace 74ca1f4870167e37
+rh37-v0622	replay full-boot	records 373907 steps 373908 divergences 0 classes - trace 74ca1f4870167e37
+rh37-v0622	replay isr v02	records 2163 steps 2164 divergences 0 classes - trace 30b8c868880122b4
+rh37-v0622	replay isr v03	records 1979 steps 1980 divergences 0 classes - trace 433947dc431a2135
+rh37-v0622	replay isr v04	records 1999914 steps 1999915 divergences 0 classes - trace 96e2899104224849
+rh37-v0622	replay isr v06	records 1992 steps 1993 divergences 0 classes - trace 636cab0eb7ec280f
+rh37-v0622	replay isr v07	records 2021 steps 2022 divergences 0 classes - trace 96642b80eb57ef66
+rh37-v0622	replay isr v09	records 1954 steps 1955 divergences 0 classes - trace ffea506b211f8051
+rh37-v0622	replay isr v10	records 2032 steps 2033 divergences 0 classes - trace 282eaf7fec6b7159
+rh37-v0622	replay isr v12	records 1948 steps 1949 divergences 0 classes - trace c9c1a8542bc4d182
+rh37-v0622	replay isr v13	records 2049 steps 2050 divergences 0 classes - trace 7b14b1da715e46b7
+rh37-v0622	replay isr v14	records 1869 steps 1870 divergences 0 classes - trace c17150f6670bb6f6
+rh37-v0622	replay isr v15	records 67533 steps 67534 divergences 0 classes - trace 5774a1ef2d5e7156
+rh37-v0622	replay isr v24	records 1881 steps 1882 divergences 0 classes - trace c34ab27dc3c1630b
+rh37-v0622	replay isr v27	records 19 steps 19 divergences 0 classes - trace 309ce78a2cf7637e
+rm37-0310	replay boot-prefix	records 100000 steps 100001 divergences 0 classes - trace 9debbccd161374ee
+rm37-0310	replay full-boot	records 347939 steps 347940 divergences 0 classes - trace 9debbccd161374ee
+rm37-0310	replay isr v02	records 351 steps 352 divergences 0 classes - trace 39c0ec157d40b17b
+rm37-0310	replay isr v03	records 108 steps 109 divergences 0 classes - trace 7d1960314a80d252
+rm37-0310	replay isr v04	records 564 steps 565 divergences 0 classes - trace d05db51e97342076
+rm37-0310	replay isr v06	records 126 steps 127 divergences 0 classes - trace 43afa8bbcaae056b
+rm37-0310	replay isr v07	records 156 steps 157 divergences 0 classes - trace 2853effc5deabbcd
+rm37-0310	replay isr v09	records 109 steps 110 divergences 0 classes - trace 9866b84e1759b043
+rm37-0310	replay isr v10	records 166 steps 167 divergences 0 classes - trace 0d21bb312b7d32f0
+rm37-0310	replay isr v12	records 103 steps 104 divergences 0 classes - trace 83a5c6153518a493
+rm37-0310	replay isr v13	records 101 steps 102 divergences 0 classes - trace a381a1c5ba915d83
+rm37-0310	replay isr v14	records 24 steps 25 divergences 0 classes - trace 141ebdc32c59e96e
+rm37-0310	replay isr v15	records 65668 steps 65669 divergences 0 classes - trace 2418b70bbe325cc5
+rm37-0310	replay isr v24	records 36 steps 37 divergences 0 classes - trace 3cfef85e62ebceb8
+rm37-0310	replay isr v27	records 19 steps 19 divergences 0 classes - trace 1d133d755c367d6b
+rm37-0310	replay soft-dual discard	records 58 steps 58 divergences 0 classes - trace 44dbcd7eb03c3b5e
+rm37-0310	replay soft-dual distance	records 184 steps 184 divergences 0 classes - trace b4d8ff06f10eeca4
+rm37-0310	replay soft-dual fir	records 85 steps 85 divergences 0 classes - trace 47842b93bdeb04ad
+rm37-0410	replay boot-prefix	records 100000 steps 100001 divergences 0 classes - trace 64e2796951704048
+rm37-0410	replay full-boot	records 347939 steps 347940 divergences 0 classes - trace 64e2796951704048
+rm37-0410	replay isr v02	records 351 steps 352 divergences 0 classes - trace b1a1f7cca99126f4
+rm37-0410	replay isr v03	records 108 steps 109 divergences 0 classes - trace c8f572d9bbdbd6ab
+rm37-0410	replay isr v04	records 564 steps 565 divergences 0 classes - trace 44812dedee6cc48f
+rm37-0410	replay isr v06	records 126 steps 127 divergences 0 classes - trace 59d0fb2b35dd4df1
+rm37-0410	replay isr v07	records 156 steps 157 divergences 0 classes - trace 68dfc993715a3ecf
+rm37-0410	replay isr v09	records 109 steps 110 divergences 0 classes - trace 2a7ef5b51d8e9de0
+rm37-0410	replay isr v10	records 166 steps 167 divergences 0 classes - trace a2592c63471a6e0a
+rm37-0410	replay isr v12	records 103 steps 104 divergences 0 classes - trace e3541c91a58d5ef5
+rm37-0410	replay isr v13	records 101 steps 102 divergences 0 classes - trace 4bdbccbc8601c909
+rm37-0410	replay isr v14	records 24 steps 25 divergences 0 classes - trace ae1b1c6751c38893
+rm37-0410	replay isr v15	records 65668 steps 65669 divergences 0 classes - trace cae4876e7efe6252
+rm37-0410	replay isr v24	records 36 steps 37 divergences 0 classes - trace b48e988fadc5f76c
+rm37-0410	replay isr v27	records 19 steps 19 divergences 0 classes - trace 6bf3995bab9da088
+rm37-0410	replay soft-dual discard	records 58 steps 58 divergences 0 classes - trace 51550ae7d8cea791
+rm37-0410	replay soft-dual distance	records 184 steps 184 divergences 0 classes - trace 706b03f9f09bb773
+rm37-0410	replay soft-dual fir	records 85 steps 85 divergences 0 classes - trace b32b72b114fb5bc3
+rm37-0420	replay boot-prefix	records 100000 steps 100001 divergences 0 classes - trace fe9f50e4e7e145d5
+rm37-0420	replay full-boot	records 347939 steps 347940 divergences 0 classes - trace fe9f50e4e7e145d5
+rm37-0420	replay isr v02	records 351 steps 352 divergences 0 classes - trace 3aa9313f45a452fe
+rm37-0420	replay isr v03	records 108 steps 109 divergences 0 classes - trace c145dd004f9b7566
+rm37-0420	replay isr v04	records 564 steps 565 divergences 0 classes - trace 9568535dc885380e
+rm37-0420	replay isr v06	records 126 steps 127 divergences 0 classes - trace 4b013f2b35f998d9
+rm37-0420	replay isr v07	records 156 steps 157 divergences 0 classes - trace d34d83cd50d5a8ca
+rm37-0420	replay isr v09	records 109 steps 110 divergences 0 classes - trace 6f02c646937d02f6
+rm37-0420	replay isr v10	records 166 steps 167 divergences 0 classes - trace f2af3c4644695761
+rm37-0420	replay isr v12	records 103 steps 104 divergences 0 classes - trace af7811ca29fb0d17
+rm37-0420	replay isr v13	records 101 steps 102 divergences 0 classes - trace 2d900196925b2000
+rm37-0420	replay isr v14	records 24 steps 25 divergences 0 classes - trace 636ddcbd015c96b4
+rm37-0420	replay isr v15	records 65668 steps 65669 divergences 0 classes - trace 30dfaa2d0291399b
+rm37-0420	replay isr v24	records 36 steps 37 divergences 0 classes - trace 791d5f54eff255e2
+rm37-0420	replay isr v27	records 19 steps 19 divergences 0 classes - trace afc30d01c5955d94
+rm37-0420	replay soft-dual discard	records 58 steps 58 divergences 0 classes - trace 2e158745707f478e
+rm37-0420	replay soft-dual distance	records 184 steps 184 divergences 0 classes - trace ec8ca9dbbdab2b61
+rm37-0420	replay soft-dual fir	records 85 steps 85 divergences 0 classes - trace 047aee91ade0d7c8
+rm37-0440	replay boot-prefix	records 100000 steps 100001 divergences 0 classes - trace c2199889eb0d88a4
+rm37-0440	replay full-boot	records 347939 steps 347940 divergences 0 classes - trace c2199889eb0d88a4
+rm37-0440	replay isr v02	records 351 steps 352 divergences 0 classes - trace 0d27c975c175fba5
+rm37-0440	replay isr v03	records 108 steps 109 divergences 0 classes - trace 1db37c353b439235
+rm37-0440	replay isr v04	records 564 steps 565 divergences 0 classes - trace 6d1483c234e11e87
+rm37-0440	replay isr v06	records 126 steps 127 divergences 0 classes - trace 31c31e10e502e4b5
+rm37-0440	replay isr v07	records 156 steps 157 divergences 0 classes - trace 10cc0379f64246c5
+rm37-0440	replay isr v09	records 109 steps 110 divergences 0 classes - trace 6bac98a1f0280522
+rm37-0440	replay isr v10	records 166 steps 167 divergences 0 classes - trace 57e806a34a4e903f
+rm37-0440	replay isr v12	records 103 steps 104 divergences 0 classes - trace ddd3ba8ad36d56d5
+rm37-0440	replay isr v13	records 101 steps 102 divergences 0 classes - trace 7cb6791f609ca493
+rm37-0440	replay isr v14	records 24 steps 25 divergences 0 classes - trace 1d819ec720bb8255
+rm37-0440	replay isr v15	records 65668 steps 65669 divergences 0 classes - trace 5bc83466f5732198
+rm37-0440	replay isr v24	records 36 steps 37 divergences 0 classes - trace fe0b5e8786bc7b82
+rm37-0440	replay isr v27	records 19 steps 19 divergences 0 classes - trace c9c14365f000771c
+rm37-0440	replay soft-dual discard	records 58 steps 58 divergences 0 classes - trace f38df0383aff7c73
+rm37-0440	replay soft-dual distance	records 184 steps 184 divergences 0 classes - trace abd127d2c5b72250
+rm37-0440	replay soft-dual fir	records 85 steps 85 divergences 0 classes - trace c2e2c4574b8fd6c8

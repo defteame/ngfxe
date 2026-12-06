@@ -1,0 +1,108 @@
+schema: 7
+designator: "RM-210"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-210"
+    packages: 9
+    mcu_sw_versions: 5
+    first_version: "1.0"
+    last_version: "5.0"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: DPVER GLOBAL MAJOR MCUSWVER MINOR"
+census_packages: 2
+
+builds:
+  - build: "696558f57700c1b570644a0bac86e8bbd21d8fff2838555f7f7a0a5d52441ffc"
+    version: "03.22"
+    version_source: "identity-block"
+    date: "06-07-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-210"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm210__03.22.mcusw"
+        size: 20098432
+        sha256: "696558f57700c1b570644a0bac86e8bbd21d8fff2838555f7f7a0a5d52441ffc"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1406856
+        code_id: "3549fc5063ad8ccbc74c3174cee16238e009cb8e03bea4062e46a53d9150ea95"
+    packages:
+      - file: "rm210_CareDP_11.0_GLOBAL.exe"
+        size: 101674969
+        sha256: "ba8487f1861378c055a07a2df2c47beb265112456b174016fbc8f2882981f287"
+      - file: "rm210_CareDP_9.0_GLOBAL.exe"
+        size: 103230229
+        sha256: "c1ecee420d4823b60f69d5d538dbde54528c307c2f373be61afdc291428db657"
+  - build: "60fc5d0331032151e7da2056e41e1a2d0ac94deb0070182521386efe61856ccf"
+    version: "03.25"
+    version_source: "identity-block"
+    date: "24-08-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-210"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm210__03.25.mcusw"
+        size: 20096512
+        sha256: "60fc5d0331032151e7da2056e41e1a2d0ac94deb0070182521386efe61856ccf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1406856
+        code_id: "3549fc5063ad8ccbc74c3174cee16238e009cb8e03bea4062e46a53d9150ea95"
+    packages:
+      - file: "rm210_CareDP_11.0_GLOBAL.exe"
+        size: 101674969
+        sha256: "ba8487f1861378c055a07a2df2c47beb265112456b174016fbc8f2882981f287"
+      - file: "rm210_CareDP_9.0_GLOBAL.exe"
+        size: 103230229
+        sha256: "c1ecee420d4823b60f69d5d538dbde54528c307c2f373be61afdc291428db657"
+  - build: "68004f14e18abdf87a796576e83985cb66a3f68826d064d22aa7ae340033a466"
+    version: "05.20"
+    version_source: "identity-block"
+    date: "18-12-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-210"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm210__05.20.mcusw"
+        size: 20179359
+        sha256: "68004f14e18abdf87a796576e83985cb66a3f68826d064d22aa7ae340033a466"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1416894
+        code_id: "532112f3ccbc876690308848ccc66b0be103ff3242b911689df12eb916f974f7"
+    packages:
+      - file: "rm210_CareDP_11.0_GLOBAL.exe"
+        size: 101674969
+        sha256: "ba8487f1861378c055a07a2df2c47beb265112456b174016fbc8f2882981f287"
+      - file: "rm210_CareDP_9.0_GLOBAL.exe"
+        size: 103230229
+        sha256: "c1ecee420d4823b60f69d5d538dbde54528c307c2f373be61afdc291428db657"

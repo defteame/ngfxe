@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-28): nothing is lost in the skin editor. A change is kept as a draft a second after it, and at
+# once when the page or window goes; opening a package with a draft asks to resume it; a built-in package's *Save* is
+# *Save a copy…*; one tab at a time edits a draft.
+#
+# Fails without it [C:run]: SkinEditor.test.tsx's "a change is kept a second after it, errors or not" and "a second tab
+# asks to take the draft over", and Skins.test.tsx, App.test.tsx, session.test.ts and drafts.test.ts. Moves in the shot
+# matrix: the editable skin-editor states; new state skin-editor-resume. No machine or A/B output moves.

@@ -1,0 +1,220 @@
+schema: 7
+designator: "RM-325"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-325"
+    packages: 26
+    mcu_sw_versions: 2
+    first_version: "04.65"
+    last_version: "06.20"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: ALL CARE GLOBAL NDT OPERATORDP VODAFONE"
+census_packages: 3
+
+builds:
+  - build: "52e6345ddd19f3f0cbe46b1a2a6cd3d97d46dd017d38ef97dc4fd95f75ca8cb1"
+    version: "04.65"
+    version_source: "identity-block"
+    date: "14-07-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-325"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm325__04.65.mcusw"
+        size: 24558570
+        sha256: "52e6345ddd19f3f0cbe46b1a2a6cd3d97d46dd017d38ef97dc4fd95f75ca8cb1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01760000"
+        size: 1896730
+        code_id: "f1b6d13e3647fe72e13abf67ba56eee099272bebd9350c7672ac79959eccbf2d"
+    packages:
+      - file: "rm325_CareDP_20.0_All.exe"
+        size: 271315651
+        sha256: "21c63123413b0a6dfb1f8287c49942de3dcb5b8da1961f3091bba902ae264f81"
+  - build: "214fb2307f8c8dd9958e5e31b052dd275f4421350ae427e3cc1e0e8b2310846b"
+    version: "04.80"
+    version_source: "identity-block"
+    date: "25-07-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-325"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm325__04.80.mcusw"
+        size: 24559530
+        sha256: "214fb2307f8c8dd9958e5e31b052dd275f4421350ae427e3cc1e0e8b2310846b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01760000"
+        size: 1896730
+        code_id: "522ce957e3b70bd43e2ed595750b4543c75fe2fdae7e9a676e812c4b115b33b3"
+    packages:
+      - file: "rm325_CareDP_20.0_All.exe"
+        size: 271315651
+        sha256: "21c63123413b0a6dfb1f8287c49942de3dcb5b8da1961f3091bba902ae264f81"
+  - build: "95e505e2a3b4d0348280633e3d7fc3cd8a27c11afe587756a1494e883d905a74"
+    version: "04.90"
+    version_source: "identity-block"
+    date: "22-08-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-325"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm325__04.90.mcusw"
+        size: 24581290
+        sha256: "95e505e2a3b4d0348280633e3d7fc3cd8a27c11afe587756a1494e883d905a74"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01760000"
+        size: 1896730
+        code_id: "7c480fcf49070d8972f76ad3326e06859674217b0243a7975aaad78362895b16"
+    packages:
+      - file: "rm325_CareDP_20.0_All.exe"
+        size: 271315651
+        sha256: "21c63123413b0a6dfb1f8287c49942de3dcb5b8da1961f3091bba902ae264f81"
+  - build: "739f4b2256715d6f5a2cc8f6dbb5785114463d6feba38131adb8225cc07fa1b8"
+    version: "05.23"
+    version_source: "identity-block"
+    date: "29-10-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-325"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm325__05.23.mcusw"
+        size: 24605802
+        sha256: "739f4b2256715d6f5a2cc8f6dbb5785114463d6feba38131adb8225cc07fa1b8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01760000"
+        size: 1896730
+        code_id: "c9e1368af0b470d8a2c98ff09718b8317e703a37acd99f8e5244ef5e98cce9d9"
+    packages:
+      - file: "rm325_CareDP_20.0_All.exe"
+        size: 271315651
+        sha256: "21c63123413b0a6dfb1f8287c49942de3dcb5b8da1961f3091bba902ae264f81"
+  - build: "798cf9d508d6ffecf402af89da8cd4a2b9a5556bdc433a36b06243a3a600ce28"
+    version: "06.18"
+    version_source: "identity-block"
+    date: "27-05-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-325"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm325__06.18.mcusw"
+        size: 24692447
+        sha256: "798cf9d508d6ffecf402af89da8cd4a2b9a5556bdc433a36b06243a3a600ce28"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01760000"
+        size: 1896834
+        code_id: "b000564686b2e8f7896ef4ee788654945440d528815f8c7a3a0181ddc036167f"
+    packages:
+      - file: "rm325_CareDP_20.0_All.exe"
+        size: 271315651
+        sha256: "21c63123413b0a6dfb1f8287c49942de3dcb5b8da1961f3091bba902ae264f81"
+  - build: "57c73a7ab0fa5803d9dd3b8f98a86bab27376e9f15de3c3b2ae28325c32157b8"
+    version: "06.20"
+    version_source: "identity-block"
+    date: "28-07-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-325"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm325__06.20.mcusw"
+        size: 24692447
+        sha256: "57c73a7ab0fa5803d9dd3b8f98a86bab27376e9f15de3c3b2ae28325c32157b8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01760000"
+        size: 1896834
+        code_id: "b000564686b2e8f7896ef4ee788654945440d528815f8c7a3a0181ddc036167f"
+    packages:
+      - file: "rm325_CareDP_21.0_NDT_06.20.exe"
+        size: 108518350
+        sha256: "637112dac3a6d49f64ed2426e6fb6a8b333ffad8b313509f38684150ac6ba068"
+      - file: "rm325_CareDP_21.6_OperatorDP.exe"
+        size: 94232516
+        sha256: "74fee5f3d703e800aa9ffa21de81fd24e5199f66156cfe3eae2cb482f1583dc4"
+  - build: "fc58c02206ef643c7c9fbfa4e28f3cf46f0f56f40a1a3bdaed2e455284b98a6a"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm325__05.60.mcusw"
+        size: 11604042
+        sha256: "fc58c02206ef643c7c9fbfa4e28f3cf46f0f56f40a1a3bdaed2e455284b98a6a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01760000"
+        size: 1896804
+        code_id: "feba563014e15de89364bc8a0dd209c3fadce02bff7efcaef0844090c4c861cd"
+    packages:
+      - file: "rm325_CareDP_20.0_All.exe"
+        size: 271315651
+        sha256: "21c63123413b0a6dfb1f8287c49942de3dcb5b8da1961f3091bba902ae264f81"

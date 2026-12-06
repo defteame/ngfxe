@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-27): the vibra's look is the phone's outline alone, echoed outward; the arcs beside the phone
+# go.
+#
+# Fails without it [C:run]: useVibraLook.test.ts and PhoneView.test.tsx. Moves in the shot matrix: 64 of phone-vibra's
+# 76 shots, the arcs alone. No machine or A/B output moves.

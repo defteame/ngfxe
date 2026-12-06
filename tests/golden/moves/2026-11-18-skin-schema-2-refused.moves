@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): a skin manifest of `ngfxe.skin/2` is refused in the words of any schema ngfxe does not
+# read; it was read as /4 (one skin `main`, one view `front`), and `ngfxe skin upgrade` rewrote it. No manifest of the
+# tree is /2 [C: the assets' skin.json files and the tests' drawn package], and no released ngfxe wrote one [C:
+# CHANGELOG 0.2.0]. No A/B output moves.

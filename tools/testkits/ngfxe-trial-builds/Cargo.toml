@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-trial-builds"
+description = "The trials' build table: every registered build with its status, capability filters, measured facts, knobs and held states"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# the tiku family, in bring-up, in no default bundle: the table lists its builds (`ngfxe-tests`' `tiku` turns it on)
+tiku = ["ngfxe-catalogue/tiku"]
+# the held states' maker (`held::snapshot`) for the bench and the trials: a held snapshot's sections compared with the
+# scenario's
+held = ["dep:ngfxe-emu-state"]
+
+# What the trials, the A/B, the bench and the radare2 comparator share, and nothing of the machine: every registered
+# build with its status and descriptors; a build's die from the test kit's resolver.
+[dependencies]
+ngfxe-catalogue = { workspace = true, features = ["upp"] }
+ngfxe-desc = { workspace = true }
+# a build's die (`TestBuild::die`): the newest factory revision's die in the cache
+ngfxe-testkit = { workspace = true }
+# the DSP programs' MDI layout, which gives the first DSP generation (`TestBuild::first_dsp_generation`)
+ngfxe-mdi = { workspace = true }
+# step counts as `ngfxe run` reads them (`knob::budget`)
+ngfxe-emu-spec = { workspace = true }
+# a held state's FNV-1a-64 cache key (`held::key`)
+ngfxe-digest = { workspace = true }
+# a held snapshot's sections (`held::differ`)
+ngfxe-emu-state = { workspace = true, optional = true }
+
+[dev-dependencies]
+# the scenarios' runner reads `tests/scenarios/builds.toml` too; the tests check the two agree
+ngfxe-scenarios = { workspace = true }
+# `held` for this crate's tests
+ngfxe-trial-builds = { workspace = true, features = ["held"] }

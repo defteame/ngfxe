@@ -1,0 +1,120 @@
+schema: 7
+designator: "NHL-12"
+census: "joined"
+
+library:
+  - row: 213
+    designator: "NHL-12"
+    packages: 10
+    mcu_sw_versions: 3
+    first_version: "02.14"
+    last_version: "04.22"
+    source: "prior:manifest row 213"
+census_packages: 4
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0004:227E"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+
+builds:
+  - build: "d3484f2de75d923f587e6e26c47b7f3438288794fa766553f21200146555a38f"
+    version: "2.14.1"
+    version_source: "identity-block"
+    date: "28-06-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-12"
+    asic_ids:
+      - "1130"
+      - "1131"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "NHL122141.CMT"
+        size: 2415896
+        sha256: "a04d163bcc2e3afb965d9bc0665f037088a6a5a3f36af94d063e3f4f243ee9f3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "7a3dd15fad90a4cf8e2fc700a7509d8bfac52ffbf7332c3a0947e0b4dd31653c"
+    packages:
+      - file: "6620 NHL-12/NHL-12_dp_v_1_0_MCUSW2_14_1.exe"
+        size: 19617260
+        sha256: "64a728a9330eac362082f32a78ffb1225b7d6df105436e310087d8566cc010ab"
+      - file: "6620 NHL-12/NHL-12_dp_v_2_0_MCUSW2_14_1.exe"
+        size: 21276017
+        sha256: "b75c4f10f53a7082d129c9d93bbcd695d793287114b188841916190571360577"
+      - file: "6620 NHL-12/NHL-12_dp_v_3_0_MCUSW3_14_1.exe"
+        size: 34889161
+        sha256: "cebc52433401b010c7bc93134829efb95bd8a0a1da291491c613ef23e937da9a"
+  - build: "d5ce5880309f11c1ec8f8b81c634e6de7862ff709bcacfaf01ba1752a114bf1b"
+    version: "3.14.1"
+    version_source: "identity-block"
+    date: "02-09-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-12"
+    asic_ids:
+      - "1130"
+      - "1131"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "NHL123141.CMT"
+        size: 2416056
+        sha256: "13944c50b06c9b8adb435b6314dca792b9f698f41fc18e4da99b3bcc2e90535f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "394015f3eaa308b39c811ceac245c1f3de07aaaaf17e7a84440352c658ffe6ec"
+    packages:
+      - file: "6620 NHL-12/NHL-12_dp_v_3_0_MCUSW3_14_1.exe"
+        size: 34889161
+        sha256: "cebc52433401b010c7bc93134829efb95bd8a0a1da291491c613ef23e937da9a"
+      - file: "6620 NHL-12/NHL-12_dp_v_4_0_MCUSW4_22_1.exe"
+        size: 34944624
+        sha256: "d376c32d38d726bbb525352f34585ae190dda974e1ca614e2658b53ef5eb6e34"
+  - build: "c54291b8b69794026810e1584566d4b10f4def38de37b10a737b47d132c7ac31"
+    version: "4.22.1"
+    version_source: "identity-block"
+    date: "24-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-12"
+    asic_ids:
+      - "1130"
+      - "1131"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "NHL124221.CMT"
+        size: 2418620
+        sha256: "a914be5b89aa225fff16000c24be1d25d3e8c5216c6f54278a6c950c2f234243"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "f31daf5dce9a5dfb4c5a5093d2b85528b1172e25ba48857c80c270bfdc6ce7e1"
+    packages:
+      - file: "6620 NHL-12/NHL-12_dp_v_4_0_MCUSW4_22_1.exe"
+        size: 34944624
+        sha256: "d376c32d38d726bbb525352f34585ae190dda974e1ca614e2658b53ef5eb6e34"

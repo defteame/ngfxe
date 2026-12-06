@@ -1,0 +1,366 @@
+schema: 7
+
+summary:
+  designator: "RH-69"
+  aliases: []
+  model: "1110"
+  names:
+    - "1110"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP2M v2/2.01"
+    - "UPP2M v2.0"
+  pmic:
+    - "UEMCLite v2.2"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S30"
+  announced: "2005-06-02"
+  released: "2006-Q2"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "RH-70"
+    note: "the GSM 850/1900 (LTA) type of the 1110: the same casing"
+
+identity:
+  designator:
+    value: "RH-69"
+    evidence: "[C]"
+    source: "prior:manifest row 132"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (the manual names the UPP as the DCT4-generation baseband ASIC); engine 'BB4.0 LiteV2'"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 216-217"
+  names:
+    value: "Nokia 1110, LTA version (GSM 850/1900), black-and-white negative display with green backlight"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 17"
+  relations:
+    value: "same manual: 1110 RH-70 (900/1800), 1112 RH-93 (900/1800) and RH-92 (850/1900), 1110i RH-93, 1116 RH-93; two PWBs: 1jv_50e (EU/APAC) and 1mn_52b (US)"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 17, p. 27, p. 44"
+  radio:
+    value: "GSM 850/1900 dual band"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 17"
+  ui_platform:
+    - value: "'OS: CUI', 'UI Style: Jack 4'; 4-way navigation key with select; no Java in the feature list"
+      evidence: "[C:fw]"
+      source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 17-18"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-06-02"
+    evidence: "[D]"
+    source: "the catalog: RH-70"
+    note: "inherited from RH-70 (the 1110): no announcement of this type's own found; release: no statement found in Nokia's releases and interim reports; the interim report of 20 July 2006 says 'Sales began of the Nokia 2610, Nokia 2310 and Nokia 1110' in the second quarter of 2006, a year after the announcement — read as the 1112 of the same trio, not used || on sale by 2005-11-15 (https://mobile-review.com/review/nokia-1110.shtml: Mobile-review review, 'Опубликовано — 15 ноября 2005 г.': 'модель Nokia 1110 стоит в среднем 80 долларов' (costs on average $80)) — an upper bound, not the first sale, so not published; Nokia's Q2 2005 report lists the 1110 and 1600 among the quarter's introductions (announcements); the Q3 2005 report says 'began first shipments of five GSM models' without naming them; the 20-F for 2005: 'During the year we introduced the Nokia 1110 and the Nokia 1600'. GSMArena: Announced '2005, June' (header repeats it). Wikipedia's 'available June 2005' cites GSMArena."
+  released:
+    value: "2006-Q2"
+    evidence: "[D]"
+    source: "the catalog: RH-70"
+    note: "inherited from RH-70 (the 1110): no release of this type's own found; release: no statement found in Nokia's releases and interim reports; the interim report of 20 July 2006 says 'Sales began of the Nokia 2610, Nokia 2310 and Nokia 1110' in the second quarter of 2006, a year after the announcement — read as the 1112 of the same trio, not used || on sale by 2005-11-15 (https://mobile-review.com/review/nokia-1110.shtml: Mobile-review review, 'Опубликовано — 15 ноября 2005 г.': 'модель Nokia 1110 стоит в среднем 80 долларов' (costs on average $80)) — an upper bound, not the first sale, so not published; Nokia's Q2 2005 report lists the 1110 and 1600 among the quarter's introductions (announcements); the Q3 2005 report says 'began first shipments of five GSM models' without naming them; the 20-F for 2005: 'During the year we introduced the Nokia 1110 and the Nokia 1600'. GSMArena: Announced '2005, June' (header repeats it). Wikipedia's 'available June 2005' cites GSMArena."
+  dates:
+    value: "manual Issue 1 07/2005 (RH-70), Issue 5 02/2007"
+    evidence: "[C:fw]"
+    source: "zip folder names"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 216"
+  main_asic:
+    value: "UPP2M v2/2.01 10x10 UMC8D, D2800 (US PWB 1mn_52b); 'UPP2M_V2.0_10X10' on the schematics"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 48; doc:rh64/Schematics 1.0 2006-04-13 RH-64 RH-65 RH-69 RH-70 RH-92 RH-93/…1112_schematics_v1 p. 2"
+  arm_core:
+    value: "'16/32-bit RISC MCU core' (name not printed for the UPP2M)"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 216"
+  clocks:
+    value: "26 MHz crystal (B7600) at the RF IC; 32.768 kHz crystal (B2200), sleep clock/RTC in the UEMCLite"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 36, p. 44, p. 216"
+  dsp:
+    - value: "DSP inside the UPP (speech processing); CBUS, DBUS, RFBUS"
+      evidence: "[C:fw]"
+      source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 216"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 132)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMCLITE V2.2 WD ENA lead-free TFBGA120, D2200"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 40, p. 48"
+  companions:
+    value: "audio amplifier TPA2010D1YZF (N2150); two analogue switches TS5A3159 (N2160, N2161) routing the single speaker; LED DC/DC TK65600 (N2400)"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 41, p. 49"
+  rf:
+    value: "'HUGIN+ PMB3258V1.1 B9C' (N7600); front-end module N7700 (RF3282E5.1 on the EU PWB; BGY504V4.1 on the US sheet of the schematics)"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 41, p. 49; doc:rh64/Schematics 1.0 2006-04-13 RH-64 RH-65 RH-69 RH-70 RH-92 RH-93/…1112_schematics_v1 p. 4-5"
+
+memory:
+  flash:
+    value: "32 Mbit NOR, 'FLASH 2MX16 1.8/1.8V VFBGA44', D3000"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 48, p. 216"
+  ram:
+    value: "2 Mbit inside the UPP; no external RAM in the parts list (the text's 16 Mbit SRAM is shared wording)"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 216; p. 40, p. 48"
+  nand_combo:
+    value: "none (discrete NOR only)"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 48"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 17-18"
+  user_drive:
+    value: "'user data' in the NOR flash"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 216"
+
+parts:
+  display:
+    value: "B&W 96x68, negative with green backlight on the 1110"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 17"
+  keypad:
+    value: "bar; rubber keymat, 4-way navigation key with select; 5x5 matrix of 20 keys on the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 17, p. 224"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 17-18"
+  audio:
+    value: "one 13 mm speaker for earpiece, IHF and ringing, on the amplifier TPA2010D1 through analogue switches; ADPCM and polyphonic tones"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 18, p. 216, p. 41"
+  fm:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 17-18"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 17-18"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 17-18"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 17-18"
+  connector:
+    value: "charger plug, headset connector, plug-and-play service connector"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 18"
+  vibra:
+    value: "internal vibrator (SMD vibra motor M2000)"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 18, p. 49"
+  lights:
+    value: "white-LED DC/DC driver (TK65600) on UEMCLite DLIGHT; green backlight on the 1110"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 17, p. 216"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "none named"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "UPP2M with no external RAM; one speaker for all audio"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 216"
+
+boards:
+  engine:
+    value: "PWB 1mn_52b (US), parts list Table 21; EU/APAC PWB 1jv_50e"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93/…RH-70_RH-93_Service_Manual_Issue5 p. 27, p. 44"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 132"
+
+hardware:
+  - item: "upp2m-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-mono-96x68"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 132
+      designator: "RH-69"
+      family: "UPP2M"
+      model: "1110"
+      network: "GSM"
+      main_asic: "UPP2M v2"
+      companion: "UEMCLite v2.2"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rh64: L1/L2 (four), L3/L4 Issue 1 2005-07 for RH-64 and for RH-70, Issue 5 2007-02 for RH-69/RH-70/RH-92/RH-93 (248 pages, with parts lists), three schematics sets, 38 service bulletins (not read for this row). Read: Issue 5 p. 17-19, 27, 36-49, 216-224; schematics 2006-04 p. 2-5."
+  documents_status: null
+  web: []

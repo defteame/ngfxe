@@ -1,0 +1,634 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! PC operations as jobs (`docs/architecture/apps.md#content-install`), run one at a time on one link.
+//!
+//! [`Job`] is plain data, so it can cross a thread or worker boundary. [`Pc`] is the engine of one link, driven on the
+//! caller's clock ([`Pc::input`], [`Pc::output`], [`Pc::tick`], [`Pc::deadline`]); its [`Update`]s report each job's
+//! steps, progress and [`Outcome`] or [`JobError`].
+//!
+//! Each job is a new session, as each run of a tool is: an FBUS job resets the sequence counter; an IrDA job is a new
+//! station that discovers the phone again. The line's input is cleared when a job starts.
+
+use alloc::boxed::Box;
+use alloc::collections::VecDeque;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::fmt;
+use core::time::Duration;
+
+use serde::Serialize;
+
+use crate::fbus::decode::PhonebookEntry;
+use crate::fbus::seq::{
+    self, Conformance, Exchange, GammuIdentity, GnokiiIdentity, Script, ScriptResult, SmsRead, WriteResult,
+};
+use crate::fbus::{self, Dialect, Link, Memory};
+use crate::io::{Io, Task, Waiting};
+use crate::irda::session::{self as ir, Discovery, FolderPutResult, ObexConnection, ReceiveResult, SendResult};
+use crate::irda::{self, Options, Peer};
+
+/// The link a job needs.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
+pub enum Transport {
+    /// The Pop-Port's FBUS cable (a DKU-5).
+    Fbus,
+    /// Infrared.
+    Irda,
+}
+
+impl Transport {
+    /// Its display name.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Transport::Fbus => "FBUS",
+            Transport::Irda => "IrDA",
+        }
+    }
+}
+
+/// PC Suite's folder browsing over infrared (`irda::session::folder_put`): down the phone's folder aliases, into a
+/// folder made there, each file put into it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FolderPut {
+    /// Folder aliases to go down from the service's root, in order (`predefjava`, `predefgames`).
+    pub path: Vec<String>,
+    /// A folder to make there and go into (a suite's own), or none.
+    pub make: Option<String>,
+    /// The files to put there, in order: OBEX Name and bytes.
+    pub objects: Vec<(String, Vec<u8>)>,
+    /// The largest OBEX packet; the phone's limit also applies (1,024 by folder browsing).
+    pub obex_max: usize,
+    /// How long to look for the phone.
+    pub timeout: Duration,
+}
+
+impl FolderPut {
+    /// Where the files go: `predefjava/predefgames/Game`.
+    #[must_use]
+    pub fn folder(&self) -> String {
+        let mut path = self.path.join("/");
+        if let Some(m) = &self.make {
+            if !path.is_empty() {
+                path.push('/');
+            }
+            path.push_str(m);
+        }
+        path
+    }
+}
+
+/// A PC operation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Job {
+    /// gnokii's or Gammu's identify, asked again every 3 s for up to `boot_timeout` while the phone is still starting.
+    Identify {
+        /// Whose sequence.
+        dialect: Dialect,
+        /// How long to retry while the phone starts.
+        boot_timeout: Duration,
+    },
+    /// gnokii's `--getphonebook MEMORY FIRST LAST`.
+    ReadPhonebook {
+        /// The memory.
+        memory: Memory,
+        /// The first location.
+        first: u16,
+        /// The last.
+        last: u16,
+    },
+    /// gnokii's `--writephonebook`: one entry, a name and a general number.
+    WritePhonebook {
+        /// The memory.
+        memory: Memory,
+        /// The location.
+        location: u16,
+        /// The name.
+        name: String,
+        /// The number.
+        number: String,
+    },
+    /// gnokii's `--getsms IN`.
+    ReadSms,
+    /// The Level 0–1 probes.
+    Conformance,
+    /// One request and the phone's answer of the same type.
+    Exchange {
+        /// The message type.
+        typ: u8,
+        /// Its payload.
+        payload: Vec<u8>,
+    },
+    /// Phonet requests on a gnokii session, such as an install plan's file-system put.
+    Script(Script),
+    /// Finds the phone over infrared for up to `timeout`.
+    Discover {
+        /// How long to look.
+        timeout: Duration,
+    },
+    /// Opens an OBEX session with the phone and closes it, nothing put.
+    ObexConnect {
+        /// How long to look for the phone.
+        timeout: Duration,
+    },
+    /// Pushes a named object to the phone's OBEX inbox (an install plan's OBEX push).
+    ObexPush {
+        /// Its OBEX Name (RM-37 files a picture only under a Gallery folder).
+        name: String,
+        /// Its OBEX Type; `None`: from the name's extension.
+        mime: Option<String>,
+        /// The bytes.
+        data: Vec<u8>,
+        /// The largest OBEX packet; the phone's limit also applies.
+        obex_max: usize,
+        /// How long to look for the phone.
+        timeout: Duration,
+    },
+    /// Puts files into the phone's folders (an install plan's folder-browsing route).
+    FolderPut(FolderPut),
+    /// Infrared on, waiting for what the phone pushes, for up to `timeout`.
+    ObexReceive {
+        /// How long the whole exchange may take.
+        timeout: Duration,
+    },
+}
+
+impl Job {
+    /// The link it needs.
+    #[must_use]
+    pub const fn transport(&self) -> Transport {
+        match self {
+            Job::Identify { .. }
+            | Job::ReadPhonebook { .. }
+            | Job::WritePhonebook { .. }
+            | Job::ReadSms
+            | Job::Conformance
+            | Job::Exchange { .. }
+            | Job::Script(_) => Transport::Fbus,
+            Job::Discover { .. }
+            | Job::ObexConnect { .. }
+            | Job::ObexPush { .. }
+            | Job::FolderPut(_)
+            | Job::ObexReceive { .. } => Transport::Irda,
+        }
+    }
+
+    /// What it does, for the log.
+    #[must_use]
+    pub fn what(&self) -> String {
+        match self {
+            Job::Identify { dialect, .. } => format!(
+                "identify the phone ({})",
+                match dialect {
+                    Dialect::Gnokii => "gnokii",
+                    Dialect::Gammu => "Gammu",
+                }
+            ),
+            Job::ReadPhonebook { first, last, .. } => format!("read the phonebook, locations {first} to {last}"),
+            Job::WritePhonebook { location, .. } => format!("write phonebook location {location}"),
+            Job::ReadSms => String::from("read the Inbox"),
+            Job::Conformance => String::from("the FBUS Level 0-1 probes"),
+            Job::Exchange { typ, .. } => format!("a request of type {typ:02X}"),
+            Job::Script(s) => format!("{} request(s)", s.steps.len()),
+            Job::Discover { .. } => String::from("find the phone over infrared"),
+            Job::ObexConnect { .. } => String::from("open an OBEX session with the phone"),
+            Job::ObexPush { name, data, .. } => format!("push '{name}' ({} bytes) over infrared", data.len()),
+            Job::FolderPut(f) => format!("put {} file(s) into {} over infrared", f.objects.len(), f.folder()),
+            Job::ObexReceive { .. } => String::from("receive what the phone sends over infrared"),
+        }
+    }
+}
+
+/// What a job found or did.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "one outcome a job, moved once: boxing its variants buys nothing"
+)]
+pub enum Outcome {
+    /// gnokii's identify.
+    GnokiiIdentity(GnokiiIdentity),
+    /// Gammu's.
+    GammuIdentity(GammuIdentity),
+    /// The phonebook's locations.
+    Phonebook(Vec<PhonebookEntry>),
+    /// A phonebook write.
+    PhonebookWrite(WriteResult),
+    /// The Inbox.
+    Sms(SmsRead),
+    /// The Level 0–1 probes.
+    Conformance(Conformance),
+    /// One request's answer.
+    Exchange(Exchange),
+    /// A script's answers.
+    Script(ScriptResult),
+    /// The phone, found.
+    Discovered(Discovery),
+    /// An OBEX session, opened and closed.
+    ObexConnected(ObexConnection),
+    /// An object pushed.
+    Pushed(SendResult),
+    /// Files put by folder browsing.
+    FolderPut(FolderPutResult),
+    /// What the phone pushed.
+    Received(ReceiveResult),
+}
+
+/// Why a job failed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum JobError {
+    /// An FBUS failure (no answer, or a short one).
+    Fbus(fbus::Error),
+    /// An IrDA failure (phone not found, a refusal, silence).
+    Irda(irda::Error),
+    /// Stopped before it ended, with the reason (a snapshot restored, the queue cleared).
+    Stopped(String),
+}
+
+impl fmt::Display for JobError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            JobError::Fbus(e) => write!(f, "{e}"),
+            JobError::Irda(e) => write!(f, "{e}"),
+            JobError::Stopped(s) => f.write_str(s),
+        }
+    }
+}
+
+impl core::error::Error for JobError {}
+
+/// A job's number in its engine's queue, from 1.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
+pub struct JobId(pub u32);
+
+impl fmt::Display for JobId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "#{}", self.0)
+    }
+}
+
+/// What happened to a job.
+#[derive(Clone, Debug, PartialEq)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "a finished job carries its outcome, once a job"
+)]
+pub enum Update {
+    /// Queued behind the running one.
+    Queued {
+        /// The job.
+        id: JobId,
+        /// What it does ([`Job::what`]).
+        what: String,
+    },
+    /// Started: it has the link.
+    Started {
+        /// The job.
+        id: JobId,
+        /// What it does.
+        what: String,
+    },
+    /// A step, as a protocol-log line.
+    Note {
+        /// The job.
+        id: JobId,
+        /// The step.
+        text: String,
+    },
+    /// The content's bytes the phone has taken so far.
+    Progress {
+        /// The job.
+        id: JobId,
+        /// Bytes taken.
+        done: u64,
+        /// The content's size.
+        total: u64,
+    },
+    /// Done: what it found, or why it failed.
+    Finished {
+        /// The job.
+        id: JobId,
+        /// Its outcome.
+        result: Result<Outcome, JobError>,
+    },
+}
+
+type Running = (JobId, Task<Result<Outcome, JobError>>);
+
+/// The PC's engine on one link.
+pub struct Pc {
+    transport: Transport,
+    io: Io,
+    seed: u64,
+    next: u32,
+    queue: VecDeque<(JobId, Job)>,
+    running: Option<Running>,
+    updates: Vec<Update>,
+}
+
+impl fmt::Debug for Pc {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Pc")
+            .field("transport", &self.transport)
+            .field("queued", &self.queue.len())
+            .field("running", &self.running.as_ref().map(|r| r.0))
+            .finish_non_exhaustive()
+    }
+}
+
+impl Pc {
+    /// An engine for the `transport` link at `now`. Each job's infrared station derives its addresses from `seed` and
+    /// the job's number.
+    #[must_use]
+    pub fn new(transport: Transport, now: Duration, seed: u64) -> Pc {
+        let io = Io::new(now);
+        io.keep_notes(true);
+        Pc {
+            transport,
+            io,
+            seed,
+            next: 1,
+            queue: VecDeque::new(),
+            running: None,
+            updates: Vec::new(),
+        }
+    }
+
+    /// Its link.
+    #[must_use]
+    pub const fn transport(&self) -> Transport {
+        self.transport
+    }
+
+    /// Queues `job` behind the others; it starts at the next poll when none runs.
+    ///
+    /// # Errors
+    ///
+    /// Returns the job when it needs the other link.
+    pub fn push(&mut self, job: Job) -> Result<JobId, Job> {
+        if job.transport() != self.transport {
+            return Err(job);
+        }
+        let id = JobId(self.next);
+        self.next = self.next.wrapping_add(1).max(1);
+        if self.running.is_some() || !self.queue.is_empty() {
+            self.updates.push(Update::Queued { id, what: job.what() });
+        }
+        self.queue.push_back((id, job));
+        Ok(id)
+    }
+
+    /// Whether a job runs or waits.
+    #[must_use]
+    pub fn busy(&self) -> bool {
+        self.running.is_some() || !self.queue.is_empty()
+    }
+
+    /// The running job.
+    #[must_use]
+    pub fn running(&self) -> Option<JobId> {
+        self.running.as_ref().map(|r| r.0)
+    }
+
+    /// The job that starts next.
+    #[must_use]
+    pub fn next(&self) -> Option<JobId> {
+        self.queue.front().map(|(id, _)| *id)
+    }
+
+    /// Adds a note to the next job saying why it waits.
+    pub fn note_waiting(&mut self, text: &str) {
+        if let Some(id) = self.next() {
+            self.updates.push(Update::Note {
+                id,
+                text: String::from(text),
+            });
+        }
+    }
+
+    /// Bytes from the phone that arrived at `now`.
+    pub fn input(&mut self, now: Duration, bytes: &[u8]) {
+        if self.running.is_none() && self.queue.is_empty() {
+            return; // nobody listens: an open cable
+        }
+        self.io.input(now, bytes);
+        self.advance();
+    }
+
+    /// Runs what is due at `now`.
+    pub fn tick(&mut self, now: Duration) {
+        self.io.tick(now);
+        self.advance();
+    }
+
+    /// The bytes for the phone, as of `now`.
+    pub fn output(&mut self, now: Duration) -> Vec<u8> {
+        self.io.tick(now);
+        self.advance();
+        self.io.output()
+    }
+
+    /// Whether bytes wait to go out.
+    #[must_use]
+    pub fn has_output(&self) -> bool {
+        self.io.has_output()
+    }
+
+    /// When the engine must be ticked again though nothing arrives.
+    #[must_use]
+    pub fn deadline(&self) -> Option<Duration> {
+        if self.running.is_some() {
+            self.io.deadline()
+        } else {
+            None
+        }
+    }
+
+    /// Stops the running job and the queued ones, each finished with `why` ([`JobError::Stopped`]); pending input and
+    /// output are dropped.
+    pub fn stop_all(&mut self, why: &str) {
+        if let Some((id, _)) = self.running.take() {
+            self.updates.push(Update::Finished {
+                id,
+                result: Err(JobError::Stopped(String::from(why))),
+            });
+        }
+        for (id, _) in core::mem::take(&mut self.queue) {
+            self.updates.push(Update::Finished {
+                id,
+                result: Err(JobError::Stopped(String::from(why))),
+            });
+        }
+        let _ = self.io.output();
+        self.io.clear_input();
+    }
+
+    /// Stops the running job with `why`; the queued ones stay and the next starts at the next poll.
+    pub fn stop_running(&mut self, why: &str) {
+        if let Some((id, _)) = self.running.take() {
+            self.updates.push(Update::Finished {
+                id,
+                result: Err(JobError::Stopped(String::from(why))),
+            });
+        }
+        let _ = self.io.output();
+        self.io.clear_input();
+    }
+
+    /// Everything that happened since the last call, in order.
+    pub fn drain(&mut self, out: &mut Vec<Update>) {
+        out.append(&mut self.updates);
+    }
+
+    /// Runs the running job to its next wait; when it ends, the next job starts at the same instant.
+    fn advance(&mut self) {
+        loop {
+            if self.running.is_none() {
+                let Some((id, job)) = self.queue.pop_front() else {
+                    return;
+                };
+                self.io.clear_input();
+                self.updates.push(Update::Started { id, what: job.what() });
+                let seed = self.seed ^ u64::from(id.0).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                self.running = Some((id, Task::boxed(run(self.io.clone(), job, seed))));
+            }
+            let Some((id, task)) = self.running.as_mut() else {
+                return;
+            };
+            let id = *id;
+            let done = task.poll(&self.io);
+            for text in self.io.take_notes() {
+                self.updates.push(Update::Note { id, text });
+            }
+            if let Some((done, total)) = self.io.take_progress() {
+                self.updates.push(Update::Progress { id, done, total });
+            }
+            match done {
+                Some(result) => {
+                    self.running = None;
+                    self.updates.push(Update::Finished { id, result });
+                }
+                None => return,
+            }
+        }
+    }
+}
+
+/// A job's future, owning a new session on `io`.
+fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError>> {
+    match job {
+        Job::Identify { dialect, boot_timeout } => Box::pin(async move {
+            let mut l = Link::new(io, dialect);
+            match dialect {
+                Dialect::Gnokii => seq::gnokii_identify(&mut l, boot_timeout)
+                    .await
+                    .map(Outcome::GnokiiIdentity)
+                    .map_err(JobError::Fbus),
+                Dialect::Gammu => seq::gammu_identify(&mut l, boot_timeout)
+                    .await
+                    .map(Outcome::GammuIdentity)
+                    .map_err(JobError::Fbus),
+            }
+        }),
+        Job::ReadPhonebook { memory, first, last } => Box::pin(async move {
+            let mut l = Link::new(io, Dialect::Gnokii);
+            seq::read_phonebook(&mut l, memory, first, last)
+                .await
+                .map(Outcome::Phonebook)
+                .map_err(JobError::Fbus)
+        }),
+        Job::WritePhonebook {
+            memory,
+            location,
+            name,
+            number,
+        } => Box::pin(async move {
+            let mut l = Link::new(io, Dialect::Gnokii);
+            seq::write_phonebook(&mut l, memory, location, &name, &number)
+                .await
+                .map(Outcome::PhonebookWrite)
+                .map_err(JobError::Fbus)
+        }),
+        Job::ReadSms => Box::pin(async move {
+            let mut l = Link::new(io, Dialect::Gnokii);
+            seq::read_sms(&mut l).await.map(Outcome::Sms).map_err(JobError::Fbus)
+        }),
+        Job::Conformance => Box::pin(async move {
+            let mut l = Link::new(io, Dialect::Gnokii);
+            seq::conformance(&mut l)
+                .await
+                .map(Outcome::Conformance)
+                .map_err(JobError::Fbus)
+        }),
+        Job::Exchange { typ, payload } => Box::pin(async move {
+            let mut l = Link::new(io, Dialect::Gnokii);
+            seq::exchange(&mut l, typ, &payload)
+                .await
+                .map(Outcome::Exchange)
+                .map_err(JobError::Fbus)
+        }),
+        Job::Script(s) => Box::pin(async move {
+            let mut l = Link::new(io, Dialect::Gnokii);
+            seq::script(&mut l, &s)
+                .await
+                .map(Outcome::Script)
+                .map_err(JobError::Fbus)
+        }),
+        Job::Discover { timeout } => Box::pin(async move {
+            let mut p = station(io, seed);
+            ir::discover(&mut p, timeout)
+                .await
+                .map(Outcome::Discovered)
+                .map_err(JobError::Irda)
+        }),
+        Job::ObexConnect { timeout } => Box::pin(async move {
+            let mut p = station(io, seed);
+            ir::connect_obex(&mut p, timeout)
+                .await
+                .map(Outcome::ObexConnected)
+                .map_err(JobError::Irda)
+        }),
+        Job::ObexPush {
+            name,
+            mime,
+            data,
+            obex_max,
+            timeout,
+        } => Box::pin(async move {
+            let mut p = station(io, seed);
+            ir::send(&mut p, &data, &name, mime.as_deref(), timeout, obex_max)
+                .await
+                .map(Outcome::Pushed)
+                .map_err(JobError::Irda)
+        }),
+        Job::FolderPut(f) => Box::pin(async move {
+            let mut p = station(io, seed);
+            ir::folder_put(&mut p, &f.path, f.make.as_deref(), &f.objects, f.timeout, f.obex_max)
+                .await
+                .map(Outcome::FolderPut)
+                .map_err(JobError::Irda)
+        }),
+        Job::ObexReceive { timeout } => Box::pin(async move {
+            let mut p = station(io, seed);
+            // kept in the outcome: the caller decides where the objects go
+            let mut keep = |name: &str, _: &[u8]| -> Result<String, String> { Ok(String::from(name)) };
+            ir::receive(&mut p, timeout, &mut keep)
+                .await
+                .map(Outcome::Received)
+                .map_err(JobError::Irda)
+        }),
+    }
+}
+
+/// A job's infrared station: addresses from `seed`; no protocol log, as its steps are the job's notes.
+fn station(io: Io, seed: u64) -> Peer {
+    Peer::new(
+        io,
+        Options {
+            seed,
+            log: None,
+            raw: false,
+        },
+    )
+}

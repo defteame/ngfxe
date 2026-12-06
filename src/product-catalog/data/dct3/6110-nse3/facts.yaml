@@ -1,0 +1,489 @@
+schema: 7
+
+summary:
+  designator: "NSE-3"
+  aliases: []
+  model: "6110"
+  names:
+    - "6110"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "MAD2 rom3"
+  pmic:
+    - "CCONT 2F"
+    - "CCONT 2H"
+  dsp: "LEAD (C54x) with mask ROM, API; one uploaded run a build [C:fw]"
+  ui: null
+  announced: "1997-11-10"
+  released: "1998"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 6
+  mcu_sw_versions: 6
+  first_version: "4.06"
+  last_version: "5.48"
+  census: "joined"
+  builds: 6
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "NSE-3"
+    evidence: "[C:fw]"
+    source: "census:dct3 product types"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "dct3"
+      evidence: "[D]"
+      source: "census:dct3 image platform"
+      note: "the image platform generation of the product's packages (the folder)"
+    - value: "the DCT-3 image platform generation by the images: FIASCO flash files with a DCT-3 version block and ARM code"
+      evidence: "[C:fw]"
+      source: "census:dct3 method, the DCT-3 folder"
+  label:
+    - value: "\"DCT3\" is printed only in part names (\"dct3 bb asic\") and in the UI chapter (\"DCT3 generation phone\"); the system chapter carries no generation label of its own"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 72; doc:nse3/L3 L4 Issue 2 1999-01/04UE4U.PDF p. 14"
+    - value: "Issue 1's system chapter prints \"DCT3\" in its IR module text"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 1 1997-11/03sys.pdf p. 15"
+  names:
+    value: "Nokia 6110: the chapters name only the type (\"transceiver NSE-3\"); the model number is the archive's name [C:fw] [D]"
+    evidence: "[C:fw] [D]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 6"
+  relations:
+    value: "one system module, UP8T, with UI module UE4; no sibling designator is named"
+    evidence: "[C:fw]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 6"
+  radio:
+    value: "GSM 900; GSM phase 2, power class 4 (15 power levels)"
+    evidence: "[C:fw]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 6"
+  ui_platform:
+    value: "full graphic display and a two-soft-key user interface; keys per the matrix in parts.keypad"
+    evidence: "[C:fw]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 6; doc:nse3/L3 L4 Issue 2 1999-01/04UE4U.PDF p. 12"
+  announced:
+    - value: "1997-11-10"
+      evidence: "[W]"
+      source: "https://web.lib.aalto.fi/fi/old/yrityspalvelin/pdf/1997/enokia.pdf, read 2026-10-10"
+      note: "Nokia's report: Annual Report 1997, timeline November: '10 Nokia introduced its next generation GSM product family in Beijing ... the Nokia 6110 for GSM 900'; published over the second statement: 1997-11-10 is shown: Nokia's own index lists 'Nokia Introduces Next Generation Product Family for GSM' (http://press.nokia.com/PM/776597.html, text not archived) on that day, the 1997 Annual Report dates it, and Nokia's 8 Jan 1998 release says the GSM models 'launched in November 1997'. Wikipedia cites nothing."
+    - value: "1997-12-18"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6110, read 2026-10-10"
+      note: "Wikipedia: 'announced on 18 December 1997' (no reference)"
+  released:
+    - value: "1998"
+      evidence: "[W]"
+      source: "https://web.lib.aalto.fi/fi/old/yrityspalvelin/pdf/1998/enokia.pdf, read 2026-10-10"
+      note: "Nokia's report: Annual Report 1998: 'At the beginning of the year, Nokia started volume deliveries of the Nokia 6110, 6130 and 6190 models for GSM launched late 1997'"
+    - value: "1998"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6110-8.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 1998; Released 1998"
+  dates:
+    value: "L3/L4 manual Issue 1 (1997-11) and Issue 2 dated 01/99"
+    evidence: "[C:fw]"
+    source: "nse3"
+
+silicon:
+  family:
+    value: "MAD2 (\"MAD2\" in the system chapter; the parts lists add the ROM version to the name)"
+    evidence: "[C:fw]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 34, 72"
+  main_asic:
+    - value: "Mad2 rom3 f711604 c12 TQFP176, code 4370279, D200 (both parts lists, EDMS 11.11 and 14.3)"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 72, 81"
+    - value: "blocks as listed: ARM RISC processor; DSP core with API, serial port, timer, DSP memory; BUSC; system logic - CTSI, MCUIF, DSPIF, MFI, CODER, AccIF, SCU, UIF, SIMI, PUP"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 34"
+    - value: "pins (read in the 5110 manual's pin list, the same MAD2): MCUAd0-21; chip selects ROM1SelX, RAMSelX, ROM2SelX, EEPROMSelX; EEPROM on MCUGenIO0/2/3; GenSDIO, GenSClk, GenCCONTCSX, CCONTInt; COBBA parallel bus and PCM lines; SIM lines to CCONT; Row0-5, Col0-4, LCDCSX; MBUS, AccTxData/AccRxData; DSPGenOut0-5; JTAG and CoEmu0/1 [C:fw] [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:nse1/L3 L4 Issue 2 1999-04/03SM.PDF p. 35-43"
+  arm_core:
+    - value: "\"ARM RISC processor\" with a 16-bit instruction set (THUMB mode) and a 32-bit instruction set (ARM mode); the core's model number is not printed"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 34"
+    - value: "program execution starts from the boot ROM (flash programming section); the MCUIF block \"contains MCU BootROM\""
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 45, 34"
+    - value: null
+      evidence: "[U]"
+      note: "endianness is not stated in the documents"
+    - value: "by the images: no MMU set-up, ARMv4T forms, big-endian: the ARM7TDMI class"
+      evidence: "[D]"
+      source: "census:dct3 MCU images"
+  clocks:
+    - value: "13 MHz system clock from the 13 MHz VCXO; MAD2 gives the MCU and the system logic 6.5 MHz or 13 MHz, and the DSP 13 MHz multiplied to 52 MHz; the system clock stops in sleep (VCXO supply off)"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 35"
+    - value: "32 kHz sleep clock from CCONT, also the RTC's time base; crystal 32.768 kHz and VCTCXO 13.0 MHz in the parts list"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 35; doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 72"
+  dsp:
+    - value: "\"TI Lead DSP core\""
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 34"
+    - value: "the DSP block has an API (\"Arm Port Interface memory\") for MCU-DSP communication, DSP code download, MCU interrupt handling vectors (in DSP RAM) and DSP booting; a serial port to the PCM codec; a timer; DSP memory"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 34"
+    - value: null
+      evidence: "[U]"
+      note: "no document read says the DSP has a mask ROM or gives a DSP ROM version; the \"rom3\"/\"rom4\" of the ASIC's part name is not explained"
+    - value: "by the images: one run of C54x code in every MCU image (6 distinct, 19968-25088 bytes) -- the code the MCU uploads beside the mask ROM [D]"
+      evidence: "[C:fw] [D]"
+      source: "census:dct3 DSP code"
+  pmic:
+    - value: "Ccont 2f \"dct3 bb asic\" TQFP64, code 4370047 (EDMS 11.11); Ccont2h \"dct3 bb asic\", code 4370391 (EDMS 14.3); N100"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 72, 81"
+    - value: "CHAPS (\"Uba2006t chaps charg.control\") SO16, code 4370165, N101"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 72, 81"
+    - value: "CCONT provides: 6 regulators for RF and 2 for the baseband (2.8 V), a +5 V output VCP, the SIM interface (3 V and 5 V), a real-time clock on the 32 kHz clock, A/D converters, a watchdog, the charger PWM; CHAPS is the charging switch and charges the RTC backup battery"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 11, 46, 29"
+    - value: "MAD2 controls CCONT \"through a serial data bus\" (pins GenSDIO, GenSClk, chip select GenCCONTCSX, interrupt CCONTInt); the names CBUS and DBUS are not printed anywhere in the archive"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 29; doc:nse1/L3 L4 Issue 2 1999-04/03SM.PDF p. 41"
+  companions:
+    - value: "Cobba_gj b07 \"bb asic dct3\" TQFP64, code 4370317 (EDMS 11.11); Cobba_gj b09, code 4370363 (EDMS 14.3); N250"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 72, 81"
+    - value: "COBBA-GJ: the RF interface (A/D and D/A of the I/Q paths, TXC and AFC outputs) and the audio codec; two interfaces to MAD2 - a parallel one for RF data (address, 12-bit data, read/write and data-available strobes) and a serial PCM one"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 12, 45; doc:nse1/L3 L4 Issue 2 1999-04/03SM.PDF p. 42"
+    - value: "dual bus buffer TC7W126FU SSOP8, code 4340369, D402; regulator TK11230 3.0 V, code 4340423 / 4340413, N201"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 72, 81"
+    - value: "n/a"
+      evidence: "[D]"
+      note: "one MAD2; no other processor in the parts lists read"
+  rf:
+    value: "PLUSSA TQFP64, code 4370273, N620; CRFU1a (RX+TX UHF, GSM) SOT401-1, code 4370253, N500; power amplifier N550, code 4370319; UHF VCO 1006-1031 MHz, code 4350099; VCTCXO 13.0 MHz, code 4510153"
+    evidence: "[C:fw]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 72-73, 81"
+
+memory:
+  flash:
+    - value: "flash program memory 8 Mbit (512k x 16 bit)"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 44"
+    - value: "Te28f800 flash 512k x 16, 120 ns, code 4340261, D211"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 72, 81"
+    - value: "chip select ROM1SelX (ROM2SelX is an extra one); external address space 4 MB on MCUAd0-21, 16-bit data bus, wait states per block; no base address is printed"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 44; doc:nse1/L3 L4 Issue 2 1999-04/03SM.PDF p. 39, 44"
+    - value: "by the images: the MCU image is written from 0x200000 (FIASCO blocks at their address less 0x200000)"
+      evidence: "[C:fw]"
+      source: "census:dct3 MCU images"
+  ram:
+    - value: "SRAM 512 kbit (64k x 8), shrink TSOP32"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 44"
+    - value: "\"IC, SRAM\" STSOP32, code 4340273, D220"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 72, 81"
+    - value: "chip select RAMSelX; contents lost when VBB is switched off"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 44; doc:nse1/L3 L4 Issue 2 1999-04/03SM.PDF p. 39"
+  eeprom:
+    - value: "serial EEPROM 64 kbit (8k x 8), 8 kbytes"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 44"
+    - value: "\"IC, EEPROM\" SO8S, code 4342264, D230"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 72, 81"
+    - value: "a separate serial EEPROM, \"accessed through a serial bus\", SO8; on MAD2 general-purpose pins MCUGenIO0/2/3 (labelled EEPROM in the pin list), i.e. bit-banged; the bus type (I2C) is not named [C:fw] [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 44; doc:nse1/L3 L4 Issue 2 1999-04/03SM.PDF p. 40, 43"
+    - value: "holds the system and tuning parameters, user settings and selections, a scratch pad and the short code memory"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 44"
+  nand_combo:
+    value: "n/a"
+    evidence: "[D]"
+    note: "flash, SRAM and a serial EEPROM are the only memories in the parts lists"
+  card:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no card interface in the documents read"
+  user_drive:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no file store is described; user data is in the EEPROM"
+
+parts:
+  display:
+    - value: "84 x 48 full dot matrix LCD, module GD40 (Gd40 lcd module, code 0200921), chip-on-glass driver (the driver IC is not named) with an 84 x 48 display RAM and no character ROM; serial interface SCLK (max 4.0 MHz), SDA, LCDCDX (control/data), LCDCSX, LCDRSTX; supply VBB"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/04UE4U.PDF p. 8-10, 16"
+    - value: "on the MAD2 side: LCDCSX, Row5LCDCD, LCD reset on MCUGenIO5 [C:fw] [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:nse1/L3 L4 Issue 2 1999-04/03SM.PDF p. 36-37"
+  keypad:
+    value: "matrix ROW0-4 x COL0-4 on the UI connector: digits, *, #, soft key(s), up, down, send, end, side keys; a flip-identification level on a column line of the UI connector; the power key is a micro switch on ROW4, also wired to CCONT"
+    evidence: "[C:fw]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/04UE4U.PDF p. 12, 6-8"
+  camera:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  audio:
+    - value: "earpiece (differential output of the COBBA codec) and microphone; three microphone inputs and two earphone outputs on COBBA; XMIC/XEAR on the system connector"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 12, 30"
+    - value: "buzzer (SMD, dynamic type) driven by the BuzzerPWM output of MAD2"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 34"
+  fm:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  bluetooth:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  irda:
+    - value: "infrared transceiver module TFDU4100 (IrDA, >2.7 V, 115 kbit/s), code 4860031, N400; IrDA 1.0, 9.6-115.2 kbit/s; it uses the FBUS lines (FBUS_RX = IR receive, FBUS_TX = IR transmit) and an IRON on/off line"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 16, 46, 72, 81"
+    - value: "MAD2 pin DSPGenOut3 is the \"IR ON\" line [C:fw] [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:nse1/L3 L4 Issue 2 1999-04/03SM.PDF p. 43"
+  usb:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  connector:
+    value: "bottom system connector: charger (VIN, L_GND, CHRG_CTRL), XMIC, SGND, XEAR, MBUS (9600 bit/s; the flash programming clock), FBUS_RX and FBUS_TX (9.6-230.4 kbit/s; the flash programming data); an RF connector for an external antenna; a 28-pin UI module connector"
+    evidence: "[C:fw]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 13-14"
+  vibra:
+    value: "not in the phone: in a vibra battery pack, driven by the VibraPWM output of MAD2 over the BTEMP battery contact"
+    evidence: "[C:fw]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 34"
+  lights:
+    value: "display: 6 side LEDs (3 each side); keyboard: 6 LEDs; switched by the LIGHT signal, fed from VBAT"
+    evidence: "[C:fw]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/04UE4U.PDF p. 14"
+  sensors:
+    value: "battery size (BSI) and temperature (BTEMP) to CCONT's A/D converters; accessory detection inputs HookDet, HeadDet and GenDet on MAD2; a flip-identification line among the keyboard lines"
+    evidence: "[C:fw]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 15, 32; doc:nse1/L3 L4 Issue 2 1999-04/03SM.PDF p. 40; doc:nse3/L3 L4 Issue 2 1999-01/04UE4U.PDF p. 6-8"
+  battery:
+    value: "3 V and 5 V SIM cards; the SIM interface (level shifting, the VSIM regulator) is in CCONT, driven from MAD2 (SIMCardData, SIMCardClk, SIMCardRstX, SIMCardIOC, SIMCardPwr); SIM clock 3.25 MHz; card removal sensed through the BSI line (SIMCardDetX)"
+    evidence: "[C:fw]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 15, 11; doc:nse1/L3 L4 Issue 2 1999-04/03SM.PDF p. 16, 23, 41"
+  unusual:
+    value: "RTC in CCONT with a rechargeable polyacene backup battery"
+    evidence: "[C:fw]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 46"
+
+boards:
+  engine:
+    value: "system/RF module UP8T (code 0200951); UI module UE4"
+    evidence: "[C:fw]"
+    source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 6; doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 66"
+  hwid:
+    - value: "parts list UP8T (EDMS 11.11), code 0200951 - Mad2 rom3, Ccont 2f, Cobba_gj b07"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 66"
+    - value: "parts list UP8T (EDMS 14.3), code 0200951 - Mad2 rom3, Ccont2h, Cobba_gj b09"
+      evidence: "[C:fw]"
+      source: "doc:nse3/L3 L4 Issue 2 1999-01/03SYS.PDF p. 74"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "no software prerequisite tied to a hardware version in the chapters read (service bulletins not read)"
+
+firmware:
+  census:
+    value: "6 builds; depth full: every file of the DCT-3 collection was read; packages: ok 6; images by role: mcu 6 ppm 31; versions 4.06 to 5.48; dates 16-01-98 to 08-09-99; every image plain: nothing is enciphered"
+    evidence: "[C:fw]"
+    source: "census:dct3 per product type; the census of 2026-10-09"
+    note: "a build is a distinct MCU image"
+  library:
+    value: "6 packages in the DCT-3 collection; 6 versions, 4.06 to 5.48"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+  versions:
+    value: "4.06, 05.40, 05.47, 5.47, 05.48, 5.48"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images (the version block found by its grammar in the data)"
+  core:
+    value: "no build sets up an MMU (no coprocessor-15 pattern); architecture level v4t by the instruction forms: the ARM7TDMI class, probed big-endian"
+    evidence: "[D]"
+    source: "census:dct3 MCU images"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "the flash mapped at 0x200000; the MCU image runs 00200000-002BEC00 to 00200000-002C0000 (by build); language packs at 0x002C0000, letters A B C D E G; the market files' erase limits 00200000-002FFFFF; the market files: markets 14 packs 6"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images, language packs"
+  dsp:
+    value: "one run of C54x code in every MCU image: 6 distinct by CodeId, 19968-25088 bytes; it lies 0.87 to 0.87 of the way through the MCU image"
+    evidence: "[C:fw] [D]"
+    source: "census:dct3 DSP code (probe::c54x)"
+    note: "the run is found by its density of C54x opcodes [D]; that it is the code the MCU uploads into the DSP beside its mask ROM is the reading prior work supports [D]; the mask ROM itself is in no package"
+  product_codes:
+    value: "firmware ids in the version blocks: 46F2F2F2, 57B7E618, 8B577B8B, C210A609, CE733CEF, E41020BF"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images"
+
+hardware:
+  - item: "mad2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "c54x-mask-rom"
+    basis: "both"
+    from:
+      - "firmware.dsp"
+      - "silicon.dsp"
+  - item: "ccont"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cobba"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "crfu-summa"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "nor8"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "eeprom-serial"
+    basis: "documents"
+    from:
+      - "memory.eeprom"
+  - item: "display-mono-84x48"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the DSP's mask ROM: in no package; what the uploaded run does beside it"
+      closes_by: "hardware"
+      source: "census:dct3 DSP code"
+
+sources:
+  readings:
+    - "reading:dct3"
+    - "census:dct3"
+  record: []
+  documents:
+    - "doc:nse3: L3/L4 Issue 1 (1997-11) and Issue 2 (1999-01), Repair Hints 1.0 and 2.0, service bulletins. Read: Issue 2 system module (intro, MAD2, memories, IR, both parts lists), UI module UE4. Not read: bulletins, repair hints, the A3 schematics; three Issue 1 PDFs (gen, hfu2a3, ssi) extract only in a fallback mode [D] (source: nse3)"
+  documents_status: null
+  web: []

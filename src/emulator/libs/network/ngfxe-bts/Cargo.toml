@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-bts"
+description = "LLE mode's burst front end: a BTS scheduler coding every channel onto bursts and decoding the phone's, over a seeded air"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the hearing's counter-keyed SplitMix64 (`hear`)
+ngfxe-digest.workspace = true
+# the lines' sink (`Effects`), the section's leaf and refusals
+ngfxe-emu-core.workspace = true
+# the state visit's interface (`Visit`, `Visitor`, `Fact`, `Skip`)
+ngfxe-emu-state.workspace = true
+# 45.003's channel coding, the bursts' layouts, the TDMA frame (a peer edge)
+ngfxe-gsm.workspace = true
+# the radio boundary the engine serves (`AirL2`): bursts, samples, the modem, the level model (a peer edge)
+ngfxe-um.workspace = true
+# the built-in sounds a call's far end plays (`speech::Plan`): the set's identities
+ngfxe-sounds.workspace = true
+
+[dev-dependencies]
+# seeded values for `access`'s tests
+ngfxe-testkit.workspace = true

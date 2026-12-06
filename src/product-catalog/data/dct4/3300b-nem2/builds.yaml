@@ -1,0 +1,114 @@
+schema: 7
+designator: "NEM-2"
+census: "joined"
+
+library:
+  - row: 52
+    designator: "NEM-2"
+    packages: 3
+    mcu_sw_versions: 6
+    first_version: "03.07"
+    last_version: "73.07"
+    source: "prior:manifest row 52"
+census_packages: 3
+
+flash_ids:
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "37a759dc9b47601eebad2b800d213b1e9f71cf836f290fbcc0bc24e6f5d6da1a"
+    version: "3.07"
+    version_source: "identity-block"
+    date: "02-07-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NEM-2"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1131"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nem2_273.070"
+        size: 6424670
+        sha256: "427ffbf76a10c66e4ca5dfd47cc48754637dc95d7ac2fd11445c8f2ef93d7a7d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 585468
+        code_id: "b5ec2a93130bedf3cf517a7f900184080306e1dca0d8677725658cbfd37529de"
+    packages:
+      - file: "nem2_307.exe"
+        size: 14864678
+        sha256: "33dfea9c4d8c1b6e6e345ca4465505e0329e667c6a936ccfd8db385bbd5249c3"
+  - build: "c34daa4ae005a6774fd0b1196950ff87f5dac1c458e2bbb14c61cd6339cc5f4e"
+    version: "4.27"
+    version_source: "identity-block"
+    date: "15-10-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NEM-2"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nem2_424.270"
+        size: 6401138
+        sha256: "ea9466fc1ce5db474b7662e6be3cd87220858e95947cdb3841ab12771b6c944e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 585468
+        code_id: "60de3deead6b28c5667aa3cecee3c0cc5ddc01b3bb365265b619c37ce1413c78"
+    packages:
+      - file: "nem2_427.exe"
+        size: 15672898
+        sha256: "a8194188e18127eb4dd78aa20b5deb65766b3c149a9a20156e47c6b771c7d08a"
+  - build: "6b8a03560900a0b7555dc4f48f3ba7420640b9d4d31890883cdbcdc03e10eb89"
+    version: "4.29"
+    version_source: "identity-block"
+    date: "15-01-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NEM-2"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nem2_034.290"
+        size: 6401074
+        sha256: "b9423cef33de63b6bcf19a6febc8b6143c47d547891b556fd9a0e698c02fdab9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 585468
+        code_id: "be6b7cdbe39204cf8b20048256b64c495fcc7e72fd0c1162d42ba9a95d565a07"
+    packages:
+      - file: "nem-2_dp_v_64.7_4.29_AMS.exe"
+        size: 17609240
+        sha256: "f1876e20a7b745606c6b64703be21b06333c29f3bacc8f4a072c909389ee2a6c"

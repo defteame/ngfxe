@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-09-30): the GPRS user plane. On a cell with GPRS (--net gprs=1) the SGSN answers ACTIVATE PDP
+# CONTEXT REQUEST, SNDCP carries N-PDUs both ways, and the GGSN routes them to the operator's network inside the
+# machine (ngfxe-ipnet: DNS, the built-in site over HTTP/TCP, a WAP 1.x gateway over WSP/WTP). A downlink TBF reaches
+# an MS in packet idle through the CCCH; two-phase access's single block is assigned. HLE mode's layer 1 answers
+# PD_CANCEL_CONFIG_REQ (0xA3) and PD_QUAL_MEAS_REQ (0x82), asks for the single block before its confirmation, reports
+# the PDCH's control blocks sent (0x90), reads the serving cell's SI 13 on NMEAS_INSTRUCTIONS (0x11) and does not
+# repeat a late configuration's timeslot move. With --net internet=off the SGSN refuses a PDP context.
+# MACHINE_BEHAVIOUR 6 -> 7.
+#
+# No default leg runs on a cell with GPRS, so only the dsp section's layout moves (version 9: layer 1's SI 13 read, one
+# bool), in every snapshot.
+
+# The boot's snapshots.
+expect boot/*/s-*.snap#dsp,header
+expect boot/*/s.snap#dsp,header
+
+# The starts' snapshots.
+expect scenarios/starts/**/*.snap#dsp,header
+
+# Snapshot plans (`--long` only, so allowed).
+allow plans/**/*.snap#dsp,header
+
+# browser-home (`--long-scenarios` only, so allowed) is new. The base's network answers no PDP context, so its browser
+# never opens the page and fails from the page's checkpoint on.
+allow scenarios/browser-home/**

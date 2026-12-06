@@ -1,0 +1,37 @@
+schema: 7
+designator: "RM-79"
+census: "joined"
+
+library: []
+census_packages: 1
+
+builds:
+  - build: "68ae597ecde0d6fcaab10d3445d8f976ec704f8dc3012565ef41ca39eeb2b3c6"
+    version: "03.36"
+    version_source: "identity-block"
+    date: "05-12-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-78"
+      - "RM-79"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm7830003.360.mcusw"
+        size: 15221265
+        sha256: "68ae597ecde0d6fcaab10d3445d8f976ec704f8dc3012565ef41ca39eeb2b3c6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1404342
+        code_id: "52aa14650191d9addca1fa3a7ca6041d9b07b5610319847ac3ae9bc623269f94"
+    packages:
+      - file: "RM-78_dp_v_123.0_mcusw03.36.exe"
+        size: 63558892
+        sha256: "b5771d43da8dd53b52f4f0617062066eb3503e1ef62c1fb0d309f6b422fd5cc5"

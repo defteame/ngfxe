@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-10-15): the Lead3's INTM clear takes effect five packets on, and the MFI's TX FSM events are
+# raised. MACHINE_BEHAVIOUR 10 -> 11.
+#
+# (1) SPRU371F §2.10.2.8: "the INTM bit is updated in the execute phase of the pipeline", so before revision 2.2 "an
+# interrupt can be taken in between any of the 5 instructions following the INTM set instruction" [C:doc]. A clear is
+# updated in the same phase and lets no interrupt in before the sixth boundary [D]; the firmware pads six NOPs between
+# a clear and a set after the light idle's IDLE (A 06.34 0x01F5A4-0x01F5B4) [C:fw]. Taking a clear at once let an
+# interrupt in between the light idle's `BCLR INTM` and its `IDLE` (06.34 154 times in its registration, 328 in its FR
+# call; the 7250i 491 and 754; RM-37 03.10 349), and the work its handler posted slept until the next interrupt
+# [C:run]. `Regs::intm_window` holds INTM's values in flight; an IDLE that waits ends the window, so the race is gone
+# (0 on every build) and the wake takes the request at once.
+#
+# (2) The TX FSM's events raise HW_MFITxFSMInt (0x434, IIDR6 bit 2, vector 7) with the id in MFIFSMIIDR bits 3-0, and
+# the DSP's v7 answers.
+#
+# Only the 7250i (NHL-4JX 05.41) and the 3220 (RH-37 06.22), which run the DSP's own code by default, move; the six
+# builds hold. The DSP's state and timing move from its first change of INTM on, and through the MDI's timing the
+# MCU's: the snapshots' DSP, radio and MCU sections, the end reports' counts (the TX FSM's line now "event(s)
+# raised"), the MCU's trace timestamps (a few hundred steps), the DSP log's MDI timestamps, the L1 contract notes of
+# CTSIRETLR's values (0x01F491/0x01BD17) and the 7250i's slowest-poll line. No checkpoint, screen or verdict moves:
+# 171 of 171 PASS.
+#
+# Other goldens moved with it: tests/golden/lle/trace-replay.tsv (40 rows) and bare-boot.tsv (32); RM-37 03.10's
+# noisy-channel pin at 46,000 ppm, blocks lost (0, 128) -> (2, 128); the 7250i's two dies, 66801ce1.. -> 2e7bb934..
+# and c9486c26.. -> 7915b115.. (the other 13 EQUAL); the CLI's end states (44 files); the six's recipe digests, held
+# states and lockstep worlds; `lle_batch`'s prefix on RM-37 04.10 and 04.20, 4 batches of 476 steps -> 5 of 475
+# (tests/src/builds/upp.rs).
+
+# The boot: stdout, the 7250i's stderr (its slowest poll), the snapshots.
+expect boot/nhl4jx-v0541/boot.out
+expect boot/nhl4jx-v0541/boot.err
+expect boot/nhl4jx-v0541/s*.snap
+expect boot/rh37-v0622/boot.out
+expect boot/rh37-v0622/s*.snap
+
+# The DSP log: the MDI's timestamps and the end report; the 7250i's stderr.
+expect dsp/nhl4jx-v0541/dsp.out
+expect dsp/nhl4jx-v0541/dsp.err
+expect dsp/rh37-v0622/dsp.out
+
+# DR4T (6 M steps): the end report's TX FSM line.
+expect dr4t/nhl4jx-v0541/dr4t.out
+expect dr4t/rh37-v0622/dr4t.out
+
+# The default scenario tier: each run's stdout and stderr, the start snapshots and their makers' reports.
+expect scenarios/alarm/nhl4jx-v0541/**
+expect scenarios/boot-idle/nhl4jx-v0541/**
+expect scenarios/call-far-end/nhl4jx-v0541/**
+expect scenarios/call-in/nhl4jx-v0541/**
+expect scenarios/call-out/nhl4jx-v0541/**
+expect scenarios/camera/nhl4jx-v0541/**
+expect scenarios/charger/nhl4jx-v0541/**
+expect scenarios/gallery-picture/nhl4jx-v0541/**
+expect scenarios/gallery-tones-stop/nhl4jx-v0541/**
+expect scenarios/java-game/nhl4jx-v0541/**
+expect scenarios/menu-scroll/nhl4jx-v0541/**
+expect scenarios/menu-tour/nhl4jx-v0541/**
+expect scenarios/pin-at-boot/nhl4jx-v0541/**
+expect scenarios/power-off/nhl4jx-v0541/**
+expect scenarios/power-on/nhl4jx-v0541/**
+expect scenarios/settings-in/nhl4jx-v0541/**
+expect scenarios/settings-persist/nhl4jx-v0541/**
+expect scenarios/sms-in/nhl4jx-v0541/**
+expect scenarios/sms-out/nhl4jx-v0541/**
+expect scenarios/starts/nhl4jx-v0541/**
+expect scenarios/alarm/rh37-v0622/**
+expect scenarios/boot-idle/rh37-v0622/**
+expect scenarios/call-far-end/rh37-v0622/**
+expect scenarios/call-in/rh37-v0622/**
+expect scenarios/call-out/rh37-v0622/**
+expect scenarios/camera/rh37-v0622/**
+expect scenarios/charger/rh37-v0622/**
+expect scenarios/gallery-picture/rh37-v0622/**
+expect scenarios/gallery-tones-stop/rh37-v0622/**
+expect scenarios/java-game/rh37-v0622/**
+expect scenarios/menu-scroll/rh37-v0622/**
+expect scenarios/menu-tour/rh37-v0622/**
+expect scenarios/pin-at-boot/rh37-v0622/**
+expect scenarios/power-off/rh37-v0622/**
+expect scenarios/power-on/rh37-v0622/**
+expect scenarios/settings-cp/rh37-v0622/**
+expect scenarios/settings-persist/rh37-v0622/**
+expect scenarios/sms-in/rh37-v0622/**
+expect scenarios/sms-out/rh37-v0622/**
+expect scenarios/starts/rh37-v0622/**

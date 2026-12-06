@@ -1,0 +1,96 @@
+schema: 7
+designator: "NPM-5"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NPM-5"
+    packages: 4
+    mcu_sw_versions: 3
+    first_version: "03.45"
+    last_version: "03.53"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 4
+
+builds:
+  - build: "d75f5939b22ddbf30f9324e276c672968b3ba9e8c07873ca82ea352d9dafa46d"
+    version: "03.45"
+    version_source: "version-block"
+    date: "04-12-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NPM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npm5nx03.450"
+        size: 2403926
+        sha256: "999f6a444f599a2da951eb8081487d317e1c6499782e0d3d0a52e833882046b2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0600"
+        size: 29696
+        code_id: "b3eacbe68f38360b878c4d131a36ff1eb485aa097889fcb0ae6212900ac15365"
+    packages:
+      - file: "NPM5_345_mcu.exe"
+        size: 2092103
+        sha256: "b239a2c9d2f5e2b257fb2f01cd88d9ab74d60496e40630e828dec94b8c584aeb"
+  - build: "4cfa728c86b3afe732df1e663251adf77aafd3f54693ee5d62bf5b8c6d677da0"
+    version: "03.50"
+    version_source: "version-block"
+    date: "11-02-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NPM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npm5nx03.500"
+        size: 2410070
+        sha256: "0d8d814d2f472b1aab1a082a744360343cf67de8f25c5969ae86e4a9c769b8b8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E1400"
+        size: 29696
+        code_id: "eab6b03f22fb7b7bab04ecafe9a7ea77c99424f36917f61818b671c1e6dd9ae2"
+    packages:
+      - file: "NPM5_350_mcu.exe"
+        size: 2346435
+        sha256: "675ce9ae947ae47e88975d4c76edb63e21d192f701715738efa7435f369b7e25"
+  - build: "f0bd776227d243166e4c55f02359c44076d3a1fffeaeb46c9d96905c62edcd0f"
+    version: "03.53"
+    version_source: "version-block"
+    date: "15-04-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NPM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npm5nx03.530"
+        size: 2417759
+        sha256: "0aeae253e6471328d258d769225764b424daa5c0b136ea6219b38f4d41c9b54f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E3200"
+        size: 29696
+        code_id: "3fd0c6b8419788bf403fa55894fd3423503ed7c4d7f09cd1a435c8d095c1c988"
+    packages:
+      - file: "NPM5_353_mcu.exe"
+        size: 2797949
+        sha256: "4f13d4aab02e970a86e83c15b903aed18590584dc5c383ed126cf632763d8d60"
+      - file: "npm5_353.exe"
+        size: 2818048
+        sha256: "e7c3010b0abf5393da9c480da9d49076374410d32ace0ac08d491fce121d5f1f"

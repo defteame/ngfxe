@@ -1,0 +1,478 @@
+schema: 7
+
+summary:
+  designator: "RM-515"
+  aliases: []
+  model: "2320 classic"
+  names:
+    - "2320 classic"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.4"
+  pmic:
+    - "Liteplus v2.2"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th/6th"
+  announced: "2008-11-04"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 1
+  mcu_sw_versions: 1
+  first_version: "06.88"
+  last_version: "06.88"
+  census: "joined"
+  builds: 1
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-515"
+    evidence: "[C]"
+    source: "prior:manifest row 83"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the UPP is named the digital ASIC of the DCT4-generation baseband)"
+    evidence: "[C:fw]"
+    source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 154"
+  names:
+    value: "Nokia 2320 classic, US version"
+    evidence: "[D]"
+    source: "doc:rm512/L1L2 1.0 2009-04-01 p. 1; doc:rm512/Spare Parts/2330_Classic_RM-512_Spare_Part_bulletin.xls, sheet Front row 10"
+    note: "the L1/L2 title page pairs RM-514/RM-515 with the first of the three models named (2320 classic); the spare-part sheets give RM-512 = 2330 classic and RM-543 = 2323 classic"
+  relations:
+    value: "five types in one manual: EU = RM-512, RM-514, RM-543 (E-GSM 900/1800); US = RM-513, RM-515 (GSM 850/1900); camera only on RM-512/RM-513; FM radio and Bluetooth only on RM-512/RM-513/RM-543"
+    evidence: "[C:fw]"
+    source: "doc:rm512/L1L2 1.0 2009-04-01 p. 1; doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 17-18"
+  radio:
+    value: "GSM 850 / GSM 1900 dual band (US version); GPRS class 6"
+    evidence: "[C:fw]"
+    source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 17-18"
+  ui_platform:
+    - value: "OS ISA, UI style S40 (Nokia Series 40), \"Douglas 8 UI style with 3 soft keys\", MIDP 2.0 Java"
+      evidence: "[C:fw]"
+      source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 18-19"
+    - value: "S40 5th/6th"
+      evidence: "[D]"
+      source: "prior:manifest row 83"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2008-11-04"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1266167 (http://web.archive.org/web/20081108021145/http://www.nokia.com/A4136001?newsid=1266167), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today introduced a range of affordable mobile devices …' (New Delhi): 'the Nokia 2320 classic, Nokia 2323 classic and Nokia 2330 classic'; expected at the announcement: 'expected to begin shipping during the second quarter of 2009'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found (Nokia's releases; GSMArena has no page for the 2320 classic)"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "\"UPP8Mv6.4\" in the system chapter"
+      evidence: "[C:fw]"
+      source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 154"
+    - value: "\"UPP8M v6.4 Prod new security mode 10x10\", D2800, code 4377228 in the RM-512 and RM-543 component sheets (none exists for RM-515)"
+      evidence: "[C:fw]"
+      source: "doc:rm512/Spare Parts/2330_Classic_RM-512_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 13"
+      note: "prior:work and the matrix norm give v6.11 - not found in this product's documents"
+    - value: "by the images: the containers accept the ASIC ids 3160 3161 3162 3164 3166 3168"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM7TDMI rev4 16/32-bit RISC MCU core, boot ROM; 4.5 Mbit internal RAM stated for the UPP8M"
+      evidence: "[C:fw]"
+      source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 154"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "crystals 26.0 MHz B7600 and 32.768 kHz B2200"
+    evidence: "[C:fw]"
+    source: "doc:rm512/Spare Parts/2330_Classic_RM-512_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 9-10"
+  dsp:
+    - value: "one DSP inside UPP: TI Lead3 16-bit \"phase2+\" core with DMA controller"
+      evidence: "[C:fw]"
+      source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 154"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 83)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "\"Liteplus\" energy-management ASIC"
+      evidence: "[C:fw]"
+      source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 154-156"
+    - value: "\"LITEPLUS V2.2 WD ENA LEADFREE\", TFBGA148, D2200, code 4376041 in the RM-512 sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm512/Spare Parts/2330_Classic_RM-512_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 12"
+      note: "prior:work / matrix norm: UEMCLite"
+  companions:
+    - value: "white-LED DC/DC converter TK65600 N2400 4342981"
+      evidence: "[C:fw]"
+      source: "doc:rm512/Spare Parts/2330_Classic_RM-512_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 20; doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 154"
+    - value: "the camera HW accelerator STV0975 and the BCM2048 Bluetooth/FM IC of the RM-512 sheet belong to the variants with camera, FM and Bluetooth"
+      evidence: "[C:fw]"
+      source: "doc:rm512/Spare Parts/2330_Classic_RM-512_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 22-23; doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 18"
+  rf:
+    - value: "\"PMB3258 RF IC\" and a front-end module N7700 (PA + antenna switch)"
+      evidence: "[C:fw]"
+      source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 77"
+    - value: "\"HUGIN+ PMB3258V1.1 B9C\" N7600 code 4380103 in the RM-512 sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm512/Spare Parts/2330_Classic_RM-512_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 24"
+    - value: null
+      evidence: "[U]"
+      note: "the US front-end module part"
+
+memory:
+  flash:
+    - value: "256 Mbit NOR die of the combo"
+      evidence: "[C:fw]"
+      source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 154"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "32 Mbit PSRAM die of the combo; UPP-internal 4.5 Mbit"
+    evidence: "[C:fw]"
+    source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 154"
+  nand_combo:
+    - value: "combo 256 Mbit NOR + 32 Mbit PSRAM"
+      evidence: "[C:fw]"
+      source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 154"
+    - value: "code 43470L8 (FBGA44) in the RM-512 sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm512/Spare Parts/2330_Classic_RM-512_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 14"
+      note: "no NAND"
+  card:
+    value: "none stated"
+    evidence: "[D]"
+    note: "not in the feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "TFT 128 x 160, 65536 colours, 1.8 inch"
+      evidence: "[C:fw]"
+      source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 154; doc:rm512/L1L2 1.0 2009-04-01 p. 1"
+    - value: "LCD \"AM TFT 128x160 COG Baffin\", codes 4850100 / 4850108 / 4850352 in the RM-512 sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm512/Spare Parts/2330_Classic_RM-512_Spare_Part_bulletin.xls, sheet 'Mechanical SPL' rows 15-17"
+    - value: null
+      evidence: "[U]"
+      note: "controller"
+  keypad:
+    - value: "bar phone, ITU-T keypad, 3 soft keys"
+      evidence: "[C:fw]"
+      source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 19"
+    - value: null
+      evidence: "[U]"
+      note: "navigation key details"
+  camera:
+    value: "none on RM-514/RM-515 (0.3 Mpix camera only on RM-512/RM-513)"
+    evidence: "[C:fw]"
+    source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 18; doc:rm512/L1L2 1.0 2009-04-01 p. 1"
+  audio:
+    - value: "\"Slim Malt\" 16 mm hands-free speaker; MP3/AAC and 24-voice polyphonic ringing tones"
+      evidence: "[C:fw]"
+      source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 18-19"
+    - value: null
+      evidence: "[U]"
+      note: "amplifier part"
+  fm:
+    value: "none on RM-515 (FM radio only on RM-512/RM-513/RM-543)"
+    evidence: "[C:fw]"
+    source: "doc:rm512/L1L2 1.0 2009-04-01 p. 1; doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 18"
+  bluetooth:
+    value: "none on RM-515 (Bluetooth 2.0 only on RM-512/RM-513/RM-543; their IC is the BCM2048 Bluetooth+FM+RDS device N6000 4373511)"
+    evidence: "[C:fw]"
+    source: "doc:rm512/L1L2 1.0 2009-04-01 p. 1; doc:rm512/Spare Parts/2330_Classic_RM-512_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 23"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: "Easy Flash II system connector with 2.5 mm AV jack: \"CONN SYST AV2.5 Easyflash Dynamo\" X2002 5469663 in the RM-512 sheet"
+    evidence: "[C:fw]"
+    source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 18; doc:rm512/L1L2 1.0 2009-04-01 p. 1; doc:rm512/Spare Parts/2330_Classic_RM-512_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 35"
+  vibra:
+    value: "built-in vibra"
+    evidence: "[C:fw]"
+    source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 18"
+  lights:
+    value: "white LEDs on a DC/DC driver; \"pulsating light\" indication"
+    evidence: "[C:fw]"
+    source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 19, 154"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "the stripped variant of the 2330 classic board: no camera, FM radio or Bluetooth populated"
+    evidence: "[D]"
+    note: "from the cells of this row"
+
+boards:
+  engine:
+    value: "engine module 2VJ"
+    evidence: "[C:fw]"
+    source: "doc:rm512/L3L4 Iss2 2009-02/2330_2320_2323c_RM512_513_514_515_543_SM_L3L4 p. 153"
+  hwid:
+    value: null
+    evidence: "[U]"
+
+firmware:
+  census:
+    value: "1 build; packages that name the type: ok 1; images by role: content 1 mcu 1 ppm 1; versions 06.88; dates 06-07-09; decryption supported 1"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "1 package; 1 MCU SW version, 06.88"
+    evidence: "[C]"
+    source: "prior:manifest row 83"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "06.88"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3160 3161 3162 3164 3166 3168"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:881C 0020:882C 0020:883C 0089:8981"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 1; bytes: dsp 524028; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "17 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "49 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0975"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor256-psram32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "'2330 classic / 2320 classic / 2323 classic', UPP8M v6.11, UEMCLite (prior:manifest row 83)"
+      finding: "the US version of RM-514 (2320 classic): no camera, no FM radio, no Bluetooth; system chapter and sibling sheets: UPP8M v6.4; the PMIC is 'Liteplus' (LITEPLUS V2.2, TFBGA148, 4376041), not UEMCLite (TFBGA120)"
+      source: "reading:dct4: L1/L2 p. 1; L3/L4 p. 17-18, 154; RM-512 sheet rows 12-13"
+  questions:
+    - question: "UPP8M v6.4 against v6.11: the accepted-ASIC-id list of the images"
+      closes_by: "hardware"
+      source: "reading:dct4"
+      answer: "not separable from the images [C:fw]: the containers accept 3160 3161 3162 3164 3166 3168, one list for both revisions (census:dct4 ASIC ids)"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 83
+      designator: "RM-515"
+      family: "UPP8M v6.x"
+      model: "2330 classic / 2320 classic / 2323 classic"
+      network: "GSM"
+      main_asic: "UPP8M v6.11"
+      companion: "UEMCLite"
+      packages: 1
+      mcu_sw_versions: 1
+      first_version: "06.88"
+      last_version: "06.88"
+  documents:
+    - "doc:rm512: L3/L4 Issue 1 and Issue 2 2009-02 (one manual for five types, no parts chapter), L1/L2 1.0 and 2.0, Schematics 1.0, Spare Part bulletins for RM-512 and RM-543 only; no component sheet for RM-515 (archive listing read 2026-10-08)"
+  documents_status: null
+  web: []

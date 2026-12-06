@@ -1,0 +1,207 @@
+schema: 7
+designator: "RM-540"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-540"
+    packages: 37
+    mcu_sw_versions: 6
+    first_version: "03.60"
+    last_version: "11.00"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 2
+
+builds:
+  - build: "1cbbdcc26c14e6fb909036134277176da3ed5f7bdcd7a436176773ce7dfd29ab"
+    version: "03.60"
+    version_source: "identity-block"
+    date: "21-10-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-540"
+    asic_ids:
+      - "0203192102034000"
+      - "0203192102034100"
+      - "0203192102054100"
+      - "020C192102034000"
+      - "020C192102034100"
+      - "020C192102054100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm540__03.60.mcusw"
+        size: 27192197
+        sha256: "1cbbdcc26c14e6fb909036134277176da3ed5f7bdcd7a436176773ce7dfd29ab"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "76571551ec2aed2401f1d8d25a0efab00bbcf330afdb16b9127f8c029112aca8"
+    packages:
+      - file: "rm540_CareDP_5.10_OperatorDP.exe"
+        size: 184022864
+        sha256: "647fde8d1c218117333a81820e80172f91e4b51ef95035ae33f7b121ee904be5"
+  - build: "3a5cda3ee3bed14bbcf5f6d19bb8bdca0358054e0caed2b87ff3c40ea951bcf9"
+    version: "04.11"
+    version_source: "identity-block"
+    date: "09-12-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-540"
+    asic_ids:
+      - "0203192102034000"
+      - "0203192102034100"
+      - "0203192102054100"
+      - "020C192102034000"
+      - "020C192102034100"
+      - "020C192102054100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm540__04.11.mcusw"
+        size: 27180933
+        sha256: "3a5cda3ee3bed14bbcf5f6d19bb8bdca0358054e0caed2b87ff3c40ea951bcf9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "d1be2f000d2ffa4a6bd6749188ec7f92f329a44efe62417e134587065a0af114"
+    packages:
+      - file: "rm540_CareDP_5.10_OperatorDP.exe"
+        size: 184022864
+        sha256: "647fde8d1c218117333a81820e80172f91e4b51ef95035ae33f7b121ee904be5"
+  - build: "dc96fa0fb21a43964397b9f2b2e000c4774851ffa7106fe549861f9580f11adf"
+    version: "08.40"
+    version_source: "identity-block"
+    date: "25-05-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-540"
+    asic_ids:
+      - "0203192102034000"
+      - "0203192102034100"
+      - "0203192102054100"
+      - "020C192102034000"
+      - "020C192102034100"
+      - "020C192102054100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm540__08.40.mcusw"
+        size: 27338117
+        sha256: "dc96fa0fb21a43964397b9f2b2e000c4774851ffa7106fe549861f9580f11adf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "02a0f6ac07b03edab159c2e9ad59895164aeb770e99d014728d572a4f6d951a2"
+    packages:
+      - file: "rm540_CareDP_5.10_OperatorDP.exe"
+        size: 184022864
+        sha256: "647fde8d1c218117333a81820e80172f91e4b51ef95035ae33f7b121ee904be5"
+  - build: "7a8bc49098abf30d59a5a157b70ba7a678d658719bad2440a46da2f5ccb29ff3"
+    version: "08.50"
+    version_source: "identity-block"
+    date: "19-07-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-540"
+    asic_ids:
+      - "0203192102034000"
+      - "0203192102034100"
+      - "0203192102054100"
+      - "020C192102034000"
+      - "020C192102034100"
+      - "020C192102054100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm540__08.50.mcusw"
+        size: 27368837
+        sha256: "7a8bc49098abf30d59a5a157b70ba7a678d658719bad2440a46da2f5ccb29ff3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "02a0f6ac07b03edab159c2e9ad59895164aeb770e99d014728d572a4f6d951a2"
+    packages:
+      - file: "rm540_CareDP_5.10_OperatorDP.exe"
+        size: 184022864
+        sha256: "647fde8d1c218117333a81820e80172f91e4b51ef95035ae33f7b121ee904be5"
+  - build: "abd856b985c1a8467233029c60f8932258917d8b93c3a88db4241731dcaf0cfe"
+    version: "08.54"
+    version_source: "identity-block"
+    date: "25-10-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-540"
+    asic_ids:
+      - "0203192102034000"
+      - "0203192102034100"
+      - "0203192102054100"
+      - "020C192102034000"
+      - "020C192102034100"
+      - "020C192102054100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm540__08.54.mcusw"
+        size: 27369349
+        sha256: "abd856b985c1a8467233029c60f8932258917d8b93c3a88db4241731dcaf0cfe"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "02a0f6ac07b03edab159c2e9ad59895164aeb770e99d014728d572a4f6d951a2"
+    packages:
+      - file: "rm540_CareDP_5.10_OperatorDP.exe"
+        size: 184022864
+        sha256: "647fde8d1c218117333a81820e80172f91e4b51ef95035ae33f7b121ee904be5"
+  - build: "406da313fd789278e5e908706667aca8ea926d7b57818edc0665473bafec1395"
+    version: "11.00"
+    version_source: "identity-block"
+    date: "17-03-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-540"
+    asic_ids:
+      - "0203192102034000"
+      - "0203192102034100"
+      - "0203192102054100"
+      - "020C192102034000"
+      - "020C192102034100"
+      - "020C192102054100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm540__11.00.mcusw"
+        size: 27399045
+        sha256: "406da313fd789278e5e908706667aca8ea926d7b57818edc0665473bafec1395"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "68cc08260089dbc3d7a5ff68657225eb79f62c25808b6e2afd221a289fc4615a"
+    packages:
+      - file: "rm540_CareDP_6.00_NDT_11.00.exe"
+        size: 105147472
+        sha256: "caa4a6e55230b87071aff0d0b139ef8d0f84f0eadd47faba2f52c3a73275e964"

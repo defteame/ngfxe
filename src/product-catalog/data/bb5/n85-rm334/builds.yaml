@@ -1,0 +1,290 @@
+schema: 7
+designator: "RM-334"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-334"
+    packages: 10
+    mcu_sw_versions: 6
+    first_version: "1.0"
+    last_version: "31.002"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMV ENO"
+census_packages: 9
+
+builds:
+  - build: "c9c68d9f16cb49aea20e3f69c2b25035ad0b9f25306566278ecf820692244f1b"
+    version: "11.047"
+    version_source: "sw.txt"
+    date: "19-11-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-334"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-334_11.047_prd.core.fpsx"
+        size: 99369185
+        sha256: "c9c68d9f16cb49aea20e3f69c2b25035ad0b9f25306566278ecf820692244f1b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819388
+        code_id: "9f23f7d5fac450947954c3d1dc95c4eb5891502f8b67ed6e18ea76e6fb634d15"
+    packages:
+      - file: "N85 RM-334/RM-334_AMV_11.047_v2.0.exe"
+        size: 76350700
+        sha256: "e462484f85e1ca0222806437fe819079ebe1da7ef1b60c928be962d947768666"
+      - file: "N85 RM-334/RM-334_AMV_11.047_v2.21.exe"
+        size: 86372008
+        sha256: "3863caecfdcb67d96f0f65fa9bc0d5125d5112fb27589e9a5b0dd4e6a859f0f6"
+  - build: "323ebf0fcc1f3b4cd7e0f3b3da264ea426a4fbb5032032260d5c5dc62eeb309b"
+    version: "20.175"
+    version_source: "sw.txt"
+    date: "06-04-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-334"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-334_20.175_prd.core.fpsx"
+        size: 101284217
+        sha256: "323ebf0fcc1f3b4cd7e0f3b3da264ea426a4fbb5032032260d5c5dc62eeb309b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819332
+        code_id: "4bebe01a073324da91da2d7d969dea7a901c3f7d43eea0c1e9146ff4e04f8b58"
+    packages:
+      - file: "N85 RM-334/RM-334_AMV_20.175_v4.0.exe"
+        size: 96138550
+        sha256: "a4a3f14f9bee694bc3923f1ead37d27c2d1e35428c3606f3fbc76117e4708f00"
+  - build: "4ea704734ab8a496b3cf72e09696826c0c9c275d9d612ddeaf8073575cc81c99"
+    version: "30.019"
+    version_source: "sw.txt"
+    date: "26-06-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-334"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-334_30.019_prd.core.fpsx"
+        size: 105778943
+        sha256: "4ea704734ab8a496b3cf72e09696826c0c9c275d9d612ddeaf8073575cc81c99"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "8071dcaf89368b2db7298897b4ec778f8cde6609e7bd33f640003998c891c69b"
+    packages:
+      - file: "N85 RM-334/RM-334_AMV_30.019_v5.0.exe"
+        size: 100542932
+        sha256: "341c7921b7ac01b1d591ed1c2b71eb62a273f916f9c78b9bd6bebf0ed0bc3cc7"
+  - build: "4152453ed74f35ec9b238cca5164d2b9ed732afdcf98e3108cf39c210973ccf5"
+    version: "30.101"
+    version_source: "sw.txt"
+    date: "02-09-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-334"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-334_30.101_prd.core.fpsx"
+        size: 106036498
+        sha256: "4152453ed74f35ec9b238cca5164d2b9ed732afdcf98e3108cf39c210973ccf5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "4c57f4ab95699f60ed3be90880e42a4c1836d9f2f4d1f6cf3f5db87370bc464f"
+    packages:
+      - file: "N85 RM-334/RM-334_AMV_30.101_v6.0.exe"
+        size: 100889483
+        sha256: "df0843fded38a0ed92ddf748e25a0b836bb1e4efd577cc3aeda9b724f6bc9877"
+      - file: "N85 RM-334/RM-334_AMV_30.101_v6.01.exe"
+        size: 90415019
+        sha256: "161c016b08ad35ae7264a58731d9f6556ada856bc2a4888c783f07049d3850d5"
+  - build: "52bdb66463e31f87cde642083e46b4f91f3fe28dcf6b6af471ac83c6d1477474"
+    version: "31.002"
+    version_source: "sw.txt"
+    date: "04-11-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-334"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-334_31.002_prd.core.fpsx"
+        size: 106102034
+        sha256: "52bdb66463e31f87cde642083e46b4f91f3fe28dcf6b6af471ac83c6d1477474"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "4c57f4ab95699f60ed3be90880e42a4c1836d9f2f4d1f6cf3f5db87370bc464f"
+    packages:
+      - file: "N85 RM-334/RM-334_AMV_31.002_v8.0.exe"
+        size: 100947053
+        sha256: "0d69467ea4608de9c7c90b16c98028ed0f8e127c54c07283e3feeab4c06e698a"
+      - file: "N85 RM-334/RM-334_AMV_31.002_v8.02.exe"
+        size: 84992042
+        sha256: "471dfa68498c1a3008a44861677ad34d1198d786cba4d0aed194108651ab50a7"
+  - build: "10e9500aad5b89ce18da34c3a10ee853a8c23e6e11d7f3ded0828c4754349f81"
+    version: "2008wk41v0.030"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm334_ENO_x_2008wk41v0.030.fpsx"
+        size: 6511685
+        sha256: "10e9500aad5b89ce18da34c3a10ee853a8c23e6e11d7f3ded0828c4754349f81"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "bb1ae67d34d057ac8ddbc95fc467e5ad388c32eca0c042b1a038ed701c5b3557"
+    packages:
+      - file: "N85 RM-334/RM-334_ENO_2008wk41v0.030_v1.0.exe"
+        size: 8784857
+        sha256: "7c6d5f4b80d5ef8894bc2b51786207f7ac890c699cc8b4e4243a680225173a8f"
+  - build: "a5b718f4d7cdfa60ea118b4c73aa854b3c609dc4f1926e9d69a83ed74e092c58"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm334_ENO_x_2009wk20v0.A014.fpsx"
+        size: 2711297
+        sha256: "a5b718f4d7cdfa60ea118b4c73aa854b3c609dc4f1926e9d69a83ed74e092c58"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "N85 RM-334/RM-334_AMV_30.019_v5.0.exe"
+        size: 100542932
+        sha256: "341c7921b7ac01b1d591ed1c2b71eb62a273f916f9c78b9bd6bebf0ed0bc3cc7"
+      - file: "N85 RM-334/RM-334_AMV_30.101_v6.0.exe"
+        size: 100889483
+        sha256: "df0843fded38a0ed92ddf748e25a0b836bb1e4efd577cc3aeda9b724f6bc9877"
+      - file: "N85 RM-334/RM-334_AMV_30.101_v6.01.exe"
+        size: 90415019
+        sha256: "161c016b08ad35ae7264a58731d9f6556ada856bc2a4888c783f07049d3850d5"
+      - file: "N85 RM-334/RM-334_AMV_31.002_v8.0.exe"
+        size: 100947053
+        sha256: "0d69467ea4608de9c7c90b16c98028ed0f8e127c54c07283e3feeab4c06e698a"
+      - file: "N85 RM-334/RM-334_AMV_31.002_v8.02.exe"
+        size: 84992042
+        sha256: "471dfa68498c1a3008a44861677ad34d1198d786cba4d0aed194108651ab50a7"

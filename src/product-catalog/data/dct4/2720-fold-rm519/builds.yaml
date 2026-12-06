@@ -1,0 +1,263 @@
+schema: 7
+designator: "RM-519"
+census: "joined"
+
+library:
+  - row: 93
+    designator: "RM-519"
+    packages: 33
+    mcu_sw_versions: 4
+    first_version: "08.20"
+    last_version: "09.85"
+    source: "prior:manifest row 93"
+census_packages: 32
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "9c2dc98889d7890ab1926e874b70665d3609c787f7d0279bf160d5d07f9b5d2f"
+    version: "08.20"
+    version_source: "identity-block"
+    date: "30-06-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-519"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm519__08.20.mcusw"
+        size: 12578773
+        sha256: "1b156b77a37bbac772acbaae69725e559d93eabf1524f958446657b97690a897"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "1e849765112899d85d00377a6d37be0d967f1d691b39e53c994146782fe1d4e6"
+    packages:
+      - file: "rm519_CareDP_10.10_08.20.exe"
+        size: 21942452
+        sha256: "85f4ac7af399bb40001e05db29fc6153c95a49906947aa24185e373c2951fa6f"
+      - file: "rm519_CareDP_10.40_08.20.exe"
+        size: 25584615
+        sha256: "5db2550f453feb0f4870c687754ff317bdc67f06044f6c98c08001eef97697d1"
+      - file: "rm519_CareDP_10.50_08.20.exe"
+        size: 32241696
+        sha256: "3c98093bfa1b2a43b80f054ee8f3ba928d62a0be31244d3e51e72f298a9872c0"
+      - file: "rm519_CareDP_10.60_08.20.exe"
+        size: 26921888
+        sha256: "6d087c587f081be510cc2779a5313dd1b5855b9bf8903682a81147f8c005c86d"
+      - file: "rm519_CareDP_10.70_08.20.exe"
+        size: 47073519
+        sha256: "3a11668d0a418a32671b63987b21f9a5e8903cfc2bc758a55d487eadbc22af1f"
+      - file: "rm519_CareDP_10.92_OperatorDP.exe"
+        size: 56921660
+        sha256: "39dd8c7c8394fdecc38ba54d9753f4082da46be31e6d6a40c66f88e3c49da5f6"
+      - file: "rm519_CareDP_12.1_OperatorDP.exe"
+        size: 56922022
+        sha256: "316bf8e2a807920d59d36b627fddee13066213d57905642f3ac1468d22c2badf"
+      - file: "rm519_CareDP_12.2_OperatorDP.exe"
+        size: 42496144
+        sha256: "3a761048a645baff91104d589bb4862bb91c251029b70708101bb003de967ee3"
+      - file: "rm519_CareDP_12.3_OperatorDP.exe"
+        size: 36707136
+        sha256: "167d811f860a639ddb5f30e06826c9e10838dd6ae112b7f0fd2f22de21652674"
+      - file: "rm519_CareDP_12.4_OperatorDP.exe"
+        size: 37074154
+        sha256: "05d95bb8759a263a28e110d5d18c7a84d0d190d95fc7e8279e46da73f51800c8"
+      - file: "rm519_CareDP_13.1_OperatorDP.exe"
+        size: 62927716
+        sha256: "2afa5df14bae6e46b7ed7c72a1af7c6ad31c63a49ff9e5a06a9a3d7754ac2554"
+  - build: "81dd8a6ce61277cdf09bcf8b2277a0db12181e9935aaa51656f035b75d140c94"
+    version: "08.42"
+    version_source: "identity-block"
+    date: "02-09-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-519"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm519__08.42.mcusw"
+        size: 12579053
+        sha256: "00ee38752efcb8b179754062525eb1d60afedba20aacaa71a4be084326721b4a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "df9272bd664bf10862f7ebd2965d319db64facb6b290c794e980bc3f094b8bac"
+    packages:
+      - file: "rm519_CareDP_10.70_08.20.exe"
+        size: 47073519
+        sha256: "3a11668d0a418a32671b63987b21f9a5e8903cfc2bc758a55d487eadbc22af1f"
+      - file: "rm519_CareDP_10.92_OperatorDP.exe"
+        size: 56921660
+        sha256: "39dd8c7c8394fdecc38ba54d9753f4082da46be31e6d6a40c66f88e3c49da5f6"
+      - file: "rm519_CareDP_12.1_OperatorDP.exe"
+        size: 56922022
+        sha256: "316bf8e2a807920d59d36b627fddee13066213d57905642f3ac1468d22c2badf"
+  - build: "e178d512f01a1b59cbb77ed8f6abfd9c283afe7a21c482840996087c711535fe"
+    version: "09.55"
+    version_source: "identity-block"
+    date: "12-11-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-519"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm519__09.55.mcusw"
+        size: 12566009
+        sha256: "884e9d2eada371644a61efc3f0591827de7a6ad312f15b3106dc919978fdabb4"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "9a42caedf54a34ca8460b079e8b00bf0b7d4cad9b659c48ac59c08deee3c364d"
+    packages:
+      - file: "rm519_CareDP_12.0_09.55.exe"
+        size: 40907675
+        sha256: "3598e35bb5b732f5212f31b1cd11b50c5738b7d3f93095b46fb2ec31d7c9047b"
+      - file: "rm519_CareDP_12.2_OperatorDP.exe"
+        size: 42496144
+        sha256: "3a761048a645baff91104d589bb4862bb91c251029b70708101bb003de967ee3"
+      - file: "rm519_CareDP_12.3_OperatorDP.exe"
+        size: 36707136
+        sha256: "167d811f860a639ddb5f30e06826c9e10838dd6ae112b7f0fd2f22de21652674"
+      - file: "rm519_CareDP_12.4_OperatorDP.exe"
+        size: 37074154
+        sha256: "05d95bb8759a263a28e110d5d18c7a84d0d190d95fc7e8279e46da73f51800c8"
+      - file: "rm519_CareDP_12.6_OperatorDP.exe"
+        size: 34557731
+        sha256: "472d58c3cc11df6c599a48a0a514c1a685fb452fda1c0c604ed36cf6c49c826a"
+      - file: "rm519_CareDP_13.10_OperatorDP.exe"
+        size: 45952604
+        sha256: "f74bb787881d6eaeaf2ef8c3c23da645a45001b1f6bf9403954b775f2ffa5e2b"
+      - file: "rm519_CareDP_13.12_OperatorDP.exe"
+        size: 35990952
+        sha256: "5815db04f071c4f19d5daa0b848c23653a3b4528e4385bccabc53bbf25fae5a6"
+      - file: "rm519_CareDP_13.1_OperatorDP.exe"
+        size: 62927716
+        sha256: "2afa5df14bae6e46b7ed7c72a1af7c6ad31c63a49ff9e5a06a9a3d7754ac2554"
+      - file: "rm519_CareDP_13.22_OperatorDP.exe"
+        size: 19463931
+        sha256: "750b243f5475111cba3774eb2226b423139eaa37d4f935775c468b2b863bc209"
+      - file: "rm519_CareDP_13.2_OperatorDP.exe"
+        size: 21693329
+        sha256: "95986d929aec5d377c181c30772c596316e345e150bea00c6a13805b2ba179a6"
+      - file: "rm519_CareDP_13.3_OperatorDP.exe"
+        size: 21175970
+        sha256: "848d11fce7a43fb503fadafed72cf2ad152b115a99012fc040379d7f8a1f4407"
+      - file: "rm519_CareDP_13.5_OperatorDP.exe"
+        size: 20646766
+        sha256: "91f63b593eb490585f7317a5355b1d123ec92fe7dc3a8634cdf58190ddbb5180"
+      - file: "rm519_CareDP_13.6_OperatorDP.exe"
+        size: 21296551
+        sha256: "409d1ffccc9b62cc9ed6bcf90f6a2d4a6730e19e2844ae247d7fa7177f80f696"
+      - file: "rm519_CareDP_13.8_OperatorDP.exe"
+        size: 30049829
+        sha256: "82abdf2cba3f764dec7682354fbb7d0a66c3195c3a9b91a95e45a46a10173c35"
+  - build: "39e8e1783045bd1b0f06b59acac135bde37133c8ccac7a047771c554a1fa183a"
+    version: "09.85"
+    version_source: "identity-block"
+    date: "11-03-10"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-519"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm519__09.85.mcusw"
+        size: 12566537
+        sha256: "95f45a12934394b87d18113705b1065ed4d09e824fd9746e8977f6114a968f5f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "7f2325f06c638139b3a499959f30f8576733e39fcdd2e4d265accae174c80a03"
+    packages:
+      - file: "rm519_CareDP_13.0_NDT_09.85.exe"
+        size: 40842203
+        sha256: "c50db344eddf298565f191b96a100c95a8efcd9430ccfd1465fdfc15f77406c1"
+      - file: "rm519_CareDP_13.10_OperatorDP.exe"
+        size: 45952604
+        sha256: "f74bb787881d6eaeaf2ef8c3c23da645a45001b1f6bf9403954b775f2ffa5e2b"
+      - file: "rm519_CareDP_13.11_OperatorDP.exe"
+        size: 19152250
+        sha256: "7811348bf98c20d44ff4efc7469479a6ea86502dbe27df45c97f2e08397f3dbd"
+      - file: "rm519_CareDP_13.12_OperatorDP.exe"
+        size: 35990952
+        sha256: "5815db04f071c4f19d5daa0b848c23653a3b4528e4385bccabc53bbf25fae5a6"
+      - file: "rm519_CareDP_13.14_OperatorDP.exe"
+        size: 18834248
+        sha256: "fbb81bddd49f81c98be0595702589c6b7221a4c6b4130a2dcca610c79d41a377"
+      - file: "rm519_CareDP_13.15_OperatorDP.exe"
+        size: 19317644
+        sha256: "2fd626db2dae32ec7049a703f2fd2a4208ecdca7f0b0e519d7beac0c2589892a"
+      - file: "rm519_CareDP_13.16_OperatorDP.exe"
+        size: 19020353
+        sha256: "c1813ad5a564694e1a913a105b19ed4e0ba1cfa0805b84fb104c56e7a191ce2a"
+      - file: "rm519_CareDP_13.17_OperatorDP.exe"
+        size: 19844141
+        sha256: "858f12c457947d27a4c8b5af241d45614f237b3c5d01d8c589de8de78e54c90d"
+      - file: "rm519_CareDP_13.18_OperatorDP.exe"
+        size: 19902938
+        sha256: "35ff60e80115868bea946b5e13fbdaa5852d327692bdebb8d1ea35ef28e1982f"
+      - file: "rm519_CareDP_13.20_OperatorDP.exe"
+        size: 18965019
+        sha256: "55746c660d19105b964bd5998fe2c599980c9d777497df67170057abb0d427a3"
+      - file: "rm519_CareDP_13.4_NDT_09.85.exe"
+        size: 19565941
+        sha256: "6b98236391b1dcca042441bf80fea40ea54c483ded70386fc08754b695de8cdc"
+      - file: "rm519_CareDP_13.7_NDT_09.85.exe"
+        size: 18792974
+        sha256: "9da131555024ec22f9038e2ac8b50b5dc2887d1814a9bf27eb5b86ff74aca5be"
+      - file: "rm519_CareDP_13.8_OperatorDP.exe"
+        size: 30049829
+        sha256: "82abdf2cba3f764dec7682354fbb7d0a66c3195c3a9b91a95e45a46a10173c35"
+      - file: "rm519_CareDP_13.9_OperatorDP.exe"
+        size: 19918070
+        sha256: "820567123fc96ed0c882d612b69ca3cfc4a1f797d6982e474143cc85e15e813a"

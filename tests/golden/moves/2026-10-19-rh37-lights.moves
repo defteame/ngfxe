@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move of outputs (2026-10-19): the 3220's keypad lights follow GenIO 19 behind the display's light, and its
+# grips are named and counted. Only the RH-37's outputs move. The guest never reads them back, so MACHINE_BEHAVIOUR
+# holds, and every other build's runs hold.
+#
+# The keypad's two white LEDs hang on the display's step-up converter, switched by GenIO 19 through a transistor pair,
+# and light only with the display's light (the schematic's sheet A-6 and the system module chapter [C:fw]). Routing
+# DLIGHT to the keypad alone (`DLIGHT_LIGHTS_BOTH` [D]) showed the keypad lit whenever the display was, while the
+# firmware switches GenIO 19 off with the display lit (a ring from held idle: the display at 100 % and GenIO 19 low for
+# about a second at 18.6 s [C:run]). `ngfxe_products_upp`'s `rh37::LIGHTS` gives the keypad's pair its pin and the
+# eight grip channels theirs under KLIGHT and CALLED2 [C:fw].
+#
+# Fails without it: `ngfxe-node-upp`'s `tests/lights.rs`
+# (`the_3220_s_keypad_follows_genio_19_behind_the_display_s_light`) and the firmware trial `tests/tests/lights.rs` (the
+# RH-37 ringing: the display lit and the keypad dark, the four grips yellow, then green).
+#
+# On the RH-37: stdout's `LIGHTS` lines and the end report's `outputs` count; the snapshots' `outputs` section
+# (`o->keypad` 100 -> 0 at 50 M steps, then the light changes' count and settling; its 130-byte layout holds). Its DR4T
+# holds (no light change in 6 M steps) [C:run: the A/B, the other builds' 172 units SAME, the RH-37's 22 MOVED].
+
+expect boot/rh37-v0622/boot.out
+expect boot/rh37-v0622/*.snap#outputs
+expect dsp/rh37-v0622/dsp.out
+expect scenarios/*/rh37-v0622/**/run.out
+expect scenarios/starts/rh37-v0622/**/*.snap#outputs
+expect scenarios/starts/rh37-v0622/**/maker-*.txt

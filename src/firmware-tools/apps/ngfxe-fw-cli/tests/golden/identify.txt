@@ -1,0 +1,281 @@
+# SPDX-License-Identifier: MPL-2.0
+# What `ngfxe-fw identify` prints of six synthesised inputs (ngfxe-testkit's builders: an MCU image, a Phoenix
+# container of a language pack, a language pack's window with a name the tools' table lacks, a content pack's window,
+# a `.pm`, bytes no rule knows), as `--json` and as text, byte for byte: the trial
+# `tests/cli.rs` holds the program to it. `<T>` is the temporary folder the inputs are written to, the separator after
+# it written `/`. Lines starting `#` are not compared. Recorded on the command line's own rendering before it read
+# the facade's record; a pack's facts added later (the language pack's record gained its `pack`, the window and the
+# content pack are new); re-record with NGFXE_TRIAL_RECORD (the trial writes identify.txt).
+== --json identify mcu.bin
+{
+  "records": [
+    {
+      "format": null,
+      "input": "<T>/mcu.bin",
+      "mcu": {
+        "checksum": {
+          "computed": "0x0C90",
+          "range": [
+            "0x00000100",
+            "0x0001FFFF"
+          ],
+          "stored": "0x0C90",
+          "verdict": "Match"
+        },
+        "e1": {
+          "entry": "OK|0xEA003FBE|0x01010000",
+          "ident": "OK|0x01003004|z9.99|01-01-01|ZZ-0",
+          "ppm": "0x01800000"
+        },
+        "entry": {
+          "target": "0x01010000",
+          "word": "0xEA003FBE"
+        },
+        "identity": {
+          "date": "01-01-01",
+          "product": "ZZ-0",
+          "va": "0x01003004",
+          "version": "z9.99"
+        },
+        "ppm_base": "0x01800000",
+        "span": 131072
+      },
+      "outcome": "Unknown",
+      "privacy": "private",
+      "sha256": "4aa52136c85a8c6154ffcd9d107092a9f1865f622ef6a9f93c7c8a8643c70fab",
+      "size": 131072
+    }
+  ],
+  "schema": "ngfxe.fw.identify/1"
+}
+== identify mcu.bin
+<T>/mcu.bin
+  format   null  outcome Unknown
+  bytes    131072  sha256 4aa52136c85a8c6154ffcd9d107092a9f1865f622ef6a9f93c7c8a8643c70fab
+  identity ZZ-0 z9.99 01-01-01 (block 0x01003004)
+  entry    0x01010000 (word 0xEA003FBE)  span 131072 bytes  PPM base 0x01800000
+  checksum stored 0x0C90 computed 0x0C90 Match
+== --json identify lang.fls
+{
+  "records": [
+    {
+      "format": "phoenix.a2",
+      "input": "<T>/lang.fls",
+      "mcu": {
+        "checksum": {
+          "error": "the entry word 0x96000000 is not an ARM B: not a decrypted DCT-4 MCU image"
+        },
+        "e1": {
+          "entry": "FORMAT|0x96000000",
+          "ident": "OK|0x010000D5|z9.99|01-01-01|ZZ-0",
+          "ppm": "0x5A5A5A5A"
+        },
+        "entry": {
+          "target": null,
+          "word": "0x96000000"
+        },
+        "identity": {
+          "date": "01-01-01",
+          "product": "ZZ-0",
+          "va": "0x010000D5",
+          "version": "z9.99"
+        },
+        "ppm_base": "0x5A5A5A5A",
+        "span": 345
+      },
+      "outcome": "Supported",
+      "pack": {
+        "banner": [
+          "V z9.99",
+          "01-01-01",
+          "ZZ-0",
+          "(c) Test"
+        ],
+        "files": null,
+        "kind": "language",
+        "languages": [
+          {
+            "english": "English",
+            "id": 1,
+            "name": "ENGL",
+            "own": "English",
+            "tag": "en"
+          }
+        ],
+        "letter": "t"
+      },
+      "phoenix": {
+        "c2": "DCT4",
+        "c3": [
+          "DCT4 ALGORITHM"
+        ],
+        "cpu_base": "0x01800000",
+        "cpu_len": 136,
+        "erase_areas": [
+          [
+            "0x01800000",
+            "0x019FFFFF"
+          ]
+        ],
+        "outcome": "Supported",
+        "records": 1,
+        "role": "Ppm"
+      },
+      "privacy": "private",
+      "sha256": "9ccdd8ca3a3f64579547f005858cb4e85b89099ad50aacfbcd0a1150c6ccc3fa",
+      "size": 345
+    }
+  ],
+  "schema": "ngfxe.fw.identify/1"
+}
+== identify lang.fls
+<T>/lang.fls
+  format   phoenix.a2  outcome Supported
+  bytes    345  sha256 9ccdd8ca3a3f64579547f005858cb4e85b89099ad50aacfbcd0a1150c6ccc3fa
+  phoenix  Ppm · 1 records · C2 DCT4 · C3 ["DCT4 ALGORITHM"] · CPU 0x01800000 + 136
+  identity ZZ-0 z9.99 01-01-01 (block 0x010000D5)
+  entry    null (word 0x96000000)  span 345 bytes  PPM base 0x5A5A5A5A
+  pack     language t · 1 languages · banner V z9.99 | 01-01-01 | ZZ-0 | (c) Test
+  language ENGL 0x01 en English · English
+== --json identify pack.ppm
+{
+  "records": [
+    {
+      "format": "ppm.window",
+      "input": "<T>/pack.ppm",
+      "mcu": {
+        "checksum": {
+          "error": "196 bytes: too small to hold an MCU header"
+        },
+        "e1": {
+          "entry": "FORMAT|0x00000000",
+          "ident": "OK|0x01000004|z9.99|01-01-01|ZZ-0",
+          "ppm": "0x00000000"
+        },
+        "entry": {
+          "target": null,
+          "word": null
+        },
+        "identity": {
+          "date": "01-01-01",
+          "product": "ZZ-0",
+          "va": "0x01000004",
+          "version": "z9.99"
+        },
+        "ppm_base": "0x00000000",
+        "span": 196
+      },
+      "outcome": "Supported",
+      "pack": {
+        "banner": [
+          "V z9.99",
+          "01-01-01",
+          "ZZ-0",
+          "(c) Test"
+        ],
+        "files": null,
+        "kind": "language",
+        "languages": [
+          {
+            "english": "English",
+            "id": 1,
+            "name": "EN00",
+            "own": "English",
+            "tag": "en"
+          },
+          {
+            "english": "Ukrainian",
+            "id": 41,
+            "name": "UK00",
+            "own": "Українська",
+            "tag": "uk"
+          },
+          {
+            "english": null,
+            "id": 99,
+            "name": "ZZ99",
+            "own": null,
+            "tag": null
+          }
+        ],
+        "letter": "E"
+      },
+      "privacy": "private",
+      "sha256": "1e3187951a39d404d1de8d28a612075c4bb5b923224ac5267b9ec0428eea97f7",
+      "size": 196
+    }
+  ],
+  "schema": "ngfxe.fw.identify/1"
+}
+== identify pack.ppm
+<T>/pack.ppm
+  format   ppm.window  outcome Supported
+  bytes    196  sha256 1e3187951a39d404d1de8d28a612075c4bb5b923224ac5267b9ec0428eea97f7
+  identity ZZ-0 z9.99 01-01-01 (block 0x01000004)
+  entry    null (word null)  span 196 bytes  PPM base 0x00000000
+  pack     language E · 3 languages · banner V z9.99 | 01-01-01 | ZZ-0 | (c) Test
+  language EN00 0x01 en English · English
+  language UK00 0x29 uk Ukrainian · Українська
+  language ZZ99 0x63 (not in the tools' table)
+== --json identify content.ucp
+{
+  "records": [
+    {
+      "format": "ppm.window",
+      "input": "<T>/content.ucp",
+      "outcome": "Supported",
+      "pack": {
+        "banner": [],
+        "files": 2,
+        "kind": "content",
+        "languages": [],
+        "letter": null
+      },
+      "privacy": "private",
+      "sha256": "b34e028e3e2fd5c1a9a9353e755db4689ec60e4147c4c25af4ce8c34b2f4aad3",
+      "size": 400
+    }
+  ],
+  "schema": "ngfxe.fw.identify/1"
+}
+== identify content.ucp
+<T>/content.ucp
+  format   ppm.window  outcome Supported
+  bytes    400  sha256 b34e028e3e2fd5c1a9a9353e755db4689ec60e4147c4c25af4ce8c34b2f4aad3
+  pack     content · 2 files
+== --json identify unit.pm
+{
+  "records": [
+    {
+      "format": "pm.pm-file",
+      "input": "<T>/unit.pm",
+      "outcome": "Supported",
+      "privacy": "private",
+      "sha256": "3eb05e51343a7fd232258857238b421619bf2fa7808b8970523f285e14acfb1a",
+      "size": 13
+    }
+  ],
+  "schema": "ngfxe.fw.identify/1"
+}
+== identify unit.pm
+<T>/unit.pm
+  format   pm.pm-file  outcome Supported
+  bytes    13  sha256 3eb05e51343a7fd232258857238b421619bf2fa7808b8970523f285e14acfb1a
+== --json identify blob.bin
+{
+  "records": [
+    {
+      "format": null,
+      "input": "<T>/blob.bin",
+      "outcome": "Unknown",
+      "privacy": "private",
+      "sha256": "f302957da5220938a7e3e51a8718c79b9e00dc13ab2119e8cfc978f041720382",
+      "size": 4096
+    }
+  ],
+  "schema": "ngfxe.fw.identify/1"
+}
+== identify blob.bin
+<T>/blob.bin
+  format   null  outcome Unknown
+  bytes    4096  sha256 f302957da5220938a7e3e51a8718c79b9e00dc13ab2119e8cfc978f041720382

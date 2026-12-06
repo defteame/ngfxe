@@ -1,0 +1,229 @@
+schema: 7
+designator: "RM-179"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-179"
+    packages: 46
+    mcu_sw_versions: 5
+    first_version: "10.0.053"
+    last_version: "21.0.010"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EURO10 MEA10"
+census_packages: 17
+
+builds:
+  - build: "ca1aaef2184d0f477e552390083301fe93b88b4b9645a58c35487511a674ae98"
+    version: "10.0.053"
+    version_source: "sw.txt"
+    date: "21-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-179"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM179_10.0.053_prd.C00"
+        size: 48074535
+        sha256: "ca1aaef2184d0f477e552390083301fe93b88b4b9645a58c35487511a674ae98"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "94c198ac7730099432ef5479ec054580ee9530bfe4d6f09275eacb7022dbafb4"
+    packages:
+      - file: "N81 RM-179/RM-179_EURO10_10.0.053_v1.0.exe"
+        size: 157601937
+        sha256: "3bbc65208fc89a1a671a311ad33a66e2520d4be97e29bbcdabb0938bca7fb1dd"
+      - file: "N81 RM-179/RM-179_MEA10_10.0.053_v1.0.exe"
+        size: 92718014
+        sha256: "f182ea66f6f8d1345358ec5642516d920fd397de27dab6f298d178e65b32e4d8"
+  - build: "f6fb86993840dbf134d136b2824f764fb7b14f0990da63a5fa28edb8bf26635e"
+    version: "10.0.058"
+    version_source: "sw.txt"
+    date: "12-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-179"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM179_10.0.058_prd.C00"
+        size: 48143143
+        sha256: "f6fb86993840dbf134d136b2824f764fb7b14f0990da63a5fa28edb8bf26635e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "94c198ac7730099432ef5479ec054580ee9530bfe4d6f09275eacb7022dbafb4"
+    packages:
+      - file: "N81 RM-179/RM-179_AMERICAS105_10.0.058_v2.0.exe"
+        size: 54666580
+        sha256: "e77cf9837b7911d1e1fe1339999acb6eeb2171dcb81dc98561e1188f841a546b"
+      - file: "N81 RM-179/RM-179_APAC105_10.0.058_v2.0.exe"
+        size: 96723434
+        sha256: "2835045d8715e450e637b1023a4f4595813d8d64d6d63457b34877a4c704d5ce"
+      - file: "N81 RM-179/RM-179_EURO105_10.0.058_v2.0.exe"
+        size: 157869732
+        sha256: "d46ed9e44c5440ed94410401b0e35c82f805deeebfaa6579723abe6337a7b681"
+      - file: "N81 RM-179/RM-179_MEA105_10.0.058_v2.0.exe"
+        size: 92888479
+        sha256: "36fa928888acee3c029f8b9feca9eaa97e924ffece8121927e1817aa8616d0fa"
+  - build: "09fe6dca2ec6a06baaaad2603ff6341d4d3d4e94d2bab224b07a7a3a59369afd"
+    version: "11.0.045"
+    version_source: "sw.txt"
+    date: "29-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-179"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM179_11.0.045_prd.C00"
+        size: 48187706
+        sha256: "09fe6dca2ec6a06baaaad2603ff6341d4d3d4e94d2bab224b07a7a3a59369afd"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "70a3f09b4a287c8f3ba4ed37964def7c57d3b856ca2e802d35eeef35e6b68797"
+    packages:
+      - file: "N81 RM-179/RM-179_EURO110_11.0.045_v3.0.exe"
+        size: 157657734
+        sha256: "a0bce0b8baeb3cddd25d8309ab6e87fdba09da4ef2bccd9d6bc3030ad9ec4e6b"
+      - file: "N81 RM-179/RM-179_EURO110_11.0.045_v3.02.exe"
+        size: 56981886
+        sha256: "8f4263560bf38c6a1c79908572b5301afb41b8bad824f097b8d561e50a84c8cd"
+      - file: "N81 RM-179/RM-179_MEA110_11.0.045_v3.0.exe"
+        size: 92787231
+        sha256: "0e7f69a0dca24b6ccb622bd92f53a1e38a9908d263e5681cb6d459847f68fe54"
+      - file: "N81 RM-179/RM-179_SWAP110_11.0.045_v4.0.exe"
+        size: 97247553
+        sha256: "4a163f893792d15d3a9a58ec08ed1383a43c08052c26ea0429245947dc5ec8be"
+  - build: "57f932778ad6fdc16e307a9adfd1d3f7b2c78704fd3c13fcb01ea0904767b13f"
+    version: "20.0.056"
+    version_source: "sw.txt"
+    date: "15-05-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-179"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM179_20.0.056_prd.C00"
+        size: 48911577
+        sha256: "57f932778ad6fdc16e307a9adfd1d3f7b2c78704fd3c13fcb01ea0904767b13f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406660
+        code_id: "1eed27c4ce0274fcb6a84131514049c414b23bca2a9fb28ba4d9cf3b7fce9fe3"
+    packages:
+      - file: "N81 RM-179/RM-179_AMERICAS200_20.0.056_v5.0.exe"
+        size: 56730891
+        sha256: "0d60c617140e9808d813348d8bdc07637848a6cbd069476024da6f8fcae48bbb"
+      - file: "N81 RM-179/RM-179_APAC200_20.0.056_v5.0.exe"
+        size: 102293611
+        sha256: "f9026292924740842b465c5ffb806bb548cc59d7295b571e1785c265da051965"
+      - file: "N81 RM-179/RM-179_EURO200_20.0.056_v5.0.exe"
+        size: 168074386
+        sha256: "bd8a4a9dcb5a4870d073d7a2755294104bc51a78a866606e34ba74570f31c285"
+      - file: "N81 RM-179/RM-179_MEA200_20.0.056_v4.0.exe"
+        size: 98546580
+        sha256: "2d054332770687aa0315b62e12add315978ca3c934d50eb362e1a4eedce9fe15"
+  - build: "e0e4a232934a3927027340fce0082cc802fc0aec885e7b2e1d6bcd9145005fb7"
+    version: "21.0.010"
+    version_source: "sw.txt"
+    date: "11-01-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-179"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM179_21.0.010_prd.C00"
+        size: 49184594
+        sha256: "e0e4a232934a3927027340fce0082cc802fc0aec885e7b2e1d6bcd9145005fb7"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406688
+        code_id: "65e397233ebbce2b8e382f53a7999a5ac2185a97be95e9f03de6d9c20f9292a5"
+    packages:
+      - file: "N81 RM-179/RM-179_APAC210_21.0.010_v8.0.exe"
+        size: 103624804
+        sha256: "40078357b2b20f640a0c58ec9c4ce27037762ea990123e9b21172a1c450a8027"
+      - file: "N81 RM-179/RM-179_EURO210_21.0.010_v7.0.exe"
+        size: 170579346
+        sha256: "b426710604f6ecc00332e19464101a6d5e83911f46f93ddd27a180cad2b1d430"
+      - file: "N81 RM-179/RM-179_MEA210_21.0.010_v6.0.exe"
+        size: 99910355
+        sha256: "341d56efe164cf2d1acbd42ef8e61a3878cf78d2d939234b22d336456aa429c7"

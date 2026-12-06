@@ -1,0 +1,795 @@
+schema: 7
+
+summary:
+  designator: "NPL-3"
+  aliases: []
+  model: "6200"
+  names:
+    - "6200"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.01"
+  pmic:
+    - "UEMK v4.4"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2002-11-18"
+  released: "2003-06-30"
+  form_factor: "bar"
+  line: null
+  weight_g: 92
+  size_mm: "106 x 45 x 19"
+  volume_cc: 75
+  display_in: null
+  battery_mah: 720
+  photos: 3
+  packages: 6
+  mcu_sw_versions: 3
+  first_version: "03.10"
+  last_version: "04.22"
+  census: "joined"
+  builds: 3
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6200 was a bar phone that brought EDGE packet data to the GSM networks of the Americas, unveiled by
+      Nokia at COMDEX in Las Vegas on 18 November 2002. Nokia presented it as the first handset to meet the 3GPP's EDGE
+      standard and the first phone to work on GSM 850, 1800 and 1900 MHz together, with downloads at up to 118 kbit/s,
+      about twice the rate of a dial-up modem. Around the faster data it offered a colour screen of 4,096 colours,
+      multimedia messages, e-mail, an XHTML browser, Java applications, predictive text, synchronisation over the air or
+      by infrared, polyphonic ringing tones, a stereo FM radio, voice dialling and recording, and a hands-free speaker.
+      It had no camera of its own: a Camera Headset, sold separately, plugged into its Pop-Port connector to take
+      pictures for multimedia messages.
+    evidence: "[W]"
+    source: "nokia-2002-11-18-i; nokia-2002-11-18-j (COMDEX); nokiausa-6200 (the colours of the screen); nokia-guide-6200-us (the Camera Headset)"
+  lineup:
+    value: >-
+      Nokia showed it at COMDEX as one of three industry firsts for the next step of GSM, and noted that its 1800 MHz
+      band served Brazil and let it work in much of Europe and Asia. Nokia expected first customers to have it in the
+      first quarter of 2003. It used a 6200 on 4 December 2002 for Brazil's first EDGE data call over commercial
+      equipment, presented it to the Brazilian market at Telexpo in March 2003, and on 30 June 2003 Cingular Wireless
+      began to sell it in Indianapolis as its first EDGE phone, as its EDGE service opened there; Nokia USA later named
+      AT&T Wireless and Cingular as its carriers. Its counterpart for Europe and Asia-Pacific was the 6220 (RH-20),
+      announced on 11 March 2003 for 900, 1800 and 1900 MHz, and by October 2003 Nokia counted three EDGE phones of its
+      own: the 6200, the 6220 and the 3200 (RH-30).
+    evidence: "[W]"
+    source: "nokia-2002-11-18-j; nokia-2002-11-18-i; nokia-2002-12-04-c; nokia-2003-03-26; nokia-2003-06-30-f; nokiausa-6200 (the carriers); nokia-2003-04-14 (the 6220); the catalog: RH-20 identity.announced; nokia-2003-10-16"
+  design:
+    value: >-
+      A bar of about 106 x 45 x 19 mm, 75 cc and 92 grams with its battery, with a built-in antenna. Below the colour
+      screen sat two selection keys, a four-way scroll key, the call and end keys and a keypad of large keys made for
+      messaging, on a board of its own; the infrared port and the power key were on top, the volume keys on the left
+      side, and the charger socket and the Pop-Port connector, which took the headsets, the data cable and the Camera
+      Headset, on its base. Nokia sold it on its looks and ease of use as much as on its data speed, and CNET's reviewer
+      saw business users as its buyers. In June 2003 the 6200 and the 6800 (NHL-6) each received the red dot label for
+      product design, the year the red dot jury named Nokia's design team under Frank Nuovo its design team of the year.
+      No source read names its colours.
+    evidence: "[W] [D] [C:fw]"
+    source: "nokiausa-6200 (the size in inches); nokia-guide-6200-us (the volume, the weight, the keys, the connectors); nokia-2002-11-18-i (the keypad); cnet-review-2004-04-15; nokia-2003-06-30-g; the catalog: parts.keypad"
+    note: "the size is Nokia USA's 4.17 x 1.77 x 0.75 inches in millimetres (105.9 x 45.0 x 19.1)"
+  inside:
+    value: >-
+      Inside it is a UPP8M version 3.01 phone with a UEMK power chip and a Helgo radio chip on the WV8 radio module, its
+      keypad on a user-interface board of its own, and a power amplifier for 850, 1800 and 1900 MHz that also sends
+      EDGE's 8-PSK signal. One package holds 64 Mbit of NOR flash and 4 Mbit of SRAM, a smaller memory than the 6220
+      (RH-20) had, beside the processor's own 8 Mbit. A TEA5767 receives the FM radio through the headset cable, an
+      LM4855 amplifier drives the 16 mm hands-free speaker, an RPM960 port gives infrared at up to 1.152 Mbit/s, and the
+      screen is a passive-matrix colour STN glass of 130 x 130 pixels and 4,096 colours. It has no camera, no Bluetooth
+      and no USB.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.pmic, silicon.rf, boards.engine, parts.keypad, identity.radio, memory.nand_combo, memory.ram, identity.relations, parts.fm, parts.audio, parts.irda, parts.display, parts.camera, parts.bluetooth, parts.usb"
+  reception:
+    value: >-
+      CNET's review of 15 April 2004 rated it 7.3 out of 10 and read it as a phone for business users who wanted fast
+      data rather than games and covers. Its reviewer found AT&T Wireless's mMode service fairly quick over EDGE and
+      liked the long battery life, the phone book of 500 names with up to five numbers each, the speakerphone, the
+      infrared port and the radio, but judged the call quality unreliable and the browser slow to open a link. CNET put
+      its price with a service plan at USD 219 and thought buyers could pay under USD 100 for it with some searching. In
+      June 2003 its design had won it the red dot label.
+    evidence: "[W]"
+    source: "cnet-review-2004-04-15; cnet-review-2004-04-15-features; nokia-2003-06-30-g"
+  after:
+    value: >-
+      Nokia took EDGE to the rest of its range after it: the 6220 (RH-20) for Europe and Asia-Pacific, announced in
+      March 2003, the 3200 (RH-30) later that year, and by its plan of April 2003 every new GSM phone by the end of
+      2004. The 6200 stayed on sale into 2004: CNET reviewed it in April 2004, Nokia's car kit CK-7W of March 2004 named
+      it among the phones it served in the Americas, and Nokia USA's page of July 2004 still offered it, with an
+      extended battery. No source read names a successor.
+    evidence: "[W]"
+    source: "nokia-2003-04-14 (the 6220); the catalog: RH-20 identity.announced; nokia-2003-10-16 (the 3200); nokia-2003-04-03 (the plan); cnet-review-2004-04-15; nokia-2004-03-17-d; nokiausa-6200"
+  notable:
+    - value: >-
+        Nokia called it the first handset for EDGE under the 3GPP standard and the first phone for the GSM 850, 1800 and
+        1900 MHz bands together
+      evidence: "[W]"
+      source: "nokia-2002-11-18-i; nokia-2002-11-18-j"
+      note: "Nokia's release: 'the world's first 3GPP compliant EDGE (Enhanced Data-Rates for GSM Evolution) handset'"
+    - value: >-
+        On 4 December 2002 Nokia made Brazil's first EDGE data call over commercial equipment in São Paulo with a 6200,
+        at 60 to 90 kbit/s
+      evidence: "[W]"
+      source: "nokia-2002-12-04-c"
+    - value: >-
+        Cingular's first EDGE phone: it went on sale in Indianapolis on 30 June 2003, the day Cingular's first
+        commercial EDGE service opened there
+      evidence: "[W]"
+      source: "nokia-2003-06-30-f"
+    - value: >-
+        It received the red dot label for product design in 2003, together with the 6800 (NHL-6)
+      evidence: "[W]"
+      source: "nokia-2003-06-30-g"
+    - value: >-
+        No camera inside: the Camera Headset HS-1C carried a small camera on the headset lead, powered through the
+        Pop-Port connector, for single pictures
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-6200-us; the catalog: parts.camera"
+    - value: >-
+        Half the memory of the 6220: one package of 64 Mbit of NOR flash and 4 Mbit of SRAM, where the 6220 (RH-20) had
+        128 Mbit and 8 Mbit until hardware id 0913
+      evidence: "[C:fw]"
+      source: "the catalog: memory.nand_combo, identity.relations, RH-20 memory.nand_combo"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W] [D]"
+    source: "nokia-guide-6200-us (its drawing of the phone)"
+    note: "no source read names the form in words; the guide's drawing, and the catalog's front picture from Forum Nokia, show a one-piece body with the keypad below the screen"
+  dimensions:
+    value: "106 x 45 x 19 mm; 75 cc"
+    evidence: "[W] [D]"
+    source: "nokiausa-6200 (the size); nokia-guide-6200-us (the volume)"
+    note: "Nokia USA gives 4.17 x 1.77 x 0.75 inches, 105.9 x 45.0 x 19.1 mm; CNET's 4.2 x 1.8 x 0.7 inches agree within its rounding; the guide gives 4.6 cubic inches, 75 cc"
+  weight:
+    value: "92 g"
+    evidence: "[W]"
+    source: "nokia-guide-6200-us (with the BLD-3 battery); nokiausa-6200 (3.2 ounces)"
+  display:
+    value: "128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN)"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-6200; the catalog: parts.display (a 130 x 130 glass)"
+    note: "no source read gives its size in inches"
+  battery:
+    - value: "BLD-3, Li-Ion, 720 mAh"
+      evidence: "[W]"
+      source: "nokia-guide-6200-us; nokiausa-6200-main (720 mAh)"
+      note: "the guide names the BLD-3, charged by the ACP-12 in about one and a half hours; Nokia USA's page of April 2003 calls it the standard battery"
+    - value: "Li-Ion, 780 mAh"
+      evidence: "[W]"
+      source: "nokia-2002-11-18-i; nokiausa-6200 (an extended battery)"
+      note: "Nokia's release of November 2002 gives 780 mAh, and Nokia USA's page of July 2004 an extended battery of 780 mAh; disagrees with the guide's BLD-3 of 720 mAh; not published"
+  endurance:
+    - value: "talk up to 2.5 h on 850 MHz, 4 h on 1800 MHz and 3.5 h on 1900 MHz; standby up to 10 days; the radio through a headset up to 28.5 h"
+      evidence: "[W]"
+      source: "nokia-guide-6200-us; nokiausa-6200-main; nokia-2003-06-30-f"
+      note: "the guide also gives 2 to 3 h of talk with the speakerphone and 6.4 h of the radio through the speaker; Nokia USA's page of April 2003 and Cingular's release give up to 4 h and 10 days"
+    - value: "talk up to 4 h; standby up to 8 days"
+      evidence: "[W]"
+      source: "nokia-2002-11-18-i"
+      note: "Nokia's release at the announcement, with a 780 mAh battery; its standby time disagrees with the guide's 10 days; not published"
+  camera:
+    value: "none in the phone; the Camera Headset HS-1C, sold separately, took single pictures through the Pop-Port connector"
+    evidence: "[W] [C:fw]"
+    source: "nokia-guide-6200-us; nokia-2002-11-18-i; the catalog: parts.camera"
+  memory:
+    value: "shared memory for the phone book, messages, the gallery's images and tones, the calendar, to-do notes and Java applications; up to 500 names with up to five numbers each; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokia-guide-6200-us; nokiausa-6200; cnet-review-2004-04-15-features (five numbers); the catalog: memory.card"
+    note: "no source read gives the shared memory's size"
+  connectivity:
+    value: "GSM 850/1800/1900 with EDGE (up to 118 kbit/s; 40 to 80 kbit/s in Nokia USA's figure) and GPRS, up to three data connections at once; infrared; the Pop-Port connector, with a data cable for use as a modem; PC Suite; no Bluetooth, no USB device"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-18-i; nokiausa-6200; nokia-guide-6200-us; the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb"
+  media:
+    value: "stereo FM radio with 20 presets, through a headset; polyphonic ringing tones (SP-MIDI); multimedia messages, e-mail and text messages; Java (MIDP 1.0) with the Bounce game and a converter installed; an XHTML browser (WAP 2.0); voice dialling for 10 numbers and voice commands; a voice recorder of up to 90 seconds; a hands-free speaker; SyncML"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-18-i; nokiausa-6200; nokia-guide-6200-us (SP-MIDI); cnet-review-2004-04-15-features (the presets, WAP 2.0); the catalog: firmware.java"
+  colours:
+    value: null
+    evidence: "[U]"
+    note: "no source read names a colour: Nokia's releases, Nokia USA's pages, the user guide and CNET's review are silent; the catalog's front picture from Forum Nokia shows a light front with dark keys"
+  side_keys:
+    value: "power top; volume left"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "USD 199, carrier price with a two-year contract"
+      evidence: "[W]"
+      source: "nokia-2003-06-30-f"
+      note: "Cingular's price in Indianapolis at the first sale"
+    - value: "USD 219, with a service plan"
+      evidence: "[W]"
+      source: "cnet-review-2004-04-15"
+      note: "CNET's figure in April 2004, which expected it below USD 100; a later price, not published"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2002-11-18-i; nokia-2003-04-14; nokia-2003-03-26; nokia-2003-06-30-f"
+    note: "first sold in the United States, by Cingular in Indianapolis from 30 June 2003; presented to the Brazilian market in March 2003; Nokia USA later named AT&T Wireless and Cingular; its 1800 MHz band also let it work in much of Europe and Asia"
+  line:
+    value: null
+    evidence: "[U]"
+    note: "no Nokia source read names its category; Nokia's annual report for 2003 does not list it"
+  predecessor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; looked in Nokia's releases, Nokia USA's pages, the user guide, CNET's review and Wikipedia's list of Nokia products"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; Nokia names the 6220 (RH-20) as the EDGE phone for Europe and Asia, not as a successor"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's quarterly reports name the model, not its units"
+  sales_package:
+    value: "the phone with an ear-loop headset"
+    evidence: "[W]"
+    source: "cnet-review-2004-04-15-features"
+    note: "CNET's list of included accessories names only the headset; the user guide lists no sales package"
+
+photos:
+  - file: "dct4/6200-npl3/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "cream and black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030704105505/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/6200/"
+    image_url: "https://web.archive.org/web/20040215184055id_/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/6200/6200-f-03-300x626.jpg"
+    date_read: "2026-10-09"
+    sha256: "95bfd83e38c17db6d9f559aad87a594b6592ac41a710db34eda7252143bad4e3"
+    bytes: 28209
+    width: 300
+    height: 626
+    file_sha256: "be1a62100d4376d56aed69688f8f1813189c3c50eda0259d9195cc2a1ad3dcff"
+    file_bytes: 20258
+    file_width: 300
+    file_height: 626
+    note: "cream and black, front; Forum Nokia's copy of Nokia's front shot; only a low-resolution copy could be read (the hi-res kit would not load)"
+  - file: "dct4/6200-npl3/angled-cream-and-black.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "cream and black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103184714id_/http://www.nokiausa.com:80/images/about/Nokia_6200_hi-res1.zip"
+    date_read: "2026-10-12"
+    sha256: "cc04e7a36a5ca8d6ab7903979cdfe5682a99a62c844a836114a744d98601241c"
+    bytes: 1017476
+    width: 1237
+    height: 1436
+    file_sha256: "dc038bc3b37c69cfacd6b562474ea12fb8afa71bb76524ec6c03479949da3aa6"
+    file_bytes: 29522
+    file_width: 689
+    file_height: 800
+    note: "the front at an angle, its left side toward the camera, casting a soft shadow, white ground; the JPEG of Nokia USA's high-resolution press ZIP, a CMYK JPEG (Forum Nokia has two smaller copies)"
+  - file: "dct4/6200-npl3/group-cream-and-black.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "cream and black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/194x320/*"
+    image_url: "https://web.archive.org/web/20040102084709id_/http://www.nokiausa.com:80/images/phn/194x320/ph_6200_phd.jpg"
+    date_read: "2026-10-12"
+    sha256: "ecdaca2d3ab0095ecef4ed84d3f76ca07efa31ba783e6dd553967bd15eb118de"
+    bytes: 9829
+    width: 194
+    height: 320
+    file_sha256: "e0d38c42ce9624f62847c29cd3d0db433cefe9f7df5b9f27d0abf9f70af1bc08"
+    file_bytes: 8882
+    file_width: 194
+    file_height: 320
+    note: "the front beside a side, white ground; Nokia USA's product picture of the 6200 (2004); the only side of the 6200 found"
+
+identity:
+  designator:
+    value: "NPL-3"
+    evidence: "[C]"
+    source: "prior:manifest row 55"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 ('DCT-4 generation baseband'; block diagram 'DCT-4 Flash 64Mbit')"
+    evidence: "[C:fw]"
+    source: "Z/07-npl3-sysmod p.8"
+  names:
+    - value: "6200"
+      evidence: "[C:fw]"
+      source: "zip name; Z/01-npl3-genl p.3 names the product NPL-3"
+    - value: "the builds' product strings: Nokia 6200"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    - value: "US-band EDGE sibling of the 6220 RH-20 class (same UPP8M V3.x, UEMK 4370825, HELGO73A 4370949) with a smaller 64M+4M combo"
+      evidence: "[D]"
+      source: "prior:matrix"
+    - value: "the general chapter says the products of this manual share the radio module WV8"
+      evidence: "[C:fw]"
+      source: "Z/01-npl3-genl p.3"
+  radio:
+    value: "GSM 850 / 1800 / 1900 triple band with EDGE (EGPRS; 8-PSK power class E2)"
+    evidence: "[C:fw]"
+    source: "Z/01-npl3-genl p.3, p.6, p.8"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named"
+    - value: "'Jack IV' style UI, four soft keys, 130x130 4096-colour display"
+      evidence: "[C:fw]"
+      source: "Z/01-npl3-genl p.8; Z/07-npl3-sysmod p.49"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2002-11-18"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200211/882034_5.html (http://web.archive.org/web/20021120142052/http://press.nokia.com/PR/200211/882034_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia delivers world's first GSM/EDGE 3G mobile phone …' (Las Vegas, COMDEX): 'Nokia … announced the Nokia 6200 tri-band (GSM/GPRS/EDGE 850/1800/1900MHz) phone' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: Nokia's Q4 2002 report: 'expected to become commercially available in the Americas during the first quarter 2003'"
+  released:
+    value: "2003-06-30"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200306/909723_5.html (http://web.archive.org/web/20030803120042/http://press.nokia.com/PR/200306/909723_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Cingular and Nokia Set the Pace for Wireless Data in Indy', June 30, 2003: 'announced the immediate availability of the Nokia 6200'; market: United States (Cingular Wireless, Indianapolis market)"
+  dates:
+    value: "L3/L4 manual Issue 1 dated 03/2003"
+    evidence: "[C:fw]"
+    source: "Z/01-npl3-genl p.1"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "Z/07-npl3-sysmod p.8"
+  main_asic:
+    - value: "UPP8M V3.01, marking F751542A C035, UBGA144, D400, code 4370935"
+      evidence: "[C:fw]"
+      source: "Z/02-npl3-parts p.10"
+    - value: "block diagram label 'UPP8Mv3'"
+      evidence: "[C:fw]"
+      source: "Z/07-npl3-sysmod p.8"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1120 1131 1130"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "none documented"
+    evidence: "[D]"
+    source: "the parts lists, schematics and bulletins cited in main_asic; none of them names an alternative"
+  arm_core:
+    - value: "ARM (abbreviation list); core type not stated"
+      evidence: "[C:fw]"
+      source: "Z/07-npl3-sysmod p.4"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 26 MHz G501 4510349; 13 MHz reference generated in UPP; sleep crystal 32.768 kHz B200 4510219; FM radio clock from UPP GenIO(3)"
+    evidence: "[C:fw]"
+    source: "Z/02-npl3-parts p.10; Z/07-npl3-sysmod p.24, p.29"
+  dsp:
+    - value: "one DSP inside UPP (type not named); 8 Mbit PDRAM shared"
+      evidence: "[C:fw]"
+      source: "Z/07-npl3-sysmod p.35"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 55)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK 4.4 W-DOG ENA TO21 TFBGA168, D200, code 4370825"
+    evidence: "[C:fw]"
+    source: "Z/02-npl3-parts p.10"
+  companions:
+    value: "LED step-up DC/DC TK11851 N300 4341309; regulator LP3985 2.8 V N100 4341063"
+    evidence: "[C:fw]"
+    source: "Z/02-npl3-parts p.10; Z/07-npl3-sysmod p.52"
+  rf:
+    value: "HELGO73A TFBGA108 N500 4370949; PA module GSM850/1800/1900 N700 4350411; VCTCXO 26 MHz; antenna switch Z800 4550259"
+    evidence: "[C:fw]"
+    source: "Z/02-npl3-parts p.10; prior:matrix"
+
+memory:
+  flash:
+    - value: "64 Mbit (4096k x 16) NOR in the combo, burst mode, multiplexed bus, read-while-write (EEPROM emulated in flash)"
+      evidence: "[C:fw]"
+      source: "Z/07-npl3-sysmod p.8, p.35"
+    - value: "by the images: the flash driver lists 10 parts of 5 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "4 Mbit SRAM in the combo + 8 Mbit PDRAM inside UPP"
+    evidence: "[C:fw]"
+    source: "Z/07-npl3-sysmod p.8, p.35"
+  nand_combo:
+    value: "combo 'COMBO 64M NOR+4M SRAM TBGA48 4Mx16/256kx16', D450, code 4341531 (no NAND)"
+    evidence: "[C:fw]"
+    source: "Z/02-npl3-parts p.10"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    source: "Z/07-npl3-sysmod p.35"
+    note: "EEPROM emulated within the flash"
+
+parts:
+  display:
+    - value: "passive-matrix colour STN 130x130, 12 bpp, 4096 colours; LCD module I005 4850261"
+      evidence: "[C:fw]"
+      source: "Z/07-npl3-sysmod p.49, p.51; Z/02-npl3-parts p.4"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "ITU-T, 5x4 UPP matrix on a separate 4-layer UI PWB 'WK4' (0202023); four soft keys (Jack IV); power key 9790676"
+    evidence: "[C:fw]"
+    source: "Z/07-npl3-sysmod p.7, p.49; Z/01-npl3-genl p.3, p.8; Z/02-npl3-parts p.4"
+  camera:
+    - value: "none on the phone"
+      evidence: "[D]"
+    - value: "Camera Headset HS-1C listed as an accessory"
+      evidence: "[C:fw]"
+      source: "Z/01-npl3-genl p.5"
+  audio:
+    value: "8 mm PICO earpiece 5140251; IHF speaker 16 mm MALT in the C-cover through stereo audio amplifier LM4855ITLX N150 4341417"
+    evidence: "[C:fw]"
+    source: "Z/07-npl3-sysmod p.33-34; Z/02-npl3-parts p.10"
+  fm:
+    value: "TEA5767HN N356 4341427; control lines on UPP GenIO(3) FMClk, GenIO(12) FMCtrlDa, GenIO(8) FMCtrlClk, GenIO(11) FMWrEn; headset cable as antenna"
+    evidence: "[C:fw]"
+    source: "Z/02-npl3-parts p.10; Z/07-npl3-sysmod p.29"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "IrDA RPM960-H7 1.152 Mbit/s N350 4860121; IR interface in UPP (1.8 V I/O)"
+    evidence: "[C:fw]"
+    source: "Z/02-npl3-parts p.10; Z/07-npl3-sysmod p.29"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "Pop-Port system connector 14-pole X101 5460061 (block diagram label 'Tomahawk') with ACI; DC connector 5400243"
+    evidence: "[C:fw]"
+    source: "Z/07-npl3-sysmod p.7-8, p.20, p.31; Z/02-npl3-parts p.4, p.11"
+  vibra:
+    value: "internal vibra 6800057, UEM PWM"
+    evidence: "[C:fw]"
+    source: "Z/01-npl3-genl p.8; Z/02-npl3-parts p.4"
+  lights:
+    value: "white LEDs: 2 LCD (series, constant current) + 8 keyboard (2 series x 4 parallel) through step-up DC/DC driver TK11851"
+    evidence: "[C:fw]"
+    source: "Z/07-npl3-sysmod p.52"
+  sensors:
+    value: "BSI/BTEMP"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "none noted"
+    evidence: "[D]"
+    note: "nothing beyond the cells of this row"
+
+boards:
+  engine:
+    value: "radio module WV8 (module code 0202020), UI board WK4 (0202023); basic transceiver 0504790; baseband named 'HDah3' in the memory text"
+    evidence: "[C:fw]"
+    source: "Z/01-npl3-genl p.3; Z/07-npl3-sysmod p.35"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents"
+
+firmware:
+  census:
+    value: "3 builds; packages that name the type: ok 6; images by role: loader 42 mcu 3 ppm 16; versions 3.10 to 4.22; dates 12-05-03 to 19-04-04; decryption supported 3"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "6 packages; 3 MCU SW versions, 03.10 to 04.22"
+    evidence: "[C]"
+    source: "prior:manifest row 55"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.10, 3.11, 4.22"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1120 1131 1130; by build: 3.10 to 3.11: 0120 0121 1120 1131; 4.22: 0120 0121 1120 1130 1131"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def); 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000, 0x03000000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0004:227E 0020:88DC 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22FA 0020:88C0 0089:8808"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 3; bytes: dsp 499452; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "51 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "33 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "9 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "helgo73a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-rpm960"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor64-sram4"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10ito"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-x4"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 55
+      designator: "NPL-3"
+      family: "UPP8M v3.x"
+      model: "6200"
+      network: "GSM"
+      main_asic: "UPP8M v3.01"
+      companion: "UEMK v4.4"
+      packages: 6
+      mcu_sw_versions: 3
+      first_version: "03.10"
+      last_version: "04.22"
+  documents:
+    - "Z = doc:npl3 :: L3 L4 Issue 1 2003-03 (10 chapters incl. schematics and layouts)"
+  documents_status: "present (L3/L4 Issue 1); no L1/L2, no service bulletins"
+  web:
+    - key: "nokia-2002-11-18-j"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia demonstrates leadership in mobility at COMDEX Fall 2002"
+      date: "2002-11-18"
+      url: "http://press.nokia.com/PR/200211/882037_5.html"
+      archived: "http://web.archive.org/web/20021120141735/http://press.nokia.com/PR/200211/882037_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-18-i"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia delivers world’s first GSM/EDGE 3G mobile phone with style, convenience and high-speed data"
+      date: "2002-11-18"
+      url: "http://press.nokia.com/PR/200211/882034_5.html"
+      archived: "http://web.archive.org/web/20021120142052/http://press.nokia.com/PR/200211/882034_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-12-04-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia makes Brazil’s first EDGE data call with commercial equipment at 3GSM Americas"
+      date: "2002-12-04"
+      url: "http://press.nokia.com/PR/200212/883986_5.html"
+      archived: "http://web.archive.org/web/20030212140957/http://press.nokia.com/PR/200212/883986_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-03-26"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia launches mobile phones for all technologies used in Brazil at Telexpo 2003"
+      date: "2003-03-26"
+      url: "http://press.nokia.com/PR/200303/896918_5.html"
+      archived: "http://web.archive.org/web/20030407092401/http://press.nokia.com/PR/200303/896918_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-04-03"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Thailand's First EDGE trial puts DTAC in the first wave of operators globally moving towards advanced mobile services"
+      date: "2003-04-03"
+      url: "http://press.nokia.com/PR/200304/897910_5.html"
+      archived: "http://web.archive.org/web/20030417194452/http://press.nokia.com/PR/200304/897910_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-04-14"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "SMART and Nokia make first EDGE test call in the Philippines"
+      date: "2003-04-14"
+      url: "http://press.nokia.com/PR/200304/899347_5.html"
+      archived: "http://web.archive.org/web/20030604103251/http://press.nokia.com/PR/200304/899347_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-06-30-f"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Cingular and Nokia Set the Pace for Wireless Data in Indy"
+      date: "2003-06-30"
+      url: "http://press.nokia.com/PR/200306/909723_5.html"
+      archived: "http://web.archive.org/web/20030703000239/http://press.nokia.com/PR/200306/909723_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-06-30-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Design Team of the Year 2003: Nokia Design Team and Frank Nuovo receive 'red dot award'"
+      date: "2003-06-30"
+      url: "http://press.nokia.com/PR/200306/909763_5.html"
+      archived: "http://web.archive.org/web/20030707092316/http://press.nokia.com/PR/200306/909763_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-10-16"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Strong volume growth and excellent profitability in mobile phones - Nokia meets third-quarter sales and EPS targets"
+      date: "2003-10-16"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000110465903022938/a03-4127_16k.htm"
+      archived: null
+      read: "2026-10-10"
+    - key: "nokia-2004-03-17-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia Advanced Car Kit offers compatibility with a variety of mobile phones"
+      date: "2004-03-17"
+      url: "http://press.nokia.com/PR/200403/938361_5.html"
+      archived: "http://web.archive.org/web/20040411100324/http://press.nokia.com/PR/200403/938361_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-6200-us"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User Guide for Nokia 6200 phone"
+      date: "2003-03"
+      url: "http://downloads.nokiausa.com/userguides/6200.PDF"
+      archived: "http://web.archive.org/web/20041208204926/http://downloads.nokiausa.com/userguides/6200.PDF"
+      read: "2026-10-12"
+    - key: "nokiausa-6200"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6200 Phone (Phone Features)"
+      date: null
+      url: "http://www.nokiausa.com/phones/6200/1,2803,feat:1,00.html"
+      archived: "http://web.archive.org/web/20040703040435/http://www.nokiausa.com:80/phones/6200/1,2803,feat:1,00.html"
+      read: "2026-10-12"
+    - key: "nokiausa-6200-main"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6200 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6200/1,1162,,00.html"
+      archived: "http://web.archive.org/web/20030412141813/http://www.nokiausa.com:80/phones/6200/1,1162,,00.html"
+      read: "2026-10-12"
+    - key: "cnet-review-2004-04-15"
+      kind: "review"
+      publisher: "CNET"
+      title: "Nokia 6200 - cellular phone with FM radio - GSM: CNET editors' review"
+      date: "2004-04-15"
+      url: "http://reviews.cnet.com/Nokia_6200___cellular_phone_with_FM_radio___GSM/4505-6454_7-30536080-2.html"
+      archived: "http://web.archive.org/web/20051023062208/http://reviews.cnet.com:80/Nokia_6200___cellular_phone_with_FM_radio___GSM/4505-6454_7-30536080-2.html"
+      read: "2026-10-12"
+    - key: "cnet-review-2004-04-15-features"
+      kind: "review"
+      publisher: "CNET"
+      title: "Nokia 6200 - cellular phone with FM radio - GSM: Features"
+      date: "2004-04-15"
+      url: "http://reviews.cnet.com/Nokia_6200___cellular_phone_with_FM_radio___GSM/4505-6454_7-30536080-4.html"
+      archived: "http://web.archive.org/web/20050410025635/http://reviews.cnet.com:80/Nokia_6200___cellular_phone_with_FM_radio___GSM/4505-6454_7-30536080-4.html"
+      read: "2026-10-12"

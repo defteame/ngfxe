@@ -1,0 +1,77 @@
+# The PMM reading (tests/tests/pm_readings.rs): every flat PMM ngfxe-fw-write lays into RH-20 04.08 from a
+# corpus .pm, the factory's 04.08 flat PMM and dies (single-device), and on the multi-device builds the writer's image
+# of the build's own .pm into 06.34 and RM-37 03.10 and the factory's dies of those builds (`dies:` paths under
+# NGFXE_CACHE's dies/), read by ngfxe-fmt-pm (device 0): pages walked, live records, errors, warnings, a SHA-256 prefix
+# of the reading rendered as the reference reader's JSON reported it (geometry, pages, records with their entropy and a
+# payload digest, findings), and the reference reader's verdict (`same`, or `pmm-multi-device` where it could not read a
+# multi-device build). Hash-only. Recorded on the reference tools beside the Rust; moved only by a golden move. The
+# `dies:` rows' reading digests are the factory's dies', re-recorded on the Rust reader: moved by the golden moves of
+# 2026-09-29 (the sound after the synthesiser: the three `final.nor` rows), 2026-10-08 (the test network's name in
+# the permanent memory: RH-20's two `final.nor` rows and RM-37 03.10's `stageA.nor`) and 2026-12-05 (the network's own
+# name, MACHINE_BEHAVIOUR 31: RH-20 04.08's and RM-37 03.10's `final.nor` and `stageA.nor`, re-recorded with
+# NGFXE_TRIAL_RECORD; 03.10's `final.nor` reads one warning more, 74); pages, records, errors, the other warnings and
+# verdicts as recorded.
+input	pages	records	errors	warnings	text	python
+1100-RH18.pm into dec_0408.bin	103	25	0	7	1c86c2c942b81a1e	same
+1220.PM into dec_0408.bin	8	14	0	0	5961c0e799c97f2f	same
+1221.PM into dec_0408.bin	8	14	0	0	c3ff1ead99eb120d	same
+2220.PM into dec_0408.bin	8	14	0	0	04a62f349103d730	same
+2300-rm5.pm into dec_0408.bin	103	13	0	5	3ca4a0760d947ba5	same
+3100.PM into dec_0408.bin	103	52	0	0	827076887d9a5d1d	same
+3108.pm into dec_0408.bin	103	61	0	0	c0d258ef9c7d3f52	same
+3120.pm into dec_0408.bin	103	60	0	0	3eef5bbdd4d7386e	same
+3200.pm into dec_0408.bin	103	55	0	0	36c7a945377bffac	same
+3200b.pm into dec_0408.bin	103	62	0	0	a2ecfd690bbd0ebe	same
+3300.PM into dec_0408.bin	103	51	0	0	2b53d765073637c6	same
+3320.PM into dec_0408.bin	103	43	0	0	6af1e8cbefa592b5	same
+3360_3320 .pm into dec_0408.bin	103	43	0	0	38cc3fc632988c2a	same
+3510.pm into dec_0408.bin	103	51	0	0	a8ca4831387553cf	same
+3510i.pm into dec_0408.bin	103	50	0	0	65c684d380012d4d	same
+3520.PM into dec_0408.bin	103	44	0	0	4db5c65cfb0710b8	same
+3595.pm into dec_0408.bin	103	52	0	0	b8152200463c203b	same
+3650.pm into dec_0408.bin	103	50	0	0	7f72040b7cf15f00	same
+3660.pm into dec_0408.bin	103	57	0	0	a98a2779566ccc5b	same
+5100.pm into dec_0408.bin	103	48	0	0	354a839e5143a799	same
+6100.pm into dec_0408.bin	103	52	0	0	30cdade59cb30061	same
+6108.PM into dec_0408.bin	103	52	0	0	f94f7528cfd1d6ba	same
+6200.pm into dec_0408.bin	103	38	0	0	390c6a1d8e1fee66	same
+6220.pm into dec_0408.bin	103	61	0	0	f823d5708f9f7704	same
+6220.pm into dec_0634.bin	103	61	0	0	31105a13f83adb5a	pmm-multi-device
+6230.pm into dec_0408.bin	103	68	0	1	aa0848243d9d469d	same
+6260.pm into dec_0408.bin	103	61	0	0	ea376a75f2803d59	same
+6310.pm into dec_0408.bin	103	48	0	0	01f4be86d1e43930	same
+6310i.pm into dec_0408.bin	103	49	0	0	290fcaa8b5b65a51	same
+6510.PM into dec_0408.bin	103	47	0	0	dec68d3f28be1eb5	same
+6560.PM into dec_0408.bin	103	44	0	0	0247ab412c39ddc3	same
+6600.pm into dec_0408.bin	103	56	0	0	eff384e3a404aa9c	same
+6610.pm into dec_0408.bin	103	47	0	0	d15980a409a520c1	same
+6610i.pm into 6610i-RM37-03.10.bin	102	61	0	0	180ac90643cdb157	pmm-multi-device
+6610i.pm into dec_0408.bin	103	61	0	0	54cfb68493625130	same
+6650.pm into dec_0408.bin	103	50	0	0	8a598ee77d6744a2	same
+6800.PM into dec_0408.bin	103	50	0	0	8f513e5b227cd491	same
+6820.pm into dec_0408.bin	103	64	0	1	370a5f4e67c2a408	same
+7200.pm into dec_0408.bin	103	61	0	1	eb35e08c6f46a2fa	same
+7210.pm into dec_0408.bin	103	49	0	0	87a5b9d82084424e	same
+7250.pm into dec_0408.bin	103	47	0	0	77753faa11776c1f	same
+7250I.PM into dec_0408.bin	103	53	0	0	adf7a8d813bfb354	same
+7600.pm into dec_0408.bin	103	59	0	0	c85a1cba85136ff2	same
+7610.pm into dec_0408.bin	103	61	0	0	f7de05864b4777c5	same
+7650.pm into dec_0408.bin	103	49	0	0	db941a797b4d53f1	same
+8310.PM into dec_0408.bin	103	49	0	0	c46a6d93c3349711	same
+8910.pm into dec_0408.bin	103	49	0	0	14555d142488959e	same
+8910i.pm into dec_0408.bin	103	49	0	0	cbaecd42c9a15450	same
+A1_3100.pm into dec_0408.bin	103	52	0	0	d4df0b17382ff797	same
+A1_6100.PM into dec_0408.bin	103	52	0	0	30cdade59cb30061	same
+A1_6610.pm into dec_0408.bin	103	47	0	0	d15980a409a520c1	same
+A1_7250.pm into dec_0408.bin	103	47	0	0	77753faa11776c1f	same
+N-GAGE.pm into dec_0408.bin	103	56	0	0	5e2eb8258ec6b0e8	same
+N-Gage QD.pm into dec_0408.bin	103	55	0	0	ac291438fc6e86ab	same
+dies:rh20-0408/r3/final.nor	103	2877	101	103	1f6bd31c309ca0db	same
+dies:rh20-0408/r3/work/pmm.flat	103	61	0	0	f823d5708f9f7704	same
+dies:rh20-0408/r3/work/stageA.nor	103	2844	100	96	829fc9c7d252ccda	same
+dies:rh20-0634/r3/final.nor	103	2464	101	101	6b4079deeebb6d00	pmm-multi-device
+dies:rh20-0634/r3/work/stageA.nor	103	2418	100	100	7a10368d169a8aea	pmm-multi-device
+dies:rm37-0310/r3/final.nor	102	1296	100	74	aa855276f1202e30	pmm-multi-device
+dies:rm37-0310/r3/work/stageA.nor	102	1270	98	68	1e1c7fb699f0e18f	pmm-multi-device
+n36big.pm into dec_0408.bin	103	50	0	0	7f72040b7cf15f00	same
+n7650.pm into dec_0408.bin	103	49	0	0	db941a797b4d53f1	same

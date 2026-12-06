@@ -1,0 +1,41 @@
+schema: 7
+designator: "RAE-2"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RAE-2"
+    packages: 7
+    mcu_sw_versions: 1
+    first_version: "6.01"
+    last_version: "6.01"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 1
+
+builds:
+  - build: "0ff3aa96ed8d644bbfa2de794f83cebf2be421cb2ec4fbdce25ae3fb3c98bec8"
+    version: "6.01"
+    version_source: "version-block"
+    date: "04-07-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RAE-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "bs8_23.601"
+        size: 984120
+        sha256: "71b540440c02410262b3377729ce4d8d660dc3f2d85a4f5dfc409d9fb61af5f9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002CC600"
+        size: 22016
+        code_id: "689ab35fe921f3e1ab478ad30d1444da33ba68de304fc72b443425a95fbb28d9"
+    packages:
+      - file: "rae2_CMT_601.exe"
+        size: 817382
+        sha256: "f3dde79f29b17e847358a5f4446c8185124d65920580b13eddfca1583ae1a4e0"

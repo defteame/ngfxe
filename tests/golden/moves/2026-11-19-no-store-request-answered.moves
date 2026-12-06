@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-19): a request the web core cannot serve before its storage is open is answered in words
+# ("... this browser's storage is not open ..."), where it returned silent and the page waited.
+#
+# Fails without it [C:run]: web_core's `a_request_with_no_storage_is_answered`
+# (`src/emulator/libs/app/ngfxe-core/test/no-store.ts`). No machine or A/B output moves.

@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-10-14): LLE mode's MFI raises no transmit request while a refill is in progress. Vector 3 refills
+# the TX FIFO 32 words a request, in eight groups of four with the modulator's work between them, and reads no FIFO
+# status [C:fw: RH-20 04.08 0x01E2BE, 06.34 0x01E37C; RM-37 03.10 0x01ADD2; RH-37 06.22 0x01DE58]. With the request up
+# whenever the FIFO held 32 words or fewer, a v3 entered at 29 to 31 words was raised again between its first two
+# groups, ran twice and overflowed the FIFO: the burst failed at the network's receiver [C:run]. The request now waits
+# for the refill's 32nd word: it is up while a window runs, the FIFO holds 32 words or fewer and its write pointer
+# stands at a half's boundary [S; D]. No section's layout changed; MACHINE_BEHAVIOUR stays 10 (no pinned golden, die
+# or screen moved). Both sides ran on the behaviour-10 dies.
+#
+# Only the 7250i (NHL-4JX 05.41) and the 3220 (RH-37 06.22), which run the DSP's own code by default, move; the six
+# builds hold, and dr4t (before any transmit window) holds on all eight. Where v3 ran twice and overflowed (the 3220's
+# registration, the 7250i's calls), the DSP's run and the burst move from that window on: upp.mfi.tx (n_overflow
+# 54 -> 0), lead3, lead3.space, net.air and the end reports' counts. Elsewhere the request's line falls at the refill's
+# first word instead of the count's 33rd, so the sampled device phases and the reports' process counts move. No
+# checkpoint or screen moves: every run.out's first difference is its end report.
+
+# The boot: the 3220's snapshots from its registration on, and both builds' end reports.
+expect boot/nhl4jx-v0541/boot.out
+expect boot/rh37-v0622/boot.out
+expect boot/rh37-v0622/s*.snap
+
+# The DSP log: its end report.
+expect dsp/nhl4jx-v0541/dsp.out
+expect dsp/rh37-v0622/dsp.out
+
+# The default scenario tier: each run's end report, the 3220's start snapshot and its makers' reports.
+expect scenarios/alarm/nhl4jx-v0541/**
+expect scenarios/boot-idle/nhl4jx-v0541/**
+expect scenarios/call-far-end/nhl4jx-v0541/**
+expect scenarios/call-in/nhl4jx-v0541/**
+expect scenarios/call-out/nhl4jx-v0541/**
+expect scenarios/camera/nhl4jx-v0541/**
+expect scenarios/pin-at-boot/nhl4jx-v0541/**
+expect scenarios/power-off/nhl4jx-v0541/**
+expect scenarios/power-on/nhl4jx-v0541/**
+expect scenarios/settings-in/nhl4jx-v0541/**
+expect scenarios/settings-persist/nhl4jx-v0541/**
+expect scenarios/sms-in/nhl4jx-v0541/**
+expect scenarios/sms-out/nhl4jx-v0541/**
+expect scenarios/starts/nhl4jx-v0541/**
+expect scenarios/alarm/rh37-v0622/**
+expect scenarios/boot-idle/rh37-v0622/**
+expect scenarios/call-far-end/rh37-v0622/**
+expect scenarios/call-in/rh37-v0622/**
+expect scenarios/call-out/rh37-v0622/**
+expect scenarios/charger/rh37-v0622/**
+expect scenarios/gallery-picture/rh37-v0622/**
+expect scenarios/gallery-tones-stop/rh37-v0622/**
+expect scenarios/java-game/rh37-v0622/**
+expect scenarios/menu-scroll/rh37-v0622/**
+expect scenarios/menu-tour/rh37-v0622/**
+expect scenarios/pin-at-boot/rh37-v0622/**
+expect scenarios/power-off/rh37-v0622/**
+expect scenarios/power-on/rh37-v0622/**
+expect scenarios/settings-cp/rh37-v0622/**
+expect scenarios/settings-persist/rh37-v0622/**
+expect scenarios/sms-in/rh37-v0622/**
+expect scenarios/sms-out/rh37-v0622/**
+expect scenarios/starts/rh37-v0622/**

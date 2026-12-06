@@ -1,0 +1,97 @@
+schema: 7
+designator: "NPW-1"
+census: "joined"
+
+library:
+  - row: 111
+    designator: "NPW-1"
+    packages: 4
+    mcu_sw_versions: 2
+    first_version: "03.04"
+    last_version: "04.00"
+    source: "prior:manifest row 111"
+  - row: null
+    designator: "NPW-1"
+    packages: 1
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "the DCT-3 collection, the packages new to the DCT-4 library's census: census:dct3 the DCT-3 folder, product types"
+census_packages: 3
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0004:227E"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0020:88DE"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+
+builds:
+  - build: "416ad2537d1def6efd78fcd82ad740df50562aa8bcef8d1b15390a792817a9bf"
+    version: "03.04"
+    version_source: "identity-block"
+    date: "26-08-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPW-1"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npw1_a03.04f"
+        size: 3200410
+        sha256: "a2c776d148b6abe4df192d339c2e6259757276bca7d73ab160fc9cc04f50f1de"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 261884
+        code_id: "a27865c0f381f0b78ed13c130bf426318d2f85731464227421c71f257a4d29ad"
+    packages:
+      - file: "NPW-1_v_3.04._2_0_11-sept-02.exe"
+        size: 5938453
+        sha256: "3de8c8db3b24643ccb22aab73f87850ac0cf42bf656ada4537b37e399770acbe"
+      - file: "npw1pa_304.exe"
+        size: 5938437
+        sha256: "1358763dbb8e724444a3247adc2a65f5e2960280b2bf3061e68fe8371026fd1b"
+  - build: "afecc061c7d024770758da828f8e684b79e8b94551f4d6760169dd56fb2da5c7"
+    version: "04.00"
+    version_source: "identity-block"
+    date: "14-01-2003"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPW-1"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+      - "1021"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npw1_a04.00f"
+        size: 3200460
+        sha256: "fdb5e75da687742ea425d06664686d998772a180741229e52c823380a9b89c9e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 257788
+        code_id: "b720a7e8673d051d0ea1fd19b63a9e02c509a6a5c71575fad7a25577e2497c08"
+    packages:
+      - file: "NPW-1_v_4.00_3_0_21-jan-03a.exe"
+        size: 6167347
+        sha256: "29d36b4474f35de95457e9c932f554fcb08166b0401c741dd8d5411cf7d486b2"

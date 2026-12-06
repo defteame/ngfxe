@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-13): the gateway names a charset by its number from one table. MACHINE_BEHAVIOUR 23 -> 24. The
+# operator's network (`ngfxe-ipnet`) wrote a charset's number from a table of 25 (IANA's character sets registry [R]:
+# `wsph`'s `CHARSETS`) but read it by two shorter tables: the WSP header reader named an Accept-Charset number utf-8,
+# iso-8859-1, us-ascii or iso-10646-ucs-2 (0 `*`), the MMS PDU reader those four and utf-16, and every other number
+# `mib<n>`. Both readers now use the one table [D]; Accept-Charset's 0 stays `*`, and a number outside the table stays
+# `mib<n>`. A message part in another of the table's charsets (windows-1251, koi8-r, iso-8859-2, ...) reads by its name
+# in the MMSC's kept message (`net.mms`, layout unchanged), in what the host is given of a sent message, and in the
+# echo, which now carries the charset back. An Accept-Charset number reads by its name in the gateway's trace
+# (`--dsp-log`'s WSP lines) and in the request upstream, which dropped a `mib<n>` value. No section's layout changes; no
+# die moves.
+#
+# Fails without it [C:run]: `ngfxe-ipnet`'s a_charsets_number_reads_as_its_name, a_parts_charset_reads_back_by_its_name
+# and a_wsp_browser_gets_a_deck_compiled_and_any_other_page_as_served.
+#
+# No A/B run opens a WSP session or sends a message (those scenarios are the long tier's, and none of their goldens
+# holds an Accept-Charset or a part's content type). Only the bump moves, in the snapshots' `machine` section on the
+# 7250i, 3220 and 5140.
+
+expect boot/nhl4jx-v0541/*.snap#machine
+expect boot/npl5-v0317/*.snap#machine
+expect boot/rh37-v0622/*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine
+expect scenarios/starts/npl5-v0317/**/*.snap#machine
+expect scenarios/starts/rh37-v0622/**/*.snap#machine

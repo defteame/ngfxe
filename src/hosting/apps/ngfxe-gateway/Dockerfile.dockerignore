@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+# What ngfxe-gateway's image is built from (this folder's Dockerfile, BuildKit's per-Dockerfile ignore file): the
+# workspace's manifests and its members' sources, never a build's outputs, the repository's history, the documents,
+# the web workspace, the pictures or anything of a person's machine. rust-toolchain.toml stays out: the build image is
+# its pin already, and rustup would fetch the browser targets it lists.
+*
+!Cargo.toml
+!Cargo.lock
+!.cargo/config.toml
+!src/
+# the npm packages: not the workspace's sources (src/ holds them beside the crates); the submodules (modules/) are
+# not taken at all
+src/emulator/apps/ngfxe-app-ui/
+src/emulator/libs/app/ngfxe-core/
+src/shared/libs/ui/
+src/firmware-tools/apps/ngfxe-fw-studio-ui/
+!tests/
+!tools/
+**/target
+**/node_modules
+**/*.nor
+**/*.nor.gz

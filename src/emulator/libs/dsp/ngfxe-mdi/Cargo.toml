@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-mdi"
+description = "The MDI mailbox's codec and the DSP programs' message vocabulary: geometry, rings and records, the transcript and its tap"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the ISI header a record is sized by, shared by both sides of the mailbox
+ngfxe-phonet = { workspace = true }
+# transcript files read field by field
+ngfxe-bytes = { workspace = true }

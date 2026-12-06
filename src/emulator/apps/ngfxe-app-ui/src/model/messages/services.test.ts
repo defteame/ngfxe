@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: MPL-2.0
+// *From the phone*: the network's own numbers and addresses (the generated `operator-services.json`), in words that
+// follow the phone's options, each line short enough for one line in the menu.
+
+import { describe, expect, it } from "vitest";
+
+import { DEFAULT_OPTIONS } from "@ngfxe/core";
+import { NO_NETWORK, OPERATOR_SERVICES, serviceRows, serviceTitle, spacedNumber } from "./services";
+
+const on = { ...DEFAULT_OPTIONS, network: true, poc: true, far_end: "" };
+const shown = (rows: ReturnType<typeof serviceRows>) => rows.map((r) => `${serviceTitle(r)} | ${r.what}`);
+
+describe("what the phone can reach", () => {
+  it("spaces a number to read", () => {
+    expect(spacedNumber("5550100")).toBe("555 0100");
+    expect(spacedNumber("+15550100")).toBe("+1 555 0100");
+    expect(spacedNumber("0100")).toBe("0100");
+    expect(spacedNumber("echo")).toBe("echo");
+  });
+
+  it("names the dial plan's numbers, then any number, from the network's own file", () => {
+    expect(OPERATOR_SERVICES.calls).toEqual({ echo: "5550100", hold: "5550102", answer_ms: 3000 });
+    expect(shown(serviceRows(on, ["send", "end"]))).toEqual([
+      "Call 555 0100 | Echo test: your voice comes back",
+      "Call 555 0102 | Music on hold",
+      "Call any other number | Answers in 3 s and plays a tune",
+      "Message any number | Text or multimedia message: no reply",
+    ]);
+    expect(serviceRows({ ...on, far_end: "number" }, [])).toEqual(serviceRows(on, []));
+  });
+
+  it("adds push to talk's test peers on a phone with its key and the service on", () => {
+    expect(shown(serviceRows(on, ["ptt"])).slice(4)).toEqual([
+      "Talk in any group | Push to talk: the echo and talker join",
+      "Talk to echo@operator | Plays your talk back 1 s later",
+      "Talk to talker@operator | Talks to you 5 s after you call",
+    ]);
+    expect(serviceRows({ ...on, poc: false }, ["ptt"]).some((r) => r.kind === "ptt")).toBe(false);
+  });
+
+  it("says one thing for every call when the other side is not by number", () => {
+    expect(shown(serviceRows({ ...on, far_end: "echo" }, []).filter((r) => r.kind === "call"))).toEqual([
+      "Call any number | Answers in 3 s, your voice comes back",
+    ]);
+    expect(shown(serviceRows({ ...on, far_end: "idle" }, []).filter((r) => r.kind === "call"))).toEqual([
+      "Call any number | Answers in 3 s, then silence",
+    ]);
+  });
+
+  it("lists nothing without the network, and says how to turn it on", () => {
+    expect(serviceRows({ ...on, network: false }, ["ptt"])).toEqual([]);
+    expect(NO_NETWORK).toContain("Emulate operator network");
+  });
+
+  it("marks only numbers and addresses as text to use as it is, and keeps every line short", () => {
+    for (const far_end of ["", "echo", "idle"]) {
+      for (const r of serviceRows({ ...on, far_end }, ["ptt"])) {
+        expect(r.literal, r.to).toBe(/[\d@]/.test(r.to));
+        // one line each in the menu's narrowest panel at the comfortable density
+        expect(serviceTitle(r).length, r.to).toBeLessThanOrEqual(24);
+        expect(r.what.length, r.what).toBeLessThanOrEqual(38);
+      }
+    }
+  });
+});

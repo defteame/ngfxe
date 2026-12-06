@@ -1,0 +1,14 @@
+schema: 7
+designator: "NPE-4"
+census: "none"
+
+library:
+  - row: 3
+    designator: "NPE-4"
+    packages: 2
+    mcu_sw_versions: 1
+    first_version: "05.10"
+    last_version: "05.10"
+    source: "prior:manifest row 3"
+
+builds: []

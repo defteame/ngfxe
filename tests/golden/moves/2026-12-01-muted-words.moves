@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the light mode's muted words (labels, help, meta, captions, counts) are a step darker,
+# oklch(0.5) from oklch(0.52), so they stand at 4.5:1 on a hover or a pressed fill too (a structure row's "4 views"
+# stood at 4.20:1 while dragged). The dark mode is unchanged.
+#
+# Moves in the shot matrix: every light shot, each by less than the matrix's threshold (at most 0.068 of 0.1), in every
+# screen family: home, home-empty, instance, model, model-none, model-downloading, new-phone, configure, phone,
+# phone-keys, phone-lit, phone-vibra, phone-relay, phone-failed, phone-dialogs, compassSensors, capturedSounds, skins,
+# skinEditor, skinEditing, skinEditingSvg, skinEditingPoses, skinStructure, skinTurned and the kit's gallery. Checked
+# at 390 and 1440, both pointers: no detector finding added; one gone (that "4 views"). The studio and the site take
+# the same token. No dark shot and no machine or A/B output moves.
+#
+# Fails without it: ngfxe-ui-tokens' tokens.test.ts (the contrast list holds muted words on the hover and pressed
+# fills).

@@ -1,0 +1,257 @@
+schema: 7
+designator: "RM-57"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-57"
+    packages: 31
+    mcu_sw_versions: 9
+    first_version: "3.10.6"
+    last_version: "7.11.00"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS APAC CHINA EMEA EURO"
+census_packages: 13
+
+builds:
+  - build: "84739c00884ea3d3d55347463a435d64a6586e2bd487c2ea2adf2b4c0ea29403"
+    version: "3.10.6"
+    version_source: "sw.txt"
+    date: "11-04-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-57"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM57_3.10_6.C0R"
+        size: 20246022
+        sha256: "84739c00884ea3d3d55347463a435d64a6586e2bd487c2ea2adf2b4c0ea29403"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "87bc32733f86d3ef1c2afd9c592eb99caca01ef4983e86acaeaa60f028186c9c"
+    packages:
+      - file: "6681 RM-57/RM_57_dp_v_4_0_MCUSW3_10_6.exe"
+        size: 155279243
+        sha256: "4a3c7f08ecfdd37e1f4a334fc90fe217c1f2f74b69730ad3ef77a7274f886e0d"
+  - build: "def421c351df7a27edad225170a0d3fa5a7daf8c502c50586f13e632bd7be2c0"
+    version: "3.20.3"
+    version_source: "sw.txt"
+    date: "22-04-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-57"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM57_3.20_3.C0R"
+        size: 20246918
+        sha256: "def421c351df7a27edad225170a0d3fa5a7daf8c502c50586f13e632bd7be2c0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "87bc32733f86d3ef1c2afd9c592eb99caca01ef4983e86acaeaa60f028186c9c"
+    packages:
+      - file: "6681 RM-57/RM-57_dp_CHINA_v_1_0_MCUSW3_20_3.exe"
+        size: 32082234
+        sha256: "de30b9607eb5e124ebdcb22dd3461aef8d7e5c27a470c808639a3fe3ae9beb57"
+  - build: "75efdaefef18b64b502e0b3fea040b40ba700309fc6d4a85f45bee5feef8b54c"
+    version: "4.00.15"
+    version_source: "sw.txt"
+    date: "28-05-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-57"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM57_4.00_15.C0R"
+        size: 20250182
+        sha256: "75efdaefef18b64b502e0b3fea040b40ba700309fc6d4a85f45bee5feef8b54c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "d418c6bc2d32e34f13490c20b27e67966809e33890d763401e371431e705e198"
+    packages:
+      - file: "6681 RM-57/RM-57_dp_AMERICAS_v_2_0_MCUSW4_00_15.exe"
+        size: 29559526
+        sha256: "82b5cdcc4f7486b3b2247cebabda64c682010d4631f3f5a17c8eb8e1d05aaeba"
+      - file: "6681 RM-57/RM-57_dp_APAC_v_2_0_MCUSW4_00_15.exe"
+        size: 49414959
+        sha256: "e51f994d53bc416103c01e25e0706c2c52e89abe9d179f8c07f2904ba35c8dc6"
+      - file: "6681 RM-57/RM-57_dp_CHINA_v_2_0_MCUSW4_00_15.exe"
+        size: 32101973
+        sha256: "0494e05d9e5e34efaf1fba2075042fb508800f8d959d9338a191351668f0aa76"
+      - file: "6681 RM-57/RM-57_dp_EMEA_v_5_0_MCUSW4_00_15.exe"
+        size: 132693890
+        sha256: "5f8ca3f0ad299a206b1ef3ccd06b303b114e344ffd84dd9d78aa01af275e2086"
+  - build: "55ed134a96aca3e9b22bb4cf2ee9b593261e51f88795b3787a14dfd725e67e04"
+    version: "5.37.01"
+    version_source: "sw.txt"
+    date: "14-09-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-57"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM57_5.37.01.C0R"
+        size: 20256438
+        sha256: "55ed134a96aca3e9b22bb4cf2ee9b593261e51f88795b3787a14dfd725e67e04"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "c80291d84f8157d11e3514ec073409afb3f1b677c3ab6bf97e257b84ddf72d5c"
+    packages:
+      - file: "6681 RM-57/RM-57_dp_CHINA_v_3_0_MCUSW5_37_01.exe"
+        size: 22681253
+        sha256: "306a0dea292be11eb1efc4eae7bef5897e7013ffaeca560fde6b3fa0ec2823b2"
+      - file: "6681 RM-57/RM-57_dp_EMEA_v_7_0_MCUSW5_37_01.exe"
+        size: 128761458
+        sha256: "3c0d6f5083f74fb6de5c29d64a88111b8f3822db7e75651099abaa0c7945e663"
+  - build: "9108bc506fcaff2bcdac42668ebb909e6fe31bc5ab9341708a058941c4b33817"
+    version: "6.09.00"
+    version_source: "sw.txt"
+    date: "27-02-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-57"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM57_6.09.00.C0R"
+        size: 20262142
+        sha256: "9108bc506fcaff2bcdac42668ebb909e6fe31bc5ab9341708a058941c4b33817"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "11beaba9e5be57154e8f62680c80f72aa712b5e6baf37d9455eb3c41dca2a7d3"
+    packages:
+      - file: "6681 RM-57/RM-57_dp_CHINA_v_4_0_MCUSW6_09_00.exe"
+        size: 22704946
+        sha256: "293ae8c230f798828a12f51beab04d6e1bd955ba37314e06a209ffbe92f025c7"
+      - file: "6681 RM-57/RM-57_dp_EMEA_v_8_0_MCUSW6_09_00.exe"
+        size: 129248800
+        sha256: "708d045a387c842beda530fe1330df72be4dc001e33bb06e3546087381f1cd74"
+  - build: "bcbfb53cb2479191bcbbd75fdef5103f05696acb28624ffca2518755e1a44d9e"
+    version: "6.32.00"
+    version_source: "sw.txt"
+    date: "07-08-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-57"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM57_6.32.00.C0R"
+        size: 20262142
+        sha256: "bcbfb53cb2479191bcbbd75fdef5103f05696acb28624ffca2518755e1a44d9e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "11beaba9e5be57154e8f62680c80f72aa712b5e6baf37d9455eb3c41dca2a7d3"
+    packages:
+      - file: "6681 RM-57/RM-57_dp_CHINA_v_5_0_MCUSW6_32_00.exe"
+        size: 27783528
+        sha256: "70afd0f8a9d573bed426c0bb3afd914d8a2297484e32971c93dc1398668e6f90"
+  - build: "52555fc5a6a96368c73746f806c3553086385c63ee21f1e8ec2257fef2ccfa6f"
+    version: "7.11.00"
+    version_source: "sw.txt"
+    date: "15-03-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-57"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM57_7.11.00.C0R"
+        size: 20262960
+        sha256: "52555fc5a6a96368c73746f806c3553086385c63ee21f1e8ec2257fef2ccfa6f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "11beaba9e5be57154e8f62680c80f72aa712b5e6baf37d9455eb3c41dca2a7d3"
+    packages:
+      - file: "6681 RM-57/RM-57_dp_CHINA_v_6_0_MCUSW7_11_00.exe"
+        size: 22756500
+        sha256: "f91e263610f1aa0c7a2a619d7b6a7a24d472b1cd1d23e5182df39f8cfdf969b5"
+      - file: "6681 RM-57/RM-57_dp_EMEA_v_9_0_MCUSW7_11_00.exe"
+        size: 129262927
+        sha256: "ea630e4231c9deb277572143e6f83deadc78de812ed5ed20b1424899ebef6436"

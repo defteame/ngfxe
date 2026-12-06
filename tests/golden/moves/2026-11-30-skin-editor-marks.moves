@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor's marks have one fixed colour a role (`edit-*`: blue points, orange
+# handles, teal mirror, magenta guides), the same in every theme, every mark and line cased. It supersedes
+# 2026-11-29-skin-editor-handle-colour.moves.
+#
+# Fails without it [C:run]: glyphs.test.tsx (3 tests), Canvas.test.tsx's "draws a curve's handles orange and its anchors
+# blue, each cased, solid where selected", and SkinEditor.test.tsx and tokens.test.ts. Moves in the shot matrix: every
+# state that shows the canvas. Shot-matrix baselines retaken. No machine or A/B output moves.

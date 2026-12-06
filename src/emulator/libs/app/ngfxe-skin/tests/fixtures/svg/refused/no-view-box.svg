@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- sized in millimetres, with no viewBox -->
+<svg xmlns="http://www.w3.org/2000/svg" width="45mm" height="110mm">
+  <rect width="100" height="200"/>
+</svg>

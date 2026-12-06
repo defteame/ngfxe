@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+# The gateway's API, inside the cluster (whatever reaches it from outside is the deployment's).
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "ngfxe-gateway.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "ngfxe-gateway.selector" . | nindent 4 }}
+  ports:
+    - name: api
+      port: {{ .Values.service.port }}
+      targetPort: api
+      protocol: TCP

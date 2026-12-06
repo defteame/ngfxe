@@ -1,0 +1,435 @@
+schema: 7
+
+summary:
+  designator: "NHL-6U"
+  aliases: []
+  model: "6500"
+  names:
+    - "6500"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: null
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 4
+  documents: "none"
+
+about:
+  overview:
+    value: >-
+      NHL-6U is a product type known only from the firmware of the Nokia 6800 (NHL-6), in which its product string reads
+      Nokia 6500. The census finds it named in all four of the library's builds for the 6800 and the 6800a (NSB-9),
+      software 3.14 to 5.58 dated 8 April 2003 to 14 April 2004, two of them the 6800's and two the 6800a's. No service
+      document, release, user guide, review or encyclopedia read names NHL-6U, and the library's record has no row for
+      it, so what it was, where it was meant to be sold and whether it was sold at all are not known. It is not the
+      Nokia 6500 of 2002, a monochrome phone of 88 grams which Nokia's service manual for the 8310 and Wikipedia place
+      under the type NHM-7, as an Asian variant of the 8310 with a flip cover; the 6500 classic and 6500 slide of 2007
+      are BB5 phones.
+    evidence: "[C:fw] [C] [W] [D]"
+    source: "the catalog: identity.names, identity.relations, firmware.census, firmware.versions, firmware.library; the catalog: NHM-7 identity.names; wikipedia-6510 (the 6500 of 2002); gsmarena-6500-2004 (its weight and screen); the catalog: RM-265 identity.announced, RM-240 identity.announced (the 6500 classic and slide); the catalog: NHL-6 firmware.versions, NSB-9 firmware.versions"
+    note: "that NHL-6U is not the 2002 6500 is a reading: that phone is NHM-7 (the catalog: NHM-7 identity.names) with a monochrome screen (GSMArena), while NHL-6U's builds are the 6800's, which drive a 128 x 128 colour screen and a flip keyboard (the catalog: firmware.drivers)"
+  lineup:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type: its builds are the 6800's (the catalog: firmware.census)"
+  design:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type: its builds are the 6800's (the catalog: firmware.census)"
+  inside:
+    value: null
+    evidence: "[U]"
+    note: "no document of this type was read and prior:manifest has no row for it; its builds are the 6800's"
+  reception:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type: its builds are the 6800's (the catalog: firmware.census)"
+  after:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type: its builds are the 6800's (the catalog: firmware.census)"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type; the 6800's specification is not claimed for it (its builds are the 6800's); looked in: Nokia's releases of 1996 to 2006 (none names a 6500 phone), the 6800's service archive, Wikipedia (no article or search result names NHL-6U)"
+  dimensions:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type; the 6800's specification is not claimed for it"
+  weight:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type; the 6800's specification is not claimed for it"
+  display:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type; its builds carry the 6800's display drivers (the catalog: firmware.drivers), which shows what the software supports, not what a phone of the type had"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type; the 6800's specification is not claimed for it"
+  endurance:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type; the 6800's specification is not claimed for it"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type; the 6800's specification is not claimed for it"
+  memory:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type; the 6800's specification is not claimed for it"
+  connectivity:
+    value: null
+    evidence: "[U]"
+    note: "no source read gives its bands (the catalog: identity.radio is unknown); the builds that name it serve both the 900/1800 MHz NHL-6 and the 850/1900 MHz NSB-9, so they do not tell"
+  media:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type; the builds that name it carry Java (MIDP 1.0, CLDC 1.0) (the catalog: firmware.java), but they are the 6800's builds"
+  colours:
+    value: null
+    evidence: "[U]"
+    note: "no source read describes a phone of this type"
+  price:
+    value: null
+    evidence: "[U]"
+    note: "no source read names a phone of this type, nor a price"
+  market:
+    value: null
+    evidence: "[U]"
+    note: "no source read ties NHL-6U to any market; whether a phone of the type was sold is not known"
+  line:
+    value: null
+    evidence: "[U]"
+    note: "no Nokia source read names the type"
+  predecessor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names the type"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names the type"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no source read names the type"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read names the type"
+
+photos: []
+
+identity:
+  designator:
+    - value: "NHL-6U"
+      evidence: "[C:fw]"
+      source: "census:dct4 for the catalog (the designators the images name)"
+    - value: "the builds' identity field spells the type `NHL-6`, `NSB-9`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  names:
+    value: "the builds' product strings: Nokia 6500"
+    evidence: "[C:fw]"
+    source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "named by the builds of NHL-6, each of which serves both product types"
+    evidence: "[C:fw]"
+    source: "census:dct4 roll-up (a shared build counts under each type it serves)"
+  radio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  ui_platform:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  announced:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — not dated: the catalog's model 6500 for NHL-6U, a type 'named by the builds of NHL-6' (the 6800); the Nokia 6500 of 2002 (Asia Pacific) is the 8310's twin, NHM-7, whose names already include it, and the 6500 classic and 6500 slide of 2007 are BB5 types. Which phone NHL-6U is, the catalog has not settled"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — not dated: the catalog's model 6500 for NHL-6U, a type 'named by the builds of NHL-6' (the 6800); the Nokia 6500 of 2002 (Asia Pacific) is the 8310's twin, NHM-7, whose names already include it, and the 6500 classic and 6500 slide of 2007 are BB5 types. Which phone NHL-6U is, the catalog has not settled"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+
+silicon:
+  family:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  main_asic:
+    value: "by the images: the containers accept the ASIC ids 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+    note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  dsp:
+    value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 8 parts of 3 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+
+parts:
+  display:
+    value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "by the images: the keypad drivers kbd, kbd_flip"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside NHL-6"
+
+firmware:
+  census:
+    value: "4 builds; versions 3.14 to 5.58; dates 08-04-03 to 14-04-04; decryption supported 4; builds shared with NHL-6, NSB-9"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "no row of prior work: the type is not in prior:manifest"
+    evidence: "[C]"
+    source: "prior:manifest"
+  versions:
+    value: "3.14, 4.17, 5.46, 5.58"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:88BE 0089:8874 0089:8876 00EC:22F0 00EC:22F2 0020:88C0 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 392956-458764; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20-22 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "49-51 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "35 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd, kbd_flip; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "upp-unnamed"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "what separates NHL-6U from NHL-6 (a market, band or operator variant): no document read names it, and the two share every build the census reads"
+      closes_by: "documents"
+      source: "census:dct4 for the catalog"
+
+sources:
+  readings:
+    - "census:dct4"
+  record: []
+  documents: []
+  documents_status: "no document of this product type in the collection was read; the type is known from the firmware library's images only"
+  web:
+    - key: "wikipedia-6510"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6510"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6500_(original)"
+      archived: null
+      read: "2026-10-12"
+    - key: "gsmarena-6500-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6500 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6500-295.php"
+      archived: "http://web.archive.org/web/20040508231916/http://www.gsmarena.com/nokia_6500-295.php"
+      read: "2026-10-12"

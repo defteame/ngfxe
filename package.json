@@ -1,0 +1,52 @@
+{
+  "name": "ngfxe-web",
+  "private": true,
+  "description": "The ngfxe npm workspace: the web core's client, the emulator's web app, the firmware studio, the catalog browser, the UI kit and the site",
+  "license": "MPL-2.0",
+  "type": "module",
+  "workspaces": [
+    "src/emulator/apps/ngfxe-app-ui",
+    "src/emulator/libs/app/ngfxe-core",
+    "src/firmware-tools/apps/ngfxe-fw-studio-ui",
+    "src/firmware-tools/libs/facade/ngfxe-fw-studio-client",
+    "src/product-catalog/apps/ngfxe-catalog-browser",
+    "src/shared/libs/ui/ngfxe-ui-kit",
+    "src/site/apps/ngfxe-site",
+    "src/shared/libs/ui/ngfxe-ui-tokens",
+    "src/shared/libs/ui/ngfxe-theme-default",
+    "src/shared/libs/ui/ngfxe-brand",
+    "src/shared/libs/host/ngfxe-host-web"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint --max-warnings 0 eslint.config.js preview.config.mjs vitest-run.mjs tools/browser deploy tools/diag tools/lab/ngfxe-xlat-web tools/measure/ngfxe-bench",
+    "format": "prettier --write package.json .prettierrc.json eslint.config.js preview.config.mjs vitest-run.mjs tools/browser .github deploy schemas/ngfxe.registry-1.schema.json schemas/ngfxe.skin-5.schema.json tools/diag tools/lab/ngfxe-xlat-web tools/measure/ngfxe-bench",
+    "format:check": "prettier --check package.json .prettierrc.json eslint.config.js preview.config.mjs vitest-run.mjs tools/browser .github deploy schemas/ngfxe.registry-1.schema.json schemas/ngfxe.skin-5.schema.json tools/diag tools/lab/ngfxe-xlat-web tools/measure/ngfxe-bench",
+    "static": "npm run lint && npm run format:check && npm run static --workspaces --if-present",
+    "check": "npm run lint && npm run format:check && npm run test:browser && npm run check --workspaces --if-present",
+    "test": "npm run test:browser && npm run test --workspaces --if-present",
+    "test:browser": "node --test \"tools/**/*.test.mjs\" \"src/*/apps/*/test/*.test.mjs\" \"src/*/libs/*/*/test/*.test.mjs\"",
+    "build": "npm run build --workspaces --if-present",
+    "preview": "vite preview --config preview.config.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.4",
+    "eslint": "10.11.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.12.0",
+    "prettier": "3.9.9",
+    "prettier-plugin-tailwindcss": "0.8.1",
+    "typescript": "7.0.2",
+    "vite": "8.3.1",
+    "vitest": "5.0.2"
+  },
+  "overrides": {
+    "ts-api-utils": {
+      "typescript": "6.0.3"
+    }
+  }
+}

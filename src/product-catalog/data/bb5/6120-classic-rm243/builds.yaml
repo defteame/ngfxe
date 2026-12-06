@@ -1,0 +1,213 @@
+schema: 7
+designator: "RM-243"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-243"
+    packages: 83
+    mcu_sw_versions: 1
+    first_version: "07.20"
+    last_version: "07.20"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA EUROPE LTA"
+census_packages: 1
+
+builds:
+  - build: "b8fb65c323f3d389bb58ff976587c847f1978f413bd1cd77ae73e8e3f60f9a3d"
+    version: "03.70"
+    version_source: "sw.txt"
+    date: "25-05-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-243"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm243_03.70_prd_core.fpsx"
+        size: 45575239
+        sha256: "b8fb65c323f3d389bb58ff976587c847f1978f413bd1cd77ae73e8e3f60f9a3d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1446172
+        code_id: "0f4b70a5559b65674f27170f4877f46de0a7938f689a95099a13ab4a6c4ec6e9"
+    packages:
+      - file: "rm243_CareDP_32.0_EMEA_APAC_LTA.exe"
+        size: 662886025
+        sha256: "205b5c9f2fab5c9d96649f5ac552bf369091d178700d8e6146b2c2c6f1b69fae"
+  - build: "ec9c7ea1011953aec90df4cb321fea30bf8016a47af20f4928544947e66b09d5"
+    version: "03.83"
+    version_source: "sw.txt"
+    date: "19-06-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-243"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm243_03.83_prd_core.fpsx"
+        size: 45610586
+        sha256: "ec9c7ea1011953aec90df4cb321fea30bf8016a47af20f4928544947e66b09d5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1446172
+        code_id: "10ff2e6e1a0c01d1c8d91ccdf1b6cfa026f34c3a4e14681be1cc3cc5fba57318"
+    packages:
+      - file: "rm243_CareDP_32.0_EMEA_APAC_LTA.exe"
+        size: 662886025
+        sha256: "205b5c9f2fab5c9d96649f5ac552bf369091d178700d8e6146b2c2c6f1b69fae"
+  - build: "a236e244321e217b6bbcf5575b16ff5a2a16c37e0692dfc747592a195fe0e9f9"
+    version: "04.21"
+    version_source: "sw.txt"
+    date: "09-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-243"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm243_04.21_prd_core.fpsx"
+        size: 45723226
+        sha256: "a236e244321e217b6bbcf5575b16ff5a2a16c37e0692dfc747592a195fe0e9f9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1446052
+        code_id: "7778814968e4f548010e41573dbbb887a4101a5ed09b35420638f3828ddec4dc"
+    packages:
+      - file: "rm243_CareDP_32.0_EMEA_APAC_LTA.exe"
+        size: 662886025
+        sha256: "205b5c9f2fab5c9d96649f5ac552bf369091d178700d8e6146b2c2c6f1b69fae"
+  - build: "e9561e4d23ececfda567afea5903d047de68ea791fb129659ef8903e30e494f2"
+    version: "05.11"
+    version_source: "sw.txt"
+    date: "21-04-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-243"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm243_05.11_prd_core.fpsx"
+        size: 45799117
+        sha256: "e9561e4d23ececfda567afea5903d047de68ea791fb129659ef8903e30e494f2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1446112
+        code_id: "b9aef1ef6c6db4445e460d4f480d97749b58049c669151e683ca092ae8945e79"
+    packages:
+      - file: "rm243_CareDP_32.0_EMEA_APAC_LTA.exe"
+        size: 662886025
+        sha256: "205b5c9f2fab5c9d96649f5ac552bf369091d178700d8e6146b2c2c6f1b69fae"
+  - build: "5e6497c1f4008d36d51980caeaeeb332a4d8e5913e88566c9e8d4588ca07a213"
+    version: "06.01"
+    version_source: "sw.txt"
+    date: "02-09-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-243"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm243_06.01_prd_core.fpsx"
+        size: 45804749
+        sha256: "5e6497c1f4008d36d51980caeaeeb332a4d8e5913e88566c9e8d4588ca07a213"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1445948
+        code_id: "84d41517eabc23d989603e1e36fbfc1f0f084656996572b38a186f7330fe7f77"
+    packages:
+      - file: "rm243_CareDP_32.0_EMEA_APAC_LTA.exe"
+        size: 662886025
+        sha256: "205b5c9f2fab5c9d96649f5ac552bf369091d178700d8e6146b2c2c6f1b69fae"

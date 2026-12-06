@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-web-sounds"
+description = "The browser's sounds module: the built-in sounds' Opus decoder in a separate wasm module, loaded on a phone's first sound"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# The sounds module on wasm32 (`ngfxe_web_sounds_bg.wasm`, `profile.wasm-machine`). Its decoder is every host's
+# (`ngfxe_sounds::opus`), so the samples match the native ones bit for bit (the `sounds_decoders` test).
+[[bin]]
+name = "ngfxe-web-sounds"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-sounds = { workspace = true, features = ["decode"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }

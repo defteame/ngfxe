@@ -1,0 +1,255 @@
+schema: 7
+designator: "RM-67"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-67"
+    packages: 15
+    mcu_sw_versions: 5
+    first_version: "1.05"
+    last_version: "4.642.1.5"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC BG DATA EMEA PACKAGE PHONE PR"
+census_packages: 7
+
+builds:
+  - build: "9f69053d953a0d75bfec95f6a7ca60348174a9a394339de4846388862d28bc8c"
+    version: "2.0613.1.12.1"
+    version_source: "sw.txt"
+    date: "06-04-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-67"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "r1114_2.0613.1.12.1_cc_apac.fpsx"
+        size: 42308131
+        sha256: "9f69053d953a0d75bfec95f6a7ca60348174a9a394339de4846388862d28bc8c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1275472
+        code_id: "01c4026f6cadeb5847c3fd509f9ae64f0ad01a618c6b1328e6ac603fabc3883a"
+    packages:
+      - file: "N71 RM-67/RM-67_Phone_Data_Package_APAC_1_0.exe"
+        size: 43502424
+        sha256: "683416a27b93ac304e447abfc3ba7c5db79e70ffe7f4506679bf4239c20d9c5b"
+      - file: "N71 RM-67/RM-67_Phone_dp_EMEA_1_0_MCU.exe"
+        size: 69725921
+        sha256: "07358fbc03742ddf3d434cff7ba87ab1c0882e2311cc223565b20f557d128a3e"
+  - build: "67a2dd82399dbb3da12af4df08a9db89a21f629545daa41c920713cbcf46d468"
+    version: "3.0620.1.14"
+    version_source: "sw.txt"
+    date: "30-05-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-67"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "r1114_3.0620.1.14_cc.fpsx"
+        size: 41866860
+        sha256: "67a2dd82399dbb3da12af4df08a9db89a21f629545daa41c920713cbcf46d468"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273882
+        code_id: "9c47c61cf20f24153e663804695f7b8bd19b47e4166d58312ad757c60c7bd51d"
+    packages:
+      - file: "N71 RM-67/RM-67_Phone_Data_Package_EMEA_1_04.exe"
+        size: 38776981
+        sha256: "ceb3f11ae91381072519c020f246fd9ac742bd446a15846c36046b447ec84194"
+  - build: "db19119dcb42567323b542d60234790c00ed39b49221291e80aeef94d958061d"
+    version: "3.0620.1.25"
+    version_source: "sw.txt"
+    date: "30-06-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-67"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "3.0620.1.25_cc_apac.fpsx"
+        size: 42161431
+        sha256: "db19119dcb42567323b542d60234790c00ed39b49221291e80aeef94d958061d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273882
+        code_id: "9c47c61cf20f24153e663804695f7b8bd19b47e4166d58312ad757c60c7bd51d"
+    packages:
+      - file: "N71 RM-67/RM-67_APAC_2_0.exe"
+        size: 44017796
+        sha256: "1bc2872242578c3ce4d1a0e224471ddcc436778e0859a504c3f49ab06f1a2c00"
+  - build: "eb8c3691f487285a97262edaf22fd46601004261eca512082cc6f1984ee2c33d"
+    version: "4.0642.1.04"
+    version_source: "sw.txt"
+    date: "16-11-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-67"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N71_4.0642.1.04_western_C00_cc.fpsx"
+        size: 40318464
+        sha256: "eb8c3691f487285a97262edaf22fd46601004261eca512082cc6f1984ee2c33d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "770714875b8d278142b45b7f67b52e0a411c177f85100bd3a09424520fb73977"
+    packages:
+      - file: "N71 RM-67/RM-67_APAC_PR_dp_v03.00_SW4.0642.1.05.exe"
+        size: 103435732
+        sha256: "e079c8805bde198cdda93eeba76daeec3e0ac9361ba07599707ef220f5d84c22"
+      - file: "N71 RM-67/RM-67_EMEA_PR_dp_v03.00_SW4.0642.1.05.exe"
+        size: 190936791
+        sha256: "8c8e777de3047195db259fa6f1a97ae19b5016324d9eddbab1b96f7a5635938d"
+  - build: "b6da584321a638a8fa02b25490393f8d74eb7e49b9629e88f7506eb7066f8c2b"
+    version: "4.0642.1.05"
+    version_source: "sw.txt"
+    date: "24-11-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-67"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "n71_4.0642.1.05_western_c00_cc.fpsx"
+        size: 40319232
+        sha256: "b6da584321a638a8fa02b25490393f8d74eb7e49b9629e88f7506eb7066f8c2b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "770714875b8d278142b45b7f67b52e0a411c177f85100bd3a09424520fb73977"
+    packages:
+      - file: "N71 RM-67/RM-67_4.642.1.5_BG.exe"
+        size: 40799238
+        sha256: "75a7ffd295a86eebb1eb0d47719bec5022f196db2f66a3982af9c02186b4738e"
+      - file: "N71 RM-67/RM-67_APAC_PR_dp_v03.00_SW4.0642.1.05.exe"
+        size: 103435732
+        sha256: "e079c8805bde198cdda93eeba76daeec3e0ac9361ba07599707ef220f5d84c22"
+      - file: "N71 RM-67/RM-67_EMEA_PR_dp_v03.00_SW4.0642.1.05.exe"
+        size: 190936791
+        sha256: "8c8e777de3047195db259fa6f1a97ae19b5016324d9eddbab1b96f7a5635938d"
+  - build: "7c8b7fb8ffd8e8a9b2b697c4951174180a056c1d639d3dc46b8c45cf8b08815b"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm67_05wk33v39.cmt"
+        size: 4733645
+        sha256: "7c8b7fb8ffd8e8a9b2b697c4951174180a056c1d639d3dc46b8c45cf8b08815b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "770714875b8d278142b45b7f67b52e0a411c177f85100bd3a09424520fb73977"
+    packages:
+      - file: "N71 RM-67/RM-67_APAC_PR_dp_v03.00_SW4.0642.1.05.exe"
+        size: 103435732
+        sha256: "e079c8805bde198cdda93eeba76daeec3e0ac9361ba07599707ef220f5d84c22"
+      - file: "N71 RM-67/RM-67_EMEA_PR_dp_v03.00_SW4.0642.1.05.exe"
+        size: 190936791
+        sha256: "8c8e777de3047195db259fa6f1a97ae19b5016324d9eddbab1b96f7a5635938d"
+  - build: "e6beb9b6c3350457a5872cc9b1372d3a8452fb58b5810fb3bd392e74e141495c"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm67_05wk33v38.cmt"
+        size: 4733389
+        sha256: "e6beb9b6c3350457a5872cc9b1372d3a8452fb58b5810fb3bd392e74e141495c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "770714875b8d278142b45b7f67b52e0a411c177f85100bd3a09424520fb73977"
+    packages:
+      - file: "N71 RM-67/RM-67_APAC_PR_dp_v03.00_SW4.0642.1.05.exe"
+        size: 103435732
+        sha256: "e079c8805bde198cdda93eeba76daeec3e0ac9361ba07599707ef220f5d84c22"
+      - file: "N71 RM-67/RM-67_EMEA_PR_dp_v03.00_SW4.0642.1.05.exe"
+        size: 190936791
+        sha256: "8c8e777de3047195db259fa6f1a97ae19b5016324d9eddbab1b96f7a5635938d"

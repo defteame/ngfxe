@@ -1,0 +1,1403 @@
+schema: 7
+designator: "RM-356"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-356"
+    packages: 321
+    mcu_sw_versions: 14
+    first_version: "10.0.010"
+    last_version: "52.0.101"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC CHINA EMEA EUROPE KOREA LSWAP LTA MENA NAVI WAPI"
+census_packages: 279
+
+builds:
+  - build: "1b3f7327278547929266db1c82dcf3f20f1462064118d8c5c69cba125540f904"
+    version: "10.0.010"
+    version_source: "sw.txt"
+    date: "04-11-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_10.0.010_prd.core.C00"
+        size: 90314824
+        sha256: "1b3f7327278547929266db1c82dcf3f20f1462064118d8c5c69cba125540f904"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817796
+        code_id: "34e235bba4502a309c3ed79dbee93bd6583b417f9a5cd6a5121cbed873e5c61e"
+    packages:
+      - file: "RM-356_EMEA_10.0.010_v1.0.exe"
+        size: 184953044
+        sha256: "ba3c392f4a25559ab31ac8dd217e08a61eaa43d242dacad150c340a703a17c77"
+      - file: "RM-356_EMEA_10.0.010_v1.03.exe"
+        size: 86142667
+        sha256: "af88dd5e808dcb05299493fda2afca45c1562fedebdd3dd4542d031c0023e0d6"
+      - file: "RM-356_MENA_10.0.010_v1.0.exe"
+        size: 119006707
+        sha256: "ac3a20c56d83b39760c7dca6f7678ddecddda0557b91d840ca37ed5752574e32"
+  - build: "1cc23ddcfb59b579bf17e66310c05b5840478f61e3f08caff19e311338e539bf"
+    version: "11.0.008"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm356_ENO_x_2008wk42v0.033.fpsx"
+        size: 6714456
+        sha256: "1cc23ddcfb59b579bf17e66310c05b5840478f61e3f08caff19e311338e539bf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817796
+        code_id: "34e235bba4502a309c3ed79dbee93bd6583b417f9a5cd6a5121cbed873e5c61e"
+    packages:
+      - file: "RM-356_LSWAP_11.0.008_v2.0.exe"
+        size: 64129493
+        sha256: "da50646c418a40c89206b1cdd07605dce856aa4dbac8dfeb83f2f65584c42889"
+  - build: "29a706c83d22bb08b97a3a12d141de24fe2e392cf2ee5dbb1a532ba3a7ad9702"
+    version: "11.0.008"
+    version_source: "sw.txt"
+    date: "09-12-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_11.0.008_prd.core.C00"
+        size: 90322504
+        sha256: "29a706c83d22bb08b97a3a12d141de24fe2e392cf2ee5dbb1a532ba3a7ad9702"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817840
+        code_id: "d367446d8f739106e0a82ca99ca6e9d42105b828d64afd9a0cb2553aa3ddbaff"
+    packages:
+      - file: "RM-356_EMEA_11.0.008_v2.0.exe"
+        size: 184982985
+        sha256: "9cc94a4393b8fb3831beded69012057f29796ff04ef254f769ce72fcfeaf01e9"
+      - file: "RM-356_EMEA_11.0.008_v2.02.exe"
+        size: 102148164
+        sha256: "e803c0802bc84a0e26395b62cc0c3c2fdab91f4f920d939e241861110e3d1494"
+      - file: "RM-356_LSWAP_11.0.008_v2.0.exe"
+        size: 64129493
+        sha256: "da50646c418a40c89206b1cdd07605dce856aa4dbac8dfeb83f2f65584c42889"
+      - file: "RM-356_MENA_11.0.008_v2.0.exe"
+        size: 119057172
+        sha256: "2b717a498e921222cbc15af74ff7aab30827db698d45f932af58ce33bed8ca50"
+  - build: "50da75c25b6a11c4dc83e7c712c68816f2a851337f79ee47bb11ae60643e8112"
+    version: "11.0.009"
+    version_source: "sw.txt"
+    date: "25-01-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_11.0.009_prd.core.C00"
+        size: 90323016
+        sha256: "50da75c25b6a11c4dc83e7c712c68816f2a851337f79ee47bb11ae60643e8112"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817840
+        code_id: "d367446d8f739106e0a82ca99ca6e9d42105b828d64afd9a0cb2553aa3ddbaff"
+    packages:
+      - file: "RM-356_EMEA_11.0.009_v3.0.exe"
+        size: 184984632
+        sha256: "52404605c0ad2e6445f3d1c9dfc01945d67a97d101ce41f8ce5dfbcf254ca12c"
+      - file: "RM-356_MENA_11.0.009_v3.0.exe"
+        size: 119054015
+        sha256: "38b4af07d35725e6f13e346baef7df4ae0d644582d18d18aa0bcdf1d144f89da"
+  - build: "6d55280c3a79a5af0f0b439106535b97ac39471083f2b7ef4ff65f181e592746"
+    version: "20.0.012"
+    version_source: "sw.txt"
+    date: "26-01-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_20.0.012_prd.core.C00"
+        size: 96738928
+        sha256: "6d55280c3a79a5af0f0b439106535b97ac39471083f2b7ef4ff65f181e592746"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817840
+        code_id: "13f8f6c8c0b6ae4a05cb0fe057de7b0d447c827cce0d170cf84bfa90df424e84"
+    packages:
+      - file: "RM-356_EMEA_20.0.012_v4.0.exe"
+        size: 194617872
+        sha256: "ae99ea93112a15d615f74b0c595e86334fc6175c0a65d6722e8dae3c597ad9af"
+      - file: "RM-356_EMEA_20.0.012_v4.10.exe"
+        size: 194923661
+        sha256: "dc7cc078c0e57a79d8863b1a5f886f5a7812a188a88429ecff9c37fa2a983a3b"
+      - file: "RM-356_EMEA_20.0.012_v4.24.exe"
+        size: 79525698
+        sha256: "f3e6a54dedb1ca340dc1a7198033b538314ea9f99a64c2d9cd321c741293e3db"
+      - file: "RM-356_EMEA_20.0.012_v4.25.exe"
+        size: 83982128
+        sha256: "55d13c4069382c31e320a9cc533311666ec128e7e0c31f10f7cce72cb63161f0"
+      - file: "RM-356_EMEA_20.0.012_v4.26.exe"
+        size: 101155620
+        sha256: "76588fb942dda0b87ca529c31fbc519c5359bd86bf5bd17912076427a5cf32ba"
+      - file: "RM-356_MENA_20.0.012_v4.0.exe"
+        size: 126989297
+        sha256: "53eb7298d7a8d0e1698d51601210983e690c543c9c5a195a853a3d4612a93325"
+      - file: "RM-356_MENA_20.0.012_v4.03.exe"
+        size: 128586290
+        sha256: "27561973ff7bf44bc0d4538946021d7b4f1e6a85917e9b9999b6a08b1444958a"
+  - build: "d1a8a64bdf40cb22365708d4ee64334e0b637b4370942503febe464fa83e8b21"
+    version: "20.7.006"
+    version_source: "sw.txt"
+    date: "18-06-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_20.7.006_prd.core.C00"
+        size: 101949158
+        sha256: "d1a8a64bdf40cb22365708d4ee64334e0b637b4370942503febe464fa83e8b21"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817736
+        code_id: "cc02ecbcd713248cf077a98e127f667d4695a2b992dfbb3bac26e06fab3d1922"
+    packages:
+      - file: "RM-356_korea_20.7.006_v3.0.exe"
+        size: 79216150
+        sha256: "63749bbb33bca08d4b6dc75037bac24baa29f6e05659910c718ba0c1b200e816"
+  - build: "2a2121f5372dd4db165249a7ac0aea787aa495e3ba42fe1b1a26ddca519063c5"
+    version: "21.0.025"
+    version_source: "sw.txt"
+    date: "02-04-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_21.0.025_prd.core.C00"
+        size: 96679014
+        sha256: "2a2121f5372dd4db165249a7ac0aea787aa495e3ba42fe1b1a26ddca519063c5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817880
+        code_id: "2859fc50eed6b25bc4d50f6a401895ff1ba64957fdbfe5f52f8870db6136d5ef"
+    packages:
+      - file: "RM-356_EMEA_21.0.025_v5.0.exe"
+        size: 196104538
+        sha256: "6ec366e891521b0f37ed76556b0d9ad133aeea21fcaf0a051873d59392a5188e"
+      - file: "RM-356_EMEA_21.0.025_v5.01.exe"
+        size: 79945735
+        sha256: "06a2d9038cf70bb62da0316f12b0229aca78ff987f1f96afb45037ca961f994a"
+      - file: "RM-356_EMEA_21.0.025_v5.03.exe"
+        size: 111352599
+        sha256: "dff2b6321758883993c1925b34f93d19dbf23af01a4ce570aad15bd7bced3bd6"
+      - file: "RM-356_EMEA_21.0.025_v5.04.exe"
+        size: 151794428
+        sha256: "80b0dbad5b215b1eaa77932f7676baafc640d8fe41c3b7c5d0f2460ebd224f55"
+      - file: "RM-356_EMEA_21.0.025_v5.05.exe"
+        size: 96138212
+        sha256: "2185957900d6fc17bc5cb3ec2b7d5a5d02b25aeb56328d55dad922cedf075f46"
+      - file: "RM-356_EMEA_21.0.025_v5.06.exe"
+        size: 150098973
+        sha256: "2b7610392bbf1e9559a78190b0e1913c935d90663fdd633be69e0c3f34a6f561"
+      - file: "RM-356_EMEA_21.0.025_v5.08.exe"
+        size: 125918451
+        sha256: "5a471d9c6ee741cea8a3ed83e7c76a8c6302271ea95d4cc914ef8bd57485a5ce"
+      - file: "RM-356_EMEA_21.0.025_v5.09.exe"
+        size: 122937385
+        sha256: "56dcddc4c293ec1b9099f96325848fc0d04af0827c43645fb7c5a178ecc2f3dd"
+      - file: "RM-356_EMEA_21.0.025_v5.10.exe"
+        size: 135848762
+        sha256: "a2d53d37b80f23d6f85786ecbb18d9ae15268d444dbec55e24599380788176fa"
+      - file: "RM-356_EMEA_21.0.025_v5.11.exe"
+        size: 137774367
+        sha256: "771c58dbe305f92d4631a29d07b80daef80520c3cbdefe1ed1c52cf44c70fc07"
+      - file: "RM-356_EMEA_21.0.025_v5.12.exe"
+        size: 96639703
+        sha256: "949fbfa2551d28c58a7cf4bb3955e4d9bb1ade8f32c2b722c464d8f13d365bc1"
+      - file: "RM-356_EMEA_21.0.025_v5.13.exe"
+        size: 112564804
+        sha256: "21d3fb59a0b3e5d61e08364aa67dd8e1ee910413c88afdd7070df680e55249c8"
+      - file: "RM-356_EMEA_21.0.025_v5.14.exe"
+        size: 84318790
+        sha256: "182d1d00f8b959237367448ccfb56dc99225249bcbf325715b0ea213c765fd56"
+      - file: "RM-356_EMEA_21.0.025_v5.15.exe"
+        size: 98338485
+        sha256: "c15d48ed97aa03aeec082289a53578c23db2f678d2f446f06f33bf15d44a2bfc"
+      - file: "RM-356_EMEA_21.0.025_v5.16.exe"
+        size: 79071889
+        sha256: "54d827fce0759de7668644110dbf56745b08653730bdfb126bd444a932207c02"
+      - file: "RM-356_EMEA_21.0.025_v5.17.exe"
+        size: 96738768
+        sha256: "f7db8f4bbdde3d72363a7f4c0bfc97f29311a67b8b372107be9a0dab57e0554d"
+      - file: "RM-356_EMEA_21.0.025_v5.18.exe"
+        size: 172439677
+        sha256: "5c20ec7f25680af488410b9556e671db3bd0d2558ff7cfd1d9ea8eb3ef3d703b"
+      - file: "RM-356_EMEA_21.0.025_v5.20.exe"
+        size: 95627778
+        sha256: "bec63cb812519828bbc8e75c2972376d5b109f4134602c2a9dddc44cc4902787"
+      - file: "RM-356_EMEA_21.0.025_v5.21.exe"
+        size: 117604543
+        sha256: "23d7afcda7c689b8af30637817b6b15dc6884df5efba824caa3e9694591f26cb"
+      - file: "RM-356_EMEA_21.0.025_v5.22.exe"
+        size: 97306464
+        sha256: "31b3e3764dbb4905ea7e21b0c443a92ff51f4fd3f35766dc2c56e82a895feccf"
+      - file: "RM-356_EMEA_21.0.025_v5.23.exe"
+        size: 123665576
+        sha256: "128bb537bec54212be11c7dd9155b7c7289dde93430c3faca8d3f7db2ee09697"
+      - file: "RM-356_EMEA_21.0.025_v5.24.exe"
+        size: 116482181
+        sha256: "bc61d0753939bbab03a9117dc52562811a05e9130bc2fafae9236fe42df48849"
+      - file: "RM-356_EMEA_21.0.025_v5.25.exe"
+        size: 84299230
+        sha256: "fbb7208d7bdb3f309873060892b8d8d42cda624b5db12c69c8408d8e05bb0987"
+      - file: "RM-356_EMEA_21.0.025_v5.26.exe"
+        size: 98466691
+        sha256: "8c3ae715d4b126dc8f18bcdbca6643ffd381e00520a67fc9f0017706d8ec57ba"
+      - file: "RM-356_EMEA_21.0.025_v5.27.exe"
+        size: 151231091
+        sha256: "2d865c49d15761d0ff805e7df814b7d96b2d5ad54a84e87a7d5a0c64d2f15b6f"
+      - file: "RM-356_EMEA_21.0.025_v5.28.exe"
+        size: 113906426
+        sha256: "dbb5003e6aba27f076d8fb676588fc3b73f05e5a13386ada9a392dabdf4473a5"
+      - file: "RM-356_EMEA_21.0.025_v5.29.exe"
+        size: 96077853
+        sha256: "a6f909afec7d2507d97471426a15a55e2139de0b79e30c6e57e7742955492516"
+      - file: "RM-356_EMEA_21.0.025_v5.30.exe"
+        size: 114354334
+        sha256: "8f1c715d11408ab086279d0a995b682da32de1057eaf980651def6e6bf1a24f7"
+      - file: "RM-356_EMEA_21.0.025_v5.31.exe"
+        size: 103601303
+        sha256: "54ec29b4f61948f4cb66d3cd395a09642316fc482f897fe3bab464235368b32a"
+      - file: "RM-356_EMEA_21.0.025_v5.32.exe"
+        size: 100423442
+        sha256: "e0967e0baf515ad8f205f6302e6d163cfad7cbe2a5f03efe219f75b0be58ff01"
+      - file: "RM-356_EMEA_21.0.025_v5.33.exe"
+        size: 100631230
+        sha256: "e62b82d36858a6ff7fdba80859e27c9a5f2663305d0620fbe36f5ecb7aa22135"
+      - file: "RM-356_EMEA_21.0.025_v5.34.exe"
+        size: 85980660
+        sha256: "04707f69e141c78102f74997aeb2a9b7e10171cfc3dab133a59bb62d5da15039"
+      - file: "RM-356_EMEA_21.0.025_v5.35.exe"
+        size: 79995768
+        sha256: "031d6e1763f7cd3fc7acc0efc86feff2310ddef9e0530cf1db3afbb3040a878a"
+      - file: "RM-356_EMEA_21.0.025_v5.36.exe"
+        size: 94732244
+        sha256: "92a7930ed8ca8d9cbda00add3c96bad448d817bdf9b1785a2ab2b0becbdce3ae"
+      - file: "RM-356_EMEA_21.0.025_v5.37.exe"
+        size: 157079688
+        sha256: "8a8bdfcc6a443f68216548d407cb2c7c92513ea19fb4d07840bce4e0d9183709"
+      - file: "RM-356_EMEA_21.0.025_v5.38.exe"
+        size: 80179644
+        sha256: "a49a7ee56608113c3574735aa827ec76acf5f83a44cbab0fecf1696e2ee2eb2c"
+      - file: "RM-356_EMEA_21.0.025_v5.39.exe"
+        size: 78603902
+        sha256: "09ee4ba3018674a66b9b409270acd3fafe602088a1e6ca8c3ee62c0d7d48602b"
+      - file: "RM-356_EMEA_21.0.025_v5.40.exe"
+        size: 80347863
+        sha256: "f80dfda333def87074be7f95292c1ccc34c6798fb6b2b8ac7bbe4d59ad4ca1c0"
+      - file: "RM-356_EMEA_21.0.025_v5.41.exe"
+        size: 105678502
+        sha256: "ba8d6461471b661e1efaaca85b5993b98f40894498afdf72023a3498b7aae0e2"
+      - file: "RM-356_EMEA_21.0.025_v5.42.exe"
+        size: 78763736
+        sha256: "56d91ab8786c61e8462ef763bcf406bae6204c6b70b0981906d80faea38a7c6f"
+      - file: "RM-356_EMEA_21.0.025_v5.43.exe"
+        size: 79157098
+        sha256: "4fadcfa0f5a3d8f9c091a977dd4bab7a2397e20073b41ccaa56d294328c17921"
+      - file: "RM-356_EMEA_21.0.025_v5.44.exe"
+        size: 98178067
+        sha256: "66f216a6739f6a863647c5356be4884fe3a490b2713637db4b37502b48914f0f"
+      - file: "RM-356_EMEA_21.0.025_v5.45.exe"
+        size: 95908291
+        sha256: "67a3037bc41b08a617c57db7af589ac72f922856955ef7c56e8497668918df7a"
+      - file: "RM-356_EMEA_21.0.025_v5.46.exe"
+        size: 81055476
+        sha256: "fa17d8c801d5da01d66857762a9b2f459ca18e1d06c626672b15fe70c0ee526d"
+      - file: "RM-356_EMEA_21.0.025_v5.47.exe"
+        size: 94209977
+        sha256: "5239a944eb32c1eb4219be5558bbe299223a32f2a48019af61a42c31c3a75a52"
+      - file: "RM-356_EMEA_21.0.025_v5.48.exe"
+        size: 79566336
+        sha256: "c09945df67dafe519425527340230c01b07ac5297cc61708d818b80165c5a35f"
+      - file: "RM-356_EMEA_21.0.025_v5.49.exe"
+        size: 86503859
+        sha256: "601834606cee46513a25ec7b78541e7ab0f24739ca660f0c3daf9f53646d611b"
+      - file: "RM-356_EMEA_21.0.025_v5.50.exe"
+        size: 166478788
+        sha256: "c85d86ec24866fd87e671298814b6add1fbb4f07ea3b9c25f75a31bf41a3925f"
+      - file: "RM-356_EMEA_21.0.025_v5.51.exe"
+        size: 79591416
+        sha256: "965acbc471459c5186a31d4e5204ee1cf80fd1176da574b34077465b5cfe707b"
+      - file: "RM-356_MENA_21.0.025_v5.0.exe"
+        size: 128014798
+        sha256: "4972c2e777fb71458dff92f4c32dc3038f51bc22f194e3e2b63db956c27cd24f"
+      - file: "RM-356_MENA_21.0.025_v5.01.exe"
+        size: 127934760
+        sha256: "26f4d17eeb15065f2ddb60b570c77e50bf6d083d83b950b8527b9f37b6a8466f"
+      - file: "RM-356_MENA_21.0.025_v5.03.exe"
+        size: 76380070
+        sha256: "20a833e8fc27ff14c4b3dd5a9177882d97b918dbfa5947a2e525960ea280321c"
+      - file: "RM-356_MENA_21.0.025_v5.04.exe"
+        size: 77363832
+        sha256: "4e121d6172894051ac883c210bc471b0129e423d9ad74f2ad47b35d38cde274b"
+      - file: "RM-356_MENA_21.0.025_v5.05.exe"
+        size: 90591129
+        sha256: "129f9df5e6c8b7d3084275ac1437e006e64203e61512cc74c93e46a2c5811202"
+  - build: "e333c9454bd90f1249e053ebeef5320a9056cf5c0f73d51ce4449b3d162a9d77"
+    version: "30.0.011"
+    version_source: "sw.txt"
+    date: "29-06-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_30.0.011_prd.core.C00"
+        size: 96997264
+        sha256: "e333c9454bd90f1249e053ebeef5320a9056cf5c0f73d51ce4449b3d162a9d77"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817736
+        code_id: "225fedb3136052d1346918087f8a594fb3ed87b79a997c2fca83e681f927cf26"
+    packages:
+      - file: "RM-356_APAC_30.0.011_v7.02.exe"
+        size: 77560606
+        sha256: "14dbffcc1eefe8e7033a79330faf8452a272519312264165ae456fa243587c7f"
+      - file: "RM-356_EMEA_30.0.011_v7.0.exe"
+        size: 211633265
+        sha256: "29ed5343c8a4b550a9da33c55fecadabeec95c164d395c2cce43eb6f9a1fcee5"
+      - file: "RM-356_EMEA_30.0.011_v7.01.exe"
+        size: 83608105
+        sha256: "fac9edb0036e5f4635bbbf750c88238bcbe1bd01bb03507052af56bfcf7b14a3"
+      - file: "RM-356_EMEA_30.0.011_v7.02.exe"
+        size: 85215524
+        sha256: "4cb572e62515e470776c40ccc24a410fbc76404ff0b99d8d4fa6aaf604c5514e"
+      - file: "RM-356_EMEA_30.0.011_v7.03.exe"
+        size: 79990936
+        sha256: "3ae3cbb6f0b265f9d207848e3df035a17a600e54d977c85234fed99be9f9631d"
+      - file: "RM-356_EMEA_30.0.011_v7.04.exe"
+        size: 96545399
+        sha256: "23707f7e4a673ec2fd7aadb760cbc4ba8d6393e8c6cfc1dd4fe57e917586d1ec"
+      - file: "RM-356_EMEA_30.0.011_v7.05.exe"
+        size: 81834384
+        sha256: "10be7686836e1f880b8fc6a508c3cbfa76d875b02cf88c574c32e74b6c86e57b"
+      - file: "RM-356_EMEA_30.0.011_v7.06.exe"
+        size: 80897598
+        sha256: "8c1895ed8fe5b11be0d890f50f9d2056067c69396a9fcc0008bbca665d76ca8d"
+      - file: "RM-356_EMEA_30.0.011_v7.08.exe"
+        size: 82518629
+        sha256: "4f6d8d06271f837b30243520253c04f8e148a9fb2fb3843ada644365a59b2fcb"
+      - file: "RM-356_EMEA_30.0.011_v7.09.exe"
+        size: 80364680
+        sha256: "4ad48204f76690cf655179e16ddc6dbd4995eabc70d554d1a07892835a7107ea"
+      - file: "RM-356_EMEA_30.0.011_v7.10.exe"
+        size: 86102262
+        sha256: "9a5f689893cac3459d0b5357c814461e8562e984e29329b3b33eab9f11d93c20"
+      - file: "RM-356_EMEA_30.0.011_v7.11.exe"
+        size: 83725043
+        sha256: "843dc2ac40890591b25862fd79483fc7dadd569fb72b58d4ceb3e80487eb68e8"
+      - file: "RM-356_EMEA_30.0.011_v7.12.exe"
+        size: 80406724
+        sha256: "aaa9c1f39f4fb6e2fa1e141f9a28aeb83b0b6156dccda275d5ac736f9a99d57a"
+      - file: "RM-356_EMEA_30.0.011_v7.13.exe"
+        size: 83484972
+        sha256: "67d56e51732d18f97b61e56cea90c6aae03d79ee9cced16a54e4654fc43f8b31"
+      - file: "RM-356_EMEA_30.0.011_v7.14.exe"
+        size: 101696367
+        sha256: "16406ba3150e1ee6eece6be3b66450d0cec658b69e79cff0e4a5d62b8ff28bfd"
+      - file: "RM-356_EMEA_30.0.011_v7.15.exe"
+        size: 79818751
+        sha256: "f92ef81a21834c0c6f38712ba4bc86a2ea5fbb5ca3c119d159d872dc812ae856"
+      - file: "RM-356_EMEA_30.0.011_v7.16.exe"
+        size: 136900037
+        sha256: "732c4c67a21cfc47bd9defe593f4523da329fc43665b9f4193d7de309fa77f1e"
+      - file: "RM-356_EMEA_30.0.011_v7.18.exe"
+        size: 117016803
+        sha256: "2c8696bd654c8e3779b58b21b9f07836c6f17be39db4c88bb4e540576a716db2"
+      - file: "RM-356_EMEA_30.0.011_v7.19.exe"
+        size: 81335954
+        sha256: "6204438bd72b5dfc6cbf9fac57e6da2532867908c0806a6122a8131cd9b540bd"
+      - file: "RM-356_EMEA_30.0.011_v7.20.exe"
+        size: 97502647
+        sha256: "e0ea7572b2e3041f7c2c0400e387c25e9bfe568e161406bb4030d584e2891831"
+      - file: "RM-356_EMEA_30.0.011_v7.21.exe"
+        size: 80846672
+        sha256: "5cf511f4a89f8a64c760447c0bd5d544ed877580f0b9fe16765234be06acac36"
+      - file: "RM-356_EMEA_30.0.011_v7.22.exe"
+        size: 80027291
+        sha256: "1f12534b8a49597fca383f39541d546862d3b25090272993e3a5067d80666ab5"
+      - file: "RM-356_EMEA_30.0.011_v7.23.exe"
+        size: 79999011
+        sha256: "cf5fe500de4da4533db754892f9f564f2fe675a0da97cc760a5f874373c9f4ff"
+      - file: "RM-356_EMEA_30.0.011_v7.24.exe"
+        size: 114244569
+        sha256: "3e94c0042ee925098222a3683fb43d4489b7bec0590ff5e86105689c302b211b"
+      - file: "RM-356_EMEA_30.0.011_v7.25.exe"
+        size: 139321537
+        sha256: "5caeef664ef4f179123bc02a74b32f7d2f2307002d5f5d59039a6475d6017370"
+      - file: "RM-356_EMEA_30.0.011_v7.26.exe"
+        size: 83720931
+        sha256: "f0f0a38f1450f837b93930f1009249fee60945a6ed5dcc3cdccf09c75072a36e"
+      - file: "RM-356_EMEA_30.0.011_v7.27.exe"
+        size: 79319331
+        sha256: "09f8512d93ac60e5d901c5313469e239839cf447c501fd5ba85511ff9c698c75"
+      - file: "RM-356_EMEA_30.0.011_v7.28.exe"
+        size: 79720688
+        sha256: "3c0708f4223ec2a08efcf7807b7b0ee9ff053c1c3b7bb3accc1433e15bbec578"
+      - file: "RM-356_EMEA_30.0.011_v7.7.exe"
+        size: 116953315
+        sha256: "9f37011a839255796a734b06056d9aa4eaf25d72df57b2a5985ea8bc89fbbdb6"
+      - file: "RM-356_MENA_30.0.011_v7.0.exe"
+        size: 136314522
+        sha256: "20e59ad43d0ccc6670c329db8b3c0f1e6550025a0c88cd4a5c86fbe7e1ea7942"
+  - build: "220bc1b5924d1ac9f39ef58e43e4942a25b496d0a3dcf247f677eceaa797860a"
+    version: "31.0.008"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm356_ENO_A_09wk17v0.310_hi.fpsx"
+        size: 2995528
+        sha256: "220bc1b5924d1ac9f39ef58e43e4942a25b496d0a3dcf247f677eceaa797860a"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-356_EMEA_NAVI_31.0.008_v8.01.exe"
+        size: 87069528
+        sha256: "e524ac9ec68b79b4ca532f6b8754ba013ca1f38c0e986a710fa5b5e6abf23701"
+      - file: "RM-356_EMEA_NAVI_31.0.008_v8.03.exe"
+        size: 87508752
+        sha256: "0f87fb6cb4449260775fc1f66b2741f8a27eb9b5bf61a5ebc92fdde964f047d5"
+  - build: "94c1ca89cc837242e92254418bf88200e0725e0cf574684540c8c9f8f8642510"
+    version: "31.0.008"
+    version_source: "sw.txt"
+    date: "24-08-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_31.0.008_prd.core.C00"
+        size: 98470402
+        sha256: "94c1ca89cc837242e92254418bf88200e0725e0cf574684540c8c9f8f8642510"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817736
+        code_id: "225fedb3136052d1346918087f8a594fb3ed87b79a997c2fca83e681f927cf26"
+    packages:
+      - file: "RM-356_EMEA_31.0.008_v8.0.exe"
+        size: 235151377
+        sha256: "fb231fbe60b720e514ca39da35db7d48b879e6f1c4d67c99a90a76d82a69358f"
+      - file: "RM-356_EMEA_NAVI_31.0.008_v8.0.exe"
+        size: 195394662
+        sha256: "ae352ab5fd3f4abc6478807f3c6b1079caadca79f84c67d98e95e46ed0e5e249"
+      - file: "RM-356_EMEA_NAVI_31.0.008_v8.01.exe"
+        size: 87069528
+        sha256: "e524ac9ec68b79b4ca532f6b8754ba013ca1f38c0e986a710fa5b5e6abf23701"
+      - file: "RM-356_EMEA_NAVI_31.0.008_v8.02.exe"
+        size: 103114882
+        sha256: "59eb50c4c3ec4a686e8c60f9072231ebb39c6a7a495e25d5a4fac693cf08396e"
+      - file: "RM-356_EMEA_NAVI_31.0.008_v8.03.exe"
+        size: 87508752
+        sha256: "0f87fb6cb4449260775fc1f66b2741f8a27eb9b5bf61a5ebc92fdde964f047d5"
+  - build: "bffaa4b9fb0e727934aa1ffb55ed48f98403f767227f4c746dc27cfe5ea834fb"
+    version: "31.0.101"
+    version_source: "sw.txt"
+    date: "16-09-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_31.0.101_prd.core.C00"
+        size: 98474498
+        sha256: "bffaa4b9fb0e727934aa1ffb55ed48f98403f767227f4c746dc27cfe5ea834fb"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817736
+        code_id: "225fedb3136052d1346918087f8a594fb3ed87b79a997c2fca83e681f927cf26"
+    packages:
+      - file: "RM-356_EMEA_31.0.101_v9.0.exe"
+        size: 235155434
+        sha256: "6af4cd99fd2cabcdffca3fc00d5672fa57d9eaec7dbfccab2b0accaef818f8b3"
+      - file: "RM-356_EMEA_31.0.101_v9.01.exe"
+        size: 83544573
+        sha256: "8e3de0a15e812ed7726f1adb29e6ab7814ccc13cb01894910ca2d5df2ed43a4c"
+      - file: "RM-356_EMEA_31.0.101_v9.02.exe"
+        size: 102939331
+        sha256: "d18d3c7509468f0eaff521a87d15feece090155e6e5da8fed76e829adbcf06cb"
+      - file: "RM-356_EMEA_31.0.101_v9.03.exe"
+        size: 130366736
+        sha256: "797bea8a273ec1f42d1a00fbec7aaf81c89f4fd47e98154c0a1745552bf634ac"
+      - file: "RM-356_EMEA_31.0.101_v9.04.exe"
+        size: 112547525
+        sha256: "047c5125127e7634bbd35167bd418641aed299d28d61178d05d88144d2e167a9"
+      - file: "RM-356_EMEA_31.0.101_v9.05.exe"
+        size: 122916346
+        sha256: "e38a3f051dbe4287f70ebf58d742bbee49d9efb56d1c27cc8120d9a0d921b546"
+      - file: "RM-356_EMEA_31.0.101_v9.06.exe"
+        size: 104440910
+        sha256: "bc55fd77af1322dad07d1b39174b6c2474a1d2e91000d0c8f3038621c9e817c5"
+      - file: "RM-356_EMEA_31.0.101_v9.07.exe"
+        size: 122379852
+        sha256: "4ffe37a13ae54d00aa3b19e8b1440c48ee97e0db3064f61efbfc35bb9eb20db1"
+      - file: "RM-356_EMEA_31.0.101_v9.08.exe"
+        size: 86643763
+        sha256: "b5b6071c34ebb04b87fdda7ba3e219b4bf030bb303ebd7f9788e187f3fbd72a8"
+      - file: "RM-356_EMEA_31.0.101_v9.09.exe"
+        size: 127600185
+        sha256: "74a30dada1677c2cc9fd65d35e34ceabf1536c0548e28c7fd4ca4b9ade22693e"
+      - file: "RM-356_EMEA_31.0.101_v9.11.exe"
+        size: 189829654
+        sha256: "7fe318ab7945d412699324f62e450c32199cae1591ae8768ecf5dbde96baf081"
+      - file: "RM-356_EMEA_31.0.101_v9.12.exe"
+        size: 125809446
+        sha256: "1ff81473f81359c9059372ad71f8ac58fcb1973383a2426ecc16f9b044846ddf"
+      - file: "RM-356_EMEA_31.0.101_v9.13.exe"
+        size: 104813546
+        sha256: "828234f180056d7ed0f15cd8f1fbf67771dddf07d23588c4bd5a836cb4e864af"
+      - file: "RM-356_EMEA_31.0.101_v9.14.exe"
+        size: 83456405
+        sha256: "d51f00a01ca9ca50c8b908a415cb1bed4c247af58894d04bfbbc831b3bbb2b20"
+      - file: "RM-356_EMEA_31.0.101_v9.15.exe"
+        size: 123031610
+        sha256: "c0dd3609b0c6c3c6c7d018e20d07bcebf99f0e668790d966572065782cdef469"
+      - file: "RM-356_EMEA_31.0.101_v9.16.exe"
+        size: 143289986
+        sha256: "c9744163f859ff47a0eb511e29ca127da867c00347a7fd0f2df1dee26bb25fe8"
+      - file: "RM-356_EMEA_31.0.101_v9.17.exe"
+        size: 128882819
+        sha256: "bcc5534b39fdf42686b42535d53c69cca7661f80e495a04333f9ec6876b6845a"
+      - file: "RM-356_EMEA_31.0.101_v9.18.exe"
+        size: 109607334
+        sha256: "311805ce6fb3a8aa65f54c485292a6292074d3d464729e62a10237dcbbf99f05"
+      - file: "RM-356_EMEA_31.0.101_v9.20.exe"
+        size: 142046920
+        sha256: "ecec34c1c12ddaece8c61bfcdcc00a27bf6e03195793f08cbaab1ad3506abe4d"
+      - file: "RM-356_EMEA_31.0.101_v9.21.exe"
+        size: 102507914
+        sha256: "ecbcb393746503d0cc88717a2007eddfced6abc1b9a55f8661b050064d88ab49"
+      - file: "RM-356_EMEA_31.0.101_v9.22.exe"
+        size: 84915925
+        sha256: "3d4322fd5ffafc57b24cf6e952f86930f98563167427e527a6edf6255974ca2e"
+      - file: "RM-356_EMEA_31.0.101_v9.23.exe"
+        size: 103205100
+        sha256: "a0303fb1396c9ce742f9dd160c10332b0753ce0541a38b01ae0252cebbfa4a3f"
+      - file: "RM-356_EMEA_31.0.101_v9.24.exe"
+        size: 86002546
+        sha256: "a69124b7f44fd69859d03a2e14a839fe50505493c055a27cb3b8622769731458"
+      - file: "RM-356_EMEA_31.0.101_v9.25.exe"
+        size: 91015207
+        sha256: "f0aaa6084b553c77da4b246222d6573a8a10e989c360eef86bb32bc7b0e0adae"
+      - file: "RM-356_EMEA_31.0.101_v9.27.exe"
+        size: 82900084
+        sha256: "c42732929f494067e01db7efe1bc2ea37a746383f77e745db4f17aef72dce138"
+      - file: "RM-356_EMEA_31.0.101_v9.28.exe"
+        size: 105315959
+        sha256: "f3c864f0100aac4af7307f08d7aeedcdf46c2a7d57475473d1528c2cddbef5ec"
+      - file: "RM-356_EMEA_31.0.101_v9.29.exe"
+        size: 97403098
+        sha256: "9670a0ce98948a9ef82959ba460cbe1dc49c172cf671bacfee683cf73b9b294a"
+      - file: "RM-356_EMEA_31.0.101_v9.30.exe"
+        size: 122936351
+        sha256: "51441248871cf77097f25defb4e6254c16ceda1b202adf9532dde312afbefdfb"
+      - file: "RM-356_EMEA_31.0.101_v9.31.exe"
+        size: 113742938
+        sha256: "acc997c62ab5a6a87003727223744ab947e40feb5e95c6726ab0d9d2f7c433ef"
+      - file: "RM-356_EMEA_31.0.101_v9.32.exe"
+        size: 104664028
+        sha256: "35ae5d8ea41533899d6c82d161a3ee81e4f67002dcedf2e91832edb9a639fbb4"
+      - file: "RM-356_EMEA_31.0.101_v9.33.exe"
+        size: 83470504
+        sha256: "b6dec0c808d1f71e4fb0e4ebc42106cf4ce17db1af47f364f630805c00283f14"
+      - file: "RM-356_EMEA_31.0.101_v9.34.exe"
+        size: 103242600
+        sha256: "60d12ba084d03abcd4fd16a537ca6ee9c4b0d54b06c794be4216c68b972696a3"
+      - file: "RM-356_EMEA_31.0.101_v9.35.exe"
+        size: 90667086
+        sha256: "97c332a3ff0eff7c821966c72c6d33b4861a7f8cf30df618235cd4b795fff6df"
+      - file: "RM-356_EMEA_31.0.101_v9.36.exe"
+        size: 84450637
+        sha256: "44f96e97ba633af2de3279e82045fcac37661eaa83cbe3b366da31fa0c4ec69d"
+      - file: "RM-356_EMEA_31.0.101_v9.37.exe"
+        size: 85545686
+        sha256: "07242165d6a5c73b7f647f271eee0c4972b40185e3b94e07f444c05f71ef04a9"
+      - file: "RM-356_EMEA_31.0.101_v9.38.exe"
+        size: 85495441
+        sha256: "d9607e93310368d62c07179d671ab5bc6619700feb8c1cf4ac19da66ebb55630"
+      - file: "RM-356_EMEA_31.0.101_v9.39.exe"
+        size: 83718016
+        sha256: "dcbfc279558017f1012b2bee0d7f48638575d1f11497ca3833da4caf37880df8"
+      - file: "RM-356_EMEA_31.0.101_v9.40.exe"
+        size: 139647126
+        sha256: "851b5bac01644b4d5e76d8e269437aa71169a25710d2c89a905d321905b441ad"
+      - file: "RM-356_EMEA_31.0.101_v9.41.exe"
+        size: 90628219
+        sha256: "0b39eb4eb95ff3af676483def33d680094a9a777917fbc0434f9981d33ef74ec"
+      - file: "RM-356_EMEA_31.0.101_v9.42.exe"
+        size: 110377575
+        sha256: "99b2053100130d5f72fb1211e4d0ae472741394688d7227a8c50f43b4e57c7e4"
+      - file: "RM-356_EMEA_31.0.101_v9.43.exe"
+        size: 91650794
+        sha256: "b29bea58281de097f1b18f461b976255af14a08c94b4bdc477dd4aaf7383d519"
+      - file: "RM-356_EMEA_31.0.101_v9.45.exe"
+        size: 113442957
+        sha256: "fde80e7250b1cd2e8d414461dfe095e3e59cc9befaba3df6018f69ccd22ec9f9"
+      - file: "RM-356_EMEA_31.0.101_v9.46.exe"
+        size: 92355992
+        sha256: "2186978e1dab14eaf9136d6339204a1e06a347c5680b5257f4bd953dac196e7f"
+      - file: "RM-356_EMEA_NAVI_31.0.101_v9.0.exe"
+        size: 233725028
+        sha256: "78f9694e15cca5d11763e5aa179ab072e85515ec7d988994087f1b31e6c018af"
+      - file: "RM-356_EMEA_NAVI_31.0.101_v9.01.exe"
+        size: 84878084
+        sha256: "cdf7aeb0d8455308a4a6c37b4f6fc3de276b9b7216a3754ff1cbddbb177cd6eb"
+      - file: "RM-356_EMEA_NAVI_31.0.101_v9.02.exe"
+        size: 82669025
+        sha256: "5febb43a6e6ec89a673d20926e644bf7c13b67901afa544ac239de59f32ccb3f"
+      - file: "RM-356_MENA_31.0.101_v9.0.exe"
+        size: 149693833
+        sha256: "409409eeefe478cedc6645b3ee4a87a809a224f40682b8983a19189347371544"
+      - file: "RM-356_MENA_31.0.101_v9.01.exe"
+        size: 80984340
+        sha256: "8f311d8585327ea2b7a6ac29ea972242c0bd790d6357f4f07fd3fd843de69306"
+  - build: "2fc68af4587f97ed71cd5d6d27acfdc51defc9da38ddda31a6ca91e0c91197af"
+    version: "40.0.005"
+    version_source: "sw.txt"
+    date: "29-12-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_40.0.005_prd.core.C00"
+        size: 110788479
+        sha256: "2fc68af4587f97ed71cd5d6d27acfdc51defc9da38ddda31a6ca91e0c91197af"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817808
+        code_id: "32c7b26b4f74fb5c509d974c5f7e7dfcfe67192faf5aadb9ed133dd7dc059106"
+    packages:
+      - file: "RM-356_EMEA_40.0.005_v12.0.exe"
+        size: 170327933
+        sha256: "8d6ecb1a427028b67c444559db5ffec401ee541d3e1e148ae54a5ef14b80a0c9"
+      - file: "RM-356_EMEA_40.0.005_v12.01.exe"
+        size: 88079105
+        sha256: "64ea666376e577418bd6fa8bd971f0e82a1db0cddd01031cb33fb471ed0ca4ac"
+      - file: "RM-356_EMEA_40.0.005_v12.02.exe"
+        size: 89201051
+        sha256: "f0a786006ec0ecd38482c9e298b4305c1214039f9661d83a6a58e2ed86cbc5ee"
+      - file: "RM-356_EMEA_40.0.005_v12.03.exe"
+        size: 98686856
+        sha256: "37c7af5fedab37ddd531fa6cff93c462b3f600cb8ebe37b036a0c10513636a24"
+      - file: "RM-356_EMEA_40.0.005_v12.05.exe"
+        size: 119441481
+        sha256: "247eaa8163d6c797f7120ce0f1bed0731e5282530fe555e592387eccf37b4ff5"
+      - file: "RM-356_EMEA_40.0.005_v12.06.exe"
+        size: 95366351
+        sha256: "5cc1839de06f3757b572602db60688aafb44cfaa70503e5202a56f7ebd8c2ab3"
+      - file: "RM-356_EMEA_40.0.005_v12.07.exe"
+        size: 97047815
+        sha256: "211d307d3e7f64eddf804b4aa949e27bc12e748d6ba8d7e43bd16ca0f366a9df"
+      - file: "RM-356_EMEA_40.0.005_v12.08.exe"
+        size: 109012772
+        sha256: "c12ca4d2dca623755d7040c6d8ee99b24927bdf970884b45e37c00c44b35d013"
+      - file: "RM-356_EMEA_40.0.005_v12.09.exe"
+        size: 86097805
+        sha256: "e215bbf43a35192d90c4e9c761c0e33e38854698057347310e69d567fbe6af61"
+      - file: "RM-356_EMEA_40.0.005_v12.10.exe"
+        size: 97748225
+        sha256: "9f85f2fba24cea18f236cf8fcb969bae9956f3522c71fda36086e09425db3f65"
+      - file: "RM-356_EMEA_40.0.005_v12.11.exe"
+        size: 85788922
+        sha256: "03ee111e82013e1f6ec6b81704aa472fb9b1cf1c3ed2a786a126d584eb19cfa7"
+      - file: "RM-356_EMEA_40.0.005_v12.12.exe"
+        size: 89343763
+        sha256: "03d4593bc12d8e2756dafcb439681e2ed2f7dd831bb87c5cfb00ab4a0032a288"
+      - file: "RM-356_EMEA_40.0.005_v12.13.exe"
+        size: 98277143
+        sha256: "a1c35c0435e39642c52f83d3e8a44a7e439b80c770187ec60ad3b5351cb786ad"
+      - file: "RM-356_EMEA_40.0.005_v12.14.exe"
+        size: 110186235
+        sha256: "597ca8bc5779eae80212cbca2f0111ba1a258de99f9f338e53abe3ac16a9455b"
+      - file: "RM-356_EMEA_40.0.005_v12.15.exe"
+        size: 120397702
+        sha256: "72c3e668a44fe3bac85152311df688d87e4bd86cc949159064c3293efe41acbe"
+      - file: "RM-356_EMEA_40.0.005_v12.16.exe"
+        size: 111361593
+        sha256: "af4d40c7a248ca9d3908c242483992fb77bf1df12f77a1c1d0116b8737d6d03c"
+      - file: "RM-356_EMEA_40.0.005_v12.17.exe"
+        size: 99062206
+        sha256: "4b049a1ed7e3f56f0e330669184882accc03039481642f0d4f2dbf6a6224fd41"
+      - file: "RM-356_EMEA_40.0.005_v12.27.exe"
+        size: 93388406
+        sha256: "aaf0ca765d47b6a026c27223536a39e39072ea39f216ef5cf10802328afb93e5"
+      - file: "RM-356_EMEA_40.0.005_v12.29.exe"
+        size: 85220187
+        sha256: "f2cdf57bb623bc1a9c284e5c6d9db319baa4afd1f4c5cd0ec56161e425a8e649"
+      - file: "RM-356_EMEA_40.0.005_v12.30.exe"
+        size: 84821433
+        sha256: "23bdae2c88975288339dcd871e0b19aea64f8546f292502629b5157721778d41"
+      - file: "RM-356_EMEA_40.0.005_v12.31.exe"
+        size: 85573230
+        sha256: "5c7e7a6c9556dec33d90a29e82be0eb3c0e91a40331ebbb665c7fdb1f929290a"
+      - file: "RM-356_EMEA_40.0.005_v12.32.exe"
+        size: 85648794
+        sha256: "5d281d4ab91689915c5bcbbafbe6a060fb4ac43315562c462784a4f9cc646dee"
+      - file: "RM-356_EMEA_40.0.005_v12.33.exe"
+        size: 85688096
+        sha256: "f0d95238379bf26afb5bb8480b610fa2878e6affaf02447e63336423f938987d"
+      - file: "RM-356_EMEA_40.0.005_v12.34.exe"
+        size: 85640359
+        sha256: "e325c721eb2ca8e7f4b8a920df43e829731bdbb11ee8a0d1927d3ca2f0103fcd"
+      - file: "RM-356_EMEA_NAVI_40.0.005_v12.0.exe"
+        size: 168471479
+        sha256: "8beceb6599eae14714b6c41dc0ec8043057ca50ad3b30f07cab0bc798871658f"
+      - file: "RM-356_EMEA_NAVI_40.0.005_v12.01.exe"
+        size: 86034866
+        sha256: "f761ecd9acc319c46a8a0fa79d16019ec86dca16ca9e3f37948668886878a7e5"
+      - file: "RM-356_MENA_40.0.005_v12.0.exe"
+        size: 118049128
+        sha256: "0afff92f670800ef24d68a8c25c5dd3257a61cee7be442b84f4b10dab1cb9a9f"
+  - build: "14c80ea1dcd64b662aad078085c67c6a501910a6b5098209be91da8f4b5dffff"
+    version: "50.0.005"
+    version_source: "sw.txt"
+    date: "23-03-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_50.0.005_prd.core.C00"
+        size: 115084956
+        sha256: "14c80ea1dcd64b662aad078085c67c6a501910a6b5098209be91da8f4b5dffff"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1815672
+        code_id: "a55cdc02efaccb5e5e7db4f5a1ed80db9f8daec77bea9e3a1820182d9908da70"
+    packages:
+      - file: "RM-356_APAC_50.0.005_v13.05.exe"
+        size: 96197321
+        sha256: "e4020bf244306e88b2c27011194395bc5da1f9f20385a9d584d9ec91c55f7f4b"
+      - file: "RM-356_APAC_50.0.005_v13.06.exe"
+        size: 103765964
+        sha256: "7944e1ff9310629d973a0afbae90a0721efa8421fddbbe6ce951bb9ce4c43f0e"
+      - file: "RM-356_APAC_50.0.005_v13.07.exe"
+        size: 99726284
+        sha256: "5dceed8bb7536b1a3f6cbc6d637df0ad507527995347afe5741453a5fc78afab"
+      - file: "RM-356_APAC_50.0.005_v13.08.exe"
+        size: 99721786
+        sha256: "7c852489553ea7c1630dac3cea6742042051dea41afc3072710b85fafedc6919"
+      - file: "RM-356_APAC_50.0.005_v13.09.exe"
+        size: 85969973
+        sha256: "a8234bf8df93398fcb1574d4c2f4c538f37eee73d221f3d07f22c5198497d68c"
+      - file: "RM-356_EMEA_50.0.005_v13.0.exe"
+        size: 174296784
+        sha256: "acdf9f59dc065d105df66a9cd5a823828fde4fba568e697898a1e5dd910ed1bf"
+      - file: "RM-356_EMEA_50.0.005_v13.01.exe"
+        size: 103730542
+        sha256: "cae155e395e23e2499601abada2ef85d3bf3afaa66038286fc1990f2d49f7134"
+      - file: "RM-356_EMEA_50.0.005_v13.02.exe"
+        size: 89278223
+        sha256: "d2bc4f49bc0b790756957852c33c0ebeeebfab5e57a79824e8f9d07efcc95d55"
+      - file: "RM-356_EMEA_50.0.005_v13.03.exe"
+        size: 90485193
+        sha256: "590cbaa4e5b9ad09f8017e0d1f28e530bcd14b156d12bcc72b1227b3c1404816"
+      - file: "RM-356_EMEA_50.0.005_v13.04.exe"
+        size: 89517320
+        sha256: "1224f4f24c14ab840cdfbb599bb654cc2369d59174c3bbe4942383bb5192f1d1"
+      - file: "RM-356_EMEA_50.0.005_v13.05.exe"
+        size: 114974675
+        sha256: "fb8548adb1744668404166188614638a0f7af472cd777d2de0c7205be445535b"
+      - file: "RM-356_EMEA_50.0.005_v13.06.exe"
+        size: 89653420
+        sha256: "ad16b24ac29cce9bc0351388998b0f1ea8d5b4e0ad6e37c4e67a71b33b448d41"
+      - file: "RM-356_EMEA_50.0.005_v13.07.exe"
+        size: 142732511
+        sha256: "d6222c194d4285835d6312b89cf349290935e11a9fa248d8552e0f68bd1c7a4d"
+      - file: "RM-356_EMEA_50.0.005_v13.09.exe"
+        size: 106720528
+        sha256: "c8d4e7b707f38e3daea084f4d7f976da4a3d68df06fa3d17ffd8a95abda523ce"
+      - file: "RM-356_EMEA_50.0.005_v13.10.exe"
+        size: 106265150
+        sha256: "3c6773d15a313b5f9271730ee1af05782c533e9e46a8d11d2a199815f43cc70c"
+      - file: "RM-356_EMEA_50.0.005_v13.12.exe"
+        size: 119975792
+        sha256: "831e609dff047e403870c5769c4e374b10885253b604b28b40b7abcf14b202b5"
+      - file: "RM-356_EMEA_50.0.005_v13.14.exe"
+        size: 135464963
+        sha256: "8907b33f566519cc025462efbf4c37f528d7e1045623cb1cf8a9aa5df38de4a4"
+      - file: "RM-356_EMEA_50.0.005_v13.16.exe"
+        size: 157595565
+        sha256: "47efc3858f796b1f7b6d7d58d1f920a3a5d69708184b7dd77d58a5b73eed6300"
+      - file: "RM-356_EMEA_50.0.005_v13.17.exe"
+        size: 145616137
+        sha256: "c437082c8b008d1b951fc4231ec844dee70494a7aa0f2ac77e0f4e72e3693298"
+      - file: "RM-356_EMEA_50.0.005_v13.18.exe"
+        size: 142385637
+        sha256: "53972b70077b7e5256ecdd12467cbbb56c6f8ef6a759c9ca97b91821b3b2396d"
+      - file: "RM-356_EMEA_50.0.005_v13.19.exe"
+        size: 127517689
+        sha256: "196e0c755c2765b727be056c040992268ff6d76c94a8c962599339517b424be9"
+      - file: "RM-356_EMEA_50.0.005_v13.20.exe"
+        size: 181114227
+        sha256: "37268d8e31ef7d909043c36a6fb17b34ee51ed72f173fdb57c4993f0a61a0a4c"
+      - file: "RM-356_EMEA_50.0.005_v13.21.exe"
+        size: 96630326
+        sha256: "e367fb45af4ce8b18e040e4fae5f04882119f677eebe48ea01f977916d0f0ca2"
+      - file: "RM-356_EMEA_50.0.005_v13.22.exe"
+        size: 94846164
+        sha256: "08583f5a53738ef399377f73fd9c53c489f62c51f9c212088d5d0971b7c94a60"
+      - file: "RM-356_EMEA_50.0.005_v13.23.exe"
+        size: 182961408
+        sha256: "7745db8b610ecbfa13f53669e748dd6e22ee299503eb64818d2701f860943159"
+      - file: "RM-356_EMEA_50.0.005_v13.24.exe"
+        size: 133585915
+        sha256: "51d1c023c8da3365f2081b92995d3d8cf9d67fd24131e61e26ec9d9b7aae06e5"
+      - file: "RM-356_EMEA_50.0.005_v13.25.exe"
+        size: 135332190
+        sha256: "f47c3bce90686e72c7c19ef9fc92811155d13bf6f1cbe845f57e67d8d481146b"
+      - file: "RM-356_EMEA_50.0.005_v13.26.exe"
+        size: 89520676
+        sha256: "8119fc7af48ef8c88862ddcc6fe0482cd03de4c9f19b5f2cfe1fbeca848cc001"
+      - file: "RM-356_EMEA_50.0.005_v13.27.exe"
+        size: 89313445
+        sha256: "102988f374249b5842040650028edb98cd70d350cfdb215c46449679caa02c40"
+      - file: "RM-356_EMEA_50.0.005_v13.28.exe"
+        size: 104425741
+        sha256: "4ac63308c681c359f215a2821b1544bf90aab7b34916ac0d8f8621672458800b"
+      - file: "RM-356_EMEA_50.0.005_v13.29.exe"
+        size: 90693504
+        sha256: "9aa3e9bd0ae0aea2861e41e9983f6b07c50c35e3e1c18509f12ce3a9764c7418"
+      - file: "RM-356_EMEA_50.0.005_v13.30.exe"
+        size: 93737535
+        sha256: "9b8bd1e8df37caed35ebd40b4a003db4623fdeff66a2bd8026040d250eba0075"
+      - file: "RM-356_EMEA_50.0.005_v13.31.exe"
+        size: 88628665
+        sha256: "09a376ff00895f5bd9380c199af5f49bd18f9e83ec84712c8efba1c516963c4e"
+      - file: "RM-356_EMEA_50.0.005_v13.32.exe"
+        size: 94531800
+        sha256: "2215ba37d1e8a9dfc0e369bb24dd788891c0c7af698ff7be2277fb88241bd2e9"
+      - file: "RM-356_LTA_50.0.005_v13.02.exe"
+        size: 92962932
+        sha256: "f33c7c7076e9bd29808043bf51a3da4ac8127ac10533787752826da582e4c1ca"
+      - file: "RM-356_LTA_50.0.005_v13.03.exe"
+        size: 89197543
+        sha256: "60d4b6f573ccb2c46fba8e2c245df4571f560e7bac47c662985d36707adacef3"
+      - file: "RM-356_LTA_50.0.005_v13.04.exe"
+        size: 90707413
+        sha256: "6f6fcb8e5e156cb2028cb4ec2d6a5d0e0a5af1b25d9d16489c701c8d783e7c9a"
+      - file: "RM-356_MENA_50.0.005_v13.0.exe"
+        size: 121952416
+        sha256: "cd7506ad5d6ae745c0d3907dcbb3438dfc81e5e1971733bc7ec344498626f5e3"
+      - file: "RM-356_MENA_50.0.005_v13.01.exe"
+        size: 86280139
+        sha256: "0ef5b70dc82e00f7b138ab6ae471bfc46d7b035d316463761be3ae1b91acce9c"
+  - build: "1f49f020489b2e319a50690b9b95df1e46230fbd829b53590371ce3420c2673a"
+    version: "51.0.006"
+    version_source: "sw.txt"
+    date: "09-07-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_51.0.006_prd.core.C00"
+        size: 115429039
+        sha256: "1f49f020489b2e319a50690b9b95df1e46230fbd829b53590371ce3420c2673a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1815672
+        code_id: "eb3d10e8ec3288ef93ef0529f89c9afe294b20f7db87ebaea48dd7e7c53d8fb9"
+    packages:
+      - file: "RM-356_APAC_51.0.006_v14.0.exe"
+        size: 154414026
+        sha256: "2ee0b092c466501579ab7a6f73c7fe582f6914cef179394ee15960af2a3b6772"
+      - file: "RM-356_APAC_51.0.006_v14.01.exe"
+        size: 94759387
+        sha256: "bd0de0406bbfbab854982e5d88ca3b88efaa0e46dc945a24b23013b8ad160ab2"
+      - file: "RM-356_APAC_51.0.006_v14.02.exe"
+        size: 123187128
+        sha256: "6a5a86e9b917afa62422490ed314c6e010913b0e3031db47ddee88fec8b6679e"
+      - file: "RM-356_APAC_51.0.006_v14.03.exe"
+        size: 119728559
+        sha256: "6dd362cd9c1ffa2dfc413693f5dbd80294fa08e4a9b8fee7c217a6f07a23a209"
+      - file: "RM-356_EMEA_51.0.006_v14.0.exe"
+        size: 174485246
+        sha256: "0163ce813e435223281df7df3764aaa9988aa51ce39a4d5f975afd029b82ce3b"
+      - file: "RM-356_EMEA_51.0.006_v14.01.exe"
+        size: 109677561
+        sha256: "3e954c5407a18962315db4781d9c16022db3c04855b948f1c26fd5e23b4bfcfa"
+      - file: "RM-356_EMEA_51.0.006_v14.02.exe"
+        size: 105188559
+        sha256: "984dd297f256227597cccee42f5a5e24bf9c4613db684629549f0736d12babbc"
+      - file: "RM-356_EMEA_51.0.006_v14.03.exe"
+        size: 119139039
+        sha256: "fb0355b12fcd2e950875d867f326cdfff8ef1aa87243ab69853a330e36a74dba"
+      - file: "RM-356_EMEA_51.0.006_v14.04.exe"
+        size: 113288121
+        sha256: "a0690390e647e4c76150cf1ebfa243112fdbd24fb805fb39cc9a4133d97d1e3f"
+      - file: "RM-356_EMEA_51.0.006_v14.05.exe"
+        size: 110229331
+        sha256: "a77ab872e6b281721b365b2817b0e7e07a187c3760cbf9fcc81461ade6629768"
+      - file: "RM-356_EMEA_51.0.006_v14.06.exe"
+        size: 90373433
+        sha256: "58074be7a89a383fb70938281a1b9ac4eb70386b105597f9e01d85061a824c5f"
+      - file: "RM-356_EMEA_51.0.006_v14.07.exe"
+        size: 176969430
+        sha256: "1823821c1d889e431c34328bed1ff8c6f1e9dfd8144273193ef7d91ba4295174"
+      - file: "RM-356_EMEA_51.0.006_v14.08.exe"
+        size: 90833587
+        sha256: "809b21b970907586674f995652e615b8aaad92b2619e8ef838b481a7e55f537d"
+      - file: "RM-356_EMEA_51.0.006_v14.09.exe"
+        size: 104037070
+        sha256: "f8a5ac586c4056bfcf44feb15a22a346091eafcd5cb9e535064f8aa93585274a"
+      - file: "RM-356_EMEA_51.0.006_v14.10.exe"
+        size: 91117364
+        sha256: "f484934099c632c021d071cf71b029bc844eb6dc3b34b7006b1b607ae5c92b1f"
+      - file: "RM-356_EMEA_51.0.006_v14.11.exe"
+        size: 102206354
+        sha256: "7791132d2f129544e7dd11650130af0c26ac8aec7441e5d224ab11f7306e06fc"
+      - file: "RM-356_EMEA_51.0.006_v14.12.exe"
+        size: 89229009
+        sha256: "4b969a15853d2708b2d003fc6f0b70754672d753f5263316038b32d4d2eb1165"
+      - file: "RM-356_EMEA_51.0.006_v14.13.exe"
+        size: 89548581
+        sha256: "bcd376e5f6f911016446681e62de429f74869ac5cede4fd8a9130e6be9c62e53"
+      - file: "RM-356_EMEA_51.0.006_v14.14.exe"
+        size: 89655444
+        sha256: "3ef082f40f9be305511b0a91ded7af16d81b90710a6961b37234f397cd6db597"
+      - file: "RM-356_EMEA_51.0.006_v14.19.exe"
+        size: 104151949
+        sha256: "9ecb91e2e8b5894096b2fe928a6de964c848df29449b660477896b30a9baa865"
+      - file: "RM-356_EMEA_51.0.006_v14.20.exe"
+        size: 89643545
+        sha256: "daa22712c603b0a58803885736d38c2dcac63adc0140a0a7ef22c01cffe59a8b"
+      - file: "RM-356_LTA_51.0.006_v14.0.exe"
+        size: 87272406
+        sha256: "9ed472b7e1c31d1c57ebfc388c612d5426073997d3a78ba2590c456fff64cf66"
+      - file: "RM-356_MENA_51.0.006_v14.0.exe"
+        size: 122062532
+        sha256: "d7709fbd6811dc56965b0f447f2512389902e717011a18f469bd943cbb95951d"
+      - file: "RM-356_MENA_51.0.006_v14.01.exe"
+        size: 86874922
+        sha256: "53891c423da7331cf72afba326b94ca94e4cfda575dcae8d20701d8eda82cc2c"
+      - file: "RM-356_WAPI_CHINA_51.0.006_v03.0.exe"
+        size: 93743484
+        sha256: "6f9c0ec82daf66f1930b53391175bbeab0852a851ca1d219da1c20f86e03618c"
+  - build: "d7c00dce1085fd9b509da79abe8e55bb41eb17e47c9841867f3cc1e2c6ce7942"
+    version: "52.0.007"
+    version_source: "sw.txt"
+    date: "17-10-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_52.0.007_prd.core.C00"
+        size: 113329706
+        sha256: "d7c00dce1085fd9b509da79abe8e55bb41eb17e47c9841867f3cc1e2c6ce7942"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1815672
+        code_id: "3462b6fa4f3e6942e825e0e4a93b51843492123974c5d7944e09e0932a8a0035"
+    packages:
+      - file: "RM-356_APAC_52.0.007_v15.0.exe"
+        size: 154404553
+        sha256: "14c070d7f7a203a9c3634f9924419a89c12d9578358b2c4d4da22b865de2bf4e"
+      - file: "RM-356_APAC_52.0.007_v15.01.exe"
+        size: 96176741
+        sha256: "0fef67eb548836cd70bf238066d52f94240bafb5dd1f89d3a742abc8c389d443"
+      - file: "RM-356_APAC_52.0.007_v15.02.exe"
+        size: 85880682
+        sha256: "7129bff40dfc459da5010712fbb2460035b19a470ba43d77dc87f5f185098974"
+      - file: "RM-356_APAC_52.0.007_v15.03.exe"
+        size: 103679530
+        sha256: "2e2c8d75c17da7310a6cea427f9d608aba9400495f986ff4b833eeecd6f45234"
+      - file: "RM-356_EMEA_52.0.007_v15.01.exe"
+        size: 100298179
+        sha256: "c7ff9af5823c3f383447a172613dd1967f02bd38444a10f5858ef6b8f5bb775f"
+      - file: "RM-356_EMEA_52.0.007_v15.02.exe"
+        size: 100192555
+        sha256: "2bf2230a4f155ad478adef304576785e45de0cc4e39856b229b60f588dd5a70f"
+      - file: "RM-356_EMEA_52.0.007_v15.03.exe"
+        size: 100190108
+        sha256: "a7204d1f847d6d808b6868bc2a613db69b8c5f4557df9415e89cd709c515bbe9"
+      - file: "RM-356_EMEA_52.0.007_v15.04.exe"
+        size: 141177587
+        sha256: "d31876dc6384f51d2aea86cf08abced120975407d77e2cd03be80a783ce3b0a6"
+      - file: "RM-356_EMEA_52.0.007_v15.05.exe"
+        size: 118070295
+        sha256: "8c1fdf5e420d2517650376f20af963968468ee63085360b6057e82c6bb0af315"
+      - file: "RM-356_EMEA_52.0.007_v15.06.exe"
+        size: 141303874
+        sha256: "39fdbe21bb1f798330c07c22325d148a4c1ba12ca8c46c4bbd99ed5c700ae22b"
+      - file: "RM-356_EMEA_52.0.007_v15.07.exe"
+        size: 132532290
+        sha256: "7d74dfdcbccae63916bee1f1e554bc3f17fcd7ded7b064330a43f7ec9a0b22e9"
+      - file: "RM-356_EMEA_52.0.007_v15.08.exe"
+        size: 114499325
+        sha256: "5fba762f82da00213ae837f5ec09af332c846e88eea985100dec48bbd7870d60"
+      - file: "RM-356_EMEA_52.0.007_v15.09.exe"
+        size: 88528956
+        sha256: "b47a3b01f87af79e0f4f8772a7f2c1b17f2b834844bc4f07329eaa9302d0e5fe"
+      - file: "RM-356_EMEA_52.0.007_v15.10.exe"
+        size: 90090385
+        sha256: "7273d13a11af83e762ca3498fc18dcde113e731d04a2d778bdabeb88cf3a87db"
+      - file: "RM-356_EMEA_52.0.007_v15.11.exe"
+        size: 91334533
+        sha256: "e0a3f994011a922a74522eb6dabfee336f9682ac372fcccf41227e65782583a8"
+      - file: "RM-356_EMEA_52.0.007_v15.12.exe"
+        size: 165135572
+        sha256: "d3876d483dd9fbbb04bbba3ee53c6d567fc4ebdaf0705608ceb3240838c20ea6"
+      - file: "RM-356_EMEA_52.0.007_v15.13.exe"
+        size: 116487383
+        sha256: "f9d78d4110d94e6647eb0b3f391a6eb736f602e4a610a72d5c061a57dc5142c0"
+      - file: "RM-356_EMEA_52.0.007_v15.14.exe"
+        size: 92492828
+        sha256: "7c2f8904b9062e072c9571221b3a48c0bfb04aff6085862101559fffa0d0101a"
+      - file: "RM-356_EMEA_52.0.007_v15.15.exe"
+        size: 97296320
+        sha256: "a074d811a57c90f5313d2ff0e7b48b90224a1e3b87e7addf28c03369487af590"
+      - file: "RM-356_EMEA_52.0.007_v15.16.exe"
+        size: 108981913
+        sha256: "491e563726856fb37a6c6fdbd0c512ec172171832c0a4d4b14443bccafa0f277"
+      - file: "RM-356_EMEA_52.0.007_v15.17.exe"
+        size: 91377263
+        sha256: "d93407a08353c3b1330656758533ed4036ca52f2c7a98773be3db45462d17eed"
+      - file: "RM-356_EMEA_52.0.007_v15.18.exe"
+        size: 89362109
+        sha256: "fe921d79eb46af468a4d95a5596b43a6f2123eb7c3904dda95b40d433d4011cd"
+      - file: "RM-356_EMEA_52.0.007_v15.19.exe"
+        size: 89194017
+        sha256: "611b3929f21fd3e21a29fce96310668e3d3fb8f0fc6b9ee895fa4c14d946b9a1"
+      - file: "RM-356_EMEA_52.0.007_v15.20.exe"
+        size: 88924582
+        sha256: "b55cad6e555875b12e8281a122b42016fab47c5acf34e270ceb89d3e668f4679"
+      - file: "RM-356_EMEA_52.0.007_v15.21.exe"
+        size: 96156700
+        sha256: "20c8dfc11f46b7a28884f2129f8a7d13a236c69e156e30fbdda74c0c5ad7a4d4"
+      - file: "RM-356_EMEA_52.0.007_v15.22.exe"
+        size: 96551299
+        sha256: "12f1e051945e672513446be33eaf7209c8bc21b7a2ceaeaabb03cb792fcb969f"
+      - file: "RM-356_EMEA_52.0.007_v15.23.exe"
+        size: 94421820
+        sha256: "c95457cd426a5c5c4f06226ce74b17ebbf4e89db44c3bebcdda1aba583a5dc17"
+      - file: "RM-356_EMEA_52.0.007_v15.24.exe"
+        size: 88612935
+        sha256: "18a36eb11181cb78b3da2dfdfc06e9230e62ca383857f8fc62b78ac8da2d0f7d"
+      - file: "RM-356_LTA_52.0.007_v15.0.exe"
+        size: 87302424
+        sha256: "6dc54db5cd4b69fb9dae8ae76550137c2004a987ff0a06a491921ff0d42612c8"
+      - file: "RM-356_MENA_52.0.007_v15.0.exe"
+        size: 122046782
+        sha256: "df8d393b284448e9e350a40683483f40ed9e2dcfa0ed49a65c156f69bf65b61e"
+      - file: "RM-356_MENA_52.0.007_v15.01.exe"
+        size: 86918149
+        sha256: "6f52bcc1f55afae1067844a012017e8c2a4b9e85a6ce5cfde99f7fd5faaa0fe5"
+      - file: "RM-356_WAPI_CHINA_52.0.007_v04.0.exe"
+        size: 93784894
+        sha256: "acbc7742136941f21ba2c7b05893d90efd71fbc1846cb45d879a5239b0576974"
+  - build: "3e932799ade157007c7fe5658f62f1688ffa8b7acbd0080e6818c6edc10a1b65"
+    version: "52.0.101"
+    version_source: "sw.txt"
+    date: "24-02-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-356"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-356_52.0.101_prd.core.C00"
+        size: 113329706
+        sha256: "3e932799ade157007c7fe5658f62f1688ffa8b7acbd0080e6818c6edc10a1b65"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1815672
+        code_id: "3462b6fa4f3e6942e825e0e4a93b51843492123974c5d7944e09e0932a8a0035"
+    packages:
+      - file: "RM-356_EMEA_52.0.101_v16.0.exe"
+        size: 88795211
+        sha256: "f23f63d8d241dfea9843ca92a00a7bf999283e12332291d02d4c5b37a128d229"
+      - file: "RM-356_EMEA_52.0.101_v16.01.exe"
+        size: 89631616
+        sha256: "7019c18461a2bd65b749d4e5c9fe250a6bf0d172d4f466935b0038f04d14de01"

@@ -1,0 +1,317 @@
+schema: 7
+designator: "RM-135"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-135"
+    packages: 44
+    mcu_sw_versions: 7
+    first_version: "2.0"
+    last_version: "31.0.014"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS AMERICAS30 AMERICAS31 APAC20 EMEA EMEA11 EMEA20 EMEA30 EMEA31 ENO11 ENO20 SWAP SWAP20 SWAP31"
+census_packages: 17
+
+builds:
+  - build: "d7ea0a9a927bef3835874e2a36ebfb10b9f64a1d2a5b9a423d50a7187ee55402"
+    version: "10.0.032"
+    version_source: "sw.txt"
+    date: "31-03-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-135"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM135_10.0.032_prd.C00"
+        size: 52160626
+        sha256: "d7ea0a9a927bef3835874e2a36ebfb10b9f64a1d2a5b9a423d50a7187ee55402"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406596
+        code_id: "1a980adce7d8c70b551fd02f90ed713a1dabb0c480383ae72ffbb49479278043"
+    packages:
+      - file: "N76 RM-135/RM-135_AMERICAS_10.0.032_v1.0.exe"
+        size: 48915631
+        sha256: "bd0b8bc309ef23813ac265974c69053ee400e79a0cc2fc4183aedaaf7856221d"
+      - file: "N76 RM-135/RM-135_EMEA_10.0.032_v1.0.exe"
+        size: 93122988
+        sha256: "9e9f9f6823a88a62cf6eaac5cf329440f726e36704d3c830596133aa71ff26f6"
+      - file: "N76 RM-135/RM-135_EMEA_10.0.035_v2.01.exe"
+        size: 108407390
+        sha256: "295178a4a92e29bb26c3e13e59f97cc7e466820428255254a1605484264475a4"
+      - file: "N76 RM-135/RM-135_EMEA_10.0.035_v2.05.exe"
+        size: 191461515
+        sha256: "b9f75472892c95aeeef7aae232fba5cc7edecd847b585db96da2494ec7e26670"
+      - file: "N76 RM-135/RM-135_SWAP_10.0.032_v0.0.exe"
+        size: 64066437
+        sha256: "15f41d27b5c55c1f913cdd5fe35ed537055a6acbaf39f441b69db45b785162fe"
+  - build: "8ff7e22ba8c379c14e8a71b914d1b03c36b90cadaeffb97e8db87d074de462b2"
+    version: "10.0.035"
+    version_source: "sw.txt"
+    date: "06-04-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-135"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM135_10.0.035_prd.C00"
+        size: 52161138
+        sha256: "8ff7e22ba8c379c14e8a71b914d1b03c36b90cadaeffb97e8db87d074de462b2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406596
+        code_id: "1a980adce7d8c70b551fd02f90ed713a1dabb0c480383ae72ffbb49479278043"
+    packages:
+      - file: "N76 RM-135/RM-135_AMERICAS_10.0.032_v1.01.exe"
+        size: 60148025
+        sha256: "092dbf2c87edfae96601df09007c26f5fd6ce84c65d79f9ed422357573320b9c"
+      - file: "N76 RM-135/RM-135_EMEA11_10.0.035_v2.0.exe"
+        size: 93190868
+        sha256: "14ff948814e4cdaeeda7c8c4e60f55660e1c41ff1439c641d61d58ee1d5e7e29"
+      - file: "N76 RM-135/RM-135_EMEA_10.0.035_v2.05.exe"
+        size: 191461515
+        sha256: "b9f75472892c95aeeef7aae232fba5cc7edecd847b585db96da2494ec7e26670"
+  - build: "f2cff0a3280302b1ab98dd5edbf58bb62a1c1dededf36fa11c237711277ca2af"
+    version: "12.0.006"
+    version_source: "sw.txt"
+    date: "05-05-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-135"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM135_12.0.006_prd.C00"
+        size: 52475919
+        sha256: "f2cff0a3280302b1ab98dd5edbf58bb62a1c1dededf36fa11c237711277ca2af"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "e679518f6d7dae400881d74f08cd066fdd17ca9b80c32e3ee29f2461355bdb03"
+    packages:
+      - file: "N76 RM-135/RM-135_EMEA_10.0.035_v2.06.exe"
+        size: 49767981
+        sha256: "8e01a4990940671cc7720178bfa3f2aa56c95e3fe4599a6d0a21c229ce488982"
+  - build: "ce2e5849bd12c91b439da7da7d176e94ed6de23151c08d1701dd3675e08914cb"
+    version: "20.0.041"
+    version_source: "sw.txt"
+    date: "10-07-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-135"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM135_20.0.041_prd.C00"
+        size: 53730926
+        sha256: "ce2e5849bd12c91b439da7da7d176e94ed6de23151c08d1701dd3675e08914cb"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "e65cc21183da910383fd26848932fa0219fdbd8f363c250f9e3a59df77c9e66d"
+    packages:
+      - file: "N76 RM-135/RM-135_APAC20_20.0.041_v9.0.exe"
+        size: 60474961
+        sha256: "79b0ffde366011b1815d17d72d501a3e3fab1aa8c0fa5245fb721332153a14bc"
+      - file: "N76 RM-135/RM-135_EMEA20_20.0.041_v9.0.exe"
+        size: 95202651
+        sha256: "029fe3812bb1bd83d0d437a7aefe12c01e611aba324766fce658e2a99dec8c49"
+      - file: "N76 RM-135/RM-135_SWAP20_20.0.041_v9.0.exe"
+        size: 80158419
+        sha256: "61e3df88757d092b080c5c3a8b3ed3d826493023abfc6fdd799f35006f2ac780"
+  - build: "8d25aff6262460b6c3d3bcc96b326872abf1caa22d7a78fb524eb603dd7f2665"
+    version: "30.0.015"
+    version_source: "sw.txt"
+    date: "26-08-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-135"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM135_30.0.015_prd.C00"
+        size: 53735022
+        sha256: "8d25aff6262460b6c3d3bcc96b326872abf1caa22d7a78fb524eb603dd7f2665"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "adc50a53b8bb490ef03820f339d014abe6af6de1c29ff3d9e5db6d59ea96a640"
+    packages:
+      - file: "N76 RM-135/RM-135_EMEA30_30.0.015_v10.0b.exe"
+        size: 122429939
+        sha256: "07c07f34b9639d53983bc8101a1873750e911e431733c097a2cfab59b409a594"
+  - build: "a693a15a785ea13233d893eeaddc05de1a4a70a4b4fe835b0b5ecf7e9d8d520f"
+    version: "31.0.014"
+    version_source: "sw.txt"
+    date: "07-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-135"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM135_31.0.014_prd.C00"
+        size: 53746305
+        sha256: "a693a15a785ea13233d893eeaddc05de1a4a70a4b4fe835b0b5ecf7e9d8d520f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "c5f32b56651f2fb7e6a5b2d2f117d6f9482836db1fccc74735fff3a384dee474"
+    packages:
+      - file: "N76 RM-135/RM-135_AMERICAS31_31.0.014_v11.0.exe"
+        size: 51787495
+        sha256: "c9bcf1716bf7b1f1c96f56d0b98be21414190b6b23432b02d76bc3f9c880e7fc"
+      - file: "N76 RM-135/RM-135_EMEA31_31.0.014_v11.0.exe"
+        size: 122433387
+        sha256: "fceeef2858830eaf1f2d9becf8c47b8825030a061a859b2bdd1f12fd35046fc7"
+      - file: "N76 RM-135/RM-135_SWAP31_31.0.014_v11.0.exe"
+        size: 98642365
+        sha256: "d32734982d45735abab7ec30b21bfd4fa9496b07abd953906b6d34bb721a01bc"
+  - build: "e2f13df56927adbb88aa79e87d06ad4003bddf36149888b4996d747eecb760d5"
+    version: "2007wk07v0.040"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm135_ENO_x_2007wk07v0.040.fpsx"
+        size: 5250638
+        sha256: "e2f13df56927adbb88aa79e87d06ad4003bddf36149888b4996d747eecb760d5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406596
+        code_id: "e77a8467f072e3f75abff12394db4dfd2adc8fed41c60e941688f009d6ca4b58"
+    packages:
+      - file: "N76 RM-135/RM-135_ENO11_2007wk07v0.040_v2.0.exe"
+        size: 6861315
+        sha256: "e65761eedad29f15cbb51de9059e3de106a8b88cc2ca3b7e3998513da768a1b9"
+  - build: "c6ae4655e95f813d08410ab9ac44fc91231a24da7affb8528115b15bc2865dd1"
+    version: "2007wk07v0.080"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm135_ENO_x_2007wk07v0.080.fpsx"
+        size: 5268062
+        sha256: "c6ae4655e95f813d08410ab9ac44fc91231a24da7affb8528115b15bc2865dd1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "9723f3ed2ed32fa4c1a834dd3a1a44d5c823f32df661a5af9abdde6192a9e9ba"
+    packages:
+      - file: "N76 RM-135/RM-135_ENO20_2007wk07v0.080_v8.0.exe"
+        size: 6863557
+        sha256: "55be0d2cf2265540b00ab40f7ae1d5d505e80addaaec4068cf65cfc03fde4130"

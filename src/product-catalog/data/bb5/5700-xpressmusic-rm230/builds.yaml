@@ -1,0 +1,314 @@
+schema: 7
+designator: "RM-230"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-230"
+    packages: 17
+    mcu_sw_versions: 4
+    first_version: "1.00"
+    last_version: "5.00"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC CHINA EMEA"
+census_packages: 14
+
+builds:
+  - build: "ac237f9dfdeff9ea17e7d65461356c33908749b714addce2ecda480a82fccfae"
+    version: "03.27"
+    version_source: "sw.txt"
+    date: "12-04-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-230"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm230_03.27_prd_core.fpsx"
+        size: 46422842
+        sha256: "ac237f9dfdeff9ea17e7d65461356c33908749b714addce2ecda480a82fccfae"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406596
+        code_id: "1331275ad38f5fc1515cc3e73bf77edb513caa7f5d4fceb7ddec087cce904587"
+    packages:
+      - file: "5700 RM-230/RM230_APAC_CHINA_1.00.exe"
+        size: 182386731
+        sha256: "58dbbfd1a74eb2c00e601c6413a93a43eb41e3899049d948171a96f9c2239c45"
+      - file: "5700 RM-230/RM230_EMEA_1.00.exe"
+        size: 244486024
+        sha256: "44ec9a0de25add51e9e93b7a1c24005530a8bdbc9b15c224b3606d94b6354295"
+      - file: "5700 RM-230/rm230_CareDP_13.2_EMEA_APAC.exe"
+        size: 38826789
+        sha256: "0a575bc8232aea42fcbc857b49292ff29d923294ddd9dd1284a7afe50c805e00"
+  - build: "90836c5ec629ca2e79de610232d4ced44cac6703d3765aba427b7299506a7ef8"
+    version: "03.28.1"
+    version_source: "sw.txt"
+    date: "04-05-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-230"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm230_03.28.1_prd_core.fpsx"
+        size: 46425402
+        sha256: "90836c5ec629ca2e79de610232d4ced44cac6703d3765aba427b7299506a7ef8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406596
+        code_id: "2f4e9b27566a7bd95153932eaef345a0a222744e980777ef706fa3dbab086fa6"
+    packages:
+      - file: "5700 RM-230/RM230_EMEA_5.00.exe"
+        size: 144168800
+        sha256: "16d718b932c32437d4844d55b4098559b5ed813198fd05d1f4cb1724d5004666"
+  - build: "87476b8aafbfe1b59cce4634d72f8eaada99888f844d3d4eff96b3d8914a5e2f"
+    version: "03.29"
+    version_source: "sw.txt"
+    date: "11-05-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-230"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm230_03.29_prd_core.fpsx"
+        size: 46426146
+        sha256: "87476b8aafbfe1b59cce4634d72f8eaada99888f844d3d4eff96b3d8914a5e2f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406596
+        code_id: "bb901f209f8b4f2b19e1fa031f04353c3f16b7928f50b11dacca0c189d858073"
+    packages:
+      - file: "5700 RM-230/RM230_EMEA_5.00.exe"
+        size: 144168800
+        sha256: "16d718b932c32437d4844d55b4098559b5ed813198fd05d1f4cb1724d5004666"
+  - build: "2d5290472eaf65ecd3c0007855647bda643c67b0d1917c1ab7384c83818bc5fe"
+    version: "03.83.1"
+    version_source: "sw.txt"
+    date: "22-06-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-230"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm230_03.83.1_prd_core.fpsx"
+        size: 46378511
+        sha256: "2d5290472eaf65ecd3c0007855647bda643c67b0d1917c1ab7384c83818bc5fe"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "243b4507f99551837ce7ddbdd50e34f94bdd21dc059003f34e60f6394b4304ee"
+    packages:
+      - file: "5700 RM-230/rm230_CareDP_7.0_EMEA_APAC.exe"
+        size: 182761561
+        sha256: "9c00579ce8a45a5ff60465727f7de5da4b29f7bad9e6ece308a70a2e478dfb79"
+      - file: "5700 RM-230/rm230_CareDP_7.1_EMEA_APAC.exe"
+        size: 54778356
+        sha256: "7ab03e5b6e16f6a02d6c9425a648af1649252b841aa1c0317577cf8963a29870"
+      - file: "5700 RM-230/rm230_CareDP_7.3_EMEA_APAC.exe"
+        size: 72715378
+        sha256: "4669160f24b0719142a0e5f1804cb752cec205310db77b3a54357a1afe9108c7"
+      - file: "5700 RM-230/rm230_CareDP_7.4_EMEA_APAC.exe"
+        size: 60587705
+        sha256: "245792a6ac154b9a45aa2c5abdc6b01a7bb7e5981cbd8dbf2b4d44150b956b88"
+      - file: "5700 RM-230/rm230_CareDP_7.6_EMEA_APAC.exe"
+        size: 57086243
+        sha256: "c236551a1427ecdb3418c9e973df02254beab75810203b0f8c30fdcec5c025a1"
+  - build: "10723cb6589668958422fa88e4d41ba4123c6a4bec156140fb10afa54bc13886"
+    version: "04.21"
+    version_source: "sw.txt"
+    date: "09-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-230"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm230_04.21_prd_core.fpsx"
+        size: 46470690
+        sha256: "10723cb6589668958422fa88e4d41ba4123c6a4bec156140fb10afa54bc13886"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "38a2a81b069f41320a033f05f5e93947ab4437c893512963ca8f3bfc0b304846"
+    packages:
+      - file: "5700 RM-230/rm230_CareDP_10.0_RM-230_EMEA_APAC.exe"
+        size: 105885926
+        sha256: "a43c4ddeebaa2e9d391534e63223aa2abb0dcf324caefdd3acb930a698a45388"
+      - file: "5700 RM-230/rm230_CareDP_10.1_RM-230.exe"
+        size: 86514436
+        sha256: "f0a030019de36f722e8675094b9283f9b0d764a1ec111ea13def5c787420f664"
+      - file: "5700 RM-230/rm230_CareDP_10.2_EMEA_APAC.exe"
+        size: 58255271
+        sha256: "497e735c8b6518c808a202f247f67e862120a47a303d22738a5a7ee8ace1941c"
+  - build: "786d9f1973e0af5598fe2c54d2319ce02555e0eaf8ba63bd39c2ceee9197e6cb"
+    version: "05.11"
+    version_source: "sw.txt"
+    date: "21-04-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-230"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm230_05.11_prd_core.fpsx"
+        size: 46559893
+        sha256: "786d9f1973e0af5598fe2c54d2319ce02555e0eaf8ba63bd39c2ceee9197e6cb"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406660
+        code_id: "e7638676da1f4880b44ac18631cce1b9a24515fb9b5baf79310e7f166bcaebd2"
+    packages:
+      - file: "5700 RM-230/rm230_CareDP_13.0_EMEA_APAC.exe"
+        size: 105985939
+        sha256: "47e584a833dd4539bdfe530588753921a1e407665d5add49a3500211ac7bc778"
+  - build: "4c218670d8cb92261f2bf22ad7927a8c4d9e25ce69a1178d5a8f0ba6ed6d911d"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm230_ENO_x_2007wk24v0.010.fpsx"
+        size: 5316247
+        sha256: "4c218670d8cb92261f2bf22ad7927a8c4d9e25ce69a1178d5a8f0ba6ed6d911d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "243b4507f99551837ce7ddbdd50e34f94bdd21dc059003f34e60f6394b4304ee"
+    packages:
+      - file: "5700 RM-230/RM-230_CareDP_7.5_EMEA_APAC.exe"
+        size: 6925384
+        sha256: "9a66c2d11f0b4dce324dd37f145ecb63a9952717e6540a7f353a15327387df70"
+      - file: "5700 RM-230/rm230_CareDP_10.0_RM-230_EMEA_APAC.exe"
+        size: 105885926
+        sha256: "a43c4ddeebaa2e9d391534e63223aa2abb0dcf324caefdd3acb930a698a45388"
+      - file: "5700 RM-230/rm230_CareDP_13.0_EMEA_APAC.exe"
+        size: 105985939
+        sha256: "47e584a833dd4539bdfe530588753921a1e407665d5add49a3500211ac7bc778"

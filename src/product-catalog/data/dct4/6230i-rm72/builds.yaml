@@ -1,0 +1,555 @@
+schema: 7
+designator: "RM-72"
+census: "joined"
+
+library:
+  - row: 199
+    designator: "RM-72"
+    packages: 17
+    mcu_sw_versions: 13
+    first_version: "03.23"
+    last_version: "03.89"
+    source: "prior:manifest row 199"
+census_packages: 15
+
+flash_ids:
+  - "0001:27B1"
+  - "0001:8964"
+  - "0001:899C"
+  - "0004:22E3"
+  - "0004:88F4"
+  - "0004:8908"
+  - "001F:8904"
+  - "001F:8913"
+  - "001F:8933"
+  - "001F:8941"
+  - "002C:8904"
+  - "002C:8913"
+  - "002C:8933"
+  - "002C:8941"
+  - "0062:22CC"
+  - "0062:22D8"
+  - "0062:22E4"
+  - "0062:22F0"
+  - "0062:22FC"
+  - "0089:2209"
+  - "0089:2229"
+  - "0089:2245"
+  - "0089:2248"
+  - "0089:2282"
+  - "0089:2287"
+  - "0089:22B0"
+  - "0089:22C4"
+  - "0089:22C5"
+  - "0089:22D8"
+  - "0089:22EC"
+  - "0089:2764"
+  - "0089:2778"
+  - "0089:278C"
+  - "0089:27A0"
+  - "0089:27B4"
+  - "0089:27C8"
+  - "0089:27DC"
+  - "0089:27F0"
+  - "0089:8876"
+  - "0089:88E4"
+  - "0089:88F8"
+  - "0089:890C"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+
+builds:
+  - build: "7389a58188eb6eb9cd7f4aadf4f65665cc017926737ffcb3f6b347e9c1913d19"
+    version: "03.23"
+    version_source: "identity-block"
+    date: "15-03-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.230"
+        size: 10615978
+        sha256: "da49072e41a95789239a9e7679eb8b1c15937ba803ac307bdd2f5e896f9dc0c7"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "5e96460763108d017a8799566740230d77d348d7f0007ec2279bba2ce6fa1d4d"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "5ec6dccfca1841b4f854e0771e60763a1b7b6bffe62dfef72c3413e078ee2d7f"
+    packages:
+      - file: "RM-72_dp_v_44.0_mcusw03.23.exe"
+        size: 26865061
+        sha256: "b3a1560e210c2a780696e105fff58c4d2021f4f1f44ed41d1936b19454a6a43b"
+  - build: "f8d4b7042ac3202e15fc8101f9fcff55542970953f3bb56f7778543fbd942c84"
+    version: "03.25"
+    version_source: "identity-block"
+    date: "31-03-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.250"
+        size: 10616942
+        sha256: "677976a8e7fd57767f444e7c3b64ae5b91675dae40d7052876fae3f69a316d6f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "12355df46b3311adf428fd98220c10253323a2f5d00507162fbfd24bfcc18851"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "957346895a566eed4b684ec2d22eab02c828e2279ab1266d3f04172cc79a163a"
+    packages:
+      - file: "RM-72_dp_v_51.0_mcusw03.25.exe"
+        size: 27003885
+        sha256: "23c181f207f4ef81cbd836bc1f76aaf2141217f9b0aea953dad49c53c7caedaf"
+  - build: "db6d19ac2100a07e8b0b95e9269e6184431f7f997e09eedd6ad83fd286450394"
+    version: "03.30"
+    version_source: "identity-block"
+    date: "21-04-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.300"
+        size: 10621308
+        sha256: "009646be72d0fe5054895b36d67fa2c7ed2151e41801c2cd7e376bd64d450869"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "e3cc9ff63ab6befa6b246fab8117e1c82b1c61aa0f8458d9cab81fc52379a59d"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "eb7a3481fad970d66fd471338fb5c57e634fc4b07b79578a7d50cd86fdc8a45a"
+    packages:
+      - file: "RM-72_dp_v_61.0_mcusw03.30.exe"
+        size: 34460525
+        sha256: "183f10222e19ddafbe6e2e2b81d937cfb69ca0e9900e8d6923b1b5582e889996"
+  - build: "6083cd694f0e5b54796237b83a19b44716472dcf3b6283374dc061a330c0a2d0"
+    version: "03.40"
+    version_source: "identity-block"
+    date: "23-05-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.400"
+        size: 10632292
+        sha256: "79adde455fae6e92c73d6883fa986f26debccfd68cb5b1d169a65288c4d4bb12"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "4e0dba511a98a099d2e5288f1a42f095de45be2e35d90e4dd173f131f827ae8e"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "31b3285813d12014c0d3c5d448761a076603a14900474a12953a2184476c88fe"
+    packages:
+      - file: "RM-72_dp_v_73.0_mcusw03.40.exe"
+        size: 42219432
+        sha256: "8574dfbd1017e78235927858939dc0350ed0dd0440fb3b893cb9a11d0e8a3869"
+  - build: "69b4608031540f94568be62ba87b388fefc4f8a6b26526e90e7ad7cbf44b6da4"
+    version: "03.46"
+    version_source: "identity-block"
+    date: "12-Aug-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.460"
+        size: 10635284
+        sha256: "9005681254e6c31c638f4d9fd6549b7b76fbe36e7e551298f35a38192c21c380"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "d6a6565584c508c6dad50781d4709e9397cedfa6a2850336daca914d92dd39f4"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "c8ebe9e2e8992cc627d67acec2401f58fb498bd5f2cf6b23c92a316afbe24558"
+    packages:
+      - file: "53407691_RM-72_dp_v_82[1].0_mcusw03.46.exe"
+        size: 46514548
+        sha256: "59b1da5979e799774ad1d13187697577c8a42a48fe0f0a250dd4af04ce31a775"
+  - build: "ba0caee5627b2ee968a755c1109757501e41d8d510d03ef6f6c49f5b472d8c73"
+    version: "03.50"
+    version_source: "identity-block"
+    date: "13-Sep-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.500"
+        size: 10636480
+        sha256: "d73e933830d75865247068fded1bc3e163bb18f6459a82dfacfc7316db6aa36c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "c5cc8c9ebbf658fe90360d41350a10a8c5385921c5f72683900bbcab2cb98f71"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "64401728a84e038afafb53c8ccbefb89dbb699fabe37eda53e77ca644fde9c8f"
+    packages:
+      - file: "54697748_RM-72_dp_v_85[1].0_mcusw03.50.exe"
+        size: 46647364
+        sha256: "da95932ceb1994540da333442eb97410d33320621b5dab1837fea88602a3617b"
+  - build: "046cb0a74d7863c29174c636656f04d84eb876e048405faf90b8e0a071aae64d"
+    version: "03.62"
+    version_source: "identity-block"
+    date: "04-Nov-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.620"
+        size: 10630364
+        sha256: "8a746757e74962aad5a0a92a1b63be7c47e98511ced86a921ec0412db2ffdbc3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "37af240bdf38ec06b00fd44c4e8a37f6b8fc16af371d5907d1c33f3412cf7583"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "d2dc6f1c9b39956abbcd01fae7511471b4b8cf6b3addaebf8ea058119d7a1ec3"
+    packages:
+      - file: "RM-72_dp_v_102.0_mcuswM_03.62.exe"
+        size: 50159294
+        sha256: "e925f100a4085164626a558535d5b57fc0171d5f94fcb8d59a3b21b32d2cd932"
+  - build: "c1356b1b5b807833382dd07a28bfce5528b9c657fc87934f1bafb1bf9d242b4c"
+    version: "03.62"
+    version_source: "identity-block"
+    date: "04-Nov-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.620"
+        size: 10630364
+        sha256: "8f1e3a265927dbcac30efa8a3643e6fe38ed0d6b9f861771be2d41f2f268c4ea"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "542ac20512bbc019853e6291cb5d63b1be02ca52a1d4aa7d65cb10e33de10d95"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "55ab021cd6509f5e0d113e340bf01bebbb12296a8e2ba4b95a7c5afd38c1b041"
+    packages:
+      - file: "RM-72_dp_v_102.0_mcuswE_03.62.exe"
+        size: 50162335
+        sha256: "808b599d85ba420fd66bc0d67601b48bb5d5ff7332e018ba618ec0f0fd6d5488"
+  - build: "92721193ee3712cfdbdcd3440b0c303c61954bb2e960d5178204d9be9f7cbb69"
+    version: "03.70"
+    version_source: "identity-block"
+    date: "09-Jan-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.700"
+        size: 10639404
+        sha256: "b16cd564c673eac68faf4cd0bfc084501e130db09a6ef8e993ca9d1f08cf5475"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "0465d7752387d4a8f1914bc1ede36a09ff00cc5057656d3a20cf9b83c17c3e36"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "e6e90294dc04558dbddd5f68d5d8e863fff6d121684f047944a669ef0dc8b495"
+    packages:
+      - file: "RM-72_dp_v_104.0_mcusw03.70.exe"
+        size: 94710961
+        sha256: "48f71bcd62817b199c3fcb8bb8580d02a11568f7edeee83d3bad2b2aa238711f"
+  - build: "9cd14546fa4289e2eb76c1320389ccb652b37ea87b7c32204f92c9cbbd23e470"
+    version: "03.72"
+    version_source: "identity-block"
+    date: "05-Feb-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.720"
+        size: 10639404
+        sha256: "348391141407d0f4926bdc2be1df46071383f29bffcfb12471520d24debb0f7b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "0b6a70a02766bf9ea6bb9bb15916fa010ec95291a8484f8985a86aeb50d81b04"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "1437ec50d3d8911397dd6e7eaad49d461aec012c54c39bafc396b1dc73961c54"
+    packages:
+      - file: "78636190_RM-72_dp_v_108[1].0_mcusw03.72.exe"
+        size: 48199414
+        sha256: "fa40c4ab9b38cc81cf1bb4b6bd8d55f5f50d5da853d91eb0f9cb4bb6a2a7d79b"
+  - build: "95445335c90a91bbcb4eb9a355b081852183f4642309a2f11ca0f01172da0e6f"
+    version: "03.80"
+    version_source: "identity-block"
+    date: "31-Mar-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.800"
+        size: 10632424
+        sha256: "623c8af9cb2cc89fd83af139f071a13e49bf98d1645484c5712e25ad90bb83ae"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "cbd69147d08bee062a4ddeb456e3eb510ee165a929aa8362a36c693411689931"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "52882ed97a64bad0e4950e56cde9a56b07d6c54529d3205b30c6793686989607"
+    packages:
+      - file: "72032673_RM-72_dp_v_115[1].1_mcusw03.80.exe"
+        size: 99275746
+        sha256: "839d8b50cdfdad9349acefb34f623e9f2cf4a953cf8e5055b0f05cba16172a46"
+  - build: "79be6679fd0ec018e2e47c175af8a7094aeef2a4de41f25645c38f150b224e9b"
+    version: "03.81"
+    version_source: "identity-block"
+    date: "24-May-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.810"
+        size: 10632552
+        sha256: "34b917e66ff74c0cdf4498e5e6c26eb832933de35ad769527e1a1b715f13406a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "25bccf6d2f33d1c9a58ecc3eaded919b08dfb0249ee472190b599a4f1c47289d"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "555aa71cd5ec7fef013dd04d6289464b86df689b2fbaba2ce408c6d5a8819cf3"
+    packages:
+      - file: "74855598_RM-72_dp_v_123[1].0_mcusw03.81.exe"
+        size: 103225553
+        sha256: "bf66c80653aec9ddad066ed6d1f2e5e31a5cbcd65554d9045812a2bd734683e6"
+  - build: "8f43a10f1a935382068f47072a65549da4ebe0f2bcf8418eb740320deace50fa"
+    version: "03.88"
+    version_source: "identity-block"
+    date: "28-Jul-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.880"
+        size: 10637380
+        sha256: "71f2fb8a81dc6d01d4c1c2ff163576caffdcb0952e62362b806e2b446bb15b87"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "a24dab06fcfe7870145a6707a45e5ad715560c4c11affe749ae3489e6b1420cf"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "edfd1a9c500ca8cd5eeac194c1e0f2e64d1b2278cbf14b66066fd8b6bdcd1ca9"
+    packages:
+      - file: "83345129_RM-72_dp_v_133[1].0_mcusw03.88.exe"
+        size: 109281222
+        sha256: "825a047b1cd712fe0bb8574836807bceb9852f1f9bcad8bf38fbe4cb41de2c58"
+  - build: "cef1e7b60aec9af7ded75a793a49d9faf08d5da1175b1a088270e7781f0e34a2"
+    version: "03.88"
+    version_source: "identity-block"
+    date: "28-Jul-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.880"
+        size: 10637380
+        sha256: "07fd265fd0007ef0f54b36e8625e6e92b2065c7ce5d3b1bf2a17e5a8785836d9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "c74139a5c197999e441599da764fb67ba64a85d118ddbf0928cd4f2be079950d"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "9e607355256a15699cbeef4ba95388f5476cc72ee98fded4562ffa8e043611eb"
+    packages:
+      - file: "RM-72_dp_v_134.0_mcusw03.88.exe"
+        size: 101162103
+        sha256: "189a4f6592e7e7de54091bfb78f9df0829639e994904623dae4c7b4a4698d3d2"
+  - build: "cdfe7a2e28ac0e4cd808ad414210337f7d06f8bc935ca5f1a547904810300d26"
+    version: "03.89"
+    version_source: "identity-block"
+    date: "7-Mar-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-72"
+      - "RM-73"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: "6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59"
+    images:
+      - role: "mcu"
+        name: "rm72_73_11003.890"
+        size: 10637380
+        sha256: "9a68b9004f7ebd2a2a0842771f94b3b8bb105c6d7cdc5bdc4429a66532dcefad"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "bec4ac9a91bfe83273cc412437803fb5d43a3a38be07ae5f24847040c0c6d58a"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 388544
+        code_id: "555cd5c98b67439b7274abed1cee62904c2ba3bdf7c5a941b4df9b2d150d528a"
+    packages:
+      - file: "97376784_RM-72_dp_v_140[1].0_OPERATOR_APPROVAL_mcusw03.89.exe"
+        size: 103013804
+        sha256: "c97d64463c6011e325c632b8fc3f7bf97a93982f210452834e983a10834e71e8"

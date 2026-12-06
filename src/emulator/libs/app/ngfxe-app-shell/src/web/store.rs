@@ -1,0 +1,1454 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The core's storage: the origin-private file system through synchronous access handles (which exist only in dedicated
+//! workers, the reason the phone's files live here and not on the page); where they are missing (an older engine, a
+//! private window), IndexedDB, one record per file, the kept die mirrored in memory and put whole when it changes;
+//! where neither is (Node, a test), memory ([`MemoryStorage`]), nothing outliving the core. Each is a [`Storage`]
+//! ([`crate::storage`]).
+//!
+//! Paths are [`ngfxe_app_model::store::layout`]'s, `/`-separated, under the root folder `ngfxe/`. Opening a folder or
+//! file is asynchronous in both; reading and writing an open file ([`SyncFile`]) is synchronous in OPFS, so the kept
+//! state is written within the asking task (a pause, a close, a page going away): what a power cut at that step leaves.
+//!
+//! One handle per file: OPFS gives a file one synchronous access handle at a time, refusing a second request while one
+//! is open or merely in flight ([`Owners`]' measurements), and refusing to remove a file with one open. The core's
+//! tasks interleave at every `await` (the keeper writing the phone's files, *Export phone instance*, the launcher's
+//! list, an import, the kept state held open while the phone runs), so each opening goes through the store's
+//! [`Owners`]: a file open or opening is shared (the same handle, never a second request) and closed when its last user
+//! closes it ([`SyncFile::close`], or dropping it). Every access handle is asked for in `Opfs::handle` only, its file
+//! handle kept referenced while open (a request whose file handle is collected may never be answered), and no answer is
+//! awaited past 30 s. IndexedDB and memory lock nothing.
+//!
+//! A whole file is written all at once ([`Store::write`], [`Store::begin`]): in OPFS its bytes go into a temporary
+//! under [`WRITING`], then moved over the file, so a tab closing mid-write leaves the old file or the new one, never a
+//! truncated one. The file replaced is emptied first, for the browser's count (`Opfs::empty_taken`), the temporary
+//! named for it beforehand, so a start after a cut between the two finishes the move (`Opfs::clear_stale`). A move the
+//! storage refuses once the file was emptied is written in place; refused that too (full), a small file gets its old
+//! bytes back (`KEEP_MAX`). IndexedDB records are atomic already; memory is gone with the core. A file the engine
+//! cannot move, or one open here (the running phone's kept die), is written in place.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use js_sys::{Array, Function, Promise, Reflect, Uint8Array};
+use ngfxe_app_proto::protocol::StoreChoice;
+use wasm_bindgen::{JsCast as _, JsValue};
+use wasm_bindgen_futures::JsFuture;
+use web_sys::{
+    FileSystemDirectoryHandle, FileSystemFileHandle, FileSystemGetDirectoryOptions, FileSystemGetFileOptions,
+    FileSystemHandle, FileSystemHandleKind, FileSystemReadWriteOptions, FileSystemRemoveOptions,
+    FileSystemSyncAccessHandle, IdbDatabase, IdbFactory, IdbObjectStore, IdbRequest, IdbTransactionMode,
+};
+
+use crate::storage::{MemoryStorage, Owners, Recovery, Share, Storage, bound_name, bound_to, normal, parts, recovery};
+
+/// The root folder in the origin's storage.
+const ROOT: &str = "ngfxe";
+/// IndexedDB's database and object store.
+const IDB_NAME: &str = "ngfxe";
+const IDB_STORE: &str = "files";
+
+/// The folder (under the root) where a whole file is written before it is moved into place; no listing of the core's
+/// reads it.
+pub const WRITING: &str = ".writing";
+
+/// A JavaScript error.
+#[must_use]
+pub fn js_err(e: &JsValue) -> String {
+    if let Some(s) = e.as_string() {
+        return s;
+    }
+    Reflect::get(e, &JsValue::from_str("message"))
+        .ok()
+        .and_then(|m| m.as_string())
+        .unwrap_or_else(|| format!("{e:?}"))
+}
+
+/// The storage. A clone is the same storage (its open files shared).
+#[derive(Clone)]
+pub enum Store {
+    /// The origin-private file system, through synchronous access handles.
+    Opfs(Opfs),
+    /// IndexedDB.
+    Idb(IdbDatabase),
+    /// Memory (Node, tests).
+    Memory(MemoryStorage),
+}
+
+/// The origin-private file system: the core's folder in it, and the files open — one handle a file.
+#[derive(Clone)]
+pub struct Opfs {
+    root: FileSystemDirectoryHandle,
+    /// Each open file's opening — the browser's promise of its handle, answered or not — and who shares it.
+    owners: Rc<RefCell<Owners<Opening>>>,
+    /// A whole file is written in a temporary moved into place: this engine's file handles can be moved (`move`; `[C]`
+    /// Chrome 153: over an existing file and from another folder; refused while either has an access handle open).
+    moves: bool,
+    /// This core's temporaries: their names' prefix (its own, so two tabs' never meet) and the next one's number.
+    temps: Rc<(String, Cell<u64>)>,
+    /// When the core connected (`Date.now()`): a file held elsewhere is waited for a moment after ([`LETTING_GO_MS`]).
+    started: f64,
+}
+
+/// A file's access handle as requested: the browser's promise, and the file handle it was asked of, kept referenced
+/// while the file is open. A request whose file handle is collected before the answer may never be answered (`[C]`
+/// Chrome 153: with the file handle dropped at once every run had a request unanswered for good within 20 s; kept, none
+/// in 150 s, the slowest answer 4.9 s).
+#[derive(Clone)]
+struct Opening {
+    promise: Promise,
+    _file: FileSystemFileHandle,
+}
+
+/// How long an access handle is waited for before the request is given up (a request the browser never answers would
+/// otherwise hold every task waiting on the file, and the core's requests behind them). The slowest answer measured
+/// took 4.9 s (`[C]` Chrome 153, a loaded host).
+const ANSWER_MS: i32 = 30_000;
+
+/// How long after a core starts a file another context holds is waited for, milliseconds: the previous page in this
+/// tab, or a tab just closed, ends its core as it goes (`pagehide`), and that core's worker releases its files a moment
+/// later; a file still held past this is another tab's and refused at once from then on.
+const LETTING_GO_MS: f64 = 5_000.0;
+
+/// The largest file whose bytes a whole write keeps in memory while it replaces it (`Opfs::move_into`), so that a
+/// replacement the storage refuses at every step puts them back. The core's own records (a phone's options, its record
+/// of the image, the launcher's list, a skin's manifest) are a few KiB, a copy that costs nothing. A die, a flash image
+/// or a snapshot (4 MiB and up) is not copied: the worker's WebAssembly memory never shrinks, so a copy that size would
+/// keep the worker that much larger until it ends. Such a file refused at every step is said to be lost.
+const KEEP_MAX: u64 = 1 << 20;
+
+/// How many more times a file another context holds is read as it stands after a refused read, 25 ms apart
+/// ([`Store::read_unheld`]): its `File` is refused once that context has written to it since it was taken.
+const UNHELD_TRIES: u32 = 4;
+
+impl Opfs {
+    /// `path`'s synchronous access handle, shared: the one open or being opened, else a new one, asked for in the same
+    /// turn as the file's lookup ends and only when no other is open or asked for, so never two at once. With `create`,
+    /// a missing file (and its folders) is made; without, `Ok(None)`. Refused because another context holds the file,
+    /// it is asked for again while the core is young ([`LETTING_GO_MS`]).
+    ///
+    /// # Errors
+    /// The browser's (another context, a second tab, holding the file; a file that cannot be made); no answer in
+    /// [`ANSWER_MS`] (the request is given up: the next opening asks anew, and a late answer is closed at once).
+    async fn handle(&self, path: &str, create: bool) -> Result<Option<SyncFile>, String> {
+        self.handle_until(path, create, self.started + LETTING_GO_MS).await
+    }
+
+    /// [`Self::handle`], a file another context holds asked for again until `until` (`Date.now()`, ms).
+    async fn handle_until(&self, path: &str, create: bool, until: f64) -> Result<Option<SyncFile>, String> {
+        loop {
+            match self.ask(path, create).await {
+                Err((_, true)) if js_sys::Date::now() < until => sleep_ms(25).await,
+                r => return r.map_err(|(e, _)| e),
+            }
+        }
+    }
+
+    /// One request for `path`'s handle ([`Self::handle`]); when refused, whether another context holds the file
+    /// (`NoModificationAllowedError`).
+    async fn ask(&self, path: &str, create: bool) -> Result<Option<SyncFile>, (String, bool)> {
+        let joined = self.owners.borrow_mut().join(path);
+        let (opening, share) = match joined {
+            Some(j) => j,
+            None => {
+                let fh = match Store::file(&self.root, path, create).await {
+                    Ok(fh) => fh,
+                    Err(e) if create => return Err((e, false)),
+                    Err(_) => return Ok(None),
+                };
+                // looked up: a handle someone asked for meanwhile is shared, else this one is asked for now
+                self.owners.borrow_mut().claim(path, || Opening {
+                    promise: fh.create_sync_access_handle(),
+                    _file: fh.clone(),
+                })
+            }
+        };
+        let answer = answer_within(&opening.promise, ANSWER_MS).await;
+        let h = match answer {
+            Some(r) => r.and_then(|h| {
+                h.dyn_into::<FileSystemSyncAccessHandle>()
+                    .map_err(|_| JsValue::from_str("not a sync handle"))
+            }),
+            None => {
+                // given up: a late grant is let go at once, so the file is not left locked
+                let close = wasm_bindgen::closure::Closure::<dyn FnMut(JsValue)>::new(|h: JsValue| {
+                    if let Ok(h) = h.dyn_into::<FileSystemSyncAccessHandle>() {
+                        h.close();
+                    }
+                });
+                let _ = opening.promise.then(&close);
+                // called at most once, when (if ever) the answer comes
+                close.forget();
+                Err(JsValue::from_str(&format!(
+                    "the browser did not answer in {} s",
+                    ANSWER_MS / 1_000
+                )))
+            }
+        };
+        match h {
+            Ok(handle) => Ok(Some(SyncFile::Opfs(Rc::new(OpfsFile {
+                handle,
+                share,
+                owners: Rc::clone(&self.owners),
+                closed: Cell::new(false),
+            })))),
+            Err(e) => {
+                self.owners.borrow_mut().failed(&share);
+                let held = Reflect::get(&e, &JsValue::from_str("name"))
+                    .ok()
+                    .and_then(|n| n.as_string())
+                    .is_some_and(|n| n == "NoModificationAllowedError");
+                Err((format!("{path}: {}", js_err(&e)), held))
+            }
+        }
+    }
+
+    /// A new temporary's path, under [`WRITING`].
+    fn temp(&self) -> String {
+        let (prefix, next) = &*self.temps;
+        let n = next.get();
+        next.set(n + 1);
+        format!("{WRITING}/{prefix}-{n}")
+    }
+
+    /// Moves the closed file `src` (a whole write's temporary, or a file renamed) over `path` (making its folders), so
+    /// the file at `path` becomes it, whole, at once. Where a file is there, `src` is first named for it in [`WRITING`]
+    /// ([`bound_name`]: written and flushed already, so whole), then the file there is emptied ([`Self::empty_taken`])
+    /// and the move asked for in the same turn: a page closed between those two steps leaves the file empty and the
+    /// bound temporary whole beside it, and the next start finishes the move ([`Self::clear_stale`]). A move refused
+    /// because a handle is open on `path` for a moment (a listing reading it, an export) is retried once it is
+    /// released, 5 s at most; one refused before anything was emptied names `src` back. One refused after the file
+    /// there was emptied has the new bytes written in its place. Where the storage refuses that too (full), the old
+    /// bytes go back, kept in memory up to [`KEEP_MAX`], and `src` is named back: the file as it was, never an empty
+    /// one. A larger file is then said to be lost: it stays empty, and its new bytes, in the bound temporary, go in its
+    /// place at the next start.
+    async fn move_into(&self, src: &str, path: &str) -> Result<(), String> {
+        let ps = parts(path);
+        let (name, dirs) = ps.split_last().ok_or("an empty path")?;
+        let dir = Store::dir(&self.root, dirs, true).await?;
+        // a file there: the source named for it first, in the temporaries' folder
+        let bound = if Store::file(&self.root, path, false).await.is_ok() {
+            let own = if parts(src).first() == Some(&WRITING) {
+                src.rsplit('/').next().unwrap_or(src).to_owned()
+            } else {
+                let t = self.temp();
+                t.rsplit('/').next().unwrap_or(&t).to_owned()
+            };
+            let b = format!("{WRITING}/{}", bound_name(&own, path));
+            self.rename_plain(src, &b).await?;
+            Some(b)
+        } else {
+            None
+        };
+        let from = bound.as_deref().unwrap_or(src);
+        let file = Store::file(&self.root, from, false).await?;
+        let mv: Function = Reflect::get(&file, &JsValue::from_str("move"))
+            .ok()
+            .and_then(|f| f.dyn_into().ok())
+            .ok_or("this browser cannot move a file")?;
+        // asked again every 10 ms while a handle is open on the file, 500 times at most (5 s)
+        let mut left = 500;
+        let mut emptied = false;
+        // the bytes of the file there, read before it is emptied (up to `KEEP_MAX`)
+        let mut old: Option<Vec<u8>> = None;
+        let refused = loop {
+            let held = self.owners.borrow().users(path) > 0;
+            let taken = if held { Err(None) } else { self.take(path).await };
+            let r = match taken {
+                // emptied and moved in one turn: no task of this core opens the file between
+                Ok(there) => {
+                    if !emptied && let [f] = there.as_slice() {
+                        old = f.size().ok().filter(|n| *n <= KEEP_MAX).and_then(|_| f.read_all().ok());
+                    }
+                    emptied |= !there.is_empty();
+                    Self::empty_taken(&there);
+                    mv.call2(&file, &dir, &JsValue::from_str(name)).and_then(|p| {
+                        p.dyn_into::<Promise>()
+                            .map_err(|_| JsValue::from_str("move gave no promise"))
+                    })
+                }
+                Err(None) => Err(JsValue::from_str("in use here")),
+                Err(Some(e)) => Err(JsValue::from_str(&e)),
+            };
+            let r = match r {
+                Ok(p) => JsFuture::from(p).await.map(|_| ()),
+                Err(e) => Err(e),
+            };
+            match r {
+                Ok(()) => return Ok(()),
+                // a full storage stays full: only a handle let go is waited for
+                Err(e)
+                    if left > 0
+                        && (self.owners.borrow().users(path) > 0 || emptied)
+                        && error_name(&e).as_deref() != Some("QuotaExceededError") =>
+                {
+                    sleep_ms(10).await;
+                    left -= 1;
+                }
+                Err(e) => break e,
+            }
+        };
+        if !emptied {
+            // nothing emptied: the source as it was
+            if let Some(b) = &bound {
+                let _ = self.rename_plain(b, src).await;
+            }
+            return Err(format!("{path}: {}", js_err(&refused)));
+        }
+        // emptied: the new bytes written in its place
+        let written = match Store::Opfs(self.clone()).read(from).await {
+            Ok(Some(bytes)) => self.put_in_place(path, &bytes).await,
+            Ok(None) => Err(format!("{from}: gone")),
+            Err(e) => Err(e),
+        };
+        let Err(e) = written else {
+            let _ = self.remove_emptied(from).await;
+            return Ok(());
+        };
+        let e = e.trim_end_matches('.');
+        // refused too: the old bytes back, the source named back
+        if let Some(old) = old
+            && self.put_in_place(path, &old).await.is_ok()
+        {
+            if let Some(b) = &bound {
+                let _ = self.rename_plain(b, src).await;
+            }
+            return Err(format!("{path}: {e}. The file is as it was."));
+        }
+        // lost: left empty, so the next start puts the bound temporary in its place (`Self::clear_stale`)
+        Err(match bound {
+            Some(_) => format!("{path}: {e}. The file is lost; its new bytes go in its place when ngfxe next starts."),
+            None => format!("{path}: {e}. The file is lost."),
+        })
+    }
+
+    /// Moves the file `from` to `to` (making its folders) as it is, emptying nothing: to a name where no file is, or
+    /// over an empty file.
+    async fn rename_plain(&self, from: &str, to: &str) -> Result<(), String> {
+        let ps = parts(to);
+        let (name, dirs) = ps.split_last().ok_or("an empty path")?;
+        let dir = Store::dir(&self.root, dirs, true).await?;
+        let file = Store::file(&self.root, from, false).await?;
+        let mv: Function = Reflect::get(&file, &JsValue::from_str("move"))
+            .ok()
+            .and_then(|f| f.dyn_into().ok())
+            .ok_or("this browser cannot move a file")?;
+        let p: Promise = mv
+            .call2(&file, &dir, &JsValue::from_str(name))
+            .map_err(|e| js_err(&e))?
+            .dyn_into()
+            .map_err(|_| "move gave no promise".to_owned())?;
+        JsFuture::from(p)
+            .await
+            .map(|_| ())
+            .map_err(|e| format!("{to}: {}", js_err(&e)))
+    }
+
+    /// `bytes` written as the whole of `path` in place, through its handle (a move over it refused after it was
+    /// emptied). Refused, the file is left empty, never part of them, so the next start can tell it ([`recovery`]).
+    async fn put_in_place(&self, path: &str, bytes: &[u8]) -> Result<(), String> {
+        let f = Store::Opfs(self.clone()).open(path).await?;
+        let r = f
+            .truncate(0)
+            .and_then(|()| f.write_at(0, bytes))
+            .and_then(|()| f.flush());
+        if r.is_err() {
+            let _ = f.truncate(0).and_then(|()| f.flush());
+        }
+        f.close();
+        r
+    }
+
+    /// Every file at `path` (a file, or a folder and all in it), by its path.
+    async fn files_at(&self, path: &str) -> Vec<String> {
+        if Store::file(&self.root, path, false).await.is_ok() {
+            return vec![normal(path)];
+        }
+        let base = normal(path);
+        Storage::walk(&Store::Opfs(self.clone()), &base)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|rel| if base.is_empty() { rel } else { format!("{base}/{rel}") })
+            .collect()
+    }
+
+    /// Every file at `path` taken, each through its own access handle and opened by nothing else here, before it is
+    /// emptied ([`Self::empty_taken`]): all or none. `Err(None)`: one is open in this core; `Err(Some(why))`: another
+    /// context holds one.
+    async fn take(&self, path: &str) -> Result<Vec<SyncFile>, Option<String>> {
+        let mut taken = Vec::new();
+        let mut refused = None;
+        for p in self.files_at(path).await {
+            match self.handle(&p, false).await {
+                Ok(Some(f)) if self.owners.borrow().users(&p) == 1 => taken.push(f),
+                Ok(Some(f)) => {
+                    f.close();
+                    refused = Some(None);
+                }
+                Ok(None) => {}
+                Err(e) => refused = Some(Some(e)),
+            }
+            if refused.is_some() {
+                break;
+            }
+        }
+        match refused {
+            None => Ok(taken),
+            Some(why) => {
+                for f in &taken {
+                    f.close();
+                }
+                Err(why)
+            }
+        }
+    }
+
+    /// Empties the files taken ([`Self::take`]) and lets them go, before they are removed or replaced. Chrome never
+    /// counts the bytes a synchronous access handle writes in the usage it keeps for the origin, yet subtracts a file's
+    /// size when it is removed or replaced: a file removed whole leaves that usage below zero, which the browser reads
+    /// back after a restart as nearly 4 GiB (`[C]` Chrome 153 and 158: 16 MiB written through a handle, closed and
+    /// removed reads 4080 MiB after a restart, with no file left). Emptied through a handle, which it does not count
+    /// either, the file subtracts nothing. Every file of this store is written through a handle.
+    fn empty_taken(files: &[SyncFile]) {
+        for f in files {
+            let _ = f.truncate(0).and_then(|()| f.flush());
+            f.close();
+        }
+    }
+
+    /// Removes `path` (a file, or a folder and all in it), every file in it emptied first ([`Self::empty_taken`]); a
+    /// missing one is no error. A removal the browser refuses just after the files were let go is asked again a moment
+    /// later.
+    ///
+    /// # Errors
+    /// A file another context holds (nothing removed or emptied), or the browser's.
+    async fn remove_emptied(&self, path: &str) -> Result<(), String> {
+        let ps = parts(path);
+        let Some((name, dirs)) = ps.split_last() else {
+            return Ok(());
+        };
+        let Ok(d) = Store::dir(&self.root, dirs, false).await else {
+            return Ok(());
+        };
+        let taken = match self.take(path).await {
+            Ok(t) => t,
+            Err(None) => return Err(format!("{path}: in use (a file of it is open)")),
+            Err(Some(e)) => return Err(e),
+        };
+        Self::empty_taken(&taken);
+        let opts = FileSystemRemoveOptions::new();
+        opts.set_recursive(true);
+        let mut left = 40;
+        loop {
+            match JsFuture::from(d.remove_entry_with_options(name, &opts)).await {
+                Ok(_) => return Ok(()),
+                Err(e) => match error_name(&e).as_deref() {
+                    // NotFoundError: nothing to remove
+                    Some("NotFoundError") => return Ok(()),
+                    Some("NoModificationAllowedError") if left > 0 && !taken.is_empty() => {
+                        sleep_ms(25).await;
+                        left -= 1;
+                    }
+                    _ => return Err(js_err(&e)),
+                },
+            }
+        }
+    }
+
+    /// Temporaries left in [`WRITING`] by a core cut off, older than [`crate::storage::STALE_MS`] (a younger one may be
+    /// another tab's, being written or moved): one bound for a file that is there and empty is moved over it, its new
+    /// bytes whole (the cut came after the file was emptied and before the move); any other is removed, emptied first
+    /// (a write cut before it was whole, or one whose file was never emptied: the old file stands). [`recovery`]
+    /// decides.
+    async fn clear_stale(&self) {
+        if Store::dir(&self.root, &[WRITING], false).await.is_err() {
+            return;
+        }
+        let names: Vec<String> = Store::Opfs(self.clone())
+            .list(WRITING)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(n, _)| n)
+            .collect();
+        let now = js_sys::Date::now();
+        for name in names {
+            let Ok(fh) = Store::file(&self.root, &format!("{WRITING}/{name}"), false).await else {
+                continue;
+            };
+            // a file another tab writes now does not read: left to it
+            let modified = match JsFuture::from(fh.get_file()).await {
+                Ok(f) => f.dyn_into::<web_sys::File>().map_or(now, |f| f.last_modified()),
+                Err(_) => continue,
+            };
+            let at = format!("{WRITING}/{name}");
+            let size = match bound_to(&name) {
+                Some(t) => Store::Opfs(self.clone()).size(&t).await.ok().flatten(),
+                None => None,
+            };
+            match recovery(&name, now - modified, |_| size) {
+                Recovery::Leave => {}
+                Recovery::Remove => {
+                    let _ = self.remove_emptied(&at).await;
+                }
+                // the empty file takes nothing off the count as it is replaced
+                Recovery::Restore(t) => {
+                    let _ = self.rename_plain(&at, &t).await;
+                }
+            }
+        }
+    }
+}
+
+/// A JavaScript error's name (`NotFoundError`).
+fn error_name(e: &JsValue) -> Option<String> {
+    Reflect::get(e, &JsValue::from_str("name"))
+        .ok()
+        .and_then(|n| n.as_string())
+}
+
+/// Waits `ms` (a worker's timer; under Node one that holds nothing open).
+async fn sleep_ms(ms: i32) {
+    let p = Promise::new(&mut |ok, _| {
+        let timer = super::set_timeout(&ok, ms);
+        super::unref(&timer);
+    });
+    let _ = JsFuture::from(p).await;
+}
+
+/// `promise`'s answer, or `None` when it has none within `ms` (the timer is cleared when it answers; under Node it
+/// holds nothing open).
+async fn answer_within(promise: &Promise, ms: i32) -> Option<Result<JsValue, JsValue>> {
+    let late = JsValue::from_str("ngfxe: no answer");
+    let mut timer = JsValue::UNDEFINED;
+    let timeout = Promise::new(&mut |ok, _| {
+        let late = late.clone();
+        timer = super::set_timeout(
+            &wasm_bindgen::closure::Closure::once_into_js(move || {
+                let _ = ok.call1(&JsValue::NULL, &late);
+            })
+            .unchecked_into(),
+            ms,
+        );
+        super::unref(&timer);
+    });
+    let r = JsFuture::from(Promise::race(&Array::of2(promise, &timeout))).await;
+    super::clear_timeout(&timer);
+    match r {
+        Ok(v) if v == late => None,
+        r => Some(r),
+    }
+}
+
+/// An IndexedDB request's result.
+async fn idb_wait(r: &IdbRequest) -> Result<JsValue, String> {
+    let r2 = r.clone();
+    let p = Promise::new(&mut |ok, fail| {
+        let ok2 = ok.clone();
+        let r3 = r2.clone();
+        let on_ok = wasm_bindgen::closure::Closure::once_into_js(move || {
+            let _ = ok2.call1(&JsValue::NULL, &r3.result().unwrap_or(JsValue::UNDEFINED));
+        });
+        let on_err = wasm_bindgen::closure::Closure::once_into_js(move || {
+            let _ = fail.call1(&JsValue::NULL, &JsValue::from_str("an IndexedDB request failed"));
+        });
+        r2.set_onsuccess(Some(on_ok.unchecked_ref()));
+        r2.set_onerror(Some(on_err.unchecked_ref()));
+    });
+    JsFuture::from(p).await.map_err(|e| js_err(&e))
+}
+
+impl Store {
+    /// The origin's storage as `choice` asks: for `auto`, OPFS when its synchronous handles work here (tried on a
+    /// scratch file), else IndexedDB, else memory; `idb` forces IndexedDB (a page's `?store=idb`, a test's).
+    ///
+    /// # Errors
+    /// The requested storage is not available.
+    pub async fn connect(choice: StoreChoice) -> Result<Store, String> {
+        match choice {
+            StoreChoice::Opfs => Store::opfs().await,
+            StoreChoice::Idb => Store::idb().await,
+            StoreChoice::Memory => Ok(Store::Memory(MemoryStorage::new())),
+            StoreChoice::Auto => {
+                match Store::opfs().await {
+                    Ok(s) => return Ok(s),
+                    Err(e) => web_sys::console::warn_1(&JsValue::from_str(&format!(
+                        "ngfxe core: OPFS unavailable ({e}); trying IndexedDB"
+                    ))),
+                }
+                match Store::idb().await {
+                    Ok(s) => Ok(s),
+                    Err(e) => {
+                        web_sys::console::warn_1(&JsValue::from_str(&format!(
+                            "ngfxe core: IndexedDB unavailable ({e}); keeping things in memory"
+                        )));
+                        Ok(Store::Memory(MemoryStorage::new()))
+                    }
+                }
+            }
+        }
+    }
+
+    /// A value of the global scope by its path (`navigator.storage`), if there is one.
+    fn global(path: &[&str]) -> Option<JsValue> {
+        let mut v: JsValue = js_sys::global().into();
+        for p in path {
+            v = Reflect::get(&v, &JsValue::from_str(p)).ok()?;
+            if v.is_undefined() || v.is_null() {
+                return None;
+            }
+        }
+        Some(v)
+    }
+
+    async fn opfs() -> Result<Store, String> {
+        let storage = Store::global(&["navigator", "storage"]).ok_or("no navigator.storage here")?;
+        let get: Function = Reflect::get(&storage, &JsValue::from_str("getDirectory"))
+            .ok()
+            .and_then(|f| f.dyn_into().ok())
+            .ok_or("no navigator.storage.getDirectory here")?;
+        let promise: Promise = get
+            .call0(&storage)
+            .map_err(|e| js_err(&e))?
+            .dyn_into()
+            .map_err(|_| "getDirectory gave no promise".to_owned())?;
+        let root: FileSystemDirectoryHandle = JsFuture::from(promise)
+            .await
+            .map_err(|e| js_err(&e))?
+            .dyn_into()
+            .map_err(|_| "not a directory handle".to_owned())?;
+        let opts = FileSystemGetDirectoryOptions::new();
+        opts.set_create(true);
+        let dir: FileSystemDirectoryHandle = JsFuture::from(root.get_directory_handle_with_options(ROOT, &opts))
+            .await
+            .map_err(|e| js_err(&e))?
+            .dyn_into()
+            .map_err(|_| "not a directory handle".to_owned())?;
+        // this core's temporaries' prefix: its own, so another tab's core never writes into one of them
+        let prefix = format!(
+            "{:x}-{:08x}",
+            js_sys::Date::now() as u64,
+            (js_sys::Math::random() * f64::from(u32::MAX)) as u32
+        );
+        let mut o = Opfs {
+            root: dir,
+            owners: Rc::new(RefCell::new(Owners::new())),
+            moves: false,
+            temps: Rc::new((prefix, Cell::new(0))),
+            started: js_sys::Date::now(),
+        };
+        // a synchronous handle must open here (a worker of a secure context): tried on a scratch file, whose file
+        // handle also says whether files can be moved here
+        let s = Store::Opfs(o.clone());
+        let f = s.open(".probe").await?;
+        f.close();
+        o.moves = Store::file(&o.root, ".probe", false)
+            .await
+            .is_ok_and(|fh| Reflect::get(&fh, &JsValue::from_str("move")).is_ok_and(|m| m.is_function()));
+        let _ = s.remove(".probe").await;
+        o.clear_stale().await;
+        Ok(Store::Opfs(o))
+    }
+
+    async fn idb() -> Result<Store, String> {
+        let factory: IdbFactory = Store::global(&["indexedDB"])
+            .ok_or("no IndexedDB here")?
+            .dyn_into()
+            .map_err(|_| "indexedDB is not an IDBFactory".to_owned())?;
+        let req = factory.open_with_u32(IDB_NAME, 1).map_err(|e| js_err(&e))?;
+        let req2 = req.clone();
+        let on_upgrade = wasm_bindgen::closure::Closure::once_into_js(move || {
+            if let Ok(db) = req2.result().and_then(|r| r.dyn_into::<IdbDatabase>()) {
+                let _ = db.create_object_store(IDB_STORE);
+            }
+        });
+        req.set_onupgradeneeded(Some(on_upgrade.unchecked_ref()));
+        let db: IdbDatabase = idb_wait(&req)
+            .await?
+            .dyn_into()
+            .map_err(|_| "not a database".to_owned())?;
+        Ok(Store::Idb(db))
+    }
+
+    /// Which storage, for people.
+    #[must_use]
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Store::Opfs(_) => "OPFS (synchronous access handles)",
+            Store::Idb(_) => "IndexedDB",
+            Store::Memory(m) => m.kind(),
+        }
+    }
+
+    fn idb_store(db: &IdbDatabase, write: bool) -> Result<IdbObjectStore, String> {
+        let mode = if write {
+            IdbTransactionMode::Readwrite
+        } else {
+            IdbTransactionMode::Readonly
+        };
+        db.transaction_with_str_and_mode(IDB_STORE, mode)
+            .and_then(|t| t.object_store(IDB_STORE))
+            .map_err(|e| js_err(&e))
+    }
+
+    async fn dir(
+        root: &FileSystemDirectoryHandle,
+        parts: &[&str],
+        create: bool,
+    ) -> Result<FileSystemDirectoryHandle, String> {
+        let mut d = root.clone();
+        let opts = FileSystemGetDirectoryOptions::new();
+        opts.set_create(create);
+        for p in parts {
+            d = JsFuture::from(d.get_directory_handle_with_options(p, &opts))
+                .await
+                .map_err(|e| js_err(&e))?
+                .dyn_into()
+                .map_err(|_| "not a directory handle".to_owned())?;
+        }
+        Ok(d)
+    }
+
+    async fn file(root: &FileSystemDirectoryHandle, path: &str, create: bool) -> Result<FileSystemFileHandle, String> {
+        let ps = parts(path);
+        let (name, dirs) = ps.split_last().ok_or("an empty path")?;
+        let d = Store::dir(root, dirs, create).await?;
+        let opts = FileSystemGetFileOptions::new();
+        opts.set_create(create);
+        JsFuture::from(d.get_file_handle_with_options(name, &opts))
+            .await
+            .map_err(|e| js_err(&e))?
+            .dyn_into()
+            .map_err(|_| "not a file handle".to_owned())
+    }
+
+    /// A file's bytes; `None` when it does not exist.
+    ///
+    /// # Errors
+    /// It exists and does not read.
+    pub async fn read(&self, path: &str) -> Result<Option<Vec<u8>>, String> {
+        match self {
+            Store::Opfs(o) => {
+                // an open file (the running phone's die, the log being written) is read through its handle; one another
+                // context holds (a phone another tab runs) is read as it stands, without one
+                match o.handle(path, false).await {
+                    Ok(Some(f)) => {
+                        let r = f.read_all();
+                        f.close();
+                        r.map(Some)
+                    }
+                    Ok(None) => Ok(None),
+                    Err(_) => Box::pin(self.read_unheld(path)).await,
+                }
+            }
+            Store::Idb(db) => {
+                let st = Store::idb_store(db, false)?;
+                let v = idb_wait(&st.get(&JsValue::from_str(path)).map_err(|e| js_err(&e))?).await?;
+                Ok(v.dyn_ref::<Uint8Array>().map(Uint8Array::to_vec))
+            }
+            Store::Memory(m) => Ok(m.get(path)),
+        }
+    }
+
+    /// Writes `bytes` as the whole of `path` (folders made as needed), all at once.
+    ///
+    /// # Errors
+    /// The storage's.
+    pub async fn write(&self, path: &str, bytes: &[u8]) -> Result<(), String> {
+        let w = self.begin(path).await?;
+        match w.file().write_at(0, bytes) {
+            Ok(()) => w.commit().await,
+            Err(e) => {
+                w.abandon().await;
+                Err(e)
+            }
+        }
+    }
+
+    /// Begins a whole file at `path`: written into [`Whole::file`], made the file at `path` all at once by
+    /// [`Whole::commit`], or dropped by [`Whole::abandon`], leaving the file as it was. In OPFS a temporary under
+    /// [`WRITING`]; where a file cannot be moved here, or `path` is open in this core, the file itself, emptied.
+    ///
+    /// # Errors
+    /// The storage's.
+    pub async fn begin(&self, path: &str) -> Result<Whole, String> {
+        if let Store::Opfs(o) = self
+            && o.moves
+            && !parts(path).is_empty()
+            && o.owners.borrow().users(path) == 0
+        {
+            let tmp = o.temp();
+            let file = self.open(&tmp).await?;
+            return Ok(Whole {
+                store: self.clone(),
+                path: path.to_owned(),
+                tmp: Some(tmp),
+                file,
+            });
+        }
+        let file = self.open(path).await?;
+        if let Err(e) = file.truncate(0) {
+            file.close();
+            return Err(e);
+        }
+        Ok(Whole {
+            store: self.clone(),
+            path: path.to_owned(),
+            tmp: None,
+            file,
+        })
+    }
+
+    /// Appends `bytes` to `path` (made when missing).
+    ///
+    /// # Errors
+    /// The storage's.
+    pub async fn append(&self, path: &str, bytes: &[u8]) -> Result<(), String> {
+        let f = self.open(path).await?;
+        let r = f.size().and_then(|n| f.write_at(n, bytes)).and_then(|()| f.flush());
+        f.close();
+        r
+    }
+
+    /// An open file, made with its folders when missing: read and written synchronously until [`SyncFile::close`]. In
+    /// OPFS a file already open is shared, not opened again.
+    ///
+    /// # Errors
+    /// The storage's (in OPFS, a file another context, a second tab, holds).
+    pub async fn open(&self, path: &str) -> Result<SyncFile, String> {
+        match self {
+            Store::Opfs(o) => o.handle(path, true).await?.ok_or_else(|| format!("{path}: not made")),
+            Store::Idb(db) => {
+                let data = self.read(path).await?.unwrap_or_default();
+                Ok(SyncFile::Idb(Rc::new(IdbFile {
+                    db: db.clone(),
+                    path: path.to_owned(),
+                    data: RefCell::new(data),
+                    failed: Rc::default(),
+                })))
+            }
+            Store::Memory(m) => {
+                if parts(path).is_empty() {
+                    return Err("an empty path".to_owned());
+                }
+                m.with(path, |_| ());
+                Ok(SyncFile::Memory {
+                    store: m.clone(),
+                    path: normal(path),
+                })
+            }
+        }
+    }
+
+    /// [`Store::open`], asking again for up to `ms` from now for a file another context holds (OPFS), not only while
+    /// the core is young: a phone's files at start, which a tab that ended releases a moment after.
+    ///
+    /// # Errors
+    /// As [`Store::open`]'s.
+    pub async fn open_waiting(&self, path: &str, ms: f64) -> Result<SyncFile, String> {
+        match self {
+            Store::Opfs(o) => o
+                .handle_until(path, true, js_sys::Date::now() + ms)
+                .await?
+                .ok_or_else(|| format!("{path}: not made")),
+            _ => self.open(path).await,
+        }
+    }
+
+    /// [`Store::open_existing`], asking again for up to `ms` from now for a file another context holds
+    /// ([`Store::open_waiting`]).
+    pub async fn open_existing_waiting(&self, path: &str, ms: f64) -> Option<SyncFile> {
+        match self {
+            Store::Opfs(o) => o
+                .handle_until(path, false, js_sys::Date::now() + ms)
+                .await
+                .ok()
+                .flatten(),
+            _ => self.open_existing(path).await,
+        }
+    }
+
+    /// A file's bytes as they stand, asking for no handle (OPFS: its `File`): how a core reads a file another context
+    /// holds open (a phone another tab runs: its die identified for its card, its record read for its name;
+    /// [`Store::read`] where the file's handle is refused). Elsewhere [`Store::read`].
+    ///
+    /// # Errors
+    /// The storage's.
+    pub async fn read_unheld(&self, path: &str) -> Result<Option<Vec<u8>>, String> {
+        let Store::Opfs(o) = self else {
+            return self.read(path).await;
+        };
+        let mut tries = 0;
+        loop {
+            let Ok(fh) = Store::file(&o.root, path, false).await else {
+                return Ok(None);
+            };
+            match Self::bytes_of(&fh).await {
+                Ok(b) => return Ok(Some(b)),
+                // a `File` the other context wrote to before it was read through is refused (`NotReadableError`): its
+                // bytes are asked for again
+                Err(_) if tries < UNHELD_TRIES => {
+                    tries += 1;
+                    sleep_ms(25).await;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    /// A file's bytes through its `File` (no handle).
+    async fn bytes_of(fh: &FileSystemFileHandle) -> Result<Vec<u8>, String> {
+        let file: web_sys::File = JsFuture::from(fh.get_file())
+            .await
+            .map_err(|e| js_err(&e))?
+            .dyn_into()
+            .map_err(|_| "not a file".to_owned())?;
+        let buf = JsFuture::from(file.array_buffer()).await.map_err(|e| js_err(&e))?;
+        Ok(Uint8Array::new(&buf).to_vec())
+    }
+
+    /// An open file that already exists (in OPFS, shared if open); `None` when it does not, or cannot be opened.
+    pub async fn open_existing(&self, path: &str) -> Option<SyncFile> {
+        match self {
+            Store::Opfs(o) => o.handle(path, false).await.ok().flatten(),
+            Store::Idb(db) => {
+                let data = self.read(path).await.ok()??;
+                Some(SyncFile::Idb(Rc::new(IdbFile {
+                    db: db.clone(),
+                    path: path.to_owned(),
+                    data: RefCell::new(data),
+                    failed: Rc::default(),
+                })))
+            }
+            Store::Memory(m) => m.get(path).map(|_| SyncFile::Memory {
+                store: m.clone(),
+                path: normal(path),
+            }),
+        }
+    }
+
+    /// A folder's entries: each name and whether it is a folder; empty when the folder does not exist.
+    ///
+    /// # Errors
+    /// The storage's.
+    pub async fn list(&self, dir: &str) -> Result<Vec<(String, bool)>, String> {
+        match self {
+            Store::Opfs(o) => {
+                let root = &o.root;
+                let Ok(d) = Store::dir(root, &parts(dir), false).await else {
+                    return Ok(Vec::new());
+                };
+                let it = d.values();
+                let mut out = Vec::new();
+                loop {
+                    let r = JsFuture::from(it.next().map_err(|e| js_err(&e))?)
+                        .await
+                        .map_err(|e| js_err(&e))?;
+                    if Reflect::get(&r, &JsValue::from_str("done"))
+                        .ok()
+                        .and_then(|d| d.as_bool())
+                        .unwrap_or(true)
+                    {
+                        break;
+                    }
+                    let Ok(v) = Reflect::get(&r, &JsValue::from_str("value")) else {
+                        break;
+                    };
+                    let Ok(h) = v.dyn_into::<FileSystemHandle>() else {
+                        continue;
+                    };
+                    out.push((h.name(), h.kind() == FileSystemHandleKind::Directory));
+                }
+                out.sort();
+                Ok(out)
+            }
+            Store::Idb(db) => {
+                let prefix = if dir.is_empty() {
+                    String::new()
+                } else {
+                    format!("{dir}/")
+                };
+                let st = Store::idb_store(db, false)?;
+                let keys = idb_wait(&st.get_all_keys().map_err(|e| js_err(&e))?).await?;
+                let mut out: Vec<(String, bool)> = Vec::new();
+                for k in Array::from(&keys).iter() {
+                    let Some(k) = k.as_string() else { continue };
+                    let Some(rest) = k.strip_prefix(&prefix) else { continue };
+                    let (name, is_dir) = match rest.split_once('/') {
+                        Some((n, _)) => (n.to_owned(), true),
+                        None => (rest.to_owned(), false),
+                    };
+                    if !out.iter().any(|(n, _)| *n == name) {
+                        out.push((name, is_dir));
+                    }
+                }
+                out.sort();
+                Ok(out)
+            }
+            Store::Memory(m) => m.list(dir).await,
+        }
+    }
+
+    /// Whether a file exists.
+    pub async fn exists(&self, path: &str) -> bool {
+        match self {
+            Store::Opfs(o) => {
+                let open = o.owners.borrow().users(path) > 0;
+                open || Store::file(&o.root, path, false).await.is_ok()
+            }
+            Store::Idb(_) => self.read(path).await.ok().flatten().is_some(),
+            Store::Memory(m) => m.get(path).is_some(),
+        }
+    }
+
+    /// The whole-file writes a core cut off, finished or removed (`Opfs::clear_stale`, as a core starts): before the
+    /// temporaries are counted as leftovers. Nothing outside OPFS.
+    pub async fn recover(&self) {
+        if let Store::Opfs(o) = self {
+            o.clear_stale().await;
+        }
+    }
+
+    /// Removes a file, or a folder and everything in it; a missing one is no error.
+    ///
+    /// # Errors
+    /// The storage's.
+    pub async fn remove(&self, path: &str) -> Result<(), String> {
+        match self {
+            Store::Opfs(o) => {
+                // the browser refuses to remove a file with a handle open (the running phone's): said plainly
+                let open = o.owners.borrow().in_use(path);
+                if open {
+                    return Err(format!("{path}: in use (a file of it is open)"));
+                }
+                // its files emptied first (`Opfs::empty_taken`); boxed, so a caller's frame stays small
+                Box::pin(o.remove_emptied(path)).await
+            }
+            Store::Idb(db) => {
+                let prefix = format!("{path}/");
+                let st = Store::idb_store(db, true)?;
+                let keys = idb_wait(&st.get_all_keys().map_err(|e| js_err(&e))?).await?;
+                for k in Array::from(&keys).iter() {
+                    if let Some(s) = k.as_string()
+                        && (s == path || s.starts_with(&prefix))
+                    {
+                        let _ = st.delete(&k);
+                    }
+                }
+                Ok(())
+            }
+            Store::Memory(m) => m.remove(path).await,
+        }
+    }
+
+    /// Moves the file `from` to `to`, over a file there (its folders made), at once where this storage can: in OPFS the
+    /// file itself is moved, as a whole write's temporary is (`Opfs::move_into`: where this engine moves files and
+    /// neither is open in this core); in IndexedDB its record is put under `to` and removed from `from` in one
+    /// transaction; else read, written whole and removed.
+    ///
+    /// # Errors
+    /// No file `from`, or the storage's.
+    pub async fn rename(&self, from: &str, to: &str) -> Result<(), String> {
+        match self {
+            Store::Opfs(o) if o.moves && o.owners.borrow().users(from) == 0 => {
+                if Store::file(&o.root, from, false).await.is_err() {
+                    return Err(format!("{from}: no such file"));
+                }
+                Box::pin(o.move_into(from, to)).await
+            }
+            Store::Idb(db) => {
+                let st = Store::idb_store(db, true)?;
+                let key = JsValue::from_str(from);
+                let v = idb_wait(&st.get(&key).map_err(|e| js_err(&e))?).await?;
+                if v.is_undefined() || v.is_null() {
+                    return Err(format!("{from}: no such file"));
+                }
+                st.put_with_key(&v, &JsValue::from_str(to)).map_err(|e| js_err(&e))?;
+                idb_wait(&st.delete(&key).map_err(|e| js_err(&e))?).await.map(|_| ())
+            }
+            Store::Memory(m) => m.rename(from, to).await,
+            Store::Opfs(_) => {
+                let bytes = self.read(from).await?.ok_or_else(|| format!("{from}: no such file"))?;
+                self.write(to, &bytes).await?;
+                self.remove(from).await
+            }
+        }
+    }
+
+    /// A file's size in bytes, `None` where there is none: in OPFS its `File`'s (or an open file's, through this core's
+    /// handle), never its bytes read; in IndexedDB its record's.
+    ///
+    /// # Errors
+    /// The storage's.
+    pub async fn size(&self, path: &str) -> Result<Option<u64>, String> {
+        match self {
+            Store::Opfs(o) => {
+                if o.owners.borrow().users(path) > 0
+                    && let Ok(Some(f)) = o.handle(path, false).await
+                {
+                    let n = f.size();
+                    f.close();
+                    return n.map(Some);
+                }
+                let Ok(fh) = Store::file(&o.root, path, false).await else {
+                    return Ok(None);
+                };
+                let file: web_sys::File = JsFuture::from(fh.get_file())
+                    .await
+                    .map_err(|e| js_err(&e))?
+                    .dyn_into()
+                    .map_err(|_| "not a file".to_owned())?;
+                Ok(Some(file.size() as u64))
+            }
+            Store::Idb(_) => Ok(self.read(path).await?.map(|b| b.len() as u64)),
+            Store::Memory(m) => m.size(path).await,
+        }
+    }
+}
+
+/// The store as the trait sees it: its own methods (moving a file and a file's size among them), and the trait's `walk`
+/// (every file under a folder), which the web core's `library` and `phones` call through it.
+impl Storage for Store {
+    fn kind(&self) -> &'static str {
+        Store::kind(self)
+    }
+
+    async fn read(&self, path: &str) -> Result<Option<Vec<u8>>, String> {
+        Store::read(self, path).await
+    }
+
+    async fn write(&self, path: &str, bytes: &[u8]) -> Result<(), String> {
+        Store::write(self, path, bytes).await
+    }
+
+    async fn append(&self, path: &str, bytes: &[u8]) -> Result<(), String> {
+        Store::append(self, path, bytes).await
+    }
+
+    async fn list(&self, dir: &str) -> Result<Vec<(String, bool)>, String> {
+        Store::list(self, dir).await
+    }
+
+    async fn remove(&self, path: &str) -> Result<(), String> {
+        Store::remove(self, path).await
+    }
+
+    async fn exists(&self, path: &str) -> bool {
+        Store::exists(self, path).await
+    }
+
+    async fn rename(&self, from: &str, to: &str) -> Result<(), String> {
+        Store::rename(self, from, to).await
+    }
+
+    async fn size(&self, path: &str) -> Result<Option<u64>, String> {
+        Store::size(self, path).await
+    }
+}
+
+/// A whole file being written ([`Store::begin`]).
+pub struct Whole {
+    store: Store,
+    /// The file it becomes.
+    path: String,
+    /// The temporary it is written in; `None`: the file itself, in place.
+    tmp: Option<String>,
+    file: SyncFile,
+}
+
+impl Whole {
+    /// Where its bytes go (empty at first).
+    #[must_use]
+    pub const fn file(&self) -> &SyncFile {
+        &self.file
+    }
+
+    /// Makes what was written the file at its path, all at once (the temporary flushed, closed and moved over it).
+    ///
+    /// # Errors
+    /// The storage's; the file then stays as it was (the temporary removed), except where the storage refused every
+    /// step, the old bytes back included (always so above [`KEEP_MAX`]): lost, its new bytes kept for the next start
+    /// (`Opfs::move_into`).
+    pub async fn commit(self) -> Result<(), String> {
+        let flushed = self.file.flush();
+        self.file.close();
+        let Some(tmp) = self.tmp.as_deref() else {
+            return flushed;
+        };
+        let moved = match (&self.store, flushed) {
+            (Store::Opfs(o), Ok(())) => Box::pin(o.move_into(tmp, &self.path)).await,
+            (_, Err(e)) => Err(e),
+            (_, Ok(())) => Err("a temporary outside OPFS".to_owned()),
+        };
+        if moved.is_err() {
+            let _ = self.store.remove(tmp).await;
+        }
+        moved
+    }
+
+    /// Lets it go: the file is as it was (written in place: as far as it was written).
+    pub async fn abandon(self) {
+        self.file.close();
+        if let Some(tmp) = &self.tmp {
+            let _ = self.store.remove(tmp).await;
+        }
+    }
+}
+
+/// A file of IndexedDB held in memory while open.
+pub struct IdbFile {
+    db: IdbDatabase,
+    path: String,
+    data: RefCell<Vec<u8>>,
+    /// Why the last put of it the browser answered failed, until said ([`SyncFile::put_with`]).
+    failed: Rc<RefCell<Option<String>>>,
+}
+
+/// An open file. A clone is the same open file: closing either closes it.
+#[derive(Clone)]
+pub enum SyncFile {
+    /// OPFS's synchronous access handle, shared with every user of the file.
+    Opfs(Rc<OpfsFile>),
+    /// IndexedDB's record, mirrored.
+    Idb(Rc<IdbFile>),
+    /// A file in memory.
+    Memory {
+        /// The tree it is in.
+        store: MemoryStorage,
+        /// Its path.
+        path: String,
+    },
+}
+
+impl SyncFile {
+    /// Its size.
+    ///
+    /// # Errors
+    /// The storage's.
+    pub fn size(&self) -> Result<u64, String> {
+        match self {
+            SyncFile::Opfs(f) => f.handle.get_size().map(|n| n as u64).map_err(|e| js_err(&e)),
+            SyncFile::Idb(f) => Ok(f.data.borrow().len() as u64),
+            SyncFile::Memory { store, path } => Ok(store.with(path, |d| d.len() as u64)),
+        }
+    }
+
+    /// Writes `bytes` at `at`.
+    ///
+    /// # Errors
+    /// The storage's.
+    pub fn write_at(&self, at: u64, bytes: &[u8]) -> Result<(), String> {
+        match self {
+            SyncFile::Opfs(f) => {
+                let o = FileSystemReadWriteOptions::new();
+                o.set_at(at as f64);
+                let n = f
+                    .handle
+                    .write_with_u8_array_and_options(bytes, &o)
+                    .map_err(|e| js_err(&e))?;
+                if n as usize == bytes.len() {
+                    Ok(())
+                } else {
+                    Err(format!("wrote {n} of {} bytes (the origin's quota?)", bytes.len()))
+                }
+            }
+            SyncFile::Idb(f) => {
+                let mut d = f.data.borrow_mut();
+                let at = usize::try_from(at).map_err(|_| "past the address space".to_owned())?;
+                if d.len() < at + bytes.len() {
+                    d.resize(at + bytes.len(), 0);
+                }
+                d[at..at + bytes.len()].copy_from_slice(bytes);
+                Ok(())
+            }
+            SyncFile::Memory { store, path } => {
+                let at = usize::try_from(at).map_err(|_| "past the address space".to_owned())?;
+                store.with(path, |d| {
+                    if d.len() < at + bytes.len() {
+                        d.resize(at + bytes.len(), 0);
+                    }
+                    d[at..at + bytes.len()].copy_from_slice(bytes);
+                });
+                Ok(())
+            }
+        }
+    }
+
+    /// Cuts or extends it to `n` bytes.
+    ///
+    /// # Errors
+    /// The storage's.
+    pub fn truncate(&self, n: u64) -> Result<(), String> {
+        match self {
+            SyncFile::Opfs(f) => f.handle.truncate_with_f64(n as f64).map_err(|e| js_err(&e)),
+            SyncFile::Idb(f) => {
+                f.data
+                    .borrow_mut()
+                    .resize(usize::try_from(n).map_err(|_| "past the address space".to_owned())?, 0);
+                Ok(())
+            }
+            SyncFile::Memory { store, path } => {
+                let n = usize::try_from(n).map_err(|_| "past the address space".to_owned())?;
+                store.with(path, |d| d.resize(n, 0));
+                Ok(())
+            }
+        }
+    }
+
+    /// Makes what was written durable (OPFS: `flush`; IndexedDB: the whole record put, in the background).
+    ///
+    /// # Errors
+    /// The storage's.
+    pub fn flush(&self) -> Result<(), String> {
+        match self {
+            SyncFile::Opfs(f) => f.handle.flush().map_err(|e| js_err(&e)),
+            SyncFile::Idb(f) => {
+                let st = Store::idb_store(&f.db, true)?;
+                let v = Uint8Array::from(f.data.borrow().as_slice());
+                st.put_with_key(&v, &JsValue::from_str(&f.path))
+                    .map(|_| ())
+                    .map_err(|e| js_err(&e))
+            }
+            SyncFile::Memory { .. } => Ok(()),
+        }
+    }
+
+    /// The whole file.
+    ///
+    /// # Errors
+    /// The storage's.
+    pub fn read_all(&self) -> Result<Vec<u8>, String> {
+        match self {
+            SyncFile::Opfs(f) => {
+                let h = &f.handle;
+                let n = usize::try_from(h.get_size().map_err(|e| js_err(&e))? as u64).unwrap_or(0);
+                let mut b = vec![0u8; n];
+                let o = FileSystemReadWriteOptions::new();
+                o.set_at(0.0);
+                let got = h.read_with_u8_array_and_options(&mut b, &o).map_err(|e| js_err(&e))? as usize;
+                b.truncate(got);
+                Ok(b)
+            }
+            SyncFile::Idb(f) => Ok(f.data.borrow().clone()),
+            SyncFile::Memory { store, path } => Ok(store.get(path).unwrap_or_default()),
+        }
+    }
+
+    /// Whether it is a record of IndexedDB (put whole: its puts all at once already, no journal needed).
+    #[must_use]
+    pub fn is_idb(&self) -> bool {
+        matches!(self, SyncFile::Idb(_))
+    }
+
+    /// IndexedDB: puts the file whole with `also` (each a path and its bytes) in one transaction, all or none (the
+    /// running phone's die and its clock). The put is answered later: a failure is reported by the next call (which
+    /// still puts what it was given). Elsewhere the caller writes each of `also`, and the file is flushed alone.
+    ///
+    /// # Errors
+    /// The storage's, now or the last put's.
+    pub fn put_with(&self, also: &[(&str, &[u8])]) -> Result<(), String> {
+        let SyncFile::Idb(f) = self else {
+            return self.flush();
+        };
+        let before = f.failed.borrow_mut().take();
+        let t =
+            f.db.transaction_with_str_and_mode(IDB_STORE, IdbTransactionMode::Readwrite)
+                .map_err(|e| js_err(&e))?;
+        let st = t.object_store(IDB_STORE).map_err(|e| js_err(&e))?;
+        let v = Uint8Array::from(f.data.borrow().as_slice());
+        st.put_with_key(&v, &JsValue::from_str(&f.path))
+            .map_err(|e| js_err(&e))?;
+        for (path, bytes) in also {
+            st.put_with_key(&Uint8Array::from(*bytes), &JsValue::from_str(path))
+                .map_err(|e| js_err(&e))?;
+        }
+        // a transaction that fails is aborted (its error first): either says why, for the next call
+        let cell = Rc::clone(&f.failed);
+        let t2 = t.clone();
+        let on_abort = wasm_bindgen::closure::Closure::once_into_js(move || {
+            // the error's words, else its name (a quota's `QuotaExceededError` may come with none)
+            let why = Reflect::get(&t2, &JsValue::from_str("error"))
+                .ok()
+                .filter(|e| !e.is_null() && !e.is_undefined())
+                .map(|e| {
+                    let m = js_err(&e);
+                    if m.trim().is_empty() || m.starts_with("JsValue(") {
+                        Reflect::get(&e, &JsValue::from_str("name"))
+                            .ok()
+                            .and_then(|n| n.as_string())
+                            .unwrap_or_default()
+                    } else {
+                        m
+                    }
+                })
+                .filter(|w| !w.trim().is_empty())
+                .unwrap_or_else(|| "the browser's storage refused the write".to_owned());
+            *cell.borrow_mut() = Some(why);
+        });
+        t.set_onabort(Some(on_abort.unchecked_ref()));
+        match before {
+            Some(e) => Err(e),
+            None => Ok(()),
+        }
+    }
+
+    /// Closes it: in OPFS this user's share of the file's handle given back, the handle closed (its lock released) when
+    /// it was the last. Dropping it does the same.
+    pub fn close(&self) {
+        if let SyncFile::Opfs(f) = self {
+            f.close();
+        }
+    }
+}
+
+impl crate::journal::JournalFile for SyncFile {
+    fn size(&self) -> Result<u64, String> {
+        SyncFile::size(self)
+    }
+
+    fn read_all(&self) -> Result<Vec<u8>, String> {
+        SyncFile::read_all(self)
+    }
+
+    fn write_at(&self, at: u64, bytes: &[u8]) -> Result<(), String> {
+        SyncFile::write_at(self, at, bytes)
+    }
+
+    fn truncate(&self, n: u64) -> Result<(), String> {
+        SyncFile::truncate(self, n)
+    }
+
+    fn flush(&self) -> Result<(), String> {
+        SyncFile::flush(self)
+    }
+}
+
+/// A share of an OPFS file's one access handle (`Opfs::handle`).
+pub struct OpfsFile {
+    handle: FileSystemSyncAccessHandle,
+    share: Share,
+    owners: Rc<RefCell<Owners<Opening>>>,
+    closed: Cell<bool>,
+}
+
+impl OpfsFile {
+    /// The share given back, once; the handle closed when it was the last.
+    fn close(&self) {
+        if self.closed.replace(true) {
+            return;
+        }
+        // never borrowed across this (a drop inside the owners' own calls would find it borrowed: the share is then
+        // kept, and the handle stays open for the others)
+        let last = self.owners.try_borrow_mut().is_ok_and(|mut o| o.release(&self.share));
+        if last {
+            self.handle.close();
+        }
+    }
+}
+
+impl Drop for OpfsFile {
+    fn drop(&mut self) {
+        self.close();
+    }
+}

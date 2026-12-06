@@ -1,0 +1,94 @@
+schema: 7
+designator: "RM-308"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-308"
+    packages: 7
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA SWAP"
+census_packages: 2
+
+builds:
+  - build: "48b20c115e31f977d87053b93d8ab6a77b538f1b70c82d5428bf472d25e39c90"
+    version: "05.11"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm308_ENO_x_2007wk40v0.010.fpsx"
+        size: 5262911
+        sha256: "48b20c115e31f977d87053b93d8ab6a77b538f1b70c82d5428bf472d25e39c90"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750240
+        code_id: "2fec96cead756eb2eaa3ac7e750969214569b503de23ff196cede9faf0aca0ce"
+    packages:
+      - file: "rm308_CareDP_12.2_EMEA_APAC.exe"
+        size: 6883054
+        sha256: "9b17d03f7ac628532c04f14d0c048c707468f175d6ccebcc79efea97fc1e6327"
+  - build: "1d72fa3a3fce2bd784a5014b0db0fe01b5e6d2e884a773ebd86fbe5a94dfcdeb"
+    version: "05.11"
+    version_source: "sw.txt"
+    date: "21-04-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-308"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm308_05.11_prd_core.fpsx"
+        size: 45863648
+        sha256: "1d72fa3a3fce2bd784a5014b0db0fe01b5e6d2e884a773ebd86fbe5a94dfcdeb"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750172
+        code_id: "bf24da492ba1a462ccfc912e6cf67d1d922ff09145795cffcc6e5f6e22eb94b5"
+    packages:
+      - file: "rm308_CareDP_11.0_EMEA_APAC.exe"
+        size: 82052953
+        sha256: "672593c4bc57b55130ba149bca5068420897d664dd15ff782f3ec3a8a87a66dd"

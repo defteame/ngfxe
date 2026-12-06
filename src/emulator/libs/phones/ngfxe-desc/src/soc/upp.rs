@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The UPP line ([`SocKind::Upp`](crate::silicon::SocKind::Upp)): a revision's facts and a UPP node's attachment
+//! points. Shared structs reach them only through enum variants ([`SocFacts::Upp`](crate::silicon::SocFacts::Upp),
+//! [`Attach::Upp`](crate::part::Attach::Upp)), so no other family carries a UPP field (the chip-names rule).
+
+use crate::digest::{DigestRecord, DigestWriter, digest_fields, digest_record};
+use crate::fact::{Fact, FactValue};
+use crate::part::{FlashBase, LcdView, Role};
+
+/// A window of the address space: `bytes` from `base`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct MemWindow {
+    /// The first address.
+    pub base: u32,
+    /// Its size in bytes.
+    pub bytes: u32,
+}
+
+impl FactValue for MemWindow {}
+
+/// Where the boot ROM enters the flash: the ARM `B` it branches through. The rule is the die's; the target is the
+/// image's, decoded from the branch.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct EntryRule {
+    /// Where the branch word lives.
+    pub branch_at: u32,
+    /// The PC while it executes (the ARM pipeline: `branch_at + 8`).
+    pub pc_at_branch: u32,
+}
+
+impl FactValue for EntryRule {}
+
+/// One TESTIF connection-test line of the die: the GenIO data bit the firmware drives or senses while the line's enable
+/// bit is set, and its UPP pin.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct TestifLine {
+    /// `TIFCTLPC` bit 0..11, or 12 + the `TIFCTHPC` bit.
+    pub line: u8,
+    /// The GenIO data bit carrying it.
+    pub genio: u8,
+    /// `true`: the board drives it into the UPP (the firmware senses it).
+    pub upp_in: bool,
+    /// The UPP pin's function name.
+    pub pin: &'static str,
+}
+
+impl FactValue for TestifLine {}
+
+/// A UPP8M revision's facts, die-side self-test facts included. The memory windows, chip-select base, raw alias and
+/// entry rule match on every known UPP8M die but are written per die: each is a measurement of that die with its own
+/// evidence.
+#[derive(Clone, Copy, Debug)]
+pub struct UppRevFacts {
+    /// The ASIC id at `DSPMIF+0x00`, which the firmware's `hw_mdi` gates read.
+    pub asic_id: Fact<u16>,
+    /// The internal PDRAM (shared with the DSP).
+    pub pdram: Fact<MemWindow>,
+    /// The DSP window the MCU sees as RAM.
+    pub dsp_window: Fact<MemWindow>,
+    /// Where the EMIF decodes chip select 0 (the NOR).
+    pub flash_cs0: Fact<u32>,
+    /// The decrypt-bypass window (`addr | 0x08000000`); `0` when the die has none.
+    pub flash_raw_alias: Fact<u32>,
+    /// The boot ROM's reset branch.
+    pub entry: Fact<EntryRule>,
+    /// How many GenIO pins the PUP addresses (`bank * 16 + bit`).
+    pub genio_pins: Fact<u8>,
+    /// The level an input pad reads with nothing driving it.
+    pub genio_float_level: Fact<u8>,
+    /// The TESTIF connection-test lines, in the firmware's table order.
+    pub testif_lines: Fact<&'static [TestifLine]>,
+}
+
+/// An attachment point of a UPP node: where a board part meets the die, with its board-side wiring (which GenIO line,
+/// which window).
+#[derive(Clone, Copy, Debug)]
+pub enum UppPoint {
+    /// The external memory bus, chip select 0 (survey:boards): a NOR die, decoded at the silicon's
+    /// [`flash_cs0`](UppRevFacts::flash_cs0).
+    FlashCs0,
+    /// The external memory bus's RAM chip select.
+    ExtRam {
+        /// The window's base.
+        base: Fact<u32>,
+        /// The bytes the machine backs: the part's size, or more where a build touches past it.
+        window: Fact<u32>,
+    },
+    /// The UIF 9-bit LCD link to the panel.
+    Lcd {
+        /// The GenIO line on the panel's reset input.
+        reset_genio: Fact<u8>,
+        /// The controller cells the glass shows.
+        view: Fact<LcdView>,
+    },
+    /// The UIF camera port: a camera accelerator.
+    Camera {
+        /// The GenIO line on the accelerator's CE and the sensor's XSHUTDOWN.
+        ce_genio: Fact<u8>,
+    },
+    /// Behind the camera accelerator (its CCP/CCI sensor port): the camera module.
+    CameraSensor,
+    /// The ACCIF IrDA lines.
+    Ir {
+        /// The GenIO line on the transceiver's SD / PWDWN input.
+        sd_genio: Fact<u8>,
+        /// Whether SD = 1 shuts it down.
+        sd_active_high: Fact<bool>,
+    },
+    /// The SCU's RF control bus (`RFBUSCLK`, `RFBUSDA`, `RFBUSEN1X`) to the RF die.
+    RfBus {
+        /// The GenIO line on the RF die's reset input.
+        reset_genio: Fact<u8>,
+        /// Whether the line held high holds the die in reset.
+        reset_active_high: Fact<bool>,
+    },
+    /// A target of the CBUS master beside the power chip (the 5140's MagIC at device 7).
+    Cbus {
+        /// Its CBUS device number.
+        device: Fact<u8>,
+    },
+    /// Three GenIO lines driving a three-wire bus (the FM receiver's W/R, clock and data).
+    Genio3Wire {
+        /// W/R (write/read select).
+        wr: Fact<u8>,
+        /// Clock.
+        clk: Fact<u8>,
+        /// Data.
+        data: Fact<u8>,
+    },
+}
+
+impl UppPoint {
+    /// Where the point decodes a flash die ([`Attach::flash_base`](crate::part::Attach::flash_base)): chip select 0 at
+    /// the UPP die's [`flash_cs0`](UppRevFacts::flash_cs0) in `facts`, else none.
+    pub const fn flash_base(&self, facts: Option<&UppRevFacts>) -> FlashBase {
+        match (self, facts) {
+            (UppPoint::FlashCs0, Some(f)) => FlashBase::At {
+                base: f.flash_cs0,
+                name: "chip select 0",
+            },
+            (UppPoint::FlashCs0, None) => FlashBase::At {
+                base: Fact::Unknown("chip select 0 decodes on a UPP die alone, and this is none"),
+                name: "chip select 0",
+            },
+            _ => FlashBase::NotFlash,
+        }
+    }
+
+    /// What the point does on the node ([`Attach::role`](crate::part::Attach::role)).
+    pub const fn role(&self) -> Role {
+        match self {
+            UppPoint::FlashCs0 => Role::Flash,
+            UppPoint::ExtRam { .. } => Role::Ram,
+            // the UIF LCD link drives the node's only display
+            UppPoint::Lcd { view, .. } => Role::Display { view: Some(*view) },
+            UppPoint::Camera { .. } => Role::CameraHost,
+            UppPoint::CameraSensor => Role::CameraSensor,
+            UppPoint::Ir { .. } => Role::Ir,
+            UppPoint::RfBus { .. } => Role::RfBus,
+            UppPoint::Genio3Wire { .. } => Role::Fm,
+            UppPoint::Cbus { .. } => Role::Sensor,
+        }
+    }
+}
+
+// The machine digest's entries (`crate::digest`).
+
+digest_fields!(MemWindow { base => "base", bytes => "bytes" });
+
+digest_fields!(EntryRule { branch_at => "branch-at", pc_at_branch => "pc-at-branch" });
+
+digest_fields!(TestifLine { line => "line", genio => "genio", upp_in => "upp-in", pin => "pin" });
+
+digest_fields!(UppRevFacts {
+    asic_id => "asic-id",
+    pdram => "pdram",
+    dsp_window => "dsp-window",
+    flash_cs0 => "flash-cs0",
+    flash_raw_alias => "flash-raw-alias",
+    entry => "entry",
+    genio_pins => "genio-pins",
+    genio_float_level => "genio-float-level",
+    testif_lines => "testif-lines",
+});
+
+impl DigestRecord for UppPoint {
+    fn entries(&self, w: &mut DigestWriter<'_>) {
+        match self {
+            UppPoint::FlashCs0 => w.variant("flash-cs0"),
+            UppPoint::ExtRam { base, window } => {
+                w.variant("ext-ram");
+                w.field("base", base);
+                w.field("window", window);
+            }
+            UppPoint::Lcd { reset_genio, view } => {
+                w.variant("lcd");
+                w.field("reset-genio", reset_genio);
+                w.field("view", view);
+            }
+            UppPoint::Camera { ce_genio } => {
+                w.variant("camera");
+                w.field("ce-genio", ce_genio);
+            }
+            UppPoint::CameraSensor => w.variant("camera-sensor"),
+            UppPoint::Ir {
+                sd_genio,
+                sd_active_high,
+            } => {
+                w.variant("ir");
+                w.field("sd-genio", sd_genio);
+                w.field("sd-active-high", sd_active_high);
+            }
+            UppPoint::RfBus {
+                reset_genio,
+                reset_active_high,
+            } => {
+                w.variant("rf-bus");
+                w.field("reset-genio", reset_genio);
+                w.field("reset-active-high", reset_active_high);
+            }
+            UppPoint::Cbus { device } => {
+                w.variant("cbus");
+                w.field("device", device);
+            }
+            UppPoint::Genio3Wire { wr, clk, data } => {
+                w.variant("genio-3wire");
+                w.field("wr", wr);
+                w.field("clk", clk);
+                w.field("data", data);
+            }
+        }
+    }
+}
+
+digest_record!(UppPoint);

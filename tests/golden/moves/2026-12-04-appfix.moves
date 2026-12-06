@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): the apps' own copies of kit parts give way to the kit's. The studio and the catalog
+# resize their panes with the kit's splitter; the skin editor's tree, the studio's explorer and the catalog's groups
+# indent by one token a level (12 px compact, 16 comfortable); the cards over the stage and the editor take the kit's
+# floating surface; icon tiles take the control's sizes and the icons that go with them; the update notice is built from
+# kit parts; toasts take the narrow layout at the phone breakpoint, not at 600 px; a chosen density lays out the rail
+# and the panel, not only the tokens; menu rows are a finger's 44 px under a coarse pointer in all three apps; the
+# studio's first frame wears the mode kept; the drawn phone's earpiece shows no waves while it sounds; Home's Phone
+# instances lose their Refresh button, the list read again by itself.
+#
+# Fails without it: the kit's ThemeProvider.test.tsx (a chosen density lays out the page) and layout.test.tsx (toasts at
+# the phone breakpoint); the app's shell.test.tsx (the tablet's shell by the pointer), store/libraryWatch.test.ts and
+# app/libraryWatch.test.ts (the list read again, and told to other tabs), DrawnPhone.test.tsx (no sound mark); the
+# brand's update.test.tsx (the progress in hundredths); the studio's theme.test.ts (its boot script).
+#
+# Moves in the shot matrix (home, home-unrunnable, skinEditor, phone, phone-dialogs and kit at 360, 390, 600, 820 and
+# 1440, both modes and pointers; 314 of 1132 shots):
+# - every Home state at every window (home, home-banner-collapsed, home-diag, home-instance-menu, home-theme-menu,
+#   home-dialog-privacy, palette-empty, palette-results; home-dialog-diagnostics and home-dialog-keymap-editor at 1440):
+#   the Phone instances head without Refresh, Import… on the list's edge, on the head's own line at 390;
+# - home-unrunnable at every window, also its files' tiles at the control's size (32 compact, 44 comfortable; was 36);
+# - the skin editor's states in the comfortable density (under a finger at every window, under a mouse at 820 and
+#   less): skin-editor, -changed, -copy, -copy-refused, -dark, -findings, -guides, -hover, -key, -left, -menu, -nodes,
+#   -place, -scale-refused, -zoom, a tree's deeper rows 16 px a level where they were 12.
+# The phone, phone-dialogs and kit states do not move. No machine or A/B output moves.

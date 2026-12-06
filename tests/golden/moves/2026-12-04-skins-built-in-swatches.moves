@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): every built-in look names its swatch. The 3220's NFC Shell, Blue, Red and Fun Shell red,
+# the 5140's Blue and Red, and the 6230's Graphite take their shell's main colour from their pictures, as the other
+# looks did; the three packages' versions are one up.
+#
+# Fails without it: the skins' tap cases (skin-cases.json, each look's swatch), written again. Moves outside the demo
+# core's shot matrix: the real build's Skins page, a phone's Configure sheet and the skin editor, wherever those looks'
+# dots are drawn. The built-in skins' pinned hash does not move. No machine or A/B output moves.

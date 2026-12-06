@@ -1,0 +1,619 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The PMM store as the phone holds it: pages and records over a flat image, walked and validated (the reference PMM
+//! reader's view). Big-endian; erased is `0xFF`.
+//!
+//! ```text
+//! page   := u16 F0F0 ‖ u16 0002 ‖ u16 FFFF ‖ u16 STATUS ‖ u32 generation ‖ records ‖ erased tail ‖ u16 F0F0 @ end − 2
+//! record := u16 STATUS ‖ u16 id ‖ u16 sub ‖ u8 fraglink ‖ u8 FF ‖ u32 len ‖ u32 total ‖ payload (odd pad FF)
+//! STATUS  : eight 2-bit fields cleared one at a time (AND-clear); the state is the highest field reading 00
+//! ```
+//!
+//! [`scan`] walks every mapped page of a device the way the reference PMM reader does and reports the same findings
+//! with the same codes and words (`E-MAGIC`, `E-VERSION`, `E-ENDMARK`, `E-PSTATE`, `E-GEN`, `E-RSTATE`, `E-RID`,
+//! `E-RIDDIR`, `E-TOTAL`, `E-OVERRUN`, `E-CAT`, `E-DUP`, `E-QUOTA`, `E-SCAN` and the warnings `W-SUBIDX`, `W-TAIL`,
+//! `W-NOSPARE`, `W-RESERVE`), so the two readings can be held line for line where the reference reader runs. One rule
+//! differs from it: a live record's id is checked against this build's own directory maximum, where the reference
+//! reader keeps 04.08's validator bound 303 and so flags RH-20 06.34's record 308.
+//!
+//! The scan never panics on hostile bytes: every read is bounded, arithmetic is checked, and a page is walked at
+//! most 65,536 records deep (`E-SCAN`).
+
+use alloc::collections::BTreeMap;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_bytes::endian::{be_u16, be_u32};
+
+use crate::geometry::{Geometry, PageSlot};
+
+/// The page magic and end marker.
+pub const PAGE_MAGIC: u16 = 0xF0F0;
+/// The PMM2 page format version.
+pub const PAGE_VERSION: u16 = 2;
+/// The page header's length.
+pub const PAGE_HDR: u32 = 0x0C;
+/// The record header's length.
+pub const REC_HDR: u32 = 0x10;
+/// Fewer free bytes than this after a page's last record is `W-TAIL`.
+pub const TAIL_GUARD: u32 = 16;
+/// The simple (unfragmented) record's `fraglink`.
+pub const FRAG_SIMPLE: u8 = 0xFF;
+/// A fragmented record's master (index) `fraglink`.
+pub const FRAG_MASTER: u8 = 0x00;
+/// The deepest a page is walked.
+pub const MAX_RECORDS_PER_PAGE: u32 = 65_536;
+
+/// The eight status fields, highest first.
+pub const FIELDS: [u16; 8] = [0xC000, 0x3000, 0x0C00, 0x0300, 0x00C0, 0x0030, 0x000C, 0x0003];
+
+/// The state of a raw status word: the highest field reading `00`, or `0` for an erased word (`0xFFFF`).
+#[must_use]
+pub fn decode_state(word: u16) -> u16 {
+    FIELDS.iter().copied().find(|m| word & m == 0).unwrap_or(0)
+}
+
+/// A page state's name (the reference PMM reader's).
+#[must_use]
+pub fn page_state_name(state: u16) -> &'static str {
+    match state {
+        0x0000 => "erased",
+        0x0003 => "formatted",
+        0x000C => "opening",
+        0x0030 | 0x00C0 => "active",
+        0x0300 => "sealed",
+        0x0C00 => "cleaning",
+        0x3000 => "spent",
+        0xC000 => "corrupt",
+        _ => "?",
+    }
+}
+
+/// A record state's dispatch class (`pmm_page_scan()`'s table, `0x0139AE5C..0x0139AEDC` in 04.08 \[C\]); `None` for
+/// `0xC000`, which the dispatch does not take.
+#[must_use]
+pub fn record_state_name(state: u16) -> Option<&'static str> {
+    match state {
+        0x0000 => Some("free"),
+        0x0003 => Some("reserved"),
+        0x000C | 0x0030 => Some("header"),
+        0x00C0 | 0x0C00 => Some("live"),
+        0x0300 => Some("superseded"),
+        0x3000 => Some("deleted"),
+        _ => None,
+    }
+}
+
+/// Whether a page state is active (`0x0030`, `0x00C0`).
+#[must_use]
+pub const fn page_active(state: u16) -> bool {
+    matches!(state, 0x0030 | 0x00C0)
+}
+
+/// A read-only view of flash: segments of bytes at flash addresses; what no segment holds reads `0xFF`.
+#[derive(Clone, Debug, Default)]
+pub struct Space<'a> {
+    segs: Vec<(u32, &'a [u8])>,
+}
+
+impl<'a> Space<'a> {
+    /// An empty space.
+    #[must_use]
+    pub fn new() -> Space<'a> {
+        Space { segs: Vec::new() }
+    }
+
+    /// A space holding `bytes` at `base` (a flat PMM at its base, or a whole die at the flash base).
+    #[must_use]
+    pub fn flat(base: u32, bytes: &'a [u8]) -> Space<'a> {
+        let mut s = Space::new();
+        s.add(base, bytes);
+        s
+    }
+
+    /// Adds a segment.
+    pub fn add(&mut self, base: u32, bytes: &'a [u8]) {
+        self.segs.push((base, bytes));
+    }
+
+    /// The bytes `[addr, addr + len)` when one segment holds all of them.
+    #[must_use]
+    pub fn get(&self, addr: u32, len: u32) -> Option<&'a [u8]> {
+        let end = u64::from(addr).checked_add(u64::from(len))?;
+        self.segs.iter().find_map(|&(s, b)| {
+            let s64 = u64::from(s);
+            if s64 <= u64::from(addr) && end <= s64.saturating_add(b.len() as u64) {
+                let off = usize::try_from(addr.checked_sub(s)?).ok()?;
+                b.get(off..off.checked_add(usize::try_from(len).ok()?)?)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Whether one segment holds `[addr, addr + len)`.
+    #[must_use]
+    pub fn mapped(&self, addr: u32, len: u32) -> bool {
+        self.get(addr, len).is_some()
+    }
+
+    /// The big-endian halfword at `addr` (`0xFFFF` where unmapped).
+    #[must_use]
+    pub fn u16(&self, addr: u32) -> u16 {
+        self.get(addr, 2).and_then(|b| be_u16(b, 0)).unwrap_or(0xFFFF)
+    }
+
+    /// The big-endian word at `addr` (`0xFFFFFFFF` where unmapped).
+    #[must_use]
+    pub fn u32(&self, addr: u32) -> u32 {
+        self.get(addr, 4).and_then(|b| be_u32(b, 0)).unwrap_or(0xFFFF_FFFF)
+    }
+}
+
+/// A page as the scan saw it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PageRow {
+    /// Its index in the page table.
+    pub page: usize,
+    /// Its category.
+    pub cat: Option<u8>,
+    /// Its base.
+    pub addr: u32,
+    /// Its sector size.
+    pub sector: u32,
+    /// Its usable size.
+    pub usable: u32,
+    /// The raw status word.
+    pub status_word: u16,
+    /// The decoded state.
+    pub state: u16,
+    /// The generation counter.
+    pub generation: u32,
+    /// Live records in it.
+    pub records: usize,
+    /// Free bytes after the last record reached.
+    pub free: u32,
+}
+
+/// A live record as the scan saw it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct RecordRow {
+    /// The record id.
+    pub id: u16,
+    /// The sub-index.
+    pub sub: u16,
+    /// The payload length.
+    pub len: u32,
+    /// The total size, the scan stride.
+    pub total: u32,
+    /// The page's category.
+    pub cat: Option<u8>,
+    /// The page's index.
+    pub page: usize,
+    /// The header's address.
+    pub addr: u32,
+    /// The fragment link.
+    pub fraglink: u8,
+    /// The byte at `+0x07`.
+    pub reserved: u8,
+    /// The raw status word.
+    pub status_word: u16,
+}
+
+impl RecordRow {
+    /// The payload's address.
+    #[must_use]
+    pub fn payload_addr(&self) -> u32 {
+        self.addr.saturating_add(REC_HDR)
+    }
+
+    /// The payload, read out of `space`.
+    #[must_use]
+    pub fn payload<'a>(&self, space: &Space<'a>) -> Option<&'a [u8]> {
+        space.get(self.payload_addr(), self.len)
+    }
+}
+
+/// A finding's code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Code {
+    /// The page magic is not `0xF0F0`.
+    EMagic,
+    /// The page version is not 2.
+    EVersion,
+    /// No end marker.
+    EEndmark,
+    /// An unreachable page state, or live records in a page that is not active.
+    EPstate,
+    /// A generation counter of 0.
+    EGen,
+    /// A record state the scan cannot dispatch.
+    ERstate,
+    /// A record id outside `1..=` the directory's maximum.
+    ERid,
+    /// A record id the directory does not declare.
+    ERiddir,
+    /// A total that is odd or too small.
+    ETotal,
+    /// A record crossing its page end.
+    EOverrun,
+    /// A record in a page of another category.
+    ECat,
+    /// Two live records with one `(id, sub)`.
+    EDup,
+    /// An id's live records over its quota.
+    EQuota,
+    /// A page walked too deep.
+    EScan,
+    /// A sub-index at or above the declared count.
+    WSubidx,
+    /// Less than 16 free bytes after a page's last record.
+    WTail,
+    /// A used category without a spare page.
+    WNospare,
+    /// A record reserving more than its data uses.
+    WReserve,
+}
+
+impl Code {
+    /// The code as the reference PMM reader prints it.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Code::EMagic => "E-MAGIC",
+            Code::EVersion => "E-VERSION",
+            Code::EEndmark => "E-ENDMARK",
+            Code::EPstate => "E-PSTATE",
+            Code::EGen => "E-GEN",
+            Code::ERstate => "E-RSTATE",
+            Code::ERid => "E-RID",
+            Code::ERiddir => "E-RIDDIR",
+            Code::ETotal => "E-TOTAL",
+            Code::EOverrun => "E-OVERRUN",
+            Code::ECat => "E-CAT",
+            Code::EDup => "E-DUP",
+            Code::EQuota => "E-QUOTA",
+            Code::EScan => "E-SCAN",
+            Code::WSubidx => "W-SUBIDX",
+            Code::WTail => "W-TAIL",
+            Code::WNospare => "W-NOSPARE",
+            Code::WReserve => "W-RESERVE",
+        }
+    }
+
+    /// Whether it is an error (`E-`), as opposed to a warning.
+    #[must_use]
+    pub const fn is_error(self) -> bool {
+        !matches!(self, Code::WSubidx | Code::WTail | Code::WNospare | Code::WReserve)
+    }
+}
+
+/// A finding: its code and the reference PMM reader's words for it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Problem {
+    /// The code.
+    pub code: Code,
+    /// The message.
+    pub message: String,
+}
+
+/// What a scan found.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Scan {
+    /// The pages walked (mapped ones only), in table order.
+    pub pages: Vec<PageRow>,
+    /// The live records, in scan order.
+    pub records: Vec<RecordRow>,
+    /// The findings: per page as walked, then duplicates, quotas and spares.
+    pub problems: Vec<Problem>,
+}
+
+impl Scan {
+    /// The errors.
+    pub fn errors(&self) -> impl Iterator<Item = &Problem> + '_ {
+        self.problems.iter().filter(|p| p.code.is_error())
+    }
+
+    /// The warnings.
+    pub fn warnings(&self) -> impl Iterator<Item = &Problem> + '_ {
+        self.problems.iter().filter(|p| !p.code.is_error())
+    }
+
+    /// The pages holding live records.
+    #[must_use]
+    pub fn used_pages(&self) -> usize {
+        self.pages.iter().filter(|p| p.records > 0).count()
+    }
+
+    /// The live records' payload bytes.
+    #[must_use]
+    pub fn payload_bytes(&self) -> u64 {
+        self.records.iter().map(|r| u64::from(r.len)).sum()
+    }
+}
+
+fn cat_text(c: Option<u8>) -> String {
+    c.map_or_else(|| String::from("None"), |c| format!("{c}"))
+}
+
+/// Walks device `device`'s pages of `geom` over `space`.
+#[must_use]
+pub fn scan(space: &Space<'_>, geom: &Geometry, device: usize) -> Scan {
+    let slots = geom.device(device);
+    let mut out = Scan::default();
+    let max_id = geom.max_id();
+    for slot in &slots {
+        scan_page(space, geom, slot, max_id, &mut out);
+    }
+    // duplicates, quotas, spares
+    let mut live: BTreeMap<(u16, u16), usize> = BTreeMap::new();
+    let mut per_id: BTreeMap<u16, u64> = BTreeMap::new();
+    for r in &out.records {
+        let n = live.entry((r.id, r.sub)).or_default();
+        *n = n.saturating_add(1);
+        let e = per_id.entry(r.id).or_default();
+        *e = e.saturating_add(u64::from(r.len));
+    }
+    for ((id, sub), n) in &live {
+        if *n > 1 {
+            out.problems.push(Problem {
+                code: Code::EDup,
+                message: format!("record {id}/{sub} appears live {n} times"),
+            });
+        }
+    }
+    for (id, used) in &per_id {
+        if let Some(t) = geom.type_of(*id)
+            && *used > u64::from(t.quota)
+        {
+            out.problems.push(Problem {
+                code: Code::EQuota,
+                message: format!("record {id} uses {used} B of its {} B quota", t.quota),
+            });
+        }
+    }
+    let mut used_cats: Vec<Option<u8>> = out.pages.iter().filter(|p| p.records > 0).map(|p| p.cat).collect();
+    used_cats.sort_unstable();
+    used_cats.dedup();
+    for c in used_cats {
+        let spare = out
+            .pages
+            .iter()
+            .any(|p| p.cat == c && p.records == 0 && !page_active(decode_state(p.status_word)));
+        if !spare {
+            out.problems.push(Problem {
+                code: Code::WNospare,
+                message: format!("category {} has no formatted spare page", cat_text(c)),
+            });
+        }
+    }
+    out
+}
+
+fn scan_page(space: &Space<'_>, geom: &Geometry, slot: &PageSlot, max_id: u16, out: &mut Scan) {
+    let (page, base, sector, usable, cat) = (slot.index, slot.addr, slot.sector, slot.usable, slot.category);
+    let mut probs: Vec<Problem> = Vec::new();
+    let mut bad = |code, message: String| probs.push(Problem { code, message });
+    if !space.mapped(base, sector) {
+        return;
+    }
+    let magic = space.u16(base);
+    if magic == 0xFFFF && space.u16(base.saturating_add(2)) == 0xFFFF && space.u16(base.saturating_add(6)) == 0xFFFF {
+        out.pages.push(PageRow {
+            page,
+            cat,
+            addr: base,
+            sector,
+            usable,
+            status_word: 0xFFFF,
+            state: 0,
+            generation: 0,
+            records: 0,
+            free: usable,
+        });
+        return;
+    }
+    if magic != PAGE_MAGIC {
+        bad(
+            Code::EMagic,
+            format!("page {page} at 0x{base:08X}: magic 0x{magic:04X}"),
+        );
+        out.problems.append(&mut probs);
+        return;
+    }
+    let ver = space.u16(base.saturating_add(2));
+    if ver != PAGE_VERSION {
+        bad(Code::EVersion, format!("page {page}: format version {ver}"));
+    }
+    let endmark = base.saturating_add(sector).saturating_sub(2);
+    if space.u16(endmark) != PAGE_MAGIC {
+        bad(
+            Code::EEndmark,
+            format!("page {page}: no 0xF0F0 end marker at 0x{endmark:08X}"),
+        );
+    }
+    let pstat = space.u16(base.saturating_add(6));
+    let pstate = decode_state(pstat);
+    let gen_ = space.u32(base.saturating_add(8));
+    if gen_ == 0 {
+        bad(Code::EGen, format!("page {page}: generation counter 0"));
+    }
+    let mut rows = 0usize;
+    let page_end = u64::from(base)
+        .saturating_add(u64::from(usable))
+        .saturating_add(u64::from(PAGE_HDR));
+    let mut addr = u64::from(base).saturating_add(u64::from(PAGE_HDR));
+    let mut guard = 0u32;
+    while addr < page_end {
+        guard = guard.saturating_add(1);
+        if guard > MAX_RECORDS_PER_PAGE {
+            bad(Code::EScan, format!("page {page}: scan did not terminate"));
+            break;
+        }
+        let Ok(a32) = u32::try_from(addr) else { break };
+        let hdr = space.get(a32, REC_HDR);
+        let st = hdr.and_then(|h| be_u16(h, 0)).unwrap_or(0xFFFF);
+        let state = decode_state(st);
+        if state == 0 {
+            break;
+        }
+        let Some(h) = hdr else { break };
+        let (rid, sub) = (be_u16(h, 2).unwrap_or(0), be_u16(h, 4).unwrap_or(0));
+        let (frag, rsv) = (h.get(6).copied().unwrap_or(0), h.get(7).copied().unwrap_or(0));
+        let (length, total) = (be_u32(h, 8).unwrap_or(0), be_u32(h, 12).unwrap_or(0));
+        let Some(class) = record_state_name(state) else {
+            bad(
+                Code::ERstate,
+                format!("page {page} at 0x{a32:08X}: status 0x{st:04X} -> 0x{state:04X}"),
+            );
+            break;
+        };
+        let need = u64::from(REC_HDR)
+            .saturating_add(u64::from(length))
+            .saturating_add(u64::from(length & 1));
+        if u64::from(total) < need || total & 1 != 0 {
+            bad(
+                Code::ETotal,
+                format!("record {rid}/{sub} at 0x{a32:08X}: total {total}, expected {need}"),
+            );
+            break;
+        }
+        if u64::from(total) > need {
+            bad(
+                Code::WReserve,
+                format!("record {rid}/{sub} at 0x{a32:08X}: {total} B reserved for {need} B"),
+            );
+        }
+        if addr.saturating_add(u64::from(total)) > page_end {
+            bad(
+                Code::EOverrun,
+                format!("record {rid}/{sub} at 0x{a32:08X}: {total} B crosses page end 0x{page_end:08X}"),
+            );
+            break;
+        }
+        if class == "live" {
+            if rid == 0 || rid > max_id {
+                bad(
+                    Code::ERid,
+                    format!("record id {rid} at 0x{a32:08X} outside 1..{max_id}"),
+                );
+            }
+            match geom.type_of(rid) {
+                None => bad(
+                    Code::ERiddir,
+                    format!("record id {rid} at 0x{a32:08X} is not in the type directory"),
+                ),
+                Some(t) => {
+                    if Some(t.category) != cat {
+                        bad(
+                            Code::ECat,
+                            format!(
+                                "record {rid}/{sub} is in a category {} page but the directory says category {}",
+                                cat_text(cat),
+                                t.category
+                            ),
+                        );
+                    }
+                    if sub >= t.sub_count() {
+                        bad(
+                            Code::WSubidx,
+                            format!("record {rid} sub {sub} >= declared count {}", t.sub_count()),
+                        );
+                    }
+                }
+            }
+            out.records.push(RecordRow {
+                id: rid,
+                sub,
+                len: length,
+                total,
+                cat,
+                page,
+                addr: a32,
+                fraglink: frag,
+                reserved: rsv,
+                status_word: st,
+            });
+            rows = rows.saturating_add(1);
+        }
+        addr = addr.saturating_add(u64::from(total));
+    }
+    let free = u32::try_from(page_end.saturating_sub(addr)).unwrap_or(u32::MAX);
+    if rows > 0 && !page_active(pstate) {
+        bad(
+            Code::EPstate,
+            format!(
+                "page {page}: {rows} live records but status 0x{pstat:04X} decodes to state 0x{pstate:04X} ({}), not an active state",
+                page_state_name(pstate)
+            ),
+        );
+    }
+    if rows > 0 && free < TAIL_GUARD {
+        bad(
+            Code::WTail,
+            format!("page {page}: only {free} free bytes after the last record"),
+        );
+    }
+    out.problems.append(&mut probs);
+    out.pages.push(PageRow {
+        page,
+        cat,
+        addr: base,
+        sector,
+        usable,
+        status_word: pstat,
+        state: pstate,
+        generation: gen_,
+        records: rows,
+        free,
+    });
+}
+
+/// A fragmented record's index (`fraglink` 0): `{u16 count, u16 FFFF, u32 address × count}` \[C\].
+#[must_use]
+pub fn fragment_index(payload: &[u8]) -> Option<Vec<u32>> {
+    let count = usize::from(be_u16(payload, 0)?);
+    (0..count)
+        .map(|k| be_u32(payload, k.checked_mul(4)?.checked_add(4)?))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Code, Space, decode_state, fragment_index, page_state_name, record_state_name};
+
+    #[test]
+    fn status_words_decode_to_their_state() {
+        assert_eq!(decode_state(0xFFFF), 0);
+        assert_eq!(decode_state(0xFF30), 0x00C0);
+        assert_eq!(decode_state(0xFFCC), 0x0030);
+        assert_eq!(decode_state(0xFFFC), 0x0003);
+        assert_eq!(decode_state(0xFC30), 0x0300);
+        assert_eq!(decode_state(0xCC30), 0x3000);
+        assert_eq!(decode_state(0x0000), 0xC000);
+        assert_eq!(page_state_name(0x0030), "active");
+        assert_eq!(record_state_name(0xC000), None);
+        assert_eq!(record_state_name(0x0C00), Some("live"));
+        assert!(Code::EDup.is_error() && !Code::WTail.is_error());
+        assert_eq!(Code::WNospare.as_str(), "W-NOSPARE");
+    }
+
+    #[test]
+    fn spaces_read_inside_one_segment_only() {
+        let a = [1u8, 2, 3, 4];
+        let b = [5u8, 6];
+        let mut s = Space::flat(0x100, &a);
+        s.add(0x104, &b);
+        assert_eq!(s.get(0x102, 2), Some(&[3u8, 4][..]));
+        assert_eq!(s.get(0x103, 2), None, "a read across two segments is unmapped");
+        assert_eq!(s.u16(0x104), 0x0506);
+        assert_eq!(s.u16(0x200), 0xFFFF);
+        assert_eq!(s.u32(0xFFFF_FFFE), 0xFFFF_FFFF);
+        assert_eq!(
+            fragment_index(&[0, 2, 0xFF, 0xFF, 0, 0, 0, 1, 0, 0, 0, 2]),
+            Some(alloc::vec![1, 2])
+        );
+        assert_eq!(fragment_index(&[0, 2, 0xFF, 0xFF, 0, 0, 0, 1]), None);
+    }
+}

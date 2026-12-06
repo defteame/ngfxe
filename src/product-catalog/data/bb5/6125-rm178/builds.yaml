@@ -1,0 +1,71 @@
+schema: 7
+designator: "RM-178"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-178"
+    packages: 12
+    mcu_sw_versions: 10
+    first_version: "2.00"
+    last_version: "14.01"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA LTA"
+census_packages: 2
+
+builds:
+  - build: "5a821d035f829b9c123787bd76bd538d5a6c643803247f9428bb0098021719ef"
+    version: "03.72"
+    version_source: "identity-block"
+    date: "10-08-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-178"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm178b503.720.mcusw.bin"
+        size: 13634465
+        sha256: "5a821d035f829b9c123787bd76bd538d5a6c643803247f9428bb0098021719ef"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00110000"
+        size: 910302
+        code_id: "59105842bab2941c52d0fb6a1c7f4dae6f9d4f79bdf27f15f2d445aada6152be"
+    packages:
+      - file: "RM-178_EMEA_APAC_LTA_13.00.exe"
+        size: 56633270
+        sha256: "b3a8470a37e3c2f275400578ff19c709f29437e716e6e7553d57ffe2c4087f5c"
+  - build: "39caa4e1eea635600b6e5d23674440a483d7d0881448ed58b50cc1d0d8364a8c"
+    version: "05.43"
+    version_source: "identity-block"
+    date: "24-05-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-178"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm178b505.43.mcusw.bin"
+        size: 13512781
+        sha256: "39caa4e1eea635600b6e5d23674440a483d7d0881448ed58b50cc1d0d8364a8c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00110000"
+        size: 910302
+        code_id: "4534d4b45da3c672683e65daa6f3fcd44ee0e693299ab473c9452407cffeb56f"
+    packages:
+      - file: "rm178_CareDP_17.1_EMEA_APAC.exe"
+        size: 15179694
+        sha256: "f32c7c17fe5857f27de936dc30627328041628748f7becc74db15a608d75f958"

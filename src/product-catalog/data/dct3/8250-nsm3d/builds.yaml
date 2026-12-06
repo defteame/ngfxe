@@ -1,0 +1,197 @@
+schema: 7
+designator: "NSM-3D"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSM-3D"
+    packages: 7
+    mcu_sw_versions: 7
+    first_version: "3.18"
+    last_version: "6.04"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 7
+
+builds:
+  - build: "54816a19fc6c161faa2862c2e14e76dac956edfa88af7a1006322fd87edee50a"
+    version: "3.18"
+    version_source: "version-block"
+    date: "03-04-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-3D"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm3dx_3.180"
+        size: 1271420
+        sha256: "b856447bbb795ada0ff9bbf4609a2c3995e9b034657822dd595c0edbeda9909b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00311A00"
+        size: 28672
+        code_id: "eec20e9a699800f6835b7b26d1ff9cb0433b934403ae06ba4f7a51c048f204b4"
+    packages:
+      - file: "nsm3d_318.zip"
+        size: 1162619
+        sha256: "bba153444e3808fb0aceda87e9795d588d4f3276601bf2429c672e8ae96c9ad6"
+  - build: "8cbd237cb633fd7c9144d208a0ec47bc826467d492c39aa01d66317cd62f84fc"
+    version: "5.02"
+    version_source: "version-block"
+    date: "28-01-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-3D"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm3dx_5.020"
+        size: 1271676
+        sha256: "e008ca9c0e4b94d2cf0b651862fa76a234ac8d17b1eb304acb92b0f3e1241c88"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00311C00"
+        size: 28672
+        code_id: "5278d4f5da7a31c0efdd0b368630c7d270e36fcc5b8425651ba93cb1ebf253ab"
+    packages:
+      - file: "nsm3d_502.zip"
+        size: 1806753
+        sha256: "b80cc2b7977ee877bf66627ad3212c5b684ff4bd6c31ca3a27f7d40dfa92486c"
+  - build: "a3985a28fee916b8fd460cd7d48734c3a5ab2cf11f3811dbb3fa84fb9e19fb87"
+    version: "5.04"
+    version_source: "version-block"
+    date: "07-03-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-3D"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm3dx_5.040"
+        size: 1272956
+        sha256: "4539394e4d4d4c6ce6559bbf30445ef721ee8d90a2f4c67d0e7559e5f4210e13"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00312000"
+        size: 28672
+        code_id: "161746afb7b48bd840afa280182706f77512b824e31c4629fbbed856f9447560"
+    packages:
+      - file: "nsm3d_504.zip"
+        size: 1813346
+        sha256: "cd204775667190ccac754be80608d37079d8589d9fb509f164adc22502d6c346"
+  - build: "42a006f4d8858974537a7d45fbae3c6597f4f547bb901788f643d296affac8e2"
+    version: "5.06"
+    version_source: "version-block"
+    date: "25-04-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-3D"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm3dx_5.060"
+        size: 1272956
+        sha256: "13b530602c0d332a4c793365eb57b9646fbd5db9e82e1a0ffece63e4c6ea7385"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00312000"
+        size: 28672
+        code_id: "75959a4cbc75588f85059f9efbdd3193d0686892ebde23c0090edd2ecfdc6204"
+    packages:
+      - file: "nsm3d_506.exe"
+        size: 1829953
+        sha256: "2cb71b5cd15cbf304124662c9713823a26a19556f215752308471528da162c76"
+  - build: "b6b6eef9d3a67d400a08514f083f17b7b10b622f060a836db2ee15e3f208e22e"
+    version: "6.00"
+    version_source: "version-block"
+    date: "05-12-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-3D"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm3dx_6.000"
+        size: 1272956
+        sha256: "18ff09ad58e4296a57e3aa4ecfcce5c54b506ced84d55320dbb1f277b0b74163"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00312200"
+        size: 28160
+        code_id: "0d7cbac64142b47d4d6c35705fe2100378b2e45b14783bc30536314f0190f089"
+    packages:
+      - file: "nsm-3d_v6.00.exe"
+        size: 1892469
+        sha256: "b740fd4e695372858be6390e73ad184a44bfc2bb3f5009f20bad0c5ece999d58"
+  - build: "4155984d708277010974834926d7a12f3ee50e54169bec60d6a536af9ed1016a"
+    version: "6.02"
+    version_source: "version-block"
+    date: "02-02-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-3D"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm3dx_6.020"
+        size: 1273212
+        sha256: "cd6bba67e65391fb87984e1695a498d8ce882c6b15b63138d2e06074e53e6217"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00312200"
+        size: 28672
+        code_id: "346a3160be9073475bbce5a37cedcfbdd942637134f64fd334ddc64a9447ace8"
+    packages:
+      - file: "nsm3d_602.exe"
+        size: 1901568
+        sha256: "bd464c9dae132040a5647f441bf5a666af40ed096caa63e06aa41f6aab2b5783"
+  - build: "b416fe3ea303c024048ed689c89447fc68e6096c737430b865364fe51f4b5b0f"
+    version: "6.04"
+    version_source: "version-block"
+    date: "22-05-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-3D"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm3dx_6.040"
+        size: 1273212
+        sha256: "af776cbee9ac51f3b6111fc3d5eaca6fe415c39f9bd2bd012a17008937abd91c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00312200"
+        size: 28672
+        code_id: "0b5d09b61c705cfb04e861ad4ccd3da1ae9dfad1b14a6b144c72274dc91a07d4"
+    packages:
+      - file: "nsm3d_604.exe"
+        size: 1933312
+        sha256: "c34da02943c354f451c1dddca5fd783599b4347c5aaad09bb49d6449d88c89b9"

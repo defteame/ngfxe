@@ -1,0 +1,29 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# ngfxe-app-model
+
+The emulator apps' host-free model: a phone's options, configuration and folder, the store's layout, the key map and
+the input rules, a running phone's commands, the install flow, the environment file and the feature flags. Layer
+`app-lib`, host-free on every target: what a core knows and decides about a phone and the PC's keys before any machine
+runs, whatever its host. The protocol (`ngfxe-app-proto`) is written over it; the shell, the session driver, the command
+line (`--install`), the browser's PC module (`ngfxe-web-pc`) and xtask use it.
+
+- `options`, `config`, `recent`: a phone's options and their checks, its configuration items (Live, On restart or
+  Fixed: one table every page reads), the launcher's memory.
+- `folder`, `store`: a kept phone's folder, and where both hosts keep things.
+- `keycode`, `keymap`, `ini`, `shortcuts`, `input`, `tap`: PC keys by their W3C `code` names, `keymap.ini`'s grammar
+  (the built-in maps are this crate's `keymaps/keymap.ini` and `keymaps/keymap-web.ini`), the shortcuts, and the input
+  rules (a held key is one press, every key lets go on blur).
+- `command`: a running phone's commands, states and notices.
+- `content`: the install queue's commands and view; with the feature `content`, the install flow itself, sans-IO:
+  files planned on the build's content caps (`ngfxe-content`) and run as the virtual PC's jobs (`ngfxe-pc`). The web
+  core's machine module is built without it.
+- `internet`, `settings`, `gateway`, `mms`, `ota`, `accessory`: the phone's internet and the operator's services as the
+  apps word them, and the site's gateway as the web core asks it, kept graceful (`gateway::health`).
+- `env`, `flags`: the app's environment file (`env.json`, `ngfxe.env/1`) and the feature flags' one registry
+  ([the flags](../../../../../docs/reference/flags.md)).
+
+The feature `ts` derives the TypeScript declarations `ngfxe-app-proto` generates.
+
+Design: [the app's crates](../../../../../docs/architecture/apps.md#the-apps-crates) and
+[feature flags](../../../../../docs/architecture/apps.md#feature-flags).

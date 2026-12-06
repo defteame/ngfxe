@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-app-proto"
+description = "The emulator apps' page-to-core protocol: commands, events, the library, the phone's face, and its TypeScript"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# TypeScript declarations of the protocol (`cargo xtask gen ts`), for the types here and in the model. Off in every
+# shipped build; this crate's tests turn it on (tests/typescript.rs).
+ts = ["dep:ts-rs", "ngfxe-app-model/ts"]
+
+# Host-free on every target (the desktop's core, the web core's worker, Node): the app's model and, of the rest of the
+# workspace, only the session protocol's types.
+[dependencies]
+ngfxe-app-model = { workspace = true }
+ngfxe-emu-proto = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+# the generator's pair (tests/typescript.rs)
+ngfxe-app-proto = { workspace = true, features = ["ts"] }
+ngfxe-testkit = { workspace = true }

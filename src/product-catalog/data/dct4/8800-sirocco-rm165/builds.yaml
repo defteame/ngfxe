@@ -1,0 +1,189 @@
+schema: 7
+designator: "RM-165"
+census: "joined"
+
+library:
+  - row: 211
+    designator: "RM-165"
+    packages: 16
+    mcu_sw_versions: 4
+    first_version: "03.51"
+    last_version: "04.20"
+    source: "prior:manifest row 211"
+census_packages: 12
+
+flash_ids:
+  - "0089:8876"
+  - "0098:2210"
+  - "0098:222C"
+  - "0098:2248"
+  - "0098:2264"
+  - "0098:2280"
+  - "0098:229C"
+  - "0098:22B0"
+  - "0098:22C4"
+  - "0098:22D8"
+  - "0098:22EC"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+
+builds:
+  - build: "1fce71063f956344886a70e3f43f5971f9b5526fb5af34f163ea20581c6ca08e"
+    version: "03.51"
+    version_source: "identity-block"
+    date: "28-07-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-165"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm16511003.510"
+        size: 12729844
+        sha256: "d4f96c9379637ff4e8bb06bbfc99a49a24c63eeb3d9bfaaad8f7c0731f3c8a4a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00C00000"
+        size: 1048576
+        code_id: "4b86d6da583214328d5dcb04a63ff270c84c86ba2f978d56a4d241fd32626820"
+      - slot: "cdsp"
+        at: "0x00D00000"
+        size: 388460
+        code_id: "9de3d4e5f4e062537339d8d54ec2c41295657e999743f26f535dab01e164354c"
+    packages:
+      - file: "RM-165_dp_v_53.0_mcusw03.51.exe"
+        size: 260082301
+        sha256: "3615a789c16116899db9c13d2489cf9a4ca4c62a26685a3c61898bf8e3605ce5"
+  - build: "f8eac48ee14388569d4a8344977ff5ddb06c2fb4afe264324a7a0eb0a9644e94"
+    version: "03.93"
+    version_source: "identity-block"
+    date: "18-10-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-165"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm16511003.930"
+        size: 12753488
+        sha256: "09abe9f60e7e8795cf9f9912918a15bd0ad4e54d995b0059d70109d35b60a8cc"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00C00000"
+        size: 1048576
+        code_id: "25b910cbbd9437b6e81c62acc3883b0db4a4e41adbc59acb3417221b8d5dc7b4"
+      - slot: "cdsp"
+        at: "0x00D00000"
+        size: 388500
+        code_id: "bdf174bd1dc847b629ff7b8f9cf7ac58d5e0c00b51935f183a55c0688ccf7755"
+    packages:
+      - file: "RM-165_dp_v_86.0_MEA_mcusw03.93"
+        size: 86139201
+        sha256: "c9b8bcc181153c585f6a513c49d42ff197a80628e5184667f5591e4bd9495fde"
+      - file: "RM-165_dp_v_89.0_EMEA1_mcusw03.93"
+        size: 21234524
+        sha256: "cfe910cd29509ceb154b2a0206b005df771f122723e1e8bb6844e1199c2cbd37"
+      - file: "rm165_CareDP_115.0_EMEA_and_APAC.exe"
+        size: 147687614
+        sha256: "ba5c40ac57be3063a0b6a5f59cd4768ef2fbd2cec9cb3f4503d6133dea11fd8f"
+  - build: "d113324460054d65ef34f45a6898c15b94090a1351be1fd52f0a80c377b4a09a"
+    version: "04.10"
+    version_source: "identity-block"
+    date: "21-12-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-165"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm16511004.100"
+        size: 12779718
+        sha256: "a10b0908a6e6eb378dfd5c1f08560623952b12ff2c8d58722ef10cf1e02e3e77"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00C00000"
+        size: 1048576
+        code_id: "49a18f4089c1608b24dab00265276bb9ab0b3943d6faba188143dd4c6639bfc5"
+      - slot: "cdsp"
+        at: "0x00D00000"
+        size: 388500
+        code_id: "301eba74e7807c130237373684f6ebcfa246c1690d15e7e98ab10fc83548f635"
+    packages:
+      - file: "rm165_CareDP_105.0_APAC.exe"
+        size: 140936702
+        sha256: "a5f586c4c6c5907fcc3b3891c826a1f22856c076642c867e5f4fb44787d23718"
+      - file: "rm165_CareDP_105.1_APAC.exe"
+        size: 72948514
+        sha256: "aa4dd3c5d6fd451844fe42a781576b885e55c9480aaeefaa8e5fb67d992128ff"
+      - file: "rm165_CareDP_105.2_APAC.exe"
+        size: 180434767
+        sha256: "9086d0cc15c0a0fd57ffb3e7517fd10545f92813a3da808d838911e73276a3cf"
+      - file: "rm165_CareDP_105.3_APAC.exe"
+        size: 63823831
+        sha256: "bf367cd83d36754c36619733eb98230ac2e0cb2336eb2fadcddfc5abdfeee173"
+      - file: "rm165_CareDP_106.0_EMEA.exe"
+        size: 50829267
+        sha256: "385cbc39febd3572d4ae232bf5a6e6c3efd17f81277a831b7fc13320e21914c3"
+      - file: "rm165_CareDP_106.2_EMEA.exe"
+        size: 130060199
+        sha256: "7981cd4a2faa43173f3fb90171baeba7ec6292fc0fa81da208d5974edef52f0f"
+      - file: "rm165_CareDP_115.0_EMEA_and_APAC.exe"
+        size: 147687614
+        sha256: "ba5c40ac57be3063a0b6a5f59cd4768ef2fbd2cec9cb3f4503d6133dea11fd8f"
+  - build: "a4a8136ec8310748c350b8b2700fe4e52867485ad8d3de5c06b8a96ae2146abe"
+    version: "04.20"
+    version_source: "identity-block"
+    date: "18-06-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-165"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm16511004.200"
+        size: 12781178
+        sha256: "42ea2096bc89f1a254e3250f4eaaf9efa30dbf76390cec3ea07736a4638805b4"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00C00000"
+        size: 1048576
+        code_id: "c29e1ce2d53eccb8c0eb636759c6b0f5b2936f7a281223f55d402ebbcd08b371"
+      - slot: "cdsp"
+        at: "0x00D00000"
+        size: 388500
+        code_id: "725c067bdf4c84d092ec3d01e5175e2f8ccacc3df92e53d94bfa5afb48177fc8"
+    packages:
+      - file: "rm165_CareDP_110.0_EMEA.exe"
+        size: 98230979
+        sha256: "8047ebf07266b70b8ef445b2eccb7d707c6ff79eeefcecd0ffbb372f5bf60ffc"
+      - file: "rm165_CareDP_115.0_EMEA_and_APAC.exe"
+        size: 147687614
+        sha256: "ba5c40ac57be3063a0b6a5f59cd4768ef2fbd2cec9cb3f4503d6133dea11fd8f"
+      - file: "rm165_MCUSW_4_20_DP_108.0_EMEA.exe"
+        size: 179969452
+        sha256: "4ac1d43c83c194a44ed1dd80255c821256871603beea889398cbca2abd2149aa"

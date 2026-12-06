@@ -1,0 +1,17 @@
+schema: 7
+designator: "RH-48"
+census: "locked"
+
+library:
+  - row: 45
+    designator: "RH-48"
+    packages: 37
+    mcu_sw_versions: 0
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 45"
+
+locked_shelves:
+  - "3105.zip (37)"
+
+builds: []

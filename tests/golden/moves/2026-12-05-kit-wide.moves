@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): the kit's parts on wide, turned and large touch windows, and its steps made one
+# (`docs/architecture/ui.md`'s states, overlays, the menu spec and the palette).
+#
+# Steps: a held control a click's step past its hover on every kind (at least 1.08:1; the pressed tokens, each fill's
+# held step, the well's), so a press under a mouse shows; a card's edge one step up under the pointer, no more than
+# its fill's (`--card-edge-hover`, the floating edge), and a field's (`--input-hover`), so a hovered card or field
+# reads calm; a segment's hover on the well clear of the band's floor; a boxed note disclosure's hover fill; a strip
+# tab's hover line; a warning meter keeps its colour under the pointer.
+#
+# Disabled: a greyed menu row, palette row or tile dims all but its note, its reason at full strength.
+#
+# Overlays: a dialog on a phone turned on its side at its size's width (it stood 512 px whatever its size); a foot
+# written in the order it is drawn (an upright phone's primary on top, first for the keyboard too); a sheet's foot
+# one row on a turned phone and for a pair; an action sheet's list fading at its edges where it scrolls, its arrows,
+# Home and End moving among its items; a finger's menu anchored at its trigger on a window 1024 px or wider; a
+# chosen row's tick room kept on every row that can be chosen; the popover's heading a section label; a palette row
+# with no icon keeping the icon's room; a turned phone's toast a larger window's, a toast shown before a modal that
+# leaves no room stepping out of sight; the appearance choices drawn on the kit's menu in the brand's one group.
+#
+# Room: facts stack where a form stacks (under 32 rem); a section's first row clear of its head's ring; a scrolling
+# body's, panel's or row's focus kept clear of its edge fades and shades (scroll padding), a chosen line tab too.
+#
+# Fails without it [C:run]: tokens' checks (a held step past its hover, the card's and field's edges, the track on the
+# well), menus.test.tsx (an action sheet inside a sheet or a dialog, upright and turned, a tap never landing under it;
+# the sheet's keys; the large touch window's dropdown; the tick's room), overlays.test.tsx (the stacked foot's order,
+# the sheet's row foot), layout.test.tsx (the presentation by window; toasts on an upright phone alone), parts.test.tsx
+# (facts under 32 rem). Moves in the shot matrix: every pressed state; hovered cards and fields (home model cards,
+# radio cards, choice rows, tiles, configure*); finger menus at 1024 and wider (home-*-menu, phone-*-menu, model-image-
+# menu); turned dialogs, sheets and toasts; the facts in the phone panel's Status, Keyboard and configuration at 448 px
+# and in turned sheets; the form sections' first rows; kit-states and kit-open-*. No machine or A/B output moves.

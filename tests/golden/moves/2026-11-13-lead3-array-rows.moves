@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A layout move (2026-11-13): the Lead3 core's arrays of u16 are arrays of the format. The `lead3` section's visit
+# (`ngfxe-cpu-c55x`'s state.rs) calls the format's array primitive `Visitor::u16s` for its twelve arrays of `u16` (T,
+# AR, BK, BSA, TRN, BRC, IER, IFR, DBIER, ST, the program-flow unit's BRC record, the instruction cache's tags), where
+# a helper wrote one `Visitor::u16` an element. The saved bytes are the same, field for field. The schema has one
+# `u16s` row per array, so the shape moved: LEAD3_STATE_VERSION 5 -> 6, and a version-5 section is refused, never
+# misread.
+#
+# The shape golden, old -> new [C:run: tests/tests/section_shapes.rs, exactly these two lines]: `lead3` (every board;
+# lle, lle+all, shadow) and `cmt.dsp.c55x` (lle): version 5, 385 rows, shape 01a6911987c3311a -> version 6, 105 rows,
+# shape a7eeb785af6402f4.
+#
+# The UPP node's BEHAVIOUR stays 21 and the TIKU node's 5 (its cores' sections are version 6 too; no A/B leg runs them).
+# Only the `lead3` section's version moves, in every LLE snapshot: the boot points and starts of the 7250i, 3220 and
+# 5140. The six stand-in builds and the snapshot plans save no `lead3` section.
+expect boot/nhl4jx-v0541/*.snap#lead3
+expect boot/npl5-v0317/*.snap#lead3
+expect boot/rh37-v0622/*.snap#lead3
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#lead3
+expect scenarios/starts/npl5-v0317/**/*.snap#lead3
+expect scenarios/starts/rh37-v0622/**/*.snap#lead3

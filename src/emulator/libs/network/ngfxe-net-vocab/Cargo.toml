@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-net-vocab"
+description = "Network words the machine and its hosts share: --net choices, relay rules, internet and push-to-talk limits, routes, bands"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# derives for the words the protocol writes by variant index (`net_options`, `internet`, `relay`)
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { workspace = true, optional = true }

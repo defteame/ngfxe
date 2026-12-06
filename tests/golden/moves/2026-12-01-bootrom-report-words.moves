@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the boot ROM report's words. An entry the run never called ends "(never called)", not
+# "(never called -- deletable?)". The accessory report line ("none yet ...") moves the accessory-plug scenario's run;
+# the reworded abort overflow line is in no recorded run. MACHINE_BEHAVIOUR stays: no state, timing or snapshot changes.
+#
+# Fails without it: the A/B's boot, DR4T, DSP and scenario stdout compares.
+#
+# [C: `BootRom::write_report`] Every UPP run without `--quiet` prints the boot ROM report at its end, and every
+# build's run leaves some entry uncalled (`brom_encode`, `brom_k9`, `brom_id8`).
+
+# The boot, DR4T and DSP runs' stdout.
+expect boot/*/boot.out
+expect dr4t/*/dr4t.out
+expect dsp/*/dsp.out
+
+# Every scenario phase's stdout, and the starts' maker logs (their snapshots hold).
+expect scenarios/*/*/phase*/run.out
+allow scenarios/starts/*/*/maker-*.txt
+
+# `--long`: the plans' runs. Their stderr carries the boot ROM's line for an entry at an undeclared address, reworded
+# with the report ("no stub and no evidence (no dump of the ROM is used)").
+allow plans/*/*/*.out
+allow plans/*/*/*.err

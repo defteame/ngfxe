@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-images-publish"
+description = "Pre-built dies published: a folder ready to upload, and an S3 object store with presigned links; ngfxe-images' publisher side"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# A local stand-in of the hosted buckets (lib.rs), made and set like the hosted ones, a presigned link read back. For
+# tests only: this crate's and the CLI's.
+stand-in = []
+
+# Native only (lib.rs).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# the manifest, the gzip member, the checks, listing entries, the die cache's atomic write, the HTTP agent
+ngfxe-images = { workspace = true }
+# the registry index (`registry.json`) entries it writes
+ngfxe-registry = { workspace = true }
+# refuses a folder inside a git work tree (images never go into git)
+ngfxe-host = { workspace = true }
+# Signature Version 4, `Content-MD5` and content addresses
+ngfxe-digest = { workspace = true }
+# a key's percent-encoding in a signed request
+ngfxe-bytes = { workspace = true }
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true }
+ureq = { workspace = true }
+
+[dev-dependencies]
+# the stand-in the object store's tests publish to
+ngfxe-images-publish = { workspace = true, features = ["stand-in"] }
+ngfxe-testkit = { workspace = true }

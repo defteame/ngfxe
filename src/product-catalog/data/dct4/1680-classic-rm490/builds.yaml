@@ -1,0 +1,52 @@
+schema: 7
+designator: "RM-490"
+census: "joined"
+
+library:
+  - row: 155
+    designator: "RM-490"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "06.22"
+    last_version: "06.22"
+    source: "prior:manifest row 155"
+census_packages: 1
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "fe6276a7edb62333765e86374c43304c665bbf6b5a0e541347d0e59264fd1099"
+    version: "06.22"
+    version_source: "identity-block"
+    date: "31-07-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-490"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm490__06.22.mcusw"
+        size: 10677887
+        sha256: "42bca373c233ad603544e59f18e591dbf8f8a68ddd43ae2eeedd250eaca88912"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "7ac5e74b0864f9b2eab779e2448ea5f24d1719129d72bf755a1b54b7950736a2"
+    packages:
+      - file: "RM-490_dp_00[1].20_CARE_sw-06.22.exe"
+        size: 18177325
+        sha256: "e2d00bd5b3eb9bab1f261cc7de4e98c12e0b248edbd2f8749faa3f007bcc0e92"

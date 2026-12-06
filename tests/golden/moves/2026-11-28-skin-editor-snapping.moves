@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-28): the skin editor's snapping aligns shapes, not the pointer: by their sides, middles and
+# anchors, within 6 screen px and held until 8, each guide labelled with its gap; Ctrl (Cmd) held turns it off.
+#
+# Fails without it [C:run]: 11 of 39 tests, among them snap.test.ts's "key 4, grabbed anywhere, snaps its left side to
+# key 1's". Moves in the shot matrix: every editable skin-editor state; new state skin-editor-guides. Shot-matrix
+# baselines retaken. No machine or A/B output moves.

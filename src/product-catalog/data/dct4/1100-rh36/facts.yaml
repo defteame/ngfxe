@@ -1,0 +1,466 @@
+schema: 7
+
+summary:
+  designator: "RH-36"
+  aliases: []
+  model: "1100"
+  names:
+    - "1100"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP2M v1.0"
+    - "UPP2M v2"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S30"
+  announced: "2003-08-27"
+  released: "2003"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 5
+  mcu_sw_versions: 7
+  first_version: "03.31"
+  last_version: "06.80"
+  census: "joined"
+  builds: 6
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "RH-18"
+    note: "the USA (850/1900) type of the 1100: the same casing"
+
+identity:
+  designator:
+    value: "RH-36"
+    evidence: "[C]"
+    source: "prior:manifest row 130"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the manual says 'DCT4 generation' baseband UEM/UPP with Mjoelner RF; flash printed 'NOR FLASH NMP DCT4 16MBIT')"
+    evidence: "[C:fw]"
+    source: "Z/07-rh18-engine p.8; Z/02-rh18-parts p.22"
+  names:
+    value: "1100 (RH-36 = technical type for the USA; RH-18 = Europe/Africa and APAC; RH-38 = China)"
+    evidence: "[C:fw]"
+    source: "Z/01-rh18-general p.5-6"
+  relations:
+    value: "RH-18/RH-38 (GSM 900/1800) share the engine 1AW; RH-36 differs only in the power amplifier; RH-75 (1101) and RM-4/RM-5 (2300) are in the same zip"
+    evidence: "[C:fw]"
+    source: "Z/01-rh18-general p.5-6; prior:matrix"
+  radio:
+    value: "GSM 850/1900 dual band (RH-36)"
+    evidence: "[C:fw]"
+    source: "Z/01-rh18-general p.5-6, p.9; Z/02-rh18-parts p.23"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named"
+    - value: "monochrome 96x65, monophonic buzzer tones"
+      evidence: "[C:fw]"
+      source: "Z/07-rh18-engine p.21, p.24"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2003-08-27"
+    evidence: "[D]"
+    source: "the catalog: RH-18"
+    note: "inherited from RH-18 (the 1100): no announcement of this type's own found; 1100 (US, GSM 850/1900): Phone Scoop (https://www.phonescoop.com/phones/phone.php?p=411) lists the US carriers Tracfone and Cellular One/Dobson, but no date and no news; nothing dated found"
+  released:
+    value: "2003"
+    evidence: "[D]"
+    source: "the catalog: RH-18"
+    note: "inherited from RH-18 (the 1100): no release of this type's own found; 1100 (US, GSM 850/1900): Phone Scoop (https://www.phonescoop.com/phones/phone.php?p=411) lists the US carriers Tracfone and Cellular One/Dobson, but no date and no news; nothing dated found"
+  dates:
+    value: "L3/L4 manual Issue 1 10/2003, Issue 2 07/2004; L1/L2 1.0 2003-11-03"
+    evidence: "[C:fw]"
+    source: "zip folders"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "Z/07-rh18-engine p.8"
+  main_asic:
+    - value: "UPP2M V1.0, marking F751627 C035, UBGA144, code 4377005"
+      evidence: "[C:fw]"
+      source: "Z/02-rh18-parts p.22; prior:matrix"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1021 1120 1201 2201"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "UPP2M v2 on newer hardware, supported from MCU SW 6.64 (SB-029, 22.08.05, issued for RH-18); the new hardware cannot run older software"
+    evidence: "[C:fw]"
+    source: "Z-SB/New UPP version supported in MCU SW 6.64 p.1"
+  arm_core:
+    - value: "ARM (abbreviation list); core type not stated"
+      evidence: "[C:fw]"
+      source: "Z/07-rh18-engine p.5"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz from the RF ASIC Mjoelner (crystal 26.0 MHz 4510333), divided by two in UPP to 13 MHz, DSP and MCU PLL multipliers; CBUS 1 MHz 'set by SW' (MCU); DBUS 13 MHz (DSP); 32768 Hz crystal 4510219 for RTC and sleep clock; UPP core 1.0/1.3/1.5/1.8 V"
+    evidence: "[C:fw]"
+    source: "Z/07-rh18-engine p.9; Z/02-rh18-parts p.18"
+  dsp:
+    - value: "one DSP inside UPP (type not named), controls DBUS at 13 MHz"
+      evidence: "[C:fw]"
+      source: "Z/07-rh18-engine p.9"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 130)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK W-DOG ENA TO21 TFBGA168, code 4370825 (a figure label also reads 'UEMc')"
+    evidence: "[C:fw]"
+    source: "Z/02-rh18-parts p.22; Z/07-rh18-engine p.21; prior:matrix"
+  companions:
+    value: "none beyond UEMK (flashlight LED and vibra driven by discrete circuits)"
+    evidence: "[C:fw]"
+    source: "Z/07-rh18-engine p.9, p.21, p.25"
+  rf:
+    value: "MJOLNER RF ASIC PMB3347 LFBGA80, code 4380015; PA RF3132E4.1 GSM850/1900, code 4359001"
+    evidence: "[C:fw]"
+    source: "Z/02-rh18-parts p.23; prior:matrix"
+
+memory:
+  flash:
+    - value: "'NOR FLASH NMP DCT4 16MBIT 40MHZ' D450 4341321; text: burst flash 2 Mbyte (16 Mbit), optionally 32 or 64 Mbit"
+      evidence: "[C:fw]"
+      source: "Z/02-rh18-parts p.22; Z/07-rh18-engine p.8, p.25"
+    - value: "by the images: the flash driver lists 6 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "no external RAM; UPP internal SRAM 2 Mbit (text: optionally 4 or 8 Mbit)"
+    evidence: "[C:fw]"
+    source: "Z/07-rh18-engine p.25"
+  nand_combo:
+    value: "none"
+    evidence: "[D]"
+    note: "no combo and no NAND part in the parts list / schematic cited in flash and ram"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    - value: "monochrome 96x65 full dot matrix, 'standard DCT4 interface'; display assembly 4850341 (LCD makers Philips/Samsung/Windex per the matrix)"
+      evidence: "[C:fw]"
+      source: "Z/07-rh18-engine p.24; prior:matrix"
+    - value: "by the images: the display drivers lcd_om6218, lcd_s6b0727, lcd_ste6596"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "ITU-T keypad with the power key integrated in the keypad; UPP keypad registers"
+    evidence: "[C:fw]"
+    source: "Z/07-rh18-engine p.23"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "earpiece; buzzer for monophonic ringing tones; 'speaker' and 'Buzzer' both in the block diagram; 4-wire differential headset"
+    evidence: "[C:fw]"
+    source: "Z/07-rh18-engine p.9, p.19, p.21"
+  fm:
+    value: "none"
+    evidence: "[D]"
+    note: "the 2300 RM-4 in the same zip has one"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "'DCT4 Janette connector' (charger, external audio); MBUS/FBUS service interface"
+    evidence: "[C:fw]"
+    source: "Z/07-rh18-engine p.9, p.26"
+  vibra:
+    value: "yes, at the bottom of the phone, own driver circuit clocked by 'Vibraclk'"
+    evidence: "[C:fw]"
+    source: "Z/07-rh18-engine p.25"
+  lights:
+    value: "LCD backlight = 2 side-firing super yellow-green dual-pack LEDs, also lighting the keyboard (no dedicated keyboard light); flashlight LED"
+    evidence: "[C:fw]"
+    source: "Z/07-rh18-engine p.9, p.21, p.24"
+  sensors:
+    value: "battery temperature estimated on the transceiver PWB by a separate sensor (R100)"
+    evidence: "[C:fw]"
+    source: "Z/07-rh18-engine p.16; zip listing 'Detached R100 (temperature sensor)'"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "flashlight; UPP2M (2 Mbit internal RAM) - the smallest UPP in the batch"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "engine module 1AW, module code 0202129 for RH-36 (0201973/0202128 for RH-18/38); PWB versions 1aw_09 -> 1aw_15 -> 1aw_16 with HWIDs 088x/089x documented for RH-18"
+    evidence: "[C:fw]"
+    source: "prior:matrix"
+  hwid:
+    - value: "UPP2M v2 hardware requires MCU SW 6.64 or later (no downgrade)"
+      evidence: "[C:fw]"
+      source: "Z-SB/New UPP version supported in MCU SW 6.64 p.1"
+    - value: "HWID bulletins in the zip are indexed to RH-18 and RH-75, not RH-36"
+      evidence: "[C:fw]"
+      source: "prior:matrix"
+
+firmware:
+  census:
+    value: "6 builds; packages that name the type: ok 5; images by role: data-file 14 loader 42 mcu 6; versions 5.62 to 6.63; dates 25-10-04 to 03-10-05; decryption failed 3 supported 3"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "5 packages; 7 MCU SW versions, 03.31 to 06.80"
+    evidence: "[C]"
+    source: "prior:manifest row 130"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "5.62, 6.05, 6.63"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1021 1120 1201 2201"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x00022000, 0x000E0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:22D1 0020:8823 0020:8828 0020:88DA 0020:88DE 00EC:2227"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 3; bytes: dsp 314108-323068; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  tasks:
+    value: "23 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "30 hardware drivers named by source file in a build; by kind: audio audio, buzz; clock pll; display lcd_om6218, lcd_s6b0727, lcd_ste6596; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "45 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp2m-v1"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "upp2m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-om6218"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-s6b0727"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-ste6596"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "firmware.census"
+      kind: "firmware"
+      record: "prior work's DCT-4 MCU images 'all readable but one' (prior:work method)"
+      finding: "3 of this product type's 6 builds stay encrypted: the tools' own key recovery finds no key for them"
+      source: "census:dct4 decryption, against prior work"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 130
+      designator: "RH-36"
+      family: "UPP2M"
+      model: "1100"
+      network: "GSM"
+      main_asic: "UPP2M v1.0"
+      companion: "UEMK"
+      packages: 5
+      mcu_sw_versions: 7
+      first_version: "03.31"
+      last_version: "06.80"
+  documents:
+    - "Z = doc:rh18 :: L3 L4 Issue 2 2004-07 RH-18 RH-36 RH-38 (9 chapters); Z-SB = same zip :: Service Bulletins; also L1/L2 1.0-2.0, schematics 2.0-5.0, repair hints"
+  documents_status: "present (L1/L2, L3/L4 Issues 1-2, schematics, service bulletins indexed to RH-18)"
+  web: []

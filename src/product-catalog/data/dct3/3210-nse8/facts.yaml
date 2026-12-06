@@ -1,0 +1,511 @@
+schema: 7
+
+summary:
+  designator: "NSE-8"
+  aliases: []
+  model: "3210"
+  names:
+    - "3210"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "MAD2PR1 v5"
+    - "MAD2PR1 v9"
+  pmic:
+    - "CCONT 2H"
+    - "CCONT 2I"
+    - "CCONT 2M"
+  dsp: "LEAD (C54x) with mask ROM, API; one uploaded run a build [C:fw]"
+  ui: null
+  announced: "1999-03-18"
+  released: "1999"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 4
+  mcu_sw_versions: 3
+  first_version: "05.26"
+  last_version: "06.00"
+  census: "joined"
+  builds: 3
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "NSE-8"
+    evidence: "[C:fw]"
+    source: "census:dct3 product types"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "dct3"
+      evidence: "[D]"
+      source: "census:dct3 image platform"
+      note: "the image platform generation of the product's packages (the folder)"
+    - value: "the DCT-3 image platform generation by the images: FIASCO flash files with a DCT-3 version block and ARM code"
+      evidence: "[C:fw]"
+      source: "census:dct3 method, the DCT-3 folder"
+  label:
+    - value: "\"DCT3.5\": HD947 is called a DCT3.5 based product (dual band, single board, serial version of the MAD2PR1 and COBBA_GJP chip set); the technical summary contrasts it with \"DCT3\""
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5, 31"
+    - value: "based on HD945 hardware"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5"
+  names:
+    - value: "\"NOKIA 3210 phones\""
+      evidence: "[C:fw]"
+      source: "doc:nse8/Repair Hints 2.0 2000-01-31/NSE-89 repair.pdf p. 2; doc:nse8/Repair Hints 2001-01-29/sec4nse_8_repair_V4_0.pdf p. 3"
+    - value: "the L3/L4 manual prints \"NSE-8/9\"; internal product name HD947"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5; doc:nse8/L3 L4 Issue 1 1999-07/ch1gen.pdf p. 1"
+  relations:
+    - value: "NSE-8 (product code 0501794) and NSE-9 (0501795) are covered together; the only baseband difference: the vibra is mounted in the NSE-9 mechanical assembly (MNSE8 / MNSE9)"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5; doc:nse8/L3 L4 Issue 1 1999-07/ch1gen.pdf p. 3"
+    - value: "one electrical specification for both: GSM 900 + DCS 1800"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 1999-07/ch1gen.pdf p. 4"
+    - value: "two system modules by PA vendor: GF7 (0201234, Hitachi PAs) and GD7 (0201367, Philips PAs); MAD2PR1 pin Col4 is HIGH on GF7 and LOW on GD7 so that software can tell them apart"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5; doc:nse8/Service Bulletins/nse8-030.pdf p. 1"
+  radio:
+    - value: "GSM 900 + DCS 1800 dual band; power class 4, 2 W (GSM), 1 W (DCS1800)"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 1999-07/ch1gen.pdf p. 3, 4; doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5"
+    - value: "no data: the bottom connector supports only chargers and external audio"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5"
+    - value: "no WAP / HSCSD / GPRS named"
+      evidence: "[D]"
+      note: "gp search over key nse8: no hit"
+  ui_platform:
+    value: "16-switch keypad: 0-9, #, *, Clear, Previous, Next and Soft-A (\"Navi-key\"), plus the power key; 84 x 48 dot-matrix display"
+    evidence: "[C:fw]"
+    source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 71, 72"
+  announced:
+    value: "1999-03-18"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/199903/777102_5.html (http://web.archive.org/web/20010206212047/http://press.nokia.com/PR/199903/777102_5.html), read 2026-10-10"
+    note: "Nokia's release: dateline '(March 18, 1999)'; 'unveiled at the CeBIT '99 exhibition ... and at an Asia Pacific launch held in Singapore'; expected at the announcement: 'will be available in volume in the second quarter of 1999'"
+  released:
+    - value: "1999"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3210_(1999)-6.php (http://web.archive.org/web/20240508232026/https://www.gsmarena.com/nokia_3210_(1999)-6.php), read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 1999; header 'Released 1999'"
+    - value: "1999-Q2"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3210, read 2026-10-10"
+      note: "Wikipedia: infobox 'First released Q2 1999' (no reference)"
+  dates:
+    value: "L3/L4 Issue 1 07/99; Amendment 05/00"
+    evidence: "[C:fw]"
+    source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/front.pdf p. 1, 2; doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 2"
+
+silicon:
+  family:
+    value: "MAD2PR1"
+    evidence: "[C:fw]"
+    source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5, 31, 54"
+  main_asic:
+    - value: "MAD2PR1 \"System ASIC with MCU and DSP\", schematic reference D300"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 31"
+    - value: "\"Mad2pr1 v5 f721558 33C10 UBGA144\" code 4370489 (GF7_17, GF7_18, GF7_20B, GD7_18 lists)"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 100, 113, 126, 139"
+    - value: "\"Mad2pr1 v9 f731723 c07 ubga144\" code 4370591 (GD7_21 list); bulletin: version changed from C10 to C07, underfilled"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 152; doc:nse8/Service Bulletins/nse8-030.pdf p. 1"
+    - value: "later boards: \"D300 MAD V9 (4370591)\" replaced by \"MAD V16 ... ROM 6 (4370687)\"; bulletins speak of NSE-8 phones \"with MAD2WD1 ROM6\""
+      evidence: "[C:fw]"
+      source: "doc:nse8/Repair Hints 5.0 2001-09-05/3210_repair_hints.pdf p. 11; doc:nse8/Service Bulletins/nse8-041.pdf p. 1; doc:nse8/Service Bulletins/nse8-050.pdf p. 1"
+    - value: "blocks: ARM RISC processor; TMS320C542 DSP core with API, serial port, timer, DSP memory; BUSC; System Logic = CTSI, MCUIF (MCU BootROM), DSPIF, MFI, CODER, AccIF, SCU, UIF, UIF+ (roller/slide handling), SIMI, PUP, FLEXPOOL, SERRFI"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 54, 55"
+  arm_core:
+    - value: "\"ARM RISC processor\", 16-bit THUMB and 32-bit ARM instruction sets; MCU boots from the system logic boot ROM, then switches to flash; flash-download boot code may sit in the API RAM"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 54, 55, 56"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; core name and byte order not printed; gp \"ARM7|TDMI|endian\" over key nse8: no hit"
+    - value: "by the images: no MMU set-up, ARMv4T forms, big-endian: the ARM7TDMI class"
+      evidence: "[D]"
+      source: "census:dct3 MCU images"
+  clocks:
+    - value: "13 MHz system clock from the RF VCTCXO (sine, squared in the MAD2PR1 RFC block); the MCU receives 13 MHz; the DSP PLL raises 13 MHz to 52 MHz; AFC from COBBA_GJP"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 41"
+    - value: "32 kHz crystal with CCONT (RTC and sleep clock); SIM clock 3.25 MHz; GENSIO_0 serial clock 1.083 MHz; COBBA clock 13 MHz; PCM clock 520 kHz with 8 kHz sync; LCD driver own oscillator 16.3 kHz"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 41, 62, 63, 71"
+    - value: "parts: crystal 32.768 k B100 code 4510237 (4510243 on GF7_20B); VCTCXO 13.000 M G701 code 4510229 (4510217 on GF7_17)"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 99, 112, 125"
+  dsp:
+    - value: "TMS320C542 DSP core; runs entirely from memory inside MAD2PR1; DSP code is downloaded from the external flash through the API RAM; API = \"Arm Port Interface memory\" (MCU-DSP communication, code download, DSP booting); MCU reaches DSP-controlled COBBA ports by an \"MDI message\"; DSP clock 52 MHz"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 41, 54, 58, 63"
+    - value: "by the images: one run of C54x code in every MCU image (3 distinct, 22528-49664 bytes) -- the code the MCU uploads beside the mask ROM [D]"
+      evidence: "[C:fw] [D]"
+      source: "census:dct3 DSP code"
+  pmic:
+    - value: "CCONT, N100: \"Ccont 2h wfd163ig64t/8\" code 4370393; \"Ccont2i wfd163kg64t/8\" (LFBGA8X8) code 4370467; CCONT 2M WFD163MG64T/8 code 4370719 (hardware version 55.76 -> 55.85)"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 31, 113, 127; doc:nse8/Service Bulletins/nse8-030.pdf p. 1; doc:nse8/Service Bulletins/nse8-040.pdf p. 1"
+    - value: "CCONT provides: 7 RF regulators (2.8 V), V5V, Vbb, Vcobba, Vcore option, VSIM, 1.5 V Vref, SIM interface 3 V/5 V, RTC, 32 kHz sleep clock, watchdog, 10-bit ADC, interrupt line CCONTINT"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 32, 40, 53, 61, 62, 75"
+    - value: "PSCC charge-control ASIC instead of CHAPS, N101, \"Pscc u463v11g36t\" LFBGA36 code 4370581; DC/DC converter IC V105 (two-cell NiMH stepped up to 3.1-4.2 V)"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5, 31, 127"
+  companions:
+    - value: "COBBA_GJP, N200, BGA64: \"Cobba gjp v3.1 st7525bga\" code 4370575; \"Cobba_gjp v4.1 v257bg64t/8\" code 4370643 (v4.1 only for PCB GD7_21, GF7_20 and later)"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 31, 113, 127; doc:nse8/Service Bulletins/Cobba versions 3.1 and 4.1.pdf p. 1"
+    - value: "COBBA-MAD link is serial: SerRFI bus of 5 lines (CobbaCSX, CobbaSD, Idata, Qdata, CobbaCLK 13 MHz) plus the PCM interface (4 lines) and a reset line (DSPGenOut5); COBBA PData(0-4) are output ports"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 31, 62, 63"
+    - value: "UISwitch, N400, \"Uiswitch sttm23av20t tssop20\" code 4370433: switches for buzzer, vibra, display and keyboard LEDs"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 31, 69, 113"
+    - value: "n/a"
+      evidence: "[D]"
+      note: "key component table lists no second processor: doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 31"
+  rf:
+    - value: "CRFU3_D1, N600, \"Crfu3 rf asic gsm/pcn d1 TQFP-48\" code 4370483; SUMMA, N700, \"Summa v2 wfd167ct48t TQFP48\" code 4370351; both BiCMOS; superheterodyne receiver; IFs 71 MHz and 13 MHz, VHF 464/232/116 MHz"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 73, 74, 101, 114"
+    - value: "PAs N500 / N501 (MMIC): Hitachi \"IC, pow.amp. 3.5 V\" 4350177 / 4350171 on GF7; Philips 4350233 / 4350235 on GD7"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 101, 153; doc:nse8/Service Bulletins/nse8-030.pdf p. 1"
+    - value: "VCTCXO 13 MHz G701"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 112"
+
+memory:
+  flash:
+    - value: "FLASH ROM D301, 16 Mbit (1024k x 16), uBGA48, 110 ns; \"IC, flash mem. UBGA48\" code 4340585 (GF7 lists) and code 4340789 (GD7 lists)"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 31, 59, 60, 113, 139, 153"
+    - value: "chip select ROM1SelX; address MCUAd(20:1), 16 data lines; power-down pin on ExtSysResetX; Vpp pulled down by R307, programming with 2.8 V from Vbb or 12 V on pad J105; no flash rewriting outside production / after-sales"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5, 59, 60, 61"
+    - value: "an Atmel flash IC is \"partially in use\" on GD boards"
+      evidence: "[C:fw]"
+      source: "doc:nse8/Repair Hints 5.0 2001-09-05/3210_repair_hints.pdf p. 11"
+    - value: "by the images: the MCU image is written from 0x200000 (FIASCO blocks at their address less 0x200000)"
+      evidence: "[C:fw]"
+      source: "census:dct3 MCU images"
+  ram:
+    value: "static RAM D302, 128k x 8 (1 Mbit), shrink TSOP32, 120 ns; \"IC, SRAM\" code 4340397; chip select RAMSelX; address MCUAd(16:0), data MCUDa(7:0)"
+    evidence: "[C:fw]"
+    source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 31, 59, 60, 113"
+  eeprom:
+    - value: "separate serial EEPROM D303 on an IIC bus, 16k x 8 (\"16 Kbytes\"), SO8; \"IC, EEPROM SO8\" code 4340357"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5, 31, 59, 60, 127"
+    - value: "wired to MAD2PR1 general-purpose pins MCUGenIO0 / MCUGenIO3 / MCUGenIO4 (SDA, SCL, WC in Figure 16; the pin-to-line pairing is read from a scrambled text layer)"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 59"
+    - value: "holds: system and tuning parameters, phone setup, user settings, short code memory (and the per-handset records)"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 58, 60"
+  nand_combo:
+    value: "n/a"
+    evidence: "[D]"
+    note: "memory setup is flash, SRAM, EEPROM: doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 59"
+  card:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no card interface: doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 10, 31"
+  user_drive:
+    value: "n/a"
+    evidence: "[D]"
+    note: "user data in the EEPROM: doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 60"
+
+parts:
+  display:
+    - value: "LCD module: 84 x 48 dot matrix, driver chip on the glass (unnamed), internal oscillator 16.3 kHz, frame 80 Hz, internal voltage tripler (C401); zebra connector X400"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 71"
+    - value: "5-wire write-only serial interface: LCDRSTX (MAD2PR1 MCUGenIO2), LCDEN (LCDCSX), LCDCD, GenSIO_0 clock 1.083 MHz (GenSClk), GenSIO_1 data (GenSDIO); the bus is shared with CCONT"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 62, 71, 72"
+    - value: "illumination: 4 LEDs"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 70"
+  keypad:
+    value: "16 keys in a 4 x 4 matrix, COL(3:0) outputs and ROW(4:1) inputs with pull-ups in MAD2PR1; metal domes on PCB pads; power key S416 to CCONT PWRON and through diode V410 and R423 to ROW0"
+    evidence: "[C:fw]"
+    source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 72"
+  camera:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no camera block: doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 31"
+  audio:
+    - value: "internal earpiece (pads B201), internal microphone on COBBA MIC2; external audio dual-ended (XEarP/XEarN, XMicP/XMicN) for headset HDC-5 and handsfree PPH-1; COBBA has 3 microphone inputs and 2 outputs"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5, 16, 17, 18, 20, 63"
+    - value: "buzzer (dynamic) switched by the UISwitch FET from the MAD2PR1 BuzzPWM signal; buzzer reference B400"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 69, 70; doc:nse8/Repair Hints 5.0 2001-09-05/3210_repair_hints.pdf p. 5"
+  fm:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no FM IC in the parts lists: doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 113"
+  bluetooth:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no such block: doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 31"
+  irda:
+    value: "n/a: no IR; the bottom connector carries no data, only chargers and external audio"
+    evidence: "[C:fw]"
+    source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5, 10"
+  usb:
+    value: "n/a"
+    evidence: "[D]"
+    note: "external connectors are SIM, battery, display, bottom connector: doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 10"
+  connector:
+    - value: "bottom connector X503 (not DCT3 compatible): charger V_char, Charge_GND, Charge_Ctrl (PWM), IMICP/IMICN, INT (headset interrupt), XEarP/XEarN, XMicP/XMicN"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5, 15, 16, 17, 18, 19"
+    - value: "service interface: MBUS, FBUS_TX, FBUS_RX, GENSIO(1:0), Vpp pad J105"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 22, 61"
+    - value: "SIM connector X100, battery terminals X101/X102, display connector X400"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 10, 12"
+  vibra:
+    value: "NSE-9 only: vibra motor in the mechanical assembly (pads E103/E104), switched by the UISwitch FET from the MAD2PR1 VibraPWM signal"
+    evidence: "[C:fw]"
+    source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5, 21, 71"
+  lights:
+    value: "4 LCD LEDs and 6 keyboard LEDs on constant-current sinks of UISwitch N400 (50 mA / 60 mA set by R415 / R418); enables come from COBBA_GJP PData(1) (LCD_light) and PData(3) (Key_light)"
+    evidence: "[C:fw]"
+    source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 62, 69, 70"
+  sensors:
+    value: "HEADDET (switch in the bottom connector jack) with accessory identification through the CCONT EAD ADC; battery temperature NTC, battery voltage, PSCC output and Vdc_out through CCONT ADCs; no slide or flip"
+    evidence: "[C:fw]"
+    source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 53, 54, 68"
+  battery:
+    value: "3 V and 5 V SIM through CCONT (MAD2PR1 SIMCardPwr, SIMCardRstX, SIMCardClk, SIMCardData, SIMCardIOC); SIM clock 3.25 MHz; connector X100; battery-removal detection on MAD SIMCardDetX (CARDDETX)"
+    evidence: "[C:fw]"
+    source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 11, 32, 40, 58, 61, 62"
+  unusual:
+    value: "two-cell semi-fixed NiMH pack (2.4 V) with a DC/DC step-up converter; PSCC charger ASIC; no RTC backup supply; no data on the bottom connector and no IR; separate serial EEPROM kept although the board is the serial-chipset generation; \"Navi-key\""
+    evidence: "[C:fw]"
+    source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 5, 32, 41, 72"
+
+boards:
+  engine:
+    value: "single-board system module GF7 code 0201234 (PCB versions GF7_17, GF7_18, GF7_20B) or GD7 code 0201367 (GD7_18, GD7_21); mechanical assemblies MNSE8 / MNSE9"
+    evidence: "[C:fw]"
+    source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 89, 102, 115, 128, 141, 154; doc:nse8/L3 L4 Issue 1 1999-07/ch1gen.pdf p. 3"
+  hwid:
+    - value: "hardware ID chart: GF7 HW IDs 3.0, 3.02, 3.05/4.05, 3.06/4.06, 5.00, 5.07, 5.15/5.37/4.15, 5.16/5.01/5.08/5.38, 5.30; GD7 HW IDs 54.10, 55.45, 55.45/55.52, 55.60/55.82/54.16, 55.61, 55.75, 55.76"
+      evidence: "[C:fw]"
+      source: "doc:nse8/L3 L4 Issue 1 Amendment 2000-05-30/ch2sys.pdf p. 154"
+    - value: "changes on GD boards: MAD V5 (4370489) -> MAD V9 C07 (4370591); CCONT 2H -> 2I -> 2M; COBBA 3.1 -> 4.1; later MAD V9 -> MAD V16 ROM 6 (4370687) on GD7_25; HW IDs up to 55.85 / 55.91 (the HW-ID column of the table is not cleanly aligned in the text layer)"
+      evidence: "[C:fw]"
+      source: "doc:nse8/Repair Hints 5.0 2001-09-05/3210_repair_hints.pdf p. 10, 11"
+    - value: "Philips PAs, new 71 MHz SAW Z700, CCONT 2I, MAD C10 -> C07"
+      evidence: "[C:fw]"
+      source: "doc:nse8/Service Bulletins/nse8-030.pdf p. 1"
+  sw_prerequisites:
+    value: "phones with MAD2WD1 ROM6 cannot be flashed with MCU software older than 5.26 (support added in 5.36 bulletin); the FPS-4 prommer device list must be 1.31 or later"
+    evidence: "[C:fw]"
+    source: "doc:nse8/Service Bulletins/nse8-041.pdf p. 1; doc:nse8/Service Bulletins/nse8-050.pdf p. 1"
+
+firmware:
+  census:
+    value: "3 builds; depth full: every file of the DCT-3 collection was read; packages: ok 4; images by role: mcu 3 ppm 21; versions 05.26 to 06.00; dates 07-04-00 to 03-10-00; every image plain: nothing is enciphered"
+    evidence: "[C:fw]"
+    source: "census:dct3 per product type; the census of 2026-10-09"
+    note: "a build is a distinct MCU image"
+  library:
+    value: "4 packages in the DCT-3 collection; 3 versions, 05.26 to 06.00"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+  versions:
+    value: "05.26, 05.36, 06.00"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images (the version block found by its grammar in the data)"
+  core:
+    value: "no build sets up an MMU (no coprocessor-15 pattern); architecture level v4t by the instruction forms: the ARM7TDMI class, probed big-endian"
+    evidence: "[D]"
+    source: "census:dct3 MCU images"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "the flash mapped at 0x200000; the MCU image runs 00200000-002D9700 to 00200000-002E3000 (by build); language packs at 0x002F0000, letters A B C D E F Y; the market files' erase limits 00200000-003FFFFF; the market files: markets 103 packs 0"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images, language packs"
+  dsp:
+    value: "one run of C54x code in every MCU image: 3 distinct by CodeId, 22528-49664 bytes; it lies 0.81 to 0.87 of the way through the MCU image"
+    evidence: "[C:fw] [D]"
+    source: "census:dct3 DSP code (probe::c54x)"
+    note: "the run is found by its density of C54x opcodes [D]; that it is the code the MCU uploads into the DSP beside its mask ROM is the reading prior work supports [D]; the mask ROM itself is in no package"
+  product_codes:
+    value: "firmware ids in the version blocks: 1E4F1191, 2CB21FB1, 8B943DD7"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images"
+
+hardware:
+  - item: "mad2pr1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "c54x-mask-rom"
+    basis: "both"
+    from:
+      - "firmware.dsp"
+      - "silicon.dsp"
+  - item: "ccont"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cobba"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "crfu-summa"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "eeprom-serial"
+    basis: "documents"
+    from:
+      - "memory.eeprom"
+  - item: "display-mono-84x48"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts:
+    - about: "sources.documents"
+      kind: "record"
+      record: "no parts list (prior:matrix)"
+      finding: "parts lists exist (the 6210's MAD is on its schematic and in a bulletin)"
+      source: "reading:dct3"
+    - about: "identity.label"
+      kind: "record"
+      record: "no Nokia document uses the term 'DCT3.5' (prior:work the hardware families)"
+      finding: "'DCT3.5' is printed in this product's manual (and the 7190's): the label goes with the single board and the serial COBBA and CCONT links"
+      source: "reading:dct3"
+  questions:
+    - question: "the DSP's mask ROM: in no package; what the uploaded run does beside it"
+      closes_by: "hardware"
+      source: "census:dct3 DSP code"
+
+sources:
+  readings:
+    - "reading:dct3"
+    - "census:dct3"
+  record: []
+  documents:
+    - "archive holds: L3/L4 Issue 1 1999-07, Issue 1 Amendment 2000-05-30 (with five parts lists and the HW ID chart), Component Finder 2.0, Quick Repair Hints (3 versions), Repair Hints 1.0-5.0, Service Bulletins SB-022..SB-051 [D] (toc.py nse8) ;; read: Amendment ch2sys (p. 5, 10-22, 31-33, 40-41, 53-63, 68-75, parts lists by IC rows, p. 154), Issue 1 ch1gen, bulletins SB-030, -035, -037, -040, -041, -050, -051, Repair Hints 5.0 p. 5, 6, 11 [D] (reading log) ;; not read: schematic sheets (GD7/GF7 A3 PDFs have almost no text), troubleshooting, service software chapters [D] (toc.py nse8)"
+  documents_status: null
+  web: []

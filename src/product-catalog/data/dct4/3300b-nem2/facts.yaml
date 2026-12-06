@@ -1,0 +1,790 @@
+schema: 7
+
+summary:
+  designator: "NEM-2"
+  aliases: []
+  model: "3300b"
+  names:
+    - "3300b"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+    - "da250"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.01B2"
+  pmic:
+    - "UEMK v4.4"
+  dsp: "Lead3 ph2+, MDI + DA250 (C55x [W]) MADI"
+  ui: "S40 1st"
+  announced: "2003-03-11"
+  released: null
+  form_factor: "bar"
+  line: null
+  weight_g: 125
+  size_mm: "115 x 63 x 20"
+  volume_cc: null
+  display_in: null
+  battery_mah: 780
+  photos: 10
+  packages: 3
+  mcu_sw_versions: 6
+  first_version: "03.07"
+  last_version: "73.07"
+  census: "joined"
+  builds: 3
+  documents: "full"
+
+about:
+  same_as: "NEM-1"
+  design:
+    value: >-
+      A body held across, 115 x 63 x 20 mm and 125 grams with its BLD-3 battery, with the colour screen in the middle
+      and a full QWERTY keyboard split between its two sides, laid out like a computer's for typing with two hands,
+      beside a four-way key, two selection keys and the call keys. A music key opened the player at one press, and the
+      game keys were marked for play with two hands. Nokia made it for young music lovers in the Americas; no source
+      read names the standard phone's colours, and the Black Phone of December 2003 was a special design of it for
+      Jay-Z's Black Album.
+    evidence: "[W] [C:fw]"
+    source: "nokia-guide-3300-us (the size, the weight, the keyboard); nokia-2003-03-11-n; nokiausa-3300 (the game keys); nokia-2003-08-04-b; nokia-2003-12-16 (the Black Phone, the music key); the catalog: parts.keypad"
+  inside:
+    value: >-
+      Inside are two computers. The phone is a DCT-4 design with a UPP8M version 3.01B2 processor, a UEMK power chip and
+      a Helgo radio chip on an engine module of its own, EM21, with one package of 128 Mbit of NOR flash and 8 Mbit of
+      SRAM, and its QWERTY keys in a six-by-seven matrix on a user-interface module, EM20. Beside it a TMS320DA250 DSP
+      runs the music player from its own 16 Mbit flash and 12 MHz crystal, through a TLV320AIC23B codec and an LM4890
+      speaker amplifier; it hosts the MMC card under the battery and the USB lines, talks to the phone over a serial
+      line, and takes its reset, and its flash's, from the two light-driver outputs of the power chip. A TEA5767
+      receives the FM radio, with a headset only. It has no camera, no infrared and no Bluetooth.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.pmic, silicon.rf, boards.engine, memory.nand_combo, parts.keypad, silicon.dsp, memory.flash, silicon.clocks, silicon.companions, parts.audio, memory.card, parts.usb, parts.unusual, parts.fm, parts.camera, parts.irda, parts.bluetooth"
+  reception:
+    value: null
+    evidence: "[U]"
+    note: "no review of the 3300b read; Mobile-Review's reviews of April and August 2003 are of the 3300 (NEM-1), whose keypad differs"
+  after:
+    value: >-
+      No Nokia source read names a successor. Wikipedia's infobox gives the 7600 (NMM-3) for the 3300b, without a
+      reference. Nokia still promoted it in December 2003 with the Black Phone edition.
+    evidence: "[W]"
+    source: "wikipedia-3300; nokia-2003-12-16"
+  variant:
+    value: >-
+      The 3300b was the version of the 3300 for the Americas, on GSM 850 and 1900 MHz where NEM-1 works on 900 and 1800,
+      and of a design of its own: a full QWERTY keyboard split on both sides of the central colour screen, for text,
+      multimedia and instant messages and e-mail, which Nokia showed as a prototype at CTIA Wireless in March 2003. It
+      was on sale by 4 August 2003 in Cingular's stores and Nokia's US web shop, for the school year, with a USB cable,
+      a 64 MB card and a CD of new bands' music in the box, and in December 2003 Nokia made the Black Phone, an edition
+      with Jay-Z's Black Album on its card, for Sam Goody and Media Play. Its service manual gives it engine and
+      user-interface modules of its own (EM21 and EM20), a UPP8M v3.01B2 processor, one package of 128 Mbit of NOR flash
+      and 8 Mbit of SRAM, and a keyboard matrix of six by seven keys.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-03-11-n; nokia-2003-03-17-g; nokia-2003-08-04-b; nokia-2003-12-16; the catalog: identity.relations, identity.radio, silicon.main_asic, memory.nand_combo, parts.keypad"
+  notable:
+    - value: >-
+        Nokia called it the first phone for GSM networks with True Tones, ringing tones of recorded music such as songs,
+        nature sounds and engines, coded in AMR wideband
+      evidence: "[W]"
+      source: "nokia-2003-03-11-c; nokia-2003-06-02"
+      note: "Nokia's release: 'the first mobile phone for the GSM markets supporting True Tones'"
+    - value: >-
+        A second computer for the music: an audio DSP, the TMS320DA250, with its own flash, crystal and codec runs the
+        player, the memory card and the USB link apart from the phone's processor
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.dsp, parts.unusual, memory.card, parts.usb"
+    - value: >-
+        The power chip's two light-driver outputs, KLIGHT and DLIGHT, drive no lights here: they reset the music
+        player's DSP and its flash
+      evidence: "[C:fw]"
+      source: "the catalog: parts.lights, parts.unusual, silicon.dsp"
+    - value: >-
+        The Black Phone of December 2003: a special design of the 3300b with Jay-Z's whole Black Album on its memory
+        card, sold by Sam Goody and Media Play for about USD 124 after rebates
+      evidence: "[W]"
+      source: "nokia-2003-12-16"
+
+spec:
+  same_as: "NEM-1"
+  dimensions:
+    value: "115 x 63 x 20 mm"
+    evidence: "[W]"
+    source: "nokia-guide-3300-us; nokiausa-3300 (the inches)"
+    note: "Nokia USA gives 4.52 x 2.48 x 0.78 inches, 114.8 x 63.0 x 19.8 mm; the 3300's 114 x 63 x 20 mm; no source read gives the 3300b's volume"
+  battery:
+    value: "BLD-3, Li-Ion, 780 mAh"
+    evidence: "[W] [C:fw]"
+    source: "nokia-guide-3300-us; nokiausa-3300; the catalog: parts.connector"
+  endurance:
+    - value: "talk up to 2.5 h; standby up to 230 h; music player up to 9.5 h; FM radio up to 11 h"
+      evidence: "[W]"
+      source: "nokia-guide-3300-us (talk, standby); nokiausa-3300 (music, radio)"
+      note: "Nokia USA gives the standby time as 9.5 days"
+    - value: "talk up to 2.5 h; standby up to 12 days; music player up to 9 h; FM radio up to 11 h"
+      evidence: "[W]"
+      source: "nokia-2003-03-11-n"
+      note: "Nokia's release at the announcement; its standby and music times disagree with the guide and Nokia USA; not published"
+    - value: "music player up to 15 h; FM radio up to 10 h"
+      evidence: "[W]"
+      source: "nokia-2003-08-04-b"
+      note: "Nokia's release of August 2003; disagrees with Nokia USA's 9.5 h and 11 h; not published"
+  memory:
+    value: "shared memory for contacts, messages, images, the calendar and Java applications; up to 500 contacts; a MultiMediaCard slot, with a 64 MB card in the box"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-3300; nokia-2003-03-11-n; the catalog: memory.card"
+  connectivity:
+    value: "GSM 850/1900 with GPRS; USB through the Pop-Port connector to the music player and its card, with the DKU-2 cable in the box; a line-in for recording; no infrared, no Bluetooth"
+    evidence: "[W] [C:fw]"
+    source: "nokia-guide-3300-us; nokiausa-3300 (the DKU-2); the catalog: identity.radio, parts.usb, parts.connector, parts.irda, parts.bluetooth"
+  media:
+    value: "music player for MP3 and AAC files; a recorder for the radio and other players; stereo FM radio with 20 presets; True Tones, MIDI tones and MP3 or AAC files as ringing tones; a loudspeaker; instant messages to the Open Mobile Alliance's standard, e-mail by POP3 or IMAP4, text and multimedia messages; Java with DJ, Water Rapids, Snake EX2 and Virtual Me installed; an XHTML browser over GPRS; voice dialling for 10 numbers; Nokia Audio Manager for the PC"
+    evidence: "[W]"
+    source: "nokiausa-3300; nokia-2003-03-11-n (the browser)"
+    note: "Nokia's release of August 2003 also announced a plug-in for RealNetworks' RealOne Player to fill the phone from a PC"
+  colours:
+    value: null
+    evidence: "[U]"
+    note: "no source read names the standard 3300b's colours; the 3300's orange and blue are the European type's in Nokia's press photos; Nokia's release of 16 December 2003 names the Black Phone edition after Jay-Z's Black Album and gives no colour"
+  price:
+    - value: null
+      evidence: "[U]"
+      note: "no source read gives the standard 3300b's price; Nokia's releases and Nokia USA's page of June 2003 give none"
+    - value: "USD 124, retail price after mail-in rebates, the Black Phone edition"
+      evidence: "[W]"
+      source: "nokia-2003-12-16"
+      note: "Sam Goody and Media Play, from 19 December 2003; the Black Phone edition's price, not the standard 3300b's; not published"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2003-03-11-n; nokia-2003-08-04-b"
+    note: "music lovers and the young across North and South America; on sale by 4 August 2003 at Cingular's stores in the United States and Nokia's US web shop, with more carriers expected in the following weeks"
+  successor:
+    value: "the 7600 (NMM-3)"
+    evidence: "[W]"
+    source: "wikipedia-3300"
+    note: "Wikipedia's infobox alone, without a reference, which names the 7600 for the 3300b and the 7700 for the 3300; no Nokia source read names a successor"
+  sales_package:
+    value: "the phone, a stereo headset, the DKU-2 USB cable, a 64 MB MultiMediaCard and a CD-ROM with Nokia Audio Manager and full tracks by new bands"
+    evidence: "[W]"
+    source: "nokia-2003-08-04-b; nokiausa-3300 (the headset, the cable); nokia-guide-3300-us (the CD-ROM)"
+    note: "Nokia's release of August 2003 names the bands: Hoobastank, The All American Rejects, Ozomatli and others"
+
+photos:
+  - file: "dct4/3300b-nem2/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3300-Americas/*"
+    image_url: "https://web.archive.org/web/20040215175002id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/3300-Americas/3300_Americas-f-01-500x304.jpg"
+    date_read: "2026-10-12"
+    sha256: "158a24856763a2aecda363ed7da251091f35c727debb63acddd0039292b35e1b"
+    bytes: 23195
+    width: 500
+    height: 304
+    file_sha256: "cf8697966e4f318ab107d0fcc66846da79eb8f05e3d081a870131e2439eda7bc"
+    file_bytes: 17480
+    file_width: 500
+    file_height: 304
+    note: "blue and cream, front on, the split keyboard of the Americas version, white ground; Forum Nokia's device picture of the Americas 3300 (2004), the photograph of Nokia Canada's site shot at 500 px with truer colours, the lead since 2026-10-12 (a square copy beside it holds the same pixels)"
+  - file: "dct4/3300b-nem2/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103185813id_/http://www.nokiausa.com:80/images/about/3300_hi_res.zip"
+    date_read: "2026-10-12"
+    sha256: "f3ae4c986672456a7537298389cf25948ce865ec7d13f6101a35a8ec7988b686"
+    bytes: 1072197
+    width: 1259
+    height: 894
+    file_sha256: "21747369b62c77018f2626037226f78def1307e86bdbf31bded1472827b44264"
+    file_bytes: 56538
+    file_width: 800
+    file_height: 568
+    note: "the split-keyboard version in two colours, blue in front of orange, both a little turned, white ground; the JPEG of Nokia USA's high-resolution press ZIP"
+  - file: "dct4/3300b-nem2/angled-blue.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3300-Americas/*"
+    image_url: "https://web.archive.org/web/20040617105956id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/3300-Americas/3300_Americas-a-24-500x500.jpg"
+    date_read: "2026-10-12"
+    sha256: "aa5ec6fe1e018fd8687d8f02d825fb10d0a5ffc8f25ef9c1dada90ebaa935513"
+    bytes: 25875
+    width: 500
+    height: 500
+    file_sha256: "a5c2b50621765a1cd13d7ddf437c774df81e1e6ad0733bdeae6adf2542561e89"
+    file_bytes: 18932
+    file_width: 500
+    file_height: 500
+    note: "the front at an angle, seen a little from below, white ground; Forum Nokia's device picture of the Americas 3300 (2004)"
+  - file: "dct4/3300b-nem2/angled-blue-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3300-Americas/*"
+    image_url: "https://web.archive.org/web/20040215223716id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/3300-Americas/3300_Americas-a-07-500x754.jpg"
+    date_read: "2026-10-12"
+    sha256: "f1fc5bb702ff3b9ebbc22010cfc801b6d9449e4d38de473f5f4edb0830a91d46"
+    bytes: 31951
+    width: 500
+    height: 754
+    file_sha256: "4db0b48027ba1f90038c348003b2041e870d584bdb9d0acbc2e888c96da6f7f0"
+    file_bytes: 23434
+    file_width: 500
+    file_height: 754
+    note: "stood on end and seen at an angle: the front and the top edge with the Pop-Port, the headset jack and the music key, white ground; Forum Nokia's device picture of the Americas 3300 (2004; a 250 px copy beside it and Nokia USA's product picture are smaller)"
+  - file: "dct4/3300b-nem2/angled-orange.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "orange"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3300-Americas/*"
+    image_url: "https://web.archive.org/web/20040617103328id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/3300-Americas/3300_Americas-a-06-300x300.jpg"
+    date_read: "2026-10-12"
+    sha256: "9f93770b79ac0249ab7b965cf5e483399f01656398a37d8d79a4f946a8f36802"
+    bytes: 8056
+    width: 300
+    height: 300
+    file_sha256: "b29319d812dd7158ceb72c4cc2afb96683d366771b9926215bb793ece19d0d78"
+    file_bytes: 5868
+    file_width: 300
+    file_height: 300
+    note: "the blue picture's pose in orange: stood on end, the front and the top edge at an angle, white ground; Forum Nokia's device picture of the Americas 3300 (2004)"
+  - file: "dct4/3300b-nem2/front-orange.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "orange"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3300-Americas/*"
+    image_url: "https://web.archive.org/web/20040617104131id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/3300-Americas/3300_Americas-f-10-300x300.jpg"
+    date_read: "2026-10-12"
+    sha256: "1ff9746abf9b35346f1b1c8e459d96c15fd5eb96107a8b2347b80f562982b470"
+    bytes: 11429
+    width: 300
+    height: 300
+    file_sha256: "31d654e28838a643fee75b3501433c159dad772eec29f3f01f299ca40f2effef"
+    file_bytes: 9126
+    file_width: 300
+    file_height: 300
+    note: "front on, white ground; Forum Nokia's device picture of the Americas 3300 (2004), the only orange front found"
+  - file: "dct4/3300b-nem2/back-orange.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "orange"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3300-Americas/*"
+    image_url: "https://web.archive.org/web/20040216103449id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/3300-Americas/3300_Americas-b-13-500x286.jpg"
+    date_read: "2026-10-12"
+    sha256: "a7818d332eb6bae497072549d9cf84f05aab586033b51da0b0388575a176f580"
+    bytes: 9869
+    width: 500
+    height: 286
+    file_sha256: "02333d1ed3105a6ae43c31bf318537922cf57cb809c2eb034e1e6c352ffb440a"
+    file_bytes: 5744
+    file_width: 500
+    file_height: 286
+    note: "the back square on, a broad orange band round the battery cover, white ground; Forum Nokia's device picture of the Americas 3300 (2004), the only back found"
+  - file: "dct4/3300b-nem2/top-blue.webp"
+    original_format: "jpg"
+    view: "top"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3300-Americas/*"
+    image_url: "https://web.archive.org/web/20040617083354id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/3300-Americas/3300_Americas-t-18-500x500.jpg"
+    date_read: "2026-10-12"
+    sha256: "c38ac4b6f5d8f6966f67cdfa10c48cc2ccc2944c346a6e8ae1e5ba95f6fa4db3"
+    bytes: 9637
+    width: 500
+    height: 500
+    file_sha256: "e85bbe411238b87bf65235f5a5dda542188563c22f439e48ff77d25d6d9589d8"
+    file_bytes: 5386
+    file_width: 500
+    file_height: 500
+    note: "the top edge square on: the music key, the headset jack, the Pop-Port and the power key, white ground; Forum Nokia's device picture of the Americas 3300 (2004)"
+  - file: "dct4/3300b-nem2/bottom-blue.webp"
+    original_format: "jpg"
+    view: "bottom"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3300-Americas/*"
+    image_url: "https://web.archive.org/web/20040617105834id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/3300-Americas/3300_Americas-b-22-500x500.jpg"
+    date_read: "2026-10-12"
+    sha256: "72955f78e578d4b151c41865ec0df581e2796b62c49f450e2db2409f26530ef7"
+    bytes: 8059
+    width: 500
+    height: 500
+    file_sha256: "84890b949fe5b706846316190163f42387c91c0274f1d7fa1f7672b4699f3b74"
+    file_bytes: 4138
+    file_width: 500
+    file_height: 500
+    note: "a long edge square on with the microphone's holes, white ground: the bottom by the edge the top picture does not show; Forum Nokia's device picture of the Americas 3300 (2004)"
+  - file: "dct4/3300b-nem2/front-blue.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.ca/english/pics/3300/*"
+    image_url: "https://web.archive.org/web/20031211235933id_/http://www.nokia.ca:80/english/pics/3300/3300_phone_lrg3.jpg"
+    date_read: "2026-10-09"
+    sha256: "e05a617632985d8aef3ec2fd708b8cb1ed2dae7b2cccc729a0a5146f17eba2be"
+    bytes: 23455
+    width: 390
+    height: 221
+    file_sha256: "0fb3b81692de76802488ef0d8c418e76ebd8ac2093998f8781381e31cb838469"
+    file_bytes: 13202
+    file_width: 390
+    file_height: 221
+    note: "superseded as the lead on 2026-10-12 by Forum Nokia's larger copy of the same photograph (500 x 304; a larger copy of the same picture leads), kept with its original: blue and cream, front, the Americas split-QWERTY version; Nokia Canada's own site shot; only a low-resolution copy could be read (the hi-res kit would not load)"
+
+identity:
+  designator:
+    value: "NEM-2"
+    evidence: "[C]"
+    source: "prior:manifest row 52"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 HITCHHIKER ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the phone part is described as DCT4 common baseband)"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/09-nem2-sysmod p. 8"
+  names:
+    - value: "Nokia 3300b"
+      evidence: "[C:fw]"
+      source: "doc:nem2/L3 L4 Issue 1 2003-07/02-nem2-gen p. 3; zip name"
+    - value: "the builds' product strings: Nokia 3300"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "GSM 850/1900 sibling of the 3300/3300a NEM-1 (separate zip, by zip names); engine module EM21, UI module EM20"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/02-nem2-gen p. 3"
+  radio:
+    value: "GSM 850 / 1900 dual band; GPRS multislot classes 1-4; power class 4 (2 W)"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/02-nem2-gen p. 3"
+  ui_platform:
+    - value: "'Series 40 UI style', 4-way navigation, 2 soft keys"
+      evidence: "[C:fw]"
+      source: "doc:nem2/L3 L4 Issue 1 2003-07/02-nem2-gen p. 7"
+    - value: "S40 1st"
+      evidence: "[D]"
+      source: "prior:manifest row 52"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2003-03-11"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200303/894969_5.html (http://web.archive.org/web/20030313231615/http://press.nokia.com/PR/200303/894969_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release for the Americas: 'Nokia 3300 creates a new mobile music and messaging experience' (a GSM 850/1900 design; it notes a different 900/1800 design elsewhere) [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports; Nokia's release of 4 August 2003 (PR/200308/912574) has carriers in the Americas offering it, more 'in the coming weeks' — not a first-sale date || on sale by 2003-08-04 (http://press.nokia.com/PR/200308/912574_5.html: August 4, 2003: 'It is currently on sale at www.nokia.com/us and at Cingular stores in the United States') — an upper bound, not the first sale, so not published"
+  dates:
+    value: "manual Issue 1 07/2003"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/02-nem2-gen p. 3"
+
+silicon:
+  family:
+    value: "upp, two nodes: the DCT-4 phone part (UPP + UEMK) and an 'Audio Player' part on an application DSP"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/09-nem2-sysmod p. 36, p. 40, p. 43"
+  main_asic:
+    - value: "UPP8M V3.01B2 F751542A UBGA144, D400, 4375017"
+      evidence: "[C:fw]"
+      source: "doc:nem2/L3 L4 Issue 1 2003-07/03-nem2-parts p. 10"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120 1131 1130"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: "phone part: 26 MHz VCTCXO (G501) via Helgo, RFBUSCLK/DBUSCLK 13 MHz, CBUSCLK 1 MHz, LCDCLK max 6.5 MHz, SIMCLK max 3.25 MHz, 32 kHz sleep clock; audio player: own 12 MHz crystal (B850); FM clock 32 kHz on UPP GENIO3, selected in the CTSI MCU clock control register 2"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/09-nem2-sysmod p. 40-41; 03-nem2-parts p. 6, p. 10"
+  dsp:
+    - value: "two DSPs: the cellular DSP inside the UPP, and the application DSP TMS320DA250GHH-144 UBGA179 (D851, 4370991) with its own flash; phone <-> audio player interface named MADI in the manual: UART (UPP LPRF UART <-> DA250 McBSP0), power enable, reset on UEMK KLIGHT, flash RPX on UEMK DLIGHT, wake-ups LineInDetection (UPP GenIO13) and USBWakeUp (GenIO14)"
+      evidence: "[C:fw]"
+      source: "doc:nem2/L3 L4 Issue 1 2003-07/03-nem2-parts p. 10; 09-nem2-sysmod p. 42-43"
+    - value: "Lead3 ph2+, MDI + DA250 (C55x [W]) MADI"
+      evidence: "[D] [W]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 52)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MADI MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK 4.4 W-DOG ENA TO21 TFBGA168, D200, 4370825"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/03-nem2-parts p. 10"
+  companions:
+    value: "audio player: DSP TMS320DA250 (D851); audio codec with amplifier TLV320AIC23B (N940, 4341513); DSP flash (D900); regulators LP3981-3.3 (N602), NCP1500 (N603), LP3985-3.3 (N920); USB ESD filter EMIF02-USB02 (R106); MMC interface filter (R927)"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/03-nem2-parts p. 10, p. 12; 09-nem2-sysmod p. 43"
+  rf:
+    value: "HELGO73A TFBGA108 (N500, 4370949); PA module GSM850/1800/1900 (N700, printed 435B067); VCO 3290-3980 MHz (G500); VCTCXO 26 MHz (G501, printed 451U034)"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/03-nem2-parts p. 10"
+
+memory:
+  flash:
+    - value: "phone: 128 Mbit NOR in the combo D450 'COMBO128M NOR+8M SRAM TBGA48' 4341501; audio player: 16 Mbit asynchronous flash 1M x16 100 ns 2.7 V UBGA48 (D900, 4340987) for the DSP code and data"
+      evidence: "[C:fw]"
+      source: "doc:nem2/L3 L4 Issue 1 2003-07/03-nem2-parts p. 10; 09-nem2-sysmod p. 47"
+    - value: "by the images: the flash driver lists 8 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "8 Mbit SRAM in the combo; UPP internal RAM not sized in this manual"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/03-nem2-parts p. 10"
+  nand_combo:
+    value: "combo NOR 128 Mbit + SRAM 8 Mbit; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/03-nem2-parts p. 10"
+  card:
+    value: "MMC (connector X920, 5409295) under the battery, 'MM1' and 'MM2' standard cards, for MP3/AAC files and recordings; hosted by the audio-player DSP; MMC supply from a discrete 3.3 V regulator switched by an ADSP GPIO"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/02-nem2-gen p. 7; 09-nem2-sysmod p. 40, p. 47; 03-nem2-parts p. 12"
+  user_drive:
+    value: "MMC holds the music files; loaded over USB by the audio player"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/09-nem2-sysmod p. 43, p. 47"
+
+parts:
+  display:
+    - value: "130x130 passive matrix colour STN; LCD module '130x130 COF CSTN 4KCO' 4850265; serial interface (SDA, SCLK, XCS, XRES)"
+      evidence: "[C:fw]"
+      source: "doc:nem2/L3 L4 Issue 1 2003-07/09-nem2-sysmod p. 13; 03-nem2-parts p. 5"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "QWERTY keyboard, two soft keys, send/end, 4-way rocker, in a 6x7 matrix on the UPP; music hot key and volume keys on GENIO ports"
+      evidence: "[C:fw]"
+      source: "doc:nem2/L3 L4 Issue 1 2003-07/09-nem2-sysmod p. 13"
+    - value: "by the images: the keypad driver kbd"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/02-nem2-gen p. 7"
+  audio:
+    value: "ringing-tone speaker (5140253, 8 ohm) on the bridge amplifier LM4890 (N941, 4341221), shut down by ADSP GPIO6, fed from the codec outputs; stereo headphone path through the TLV320AIC23B codec; MP3/AAC playback and AAC recording by the DA250; line-in; earpiece 5140067"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/09-nem2-sysmod p. 43-49; 03-nem2-parts p. 10"
+  fm:
+    value: "stereo FM receiver TEA5767HN (N356, 4341427), audio routed to the audio player codec; works with a headset only"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/03-nem2-parts p. 10; 09-nem2-sysmod p. 43-46"
+  bluetooth:
+    - value: "none"
+      evidence: "[C:fw]"
+      source: "doc:nem2/L3 L4 Issue 1 2003-07/02-nem2-gen p. 7"
+    - value: "by the images: the bluetooth driver lprf"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  irda:
+    value: "none in the parts list (IRDA appears only as an abbreviation; the audio-player UART uses the UEMK IR level shifter)"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/03-nem2-parts p. 10; 09-nem2-sysmod p. 17, p. 32"
+  usb:
+    value: "USB on the audio-player DSP: USB booting, loading MP3/AAC files, and flashing of the audio-player part in service (cable DKU-2); Vbus as wake-up to UPP GenIO14"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/09-nem2-sysmod p. 40, p. 42-43, p. 50"
+  connector:
+    value: "Pop-Port 14-pole system connector (X101, 5460061) with ACI; accessory regulator switched by UPP GenIO(0); line-in jack; USB connector; battery BLD-3 780 mAh on a 'Demi' connector; back-up cell 0.01 mAh"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/09-nem2-sysmod p. 26, p. 42, p. 48, p. 50; 03-nem2-parts p. 12"
+  vibra:
+    value: "internal vibra (6800053)"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/02-nem2-gen p. 7; 09-nem2-sysmod p. 49"
+  lights:
+    value: "LCD LEDs on a DC/DC converter (TK11851, N301), 9-12 V LED supply on the LCD connector"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/09-nem2-sysmod p. 13; 03-nem2-parts p. 10"
+  sensors:
+    value: "line-in plug detection switch"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/09-nem2-sysmod p. 42"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "second processor node with its own flash, crystal, codec, MMC and USB; the UEMK light outputs KLIGHT/DLIGHT are reused as audio-player reset lines; the abbreviation list names 'UPP_WD2' (reused text)"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/09-nem2-sysmod p. 5, p. 42"
+
+boards:
+  engine:
+    value: "engine module EM21 (0201970), UI module EM20 (0262996), basic transceiver 0201917 as printed"
+    evidence: "[C:fw]"
+    source: "doc:nem2/L3 L4 Issue 1 2003-07/02-nem2-gen p. 3"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no HWID bulletins in the zip"
+
+firmware:
+  census:
+    value: "3 builds; packages that name the type: ok 3; images by role: aux-dsp 2 erase-only 6 loader 136 mcu 3 ppm 32; versions 3.07 to 4.29; dates 02-07-03 to 15-01-04; decryption supported 3"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "3 packages; 6 MCU SW versions, 03.07 to 73.07"
+    evidence: "[C]"
+    source: "prior:manifest row 52"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.07, 4.27, 4.29"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120 1131 1130; by build: 3.07: 0120 1120 1131; 4.27 to 4.29: 0120 1120 1130 1131"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:88BE 0020:88C0 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MADI MDI; distinct programs by CodeId: dsp 3; bytes: dsp 585468; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  aux_dsp:
+    value: "auxiliary DSP images in the packages: nem2_adsp414.25 nem2_adsp273.07"
+    evidence: "[C:fw]"
+    source: "census:dct4 two-node CMT images, auxiliary DSP images"
+    note: "recorded by digest and size, not opened"
+  self_tests:
+    value: "22 self-tests named in a build: ST_ADSP_EXT_FLASH_TEST ST_ADSP_STARTUP_TEST ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "49 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "37 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory acc_hh_line_in, acc_hh_usb, aci; audio audio, buzz; bluetooth lprf; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "8 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "da250"
+    basis: "both"
+    from:
+      - "firmware.aux_dsp"
+      - "parts.audio"
+      - "silicon.companions"
+      - "silicon.dsp"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "helgo73a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "mmc"
+    basis: "documents"
+    from:
+      - "memory.card"
+      - "memory.user_drive"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "codec-tlv320aic23"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-sram8"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "bt-driver-lprf"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "link-madi"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 52
+      designator: "NEM-2"
+      family: "UPP8M v3.x"
+      model: "3300b"
+      network: "GSM"
+      main_asic: "UPP8M v3.01B2"
+      companion: "UEMK v4.4"
+      packages: 3
+      mcu_sw_versions: 6
+      first_version: "03.07"
+      last_version: "73.07"
+  documents:
+    - "doc:nem2: L3/L4 Issue 1 2003-07 (11 chapters). Read: gen p. 3, 7, sysmod p. 5, 13, 26, 32, 36-47, parts p. 5-6, 10, 12. No service bulletins."
+  documents_status: null
+  web:
+    - key: "nokia-2003-03-11-n"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 3300 creates a new mobile music and messaging experience"
+      date: "2003-03-11"
+      url: "http://press.nokia.com/PR/200303/894969_5.html"
+      archived: "http://web.archive.org/web/20030313231615/http://press.nokia.com/PR/200303/894969_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-03-17-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia parades end-to-end wireless expertise and innovation at CTIA Wireless 2003"
+      date: "2003-03-17"
+      url: "http://press.nokia.com/PR/200303/895759_5.html"
+      archived: "http://web.archive.org/web/20030322012824/http://press.nokia.com/PR/200303/895759_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-08-04-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Mobile Phone + Music + Messaging = Nokia 3300 Music Phone for Back to School"
+      date: "2003-08-04"
+      url: "http://press.nokia.com/PR/200308/912574_5.html"
+      archived: "http://web.archive.org/web/20031204123430/http://press.nokia.com/PR/200308/912574_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-12-16"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia and Jay-Z team up to create a music and wireless industry first with the Black Phone"
+      date: "2003-12-16"
+      url: "http://press.nokia.com/PR/200312/928493_5.html"
+      archived: "http://web.archive.org/web/20040211050500/http://press.nokia.com/PR/200312/928493_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-3300-us"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User guide for the Nokia 3300 music phone"
+      date: "2003-06"
+      url: "http://downloads.nokiausa.com/userguides/3300.PDF"
+      archived: "http://web.archive.org/web/20041208191952/http://downloads.nokiausa.com/userguides/3300.PDF"
+      read: "2026-10-12"
+    - key: "nokiausa-3300"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 3300 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/3300/1,1162,,00.html"
+      archived: "http://web.archive.org/web/20030609192818/http://www.nokiausa.com:80/phones/3300/1,1162,,00.html"
+      read: "2026-10-12"

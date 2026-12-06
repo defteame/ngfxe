@@ -1,0 +1,74 @@
+schema: 7
+designator: "RM-368"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-368"
+    packages: 8
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EUROPE MEA SWAP"
+census_packages: 2
+
+builds:
+  - build: "e7a89c1d5def40ed003b5e8d07a2a7312adc7df9f1ac555ea7882a2e0f889ebe"
+    version: "04.32"
+    version_source: "identity-block"
+    date: "11-02-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-368"
+    asic_ids:
+      - "6003192102011104"
+      - "600C192102011104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm368__04.32.mcusw_combined"
+        size: 28560253
+        sha256: "e7a89c1d5def40ed003b5e8d07a2a7312adc7df9f1ac555ea7882a2e0f889ebe"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00420000"
+        size: 2620464
+        code_id: "64a7d241f9308c4768a9e4542382221fb5b8adcc9c98b71d6056ff3d5c651660"
+    packages:
+      - file: "rm368_CareDP_2.0_MEA.exe"
+        size: 89644645
+        sha256: "139215bfd8afc8744d39c852ecbab6a74166f0d8482666b197ae9ab8ae98767c"
+  - build: "4397d22ba419efa86eda4ab30e74c30bc3b73ac870f957c5e3f841f7b663aad1"
+    version: "07.20"
+    version_source: "identity-block"
+    date: "23-04-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-368"
+    asic_ids:
+      - "0400000200000000"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm368__07.20.mcusw"
+        size: 28691363
+        sha256: "4397d22ba419efa86eda4ab30e74c30bc3b73ac870f957c5e3f841f7b663aad1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00420000"
+        size: 2620464
+        code_id: "e19bcd0a2ec9330bec726dd890cf8bb146f07e499d2c07dea64be3d56f23f6b9"
+    packages:
+      - file: "rm368_CareDP_5.0_Europe.exe"
+        size: 198589634
+        sha256: "d2df08ad2e9444aeb488c6509edb1153c0dd423c2bc863eb208de64d5f6f7185"

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): a camera transfer restarted on a held frame is due at once. MACHINE_BEHAVIOUR 27 -> 28.
+# A transfer the host restarts before it has read the frame whole sends the same frame again [S], and `tx` answers
+# its first byte at once; `tx_due` said the sensor's next frame instead, up to a frame period (1.73 M ticks) later,
+# against the camera port's rule that it is the earliest time `tx` may answer [D: `ngfxe_ip_upp::uif::CameraPort`].
+# BRAIN's camera DMA is scheduled by it (`Uif::cam_dreq_due`), so a DMA-paced resend waited for the next frame.
+#
+# Fails without it: ngfxe-part-camera's `a_restart_on_a_held_frame_is_due_at_once` (tests/camhwa.rs).
+#
+# [C:run] The default scenario tier restarts on held frames (the camera scenarios: up to 36 restarts a run), and its
+# A/B against the base is the same in every run's stdout, stderr and files: the firmware takes those frames the same
+# way either side. No die moves (the factory's runs start no camera transfer). The number moves the identity list of
+# every LLE machine's snapshot: the 7250i, 3220 and 5140 on their own DSP code.
+
+expect boot/nhl4jx-v0541/*.snap#machine
+expect boot/rh37-v0622/*.snap#machine
+expect boot/npl5-v0317/*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine
+expect scenarios/starts/rh37-v0622/**/*.snap#machine
+expect scenarios/starts/npl5-v0317/**/*.snap#machine
+allow scenarios/**/*.snap#machine
+allow plans/**/*.snap#machine

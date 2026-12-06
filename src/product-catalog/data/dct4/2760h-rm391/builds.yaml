@@ -1,0 +1,52 @@
+schema: 7
+designator: "RM-391"
+census: "joined"
+
+library:
+  - row: 157
+    designator: "RM-391"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "05.45"
+    last_version: "05.45"
+    source: "prior:manifest row 157"
+census_packages: 1
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "cb40fc3bf0dc20093894011298d224fa16edf97fa8d340d9f267e64da547aa16"
+    version: "05.45"
+    version_source: "identity-block"
+    date: "23-04-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-391"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm391__05.45.mcusw"
+        size: 11295313
+        sha256: "bb214eb6923d1ee649e469b2c466605c64a9f2093edcf601ff045903f1ff18dd"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "41e4a35d217a8f6a7be2269f5e7358b7d32b09ee2195a9a992d3837ec7339d70"
+    packages:
+      - file: "RM-391_dp_00.52_ams_sw-05.45.exe"
+        size: 22526033
+        sha256: "86aa128e643d0f83c952bfe15d8635ca133eaeeecf7062918e79282800b32e69"

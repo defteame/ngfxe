@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: MPL-2.0
+// The running phone's immersive view: the top and status bars away, the stage on the whole screen (the phone as large
+// as fits, clear of the safe areas, no key under what floats on it), and a small handle at the top edge or a tap on the
+// stage's ground (outside every key's area: `./stage/stageHit.ts`) bringing the bars back for PEEK_MS (kept while a
+// menu is open or the bars have focus).
+//
+// On by default in an installed app on a phone (`immersiveByDefault`), off elsewhere; the View menu and the palette
+// turn it on or off, kept in this browser, and Escape leaves it where no phone key or open overlay takes Escape first.
+// Where the browser has real full screen (Android's Chrome, a computer's browser), turning it on asks for it too,
+// turning it off leaves it, and the browser leaving it (a swipe, Escape) turns the view off. An installed app on
+// Android is full screen already (`display_override`). iOS keeps its status bar over a home-screen app: Apple's meta
+// tags offer no hidden status bar (`apple-mobile-web-app-status-bar-style`:
+// https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariHTMLRef/Articles/MetaTags.html),
+// a manifest's `fullscreen` is taken as standalone (https://bugs.webkit.org/show_bug.cgi?id=264218,
+// https://bugs.webkit.org/show_bug.cgi?id=280181), and an iPhone gives a page no Fullscreen API.
+
+import { useEffect, useRef } from "react";
+import { useStore } from "zustand";
+
+import { overlayOpen } from "@ngfxe/ui-kit/overlay";
+
+import { inDesktop } from "../../core/env";
+import { useApp, useAppStore } from "../../store/context";
+import { installStore } from "../../store/install";
+import type { AppState } from "../../store/store";
+import { useShellLayout } from "../../shared/layout/ShellProvider";
+
+/** How long the bars stay back after the handle or the ground brought them, ms. */
+export const PEEK_MS = 4000;
+
+/** Whether the immersive view is on where the person has not set it: in an installed app (`installed`) on a phone (a
+ *  touch screen and a phone's window), never elsewhere. */
+export function immersiveByDefault(at: { installed: boolean; touch: boolean; phoneWindow: boolean }): boolean {
+  return at.installed && at.touch && at.phoneWindow;
+}
+
+/** Whether the immersive view is on: the person's setting, else the device's default. */
+export function useImmersive(): boolean {
+  const set = useApp((s) => s.immersive);
+  const installed = useStore(installStore, (s) => s.installed);
+  const touch = useStore(installStore, (s) => s.touch);
+  const { phoneWindow } = useShellLayout();
+  return set ?? immersiveByDefault({ installed, touch, phoneWindow });
+}
+
+/** How far the status bar reaches into the stage while the bars are back (`bar`: its height; `safeBottom`: the bottom
+ *  safe area, which the stage keeps clear of itself): what the stage's bottom-corner controls rise by, so the bar never
+ *  covers them, whole CSS pixels. */
+export function barLift(bar: number, safeBottom: number): number {
+  return Math.max(0, Math.ceil(bar - safeBottom));
+}
+
+/** Whether the page asked for full screen with the immersive view (and so leaves it with it). */
+let askedFullscreen = false;
+
+/** The immersive view turned on or off by the person (a menu item, the palette): kept, and the browser's full screen
+ *  asked for or left with it where there is one (never in the desktop app, nor on an iPhone). */
+export function setImmersiveFrom(app: Pick<AppState, "setImmersive">, on: boolean, doc: Document = document): void {
+  app.setImmersive(on);
+  if (inDesktop()) return;
+  if (on) {
+    const root = doc.documentElement;
+    if (doc.fullscreenEnabled && doc.fullscreenElement === null && typeof root.requestFullscreen === "function") {
+      askedFullscreen = true;
+      root.requestFullscreen().catch(() => {
+        askedFullscreen = false;
+      });
+    }
+  } else if (doc.fullscreenElement !== null && askedFullscreen) {
+    askedFullscreen = false;
+    doc.exitFullscreen().catch(() => undefined);
+  }
+}
+
+/** The browser leaving the full screen the view asked for (a swipe, Escape) turns the view off. */
+export function useFullscreenLeft(doc: Document = document): void {
+  const store = useAppStore();
+  const latest = useRef(store);
+  useEffect(() => {
+    latest.current = store;
+  });
+  useEffect(() => {
+    const left = () => {
+      if (doc.fullscreenElement !== null || !askedFullscreen) return;
+      askedFullscreen = false;
+      latest.current.getState().setImmersive(false);
+    };
+    doc.addEventListener("fullscreenchange", left);
+    return () => {
+      doc.removeEventListener("fullscreenchange", left);
+    };
+  }, [doc]);
+}
+
+/** Escape leaves the immersive view (`on`), unless the phone took it (a key map binding: the key listener prevented its
+ *  default, `../../app/keyListeners.ts`) or an open menu, dialog or list owns the keys. */
+export function useEscapeLeaves(on: boolean, win: Window = window): void {
+  const store = useAppStore();
+  const latest = useRef(store);
+  useEffect(() => {
+    latest.current = store;
+  });
+  useEffect(() => {
+    if (!on) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      // an open overlay owns the keys: its Escape closes it
+      if (overlayOpen()) return;
+      setImmersiveFrom(latest.current.getState(), false, win.document);
+    };
+    win.addEventListener("keydown", key);
+    return () => {
+      win.removeEventListener("keydown", key);
+    };
+  }, [on, win]);
+}

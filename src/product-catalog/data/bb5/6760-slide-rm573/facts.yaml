@@ -1,0 +1,520 @@
+schema: 7
+
+summary:
+  designator: "RM-573"
+  aliases: []
+  model: "6760 slide"
+  names:
+    - "6760 slide"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPIDO YAWE v1.13"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in SOS*DSP0, MDI"
+  ui: "S60 3rd FP2"
+  announced: "2009-07-21"
+  released: "2009-10"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 28
+  mcu_sw_versions: 3
+  first_version: "03.38"
+  last_version: "20.007"
+  census: "joined"
+  builds: 3
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-573"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.5"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    value: "BB5 ('In BB5, two main clocks ...', 'CBUS is a main system control bus in BB5')"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 163, p. 167"
+  names:
+    value: "Nokia 6760 slide, a landscape slide with a full QWERTY keyboard (type RM-573; name from the L1/L2 manual and the schematics' title blocks)"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm492/L1L2-1.0 p. 1; doc:rm492/Sch2.0 p. 1"
+    note: "[C] prior:matrix row 6760 slide RM-573"
+  relations:
+    - value: "RM-573 is 'a WCDMA band variant (900/2100)' of the Nokia 6790 Surge RM-492 (WCDMA 850/1900); RM-599 is the third type of the manual; against RM-492: other WCDMA bands, EGPRS multislot class 32 in place of 10, a 2.5 mm Nokia AV connector, a back-up battery, a 3.2 megapixel full-focus camera in place of 2 megapixel; same engine PWB 2TS and rigid flex 2UA; told apart by the type label"
+      evidence: "[C:fw]"
+      source: "doc:rm492/L3L4-Iss3 p. 17, p. 19, p. 193-195; doc:rm492/L1L2-1.0 p. 1"
+    - value: "'a US sibling of Nokia 6760 slide' is how the web names the 6790 Surge"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6760_slide, read 2026-10-09"
+  radio:
+    - value: "EGSM 850/900/1800/1900 + WCDMA/HSDPA 900/2100 (bands VIII and I), HSDPA up to 3.6 Mbit/s; GPRS/EGPRS multislot class 32"
+      evidence: "[C:fw]"
+      source: "doc:rm492/L3L4-Iss3 p. 17, p. 193-194; doc:rm492/L1L2-1.0 p. 1"
+    - value: "web: 'HSDPA 900 / 2100'"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6760_slide-2882.php, read 2026-10-09"
+    - value: "against '900/1900/2100'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6760_slide, read 2026-10-09"
+  ui_platform:
+    - value: "Symbian OS 9.3, S60 3rd Edition Feature Pack 2; MIDP 2.0, CLDC 1.1"
+      evidence: "[C:fw]"
+      source: "doc:rm492/L3L4-Iss3 p. 17, p. 19; doc:rm492/L1L2-1.0 p. 1"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0 Series60v3.1 Series60v3.2"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2009-07-21"
+      evidence: "[W]"
+      source: "https://blogs.windows.com/devices/2009/07/21/nokia-6760-slide-unveiled/, read 2026-10-10"
+      note: "Nokia's release: Nokia Conversations (Nokia's official blog, as migrated to blogs.windows.com), 21 July 2009: 'the Nokia 6760 slide messaging device is coming to Europe'; expected at the announcement: 'available during the third quarter of 2009 for EUR 199' (Nokia Conversations)"
+    - value: "2009-07-21"
+      evidence: "[W]"
+      source: "https://www.phonescoop.com/articles/article.php?a=4592, read 2026-10-10"
+      note: "the press: Phone Scoop, July 21, 2009: 'Today Nokia announced the 6760 Slide'"
+  released:
+    value: "2009-10"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_6760_slide-2882.php (http://web.archive.org/web/20241226115507/https://www.gsmarena.com/nokia_6760_slide-2882.php), read 2026-10-10"
+    note: "GSMArena (a phone database): Released 2009, October"
+  dates:
+    value: "schematics 2.0 2009-07-13 (6760 RM-573); L1/L2 1.0 2009-07-14 (6760 slide RM-573); L3/L4 Issue 3 2009-08 (6790 Surge RM-492 / RM-573 / RM-599)"
+    evidence: "[C:fw]"
+    source: "archive file names; doc:rm492/Sch2.0 p. 2"
+
+silicon:
+  family:
+    - value: "one node: the RAPIDOYAWE (D2800) is 'the main digital baseband ASIC' with WCDMA/HSDPA and GSM/EDGE and runs S60; no application processor"
+      evidence: "[C:fw]"
+      source: "doc:rm492/L3L4-Iss3 p. 157, p. 173"
+    - value: "on the RAPIDO: GPS ('connected to RAPIDO ASIC'), the display, the 8 x 7 key matrix plus three GPIO keys, the camera accelerator, the accelerometer (I2C), microSD (level shifter), USB/FBUS through BETTY, the Bluetooth/FM chip, SIM through AVILMA"
+      evidence: "[C:fw]"
+      source: "doc:rm492/L3L4-Iss3 p. 164-169"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAPIDOYAWE V1.13 PA (schematic label RAPIDOYAWE_V1.13_PA): the RAPIDO processor with the YAWE HSDPA-logic chip stacked on it; the key-components table prints 'RAPIDO', the prose 'RAPIDOYawe'"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm492/L3L4-Iss3 p. 157, p. 173; doc:rm492/Sch2.0 p. 24"
+      note: "[C] prior:matrix row 6760 slide RM-573"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia code not printed"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101021103 4003192101031103 4003192101051103 400C192101002003 400C192101011103 400C192101021103 400C192101031103 400C192101051103"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in this manual ('3G Radio Application Processor'); looked in: doc:rm492/L3L4-Iss3 p. 173"
+    - value: "web: 'ARM v4 192 MHz'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6760_slide, read 2026-10-09"
+    - value: "which does not fit a RAPIDO YAWE: the same engine is given as ARM11 369 MHz on its sister phones"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5730_XpressMusic, read 2026-10-09"
+    - value: "reading:bb5: the E71 manual describes the RAPIDO as an ARM1136"
+      evidence: "[C:fw]"
+      source: "doc:rm346/Iss2 p. 184"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "38.4 MHz RF clock from the VCTCXO G7501; 32.768 kHz sleep clock from AVILMA's crystal oscillator; SMPS Clk 2.4 MHz from RAPIDO to BETTY (0 in deep sleep); BT Clk 38.4 MHz from the AHNEUS RF ASIC; CBUS clock 2.4 MHz; GPS TCXO 16.368 MHz (G6200)"
+      evidence: "[C:fw]"
+      source: "doc:rm492/L3L4-Iss3 p. 163, p. 167; doc:rm492/Sch2.0 p. 15"
+    - value: "core clock: web readings disagree (192 MHz ARM v4 on Wikipedia's page; no CPU line on GSMArena's)"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6760_slide, read 2026-10-09"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (SOS*DSP0), 2 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 AVILMA: start-up and reset logic, battery monitor, 32.768 kHz clock, RTC, SIM interface, audio codecs, ADC, regulators, vibra interface; N2300 BETTY: core supply generation, charge control, USB/FBUS level shifter and regulator, battery current gauge; both on CBUS under the RAPIDO (four-wire, half-duplex, 2.4 MHz)"
+      evidence: "[C:fw]"
+      source: "doc:rm492/L3L4-Iss3 p. 157, p. 167, p. 173"
+    - value: "the schematic's text layer gives only the bus names (BETTYIO)"
+      evidence: "[C:fw]"
+      source: "doc:rm492/Sch2.0 p. 5"
+  companions:
+    - value: "D6601 camera accelerator 'HWA ST986' (an STV0986-class part by the name [S]); N6200 GPS ASIC GPS5350 with a 16.368 MHz TCXO G6200; three LED drivers (main keyboard, navigation keys with a microcontroller-driven 'breathing' effect, LCD boost converter); headphone amplifier TPA6130A2 [C:fw]"
+      evidence: "[S] [C:fw]"
+      source: "doc:rm492/L3L4-Iss3 p. 157, p. 170-171; doc:rm492/Sch2.0 p. 10, p. 15"
+    - value: "by the images: the chip names the software spells: BCM2048 BETTY RAP3NAND RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "RF ASIC N7505 Ahneus; GSM front-end module N7520, quad band; WCDMA PA N7540; VCTCXO G7501; RF connectors X7501 (GSM/WCDMA), X7595 (GPS)"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 157; doc:rm492/Sch2.0 p. 14"
+
+memory:
+  flash:
+    value: "2 Gbit 'M3' NAND inside the combo D3000; no NOR part"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 157, p. 173"
+  ram:
+    value: "1 Gbit DDR SDRAM inside the combo D3000"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 157, p. 173"
+  nand_combo:
+    - value: "one combo D3000 = 1 Gbit DDR + 2 Gbit M3 NAND ('the application memory')"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm492/L3L4-Iss3 p. 157, p. 173"
+      note: "[C] prior:matrix row 6760 slide RM-573"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD, hot swap, through an external level shifter with ESD filter (VSD 2.9 V; VIO 1.8 V) on the RAPIDO's MMC/SD interface; up to 4 GB"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 18, p. 168"
+  user_drive:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in the pages read"
+    - value: "120 MB"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6760_slide-2882.php, read 2026-10-09"
+    - value: "128 MB"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6760_slide, read 2026-10-09"
+
+parts:
+  display:
+    value: "one: 2.4 inch QVGA TFT (printed 240 x 320), 16M colours; the picture's orientation follows the accelerometer; TV-out: none"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 17-18, p. 169; doc:rm492/L1L2-1.0 p. 1"
+  keypad:
+    value: "49 keys on an 8 x 7 matrix plus 3 general I/O: the full QWERTY keyboard, volume and camera keys in the lower block, navigation and function keys in the upper block; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 169-170"
+  camera:
+    value: "one: 3.2 megapixel full-focus (up to 2048 x 1536) on RM-573 - the RM-492 text describes a 2 megapixel camera with 4x digital zoom; accelerator D6601 'HWA ST986'; no front camera"
+    evidence: "[C:fw] [W]"
+    source: "doc:rm492/L3L4-Iss3 p. 17, p. 157, p. 168, p. 193; doc:rm492/L1L2-1.0 p. 1"
+    note: "[W] https://m.gsmarena.com/nokia_6760_slide-2882.php, read 2026-10-09"
+  audio:
+    - value: "RAPIDO + AVILMA: earpiece, speaker, a digital MEMS microphone; 2.5 mm Nokia AV connector on RM-573 (a 2.5 mm 'UHJ' connector on RM-492); TPA6130A2 on the schematic"
+      evidence: "[C:fw]"
+      source: "doc:rm492/L3L4-Iss3 p. 18, p. 174-176, p. 193; doc:rm492/Sch2.0 p. 10"
+    - value: "by the images: the audio drivers audio, audio_tpa6130"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  fm:
+    value: "in the same chip/module as Bluetooth (BTHFMRDS2.0D N6000), controlled by the MCU software over I2C, headset wires as antenna"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 157, p. 166"
+  bluetooth:
+    value: "N6000 BTHFMRDS2.0D, Bluetooth 2.0 + EDR; UART and PCM to the RAPIDO, 38.4 MHz clock from the RF ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 17, p. 157, p. 163, p. 166; doc:rm492/Sch2.0 p. 8"
+  irda:
+    value: "none (no IrDA row in the key-components table)"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 157"
+  usb:
+    value: "micro-USB, USB 2.0 full speed (12 Mbit/s); USB/FBUS level shifter and regulator in BETTY"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 18, p. 166, p. 173; doc:rm492/L1L2-1.0 p. 1"
+  connector:
+    value: "micro-USB; 2.0 mm charger plug; 2.5 mm AV connector; microSD; SIM; battery connector X6654; RF connectors X7501, X7595"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 18, p. 157, p. 159, p. 193"
+  vibra:
+    value: "vibra motor on the EM ASIC N2200 (AVILMA's vibra interface)"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 173, p. 177"
+  lights:
+    value: "three LED drivers: main keyboard and navigation LEDs (LDO type; the navigation-key driver has a microcontroller for breathing effects), and a boost converter for three display LEDs in series"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 170-171"
+  sensors:
+    value: "N6501 accelerometer on I2C with one interrupt GENIO (portrait / landscape); a digital ambient-light sensor on the UI assembly; slide detection not read"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 163-164, p. 172"
+  battery:
+    value: "one SIM, reachable only with the battery out, 1.8 / 3 V: RAPIDO <-> AVILMA (N2200) <-> SIM reader; battery BP-4L 1500 mAh, 3-pole blade connector X6654; charging through the 2.0 mm plug, controlled by BETTY (N2300); RM-573 has a back-up battery (RM-492 has none in its table)"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 157, p. 159, p. 167, p. 193"
+  unusual:
+    value: "landscape slide with a full QWERTY keyboard; GPS: N6200 GPS5350 with a 16.368 MHz TCXO, A-GPS (OMA SUPL); accelerometer; the schematic's top-level sheets carry WLAN_CMT and RFID_CMT bus names with no WLAN or NFC part in the key-components table or the feature list; WLAN: none; touch: none; TV-out: none"
+    evidence: "[C:fw] [W]"
+    source: "doc:rm492/L3L4-Iss3 p. 17-18, p. 157, p. 164; doc:rm492/Sch2.0 p. 5, p. 15"
+    note: "[W] https://m.gsmarena.com/nokia_6760_slide-2882.php, read 2026-10-09"
+
+boards:
+  engine:
+    value: "engine PWB 2TS in the lower block (schematic board 2ts_06_02c_RoW); rigid flex 2UA in the upper block"
+    evidence: "[C:fw]"
+    source: "doc:rm492/L3L4-Iss3 p. 19, p. 193; doc:rm492/Sch2.0 p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no HWID table at this depth"
+
+firmware:
+  census:
+    value: "3 builds; depth sampled: read from 2 packages staged from the full library (RM-573_EURO_20.007_v7.03.exe, rm573_CareDP_3.0_ROW_Care_DP_3x.exe); packages: listed 28 ok 2; images by role: core 3 rofs 51 user-area 10; versions 20.007; dates 10-09-09 to 25-01-2010; decryption none needed, plain 3; the Care packing lists' versions 03.38 20.007 (groups EURO ROW)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "28 packages named for the type in the full library's listing; 3 versions by name, 03.38 to 20.007; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 28 installers in 28 members, 2.31 GiB; package styles: region_sw_v x15; CareDP x13; software versions by name: 3 (03.38 .. 20.007); data-package versions: 23 (1.0 .. 10.0); variants by name: ROW x13; EURO x5; MEA x3"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm573_CareDP_3.0_ROW_Care_DP_3x.exe (largest, 173 MB); RM-573_EURO_20.007_v7.03.exe (latest, 105 MB)"
+  versions:
+    value: "03.38, 20.007; the cellular engine's own identity blocks: 09w17.03.38, 09w17.03.53"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from package, sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101021103 4003192101031103 4003192101051103 400C192101002003 400C192101011103 400C192101021103 400C192101031103 400C192101051103 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT ADA=9556 CMT RAP3NAND=88792 CMT SOS*UPDAPP=1151260 CMT SOS*DSP0=1572864 CMT SOS*ISASW=2473364 CMT SOS+CORE=47927464 CMT SOS+ROFS1=19144304 CMT SWBL=1835008 CMT SUSD1=131072 CMT SUSD2=131072 CMT SOS*ENO=3145728 CMT SOS+ROFS2=39059456 CMT SOS+ROFS3=14680064 CMT SOS-USER=119144448 CMT SOS-PMM=1441792 CMT SOS-CRASH=131072; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat rofs rom.eka2; flash algorithms XSR 1.5"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:RAP3NAND=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (SOS*DSP0): 2 distinct programs by CodeId, 1748704-1748792 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "16 self-tests named in a build: ST_ACCELEROMETER_TEST ST_AMB_LIGHT_SENSOR_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "44 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "27 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory accpll, aci; audio audio, audio_tpa6130; clock wdog; dsp-interface mdi_rap; flash flash; the files: hw_accpll.c hw_aci.c hw_ad.c hw_audio.c hw_audio_tpa6130.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_mdi_rap.c hw_misc.c hw_pmm.c hw_radio_acl_bcm2048.c hw_radio_acl_tea5761.c hw_radio_bcm2048.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0 Series60v3.1 Series60v3.2; device drivers in the ROM's listing: aamdaifdriver.ldd accelerometerldd.ldd accelerometerpdd.pdd bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd custom.ldd d_display.ldd dataport.csy ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy elocal.fsy elocd.ldd erawfs.fsy erofs.fsy esound.ldd euart1.pdd eusbc.ldd ircomm.csy iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd mednand.pdd medsd.pdd minkda.ldd msfs.fsy nokiaiscdriver.ldd nokiaiscdriverextension.ldd phonetsy.tsy pipelib.ldd rebootdriver.ldd secldd.ldd sim.tsy sisadriver.ldd test.ldd usbisa.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapido-yawe-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "tpa6130"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "stv0986"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "ahneus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 28 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2009; S60 3rd FP2; RAPIDO YAWE v1.13; none; AVILMA + BETTY; oddities: landscape QWERTY slide, GPS5350, accelerometer; variant of the 6790 Surge; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: L3L4-Iss3 = `L3 L4 Issue 3 2009-08/6790_Surge_slide_RM-492_573_599_SM_L3&4.pdf` (234 p.: general p. 17-21, system module p. 157-177, RM-573 differences p. 193-195); Sch2.0 = `Schematics 2.0 2009-07-13/Nokia_6760_RM-573_schematics_v2_0.pdf` (33 sheets; a thin text layer - sheet titles, bus names, few part labels); L1L2-1.0 = `L1 L2 1.0 2009-07-14/6760slide_RM-573_Service_Manual_L1L2v1.0.pdf` (p. 1). Not read: troubleshooting chapters, the RM-599 differences. Missing: an L3/L4 manual of the 6760 slide's own (it is a chapter of the 6790 Surge's), a parts list with Nokia codes, HWID information"
+  documents_status: null
+  web: []

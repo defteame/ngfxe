@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-args"
+description = "The session options as command-line arguments: ngfxe run's"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Proto and spec only: no session, so no assembly, node or translator in the argument parser's graph.
+[dependencies]
+# `--fbus-send`'s hex digits
+ngfxe-bytes = { workspace = true }
+ngfxe-emu-proto = { workspace = true }
+ngfxe-emu-spec = { workspace = true }
+clap = { workspace = true }
+
+[dev-dependencies]
+# seeded option sets for the round trip (`Rng`)
+ngfxe-testkit = { workspace = true }
+proptest = { workspace = true }

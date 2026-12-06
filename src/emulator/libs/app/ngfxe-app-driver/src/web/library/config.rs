@@ -1,0 +1,221 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The page's hello and the configuration the core keeps: the key map (`keymap.ini`, read as the web reads it and
+//! applied by the core) and the launcher's memory (`gui.toml`: the options last used).
+
+use ngfxe_app_model::command::{Notice, PhoneCmd};
+use ngfxe_app_model::gateway::{NO_RELAY_GATEWAY, relay_socket};
+use ngfxe_app_model::keymap;
+use ngfxe_app_model::options::PhoneOptions;
+use ngfxe_app_model::recent::Recent;
+use ngfxe_app_proto::protocol::{Capability, Event, PROTOCOL, StoreChoice, envelope};
+
+use super::scan::{refresh, row};
+use super::store_of;
+use crate::dsp;
+use crate::web::{Extras, Shared, answer_to, kick_keeper, notice, post, take_audio_port};
+use ngfxe_app_model::store::layout::{self, KEYMAP_FILE, LAUNCHER_FILE};
+use ngfxe_app_shell::web::store::Store;
+
+/// Where the key map is kept, for people.
+const KEYMAP_PLACE: &str = "keymap.ini, in this browser's storage";
+/// Where this core runs, for people ([`Event::Ready`]'s `host`): the worker, and which of the two modules it loaded.
+const HOST: &str = if dsp::AVAILABLE {
+    "the ngfxe web core, in its worker: the LLE module (the phone's own DSP code on the emulated Lead3)"
+} else {
+    "the ngfxe web core, in its worker: the machine module (a stand-in does the DSP's work)"
+};
+
+/// A row's options kept (its Configure sheet's Save, *View › Look*): its folder's `options.toml`, and the last used. A
+/// write the storage refuses is reported as the keeper's notices report one (the file named before the storage's words,
+/// which name no file when the temporary's write was refused, as Chrome refuses a full storage's) and names the phone
+/// (`Notice::options_not_kept`), as the desktop's core does, so the page ends that phone's Save as not kept.
+pub(super) async fn remember(w: &Shared, key: &str, options: PhoneOptions) {
+    let Some(store) = store_of(w) else { return };
+    if let Some((_, dir)) = row(w, &store, key).await
+        && let Err(e) = store.write(&dir.options_path(), options.to_toml().as_bytes()).await
+    {
+        notice(
+            w,
+            Notice::options_not_kept(key, format!("{} NOT written: {e}", dir.options_path())),
+        );
+    }
+    w.borrow_mut().recent.defaults = options;
+    save_recent(w).await;
+}
+
+pub(super) async fn hello(
+    w: &Shared,
+    protocol: u32,
+    macos: bool,
+    choice: StoreChoice,
+    links: String,
+    internet: ngfxe_app_model::internet::InternetWay,
+    x: Extras,
+) {
+    if let Err(message) = envelope::check_hello(protocol) {
+        post(w, Event::Error { message });
+        return;
+    }
+    {
+        let mut wb = w.borrow_mut();
+        wb.keys.set_macos(macos);
+        wb.links = links;
+    }
+    if let Some(port) = x.port {
+        take_audio_port(w, port);
+    }
+    let store = match Store::connect(choice).await {
+        Ok(s) => s,
+        Err(e) => {
+            notice(w, Notice::error(format!("Storage unavailable: {e}")));
+            Store::Memory(ngfxe_app_shell::storage::MemoryStorage::new())
+        }
+    };
+    w.borrow_mut().store = Some(store.clone());
+    // what nothing reads any more (an earlier version's, a removal cut short)
+    crate::web::storage::tidy(&store).await;
+    crate::web::skins::reload(w, &store).await;
+    // the internet through this computer: the way the page's environment names (a relay, hosted or local, or none), as
+    // a capability or its reason. The gateway is asked without holding the start: its answer follows `Ready`
+    // (`Event::Gateway`), and earlier requests wait for it
+    let (off, relay_off, socket) = match crate::web::internet::target(&internet) {
+        Ok(url) => {
+            crate::web::internet::start(&w.borrow().services.gateway, url);
+            match relay_socket(url) {
+                Some(ws) => (None, None, ws),
+                None => (None, Some(NO_RELAY_GATEWAY.to_owned()), String::new()),
+            }
+        }
+        Err(why) => (Some(why.clone()), Some(why), String::new()),
+    };
+    w.borrow_mut().services.internet_off.clone_from(&off);
+    // a phone's own connections: the gateway's relay WebSocket, unless its answer says it carries none
+    let gateway = std::rc::Rc::clone(&w.borrow().services.gateway);
+    w.borrow_mut().services.relay = crate::web::relay::Relay::new(relay_off.clone(), socket, gateway);
+    let mut capabilities = Capability::WEB.to_vec();
+    let mut unavailable = Vec::new();
+    // the host links: off on a hosted site (an empty `links`: the page's `env.json`'s `links: null`)
+    if w.borrow().links.is_empty() {
+        capabilities.retain(|c| *c != Capability::HostLinks);
+        unavailable.push(ngfxe_app_proto::protocol::Unavailable {
+            capability: Capability::HostLinks,
+            reason: ngfxe_app_model::env::LINKS_OFF.to_owned(),
+        });
+    }
+    match off {
+        None => {
+            capabilities.push(Capability::Internet);
+            capabilities.sort_unstable();
+        }
+        Some(reason) => unavailable.push(ngfxe_app_proto::protocol::Unavailable {
+            capability: Capability::Internet,
+            reason,
+        }),
+    }
+    // the relay: in the browser the site's gateway's, where it carries one
+    match relay_off {
+        None => {
+            capabilities.push(Capability::Relay);
+            capabilities.sort_unstable();
+        }
+        Some(reason) => unavailable.push(ngfxe_app_proto::protocol::Unavailable {
+            capability: Capability::Relay,
+            reason,
+        }),
+    }
+    post(
+        w,
+        Event::Ready {
+            protocol: PROTOCOL,
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            storage: store.kind().to_owned(),
+            host: HOST.to_owned(),
+            capabilities,
+            dsp: None,
+            audio_queue: None,
+            unavailable,
+        },
+    );
+    // an installed skin package a built-in one hides: kept, and said, with the way to show it again
+    let hidden = ngfxe_app_shell::skin::hidden(&w.borrow().skins);
+    for line in hidden {
+        notice(w, Notice::info(line));
+    }
+    // the key map: the web's built-in text the first time
+    let keymap_file = layout::config_file(KEYMAP_FILE);
+    let text = match store.read(&keymap_file).await {
+        Ok(Some(b)) => String::from_utf8_lossy(&b).into_owned(),
+        _ => {
+            let t = keymap::web_default_text();
+            let _ = store.write(&keymap_file, t.as_bytes()).await;
+            t
+        }
+    };
+    use_keymap(w, text, None);
+    if let Ok(Some(b)) = store.read(&layout::config_file(LAUNCHER_FILE)).await {
+        w.borrow_mut().recent = Recent::from_toml(&String::from_utf8_lossy(&b));
+    }
+    refresh(w).await;
+    Box::pin(crate::web::skins::library(w)).await;
+    kick_keeper(w);
+}
+
+/// Reads key-map text as the web reads it, checked against `targets` (the running phone's keys), and uses it when it
+/// has no error (the running phone too); the page gets the text and the bindings either way.
+pub(super) fn use_keymap(w: &Shared, text: String, targets: Option<&[&str]>) {
+    // the shell's `Keys::read`, both hosts' one rule (a stored map with errors at the start leaves the built-in one)
+    let read = w.borrow_mut().keys.read(text.clone(), targets, KEYMAP_PLACE);
+    if let Some(map) = read.map
+        && w.borrow().phone.is_some()
+    {
+        let _ = crate::web::with_phone(w, |p, host| p.command(PhoneCmd::SetMap(map), host));
+    }
+    post(
+        w,
+        Event::Config {
+            name: KEYMAP_FILE.to_owned(),
+            text: Some(text),
+        },
+    );
+    post(w, Event::Keys(Box::new(read.bindings)));
+}
+
+/// Checks a key map's text without writing or using it (`Command::CheckKeymap`): what it would make, read as the web
+/// reads it, against the running phone's keys when one runs (as a write would be), with its errors and notes.
+pub(in crate::web) fn check_keymap(w: &Shared, text: &str, req: Option<u32>) {
+    let b = {
+        let wb = w.borrow();
+        let names = wb.phone.as_ref().map(|p| p.face().names.clone());
+        let refs: Option<Vec<&str>> = names.as_ref().map(|n| n.iter().map(String::as_str).collect());
+        wb.keys.check(text, refs.as_deref(), KEYMAP_PLACE)
+    };
+    answer_to(w, req, Event::KeymapChecked(Box::new(b)));
+}
+
+/// A configuration file written (`keymap.ini`: read and used as the web reads it).
+pub(super) async fn write_config(w: &Shared, name: String, text: String) {
+    let Some(store) = store_of(w) else { return };
+    let path = layout::config_file(&name);
+    if let Err(e) = store.write(&path, text.as_bytes()).await {
+        notice(w, Notice::error(format!("{path} NOT written: {e}")));
+        return;
+    }
+    if name == KEYMAP_FILE {
+        let names = w.borrow().phone.as_ref().map(|p| p.face().names.clone());
+        let refs: Option<Vec<&str>> = names.as_ref().map(|n| n.iter().map(String::as_str).collect());
+        use_keymap(w, text, refs.as_deref());
+    } else {
+        post(w, Event::Config { name, text: Some(text) });
+    }
+}
+
+pub(super) async fn save_recent(w: &Shared) {
+    let (store, text) = {
+        let wb = w.borrow();
+        (wb.store.clone(), wb.recent.to_toml())
+    };
+    if let Some(s) = store {
+        let _ = s.write(&layout::config_file(LAUNCHER_FILE), text.as_bytes()).await;
+    }
+}

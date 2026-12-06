@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): at 820 px the structure shown from its rail takes its column back, the properties to
+# their rail, and says so.
+#
+# Fails without it [C:run]: SkinEditor.test.tsx's panels at 820. Moves in the shot matrix: the 820 states after it.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

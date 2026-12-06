@@ -1,0 +1,167 @@
+schema: 7
+designator: "NHL-4JX"
+census: "joined"
+
+library:
+  - row: 40
+    designator: "NHL-4JX"
+    packages: 7
+    mcu_sw_versions: 5
+    first_version: "03.22"
+    last_version: "05.41"
+    source: "prior:manifest row 40"
+census_packages: 5
+
+flash_ids:
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0089:8808"
+  - "0089:8809"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "b4d149a8bd7a695baf2016afe6454867d74483e751242909daa82632aeb91f4b"
+    version: "3.22"
+    version_source: "identity-block"
+    date: "23-06-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4JX"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4jx03.220"
+        size: 6294481
+        sha256: "db21c421181c69cc679b794e65533683f04e8d19b95d472fc7438cb53edd5efb"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "81b41899563f5d2a7ac5f602c7cfc9bd5d88a556f37e63ae90deb92322abc1d3"
+    packages:
+      - file: "NHL-4JX_dp_v_2.0_MCUSW3_22.exe"
+        size: 34102302
+        sha256: "78279ea34b5cf5850bed74fd9034b2e0cec8bd4c9e611811d4eba609c034ad14"
+  - build: "0bc3a8e9d979617928e69473412f4000d16b65ee83685bfa8583910222bea338"
+    version: "4.22"
+    version_source: "identity-block"
+    date: "16-12-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4JX"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4jx04.220"
+        size: 6249969
+        sha256: "4939495ebe2ff805bdd00c156959e37df3493284a472f7dc1fece3466f09ed40"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "dd2fd77cd03b708df3380c81cc38493a76017f4ed86daaa722d2fbd4231297ff"
+    packages:
+      - file: "nhl4jx_422.exe"
+        size: 32933773
+        sha256: "78c80f4b265c2fccf81787e158a2e58768ed758e38a8fe022edb51cf21acca10"
+  - build: "f3b6b1e644879bce7f15b338758e98137af14e99abb349da51c2542d8ef00f6e"
+    version: "4.63"
+    version_source: "identity-block"
+    date: "29-03-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4JX"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4jx04.630"
+        size: 6246577
+        sha256: "28f29cd6f34dfd93d77b32afa790163d9da3bf77d19ce427d4a5cd4d669c6f93"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "71608ce56933b5d24e65d54de232dd252ebdca34e07e2178c0c1355c85a69459"
+    packages:
+      - file: "nhl4jx_463.exe"
+        size: 33262510
+        sha256: "d830ca395d7da112cd7cfe6f699a9d21829db17a4665618902538a6bf41a69d6"
+  - build: "bf89ecae34ee7a77b5adae67f4996e9355d0f722416491f21bb9961d2149e2ff"
+    version: "5.30"
+    version_source: "identity-block"
+    date: "08-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4JX"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4jx05.300"
+        size: 6279409
+        sha256: "0373857259d012f8917fffa067a91fd40642f66124c480673c0a0adda1b8db71"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "a6b4105466e9b113e579e39df25298e4923cd8d3dd2e5b3bd226e21362ca681e"
+    packages:
+      - file: "NHL-4JX_dp_v_8.0_MCUSW5_30-Dec01-230742.exe"
+        size: 33205579
+        sha256: "8da126a671618ffc74205c6ee24efd77396c36a94dd1c1a0a9a8582fe050b11f"
+  - build: "c5645aff4e7e95594cd8fd7fb27bc63c4efea29342390e198d42aec09e57e78f"
+    version: "5.41"
+    version_source: "identity-block"
+    date: "09-02-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4JX"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4jx05.410"
+        size: 6279409
+        sha256: "f93984aa55d1aa99b7431f14b2620ce42a1b1ec3a70a1d87399c378b2e7d2bba"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "b38d01a04e47d07290ca77e6cd33263e7fdf5f42182128d7fab6b78ce9a64900"
+    packages:
+      - file: "NHL-4JX_dp_v_9[1].0_MCUSW5_41.exe"
+        size: 33207029
+        sha256: "b9ad02faf739115703fe82a51ea83cd837b704cfe27365853c49b22608c52cf4"

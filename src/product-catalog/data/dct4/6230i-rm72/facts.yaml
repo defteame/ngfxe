@@ -1,0 +1,999 @@
+schema: 7
+
+summary:
+  designator: "RM-72"
+  aliases: []
+  model: "6230i"
+  names:
+    - "6230i"
+  generation: "dct4"
+  family: "tiku"
+  nodes:
+    - "tiku"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "TIKUEDGE v1.11"
+    - "TIKUEDGE v2.0"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "C-DSP + A-DSP (Lead3) + DCT/ME"
+  ui: "S40 2nd"
+  announced: "2005-03-01"
+  released: "2005-04-25"
+  form_factor: "bar"
+  line: null
+  weight_g: 99
+  size_mm: "103 x 44 x 20"
+  volume_cc: 76
+  display_in: "1.7"
+  battery_mah: 850
+  photos: 10
+  packages: 17
+  mcu_sw_versions: 13
+  first_version: "03.23"
+  last_version: "03.89"
+  census: "joined"
+  builds: 15
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6230i was the 6230 (RH-12) renewed with a 1.3-megapixel camera, a 208 x 208 screen and push to talk,
+      announced by Nokia on 1 March 2005 as the heir of one of its most popular camera phones. Nokia kept the 6230's
+      body and design but sharpened the screen, gave the camera a 3x digital zoom and let it record up to an hour of
+      video on the MultiMediaCard that came in the box, and added a stereo music player for MP3, M4A and AAC files, with
+      music from CDs converted on a computer and loaded onto the phone, and an FM radio with Visual Radio. Push to talk
+      let it serve as a walkie-talkie over GPRS, while EDGE, Bluetooth and infrared carried its data. Nokia expected it
+      to ship in the second quarter of 2005 at an estimated 350 euros before taxes and subsidies.
+    evidence: "[W]"
+    source: "nokia-2005-03-01; nokia-de-6230i (EDGE, infrared)"
+  lineup:
+    value: >-
+      Nokia presented it in a trio of phones for its mid-range with the 6021 (RM-94), a business phone expected at 200
+      euros, and the 6030 (RM-74) at 150 euros, and showed all three for the first time at CeBIT in Hanover the
+      following week. Its report on the first quarter of 2005 expected it to ship in the second quarter with the 6101
+      (RM-76) and the 6021. It was among Nokia's first three phones with Visual Radio, beside the 7710 (RM-12) and the
+      3230 (RM-51), and among the push-to-talk phones Vodafone offered its customers in Sweden. Built for GSM 900, 1800
+      and 1900 MHz only, it came with games for Europe, the Middle East and Africa or for Asia-Pacific; Nokia Germany
+      asked 349 euros for it without a contract at the end of 2005. In 2006 Nokia still counted it among its mid-range
+      phones doing well, with the 6101 family, the 6280 (RM-78) and the 6111 (RM-82).
+    evidence: "[W]"
+    source: "nokia-2005-03-01; nokia-2005-03-09-h; nokia-2005-04-21; nokia-2005-03-04; nokia-2005-07-12; nokia-de-6230i; wikipedia-6230 (no 850 MHz version); nokia-ae-6230i; nokia-de-6230i-home; nokia-2006-04-20-b"
+  design:
+    value: >-
+      It kept the 6230's bar of 103 x 44 x 20 mm and 76 cc, now 99 grams with the BL-5C battery, two grams more, and the
+      6230's covers fit it, so that at first sight the two were hard to tell apart. The screen grew only a little, to
+      about 30 mm square, while its resolution rose to 208 x 208 pixels, and Nokia redrew the menus with animated 3D
+      icons. The navigation key gained a separate select button at its centre, the keypad light turned pale blue in
+      place of white, and the camera lens sits under a plastic window on the back. GSMArena's reviewer expected light
+      and dark versions and tested one in silver all over, GSMArena's database lists silver grey, black and white, and
+      Nokia Germany sold Xpress-on covers, CC-233, in beige, black, dark blue and red, the first three at 24 euros each.
+    evidence: "[W]"
+    source: "nokia-de-6230i (the size, the volume, the weight, the icons, the navigation key); mobile-review-2005-04-26 (the covers, the screen's size, the key, the light, the lens); gsmarena-review-2005-04-12 (the look, the screen's size, the versions); gsmarena-2026 (the colours); nokia-de-6230i-covers"
+  inside:
+    value: >-
+      Inside it is a second board design of the 6230 line, built in two generations that Nokia tells apart by hardware
+      id. The first, eija, keeps a TIKU EDGE version 1.11 processor and separate memory chips, 128 Mbit of NOR flash,
+      128 Mbit of SDRAM and a 256 Mbit NAND behind a combo adapter, with ST's TJA4 for Bluetooth. The later 1mux boards
+      put NOR flash, mass memory and SDRAM into one package and change to TI's BRF6150 for Bluetooth, around a die the
+      catalog has not settled, a TIKU EDGE 2.0 or a stacked part, and need MCU software 03.62 or later. Both carry a
+      UEMEK 2.0 power chip, a ZOCUS-C gauge, a Helgo radio chip, a 208 x 208 active-matrix screen of 65,536 colours, a
+      1.3-megapixel sensor of one of two makes, a TEA5767 radio tuner, a socket for MultiMediaCards up to 512 MB and a
+      BL-5C battery.
+    evidence: "[C:fw] [D] [U]"
+    source: "the catalog: identity.relations, boards.hwid, silicon.main_asic, memory.flash, memory.ram, memory.nand_combo, parts.bluetooth, firmware.sw_named, silicon.pmic, silicon.companions, silicon.rf, parts.display, parts.camera, parts.fm, memory.card, parts.battery"
+    note: "the 1mux boards' die is the catalog's open question: a TIKU EDGE 2.0 [D] or a stacked TESP [U]"
+  reception:
+    value: >-
+      GSMArena's review of 12 April 2005, written days after it reached the shops, ranked it among the best phones of
+      the day, citing one of the five finest screens by pixel density, a memory card that a computer reads as a USB
+      drive, push to talk and an hour of voice notes, against a weak T9 dictionary, an average camera and a card hidden
+      under the battery. Mobile-Review's of 26 April 2005 found it plainly better than the 6230 but no reason for a 6230
+      owner to change, its menus slowed by the screen's higher resolution, its free memory about 23 to 24 MB and its
+      battery life 5 to 10 percent shorter; it cost 400 to 450 dollars in Moscow. Nokia named it its highest-revenue
+      phone of 2005, and it won the Business Handset of the Year award at the UK's Mobile Retailer Awards of 2006, which
+      Nokia announced on 12 July 2006.
+    evidence: "[W]"
+    source: "gsmarena-review-2005-04-12; mobile-review-2005-04-26; nokia-2006-01-26; nokia-2006-07-12"
+  after:
+    value: >-
+      Nokia's 3G 6233 (RM-145), announced on 1 December 2005, built in Nokia's view on what had made the 6230i a
+      success, a classically styled phone rich in features and easy to use, and Wikipedia makes it the 6230i's follower
+      in the 623x series; Mobile-Review had expected the next model to work on UMTS in the same form. The 6230i stayed
+      in Nokia's range well into 2006: Nokia's report on the first quarter of 2006 counted it among its mid-range phones
+      doing well, the LD-3W GPS module of February 2006 brought navigation to owners of popular mid-range phones such as
+      the 6230i, and Nokia announced its UK award in July. The last of the library's builds for it, MCU software 03.89,
+      is dated 7 March 2007.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2005-12-01-c; wikipedia-6230; mobile-review-2005-04-26; nokia-2006-04-20-b; nokia-2006-02-10; nokia-2006-07-12; the catalog: firmware.census, firmware.versions"
+  notable:
+    - value: >-
+        Nokia's report for 2005 named it the company's highest-revenue phone of that year
+      evidence: "[W]"
+      source: "nokia-2006-01-26"
+      note: "Nokia's report: 'the Nokia 6230i (Nokia's highest revenue generating phone in 2005)'"
+    - value: >-
+        One of Nokia's first three phones with Visual Radio, with the 7710 (RM-12) and the 3230 (RM-51), when Kiss FM
+        began Visual Radio broadcasts in March 2005
+      evidence: "[W]"
+      source: "nokia-2005-03-04"
+    - value: >-
+        Business Handset of the Year at the UK's Mobile Retailer Awards 2006, which Nokia announced on 12 July 2006
+      evidence: "[W]"
+      source: "nokia-2006-07-12"
+      note: "the release gives the ceremony in London as 'Thursday 29th May', a Monday in 2006; the day is not settled"
+    - value: >-
+        A change of boards in mid-life: the later 1mux boards hold NOR flash, mass memory and SDRAM in one package, use
+        TI's BRF6150 for Bluetooth and need MCU software 03.62 or later
+      evidence: "[C:fw]"
+      source: "the catalog: boards.hwid, memory.nand_combo, parts.bluetooth, firmware.sw_named"
+    - value: >-
+        In June 2004 Mobile-Review previewed a 6230i with a 128 x 160 screen and a megapixel camera, expected that
+        autumn; the phone Nokia announced in March 2005 had a 208 x 208 screen
+      evidence: "[W]"
+      source: "mobile-review-2004-06-23; nokia-2005-03-01"
+      note: "Mobile-Review's review of April 2005 says the 6230i's specification changed greatly before its launch"
+    - value: >-
+        The library holds 15 of its builds, MCU software 03.23 to 03.89, each serving RM-72 and RM-73 alike
+      evidence: "[C:fw]"
+      source: "the catalog: firmware.census, firmware.versions"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-6230; nokia-2005-03-01"
+    note: "Wikipedia's infobox: candybar; Nokia's release: the 6230's classic design kept"
+  dimensions:
+    value: "103 x 44 x 20 mm; 76 cc"
+    evidence: "[W]"
+    source: "nokia-de-6230i; gsmarena-2026; gsmarena-review-2005-04-12 (the size); wikipedia-6230"
+  weight:
+    value: "99 g"
+    evidence: "[W]"
+    source: "nokia-de-6230i (with the BL-5C battery); gsmarena-2026; mobile-review-2005-04-26; gsmarena-review-2005-04-12"
+    note: "Mobile-Review's preview of June 2004 gave 104 g for an earlier design under the same name"
+  display:
+    - value: "1.7 in, 208 x 208 pixels, 65,536 colours, active-matrix TFT"
+      evidence: "[W] [D] [C:fw]"
+      source: "wikipedia-6230 (1.7 in); gsmarena-review-2005-04-12 (30 x 30 mm); mobile-review-2005-04-26 (30 x 30 mm); nokia-de-6230i (the pixels, the colours, the kind); the catalog: parts.display"
+      note: "the reviews' 30 x 30 mm give a diagonal of 42.4 mm, 1.67 in, which agrees with Wikipedia's 1.7 in; Nokia's pages read give no size"
+    - value: "1.5 in, 27 x 27 mm"
+      evidence: "[W]"
+      source: "gsmarena-2026"
+      note: "GSMArena's database repeats the 6230's size; it disagrees with its own review's 30 x 30 mm and with Wikipedia; not published"
+  battery:
+    - value: "BL-5C, Li-Ion, 850 mAh"
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-6230i (the BL-5C); nokia-de-6230i (the BL-5C); mobile-review-2005-04-26 (850 mAh, Li-Ion); the catalog: parts.battery"
+      note: "the catalog's documents carry both 850 and 900 mAh readings for the battery; Nokia's pages read give no capacity for the 6230i"
+    - value: "BL-5C, Li-Ion, 900 mAh"
+      evidence: "[W]"
+      source: "gsmarena-2026"
+      note: "disagrees with Mobile-Review's 850 mAh, the BL-5C's rating on Nokia's 6230 pages; not published"
+  endurance:
+    - value: "talk 3 to 5 h; standby 150 to 300 h"
+      evidence: "[W]"
+      source: "nokia-de-6230i; gsmarena-2026 (up to 5 h and 300 h)"
+      note: "Mobile-Review measured 5 to 10 percent less than the 6230 gave, about two days for an average user"
+    - value: "talk up to 4.5 h; standby up to 200 h"
+      evidence: "[W]"
+      source: "mobile-review-2005-04-26"
+      note: "the figures the review gives as the maker's; they disagree with Nokia Germany's page; not published"
+  camera:
+    value: "1.3 megapixels, 1,280 x 1,024 pixels, 3x digital zoom; video with sound in 3GPP QCIF (H.263, AMR), up to an hour long on the memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6230i; nokia-2005-03-01 (the zoom, the hour); the catalog: parts.camera"
+    note: "the catalog: a sensor of one of two makes, LZOP3932 or TCM8120MD, on the camera interface"
+  memory:
+    - value: "32 MB internal, about 27 MB of it free for the user's files; a MultiMediaCard slot under the battery for cards up to 512 MB, a card in the box"
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-6230i; nokia-guide-6230i (512 MB); nokia-2005-03-01 (the card in the box); mobile-review-2005-04-26 (the slot); the catalog: memory.card, memory.user_drive"
+      note: "Nokia Germany: the size of the card in the box varies by country"
+    - value: "about 24 MB for the gallery"
+      evidence: "[W]"
+      source: "nokia-guide-6230i; mobile-review-2005-04-26 (23 to 24 MB free)"
+      note: "the guide and the review; they disagree with Nokia Germany's 27 MB free; not published"
+  connectivity:
+    value: "GSM 900/1800/1900 with EDGE (class 10, up to 236.8 kbit/s), GPRS (class 10) and HSCSD (up to 43.2 kbit/s); Bluetooth; infrared; USB through the Pop-Port connector, the memory card appearing to a computer as a USB mass storage drive; local and remote synchronisation"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6230i; gsmarena-review-2005-04-12 (USB mass storage); the catalog: identity.radio, parts.bluetooth, parts.irda, parts.usb, parts.connector"
+    note: "GSMArena's database gives Bluetooth 1.2; the catalog: ST's TJA4 on the first boards and TI's BRF6150 on the later ones"
+  media:
+    value: "a stereo music player for MP3, M4A and AAC; FM stereo radio with Visual Radio; a video player with 3GPP streaming; polyphonic ringing tones of 64 voices, and MP3 and AAC tones; push to talk over cellular; multimedia messages up to 300 kB; e-mail (SMTP, POP3, IMAP4); instant messages and presence; an XHTML browser over TCP/IP; Java MIDP 2.0 with 3D graphics, with 3D Golf, Street Racer and Backgammon or Space Mahjong installed; voice recording up to 60 minutes; Wallet 3.0; OMA DRM 2.0; a hands-free speaker"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2005-03-01; nokia-de-6230i; mobile-review-2005-04-26 (64 voices, 3D graphics); the catalog: parts.fm, firmware.java"
+  colours:
+    value: "Xpress-on covers CC-233 in beige, black, dark blue and red; the phone in silver grey, black and white"
+    evidence: "[W]"
+    source: "nokia-de-6230i-covers (the covers); gsmarena-2026 (the phone)"
+    note: "Nokia Germany names the covers Beige, Schwarz, Dark Blue and Rot, the first three at 24 euros each and the red one without a price; GSMArena's review tested an all-silver phone; the catalog's lead picture, from Nokia's press photo bank, shows a silver one"
+  price:
+    - value: "EUR 350, estimated retail price before taxes and subsidies"
+      evidence: "[W]"
+      source: "nokia-2005-03-01"
+    - value: "EUR 349, Nokia Germany's recommended retail price without a contract"
+      evidence: "[W]"
+      source: "nokia-de-6230i-home"
+      note: "the page as captured on 1 January 2006; a later price, not a disagreement"
+    - value: "USD 400 to 450, street price in Moscow, April 2005"
+      evidence: "[W]"
+      source: "mobile-review-2005-04-26"
+      note: "Mobile-Review expected about 340 dollars by September 2005; a market price, not a disagreement"
+  market:
+    value: "Europe, the Middle East, Africa and Asia-Pacific"
+    evidence: "[W] [D]"
+    source: "nokia-de-6230i; nokia-ae-6230i"
+    note: "no source read says where it was sold: Nokia Germany's page says it works on 900, 1800 and 1900 MHz networks in Europe, Africa, Asia-Pacific and North and South America, but names its games only for Europe, the Middle East and Africa (Backgammon) and for Asia-Pacific (Space Mahjong); Nokia's site for the United Arab Emirates still offered it in 2007; Wikipedia says Nokia made no 850 MHz version for North America"
+  line:
+    value: null
+    evidence: "[U]"
+    note: "no Nokia category word read: its release places it among mid-range, voice-centric handsets in the 6230's classic design, and Nokia's reports call the 6230 family mid-range and the two phones high end; none is a line of the 2003 annual report's kind"
+  predecessor:
+    value: "the 6230 (RH-12)"
+    evidence: "[W]"
+    source: "nokia-2005-03-01; wikipedia-6230"
+    note: "Nokia's release: 'The Nokia 6230i is the successor to one of the most popular camera phones'; the catalog's 6610i (RM-37) names the 6230i as its successor, from Wikipedia's article on the 6610"
+  successor:
+    value: "the 6233 (RM-145)"
+    evidence: "[W]"
+    source: "wikipedia-6230; nokia-2005-12-01-c"
+    note: "Wikipedia's text has the 6233 follow it in the 623x series; Nokia's release of the 6233 says it builds on what made the 6230i popular without calling it a successor"
+  sales:
+    value: "about 25 million units of the 6230 and the 6230i together by the end of 2005"
+    evidence: "[W]"
+    source: "nokia-6k-2006-02-16; nokia-2006-01-26"
+    note: "Nokia's review of 2005 gives the two models' combined cumulative volume and no figure for the 6230i alone; Nokia's report calls the 6230i its highest-revenue phone of 2005"
+  sales_package:
+    value: "the phone, a charger, the user's guide, a CD of software and a MultiMediaCard, usually of 32 MB"
+    evidence: "[W]"
+    source: "mobile-review-2005-04-26; nokia-2005-03-01 (the card); nokia-de-6230i (the card's size)"
+    note: "the review's sample; it lists no headset"
+
+photos:
+  - file: "dct4/6230i-rm72/lead.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/"
+    image_url: "https://web.archive.org/web/20060526052752id_/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/01_6230i.zip"
+    date_read: "2026-10-09"
+    sha256: "452aa9102fd596c5cffb5c342b9e9418b7a50e8bfcd67cf0af32c061ef987a90"
+    bytes: 7752928
+    width: 1658
+    height: 3508
+    file_sha256: "35b2e3b13d10f60d619ab861b8298297b261ef9c14bfc6abdde05609b0e69ef9"
+    file_bytes: 54270
+    file_width: 567
+    file_height: 1200
+    note: "silver, front; Nokia press photo, from the press photo bank's high-resolution ZIP; the source is a folder: Nokia Switzerland's copy of the press photo bank; no listing page captured"
+  - file: "dct4/6230i-rm72/angled-black.webp"
+    original_format: "tif"
+    view: "angled"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20060928135243id_/http://www.nokia.at:80/pool/pics/about_nokia/press/photo/phones/zip/02_6230i.zip"
+    date_read: "2026-10-13"
+    sha256: "c02988ed947f2c01804878042e29dccc82309d500bd5ac1464345acf2c14aa83"
+    bytes: 7754728
+    width: 2054
+    height: 3508
+    file_sha256: "5df883a4a13700d29408ff96c6b9dffaeda2e7c47109fc45f3ed26adebb1c5f3"
+    file_bytes: 40170
+    file_width: 468
+    file_height: 800
+    note: "the front at an angle, a silver face in a black body, white ground; a 300 dpi TIFF from the press photo bank's high-resolution ZIP 02_6230i as Nokia Austria's press pool kept it, the largest copy found (the bank's 02_6230i_lowres is smaller; the bank's own ZIP is not archived)"
+  - file: "dct4/6230i-rm72/right-silver.webp"
+    original_format: "jpg"
+    view: "right"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20051127140143id_/http://www.nokia.at:80/pool/pics/about_nokia/press/photo/phones/jpeg/03_6230i_lowres.jpg"
+    date_read: "2026-10-13"
+    sha256: "67da3859f178d0ef5c3acd11402a3c1d7482dd2bf9289b1ddd435269bb45c3b7"
+    bytes: 7038
+    width: 113
+    height: 425
+    file_sha256: "58783498c5c0683696c3801b67684b599e8c12d42d2b21d9a2e2587a0629ca75"
+    file_bytes: 2566
+    file_width: 113
+    file_height: 425
+    note: "the silver phone's right side, its key at the top, white ground; the press photo bank's low-resolution picture 03_6230i as Nokia Austria's press pool kept it, the only copy found (the bank's ZIP 03_6230i is not archived); the side named from the 6230's press picture, whose side view shows the same key and slot"
+  - file: "dct4/6230i-rm72/back-silver.webp"
+    original_format: "tif"
+    view: "back"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20051029232806id_/http://www.nokia.at:80/pool/pics/about_nokia/press/photo/phones/zip/04_6230i.zip"
+    date_read: "2026-10-13"
+    sha256: "4bffa6dd4332f4002e0a4af7ec0dbc88ae27cfe8e46fd83d2edd844a125fa79a"
+    bytes: 8689124
+    width: 1591
+    height: 3508
+    file_sha256: "7bd9f5c6963adc96f819b4a5c0ac599fc79f2c18cddaca9a4a23439cf169004d"
+    file_bytes: 15162
+    file_width: 363
+    file_height: 800
+    note: "the back in silver, the 1.3 megapixel camera in its black band at the top, white ground; a 300 dpi TIFF from the press photo bank's high-resolution ZIP 04_6230i as Nokia Austria's press pool kept it, the largest copy found (the bank's 04_6230i_lowres is smaller)"
+  - file: "dct4/6230i-rm72/detail-silver.webp"
+    original_format: "tif"
+    view: "detail"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20060921044806id_/http://www.nokia.at:80/pool/pics/about_nokia/press/photo/phones/zip/05_6230i.zip"
+    date_read: "2026-10-13"
+    sha256: "e85e35bcc775145d9567b9ee992e802d43d15404e2a8098ebfe921da638d6648"
+    bytes: 10697996
+    width: 3508
+    height: 2339
+    file_sha256: "72f640846912cd096f3e5972dafbc271a39d04fa265098398e43b830b1ff65a7"
+    file_bytes: 58526
+    file_width: 800
+    file_height: 533
+    note: "the camera's black band on the silver back, close up at an angle, dark ground; a 300 dpi TIFF from the press photo bank's high-resolution ZIP 05_6230i as Nokia Austria's press pool kept it, the largest copy found (the bank's 05_6230i_lowres is smaller)"
+  - file: "dct4/6230i-rm72/group-silver.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "silver"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6230i/*"
+    image_url: "https://web.archive.org/web/20051225115038id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6230i/_Content/_Static_Files/n6230i_main.swf"
+    date_read: "2026-10-13"
+    sha256: "85e8fba0a8b36d0bd999b0dc583dcfd923769458af8a265ae75e02fd20d41046"
+    bytes: 13133
+    width: 212
+    height: 256
+    file_sha256: "f2fa30c0ce74f171e752bbe218f334a99b8a80e53341fe2482d7a5f6bb413d5b"
+    file_bytes: 9562
+    file_width: 212
+    file_height: 256
+    note: "a silver front leaning before a silver back, black ground; one of the three colours of the Flash presentation on Nokia UK's 6230i page (2005), taken out unchanged without its transparency mask"
+  - file: "dct4/6230i-rm72/group-white.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6230i/*"
+    image_url: "https://web.archive.org/web/20051225115038id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6230i/_Content/_Static_Files/n6230i_main.swf"
+    date_read: "2026-10-13"
+    sha256: "7b1fad98d9bb342a9a6c2d8ebf96eb4990534dd7455be9585b0818739e417060"
+    bytes: 12728
+    width: 212
+    height: 256
+    file_sha256: "81966d44924195baea8184615552d90317e782a2aacf18d1cc6f9021494efde9"
+    file_bytes: 9160
+    file_width: 212
+    file_height: 256
+    note: "a white front leaning before a white back, black ground; one of the three colours of the Flash presentation on Nokia UK's 6230i page (2005), taken out unchanged without its transparency mask"
+  - file: "dct4/6230i-rm72/group-black.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6230i/*"
+    image_url: "https://web.archive.org/web/20051225115038id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6230i/_Content/_Static_Files/n6230i_main.swf"
+    date_read: "2026-10-13"
+    sha256: "007956577a024e7d9bf41020486985890160d0e763534cf3c0adfe41ecb06cb0"
+    bytes: 14336
+    width: 212
+    height: 256
+    file_sha256: "c2f3535282baabf6849efff3b2506beb97b9e386e33d88271bc6d36209b1dad0"
+    file_bytes: 10500
+    file_width: 212
+    file_height: 256
+    note: "a front with a silver face in a black body leaning before a black back, black ground; one of the three colours of the Flash presentation on Nokia UK's 6230i page (2005), taken out unchanged without its transparency mask"
+  - file: "dct4/6230i-rm72/detail-silver-2.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "silver"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6230i/*"
+    image_url: "https://web.archive.org/web/20060221140458id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6230i/PhoneDemo/_Content/_Static_Files/main.swf"
+    date_read: "2026-10-13"
+    sha256: "8490b802a5ed373de38a1879ac29563afe656e2f67f7b4abc7acc3cb036c7616"
+    bytes: 17292
+    width: 308
+    height: 286
+    file_sha256: "d218ba1ae66c859b76cc8e7e62a48c87e2ed5e2c14dd23e4657f377a228812c2"
+    file_bytes: 11426
+    file_width: 308
+    file_height: 286
+    note: "the top of the silver front at an angle, the display and earpiece close up, black ground; a picture of the phone demonstration in Flash on Nokia UK's 6230i pages (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/6230i-rm72/detail-silver-3.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "silver"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6230i/*"
+    image_url: "https://web.archive.org/web/20060221140458id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6230i/PhoneDemo/_Content/_Static_Files/main.swf"
+    date_read: "2026-10-13"
+    sha256: "672d6a081977fb36fed8606c8fc5dbedd8d58f4acbdcd8fb9ede4a98e34322dc"
+    bytes: 22654
+    width: 312
+    height: 297
+    file_sha256: "2fb17612445892a7c2e8e3aa4ce25d6d9daebd16f8c71c333aaa90123b10cbbe"
+    file_bytes: 16738
+    file_width: 312
+    file_height: 297
+    note: "the keypad of the silver phone at an angle, close up, black ground; a picture of the phone demonstration in Flash on Nokia UK's 6230i pages (2006), taken out unchanged without its transparency mask"
+
+identity:
+  designator:
+    - value: "RM-72"
+      evidence: "[C]"
+      source: "prior:manifest row 199"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RM72_73_-`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 TIKU BT2; flashing procedure TIKU ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT4.5"
+    evidence: "[C:fw]"
+  names:
+    - value: "Nokia 6230i (the image also names RM-73)"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "the builds' product strings: Nokia 6230i"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "second PWB design of the 6230 line; two hardware generations by HWID ('eija', '1mux')"
+    evidence: "[C:fw]"
+    source: "survey:tiku-wd2"
+  radio:
+    value: "EGSM900/1800/1900"
+    evidence: "[C:fw]"
+    source: "doc:rh12/SM 7-39"
+  ui_platform:
+    - value: "Series 40 2nd Edition"
+      evidence: "[W]"
+      source: "prior:work TIKU"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-03-01"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200503/982678_5.html (http://web.archive.org/web/20061215210029/http://press.nokia.com/PR/200503/982678_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'Mobile Trio: Nokia strengthens mid-range portfolio with three new products': 'Nokia today unveiled three new mobile phones' (the 6230i, 6021 and 6030); expected at the announcement: 'The Nokia 6230i and the Nokia 6021 are expected to start shipping in the second quarter … of 2005'"
+  released:
+    value: "2005-04-25"
+    evidence: "[W]"
+    source: "https://www.teltarif.de/arch/2005/kw17/s16926.html, read 2026-10-10"
+    note: "the press: teltarif.de, published 2005-04-25, subtitle 'Vodafone verkauft ab sofort das Nokia 6230i'; 'Neu im Online-Shop von Vodafone ist das ... Nokia 6230i'; market: Germany (Vodafone online shop)"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "tiku"
+    evidence: "[C:fw]"
+  main_asic:
+    - value: "eija boards: TIKUEDGE v1.11 C035 288 uBGA 4375107; 1mux boards: TIKUEDGE V2.0 C027 'GZG289' 4377177 [D] or a stacked TESP [U]"
+      evidence: "[D] [U]"
+      source: "survey:tiku-wd2"
+      note: "see reading:dct4 for what the sibling documents add"
+    - value: "by the images: the containers accept the ASIC ids 1052 2051"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "TI925T"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "by the images: every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  dsp:
+    - value: "as RH-12; DSP region at 0xA00000"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "C-DSP + A-DSP (Lead3) + DCT/ME"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 199)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 2 DSP program slots (adsp, cdsp), interface names MADI MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMEK 2.0 LF WDENA TFBGA244 (D200)"
+    evidence: "[C:fw]"
+    source: "doc:rh12/PL p.39"
+  companions:
+    value: "ZOCUS-C LM3820 (N120)"
+    evidence: "[C:fw]"
+  rf:
+    value: "Helgo (N500), PA RF9304"
+    evidence: "[C:fw]"
+    source: "survey:tiku-wd2"
+
+memory:
+  flash:
+    - value: "eija: FLASH 8Mx16 (D450) 4347041; 1mux: inside D456"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "by the images: the flash driver lists 45 parts of 7 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "eija: SDRAM 8Mx16 128 Mbit (D455) 4347179 (SB-006 lists the 64 Mbit 4347039); 1mux: in D456"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "by the images: external RAM 16 MiB by TIKU's MMU section table"
+      evidence: "[C:fw]"
+      source: "census:dct4 TIKU and WD2"
+  nand_combo:
+    value: "eija: 'combo adapter + 256M NAND TBGA48' (D451) 4347005; 1mux: 'COMBO 128M NOR + 256M M3 + 128M SDRAM' FBGA133 (D456) 4347637"
+    evidence: "[C:fw]"
+    source: "doc:rh12/SB-014"
+  card:
+    value: "MMC (X910), cards to 512 MB"
+    evidence: "[C:fw]"
+    source: "survey:tiku-wd2"
+  user_drive:
+    value: "mass memory (PPM and content packs land there) + MMC"
+    evidence: "[C:fw]"
+    source: "survey:tiku-wd2"
+
+parts:
+  display:
+    value: "LCD module 208x208 65K colours AM 'Congo' 4850837; DIF; Sharp/Seiko"
+    evidence: "[C:fw]"
+    source: "survey:tiku-wd2"
+  keypad:
+    value: "as RH-12"
+    evidence: "[C:fw]"
+  camera:
+    value: "1.3 MP: LZOP3932 4858047 or TCM8120MD 4858061, raw on CCP"
+    evidence: "[C:fw]"
+    source: "survey:tiku-wd2"
+  audio:
+    value: "UEMEK codec; LM4890/NCP2890"
+    evidence: "[C:fw]"
+  fm:
+    value: "TEA5767HN (Visual Radio from 3.62)"
+    evidence: "[C:fw]"
+  bluetooth:
+    value: "eija: ST TJA4 4376355; 1mux: TI BRF6150 'ROM2.22' 4376425"
+    evidence: "[C:fw]"
+    source: "doc:rh12/SB-014"
+  irda:
+    value: "CIM-50M5A"
+    evidence: "[C:fw]"
+  usb:
+    value: "W2FC + NUT"
+    evidence: "[C:fw]"
+  connector:
+    value: "Pop-Port"
+    evidence: "[C:fw]"
+  vibra:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  lights:
+    value: "4 LCD + 4 keypad LEDs, TK65600"
+    evidence: "[C:fw]"
+  sensors:
+    value: "none"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  battery:
+    value: "BL-5C (850 / 900 mAh readings)"
+    evidence: "[C:fw]"
+  unusual:
+    value: "per-board-flavour PPM and content members from 3.62"
+    evidence: "[C:fw]"
+    source: "survey:tiku-wd2"
+
+boards:
+  engine:
+    value: "given in boards.hwid: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+  hwid:
+    value: "eija: HWID 1000-1005, 2000-2005, 2007, 3000-3004, 4000-4003, 5000-5006, 8000; 1mux: 2008+, 3005+, 4004+, 5007+, 6000+, 7000+, 8001+"
+    evidence: "[C:fw]"
+    source: "doc:rh12/SB-012/013/014"
+
+firmware:
+  census:
+    value: "15 builds; packages that name the type: ok 29; more on its shelf that name no type: ok 2; images by role: mass-memory 3308 mcu 15; versions 03.23 to 03.89; dates 15-03-05 to 7-Mar-07; decryption supported 15; builds shared with RM-73"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "17 packages; 13 MCU SW versions, 03.23 to 03.89"
+    evidence: "[C]"
+    source: "prior:manifest row 199"
+  record:
+    value: "the MCU images decrypt, Nokia's own checksum closing: 72 of 72 distinct TIKU MCU images of the library's GSM and WCDMA product types"
+    evidence: "[C]"
+    source: "census:dct4 decryption"
+    note: "supersedes prior work's 'enciphered, not readable' (prior:work the library by family); the census measures this product's own"
+  sw_named:
+    value: "MCU 3.23 … 3.89; 1mux needs ≥ 3.62"
+    evidence: "[C:fw]"
+    source: "doc:rh12/SB-013"
+  versions:
+    value: "03.23, 03.25, 03.30, 03.40, 03.46, 03.50, 03.62, 03.70, 03.72, 03.80, 03.81, 03.88, 03.89"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1052 2051; by build: 03.23 to 03.25: 1052; 03.30 to 03.89: 1052 2051"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 52 rows (SHA-256 6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "external RAM 16 MiB by TIKU's MMU section table; DSP PLL pair x19/2"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0089:8876 00EC:22F0 00EC:22F8 0062:22CC 0062:22D8 0062:22E4 0062:22F0 0062:22FC 0089:22B0 0089:22C4 0089:22D8 0089:22EC 0089:2764 0089:2778 0089:278C 0089:27A0 0089:27B4 0089:27C8 0089:27DC 0089:27F0 0089:88E4 0089:88F8 0089:890C 00EC:22E8 001F:8904 001F:8913 001F:8933 001F:8941 0089:2209 0089:2229 0089:2245 0089:2248 0089:2282 0089:2287 0089:22C5 0001:8964 0001:899C 0004:88F4 0004:8908 0001:27B1 0004:22E3 002C:8904 002C:8913 002C:8933 002C:8941"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MADI MDI; distinct programs by CodeId: adsp 15 cdsp 15; bytes: adsp 917504 cdsp 388544; head (count/first byte/fill): adsp 0008/6A/20202020 cdsp 0000/6A/5e805f80"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    - value: "the same 26 as RH-12"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "26 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_NAND_FLASH_ID_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+      note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "59-60 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "399 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "tikuedge-v1"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "tikuedge-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "zocus"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "helgo-unversioned"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "nand"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.user_drive"
+  - item: "mmc"
+    basis: "documents"
+    from:
+      - "memory.card"
+      - "memory.user_drive"
+  - item: "display-dif-parallel"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "cam-ccp-raw"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "tja4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "brf6150"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "usb-w2fc"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-208x208"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "ti925t"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-two-programs"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-tiku-52"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the 1mux boards' die: TIKUEDGE v2.0 unstacked (what the 6265 and 6275 pair with the same FBGA133 memory package) or a stacked TESP; and the 'M3' die of that package (its own chip enable, an address-valid pin and an interrupt into TIKU: OneNAND-class [S])"
+      closes_by: "firmware"
+      source: "reading:dct4; survey:tiku-wd2"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 199
+      designator: "RM-72"
+      family: "TIKU"
+      model: "6230i"
+      network: "GSM"
+      main_asic: "TIKUEDGE"
+      companion: "UEMEK v2.0"
+      packages: 17
+      mcu_sw_versions: 13
+      first_version: "03.23"
+      last_version: "03.89"
+  documents:
+    - "as RH-12 (RM-72 L3/L4 Issue 1 2005-03, bulletins)"
+    - "survey:tiku-wd2 holds this phone in depth: the product (the eija and 1mux boards by hardware id), TIKU EDGE, the parts, the firmware, and the later die"
+  documents_status: null
+  web:
+    - key: "nokia-2005-03-01"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Mobile Trio: Nokia strengthens mid-range portfolio with three new products"
+      date: "2005-03-01"
+      url: "http://press.nokia.com/PR/200503/982678_5.html"
+      archived: "http://web.archive.org/web/20050303071216/http://press.nokia.com/PR/200503/982678_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-03-04"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Kiss FM begins Visual Radio broadcasts"
+      date: "2005-03-04"
+      url: "http://press.nokia.com/PR/200503/983341_5.html"
+      archived: "http://web.archive.org/web/20050308034725/http://press.nokia.com/PR/200503/983341_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-03-09-h"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The future of mobility: Nokia showcases latest 3G, multimedia and enterprise innovations at CeBIT 2005"
+      date: "2005-03-09"
+      url: "http://press.nokia.com/PR/200503/983890_5.html"
+      archived: "http://web.archive.org/web/20050311033002/http://press.nokia.com/PR/200503/983890_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-04-21"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports Q1 2005 net sales of EUR 7.4 billion and EPS EUR 0.19"
+      date: "2005-04-21"
+      url: "http://press.nokia.com/PR/200504/990321_5.html"
+      archived: "http://web.archive.org/web/20050421171228/http://press.nokia.com/PR/200504/990321_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-07-12"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia to deploy push to talk for Vodafone Sweden"
+      date: "2005-07-12"
+      url: "http://press.nokia.com/PR/200507/1002097_5.html"
+      archived: "http://web.archive.org/web/20051102063038/http://press.nokia.com/PR/200507/1002097_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-12-01-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Mixing Business and Pleasure: Nokia 6233 offers 3G performance in a sleek package"
+      date: "2005-12-01"
+      url: "http://press.nokia.com/PR/200512/1023851_5.html"
+      archived: "http://web.archive.org/web/20051203052655/http://press.nokia.com/PR/200512/1023851_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2006-01-26"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports fourth quarter 2005 net sales of EUR 10.3 billion, EPS of EUR 0.25 and Nokia reports 2005 net sales of EUR 34.2 billion, EPS of EUR 0.83"
+      date: "2006-01-26"
+      url: "http://press.nokia.com/PR/200601/1031482_5.html"
+      archived: "http://web.archive.org/web/20060209120321/http://press.nokia.com/PR/200601/1031482_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2006-02-10"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Making Mobile Navigation more accessible: Nokia introduces location based services to mid-range portfolio, launches new GPS module"
+      date: "2006-02-10"
+      url: "http://press.nokia.com/PR/200602/1034081_5.html"
+      archived: "http://web.archive.org/web/20060321170916/http://press.nokia.com/PR/200602/1034081_5.html"
+      read: "2026-10-10"
+    - key: "nokia-6k-2006-02-16"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Report on Form 6-K dated February 16, 2006: proxy material for the Annual General Meeting 2006, with the Review by the Board of Directors and the 2005 annual accounts"
+      date: "2006-02-16"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000104746906002080/a2167157z6-k.htm"
+      archived: null
+      read: "2026-10-13"
+    - key: "nokia-2006-04-20-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports Q1 2006 net sales of EUR 9.5 billion and EPS of EUR 0.25"
+      date: "2006-04-20"
+      url: "http://press.nokia.com/PR/200604/1045813_5.html"
+      archived: "http://web.archive.org/web/20060421235205/http://press.nokia.com/PR/200604/1045813_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2006-07-12"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia wins top awards at the UK's Mobile Retailer Awards 2006"
+      date: "2006-07-12"
+      url: "http://www.nokia.com/A4136001?newsid=1063321"
+      archived: "http://web.archive.org/web/20060714151213/http://www.nokia.com/A4136001?newsid=1063321"
+      read: "2026-10-10"
+    - key: "nokia-guide-6230i"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6230i user guide, Issue 1"
+      date: "2005"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_6230i_UG_en.pdf"
+      archived: "http://web.archive.org/web/20050512044235/http://nds1.nokia.com:80/phones/files/guides/Nokia_6230i_UG_en.pdf"
+      read: "2026-10-13"
+    - key: "nokia-de-6230i"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - 6230i - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6230i/funktionen/152666.html"
+      archived: "http://web.archive.org/web/20051229021754/http://www.nokia.de/de/mobiltelefone/modelluebersicht/6230i/funktionen/152666.html"
+      read: "2026-10-13"
+    - key: "nokia-de-6230i-home"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 6230i"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6230i/startseite/152652.html"
+      archived: "http://web.archive.org/web/20060101014926/http://www.nokia.de/de/mobiltelefone/modelluebersicht/6230i/startseite/152652.html"
+      read: "2026-10-13"
+    - key: "nokia-de-6230i-covers"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 6230i Mobiltelefon - Zubehör - Cover & Accessoires"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6230i/zubehoer/153520.html"
+      archived: "http://web.archive.org/web/20060112025017/http://www.nokia.de/de/mobiltelefone/modelluebersicht/6230i/zubehoer/153520.html"
+      read: "2026-10-13"
+    - key: "nokia-ae-6230i"
+      kind: "nokia"
+      publisher: "Nokia United Arab Emirates"
+      title: "Nokia United Arab Emirates - Nokia 6230i - All phones - Find products"
+      date: null
+      url: "http://www.nokia.ae/A4290228"
+      archived: "http://web.archive.org/web/20070503232219/http://www.nokia.ae/A4290228"
+      read: "2026-10-13"
+    - key: "mobile-review-2005-04-26"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review GSM phone Nokia 6230i"
+      date: "2005-04-26"
+      url: "http://www.mobile-review.com/review/nokia6230i-en.shtml"
+      archived: "http://web.archive.org/web/20051229225927/http://www.mobile-review.com/review/nokia6230i-en.shtml"
+      read: "2026-10-13"
+    - key: "mobile-review-2004-06-23"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Nokia 6230i – business segment from Nokia is regenerating"
+      date: "2004-06-23"
+      url: "http://www.mobile-review.com/review/nokia-6230i-en.shtml"
+      archived: "http://web.archive.org/web/20060101030300/http://www.mobile-review.com/review/nokia-6230i-en.shtml"
+      read: "2026-10-13"
+    - key: "gsmarena-review-2005-04-12"
+      kind: "review"
+      publisher: "GSMArena"
+      title: "Nokia 6230i review: On the top, again"
+      date: "2005-04-12"
+      url: "https://www.gsmarena.com/nokia_6230i-review-35.php"
+      archived: "http://web.archive.org/web/20060103035152/http://www.gsmarena.com/nokia_6230i-review-35.php"
+      read: "2026-10-13"
+    - key: "gsmarena-2026"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6230i - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6230i-1087.php"
+      archived: null
+      read: "2026-10-10"
+    - key: "wikipedia-6230"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6230"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6230"
+      archived: null
+      read: "2026-10-13"

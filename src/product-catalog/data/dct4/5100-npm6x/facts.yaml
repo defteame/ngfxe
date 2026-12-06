@@ -1,0 +1,450 @@
+schema: 7
+
+summary:
+  designator: "NPM-6X"
+  aliases: []
+  model: "5100"
+  names:
+    - "5100"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+    - "UPP8M v2.6/2.10"
+  pmic:
+    - "UEMK v4.4"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2002-11-04"
+  released: "2003-Q1"
+  form_factor: "bar"
+  line: "active"
+  weight_g: 104
+  size_mm: "108.5 x 49.5 x 22"
+  volume_cc: 89
+  display_in: null
+  battery_mah: 720
+  photos: 14
+  packages: 1
+  mcu_sw_versions: 1
+  first_version: "03.06"
+  last_version: "03.06"
+  census: "joined"
+  builds: 3
+  documents: "full"
+
+about:
+  same_as: "NPM-6"
+  variant:
+    value: >-
+      The 5100 with a combo memory: the second product type of the 5100's service manual, NPM-6's phone on the same AK4
+      radio board and KU4 keypad board, with one package holding the 64 Mbit NOR flash and the 4 Mbit SRAM in place of
+      NPM-6's two chips. Its one firmware package in the library holds software 03.06, and the three builds the census
+      finds for it, X3.06 to 5.20, serve NPM-6 as well. No release, guide or product page read names it: the user's
+      guide declares the 5100 as NPM-6.
+    evidence: "[C:fw] [C] [W]"
+    source: "the catalog: identity.relations, memory.nand_combo, memory.flash, boards.engine, firmware.library, firmware.census; nokia-guide-5100 (its declaration of conformity)"
+
+spec:
+  same_as: "NPM-6"
+
+photos:
+  - same_as: "NPM-6"
+    note: "the same 5100 with a combo memory: the same casing"
+
+identity:
+  designator:
+    - value: "NPM-6X"
+      evidence: "[C]"
+      source: "prior:manifest row 27"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `NPM-6X`, `NPM-6`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (UPP/UEM engine)"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 8"
+  names:
+    - value: "Nokia 5100"
+      evidence: "[C:fw]"
+      source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 3; zip name"
+    - value: "the builds' product strings: Nokia 5100"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "NPM-6 and NPM-6X share the manual and the engine AK4; NPM-6X replaces the discrete flash + SRAM with one combo memory"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 12; 01-npm6_6x-gen p. 3"
+  radio:
+    value: "EGSM 900 / GSM 1800 / GSM 1900 triple band as the manual prints it for NPM-6/6X; GPRS multislot class 6, class B"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 3, p. 6, p. 8"
+  ui_platform:
+    - value: "'Jack IV style UI', two soft keys"
+      evidence: "[C:fw]"
+      source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 7"
+    - value: null
+      evidence: "[U]"
+      note: "platform name not stated"
+    - value: "S40 1st"
+      evidence: "[D]"
+      source: "prior:manifest row 27"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2002-11-04"
+    evidence: "[D]"
+    source: "the catalog: NPM-6"
+    note: "inherited from NPM-6 (the 5100): no announcement of this type's own found; NPM-6X (a combo-memory build) and NPM-6U (named by NPM-6's builds) are types of the same product (the catalog)"
+  released:
+    value: "2003-Q1"
+    evidence: "[D]"
+    source: "the catalog: NPM-6"
+    note: "inherited from NPM-6 (the 5100): no release of this type's own found; NPM-6X (a combo-memory build) and NPM-6U (named by NPM-6's builds) are types of the same product (the catalog)"
+  dates:
+    value: "manual Issue 1 01/2003, Issue 2 06/2003"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 3"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 8"
+  main_asic:
+    - value: "UPP8M V2.2 F751986B C035 UBGA144, D400, 4370873"
+      evidence: "[C:fw]"
+      source: "doc:npm6/L3 L4 Issue 2 2003-06/02-npm6_6x-parts p. 16-17; 07-npm6_6x-sys p. 30 'UPP8Mv2.X'"
+    - value: "later UPP8M V2.6/2.10 F751986 4370931, interchangeable (SB-018, issued for NPM-6)"
+      evidence: "[C:fw]"
+      source: "doc:npm6/Service Bulletins/UPP (D400) changed p. 1"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "MCU core not named here"
+    - value: "UPP holds a 2 kbyte boot ROM and a 64-byte cache for the MCU"
+      evidence: "[C:fw]"
+      source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 35"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCTCXO through Helga to the UPP slicer; RFBUSCLK 13 MHz, DBUSCLK 13 MHz, CBUSCLK 1 MHz, LCDCLK max 6.5 MHz, SIMCLK max 3.25 MHz; MCU and DSP PLLs; 32 kHz from the UEM"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 35"
+  dsp:
+    - value: "one DSP inside the UPP (speech processing)"
+      evidence: "[C:fw]"
+      source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 12"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 27)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK 4.4 W-DOG ENA TO21 TFBGA168, D200, 4370825"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/02-npm6_6x-parts p. 16-17"
+  companions:
+    value: "FM receiver on GENIO pins (see FM); stereo audio amplifier LM4855 controlled by the UPP; IR in the UPP"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 11, p. 30, p. 33"
+  rf:
+    value: "Helga: HLGA618A TFA3F TFBGA108 (N500, 4370895); PA RF9219E2.X (N700, 4350383); 26 MHz VCTCXO"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/02-npm6_6x-parts p. 16-17; 07-npm6_6x-sys p. 35, p. 38"
+
+memory:
+  flash:
+    - value: "64 Mbit (4096k x16) NOR, in NPM-6X inside the combo D450 'COMBO 64M NOR + 4M SRAM TBGA48' 4341531"
+      evidence: "[C:fw]"
+      source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 12, p. 35; 02-npm6_6x-parts p. 16"
+    - value: "NPM-6 discrete flash 4341431 -> 4341529 (HWID 1001 -> 1002) -> shrink 4347023 (HWID 1006, needs MCU SW 5.20+)"
+      evidence: "[C:fw]"
+      source: "doc:npm6/Service Bulletins/Flash memory changed (HWID 1001 - HWID 1002) p. 1; New HWID version 1006 p. 1"
+    - value: "by the images: the flash driver lists 10 parts of 5 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "4 Mbit external SRAM (in the combo on NPM-6X; discrete D452 on NPM-6) + 8 Mbit (512k x16) PDRAM inside the UPP"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 12, p. 35"
+  nand_combo:
+    value: "combo NOR 64 Mbit + SRAM 4 Mbit (NPM-6X only); no NAND"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 12"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 7-8"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described"
+
+parts:
+  display:
+    - value: "'full graphic colour display', passive colour STN; pixel count not stated in the manual [U] [C:fw]"
+      evidence: "[U] [C:fw]"
+      source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 7; 07-npm6_6x-sys p. 11"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+    - value: "by a run: on the 6610i's board the 5.20 build recognised the LDS172 panel model and painted all 16,384 cells of its 128 x 128 view"
+      evidence: "[C:run]"
+      source: "survey:dossiers"
+  keypad:
+    value: "bar, ITU-T on the UI PWB KU4 (rows/columns matrix to the UPP), two soft keys"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 8, p. 18; 01-npm6_6x-gen p. 7"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 7-8"
+  audio:
+    value: "IHF speaker driven by the stereo amplifier LM4855 (N150, 4341345 -> 4341417 thinner package, SB-013); 8 mm PICO earpiece from the UEM"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 11, p. 33-34; doc:npm6/Service Bulletins/Crystal and Audio Amplifier changed p. 1"
+  fm:
+    value: "stereo FM receiver TEA5767 (N356): FMClk GENIO(3), FMCtrlDa GENIO(12), FMCtrlClk GENIO(11), FMWrEn GENIO(8); audio through the LM4855"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 30"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 7-8"
+  irda:
+    value: "IR link up to 1.152 Mbit/s, IrDA-compliant IrComm; interface in the UPP (1.8 V I/O); module CIM-50M5 1.152 Mbit/s (N350, printed code 486C004)"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 8; 07-npm6_6x-sys p. 30; 02-npm6_6x-parts p. 17"
+  usb:
+    value: "no USB chip; DKU-5 cable accessory on Pop-Port"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 5"
+  connector:
+    value: "Pop-Port system connector + DC charging jack, bottom flap; battery BL-4C 720 mAh"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 4, p. 8; 07-npm6_6x-sys p. 20"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 7"
+  lights:
+    value: "LCD and keyboard LEDs on boosted VLED supplies; separate flashlight LEDs (CALLED1/CALLED2 control)"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 8; 07-npm6_6x-sys p. 17; 06-npm6_6x-trouble p. 46"
+  sensors:
+    value: "ambient temperature sensor on the UI board KU4, read on the UEM KEYB1/KEYB2 A/D inputs; PATEMP reads the RF IC temperature"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/07-npm6_6x-sys p. 17, p. 29"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    - value: "flashlight; thermometer sensor; splash/dust-protected mechanics; 0.01 mAh backup cell"
+      evidence: "[C:fw]"
+      source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 8; 07-npm6_6x-sys p. 29-30"
+    - value: "the NPM-6 schematics carry the symbols UPP8M_V2.2_UBGA144, UEMK_V4.4_WDOGS_ENABLED, LM4855IBLX, TK11851L (LED DC/DC)"
+      evidence: "[C:fw]"
+      source: "doc:npm6/Schematics 1.0 2003-08-07/npm6_schematics_v1_0 p. 2-8"
+    - value: "latest MCU SW 5.20 for NPM-6 in Nokia's list of mid-2007"
+      evidence: "[C:fw]"
+      source: "doc:service-bulletins/latest_softwares (2).xls sheet 'latest software' r. 39"
+
+boards:
+  engine:
+    value: "radio module AK4, UI board KU4; NPM-6X basic transceiver/radio module codes 0509351 / 0202158 (NPM-6: 0202004, 0509572/0201898) as printed (columns shifted)"
+    evidence: "[C:fw]"
+    source: "doc:npm6/L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 3"
+  hwid:
+    value: "bulletins (headed NPM-6): HWID 1001 -> 1002, 1005 -> 1006"
+    evidence: "[C:fw]"
+    source: "doc:npm6/Service Bulletins/Flash memory changed (HWID 1001 - HWID 1002) p. 1; New HWID version 1006 p. 1"
+
+firmware:
+  census:
+    value: "3 builds; packages that name the type: ok 2; images by role: loader 42 mcu 1 ppm 2; versions X3.06 to 5.20; dates 16-05-03 to 03-11-03; decryption supported 3; builds shared with NPM-6"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "1 package; 1 MCU SW version, 03.06"
+    evidence: "[C]"
+    source: "prior:manifest row 27"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "X3.06, 4.05, 5.20"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0004:227E 0020:88BE 0020:88DC 0089:8874 0089:8876 00EC:22F0 00EC:22F2 0020:88C0 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  layout:
+    value: "by the 5.20 build's MCU container: MCU span 5,361,988 B; the language-pack window 0x01580000 to 0x016AFFFF (the 6610i's and the 7250's builds have it at 0x01800000); its erase areas end in two permanent-memory areas, 0x016B0000 to 0x017EFFFF and 0x01EB0000 to 0x01FEFFFF"
+    evidence: "[C:run]"
+    source: "survey:dossiers (`ngfxe-fw identify` on the containers)"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 3; bytes: dsp 392956-458492; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "22 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "49-51 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "33-34 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "2 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hlga618a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "combo-nor64-sram4"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10ito"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-x4"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M v1.1 (NPM-9) / v2.2 (NPM-6X) (prior:manifest rows 7, 27)"
+      finding: "later interchangeable UPP8M V2.2 and V2.6/2.10 (4370873, 4370931); the NPM-9 also UEM V6.0, then UEMK"
+      source: "reading:dct4: bulletins SB-029/-030/-031 (NPM-9), SB-018 (NPM-6)"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 27
+      designator: "NPM-6X"
+      family: "UPP8M v2.x"
+      model: "5100"
+      network: "GSM"
+      main_asic: "UPP8M v2.2"
+      companion: "UEMK v4.4"
+      packages: 1
+      mcu_sw_versions: 1
+      first_version: "03.06"
+      last_version: "03.06"
+  documents:
+    - "doc:npm6: L1/L2, L3/L4 Issue 1 2003-01 (NPM-6) and Issue 2 2003-06 (NPM-6/6X), repair hints, schematics 1.0, 20 service bulletins (headed NPM-6). Read: gen p. 3-9, sys p. 8, 11-12, 17-18, 20, 29-30, 33-36, parts p. 16-17, bulletins SB-013, -015, -018, -020."
+  documents_status: null
+  web: []

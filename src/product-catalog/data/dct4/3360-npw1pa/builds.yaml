@@ -1,0 +1,87 @@
+schema: 7
+designator: "NPW-1PA"
+census: "joined"
+
+library:
+  - row: 159
+    designator: "NPW-1PA"
+    packages: 2
+    mcu_sw_versions: 2
+    first_version: "03.06"
+    last_version: "04.00"
+    source: "prior:manifest row 159"
+census_packages: 2
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0004:227E"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0020:88DE"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+
+builds:
+  - build: "14124950c657682ee0dd8ec15934bc2ec0ff8f664c82ec8a34bac60db01a1a59"
+    version: "03.06"
+    version_source: "identity-block"
+    date: "16-08-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPW-1PA"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npw1pa_a03.06f"
+        size: 3200410
+        sha256: "2ffbc5fb8f645ac0ec16dbb1f231dde94738701f7fdb80261f21c8af5a44bf25"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 261884
+        code_id: "30ddaab431215a18ecff3bc7d03342d92f456dde709a77068baafa9154607aaa"
+    packages:
+      - file: "NPW-1pa_v_3_06_06-Sep-02.exe"
+        size: 5922420
+        sha256: "f928b0fa04366c3c580d47c47ea3b46d4c1623460868d6d5ba35453175c4e75a"
+  - build: "8493a652ea892908de860e110f1bef3bc6537605521c3ca1c50b6f782089c77e"
+    version: "04.00"
+    version_source: "identity-block"
+    date: "14-01-2003"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPW-1PA"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+      - "1021"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npw1pa_a04.00f"
+        size: 3200460
+        sha256: "d564b904b23bcd27f361d972c8043ed5d93a8b65f15c1d77ea3c91b7315a21f6"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 257788
+        code_id: "b79479078e00d812938a3fb649c53e1a9b97af0c51e22503f53308cfa355c841"
+    packages:
+      - file: "NPW-1pa_v_4.00_2_0_21-jan-03.exe"
+        size: 6046628
+        sha256: "95f4bace15d37bda1d63cf48b8b2d26ef12573a5e4eab30f805aa909154c608d"

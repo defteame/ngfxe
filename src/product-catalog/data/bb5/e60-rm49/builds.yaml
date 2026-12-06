@@ -1,0 +1,99 @@
+schema: 7
+designator: "RM-49"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-49"
+    packages: 16
+    mcu_sw_versions: 13
+    first_version: "1.0"
+    last_version: "3.5"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA UPDATE"
+census_packages: 2
+
+builds:
+  - build: "9c33d9909388791c43e1d430cbf6e492e0727a41f145d4f605fdbe8ab24e373d"
+    version: "1.0533.47.12"
+    version_source: "identity-block"
+    date: "28-03-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-49"
+    asic_ids:
+      - "0003192101002200"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm49_m128_h20_km_prod_106100215_c00_combined.bin"
+        size: 33946926
+        sha256: "9c33d9909388791c43e1d430cbf6e492e0727a41f145d4f605fdbe8ab24e373d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1275500
+        code_id: "0b6a6951450b591e3013273a2f817b7dac7246fa824a5c2632f04fcff73b7831"
+    packages:
+      - file: "RM-49_EMEA_2.4.exe"
+        size: 199980362
+        sha256: "7b38a5dcf9192852f23732fe92c01bb9b0ee6d69d6414ad720cd7da976d796e4"
+  - build: "e880e9e132298fd6484c095eabe52667095793c1f946f0d56e95aa914d30a7d1"
+    version: "2.0618.06.05"
+    version_source: "sw.txt"
+    date: "14-07-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-49"
+    asic_ids:
+      - "0003192101002200"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm49_m128_h20_km_prod_206180605_c00_combined.bin"
+        size: 33250136
+        sha256: "e880e9e132298fd6484c095eabe52667095793c1f946f0d56e95aa914d30a7d1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273916
+        code_id: "ea2fe3abb3ddf331cb980d2a193cdf788592ef82d489ed80d92eb0a92052afba"
+    packages:
+      - file: "RM-49_EMEA_2.4.exe"
+        size: 199980362
+        sha256: "7b38a5dcf9192852f23732fe92c01bb9b0ee6d69d6414ad720cd7da976d796e4"
+  - build: "77021900b9a4420c5e824d61230aabfe791fa2b8d34d62b6fe4476826918b848"
+    version: "3.0633.09.04"
+    version_source: "sw.txt"
+    date: "20-11-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-49"
+    asic_ids:
+      - "0003192101002200"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm49_m128_h20_km_prod_306330904_c00_combined.bin"
+        size: 33499229
+        sha256: "77021900b9a4420c5e824d61230aabfe791fa2b8d34d62b6fe4476826918b848"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273916
+        code_id: "73cec7f3e4bbf38a520f39f5c394c0494b5ccf1f1653030d374740a05526f5c9"
+    packages:
+      - file: "RM-49_3.5_EMEA.exe"
+        size: 57513377
+        sha256: "268fce41e3dd5dd4042d8f5b3366f9e636dae49c38f747cf29db263dfad44dcc"

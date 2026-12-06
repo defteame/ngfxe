@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the phone's dialogs and failures take the kit's one frame. The incoming text message,
+# MMS, call and Java app dialogs are dialog fields, label over control, with file picks, the optional fields marked,
+# and a disabled Send or Offer saying why at the foot. About, Diagnostics, Credits, Privacy, Sent MMS, Captured sounds
+# and Wave close by their × at desktop widths and by a Close at the foot on a phone; About and Diagnostics are fact
+# lists. The key-map editor is the code dialog. A failed phone's choices are rows the dialog's width.
+#
+# Fails without it [C:run]: 13 tests (the MMS and OTA dialogs', About's facts, the key map's errors, Stop's snapshot
+# said once, and the kit's table row note, path line and paired foot). Moves in the shot matrix: dialog-sms, -mms,
+# -ota, -call, -about, -keymap-editor, -credits, -diagnostics, -privacy, phone-failed, home-dialog-privacy,
+# -diagnostics, -keymap-editor, and sounds-all. Shot-matrix baselines retaken. No machine or A/B output moves.

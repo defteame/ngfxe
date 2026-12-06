@@ -1,0 +1,519 @@
+schema: 7
+
+summary:
+  designator: "RM-551"
+  aliases: []
+  model: "X6-00"
+  names:
+    - "X6-00"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPIDO YAWE"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in SOS*DSP0, MDI"
+  ui: "S60 5th"
+  announced: "2010-06-14"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 22
+  mcu_sw_versions: 6
+  first_version: "12.2.091"
+  last_version: "32.2.002"
+  census: "joined"
+  builds: 3
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-551"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "bb5 -- RapidoYawe with Avilma + Betty on CBUS, 'In BB5' clocking text, engine 'HW51'"
+      evidence: "[C:fw]"
+      source: "doc:rm551/L3L4 Issue 1 p. 177, 182, 184"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia X6-00 RM-551"
+  names:
+    value: "Nokia X6 (X6-00), type RM-551"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 17"
+  relations:
+    value: "RM-559 is the other WCDMA band variant (RM-551 = WCDMA 850/1900/2100, RM-559 = 900/1900/2100) on the same main PWB 2YN; RM-552 is the 2G-only type with its own schematics (board 2YR_06g)"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 17, 19; doc:rm551/Schematics 1.0 (RM-552) p. 1"
+  radio:
+    value: "GSM/EDGE 850/900/1800/1900 + WCDMA 850/1900/2100 with HSDPA 3.6 Mbit/s; EGPRS multislot class 32, DTM class 11"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 17-18"
+  ui_platform:
+    - value: "S60 5th edition ('S60 5.0'), capacitive touch UI"
+      evidence: "[C:fw]"
+      source: "doc:rm551/L3L4 Issue 1 p. 17-18"
+    - value: "by the images: the OS image installs the platform stubs Series60v5.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    value: "2010-06-14"
+    evidence: "[W]"
+    source: "https://www.allaboutsymbian.com/news/item/11671_X6_8GB_variant_announced_at_No.php, read 2026-10-10"
+    note: "the press: All About Symbian, 14 June 2010, 'X6 8GB variant announced at Nokia Connections': 'should begin shipping in Q3 2010'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — X6 8GB (per a secondary listing): RM-551 = 8GB and RM-559 = 32GB rest only on a search summary of a product-code site (low confidence; another code, RM-552, is given there for the 16GB). No dated release of the 8GB found (Wikipedia: 'mid-2010')."
+  dates:
+    value: "L3/L4 Issue 1 2009-10; schematics 1.0 of 27.10.2009 and 2.0 of 29.10.2009 (RM-551/RM-559); L1/L2 6.0 of 2011-03-10"
+    evidence: "[C:fw]"
+    source: "doc:rm551/Schematics 2.0 p. 1"
+
+silicon:
+  family:
+    - value: "one node: RapidoYawe (D2800) owns the display (external display buffer), touch controller (I2C), eMMC (MMC interface), USB (ULPI), WLAN (SPI, software downloaded from the host), Bluetooth (UART + PCM), GPS (I2C), TV-out engine (8-bit MeSSI); Avilma + Betty on CBUS; a slave imaging accelerator DM500 on SPI with boot code downloaded at power-on"
+      evidence: "[C:fw]"
+      source: "doc:rm551/L3L4 Issue 1 p. 177, 182-192, 194-195"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "RapidoYawe, D2800 -- die-stacked RAPIDO processor + YAWE 3G HSDPA logic; version not printed (the schematic labels the block 'RAPIDO'); engine 'HW51'"
+      evidence: "[C:fw]"
+      source: "doc:rm551/L3L4 Issue 1 p. 177, 184, 197"
+    - value: "prior:matrix: RapidoYawe processor (D2800)"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia X6-00 RM-551"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101021103 4003192101031103 4003192101051103 400C192101002003 400C192101011103 400C192101021103 400C192101031103 400C192101051103"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in the documents read"
+    - value: "'ARM 11 clocked at 433.9 MHz'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X6-00, read 2026-10-09"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz VCTCXO G7500; 32.768 kHz from AVILMA (crystal B2200); SMPS Clk 2.4 MHz; CBUS 4.39 MHz; a separate 38.4 MHz oscillator for Bluetooth + WLAN; GPS TCXO 16.368 MHz (G6200)"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 177, 182, 184, 187"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (SOS*DSP0), 2 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "Avilma (N2200; 'AVILMAS' on the schematic sheets) + Betty (N2300) on CBUS"
+      evidence: "[C:fw]"
+      source: "doc:rm551/L3L4 Issue 1 p. 177, 184, 197-198"
+    - value: "matrix same"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia X6-00 RM-551"
+  companions:
+    - value: "imaging accelerator 'Julie DM-5001D' / DM500 (N1400): SPI control, boot code downloaded at power-on, CCP2 to Rapido; AS3645 flash driver (N1451); external display buffer with 8 Mbit display RAM (prior:matrix: display controller 'Zonda' N2460); TV-out graphics engine N1520 (prior:matrix: SAA8510 or 'ElCheappo'); I/O expander on I2C; DAC33 on I2S"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm551/L3L4 Issue 1 p. 177, 185-186, 191-192, 195, 200"
+      note: "[C] prior:matrix row Nokia X6-00 RM-551"
+    - value: "by the images: the chip names the software spells: BCM2048 BETTY RAP3NAND RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "RF ASIC Vapaus (N7500); quad-band GSM front-end module N7520; WCDMA PA N7540"
+      evidence: "[C:fw]"
+      source: "doc:rm551/L3L4 Issue 1 p. 177"
+    - value: "matrix same"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia X6-00 RM-551"
+
+memory:
+  flash:
+    value: "no separate NOR named; the 4 Gbit M3 NAND half of combo D3000"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 177, 198"
+  ram:
+    - value: "1 Gbit DDR SDRAM in combo D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm551/L3L4 Issue 1 p. 177, 198"
+    - value: "128 MB SDRAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X6-00, read 2026-10-09"
+  nand_combo:
+    - value: "D3000: 1 Gbit DDR DRAM + 4 Gbit M3 NAND combo"
+      evidence: "[C:fw]"
+      source: "doc:rm551/L3L4 Issue 1 p. 177, 198"
+    - value: "matrix same, part codes 43470W5 / 43471M6"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia X6-00 RM-551"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "none found: no memory-card line in the feature list, no card sheet, connector or detect line in the schematics"
+      evidence: "[C:fw]"
+      source: "doc:rm551/L3L4 Issue 1 p. 18; doc:rm551/Schematics 2.0 p. 1"
+    - value: "the web says the storage is expandable to 16 GB"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X6-00, read 2026-10-09"
+      note: "-- both recorded"
+  user_drive:
+    - value: "eMMC mass memory on the engine's MMC interface, powered only when used, 32 GB at launch"
+      evidence: "[C:fw]"
+      source: "doc:rm551/L3L4 Issue 1 p. 18, 185; doc:rm551/Schematics 2.0 p. 3"
+    - value: "D3201 in 8 / 16 / 32 GB versions"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia X6-00 RM-551"
+
+parts:
+  display:
+    value: "3.2 inch nHD 640 x 360, 16M colours (active area left as 'xxx' in the manual); display buffer to panel over CDP; backlight from TK65604, CABC"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 17-18, 195-196"
+  keypad:
+    value: "no keypad and no key matrix: capacitive touch panel, a few keys on the I/O expander, LP5521 LED controller"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 18, 186, 194, 196"
+  camera:
+    value: "5 megapixel autofocus (SMIA95, socket X1450) with dual LED flash; secondary VGA camera (N1450); both on the DM500 over CCP2"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 17, 192"
+  audio:
+    - value: "codec in Avilma; DAC33 on RAPIDO's I2S; MEMS digital microphone on the engine"
+      evidence: "[C:fw]"
+      source: "doc:rm551/L3L4 Issue 1 p. 198-200"
+    - value: "by the images: the audio drivers audio, audio_dac33, audio_tpa6130"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  fm:
+    value: "stereo FM receiver in the BTHFMRDS2.3M module (D6000)"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 18, 177"
+  bluetooth:
+    value: "BTHFMRDS2.3M module (D6000), UART + PCM to Rapido, clock from the 38.4 MHz Bluetooth/WLAN oscillator"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 177, 182"
+  irda:
+    value: "none named"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 18"
+  usb:
+    - value: "USB 2.0 high-speed: ULPI transceiver D3300 on the engine, micro-B"
+      evidence: "[C:fw]"
+      source: "doc:rm551/L3L4 Issue 1 p. 183"
+    - value: "prior:matrix: ISP1504A1ET"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia X6-00 RM-551"
+  connector:
+    value: "micro-USB, 3.5 mm AV connector (TV-out on pin 3 through switch N2122), 2.0 mm charger plug, blade battery connector X2070"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 18, 177, 179, 191"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "not read at this depth"
+  lights:
+    - value: "one LP5521 for the hardware keys (up to three zones, can drive an RGB LED); display backlight two chains of three LEDs from TK65604 under CABC"
+      evidence: "[C:fw]"
+      source: "doc:rm551/L3L4 Issue 1 p. 196"
+    - value: "prior:matrix: LP5521 at N2420"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia X6-00 RM-551"
+  sensors:
+    value: "accelerometer N6501 on I2C; digital ambient light sensor N6502 on I2C; proximity sensor with an external IR LED on the upper flex"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 177, 185, 193-197"
+  battery:
+    value: "one SIM through Avilma (N2200); BL-5J"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 177, 184"
+  unusual:
+    value: "touch: capacitive (Synaptics), controller T1021 on the touch flex, I2C + interrupt line; mass memory: eMMC up to 32 GB, no card; TV-out: engine N1520, composite PAL / NTSC; WLAN: Size 4.0B module (N6300), SPI; GPS: GPS5350 (N6200), I2C"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 17-18, 177, 185-191, 194"
+
+boards:
+  engine:
+    value: "System/RF module 2YN (board version 2YN_10a), the main PWB of RM-559 and RM-551; touch flex and upper flex"
+    evidence: "[C:fw]"
+    source: "doc:rm551/L3L4 Issue 1 p. 19, 177; doc:rm551/Schematics 2.0 p. 1"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "3 builds; depth sampled: read from 2 packages staged from the full library (RM-551_AMERICAS_20.2.005_v4.06.exe, RM-551_AMERICAS_32.2.002_v8.0.exe); packages: listed 22 ok 2; images by role: core 3 rofs 9 user-area 4; versions 20.2.005 to 32.2.002; dates 24-03-2010 to 19-04-2011; decryption none needed, plain 3; the Care packing lists' versions 20.2.005 32.2.002 (groups AMERICAS)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "22 packages named for the type in the full library's listing; 6 versions by name, 12.2.091 to 32.2.002; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 22 installers in 22 members, 1.39 GiB; package styles: region_sw_v x22; software versions by name: 6 (12.2.091 .. 32.2.002); data-package versions: 21 (1.0 .. 8.01); variants by name: AMERICAS x21; EUROPE x1"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-551_AMERICAS_20.2.005_v4.06.exe (largest, 140 MB); RM-551_AMERICAS_32.2.002_v8.0.exe (latest, 107 MB)"
+  versions:
+    value: "20.2.005, 32.2.002"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from package, sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101021103 4003192101031103 4003192101051103 400C192101002003 400C192101011103 400C192101021103 400C192101031103 400C192101051103 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT ADA=9728 CMT RAP3NAND=114688 CMT SOS*UPDAPP=1293708 CMT SOS*ENO=4194304 CMT SOS*DSP0=2490368 CMT SOS*ISASW=3145728 CMT SOS+CORE=33804456 CMT SOS+ROFS1=70236496 CMT SWBL=1835008 CMT SUSD1=131072 CMT SUSD2=131072 CMT SOS+ROFS2=43909120 CMT SOS+ROFS3=21102592 CMT SOS-USER=327548928 CMT SOS-PMM=3932160 CMT SOS-CRASH=262144; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat rofs rom.eka2; flash algorithms XSR 1.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:RAP3NAND=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (SOS*DSP0): 2 distinct programs by CodeId, 1817440-1817536 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "17 self-tests named in a build: ST_AMB_LIGHT_SENSOR_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_DIGIMIC_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "47 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "29 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory accpll, aci; audio audio, audio_dac33, audio_tpa6130; clock wdog; dsp-interface mdi_rap; flash flash; the files: hw_accpll.c hw_aci.c hw_ad.c hw_audio.c hw_audio_dac33.c hw_audio_tpa6130.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_mdi_rap.c hw_misc.c hw_radio_acl_bcm2048.c hw_radio_acl_csrbc5.c hw_radio_acl_tea5761.c hw_radio_csrbc5.c hw_radio_fmcl.c hw_radio_rds.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v5.0; device drivers in the ROM's listing: aamdaifdriver.ldd accelerometerldd.ldd accelerometerpdd.pdd bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd camsecondarypdd.pdd custom.ldd d_display.ldd dataport.csy ecacm.csy ecomp.fsy ecuart.csy elocal.fsy elocd.ldd erawfs.fsy erofs.fsy esound.ldd eusbc.ldd ircomm.csy iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd medmmc.pdd mednand.pdd minkda.ldd mobilecrashdriver.ldd msfs.fsy nokiaiscdriver.ldd nokiaiscdriverextension.ldd phonetsy.tsy pipelib.ldd pltwlanpdd.pdd proximityldd.ldd proximitypdd.pdd rebootdriver.ldd secldd.ldd sisadriver.ldd tcldd.ldd test.ldd tracecoreostldd.ldd wlanldd.ldd wlanpdd.pdd wlanpltldd.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapido-yawe-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "wlan-module"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "usb-ulpi"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "dac33"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-i2c"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "dm299-dm5xx"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "vapaus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.nand_combo"
+  - item: "emmc"
+    basis: "documents"
+    from:
+      - "memory.user_drive"
+  - item: "display-colour-640x360"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 22 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2009; S60 5th; RAPIDO YAWE (version not printed; HW51); none (DM500 imaging accelerator); AVILMA + BETTY; oddities: capacitive touch (Synaptics T1021), eMMC up to 32 GB, no card, TV-out; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm551 L3/L4 Issue 1 (p. 17-19, 177-200), schematics 2.0 footers, text layer and a render of the D2800 block, the prior:matrix row; not read: L1/L2 6.0, the RM-552 schematics beyond the footer [D]"
+  documents_status: null
+  web: []

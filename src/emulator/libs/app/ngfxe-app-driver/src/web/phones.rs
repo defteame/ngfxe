@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The phones and their snapshots in the browser's storage (`docs/architecture/apps.md#the-apps-crates`): a phone made
+//! from a flash image (its folder, its record `phone.toml`, its options), renamed, given another DSP, duplicated,
+//! deleted; its snapshots listed, named, deleted. The cards are [`ngfxe_app_shell::cards`]'s, made from what
+//! [`super::library`]'s scan read. What each operation writes is both hosts' ([`ngfxe_app_shell::phones`]), and the
+//! shell reads and writes a folder's record and a new phone's place in the browser's storage
+//! ([`ngfxe_app_shell::web::phones`]); here are the requests over the storage, and this host's refusals.
+
+use ngfxe_app_model::command::{NotDeleted, Notice, PhoneCmd};
+use ngfxe_app_model::folder;
+use ngfxe_app_model::options::PhoneOptions;
+use ngfxe_app_proto::library::SnapshotInfo;
+use ngfxe_app_proto::protocol::{DspMode, Event};
+
+use super::library::{
+    self, STAGE_MS, keeper_caught_up, not_answered, now_unix, refresh, store_of, wait_for_keeper, within,
+};
+use super::{Shared, answer, failed, notice, post};
+use crate::keeper_wait;
+use ngfxe_app_model::store::layout::{self, PhoneDir};
+use ngfxe_app_shell::cards::{self, RowKey};
+use ngfxe_app_shell::phones as ops;
+use ngfxe_app_shell::storage::Storage as _;
+use ngfxe_app_shell::web::phones::{names, place, record_of, write_record};
+use ngfxe_app_shell::web::store::Store;
+
+/// A phone's folder by its key (`phone:<slug>`).
+fn dir_of_key(key: &str) -> Option<PhoneDir> {
+    RowKey::parse(key).folder().map(PhoneDir::of)
+}
+
+/// `make_phone`: a new phone from a firmware image (the protocol's words).
+pub(super) async fn make(w: &Shared, image: &str, name: &str, options: PhoneOptions, dsp: DspMode) {
+    let Some(store) = store_of(w) else {
+        failed(w, format!("The phone was not made: {}", library::NO_STORE));
+        return;
+    };
+    if !store.exists(image).await {
+        failed(w, format!("{image} is not in this browser's storage"));
+        return;
+    }
+    let img = library::identify(w, &store, image).await;
+    if !img.ok {
+        failed(w, format!("This flash image cannot run: {}.", img.why));
+        return;
+    }
+    let (name, dir) = place(&store, name, &cards::new_name(&img)).await;
+    // its record, with what it is made as: its board, its DSP per slot, its fitted parts
+    let record = ops::made(name, now_unix(), dsp, image, &img, &options);
+    let written = async {
+        write_record(&store, &dir, &record).await?;
+        store.write(&dir.stamp_path(), img.stamp().to_toml().as_bytes()).await?;
+        store.write(&dir.options_path(), options.to_toml().as_bytes()).await
+    }
+    .await;
+    if let Err(e) = written {
+        let _ = store.remove(&dir.path).await;
+        failed(w, format!("The phone was not made: {e}"));
+        return;
+    }
+    Box::pin(refresh(w)).await;
+    answer(
+        w,
+        Event::Made {
+            key: cards::phone_key(dir.slug()),
+        },
+    );
+}
+
+/// `edit_phone`: a phone's name and DSP.
+pub(super) async fn edit(w: &Shared, key: &str, name: Option<String>, dsp: Option<DspMode>) {
+    let Some(store) = store_of(w) else { return };
+    let Some(dir) = dir_of_key(key) else {
+        notice(w, Notice::error(format!("{key} is not a phone")));
+        return;
+    };
+    if store.list(&dir.path).await.unwrap_or_default().is_empty() {
+        notice(w, Notice::error(format!("{key} is not in this browser's storage")));
+        return;
+    }
+    let mut r = record_of(&store, &dir).await.unwrap_or_default();
+    if let Some(n) = name {
+        let (names, _) = names(&store).await;
+        if let Err(why) = ops::rename(&mut r, &n, &names) {
+            notice(w, Notice::error(why));
+            return;
+        }
+    } else {
+        ops::name_if_nameless(&mut r, dir.slug());
+    }
+    if let Some(d) = dsp {
+        r.set_dsp(ops::dsp_word(d));
+    }
+    if let Err(e) = write_record(&store, &dir, &r).await {
+        notice(w, Notice::error(format!("The phone was not changed: {e}")));
+    }
+    Box::pin(refresh(w)).await;
+}
+
+/// `copy_phone`: a phone duplicated under a new name. It never fails silently or hangs: the keeper is waited for by
+/// both hosts' rule ([`crate::keeper_wait`]) and each stage that waits on storage is bounded ([`library::STAGE_MS`]); a
+/// stage given up ends the duplicate with a message naming it ([`not_duplicated`]), leaving no copy.
+pub(super) async fn copy(w: &Shared, key: &str, name: &str) {
+    let Some(store) = store_of(w) else {
+        failed(w, format!("The phone was not duplicated: {}", library::NO_STORE));
+        return;
+    };
+    let Some(from) = dir_of_key(key) else {
+        failed(w, format!("{key} is not a phone"));
+        return;
+    };
+    let files = match within(STAGE_MS, store.walk(&from.path)).await {
+        Some(Ok(files)) => files,
+        Some(Err(e)) => return not_duplicated(w, &format!("the phone's files were not listed: {e}")),
+        None => return not_duplicated(w, &not_answered("listing the phone's files")),
+    };
+    if files.is_empty() {
+        failed(w, format!("{key} is not in this browser's storage"));
+        return;
+    }
+    // the running phone's memory as it is now, and what its keeper was given before
+    let running = w.borrow().phone.as_ref().is_some_and(|p| p.dir() == from.path);
+    if running {
+        let _ = super::with_phone(w, |p, host| p.command(PhoneCmd::Persist, host));
+    }
+    // what the keeper was given before now goes into the copy too: never a copy without it
+    if let Some(why) = keeper_wait::late(wait_for_keeper(w).await) {
+        return not_duplicated(w, &why);
+    }
+    let Some(old) = within(STAGE_MS, record_of(&store, &from)).await else {
+        return not_duplicated(w, &not_answered("reading the phone's record"));
+    };
+    let old = old.unwrap_or_default();
+    let Some((name, to)) = within(STAGE_MS, place(&store, name, &ops::copy_name(&old, from.slug()))).await else {
+        return not_duplicated(w, &not_answered("finding a folder for the copy"));
+    };
+    // the files a duplicate takes (both hosts' one rule, `ngfxe_app_shell::cards::duplicated`)
+    for rel in files.iter().filter(|r| cards::duplicated(r)) {
+        let src = format!("{}/{rel}", from.path);
+        let r = match within(STAGE_MS, store.read(&src)).await {
+            Some(Ok(Some(b))) => match within(STAGE_MS, store.write(&format!("{}/{rel}", to.path), &b)).await {
+                Some(Ok(())) => Ok(()),
+                Some(Err(e)) => Err(format!("{rel}: {e}")),
+                None => Err(not_answered(&format!("writing {rel}"))),
+            },
+            Some(Ok(None)) => Ok(()),
+            Some(Err(e)) => Err(format!("{rel}: {e}")),
+            None => Err(not_answered(&format!("reading {rel}"))),
+        };
+        if let Err(why) = r {
+            let _ = within(STAGE_MS, store.remove(&to.path)).await;
+            return not_duplicated(w, &why);
+        }
+    }
+    let r = ops::copied(old, name, now_unix());
+    let written = match within(STAGE_MS, write_record(&store, &to, &r)).await {
+        Some(r) => r,
+        None => Err(not_answered("writing the copy's record")),
+    };
+    if let Err(why) = written {
+        let _ = within(STAGE_MS, store.remove(&to.path)).await;
+        return not_duplicated(w, &why);
+    }
+    Box::pin(refresh(w)).await;
+    answer(
+        w,
+        Event::Made {
+            key: cards::phone_key(to.slug()),
+        },
+    );
+}
+
+/// A duplicate given up: why, said (the copy begun let go by its caller).
+fn not_duplicated(w: &Shared, why: &str) {
+    failed(w, format!("The phone was not duplicated: {why}"));
+}
+
+/// `remove` of a phone's key: its folder, all of it (not while it runs).
+pub(super) async fn remove(w: &Shared, key: &str) {
+    let Some(store) = store_of(w) else { return };
+    let Some(dir) = dir_of_key(key) else {
+        notice(w, Notice::error(format!("{key} is not a phone")));
+        return;
+    };
+    if w.borrow().phone.as_ref().is_some_and(|p| p.dir() == dir.path) {
+        notice(w, Notice::error("Stop it first"));
+        return;
+    }
+    keeper_caught_up(w).await;
+    if let Err(e) = store.remove(&dir.path).await {
+        notice(w, Notice::not_deleted(NotDeleted::Phone(e)));
+    }
+    Box::pin(refresh(w)).await;
+}
+
+/// The folder a snapshot command names: a phone's, or (an empty key) the running phone's.
+fn folder_of(w: &Shared, key: &str) -> Option<PhoneDir> {
+    if key.is_empty() {
+        return w.borrow().phone.as_ref().map(|p| PhoneDir {
+            path: p.dir().to_owned(),
+        });
+    }
+    dir_of_key(key)
+}
+
+/// A phone's snapshots, newest first.
+pub(super) async fn list(store: &Store, dir: &PhoneDir) -> Vec<SnapshotInfo> {
+    let entries = store.list(&dir.snapshots()).await.unwrap_or_default();
+    let mut out = Vec::new();
+    for (n, is_dir) in &entries {
+        if *is_dir || !n.ends_with(".snap") {
+            continue;
+        }
+        let file = format!("{}/{n}", dir.snapshots());
+        let given = match store.read(&folder::snapshot_name_file(&file)).await {
+            Ok(Some(b)) => Some(String::from_utf8_lossy(&b).into_owned()),
+            _ => None,
+        };
+        let size = match store.open_existing(&file).await {
+            Some(f) => {
+                let s = f.size().unwrap_or(0);
+                f.close();
+                s
+            }
+            None => 0,
+        };
+        out.push(ops::snapshot_info(n, file, size, given.as_deref()));
+    }
+    ops::newest_first(&mut out);
+    out
+}
+
+/// A phone's snapshots to the page (`snapshots`), once the keeper has written what it was given.
+pub(super) async fn snapshots(w: &Shared, key: &str) {
+    let Some(store) = store_of(w) else { return };
+    let Some(dir) = folder_of(w, key) else {
+        notice(w, Notice::error("No phone is running"));
+        return;
+    };
+    keeper_caught_up(w).await;
+    let list = list(&store, &dir).await;
+    post(
+        w,
+        Event::Snapshots {
+            key: cards::phone_key(dir.slug()),
+            list,
+        },
+    );
+}
+
+/// A snapshot's file checked to be one of the folder's.
+fn snapshot_in(dir: &PhoneDir, file: &str) -> bool {
+    layout::parent_of(file) == dir.snapshots() && file.ends_with(".snap")
+}
+
+/// `name_snapshot`.
+pub(super) async fn name(w: &Shared, key: &str, file: &str, name: &str) {
+    let Some(store) = store_of(w) else { return };
+    let Some(dir) = folder_of(w, key).filter(|d| snapshot_in(d, file)) else {
+        notice(w, Notice::error(format!("{file} is not a snapshot of that phone")));
+        return;
+    };
+    keeper_caught_up(w).await;
+    if !store.exists(file).await {
+        notice(w, Notice::error(format!("{file} is gone")));
+        return;
+    }
+    let clean = folder::clean_name(name);
+    let path = folder::snapshot_name_file(file);
+    let r = if clean.is_empty() {
+        store.remove(&path).await
+    } else {
+        store.write(&path, clean.as_bytes()).await
+    };
+    if let Err(e) = r {
+        notice(w, Notice::error(format!("The snapshot was not named: {e}")));
+    }
+    Box::pin(snapshots(w, &cards::phone_key(dir.slug()))).await;
+}
+
+/// `remove_snapshot`.
+pub(super) async fn remove_snapshot(w: &Shared, key: &str, file: &str) {
+    let Some(store) = store_of(w) else { return };
+    let Some(dir) = folder_of(w, key).filter(|d| snapshot_in(d, file)) else {
+        notice(w, Notice::error(format!("{file} is not a snapshot of that phone")));
+        return;
+    };
+    keeper_caught_up(w).await;
+    let _ = super::with_phone(w, |p, _| p.forget_snapshot(file));
+    let _ = store.remove(&folder::snapshot_name_file(file)).await;
+    if let Err(e) = store.remove(file).await {
+        notice(w, Notice::error(format!("The snapshot was not deleted: {e}")));
+    }
+    Box::pin(snapshots(w, &cards::phone_key(dir.slug()))).await;
+    Box::pin(refresh(w)).await;
+}

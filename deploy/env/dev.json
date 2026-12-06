@@ -1,0 +1,14 @@
+{
+  "schema": "ngfxe.env/1",
+  "env": "dev",
+  "app": "https://app-dev.ngfxe.com",
+  "site": "https://dev.ngfxe.com",
+  "registry": "https://files.ngfxe.com/registry-dev.json",
+  "overrides": "any",
+  "internet": { "relay": "https://gw-dev.ngfxe.com/api/internet/v1", "wire": 1, "cookie": "__Secure-ngfxe_code_dev" },
+  "links": null,
+  "gate": { "cookie": "__Secure-ngfxe_code_dev", "domain": "ngfxe.com", "days": 90 },
+  "diag": {
+    "note": "This development build sends diagnostics to ngfxe's development server: your browser and device, the emulator's speed and memory, the page's frames, errors, and a visit that ended unexpectedly, under a random id for the visit. Nothing you typed, no files, no account."
+  }
+}

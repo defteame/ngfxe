@@ -1,0 +1,354 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! An identified accessory at the Pop-Port (`--fit pop-port=ACCESSORY`): the UPP's engine behind PUP `+0x34` … `+0x44`
+//! (`ngfxe_ip_upp::pup::accline`) and the accessory on the line (`ngfxe_part_input::aci`), wired here:
+//!
+//! | The accessory's | Reaches the phone at |
+//! |---|---|
+//! | answers, the words it takes | the engine's registers, in place of PUP's latches |
+//! | the line's level | the power chip's ADC channel 5 at each conversion ([`AccLineFit::adc`]) |
+//! | supply | the Pop-Port's `VOUT` switch: a GenIO pin (RH-20, RM-37, NHL-4JX) or a UEMEK's second device's register `0x19` bit 7 (RH-37, NPL-5) \[C:run\] |
+//!
+//! Without the option there is no engine and no section. Fitted, the engine and the accessory are the `accline`
+//! section ([`SECTION`]), after the cover's, and what is on the line is state. An accessory can be plugged in or pulled
+//! out while the phone runs ([`AccLineFit::set_on_line`]); the power chip then raises its HEAD event, the line being
+//! HEADINT's \[S\].
+//!
+//! The section is optional: a snapshot of a phone made without the line restores onto one with it, and
+//! [`AccLineFit::restored_without`] makes it the machine such a phone would be, with nothing on the line.
+
+use ngfxe_emu_core::{Effects, Leaf, leaf};
+use ngfxe_emu_state::Visit;
+use ngfxe_ip_upp::pup::accline::{self, AccLine, AccLinePort};
+use ngfxe_part_input::aci::{self, Identified, Line};
+
+/// The `accline` section's version.
+pub const STATE_VERSION: u32 = 2;
+/// The section: the engine's state, then the accessory's. Registered optional.
+pub const SECTION: Leaf = leaf!("accline", STATE_VERSION);
+
+/// The ADC channel the accessory line is converted on: 5.
+pub const LINE_CHANNEL: u8 = ngfxe_pmic_uem::ADC_CH_HEAD;
+
+/// Where the Pop-Port's accessory supply is switched (the board's `VOUT` line).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Vout {
+    /// A GenIO pin: on while the phone drives it high.
+    Pin(u8),
+    /// The UEMEK's own output: its second device's register `0x19` bit 7 ([`ngfxe_pmic_uem::uemek::VOUT_REG`]).
+    Uemek,
+}
+
+impl Vout {
+    /// Whether the phone has the supply on.
+    #[must_use]
+    pub fn on(self, pup: &ngfxe_ip_upp::pup::Pup, uem: &ngfxe_pmic_uem::Uem) -> bool {
+        match self {
+            Vout::Pin(pin) => pup.driven(u32::from(pin)) == Some(true),
+            Vout::Uemek => uem
+                .uemek()
+                .is_some_and(|ek| ek.reg[ngfxe_pmic_uem::uemek::VOUT_REG] & ngfxe_pmic_uem::uemek::VOUT_BIT != 0),
+        }
+    }
+}
+
+/// The Pop-Port on this node (`crate::board::BoardFacts::pop_port`).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct PopPort {
+    /// The supply's switch.
+    pub vout: Vout,
+}
+
+/// The identified accessory a session fits (`--fit pop-port=ACCESSORY`, checked against the build's table), or
+/// [`AccessoryFit::EMPTY`].
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AccessoryFit {
+    /// Its catalogue id (`car-kit`).
+    pub id: &'static str,
+    /// Its class.
+    pub class: u8,
+    /// Its type.
+    pub ty: u8,
+    /// Its version.
+    pub version: u8,
+}
+
+/// The id `--fit pop-port=empty` fits.
+pub const EMPTY_ID: &str = "empty";
+
+impl AccessoryFit {
+    /// The Pop-Port with nothing on its line, ready for an accessory plugged in while the phone runs.
+    pub const EMPTY: AccessoryFit = AccessoryFit {
+        id: EMPTY_ID,
+        class: 0,
+        ty: 0,
+        version: 0,
+    };
+
+    /// Whether it is [`AccessoryFit::EMPTY`].
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.id == EMPTY_ID
+    }
+
+    /// Its identity word (`ngfxe_part_input::aci::word`).
+    #[must_use]
+    pub const fn word(&self) -> u16 {
+        aci::word(self.class, self.ty, self.version)
+    }
+}
+
+/// The engine and the accessory, and their state visit: the `accline` section.
+#[derive(Clone, Debug, Visit)]
+pub struct AccLineFit {
+    /// The UPP's engine.
+    #[state]
+    engine: AccLine,
+    /// The accessory on the line.
+    #[state]
+    acc: Identified,
+    /// Where the supply is switched.
+    #[skip(wiring)]
+    vout: Vout,
+    /// The line's released reading: the board's with nothing plugged in.
+    #[skip(wiring)]
+    high: u16,
+    /// What is fitted.
+    #[skip(wiring)]
+    fit: AccessoryFit,
+    /// A load visited the section ([`AccLineFit::loading`]).
+    #[skip(transient)]
+    loaded: bool,
+}
+
+/// The accessory as the engine reaches it.
+struct Peer<'a>(&'a mut Identified);
+
+impl accline::Peer for Peer<'_> {
+    fn measure(&mut self) -> Option<u16> {
+        self.0.measure()
+    }
+    fn word(&mut self, w: u16) {
+        self.0.word_in(w);
+    }
+    fn answer(&mut self) -> Option<u8> {
+        self.0.answer()
+    }
+}
+
+impl AccLineFit {
+    /// `fit` at a Pop-Port switched at `vout`, the line reading `high` when released; unpowered.
+    #[must_use]
+    pub fn new(fit: AccessoryFit, vout: Vout, high: u16) -> AccLineFit {
+        AccLineFit {
+            engine: AccLine::new(crate::wiring::ACCLINE_FIQ),
+            acc: if fit.is_empty() {
+                Identified::empty(ngfxe_ip_upp::clock::SYSCLK_HZ)
+            } else {
+                Identified::new(fit.class, fit.ty, fit.version, ngfxe_ip_upp::clock::SYSCLK_HZ)
+            },
+            vout,
+            high,
+            fit,
+            loaded: false,
+        }
+    }
+
+    /// A load begins (`false`) or visits the section (`true`).
+    pub const fn loading(&mut self, visited: bool) {
+        self.loaded = visited;
+    }
+
+    /// Whether the load that ended visited the section; the mark cleared.
+    pub const fn take_loaded(&mut self) -> bool {
+        core::mem::replace(&mut self.loaded, false)
+    }
+
+    /// After a snapshot without the section is restored: moves PUP's latches at the engine's offsets (`latches`,
+    /// indexed `off >> 1`) into the engine and clears them, and switches the supply to `on` at the node's tick `now`.
+    pub fn restored_without(&mut self, latches: &mut [u16], on: bool, now: u64) {
+        let at = |off: u32| latches.get((off >> 1) as usize).copied().unwrap_or(0);
+        self.engine.from_latches(at);
+        for off in [accline::CTRL, accline::TX, accline::RX, accline::EVENTS, accline::MASK] {
+            if let Some(r) = latches.get_mut((off >> 1) as usize) {
+                *r = 0;
+            }
+        }
+        self.supply(on, now);
+    }
+
+    /// What is fitted.
+    #[must_use]
+    pub const fn fit(&self) -> AccessoryFit {
+        self.fit
+    }
+
+    /// The identity word of what is on the line; `None` when nothing is.
+    #[must_use]
+    pub const fn on_line(&self) -> Option<u16> {
+        self.acc.identity()
+    }
+
+    /// Puts the accessory of identity `word` on the line (pulling out any other first), or with `None` pulls out the
+    /// one there, at the node's tick `now`. Returns whether the line changed and what came out.
+    pub const fn set_on_line(&mut self, word: Option<u16>, now: u64) -> (bool, Option<u16>) {
+        let was = self.acc.identity();
+        match (was, word) {
+            (None, None) => (false, None),
+            (Some(a), Some(b)) if a == b => (false, None),
+            (Some(a), None) => {
+                self.acc.pull();
+                (true, Some(a))
+            }
+            (out, Some(b)) => {
+                if out.is_some() {
+                    self.acc.pull();
+                }
+                self.acc.plug(b, now);
+                (true, out)
+            }
+        }
+    }
+
+    /// Where its supply is switched.
+    #[must_use]
+    pub const fn vout(&self) -> Vout {
+        self.vout
+    }
+
+    /// A read of the engine's register at PUP offset `off`.
+    #[must_use]
+    pub const fn read(&self, off: u32) -> u16 {
+        self.engine.read(off)
+    }
+
+    /// A write of the engine's register at PUP offset `off` at the node's tick `now`.
+    pub fn write(&mut self, off: u32, v: u16, now: u64, fx: &mut Effects) {
+        self.engine.write(off, v, now, &mut Peer(&mut self.acc), fx);
+    }
+
+    /// The engine's due.
+    #[must_use]
+    pub fn due(&self) -> u64 {
+        self.engine.due()
+    }
+
+    /// The engine at the node's tick `now`.
+    pub fn tick(&mut self, now: u64, fx: &mut Effects) {
+        self.engine.tick(now, fx);
+    }
+
+    /// The supply's switch at `on`, at the node's tick `now`.
+    pub const fn supply(&mut self, on: bool, now: u64) {
+        self.acc.supply(on, now);
+    }
+
+    /// The line's reading at a conversion of `channel` at the node's tick `now`; another channel's `stored` stands.
+    ///
+    /// One wire, two pulls: the power chip's reading (`stored`: the board's level, or a basic headset's ~0 V) and the
+    /// identified accessory's (low, or released to `high`). The lower wins \[D\].
+    #[must_use]
+    pub const fn adc(&self, channel: u8, stored: u16, now: u64) -> u16 {
+        if channel != LINE_CHANNEL {
+            return stored;
+        }
+        let acc = match self.acc.line(now) {
+            Line::Low => aci::LINE_LOW,
+            Line::High => self.high,
+        };
+        if stored < acc { stored } else { acc }
+    }
+
+    /// The report: the engine's counts, then the accessory's line.
+    ///
+    /// # Errors
+    ///
+    /// The writer's.
+    pub fn report(&self, f: &mut dyn core::fmt::Write) -> core::fmt::Result {
+        let (words, answers, measures, raises) = self.engine.counts();
+        writeln!(
+            f,
+            "accline   engine: words sent={words} answers={answers} measurements={measures} interrupts={raises}"
+        )?;
+        let mut s = alloc::string::String::new();
+        self.acc.report(&mut s)?;
+        f.write_str(&s)
+    }
+}
+
+/// PUP's view of the engine's registers.
+impl AccLinePort for AccLineFit {
+    fn read(&self, off: u32) -> u16 {
+        AccLineFit::read(self, off)
+    }
+
+    fn write(&mut self, off: u32, v: u16, now: u64, fx: &mut Effects) {
+        AccLineFit::write(self, off, v, now, fx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The descriptors' identity word (`AccessoryIdentity::word`) is the line model's (`aci::word`) for every class,
+    /// type and version.
+    #[test]
+    fn the_descriptors_word_is_the_lines() {
+        for class in 0..=63u8 {
+            for ty in 0..=31u8 {
+                for version in [0u8, 1, 2, 17, 31] {
+                    let id = ngfxe_desc::AccessoryIdentity { class, ty, version };
+                    assert_eq!(id.word(), aci::word(class, ty, version), "{id:?}");
+                }
+            }
+        }
+    }
+
+    /// The board's levels: released, and a basic headset's ~0 V.
+    const RELEASED: u16 = 0x03F0;
+    const BASIC_HEADSET: u16 = 0x0000;
+
+    /// One wire, two pulls: the lower of the power chip's reading and the identified accessory's wins.
+    #[test]
+    fn a_basic_headset_pulls_the_line_of_a_ready_pop_port() {
+        let mut a = AccLineFit::new(AccessoryFit::EMPTY, Vout::Pin(0), RELEASED);
+        assert_eq!(a.adc(LINE_CHANNEL, RELEASED, 0), RELEASED);
+        assert_eq!(a.adc(LINE_CHANNEL, BASIC_HEADSET, 0), BASIC_HEADSET);
+        // another channel's reading stands
+        assert_eq!(a.adc(13, 0x0296, 0), 0x0296);
+        // an identified accessory on the line, unpowered: it holds the line low
+        let (moved, _) = a.set_on_line(Some(aci::word(2, 1, 1)), 0);
+        assert!(moved);
+        assert_eq!(a.adc(LINE_CHANNEL, RELEASED, 0), aci::LINE_LOW);
+        assert_eq!(a.adc(LINE_CHANNEL, BASIC_HEADSET, 0), BASIC_HEADSET);
+    }
+
+    /// A snapshot of a phone made without the line restores onto one with it: PUP's latches at the engine's offsets
+    /// move into the engine (the events cleared, as the engine's writes clear them) and the supply follows the phone's
+    /// switch.
+    #[test]
+    fn a_machine_made_without_the_line_takes_it_at_its_load() {
+        let mut a = AccLineFit::new(AccessoryFit::EMPTY, Vout::Pin(0), RELEASED);
+        let mut latches = [0u16; 40];
+        latches[(accline::EVENTS >> 1) as usize] = 0xFF;
+        latches[(accline::MASK >> 1) as usize] = 0xFF;
+        latches[(0x40 >> 1) as usize] = 0x1234;
+        a.loading(false);
+        assert!(!a.take_loaded(), "the load lacked the section");
+        a.restored_without(&mut latches, true, 1_000);
+        assert_eq!(
+            [accline::CTRL, accline::TX, accline::RX, accline::EVENTS, accline::MASK].map(|o| a.read(o)),
+            [0, 0, 0, 0, 0xFF]
+        );
+        assert_eq!(latches[(accline::EVENTS >> 1) as usize], 0);
+        assert_eq!(latches[(accline::MASK >> 1) as usize], 0);
+        assert_eq!(latches[(0x40 >> 1) as usize], 0x1234, "PUP's own latches stay");
+        assert!(a.acc.powered());
+        assert_eq!(a.on_line(), None);
+        assert_eq!(a.adc(LINE_CHANNEL, RELEASED, 2_000), RELEASED);
+        // a load that carried the section says so, once
+        a.loading(true);
+        assert!(a.take_loaded() && !a.take_loaded());
+    }
+}

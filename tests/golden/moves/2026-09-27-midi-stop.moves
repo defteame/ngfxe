@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-09-27): a stopped song falls silent at the stop. The DSP's MIDI synthesiser sends the mixer its
+# notes 40 ms ahead. The stop's off was sorted before a note already sent for a later tick, which then sounded for
+# good, and a note whose off was already sent sounded on (up to 40 ms). The stop now withdraws what was sent ahead and
+# silences the source (Audio::silence through VoicePort::silence). MACHINE_BEHAVIOUR 2 -> 3.
+#
+# Only the mixer moves (the end-of-run `audio` report; in the plans the sound and the snapshots' `audio` section), in
+# runs that stop a song while a note waits. Every checkpoint's frame and every `dsp-l1` line holds.
+
+# New scenario: a melody stopped while its next note is with the mixer. The base sounds the note to the end of the run
+# and fails its log check (STOP); the head is silent from the stop (PASS).
+expect scenarios/gallery-tones-stop/**
+
+# RM-37's ringing tune stopped with a note waiting (call answered; far end gives up). The base sounded on 2.5 s more in
+# call-in (115-122 samples clipped) and 22.4 s more in call-far-end. Other builds had nothing waiting; they may move
+# when a rebase moves the stops' times.
+expect scenarios/call-in/rm37-*/phase1/run.out
+expect scenarios/call-far-end/rm37-*/phase1/run.out
+allow scenarios/call-in/*/phase1/run.out
+allow scenarios/call-far-end/*/phase1/run.out
+
+# Three melodies stopped in turn: on 04.08 and RM-37 three more offs are counted (141 -> 144, 121 -> 124), and RM-37
+# sounds 0.03 s less. 06.34's stops had nothing waiting.
+expect scenarios/gallery-tones/rh20-0408/phase1/run.out
+expect scenarios/gallery-tones/rm37-*/phase1/run.out
+allow scenarios/gallery-tones/*/phase1/run.out
+
+# Snapshot plans (`--long` only, so allowed): `life` stops the ringing tune with notes waiting. Its stdout, WAVs and
+# snapshots' `audio` section move (RM-37 03.10's base sounded ~10 s more).
+allow plans/life/*/*.out
+allow plans/life/*/*/*.wav
+allow plans/life/*/*/*.snap#audio,header

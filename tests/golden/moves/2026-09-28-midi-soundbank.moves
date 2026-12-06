@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-09-28): HLE mode's MIDI synthesiser is the DSP's own, rendering the phone's instruments and
+# samples slice by slice as the DSP's code does. MACHINE_BEHAVIOUR 3 -> 4.
+#
+# The MCU's dialogue with the DSP holds until the start-up tune's end. The head reports that end a slice after the
+# song's last event, with the DSP's payload ([handle][u32 checksum]): RM-37 at 194.04 M steps (base 193.56 M), RH-20
+# 04.08 after 190.81 M (190.80 M), 06.34 after 199.44 M (199.32 M). The MCU's timeline moves from there.
+
+# The boot. Before the tune, the dsp section alone (version 6: 26,382 bytes more with 16 voices, 10,830 with RM-37's 4);
+# while it plays, dsp and audio (the mixer holds the DSP's slices); after its end, every section.
+expect boot/*/s-25000000.snap#dsp,header
+expect boot/*/s-50000000.snap#dsp,header
+expect boot/*/s-75000000.snap#dsp,audio,header
+expect boot/*/s-100000000.snap#dsp,audio,header
+expect boot/*/s-125000000.snap#dsp,audio,header
+expect boot/*/s-150000000.snap#dsp,audio,header
+expect boot/*/s-175000000.snap#dsp,audio,header
+expect boot/*/s-200000000.snap
+expect boot/*/s-225000000.snap
+expect boot/*/s-250000000.snap
+expect boot/*/s-275000000.snap
+expect boot/*/s-300000000.snap
+expect boot/*/s-325000000.snap
+expect boot/*/s-350000000.snap
+expect boot/*/s-375000000.snap
+expect boot/*/s-400000000.snap
+expect boot/*/s.snap
+# stdout: timestamps after the tune's end, the mixer's lines, the report's midi line
+expect boot/*/boot.out
+
+# DR4T (6 M steps, no song): the report's midi line only.
+expect dr4t/*/dr4t.out
+
+# --dsp-log --swi-log: the same records up to the tune's end, then its E9/14 and what follows.
+expect dsp/*/dsp.out
+
+# Every default-tier run starts after the start-up tune, so its timestamps move; also the mixer's lines, the E9/17
+# light and vibra reports of the Gallery's melodies on RM-37 and RH-20, and the midi line. gallery-tones-stop's sound
+# check now reads the DSP's slices: STOP -> PASS.
+expect scenarios/*/*/phase1/run.out
+allow scenarios/*/*/phase2/run.out
+allow scenarios/*/*/phase3/run.out
+expect scenarios/gallery-tones-stop/*/phase1/verdict.txt
+# the starts: the booted phone's snapshot and its maker's logs
+expect scenarios/starts/**
+
+# Snapshot plans (`--long` only, so allowed): each plays the start-up tune.
+allow plans/**

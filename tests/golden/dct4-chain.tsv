@@ -1,0 +1,20 @@
+# The DCT-4 decrypt chain (tests/tests/dct4_chain.rs): per input, the Phoenix container found in the installer
+# (through `via`, a .dpc, when given), its SHA-256 and record count, and the plaintext MCU image the ladders produce:
+# its length and SHA-256. Hash-only: no firmware byte, no key. `reference` is the image the output
+# must also equal when its root is present: a corpus image (corpus-mcu of builds.toml, or the anchor's decrypted
+# image); where it names no corpus image it names the reference tools' decrypted image, which the output equalled when
+# the rows were recorded, now held by out_sha256 alone. rh20-dp7.0, rh20-dp14.0 and rm37-emea-apac-9.0 are the three anchor inputs (446, 460 and 385 records);
+# the other rows are builds.toml's recipes -- the six of the reference set, then each phone added, recorded by ngfxe
+# alone (NGFXE_TRIAL_RECORD; `reference` `-`: none; the 7250i's).
+# Inputs: `corpus:` under NGFXE_CORPUS, `firmwares:` under NGFXE_FIRMWARES (verified against SHA256SUMS.dct4-firmwares).
+id	input	via	mcu	fls_sha256	records	out_len	out_sha256	reference
+rh20-dp7.0	corpus:2-firmware/packages-downloaded/RH-20_DP_ver_7_0_mcusw_04_08-Mar10-171253.exe	-	rh2040pra04.080	9262da3f9eedae0bfdebf7273b4aeaaae850acd0067c6fa2c59542f3f5bc64e9	446	7279756	f6da8fae5d7dd752e8f09ed97f625281e656c43d3fdfc3792620047a9212742a	corpus:2-firmware/decrypted/dec_0408.bin
+rh20-dp14.0	firmwares:6220 RH-20/RH-20_DP_ver_14_0_mcusw_06_34-Mar09-141258.exe	-	rh2040pra06.340	bb66ccb2c34a72b406d3581d2a46131301adea29bc2d6cc6d8e63e22aa0c8e36	460	7513848	7819cd5092e959ec5d34c467a44b8ce55cd0b0227310c443adc188883ad14fca	corpus:2-firmware/decrypted/dec_0634.bin
+rm37-emea-apac-9.0	firmwares:6610i RM-37/RM-37_EMEA_APAC_9.0.exe	flashfiles.dpc	rm-3704.400	bd15b129660750007db40672db914f577e87b3fd8a135d70d558617c965c105c	385	6275204	02c75a50292859fd9fdbd0228c2be29714b0b1f04bff2956eaad7936191fe77e	ref:rm37-0440/mcu.bin
+rh20-0408	firmwares:6220 RH-20/rh20_408.exe	-	rh2040pra04.080	9262da3f9eedae0bfdebf7273b4aeaaae850acd0067c6fa2c59542f3f5bc64e9	446	7279756	f6da8fae5d7dd752e8f09ed97f625281e656c43d3fdfc3792620047a9212742a	corpus:2-firmware/decrypted/dec_0408.bin
+rh20-0634	firmwares:6220 RH-20/RH-20_DP_ver_14_0_mcusw_06_34-Mar09-141258.exe	-	rh2040pra06.340	bb66ccb2c34a72b406d3581d2a46131301adea29bc2d6cc6d8e63e22aa0c8e36	460	7513848	7819cd5092e959ec5d34c467a44b8ce55cd0b0227310c443adc188883ad14fca	corpus:2-firmware/decrypted/dec_0634.bin
+rm37-0310	firmwares:6610i RM-37/RM-37_DP_ver_1_0_mcusw_03_10.exe	-	rm-3703.100	95b8b818e936d1e13520f2882d6aee23d9e1498183c6862eae42dadc2865e852	383	6242588	40daf36f7ba98e8e32187878619200127a69bc9815a3c9dbe8b57c4818607809	corpus:2-firmware/decrypted-siblings/6610i-RM37-03.10.bin
+rm37-0410	firmwares:6610i RM-37/RM-37_DP_ver_6_0_mcusw_04_10.exe	-	rm-3704.100	ff0fc0a9387a4ce9b3cf4e63c7158f1267370388fb55e56964565b17294f1aca	384	6262640	e16e81d68f5e10a2b8b0d110b200b70c2bb01e7e70d1b9f4b236689f13feb039	ref:rm37-0410/mcu.bin
+rm37-0420	firmwares:6610i RM-37/RM-37_DP_ver_7_0_mcusw_04_20.exe	-	rm-3704.200	9522c61d7343338fe4558cad352ad5d976ea695b8a328be3c454105ed4fe268e	385	6275396	4977e6fcc011f5ecb2ee192bd5e89084f9d4853ec7358909c76037ce867e510d	ref:rm37-0420/mcu.bin
+rm37-0440	firmwares:6610i RM-37/RM-37_EMEA_APAC_9.0.exe	flashfiles.dpc	rm-3704.400	bd15b129660750007db40672db914f577e87b3fd8a135d70d558617c965c105c	385	6275204	02c75a50292859fd9fdbd0228c2be29714b0b1f04bff2956eaad7936191fe77e	ref:rm37-0440/mcu.bin
+nhl4jx-v0541	firmwares:7250i NHL-4JX/NHL-4JX_dp_v_9[1].0_MCUSW5_41.exe	-	nhl4jx05.410	f93984aa55d1aa99b7431f14b2620ce42a1b1ec3a70a1d87399c378b2e7d2bba	385	6275400	c5645aff4e7e95594cd8fd7fb27bc63c4efea29342390e198d42aec09e57e78f	-

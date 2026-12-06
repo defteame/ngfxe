@@ -1,0 +1,51 @@
+schema: 7
+designator: "RM-400"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-400"
+    packages: 8
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EMEA SWAP VANILLA"
+census_packages: 1
+
+builds:
+  - build: "26d3624380971ad13f745383b190add4d740b32a0ddd53d0eea56f5c159152ac"
+    version: "03.31"
+    version_source: "sw.txt"
+    date: "25-Nov-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-400"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm400_03.31_prd_core.fpsx"
+        size: 59223162
+        sha256: "26d3624380971ad13f745383b190add4d740b32a0ddd53d0eea56f5c159152ac"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1746788
+        code_id: "7b615b7651b6834cc39d1d333b7b5a2d04e4492b80bfb9ed01337c98c80c2296"
+    packages:
+      - file: "rm400_CareDP_48.3_EMEA.exe"
+        size: 57727582
+        sha256: "13982f59c5ee1e557f2be928fc948cf0b939151f01b985be3243900458e45ef9"

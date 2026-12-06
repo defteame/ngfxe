@@ -1,0 +1,43 @@
+schema: 7
+designator: "RM-207"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-207"
+    packages: 3
+    mcu_sw_versions: 2
+    first_version: "2.0"
+    last_version: "04.44"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: GLOBAL NA"
+census_packages: 1
+
+builds:
+  - build: "6b7b92eeb1b1a37c1af5d5ffd69939c741e8a1dc12f0752e48641690fcaa881e"
+    version: "04.44"
+    version_source: "identity-block"
+    date: "24-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-207"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm207__04.44.mcusw"
+        size: 18923323
+        sha256: "6b7b92eeb1b1a37c1af5d5ffd69939c741e8a1dc12f0752e48641690fcaa881e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1416894
+        code_id: "5bbc731f120f3904d672aa7f0922c0a613182d45f375e80c4cb48aa33d360111"
+    packages:
+      - file: "RM207_MCUSW_04.44_DP_2.0_NA.exe"
+        size: 31402833
+        sha256: "5d6ad17d5e4b9cd3008573d962faaadf0e831ef7633270232bd46c93ee6462e5"

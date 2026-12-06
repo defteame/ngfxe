@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): **the settings forms' camera and microphone choices, the drawn phone's Fit, a focused
+# control's ring**. The configuration's camera and microphone selects offer Status's choices in Status's words and
+# order (Test sound, Sound file), with no line repeating "Ask when the phone uses it". Screen size quotes the drawn
+# phone's Fit with the 16 px it keeps from the bars and the menu from 1024 px windows, as the stage shows it. The
+# Configure sheet's and New phone's bodies scroll a control the keyboard focuses at their edge clear of it.
+#
+# The tests that fail without it [C:run]: the microphone's choices (live.test), the summaries' microphone words
+# (summary.test), and the two bodies' focus room (Home.test, NewPhoneDialog.test).
+#
+# The shots it moves, in the shot matrix: configure-media* and new-phone-media* at every width; configure-looks* and
+# new-phone-looks* at 1024 px (Fit 2x to 1x) and a few edge pixels elsewhere; configure*, configure-feel* by their
+# scroll height.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

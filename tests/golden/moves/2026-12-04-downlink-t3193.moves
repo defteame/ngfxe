@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): a new downlink TBF waits until the phone has left the last one's T3192.
+# MACHINE_BEHAVIOUR 29 -> 30. When a downlink TBF ends with the phone's final PACKET DOWNLINK ACK/NACK, the phone stays
+# on that TBF for T3192 (500 ms here) and the network may give its TFI again only after its own T3193 (44.060
+# s9.3.2.6). The network assigned a new downlink TBF on an uplink TBF's PACCH at once, and now waits T3192_GUARD_MS
+# (700 ms, the guard its CCCH assignments already keep) after the last one's end.
+#
+# [C:run] RH-20 04.08 in LLE mode: its GET (1.5 KB, about 1.9 s up in CS-1) outlasted the delayed release; the network
+# took the final ack and 42 ms later assigned a new TBF on the PACCH. The phone kept the old TBF's state and answered
+# every poll with its final ack (SSN 26), which the network took as acknowledging the new TBF's blocks: the page was
+# lost until TCP's timeouts sent it again (3 s, then 6 s). A new TBF with another TFI fared the same: the phone took
+# the TFI and kept the old final ack. A page took 14.9 s from OK to drawn (HLE 5.3 s); now 6.8 s, no TCP timeout.
+#
+# Fails without it: ngfxe-vnet's `no_downlink_tbf_is_assigned_during_the_handsets_t3192` (tests/user_plane.rs).
+#
+# [C:run] Every scenario that runs GPRS, on every build it names, before and after (settings-cp; the long tier's
+# browser-*, internet-*, mms-*, ota-gps, ptt-*): all checkpoints hold. The runs move only where a
+# downlink TBF used to be assigned within T3193: mms-in and mms-out on the 3220 and ota-gps on the 5140, from that
+# moment on (the 3220's mms-out also its frame at echo-received, the note the same, the screen around it later). Only an
+# A/B with --long-scenarios runs them. The number moves the identity list of every LLE machine's snapshot: the 7250i,
+# 3220 and 5140 on their own DSP code. The A/B runs the 6220's and 6610i's builds on the stand-in, as their goldens
+# were recorded, and the stand-in's machine writes D4SN version 2, which has no machine section and so no identity
+# list: their boots and starts do not move.
+#
+# The operator's TCP, with no number of its own: its first round trip is timed from the handshake (RFC 6298 s2.2), a
+# segment sent again is never timed (Karn's rule, s3), an ACK of new data with data outstanding starts the
+# retransmission timer again (s5.3), and the timeout never falls below the initial 4 s. [C:run] RH-20 04.08 in LLE
+# mode acknowledges a page's first segment 3.06 to 3.29 s after it went, its handshakes in 0.5 to 1.0 s: its canned
+# pages timed out up to five times each, and now never. Fails without it: ngfxe-ipnet's tests/network.rs
+# (`a_page_over_a_slow_round_trip_goes_once`, `a_page_acknowledged_after_3_3_s_goes_once`,
+# `a_short_handshake_keeps_the_initial_timeout`, `a_segment_sent_again_is_not_timed`,
+# `a_segment_lost_after_a_partial_ack_goes_again_in_time`). The same scenarios before and after the TCP changes: all
+# checkpoints hold and no frame moves; the runs move where a timeout used to run out (browser-gateway and mms-out on
+# the 3220; internet-content, internet-served and mms-out on the 6220 04.08).
+
+expect boot/nhl4jx-v0541/*.snap#machine
+expect boot/rh37-v0622/*.snap#machine
+expect boot/npl5-v0317/*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine
+expect scenarios/starts/rh37-v0622/**/*.snap#machine
+expect scenarios/starts/npl5-v0317/**/*.snap#machine
+allow scenarios/**/*.snap#machine
+allow plans/**/*.snap#machine
+allow scenarios/mms-in/rh37-v0622/phase1/run.out
+allow scenarios/mms-in/rh37-v0622/phase1/run.err
+allow scenarios/mms-out/rh37-v0622/phase1/run.out
+allow scenarios/mms-out/rh37-v0622/phase1/run.err
+allow checkpoint:mms-out/rh37-v0622:echo-received
+allow scenarios/ota-gps/npl5-v0317/phase1/run.out
+allow scenarios/ota-gps/npl5-v0317/phase1/run.err
+allow scenarios/browser-gateway/rh37-v0622/phase1/run.out
+allow scenarios/browser-gateway/rh37-v0622/phase1/run.err
+allow scenarios/internet-content/rh20-0408/phase1/run.out
+allow scenarios/internet-content/rh20-0408/phase1/run.err
+allow scenarios/internet-served/rh20-0408/phase1/run.out
+allow scenarios/internet-served/rh20-0408/phase1/run.err
+allow scenarios/mms-out/rh20-0408/phase1/run.out
+allow scenarios/mms-out/rh20-0408/phase1/run.err

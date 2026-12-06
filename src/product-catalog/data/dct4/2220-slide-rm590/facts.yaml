@@ -1,0 +1,518 @@
+schema: 7
+
+summary:
+  designator: "RM-590"
+  aliases: []
+  model: "2220 slide"
+  names:
+    - "2220 slide"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.4"
+  pmic:
+    - "UEMCLite v3.0"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th/6th"
+  announced: "2009-11-04"
+  released: "2010-02"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 40
+  mcu_sw_versions: 4
+  first_version: "09.55"
+  last_version: "10.25"
+  census: "joined"
+  builds: 4
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/2220-slide-rm590/lead.webp"
+    original_format: "png"
+    view: "front"
+    pose: "slide-open"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/*/nokia.ca/PRODUCT_METADATA_0/Products/Phones/2000-series/2220_slide/img/*"
+    image_url: "https://web.archive.org/web/20110103135913id_/http://www.nokia.ca/PRODUCT_METADATA_0/Products/Phones/2000-series/2220_slide/img/2220slide_graphite_front_slide_604x604.png"
+    date_read: "2026-10-09"
+    sha256: "0342857e34e68d375ccc7ff41858f8ec167c37880044606803fecf0ec8a46770"
+    bytes: 172468
+    width: 604
+    height: 604
+    file_sha256: "ddbf5df5dc027190e9d1326d912bceb310c635902f22a98f591318c0b079151a"
+    file_bytes: 11092
+    file_width: 604
+    file_height: 604
+    note: "graphite, front on, slide open, set on white; Nokia Canada's own site gallery picture; the press files are not archived"
+
+identity:
+  designator:
+    value: "RM-590"
+    evidence: "[C]"
+    source: "prior:manifest row 78"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the UPP is named the digital ASIC of the DCT4-generation baseband; baseband named \"BB4.0\")"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142-143"
+  names:
+    - value: "Nokia 2220 slide"
+      evidence: "[C:fw]"
+      source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet Front row 10; doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17"
+    - value: "the builds' product strings: Nokia 2220s"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RM-590 = EU version (GSM900/1800), RM-591 = US version (GSM850/1900)"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17"
+  radio:
+    value: "E-GSM 900 / GSM 1800 dual band; GPRS multislot class 10, EGPRS MSC6 EDGE downlink only"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17-18"
+  ui_platform:
+    - value: "\"ISA S40 SPR7.2\"; \"Douglas 5 with 3 soft keys\"; Java MIDP 2.0, MMS 1.3, WAP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 18"
+    - value: "S40 5th/6th"
+      evidence: "[D]"
+      source: "prior:manifest row 78"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2009-11-04"
+    evidence: "[W]"
+    source: "http://www.nokia.com/press/press-releases/showpressrelease?newsid=1352294 (http://web.archive.org/web/20091108211344/http://www.nokia.com/press/press-releases/showpressrelease?newsid=1352294), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'Nokia launches five new affordable mobile phones and Nokia Life Tools in Indonesia' (Jakarta): 'the five new Nokia phones - … Nokia 2220 slide and Nokia 2690'"
+  released:
+    value: "2010-02"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_2220_slide-3005.php (http://web.archive.org/web/20250129193430/https://m.gsmarena.com/nokia_2220_slide-3005.php), read 2026-10-10"
+    note: "GSMArena (a phone database): GSMArena's Announced field: '2009, November. Released 2010, February'"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "\"UPP8M v6.4 Prod new security mode 10x10\", D2800, code 4377228"
+      evidence: "[C:fw]"
+      source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 13"
+    - value: "UPP8 v6.4 in the feature list"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17"
+      note: "prior:work and the matrix norm give v6.11 - not found in this product's documents"
+    - value: "by the images: the containers accept the ASIC ids 3160 3161 3162 3164 3166 3168"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM7TDMI rev4 16/32-bit RISC MCU core, boot ROM; 4.5 Mbit internal RAM stated for the UPP8M"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "crystal 26.0 MHz B7600 4510333, 32.768 kHz B2200 4530059"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 10-11"
+  dsp:
+    - value: "one DSP inside UPP: TI Lead3 16-bit \"phase2+\" core with DMA controller; CBUS, DBUS and RFBUS serial links"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 141-142"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 78)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "UEMCLITE V3.0 WD ENA LEADFREE, TFBGA120, D2200, code 4376521"
+      evidence: "[C:fw]"
+      source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 12"
+    - value: "no backup-battery connection"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142"
+  companions:
+    value: "camera/UPP HW accelerator STV0975 (56 TFBGA) N3303 4377180; white-LED DC/DC converter N2400 4342981 driven from UEMClite KDLIGHT; 1.8 V regulator N3301 4346865"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 21-23; doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142"
+  rf:
+    - value: "\"HUGIN+ PMB3258V1.1 B9C\", PGVQFN48, N7600, code 4380103; front-end module (PA + antenna switch) RPF88140B EU N7700 4355148; dual SAW Z7600"
+      evidence: "[C:fw]"
+      source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 24-25, 48; doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 72"
+    - value: "the troubleshooting text also names \"Mjoelner and Bifrost\""
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 71"
+
+memory:
+  flash:
+    - value: "256 Mbit NOR die of the combo D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 14"
+    - value: "32 MB flash in the feature list"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17"
+    - value: "the system chapter text says 128 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 141-142"
+      note: "both recorded"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "32 Mbit PSRAM die of the combo"
+      evidence: "[C:fw]"
+      source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 14"
+    - value: "4 MB RAM in the feature list"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17"
+    - value: "the system chapter text says 16 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142"
+    - value: "UPP-internal 4.5 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142"
+  nand_combo:
+    value: "COMBO 256M NOR + 32M PSRAM, FBGA44 PBFREE, D3000, code 43470L8"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 14"
+    note: "no NAND"
+  card:
+    value: "none stated"
+    evidence: "[D]"
+    note: "not in the feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "128 x 160 TFT, 65k colours"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17-18"
+    - value: "LCD module (TPO) code 4850352"
+      evidence: "[C:fw]"
+      source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Mechanical SPL' row 15"
+    - value: "the system chapter text says 240 x 320, 262144 colours"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142"
+    - value: null
+      evidence: "[U]"
+      note: "both recorded; controller"
+  keypad:
+    value: "slide: functional keymat on the upper part, numerical keymat below; 4-way navigation key with centre select; 3 soft keys; no separate on/off or volume keys"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Mechanical SPL' rows 14, 22-23; doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 18, 142"
+  camera:
+    value: "VGA camera module \"ACME-MINI\" 640x480, H3301 (codes 4858048 / 4858046), through the HW accelerator STV0975"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 16-17, 23; doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17"
+  audio:
+    value: "16 mm speaker for hands-free and ringing through a separate amplifier TPA2010D1 N2150 4349805; 7x11 mm earpiece; one microphone; MP3 ringing tones"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17-18, 142; doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 20"
+  fm:
+    value: "FM radio with radio recording; FM IC N6200, type [U] [C:fw]"
+    evidence: "[U] [C:fw]"
+    source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17, 72"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+    note: "not in the feature list; no Bluetooth part in the component sheet"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: "2.0 mm charging connector with Easy Flash III contacts X2004 5469568; 3.5 mm AV jack"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 41, sheet 'Mechanical SPL' row 37; doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17"
+  vibra:
+    value: "SMD vibra motor M2000 6800065"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 18"
+  lights:
+    value: "white LEDs on the DC/DC LED driver"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 21, 39; doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142"
+  sensors:
+    - value: "Hall IC switch EM0683CSP N2000 4600009"
+      evidence: "[C:fw]"
+      source: "doc:rm590/Spare Parts/2220_Slide__RM-590_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 19"
+    - value: "role (slide position)"
+      evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "\"new security mode\" UPP8M v6.4; 256 Mbit NOR on a UPP8M product"
+    evidence: "[D]"
+    note: "from the cells of this row"
+
+boards:
+  engine:
+    - value: "manual text: engine module 2MN and slide module 2MP"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3L4 Iss2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 141"
+    - value: "schematics: board 3cy_35a"
+      evidence: "[C:fw]"
+      source: "doc:rm590/Schematics 1.0 2009-11-27 p. 1"
+      note: "both recorded"
+  hwid:
+    value: null
+    evidence: "[U]"
+
+firmware:
+  census:
+    value: "4 builds; packages that name the type: ok 51; images by role: content 1087 mcu 4 ppm 183; versions 09.55 to 10.25; dates 12-11-09 to 30-07-10; decryption supported 4"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "40 packages; 4 MCU SW versions, 09.55 to 10.25"
+    evidence: "[C]"
+    source: "prior:manifest row 78"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "09.55, 09.75, 10.20, 10.25"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3160 3161 3162 3164 3166 3168"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:881C 0020:882C 0020:883C 0089:8981"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 524028; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "19 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "52 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0975"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "cam-smia"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor256-psram32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M v6.11; RF 'Mjoelner'; memory and display unresolved in the matrix (prior:manifest row 78)"
+      finding: "UPP8M v6.4 in the general chapter, in the system chapter of both issues and in the spare-part sheet (4377228); v6.11 does not occur in this product's documents; the RF IC is 'HUGIN+ PMB3258V1.1' (4380103); the sheet settles the memory as 256M NOR + 32M PSRAM (43470L8) and the LCD as 128x160 -- the 128/16 Mbit and 240x320 figures are a paragraph shared with other manuals"
+      source: "reading:dct4: L3/L4 p. 17, 141-142; spare-part sheet rows 13-14, 24"
+    - about: "boards.engine"
+      kind: "documents"
+      record: null
+      finding: "the text (shared with the 2720 fold's manual) names the '2MN engine / 2MP slide module'; the schematics: 3cy_35a"
+      source: "reading:dct4"
+  questions:
+    - question: "UPP8M v6.4 against v6.11: the accepted-ASIC-id list of the images"
+      closes_by: "hardware"
+      source: "reading:dct4"
+      answer: "not separable from the images [C:fw]: the containers accept 3160 3161 3162 3164 3166 3168, one list for both revisions (census:dct4 ASIC ids)"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 78
+      designator: "RM-590"
+      family: "UPP8M v6.x"
+      model: "2220 slide"
+      network: "GSM"
+      main_asic: "UPP8M v6.11"
+      companion: "UEMCLite"
+      packages: 40
+      mcu_sw_versions: 4
+      first_version: "09.55"
+      last_version: "10.25"
+  documents:
+    - "doc:rm590: L3/L4 Issue 1 and Issue 2 2009-11 (single-file manuals without a parts chapter), L1/L2 1.0, Schematics 1.0 and 2.0, Spare Part bulletin (.xls with part codes), bulletins; complete (archive listing read 2026-10-08)"
+  documents_status: null
+  web: []

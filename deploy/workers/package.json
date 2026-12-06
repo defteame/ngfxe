@@ -1,0 +1,8 @@
+{
+  "name": "ngfxe-workers-deploy",
+  "private": true,
+  "description": "Wrangler, pinned with its whole tree, to deploy the app's and the site's Workers (npm ci --ignore-scripts)",
+  "devDependencies": {
+    "wrangler": "4.149.0"
+  }
+}

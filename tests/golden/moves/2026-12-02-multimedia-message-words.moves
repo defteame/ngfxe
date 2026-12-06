@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): the page says "multimedia message" where it said "MMS", as the phone's own menus do:
+# *Incoming multimedia message…*, *Sent multimedia messages* and *Send multimedia settings*.
+#
+# Fails without it: MmsDialogs.test.tsx, PhoneView.test.tsx and commands.test.ts, which find the commands by name.
+# Moves in the shot matrix: the phone menu's Actions section, the palette, dialog-mms and the sent messages' dialog.
+# No machine or A/B output moves.

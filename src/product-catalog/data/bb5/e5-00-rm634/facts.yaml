@@ -1,0 +1,515 @@
+schema: 7
+
+summary:
+  designator: "RM-634"
+  aliases: []
+  model: "E5-00"
+  names:
+    - "E5-00"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPUYAMA"
+  pmic:
+    - "Gazoo"
+  dsp: "RAP DSP, its program in SOS*DSP0, MDI + LDSP [U]"
+  ui: "S60 3rd FP2"
+  announced: "2010-04-13"
+  released: "2010-Q3"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 43
+  mcu_sw_versions: 5
+  first_version: "042.007"
+  last_version: "071.003"
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-634"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5: the clocking text opens 'In BB5.44 ...'"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 149"
+    - value: "BB5"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia E5-00 RM-634"
+  names:
+    - value: "Nokia E5-00"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 1, p. 17"
+    - value: "'E5-00.2' for this type"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 165"
+    - value: "the builds' product strings: E5-00"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    value: "RM-632 (WCDMA I / II / VIII); RM-634 = 'E5-00.2', the LTA variant (WCDMA V 850 / II 1900 / I 2100) on the same PWB type - only the fitting of three RF parts Z7521, Z7542, Z7544 differs; RM-699 = a 2G variant (no WCDMA / HSDPA) that differs in software only, mechanically identical"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 17, p. 165-166, p. 179"
+    note: "RM-699 is outside the reading's list"
+  radio:
+    - value: "EGSM 850/900/1800/1900 + WCDMA/HSDPA V (850) / II (1900) / I (2100)"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 165"
+    - value: "HSDPA category 9, HSUPA category 5, multislot class 32 as RM-632"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 18"
+    - value: "a North American version with UMTS 850/1900/2100"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E5-00, read 2026-10-09"
+  ui_platform:
+    - value: "Symbian OS 9.3, S60 3rd Edition Feature Pack 2; MIDP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 18"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0 Series60v3.1 Series60v3.2"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    value: "2010-04-13"
+    evidence: "[D]"
+    source: "the catalog: RM-632"
+    note: "inherited from RM-632 (the E5-00): no announcement of this type's own found; E5-00 second band variant (Wikipedia lists a North American WCDMA 850/1900/2100 version): Not identified from a source (which of RM-632/RM-634 is the Americas build not verified); inherits."
+  released:
+    value: "2010-Q3"
+    evidence: "[D]"
+    source: "the catalog: RM-632"
+    note: "inherited from RM-632 (the E5-00): no release of this type's own found; E5-00 second band variant (Wikipedia lists a North American WCDMA 850/1900/2100 version): Not identified from a source (which of RM-632/RM-634 is the Americas build not verified); inherits."
+  dates:
+    value: "L3/L4 Issue 1 4/2010 (RM-632), Issue 2 8/2010 (adds RM-634), Issue 3 11/2010 (adds RM-699); L1/L2 3.0 2011-03-03; schematics 1.0 2010-05-19, 2.0 2010-08-13 ('RM-634 LTA version added'), 3.0 27.09.2010"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 2; doc:rm632/Sch3 p. 1; archive file names"
+
+silicon:
+  family:
+    - value: "one node: RAPU / RAPUYAMA (D2800) is 'the main digital baseband ASIC' with WCDMA and GSM/EDGE and runs S60; no application processor or camera accelerator; display commands and data come straight from RAPU; the key matrix is on RAPU GenIOs; GPS, FM (I2C), the digital microphone on RAPU; SIM and microSD pass through the EM ASIC"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 145, p. 152, p. 154-156, p. 158"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800: 'RAPU' in the manual, 'RAPUYAMA' on the schematic sheets (schematics revision 3.0: 'RAPIDO text changed to RAPUYAMA'); memory stacked on it; the version is not printed [U] [C:fw]"
+      evidence: "[U] [C:fw]"
+      source: "doc:rm632/Iss3 p. 145; doc:rm632/Sch3 p. 1-2"
+    - value: "RAPU (D2800)"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia E5-00 RM-634"
+    - value: null
+      evidence: "[U]"
+      note: "the chip vendor's name"
+    - value: "by the images: the containers accept the ASIC-id entries 4003192102001104 400C192102001104 6003192102001104 6003192102011104 6003192102021104 6003192102031104 600C192102001104 600C192102011104 600C192102021104 600C192102031104"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in the documents read; looked in: doc:rm632/Iss3 p. 145-159"
+    - value: "600 MHz ARM11"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E5-00, read 2026-10-09"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz RF clock from the VCTCXO G7500; 32.768 kHz sleep clock from the EM ASIC N2200 with an external crystal; SMPS Clk 2.4 MHz RAPU -> EM ASIC; CLK600 from the EM ASIC's RC oscillator at power-up, then from SMPS Clk; Bluetooth has its own 38.4 MHz TCXO; the WLAN module requests the 38.4 MHz clock from the host; GPS 16.368 MHz; nets SysClk192 / SysClk384 on the RAPUYAMA sheet"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 98, p. 145, p. 149-150; doc:rm632/Sch3 p. 2, p. 5"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (SOS*DSP0), 2 distinct; MDI named; and a partition LDSP [U]"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "one EM ASIC N2200 Gazoo (schematic label GAZOO_V3.5) = 'main audio and energy management controller': regulators, 32.768 kHz oscillator, RTC with back-up battery G2200 '311', power key PWRONX, charging (2.0 mm jack and USB), SIM interface and detection, microSD interface, earpiece / IHF / vibra amplifiers, FM analogue audio, the keyboard LEDs and a PWM for the UI-key LED driver; CBUS nets to RAPU"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 145, p. 148-149, p. 152, p. 155-156, p. 158; doc:rm632/Sch3 p. 2-3"
+    - value: "Gazoo (N2200)"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia E5-00 RM-634"
+  companions:
+    - value: "none of the processor kind; an external LED driver for the display backlight; a LED driver for the UI keys; USB transceiver D3300"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 145, p. 154-155"
+    - value: "by the images: the chip names the software spells: BCM2048 GAZOO RAP3NAND RAPUYAMA UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "RF ASIC N7500 VAPAUS; GSM PA front-end module N7520, quad band; WCDMA PA N7540; VCTCXO G7500; GSM balun T7520; RF connector X7400; RM-632 and RM-634 differ in the fitting of Z7521, Z7542, Z7544"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 145, p. 166"
+    - value: "VAPAUS (N7500)"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia E5-00 RM-634"
+
+memory:
+  flash:
+    - value: "4 Gbit 'M3' flash in the combo D3000 stacked with RAPU ('256Mx16' on the schematic); no NOR named"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 145; doc:rm632/Sch3 p. 2"
+    - value: "512 MB ROM (NAND)"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E5-00, read 2026-10-09"
+  ram:
+    - value: "2 Gbit DDR in the combo D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 145"
+    - value: "256 MB SDRAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E5-00, read 2026-10-09"
+  nand_combo:
+    - value: "one combo D3000 = 2 Gbit DDR + 4 Gbit M3, stacked with RAPU; no eMMC"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 145"
+    - value: "'Combo 2G DDR + 4G M3, stacked with RAPU (D3000)'"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia E5-00 RM-634"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD X3200 on the Micro PWB; RAPU <-> EM ASIC <-> card"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 17, p. 145, p. 152"
+  user_drive:
+    - value: null
+      evidence: "[U]"
+      note: "not read at this depth"
+    - value: "a 2 GB card in the sales package"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 18"
+
+parts:
+  display:
+    - value: "one: 2.36 inch QVGA, landscape, 256K colours; commands and data straight from RAPU (RFBI nets RFBIDa0-7, RFBILCDTE0 = 8-bit parallel with TE); backlight by an external LED driver"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 17, p. 154; doc:rm632/Sch3 p. 2, p. 4"
+    - value: "320 x 240"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E5-00, read 2026-10-09"
+  keypad:
+    value: "full QWERTY with home, messaging, call, end, 4-way + select and volume keys on one 9 x 9 key matrix (KEY_ROW0-8 x KEY_COL0-8, not fully used) of RAPU GenIOs; keyboard LEDs straight from Gazoo, the UI-key LEDs by a driver on Gazoo's PWM; power key to the EM ASIC (PWRONX); touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 17, p. 149, p. 154-155"
+  camera:
+    value: "main 5 megapixel EDOF with integrated flash; no second camera in the feature list; camera regulator nets Cam_Reg_1V8 / Cam_Reg_2V8 on the RAPUYAMA sheet; no camera accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 17, p. 145; doc:rm632/Sch3 p. 2"
+  audio:
+    - value: "one digital microphone direct to RAPU; earpiece, IHF and vibra driven by amplifiers inside the EM ASIC; 3.5 mm AV connector X2001 (left / right out, microphone; plug detection HeadDet)"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 17, p. 145, p. 156-157"
+    - value: "by the images: the audio drivers audio_bb5, audio_tpa6140"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  fm:
+    value: "in the Bluetooth/FM module N6000 (BTHFMRDS2.2D), with RDS, 87.5-108 MHz and 76-90 MHz; I2C from RAPU; 32.768 kHz and analogue audio through the EM ASIC; headset as antenna"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 145, p. 158"
+  bluetooth:
+    value: "N6000 BTHFMRDS2.2D module, Bluetooth 2.0; UART + PCM; supplied from VBAT and VIO; a 38.4 MHz TCXO of its own"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 17, p. 145, p. 150, p. 157-158"
+  irda:
+    value: "none: not in the feature list or the key-components table"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 17, p. 145"
+  usb:
+    value: "USB 2.0 high speed (480 Mbit/s), hot swap, through the transceiver D3300; micro-USB connector, also a charging input"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 17, p. 145, p. 148, p. 153"
+  connector:
+    value: "micro-USB; 2.0 mm charging connector X2000; 3.5 mm AV connector X2001; battery connector X2070; SIM X2700; microSD X3200; RF connector X7400"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 145"
+  vibra:
+    value: "driven by an amplifier inside the EM ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 156"
+  lights:
+    value: "display backlight by an external LED driver; UI-key LEDs by a LED driver under a PWM from Gazoo; keyboard LEDs straight from Gazoo"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 154-155"
+  sensors:
+    - value: "ambient light sensor"
+      evidence: "[C:fw]"
+      source: "doc:rm632/Iss3 p. 155"
+    - value: null
+      evidence: "[U]"
+      note: "an accelerometer is not named in the pages read"
+  battery:
+    value: "one plug-in SIM, 1.8 / 3.0 V: RAPU <-> EM ASIC N2200 <-> connector X2700, detection from the BSI line; battery BL-4D 1200 mAh, blade connector X2070; charging by the EM ASIC from the 2.0 mm jack or USB"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 17-19, p. 145, p. 148, p. 152"
+  unusual:
+    value: "WLAN: N6300 'TI WL1251' (software downloaded over SPI after the module asks for the 38.4 MHz clock) - WLAN is absent from the feature list on p. 17; GPS: N6200 GPS5350, on RAPU; one camera only; touch: none; TV-out: not named"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 17, p. 98, p. 145, p. 155"
+
+boards:
+  engine:
+    value: "main PWB: the type code is blank in the key-components table; the schematics print 'Board: 3efa_06c'; the same PWB type for RM-632 and RM-634; a separate 'Micro PWB' carries the microSD connector"
+    evidence: "[C:fw]"
+    source: "doc:rm632/Iss3 p. 145 rendered, p. 152, p. 166; doc:rm632/Sch3 p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no HWID table in the pages read"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 2 packages staged from the full library (RM-634_LTA_042.014_v4.0.exe, RM-634_LTA_071.003_v5.0.exe); packages: listed 43 ok 2; images by role: core 2 rofs 14 user-area 6; versions 042.014 to 071.003; dates 15-Dec-2010 to 20-May-2011; decryption none needed, plain 2; the Care packing lists' versions 042.014 071.003 (groups LTA)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "43 packages named for the type in the full library's listing; 5 versions by name, 042.007 to 071.003; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 43 installers in 43 members, 6.09 GiB; package styles: region_sw_v x43; software versions by name: 5 (042.007 .. 071.003); data-package versions: 38 (1.0 .. 5.07); variants by name: LTA x43"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-634_LTA_042.014_v4.0.exe (largest, 297 MB); RM-634_LTA_071.003_v5.0.exe (latest, 289 MB)"
+  versions:
+    value: "042.014, 071.003"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 4003192102001104 400C192102001104 6003192102001104 6003192102011104 6003192102021104 6003192102031104 600C192102001104 600C192102011104 600C192102021104 600C192102031104 (the middle digits 192102); by build: 042.014: 4003192102001104 400C192102001104 6003192102001104 6003192102011104 6003192102021104 600C192102001104 600C192102011104 600C192102021104 600C192102031104; 071.003: 4003192102001104 400C192102001104 6003192102001104 6003192102011104 6003192102021104 6003192102031104 600C192102001104 600C192102011104 600C192102021104 600C192102031104"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0xA0000; partitions written (name=size): CMT ADA=9728 CMT RAP3NAND=114688 CMT SOS+PMML=51140 CMT GENIO_INIT=17312 CMT SOS*UPDAPP=853431 CMT SOS*DSP0=2490368 CMT LDSP=32768 CMT SOS*ISASW=3145728 CMT SOS+CORE=37482664 CMT SOS+ROFS1=65440012 CMT SWBL=2228224 CMT SUSD1=131072 CMT SUSD2=131072 CMT SOS*ENO=4194304 CMT SOS+ROFS2=74973184 CMT SOS+ROFS3=23592960 CMT SOS-USER=278659072 CMT SOS-PMM=3932160 CMT SOS-CRASH=262144; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat rofs rom.eka2; flash algorithms XSR 1.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:GENIO_INIT=none/v4 CMT:LDSP=none/v4 CMT:RAP3NAND=arm9/v5t CMT:SOS+PMML=none/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (SOS*DSP0): 2 distinct programs by CodeId, 1875204-1875740 bytes; the interface the software names: MDI; a second DSP-named partition LDSP (32768 bytes): what it holds is not read"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "23 self-tests named in a build: ST_AMB_LIGHT_SENSOR_TEST ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_DIGIMIC_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_KELVIN_AUDIO_TEST ST_KELVIN_BATVOLTAGE_TEST ST_KELVIN_CAPACITOR_TEST ST_KELVIN_CHARGING_TEST ST_KELVIN_MISC_TEST ST_KELVIN_VIBRA_TEST ST_KELVIN_XEAR_TEST ST_LED_CONTROLLER_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RAM_IF_TEST ST_SIM_CLK_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_USB_CHARGING_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "43 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "27 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory accpll, aci; audio audio_bb5, audio_tpa6140; clock timer_gpt, wdog; dsp-interface mdi_rap; the files: hw_accpll.c hw_aci.c hw_ad.c hw_audio_bb5.c hw_audio_tpa6140.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_gazoo.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_mdi_rap.c hw_misc.c hw_radio_acl_bcm2048.c hw_radio_acl_csrbc5.c hw_radio_acl_tea5761.c hw_radio_bcm2048.c hw_radio_csrbc5.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_timer_gpt.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0 Series60v3.1 Series60v3.2; device drivers in the ROM's listing: 4550.ldd 4550_colorconv.ldd aamdaifdriver.ldd bc02.ldd bc02_uart1.pdd btcomm.csy bufferhandler.ldd camldd.ldd campdd.pdd custom.ldd d_display.ldd dataport.csy dvfs_interface.ldd ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy elocal.fsy elocd.ldd erawfs.fsy eremotefs.fsy erofs.fsy eusbc.ldd ircomm.csy isaaccessldd.ldd lightldd.ldd lightpdd.pdd medint.pdd mednand.pdd medsd.pdd mobilecrashdriver.ldd msfs.fsy phonetsy.tsy pipelib.ldd pltwlanpdd.pdd rebootdriver.ldd secldd.ldd tcldd.ldd tracecoreostldd.ldd usbaudiodriver.ldd wlanldd.ldd wlanpdd.pdd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapuyama-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "gazoo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "rap-ldsp"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "wl1251"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "vapaus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 43 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+    - question: "what the LDSP partition holds (5,632 bytes written in every core)"
+      closes_by: "firmware"
+      source: "census:bb5 DSP"
+  remarks:
+    value: "reading:bb5 summary: 2010; S60 3rd FP2; RAPUYAMA (the manual says RAPU; version not printed); none; Gazoo (one EM ASIC); oddities: QWERTY (9 x 9 matrix), WLAN (WL1251), GPS; LTA band variant; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: Iss3 = `L3_L4_Issue_3_2010-11__nokiae500rm632rm634rm699servicemanual34v3.2102330369` (188 p.: general p. 17-20, system module p. 145-159, the RM-634 and RM-699 difference chapters p. 163-179; p. 145 rendered); Sch3 = `Schematics_3.0_2010-09-27_RM-632_RM-634__Nokia_E5-00_RM632_RM634_schematics_v3.0` (8 sheets; net names and a few labels in the text layer). Not read: L3/L4 Issue 1, L1/L2 3.0 and the second 2011-03-03 PDF in the folder, schematics 1.0 and 2.0. Missing: the RAPUYAMA version, the main PWB's type code, a parts list with Nokia codes, HWID information"
+  documents_status: null
+  web: []

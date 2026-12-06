@@ -1,0 +1,138 @@
+schema: 7
+designator: "RM-153"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-153"
+    packages: 7
+    mcu_sw_versions: 3
+    first_version: "10.1.025"
+    last_version: "20.1.058"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CHINA PR PRC RD"
+census_packages: 3
+
+builds:
+  - build: "34222b9259cde56d35425f7448aa4ac7cefb1ecd3faba99db19b0a5392136514"
+    version: "05wk47v28.2"
+    version_source: "identity-block"
+    date: "04-07-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-153"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+      - "0103192101013000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm153_05wk47v28.2.cmt"
+        size: 5115077
+        sha256: "34222b9259cde56d35425f7448aa4ac7cefb1ecd3faba99db19b0a5392136514"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "383fcec200bed523c59f108487fb2d420ada06ba00ec59de96a7a163fd39b7d3"
+    packages:
+      - file: "N93 RM-153/RM-153_PRC_PR_DP2.0_v1.0_SW10.1.025.exe"
+        size: 57348475
+        sha256: "3c3ca6c4f9528088b0e685e37b2f71da71f0b4a912a7e937e12f9b65e22dfa44"
+      - file: "N93 RM-153/RM-153_RD_DP2.0_v2.0_PRC_SW11.1.034.exe"
+        size: 57039340
+        sha256: "ef8064796de911f1632bf83d62680fbde0f4ca304386026faf9980ff96a58078"
+  - build: "c71edb326a3389c109572f95084b72e04173360c4dcc2dae15bc724849d905ba"
+    version: "10.1.025"
+    version_source: "sw.txt"
+    date: "12-07-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-153"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+      - "0103192101013000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM153PE101025.C1"
+        size: 48318750
+        sha256: "c71edb326a3389c109572f95084b72e04173360c4dcc2dae15bc724849d905ba"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "383fcec200bed523c59f108487fb2d420ada06ba00ec59de96a7a163fd39b7d3"
+    packages:
+      - file: "N93 RM-153/RM-153_PRC_PR_DP2.0_v1.0_SW10.1.025.exe"
+        size: 57348475
+        sha256: "3c3ca6c4f9528088b0e685e37b2f71da71f0b4a912a7e937e12f9b65e22dfa44"
+  - build: "553f9e4f11bb36152bb914e346cfa245e17d920fcecff54ad70f22d1481a7db5"
+    version: "11.1.034"
+    version_source: "sw.txt"
+    date: "17-08-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-153"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+      - "0103192101013000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM153PE111034.C1"
+        size: 47610880
+        sha256: "553f9e4f11bb36152bb914e346cfa245e17d920fcecff54ad70f22d1481a7db5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "383fcec200bed523c59f108487fb2d420ada06ba00ec59de96a7a163fd39b7d3"
+    packages:
+      - file: "N93 RM-153/RM-153_RD_DP2.0_v2.0_PRC_SW11.1.034.exe"
+        size: 57039340
+        sha256: "ef8064796de911f1632bf83d62680fbde0f4ca304386026faf9980ff96a58078"
+  - build: "889a00e6352cd974cb4a00455109a03915a7874bfa4628c73c2fdc7ba71842dd"
+    version: "20.1.058"
+    version_source: "sw.txt"
+    date: "21-10-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-153"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+      - "0103192101013000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM153PE201058.C1"
+        size: 47998114
+        sha256: "889a00e6352cd974cb4a00455109a03915a7874bfa4628c73c2fdc7ba71842dd"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "ed24ac1e0ec763385e4a39c5b09de9c18588381bd02c6ff0457485cddce43203"
+    packages:
+      - file: "N93 RM-153/RM-153_RD_DP2.0_v4.0_PRC_SW20.1.058.exe"
+        size: 55014496
+        sha256: "20005d5bd010ca78d13ad474855e0cedf152ed093893f68962ed44aa601dfc26"

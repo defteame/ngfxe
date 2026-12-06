@@ -1,0 +1,1567 @@
+schema: 1
+
+families:
+  - id: "mad"
+    generation: "dct3"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-products-mad, ngfxe-node-mad, ngfxe-ip-mad (design:architecture): designed, and built at the family's start, last in the order of the generations (scope:order); the code holds the family's slug (FamilySlug::Mad) and its SoC line's vocabulary (SocKind::Mad)"
+  - id: "upp"
+    generation: "dct4"
+    status: "modelled"
+    model: "ngfxe-node-upp, ngfxe-ip-upp, ngfxe-products-upp (the 6220, the 6610i, the 3220, the 5140 and the 7250i)"
+    lands_in: null
+  - id: "wd2"
+    generation: "dct4"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-ip-wd2, ngfxe-node-wd2, ngfxe-products-wd2 (survey:tiku-wd2)"
+  - id: "tiku"
+    generation: "dct4"
+    status: "modelled"
+    model: "ngfxe-node-tiku, ngfxe-ip-tiku, ngfxe-ip-wd2, ngfxe-products-tiku (the 6230, being brought up: its own firmware runs to its idle screen; the feature `tiku`, in no default bundle)"
+    lands_in: null
+  - id: "rap"
+    generation: "bb5"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-products-rap, ngfxe-node-rap (one crate for the RAP line, a SoC table per die line), ngfxe-ip-rap, ngfxe-ip-primecell (design:architecture; design:bb5 (g1)), after scope:bb5-security"
+  - id: "juno"
+    generation: "bb5"
+    status: "family"
+    model: null
+    lands_in: "no crate: listed, and out of the implementation scope until the scope changes (scope:juno); the code holds its slug alone (FamilySlug::Juno), so that the tools' product rows can state the family"
+
+nodes:
+  - id: "upp"
+    status: "modelled"
+    model: "ngfxe-node-upp"
+    lands_in: null
+  - id: "wd2"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-wd2 (survey:tiku-wd2)"
+  - id: "tiku"
+    status: "modelled"
+    model: "ngfxe-node-tiku"
+    lands_in: null
+  - id: "omap1"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-node-omap1, ngfxe-ip-omap (design:architecture, design:multi-node; its HELEN3 die with design:cores (ARM926EJ-S) and design:bb5 (g2))"
+  - id: "da250"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-node-da250 (design:aux-nodes)"
+  - id: "rap"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-rap: one crate for the RAP line, a SoC table per die line; its node id rap on a one-node board, cmt beside an application node (design:architecture)"
+  - id: "juno"
+    status: "family"
+    model: null
+    lands_in: "no crate: with the juno family, listed and out of the implementation scope until the scope changes (scope:juno)"
+  - id: "omap2"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-node-omap2 (SocKind::Omap2), with ngfxe-ip-omap for TI's blocks and ngfxe-pmic-menelaus on its own I2C; node id ape (design:architecture; with its first phone, after a HELEN3 phone runs)"
+  - id: "nomadik"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-node-nomadik (SocKind::Nomadik), with ngfxe-ip-nomadik and ngfxe-pmic-touareg; node id ape (design:architecture; with its first phone, the last of BB5's application nodes)"
+  - id: "mad"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-mad (SocKind::Mad), with ngfxe-ip-mad; node id mad (design:architecture; at the family's start, last in the order of the generations)"
+  - id: "elan"
+    status: "node"
+    model: null
+    lands_in: "no crate: the node is declared absent (NodeImpl::Absent, a debt row) and the phone engine runs without it; no x86 core is reserved (design:architecture)"
+    processor:
+      first: "absent"
+      later: "an x86 node; not planned"
+  - id: "mu4"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-input::mu4: the module's microcontroller as a peer at FBUS that reports the keys (necessary HLE, a debt row), the DA150 silent; no node crate (design:architecture: the MSP430 a part)"
+    processor:
+      first: "peer"
+      later: "none planned: it would take an MSP430 core and the DA150's"
+
+kinds:
+  - id: "soc"
+    needs: "all"
+    crate: "ngfxe-node-<soc line>"
+  - id: "core"
+    needs: "all"
+    crate: "ngfxe-cpu-arm"
+  - id: "dsp"
+    needs: "all"
+    crate: "ngfxe-subsys-<megacell>"
+  - id: "link"
+    needs: "all"
+    crate: "ngfxe-links"
+  - id: "block-table"
+    needs: "any"
+    crate: "ngfxe-node-<soc line>"
+  - id: "pmic"
+    needs: "all"
+    crate: "ngfxe-pmic-<lineage>"
+  - id: "power"
+    needs: "all"
+    crate: "ngfxe-part-power"
+  - id: "rf"
+    needs: "all"
+    crate: "ngfxe-part-rf"
+  - id: "rf-frontend"
+    needs: "all"
+    crate: "ngfxe-part-rf"
+  - id: "memory"
+    needs: "all"
+    crate: "ngfxe-part-mem"
+  - id: "card"
+    needs: "all"
+    crate: "ngfxe-part-mem"
+  - id: "display"
+    needs: "all"
+    crate: "ngfxe-part-display"
+  - id: "display-driver"
+    needs: "any"
+    crate: "ngfxe-part-display"
+  - id: "driver"
+    needs: "none"
+    crate: null
+  - id: "camera"
+    needs: "all"
+    crate: "ngfxe-part-camera"
+  - id: "accelerator"
+    needs: "all"
+    crate: "ngfxe-part-camera"
+  - id: "bluetooth"
+    needs: "all"
+    crate: "ngfxe-part-wireless"
+  - id: "fm"
+    needs: "all"
+    crate: "ngfxe-part-wireless"
+  - id: "irda"
+    needs: "all"
+    crate: "ngfxe-part-wireless"
+  - id: "usb"
+    needs: "all"
+    crate: "ngfxe-part-usb"
+  - id: "gps"
+    needs: "all"
+    crate: "ngfxe-part-wireless"
+  - id: "audio"
+    needs: "all"
+    crate: "ngfxe-part-audio"
+  - id: "input"
+    needs: "all"
+    crate: "ngfxe-part-input"
+  - id: "sensor"
+    needs: "all"
+    crate: "ngfxe-part-sensor"
+  - id: "light"
+    needs: "all"
+    crate: "ngfxe-part-power"
+  - id: "wlan"
+    needs: "all"
+    crate: "ngfxe-part-wireless"
+  - id: "nfc"
+    needs: "all"
+    crate: "ngfxe-part-wireless"
+  - id: "broadcast"
+    needs: "all"
+    crate: "ngfxe-part-wireless"
+  - id: "battery"
+    needs: "any"
+    crate: "ngfxe-part-power"
+
+items:
+  - id: "upp8m-v2"
+    status: "modelled"
+    model: "ngfxe-node-upp, ngfxe-ip-upp; SiliconRev UPP8M_V2_2 in ngfxe-parts (the 6610i)"
+    lands_in: null
+    code:
+      - "ngfxe-parts::upp::UPP8M_V2_2"
+      - "ngfxe-parts::upp::TESTIF_LINES_UPP8M"
+    note: "one SiliconRev row today (v2.2); v2.4, v2.6 and v2.10 are rows of the same blocks until an image says otherwise [U]"
+  - id: "upp8m-v3"
+    status: "modelled"
+    model: "ngfxe-node-upp, ngfxe-ip-upp; SiliconRev UPP8M_V3_01B2 and UPP8M_V3_5 in ngfxe-parts (the 6220), UPP8M_V3_5_PBGA173 (v3.5 in its 173-ball package, 4371105: the 3220)"
+    lands_in: null
+    code:
+      - "ngfxe-parts::upp::UPP8M_V3_01B2"
+      - "ngfxe-parts::upp::UPP8M_V3_5"
+      - "ngfxe-parts::upp::UPP8M_V3_5_PBGA173"
+      - "ngfxe-parts::upp::TESTIF_LINES_UPP8M"
+  - id: "upp8m-v1"
+    status: "block-revision"
+    model: null
+    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
+  - id: "upp8m-v4"
+    status: "block-revision"
+    model: null
+    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
+  - id: "upp8m-v6"
+    status: "block-revision"
+    model: null
+    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
+    note: "the block bases are not read from the image"
+  - id: "upp4m-v2"
+    status: "block-revision"
+    model: null
+    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
+  - id: "upp4m-v3"
+    status: "block-revision"
+    model: null
+    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
+  - id: "upp4m-v4"
+    status: "block-revision"
+    model: null
+    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
+  - id: "upp2m-v1"
+    status: "block-revision"
+    model: null
+    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
+  - id: "upp2m-v2"
+    status: "block-revision"
+    model: null
+    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
+  - id: "uppcosto"
+    status: "block-revision"
+    model: null
+    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data); its radio is inside the die: the item uppcosto-radio, a block of ngfxe-ip-upp"
+  - id: "upp-2293"
+    status: "unknown"
+    model: null
+    lands_in: "ngfxe-node-upp: a SiliconRev row and a revision per block in ngfxe-ip-upp, once the die is named (design:soc-as-data)"
+  - id: "upp-unnamed"
+    status: "unknown"
+    model: null
+    lands_in: "ngfxe-node-upp: a SiliconRev row, and a revision per block in ngfxe-ip-upp where the die differs, once it is named (design:soc-as-data)"
+  - id: "upp-wd2-v2"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-ip-wd2 and ngfxe-node-wd2 (survey:tiku-wd2)"
+  - id: "upp-wd2-v3"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-ip-wd2 and ngfxe-node-wd2 (survey:tiku-wd2)"
+  - id: "tikuedge-v1"
+    status: "modelled"
+    model: "ngfxe-ip-tiku and ngfxe-node-tiku"
+    lands_in: null
+    code:
+      - "ngfxe-parts::tiku::TIKUEDGE_V1_11"
+    note: "the emulator names it tikuedge-v1.11 (the 6230's silicon.main_asic)"
+  - id: "tikuedge-v2"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-ip-tiku and ngfxe-node-tiku; the later die in a later step (survey:tiku-wd2)"
+  - id: "tiku-wcdma"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-tiku and ngfxe-ip-tiku, a SiliconRev row; its WCDMA blocks refuse in words and the WCDMA RF set answers identification only: there is no WCDMA world (design:architecture)"
+  - id: "omap1510"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-ip-omap and ngfxe-node-omap1 (design:architecture; design:multi-node, design:cores (TI925T))"
+  - id: "stuf"
+    status: "block-revision"
+    model: null
+    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts with the stacked flash as its die fit, a revision per block in ngfxe-ip-upp (design:soc-as-data); the flash a fitting of ngfxe-part-mem (design:part-substitution)"
+  - id: "rapgsm-v1"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-rap: a row of its die line's SoC table, with ngfxe-ip-rap and ngfxe-ip-primecell (design:architecture; design:bb5 (g1))"
+  - id: "rap3g-v2"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-rap: a row of its die line's SoC table, with ngfxe-ip-rap and ngfxe-ip-primecell (design:architecture; design:bb5 (g1))"
+  - id: "rap3g-v3"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-rap: a row of its die line's SoC table, with ngfxe-ip-rap and ngfxe-ip-primecell (design:architecture; design:bb5 (g1))"
+  - id: "rap3gs-v2"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-rap: a row of its die line's SoC table, with ngfxe-ip-rap and ngfxe-ip-primecell (design:architecture; design:bb5 (g1))"
+  - id: "rap3gs-v3"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-rap: a row of its die line's SoC table, with ngfxe-ip-rap and ngfxe-ip-primecell (design:architecture; design:bb5 (g1))"
+  - id: "raps-v3"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-rap: a row of its die line's SoC table, with ngfxe-ip-rap and ngfxe-ip-primecell (design:architecture; design:bb5 (g1))"
+  - id: "raps2-v4"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-rap: a row of its die line's SoC table, with ngfxe-ip-rap and ngfxe-ip-primecell (design:architecture; design:bb5 (g1))"
+  - id: "rapido-v1"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-rap: a row of its die line's SoC table, with ngfxe-ip-rap and ngfxe-ip-primecell (design:architecture; design:bb5 (g1))"
+  - id: "rapido-yawe-v1"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-rap: a row of its die line's SoC table, with ngfxe-ip-rap and ngfxe-ip-primecell (design:architecture; design:bb5 (g1))"
+  - id: "rapuyama-v1"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-rap: a row of its die line's SoC table, with ngfxe-ip-rap and ngfxe-ip-primecell (design:architecture; design:bb5 (g1))"
+  - id: "rap-unnamed"
+    status: "unknown"
+    model: null
+    lands_in: "ngfxe-node-rap: a row of its die line's SoC table, with ngfxe-ip-rap and ngfxe-ip-primecell (design:architecture; design:bb5 (g1)), once the die is named"
+  - id: "bcm21351"
+    status: "out-of-scope"
+    model: null
+    lands_in: null
+    note: "listed, with no crate designed, and out of the implementation scope until the scope changes (scope:juno)"
+  - id: "helen3"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-node-omap1 with a HELEN3 die row, its blocks in ngfxe-ip-omap (design:architecture; design:multi-node; design:cores (ARM926EJ-S))"
+  - id: "omap2420"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-node-omap2 (SocKind::Omap2), with ngfxe-ip-omap for TI's blocks and ngfxe-pmic-menelaus on its own I2C; its ARM1136 an ARMv6 variant of ngfxe-cpu-arm (design:architecture; with its first phone)"
+  - id: "stn8815"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-node-nomadik (SocKind::Nomadik), with ngfxe-ip-nomadik and ngfxe-pmic-touareg (design:architecture; with its first phone)"
+  - id: "mad2"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-mad: a SiliconRev row of the MAD line, a revision per block of ngfxe-ip-mad (design:architecture; at the family's start, last in the order of the generations)"
+  - id: "mad2pr1"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-mad: a SiliconRev row of the MAD line, a revision per block of ngfxe-ip-mad (design:architecture; at the family's start, last in the order of the generations)"
+  - id: "mad2wd1"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-mad: a SiliconRev row of the MAD line, a revision per block of ngfxe-ip-mad (design:architecture; at the family's start, last in the order of the generations)"
+  - id: "mad1"
+    status: "out-of-scope"
+    model: null
+    lands_in: null
+  - id: "mad4"
+    status: "out-of-scope"
+    model: null
+    lands_in: null
+  - id: "arm7tdmi-be32"
+    status: "modelled"
+    model: "ngfxe-cpu-arm (ARMv4T ARM7TDMI, BE-32)"
+    lands_in: null
+    code:
+      - "ngfxe-desc::CoreKind::Arm7tdmi"
+      - "ngfxe-desc::Endian::Be32"
+      - "ngfxe-cpu-arm::variant::Arm7tdmiBe32"
+  - id: "upp-core-with-mmu-setup"
+    status: "unknown"
+    model: null
+    lands_in: "ngfxe-cpu-arm: nothing if the code is not reached; an ARM9 variant (design:cores (TI925T)) if it is"
+  - id: "ti925t"
+    status: "modelled"
+    model: "ngfxe-cpu-arm (ARMv4T TI925T, little-endian, with its section MMU and TI's CP15)"
+    lands_in: null
+    code:
+      - "ngfxe-desc::CoreKind::Ti925t"
+      - "ngfxe-desc::Endian::Le"
+      - "ngfxe-cpu-arm::variant::Ti925tLe"
+  - id: "arm9-wd2-early"
+    status: "core-variant"
+    model: null
+    lands_in: "ngfxe-cpu-arm, the TI925T variant first (survey:tiku-wd2; design:cores (TI925T))"
+  - id: "arm9-wd2-by-part"
+    status: "core-variant"
+    model: null
+    lands_in: "ngfxe-cpu-arm: the TI925T variant and an ARM920T-class or ARM926EJ-S variant (design:cores (TI925T, ARM926EJ-S); the WD2 work settles the pairing, survey:tiku-wd2)"
+  - id: "arm926-class"
+    status: "core-variant"
+    model: null
+    lands_in: "ngfxe-cpu-arm, an ARM926EJ-S variant (design:cores (ARM926EJ-S))"
+  - id: "arm11-class"
+    status: "core-variant"
+    model: null
+    lands_in: "ngfxe-cpu-arm: the ARMv6 variants Arm1136jfsLe and Arm1176jzfsLe, VFP as integer soft-float (design:architecture: design:cores (ARMv6), with the first RAPIDO, RAPIDO YAWE or RAPUYAMA phone or the OMAP2420 node)"
+  - id: "bb5-core-unread"
+    status: "unknown"
+    model: null
+    lands_in: "ngfxe-cpu-arm, once the class is read"
+  - id: "lead3-one-program"
+    status: "modelled"
+    model: "ngfxe-cpu-c55x, ngfxe-ip-lead3, ngfxe-subsys-lead3; ngfxe-dsp-hle-mdi for the builds it admits"
+    lands_in: "ngfxe-subsys-lead3, one instance at the slot upp.dsp (cmt.dsp beside an application node): design:lead3"
+    code:
+      - "ngfxe-desc::DspKind::Lead3"
+      - "ngfxe-subsys-lead3::agent::Agent"
+  - id: "lead3-head-00b7"
+    status: "out-of-scope"
+    model: null
+    lands_in: null
+  - id: "lead3-head-006b"
+    status: "out-of-scope"
+    model: null
+    lands_in: null
+  - id: "lead3-head-00ff"
+    status: "reusable"
+    model: null
+    lands_in: "ngfxe-subsys-lead3: its loader reads the head form as data (design:lead3)"
+  - id: "lead3-two-programs"
+    status: "modelled"
+    model: "ngfxe-subsys-lead3 with two instances, the A-DSP and the C-DSP of ngfxe-node-tiku"
+    lands_in: null
+    code:
+      - "ngfxe-node-tiku::dsp::Agents"
+      - "ngfxe-subsys-lead3::run::Lead3Agent"
+  - id: "lead3-two-programs-cdsp-heads"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-subsys-lead3 with two instances, as lead3-two-programs; the head form to be read first (survey:tiku-wd2)"
+  - id: "lead3-wd2"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-subsys-lead3, one instance at the WD2 base (survey:tiku-wd2)"
+  - id: "da250"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-node-da250 on ngfxe-cpu-c55x (design:aux-nodes)"
+    crate: "ngfxe-node-da250"
+    processor:
+      first: "absent"
+      later: "an LLE node on ngfxe-cpu-c55x (design:aux-nodes)"
+  - id: "omap1510-dsp"
+    status: "node"
+    model: null
+    lands_in: "the slot ape.dsp of ngfxe-node-omap1: a ngfxe-subsys-lead3 instance where the megacell is measured a Lead3, else a ngfxe-subsys-<megacell> of its own; Null first, then its own code, which the application software loads at run time (design:architecture; design:lead3, design:cores (C55x PH3))"
+  - id: "rap-dsp"
+    status: "family"
+    model: null
+    lands_in: "the slot rap.dsp (cmt.dsp beside an application node) of ngfxe-node-rap, its program the DSP0 partition of the layout: a ngfxe-subsys-lead3 instance where the megacell is measured a Lead3, else a ngfxe-subsys-<megacell> of its own; Null first, then its own code, no stand-in planned (design:architecture; design:lead3, design:cores (C55x PH3))"
+  - id: "rap-ldsp"
+    status: "unknown"
+    model: null
+    lands_in: "ngfxe-node-rap: a partition of the layout; a second DSP slot only if it is read to feed a second DSP [U] (design:architecture)"
+    crate: "ngfxe-node-rap"
+  - id: "helen3-c55x"
+    status: "node"
+    model: null
+    lands_in: "the slot ape.dsp of ngfxe-node-omap1: a ngfxe-subsys-lead3 instance where the megacell is measured a Lead3, else a ngfxe-subsys-<megacell> of its own; Null first, then its own code (design:architecture; design:lead3, design:cores (C55x PH3))"
+  - id: "c54x-mask-rom"
+    status: "family"
+    model: null
+    lands_in: "the slot mad.dsp of ngfxe-node-mad, three implementations: Null; a whole-DSP stand-in at the mailbox (necessary HLE: a crate ngfxe-dsp-hle-<the MAD's interface>, once the interface has its measured name); its own code on ngfxe-isa-c54x and ngfxe-cpu-c54x from the person's dump of the mask ROM, which no package holds (design:architecture)"
+    crate: "ngfxe-cpu-c54x"
+    processor:
+      first: "absent"
+      later: "the necessary whole-DSP stand-in at the mailbox; its own code on ngfxe-cpu-c54x with the person's ROM dump (design:architecture)"
+  - id: "link-cmt-ape"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-links: a framed link, LinkKind::Frame with the name SSI a field; its ends ngfxe-ip-omap::ssi or ngfxe-ip-nomadik::ssi and the modem's in ngfxe-ip-rap (design:architecture; design:multi-node)"
+  - id: "link-xbus"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-links: two UART links, LinkKind::Uart with the names XBUS (messages) and XABUS (audio) a field, between the cellular node and ngfxe-node-omap1 (design:architecture; design:multi-node)"
+  - id: "link-madi"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-links: a UART link, LinkKind::Uart with the name MADI a field, between the cellular node and ngfxe-node-da250 (design:architecture; design:aux-nodes)"
+  - id: "link-fbus-second"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-links: a UART link, LinkKind::Uart with its measured name (FBUS) a field: to the 5510's mu4 peer, and to the 9110's PDA side, which is declared absent (design:architecture; design:multi-node)"
+  - id: "uemk-edge"
+    status: "modelled"
+    model: "ngfxe-pmic-uem, Backend::UemkEdge; CompanionPart UEMK_EDGE in ngfxe-parts"
+    lands_in: null
+    code:
+      - "ngfxe-parts::uem::UEMK_EDGE"
+      - "ngfxe-parts::uem::SELFTEST_LOOPS_UEMK"
+      - "ModelKey:uemk-edge"
+      - "ngfxe-pmic-uem::backend::Backend::UemkEdge"
+  - id: "uemk"
+    status: "modelled"
+    model: "ngfxe-pmic-uem, Backend::UemkEdge (the build that drives UEMK 4.4 passes every power-up test against it); CompanionPart UEMK_4_4"
+    lands_in: null
+    code:
+      - "ngfxe-parts::uem::UEMK_4_4"
+      - "ngfxe-parts::uem::SELFTEST_LOOPS_UEMK"
+      - "ModelKey:uemk-edge"
+      - "ngfxe-pmic-uem::backend::Backend::UemkEdge"
+  - id: "uem"
+    status: "unknown"
+    model: null
+    lands_in: "ngfxe-pmic-uem: the seven-mode register model with this part's rows, once its descriptor table is compared (design:upp-companions)"
+    note: "until its descriptor table is compared, the class of a product type that carries it is a floor (the item read `reusable` until schema 3)"
+  - id: "uemc"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-pmic-uem, a backend of its own (design:upp-companions)"
+  - id: "uemcr"
+    status: "unknown"
+    model: null
+    lands_in: "ngfxe-pmic-uem (design:upp-companions) once its register map is read"
+  - id: "uemclite"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-pmic-uem, the UEMCLite backend (design:upp-companions)"
+  - id: "uemek"
+    status: "modelled"
+    model: "ngfxe-pmic-uem, Backend::Uemek (the UEM's file at CBUS device 1, eighteen registers at device 2, VersionR type 8 v2.0; survey:dossiers); CompanionPart UEMEK_2_0 in ngfxe-parts, on the 3220's board (survey:dossiers)"
+    lands_in: null
+    code:
+      - "ModelKey:uemek"
+      - "ngfxe-parts::uem::UEMEK_2_0"
+      - "ngfxe-parts::uem::SELFTEST_LOOPS_UEMEK"
+      - "ngfxe-pmic-uem::backend::Backend::Uemek"
+  - id: "ueme"
+    status: "reusable"
+    model: null
+    lands_in: "ngfxe-pmic-uem: the UEMEK's register model answers it (ngfxe-parts' UEME, its model key uemek) (design:upp-companions)"
+    code:
+      - "ngfxe-parts::uem::UEME"
+  - id: "aem"
+    status: "unknown"
+    model: null
+    lands_in: "ngfxe-pmic-aem, once its register map is read: a lineage of its own until a read shows the UEM's map (design:architecture; with its phone, the 6650 or the 7650)"
+  - id: "retu"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-pmic-retu (design:bb5 (g1))"
+  - id: "tahvo"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-pmic-tahvo (design:bb5 (g1); Tahvo at CBUS 2 by an outside source)"
+  - id: "vilma"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-pmic-retu: a revision of the Retu lineage, register-compatible for what the public driver reads; the full map [S] (design:architecture)"
+  - id: "betty"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-pmic-tahvo: a revision of the Tahvo lineage, register-compatible for what the public driver reads; the full map [S] (design:architecture)"
+  - id: "gazoo"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-pmic-gazoo: the Gazoo lineage, one energy-management ASIC in place of the Retu and Tahvo pair (design:architecture)"
+  - id: "pearl"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-pmic-gazoo: a revision of the Gazoo lineage, register-compatible for what its driver reads; the full map [S] (design:architecture)"
+  - id: "menelaus"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-pmic-menelaus, on the OMAP2 node's own I2C (design:architecture; with ngfxe-node-omap2)"
+  - id: "touareg"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-pmic-touareg, on the Nomadik node (design:architecture; with ngfxe-node-nomadik)"
+  - id: "loviisa"
+    status: "out-of-scope"
+    model: null
+    lands_in: null
+    note: "listed, with no crate designed, and out of the implementation scope until the scope changes (scope:juno)"
+  - id: "ccont"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-pmic-ccont: CCONT alone, on the MAD's serial bus beside the display (design:architecture; at the family's start)"
+  - id: "zocus"
+    status: "modelled"
+    model: "ngfxe-part-power::zocus at CBUS device 4 on the TIKU node: the register file the firmware's driver names, its counters a fixed zero current (the 6230)"
+    lands_in: null
+    code:
+      - "ngfxe-parts::power::ZOCUS_C_4341705"
+      - "ngfxe-part-power::zocus::Zocus"
+  - id: "core-smps"
+    status: "no-model"
+    model: null
+    lands_in: null
+    note: "at most an enable pin in the board data"
+  - id: "helgo73a"
+    status: "modelled"
+    model: "ngfxe-part-rf::helgo; RfPart HELGO73A_4370949"
+    lands_in: null
+    code:
+      - "ngfxe-parts::rf::HELGO73A_4370949"
+      - "ModelKey:helgo"
+      - "ngfxe-part-rf::helgo::Helgo"
+  - id: "hlga618a"
+    status: "modelled"
+    model: "ngfxe-part-rf::helgo; RfPart HLGA618A_4370895"
+    lands_in: null
+    code:
+      - "ngfxe-parts::rf::HLGA618A_4370895"
+      - "ModelKey:helgo"
+      - "ngfxe-part-rf::helgo::Helgo"
+  - id: "helgo85"
+    status: "modelled"
+    model: "ngfxe-part-rf::helgo (the later DSP generation's programs drive its register map, register 2's transmit word their own; survey:dossiers); RfPart HELGO85_4371005 in ngfxe-parts, its version a placeholder, on the 3220's board (survey:dossiers)"
+    lands_in: null
+    code:
+      - "ngfxe-parts::rf::HELGO85_4371005"
+      - "ModelKey:helgo"
+      - "ngfxe-part-rf::helgo::Helgo"
+  - id: "helgo-unversioned"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf::helgo, a variant (survey:tiku-wd2)"
+  - id: "honi"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf, a module of its own beside helgo behind the one RF die seam (design:architecture; design:upp-rf)"
+  - id: "hagar"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf, a module of its own beside helgo behind the one RF die seam (design:architecture: design:upp-rf); DCT-3's HAGAR is the same module over the MAD's serial bus (design:architecture)"
+  - id: "mjoelner"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf, a module of its own beside helgo behind the one RF die seam (design:architecture; design:upp-rf)"
+  - id: "hugin"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf, a module of its own beside helgo behind the one RF die seam (design:architecture; design:upp-rf)"
+  - id: "uppcosto-radio"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-ip-upp: a block of the die, present by the UPPCosto's revision row; no part on the RF bus (design:architecture; design:soc-as-data)"
+    crate: "ngfxe-ip-upp"
+  - id: "wcdma-rf"
+    status: "unknown"
+    model: null
+    lands_in: "ngfxe-part-rf: identification stubs only; there is no WCDMA world (design:architecture)"
+  - id: "cdma-rf"
+    status: "out-of-scope"
+    model: null
+    lands_in: null
+  - id: "tdma-rf"
+    status: "out-of-scope"
+    model: null
+    lands_in: null
+  - id: "hinku-vinku"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf, a module of its own for the GSM side (design:architecture: design:upp-rf's pattern); its WCDMA side answers identification only: there is no WCDMA world"
+  - id: "ahne"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf, a module of its own for the GSM side (design:architecture: design:upp-rf's pattern)"
+  - id: "ahneus"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf, a module of its own for the GSM side (design:architecture: design:upp-rf's pattern); its WCDMA side answers identification only: there is no WCDMA world"
+  - id: "pihi"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf, a module of its own for the GSM side (design:architecture: design:upp-rf's pattern); its WCDMA side answers identification only: there is no WCDMA world"
+  - id: "vapaus"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf, a module of its own for the GSM side (design:architecture: design:upp-rf's pattern); its WCDMA side answers identification only: there is no WCDMA world"
+  - id: "hugin-pm"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf, a variant of the Hugin module (design:architecture: design:upp-rf's pattern)"
+  - id: "rf9006"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf, a module of its own for the GSM side (design:architecture: design:upp-rf's pattern)"
+  - id: "linko"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf, a module of its own for the GSM side (design:architecture: design:upp-rf's pattern); its WCDMA side answers identification only: there is no WCDMA world"
+  - id: "crfu-summa"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-rf, a module beside hagar over the MAD's serial bus (design:architecture; at the family's start)"
+  - id: "pa-fem"
+    status: "no-model"
+    model: null
+    lands_in: null
+  - id: "nor16"
+    status: "reusable"
+    model: null
+    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+  - id: "nor32"
+    status: "reusable"
+    model: null
+    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+  - id: "nor64"
+    status: "reusable"
+    model: null
+    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+  - id: "nor128"
+    status: "modelled"
+    model: "ngfxe-part-mem::nor; NorDie K5U28818TM, K5N28168TA and GEOM_128M_TOP_BOOT in ngfxe-parts"
+    lands_in: null
+    code:
+      - "ngfxe-parts::nor::NOR_K5U28818TM"
+      - "ngfxe-parts::nor::NOR_K5N28168TA"
+      - "ngfxe-parts::nor::NOR_COMBO_4341445"
+      - "ngfxe-parts::nor::GEOM_128M_TOP_BOOT"
+      - "ngfxe-parts::nor::TIMING_1V8_BURST_128M"
+      - "ngfxe-part-mem::nor::die::Nor"
+  - id: "nor256"
+    status: "reusable"
+    model: null
+    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+  - id: "combo-nor64-sram4"
+    status: "reusable"
+    model: null
+    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+  - id: "combo-nor64-utram16"
+    status: "reusable"
+    model: null
+    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+  - id: "combo-nor64-psram16"
+    status: "reusable"
+    model: null
+    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+  - id: "combo-nor128-sram8"
+    status: "modelled"
+    model: "ngfxe-part-mem::nor; MemPackage COMBO_4341445 and COMBO_4341501, RamDie SRAM_8MBIT in ngfxe-parts"
+    lands_in: null
+    code:
+      - "ngfxe-parts::combo::COMBO_4341445"
+      - "ngfxe-parts::combo::COMBO_4341501"
+      - "ngfxe-parts::ram::SRAM_8MBIT"
+      - "ngfxe-parts::nor::NOR_COMBO_4341445"
+  - id: "combo-nor128-utram16"
+    status: "modelled"
+    model: "ngfxe-part-mem::nor; MemPackage COMBO_4347029 and COMBO_4347043, RamDie UTRAM_16MBIT in ngfxe-parts"
+    lands_in: null
+    code:
+      - "ngfxe-parts::combo::COMBO_4347029"
+      - "ngfxe-parts::combo::COMBO_4347043"
+      - "ngfxe-parts::ram::UTRAM_16MBIT"
+  - id: "combo-nor128-psram16"
+    status: "reusable"
+    model: null
+    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+  - id: "combo-nor256-psram32"
+    status: "reusable"
+    model: null
+    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+  - id: "sdram"
+    status: "modelled"
+    model: "ngfxe-part-mem::sdram"
+    lands_in: null
+    code:
+      - "ngfxe-parts::ram::SDRAM_4347039"
+      - "ngfxe-parts::ram::SDRAM_64M"
+  - id: "nand"
+    status: "modelled"
+    model: "ngfxe-part-mem::nand, with its spare bytes"
+    lands_in: null
+    code:
+      - "ngfxe-parts::nand::NAND_4347157"
+  - id: "diskonchip"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-mem: a DiskOnChip G3 module over the MediaStore (design:media, design:factory-inputs)"
+  - id: "nor-burst"
+    status: "reusable"
+    model: null
+    lands_in: "data: a NOR geometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+    code:
+      - "ngfxe-parts::nor::NOR_4347041"
+      - "ngfxe-parts::nor::NOR_K8S2815ETA"
+  - id: "ddr-sdram"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-mem: a plain RAM store (design:architecture; design:media)"
+  - id: "muxonenand"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-mem::onenand, with its boot RAM and buffers: a boot medium over the MediaStore (design:architecture; design:media)"
+  - id: "emmc"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-mem::mmc over the media store, as a soldered device (design:media, design:factory-inputs): the slot's content is product data"
+  - id: "hdd-mmc"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-mem::mmc over the MediaStore: a disk-backed device read through a 64-bit view (design:architecture; design:media)"
+  - id: "eeprom-serial"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-mem::eeprom, a new module; where the flash stands in for one it is a region of the NOR (design:architecture; design:media, at the family's start)"
+  - id: "nor8"
+    status: "reusable"
+    model: null
+    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+  - id: "sram"
+    status: "reusable"
+    model: null
+    lands_in: "data: a RamDie row in ngfxe-parts (ngfxe-part-mem)"
+  - id: "mmc"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-mem::mmc over the MediaStore (design:media, design:factory-inputs; survey:tiku-wd2)"
+  - id: "minisd"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-mem, an SD card over the MediaStore (design:media)"
+  - id: "ruim"
+    status: "out-of-scope"
+    model: null
+    lands_in: null
+  - id: "display-mono-84x48"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-mono-84x24"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-mono-96x65"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-mono-96x68"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-colour-96x65"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-colour-96x68"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-colour-128x128"
+    status: "modelled"
+    model: "ngfxe-part-display: a 132 x 132 controller RAM on the 9-bit serial link"
+    lands_in: null
+    code:
+      - "ngfxe-part-display::Lcd"
+    note: "what is modelled is the serial panels' controller (the 6220's)"
+  - id: "display-colour-128x160"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-colour-176x208"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-colour-208x208"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-colour-208x104"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-colour-240x320"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-colour-640x200"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-colour-640x320"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-unread"
+    status: "unknown"
+    model: null
+    lands_in: null
+  - id: "sub-display"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display: a second panel instance bound to a lid state (design:outer-layers, design:displays)"
+  - id: "haze"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a bridge module (design:architecture; design:displays)"
+  - id: "display-dif-parallel"
+    status: "modelled"
+    model: "ngfxe-part-display, its parallel panels, a frame source of the display interface block ngfxe-ip-wd2::dif"
+    lands_in: null
+    code:
+      - "ngfxe-parts::panels::LR38860"
+      - "ngfxe-parts::panels::SEIKO_4850339"
+  - id: "display-colour-320x240"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-colour-352x416"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-colour-640x360"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-colour-320x480"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-colour-800x352"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "s1d1374x"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a bridge module as the Haze (design:architecture; design:displays)"
+  - id: "s1d13771"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a bridge module: the graphics engine and its TV-out encoder at their host interface (design:architecture; design:displays)"
+  - id: "display-mono-96x60"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+  - id: "display-mono-640x200"
+    status: "no-model"
+    model: null
+    lands_in: null
+    note: "that node is declared absent, so nothing drives the panel (design:architecture)"
+  - id: "stv0900"
+    status: "modelled"
+    model: "ngfxe-part-camera::camhwa; CameraHwaPart STV0900_V3_2, STV0900_V3_1 and STV0900BE (the v3.x model, design:architecture) in ngfxe-parts"
+    lands_in: null
+    code:
+      - "ngfxe-parts::camera::STV0900_V3_2"
+      - "ngfxe-parts::camera::STV0900_V3_1"
+      - "ngfxe-parts::camera::STV0900BE"
+      - "ModelKey:stv0900-3"
+      - "ngfxe-part-camera::CamHwa"
+  - id: "stv0975"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-camera, a second accelerator module (design:architecture; with its phone)"
+  - id: "stv0984"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-camera, an accelerator module of its own (design:architecture; with its phone)"
+  - id: "s5c7338"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-camera, an accelerator module of its own (design:architecture; with its phone)"
+  - id: "stv0986"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-camera, an accelerator module of its own (design:architecture; with its phone)"
+  - id: "dm290"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-camera: a model at its SPI and camera-port interface (necessary HLE, a debt row; design:aux-nodes), first one that answers that there is no camera (design:architecture; with its phone)"
+    processor:
+      first: "part-model"
+      later: "a model at its ports"
+  - id: "dm299-dm5xx"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-camera: a model at its SPI and camera-port interface (necessary HLE, a debt row; design:aux-nodes), first one that answers that there is no camera (design:architecture; with its phone)"
+    processor:
+      first: "part-model"
+      later: "a model at its ports"
+  - id: "bcm2727b"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display: a model at its host interface, MeSSI in and the panel out (necessary HLE, a debt row), its camera side in ngfxe-part-camera; listed until the rest of BB5 runs (design:architecture; design:aux-nodes)"
+    crate: "ngfxe-part-display"
+    processor:
+      first: "listed"
+      later: "necessary HLE at its host interface in ngfxe-part-display"
+  - id: "cam-vv6450"
+    status: "modelled"
+    model: "CameraModulePart CIF_4858003 in ngfxe-parts; ngfxe-part-camera::scene"
+    lands_in: null
+    code:
+      - "ngfxe-parts::camera::CIF_4858003"
+      - "ngfxe-part-camera::Scene"
+  - id: "cam-smia"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-camera::sensor (design:architecture; with its phone); the 3220's VGA module 4858023 a CameraModulePart already, its picture through the v3.x accelerator's model (design:architecture)"
+    code:
+      - "ngfxe-parts::camera::VGA_4858023"
+  - id: "cam-ccp-raw"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-camera::sensor behind the compact camera port's block, ngfxe-ip-wd2::ccp (survey:tiku-wd2)"
+    code:
+      - "ngfxe-parts::camera::TCM8100MD_4858009"
+  - id: "camera-omap"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-part-camera::sensor at the camera port of ngfxe-ip-omap, on ngfxe-node-omap1 (design:architecture; design:multi-node)"
+  - id: "bt102-bc02"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "bt202-bc3"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2)"
+    code:
+      - "ngfxe-parts::wireless::BC213143A_4370975"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "bc4"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "tja4"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2)"
+    code:
+      - "ngfxe-parts::wireless::TJA4_4376355"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "brf6150"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "lmbtb016"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "bcm2048"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2); its FM side on I2C"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "bl6450"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART (survey:tiku-wd2's pattern)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "bc7"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART (survey:tiku-wd2's pattern)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "bthfm"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART (survey:tiku-wd2's pattern)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "tea5767"
+    status: "modelled"
+    model: "ngfxe-part-wireless::tea5767 behind the pin kit's three-wire decoder: on the UPP node's GenIO pins with its bus's enable held on, FmPart TEA5767HN in ngfxe-parts (the 6220); on the TIKU node's GPIO pins behind its bus enable (the 6230); the stations of ngfxe-part-wireless's air"
+    lands_in: null
+    code:
+      - "ngfxe-parts::fm::TEA5767HN"
+      - "ngfxe-node-upp::ports::TunerPins"
+      - "ngfxe-part-wireless::tea5767::Tea5767"
+  - id: "tea5757"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless, a receiver module of its own on pins beside tea5767 (survey:tiku-wd2's pattern, survey:tiku-wd2's pin kit)"
+  - id: "tea5761"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless::tea5767, a variant (survey:tiku-wd2)"
+  - id: "tea5777"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless, a receiver module of its own beside tea5767 (survey:tiku-wd2's pattern)"
+  - id: "si4713"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: an FM transmitter module on a transaction-level I2C target (design:architecture; survey:tiku-wd2's pattern)"
+  - id: "ir-rpm960"
+    status: "modelled"
+    model: "IrPart RPM960_H7E3A in ngfxe-parts"
+    lands_in: "an IrPart literal in ngfxe-parts is the whole of it while no software drives the transceiver; a module of ngfxe-part-wireless where one does (design:architecture)"
+    code:
+      - "ngfxe-parts::ir::RPM960_H7E3A"
+  - id: "ir-other"
+    status: "reusable"
+    model: null
+    lands_in: "an IrPart row in ngfxe-parts; ngfxe-part-wireless::cim50m5a where software drives the transceiver (design:architecture; survey:tiku-wd2 G-20)"
+    code:
+      - "ngfxe-parts::ir::CIM_50M5A"
+      - "ngfxe-part-wireless::cim50m5a::Cim50m5a"
+  - id: "usb-isp1182"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-usb (survey:tiku-wd2)"
+  - id: "usb-w2fc"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-ip-omap::w2fc (survey:tiku-wd2)"
+    crate: "ngfxe-ip-omap"
+  - id: "usb-nut"
+    status: "no-model"
+    model: null
+    lands_in: null
+    code:
+      - "ngfxe-parts::usb::CP2137_4370961"
+    note: "at most pins in the board data: the software drives the W2FC"
+  - id: "usb-ulpi"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-usb: a ULPI PHY beside the controller (design:architecture; survey:tiku-wd2's pattern)"
+  - id: "isp1302"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-usb: a transceiver on a transaction-level I2C target (design:architecture; survey:tiku-wd2's pattern)"
+  - id: "gps-twl5001"
+    status: "out-of-scope"
+    model: null
+    lands_in: null
+  - id: "gps5300"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: a receiver stub on a transaction-level I2C target, high-level first (design:architecture; survey:tiku-wd2's pattern)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "lm4855"
+    status: "no-model"
+    model: null
+    lands_in: null
+    note: "no model of it is in the tree; both reference phones carry it, and they run without one [D]"
+  - id: "audio-amp"
+    status: "no-model"
+    model: null
+    lands_in: "ngfxe-part-audio::lm4890 where a self-test reads it (survey:tiku-wd2)"
+    code:
+      - "ngfxe-parts::audio::LM4890"
+  - id: "codec-tlv320aic23"
+    status: "node"
+    model: null
+    lands_in: "ngfxe-part-audio, on the node that carries it (ngfxe-node-omap1, ngfxe-node-da250); on the 5510 it is behind the mu4 peer and has no model (design:architecture; design:multi-node, design:aux-nodes)"
+  - id: "dac33"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-audio: a module on a transaction-level I2C target (design:architecture; with its phone)"
+  - id: "tpa6130"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-audio: a module on a transaction-level I2C target (design:architecture; with its phone)"
+  - id: "cobba"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-audio::cobba: the audio codec and the radio's converters, one chip beside the PMIC (the parallel COBBA_GJ, the serial COBBA_GJP) (design:architecture; at the family's start)"
+  - id: "cafe"
+    status: "out-of-scope"
+    model: null
+    lands_in: null
+  - id: "kbd-cop8"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-input::cop8: a keyboard controller at its bus, necessary HLE with a debt row (design:architecture; design:outer-layers; survey:tiku-wd2)"
+    processor:
+      first: "part-model"
+      later: "a core only if a dump of its program appears"
+  - id: "kbd-flip-mcu"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-input: a keyboard controller on pins (the pin kit), necessary HLE with a debt row (design:architecture; design:outer-layers; survey:tiku-wd2)"
+    processor:
+      first: "part-model"
+      later: "a core only if a dump of its program appears"
+  - id: "tsc2046"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-input: a touch controller on pins (the pin kit) or at the application node's MicroWire, a pointer of the phone's surface (design:architecture; design:outer-layers; survey:tiku-wd2)"
+  - id: "lm8323"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-input: a keypad controller on a transaction-level I2C target, necessary HLE with a debt row (design:architecture; design:outer-layers)"
+    processor:
+      first: "part-model"
+      later: "a core only if a dump of its program appears"
+  - id: "tsc2004"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-input: a touch controller on a transaction-level I2C target, a pointer of the phone's surface (design:architecture; design:outer-layers)"
+  - id: "cap-sense"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-input: a capacitive-key controller, high-level first: necessary HLE with a debt row (design:architecture; design:outer-layers)"
+    processor:
+      first: "part-model"
+      later: "a core only if a dump of its program appears"
+  - id: "hall-sensor"
+    status: "reusable"
+    model: null
+    lands_in: "ngfxe-part-input: a switch (lid, slide, swivel), not a sensor model (design:architecture; design:outer-layers)"
+    crate: "ngfxe-part-input"
+  - id: "accelerometer"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-sensor: a module on a transaction-level I2C or SPI target (design:architecture; with its phone)"
+  - id: "als-tsl2563"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-sensor: a module on a transaction-level I2C target (design:architecture; with its phone)"
+  - id: "ak8974"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-sensor: a module on a transaction-level I2C target (design:architecture; with its phone)"
+  - id: "tmp105"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-sensor: a module on a transaction-level I2C target (design:architecture; with its phone)"
+  - id: "magic"
+    status: "modelled"
+    model: "ngfxe-part-sensor::magic; CompassPart MAGIC_1_01"
+    lands_in: null
+    code:
+      - "ngfxe-parts::sensor::MAGIC_1_01"
+      - "ModelKey:magic"
+      - "ngfxe-part-sensor::magic::Magic"
+  - id: "ntc-thermometer"
+    status: "modelled"
+    model: "ngfxe-part-sensor::ntc; the board's UemThermometer"
+    lands_in: null
+    code:
+      - "ngfxe-part-sensor::ntc::NtcConfig"
+      - "ngfxe-part-sensor::ntc::sense_reading"
+  - id: "led-driver"
+    status: "no-model"
+    model: null
+    lands_in: null
+  - id: "led-i2c"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-power::light: an LED controller on a transaction-level I2C target (design:architecture; with its phone)"
+  - id: "wlan"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: a WLAN controller, high-level first, on ngfxe-node-omap1 (design:architecture; at the 9500's start)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "wl1271"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: a WLAN controller that takes its software from the host, high-level first; WLAN, Bluetooth and FM in one chip are one module (design:architecture; survey:tiku-wd2's pattern)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "wl1251"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: a WLAN controller that takes its software from the host, high-level first (design:architecture; survey:tiku-wd2's pattern)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "stlc4370"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: a WLAN controller that takes its software from the host, high-level first (design:architecture; survey:tiku-wd2's pattern)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "stlc45x0"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: a WLAN controller that takes its software from the host, high-level first (design:architecture; survey:tiku-wd2's pattern)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "bcm4329"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: a WLAN controller that takes its software from the host, high-level first; WLAN and Bluetooth in one chip are one module (design:architecture; survey:tiku-wd2's pattern)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "wlan-module"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: a WLAN controller that takes its software from the host, high-level first (design:architecture; survey:tiku-wd2's pattern)"
+    processor:
+      first: "part-model"
+      later: "a controller with a host peer"
+  - id: "battery-bld3"
+    status: "modelled"
+    model: "BatteryPack BLD3_780MAH and BLD3_720MAH in ngfxe-parts; ngfxe-part-power::battery"
+    lands_in: null
+    code:
+      - "ngfxe-parts::power::BLD3_780MAH"
+      - "ngfxe-parts::power::BLD3_720MAH"
+      - "ngfxe-part-power::Battery"
+  - id: "battery-bl5c"
+    status: "modelled"
+    model: "BatteryPack BL5B in ngfxe-parts (760 or 850 mAh, candidates); ngfxe-part-power::battery"
+    lands_in: null
+    code:
+      - "ngfxe-parts::power::BL5B"
+      - "ngfxe-parts::power::BL5C"
+  - id: "battery-bl4c"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-blc2"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-bl6c"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-bl5b"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-bl4b"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-blb2"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-bmc3"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-bp5l"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-bp6m"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-bl5ca"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-bl5x"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-bl4s"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-bl4ct"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-blb3"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-bl8n"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "battery-bp6x"
+    status: "reusable"
+    model: null
+    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+  - id: "bt-driver-ollie"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2); survey:tiku-wd2 names OLLIE"
+    crate: "ngfxe-part-wireless"
+  - id: "bt-driver-lprf"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2)"
+    crate: "ngfxe-part-wireless"
+  - id: "cam-driver-ccp"
+    status: "modelled"
+    model: "ngfxe-ip-wd2::ccp, the compact camera port's block, in ngfxe-node-tiku at TIKU's base"
+    lands_in: null
+    crate: "ngfxe-ip-wd2"
+    code:
+      - "ngfxe-ip-wd2::ccp::Ccp"
+  - id: "accel-kasumi"
+    status: "unknown"
+    model: null
+    lands_in: "a block that refuses in words: of ngfxe-ip-tiku on DCT-4's three WCDMA product types, of ngfxe-ip-rap on BB5's; there is no WCDMA world (design:architecture)"
+    crate: "ngfxe-ip-tiku"
+  - id: "blocks-upp-24"
+    status: "modelled"
+    model: "ngfxe-node-upp, ngfxe-ip-upp (the 6220)"
+    lands_in: null
+    code:
+      - "ngfxe-node-upp::BLOCKS"
+  - id: "blocks-upp-25"
+    status: "modelled"
+    model: "ngfxe-node-upp, ngfxe-ip-upp (the 6610i)"
+    lands_in: null
+    code:
+      - "ngfxe-node-upp::BLOCKS"
+  - id: "blocks-tiku-52"
+    status: "modelled"
+    model: "ngfxe-node-tiku's map, held to the 6230's 05.50 block table by a firmware trial"
+    lands_in: null
+    code:
+      - "ngfxe-node-tiku::map::BLOCKS"
+  - id: "blocks-tiku-57"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-tiku, the SoC table drafted from the region table (survey:tiku-wd2)"
+  - id: "blocks-tiku-48"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-tiku, the SoC table drafted from the region table (survey:tiku-wd2)"
+  - id: "blocks-tiku-54"
+    status: "family"
+    model: null
+    lands_in: "ngfxe-node-tiku, the SoC table drafted from the region table (survey:tiku-wd2)"
+  - id: "lcd-color-amazon"
+    status: "modelled"
+    model: "ngfxe-part-display::panel; the 'amazon' behaviour of ngfxe-part-display::panel; PanelPart AMAZON_4850833 in ngfxe-parts (the 3220's module)"
+    lands_in: null
+    code:
+      - "ngfxe-part-display::panel::PANELS"
+      - "ModelKey:amazon"
+      - "ngfxe-parts::panels::AMAZON_4850833"
+  - id: "lcd-color-lds171"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-color-lds172"
+    status: "modelled"
+    model: "ngfxe-part-display::panel; PanelPart LDS172"
+    lands_in: null
+    code:
+      - "ngfxe-parts::panels::LDS172"
+      - "ModelKey:lds172"
+      - "ngfxe-part-display::panel::PANELS"
+  - id: "lcd-color-lq020b8ds01"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-color-lr38860"
+    status: "modelled"
+    model: "ngfxe-part-display, its parallel panels (lr38860)"
+    lands_in: null
+    code:
+      - "ngfxe-part-display::panel::PARALLEL_PANELS"
+      - "ngfxe-parts::panels::LR38860"
+  - id: "lcd-color-s6b33a3"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-color-sed15f5"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-color-sed15g10"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-color-sed15g10ito"
+    status: "modelled"
+    model: "ngfxe-part-display::panel; PanelPart SED15G10ITO"
+    lands_in: null
+    code:
+      - "ngfxe-parts::panels::SED15G10ITO"
+      - "ModelKey:sed15g10ito"
+      - "ngfxe-part-display::panel::PANELS"
+  - id: "lcd-color-sed15g14"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-color-siriustwin"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-color-x4"
+    status: "modelled"
+    model: "ngfxe-part-display::panel; PanelPart X4"
+    lands_in: null
+    code:
+      - "ngfxe-parts::panels::X4"
+      - "ModelKey:x4"
+      - "ngfxe-part-display::panel::PANELS"
+  - id: "lcd-fds0242"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-om4073"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-om6211"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-om6218"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-pcf8814"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-s6b0727"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-s6b0727x"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-sed15a5"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-sed15b0"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-sed15g0"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-ste6596"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-twin-qvga"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-twin-s6b0727x"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "lcd-twin-uppsuez"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+  - id: "nfc-pn5xx"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: a front end on a transaction-level I2C target, high-level first; a tag or a reader in its field is a world part (design:architecture)"
+  - id: "dvbh"
+    status: "part-model"
+    model: null
+    lands_in: "ngfxe-part-wireless: a receiver at its SPI interface, high-level first; a broadcast is a world part (design:architecture)"

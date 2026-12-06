@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): while the menu's drawer stands over the status bar's start (a narrower window's rail, its
+# panel a drawer beside it), the hint's words (a notice, a connector's "plug in or out") start past the drawer's edge,
+# never under it, in a room inside the hint alone: the meters keep their place, and where the hint has no room past the
+# drawer (an 800 px window), its words give way.
+#
+# Fails without it: shells.test.tsx (the bar's words past the drawer, and back at its start once it closes).
+#
+# Expected to move in the shot matrix at 820 under a mouse and a finger, where the drawer is open: phone-section-*,
+# phone-config-*, phone-keymap and phone-developer, only where the hint says something. No machine or A/B output
+# moves.

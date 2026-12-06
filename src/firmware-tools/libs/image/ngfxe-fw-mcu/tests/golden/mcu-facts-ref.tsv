@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MPL-2.0
+# The MCU facts, the emulator half: what the reference implementation's own functions derived from each input -- the MCU
+# span, the identity over the span, the entry word and target (as the entry-only run takes them), header +0x8C, the RW
+# record over the span and the landmarks over the span (its RH-20 landmark set). Hash-only: each fact column is the
+# first 16 hex digits of the SHA-256 of its canonical text; the text is specified in tests/corpus.rs (`FactsRow`).
+# Inputs: `corpus:` paths under NGFXE_CORPUS, `dies:` paths under NGFXE_CACHE's dies/ (`ngfxe factory build`'s dies and
+# two files it keeps in a die's work/). Recorded once (2026-09-24) by an out-of-tree probe on the reference build; moved
+# only by a golden move. The six `final.nor` rows' input hashes are the factory's dies (the `_dies` of the scenario
+# golden's shards, `tests/golden/scenarios/upp/`), moved with them by three golden moves (the dies' own, the test
+# network's name, 2026-10-08, and the network's own name, 2026-12-05, on RH-20 04.08's and RM-37's four): every fact
+# column of theirs is as recorded (the MCU span did not move).
+# 2026-12-05 (MACHINE_BEHAVIOUR 31, the network's own name "ngfxe"): the reference matched the behaviour-30 dies; the head with only the name set back lays those dies again byte for byte; so the moved rows hold the Rust laying of the new dies, which differ from those in the name alone.
+input	size	sha256_16	span	ident	entry	ppm	rw	sig
+corpus:2-firmware/decrypted-siblings/3100-RH19-03.10.bin	5477704	837e2f2a751c58b1	5477704	4125d8b6816a66ef	37b401589d02e90c	9553825283a3a6c0	bce6ff35b036e7b1	0b5949940313817e
+corpus:2-firmware/decrypted-siblings/3100-RH19-03.51.bin	5453772	0df4aab89e17972c	5453772	89b85b11f31f7654	37b401589d02e90c	9553825283a3a6c0	a52b1a4231119e49	cb03662c010c6da7
+corpus:2-firmware/decrypted-siblings/3100b-RH50-03.03.bin	5722504	0f6af346c2ae25a4	5722504	8118d419b908f025	c965e50bddd60042	88a5fbda2afde508	66cf9339c98524f9	0561e2eba176ba9b
+corpus:2-firmware/decrypted-siblings/6020-RM30-03.52.bin	8502776	9e2a9aee1af8055a	8502776	3b97a764a2eba5fc	3aa81ab5a7aee8ab	070811f192c75266	8b2af5d6023e6f23	6620d3885d447797
+corpus:2-firmware/decrypted-siblings/6200-03.11.bin	6108144	6c5fc08e0b1b2a41	6108144	5ebea9f64b5b7577	6ad44ca7e2dcf4de	16dfcfe5b6484e58	750be54c641364fd	0fec240163cb1e2e
+corpus:2-firmware/decrypted-siblings/6200-04.22.bin	6029168	38dbc69391566975	6029168	1abcfeeea6d8510b	6ad44ca7e2dcf4de	16dfcfe5b6484e58	bd0b8508042a07c8	2ee629619056972e
+corpus:2-firmware/decrypted-siblings/6230-RH12-03.14.ENCRYPTED.bin	9426972	15cefaeee0ad63ce	9426972	795349a1babdd849	06a138e167f37474	a40a60478ece751e	d876d24223832698	887047f453a341db
+corpus:2-firmware/decrypted-siblings/6230-RH12-03.15.ENCRYPTED.bin	9426972	2485094a45f9838d	9426972	795349a1babdd849	06a138e167f37474	a40a60478ece751e	d876d24223832698	887047f453a341db
+corpus:2-firmware/decrypted-siblings/6610-04.74.bin	5594340	ad10a130bb99eb9e	5594340	aa608ca87bb879d4	b2b7504790a82dfd	88a5fbda2afde508	bfec26181537b69c	65e76a2a203b4e78
+corpus:2-firmware/decrypted-siblings/6610-05.52.bin	5319316	8e44f8f88b7e8931	5319316	309fa2d6e5fa4cec	b2b7504790a82dfd	88a5fbda2afde508	949cc5eaefb0a496	3492ba551ac8e307
+corpus:2-firmware/decrypted-siblings/6610i-RM37-03.10.bin	6242588	40daf36f7ba98e8e	6242588	3ac5d01c174d85b6	e63e9c56993cd3d3	a2ced524010019d9	30964a00a9b3dcfa	364f98a1048f2854
+corpus:2-firmware/decrypted-siblings/6820-NHL9-03.70.bin	8059584	defc2c7f8edb4ac0	8059584	412e58cb3355b0f8	9b71cf09661eab67	a2ced524010019d9	d46b7d711f77e4ed	e16520dafc15a681
+corpus:2-firmware/decrypted-siblings/7210-04.74.bin	5594340	ad10a130bb99eb9e	5594340	aa608ca87bb879d4	b2b7504790a82dfd	88a5fbda2afde508	bfec26181537b69c	65e76a2a203b4e78
+corpus:2-firmware/decrypted-siblings/7210-05.52.bin	5319316	8e44f8f88b7e8931	5319316	309fa2d6e5fa4cec	b2b7504790a82dfd	88a5fbda2afde508	949cc5eaefb0a496	3492ba551ac8e307
+corpus:2-firmware/decrypted-siblings/7250-03.12.bin	5879252	69f208a966d81150	5879252	e9fd34b5b429e3d9	b2b7504790a82dfd	a2ced524010019d9	0ece1516a79e75ea	dae385be11ae229c
+corpus:2-firmware/decrypted-siblings/7250-03.62.bin	5777124	7512fd6611021e1c	5777124	c4473596a72b41ec	b2b7504790a82dfd	a2ced524010019d9	b348f2704d7e52d7	5c63b1f01c0136ad
+corpus:2-firmware/decrypted-siblings/7250i-04.22.bin	6245980	0bc3a8e9d9796179	6245980	24a61cac92f5fe59	e63e9c56993cd3d3	a2ced524010019d9	de53f6856c843b07	ab878b9cd242ed47
+corpus:2-firmware/decrypted-siblings/7250i-05.30.bin	6275400	bf89ecae34ee7a77	6275400	a958d7a80998b830	e63e9c56993cd3d3	a2ced524010019d9	94e37800589b3f6c	03b23f73aa0cfa00
+corpus:2-firmware/decrypted-siblings/rh20-04.07.bin	7266756	5f55d817ee8c0be5	7266756	e2101cd8fcf08e6f	9b71cf09661eab67	a2ced524010019d9	46587fc57c763b57	c3983f06b30547e2
+corpus:2-firmware/decrypted-siblings/rh20-04.08.bin	7279756	f6da8fae5d7dd752	7279756	aed448c97ab27184	9b71cf09661eab67	a2ced524010019d9	3d618c0b63e30156	5e3318ecdea89ef5
+corpus:2-firmware/decrypted-siblings/rh20-05.15.bin	7334592	9d38dec2a398a614	7334592	ffd30961c804b568	9b71cf09661eab67	a2ced524010019d9	629e2cc7a4db1970	ac0328645d5fcc28
+corpus:2-firmware/decrypted-siblings/rh20-06.29.bin	7480812	fd4e8b6ad51e8172	7480812	dab62d8de1f87a17	9b71cf09661eab67	a2ced524010019d9	e364f132ab46d87b	59c1be747415c1c8
+corpus:2-firmware/decrypted-siblings/rh20-06.34.bin	7513848	7819cd5092e959ec	7513848	f824771b67ec6647	9b71cf09661eab67	a2ced524010019d9	da0f66c4507bf325	d6b058dd108689f8
+corpus:2-firmware/decrypted-siblings/rh30-03.08.bin	5617628	5caf8bf628108b0e	5617628	87dae53740e8707e	d0cb3acb7b178733	d9411c33ac1d2897	301e90952ed7a4ac	264929aa41a34ceb
+corpus:2-firmware/decrypted-siblings/rh30-03.12.bin	5632100	a803a5a88046734f	5632100	1d20dff724243ad4	d0cb3acb7b178733	d9411c33ac1d2897	62a98b40746a9931	872b0d14e17129c8
+corpus:2-firmware/decrypted-siblings/rh30-03.13.bin	5632256	e3b0f0902729d0c2	5632256	07388b796cb363d3	d0cb3acb7b178733	d9411c33ac1d2897	b7a71b2bbc8e94aa	62db6e534cbc9b28
+corpus:2-firmware/decrypted-siblings/rh30-04.16.bin	5683444	fb0376afcaa571a1	5683444	6a742fdef8627014	d0cb3acb7b178733	88a5fbda2afde508	9be50b9f39497c62	c27adfe506d9803b
+corpus:2-firmware/decrypted-siblings/rh30-04.17.bin	5683372	1b916862612c01f5	5683372	0f953617dfe5aa45	d0cb3acb7b178733	88a5fbda2afde508	97136468122063a9	c2dda0c1aec569ec
+corpus:2-firmware/decrypted-siblings/rh30-04.18.bin	5683372	61aa0a7e2960c04f	5683372	f0e69788b037571f	d0cb3acb7b178733	88a5fbda2afde508	97136468122063a9	785fa55a72caf0bc
+corpus:2-firmware/decrypted-siblings/rh30-05.29.bin	5744572	25b5df699235404b	5744572	8a9271208311c233	d0cb3acb7b178733	88a5fbda2afde508	66b3f45387ac2cd0	284be8345ca9db66
+corpus:2-firmware/decrypted-siblings/rh30-05.31.bin	5745212	c9d00e369b258940	5745212	93e5b2a33851d659	d0cb3acb7b178733	88a5fbda2afde508	d6da3905c8cb3f18	156ff797f7d93413
+corpus:2-firmware/decrypted-siblings/rh30-05.34.bin	5745644	2151b64dc24a322b	5745644	99eb9bab69fa717c	d0cb3acb7b178733	88a5fbda2afde508	d39c0de411c1c00d	f2be30882c3bb611
+corpus:2-firmware/decrypted/dec_0408.bin	7279756	f6da8fae5d7dd752	7279756	aed448c97ab27184	9b71cf09661eab67	a2ced524010019d9	3d618c0b63e30156	5e3318ecdea89ef5
+corpus:2-firmware/decrypted/dec_0634.bin	7513848	7819cd5092e959ec	7513848	f824771b67ec6647	9b71cf09661eab67	a2ced524010019d9	da0f66c4507bf325	d6b058dd108689f8
+dies:rh20-0408/r3/final.nor	16777216	c1f9b0a63085bde9	7279756	aed448c97ab27184	9b71cf09661eab67	a2ced524010019d9	3d618c0b63e30156	5e3318ecdea89ef5
+dies:rh20-0634/r3/final.nor	16777216	8686f6fdb5a03762	7513848	f824771b67ec6647	9b71cf09661eab67	a2ced524010019d9	da0f66c4507bf325	d6b058dd108689f8
+dies:rm37-0310/r3/final.nor	16777216	a10d7a439849daf4	6242588	3ac5d01c174d85b6	e63e9c56993cd3d3	a2ced524010019d9	30964a00a9b3dcfa	364f98a1048f2854
+dies:rm37-0410/r3/final.nor	16777216	4aa2b2c6ed7e2f67	6262640	2d46f36733c11be7	e63e9c56993cd3d3	a2ced524010019d9	b28a838007fb4ca8	ed434c5015aec476
+dies:rm37-0420/r3/final.nor	16777216	6c3c11345a485e6d	6275396	04b2fea95589e846	e63e9c56993cd3d3	a2ced524010019d9	7c7db360648015e7	a1e9787a8eaaa985
+dies:rm37-0440/r3/final.nor	16777216	c855a32a2ed7c21b	6275204	8e04750f27c2e5c6	e63e9c56993cd3d3	a2ced524010019d9	142e16b2270f1d51	8aebc7b274e242d1
+dies:rh20-0634/r3/work/ppm.win	1162068	d6a2089484c5cc69	1162068	90bf159806487b2d	89ab1df8a1009a18	69b9224b3dda395f	d876d24223832698	887047f453a341db
+dies:rm37-0440/r3/work/mcu.bin	6275204	02c75a50292859fd	6275204	8e04750f27c2e5c6	e63e9c56993cd3d3	a2ced524010019d9	142e16b2270f1d51	8aebc7b274e242d1

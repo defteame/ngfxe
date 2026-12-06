@@ -1,0 +1,277 @@
+schema: 7
+designator: "RM-166"
+census: "joined"
+
+library:
+  - row: 99
+    designator: "RM-166"
+    packages: 19
+    mcu_sw_versions: 7
+    first_version: "03.20"
+    last_version: "04.22"
+    source: "prior:manifest row 99"
+census_packages: 11
+
+flash_ids:
+  - "0020:8804"
+  - "0020:8826"
+  - "0020:882E"
+  - "0089:8809"
+  - "00EC:22E8"
+  - "00EC:22F8"
+
+builds:
+  - build: "8a5e2ff8e7b23cd8f1211def12acd21858194d9930a8f95e0b07268c69b071bd"
+    version: "03.20"
+    version_source: "identity-block"
+    date: "18-05-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-166"
+      - "RM-167"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm166__03.200"
+        size: 9108649
+        sha256: "8b68223f53e6d7c6f2a262f3963d7f9a40bb2164accd779b0585a46779f638f7"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "3090c748800d4d24637e1db6e8fe7bf3197124a7c221d2afc3759a874c7f8128"
+    packages:
+      - file: "74857059_RM-166dp_v_1[1].00__mcu03.20.exe"
+        size: 26471922
+        sha256: "061f1d6a068215a6d7abee2f96c81db8ca02f3275922813820694e11f1f6bc66"
+      - file: "RM-166dp_v_0.86__mcu03.20.exe"
+        size: 26295062
+        sha256: "3f06cc8a08caf03b495d09eaada36395144dc54acf6a35739a9e9a0951003c31"
+  - build: "a0a496c0d05429f37610720be5aecb6052de4e43179ba73b15df1ffc540905e1"
+    version: "03.21"
+    version_source: "identity-block"
+    date: "12-06-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-166"
+      - "RM-167"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm166__03.210"
+        size: 9108757
+        sha256: "d5f71d206c46fce0cd401e4c154d36aba9c7cfee3251a0245926c26f7059b473"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "898b95f6b7312c985b4ea761ce25c9d14b312bd8bd00927f179dd153e3ac2437"
+    packages:
+      - file: "82020047_RM-166dp_v_1[1].20__mcu03.20.exe"
+        size: 32581991
+        sha256: "8184c293657277a5addf1937fd311c61f221f1fbe78f9c0c850b807de8999089"
+  - build: "efa0702d0da98a779c015e8bef49575e0c9f5903321e7f29fe5d986484adbccc"
+    version: "03.22"
+    version_source: "identity-block"
+    date: "20-07-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-166"
+      - "RM-167"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm166__03.220"
+        size: 9109061
+        sha256: "17a61afb123dc470e1896190289dedb2b4a4f05b4fa468d844704a7a55f40cc2"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "26a74caa8818f6f266efefd6ed9d3d2ce033f3ed8961bea594582f91de4a3c86"
+    packages:
+      - file: "82020047_RM-166dp_v_1[1].20__mcu03.20.exe"
+        size: 32581991
+        sha256: "8184c293657277a5addf1937fd311c61f221f1fbe78f9c0c850b807de8999089"
+  - build: "3e60971166ef84f79f6cc6fcc1354e1639f243637bcf8ede3e6cfcb923440ad4"
+    version: "03.40"
+    version_source: "identity-block"
+    date: "19-09-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-166"
+      - "RM-167"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+      - "3160"
+      - "3161"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm166__03.400"
+        size: 9091291
+        sha256: "c1fcb2294fe720eaeee9efe3732573579a7c0dd449ba5191337e92d0070b739c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "4b32c36984adb05d71aa997d33f970eeb218a1d785642ccb2623d3ca72e604a5"
+    packages:
+      - file: "85114852_RM-166dp_v_1.30__mcu03.20.exe"
+        size: 29083014
+        sha256: "c028dcb08167f582865142058421e968e525aa2cf98b880988144294ac515d92"
+      - file: "RM-167dp_v_1.10__mcu03.20_03.40.exe"
+        size: 16266323
+        sha256: "22ac1a5ae37fcf492eaa0a39488817db2b9a275422b9856348b0c6b7bc5cb685"
+  - build: "6af5668135a8b040f605fb526ecf30f0b1702bf48eafe6cab232b3ecfc1d852b"
+    version: "04.20"
+    version_source: "identity-block"
+    date: "07-12-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-166"
+      - "RM-167"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+      - "3160"
+      - "3161"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm166__04.200"
+        size: 9138133
+        sha256: "6eded89038f9d2c44f20844ddfdf329216d08da1501522a9ba4961303356c944"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "5b25e2f4835abad32c7e6488b4ad908adfc151e2aab7ae797154af2d2c352b17"
+    packages:
+      - file: "RM-166dp_v_2.00__mcu04.20.exe"
+        size: 23376043
+        sha256: "6d9d055733c7941808fbd2df852428888d439f70aab1782643edc1bea8702e5b"
+      - file: "RM-166dp_v_3[1].20__mcu04.22.exe"
+        size: 16624508
+        sha256: "4287603eab9fd57d16bf9b0f23a284dc5c9b52ef9fafbbf3212fcbc95f0519ad"
+      - file: "RM-167dp_v_2.00__mcu04.20.exe"
+        size: 14560523
+        sha256: "9280a9948e9cb4a43dbd8c7c3a76c4494626b5a9893da83a49dbccd797807fae"
+  - build: "12b10f26c528eff5b26cdc80b673e98ccb864f0089f2444dfb4df564df8a123e"
+    version: "04.21"
+    version_source: "identity-block"
+    date: "19-03-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-166"
+      - "RM-167"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+      - "3160"
+      - "3161"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm166__04.210"
+        size: 9138653
+        sha256: "1815366048886de2f182be5936bf9c427ba0ebdec85627e369be292dd379b72b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "3b2a0dcbc5b786727d6fe88f2433b92fc89fd2f50e69fe12b75556826304d003"
+    packages:
+      - file: "97778449_RM-166dp_v_2[1].20__mcu04.20.exe"
+        size: 36760299
+        sha256: "0a0f2783e1e2292aacd5f8f5a318981c7b2a4fbd79ecd649fd37a79f567a7d8e"
+  - build: "6b4b91bc691f2fc920fb836c89840509a34cffb6f6559d794c7561a75e801a3e"
+    version: "04.22"
+    version_source: "identity-block"
+    date: "24-05-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-166"
+      - "RM-167"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+      - "3160"
+      - "3161"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm166__04.220"
+        size: 9139085
+        sha256: "424e9e120cbdb867effe4baf01a1569479fbf4896b7b78faa03a9c97186754e8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "ededf388d6e0da4002d86abd26212c87e1855d6e3e0b845cdfd5886ba1e99df1"
+    packages:
+      - file: "104358643_RM-166dp_v_3[1].00__mcu04.22.exe"
+        size: 83566711
+        sha256: "7026de7ee799b403be633aec781e635786fc1dd76a5400e4176f11626d614289"
+      - file: "RM-167dp_v_3.00__mcu04.22.exe"
+        size: 19305379
+        sha256: "9e7c23712a2efc5edafb979792737aa0da04edb141c68bd910d6f5326fbe6661"

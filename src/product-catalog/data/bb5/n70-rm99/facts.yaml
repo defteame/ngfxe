@@ -1,0 +1,675 @@
+schema: 7
+
+summary:
+  designator: "RM-99"
+  aliases: []
+  model: "N70"
+  names:
+    - "N70"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+    - "omap1"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAP3G V2.20E"
+    - "HELEN3 PS1.1E"
+  pmic:
+    - "Retu 3.02"
+    - "Tahvo V4.1"
+  dsp: "RAP DSP, its program in DSP0, MDI + HELEN3's C55x (APE)"
+  ui: "S60 2nd FP3"
+  announced: "2005-04-27"
+  released: "2005-09-28"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 22
+  mcu_sw_versions: 7
+  first_version: "3.0544.5.1"
+  last_version: "5.0717.2.5.1"
+  census: "joined"
+  builds: 6
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-99"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: "\"BB5.0 products\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/6-bb p. 29"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  names:
+    - value: "Nokia N70"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/0-front p. 1; doc:rm84/Iss1/1-general p. 5"
+    - value: "the manual is titled \"RM-84/99 (Nokia N70)\"; no separate marketing name for RM-99 is printed [C:fw]/ [U]"
+      evidence: "[C:fw] [U]"
+      source: "doc:rm84/Iss1/0-front p. 1"
+    - value: "RM-99 does not appear in the L1/L2 manuals or in any bulletin of the set"
+      evidence: "[D]"
+      note: "from: text search"
+  relations:
+    - value: "RM-84: the WCDMA product of which RM-99 is the \"EDGE variant\"; RM-99 lacks the VGA front camera, the WCDMA Tx SAW, Rx SAW, PA, duplexer, isolator and PA DC-DC converter; all WCDMA chapters concern RM-84 only"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/1-general p. 5"
+    - value: "RM-180 (N72): the later GSM-only phone of the family, with RAP V2.21E-PA and Tahvo V5.2 on PWB 1YA_02"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 15, 38, 41"
+  radio:
+    - value: "EGSM900 / GSM1800 / GSM1900 only (\"EGSM 900/1800/1900 (RM-99)\"), class 4 / 1 / 1; EGPRS (EDGE) class B; GPRS class B multislot class 10, EGPRS multislot class 9, HSCSD"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/1-general p. 5, 6"
+    - value: "no WCDMA: WCDMA PA N7503, DC converter N7504, duplexer Z7502, isolator Z7505, RF detector V7500 and the WCDMA PA shield A7007 are absent from the 1PP_15 parts list; only the GSM antenna element is fitted"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 24-53; doc:rm84/Iss1/7-rf p. 16"
+    - value: "the cellular ASIC is still the RAP3G"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 39"
+  ui_platform:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: "\"RM-84/RM-99 use a Symbian 8.0a operating system\"; Series 60 release 2.8 / Symbian 8.1 in the feature list"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/1-general p. 5, 6"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the OS image installs the platform stubs Series60v0.9 Series60v1.0 Series60v1.1 Series60v1.2 Series60v2.0 Series60v2.1 Series60v2.6 Series60v2.8"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    value: "2005-04-27"
+    evidence: "[D]"
+    source: "the catalog: RM-84"
+    note: "inherited from RM-84 (the N70): no announcement of this type's own found; N70 (GSM/EDGE-only variant, called N70-5 in secondary sources): Foreseen in the N70's own announcement of 2005-04-27 ('a variant ... for EDGE ... markets will be available at a later date'); no Nokia release or dated report of its own launch found (Nokia's releases and interim reports, two web searches). That RM-99 is this EDGE variant is from secondary pages (search summaries of lpcwiki / Wikipedia), not from a Nokia document: low confidence."
+  released:
+    value: "2005-09-28"
+    evidence: "[D]"
+    source: "the catalog: RM-84"
+    note: "inherited from RM-84 (the N70): no release of this type's own found; N70 (GSM/EDGE-only variant, called N70-5 in secondary sources): Foreseen in the N70's own announcement of 2005-04-27 ('a variant ... for EDGE ... markets will be available at a later date'); no Nokia release or dated report of its own launch found (Nokia's releases and interim reports, two web searches). That RM-99 is this EDGE variant is from secondary pages (search summaries of lpcwiki / Wikipedia), not from a Nokia document: low confidence."
+  dates:
+    - value: "L3/L4 service manual Issue 1 08/2005 (RM-84/99, part no. 9243744)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/0-front p. 1, 2"
+    - value: null
+      evidence: "[U]"
+      note: "no other dated document names RM-99; looked in: Sch1.0, L1L2 1.0-7.0, bulletins"
+
+silicon:
+  family:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: ": two nodes, RAP3G (CMT, ISA) + Helen3 / OMAP1710 (APE, Symbian), same link and ownership; D2800 and D4800 are the same parts in the RM-99 list"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 39"
+    - value: "the front camera is absent, so the OMAP ETM-pin camera port is unused"
+      evidence: "[D]"
+      source: "doc:rm84/Iss1/1-general p. 5"
+      note: "from:"
+    - value: null
+      evidence: "[U]"
+      note: "no RM-99 schematic in the set"
+    - value: "by the images: a cellular engine on NOR beside an application engine on NAND whose flash algorithm is 'OMAP1610 GBBM-1.8.1 ALG'"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 \"RAP3G V2.20E-PA UMC8D F761800F 12C027\", uBGA_289; D4800 \"HELEN3 PS1.1E F761991A C027 UBGA289\", uBGA_289"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 39"
+    - value: "naming in the text as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "by the images: the application engine's flash algorithm is 'OMAP1610 GBBM-1.8.1 ALG', its containers accept the hardware ids 17100700 17100701 17100702 17100703"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement, SoC"
+      note: "the algorithm's name is the processor's by its token only [D]"
+  arm_core:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: ": APE ARM926 / ARM926EJ MPU subsystem"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/9-system p. 9"
+    - value: null
+      evidence: "[U]"
+      note: "RAP3G core not stated"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: "VCTCXO G7501 38.4 MHz 2.5 V, type NKG3176B_H1.0 in the RM-99 list (KT21P2 type in the RM-84 list)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 16, 40"
+    - value: null
+      evidence: "[U]"
+      note: "no other difference stated"
+  dsp:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: ": CDSP in the RAP3G, TMS320C55x DSP subsystem in Helen3"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/9-system p. 9, 30"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 3 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 \"RETU 3.02 TSA1GJWE TFBGA108\"; N2300 \"TAHVO V4.1 LEADFREE TFBGA84 6X6\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 44"
+    - value: "roles and CBUS as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set"
+  companions:
+    - value: "N1470 LP3990YDX-1.5V, N1471 step-up DC/DC, N1472 LP3985ITLX-2.8, N1474 ST16C32245TBR level shifter, N2301 white LED driver, N4200 DC/DC LM3661-1.40V/1.05V, N4201 LP3999ITLX 1.8 V, N7505 LP3981YDX 2.8 V"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 43, 44"
+    - value: "no N7504 (WCDMA PA DC converter)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 44"
+    - value: "roles as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "by the images: the chip names the software spells: BETTY OMAP1610 RAP3 RAP3G RAPGSM RAPIDO RETU TAHVO UEM UEMC UEMCLITE UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N7500 HINKU310A TFBGA84, N7501 VINKU314A TFBGA64"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 44"
+    - value: "GSM PA N7502 \"PW AMP RF9292E9.2 QUADBAND\" (RM-84 list: PF09014B_CUT5.3)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 44"
+    - value: "no WCDMA PA N7503, no N7504, no duplexer Z7502, no isolator Z7505"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 44, 53"
+    - value: "VCO G7500 3610-4340 MHz 2.7 V 15 mA and G7502 3296-3980 MHz (type VCO_FDK_WB002), VCTCXO G7501 38.4 MHz (NKG3176B_H1.0)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 40"
+    - value: "antenna switch Z7503, SAW Z7504 897.5 MHz; Z7501 and Z7506 still listed (see engine_pwb)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 53"
+    - value: "RFBus control as RM-84"
+      evidence: "[D]"
+
+memory:
+  flash:
+    - value: "D3000 \"FLASH 4MX16 1.8/1.8V FBGA44\", 4Mx16 (64 Mbit NOR, CMT)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 39"
+    - value: "NAND die of combo D5000 (APE)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 39"
+    - value: "wiring, chip select and contents as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "D3001 \"SDRAM 4MX16 1.8V/1.8V WBGA60\", 4Mx16 (64 Mbit, CMT)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 39"
+    - value: "512 Mbit DDR die of combo D5000 (APE)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 39"
+    - value: "as RM-84 otherwise"
+      evidence: "[D]"
+  nand_combo:
+    - value: "D5000 \"COMBO 512M DDR +512MNAND FBGA133 PBFREE\", 32Mx16/64Mx8"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 39"
+    - value: "as RM-84 otherwise"
+      evidence: "[D]"
+    - value: "no mass memory, no EEPROM"
+      evidence: "[D]"
+    - value: "by the images: the builds write the application engine's NAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: ": RS-MMC 1.8 V on Helen3 MMC/SDIO2, connector X5200, cover switch S5200, supply VSIM2"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/9-system p. 18, 19, 39, 40; doc:rm84/Iss1/2-parts p. 50, 51"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  user_drive:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: null
+      evidence: "[U]"
+      note: ": internal user memory size not stated"
+
+parts:
+  display:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: ": 176 x 208, 262,144 colours, MeSSi-8 from Helen3, connector X4401"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/9-system p. 25, 26, 44; doc:rm84/Iss1/2-parts p. 51"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  keypad:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: ": Helen3 key matrix through X4400, power key S4401 on Retu, slider switch S5202"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/9-system p. 26, 42, 43; doc:rm84/Iss1/2-parts p. 50, 51"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  camera:
+    - value: "back camera as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: ": 2 MP module on CCP into Helen3, socket X1470"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/9-system p. 19, 45; doc:rm84/Iss1/2-parts p. 51"
+    - value: "front camera: not fitted - \"RM-99 is lacking the VGA front camera\", socket X1472 absent from the 1PP_15 list; video call and video sharing are RM-84-only features"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/1-general p. 5, 6; doc:rm84/Iss1/2-parts p. 51"
+    - value: "flash LED and driver N1471 as RM-84"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 43"
+  audio:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: null
+      evidence: "[U]"
+      note: ": codec and amplifiers in Retu under the RAP3G; no difference stated"
+  fm:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: ": FM in module D5001 on RAP3G I2C"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 39; doc:rm84/Iss1/9-system p. 17"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  bluetooth:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: ": D5001 \"BTHFM1.0_ES3.6 MODULE\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 39"
+    - value: null
+      evidence: "[U]"
+      note: "UART1 of the OMAP, PCM to the RAP3G; no difference stated"
+  irda:
+    value: "none"
+    evidence: "[D]"
+    note: "from: no IrDA part in the RM-99 parts list"
+  usb:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: null
+      evidence: "[U]"
+      note: ": full-speed USB through Tahvo and the Pop-Port, with the same two readings about the controller node; no difference stated"
+  connector:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: ": Pop-Port X2001, DC jack X2000, battery X2070, SIM X2700, RS-MMC X5200, X4400, X4401, X1470"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 51"
+    - value: "no front camera socket X1472"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 51"
+  vibra:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: null
+      evidence: "[U]"
+      note: ": vibra motor on Retu VibraP / VibraN; no difference stated"
+  lights:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: ": LED driver N2301 controlled by Tahvo"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 44"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  sensors:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: ": ALS phototransistor V4400, slider switch S5202, card cover switch S5200"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 50, 51"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  battery:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: null
+      evidence: "[U]"
+      note: ": SIM through Retu, BL-5C, charging through Tahvo; no difference stated"
+  unusual:
+    - value: "as RM-84"
+      evidence: "[D]"
+      note: "from: one shared document set, the RM-84/99 Issue 1 manual"
+    - value: "the WCDMA self-tests (ST_CDSP_WCDMA_TX_POWER_TEST, ST_CDSP_PWR_DETECTOR_BIAS_TEST) have no WCDMA hardware to test here"
+      evidence: "[D]"
+      source: "doc:rm84/Iss1/1-general p. 5"
+      note: "from:"
+    - value: "a 3G-capable RAP3G in a GSM/EDGE-only phone"
+      evidence: "[D]"
+      source: "doc:rm84/Iss1/2-parts p. 39"
+      note: "from:"
+
+boards:
+  engine:
+    - value: "transceiver PWB 1PP_15 (component parts list Table 2, layouts Figures 3-4)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 3, 24, 54, 55"
+    - value: "designators on 1MV_15 but not on 1PP_15: A7007, C1476-C1478, C7579, C7580, C7583, C7585-C7587, C7589-C7592, L7514, L7515, N7503, N7504, R7522, R7525-R7527, R7529-R7531, V7500, X1472, Z7502, Z7505"
+      evidence: "[D]"
+      source: "doc:rm84/Iss1/2-parts p. 8-53"
+      note: "from: comparison of the two parts lists"
+    - value: "N1472 (2.8 V regulator) and N1474 (level shifter) of the front-camera circuit remain listed for RM-99 although the camera socket X1472 is not"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/2-parts p. 43, 44, 51"
+    - value: "the general chapter says the WCDMA Tx and Rx SAW filters are not fitted, but Z7501 (2140 MHz) and Z7506 (1950 MHz) are in the RM-99 list - both readings recorded"
+      evidence: "[C:fw]"
+      source: "doc:rm84/Iss1/1-general p. 5; doc:rm84/Iss1/2-parts p. 53"
+    - value: "UI PWB and engine module as RM-84"
+      evidence: "[D]"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "mechanical parts list given for RM-84 only; HWID values: not stated; looked in: all Iss1 chapters and bulletins"
+
+firmware:
+  census:
+    value: "6 builds; depth full: every package of the subset was read; packages: listed 22 ok 7; more on its shelf that name no type: empty 2 ok 13; images by role: core 6 variant 8; versions 3.0544.5.1 to 5.0717.2.5.1; dates 02-11-05 to 24-04-07; decryption none needed, plain 6"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "22 packages named for the type in the full library's listing; 7 versions by name, 3.0544.5.1 to 5.0717.2.5.1; 22 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "library: `N70 RM-99.zip`, 0.36 GB"
+      evidence: "[C]"
+      source: "census:bb5 listing of the BB5 subset (2026-10-09, 60 entries)"
+      note: "contents (versions, variants, image roles, partitions): the census"
+  versions:
+    value: "3.0544.5.1, 3.0544.5.2, 5.0610.2.5.1, 5.0634.2.6.1, 5.0635.2.5.3, 5.0717.2.5.1; the cellular engine's own identity blocks: 05wk07v31.2, 05wk07v41.4, 05wk07v41.5"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200 (the middle digits 192101); the application engine's flash algorithm 'OMAP1610 GBBM-1.8.1 ALG' accepts the hardware ids 17100700 17100701 17100702 17100703"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR APE NAND; the table of contents at CMT 0x400; partitions written (name=size): CMT NOLO=9844 CMT DSP0=1378102 CMT MCUSW=3313580 APE X-LOADER=10240 APE SOS+LOADER=13824 APE SOS+XZIP=29696 APE SOS*CORE=27078144 CMT RAP3=0 CMT ADL=131072 CMT VECTORS=1848; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: rofs rofx rom.eka1; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): APE:SOS+LOADER=arm9/v5t APE:SOS+XZIP=none/v5t APE:X-LOADER=none/v5t CMT:NOLO=none/v4t; a loader's memory layout table: R&D SOS+XZIP@10090000 PAPUBKEYS PASUBTOC SOS*CORE@100FFC00 ADL-INFO@10010000 ADL@10100000 SOS+LOADER@10005000 SOS+ADL_RAM@20003FFC TOC@20000100 RTIntegIntr@00000096 HEAP_START@13F00000 HEAP_END@13FFFFFF"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 3 distinct programs by CodeId, 1377126 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "16 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CMT_APE_WAKEUP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_VIBRA_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "38 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "27 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; clock timers, wdog; dsp-interface mdi_rap3g; flash flash; indicators light; the files: hw_aci.c hw_ad.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_irq_1.c hw_kasumi.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_timers.c hw_version.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v0.9 Series60v1.0 Series60v1.1 Series60v1.2 Series60v2.0 Series60v2.1 Series60v2.6 Series60v2.8; device drivers in the ROM's listing: bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd custom.ldd dataport.csy dhal.ldd ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy ehwa.ldd ehwaomap.pdd elocal.fsy erofs.fsy euart1.pdd euart2.pdd euart3.pdd eusbc.ldd ircomm.csy iscdriver.ldd iscdriverextension.ldd iscisimultiplexer.ldd lcd.ldd lightldd.ldd lightpdd.pdd medint.pdd medmmc.pdd mednand.pdd phonetsy.tsy secldd.ldd secpdd.pdd sosadlserver.ldd ssi.pdd test.ldd usbisa.ldd xbus.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+  product_codes:
+    value: "5 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:bb5 Care manifests"
+
+hardware:
+  - item: "rap3g-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "helen3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "helen3-c55x"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "hinku-vinku"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "mmc"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "nand"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "display-colour-176x208"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "firmware"
+      record: "the documents: HELEN3 = OMAP1710 (the 6630's Issue 2 manual and every other manual of the line; reading:bb5"
+      finding: "the application engine's flash algorithm is 'OMAP1610 GBBM-1.8.1 ALG', and its containers accept hardware ids spelled 17100700 17100701 17100702 17100703: an id read as the OMAP1710's on a phone whose algorithm says OMAP1610 [D]"
+      source: "census:bb5 arrangement, SoC, surprises"
+  questions: []
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: the shared RM-84/99 Issue 1 chapters (Iss1/0-front, 1-general, 2-parts with Table 2 for 1PP_15, 6-bb, 7-rf, 8-camera, 9-system, 10-sch) - full file names in the RM-84 row; missing for RM-99: its own schematics (Sch1.0 is board 1MV_15; chapter 10 carries the same drawings with the WCDMA PA and the front camera, under an RM-84/99 header and without a board name), a mechanical parts list, L1/L2 coverage, any bulletin naming RM-99, HWID information"
+  documents_status: "doc:rm84; the N70 without WCDMA and front camera"
+  web: []

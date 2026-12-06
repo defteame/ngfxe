@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): a skin id that is refused says so in one wording, the id as code: a built-in skin's id
+# (give yours another), one of your skins already (replace it, or give the new one another id), the skin a copy is
+# made from (a copy needs an id of its own), an id of the wrong form.
+#
+# Fails without it [C:run]: the skin id tests of Skins.test.tsx, SkinEditor.test.tsx and store/skins.test.ts, the
+# core's (skinedit.rs, skin.rs, native_skins.rs) and the client's. Moves in the shot matrix: the refusal under the Id
+# field (skins-duplicate-refused, skins-duplicate-replace, skin-editor-copy-refused), at every width, under either
+# pointer, in both modes. Shot-matrix baselines retaken. No machine or A/B output moves.

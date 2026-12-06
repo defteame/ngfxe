@@ -1,0 +1,978 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The GPRS user plane against a scripted handset on the radio boundary: PDP context activation, a DNS query through
+//! SNDCP and the GGSN, downlink TBFs on the PACCH or the CCCH, two-phase access, `net.ip` saved mid-flow, and the
+//! downlink's acknowledged mode.
+
+use ngfxe_emu_core::Effects;
+use ngfxe_emu_core::net_options::Internet;
+use ngfxe_gsm::sndcp::{self, UnitHeader};
+use ngfxe_gsm::{llc, tdma};
+use ngfxe_vnet::{AirL2, NetConfig, UmBlock, UmChan, Vnet, VnetCell};
+
+const HZ: u64 = 26_000_000;
+/// Ticks a TDMA frame.
+const TPF: u64 = 120_000;
+/// RH-20 04.08's request.
+const ACTIVATE: [u8; 42] = [
+    0x0A, 0x41, 0x05, 0x03, 0x03, 0x00, 0x00, 0x1F, 0x02, 0x01, 0x21, 0x27, 0x1D, 0x80, 0xC0, 0x23, 0x06, 0x01, 0x01,
+    0x00, 0x06, 0x00, 0x00, 0x80, 0x21, 0x10, 0x01, 0x01, 0x00, 0x10, 0x81, 0x06, 0x00, 0x00, 0x00, 0x00, 0x83, 0x06,
+    0x00, 0x00, 0x00, 0x00,
+];
+/// A DNS query for `home.operator` from 10.64.1.5:1025, shaped like the handset's.
+fn dns_query() -> Vec<u8> {
+    let mut q = vec![0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+    q.extend_from_slice(b"\x04home\x08operator\x00\x00\x01\x00\x01");
+    let e = ngfxe_ipnet::wire::Ends {
+        src: [10, 64, 1, 5],
+        dst: [10, 64, 0, 1],
+        src_port: 1025,
+        dst_port: 53,
+    };
+    ngfxe_ipnet::wire::udp_packet(&e, 1, &q)
+}
+
+/// The scripted handset and the network it camps on.
+struct Ms {
+    n: Vnet,
+    fx: Effects,
+    fn_: u32,
+    vu: [u16; 16],
+    /// Downlink LLC frames reassembled.
+    frames: Vec<Vec<u8>>,
+    part: Vec<u8>,
+}
+
+impl Ms {
+    fn new() -> Ms {
+        Ms::on(Internet::Operator)
+    }
+
+    /// On a GPRS cell with the internet option `internet`.
+    fn on(internet: Internet) -> Ms {
+        let c = VnetCell {
+            gprs: true,
+            internet,
+            ..VnetCell::default()
+        };
+        let mut n = Vnet::new(&NetConfig::new(c, HZ));
+        n.sub.registered = true;
+        n.sub.imsi[..15].copy_from_slice(b"001010123456789");
+        n.gprs.sgsn.tlli = 0xC000_0001;
+        Ms {
+            n,
+            fx: Effects::default(),
+            fn_: 1000,
+            vu: [0; 16],
+            frames: Vec::new(),
+            part: Vec::new(),
+        }
+    }
+
+    fn block(&self, chan: UmChan, tn: u8, sub: u8, frame: u32) -> UmBlock {
+        UmBlock {
+            arfcn: 62,
+            tn,
+            chan,
+            sub,
+            frame,
+        }
+    }
+
+    /// Advances one frame and runs the pump; returns the CCCH's IMMEDIATE ASSIGNMENT (off the PDCH) or the PDCH block
+    /// (with `pdch`, `up` sent in it) ending in this frame.
+    fn frame(&mut self, pdch: bool, up: Option<&[u8; 23]>) -> (Option<[u8; 23]>, Option<[u8; 23]>) {
+        self.fn_ = tdma::fn_add(self.fn_, 1);
+        let f = self.fn_;
+        let _ = self.n.clock(u64::from(f) * TPF);
+        let mut ccch = None;
+        if !pdch && let (tdma::Mf51Slot::Ccch, blk, 3) = tdma::mf51_v_slot(f) {
+            let first = tdma::fn_add(f, -3);
+            let mut l2 = [0u8; 23];
+            let b = self.block(UmChan::Ccch, 0, blk, first);
+            if self.n.dl(&mut self.fx, &b, &mut l2) && l2[1] == 0x06 && l2[2] == 0x3F {
+                ccch = Some(l2);
+            }
+        }
+        let mut pd = None;
+        if pdch && let Some((blk, first)) = tdma::pdch_block_end(f) {
+            let b = self.block(UmChan::Pdch, 3, blk, first);
+            if let Some(u) = up {
+                self.n.ul(&mut self.fx, &b, u);
+            }
+            let mut l2 = [0u8; 23];
+            assert!(self.n.dl(&mut self.fx, &b, &mut l2));
+            pd = Some(l2);
+        }
+        self.n.pump(&mut self.fx, u64::from(f) * TPF);
+        (ccch, pd)
+    }
+
+    /// Runs to the next PDCH block, sending `up` in it; returns the network's block.
+    fn pdch(&mut self, up: Option<&[u8; 23]>) -> [u8; 23] {
+        loop {
+            if let (_, Some(d)) = self.frame(true, up) {
+                return d;
+            }
+        }
+    }
+
+    /// An LLC UI frame on `sapi` with `info`, as the handset sends it.
+    fn llc(&mut self, sapi: u8, info: &[u8]) -> Vec<u8> {
+        let mut f = vec![0u8; info.len() + 6];
+        let nu = self.vu[usize::from(sapi)];
+        self.vu[usize::from(sapi)] = (nu + 1) & 0x1FF;
+        let n = llc::ui(&mut f, sapi, nu, info) as usize;
+        f.truncate(n);
+        f[0] &= !0x40; // C/R 0: from the MS
+        let fcs = llc::fcs(&f[..n - 3]);
+        f[n - 3] = fcs as u8;
+        f[n - 2] = (fcs >> 8) as u8;
+        f[n - 1] = (fcs >> 16) as u8;
+        f
+    }
+
+    /// An LLC frame's uplink RLC data blocks (TFI 3, CS-1): the TLLI in each when `tlli`, a length indicator on the
+    /// last unless the frame fills it exactly (44.060 §10.4.14), CV down to 0.
+    fn ul_blocks(frame: &[u8], tlli: Option<u32>) -> Vec<[u8; 23]> {
+        let room = if tlli.is_some() { 16 } else { 20 };
+        let mut out = Vec::new();
+        let mut at = 0usize;
+        let total = frame.len().div_ceil(room).max(1);
+        let mut bsn = 0u8;
+        while at < frame.len() {
+            let left = frame.len() - at;
+            let cv = (total - 1 - out.len()).min(15) as u8;
+            let mut b = [0x2Bu8; 23];
+            b[0] = cv << 2;
+            b[1] = (3 << 1) | u8::from(tlli.is_some());
+            let mut k = 3usize;
+            let exact = left == room;
+            let last = left <= room;
+            if last && !exact {
+                b[2] = bsn << 1; // E 0: a length indicator follows
+                b[3] = ((left as u8) << 2) | 0x01;
+                k = 4;
+            } else {
+                b[2] = (bsn << 1) | 1;
+            }
+            if let Some(t) = tlli {
+                b[k..k + 4].copy_from_slice(&t.to_be_bytes());
+                k += 4;
+            }
+            let n = left.min(23 - k);
+            b[k..k + n].copy_from_slice(&frame[at..at + n]);
+            at += n;
+            bsn += 1;
+            out.push(b);
+        }
+        out
+    }
+
+    /// Sends `frame` by one-phase access, through to the TBF's PACKET CONTROL ACKNOWLEDGEMENT.
+    fn send_one_phase(&mut self, frame: &[u8]) {
+        self.access();
+        for b in Ms::ul_blocks(frame, Some(0xC000_0001)) {
+            let _ = self.pdch(Some(&b));
+        }
+        self.finish_uplink();
+    }
+
+    /// A one-phase packet access: the burst, then the CCCH until its IMMEDIATE ASSIGNMENT.
+    fn access(&mut self) {
+        self.n.rach(&mut self.fx, 62, self.fn_, 0x78);
+        for _ in 0..200 {
+            if let (Some(ia), _) = self.frame(false, None)
+                && ia[3] >> 4 == 1
+            {
+                return;
+            }
+        }
+        panic!("no IMMEDIATE ASSIGNMENT for the access");
+    }
+
+    /// Answers the final PACKET UPLINK ACK/NACK's poll; takes the downlink data meanwhile.
+    fn finish_uplink(&mut self) {
+        let pca = [
+            0x40, 0x05, 0xF0, 0x00, 0x00, 0x23, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B,
+            0x2B, 0x2B, 0x2B, 0x2B, 0x2B,
+        ];
+        let mut up = None;
+        for _ in 0..40 {
+            let d = self.pdch(up.as_ref());
+            up = None;
+            self.take(&d, &mut up);
+            if d[0] >> 6 == 1 && d[1] >> 2 == 0x09 && d[0] & 0x08 != 0 {
+                up = Some(pca); // the final ack, polled
+            }
+            if !self.n.gprs.ul.active && up.is_none() {
+                return;
+            }
+        }
+        panic!("the uplink TBF did not end");
+    }
+
+    /// A downlink block: data taken into LLC frames; a poll answered with a PACKET DOWNLINK ACK/NACK (final with FBI).
+    fn take(&mut self, d: &[u8; 23], up: &mut Option<[u8; 23]>) {
+        if d[0] >> 6 != 0 {
+            return;
+        }
+        let fbi = d[1] & 1 != 0;
+        let mut k = 3usize;
+        let mut lis = Vec::new();
+        if d[2] & 1 == 0 {
+            loop {
+                let x = d[k];
+                k += 1;
+                lis.push(usize::from(x >> 2));
+                if x & 1 != 0 {
+                    break;
+                }
+            }
+        }
+        for li in lis {
+            self.part.extend_from_slice(&d[k..k + li]);
+            k += li;
+            self.frames.push(std::mem::take(&mut self.part));
+        }
+        if d[2] & 1 != 0 {
+            self.part.extend_from_slice(&d[3..]);
+        }
+        if d[0] & 0x08 != 0 {
+            *up = Some(pdan(fbi, ((d[2] >> 1) + 1) & 0x7F, u64::MAX)); // every block up to the polled one taken
+        }
+    }
+
+    /// Takes `k` PDCH blocks, answering polls.
+    fn listen(&mut self, k: usize) {
+        let mut up = None;
+        for _ in 0..k {
+            let d = self.pdch(up.as_ref());
+            up = None;
+            self.take(&d, &mut up);
+        }
+    }
+
+    /// Takes PDCH blocks, answering polls, until the downlink TBF ends after its delayed release; then waits on the
+    /// CCCH until the network may assign the TBF's TFI again (its T3193, past the handset's T3192).
+    fn listen_out(&mut self) {
+        let mut up = None;
+        for _ in 0..300 {
+            let d = self.pdch(up.as_ref());
+            up = None;
+            self.take(&d, &mut up);
+            if self.n.gprs.dl.state == ngfxe_vnet::DlState::None && up.is_none() {
+                let t3193 = ngfxe_vnet::gprs::dlassign::T3192_GUARD_MS * HZ / 1_000 / TPF;
+                for _ in 0..=t3193 {
+                    let _ = self.frame(false, None);
+                }
+                return;
+            }
+        }
+        panic!("the downlink TBF did not end");
+    }
+
+    /// Runs up to `frames` frames on the CCCH; returns the first IMMEDIATE ASSIGNMENT.
+    fn wait_ccch_assignment(&mut self, frames: usize) -> Option<[u8; 23]> {
+        for _ in 0..frames {
+            if let (Some(ia), _) = self.frame(false, None) {
+                return Some(ia);
+            }
+        }
+        None
+    }
+
+    /// The SNDCP N-PDUs taken on SAPI 3; frames failing their FCS (the delayed release's UI Dummy commands) are
+    /// discarded, as LLC does (44.064).
+    fn npdus(&mut self) -> Vec<Vec<u8>> {
+        let mut out = Vec::new();
+        for f in std::mem::take(&mut self.frames) {
+            let Some(u) = llc::parse_ui(&f) else {
+                assert_eq!(f.len(), 6, "only a UI Dummy fails its FCS: {f:02X?}");
+                continue;
+            };
+            if u.sapi != 3 {
+                continue;
+            }
+            let h = sndcp::parse_unitdata(u.info).expect("an SN-UNITDATA PDU");
+            assert!(h.first && !h.more && h.nsapi == 5);
+            out.push(u.info[h.data_at..].to_vec());
+        }
+        out
+    }
+}
+
+/// A PACKET DOWNLINK ACK/NACK for downlink TFI 1: final ack indicator `fin`, starting sequence number `ssn`, received
+/// block bitmap `rbb` (44.060 §12.3: bit `n - 1` is block `SSN - n`), no channel request.
+fn pdan(fin: bool, ssn: u8, rbb: u64) -> [u8; 23] {
+    let mut p = [0x2Bu8; 23];
+    p[..15].copy_from_slice(&[
+        0x40, 0x08, 0x20, 0x5F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xE0, 0x00, 0x00, 0x13,
+    ]);
+    let mut put = |at: usize, n: usize, v: u64| {
+        for i in 0..n {
+            let bit = 8 + at + i; // past the MAC header
+            let m = 0x80u8 >> (bit % 8);
+            if (v >> (n - 1 - i)) & 1 != 0 {
+                p[bit / 8] |= m;
+            } else {
+                p[bit / 8] &= !m;
+            }
+        }
+    };
+    put(11, 1, u64::from(fin));
+    put(12, 7, u64::from(ssn));
+    put(19, 64, rbb);
+    p
+}
+
+/// The handset's RLC receiver for one downlink TBF: blocks taken, by BSN.
+#[derive(Default)]
+struct Rx {
+    got: std::collections::BTreeMap<u8, [u8; 23]>,
+}
+
+impl Rx {
+    /// Takes a data block and answers its poll: V(R) one past the highest BSN, 0 in the bitmap for each block missing,
+    /// final once the block with FBI and every block before it are in.
+    fn take(&mut self, d: &[u8; 23], up: &mut Option<[u8; 23]>) {
+        self.got.insert(d[2] >> 1, *d);
+        if d[0] & 0x08 == 0 {
+            return;
+        }
+        let vr = self.got.keys().max().map_or(0, |b| b + 1);
+        let mut rbb = 0u64;
+        for n in 1..=64u8 {
+            let bsn = vr.wrapping_sub(n);
+            if bsn >= vr || self.got.contains_key(&bsn) {
+                rbb |= 1 << (n - 1); // before the TBF, or taken
+            }
+        }
+        let whole = self.got.len() == usize::from(vr);
+        let fin = whole && self.got.values().any(|b| b[1] & 1 != 0);
+        *up = Some(pdan(fin, vr, rbb));
+    }
+}
+
+fn sn_unitdata(npdu: u16, p: &[u8]) -> Vec<u8> {
+    let h = UnitHeader {
+        first: true,
+        nsapi: 5,
+        npdu,
+        ..UnitHeader::default()
+    };
+    let mut o = vec![0u8; 4];
+    let n = sndcp::write_unitdata(&h, &mut o);
+    o.truncate(n);
+    o.extend_from_slice(p);
+    o
+}
+
+#[test]
+fn the_context_and_a_name_through_the_user_plane() {
+    let mut ms = Ms::new();
+    // 42 octets of L3 make a 48-octet LLC frame: three blocks of exactly 16, no length indicator
+    let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+    assert_eq!(f.len(), 48);
+    ms.send_one_phase(&f);
+    assert_eq!(
+        ms.n.user_plane.sm.n_activate, 1,
+        "the frame that fills its final block ends there"
+    );
+    ms.listen(30); // the accept's downlink TBF
+    let p = ms.n.user_plane.sm.active(5).expect("NSAPI 5 active");
+    assert_eq!((p.addr, p.sapi), ([10, 64, 1, 5], 3));
+    // its accept went on the uplink TBF's PACCH
+    let accept: Vec<_> = ms
+        .frames
+        .drain(..)
+        .filter_map(|f| llc::parse_ui(&f).map(|u| u.info.to_vec()))
+        .collect();
+    assert_eq!(&accept[0][..3], &[0x8A, 0x42, 0x03]);
+
+    // T3192 and the guard pass on the CCCH; the DNS query goes up in a new TBF
+    for _ in 0..200 {
+        let _ = ms.frame(false, None);
+    }
+    let q = sn_unitdata(0, &dns_query());
+    let f = ms.llc(3, &q);
+    ms.access();
+    for b in Ms::ul_blocks(&f, Some(0xC000_0001)) {
+        let _ = ms.pdch(Some(&b));
+    }
+    // the answer goes on a downlink TBF assigned on the uplink TBF's PACCH
+    ms.finish_uplink();
+    assert_eq!(ms.n.user_plane.ip.n_dns, 1);
+    ms.listen(30);
+    let got = ms.npdus();
+    let answer = if got.is_empty() {
+        // too late for the PACCH: the CCCH assigns it in the handset's paging block
+        for _ in 0..200 {
+            let _ = ms.frame(false, None);
+        }
+        let ia = ms.wait_ccch_assignment(2000).expect("a downlink TBF on the CCCH");
+        assert_eq!(ia[3] >> 4, 3, "TBF, downlink");
+        ms.listen(40);
+        ms.npdus()
+    } else {
+        got
+    };
+    let ip = ngfxe_ipnet::wire::parse_ipv4(&answer[0]).unwrap();
+    let u = ngfxe_ipnet::wire::parse_udp(&ip).unwrap();
+    assert_eq!(
+        &u.data[u.data.len() - 4..],
+        &[10, 64, 0, 1],
+        "home.operator is the gateway"
+    );
+    assert_eq!(u.data[3] & 0x80, 0x80, "recursion available");
+
+    // net.ip round-trips mid-flow, byte for byte
+    let a = ngfxe_emu_state::save(ngfxe_vnet::gprs::user::SECTION.name, &mut *ms.n.user_plane).unwrap();
+    let mut twin = Ms::new();
+    ngfxe_emu_state::load(ngfxe_vnet::gprs::user::SECTION.name, &mut *twin.n.user_plane, &a)
+        .unwrap_or_else(|e| panic!("{}", e.why));
+    assert_eq!(
+        ngfxe_emu_state::save(ngfxe_vnet::gprs::user::SECTION.name, &mut *twin.n.user_plane).unwrap(),
+        a
+    );
+}
+
+/// With the internet option off (the default) the SGSN rejects the context (cause 33).
+#[test]
+fn without_the_internet_option_the_context_is_refused() {
+    let mut ms = Ms::on(Internet::Off);
+    let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+    ms.send_one_phase(&f);
+    assert_eq!(ms.n.user_plane.sm.n_activate, 1);
+    ms.listen(30);
+    assert!(ms.n.user_plane.sm.active(5).is_none());
+    let reject: Vec<_> = ms
+        .frames
+        .drain(..)
+        .filter_map(|f| llc::parse_ui(&f).map(|u| u.info.to_vec()))
+        .collect();
+    assert_eq!(
+        reject[0],
+        [0x8A, 0x43, 33],
+        "ACTIVATE PDP CONTEXT REJECT, requested service option not subscribed"
+    );
+}
+
+#[test]
+fn two_phase_access_gets_a_single_block_then_a_tbf_by_tlli() {
+    let mut ms = Ms::new();
+    ms.n.rach(&mut ms.fx, 62, ms.fn_, 0x75);
+    assert_eq!(ms.n.user_plane.n_single_block, 1);
+    assert_eq!(ms.n.agch_n, 1, "the IMMEDIATE ASSIGNMENT waits for the AGCH");
+    let ia = ms.n.agch[0];
+    assert_eq!((ia[3], ia[7]), (0x10, 0x75), "a TBF uplink, the burst's reference");
+    // its rest octets: H H, 00 Packet Uplink Assignment, 0 Single Block Allocation
+    let mut r = ngfxe_gsm::csn1::CsnReader::new(&ia[12..]);
+    assert!(r.getH() && r.getH());
+    assert_eq!((r.get(2), r.get(1)), (0, 0));
+    // the PACKET RESOURCE REQUEST as RM-37 03.10 sent it
+    let prr = [
+        0x40, 0x16, 0x70, 0x00, 0x00, 0x00, 0x62, 0x7A, 0x70, 0x46, 0x69, 0x89, 0x89, 0x28, 0x13, 0x40, 0x00, 0x18,
+        0x80, 0x0B, 0x2B, 0x2B, 0x2B,
+    ];
+    let _ = ms.pdch(Some(&prr));
+    let mut pua = None;
+    for _ in 0..8 {
+        let d = ms.pdch(None);
+        if d[0] >> 6 == 1 && d[1] >> 2 == 0x0A {
+            pua = Some(d);
+            break;
+        }
+    }
+    let pua = pua.expect("a PACKET UPLINK ASSIGNMENT");
+    // addressed by the TLLI: `0 | 10 | TLLI` after the message type and page mode
+    let mut r = ngfxe_gsm::csn1::CsnReader::new(&pua[1..]);
+    let _ = r.get(6 + 2 + 1);
+    assert_eq!(r.get(2), 2);
+    assert_eq!(r.get(32), 0xC000_0001);
+    assert!(ms.n.gprs.ul.active && ms.n.gprs.ul.has_tlli);
+}
+
+/// A packet for a handset in packet idle gets a downlink TBF on the CCCH, in its paging block: here a resent SYN-ACK.
+#[test]
+fn a_packet_for_an_idle_handset_is_assigned_on_the_ccch() {
+    let mut ms = Ms::new();
+    let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+    ms.send_one_phase(&f);
+    ms.listen(30);
+    ms.frames.clear();
+    // a SYN to the operator's site
+    let e = ngfxe_ipnet::wire::Ends {
+        src: [10, 64, 1, 5],
+        dst: [10, 64, 0, 1],
+        src_port: 1026,
+        dst_port: 80,
+    };
+    let h = ngfxe_ipnet::wire::SegHead {
+        seq: 7,
+        ack: 0,
+        flags: ngfxe_ipnet::wire::flag::SYN,
+        window: 4096,
+        mss: Some(1460),
+    };
+    let syn = sn_unitdata(0, &ngfxe_ipnet::wire::tcp_packet(&e, 1, h, &[]));
+    let f = ms.llc(3, &syn);
+    ms.send_one_phase(&f);
+    ms.listen(30);
+    assert_eq!(ms.npdus().len(), 1, "the SYN-ACK on the PACCH's downlink TBF");
+    // silent on the CCCH: the SYN-ACK is resent on a TBF the CCCH assigns
+    let ia = ms.wait_ccch_assignment(3000).expect("a downlink TBF on the CCCH");
+    assert_eq!(ia[3] >> 4, 3, "TBF, downlink");
+    let mut r = ngfxe_gsm::csn1::CsnReader::new(&ia[12..]);
+    assert!(r.getH() && r.getH());
+    assert_eq!(r.get(2), 1, "a Packet Downlink Assignment");
+    assert_eq!(r.get(32), 0xC000_0001, "for the handset's TLLI");
+    assert_eq!(ms.n.user_plane.dl.n_ia, 1);
+    ms.listen(30);
+    let again = ms.npdus();
+    assert_eq!(again.len(), 1);
+    let ip = ngfxe_ipnet::wire::parse_ipv4(&again[0]).unwrap();
+    let t = ngfxe_ipnet::wire::parse_tcp(&ip).unwrap();
+    assert_eq!(
+        (t.flags, t.ack),
+        (ngfxe_ipnet::wire::flag::SYN | ngfxe_ipnet::wire::flag::ACK, 8)
+    );
+}
+
+/// The handset's TCP SYN to the operator's site, as an SN-UNITDATA PDU (N-PDU `npdu`).
+fn syn(npdu: u16) -> Vec<u8> {
+    let e = ngfxe_ipnet::wire::Ends {
+        src: [10, 64, 1, 5],
+        dst: [10, 64, 0, 1],
+        src_port: 1026,
+        dst_port: 80,
+    };
+    let h = ngfxe_ipnet::wire::SegHead {
+        seq: 7,
+        ack: 0,
+        flags: ngfxe_ipnet::wire::flag::SYN,
+        window: 4096,
+        mss: Some(1460),
+    };
+    sn_unitdata(npdu, &ngfxe_ipnet::wire::tcp_packet(&e, 1, h, &[]))
+}
+
+/// A downlink control block's kind: PACKET UPLINK ACK/NACK (with its contention resolution TLLI, if any), PACKET
+/// DOWNLINK ASSIGNMENT, or other.
+fn control(d: &[u8; 23]) -> Option<(&'static str, Option<u32>)> {
+    if d[0] >> 6 != 1 {
+        return None;
+    }
+    match d[1] >> 2 {
+        0x09 => {
+            let mut r = ngfxe_gsm::csn1::CsnReader::new(&d[1..]);
+            // type and page mode, 00, TFI, GPRS, CHANNEL_CODING_COMMAND, FINAL_ACK_INDICATION, SSN, the bitmap
+            let _ = (r.get(8), r.get(2), r.get(5), r.get(1), r.get(2), r.get(1), r.get(7));
+            let _ = (r.get(32), r.get(32));
+            let tlli = (r.get(1) == 1).then(|| r.get(32));
+            Some(("PUAN", tlli))
+        }
+        0x02 => Some(("PDA", None)),
+        _ => Some(("other", None)),
+    }
+}
+
+/// A handset in packet idle with frames waiting accesses first: their downlink TBF is assigned on its uplink TBF's
+/// PACCH only after the PACKET UPLINK ACK/NACK that resolves its contention (44.060 §7.1.2.3a: "the mobile station
+/// shall not accept a PACKET DOWNLINK ASSIGNMENT" before it; RM-37 04.40 took none sent before its first data block).
+#[test]
+fn a_downlink_assignment_waits_for_the_contention_resolution() {
+    let mut ms = Ms::new();
+    let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+    ms.send_one_phase(&f);
+    ms.listen_out();
+    ms.frames.clear();
+    let f = ms.llc(3, &syn(0));
+    ms.send_one_phase(&f);
+    ms.listen(30);
+    assert_eq!(ms.npdus().len(), 1, "the SYN-ACK");
+    // silent on the CCCH: the SYN-ACK is resent and waits for a downlink TBF
+    let mut k = 0;
+    while !ms.n.user_plane.dl.want {
+        let _ = ms.frame(false, None);
+        k += 1;
+        assert!(k < 3000, "the SYN-ACK sent again");
+    }
+    assert_eq!(ms.n.gprs.dl.state, ngfxe_vnet::DlState::None);
+    // past the old TBF's T3193 (44.060 §9.3.2.6) and before its paging block, the handset accesses (the SYN again,
+    // the TLLI in its blocks)
+    let t3193 = ms.n.user_plane.dl.ended_at + ngfxe_vnet::gprs::dlassign::T3192_GUARD_MS * HZ / 1_000;
+    while u64::from(ms.fn_) * TPF < t3193 {
+        assert!(ms.frame(false, None).0.is_none(), "no assignment on the CCCH yet");
+    }
+    ms.access();
+    let f = ms.llc(3, &syn(1));
+    let mut seen = Vec::new();
+    for b in Ms::ul_blocks(&f, Some(0xC000_0001)) {
+        let d = ms.pdch(Some(&b));
+        seen.extend(control(&d));
+    }
+    for _ in 0..6 {
+        let d = ms.pdch(None);
+        seen.extend(control(&d));
+    }
+    let pda = seen
+        .iter()
+        .position(|c| c.0 == "PDA")
+        .unwrap_or_else(|| panic!("a PACKET DOWNLINK ASSIGNMENT on the PACCH: {seen:?}"));
+    let resolution = seen
+        .iter()
+        .position(|c| c.0 == "PUAN" && c.1 == Some(0xC000_0001))
+        .unwrap_or_else(|| panic!("the contention resolution: {seen:?}"));
+    assert!(
+        resolution < pda,
+        "the contention resolution before the assignment: {seen:?}"
+    );
+}
+
+/// A downlink TBF the handset never takes up (assigned on its uplink TBF's PACCH after it went back to the CCCH) ends
+/// after the network's watch, and its frames get a new TBF on the CCCH.
+#[test]
+fn an_unanswered_downlink_tbf_is_assigned_again() {
+    let mut ms = Ms::new();
+    let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+    ms.send_one_phase(&f);
+    ms.listen_out();
+    ms.frames.clear();
+    // the SYN-ACK's TBF is assigned on the uplink TBF's PACCH; the handset goes back to the CCCH
+    let f = ms.llc(3, &syn(0));
+    ms.send_one_phase(&f);
+    assert_ne!(ms.n.gprs.dl.state, ngfxe_vnet::DlState::None, "assigned on the PACCH");
+    assert!(ms.npdus().is_empty(), "not taken");
+    let ia = ms
+        .wait_ccch_assignment(3000)
+        .expect("the frames assigned again, on the CCCH");
+    assert_eq!(ia[3] >> 4, 3, "TBF, downlink");
+    assert_eq!(ms.n.user_plane.dl.n_unanswered, 1);
+    ms.listen(40);
+    let got = ms.npdus();
+    assert!(!got.is_empty(), "the SYN-ACK, at last");
+    let ip = ngfxe_ipnet::wire::parse_ipv4(&got[0]).unwrap();
+    let t = ngfxe_ipnet::wire::parse_tcp(&ip).unwrap();
+    assert_eq!(
+        (t.flags, t.ack),
+        (ngfxe_ipnet::wire::flag::SYN | ngfxe_ipnet::wire::flag::ACK, 8)
+    );
+}
+
+/// RM-37 04.40's PACKET DOWNLINK ACK/NACK asking for an uplink TBF (a Channel Request Description after the bitmap), as
+/// received (`ngfxe run --dsp-log`).
+const PDAN_CHREQ: [u8; 23] = [
+    0x40, 0x08, 0x21, 0x1F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF4, 0xD0, 0x02, 0xBC, 0x78, 0x00, 0x0B, 0x2B,
+    0x2B, 0x2B, 0x2B, 0x2B,
+];
+
+/// The delayed release keeps a drained downlink TBF open, its fillers polled: the handset asks for an uplink TBF in its
+/// answer and sends a DNS query on it, and the answer comes on the same downlink TBF with no new assignment.
+#[test]
+fn a_late_answer_rides_the_delayed_release() {
+    let mut ms = Ms::new();
+    let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+    ms.send_one_phase(&f);
+    ms.listen(12);
+    assert!(ms.n.user_plane.sm.active(5).is_some(), "the accept taken");
+    ms.frames.clear();
+    assert_eq!(ms.n.gprs.n_pda, 1);
+    // on the open TBF: the next poll answered with a channel request
+    let mut up = None;
+    let mut asked = false;
+    for _ in 0..40 {
+        let d = ms.pdch(up.as_ref());
+        up = None;
+        if !asked && d[0] >> 6 == 0 && d[0] & 0x08 != 0 {
+            assert_eq!(d[1] & 1, 0, "the TBF open: no FBI");
+            up = Some(PDAN_CHREQ);
+            asked = true;
+        }
+        if ms.n.gprs.ul.active {
+            break;
+        }
+    }
+    assert!(
+        asked && ms.n.gprs.ul.active,
+        "an uplink TBF on the downlink TBF's PACCH"
+    );
+    // the query, no TLLI in its blocks (assigned by the downlink TFI)
+    let q = sn_unitdata(0, &dns_query());
+    let f = ms.llc(3, &q);
+    for b in Ms::ul_blocks(&f, None) {
+        let d = ms.pdch(Some(&b));
+        ms.take(&d, &mut None);
+    }
+    ms.finish_uplink();
+    ms.listen(20);
+    assert_eq!(ms.n.user_plane.ip.n_dns, 1);
+    let got = ms.npdus();
+    assert_eq!(got.len(), 1, "the answer");
+    assert_eq!(
+        (ms.n.gprs.n_pda, ms.n.user_plane.dl.n_ia),
+        (1, 0),
+        "on the same downlink TBF"
+    );
+}
+
+/// A downlink TBF that ends while the handset's uplink TBF is up is not assigned again on that uplink TBF's PACCH
+/// before T3193 (44.060 §9.3.2.6): the handset is still in the old TBF's T3192, whose TFI the new TBF would take (RH-20
+/// 04.08 answered such a TBF's polls with the old TBF's final ack \[C\]). The answer comes on a TBF assigned after it.
+#[test]
+fn no_downlink_tbf_is_assigned_during_the_handsets_t3192() {
+    let mut ms = Ms::new();
+    let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+    ms.send_one_phase(&f);
+    ms.listen(12);
+    assert!(ms.n.user_plane.sm.active(5).is_some(), "the accept taken");
+    ms.frames.clear();
+    // an uplink TBF on the open downlink TBF's PACCH, asked for in a poll's answer
+    let mut up = None;
+    let mut asked = false;
+    for _ in 0..40 {
+        let d = ms.pdch(up.as_ref());
+        up = None;
+        if !asked && d[0] >> 6 == 0 && d[0] & 0x08 != 0 {
+            up = Some(PDAN_CHREQ);
+            asked = true;
+        }
+        if ms.n.gprs.ul.active {
+            break;
+        }
+    }
+    assert!(ms.n.gprs.ul.active, "an uplink TBF");
+    // nothing goes up yet: the delayed release runs out, its final block answered with the final ack
+    let mut up = None;
+    for _ in 0..300 {
+        let d = ms.pdch(up.as_ref());
+        up = None;
+        ms.take(&d, &mut up);
+        if ms.n.gprs.dl.state == ngfxe_vnet::DlState::None && up.is_none() {
+            break;
+        }
+    }
+    assert_eq!(ms.n.gprs.dl.state, ngfxe_vnet::DlState::None, "the downlink TBF ended");
+    assert!(ms.n.gprs.ul.active && !ms.n.gprs.ul.fin, "the uplink TBF still up");
+    let ended = ms.fn_;
+    // then a query goes up: its answer waits for a downlink TBF
+    let q = sn_unitdata(0, &dns_query());
+    let f = ms.llc(3, &q);
+    let pca = [
+        0x40, 0x05, 0xF0, 0x00, 0x00, 0x23, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B,
+        0x2B, 0x2B, 0x2B, 0x2B, 0x2B,
+    ];
+    let mut blocks = Ms::ul_blocks(&f, None).into_iter();
+    let (mut up, mut pda) = (None, None);
+    for _ in 0..60 {
+        let next = up.take().or_else(|| blocks.next());
+        let d = ms.pdch(next.as_ref());
+        if pda.is_none() && control(&d).is_some_and(|c| c.0 == "PDA") {
+            pda = Some(ms.fn_ - ended);
+        }
+        if d[0] >> 6 == 1 && d[1] >> 2 == 0x09 && d[0] & 0x08 != 0 {
+            up = Some(pca); // the final ack, polled
+        }
+        if !ms.n.gprs.ul.active && up.is_none() {
+            break;
+        }
+    }
+    let guard = ngfxe_vnet::gprs::dlassign::T3192_GUARD_MS * HZ / 1_000 / TPF;
+    assert!(
+        pda.is_none_or(|k| u64::from(k) >= guard),
+        "a PACKET DOWNLINK ASSIGNMENT {pda:?} frames after the old TBF's end, within T3193 ({guard} frames)"
+    );
+    if pda.is_none() {
+        ms.wait_ccch_assignment(3000).expect("the answer's TBF, on the CCCH");
+    }
+    ms.listen(30);
+    assert_eq!(ms.npdus().len(), 1, "the answer");
+}
+
+/// A channel request in a PACKET DOWNLINK ACK/NACK is answered after the BSC's reaction time, as a PACKET RESOURCE
+/// REQUEST is, never in the request's own block period (RM-37 04.40 drops an uplink TBF assigned there).
+#[test]
+fn a_channel_request_is_answered_a_reaction_time_later() {
+    let mut ms = Ms::new();
+    let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+    ms.send_one_phase(&f);
+    ms.listen(12);
+    let mut up = None;
+    let mut asked_at = None;
+    let mut pua_at = None;
+    for k in 0..40 {
+        let d = ms.pdch(up.as_ref());
+        up = None;
+        if d[0] >> 6 == 1 && d[1] >> 2 == 0x0A {
+            pua_at = Some(k);
+            break;
+        }
+        if asked_at.is_none() && d[0] >> 6 == 0 && d[0] & 0x08 != 0 {
+            up = Some(PDAN_CHREQ);
+            asked_at = Some(k + 1); // the block the answer goes up in
+        }
+    }
+    let (asked, pua) = (asked_at.expect("a poll"), pua_at.expect("a PACKET UPLINK ASSIGNMENT"));
+    // the request's own period is the reaction's first block, as for a PACKET RESOURCE REQUEST
+    assert_eq!(
+        pua - asked,
+        usize::from(ngfxe_vnet::gprs::twophase::PUA_AFTER_BLOCKS) - 1,
+        "the reaction time"
+    );
+}
+
+/// A downlink block the handset misses is reported in the next PACKET DOWNLINK ACK/NACK and resent before any new
+/// block, unchanged but for its MAC header, polled (44.060 §9.1); the frames arrive whole, the TBF ends acknowledged,
+/// and `net` round-trips with the block waiting.
+#[test]
+fn a_downlink_block_the_handset_misses_goes_again() {
+    let run = |miss: bool| {
+        let mut ms = Ms::new();
+        let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+        ms.send_one_phase(&f);
+        let mut rx = Rx::default();
+        let (mut up, mut missed, mut again) = (None, None::<[u8; 23]>, None);
+        for _ in 0..300 {
+            let d = ms.pdch(up.as_ref());
+            up = None;
+            if d[0] >> 6 != 0 {
+                continue;
+            }
+            if miss && missed.is_none() {
+                missed = Some(d); // the TBF's first block, not heard
+                continue;
+            }
+            if missed.is_some_and(|m| m[2] == d[2]) {
+                again = Some(d);
+            }
+            rx.take(&d, &mut up);
+            if ms.n.gprs.dl.nacked != 0 {
+                let mut twin = Vnet::new(&NetConfig::new(ms.n.cell, HZ));
+                let a = ngfxe_emu_state::save(ngfxe_vnet::SECTION.name, &mut ms.n).unwrap();
+                ngfxe_emu_state::load(ngfxe_vnet::SECTION.name, &mut twin, &a).unwrap_or_else(|e| panic!("{}", e.why));
+                assert_eq!(ngfxe_emu_state::save(ngfxe_vnet::SECTION.name, &mut twin).unwrap(), a);
+                assert_eq!(twin.gprs.dl, ms.n.gprs.dl);
+            }
+            if ms.n.gprs.dl.state == ngfxe_vnet::DlState::None && up.is_none() {
+                break;
+            }
+        }
+        for d in rx.got.values() {
+            ms.take(d, &mut None);
+        }
+        let frames: Vec<_> = ms.frames.into_iter().filter(|f| llc::parse_ui(f).is_some()).collect();
+        (frames, missed, again, ms.n.gprs, ms.n.user_plane.dl.n_unanswered)
+    };
+    let (all, ..) = run(false);
+    let (frames, missed, again, g, unanswered) = run(true);
+    let (missed, again) = (missed.unwrap(), again.expect("the block again"));
+    assert_eq!(&again[1..], &missed[1..], "as it was sent");
+    assert_ne!(again[0] & 0x08, 0, "polled: no other missing");
+    assert_eq!(g.n_dl_again, 1);
+    assert_eq!(frames, all, "the frames whole");
+    assert!(!frames.is_empty());
+    assert_eq!((g.n_dl_tbf, unanswered), (1, 0), "the TBF ended acknowledged");
+}
+
+/// A lost block with FBI, its poll unanswered, is resent, polled, and that answer ends the TBF: the handset is never
+/// left on its T3190 in a TBF the network has ended.
+#[test]
+fn the_final_block_goes_again_when_its_answer_does_not_come() {
+    let mut ms = Ms::new();
+    let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+    ms.send_one_phase(&f);
+    let mut rx = Rx::default();
+    let (mut up, mut fbi) = (None, Vec::new());
+    for _ in 0..300 {
+        let d = ms.pdch(up.as_ref());
+        up = None;
+        if d[0] >> 6 != 0 {
+            continue;
+        }
+        if d[1] & 1 != 0 {
+            fbi.push(d);
+            if fbi.len() == 1 {
+                continue; // not heard
+            }
+        }
+        rx.take(&d, &mut up);
+        if ms.n.gprs.dl.state == ngfxe_vnet::DlState::None && up.is_none() {
+            break;
+        }
+    }
+    assert_eq!(fbi.len(), 2, "the block with FBI again");
+    assert_eq!(&fbi[1][1..], &fbi[0][1..]);
+    assert_ne!(fbi[1][0] & 0x08, 0, "polled");
+    let g = &ms.n.gprs;
+    assert_eq!(
+        (g.n_dl_again, g.n_dl_tbf, g.dl.state),
+        (1, 1, ngfxe_vnet::DlState::None)
+    );
+}
+
+/// With no poll answered, the network sends no new block past the window (44.060 §9.1: V(S) = V(A) + 64), only the
+/// oldest again, polled, every eighth block; an answer acknowledging them all releases the next new block.
+#[test]
+fn a_full_window_holds_new_blocks() {
+    let mut ms = Ms::new();
+    let g = &mut ms.n.gprs;
+    g.dl = ngfxe_vnet::DlTbf {
+        state: ngfxe_vnet::DlState::Data,
+        tfi: 1,
+        ..ngfxe_vnet::DlTbf::default()
+    };
+    g.dlq_len[0] = 1520; // 76 blocks
+    g.dlq_n = 1;
+    ms.n.user_plane.dl.heard_at = u64::from(ms.fn_) * TPF; // the watch's start
+    let mut bsns = Vec::new();
+    for _ in 0..90 {
+        let d = ms.pdch(None);
+        if d[0] >> 6 == 0 {
+            bsns.push((d[2] >> 1, d[0] & 0x08 != 0));
+        }
+    }
+    let new: Vec<u8> = bsns.iter().map(|b| b.0).take(64).collect();
+    assert_eq!(new, (0..64).collect::<Vec<u8>>(), "the window's 64 new blocks");
+    assert!(
+        bsns[64..].iter().all(|&(b, poll)| b == 0 && poll),
+        "then the oldest again, polled: {bsns:?}"
+    );
+    assert!(bsns.len() > 64);
+    let d = ms.pdch(Some(&pdan(false, 64, u64::MAX)));
+    let d = if d[0] >> 6 == 0 { d } else { ms.pdch(None) };
+    assert_eq!(d[2] >> 1, 64, "the next new block");
+}
+
+/// A handset whose uplink TBF ended on its side (an abnormal release) asks for another by two-phase access: the network
+/// ends the TBF it still holds and assigns a new one by the TLLI.
+#[test]
+fn a_resource_request_ends_the_uplink_tbf_the_handset_left() {
+    let mut ms = Ms::new();
+    ms.access();
+    let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+    let b = Ms::ul_blocks(&f, Some(0xC000_0001));
+    let _ = ms.pdch(Some(&b[0]));
+    let _ = ms.pdch(None);
+    assert!(ms.n.gprs.ul.active && ms.n.gprs.ul.v_r == 1);
+    ms.n.rach(&mut ms.fx, 62, ms.fn_, 0x75);
+    let prr = [
+        0x40, 0x16, 0x70, 0x00, 0x00, 0x00, 0x62, 0x7A, 0x70, 0x46, 0x69, 0x89, 0x89, 0x28, 0x13, 0x40, 0x00, 0x18,
+        0x80, 0x0B, 0x2B, 0x2B, 0x2B,
+    ];
+    let _ = ms.pdch(Some(&prr));
+    assert_eq!(ms.n.gprs.n_ul_tbf, 1, "the old TBF ended");
+    let mut pua = false;
+    for _ in 0..8 {
+        let d = ms.pdch(None);
+        if d[0] >> 6 == 1 && d[1] >> 2 == 0x0A {
+            pua = true;
+            break;
+        }
+    }
+    assert!(pua, "a PACKET UPLINK ASSIGNMENT");
+    let u = &ms.n.gprs.ul;
+    assert!(
+        u.active && u.has_tlli && u.tlli == 0xC000_0001 && u.v_r == 0,
+        "a new TBF"
+    );
+}

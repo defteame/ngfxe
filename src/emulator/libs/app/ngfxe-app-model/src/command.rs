@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A running phone's commands, states and notices: what the session driver (`ngfxe-app-driver`, in the web's worker and
+//! on the desktop's core thread) is asked ([`PhoneCmd`]: the protocol's phone commands as read, and the key tap's
+//! edges, [`crate::tap`]), where its session stands ([`PhoneState`]) and the lines it reports ([`Notice`]). Every call
+//! returns at once: the driver never blocks its caller.
+//!
+//! The page sends what the person did (PC keys as W3C codes with modifiers and the OS's repeat flag, a finger or the
+//! mouse on a drawn key, a menu's timed hold); the driver's key translator ([`crate::input`]) turns them into the
+//! session's key and plug commands in machine time.
+
+use serde::{Deserialize, Serialize};
+
+use crate::keycode::{Code, Mods};
+use crate::keymap::KeyMap;
+
+/// How long the menus hold a key, milliseconds of machine time.
+pub mod hold_ms {
+    /// *Switch on or off*: long enough to switch on (the boot checks the key for ~0.5 s after the 240.5 ms
+    /// power-up) and to switch off (0.85 s on one build).
+    pub const POWER: u64 = 1_500;
+    /// *Tap the power key* (Profiles).
+    pub const POWER_TAP: u64 = 200;
+    /// *Press the headset button*.
+    pub const HOOK: u64 = 300;
+}
+
+/// What a phone's driver is asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PhoneCmd {
+    /// A PC key went down or up: its W3C code, the modifiers held, the OS's auto-repeat flag.
+    Key {
+        /// The key.
+        code: Code,
+        /// The modifiers held.
+        mods: Mods,
+        /// Down or up.
+        down: bool,
+        /// An OS auto-repeat.
+        repeat: bool,
+    },
+    /// The window lost the keyboard (blur, visibility, a Meta or Control key-up): every PC key it held lets go.
+    FocusLost,
+    /// A pointer (mouse or finger) pressed a drawn key, or released the key its press went to; a release naming no key
+    /// releases every key a pointer holds ([`crate::input::Input::pointer`]).
+    Pointer {
+        /// The key's index, or none.
+        key: Option<usize>,
+        /// Down or up.
+        down: bool,
+    },
+    /// A menu holds a key for this long of machine time (a plug: one press).
+    Hold {
+        /// The key's index.
+        key: usize,
+        /// Milliseconds of machine time.
+        ms: u64,
+    },
+    /// A new key map (*Reload keyboard map*).
+    SetMap(KeyMap),
+    /// The service centre has a text message for the phone.
+    Sms {
+        /// The sender's number.
+        from: String,
+        /// The text.
+        text: String,
+    },
+    /// A call for the phone.
+    Call {
+        /// The caller's number.
+        from: String,
+    },
+    /// The far end hangs up.
+    Hangup,
+    /// A setting of the phone's world: the session's sensor id and its value.
+    Sensor {
+        /// The sensor id.
+        id: u16,
+        /// The value, in its unit.
+        value: i32,
+    },
+    /// How many of LLE mode's sounds kept whole the phone keeps from now on: the oldest in its folder beyond them let go.
+    KeepSounds {
+        /// How many.
+        count: usize,
+    },
+    /// The operator sends its settings: every settings the phone takes, or one kind.
+    Settings(crate::settings::SettingsKind),
+    /// A multimedia message for the phone into the operator's MMSC: from, subject, text, and a picture with its media
+    /// type, name and octets (the MMSC fits it to the phone).
+    Mms {
+        /// The sender's number (or e-mail address).
+        from: String,
+        /// The subject (empty: none).
+        subject: String,
+        /// The text (empty: none).
+        text: String,
+        /// The picture: its media type, its name, its octets.
+        picture: Option<(String, String, Vec<u8>)>,
+    },
+    /// An identified accessory put on the Pop-Port's accessory line or pulled from it, as the machine has it when
+    /// applied: both by id.
+    Accessory {
+        /// The connector (`pop-port`).
+        connector: String,
+        /// The accessory (`car-kit`).
+        accessory: String,
+    },
+    /// A Java app offered over the air on the operator's server: its descriptor (JAD) and archive (JAR) octets, for the
+    /// phone's browser to fetch and its installer to take.
+    OtaOffer {
+        /// The descriptor.
+        jad: Vec<u8>,
+        /// The archive.
+        jar: Vec<u8>,
+    },
+    /// Stop guest time (`true`) or let it run.
+    Pause(bool),
+    /// Runs this many milliseconds of the phone's own time, then stops, however slowly the host runs the machine; `0`
+    /// stops now. For tests, never a person: no notice, and only the time changes.
+    RunFor(u32),
+    /// As fast as it goes (`true`) or real time.
+    FullSpeed(bool),
+    /// Save the whole machine into the phone's `snapshots/`.
+    SaveSnapshot,
+    /// Load a saved machine: a file, or the newest in `snapshots/`.
+    LoadSnapshot(Option<String>),
+    /// The screen alone as a PNG at this scale (exact, undimmed) into `screenshots/`.
+    Screenshot {
+        /// Screen pixels per phone pixel.
+        scale: u32,
+    },
+    /// Write the kept state now.
+    Persist,
+    /// End the session: the state is kept, the thread ends.
+    Close,
+}
+
+/// Where a phone's session stands.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum PhoneState {
+    /// The session is being opened (the image laid, the machine built).
+    #[default]
+    Opening,
+    /// It runs.
+    Running,
+    /// The session refused to open: the lines it printed, then its refusal.
+    Refused(Vec<String>),
+    /// The run is over (a model stopped it): why.
+    Ended(String),
+    /// A load failed and its undo too: the machine is not to be trusted; nothing is written back.
+    Broken(String),
+    /// The session thread panicked: the message.
+    Panicked(String),
+    /// Closed: the state kept, the thread done.
+    Closed,
+}
+
+impl PhoneState {
+    /// A failure the window shows with the log's tail and the recovery it offers.
+    #[must_use]
+    pub fn failed(&self) -> bool {
+        matches!(
+            self,
+            PhoneState::Refused(_) | PhoneState::Ended(_) | PhoneState::Broken(_) | PhoneState::Panicked(_)
+        )
+    }
+}
+
+/// A line for the window's foot.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct Notice {
+    /// The words.
+    pub text: String,
+    /// An error (red) or news.
+    pub error: bool,
+    /// The phone whose options the core could not keep (`remember`: its `options.toml` not written), by key, so the
+    /// page ends only that phone's Save. None on every other notice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub options_not_kept: Option<String>,
+    /// A delete the core refused: what it was of, and why. None on every other notice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub not_deleted: Option<NotDeleted>,
+}
+
+/// A delete the core refused ([`Notice::not_deleted`]): a phone instance or a flash image, and why.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "what", content = "why", rename_all = "snake_case")]
+pub enum NotDeleted {
+    /// A phone instance (its folder).
+    Phone(String),
+    /// A flash image.
+    Image(String),
+}
+
+impl Notice {
+    /// News.
+    #[must_use]
+    pub fn info(text: impl Into<String>) -> Notice {
+        Notice {
+            text: text.into(),
+            error: false,
+            options_not_kept: None,
+            not_deleted: None,
+        }
+    }
+
+    /// An error.
+    #[must_use]
+    pub fn error(text: impl Into<String>) -> Notice {
+        Notice {
+            text: text.into(),
+            error: true,
+            options_not_kept: None,
+            not_deleted: None,
+        }
+    }
+
+    /// The options of the phone `key` not kept (`remember`), `text` saying why: an error that names the phone.
+    #[must_use]
+    pub fn options_not_kept(key: &str, text: impl Into<String>) -> Notice {
+        Notice {
+            text: text.into(),
+            error: true,
+            options_not_kept: Some(key.to_owned()),
+            not_deleted: None,
+        }
+    }
+
+    /// A delete refused: an error in the core's words (`The phone was not deleted: …`) that carries what and why.
+    #[must_use]
+    pub fn not_deleted(what: NotDeleted) -> Notice {
+        let text = match &what {
+            NotDeleted::Phone(why) => format!("The phone was not deleted: {why}"),
+            NotDeleted::Image(why) => format!("The flash image was not deleted: {why}"),
+        };
+        Notice {
+            text,
+            error: true,
+            options_not_kept: None,
+            not_deleted: Some(what),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_notice_names_a_phone_whose_options_were_not_kept_and_no_other_notice_says_more_than_before() {
+        // every other notice as it was on the wire, and read as before from one that has no such field
+        let plain = serde_json::to_string(&Notice::error("A phone runs already")).unwrap();
+        assert_eq!(plain, r#"{"text":"A phone runs already","error":true}"#);
+        let read: Notice = serde_json::from_str(r#"{"text":"Saved","error":false}"#).unwrap();
+        assert_eq!(read, Notice::info("Saved"));
+        let n = Notice::options_not_kept("phone:a", "ngfxe/phones/a/options.toml NOT written: full");
+        assert_eq!(n.options_not_kept.as_deref(), Some("phone:a"));
+        assert!(n.error);
+        let back: Notice = serde_json::from_str(&serde_json::to_string(&n).unwrap()).unwrap();
+        assert_eq!(back, n);
+    }
+
+    #[test]
+    fn a_refused_delete_says_what_and_why() {
+        let n = Notice::not_deleted(NotDeleted::Phone("in use".to_owned()));
+        assert_eq!(n.text, "The phone was not deleted: in use");
+        assert!(n.error);
+        assert_eq!(
+            serde_json::to_value(&n).unwrap()["not_deleted"],
+            serde_json::json!({ "what": "phone", "why": "in use" })
+        );
+        let i = Notice::not_deleted(NotDeleted::Image("locked".to_owned()));
+        assert_eq!(i.text, "The flash image was not deleted: locked");
+    }
+}

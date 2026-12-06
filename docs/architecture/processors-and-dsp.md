@@ -1,0 +1,220 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# Processors and the DSP
+
+How ngfxe runs the UPP's two processors: the MCU, an ARM7TDMI that runs the phone's operating system, and the
+DSP, a Lead3 (Texas Instruments' early C55x core) that runs GSM's layer 1 (the bursts, the channels and their
+timing), the speech codecs and the audio. This page covers the cores, the code translator, the DSP's two
+implementations (its own code, LLE, or a stand-in, HLE) and how each is checked. Where they sit:
+[the overview](overview.md#where-the-processors-sit); how the machine runs them: [the step](machine.md#the-step).
+
+<a id="the-crates"></a>
+
+| What | Crates | Folder |
+|---|---|---|
+| the decoders and the Lead3's delta register, with no emulator dependency (the tools use them too) | `ngfxe-isa-arm`, `ngfxe-isa-c55x`, `ngfxe-c55x-deltas` | `src/shared/libs/isa/` |
+| the cores | `ngfxe-cpu-arm`, `ngfxe-cpu-c55x` | `src/emulator/libs/cpu/` |
+| the code translator | `ngfxe-xlat` and its front ends and executors | `src/emulator/libs/translator/` |
+| the DSP's boundary, the mailbox's codec, the stand-in | `ngfxe-dsp`, `ngfxe-mdi`, `ngfxe-dsp-hle-mdi` | `src/emulator/libs/dsp/` |
+| the DSP as an agent | `ngfxe-subsys-lead3` | `src/emulator/libs/nodes/` |
+| the independent C55x reference and its tools | `ngfxe-c55x-ref`, `ngfxe-c55x-kit`, `ngfxe-c55x-radare` | `tools/c55x/` |
+
+No core holds global state or a constant of a particular phone.
+
+## How a core meets the machine
+
+Every core implements two traits of `ngfxe-emu-core`: `Processor`, the machine's side (interrupt inputs, reset, code
+invalidation, state, a `DebugPort`), and `RunOn<B>`, a run over a bus of type `B` until a time limit, a yield, a gate
+or a trap. Each instruction set has its bus trait (`ArmBus`, `C55xBus`), which the node's fabric implements. The pair
+(core variant, bus) is monomorphic, so no call is virtual.
+
+The DSP's core and the architecture core (the TIKU node's MCU) run a run at a time. The UPP node drives the mGBA core
+step by step instead, with its own work between the core's two pieces of [the step](machine.md#the-step): item 14,
+the instruction with its trace record (`Arm7tdmi::traced_step`), and item 16, the interrupt delivery
+(`Arm7tdmi::deliver`). A core's section is named by its instruction set under its agent (`mcu.arm`, `dsp.c55x`); a
+one-node UPP board keeps `cpu` and `lead3` ([sections](machine.md#sections)).
+
+## The ARM core
+
+`ngfxe-cpu-arm` holds two interpreters and what they share: the registers and modes, the `ArmBus` physical bus, the
+`Mmu` and `Coprocessor` traits. [Its README](../../src/emulator/libs/cpu/ngfxe-cpu-arm/) lists the parts.
+
+- The mGBA core (`mgba::Arm7tdmi<V, B>`: ARMv4T, ARM and Thumb) is a Rust port of the ARM7TDMI core of
+  [mGBA](https://mgba.io) (MPL-2.0), with the UPP's differences; `Arm7tdmiBe32` is the UPP's variant (word-invariant
+  big-endian, no MMU, no coprocessor). It keeps mGBA's results on the 14 forms where mGBA departs from the
+  architecture (the forms it fails SingleStepTests on): every boot runs them, so they are part of every recorded state.
+  It keeps the two-word prefetch, the base-updated data abort, LDM and STM word by word, and mGBA's cycle counts.
+- The architecture core (`Arm<V, B>`) is ARMv4T as the architecture manual writes it, for the ARM9 parts: no
+  pipeline, base-restored aborts, a coprocessor seam, an MMU and a clock ratio. Its variant `Ti925tLe` is TIKU's TI925T
+  (the 6230): little-endian, a section MMU with ROM protection, TI's CP15.
+
+Beside them: the tripwire counts the runs of mGBA's 14 departing forms; LST1, the lockstep trace
+([the format](../formats/lst1.md)), has a writer, a reader and a replayer (`ngfxe trace replay`, `ngfxe trace diff`);
+run-ahead's exact accelerators are here too.
+
+## The code translator
+
+The DSP runs at 117 to 130 MHz on the UPP boards, and an interpreter spends much of its time decoding and dispatching.
+The translator turns guest code into host code a block at a time, and runs a block in place of the interpreter's
+steps wherever the core is in the state the block assumes. The interpreter stays the reference and the fallback.
+
+| Part | Crate |
+|---|---|
+| the engine, which depends on no guest: the IR, the `Guest` interface, the block table, a safe-Rust executor | `ngfxe-xlat` |
+| the desktop executor: [Cranelift](https://cranelift.dev), compiling on compiler threads | `ngfxe-xlat-native` |
+| the browser executor: WebAssembly modules generated on a second worker | `ngfxe-xlat-wasm` |
+| the DSP's front end: blocks from the core's decoded bundles, cached by their bytes' hash | `ngfxe-xlat-c55x` |
+| the MCU's front end: ARM and Thumb blocks over a soft TLB of the MCU's memory | `ngfxe-xlat-arm` |
+
+The run loop's block lookup and the soft TLB follow [QEMU](https://www.qemu.org)'s design; generating WebAssembly at
+run time over the core's own memory follows [v86](https://github.com/copy/v86). The IR's guest services (page
+attributes, the instruction cache, the ports, a far read) are optional: the DSP's front end uses them all, the MCU's
+none, its I/O leaving the block through the soft TLB's slow path. The core never names a translator: it offers its
+next bundles through its own trait (`Blocks<B>` in `ngfxe-cpu-c55x`), and `ngfxe-node-upp` binds both translators
+(`src/lle/crates/xlat.rs`, `src/mcu_xlat.rs`), its cargo features choosing the executor.
+
+Staying exact:
+
+- A block is entered only between instructions, with nothing pending and the state passing its entry checks. Every
+  guard (a soft-TLB miss, an access the block cannot make, the budget) leaves at an instruction boundary, with the
+  state the interpreter would leave.
+- Blocks keep every count that is state: the bus's reads and writes, the cycles, the instruction cache.
+- A block that may meet an event is capped at the step's edge, so its accesses fall in the interpreter's step.
+- A write to code drops the blocks over it; when a block arrives from a compiler thread never changes the state.
+
+Both translators are on by default in LLE mode, natively and in the browser; HLE mode has neither. The web app's flags
+`dsp.xlat` and `mcu.xlat` ([feature flags](apps.md#feature-flags)) and the node's speed switch `mcu-xlat` turn them
+off for a diagnosis.
+
+## The Lead3 DSP
+
+The Lead3 is TI's early C55x core inside the UPP. Around it sits its megacell (`ngfxe-ip-lead3`): the bridge to the
+RHEA bus (TI's peripheral bus, through which the DSP reaches the blocks it shares with the MCU), private I/O pages and
+a DMA. The core is written from TI's public manuals, read for facts: the
+[CPU Reference Guide](https://www.ti.com/lit/pdf/spru371) (SPRU371) and the
+[mnemonic instruction set](https://www.ti.com/lit/pdf/spru374) (SPRU374).
+
+`ngfxe-cpu-c55x` is `Lead3<B: C55xBus>`. `Config::lead3()` is the machine the firmware runs on (its page model, its
+status register layout); `Config::rev2()` is TI's revision-2 machine as the manuals describe it, for their
+conformance suites.
+
+- The decoder is `ngfxe-isa-c55x`'s: one row per row of TI's opcode table and one per Lead3 delta. An unknown form
+  decodes as an explicit unknown, never as a no-op. The encoding (rows, fields, addressing modes, the memory-mapped
+  registers' names) lives there; the core holds what an instruction does.
+- The delta register (`ngfxe-c55x-deltas`) lists every place the Lead3 departs from TI's documents, with its
+  evidence and the test that decides it. The core's tests and the reference's are both checked against it.
+- Stop and report: the core stops on every unknown (an undecoded form, an undeclared memory-mapped register, an
+  access nothing decodes) rather than guess.
+- Time: a cost model per instruction class [S], the bus's wait states, an instruction-cache model and an exact
+  clock ratio (`Clock { num, den }`).
+- The die's facts (`CoreFacts`: how its vectors, `mmap()` operands and status bits behave) are a constant of the
+  bus type, `C55xBus::CORE`: the bus is already one type per die, so the core needs no knob and no state for them.
+
+The DSP as an agent is the Lead3 subsystem's (`ngfxe-subsys-lead3`): `agent::Agent<B: C55xBus>`, the core with its
+gate (hold, clock control, `IDLE`, power, a stalled bus access), its reset pulses, its interrupt inputs and its local
+time. The machine runs it beside
+the MCU in each step, and run-ahead lets it run past step boundaries (`Lead3::run_ahead`).
+
+## LLE and HLE
+
+### The MDI boundary
+
+The MCU and the DSP talk through a mailbox, the MDI: a window of RAM both reach (the API RAM) that holds two rings
+(MCU to DSP, DSP to MCU), their cursors and a frame counter, with interrupts that tell the MCU the DSP posted or took a
+record. The layouts are measured facts of the DSP programs [C]: two rings of 250 elements on the 6220, 6610i and 7250i
+builds; a DSP-to-MCU ring of 500 on the 3220 and 5140 builds, the later DSP generation
+(`ngfxe-products-upp`'s `src/shared/dsp.rs`).
+
+`ngfxe-dsp` holds the boundary: `MailboxModel`, the contract of a timed model behind the mailbox (the stand-in, a
+replay, nothing), and its ports. The mailbox itself is one codec, `ngfxe-mdi`: the window's geometry, the rings and
+records that both the machine's MDI block and the stand-in use, and the tap, which reads both sides' records from
+the API RAM alone, so its transcript compares implementations. The records' vocabulary is there too (`ngfxe_mdi::msg`).
+
+| | LLE: the phone's own DSP code | HLE: the stand-in |
+|---|---|---|
+| what runs | the Lead3 core, running the DSP program the MCU image carries | `ngfxe-dsp-hle-mdi`'s `HleDsp`, answering the MCU at the mailbox |
+| how the MCU meets it | through the hardware: shared memory, the DSP interface block, the interrupt and timer block | through `MailboxModel`'s hooks, a timed model in the device phase |
+| the radio | bursts through the modelled RF path to the network's burst front end (`ngfxe-bts`'s `Bts`, section `net.air`); the DSP is its own modem | layer 2 blocks at the network's port (`AirL2`) |
+| speech in calls | the phone's own codecs | no speech coding: the far end's built-in sound, by the number called, is played straight to the mixer |
+| translator, run-ahead | yes | no |
+| snapshots | D4SN version 3 | D4SN version 2 |
+
+The stand-in models layer 1, the tones, the MIDI player and the speech functions, but not speech coding, ciphering or
+neighbour cells. The phones' DSP runs Beatnik's synthesiser as Nokia built it in: the stand-in's model of it is written
+from the DSP's program as measured, and carries six tables of Beatnik's
+[miniBAE](https://github.com/heyigor/miniBAE) that the program holds word for word. This layering, a stand-in behind
+one seam that the real DSP can take over, follows the DCT-3 emulators
+[nokia-dct3-re](https://github.com/bitplane/nokia-dct3-re) and [Noks](https://github.com/jmacato/Noks).
+
+The stand-in needs a second composition of the UPP node, with its own memory map (`ngfxe-node-upp`'s
+`config::MemoryMap`) and model halves per mode. That idiom is allowed only in the UPP's crates and at the sites
+`repo-policy.toml`'s `[compositions]` lists (`cargo xtask check-compositions`).
+
+### Which runs by default
+
+Every build runs LLE by default. Every product's pairing names the DSP's own code (`DspDefaults::All(DspImpl::Lle)`
+on the UPP products; per slot on the 6230), and no registered build overrides it: the phone's own code is the truth,
+carries speech and needs no knowledge of the program.
+
+The stand-in is offered only for the programs it knows: the six builds of the 6220 (MCU 04.08, 06.34) and the 6610i
+(03.10, 04.10, 04.20, 04.40). Their reference dies and goldens were recorded on it (`recorded_dsp` in
+`ngfxe-products-upp`'s `src/shared/builds.rs`), so the factory and the scenario tiers run those six builds on it. The
+3220, 5140 and 7250i builds run their own DSP code only.
+
+How a session decides (`ngfxe-emu-session`'s and `ngfxe-catalogue`'s `src/dsp.rs`):
+
+- `--dsp` left out: each slot runs its build's override, else its pairing's rule, else the DSP's own code where this
+  build of ngfxe offers it. A build without LLE mode (the web's `ngfxe_web_core` module) runs the stand-in instead
+  where it knows the program, and says so; a slot it can run nothing of is refused in words.
+- `--dsp lle`, `hle`, `null`, `replay:FILE` or `shadow` sets every slot; `--dsp upp.dsp=lle` names one.
+- `--dsp hle` on a program the stand-in does not know is refused in words, never degraded silently.
+- `ngfxe identify --json` lists each slot with its default and what it can run.
+
+Four defaults, each where it is decided, on purpose:
+
+| Where | Default | Why |
+|---|---|---|
+| the options as saved (`DspChoice`'s default) and the app protocol's `DspMode` | `hle` | options written before the run's default was resolved at the edge read as they were written |
+| a run with `--dsp` left out | the catalogue's, per slot | the rule above, resolved by the session at the edge (`ngfxe-emu-session`'s `dsp::at_the_edge`) |
+| the launchers (the desktop's `dsp.toml`, the web app's) | `lle` | the phone's own code, the first the launchers offer (`ngfxe-app-shell`'s `dsp::DEFAULT`) |
+| the app's probe | `hle` | the protocol's default (`DspMode::default`), where a probe names none |
+
+## The DSP slot
+
+The implementation is chosen per DSP slot, named `<node id>.<agent>` (the UPP boards have one, `upp.dsp`), as an
+`ngfxe_emu_core::DspImpl`:
+
+| `DspImpl` | Behind the mailbox | The Lead3 agent |
+|---|---|---|
+| `Lle` | the phone's DSP code on the core | runs |
+| `Hle` | the stand-in, at the device phase's DSP slot | gated for good |
+| `Null` | nothing: the mailbox is never serviced; what the MCU does then is the measurement | gated for good |
+| `Replay` | a recorded mailbox transcript played back: a regression instrument | gated for good |
+| `Shadow` | LLE drives; the stand-in predicts from the tap; a comparator counts every difference | runs |
+
+`Replay` and `Shadow` are instruments, never a default. The slot is `ngfxe-dsp`'s `DspSlot<H, R, S>`
+(`src/slot.rs`), generic over what each implementation is on its node. Its variants' order (`Null`, `Hle`, `Replay`,
+`Lle`, `Shadow`) is fixed, since the nodes' matches compile to it; the slot saves only its implementation's own
+section. In the `Lle` and `Shadow` arms the Lead3 is the node's agent 1, beside the ARM, with its own bus master.
+
+## How processors are checked
+
+A core is checked against references written apart from it. Firmware trials need dies, which never enter the tree,
+and skip loudly without them.
+
+| Core | Checks |
+|---|---|
+| ARM | the [SingleStepTests](https://github.com/SingleStepTests/ARM7TDMI) vectors (kept outside git, `NGFXE_SINGLESTEP`): the core fails exactly the vectors mGBA fails; every decode class against mGBA's dispatch tables; the quirks, cycles, tripwire, LST1 and accelerators against the interpreter (`ngfxe-cpu-arm`'s `tests/`); the 6230's image from reset to its MMU on, in step with [Unicorn](https://www.unicorn-engine.org) 2's TI925T run out of process (`tests/tests/tiku_mcu_boot.rs`) |
+| C55x | the encoding table's round trip; the firmware's DSP code as a decode corpus, compared with a stock [radare2](https://github.com/radareorg/radare2) run out of process; TI's worked examples; the N-version differential against `ngfxe-c55x-ref` (every row, random programs, the mode matrices, the firmware's own paths replayed); mutation testing. The suites (the encoding round trip to the mutation tests) are in [the core's test table](../../src/emulator/libs/cpu/ngfxe-cpu-c55x/README.md#tests) |
+| translators | lockstep against the interpreter over every executor and compile schedule (`tests/tests/xlat_*.rs`); the browser executor in Node and a headless browser (`cargo xtask xlat-web gate`); the engine with a toy guest |
+
+The reference is independent. `ngfxe-c55x-ref` is a second C55x, written apart from the core: its decoder
+transcribed from TI's [algebraic instruction set](https://www.ti.com/lit/pdf/spru375) (SPRU375), where the core's
+comes from the mnemonic one, and its semantics a naive executable specification that stops wherever the sources leave
+a case open. It never reaches the core, its decoder or the translator, by any chain (`repo-policy.toml`'s
+`[layers.forbidden]`, `cargo xtask check-layers`). The two share only the delta register and a plain description of
+machine state; `ngfxe-c55x-kit` adapts the core to the reference's drivers. A disagreement changes the reference only
+where its own sources decide.
+
+The machine around them is checked the same way: run-ahead's levers are switched on and off over the same state,
+and the snapshots must be byte-identical ([how run-ahead stays exact](machine.md#how-it-stays-exact)).

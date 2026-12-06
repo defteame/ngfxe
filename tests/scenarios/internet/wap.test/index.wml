@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.1//EN" "http://www.wapforum.org/DTD/wml_1.1.xml">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- A canned internet's page (a test page only): what the trial internet-page opens through the host's port. -->
+<wml>
+  <card id="home" title="Canned WAP">
+    <p align="center"><b>Canned WAP</b></p>
+    <p>A page from outside the operator's network, through this computer's internet port.</p>
+    <p><a href="news.wml">News</a><br/>
+    <a href="http://txt.test/">Plain text</a></p>
+  </card>
+</wml>

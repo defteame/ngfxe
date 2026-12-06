@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fw-host"
+description = "The tools' host services over ngfxe-host: files, spill, sinks with the git-tree refusal, the export write, the roots"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-bytes = { workspace = true }
+# the shared host services: the git-tree refusal, the atomic write, the roots
+ngfxe-host = { workspace = true }
+ngfxe-fw-core = { workspace = true }
+ngfxe-fw-vfs = { workspace = true }

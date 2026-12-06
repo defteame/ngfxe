@@ -1,0 +1,3 @@
+tier	sha256	what
+90k	6248616e4e1fd3ad9f53b4bf2fc36f38b75b203d17a0bb511c8d0bbdff5d1464	the architecture core's failing vectors at 90 k: `file index reason` lines, sorted, each ending in a newline
+full	955b37faa87c24c0439aa0cdcf5a7f3497d70c967e8fee86ec62ce4d8bea2ec0	the same at 2.25 M

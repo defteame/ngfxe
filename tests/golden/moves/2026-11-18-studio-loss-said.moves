@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): the tools studio's desktop page says a message its channel lost, in the studio's words;
+# its transport asks nothing of the studio's core, which answered the emulator's `refresh` as a command that does not
+# read [D: ngfxe-fw-studio's `Studio::envelope`].
+#
+# Fails without it [C:run]: `studio-desktop.test.ts`. No machine or A/B output moves.

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): on a phone's window, words no clear lane holds stand across the whole bar, rising from
+# its foot, rather than up the meters' narrow band over the phone's keys; and the status card on a window turned on its
+# side keeps each meter in its cell (the speed and the network over the sound and the time), whatever else shows.
+#
+# Fails without it: toastLane.test.ts (nowhere clear: across the whole bar) and shells.test.tsx (the card's cells).
+#
+# Expected to move in the shot matrix: phone-toast-long at 360 and 390 under a finger and a mouse, the long notice
+# across the bar's width in fewer lines, the keys clear where the room under the phone holds it; phone-relay and
+# phone-diag on the turned window, the time in the second row's right cell, and "Diagnostics on" on its own row with no
+# bar's rule before it. No machine or A/B output moves.

@@ -1,0 +1,44 @@
+schema: 7
+designator: "RM-354"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-354"
+    packages: 14
+    mcu_sw_versions: 5
+    first_version: "04.82"
+    last_version: "07.23"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT"
+census_packages: 1
+
+builds:
+  - build: "541d8fe0d8d3dff8e4fad797bf0fc9f239f0618b9b23835f45408ad657726fc2"
+    version: "07.23"
+    version_source: "identity-block"
+    date: "17-07-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-354"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm354__07.23.mcusw"
+        size: 22392765
+        sha256: "541d8fe0d8d3dff8e4fad797bf0fc9f239f0618b9b23835f45408ad657726fc2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x014E0000"
+        size: 1618036
+        code_id: "d59358fa76018c98ef428bd5bf0a5432fe3f49718e98743311850c14ad71e2b1"
+    packages:
+      - file: "rm354_CareDP_6.00_NDT_07.23.exe"
+        size: 75791138
+        sha256: "79e3bcd9787f9164a57aba1682acbe8dde8b4834eaeac18b15da207a9514d752"

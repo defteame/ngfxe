@@ -1,0 +1,410 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What the core answers a page ([`Event`]), and the JSON error of either direction.
+
+use serde::{Deserialize, Serialize};
+
+use super::caps::{Capability, Unavailable};
+use super::choices::DspMode;
+use super::files::{DragGuess, ImportFor, ImportReport};
+use super::keys::KeyBindings;
+use super::probe::ProbeResult;
+use super::skins::{SkinChecked, SkinDraftDoc, SkinLibrary, SkinSvgExported, SkinSvgImported};
+use super::stats::CoreStats;
+use super::storage::StorageUse;
+#[cfg(doc)]
+use super::{Command, PROTOCOL, PickFor};
+use crate::face::Face;
+use crate::library::{Model, SnapshotInfo};
+use crate::lights::LightsReport;
+use crate::premade::{ImageOffer, ImageTransfer};
+use crate::status::PhoneStatus;
+use crate::support::{BuildProgress, FirmwareFile, Support, VariantOffer};
+use ngfxe_app_model::command::{Notice, PhoneState};
+use ngfxe_app_model::content::ContentView;
+
+/// What the core sends a page: `{ type: … }` on the wire.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    /// The answer to [`Command::Hello`]: the core's protocol and version, where it keeps the phones, where it runs and
+    /// what its host can do (a page shows what the host has, never asking which host it is).
+    Ready {
+        /// [`PROTOCOL`].
+        protocol: u32,
+        /// The core's version (the workspace's).
+        version: String,
+        /// Where the phones are kept, for people (`OPFS (synchronous access handles)`, `IndexedDB`, `memory …`, the
+        /// desktop's folder).
+        storage: String,
+        /// Where the core runs, for people (the web core's worker, the desktop app's own threads); empty from a core
+        /// that does not say.
+        #[serde(default)]
+        host: String,
+        /// What its host can do beyond the protocol every core speaks, sorted ([`Capability`]).
+        #[serde(default)]
+        capabilities: Vec<Capability>,
+        /// The DSP choice its host keeps ([`Capability::HostDsp`]: the desktop's `dsp.toml`); left out by a host that
+        /// keeps none (the web's is the page's own).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        dsp: Option<DspMode>,
+        /// The queue before sound after a silence, milliseconds, as its host keeps it ([`Capability::HostAudio`]: the
+        /// desktop's `audio.toml`, [`Command::AudioQueue`]); left out by a host that keeps none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        audio_queue: Option<u32>,
+        /// What its host could do but cannot now, with the reason (the internet without a relay, or without the site's
+        /// access code); empty from a core that does not say.
+        #[serde(default)]
+        unavailable: Vec<Unavailable>,
+    },
+    /// The launcher's model, whole: after `hello`, `refresh` and every change.
+    Library(Box<Model>),
+    /// A configuration file's text (`keymap.ini`), at `hello` and after a write; null: none.
+    Config {
+        /// The file's name.
+        name: String,
+        /// Its text.
+        text: Option<String>,
+    },
+    /// The key map as the page needs it: at `hello`, when a phone opens (checked against its keys), after a write.
+    Keys(Box<KeyBindings>),
+    /// What a checked text would make ([`Command::CheckKeymap`]): its bindings (against the running phone's keys if one
+    /// runs), errors (a text with any is refused) and notes. Nothing changes.
+    KeymapChecked(Box<KeyBindings>),
+    /// A phone is starting: its face and its folder (for people).
+    Opened {
+        /// The phone as a window draws it.
+        // boxed: by far the largest of the events
+        face: Box<Face>,
+        /// Its folder.
+        folder: String,
+    },
+    /// The phone's status: when it changed, and every quarter second for the clock and the speed.
+    Status(Box<PhoneStatus>),
+    /// The phone's lights while they change: each of [`Face::lights`] in order, over the window since the last report
+    /// (its level now, its highest and its mean), at most every 20 ms of host time.
+    Lights(Box<LightsReport>),
+    /// Where the phone's session stands.
+    State {
+        /// Opening, running, refused, ended, broken, panicked, closed.
+        state: PhoneState,
+    },
+    /// A line for the window's foot.
+    Notice(Notice),
+    /// Lines the session printed (a page keeps a tail for a failure's view).
+    Log {
+        /// The lines.
+        lines: Vec<String>,
+    },
+    /// The rewind ring's capture a failure left in the folder (start from it with `from: { snapshot: path }`).
+    Rewind {
+        /// The step it was taken at.
+        step: u64,
+        /// Its file.
+        path: String,
+    },
+    /// A file for the person: its name; the `Blob` travels beside the message (`blob`).
+    Download {
+        /// Its name.
+        name: String,
+    },
+    /// A multimedia message the phone sent through the emulated operator's MMSC: its parts are kept in the phone's
+    /// folder (`folder`) and shown here (a text's words, a picture as a `data:` URL).
+    MmsSent {
+        /// The MMSC's number for it.
+        id: u32,
+        /// Its recipients, as the phone addressed them.
+        to: Vec<String>,
+        /// Its subject.
+        subject: String,
+        /// The folder its parts were written to (for people).
+        folder: String,
+        /// Its parts, in order.
+        parts: Vec<MmsPartView>,
+    },
+    /// A file taken into storage for the camera, the microphone or a snapshot: what for, and its path now.
+    Imported {
+        /// What for.
+        purpose: ImportFor,
+        /// Its path in storage.
+        path: String,
+    },
+    /// What an import did.
+    ImportReport(Box<ImportReport>),
+    /// The core's counters, every second while a phone runs.
+    Stats(Box<CoreStats>),
+    /// A probe's answer.
+    Probe(Box<ProbeResult>),
+    /// An imported skin's picture ([`Command::SkinFile`]): its bytes beside (`blob`), or why not.
+    SkinFile {
+        /// The package's id.
+        id: String,
+        /// The picture's file.
+        file: String,
+        /// Why there are no bytes.
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        error: Option<String>,
+    },
+    /// The person's skin library ([`Command::SkinList`]): after `hello` and every change of it.
+    SkinLibrary(Box<SkinLibrary>),
+    /// A skin opened for the editor ([`Command::SkinOpen`]): its manifest's canonical text and the files a frontend
+    /// loads (a built-in skin's beside the page, an imported one's by [`Command::SkinFile`]), with the built-in
+    /// pictures marked.
+    SkinDoc {
+        /// The package's id.
+        package: String,
+        /// Its manifest's canonical text (`skin.json`).
+        manifest: String,
+        /// The files a frontend loads of it, by name.
+        files: Vec<String>,
+        /// Its pictures from a built-in package, by name (all of a built-in's, and a duplicate's too): their credit,
+        /// licence and terms travel with them as their publisher gave them.
+        builtin: Vec<String>,
+    },
+    /// A skin draft kept ([`Command::SkinDraft`]'s `keep`): its id and when the core kept it, milliseconds since 1970.
+    SkinDraftKept {
+        /// The draft's id.
+        id: String,
+        /// When it was kept.
+        changed: u64,
+    },
+    /// A skin draft read back ([`Command::SkinDraft`]'s `read`).
+    SkinDraftRead(Box<SkinDraftDoc>),
+    /// A skin package's manifest checked ([`Command::SkinCheck`]): its findings and its views' rows.
+    SkinChecked(Box<SkinChecked>),
+    /// Outlines imported into a view from an SVG drawing ([`Command::SkinImportSvg`]): the manifest as the import
+    /// leaves it, and its report.
+    SkinSvgImported(Box<SkinSvgImported>),
+    /// A view's outlines exported as an SVG drawing ([`Command::SkinExportSvg`]).
+    SkinSvgExported(Box<SkinSvgExported>),
+    /// A package saved as one of the person's own ([`Command::SkinDuplicate`], [`Command::SkinRename`],
+    /// [`Command::SkinSave`], [`Command::SkinSaveCopy`], [`Command::SkinNew`]), or why not.
+    SkinSaved {
+        /// The package's id.
+        package: String,
+        /// Why it was not saved.
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        error: Option<String>,
+        /// Not saved because one of the person's own packages has that id; asked again with `replace`, it is replaced.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        mine: bool,
+        /// The version it was saved as, when an editor saved it or a page made it ([`Command::SkinSave`],
+        /// [`Command::SkinSaveCopy`], [`Command::SkinNew`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        version: Option<u32>,
+    },
+    /// A stored file's size and SHA-256, or why not.
+    Hash {
+        /// Its path.
+        path: String,
+        /// Its size, bytes.
+        size: Option<u64>,
+        /// Its SHA-256, hex.
+        sha256: Option<String>,
+        /// Why there is none.
+        error: Option<String>,
+    },
+    /// The display's canvas as the core sized it.
+    Display {
+        /// Pixels across (the LCD's × `scale`).
+        width: u32,
+        /// Pixels down.
+        height: u32,
+        /// Canvas pixels per LCD pixel.
+        scale: u32,
+    },
+    /// The core's module panicked: its message. It runs nothing more; a page starts a new core on the same storage (the
+    /// kept phones are there).
+    Panic {
+        /// The message.
+        message: String,
+    },
+    /// The request the envelope's `req` names failed, and why: its only failure answer (see
+    /// [`envelope`](crate::protocol::envelope)'s request ids). A page refuses the request and shows the message as an
+    /// error notice.
+    Failed {
+        /// Why, for people.
+        message: String,
+    },
+    /// A message the core could not take (another protocol, a malformed command), and why.
+    Error {
+        /// Why.
+        message: String,
+    },
+    /// The phone's camera took the last live frame (or a live camera was just attached): send the next
+    /// ([`Command::CameraFrame`]) in the stream's own aspect, covering `width × height`, the sensor's size; the core
+    /// crops and scales as the camera model does. A page answers at its own pace, at most 15 frames a second, with its
+    /// newest frame.
+    NeedFrame {
+        /// The sensor's pixels across.
+        width: u32,
+        /// The sensor's pixels down.
+        height: u32,
+    },
+    /// What the running phone's camera would capture next, small ([`Command::PreviewCamera`]): the moving test card, a
+    /// picture, the card or a live frame, at the sensor's aspect.
+    CameraPreview {
+        /// Pixels across.
+        width: u32,
+        /// Pixels down.
+        height: u32,
+        /// `width × height` RGB888 pixels, a byte per channel, row after row, in base64 (RFC 4648, padded).
+        rgb: String,
+    },
+    /// The pre-built images' offer ([`Command::ImageOffer`]); on the wire `catalog`, the word pages read.
+    #[serde(rename = "catalog")]
+    ImageOffer(Box<ImageOffer>),
+    /// An image's download: its progress (about every 256 KiB at most), then its end.
+    Image {
+        /// The image's id.
+        id: String,
+        /// Where it stands.
+        transfer: ImageTransfer,
+    },
+    /// The install queue ([`Command::Install`]), whole, when it changes: each item's files, kind and routes, and where
+    /// it stands (checked, waiting for the link with the person's step, sending n %, waiting for the phone, installed,
+    /// or refused with the reason).
+    Content(Box<ContentView>),
+    /// The host's cameras and microphones ([`Command::Devices`], [`Capability::HostCapture`]) by the names
+    /// [`Command::LiveCamera`] and [`Command::LiveMic`] take, in the host's order (its default microphone first).
+    Devices {
+        /// The cameras.
+        cameras: Vec<String>,
+        /// The microphones.
+        mics: Vec<String>,
+        /// Why a list could not be had.
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        error: Option<String>,
+    },
+    /// A file written where the host's save dialog said ([`Command::Export`] and [`Command::ExportImage`] with
+    /// [`Capability::HostDialogs`]: *Export phone instance*'s zip, *Export flash image…*'s file).
+    Saved {
+        /// Its name.
+        name: String,
+        /// Where it was written; null: the person cancelled the dialog and nothing was written.
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        path: Option<String>,
+    },
+    /// Files dragged over the host's window ([`Capability::HostDialogs`]: the desktop's shell, whose drop handling
+    /// hides the page's drag events): what they hold as their drop would route them, while they are over it, and null
+    /// once they leave or are dropped ([`Command::Drop`] follows a drop). The page shows its drop overlay as for its
+    /// own drags. A page's own core never sends it.
+    Drag {
+        /// What the files hold; null: none is over the window any more.
+        guess: Option<DragGuess>,
+    },
+    /// A phone made ([`Command::MakePhone`], [`Command::CopyPhone`]): its key, once the library lists it.
+    Made {
+        /// The new phone's key.
+        key: String,
+    },
+    /// A phone's snapshots ([`Command::Snapshots`], and after a snapshot is saved, named or deleted), newest first.
+    Snapshots {
+        /// The phone's key (the running phone's when asked with an empty key).
+        key: String,
+        /// Its snapshots.
+        list: Vec<SnapshotInfo>,
+    },
+    /// The firmware this ngfxe runs and builds ([`Command::Firmware`]).
+    Firmware(Box<Support>),
+    /// What the host keeps, by kind ([`Command::Storage`], [`Command::RemoveLeftovers`], [`Command::ClearData`]).
+    Storage(Box<StorageUse>),
+    /// Files offered for a build, identified ([`Command::FirmwareFiles`], or picked: [`PickFor::Firmware`]).
+    FirmwareFiles {
+        /// Each file, in the order given.
+        files: Vec<FirmwareFile>,
+    },
+    /// The variants a build of the given files offers ([`Command::FirmwareVariants`]), the reference variant marked;
+    /// empty where the files hold no table and no pack (the reason in `why`).
+    FirmwareVariants {
+        /// The factory's build.
+        build: String,
+        /// Its variants.
+        entries: Vec<VariantOffer>,
+        /// Why there are none, where there are none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        why: Option<String>,
+    },
+    /// A build's progress, then its end ([`Command::BuildImage`]).
+    Build {
+        /// The factory's build.
+        build: String,
+        /// Where it stands.
+        progress: BuildProgress,
+    },
+    /// The way to the site's gateway as the web core finds it after [`Event::Ready`], and whenever it changes (the
+    /// desktop never uses one): what the page shows (nothing while it works), and whether the phone's internet and its
+    /// own connections are available (null) or why not, from the gateway's answer. `Ready` offers both before the
+    /// gateway answers where the page's environment names a gateway and the page holds its code.
+    Gateway {
+        /// What the page shows.
+        health: ngfxe_app_model::gateway::health::Health,
+        /// Why the phone's internet is not available, if it is not ([`Capability::Internet`]).
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        internet_off: Option<String>,
+        /// Why the phone's own connections are not, if they are not ([`Capability::Relay`]).
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        relay_off: Option<String>,
+    },
+    /// The host's window was asked to close (the desktop's close button) while a phone runs: the page asks as its Stop
+    /// asks and sends [`Command::CloseWindow`] once the phone has stopped; if the person keeps the phone, the window
+    /// stays (the page sends nothing). Also sent while the page holds the close ([`Command::HoldClose`]) with no phone
+    /// running: the page sends [`Command::CloseWindow`] when done. A page's own core never sends it.
+    CloseAsked,
+}
+
+/// A JSON text that is not a command of this protocol, or does not encode.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JsonError(pub String);
+
+impl core::fmt::Display for JsonError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl core::error::Error for JsonError {}
+
+impl Event {
+    /// An event from its JSON.
+    ///
+    /// # Errors
+    /// The JSON's, in serde's words.
+    pub fn from_json(text: &str) -> Result<Event, JsonError> {
+        serde_json::from_str(text).map_err(|e| JsonError(e.to_string()))
+    }
+
+    /// Its JSON.
+    ///
+    /// # Errors
+    /// A float that JSON cannot carry (a probe's timing gone wrong); serde's words.
+    pub fn to_json(&self) -> Result<String, JsonError> {
+        serde_json::to_string(self).map_err(|e| JsonError(e.to_string()))
+    }
+}
+
+/// A part of a multimedia message as a page shows it ([`Event::MmsSent`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MmsPartView {
+    /// Its media type (`image/jpeg`, `text/plain; charset=utf-8`).
+    pub content_type: String,
+    /// Its file's name in the folder.
+    pub name: String,
+    /// Its octets.
+    pub size: u32,
+    /// A text's words (a `text/…` part's).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub text: Option<String>,
+    /// A picture as a `data:` URL (an `image/…` part's).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub data_url: Option<String>,
+}

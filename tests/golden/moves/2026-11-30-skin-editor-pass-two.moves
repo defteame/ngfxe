@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor frames a key's place from the keypad's grid, keeps its title, cases the
+# Pen's close ring, keeps a guide's label in the canvas and the point under the pointer to 64:1, and gives a finger
+# 44 px controls.
+#
+# Fails without it [C:run]: a test each of place.test.ts, guideLabels.test.ts, ringMarks.test.tsx and Canvas.test.tsx,
+# and 5 of SkinEditor.test.tsx's 74. Moves in the shot matrix: the top row, the Pen's close, every finger state, the
+# panels, the guides, the zoom. Shot-matrix baselines retaken. No machine or A/B output moves.

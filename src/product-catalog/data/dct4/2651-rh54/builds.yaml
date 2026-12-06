@@ -1,0 +1,95 @@
+schema: 7
+designator: "RH-54"
+census: "joined"
+
+library:
+  - row: 17
+    designator: "RH-54"
+    packages: 2
+    mcu_sw_versions: 3
+    first_version: "03.04"
+    last_version: "05.23"
+    source: "prior:manifest row 17"
+census_packages: 2
+
+flash_ids:
+  - "0020:8828"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "00EC:2227"
+  - "00EC:22F0"
+  - "00EC:22FA"
+
+builds:
+  - build: "7c9a85b76f286fcea578f93611c7e2dd241085acd4dff4b58eca0b5101f5af10"
+    version: "3.78"
+    version_source: "identity-block"
+    date: "10-26-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-54"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh54_03.780"
+        size: 1645052
+        sha256: "ab64be466358c1c2141d6fe1c4d99c8f75d631cc218cad21314a3666623b39c1"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 343548
+        code_id: "7ec4382884379e892441af0602252f5fcfb8905e5aa547f661193d4bc2966782"
+    packages:
+      - file: "RH-54_dp_v_07_00_MCUSW3_78.exe"
+        size: 4343978
+        sha256: "e53d801892c96630ad2f0cc53d6e5cc87778e5babf52dc0600b817cb9106f1e2"
+  - build: "35917364398ed239a933304b6e45cad6f2cdb9e959b074bab55e21b6aa762ee1"
+    version: "5.23"
+    version_source: "identity-block"
+    date: "07-04-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-54"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh54_05.230"
+        size: 1660558
+        sha256: "cd5b4be69d297c0ddf8206ea4e6838335b7a8bb2b3275f5afa4edcea1921d91b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 343548
+        code_id: "f691fa4146606b7a2b1138af09766848b3c39b00b95ef9f1752cd04986b616b6"
+    packages:
+      - file: "RH-54_dp_v_10.00_MCUSW5.23.exe"
+        size: 4801217
+        sha256: "cefdbf2abe782b4f07ec21d3fe58a9ea7e524f411473a938815be38c156a3e56"

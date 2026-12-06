@@ -1,0 +1,206 @@
+schema: 7
+designator: "RM-394"
+census: "joined"
+
+library:
+  - row: 116
+    designator: "RM-394"
+    packages: 14
+    mcu_sw_versions: 5
+    first_version: "05.61"
+    last_version: "07.65"
+    source: "prior:manifest row 116"
+census_packages: 14
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "a90838da14651c95457ced65036fac4f43da71212732878ef35a3120f96df97d"
+    version: "05.61"
+    version_source: "identity-block"
+    date: "18-04-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-394"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm394__05.61.mcusw"
+        size: 10671811
+        sha256: "e4e956a32e5b38e6611e1993fee440d2818d8a4d62ca11429f1a39e35670ee90"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "6ae0ac8554dfc9d8fe49683f5692528b3cd9716ad8f9759332ee35a71c6b3504"
+    packages:
+      - file: "RM-394_dp_00.34__sw-05.61.exe"
+        size: 57811351
+        sha256: "0e00d9a15561786c1a6e394dcdde368bd1a0f381d9488715565a03ac4ea94c7a"
+      - file: "RM-394_dp_00.48_ams_sw-05.61.exe"
+        size: 68674054
+        sha256: "603cb8ba85b70649c29d415bbddb5096c3976d21f09f32091f3d010573aa648a"
+      - file: "RM-395_dp_00.34_ams_sw-05.61.exe"
+        size: 20289170
+        sha256: "fc88ef6d5ff3151e5d937ee14a36add293dfe93351f2c84d906dcd45b57bf21e"
+  - build: "9b7df6a29626a2ac3a8c2e4632aa8f7ba64162841a90de3290943ce984d7808b"
+    version: "05.63"
+    version_source: "identity-block"
+    date: "20-06-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-394"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm394__05.63.mcusw"
+        size: 10676351
+        sha256: "0eecaec5df1830da8d71970c12ff3b83612b1c69571a24b5999d8b432dec8d58"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "ffd3ea41af293e344690290a3bc8f00338497e486592fa170268e9575f883e8a"
+    packages:
+      - file: "RM-394_dp_00.58__sw-05.63.exe"
+        size: 84132681
+        sha256: "1ffbe449cfea341432ac91d7945d32336746257833927d47643d055add7e08b5"
+  - build: "b4c0b3a196e871851b0fd456791d7830a6518ad1c7f73aced6274ae1b9893aa3"
+    version: "06.82"
+    version_source: "identity-block"
+    date: "26-09-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-394"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm394__06.82.mcusw"
+        size: 10681043
+        sha256: "8d737390cdbbd61395df3f78d14d5bef6b8ac1a045cb18d57277c922d488e6b3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "09744a2f6f2a5177bf7421327d57fb16060486a15037ed33f0260c824318d8ea"
+    packages:
+      - file: "RM-394_dp_04.00_ams_sw-06.82.exe"
+        size: 99704177
+        sha256: "34c0c4341a5179263d8398791badad49f666284f43ac0ae9e8cb0788eb5bfca3"
+      - file: "RM-394_dp_06.01_minor_CARE_sw-06.82.exe"
+        size: 19488677
+        sha256: "1453f1d726780397c0c09aa0a8a06402d40ff806aecbd01a73973a0cdef5d05e"
+      - file: "rm394_CareDP_8.60_07.60.exe"
+        size: 36071077
+        sha256: "cc713088eb4c81745932dea67f4f9ca6042904060f89119844853e32b7b7af66"
+  - build: "3d2f6a43849e8d97c8f77cdc52512d71f5ae93630c2cb20cbbc3e6a8d87976ab"
+    version: "07.60"
+    version_source: "identity-block"
+    date: "10-04-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-394"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm394__07.60.mcusw"
+        size: 10682507
+        sha256: "fd69897a3da37b95352439941f1db842e12dd58a38e6e21b9173a14f9950ac6a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "e932deefbb7a41667c3f1bb58027c8f13bbcc672c0384adbe043edf5318c9f1e"
+    packages:
+      - file: "rm394_CareDP_8.20_07.60.exe"
+        size: 25194551
+        sha256: "a99b8b81b0811395a2609a6b8cc2dad1b873685836bf8b3b7e384af19a37c4a5"
+      - file: "rm394_CareDP_8.30_07.60.exe"
+        size: 18718642
+        sha256: "66abedd9ee7665e3c3ed266a915e65371ed4ded11229916df90e5c160369a5c5"
+      - file: "rm394_CareDP_8.40_07.60.exe"
+        size: 19322232
+        sha256: "d203509c0225801fe5d40a35bee1e8635f9e727e165640eb6c680ee3314ffad0"
+      - file: "rm394_CareDP_8.50_07.60.exe"
+        size: 18759418
+        sha256: "17f44cd7a5e8da78d321c2e2a06cdab1ae8236402fe0b890b732e4cc6e4e7b1f"
+      - file: "rm394_CareDP_8.60_07.60.exe"
+        size: 36071077
+        sha256: "cc713088eb4c81745932dea67f4f9ca6042904060f89119844853e32b7b7af66"
+  - build: "23295b160dd0b8c3822d9c3263b34e0b7f680f4034281586a5552fed63fde7a7"
+    version: "07.65"
+    version_source: "identity-block"
+    date: "30-04-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-394"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm394__07.65.mcusw"
+        size: 10685163
+        sha256: "a75a8c66cd8c127271e512fade213debf1cd46baeb6c9dd15b720ac55ef3cc3d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "bd95f422befcb57545e0129e2bb2fbdcffbcb6a9c310e8d22055287019f93554"
+    packages:
+      - file: "rm394_CareDP_9.30_tonga.exe"
+        size: 30702266
+        sha256: "abca19788b2b358bac0f1ad48017c89ac3b1e89d0160df9727032b4e97a831b4"
+      - file: "rm394_CareDP_9.40_OperatorDP.exe"
+        size: 18293216
+        sha256: "3cd6fc6346a79eddf2aa11470ce3b8459003867f74fb4a59b2f19c6a483fe049"
+      - file: "rm394_DP_07.65_9.0_tonga.exe"
+        size: 21542409
+        sha256: "40009fafaecf9415ac337df775d50c4bb9235d9508c538574b7ecbcb06c25576"

@@ -1,0 +1,384 @@
+schema: 7
+designator: "RM-305"
+census: "joined"
+
+library:
+  - row: 144
+    designator: "RM-305"
+    packages: 23
+    mcu_sw_versions: 12
+    first_version: "04.11"
+    last_version: "06.00"
+    source: "prior:manifest row 144"
+census_packages: 23
+
+flash_ids:
+  - "0020:8828"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "00EC:2227"
+  - "00EC:2254"
+  - "00EC:2268"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "228d065186c3c4d2165641708935ac7743c04c5c0bb710e5a1b15f99d4e4dade"
+    version: "4.11"
+    version_source: "identity-block"
+    date: "10-11-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-305"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm305_04.110"
+        size: 2434434
+        sha256: "e1f1df222ac8f4e7a789b90841a89d84e77d79a8169df0a07d05996a1ae93830"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 379644
+        code_id: "7e403a242434dd9e62d64d2fca1a93d9c4c8333c8325d33a13f2a7dbc230aaaa"
+    packages:
+      - file: "RM-305_dp_v_25_00_all_exMQ.exe"
+        size: 168569855
+        sha256: "4737986ff9fb6f2c73a4369c40f699472338df969c638fdd7cae8b0fa3387637"
+      - file: "RM-305_dp_v_25_10_MCUSW4_11.exe"
+        size: 175371085
+        sha256: "5eb59f8fb2edcad859468cc66b9ae8135f84176cf30fe5562801cbc0089a3a77"
+      - file: "RM-305_dp_v_25_20_MCUSW4_11.exe"
+        size: 175736253
+        sha256: "5076c54365c067eb586af7a8955bfbe5a1f2dd50fac62de41c95a9c18f3b684d"
+      - file: "RM-305_dp_v_25_30_MCUSW4_11.exe"
+        size: 8984220
+        sha256: "28f60b66a7318e19ac550f5378da78dd2e41c0f4d2ecb6ead0a30e21a4e55248"
+  - build: "13d3867941b096fae14045d060a401f38a4d044563c12083bbfbfec6b640b5ec"
+    version: "4.51"
+    version_source: "identity-block"
+    date: "13-12-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-305"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm305_04.510"
+        size: 2434046
+        sha256: "7a7e9987799653d63f60d4a8b836cc0812e4a820bc63bfe651ae4c067ec2ebbe"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 377596
+        code_id: "fecd75a7795c043953b4b7fc2a186e4d0e5551cf8257b5257ed1b89b2c76fd38"
+    packages:
+      - file: "RM-305_dp_v_27_00_all_exMQ.exe"
+        size: 186379666
+        sha256: "b7d38cd50bbcaf335f4cb00e62ab3a1a787b1107e926473968c143e256a1d61e"
+  - build: "5a11588bbbb5ecd9e18e7f4303f099807e61e9bb34b13142e8d0abb457061093"
+    version: "5.06"
+    version_source: "identity-block"
+    date: "12-01-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-305"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm305_05.060"
+        size: 2438726
+        sha256: "2b8ada408321a636995bd835923c2a3bf9d3777d3ace9011aba28c0c37e6d8ad"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 380924
+        code_id: "b86503a93daa85aaa6939b258e947b918029e9b0f061b72848189543cd0cf402"
+    packages:
+      - file: "RM-305_dp_v_28_00_all_exMQ_MCUSW5_06.exe"
+        size: 186868966
+        sha256: "9cc80ec58b64e9d45b5e6a01a65ddf7fb14d1c935f48e1448582715287de1677"
+      - file: "RM-305_dp_v_28_20_Euro_MCUSW5_06.exe"
+        size: 11542634
+        sha256: "8949eea7412da7a2816dc5de5b532e86de000eeb8f3e00166e30290e38a7c1ef"
+  - build: "94f360d9a6a1a3326915c767014ef4f0fcbb477281ad6937ff3ca3a20d52fb25"
+    version: "5.23"
+    version_source: "identity-block"
+    date: "10-03-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-305"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm305_05.230"
+        size: 2441514
+        sha256: "f1d1cbff65341d615683df1729a3efb0b09998862883170007f67c7aa53ad84b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381180
+        code_id: "a659a256ae165c3b50b3b520148abd16df1aa1e87353d8360bd56d32548c62bf"
+    packages:
+      - file: "RM-305_dp_v_29_10_all_exMQ_MCUSW5_23.exe"
+        size: 190712664
+        sha256: "b74a201f1271b2f5adbaee47d0c428137b1519f0e6025123c8e223ef1b855d1f"
+  - build: "119a8f54f6363a4eb70e34696cbc0904b25b05a57eee424e8f7d7b872676bbc6"
+    version: "5.30"
+    version_source: "identity-block"
+    date: "31-03-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-305"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm305_05.300"
+        size: 2442838
+        sha256: "1a6f70e31e17895de17fae531797a0ec083b1ba060e75d91e2633c7b1c8bfada"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381948
+        code_id: "3aed1345c036ab62b032de323f8bb6d540663c585441ec9502e322d4b2fcfa44"
+    packages:
+      - file: "RM-305_dp_v_30_00_MCUSW5_30.exe"
+        size: 191148641
+        sha256: "21316ad5b57aeba3d072f474f113bf5e1ed70aba2a78c4ea600910a039ecef79"
+  - build: "8a44f9b8bbdd7fa1e4f449a1752810763a8be97a6b214ba008f097be3b043a63"
+    version: "5.32"
+    version_source: "identity-block"
+    date: "18-05-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-305"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm305_05.320"
+        size: 2443308
+        sha256: "86e90fca82f013955618d570851f3b6f1f98f7545b2a69ad6e1502556f555b49"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381948
+        code_id: "f2f67badaf95cad1a5ee5154e35c62cd847f372c1b80981df0e26ed1ca4ce377"
+    packages:
+      - file: "RM-305_dp_v_32_00_MCUSW5_32.exe"
+        size: 192424544
+        sha256: "08e1d8838e3dedca55d7bb3099e2760eba0cdb1f72cb35c4e723a29f362c3b1d"
+  - build: "2361891b33f885fbefc5c8f63301656b20584b7934292400fc62589527f7dcc7"
+    version: "5.51"
+    version_source: "identity-block"
+    date: "16-06-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-305"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm305_05.510"
+        size: 2444956
+        sha256: "90d9f138cb607b665b00ae2855bf7f73bb584f941d1b345e803ffef0039e3838"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381692
+        code_id: "df80516c8d8c95b915aa57ff23c8bf826938904fd56a3334c21edddf54942f7f"
+    packages:
+      - file: "RM-305_dp_v_33_00_MCUSW5_51.exe"
+        size: 178004531
+        sha256: "fe0eb16ac33867f65bb4eccb74b88224a1e4f2898ccb195011577c632e0c3246"
+  - build: "7e222bd3d63d8ecb87ac3809c48bc748523576049c85f50531dc80be4f86657a"
+    version: "5.53"
+    version_source: "identity-block"
+    date: "07-08-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-305"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm305_05.530"
+        size: 2446016
+        sha256: "084971aa38f37a9d1e681d6522eb6c91b96006a177b9782fa9f917e7d06c8e51"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381692
+        code_id: "7d000e949376b1255504125a14bead02002e1ab12259abe49e143c8cab99c3a2"
+    packages:
+      - file: "RM-305_dp_v_34_00_MCUSW5_53.exe"
+        size: 194998652
+        sha256: "751ef42c0a82328c877a6ea365619dbe7f3828c2937d139a1bf38b711c5a3df9"
+  - build: "68debef7f747d904cf725c0dd9a22b7cde2542fc5f19530369f6e5535c6e11d8"
+    version: "5.71"
+    version_source: "identity-block"
+    date: "12-09-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-305"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm305_05.710"
+        size: 2448540
+        sha256: "d09224e971060315bb6f6128d554ca87b3c6ff4d42fe97d5bcd6776115b95f1c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381948
+        code_id: "b392b479cd64671f6623e54075a9b7fe11b4f85a025c68bbb1125c4762455f9d"
+    packages:
+      - file: "RM-305_dp_v_35_00_China_APAC_MEA_LTA_MCUSW5_71.exe"
+        size: 111376866
+        sha256: "7c9769e0c5ab0fd070aa741867016f9b3eb6372fc8ba587351ebe32af2d9771e"
+      - file: "RM-305_dp_v_35_00_Euro_MCUSW5_71.exe"
+        size: 101077419
+        sha256: "98f1562daf371818f01ab66f4d36af46ae029fd9efbda098dea8b6b42b29e2fd"
+      - file: "RM-305_dp_v_35_20_Euro_MCUSW5_71.exe"
+        size: 8787609
+        sha256: "b8d0080fa96090663d4ae30d8b24bb49956b6a0fac27d3fccca197b6dbad799d"
+  - build: "01bcd1b2313b932059673d7fb0af86e0f09034116e1ed5e407a258cffc4fbcab"
+    version: "5.80"
+    version_source: "identity-block"
+    date: "14-11-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-305"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm305_05.800"
+        size: 2448832
+        sha256: "52d0d39114829b5cc424ac2d2ea0cde0f9a71b3ef4ccf2f0a5d0b8a44911a81e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381948
+        code_id: "1c2e4e57838cd28b7e8a293e2d8be4f35100eed0d9499c18183a6eec43f8d1c9"
+    packages:
+      - file: "RM-305_dp_v_36_00_China_APAC_MEA_LTA_MCUSW5_80.exe"
+        size: 111993699
+        sha256: "01937d6b5f9da99410df7b3a5458f32ed2109c27737ae800b74fc24301147a0b"
+      - file: "RM-305_dp_v_36_00_Euro_MCUSW5_80.exe"
+        size: 101682388
+        sha256: "b00326bb03cb4603cc9611e7f9d3b4598ee2a7bfc9e28a531c3e1da9aa399396"
+  - build: "16a3c1c9322b8781c343dea99d425b4c30963318939e3911f271ec7132dbb592"
+    version: "5.91"
+    version_source: "identity-block"
+    date: "27-03-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-305"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm305_05.910"
+        size: 2450756
+        sha256: "64fe3017fd839767de1bc1084bac67b96283a58ff96d0e5a17098028aa13da27"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381948
+        code_id: "e3bf448ebfdccbfc67af911ad7e80320681f97fc9a09450285d01e0d9c79990c"
+    packages:
+      - file: "RM-305_dp_v_37_00_China_APAC_MEA_LTA_MCUSW5_91.exe"
+        size: 112482120
+        sha256: "341ecfefad111c2566d7209cff1a64ca566bef3df0e480637491448f48d23c97"
+      - file: "RM-305_dp_v_37_00_Euro_MCUSW5_91.exe"
+        size: 111061723
+        sha256: "bd7c9a4cdb0cadcaa6ca8766e845c71c5e2319b1cba584329bc08ee8d0d3cf0b"
+  - build: "2bf96f1996d430b5ac54b2a1bdf843447e1acee2c1c11b7f49d216d3d847d248"
+    version: "6.00"
+    version_source: "identity-block"
+    date: "30-09-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-305"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm305_06.000"
+        size: 2448360
+        sha256: "714d1dcb0d1eb7beba333ebc9f448221f93776e3409963c51aa89e0718cd8410"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381948
+        code_id: "b96f30b62fcf04053c1dc8c63a84543e5f33e064a17bc6cfe01c9dd8cc53e661"
+    packages:
+      - file: "RM-305_dp_v_39_00_China_APAC_MEA_LTA_MCUSW6_00.exe"
+        size: 185645579
+        sha256: "4d462ae5eae141da0ce54dd636dca99c0001673ffed4fde2972cecd6a04e8b89"
+      - file: "RM-305_dp_v_39_00_Euro_MCUSW6_00.exe"
+        size: 185327608
+        sha256: "eb28e9e3d0e123c9ee7f667634032817744f2cbcc83011174aa87bdb6c4f420b"
+      - file: "RM-305_dp_v_39_10_China_APAC_MEA_LTA_MCUSW6_00.exe"
+        size: 179747749
+        sha256: "e6b536fb4e001a8a1132b82409249627cd1386137d71e598051b9f1d73e3132b"
+      - file: "RM-305_dp_v_39_10_Euro_MCUSW6_00.exe"
+        size: 180357754
+        sha256: "af97c9999c0b92a4fc3805fef28bf9ffe4a81d488e766427125ec2cbd0b25279"

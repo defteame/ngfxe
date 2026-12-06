@@ -1,0 +1,6 @@
+# RH-20's boards' machine digests (ngfxe_catalogue::machine_digest; docs/formats/hash-folds.md#the-machine-digest),
+# pinned beside them: `board<TAB>16 hex digits`. Written by `cargo xtask new-product RH-20 --pin`; a row moves only with
+# a value that reaches the machine, named in its commit (`--pin --repin`).
+rh20-0901	4af46ec38757013a
+rh20-0910	46082732ea9844f8
+rh20-0913	c3e41cbaa3e91329

@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-emu-script"
+description = "The scripted inputs: the scenario engine and language, key scripts, the FBUS and network host scripts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the file system walk's big-endian fields; the trace's bytes in hex
+ngfxe-bytes = { workspace = true }
+ngfxe-emu-core = { workspace = true }
+# the state visit's interface (`Visit`, `Visitor`, `Skip`)
+ngfxe-emu-state = { workspace = true }
+# a checkpoint's screen hash (`fold::screen_hash`); the script's FNV-1a-64 identity
+ngfxe-digest = { workspace = true }
+ngfxe-emu-machine = { workspace = true }
+ngfxe-emu-proto = { workspace = true }
+ngfxe-emu-spec = { workspace = true }    # `cnum`: counts, hashes and regions in a script
+ngfxe-desc = { workspace = true }
+# the FBUS codec the scripted PC end (`fbus::pc`) frames with
+ngfxe-phonet = { workspace = true }
+
+[dev-dependencies]
+ngfxe-catalogue = { workspace = true, features = ["upp"] } # the tests' keypad, RH-20's

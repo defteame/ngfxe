@@ -1,0 +1,647 @@
+{
+  "about": "Packages of ngfxe.skin/5 that ngfxe-skin's reader and the format's JSON Schema both refuse, each for one reason. `base` is taken by both; each case is `base` with one change -- `set` gives fields their values (each a JSON pointer into the package; a new field is added), `remove` takes fields away -- refused by the reader in words containing `reader` and by the schema with an error of `schema.keyword` at `schema.at` (a JSON pointer).",
+  "base": {
+    "schema": "ngfxe.skin/5",
+    "id": "refused",
+    "title": "The cases a reader and the schema refuse alike: each this package with one change",
+    "version": 1,
+    "author": "ngfxe",
+    "fits": [
+      "AB-12"
+    ],
+    "looks": [
+      {
+        "kind": "picture",
+        "id": "photo",
+        "title": "Photo",
+        "swatch": "#2a3b4c",
+        "views": [
+          {
+            "side": "front",
+            "pose": "open",
+            "picture": {
+              "file": "front.webp",
+              "credit": "ngfxe, 2026",
+              "licence": "CC-BY-4.0",
+              "sources": [
+                {
+                  "url": "https://example.org/front.jpg"
+                }
+              ],
+              "original": {
+                "file": "front.jpg",
+                "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+                "size": [
+                  800,
+                  1600
+                ]
+              },
+              "cutout": {
+                "reduce": [
+                  400,
+                  800
+                ],
+                "tolerance": 8,
+                "band": 3
+              }
+            },
+            "frame": [
+              0,
+              0,
+              400,
+              800
+            ],
+            "scale": 4,
+            "screens": [
+              {
+                "display": "main",
+                "rect": [
+                  100,
+                  100,
+                  200,
+                  160
+                ],
+                "rotate": 90
+              }
+            ],
+            "keys": [
+              {
+                "key": "up",
+                "pinned": true,
+                "outline": [
+                  [
+                    180,
+                    300,
+                    4
+                  ],
+                  {
+                    "at": [
+                      220,
+                      300
+                    ],
+                    "out": [
+                      0,
+                      5
+                    ],
+                    "smooth": false
+                  },
+                  [
+                    210,
+                    320
+                  ]
+                ]
+              }
+            ],
+            "caps": [
+              {
+                "keys": [
+                  "up",
+                  "down"
+                ],
+                "outline": [
+                  [
+                    170,
+                    280
+                  ],
+                  [
+                    230,
+                    280
+                  ],
+                  [
+                    230,
+                    370
+                  ]
+                ]
+              }
+            ],
+            "lights": [
+              {
+                "light": "keypad",
+                "glow": 8,
+                "outline": [
+                  [
+                    100,
+                    400
+                  ],
+                  [
+                    300,
+                    400
+                  ],
+                  [
+                    300,
+                    600
+                  ]
+                ]
+              }
+            ],
+            "moves": [
+              {
+                "to": "closed",
+                "outline": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    400,
+                    0
+                  ],
+                  [
+                    400,
+                    40
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "generic",
+        "id": "palette",
+        "title": "Palette",
+        "colours": {
+          "body_top": "#101010"
+        }
+      },
+      {
+        "kind": "model",
+        "id": "model",
+        "title": "Model",
+        "model": {
+          "file": "phone.glb",
+          "credit": "ngfxe, 2026",
+          "licence": "CC0-1.0"
+        }
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "an unknown field",
+      "reason": "unknown-field",
+      "reader": "the field `writer` is unknown",
+      "schema": {
+        "keyword": "additionalProperties",
+        "at": ""
+      },
+      "set": {
+        "/writer": "x"
+      }
+    },
+    {
+      "name": "an unknown field in a view",
+      "reason": "unknown-field",
+      "reader": "the field `art` is unknown in `looks[0].views[0]`",
+      "schema": {
+        "keyword": "additionalProperties",
+        "at": "/looks/0/views/0"
+      },
+      "set": {
+        "/looks/0/views/0/art": []
+      }
+    },
+    {
+      "name": "a /4 field on a key",
+      "reason": "unknown-field",
+      "reader": "the field `ev` is unknown in `looks[0].views[0].keys[0]`",
+      "schema": {
+        "keyword": "additionalProperties",
+        "at": "/looks/0/views/0/keys/0"
+      },
+      "set": {
+        "/looks/0/views/0/keys/0/ev": "measured"
+      }
+    },
+    {
+      "name": "an unknown field in a picture",
+      "reason": "unknown-field",
+      "reader": "the field `year` is unknown in `looks[0].views[0].picture`",
+      "schema": {
+        "keyword": "additionalProperties",
+        "at": "/looks/0/views/0/picture"
+      },
+      "set": {
+        "/looks/0/views/0/picture/year": 2026
+      }
+    },
+    {
+      "name": "an unknown field of a curve point",
+      "reason": "unknown-field",
+      "reader": "the field `bow` is unknown",
+      "schema": {
+        "keyword": "additionalProperties",
+        "at": "/looks/0/views/0/keys/0/outline/1"
+      },
+      "set": {
+        "/looks/0/views/0/keys/0/outline/1/bow": 3
+      }
+    },
+    {
+      "name": "views on a generic look",
+      "reason": "unknown-field",
+      "reader": "the field `views` is unknown in `looks[1]`",
+      "schema": {
+        "keyword": "additionalProperties",
+        "at": "/looks/1"
+      },
+      "set": {
+        "/looks/1/views": []
+      }
+    },
+    {
+      "name": "a colour the drawn phone does not have",
+      "reason": "unknown-field",
+      "reader": "the field `body_bottom` is unknown in `looks[1].colours`",
+      "schema": {
+        "keyword": "additionalProperties",
+        "at": "/looks/1/colours"
+      },
+      "set": {
+        "/looks/1/colours/body_bottom": "#202020"
+      }
+    },
+    {
+      "name": "an older schema",
+      "reason": "schema",
+      "reader": "made for an older ngfxe (`ngfxe.skin/4`)",
+      "schema": {
+        "keyword": "const",
+        "at": "/schema"
+      },
+      "set": {
+        "/schema": "ngfxe.skin/4"
+      }
+    },
+    {
+      "name": "a newer schema",
+      "reason": "schema",
+      "reader": "made by a newer ngfxe (`ngfxe.skin/6`)",
+      "schema": {
+        "keyword": "const",
+        "at": "/schema"
+      },
+      "set": {
+        "/schema": "ngfxe.skin/6"
+      }
+    },
+    {
+      "name": "no title",
+      "reason": "missing",
+      "reader": "missing field `title`",
+      "schema": {
+        "keyword": "required",
+        "at": ""
+      },
+      "remove": [
+        "/title"
+      ]
+    },
+    {
+      "name": "no looks",
+      "reason": "missing",
+      "reader": "missing field `looks`",
+      "schema": {
+        "keyword": "required",
+        "at": ""
+      },
+      "remove": [
+        "/looks"
+      ]
+    },
+    {
+      "name": "a picture with no credit",
+      "reason": "missing",
+      "reader": "missing field `looks[0].views[0].picture.credit`",
+      "schema": {
+        "keyword": "required",
+        "at": "/looks/0/views/0/picture"
+      },
+      "remove": [
+        "/looks/0/views/0/picture/credit"
+      ]
+    },
+    {
+      "name": "a source with no address",
+      "reason": "missing",
+      "reader": "missing field `looks[0].views[0].picture.sources[0].url`",
+      "schema": {
+        "keyword": "required",
+        "at": "/looks/0/views/0/picture/sources/0"
+      },
+      "remove": [
+        "/looks/0/views/0/picture/sources/0/url"
+      ]
+    },
+    {
+      "name": "a model with no file",
+      "reason": "missing",
+      "reader": "missing field `looks[2].model.file`",
+      "schema": {
+        "keyword": "required",
+        "at": "/looks/2/model"
+      },
+      "remove": [
+        "/looks/2/model/file"
+      ]
+    },
+    {
+      "name": "a curve point with no position",
+      "reason": "missing",
+      "reader": "no `at`",
+      "schema": {
+        "keyword": "required",
+        "at": "/looks/0/views/0/keys/0/outline/1"
+      },
+      "remove": [
+        "/looks/0/views/0/keys/0/outline/1/at"
+      ]
+    },
+    {
+      "name": "a version with a fraction",
+      "reason": "type",
+      "reader": "`version` is a number with a fraction, not a whole number",
+      "schema": {
+        "keyword": "type",
+        "at": "/version"
+      },
+      "set": {
+        "/version": 1.5
+      }
+    },
+    {
+      "name": "a version below 0",
+      "reason": "range",
+      "reader": "`version` = -1 is out of range",
+      "schema": {
+        "keyword": "minimum",
+        "at": "/version"
+      },
+      "set": {
+        "/version": -1
+      }
+    },
+    {
+      "name": "fits one string",
+      "reason": "type",
+      "reader": "`fits` is a string, not a list of strings",
+      "schema": {
+        "keyword": "type",
+        "at": "/fits"
+      },
+      "set": {
+        "/fits": "AB-12"
+      }
+    },
+    {
+      "name": "a look kind of a newer ngfxe",
+      "reason": "kind",
+      "reader": "the look kind `hologram` of `looks[0]` is unknown",
+      "schema": {
+        "keyword": "oneOf",
+        "at": "/looks/0"
+      },
+      "set": {
+        "/looks/0/kind": "hologram"
+      }
+    },
+    {
+      "name": "a side not of the seven",
+      "reason": "enum",
+      "reader": "`looks[0].views[0].side` = \"under\" is not one of",
+      "schema": {
+        "keyword": "enum",
+        "at": "/looks/0/views/0/side"
+      },
+      "set": {
+        "/looks/0/views/0/side": "under"
+      }
+    },
+    {
+      "name": "an empty list of poses",
+      "reason": "range",
+      "reader": "`looks[0].views[0].pose` is an empty list",
+      "schema": {
+        "keyword": "minItems",
+        "at": "/looks/0/views/0/pose"
+      },
+      "set": {
+        "/looks/0/views/0/pose": []
+      }
+    },
+    {
+      "name": "a frame of three numbers",
+      "reason": "shape",
+      "reader": "`looks[0].views[0].frame` has 3 numbers, not 4",
+      "schema": {
+        "keyword": "minItems",
+        "at": "/looks/0/views/0/frame"
+      },
+      "set": {
+        "/looks/0/views/0/frame": [
+          0,
+          0,
+          400
+        ]
+      }
+    },
+    {
+      "name": "a frame past 65535",
+      "reason": "range",
+      "reader": "`looks[0].views[0].frame`: 70000 is not 0 to 65535",
+      "schema": {
+        "keyword": "maximum",
+        "at": "/looks/0/views/0/frame/2"
+      },
+      "set": {
+        "/looks/0/views/0/frame/2": 70000
+      }
+    },
+    {
+      "name": "a scale of 0",
+      "reason": "range",
+      "reader": "`looks[0].views[0].scale` is 0",
+      "schema": {
+        "keyword": "exclusiveMinimum",
+        "at": "/looks/0/views/0/scale"
+      },
+      "set": {
+        "/looks/0/views/0/scale": 0
+      }
+    },
+    {
+      "name": "a display turned by an eighth",
+      "reason": "enum",
+      "reader": "a display is turned by 0, 90, 180 or 270 degrees",
+      "schema": {
+        "keyword": "enum",
+        "at": "/looks/0/views/0/screens/0/rotate"
+      },
+      "set": {
+        "/looks/0/views/0/screens/0/rotate": 45
+      }
+    },
+    {
+      "name": "a glow past 64",
+      "reason": "range",
+      "reader": "`looks[0].views[0].lights[0].glow` = 65 is out of range: 0 to 64",
+      "schema": {
+        "keyword": "maximum",
+        "at": "/looks/0/views/0/lights/0/glow"
+      },
+      "set": {
+        "/looks/0/views/0/lights/0/glow": 65
+      }
+    },
+    {
+      "name": "a band of 0",
+      "reason": "range",
+      "reader": "`looks[0].views[0].picture.cutout.band` = 0 is out of range: 1 to 16",
+      "schema": {
+        "keyword": "minimum",
+        "at": "/looks/0/views/0/picture/cutout/band"
+      },
+      "set": {
+        "/looks/0/views/0/picture/cutout/band": 0
+      }
+    },
+    {
+      "name": "a tolerance past 255",
+      "reason": "range",
+      "reader": "`looks[0].views[0].picture.cutout.tolerance` = 300 is out of range",
+      "schema": {
+        "keyword": "maximum",
+        "at": "/looks/0/views/0/picture/cutout/tolerance"
+      },
+      "set": {
+        "/looks/0/views/0/picture/cutout/tolerance": 300
+      }
+    },
+    {
+      "name": "a swatch of five digits",
+      "reason": "pattern",
+      "reader": "`looks[0].swatch`: `#12345` is not a colour `#rrggbb`",
+      "schema": {
+        "keyword": "pattern",
+        "at": "/looks/0/swatch"
+      },
+      "set": {
+        "/looks/0/swatch": "#12345"
+      }
+    },
+    {
+      "name": "an original's size of three numbers",
+      "reason": "shape",
+      "reader": "`looks[0].views[0].picture.original.size` has 3 numbers, not 2",
+      "schema": {
+        "keyword": "maxItems",
+        "at": "/looks/0/views/0/picture/original/size"
+      },
+      "set": {
+        "/looks/0/views/0/picture/original/size": [
+          800,
+          1600,
+          3
+        ]
+      }
+    },
+    {
+      "name": "an outline of two points",
+      "reason": "range",
+      "reader": "looks[0].views[0].keys[0].outline: an outline of 2 points",
+      "schema": {
+        "keyword": "minItems",
+        "at": "/looks/0/views/0/keys/0/outline"
+      },
+      "set": {
+        "/looks/0/views/0/keys/0/outline": [
+          [
+            180,
+            300
+          ],
+          [
+            220,
+            300
+          ]
+        ]
+      }
+    },
+    {
+      "name": "a point of four numbers",
+      "reason": "point",
+      "reader": "looks[0].views[0].keys[0].outline: [0] has 4 numbers",
+      "schema": {
+        "keyword": "oneOf",
+        "at": "/looks/0/views/0/keys/0/outline/0"
+      },
+      "set": {
+        "/looks/0/views/0/keys/0/outline/0": [
+          180,
+          300,
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "name": "a radius of 0",
+      "reason": "point",
+      "reader": "looks[0].views[0].keys[0].outline: [0][2] = 0: a radius is more than 0",
+      "schema": {
+        "keyword": "exclusiveMinimum",
+        "at": "/looks/0/views/0/keys/0/outline/0/2"
+      },
+      "set": {
+        "/looks/0/views/0/keys/0/outline/0/2": 0
+      }
+    },
+    {
+      "name": "a number of 65536 px",
+      "reason": "point",
+      "reader": "looks[0].views[0].keys[0].outline: [2][0] = 65536 is not under 65536 px",
+      "schema": {
+        "keyword": "exclusiveMaximum",
+        "at": "/looks/0/views/0/keys/0/outline/2/0"
+      },
+      "set": {
+        "/looks/0/views/0/keys/0/outline/2/0": 65536
+      }
+    },
+    {
+      "name": "a smooth flag that is a word",
+      "reason": "type",
+      "reader": "looks[0].views[0].keys[0].outline: [1].smooth is a string, not a boolean",
+      "schema": {
+        "keyword": "type",
+        "at": "/looks/0/views/0/keys/0/outline/1/smooth"
+      },
+      "set": {
+        "/looks/0/views/0/keys/0/outline/1/smooth": "yes"
+      }
+    },
+    {
+      "name": "a pinned flag that is a word",
+      "reason": "type",
+      "reader": "`looks[0].views[0].keys[0].pinned` is a string, not true or false",
+      "schema": {
+        "keyword": "type",
+        "at": "/looks/0/views/0/keys/0/pinned"
+      },
+      "set": {
+        "/looks/0/views/0/keys/0/pinned": "yes"
+      }
+    },
+    {
+      "name": "a cap's keys as one word",
+      "reason": "type",
+      "reader": "`looks[0].views[0].caps[0].keys` is a string, not a list of strings",
+      "schema": {
+        "keyword": "type",
+        "at": "/looks/0/views/0/caps/0/keys"
+      },
+      "set": {
+        "/looks/0/views/0/caps/0/keys": "up"
+      }
+    }
+  ]
+}

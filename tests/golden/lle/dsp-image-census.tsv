@@ -1,0 +1,151 @@
+# The DSP image's census (tests/tests/dsp_image.rs): per build, the DSP image's facts read by walking the reset
+# handler (ngfxe-fw-mcu::dsp: region, vectors, copy table and sections with an odd section's pad, fills, cinit, boot),
+# the Lead3 descent and coverage, the port, MMR and status-register census joined to the MCU's block map, the vectors'
+# CTSI table, the MDI's rings and cursors and the roots that reach the first RET write and MDI traffic
+# (ngfxe-fw-analyze::c55x), and for 04.08 and 06.34 the reconciliation with an earlier analysis of 2024 (step-*: each
+# difference undone in turn over the previous, from the earlier analysis reproduced to the Lead3 descent).
+# Hash-only (public): addresses, lengths, counts, classes, row templates, and SHA-256 prefixes (16 hex digits) of each
+# measurement's canonical text; never a firmware byte. Re-record with NGFXE_TRIAL_RECORD (a directory outside the tree).
+build	key	value
+rh20-0408	region	01000104..01090000 589564 sha c15c726b62790972
+rh20-0408	vectors	0:reset:82FE86 1:stub:043E48 2:live:01CCEE 3:live:01E2BE 4:live:01D44A 5:stub:043E4C 6:live:043736 7:live:01D734 8:stub:043E50 9:live:01E12C 10:live:01DA42 11:stub:043E54 12:live:01E000 13:live:01DC6E 14:live:01E368 15:live:01DE90 16:stub:043E58 17:stub:043E58 18:stub:043E58 19:stub:043E58 20:stub:043E58 21:stub:043E58 22:stub:043E58 23:stub:043E58 24:live:043B19 25:stub:043E60 26:stub:043E5C 27:live:043E18 28:stub:043E48 29:stub:043E48 30:stub:043E48 31:stub:043E48
+rh20-0408	copy-table	word 40FBF0 flash 0101F7E0 sections 7 bytes 186072 padded 2
+rh20-0408	sections	800106>420100+254 880104>01CCEC+12465 pad 20 8831B6>042000+7780 800206>420200+128472 8697C8>046000+7935 pad 20 88501C>417914+29164 880100>00BED6+2
+rh20-0408	fill0	value 0000 tables 40FC1C/40FC2C ranges 80-1A1E 2000-3FB6 4000-5F6D 7000-FECF 20080-21F33 210080-21FBED 208080-20F580
+rh20-0408	fill1	value 951B tables 40FC2C/40FC3C ranges 1A1E-1FFF 3FB6-3FFF 5F6D-5FFF FECF-FFFF 21F33-23FFF 21FBED-21FFFF 20F580-20FFFF
+rh20-0408	cinit	table 43B47F records 357 words 5258 io 0 sha 44f441215cef8957
+rh20-0408	boot	ivpd 4201 ivph 4201 ier-cleared true init 01E909 main 84B7C0 terminal 82FFB1 assumptions 4 port-writes 5
+rh20-0408	reach	insns 38351 bytes 123740 covered 123740 stops 0 [] overlaps 0 shared 0 into-pairs 0 unmapped 0 sha e5f3fe87f4f0405e code-sha f47f847190e7f909
+rh20-0408	blocks	576 code 425 data 115 unclear 36 sha 9ff7c3f7f080857f
+rh20-0408	ports-reached	152 inside 144 outside 8 [0801 1801 1802 1803 1804 1805 2802 3802] unresolved 17/26 sha e1e1119db5844f21
+rh20-0408	mmrs	44 2C:48 2D:8 37:8 5C:0 sha e98af062b0f53aee
+rh20-0408	ports-linear	164 inside 155 outside 9 [0801 1801 1802 1803 1804 1805 2802 3802 87E7] unresolved 19/29 sha 01164ba46cf97fb8
+rh20-0408	isr-ctsi	v2: v3: v4:8027,8028,8082 v6:8031,8032,8082 v7:8033,8034,8037,805B,8083 v9:8031,8032,8082 v10:8035,8036,8062,8063,8064,8073,8084 v12:8025,802B,802C,805D v13:8024,8033,8034,8083 v14:8031,8032,8082 v15:8033,8034,8083 v24: v27:
+rh20-0408	status-bits	ST1.0:+5-6 ST1.1:+4-4 ST1.2:+2-2 ST1.3:+6-5 ST1.8:+14-9 ST1.9:+14-10 ST1.10:+53-53 ST2.1:+3-4 ST2.2:+10-9 ST2.3:+5-8 ST2.4:+6-5 ST2.5:+1-0 ST3.0:+2-4 ST3.1:+2-4 ST3.7:+1-0 ST3.8:+1-0 ST3.13:+1-0 ST3.14:+1-0
+rh20-0408	intm	ST1.10 sets 53 clears 53 sets-then-exactly-4-nops 45 ST1.11 0
+rh20-0408	status-mmrs	writes 06:9 07:27 4B:55 reads 06:8 07:10 4B:19 sha c987cfcb7aafbb01
+rh20-0408	mmr-uses	2C:48/7 2D:8/4 37:8/4 sha 07551f9f7ac31f49
+rh20-0408	mdi	m2d 006000 d2m 0060FA setups 3 cursor-reads 5/3/2/2 cursor-writes 0/2/2/0
+rh20-0408	first-needs	ret [v0:3,v9:2,main:2] d2m-head [v0:2,v12:5,main:1] m2d-tail [v0:2,main:1] m2d-head-read [v0:2,v14:0,main:1]
+rh20-0408	step-earlier	insns 34819 bytes 112871 covered 112829 stops 19 [0A:1 78.code:1 8A:7 8B:1 8C:3 8D:3 98.stray:1 EB.code:1 FF:1] overlaps 14 shared 32 into-pairs 2 unmapped 3
+rh20-0408	step-compare-branch	insns 35137 bytes 113973 covered 113931 stops 21 [0A:1 78.code:1 8A:7 8B:3 8C:3 8D:3 98.stray:1 EB.code:1 FF:1] overlaps 14 shared 32 into-pairs 2 unmapped 3
+rh20-0408	step-reset-stops	insns 35085 bytes 113813 covered 113771 stops 21 [0A:1 78.code:1 8A:7 8B:3 8C:3 8D:3 98.stray:1 EB.code:1 FF:1] overlaps 13 shared 31 into-pairs 2 unmapped 3
+rh20-0408	step-b9-stop	insns 35083 bytes 113809 covered 113771 stops 21 [78.code:1 8A:7 8B:3 8C:3 8D:3 98.stray:1 B9:1 EB.code:1 FF:1] overlaps 13 shared 27 into-pairs 2 unmapped 3
+rh20-0408	step-eb-row	insns 35103 bytes 113868 covered 113830 stops 21 [78.code:1 8A:7 8B:4 8C:3 8D:3 98.stray:1 B9:1 FF:1] overlaps 13 shared 27 into-pairs 2 unmapped 3
+rh20-0408	step-guessed-lengths	insns 35103 bytes 113868 covered 113830 stops 21 [78.code:1 8A:7 8B:4 8C:3 8D:3 98.stray:1 B9:1 FF:1] overlaps 13 shared 27 into-pairs 2 unmapped 3
+rh20-0408	step-k23-length	insns 35324 bytes 114645 covered 114616 stops 18 [8A:6 8B:4 8C:3 8D:3 B9:1 FF:1] overlaps 11 shared 22 into-pairs 2 unmapped 0
+rh20-0408	step-qualifiers	insns 35324 bytes 114645 covered 114616 stops 18 [8A:6 8B:4 8C:3 8D:3 B9:1 FF:1] overlaps 11 shared 22 into-pairs 2 unmapped 0
+rh20-0408	step-pair-partner	insns 35379 bytes 114755 covered 114726 stops 18 [8A:6 8B:4 8C:3 8D:3 B9:1 FF:1] overlaps 11 shared 22 into-pairs 2 unmapped 0
+rh20-0408	step-pair-base	insns 37964 bytes 122636 covered 122636 stops 19 [8A:7 8B:3 8C:3 8D:5 8F:1] overlaps 0 shared 0 into-pairs 0 unmapped 0
+rh20-0408	step-soft-dual	insns 38351 bytes 123740 covered 123740 stops 0 [] overlaps 0 shared 0 into-pairs 0 unmapped 0
+rh20-0634	region	01000104..01090000 589564 sha 517612079484c6be
+rh20-0634	vectors	0:reset:82FE86 1:stub:043E48 2:live:01CD1A 3:live:01E37C 4:live:01D476 5:stub:043E4C 6:live:043736 7:live:01D7F2 8:stub:043E50 9:live:01E1EA 10:live:01DB00 11:stub:043E54 12:live:01E0BE 13:live:01DD2C 14:live:01E426 15:live:01DF4E 16:stub:043E58 17:stub:043E58 18:stub:043E58 19:stub:043E58 20:stub:043E58 21:stub:043E58 22:stub:043E58 23:stub:043E58 24:live:043B19 25:stub:043E60 26:stub:043E5C 27:live:043E18 28:stub:043E48 29:stub:043E48 30:stub:043E48 31:stub:043E48
+rh20-0634	copy-table	word 40FC58 flash 0101F8B0 sections 7 bytes 186306 padded 2
+rh20-0634	sections	800106>420100+254 880104>01CD18+12483 pad 20 8831C8>042000+7780 800206>420200+128678 8697C8>046000+7945 pad 20 885030>417914+29164 880100>00BEE2+2
+rh20-0634	fill0	value 0000 tables 40FC84/40FC94 ranges 80-1A1E 2000-3FB6 4000-5F73 7000-FEEE 20080-21F33 210080-21FC54 208080-20F580
+rh20-0634	fill1	value 951B tables 40FC94/40FCA4 ranges 1A1E-1FFF 3FB6-3FFF 5F73-5FFF FEEE-FFFF 21F33-23FFF 21FC54-21FFFF 20F580-20FFFF
+rh20-0634	cinit	table 43B485 records 358 words 5268 io 0 sha d40c143496286e96
+rh20-0634	boot	ivpd 4201 ivph 4201 ier-cleared true init 01E9C7 main 84B7F0 terminal 82FFB1 assumptions 4 port-writes 5
+rh20-0634	reach	insns 38392 bytes 123933 covered 123933 stops 0 [] overlaps 0 shared 0 into-pairs 0 unmapped 0 sha 35fae8830bc3e5d3 code-sha 78b646a6979374e4
+rh20-0634	blocks	576 code 428 data 114 unclear 34 sha 8c9051b2bc9b7a0a
+rh20-0634	ports-reached	152 inside 144 outside 8 [0801 1801 1802 1803 1804 1805 2802 3802] unresolved 17/26 sha afa90a83d904a514
+rh20-0634	mmrs	44 2C:48 2D:8 37:6 5C:0 sha 31b18428eb453ac5
+rh20-0634	ports-linear	163 inside 155 outside 8 [0801 1801 1802 1803 1804 1805 2802 3802] unresolved 21/30 sha 320996d924877bbe
+rh20-0634	isr-ctsi	v2: v3: v4:8027,8028,8082 v6:8031,8032,8082 v7:8033,8034,8037,805B,8083 v9:8031,8032,8082 v10:8035,8036,8062,8063,8064,8073,8084 v12:8025,802B,802C,805D v13:8024,8033,8034,8083 v14:8031,8032,8082 v15:8033,8034,8083 v24: v27:
+rh20-0634	status-bits	ST1.0:+5-6 ST1.1:+4-4 ST1.2:+2-2 ST1.3:+6-5 ST1.8:+14-9 ST1.9:+14-10 ST1.10:+53-54 ST2.1:+3-4 ST2.2:+10-9 ST2.3:+5-8 ST2.4:+6-5 ST2.5:+1-0 ST3.0:+1-3 ST3.1:+1-3 ST3.7:+1-0 ST3.8:+1-0 ST3.13:+1-0 ST3.14:+1-0
+rh20-0634	intm	ST1.10 sets 53 clears 54 sets-then-exactly-4-nops 45 ST1.11 0
+rh20-0634	status-mmrs	writes 06:9 07:27 4B:55 reads 06:8 07:10 4B:19 sha c987cfcb7aafbb01
+rh20-0634	mmr-uses	2C:48/7 2D:8/4 37:6/3 sha ef9b30cf4fb4436e
+rh20-0634	mdi	m2d 006000 d2m 0060FA setups 3 cursor-reads 5/3/2/2 cursor-writes 0/2/2/0
+rh20-0634	first-needs	ret [v0:3,v9:2,main:2] d2m-head [v0:2,v12:5,main:1] m2d-tail [v0:2,main:1] m2d-head-read [v0:2,v14:0,main:1]
+rh20-0634	step-earlier	insns 34831 bytes 112955 covered 112920 stops 19 [0A:1 78.code:1 8A:7 8B:1 8C:3 8D:2 8F:1 98.stray:1 EB.code:1 FF:1] overlaps 13 shared 28 into-pairs 2 unmapped 3
+rh20-0634	step-compare-branch	insns 35149 bytes 114057 covered 114022 stops 21 [0A:1 78.code:1 8A:7 8B:3 8C:3 8D:2 8F:1 98.stray:1 EB.code:1 FF:1] overlaps 13 shared 28 into-pairs 2 unmapped 3
+rh20-0634	step-reset-stops	insns 35097 bytes 113897 covered 113862 stops 21 [0A:1 78.code:1 8A:7 8B:3 8C:3 8D:2 8F:1 98.stray:1 EB.code:1 FF:1] overlaps 12 shared 27 into-pairs 2 unmapped 3
+rh20-0634	step-b9-stop	insns 35095 bytes 113893 covered 113862 stops 21 [78.code:1 8A:7 8B:3 8C:3 8D:2 8F:1 98.stray:1 B9:1 EB.code:1 FF:1] overlaps 12 shared 23 into-pairs 2 unmapped 3
+rh20-0634	step-eb-row	insns 35115 bytes 113952 covered 113921 stops 21 [78.code:1 8A:7 8B:4 8C:3 8D:2 8F:1 98.stray:1 B9:1 FF:1] overlaps 12 shared 23 into-pairs 2 unmapped 3
+rh20-0634	step-guessed-lengths	insns 35115 bytes 113952 covered 113921 stops 21 [78.code:1 8A:7 8B:4 8C:3 8D:2 8F:1 98.stray:1 B9:1 FF:1] overlaps 12 shared 23 into-pairs 2 unmapped 3
+rh20-0634	step-k23-length	insns 35337 bytes 114736 covered 114707 stops 18 [8A:6 8B:4 8C:3 8D:2 8F:1 B9:1 FF:1] overlaps 11 shared 22 into-pairs 2 unmapped 0
+rh20-0634	step-qualifiers	insns 35337 bytes 114736 covered 114707 stops 18 [8A:6 8B:4 8C:3 8D:2 8F:1 B9:1 FF:1] overlaps 11 shared 22 into-pairs 2 unmapped 0
+rh20-0634	step-pair-partner	insns 35392 bytes 114846 covered 114817 stops 18 [8A:6 8B:4 8C:3 8D:2 8F:1 B9:1 FF:1] overlaps 11 shared 22 into-pairs 2 unmapped 0
+rh20-0634	step-pair-base	insns 37980 bytes 122745 covered 122745 stops 19 [8A:7 8B:3 8C:3 8D:4 8F:2] overlaps 0 shared 0 into-pairs 0 unmapped 0
+rh20-0634	step-soft-dual	insns 38392 bytes 123933 covered 123933 stops 0 [] overlaps 0 shared 0 into-pairs 0 unmapped 0
+rm37-0310	region	01000104..01080000 524028 sha 442fbe0994023db9
+rm37-0310	vectors	0:reset:82AB36 1:stub:04225A 2:live:0199A8 3:live:01ADD2 4:live:01A0C8 5:stub:04225E 6:live:041DFA 7:live:01A3B2 8:stub:042262 9:live:01ACEE 10:live:01A682 11:stub:042266 12:live:01ABC4 13:live:01A87E 14:live:01AE72 15:live:01AA56 16:stub:04226A 17:stub:04226A 18:stub:04226A 19:stub:04226A 20:stub:04226A 21:stub:04226A 22:stub:04226A 23:stub:04226A 24:live:041F50 25:stub:042272 26:stub:04226E 27:live:04222A 28:stub:04225A 29:stub:04225A 30:stub:04225A 31:stub:04225A
+rm37-0310	copy-table	word 40F50C flash 0101EA18 sections 5 bytes 195508 padded 0
+rm37-0310	sections	800106>420100+254 855000>0199A6+9740 85760E>040100+31408 800206>420200+124942 860100>410000+29164
+rm37-0310	fill0	value 0000 tables 40F52C/40F53A ranges 80-1E8A 2000-3D4C 8000-DFD9 20080-23DD8 210080-21F507 208080-20B8F6
+rm37-0310	fill1	value 951B tables 40F53A/40F548 ranges 1E8A-1FFF 3D4C-3FFF DFD9-DFFF 23DD8-23FFF 21F507-21FFFF 20B8F6-20FFFF
+rm37-0310	cinit	table 433976 records 265 words 3420 io 0 sha b7488b9a6a890e9c
+rm37-0310	boot	ivpd 4201 ivph 4201 ier-cleared true init 01B478 main 83DA2A terminal 82AC61 assumptions 4 port-writes 5
+rm37-0310	reach	insns 33141 bytes 106979 covered 106979 stops 0 [] overlaps 0 shared 0 into-pairs 0 unmapped 0 sha c83ebc205d22813b code-sha 769fa534af0e243b
+rm37-0310	blocks	512 code 355 data 130 unclear 27 sha 5591c05c9365c833
+rm37-0310	ports-reached	136 inside 128 outside 8 [0801 1801 1802 1803 1804 1805 2802 3802] unresolved 15/17 sha c4efec4ebb65f013
+rm37-0310	mmrs	46 2C:34 2D:7 37:6 5C:0 sha 59b225adbcca302f
+rm37-0310	ports-linear	143 inside 134 outside 9 [0801 1801 1802 1803 1804 1805 2802 2CD5 3802] unresolved 16/27 sha cbad85212388e67d
+rm37-0310	isr-ctsi	v2: v3: v4:8027,8028,8082 v6:8031,8032,8082 v7:8033,8034,8037,805B,8083 v9:8031,8032,8082 v10:8035,8036,8062,8063,8073,8084 v12:8025,802B,802C,805D v13:8024,8033,8034,8083 v14:8031,8032,8082 v15:8033,8034,8083 v24: v27:
+rm37-0310	status-bits	ST1.0:+5-6 ST1.1:+4-4 ST1.2:+2-2 ST1.3:+4-3 ST1.5:+3-3 ST1.8:+14-9 ST1.9:+14-10 ST1.10:+50-50 ST2.1:+3-4 ST2.2:+10-9 ST2.3:+5-8 ST2.4:+6-5 ST2.5:+1-0 ST3.0:+1-3 ST3.1:+1-3 ST3.7:+1-0 ST3.8:+1-0 ST3.13:+1-0 ST3.14:+1-0
+rm37-0310	intm	ST1.10 sets 50 clears 50 sets-then-exactly-4-nops 42 ST1.11 0
+rm37-0310	status-mmrs	writes 06:9 07:25 4B:52 reads 06:9 07:9 4B:19 sha f52e0a46cbc3c3fc
+rm37-0310	mmr-uses	2C:34/6 2D:7/3 37:6/3 sha 71a65880282f8907
+rm37-0310	mdi	m2d 006000 d2m 0060FA setups 3 cursor-reads 5/3/2/2 cursor-writes 0/2/2/0
+rm37-0310	first-needs	ret [v0:3,v9:2,main:2] d2m-head [v0:2,v12:5,main:1] m2d-tail [v0:2,main:1] m2d-head-read [v0:2,v14:0,main:1]
+rm37-0410	region	01000104..01080000 524028 sha cd967d7dc0fdbb55
+rm37-0410	vectors	0:reset:82AB36 1:stub:04225A 2:live:0199A8 3:live:01ADD2 4:live:01A0C8 5:stub:04225E 6:live:041DFA 7:live:01A3B2 8:stub:042262 9:live:01ACEE 10:live:01A682 11:stub:042266 12:live:01ABC4 13:live:01A87E 14:live:01AE72 15:live:01AA56 16:stub:04226A 17:stub:04226A 18:stub:04226A 19:stub:04226A 20:stub:04226A 21:stub:04226A 22:stub:04226A 23:stub:04226A 24:live:041F50 25:stub:042272 26:stub:04226E 27:live:04222A 28:stub:04225A 29:stub:04225A 30:stub:04225A 31:stub:04225A
+rm37-0410	copy-table	word 40F50C flash 0101EA18 sections 5 bytes 195508 padded 0
+rm37-0410	sections	800106>420100+254 855000>0199A6+9740 85760E>040100+31408 800206>420200+124942 860100>410000+29164
+rm37-0410	fill0	value 0000 tables 40F52C/40F53A ranges 80-1E8A 2000-3D4C 8000-DFD9 20080-23DD8 210080-21F507 208080-20B8F6
+rm37-0410	fill1	value 951B tables 40F53A/40F548 ranges 1E8A-1FFF 3D4C-3FFF DFD9-DFFF 23DD8-23FFF 21F507-21FFFF 20B8F6-20FFFF
+rm37-0410	cinit	table 433976 records 265 words 3420 io 0 sha b7488b9a6a890e9c
+rm37-0410	boot	ivpd 4201 ivph 4201 ier-cleared true init 01B478 main 83DA2A terminal 82AC61 assumptions 4 port-writes 5
+rm37-0410	reach	insns 33141 bytes 106979 covered 106979 stops 0 [] overlaps 0 shared 0 into-pairs 0 unmapped 0 sha c83ebc205d22813b code-sha 769fa534af0e243b
+rm37-0410	blocks	512 code 356 data 131 unclear 25 sha a5ceeeae116c6295
+rm37-0410	ports-reached	136 inside 128 outside 8 [0801 1801 1802 1803 1804 1805 2802 3802] unresolved 15/17 sha c4efec4ebb65f013
+rm37-0410	mmrs	46 2C:34 2D:7 37:6 5C:0 sha 59b225adbcca302f
+rm37-0410	ports-linear	143 inside 134 outside 9 [0801 1801 1802 1803 1804 1805 2802 2FB6 3802] unresolved 17/28 sha 6e4b30aedb8768e0
+rm37-0410	isr-ctsi	v2: v3: v4:8027,8028,8082 v6:8031,8032,8082 v7:8033,8034,8037,805B,8083 v9:8031,8032,8082 v10:8035,8036,8062,8063,8073,8084 v12:8025,802B,802C,805D v13:8024,8033,8034,8083 v14:8031,8032,8082 v15:8033,8034,8083 v24: v27:
+rm37-0410	status-bits	ST1.0:+5-6 ST1.1:+4-4 ST1.2:+2-2 ST1.3:+4-3 ST1.5:+3-3 ST1.8:+14-9 ST1.9:+14-10 ST1.10:+50-50 ST2.1:+3-4 ST2.2:+10-9 ST2.3:+5-8 ST2.4:+6-5 ST2.5:+1-0 ST3.0:+1-3 ST3.1:+1-3 ST3.7:+1-0 ST3.8:+1-0 ST3.13:+1-0 ST3.14:+1-0
+rm37-0410	intm	ST1.10 sets 50 clears 50 sets-then-exactly-4-nops 42 ST1.11 0
+rm37-0410	status-mmrs	writes 06:9 07:25 4B:52 reads 06:9 07:9 4B:19 sha f52e0a46cbc3c3fc
+rm37-0410	mmr-uses	2C:34/6 2D:7/3 37:6/3 sha 71a65880282f8907
+rm37-0410	mdi	m2d 006000 d2m 0060FA setups 3 cursor-reads 5/3/2/2 cursor-writes 0/2/2/0
+rm37-0410	first-needs	ret [v0:3,v9:2,main:2] d2m-head [v0:2,v12:5,main:1] m2d-tail [v0:2,main:1] m2d-head-read [v0:2,v14:0,main:1]
+rm37-0420	region	01000104..01080000 524028 sha 1d9196237e2e27a9
+rm37-0420	vectors	0:reset:82AB36 1:stub:04225A 2:live:0199A8 3:live:01ADD2 4:live:01A0C8 5:stub:04225E 6:live:041DFA 7:live:01A3B2 8:stub:042262 9:live:01ACEE 10:live:01A682 11:stub:042266 12:live:01ABC4 13:live:01A87E 14:live:01AE72 15:live:01AA56 16:stub:04226A 17:stub:04226A 18:stub:04226A 19:stub:04226A 20:stub:04226A 21:stub:04226A 22:stub:04226A 23:stub:04226A 24:live:041F50 25:stub:042272 26:stub:04226E 27:live:04222A 28:stub:04225A 29:stub:04225A 30:stub:04225A 31:stub:04225A
+rm37-0420	copy-table	word 40F50C flash 0101EA18 sections 5 bytes 195508 padded 0
+rm37-0420	sections	800106>420100+254 855000>0199A6+9740 85760E>040100+31408 800206>420200+124942 860100>410000+29164
+rm37-0420	fill0	value 0000 tables 40F52C/40F53A ranges 80-1E8A 2000-3D4C 8000-DFD9 20080-23DD8 210080-21F507 208080-20B8F6
+rm37-0420	fill1	value 951B tables 40F53A/40F548 ranges 1E8A-1FFF 3D4C-3FFF DFD9-DFFF 23DD8-23FFF 21F507-21FFFF 20B8F6-20FFFF
+rm37-0420	cinit	table 433976 records 265 words 3420 io 0 sha b7488b9a6a890e9c
+rm37-0420	boot	ivpd 4201 ivph 4201 ier-cleared true init 01B478 main 83DA2A terminal 82AC61 assumptions 4 port-writes 5
+rm37-0420	reach	insns 33141 bytes 106979 covered 106979 stops 0 [] overlaps 0 shared 0 into-pairs 0 unmapped 0 sha c83ebc205d22813b code-sha 769fa534af0e243b
+rm37-0420	blocks	512 code 356 data 132 unclear 24 sha 190d1c6488d4e0bf
+rm37-0420	ports-reached	136 inside 128 outside 8 [0801 1801 1802 1803 1804 1805 2802 3802] unresolved 15/17 sha c4efec4ebb65f013
+rm37-0420	mmrs	46 2C:34 2D:7 37:6 5C:0 sha 59b225adbcca302f
+rm37-0420	ports-linear	143 inside 134 outside 9 [0801 1801 1802 1803 1804 1805 2802 3802 AAF8] unresolved 17/28 sha 51cd37534fd9b49f
+rm37-0420	isr-ctsi	v2: v3: v4:8027,8028,8082 v6:8031,8032,8082 v7:8033,8034,8037,805B,8083 v9:8031,8032,8082 v10:8035,8036,8062,8063,8073,8084 v12:8025,802B,802C,805D v13:8024,8033,8034,8083 v14:8031,8032,8082 v15:8033,8034,8083 v24: v27:
+rm37-0420	status-bits	ST1.0:+5-6 ST1.1:+4-4 ST1.2:+2-2 ST1.3:+4-3 ST1.5:+3-3 ST1.8:+14-9 ST1.9:+14-10 ST1.10:+50-50 ST2.1:+3-4 ST2.2:+10-9 ST2.3:+5-8 ST2.4:+6-5 ST2.5:+1-0 ST3.0:+1-3 ST3.1:+1-3 ST3.7:+1-0 ST3.8:+1-0 ST3.13:+1-0 ST3.14:+1-0
+rm37-0420	intm	ST1.10 sets 50 clears 50 sets-then-exactly-4-nops 42 ST1.11 0
+rm37-0420	status-mmrs	writes 06:9 07:25 4B:52 reads 06:9 07:9 4B:19 sha f52e0a46cbc3c3fc
+rm37-0420	mmr-uses	2C:34/6 2D:7/3 37:6/3 sha 71a65880282f8907
+rm37-0420	mdi	m2d 006000 d2m 0060FA setups 3 cursor-reads 5/3/2/2 cursor-writes 0/2/2/0
+rm37-0420	first-needs	ret [v0:3,v9:2,main:2] d2m-head [v0:2,v12:5,main:1] m2d-tail [v0:2,main:1] m2d-head-read [v0:2,v14:0,main:1]
+rm37-0440	region	01000104..01080000 524028 sha 89a74a2eef9e83d9
+rm37-0440	vectors	0:reset:82AB36 1:stub:04225A 2:live:0199A8 3:live:01ADD2 4:live:01A0C8 5:stub:04225E 6:live:041DFA 7:live:01A3B2 8:stub:042262 9:live:01ACEE 10:live:01A682 11:stub:042266 12:live:01ABC4 13:live:01A87E 14:live:01AE72 15:live:01AA56 16:stub:04226A 17:stub:04226A 18:stub:04226A 19:stub:04226A 20:stub:04226A 21:stub:04226A 22:stub:04226A 23:stub:04226A 24:live:041F50 25:stub:042272 26:stub:04226E 27:live:04222A 28:stub:04225A 29:stub:04225A 30:stub:04225A 31:stub:04225A
+rm37-0440	copy-table	word 40F50C flash 0101EA18 sections 5 bytes 195508 padded 0
+rm37-0440	sections	800106>420100+254 855000>0199A6+9740 85760E>040100+31408 800206>420200+124942 860100>410000+29164
+rm37-0440	fill0	value 0000 tables 40F52C/40F53A ranges 80-1E8A 2000-3D4C 8000-DFD9 20080-23DD8 210080-21F507 208080-20B8F6
+rm37-0440	fill1	value 951B tables 40F53A/40F548 ranges 1E8A-1FFF 3D4C-3FFF DFD9-DFFF 23DD8-23FFF 21F507-21FFFF 20B8F6-20FFFF
+rm37-0440	cinit	table 433976 records 265 words 3420 io 0 sha b7488b9a6a890e9c
+rm37-0440	boot	ivpd 4201 ivph 4201 ier-cleared true init 01B478 main 83DA2A terminal 82AC61 assumptions 4 port-writes 5
+rm37-0440	reach	insns 33141 bytes 106979 covered 106979 stops 0 [] overlaps 0 shared 0 into-pairs 0 unmapped 0 sha c83ebc205d22813b code-sha 769fa534af0e243b
+rm37-0440	blocks	512 code 356 data 132 unclear 24 sha 64b1bd078c11d805
+rm37-0440	ports-reached	136 inside 128 outside 8 [0801 1801 1802 1803 1804 1805 2802 3802] unresolved 15/17 sha c4efec4ebb65f013
+rm37-0440	mmrs	46 2C:34 2D:7 37:6 5C:0 sha 59b225adbcca302f
+rm37-0440	ports-linear	142 inside 134 outside 8 [0801 1801 1802 1803 1804 1805 2802 3802] unresolved 18/27 sha 3c9e42c441aa2a2b
+rm37-0440	isr-ctsi	v2: v3: v4:8027,8028,8082 v6:8031,8032,8082 v7:8033,8034,8037,805B,8083 v9:8031,8032,8082 v10:8035,8036,8062,8063,8073,8084 v12:8025,802B,802C,805D v13:8024,8033,8034,8083 v14:8031,8032,8082 v15:8033,8034,8083 v24: v27:
+rm37-0440	status-bits	ST1.0:+5-6 ST1.1:+4-4 ST1.2:+2-2 ST1.3:+4-3 ST1.5:+3-3 ST1.8:+14-9 ST1.9:+14-10 ST1.10:+50-50 ST2.1:+3-4 ST2.2:+10-9 ST2.3:+5-8 ST2.4:+6-5 ST2.5:+1-0 ST3.0:+1-3 ST3.1:+1-3 ST3.7:+1-0 ST3.8:+1-0 ST3.13:+1-0 ST3.14:+1-0
+rm37-0440	intm	ST1.10 sets 50 clears 50 sets-then-exactly-4-nops 42 ST1.11 0
+rm37-0440	status-mmrs	writes 06:9 07:25 4B:52 reads 06:9 07:9 4B:19 sha f52e0a46cbc3c3fc
+rm37-0440	mmr-uses	2C:34/6 2D:7/3 37:6/3 sha 71a65880282f8907
+rm37-0440	mdi	m2d 006000 d2m 0060FA setups 3 cursor-reads 5/3/2/2 cursor-writes 0/2/2/0
+rm37-0440	first-needs	ret [v0:3,v9:2,main:2] d2m-head [v0:2,v12:5,main:1] m2d-tail [v0:2,main:1] m2d-head-read [v0:2,v14:0,main:1]

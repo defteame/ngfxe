@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): the skin editor's hint line, mirror line, mirror panel, shortcut sheet and canvas notes in
+# plain words: Delete, not take out; symmetric, not its own mirror; Reset axis; the fit, not the photo fitter. Every
+# editor state shows the hint line, so every one moves.
+#
+# Moves in the shot matrix: every skin-editor and skin-structure state at 1024 and 1440, both modes, both pointers
+# (390 is read-only and shows no hint). The matrix's mirror-unanswering state now waits for "not symmetric".
+# Shot-matrix baselines retaken. No machine or A/B output moves.

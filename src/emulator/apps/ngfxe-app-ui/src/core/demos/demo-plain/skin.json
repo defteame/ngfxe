@@ -1,0 +1,29 @@
+{
+  "schema": "ngfxe.skin/5",
+  "id": "demo-plain",
+  "title": "Plain phone",
+  "version": 1,
+  "author": "the demo core",
+  "description": "Silver or black, drawn from the phone's face. No picture, so it fits every phone.",
+  "fits": ["*"],
+  "looks": [
+    {
+      "kind": "generic",
+      "id": "silver",
+      "title": "Silver",
+      "swatch": "#c3c7cd",
+      "colours": {
+        "body_top": "#c3c7cd"
+      }
+    },
+    {
+      "kind": "generic",
+      "id": "black",
+      "title": "Black",
+      "swatch": "#24262b",
+      "colours": {
+        "body_top": "#24262b"
+      }
+    }
+  ]
+}

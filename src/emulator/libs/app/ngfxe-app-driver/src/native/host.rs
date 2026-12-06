@@ -1,0 +1,344 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The driver's host natively (`docs/architecture/apps.md#the-desktop-app`): the core's [`Services`], answering
+//! [`crate::driver::Host`] over the desktop's clocks, sound, keeper and the page's outlet; plus the host's microphone
+//! (its sound queued for the session, `crate::native::mic`), the host camera's asks (a frame wanted, fed before the
+//! next slice), and the virtual PC module lent the phone's cable once a slice (`ngfxe_app_model::content::module`, as
+//! the worker's content layer does), its queue reported to the page when it changes.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::Ordering::Relaxed;
+use std::time::{Duration, Instant};
+
+use crate::native::audio::{AudioOut, AudioSink};
+use crate::native::mic::Microphone;
+use ngfxe_app_model::content::Via;
+use ngfxe_app_model::content::module::PcModule;
+use ngfxe_app_proto::protocol::Event;
+use ngfxe_app_proto::protocol::envelope::event_json;
+use ngfxe_hostlink::TcpEndpoint;
+
+use super::core_thread::HostDevices;
+use super::keeper::{Keeper, Work};
+use super::{Outlet, frame_message};
+use crate::display::Screen;
+use crate::driver::{FrameHeader, Host, Job, Launch, PageEvent, PcOut, Persist, Phone};
+
+/// The display as the page's canvas shows it: the LCD's picture at 1 ×, dimmed as its light leaves it (the page's
+/// transport draws it at `scale`), and the canvas size last reported.
+pub(super) struct Display {
+    /// The picture at 1 ×.
+    pub(super) screen: Screen,
+    /// Canvas pixels per LCD pixel, as the page last asked.
+    pub(super) scale: u32,
+    /// The page gave its canvas (a `display` came).
+    pub(super) attached: bool,
+    /// The canvas's size and scale last told the page.
+    pub(super) told: Option<(u32, u32, u32)>,
+    /// The phone's power and display light, as its last status said (a canvas attached anew is dimmed as it was).
+    pub(super) light: (bool, u8),
+}
+
+impl Display {
+    /// A display the page has not attached yet.
+    #[must_use]
+    pub(super) fn new() -> Display {
+        Display {
+            screen: Screen::new(1, true),
+            scale: 1,
+            attached: false,
+            told: None,
+            light: (false, 0),
+        }
+    }
+
+    /// Sends the picture when it changed, and the canvas size when that changed (the web's `Display::redraw`, the
+    /// picture at 1 ×).
+    pub(super) fn redraw(&mut self, outlet: &dyn Outlet) {
+        if !self.attached {
+            return;
+        }
+        let scale = self.scale;
+        if let Some(p) = self.screen.draw() {
+            outlet.frame(frame_message(p.width, p.height, &p.rgba));
+            let now = (p.width * scale, p.height * scale, scale);
+            if self.told != Some(now) {
+                self.told = Some(now);
+                outlet.event(event_json(
+                    &Event::Display {
+                        width: now.0,
+                        height: now.1,
+                        scale,
+                    },
+                    None,
+                ));
+            }
+        }
+    }
+}
+
+impl Default for Display {
+    fn default() -> Self {
+        Display::new()
+    }
+}
+
+/// The host services a phone uses, owned by the core ([`Host`]): lent to the running phone, and to a phone starting
+/// (`Services::open`).
+pub(super) struct Services {
+    /// The core's clock's origin.
+    pub(super) t0: Instant,
+    /// The page.
+    pub(super) outlet: Arc<dyn Outlet>,
+    /// The display.
+    pub(super) display: Display,
+    /// The sound's ring and the output it feeds, once a phone with sound started them (none: the host plays none).
+    pub(super) audio: Option<(AudioSink, AudioOut)>,
+    /// The keeper.
+    pub(super) keeper: Keeper,
+    /// The host's camera and microphone (`core_thread::capture`): the camera the phone sees, its frame wanted when the
+    /// phone's camera asks for the next (`need_frame`, which the host answers, not the page), and the microphone the
+    /// phone hears, each while live.
+    pub(super) live: HostDevices,
+    /// The virtual PC's own module of the running phone, once something was installed on it.
+    pub(super) pc: Option<PcModule>,
+    /// The way the running phone's install queue sends new items (its kept *Send by*, or the page's change of it),
+    /// given to its module before each add (`QueueCmd::Prefer`).
+    pub(super) send_by: Option<Via>,
+    /// A phone is opening: the host's camera, microphone and virtual PC are not its until it runs (`live_open`).
+    opening: bool,
+    /// The internet through this computer: the fetcher's port, opened at a phone's first request and kept (its threads
+    /// idle between phones).
+    internet: Option<ngfxe_host_fetch::Port>,
+    /// The built-in sounds: the folder beside the program (or the repository's), and answers waiting for the next
+    /// slice.
+    sounds: SoundsHere,
+    /// The relay: this computer's sockets, opened at a phone's first ask and kept.
+    relay: Option<ngfxe_host_fetch::relay::Relay>,
+}
+
+impl Services {
+    /// The services of a core whose clock starts now: no sound, no live source, no PC, no internet or relay yet.
+    pub(super) fn new(outlet: Arc<dyn Outlet>, keeper: Keeper) -> Services {
+        Services {
+            t0: Instant::now(),
+            outlet,
+            display: Display::new(),
+            audio: None,
+            keeper,
+            live: HostDevices::default(),
+            pc: None,
+            send_by: None,
+            opening: false,
+            internet: None,
+            sounds: SoundsHere::find(),
+            relay: None,
+        }
+    }
+
+    /// A phone opened over these services (the driver's [`Phone::open`]): the host's camera, microphone and virtual PC
+    /// become the phone's once it runs (`live_open`), not while it opens.
+    ///
+    /// # Errors
+    /// Why the session would not open (the driver's lines).
+    pub(super) fn open(
+        &mut self,
+        launch: Launch,
+        endpoints: [Option<TcpEndpoint>; 2],
+        listening: ngfxe_hostlink::links::Listening,
+    ) -> Result<Phone<TcpEndpoint>, Vec<String>> {
+        self.opening = true;
+        let opened = Phone::open(launch, endpoints, listening, self);
+        self.opening = false;
+        opened
+    }
+
+    /// The display's picture sent when it changed, its size told when that changed ([`Display::redraw`]).
+    pub(super) fn redraw(&mut self) {
+        self.display.redraw(self.outlet.as_ref());
+    }
+
+    /// The sound's ring, when the host plays sound.
+    fn sink(&mut self) -> Option<&mut AudioSink> {
+        self.audio.as_mut().map(|(s, _)| s)
+    }
+
+    /// The host's camera's frame wanted and its microphone, while one is live and the phone runs.
+    fn devices(&mut self) -> (Option<&mut bool>, Option<&mut Microphone>) {
+        if self.opening {
+            return (None, None);
+        }
+        self.live.parts()
+    }
+}
+
+/// The built-in sounds on this computer (`ngfxe_host::sounds`): the folder beside the program, or the repository's, and
+/// the answers made, waiting for the next slice (natively at once: the files are here).
+#[derive(Debug, Default)]
+struct SoundsHere {
+    folder: Option<ngfxe_host::sounds::Sounds>,
+    ready: Vec<ngfxe_emu_proto::payload::SoundAnswer>,
+}
+
+impl SoundsHere {
+    /// The folder found (`ngfxe_host::sounds::Sounds::find`), none answered yet.
+    fn find() -> SoundsHere {
+        SoundsHere {
+            folder: ngfxe_host::sounds::Sounds::find(None),
+            ready: Vec::new(),
+        }
+    }
+}
+
+impl Host for Services {
+    fn wall_us(&self) -> u64 {
+        u64::try_from(self.t0.elapsed().as_micros()).unwrap_or(u64::MAX)
+    }
+
+    fn unix(&self) -> i64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+    }
+
+    fn post(&mut self, e: PageEvent) {
+        // the host's camera answers the phone's ask itself (a frame fed before the next slice)
+        if let (PageEvent::NeedFrame { .. }, (Some(w), _)) = (&e, self.devices()) {
+            *w = true;
+            return;
+        }
+        if let PageEvent::Status(s) = &e {
+            self.display.light = (s.powered, s.display_light);
+            self.display.screen.light(s.powered, s.display_light);
+            self.redraw();
+            // a pause and full speed are silence, not starvation
+            if let Some(k) = self.sink() {
+                k.shared().paused.store(s.paused || s.fast, Relaxed);
+            }
+        }
+        self.outlet.event(event_json(&e, None));
+    }
+
+    fn frame(&mut self, header: &FrameHeader, rgb: &[u8]) {
+        self.display
+            .screen
+            .frame(header.width, header.height, header.generation, rgb);
+        self.redraw();
+    }
+
+    fn pcm(&mut self, _first: u64, samples: &[i16]) {
+        if let Some(k) = self.sink() {
+            k.push(samples);
+        }
+    }
+
+    fn audio_key(&mut self) {
+        if let Some(k) = self.sink() {
+            let s = k.shared();
+            let now = u64::try_from(s.origin.elapsed().as_micros()).unwrap_or(u64::MAX);
+            s.key_at_us.store(now.max(1), Relaxed);
+        }
+    }
+
+    fn audio_flush(&mut self) {
+        if let Some(k) = self.sink() {
+            k.shared().flush.store(true, Relaxed);
+        }
+    }
+
+    fn persist(&mut self, p: &Persist<'_>) -> Result<(), String> {
+        // the whole die through a rename, when a block of it changed; the clock always
+        self.keeper.send(Work::Persist {
+            die: (!p.blocks.is_empty()).then(|| (PathBuf::from(p.die_path), p.die.to_vec())),
+            rtc: (PathBuf::from(p.rtc_path), p.rtc.clone()),
+        });
+        Ok(())
+    }
+
+    fn job(&mut self, job: Job) {
+        self.keeper.send(Work::Job(job));
+    }
+
+    fn download(&mut self, _name: &str, _bytes: Vec<u8>) {
+        // the file is in the phone's folder (`host_files`), a snapshot or screenshot named by its notice, a sound by
+        // the log's line: nothing to hand the page
+    }
+
+    fn storage_waits(&self) -> bool {
+        false
+    }
+
+    fn mic(&mut self, out: &mut Vec<i16>) -> Option<(u32, u8)> {
+        let m = self.devices().1?;
+        m.take(out);
+        Some((m.rate(), m.channels()))
+    }
+
+    fn mic_flush(&mut self) {
+        if let (_, Some(m)) = self.devices() {
+            m.flush();
+        }
+    }
+
+    fn pc(&mut self, x: &crate::driver::PcIn) -> Option<PcOut> {
+        // the module is the phone's once it runs, never while it opens
+        if self.opening {
+            return None;
+        }
+        let pc = self.pc.as_mut()?;
+        let exchanged = pc.exchange(Duration::from_nanos(x.guest_ns), x.steps, &x.links);
+        if let Some(v) = pc.view_changed() {
+            self.outlet.event(event_json(&Event::Content(Box::new(v)), None));
+        }
+        Some(PcOut {
+            exchanged,
+            busy: pc.busy(),
+        })
+    }
+
+    fn internet(&mut self, r: ngfxe_emu_proto::payload::NetRequest) -> Result<(), String> {
+        self.internet.get_or_insert_with(ngfxe_host_fetch::Port::network).ask(r);
+        Ok(())
+    }
+
+    fn internet_answers(&mut self, out: &mut Vec<ngfxe_emu_proto::payload::NetAnswer>) {
+        if let Some(p) = self.internet.as_mut() {
+            out.extend(p.take());
+        }
+    }
+
+    fn sounds_given(&self) -> bool {
+        self.sounds.folder.is_some()
+    }
+
+    fn sound(&mut self, sha256: [u8; 32]) -> Result<(), String> {
+        let folder = self
+            .sounds
+            .folder
+            .as_mut()
+            .ok_or_else(|| String::from("no sounds folder beside the program"))?;
+        let data = folder.answer(&sha256)?;
+        self.sounds
+            .ready
+            .push(ngfxe_hostlink::frontend::inputs::sound_answer(sha256, data));
+        Ok(())
+    }
+
+    fn sound_answers(&mut self, out: &mut Vec<ngfxe_emu_proto::payload::SoundAnswer>) {
+        out.append(&mut self.sounds.ready);
+    }
+
+    fn relay(&mut self, a: ngfxe_emu_proto::payload::RelayAsk) -> Result<(), String> {
+        self.relay
+            .get_or_insert_with(ngfxe_host_fetch::relay::Relay::network)
+            .ask(a);
+        Ok(())
+    }
+
+    fn relay_answers(&mut self, out: &mut Vec<ngfxe_emu_proto::payload::RelayAnswer>) {
+        if let Some(r) = self.relay.as_mut() {
+            out.extend(r.take());
+        }
+    }
+}

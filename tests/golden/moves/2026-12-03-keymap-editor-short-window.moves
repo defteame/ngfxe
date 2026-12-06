@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-03): the key-map editor's text box keeps its tall minimum on a phone's window too (`Textarea`
+# `size="fill"`: half the window, at most 460 px): on a phone turned on its side it shrank to 41 px; the dialog's body
+# now scrolls the rest.
+#
+# No unit test holds a window's height; the shot matrix's turned shots do. Moves in the shot matrix:
+# dialog-keymap-editor and home-dialog-keymap-editor, turned under a finger. Shot-matrix baselines retaken. No machine
+# or A/B output moves.

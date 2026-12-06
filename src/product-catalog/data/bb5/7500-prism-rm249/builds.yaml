@@ -1,0 +1,73 @@
+schema: 7
+designator: "RM-249"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-249"
+    packages: 7
+    mcu_sw_versions: 4
+    first_version: "03.42"
+    last_version: "05.20"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 2
+
+builds:
+  - build: "3688fa969e4645a4466cc57011d17944cf6eedd765d6687f58ad70ea357cf8c4"
+    version: "03.42"
+    version_source: "identity-block"
+    date: "14-07-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-249"
+      - "RM-250"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm249__03.42.mcusw"
+        size: 16593834
+        sha256: "3688fa969e4645a4466cc57011d17944cf6eedd765d6687f58ad70ea357cf8c4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000000"
+        size: 1176506
+        code_id: "55c5529715408557886dc97ddb103fdb1d5c6fec609683c2567842df893f6bc1"
+    packages:
+      - file: "RM-249_DP20_1.00__sw-03.42.exe"
+        size: 46401307
+        sha256: "00493124bd70838d77a8e0953fd2830e4c1e656343393c58d32aa76ed2c676eb"
+  - build: "36ec835c0ca47332db189a3ea12155b582634eeca65a65d7af59e070bd9b1d98"
+    version: "05.20"
+    version_source: "identity-block"
+    date: "19-12-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-249"
+      - "RM-250"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm249__05.20.mcusw"
+        size: 16645603
+        sha256: "36ec835c0ca47332db189a3ea12155b582634eeca65a65d7af59e070bd9b1d98"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000000"
+        size: 1177284
+        code_id: "01946076dfb8546f415f25ab47b9c23d4eff40f899c019260c5942334b2f6c9f"
+    packages:
+      - file: "RM-249_DP20_4.00__sw-05.20.exe"
+        size: 40773710
+        sha256: "4513589fa02416004963959989cf4d5253a76d4a0e8a1abc5b448e2000a9af84"

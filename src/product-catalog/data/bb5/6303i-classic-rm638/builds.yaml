@@ -1,0 +1,254 @@
+schema: 7
+designator: "RM-638"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-638"
+    packages: 29
+    mcu_sw_versions: 4
+    first_version: "06.61"
+    last_version: "10.80"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 28
+
+builds:
+  - build: "28c89418002d3106a89099b01f08447061c4acf9718bee2000e481aab6f6ef77"
+    version: "06.61"
+    version_source: "identity-block"
+    date: "08-02-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-638"
+    asic_ids:
+      - "0203192102034000"
+      - "0203192102034100"
+      - "0203192102054100"
+      - "020C192102034000"
+      - "020C192102034100"
+      - "020C192102054100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm638__06.61.mcusw"
+        size: 27637144
+        sha256: "28c89418002d3106a89099b01f08447061c4acf9718bee2000e481aab6f6ef77"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "3b2e726366eb60a6b004e34c7f0494b57b83e662ec7fd32c52bba849bd94e95a"
+    packages:
+      - file: "rm638_CareDP_1.00_NDT_06.61.exe"
+        size: 110217941
+        sha256: "e7117df9dba47cefb7edd10bcffd454fcac696958803601b8e1ad71ae80efdc3"
+      - file: "rm638_CareDP_1.10_NDT_06.61.exe"
+        size: 115422240
+        sha256: "a43b54166d87a5206f7447cdfa2b06e1206bb41bbe2d783da4aec8e6df206e8a"
+      - file: "rm638_CareDP_1.20_OperatorDP.exe"
+        size: 73488743
+        sha256: "963d886ecb22e326343b59757ead8ee73271e4eea4cb6d0f43116568cf2b89c4"
+      - file: "rm638_CareDP_1.21_OperatorDP.exe"
+        size: 83836093
+        sha256: "ba832b6c53e1f83a52a31661c38fed95a1b14e40c7a1387774c959f6923910bd"
+      - file: "rm638_CareDP_1.22_OperatorDP.exe"
+        size: 33182494
+        sha256: "1090305aca7aff3e05f63bd107fe3f69e4321971bca04ad45abf6c7931f3c151"
+      - file: "rm638_CareDP_2.1_OperatorDP.exe"
+        size: 167536762
+        sha256: "adb10d5b2c7fdd87299bbfeee9957ccd41cbc098a8f019b40c72b4b55e80c35f"
+      - file: "rm638_CareDP_2.2_NDT_07.10.exe"
+        size: 51215234
+        sha256: "908d599277b5040c2757604ceb67baae2966da4537d58e02d1e352ebb929b745"
+      - file: "rm638_CareDP_2.3_OperatorDP.exe"
+        size: 63559744
+        sha256: "e69115609bd412b0d15a48d81b060eb064d54690a2520f5e42cbec78550ce875"
+      - file: "rm638_CareDP_2.4_NDT_07.10.exe"
+        size: 42636485
+        sha256: "b279d89e36e7c5dde6c788e33790bb1998392f135907cc8ec2dd1de9f89897c7"
+      - file: "rm638_CareDP_2.6_OperatorDP.exe"
+        size: 38214210
+        sha256: "51deb425722bf8c1426e35dd8d80682979682c063c7bbe8690a184a8107c407f"
+      - file: "rm638_CareDP_2.8_OperatorDP.exe"
+        size: 48224895
+        sha256: "1d069771d7f839e099b31488af850096f16a04038b11310196993cd08ca08c0a"
+      - file: "rm638_CareDP_3.10_OperatorDP.exe"
+        size: 279408976
+        sha256: "0b4aad1200ddc71b4ab28aa1893831f18110e56509a85869f403e7b6d17c1c05"
+      - file: "rm638_CareDP_4.10_OperatorDP.exe"
+        size: 325035402
+        sha256: "ad46a3f0a149ecf1c1a3551594b0877e0292e9a8017eff659cd404d83199e178"
+  - build: "b381fea7af0806471c388ce59e21a596e45cecc0608929a99521dad346d793d1"
+    version: "07.10"
+    version_source: "identity-block"
+    date: "25-03-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-638"
+    asic_ids:
+      - "0203192102034000"
+      - "0203192102034100"
+      - "0203192102054100"
+      - "020C192102034000"
+      - "020C192102034100"
+      - "020C192102054100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm638__07.10.mcusw"
+        size: 27668888
+        sha256: "b381fea7af0806471c388ce59e21a596e45cecc0608929a99521dad346d793d1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "39cc3d60b998a976d24850fb4a018d5116856492876f07c6e178dad2ab26ba23"
+    packages:
+      - file: "rm638_CareDP_2.00_NDT_07.10.exe"
+        size: 115269130
+        sha256: "25e9a59c764cabedd0a322368f31b8e30ec6fb83b35366e255593d6838481cef"
+      - file: "rm638_CareDP_2.1_OperatorDP.exe"
+        size: 167536762
+        sha256: "adb10d5b2c7fdd87299bbfeee9957ccd41cbc098a8f019b40c72b4b55e80c35f"
+      - file: "rm638_CareDP_2.2_NDT_07.10.exe"
+        size: 51215234
+        sha256: "908d599277b5040c2757604ceb67baae2966da4537d58e02d1e352ebb929b745"
+      - file: "rm638_CareDP_2.3_OperatorDP.exe"
+        size: 63559744
+        sha256: "e69115609bd412b0d15a48d81b060eb064d54690a2520f5e42cbec78550ce875"
+      - file: "rm638_CareDP_2.5_OperatorDP.exe"
+        size: 73228598
+        sha256: "2dcc4781618ef1648543772f6d86ac7ba4a2ea47738bce4271604d076e6d23a9"
+      - file: "rm638_CareDP_2.6_OperatorDP.exe"
+        size: 38214210
+        sha256: "51deb425722bf8c1426e35dd8d80682979682c063c7bbe8690a184a8107c407f"
+      - file: "rm638_CareDP_2.7_OperatorDP.exe"
+        size: 67127174
+        sha256: "f284eba65b90e5ab2cdddccd490dbe7a1267c4fdf93f659a9d1dae6b7128ad3c"
+      - file: "rm638_CareDP_2.8_OperatorDP.exe"
+        size: 48224895
+        sha256: "1d069771d7f839e099b31488af850096f16a04038b11310196993cd08ca08c0a"
+      - file: "rm638_CareDP_3.10_OperatorDP.exe"
+        size: 279408976
+        sha256: "0b4aad1200ddc71b4ab28aa1893831f18110e56509a85869f403e7b6d17c1c05"
+      - file: "rm638_CareDP_3.11_OperatorDP.exe"
+        size: 44671242
+        sha256: "23ca6134dc4cd6c45d8cac58de44d013038519ac20f705f0b08e97b6af870285"
+      - file: "rm638_CareDP_3.12_OperatorDP.exe"
+        size: 102590000
+        sha256: "8bef454015ee54b02c3b3e7aad9db67272db11e5375bd60a41c1f56f8c135cf8"
+      - file: "rm638_CareDP_4.10_OperatorDP.exe"
+        size: 325035402
+        sha256: "ad46a3f0a149ecf1c1a3551594b0877e0292e9a8017eff659cd404d83199e178"
+  - build: "6bbf2164f245193bc0bfda3426f6bd106df86d09c0ea9444d0c9030ccfd26bfe"
+    version: "09.83"
+    version_source: "identity-block"
+    date: "21-09-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-638"
+    asic_ids:
+      - "0203192102034000"
+      - "0203192102034100"
+      - "0203192102054100"
+      - "020C192102034000"
+      - "020C192102034100"
+      - "020C192102054100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm638__09.83.mcusw"
+        size: 27729835
+        sha256: "6bbf2164f245193bc0bfda3426f6bd106df86d09c0ea9444d0c9030ccfd26bfe"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "fd4752dc8af98032ffb301ba67050b9971a6af70fddbd314e2b057d0ca7e75fa"
+    packages:
+      - file: "rm638_CareDP_3.00_NDT_09.83.exe"
+        size: 164255256
+        sha256: "9e549902a97a9e9c21e17151c644a5f12b40bcbd9065bcdffeba7246490c796b"
+      - file: "rm638_CareDP_3.10_OperatorDP.exe"
+        size: 279408976
+        sha256: "0b4aad1200ddc71b4ab28aa1893831f18110e56509a85869f403e7b6d17c1c05"
+      - file: "rm638_CareDP_3.11_OperatorDP.exe"
+        size: 44671242
+        sha256: "23ca6134dc4cd6c45d8cac58de44d013038519ac20f705f0b08e97b6af870285"
+      - file: "rm638_CareDP_3.12_OperatorDP.exe"
+        size: 102590000
+        sha256: "8bef454015ee54b02c3b3e7aad9db67272db11e5375bd60a41c1f56f8c135cf8"
+      - file: "rm638_CareDP_3.13_OperatorDP.exe"
+        size: 82214785
+        sha256: "cc94ed124f0f230fdfc9aa1b70f2bfab389400a9845373245c0e9f101b821071"
+      - file: "rm638_CareDP_4.10_OperatorDP.exe"
+        size: 325035402
+        sha256: "ad46a3f0a149ecf1c1a3551594b0877e0292e9a8017eff659cd404d83199e178"
+      - file: "rm638_CareDP_4.12_OperatorDP.exe"
+        size: 62951551
+        sha256: "416aa72fabd5e30321345d7e73638f641291bbedf4ad7c329b1e4223c391d321"
+      - file: "rm638_CareDP_4.14_OperatorDP.exe"
+        size: 47588232
+        sha256: "d199f280f77ced9e91f158b9905b0d23abdc255c5ebb6c40403d6941a063a026"
+  - build: "114b18e8119ee9c66f534eeb41daec9459157939b66a2fd6a9b7b4477faf1d9a"
+    version: "10.80"
+    version_source: "identity-block"
+    date: "21-01-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-638"
+    asic_ids:
+      - "0203192102034000"
+      - "0203192102034100"
+      - "0203192102054100"
+      - "020C192102034000"
+      - "020C192102034100"
+      - "020C192102054100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm638__10.80.mcusw"
+        size: 27818411
+        sha256: "114b18e8119ee9c66f534eeb41daec9459157939b66a2fd6a9b7b4477faf1d9a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "778c8f600edd5caf965bda39208dcfe9a254335e61340e40422cbe112a887c76"
+    packages:
+      - file: "rm638_CareDP_4.00_NDT_10.80.exe"
+        size: 172166960
+        sha256: "07adc94c68e9e8fbffc84efb72ed4632b0755291cf7f450f16b6105d21624ee7"
+      - file: "rm638_CareDP_4.11_OperatorDP.exe"
+        size: 156951305
+        sha256: "34e1ac61ed5a62a207c3fba23692e7935094bff518a1e2a0931196d58bc713df"
+      - file: "rm638_CareDP_4.12_OperatorDP.exe"
+        size: 62951551
+        sha256: "416aa72fabd5e30321345d7e73638f641291bbedf4ad7c329b1e4223c391d321"
+      - file: "rm638_CareDP_4.13_OperatorDP.exe"
+        size: 64888205
+        sha256: "133eca2cc36a097f1408c97f2c8eb88013bfbcc31945ef5f53ddf1352ca29dde"
+      - file: "rm638_CareDP_4.14_OperatorDP.exe"
+        size: 47588232
+        sha256: "d199f280f77ced9e91f158b9905b0d23abdc255c5ebb6c40403d6941a063a026"
+      - file: "rm638_CareDP_4.15_OperatorDP.exe"
+        size: 47409544
+        sha256: "a13e0e62aaca37b9fc7e390d557902d86122ff785674b212adccd5ab808312e7"
+      - file: "rm638_CareDP_4.16_OperatorDP.exe"
+        size: 39013513
+        sha256: "9df875df5a6f1808d252a7d3b54e15c1d0b443e89a329d8bfdc6c3dc690a555c"
+      - file: "rm638_CareDP_4.17_OperatorDP.exe"
+        size: 45959876
+        sha256: "4ea2c4a297417be7e23c53a5950ce13d36a22271a450d1fdb3eec2e06f8ccaca"

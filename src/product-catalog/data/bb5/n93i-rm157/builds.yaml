@@ -1,0 +1,135 @@
+schema: 7
+designator: "RM-157"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-157"
+    packages: 6
+    mcu_sw_versions: 4
+    first_version: "10.1.025"
+    last_version: "30.1.013.001"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CHINA GLOBAL PRC"
+census_packages: 4
+
+builds:
+  - build: "b9c95e3b7024e63282fd9619ca73ade62e113dde46c78d96459d2fc932057cd5"
+    version: "10.1.025"
+    version_source: "sw.txt"
+    date: "16-12-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-157"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+      - "0103192101013000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM157PE101025.C1"
+        size: 47523991
+        sha256: "b9c95e3b7024e63282fd9619ca73ade62e113dde46c78d96459d2fc932057cd5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "355b5df50b292ef08fefafc0a0402b81936285a0c9a94e2eb7ba35ae8ce2a7ce"
+    packages:
+      - file: "N93i RM-157/RM-157_prc_10.1.025_v1.0.exe"
+        size: 55589861
+        sha256: "fa684cb73694e417534d31c33abbb672702ce5ec5066396776fbfd74fb3ad66b"
+  - build: "7af604915e009d9e7df0b7eddb9b9573be48cd1a950b5c674b235573a9ccff07"
+    version: "11.1.009"
+    version_source: "sw.txt"
+    date: "14-02-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-157"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+      - "0103192101013000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM157PE111009.C1"
+        size: 47530135
+        sha256: "7af604915e009d9e7df0b7eddb9b9573be48cd1a950b5c674b235573a9ccff07"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "355b5df50b292ef08fefafc0a0402b81936285a0c9a94e2eb7ba35ae8ce2a7ce"
+    packages:
+      - file: "N93i RM-157/RM-157_prc_11.1.009_v2.0.exe"
+        size: 55585997
+        sha256: "bf5e3e055accb0ebe18aeeafc97a233f08f8e32f04f354a230381eb92db5462a"
+  - build: "5ea049168882919e693ec22229c56985aa8bba91a7fb660f94f4398944325f32"
+    version: "20.1.084"
+    version_source: "sw.txt"
+    date: "04-06-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-157"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+      - "0103192101013000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM157PE201084.C1"
+        size: 47985744
+        sha256: "5ea049168882919e693ec22229c56985aa8bba91a7fb660f94f4398944325f32"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "9eae0d62cc1388eb9f412858eb4ebe79494bde8362d17a1d610647a445446661"
+    packages:
+      - file: "N93i RM-157/RM-157_prc_20.1.084_v3.0.exe"
+        size: 56248319
+        sha256: "497659c4358a7406b31e878ab12bd2f75b730b07443c60fd761b63075611390a"
+  - build: "2d40d42d647f62c131641934a67a6ce3e9d2566fac7a2ebf30531e36ced2c79b"
+    version: "30.1.013"
+    version_source: "sw.txt"
+    date: "07-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-157"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+      - "0103192101013000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM157PE301013.C1"
+        size: 48837401
+        sha256: "2d40d42d647f62c131641934a67a6ce3e9d2566fac7a2ebf30531e36ced2c79b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "9eae0d62cc1388eb9f412858eb4ebe79494bde8362d17a1d610647a445446661"
+    packages:
+      - file: "N93i RM-157/RM-157_30.1.013.001_GLOBAL.exe"
+        size: 46531824
+        sha256: "40cc5c7d9d0ef2ad80a55e0de1340acdad4dcb149ff9a48bcd81628d4c1e4bb9"

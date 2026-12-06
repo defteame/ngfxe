@@ -1,0 +1,66 @@
+schema: 7
+designator: "RM-106"
+census: "joined"
+
+library: []
+census_packages: 1
+
+builds:
+  - build: "c185e4b0d9851a7061e2ac1c82c01cc2f9fb21c2e15de7192431205f4730e969"
+    version: "04.01"
+    version_source: "identity-block"
+    date: "20-11-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-199"
+      - "RM-106"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm199b504.01.mcusw.bin"
+        size: 13782781
+        sha256: "c185e4b0d9851a7061e2ac1c82c01cc2f9fb21c2e15de7192431205f4730e969"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 910302
+        code_id: "92d5ea8895baacec721238f823b90c47e4b6cd24e2e8041887ff48a206a93f28"
+    packages:
+      - file: "RM-199_EMEA_7.00.exe"
+        size: 39120161
+        sha256: "33701ec10e5c4905f802abbbb50fab145437399c1d28ceaa9b2de40701b74650"
+  - build: "b837a33e855a809cd9d665feb3ee56ceaf8b2f390e648789080d89d3f627c010"
+    version: "14.01"
+    version_source: "identity-block"
+    date: "20-11-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-199"
+      - "RM-106"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm199b514.01.mcusw.bin"
+        size: 13789520
+        sha256: "b837a33e855a809cd9d665feb3ee56ceaf8b2f390e648789080d89d3f627c010"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 910302
+        code_id: "92d5ea8895baacec721238f823b90c47e4b6cd24e2e8041887ff48a206a93f28"
+    packages:
+      - file: "RM-199_EMEA_7.00.exe"
+        size: 39120161
+        sha256: "33701ec10e5c4905f802abbbb50fab145437399c1d28ceaa9b2de40701b74650"

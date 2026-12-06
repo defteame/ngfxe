@@ -1,0 +1,532 @@
+schema: 7
+
+summary:
+  designator: "RM-216"
+  aliases: []
+  model: "6131 NFC"
+  names:
+    - "6131 NFC"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPGSM v1.1"
+  pmic:
+    - "Retu"
+    - "Tahvo"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 3rd"
+  announced: "2007-01-08"
+  released: "2007-Q1"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 2
+  mcu_sw_versions: 2
+  first_version: "05.11"
+  last_version: "05.12"
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-216"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5: 'based on BB5.0 with a RAPGSM main processor and Retu/Tahvo energy management'"
+      evidence: "[C:fw]"
+      source: "doc:rm115/L3L4-NFC p. 219"
+    - value: "prior:matrix row: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 6131 NFC RM-216"
+    - value: "'Nokia RAPGSM, BB5.0' for the 6131"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/List_of_Nokia_products, read 2026-10-09"
+  names:
+    - value: "Nokia 6131 NFC, type RM-216"
+      evidence: "[C:fw]"
+      source: "doc:rm115/L3L4-NFC p. 1, p. 17"
+    - value: "the builds' product strings: Nokia 6131i"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "6131 / 6133 RM-115: the same main board family 1OA and the same engine; RM-216 adds an NFC modem, a secure element and a loop antenna on its own top board 1mtw (the top board must be replaced whole when NFC parts fail)"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm115/L3L4-NFC p. 17, p. 219; doc:rm115/Sch-NFC p. 8"
+      note: "[C] prior:matrix row 6131 NFC RM-216"
+    - value: "RM-126 (6126 / 6133b and the 'h' types) is the sister without IrDA"
+      evidence: "[C:fw]"
+      source: "doc:rm115/L3L4 p. 17"
+  radio:
+    value: "quad-band GSM/EDGE 850 / 900 / 1800 / 1900, EDGE (EGPRS) class 10, GPRS class 10; no WCDMA"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 17-18"
+    note: "plus NFC at 13.56 MHz (see unusual)"
+  ui_platform:
+    - value: "'ISA OS 8.0s Platform', Nokia Series 40 user interface, Java MIDP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm115/L3L4-NFC p. 18"
+    - value: "'Series 40 3rd Edition' for the 6131"
+      evidence: "[W]"
+      source: "https://www.gsmchoice.com/en/catalogue/nokia/6131/, read 2026-10-09"
+    - value: null
+      evidence: "[U]"
+      note: "feature pack not stated on the pages read"
+    - value: "by the images: no Symbian image; Java MIDP 2.0, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2007-01-08"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1096858 (http://web.archive.org/web/20070112121054/http://www.nokia.com/A4136001?newsid=1096858), read 2026-10-10"
+      note: "Nokia's release: dated 'January 08, 2007', Las Vegas (CES): 'Nokia ... is announcing the world's first fully integrated, commercial NFC handset, the Nokia 6131 NFC phone'; published over the second statement: GSMArena's field says February 2007; Nokia's own release is dated 8 January 2007 (CES) - Nokia's is shown.; expected at the announcement: 'expected to be available in select markets during the 1st quarter of 2007'"
+    - value: "2007-02"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6131_nfc-10011.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2007, February"
+  released:
+    value: "2007-Q1"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_6131_nfc-10011.php, read 2026-10-10"
+    note: "GSMArena (a phone database): Status/launch field: Released 2007, Q1"
+  dates:
+    value: "L3/L4 manual (part no. 9254058) original issue 01/2007; service schematics 1.0 30.10.2006"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 1-2; doc:rm115/Sch-NFC p. 8"
+
+silicon:
+  family:
+    - value: "one node: RAPGSM D2800 is the only processor; no application processor on any sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm115/L3L4-NFC p. 219; doc:rm115/Sch-NFC p. 3-9"
+    - value: "it owns both displays, the key matrix (ROW lines on GENIO32-38, COL lines on GENIO39-42), the camera link through the accelerator (CCP + I2C), microSD, the USB controller ('W2FC' core in RAPGSM), IrDA, Bluetooth, SIM logic (sequencing in Retu) and CBUS, plus the NFC modem on I2C with an interrupt line"
+      evidence: "[C:fw]"
+      source: "doc:rm115/L3L4-NFC p. 225, p. 229-234; doc:rm115/Sch-NFC p. 5-8"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAPGSM, 'a BB5.0 ASIC'; drawn 'RAPGSM_V1.1PA'"
+      evidence: "[C:fw]"
+      source: "doc:rm115/L3L4-NFC p. 219; doc:rm115/Sch-NFC p. 5"
+    - value: "the parts list has no row for the IC, only its shield"
+      evidence: "[C]"
+      source: "prior:matrix row 6131 NFC RM-216"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101001101 010C192101001101"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not named in this manual; looked in: doc:rm115/L3L4-NFC system-module chapter"
+    - value: "ARM926 MCU by the manuals of the same ASIC version"
+      evidence: "[D]"
+      note: "from: doc:rm56/L3L4 p. 248; doc:rm106/L3L4 p. 265"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "VCTCXO G7501 38.4 MHz in the RF part; 32.768 kHz crystal at Retu"
+      evidence: "[C:fw]"
+      source: "doc:rm115/Sch-NFC p. 3, p. 9-10"
+    - value: "the NFC modem has its own 27.12 MHz crystal B400"
+      evidence: "[C:fw]"
+      source: "doc:rm115/Sch-NFC p. 8"
+    - value: null
+      evidence: "[U]"
+      note: "bus and SMPS clock rates not printed in this manual"
+    - value: "SysClk 19.2 MHz, CBUS 2.4 MHz, SMPS Clk 2.4 MHz by the sibling manuals"
+      evidence: "[D]"
+      note: "from: doc:rm56/L3L4 p. 238, p. 242"
+  dsp:
+    - value: "not named in this manual ('processor modules', 'GSM coder')"
+      evidence: "[C:fw]"
+      source: "doc:rm115/L3L4-NFC p. 225"
+    - value: "'Lead3 PH3' DSP inside the same ASIC by the sibling manuals"
+      evidence: "[D]"
+      note: "from: doc:rm56/L3L4 p. 248; doc:rm106/L3L4 p. 265"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 1 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    value: "D2200 Retu ('RETU_3.02'; 'RETU 3.02 LF TSA1GJWE TFBGA108': audio, SIM, FM audio input, regulators, 32.768 kHz, RTC backup G2200, vibra) + N2300 Tahvo ('TAHVO_V5.2_LF', TFBGA84: energy-management control, supply generation, charge control, digital core supply, LED current control), both on CBUS"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm115/L3L4-NFC p. 219, p. 225; doc:rm115/Sch-NFC p. 3-4"
+    note: "[C] prior:matrix row 6131 NFC RM-216"
+  companions:
+    - value: "camera hardware accelerator D3300 STV0984N on the top board (pixel-defect correction, colour interpolation, scaling, real-time JPEG, exposure and white-balance control) with DC/DC converter N3300 (LM3671 1.82 V); white-LED driver N2301; microSD level shifter + regulator N3200 (LP3928); NFC modem N400 PN512 and secure element D150 SmartMX P5CN072 with regulators N300 (TPS78928, 2.8 V) and N600 (TPS78918, 1.8 V)"
+      evidence: "[C:fw]"
+      source: "doc:rm115/L3L4-NFC p. 219, p. 229; doc:rm115/Sch-NFC p. 5, p. 8"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RAPGSM RAPIDO RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "one RF ASIC N7505 Ahne (AHNE400A in the parts list, AHNE301A on the schematic; TFBGA144), front-end module N7520 RF9282E6.3 (PA + antenna switch, GSM/EDGE 850/900/1800/1900), VCTCXO G7501 38.4 MHz, VCO G7500; controlled over RFBus"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm115/L3L4-NFC p. 219, p. 225; doc:rm115/Sch-NFC p. 9"
+    note: "[C] prior:matrix row 6131 NFC RM-216"
+
+memory:
+  flash:
+    - value: "256 Mbit NOR in the combo D3000 (S72NS256ND0AFW7K3 on the sheet); '32 MB flash' in the feature list"
+      evidence: "[C:fw]"
+      source: "doc:rm115/L3L4-NFC p. 18, p. 219; doc:rm115/Sch-NFC p. 5"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "128 Mbit in the combo D3000: 'SDRAM' in the key-components table, 'DRAM' on the sheet, 'DDR DRAM' in the parts list; '16 MB RAM' in the feature list"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm115/L3L4-NFC p. 18, p. 219; doc:rm115/Sch-NFC p. 5"
+    note: "[C] prior:matrix row 6131 NFC RM-216"
+  nand_combo:
+    value: "one combo package D3000 (FBGA133): 256 Mbit NOR + 128 Mbit DRAM, S72NS256ND0AFW7K3; no NAND"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm115/Sch-NFC p. 5; doc:rm115/L3L4-NFC p. 219"
+    note: "[C] prior:matrix row 6131 NFC RM-216"
+  card:
+    value: "microSD, hot swap, up to 2 GB, through an external level shifter (N3200 LP3928, VMMC 2.85 V) and ESD filter, removal by a push-detect switch"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 18, p. 229-230; doc:rm115/Sch-NFC p. 5"
+  user_drive:
+    value: "about 10 MB of user data in the NOR (9 MB gallery and applications, 1 MB contacts, notes, calendar) + the microSD card"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 18"
+
+parts:
+  display:
+    value: "two: main active TFT QVGA 320 x 240, 16,777,216 colours, 2.2 in, 4 backlight LEDs; outer active TFT 128 x 160, 262,144 colours, 1.36 in"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm115/L3L4-NFC p. 17, p. 230"
+    note: "[C] prior:matrix row 6131 NFC RM-216"
+  keypad:
+    value: "numeric keys, camera, power and volume keys on the main board; one matrix, rows on GENIO32-38 and columns on GENIO39-42; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 230-231; doc:rm115/Sch-NFC p. 5, p. 7"
+  camera:
+    value: "1.3 Mpix SMIA85 module (1280 x 960 in the feature list), raw pixel output only, 8x digital zoom, behind the hardware accelerator STV0984N; viewfinder on either display; no flash, no front camera"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm115/L3L4-NFC p. 18, p. 219-220, p. 228-229; doc:rm115/Sch-NFC p. 8"
+    note: "[C] prior:matrix row 6131 NFC RM-216"
+  audio:
+    value: "RAPGSM + Retu codec; dynamic earpiece, dynamic IHF speaker (mono, in the antenna's acoustic chamber), microphone module; Pop-Port audio; vibra from Retu"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 219, p. 232-233"
+  fm:
+    value: "single-chip FM stereo receiver N6156 TEA5761 ('TEA5761UK_N4B'), Visual Radio"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 18, p. 219, p. 228; doc:rm115/Sch-NFC p. 6"
+  bluetooth:
+    value: "N6030 CSR BC4-ROM ('BC4-ROM1.0RDL') on the main board, single chip on RAPGSM's GENIO / GPIO lines, supplied from VBAT; 'Bluetooth 2.0'"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 17, p. 219, p. 233; doc:rm115/Sch-NFC p. 6"
+  irda:
+    value: "IR module N2600 CIM-51M5-T, 1.152 Mbit/s, 1 m; the IrDA interface is inside RAPGSM"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm115/L3L4-NFC p. 18, p. 219, p. 234; doc:rm115/Sch-NFC p. 5"
+    note: "[C] prior:matrix row 6131 NFC RM-216"
+  usb:
+    value: "USB 2.0 full speed (12 Mbit/s) through the Pop-Port; the 'Wireless 2 Function Controller (W2FC)' core in RAPGSM; USB D+/D- shared with FBUS RX/TX on the connector"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 227-228, p. 233"
+  connector:
+    value: "Pop-Port system connector X2001 (audio, power out, ACI, USB, FBus, charging), 2 mm charger plug, test interface under the battery, microSD, SIM, camera connector X3300 on the top board"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 219-220, p. 227-228; doc:rm115/Sch-NFC p. 2, p. 8"
+  vibra:
+    value: "SMD vibra motor M2100 on Retu's vibra output"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 220, p. 232"
+  lights:
+    value: "one external white-LED driver N2301 (to 18 V) for the display backlight (4 LEDs in the main display module, current feedback) and 4 white keyboard LEDs; current control from Tahvo"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 225, p. 230-231"
+  sensors:
+    value: "fold detection: Hall sensor N2400 on the main board and a permanent magnet in the upper block; battery NTC on the main board"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 219, p. 226, p. 231; doc:rm115/Sch-NFC p. 5"
+  battery:
+    value: "one plug-in SIM, 1.8 V / 3 V (power sequencing and card detect in Retu); battery BL-4C Li-ion 3.7 V, 820 / 860 mAh, 3 poles BSI / GND / VBAT, BSI 75 kohm"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 219, p. 226, p. 229"
+  unusual:
+    value: "NFC: 'RFID modem' N400 PN512 (drawn PN5120A0HN1, HVQFN32) with a 27.12 MHz crystal, on the top board, tied to RAPGSM by I2C (SDA / SCL, the bus the camera accelerator's slave port also uses), an interrupt RFID_IRQ and an enable RFID_EN; secure element D150 SmartMX P5CN072 (drawn P5CN072EHN) wired to the modem's SIGIN / SIGOUT pair; loop antenna on the top board; reader or passive tag at 13.56 MHz, modes standby / polling / power off; passive tags MIFARE Standard 1k and 4k, Ultralight, DESFire, FeliCa (non-secure parts), Innovision Topaz and Jewel, ISO 14443-4 tags for specific MIDlets"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 17, p. 21-22, p. 219, p. 234-236; doc:rm115/Sch-NFC p. 5, p. 8"
+    note: "WLAN: none; GPS: none; touch: none; TV-out: none"
+
+boards:
+  engine:
+    value: "fold phone: main board 1oaa (schematic 'Board version: 1oaa_54': baseband, RF, Bluetooth), top board 1mtw ('1mtw_30': small LCD, camera accelerator, camera, earpiece and the 'RFID TX module'), joined by a micro-coaxial cable harness"
+    evidence: "[C:fw]"
+    source: "doc:rm115/L3L4-NFC p. 219; doc:rm115/Sch-NFC p. 5, p. 8"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID: not looked for"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 2 packages staged from the full library (RM-216_05.11.exe, RM-216_05.12.exe); packages: listed 2 ok 2; images by role: content 32 core 2 ppm 13; versions 05.11 to 05.12; dates 09-07-07 to 19-09-07; decryption none needed, plain 2; the Care packing lists' versions V 05.11 V 05.12 (groups APAC EMEA)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "2 packages named for the type in the full library's listing; 2 versions by name, 05.11 to 05.12; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 2 installers in 2 members, 0.22 GiB; package styles: region_sw x2; software versions by name: 2 (05.11 .. 05.12); data-package versions: 0 (- .. -); variants by name: -"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-216_05.12.exe (largest, 121 MB); RM-216_05.11.exe (earliest, 106 MB)"
+  versions:
+    value: "05.11, 05.12"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101001101 010C192101001101 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x20000; partitions written (name=size): CMT NOLO=10728 CMT UPDAPP=261120 CMT DSP0=911278 CMT MCUSW=12616928 CMT PMM_CONF=1536 CMT SBIF_CONF=1092 CMT SWBL=393216 CMT SUSD=1024 CMT UPDPACK=1048576 CMT PPM=5767168; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v4t CMT:PMM_CONF=none/v4 CMT:SBIF_CONF=none/v4 CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 1 distinct programs by CodeId, 910302 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "25 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IRDA_LED_STRESS_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_NFC_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "4 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "58 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rapgsm-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "nfc-pn5xx"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "ahne"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "display-colour-320x240"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl4c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 2 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2007; S40 3rd; RAPGSM v1.1; none; Retu + Tahvo; oddities: NFC: NXP PN512 modem on I2C + SmartMX P5CN072 secure element; STV0984N camera accelerator; fold, two displays; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm115/L3L4-NFC = L3_L4 Issue 1 2007-01 RM-216 (260 p.: general p. 17-22, NFC troubleshooting p. 173-177 searched, system module p. 219-236); doc:rm115/Sch-NFC = service schematics 1.0 2006-10-30 (12 p., text layer; p. 8 rendered). No L1/L2 manual for RM-216 in the set. Missing: ARM core, DSP and clock paragraphs; the secure element's host-side detail beyond the sheet; HWID"
+  documents_status: null
+  web: []

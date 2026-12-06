@@ -1,0 +1,790 @@
+schema: 7
+
+summary:
+  designator: "RM-104"
+  aliases: []
+  model: "5140i"
+  names:
+    - "5140i"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.2E"
+    - "UPP8M v4.2"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2005-04-26"
+  released: null
+  form_factor: "bar"
+  line: null
+  weight_g: 101
+  size_mm: "106.5 x 46.8 x 23.8"
+  volume_cc: 86
+  display_in: null
+  battery_mah: 760
+  photos: 4
+  packages: 20
+  mcu_sw_versions: 9
+  first_version: "03.33"
+  last_version: "04.91"
+  census: "joined"
+  builds: 9
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 5140i was a sporty camera phone for active people, introduced by Nokia on 26 April 2005 as its first
+      phone to meet the European Union's coming limits on hazardous substances, more than a year before they took
+      effect. Made to resist dust and splashes and to take knocks, it carried, like the 5140 (NPL-5) before it, a
+      Fitness Coach application, an FM radio, a VGA camera and push-to-talk, the last now improved; its Fitness Coach
+      acted as a personal trainer, kept results over time and could send them to a coach by text message, and it added
+      ringing tones in MP3 and Nokia Xpress audio messages. It linked to Polar's sports computers: the S625X for
+      running, the S725 for cycling, the AXN 500 and AXN 700 outdoor computers and the coming F55 heart rate monitor.
+      Nokia expected it to ship in the second quarter of 2005 at about 200 euros before subsidies and taxes.
+    evidence: "[W]"
+    source: "nokia-2005-04-26-b; nokia-2003-11-12-b (the 5140)"
+  lineup:
+    value: >-
+      It came seventeen months after the 5140 (NPL-5), for the same outdoor and fitness buyers, and one service manual
+      covers the two. Nokia announced a single version, for E-GSM 900, GSM 1800 and GSM 1900, and expected it in shops
+      from the second quarter of 2005; its report for that quarter listed it among the new phones of Mobile Phones,
+      beside the 8800 (RM-13) and 8801 (RM-33) slide phones, the 6270 (RM-56) and two entry-level models. It carried on
+      the Training Mates cooperation that Nokia had begun with Polar Electro, the maker of heart rate monitors, when the
+      5140 was shown in February 2004.
+    evidence: "[W] [C:fw] [D]"
+    source: "nokia-2005-04-26-b; nokia-2005-07-21; nokia-2004-02-02 (Polar and the 5140); the catalog: identity.relations, identity.radio, NPL-5 identity.announced"
+    note: "seventeen months: from 12 November 2003, the 5140's announcement in the catalog, to 26 April 2005"
+  design:
+    value: >-
+      It kept the 5140's body, 106.5 x 46.8 x 23.8 mm and 100.8 grams, with rubberised plastic along the flanks, a catch
+      over the connector slot, a cover over the battery and a small spirit level on the front for holding the phone flat
+      to read the compass; foam-rubber strips were added on the sides to hold the shells more firmly. The flashlight and
+      the power key sat on top, the push-to-talk key on the right side, and the keypad lifted out in one piece. Unlike
+      the 5140 it came in two colours, and by Mobile-Review's account Nokia made no spare shells for it, for want of
+      demand. Nokia packed it with a sports headset, a carrying strap and a fast travel charger.
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-5140i (the size, the weight, the box); mobile-review-2005-06-29 (the body, the keys, the colours, the shells); the catalog: parts.keypad"
+  inside:
+    value: >-
+      Inside it is the 5140's engine in its later form: one service manual covers both models, with a parts list of its
+      own for RM-104, which starts with the parts that the 5140's bulletins brought in, a UPP8M version 4.2E processor,
+      the second version of the UEMEK power chip and a Helgo86G radio chip, beside an RF9250 power amplifier for GSM and
+      EDGE. One lead-free package holds 128 Mbit of NOR flash and 16 Mbit of pseudo-static RAM. The screen is a
+      passive-matrix colour STN of 65,536 colours, 128 x 128 in the manual's general chapter and 130 x 130 in its system
+      chapter. A MagIC chip reading a magnetoresistive sensor makes the compass, an STV0900 accelerator serves the VGA
+      camera, a TEA5767 receives the FM radio and a CIM-50M5A module carries the infrared link; a connector at the
+      bottom takes active covers, and there is no Bluetooth or memory card.
+    evidence: "[C:fw] [D]"
+    source: "the catalog: identity.relations, boards.engine, boards.hwid, silicon.main_asic, silicon.pmic, silicon.rf, memory.nand_combo, memory.flash, memory.ram, parts.display, silicon.companions, parts.sensors, parts.camera, parts.fm, parts.irda, parts.connector, parts.bluetooth, memory.card"
+    note: "that RM-104 starts with the parts the 5140's bulletins introduced is the catalog's derived boards.hwid; no Bluetooth and no card are derived cells (nothing of either in the parts list or the feature list)"
+  reception:
+    value: >-
+      Mobile-Review's review of 29 June 2005 found little changed from the 5140 apart from the display of 65,536
+      colours, a newer version of the Series 40 software and a fuller box, and saw it as a second phone for skiing or
+      hiking rather than a main one. The small screen was hard to read in sunlight behind its tinted glass, the ringing
+      tone was quiet and the vibrating alert weak, and it had neither an MP3 player nor Bluetooth; it lasted about four
+      days in the reviewer's use. The review placed it behind Siemens' coming M75 and called it dated even at its
+      launch. In Germany the magazine Mobilfunknews rated it good in April 2005, with full marks for multimedia messages
+      and nearly full ones for features, but fewer for sound and hardware.
+    evidence: "[W]"
+    source: "mobile-review-2005-06-29; nokia-de-5140i-awards (Mobilfunknews)"
+  after:
+    value: >-
+      No Nokia source read names a successor. Wikipedia's article on the 5140, which also covers the 5140i, gives the
+      5500 Sport (RM-86) as the 5140's successor in its box of facts, without a source for it, and says that the 5140
+      and the 5140i were the first Nokia phones that could take NFC through shells fitted to them. Nokia published a
+      user guide for its Field Force NFC shell, made for both phones, in 2006.
+    evidence: "[W]"
+    source: "wikipedia-5140; nokia-guide-5140i-nfc-shell"
+  notable:
+    - value: >-
+        Nokia presented it as its first phone to meet the EU's restriction of hazardous substances (RoHS, 2002/95/EC),
+        more than a year before the rules took effect in July 2006, and named it among the highlights of its second
+        quarter of 2005
+      evidence: "[W]"
+      source: "nokia-2005-04-26-b; nokia-2005-07-21"
+      note: "Nokia's release: 'First Nokia phone to comply with upcoming EU environmental legislation'"
+    - value: >-
+        Nokia's Field Force NFC shell of 2006, made for the 5140 and the 5140i, carried an RFID reader in its back
+        cover, powered from the phone's battery, and held a Java application that the phone downloaded from the shell
+        itself
+      evidence: "[W]"
+      source: "nokia-guide-5140i-nfc-shell"
+      note: "the shell's product type is CC-244D, by the guide's declaration of conformity; the reader reads tags at 0 to 5 cm"
+    - value: >-
+        Its compass needs a chip of its own: a MagIC chip that reads a two-axis magnetoresistive sensor and sits as a
+        third device on the processor's control bus beside the power chip
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.companions, parts.sensors, parts.unusual"
+    - value: >-
+        Nokia Germany's page for it called the display active-matrix, while the service manual and GSMArena give a
+        passive-matrix STN of the same 65,536 colours
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-5140i; gsmarena-2005; the catalog: parts.display"
+    - value: >-
+        The library holds nine of its builds, eight MCU software versions from 3.33 to 3.91, dated 31 May 2005 to 1 June
+        2007; the record's 4.91 is not among them
+      evidence: "[C:fw]"
+      source: "the catalog: firmware.census, firmware.versions, open_questions.conflicts"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W] [D]"
+    source: "nokia-de-5140i; mobile-review-2005-06-29"
+    note: "no source read names the form; Nokia Germany's page and the review describe one body with the 5140's shells, the keypad below the screen and nothing that opens"
+  dimensions:
+    value: "106.5 x 46.8 x 23.8 mm; 86 cc"
+    evidence: "[W]"
+    source: "nokia-de-5140i; gsmarena-2005; mobile-review-2005-06-29 (the size)"
+  weight:
+    value: "101 g"
+    evidence: "[W]"
+    source: "nokia-de-5140i; gsmarena-2005; mobile-review-2005-06-29"
+    note: "Nokia Germany and GSMArena give 100.8 g, here rounded to whole grams; Mobile-Review gives 101 g"
+  display:
+    - value: "128 x 128 pixels, 65,536 colours, passive-matrix colour (STN)"
+      evidence: "[C:fw] [W]"
+      source: "the catalog: parts.display; gsmarena-2005 (CSTN); nokia-de-5140i (the colours, the pixels)"
+      note: "Mobile-Review measured the screen at 28 x 28 mm, behind a tinted protective glass; no source read gives the inches"
+    - value: "active-matrix, 65,536 colours, 128 x 128 pixels"
+      evidence: "[W]"
+      source: "nokia-de-5140i"
+      note: "Nokia Germany's page; disagrees with the service manual's passive-matrix STN and GSMArena's CSTN; not published"
+  battery:
+    value: "BL-5B, Li-Ion, 760 mAh"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-5140i; gsmarena-2005; mobile-review-2005-06-29; the catalog: NPL-5 parts.battery"
+    note: "the shared service manual's BL-5B, recorded in NPL-5's cell; RM-104's own parts.battery is unread"
+  endurance:
+    - value: "talk up to 2-5 h; standby up to 150-300 h; charging about 1 h 10 min with the ACP-12E"
+      evidence: "[W]"
+      source: "nokia-de-5140i; gsmarena-2005 (talk up to 5 h, standby up to 300 h)"
+      note: "Mobile-Review's sample lasted about four days in its use"
+    - value: "talk up to 2.5-5 h; standby up to 150-300 h"
+      evidence: "[W]"
+      source: "mobile-review-2005-06-29"
+      note: "the review's account of the maker's figures; its lower talk time disagrees with Nokia Germany's 2 h; not published"
+  camera:
+    value: "VGA, 640 x 480 pixels, JPEG in three qualities, with sequence and night modes, a portrait size of 80 x 96 pixels and a self-timer; video clips of up to 15 seconds in 3GP at 128 x 96 pixels with sound, and a player"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-5140i; gsmarena-2005 (the pixels); mobile-review-2005-06-29 (JPEG, the qualities, night and portrait, the clips); the catalog: parts.camera"
+  memory:
+    - value: "about 4 MB shared by contacts, messages, the gallery and applications (Java applications up to 128 kB each); a phone book of up to 1,000 names; up to 30 to-do items; no memory card"
+      evidence: "[W] [C:fw]"
+      source: "mobile-review-2005-06-29 (4 MB, the names); nokia-de-5140i (Java, the to-do items); the catalog: memory.card"
+    - value: "3.5 MB of shared memory"
+      evidence: "[W]"
+      source: "gsmarena-2005"
+      note: "disagrees with Mobile-Review's 4 MB; not published"
+  connectivity:
+    value: "E-GSM 900, GSM 1800 and GSM 1900 with EDGE (class 6, up to 177.6 kbit/s), GPRS (class 10, up to 62.4 kbit/s) and HSCSD; push-to-talk over the network with its own key; infrared; the Pop-Port connector, with the CA-42 data cable; no Bluetooth, no USB device"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-5140i; the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb, NPL-5 parts.usb (the CA-42 for RM-104)"
+  media:
+    - value: "stereo FM radio with a radio alarm, the headset its aerial; ringing tones in MP3 and in polyphonic MIDI with 24 voices, and AMR clips; multimedia messages, flash messages, Nokia Xpress audio messages, instant messages and presence; Java (MIDP 2.0) with Fitness Coach, Bowling, Adventure Race and Polar's MobileLink applications; an XHTML browser (WAP 2.0); a hands-free speaker; voice commands and a voice recorder"
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-5140i; mobile-review-2005-06-29 (the aerial); the catalog: firmware.java, parts.fm"
+    - value: "a WAP 1.2.1 browser with XHTML; no MP3 player"
+      evidence: "[W]"
+      source: "mobile-review-2005-06-29"
+      note: "the review's WAP version disagrees with Nokia Germany's WAP 2.0; not published"
+  colours:
+    - value: "black, orange and green"
+      evidence: "[W]"
+      source: "nokia-uk-5140i"
+      note: "Nokia UK's product page names the three colours on its main picture; the catalog's lead picture shows the black phone"
+    - value: "two colours as sold, and no spare shells"
+      evidence: "[W]"
+      source: "mobile-review-2005-06-29"
+      note: "the review names neither colour; disagrees with Nokia UK's three; not published"
+    - value: "black, orange and dark green"
+      evidence: "[W]"
+      source: "gsmarena-2005"
+      note: "GSMArena's three colours, dark green for Nokia UK's green; not published"
+  side_keys:
+    value: "power top; push-to-talk right"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "EUR 200, estimated retail price, before subsidies and taxes"
+      evidence: "[W]"
+      source: "nokia-2005-04-26-b"
+    - value: "USD 300, expected retail price"
+      evidence: "[W]"
+      source: "mobile-review-2005-06-29"
+      note: "the review's expected price for July 2005; another currency and market than Nokia's; not published"
+  market:
+    value: "Europe, Africa, Asia-Pacific and the Americas"
+    evidence: "[W]"
+    source: "nokia-de-5140i"
+    note: "Nokia Germany: tri-band networks in Europe, Africa, Asia-Pacific and North and South America; Nokia's release names no region, and the service manual calls RM-104 the European type of the three (the catalog: identity.relations); for outdoor and fitness enthusiasts"
+  line:
+    value: null
+    evidence: "[U]"
+    note: "no Nokia source read names a category for the 5140i; Nokia's 2003 annual report put the 5140 in the active category, and Mobile-Review calls the segment Outdoor or Active"
+  predecessor:
+    value: "the 5140 (NPL-5)"
+    evidence: "[W]"
+    source: "mobile-review-2005-06-29"
+    note: "the review names the 5210, the 5100 and the 5140 as the earlier phones of the segment and compares the 5140i with the 5140; no Nokia source read calls one the other's predecessor"
+  successor:
+    value: "the 5500 Sport (RM-86)"
+    evidence: "[W]"
+    source: "wikipedia-5140"
+    note: "Wikipedia's infobox alone, without a reference, in the article on the 5140 that also covers the 5140i; no Nokia source read names one"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no units in the sources read; Nokia's report for the second quarter of 2005 names it among the quarter's new models without figures, and gives no first shipments for it"
+  sales_package:
+    - value: "the phone, the BL-5B battery, the HS-8 sports headset, the CP-12 carrying strap, the ACP-12E travel charger and the user's guide"
+      evidence: "[W]"
+      source: "nokia-de-5140i"
+    - value: "the phone, a charger, the user's guide, a stereo headset, a silicone hand strap and a plastic carabiner with a magnifier and a whistle"
+      evidence: "[W]"
+      source: "mobile-review-2005-06-29"
+      note: "the review's sample; it adds the carabiner to Nokia Germany's list; not published"
+
+photos:
+  - file: "dct4/5140i-rm104/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051104085605/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/01_5140i.zip"
+    image_url: "https://web.archive.org/web/20051104085605id_/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/01_5140i.zip"
+    date_read: "2026-10-09"
+    sha256: "cac2d6cf3185d01d136d0e243eaa86e4f5dc3d814980c171b632de7e1afd6eb9"
+    bytes: 2182751
+    width: 2480
+    height: 3507
+    file_sha256: "aa2f120ff99beddf52ee39e08dd7d7026b697c88d34dd912ac1341860a16f36a"
+    file_bytes: 52618
+    file_width: 849
+    file_height: 1200
+    note: "black, front; Nokia press photo, from the Swiss press archive's high-resolution ZIP"
+  - file: "dct4/5140i-rm104/left-black.webp"
+    original_format: "jpg"
+    view: "left"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20051104091614id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/02_5140i.zip"
+    date_read: "2026-10-12"
+    sha256: "80367db7d152949a455a152916a80c411b8626c02bf5789b7ed9da4c4d4ba290"
+    bytes: 1504429
+    width: 2480
+    height: 3507
+    file_sha256: "2ba75b92867371e66239174caff8a333ec3eaf9c584d90d3cc1667b625d6cdba"
+    file_bytes: 11392
+    file_width: 566
+    file_height: 800
+    note: "the left side square on, the volume keys near its top and the keypad's edge to the right of the picture, white ground; the JPEG of Nokia Switzerland's high-resolution ZIP 02_5140i; the only side of the 5140i found"
+  - file: "dct4/5140i-rm104/angled-black.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20051104091851id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/03_5140i.zip"
+    date_read: "2026-10-12"
+    sha256: "447e3bd86ba3afb1786542946da542dc128b6f6585316cf9bff7b11a6c6d33be"
+    bytes: 2432529
+    width: 2480
+    height: 3507
+    file_sha256: "4ec68d7fc02a8f5d136bffe9c928bf3b0265f93df427519c7c1cb9631df9bb51"
+    file_bytes: 34170
+    file_width: 566
+    file_height: 800
+    note: "the front at an angle, white ground; the JPEG of Nokia Switzerland's high-resolution ZIP 03_5140i"
+  - file: "dct4/5140i-rm104/back-black.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20051104092229id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/04_5140i.zip"
+    date_read: "2026-10-12"
+    sha256: "22e55979020a20904335b0f6e9ae3d86a484042ef0f5568a96af4b62af811c24"
+    bytes: 2918290
+    width: 2480
+    height: 3507
+    file_sha256: "9af713944b2423c84e3d73a171dc9a845179ae6aa4b736d602fdd98495880a59"
+    file_bytes: 41710
+    file_width: 566
+    file_height: 800
+    note: "the back square on, the camera's lens near the top, white ground; the JPEG of Nokia Switzerland's high-resolution ZIP 04_5140i; the only back of the 5140i found"
+
+identity:
+  designator:
+    value: "RM-104"
+    evidence: "[C]"
+    source: "prior:manifest row 68"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 \"Active segment\" phone; the text describes the engine as DCT4/4.5 (UPP from DCT4, UEMEK with the IHF amplifier from DCT4.5)"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12"
+  names:
+    - value: "Nokia 5140i"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/00-npl4_5_rm_104-front p. 1; 01-npl4_5_rm_104-gen p. 3, 11"
+    - value: "the builds' product strings: Nokia 5140i"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "NPL-4 = 5140 US (GSM 850/1800/1900), NPL-5 = 5140 EU, RM-104 = 5140i EU (E-GSM 900/1800/1900)"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/01-npl4_5_rm_104-gen p. 3; 07-npl-4_5_rm_104.sysmo p. 12"
+  radio:
+    value: "E-GSM 900 / GSM 1800 / GSM 1900 triple band; GPRS (MSC10), EGPRS (MSC6), HSCSD"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/01-npl4_5_rm_104-gen p. 3, 11; 07-npl-4_5_rm_104.sysmo p. 12"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "platform not named"
+    - value: "4-way navigation key, 3 soft keys; push-to-talk, Wireless Village, compass application"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/01-npl4_5_rm_104-gen p. 11"
+    - value: "S40 2nd"
+      evidence: "[R]"
+      source: "web:forum-nokia-devices"
+  announced:
+    value: "2005-04-26"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200504/991072_5.html (http://web.archive.org/web/20050427004036/http://press.nokia.com/PR/200504/991072_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today introduced the sporty Nokia 5140i camera phone' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'begin shipping in the second quarter of 2005'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "UPP8M V4.2E C027, 10x10 173-ball uBGA, D400, code 4377011"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- doc:npl4/L3L4 Iss2 2005-05/02-npl4_5_rm_104-parts p. 82"
+    - value: "\"UPP8M v4.2\""
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120 1130 1131 2140 2142"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "VCTCXO system clock, 32 kHz sleep crystal; UPP core voltage down to 1.0 / 1.3 / 1.5 V"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 13-14"
+    - value: null
+      evidence: "[U]"
+      note: "ARM core"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  dsp:
+    - value: "one DSP inside UPP; DBUS for the DSP, CBUS for the MCU"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 13"
+    - value: null
+      evidence: "[U]"
+      note: "C55x phase"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 68)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "UEMEK 2V0 LF WDENA, TFBGA244, D200, code 4376371"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- doc:npl4/L3L4 Iss2 2005-05/02-npl4_5_rm_104-parts p. 82"
+    - value: "\"UEMEk v2.0\""
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12"
+  companions:
+    value: "MagIC compass ASIC (\"MAGIC 1.01 HCMOS7A\") N302 code 4376003 on the CBUS (CBUSCLK/CBUSDA/CBUSENX) with a 2-axis magnetoresistive sensor HMC1052L N303 4342161; camera HW accelerator STV0900BE D970 4377033; DC/DC converter TK11851 N300 4341309"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 13-14, 30; prior:matrix <- 02-npl4_5_rm_104-parts p. 20, 23-24"
+  rf:
+    value: "HELGO86G, TFBGA88, N500, code 4380053; PA RF9250E5.1 GSM/EDGE N700 4355787"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- doc:npl4/L3L4 Iss2 2005-05/02-npl4_5_rm_104-parts p. 86-87"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR die of the combo"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12-13"
+    - value: "by the images: the flash driver lists 5 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit PSRAM/UtRAM die of the combo; UPP-internal RAM size not stated here"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12-13"
+  nand_combo:
+    value: "COMBO 128M NOR + 16M PSRAM, TFBGA48 PBFREE, 8Mx16 / 1Mx16, D450, code 4347111"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- doc:npl4/L3L4 Iss2 2005-05/02-npl4_5_rm_104-parts p. 82"
+    note: "no NAND"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "passive-matrix colour STN with 65k colours: general chapter 128 x 128, system chapter 130 x 130 16 bpp"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/01-npl4_5_rm_104-gen p. 11; 07-npl-4_5_rm_104.sysmo p. 12, 66"
+    - value: null
+      evidence: "[U]"
+      note: "controller"
+  keypad:
+    value: "4-way navigation key (system chapter: \"5-way navigation key with select\"), 3 soft keys, volume side keys, PTT key, power key on top; keyboard matrix on a separate UI PWB"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/01-npl4_5_rm_104-gen p. 11; 07-npl-4_5_rm_104.sysmo p. 10, 12, 24"
+  camera:
+    value: "VGA camera (block diagram: VV6450) on the display bus through the HW accelerator STV0900, which controls the camera and compresses pictures"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 13-14"
+  audio:
+    value: "integrated hands-free through a class-D amplifier: \"SW AMP LM4667\" N150 code 4342721; 16 MIDI tones, AMR"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12, 14; prior:matrix <- 02-npl4_5_rm_104-parts p. 23"
+  fm:
+    value: "FM stereo radio TEA5767HN, N356, code 4341427 (third UEMEK microphone input used for FM)"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 13-14; prior:matrix <- 02-npl4_5_rm_104-parts p. 23-24"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "1.8 V IR module CIM-50M5A, N350, code 4860183"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12-13; prior:matrix <- 02-npl4_5_rm_104-parts p. 23-24"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: "Pop-Port (Tomahawk) system connector, DC jack, FBUS/MBUS; FCI (functional cover interface) at the bottom cover"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12-14"
+  vibra:
+    value: "yes"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12"
+  lights:
+    value: "keyboard and display illumination through a DC/DC LED driver; torch (flashlight)"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12-13"
+  sensors:
+    value: "2-axis electronic compass (magnetoresistive sensor + MagIC ASIC); thermometer function using UEMEK measurement lines"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 14, 36"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "a third CBUS device (MagIC compass ASIC) besides the PMIC; functional cover interface; PTT key"
+    evidence: "[D]"
+    note: "from the cells of this row"
+
+boards:
+  engine:
+    - value: "parts-list sections \"wv1_16u\" / \"wv1_16e\" (NPL-4 / NPL-5) and \"wv1_19\" (RM-104)"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- 02-npl4_5_rm_104-parts p. 9, 32, 63"
+    - value: "separate UI PWB"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 10"
+  hwid:
+    - value: null
+      evidence: "[U]"
+      note: "none specific to RM-104 read"
+    - value: "RM-104 ships the UPP/UEMEK/Helgo set that the NPL-5 bulletins introduce"
+      evidence: "[D]"
+      note: "prior:matrix note"
+
+firmware:
+  census:
+    value: "9 builds; packages that name the type: empty 1 ok 19; more on its shelf that name no type: empty 4 ok 6; images by role: content 365 erase-only 1 mcu 9 ppm 149; versions 03.33 to 03.91; dates 31-05-05 to 01-06-07; decryption supported 9"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "20 packages; 9 MCU SW versions, 03.33 to 04.91"
+    evidence: "[C]"
+    source: "prior:manifest row 68"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.33, 03.34, 03.70, 03.75, 03.80, 03.85, 03.90, 03.91"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120 1130 1131 2140 2142"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0089:8876 00EC:22F0 00EC:22F8 00EC:22E8"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 9; bytes: dsp 587260; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "21 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "56 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "218 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "cam-vv6450"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "128x128 (general chapter) and 130x130 (system chapter) in one manual"
+      source: "reading:dct4"
+    - about: "firmware.library"
+      kind: "firmware"
+      record: "9 MCU SW versions, 03.33 to 04.91 (prior:manifest row 68)"
+      finding: "the census reads nine builds of eight versions, 03.33 to 03.91 (31-05-05 to 01-06-07); none is a 04.91"
+      source: "census:dct4 per product type (the census of 2026-10-08); survey:dossiers"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 68
+      designator: "RM-104"
+      family: "UPP8M v4.x"
+      model: "5140i"
+      network: "GSM"
+      main_asic: "UPP8M v4.2E"
+      companion: "UEMEK v2.0"
+      packages: 20
+      mcu_sw_versions: 9
+      first_version: "03.33"
+      last_version: "04.91"
+  documents:
+    - "doc:npl4: L3/L4 Issue 1 2004-05 (NPL-4/NPL-5) and Issue 2 2005-05 (adds RM-104), 9 chapters each, L1/L2 3.0 and 4.0, Schematics 2.0 (NPL-5), Repair Hints 1.0, bulletins (four not valid PDF); also a second copy; complete (archive listing read 2026-10-08)"
+  documents_status: null
+  web:
+    - key: "nokia-2005-04-26-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Sporty Nokia 5140i: An Ideal Training Partner For Fitness Enthusiasts"
+      date: "2005-04-26"
+      url: "http://press.nokia.com/PR/200504/991072_5.html"
+      archived: "http://web.archive.org/web/20050427004036/http://press.nokia.com/PR/200504/991072_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-07-21"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports Q2 2005 net sales of EUR 8.1 billion and EPS EUR 0.18"
+      date: "2005-07-21"
+      url: "http://press.nokia.com/PR/200507/1003350_5.html"
+      archived: "http://web.archive.org/web/20050723002446/http://press.nokia.com/PR/200507/1003350_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-11-12-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Action, not just words: Nokia introduces push-to-talk for the active lifestyle"
+      date: "2003-11-12"
+      url: "http://press.nokia.com/PR/200311/924744_5.html"
+      archived: "http://web.archive.org/web/20031206093146/http://press.nokia.com/PR/200311/924744_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-02-02"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia and Polar announce cooperation to bring mobility to athletes and sports enthusiasts"
+      date: "2004-02-02"
+      url: "http://press.nokia.com/PR/200402/932558_5.html"
+      archived: "http://web.archive.org/web/20040217010511/http://press.nokia.com/PR/200402/932558_5.html"
+      read: "2026-10-10"
+    - key: "nokia-de-5140i"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 5140i - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/5140i/funktionen/162956.html"
+      archived: "http://web.archive.org/web/20050605025250/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/5140i/funktionen/162956.html"
+      read: "2026-10-12"
+    - key: "nokia-de-5140i-awards"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 5140i - Awards"
+      date: null
+      url: "http://nokia.de/de/mobiltelefone/modelluebersicht/5140i/awards/177448.html"
+      archived: "http://web.archive.org/web/20051031100113/http://nokia.de:80/de/mobiltelefone/modelluebersicht/5140i/awards/177448.html"
+      read: "2026-10-12"
+    - key: "nokia-guide-5140i-nfc-shell"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User Guide for Nokia Field Force NFC Shell for Nokia 5140 and Nokia 5140i (9249001, issue 1)"
+      date: "2006"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_5140i_NFC_shell_UG_en.pdf"
+      archived: "http://web.archive.org/web/20110823022335/http://nds1.nokia.com/phones/files/guides/Nokia_5140i_NFC_shell_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "mobile-review-2005-06-29"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Review GSM phone Nokia 5140i"
+      date: "2005-06-29"
+      url: "http://www.mobile-review.com/review/nokia-5140i-en.shtml"
+      archived: "http://web.archive.org/web/20050825124258/http://www.mobile-review.com:80/review/nokia-5140i-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2005"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 5140i - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_5140i-1150.php"
+      archived: "http://web.archive.org/web/20051013071853/http://www.gsmarena.com:80/nokia_5140i-1150.php"
+      read: "2026-10-12"
+    - key: "wikipedia-5140"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 5140"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_5140"
+      archived: null
+      read: "2026-10-12"
+    - key: "nokia-uk-5140i"
+      kind: "nokia"
+      publisher: "Nokia UK"
+      title: "Nokia 5140i: the product page's main picture"
+      date: null
+      url: "http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia5140i/_Content/_Static_Files/5140i_main1.jpg"
+      archived: "http://web.archive.org/web/20060116181757/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia5140i/_Content/_Static_Files/5140i_main1.jpg"
+      read: "2026-10-12"

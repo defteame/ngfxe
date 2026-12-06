@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-site-policy"
+description = "The site's header policy as strings (CSP, cross-origin isolation, per-path headers) for every server, and the local ports"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# No dependencies, so every server of the page (the bridge, xtask's renders and checks, `gen ts`) reads the policy
+# without linking the emulator.
+
+[lints]
+workspace = true
+
+# `gen ts`'s pair: the policy as JSON for the pages' own servers
+[dev-dependencies]
+ngfxe-testkit = { workspace = true }
+serde_json = { workspace = true }

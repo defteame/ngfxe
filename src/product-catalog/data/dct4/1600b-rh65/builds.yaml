@@ -1,0 +1,106 @@
+schema: 7
+designator: "RH-65"
+census: "joined"
+
+library:
+  - row: 152
+    designator: "RH-65"
+    packages: 2
+    mcu_sw_versions: 2
+    first_version: "05.03"
+    last_version: "06.00"
+    source: "prior:manifest row 152"
+census_packages: 2
+
+flash_ids:
+  - "0020:8828"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "00EC:2227"
+  - "00EC:2268"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "425f5a612fc8baab4a37f6dcf6fffe56336fe5fe783cece00705095ec6a72252"
+    version: "5.03"
+    version_source: "identity-block"
+    date: "04-21-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-65"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh65_05.030"
+        size: 1790606
+        sha256: "ab34f4f2453ad87206e0413d056cd7e5fe796480db625f4b002e1af0485c26a2"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 323324
+        code_id: "a7e6480b3bed8af35a86c6704559315ec3cabd6952012972f4a6fd796e86b149"
+    packages:
+      - file: "RH-65_dp_v_10_10_MCUSW5_03.exe"
+        size: 5670122
+        sha256: "d3a050e08f789ff711b1a298e4c6e41f09406fe5f7d268c973a212efb036831f"
+  - build: "d63e6b2ade2070bf130826c32ca5d268003c61f76c190274c5987a40b02ffcd5"
+    version: "6.00"
+    version_source: "identity-block"
+    date: "10-24-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-65"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh65_06.000"
+        size: 1858486
+        sha256: "7a883c230869614d12aeb5b4d5d715ccf6fff8f3b64343467dfa161b48343a5f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 384764
+        code_id: "a8c3b6930a263f165377b22e99895931aa6d9aabf97cf5a30a6d4d83ad6971d9"
+    packages:
+      - file: "RH-65_dp_v_26_04_MCUSW6_00.exe"
+        size: 5884448
+        sha256: "2a65e4e5672f0e9ce6868c16cae9594c72e547b9e7a6e859d3e49021cb7fccc7"

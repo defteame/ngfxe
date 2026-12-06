@@ -1,0 +1,831 @@
+schema: 7
+
+summary:
+  designator: "RA-8"
+  aliases: []
+  model: "9300i"
+  names:
+    - "9300i"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+    - "omap1"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "StUF"
+    - "UPP8M v4.2"
+    - "OMAP1510"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "CMT Lead3 MDI + APE Lead3 ph3 (XABUS)"
+  ui: "S80 2.0"
+  announced: "2005-11-29"
+  released: "2006-Q1"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 8
+  mcu_sw_versions: 2
+  first_version: "02.15"
+  last_version: "04.21"
+  census: "joined"
+  builds: 2
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/9300i-ra8/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060522151845/http://nds2.photos.nokia.com:80/press/public/global/phone/9300i/01_9300i.zip"
+    image_url: "https://web.archive.org/web/20060522151845id_/http://nds2.photos.nokia.com:80/press/public/global/phone/9300i/01_9300i.zip"
+    date_read: "2026-10-09"
+    sha256: "2e2423a2213354d0da94cd3322084e428a1e4c5c9877fa6498cb37ef905dd047"
+    bytes: 4269064
+    width: 1482
+    height: 3425
+    file_sha256: "4aba9b8c6963ca3eead7aaa7d427385afc83ea879d6dc80be917561917bfdaed"
+    file_bytes: 93778
+    file_width: 519
+    file_height: 1200
+    note: "front, closed; Nokia press photo, from a high-resolution press ZIP"
+
+identity:
+  designator:
+    value: "RA-8"
+    evidence: "[C]"
+    source: "prior:manifest row 217"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure MX/ORCA ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    - value: "CMT 'is based on DCT4 Common Baseband' (UPP + UEMEK); schematic sheet 'DCT-4 common baseband'; APE (OMAP1510) beside it"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 12, doc:ra8/Iss1/06-ra8-BB p. 9, doc:ra8/Schematics_1.0 p. 1"
+    - value: "abbreviations 'DCT4.x', UEMEK = 'DCT4 EM asic', UPP = 'DCT4 processor asic'"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 7, doc:ra8/Iss1/06-ra8-BB p. 8"
+  names:
+    - value: "Nokia 9300i (manual title 'RA-8 Nokia 9300i')"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/00-ra8-foreword p. 1, doc:ra8/Iss1/01-ra8-general p. 5, doc:ra8/L1_L2_1.0 p. 1"
+    - value: "the builds' product strings: Nokia 9300i"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    - value: "derived from RAE-6 (9300): 'Differences compared to RAE-6' = WLAN 802.11b/g and antenna module added, BT 1.1 -> BT 1.2, smaller components (mic, 0402 parts), battery 1100 mAh, IR module moved to the bottom, new colours and mechanics"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/01-ra8-general p. 5"
+    - value: "parts still named after RAE-6 (UEME CAN DMD11883 RAE-6, RF COAXIAL CABLE RAE-6); the manual's Phoenix data-package example is RAE-6_dp_v_1.0_MCUSW4_51"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 8, doc:ra8/Iss1/02-ra8-parts p. 9, doc:ra8/Iss1/03-ra8-servsw p. 17"
+    - value: null
+      evidence: "[U]"
+      note: "no band variant of RA-8 mentioned; looked in: 01-ra8-general, 02-ra8-parts"
+  radio:
+    - value: "triple band EGSM900/DCS1800/PCS1900; GPRS and EGPRS multislot class 10; power class 4 (GSM900), 1 (1800/1900)"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/01-ra8-general p. 5"
+    - value: "CSD, HSCSD, GPRS class B; modulation GMSK, 8-PSK; GMSK up to 33/30/30 dBm, 8-PSK 27/26/26 dBm"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/01-ra8-general p. 6, doc:ra8/Iss1/01-ra8-general p. 9"
+    - value: "RF chapter describes an EGSM900/1800/1900 engine only (no GSM850), on the same 4-band VCO, antenna switch and PA family"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/07-ra8-RF p. 5, doc:ra8/Iss1/02-ra8-parts p. 23, doc:ra8/Iss1/02-ra8-parts p. 32"
+    - value: "WLAN 802.11b/g, 2412-2462 MHz (US) / 2412-2472 MHz (EU), 11 or 13 channels"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/01-ra8-general p. 6, doc:ra8/Iss1/06-ra8-BB p. 19"
+  ui_platform:
+    - value: "platform named only through the display: 'S80 display interface', 'S80L display module'"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 17, doc:ra8/Iss1/06-ra8-BB p. 32"
+    - value: "UI features: Desk structure, Opera 6.x, MIDP 2.0, Personal profile 1.0, 'Games (Symbian and Java)'"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/01-ra8-general p. 6, doc:ra8/Iss1/01-ra8-general p. 7"
+    - value: null
+      evidence: "[U]"
+      note: "Symbian OS version and Series 80 edition not stated; looked in: 01-ra8-general, 03-ra8-servsw, 06-ra8-BB, L1_L2_1.0"
+    - value: "S80 2.0"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-11-29"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200511/1023282_5.html (http://web.archive.org/web/20051201040550/http://press.nokia.com/PR/200511/1023282_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today expanded its business device portfolio … the Nokia 9300i' (New York) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'Planned availability for the Nokia 9300i smartphone is Q1 2006'"
+  released:
+    value: "2006-Q1"
+    evidence: "[W]"
+    source: "https://www.sec.gov/Archives/edgar/data/924613/000104746906002736/a2167693z20-f.htm, read 2026-10-10"
+    note: "Nokia's report: Nokia Form 20-F for 2005 (filed 2006-03-02): 'The WLAN-enabled Nokia 9300i enterprise smartphone was introduced in November 2005 and began shipping in the first quarter of 2006'"
+  dates:
+    - value: "L3/L4 service manual Issue 1 11/2005, NMP Part No. 9245928"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/00-ra8-foreword p. 1"
+    - value: "L1/L2 manual v1.0 18.11.2005; Service Schematics v1.0 17.11.2005"
+      evidence: "[C:fw]"
+      source: "doc:ra8/L1_L2_1.0 p. 1, doc:ra8/Schematics_1.0 p. 1"
+
+silicon:
+  family:
+    - value: "two nodes: CMT = StUF D2800 ('Stacked UPP+Flash': UPP8Mv4.2 + 64Mbit FLASH) + UEMEK D2200 + CMT RF; APE = 'HELEN OMAP1510' D4800 with SDRAM 512M and NAND FLASH 1G; WLAN and BT hang off the APE"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 9, doc:ra8/Iss1/06-ra8-BB p. 10, doc:ra8/Iss1/06-ra8-BB p. 12"
+    - value: "no clear master/slave nomination; APE 'acts as a system slave': CMT holds master reset and power management logic"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 9, doc:ra8/Iss1/06-ra8-BB p. 14"
+    - value: "XBUS: 6 pins = OMAP1510 UART2 <-> UPP LPRFUART + 2 general-purpose I/O from both ASICs; XABUS: UPP DSPSIO <-> OMAP1510 MCSI2 (uncompressed PCM between the DSPs) + one UPP GenIO + two dedicated OMAP pins"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 13"
+    - value: "wiring as RAE-6: OMAP TX2/RX2/CTS2/RTS2 <-> StUF GenIO19/20/21/18, OMAP GPIO8 and ARMIO3 <-> StUF P13 and P11 (KEYB(8), KEYB(6)); OMAP MCSI2_CLK/SYNC/DIN/DOUT <-> StUF GenIO14/15/17/16, StUF GenIO27 and OMAP COM_MCLK_REQ / COM_MCLK_OUT marked XABUS"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Schematics_1.0 p. 5, doc:ra8/Schematics_1.0 p. 7"
+    - value: "reset: UEMEK PURX -> N4800 supervisor (about 130 ms) -> OMAP MPU_nRESET; sleep clock: UEMEK SleepClk 32.768 kHz -> level shifter D4801 -> OMAP Clk32k; the same sleep clock also goes to the Bluetooth and WLAN chips"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 12, doc:ra8/Iss1/06-ra8-BB p. 59, doc:ra8/Iss1/06-ra8-BB p. 10, doc:ra8/Schematics_1.0 p. 9, doc:ra8/Schematics_1.0 p. 10"
+    - value: "power: APE regulators enabled from CMT rails (V15 enable = VFLASH1; V18, V28 enable = VIO); system starts on battery insertion; APE starts when UEMEK releases PURX; power key only selects mode / RF on-off"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 61, doc:ra8/Iss1/06-ra8-BB p. 23, doc:ra8/Iss1/06-ra8-BB p. 24"
+  main_asic:
+    - value: "CMT: D2800 'STUF UPP+FLASH V11.2E UBGA173' (type uBGA_173); block diagram: 'StUF Stacked UPP+Flash' containing 'UPP8Mv4.2' and '64Mbit FLASH'"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 22, doc:ra8/Iss1/06-ra8-BB p. 10"
+    - value: "StUF schematic symbol label XD761694BZVP"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Schematics_1.0 p. 5"
+    - value: "APE: D4800 'HELEN V1 OMAP1510GZZG2R 289U*BGA' (type uBGA_289); 'HELEN OMAP1510' in the block diagram"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 23, doc:ra8/Iss1/06-ra8-BB p. 10"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia codes and markings of D2800 and D4800 not stated (parts list has no code column); looked in: 02-ra8-parts, schematics; RAE-6 SB-009 lists both as not changeable, without codes"
+    - value: null
+      evidence: "[U]"
+      note: "no alternative by PWB/HWID stated; looked in: all ra8 documents"
+    - value: "by the images: the containers accept the ASIC ids 1130 1131 2140 2141 2142"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "core names are not printed in the RA-8 documents (block diagram shows 'UPP8Mv4.2' and 'HELEN OMAP1510' only); looked in: 06-ra8-BB p. 10, text of all ra8 documents"
+    - value: "ARM7 (CMT) and ARM925T (APE), as the RAE-6 block diagram labels the same-named parts"
+      evidence: "[D]"
+      source: "derived from doc:rae6/Iss1/06-rae6-BB p. 10 and the identical D2800/D4800 descriptions in doc:ra8/Iss1/02-ra8-parts p. 22, doc:ra8/Iss1/02-ra8-parts p. 23"
+    - value: "OMAP ARMIO pins accessible only by the ARM; 14 GPIO pins multiplexed between ARM and DSP"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 17"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    - value: "CMT: 26 MHz from VCTCXO G7501 (26MHZ +-3PPM 2.7V 1.3MA) via Honi as RFClk; sleep clock 32.768 kHz from UEMEK with crystal B2200 (32.768KHZ +-30PPM 12.5PF); VCORE 1.35/1.57 V SW-adjustable"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 12, doc:ra8/Iss1/06-ra8-BB p. 60, doc:ra8/Iss1/02-ra8-parts p. 23, doc:ra8/Iss1/02-ra8-parts p. 9, doc:ra8/Iss1/07-ra8-RF p. 42"
+    - value: "APE: 12 MHz crystal B4800 (12.0MHZ +-15PPM 10PF) on the OMAP; 32 kHz from the CMT sleep clock"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 9, doc:ra8/Iss1/06-ra8-BB p. 10, doc:ra8/Iss1/06-ra8-BB p. 59"
+    - value: "WLAN/Bluetooth: TCXO G6030 'TCXO 38.4MHZ +-10PPM 2.78V' (KT21P-UCW28N-38.400M-T) = 'System clock for WLAN & Bluetooth' (net LPRFCLK), powered by regulator N6031 (TK63128B 2.8 V) when BT or WLAN requests the clock through OR gate D6031"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 23, doc:ra8/Iss1/02-ra8-parts p. 25, doc:ra8/Schematics_1.0 p. 9, doc:ra8/Schematics_1.0 p. 10, doc:ra8/Iss1/06-ra8-BB p. 10"
+    - value: "SDRAM clock SDCLK at R4808 > 70 MHz; SDRAM data bus annotated '94 MHz bus'; uWire maximum 3.0 MHz; UARTs up to 1.5 Mbit/s; McBSP2/3 SPI up to 5 Mbit/s"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 57, doc:ra8/Schematics_1.0 p. 7, doc:ra8/Iss1/06-ra8-BB p. 34, doc:ra8/Iss1/06-ra8-BB p. 16"
+    - value: null
+      evidence: "[U]"
+      note: "OMAP DPLL / operating frequency and maximum CMT MCU/DSP clock not stated; looked in: 06-ra8-BB, Schematics_1.0"
+    - value: "the BB chapter's Bluetooth flowchart still gives a 12 MHz 'BC02 Xtal_in' (text carried over from RAE-6; see notes)"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 62"
+  dsp:
+    - value: "two DSPs: the UPP's DSP in the CMT StUF (speech processing, DBUS to UEMEK) and the OMAP1510's DSP in the APE (ringtones, streaming engine, MP3 decoder); linked by XABUS (DSPSIO <-> MCSI2)"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 12, doc:ra8/Iss1/06-ra8-BB p. 13, doc:ra8/Iss1/06-ra8-BB p. 14"
+    - value: "DSP type names (Lead3 / LEAD3ph3), as labelled in the RAE-6 block diagram"
+      evidence: "[D]"
+      source: "derived from doc:rae6/Iss1/06-rae6-BB p. 10"
+    - value: null
+      evidence: "[U]"
+      note: "MCU<->DSP interface names and DSP memory not stated; looked in: 06-ra8-BB, schematics"
+    - value: "CMT Lead3 MDI + APE Lead3 ph3 (XABUS)"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 217)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "CMT: D2200 'UEMEK2V0 LF WDENA TFBGA244' (type TFBGA_244); schematic label UEMEK_V2.0_LF_WDENA; shield A2200 'UEME CAN'"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 22, doc:ra8/Schematics_1.0 p. 4, doc:ra8/Iss1/02-ra8-parts p. 9"
+    - value: "supplies: RF regulators VR1..VR7 (six 2.78 V LDOs + 4.75 V), VANA 2.78 V, VIO 1.8 V, VCORE 1.35/1.57 V, VFLASH1 2.78 V, VAUX2 2.8 V (accessory VOUT 70 mA), VSIM 1.8/3.0 V, VRTC, VBU"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 20, doc:ra8/Iss1/06-ra8-BB p. 21, doc:ra8/Iss1/06-ra8-BB p. 23, doc:ra8/Iss1/06-ra8-BB p. 25, doc:ra8/Iss1/06-ra8-BB p. 60, doc:ra8/Iss1/07-ra8-RF p. 13"
+    - value: "functions: audio codec, SIM interface, charger switch (1 Hz PWM), BSI/BTEMP A/D, RTC + 32.768 kHz oscillator + backup supply, RF converters (I/Q, TXC, AFC 11-bit), watchdog, PURX, PWM Dlight/Klight, PWRONX, FBUS/MBUS, CBUS and DBUS to the UPP"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 12, doc:ra8/Iss1/06-ra8-BB p. 15, doc:ra8/Iss1/06-ra8-BB p. 22, doc:ra8/Iss1/06-ra8-BB p. 23, doc:ra8/Iss1/06-ra8-BB p. 38, doc:ra8/Iss1/07-ra8-RF p. 42"
+    - value: "pins BUZZO, VIBRA, CALLED1, CALLED2 drawn without nets; Nokia code not stated"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Schematics_1.0 p. 4"
+  companions:
+    - value: "CMT: N2070 'CURRENT SENS LM3820' (= Zocus-C) on CBUS to the StUF; sense element R2070 3.0 mOhm"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 21, doc:ra8/Iss1/02-ra8-parts p. 25, doc:ra8/Schematics_1.0 p. 4"
+    - value: "APE regulators: N4201 DC-DC LM2708HTLX 1.57V/1.35V (V15); N4200 LP3981YDX 2.8 V (V28); N4202 LP2985ITLX 1.8 V (V18); N5200 LP3985ITLX-3.0 (VMMC); N2001 LP2985A-3.3 (V33, OMAP USB)"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 20, doc:ra8/Iss1/06-ra8-BB p. 21, doc:ra8/Iss1/02-ra8-parts p. 25"
+    - value: "APE: N4800 TPS3103E12DBVR supervisor (PURX delay); D4801 74LVC2G07 (sleep-clock level shifter); D4400 COP8 keyboard controller (I2C); N4100 audio DAC (I2C + McBSP1); N2100 LM4855"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 22, doc:ra8/Iss1/02-ra8-parts p. 23, doc:ra8/Iss1/02-ra8-parts p. 25, doc:ra8/Iss1/06-ra8-BB p. 16"
+    - value: "new for WLAN/BT [APE]: N6031 'LI VREG TK63128B 2.8V' (TCXO supply), D6031 OR-GATE 74LVC1G32 (clock request), D6303/D6304 2XBUFFER 74LVC2G34, D6305 'LOGIC IC SN74AVC2T45' (1.8 V <-> 2.8 V translator for WLAN host IRQ / TX_CONF), N6302 PEMD9"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 23, doc:ra8/Iss1/02-ra8-parts p. 25, doc:ra8/Iss1/02-ra8-parts p. 26, doc:ra8/Schematics_1.0 p. 9, doc:ra8/Schematics_1.0 p. 10"
+    - value: "UI flex: N101 TK11851LTL-G LED driver, D100/D101 74LVC2G34 level shifters"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 30, doc:ra8/Iss1/06-ra8-BB p. 34, doc:ra8/Schematics_1.0 p. 12"
+    - value: "no EEPROM and no touch controller among the D/N items"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 22, doc:ra8/Iss1/02-ra8-parts p. 23, doc:ra8/Iss1/02-ra8-parts p. 25, doc:ra8/Iss1/02-ra8-parts p. 26"
+    - value: "by the images: the gauge driver zocus"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  rf:
+    - value: "CMT: N7500 'HONI56F LFBGA88' RF ASIC 'Honi' (direct conversion, PLL, LNAs for EGSM900 and GSM1800 integrated); PA N7700 'PW AMP RF9250E5.1 MICRO GSM/EDGE' (two chains, power detector, EDGE mode)"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 26, doc:ra8/Iss1/07-ra8-RF p. 5, doc:ra8/Iss1/07-ra8-RF p. 26, doc:ra8/Iss1/07-ra8-RF p. 27"
+    - value: "VCO G7500 3296-3980 MHz 4-band (Matsushita) with balun T7500; VCTCXO G7501 26 MHz; antenna switch Z7600 'DIPL+3SW 824-960/1710-1990MHZ'; RX SAW Z7601 942.5, Z7602 1842.5, BAW Z7603 1960; TX SAW Z7700 897.5; TX balun T7700"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 23, doc:ra8/Iss1/02-ra8-parts p. 31, doc:ra8/Iss1/02-ra8-parts p. 32, doc:ra8/Iss1/02-ra8-parts p. 33"
+    - value: "control bus 'RFBus' (RFBusClk, RFBusData, RFBusEna1) from the UPP; analog I/Q, TXC, AFC through UEMEK; regulators VR1-VR7"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/07-ra8-RF p. 5, doc:ra8/Iss1/07-ra8-RF p. 8, doc:ra8/Iss1/07-ra8-RF p. 13, doc:ra8/Iss1/06-ra8-BB p. 12"
+    - value: "WLAN RF [APE]: front-end module N6301 'WLAN RF5924 ES3.5' (PA, TX pre-filter, RX balun, switches incl. the Bluetooth path), filter Z6300 2450+-50 MHz, shared BT/WLAN antenna (I214 WLAN ANTENNA ASSY)"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 25, doc:ra8/Iss1/02-ra8-parts p. 32, doc:ra8/Iss1/02-ra8-parts p. 8, doc:ra8/Iss1/06-ra8-BB p. 19, doc:ra8/Schematics_1.0 p. 10"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia codes not stated; looked in: 02-ra8-parts (no code column)"
+
+memory:
+  flash:
+    - value: "CMT: flash die inside the StUF D2800 ('64Mbit FLASH' in the block diagram; the text still says '32Mbit NOR flash'); no separate CMT flash designator in the parts list"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 10, doc:ra8/Iss1/06-ra8-BB p. 12, doc:ra8/Iss1/02-ra8-parts p. 22, doc:ra8/Iss1/02-ra8-parts p. 23"
+    - value: "StUF symbol brings out the memory bus (ExtAdDa0:15, ExtAd16:22, FlsCSX, Fls2CSX, FlsClk ...), VCCmem on VIO 1.8 V"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Schematics_1.0 p. 5"
+    - value: "APE: D5000 'MDOC 1GB 2.7-3.6V PBFREE TFBGA115' = 'NAND FLASH 1G' on the OMAP flash interface, chip select CS0# (J4805); schematic label TH58MBG04G1XG 'MDOC Memory 1GB', annotation 'CS0', supplies V28"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 23, doc:ra8/Iss1/06-ra8-BB p. 10, doc:ra8/Iss1/06-ra8-BB p. 56, doc:ra8/Schematics_1.0 p. 7"
+    - value: "1G = 1 Gbit = 128 MB"
+      evidence: "[D]"
+      source: "derived from 'SDRAM 512M' = 32Mx16 beside it in doc:ra8/Iss1/06-ra8-BB p. 10"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia codes, CMT flash manufacturer part and alternatives not stated; looked in: 02-ra8-parts, schematics"
+    - value: "by the images: the flash driver lists 2 parts of 1 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "APE: D5080 'SDRAM 32MX16 1.8/1.8V FBGA54 PBFREE' = 'SDRAM 512M' in the block diagram; schematic label K4M51163PE-PG1L; supply V18; self-test ST_APE_RAM_TEST"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 23, doc:ra8/Iss1/06-ra8-BB p. 10, doc:ra8/Schematics_1.0 p. 7, doc:ra8/Iss1/06-ra8-BB p. 57"
+    - value: "CMT: no external RAM part; RAM inside the StUF (VDDRAM pins)"
+      evidence: "[D]"
+      source: "derived from doc:ra8/Schematics_1.0 p. 5 and doc:ra8/Iss1/02-ra8-parts p. 22"
+  nand_combo:
+    value: "APE: D5000 MDOC 1GB (NAND flash with controller) TFBGA115; CMT: D2800 StUF = stacked UPP + flash; no EEPROM, no separate NAND"
+    evidence: "[C:fw]"
+    source: "doc:ra8/Iss1/02-ra8-parts p. 22, doc:ra8/Iss1/02-ra8-parts p. 23, doc:ra8/Iss1/06-ra8-BB p. 10"
+  card:
+    - value: "APE: MultiMediaCard on the OMAP1510 MMC interface (MMC spec v3.1), 3 V, 'hot swap'; VMMC from N5200 (LP3985-3.0); MMC power cut after 5 s idle"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 17, doc:ra8/Iss1/01-ra8-general p. 5, doc:ra8/Iss1/06-ra8-BB p. 21, doc:ra8/Iss1/06-ra8-BB p. 53"
+    - value: "wired lines MMC_CMD, MMC_CLK, MMC_DAT0 only, through ASIP R5200 (EMIF04-MMC02F2) to X5200 'SM MMC CONN 6POL'; no level-shifter IC"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Schematics_1.0 p. 7, doc:ra8/Iss1/02-ra8-parts p. 32"
+    - value: "card-removal warning by back cover detector switch S4400; cards named DTS-64, DTS-128"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 17, doc:ra8/Iss1/02-ra8-parts p. 31, doc:ra8/Iss1/01-ra8-general p. 11"
+  user_drive:
+    - value: "user data in the APE internal flash (MDOC): 'Backup user data before MDOC troubleshooting'"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 56"
+    - value: null
+      evidence: "[U]"
+      note: "internal user memory size not stated; no formatting bulletin for RA-8 in the archive; looked in: 01-ra8-general, 06-ra8-BB"
+
+parts:
+  display:
+    - value: "cover ('CMT') display: 128x128, 65536 colours, transflective active matrix, 27.3x27.3 mm; module I006 'LCD MODULE 130X130'; 132x132x16-bit RAM; [APE] 'DCT4 compatible LCD controller', 9-bit serial on OMAP uWire CS0, write-only through level shifters (2.8 V -> 1.8 V), reset GPIO12, 12-pin connector, 3 backlight LEDs"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 34, doc:ra8/Iss1/06-ra8-BB p. 35, doc:ra8/Iss1/06-ra8-BB p. 16, doc:ra8/Iss1/06-ra8-BB p. 17, doc:ra8/Iss1/01-ra8-general p. 5, doc:ra8/Iss1/02-ra8-parts p. 7"
+    - value: "PDA display: 'S80L' 640x200 RGB transflective active matrix, 65536 colours, 110x34.5 mm; module I007 'LCD MODULE 640X200'; [APE] OMAP1510 16-bit synchronous LCD interface (ViSSI) + 9-bit serial LoSSI on uWire CS3, reset GPIO13, 40-pin connector, 2x3 white backlight LEDs"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 32, doc:ra8/Iss1/06-ra8-BB p. 33, doc:ra8/Iss1/06-ra8-BB p. 16, doc:ra8/Iss1/06-ra8-BB p. 17, doc:ra8/Iss1/01-ra8-general p. 5, doc:ra8/Iss1/02-ra8-parts p. 7"
+    - value: null
+      evidence: "[U]"
+      note: "module codes not stated; looked in: 02-ra8-parts"
+    - value: "by the images: the display driver lcd_sed15g0"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "lid keypad [APE]: 27 keys on the lid, OMAP1510 keyboard interface 6 columns x 5 rows (0-9, *, #, SEND, END, CMT1/2, 5-way, CBA1-4); power key -> UEMEK PWRONX [CMT]"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 36, doc:ra8/Iss1/06-ra8-BB p. 18"
+    - value: "QWERTY [APE]: 66 keys + 9-way joystick, matrix 8 columns x 12 rows, keyboard controller D4400 'MCU E 8BIT COP8TAB5HYQ8 LLP44' on the engine board, I2C (I2C_SDA, I2C_SCL) + KB_IRQ to the OMAP, reset from APE_GPIO(14); QWERTY flex 1cp_09b on connector X4401 (33 pole)"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 37, doc:ra8/Iss1/02-ra8-parts p. 22, doc:ra8/Schematics_1.0 p. 13, doc:ra8/Iss1/02-ra8-parts p. 32"
+    - value: "the block diagram writes '8 x 8' beside 'Engine Keyboard'"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 10"
+  camera:
+    value: "none: no camera part in the parts list; OMAP camera-interface pins (CAM_*) drawn without nets; the general chapter has no camera line (RAE-6's had one)"
+    evidence: "[C:fw]"
+    source: "doc:ra8/Iss1/02-ra8-parts p. 23, doc:ra8/Schematics_1.0 p. 7, doc:ra8/Iss1/01-ra8-general p. 6"
+  audio:
+    - value: "earpiece driven by UEMEK EARP/EARN [CMT]; microphone into UEMEK MIC1 [CMT]; call codec = UEMEK"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 15, doc:ra8/Iss1/06-ra8-BB p. 29"
+    - value: "APE audio DAC N4100 'ANALOG SN0404109ZQER 2.7-3.6V BGA80' (text: TLV320AIC23B): I2S on OMAP McBSP1, control on I2C, master clock HCLK from McBSP3 clock"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 25, doc:ra8/Iss1/06-ra8-BB p. 15, doc:ra8/Iss1/06-ra8-BB p. 16, doc:ra8/Schematics_1.0 p. 8"
+    - value: "amplifier N2100 'AF AMP LM4855ITLX' [APE]: stereo outputs to the Pop-Port, mono differential output to the 16 mm IHF speaker (on the QWERTY flex side), supply VBAT"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 25, doc:ra8/Iss1/06-ra8-BB p. 15, doc:ra8/Schematics_1.0 p. 8, doc:ra8/Schematics_1.0 p. 13"
+    - value: "LM4855 control lines ENB/CLK/DATA come from OMAP GPIO lines APE_GPIO(6)/(7)/(4) (SYNC, CLK, DOUT); the BB text still says 'MCBSP2' (which now carries the WLAN)"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Schematics_1.0 p. 8, doc:ra8/Schematics_1.0 p. 7, doc:ra8/Iss1/06-ra8-BB p. 15"
+    - value: "call audio to speaker/accessory: UEMEK XEAR (analog) -> APE audio DAC -> LM4855; accessory mic XMIC -> UEMEK MIC2; PCM between the DSPs over XABUS; Bluetooth audio over MCSI1"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 15, doc:ra8/Iss1/06-ra8-BB p. 13, doc:ra8/Iss1/06-ra8-BB p. 16"
+  fm:
+    value: "none: no FM receiver IC in the parts list or schematics; only the accessory 'FM Radio Headset (Pop-port) HS-2R'"
+    evidence: "[C:fw]"
+    source: "doc:ra8/Iss1/02-ra8-parts p. 25, doc:ra8/Iss1/02-ra8-parts p. 26, doc:ra8/Iss1/01-ra8-general p. 11"
+  bluetooth:
+    - value: "APE: N6030 'BRF6150' uBGA63 (schematic label PBRF6150DZSLR), 'BT 1.2'; block diagram 'BT BTHCost3.0'"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 25, doc:ra8/Schematics_1.0 p. 9, doc:ra8/Iss1/01-ra8-general p. 5, doc:ra8/Iss1/06-ra8-BB p. 10"
+    - value: "interface: UART (TX/RX/RTS/CTS) on OMAP UART1(3:0); PCM (AUD_DO/AUD_DI/AUD_FSYNC/AUD_CLK) on OMAP MCSI1(3:0); BT_WAKEUP and BT_RESETX from APE_GPIO(1)/(2); HOST_WAKEUP to ARMIO(11); slow clock = UEMEK sleep clock"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Schematics_1.0 p. 9, doc:ra8/Iss1/06-ra8-BB p. 16, doc:ra8/Iss1/06-ra8-BB p. 10"
+    - value: "clock: 38.4 MHz TCXO G6030 shared with the WLAN (clock request OR-ed in D6031, TCXO regulator N6031); supplies VBAT and V28"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Schematics_1.0 p. 9, doc:ra8/Iss1/02-ra8-parts p. 23, doc:ra8/Iss1/02-ra8-parts p. 25"
+    - value: "WLAN coexistence lines WLAN_BT(4:0) (RF_ACTIVE, STATUS, FREQ, TX_CONF); antenna shared with the WLAN through the RF5924 front end; balun T6030; shield A6030 'BT CAN'"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Schematics_1.0 p. 9, doc:ra8/Schematics_1.0 p. 10, doc:ra8/Iss1/06-ra8-BB p. 19, doc:ra8/Iss1/02-ra8-parts p. 9, doc:ra8/Iss1/02-ra8-parts p. 31"
+    - value: "the BB chapter text still describes the CSR 'BC02' with on-chip ROM and a 12 MHz clock (carried over from RAE-6; see notes); firmware location for the BRF6150 not stated"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 18, doc:ra8/Iss1/06-ra8-BB p. 62"
+  irda:
+    value: "APE: N4490 'IRDA CIM-51M5-T 1.152MB >2.4V' (type IRDA_RPM960; schematic label RPM960-H14E3A) on OMAP UART3; used up to 115.2 kbps; 'IR module moved to bottom'"
+    evidence: "[C:fw]"
+    source: "doc:ra8/Iss1/02-ra8-parts p. 25, doc:ra8/Schematics_1.0 p. 7, doc:ra8/Iss1/06-ra8-BB p. 16, doc:ra8/Iss1/06-ra8-BB p. 18, doc:ra8/Iss1/01-ra8-general p. 5"
+  usb:
+    value: "APE: OMAP1510 USB controller, full-speed device (12 Mb/s), integrated transceiver, on the Pop-Port; 3.3 V regulator N2001 (LP2985A-3.3); ASIP EMIF02-USB01F2; cable CA-53"
+    evidence: "[C:fw]"
+    source: "doc:ra8/Iss1/06-ra8-BB p. 17, doc:ra8/Iss1/06-ra8-BB p. 26, doc:ra8/Iss1/06-ra8-BB p. 21, doc:ra8/Iss1/02-ra8-parts p. 25, doc:ra8/Schematics_1.0 p. 3, doc:ra8/Iss1/01-ra8-general p. 11"
+  connector:
+    - value: "Pop-Port system connector X2021 'SM SYST.CONN 14 POL MINI POP-PORT' (charge, ACI, Vout 2.78 V/70 mA, USB, XMIC, stereo HSEAR); USB default, 'FBUS accessories are not supported'; 3.5 mm DC jack"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 32, doc:ra8/Iss1/06-ra8-BB p. 25, doc:ra8/Iss1/06-ra8-BB p. 26, doc:ra8/Iss1/06-ra8-BB p. 27, doc:ra8/Iss1/02-ra8-parts p. 8"
+    - value: "FBUS and MBUS on the CMT, brought with USB and VPP to the after-sales test pads on the battery side; flashing through flash adapter SF-24 or JBV-1 + DA-21; module jig MJ-83"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 12, doc:ra8/Iss1/06-ra8-BB p. 28, doc:ra8/Iss1/03-ra8-servsw p. 81, doc:ra8/Iss1/03-ra8-servsw p. 85"
+  vibra:
+    value: "none: no vibra motor in the parts list; UEMEK VIBRA and BUZZO pins drawn without nets"
+    evidence: "[C:fw]"
+    source: "doc:ra8/Iss1/02-ra8-parts p. 7, doc:ra8/Iss1/02-ra8-parts p. 8, doc:ra8/Schematics_1.0 p. 4"
+  lights:
+    - value: "one LED driver TK11851L on the UI flex feeding either the PDA display backlight (2x3 white LEDs) or the cover display (3 LEDs) + lid keypad (2 LEDs); UEMEK PWM outputs Dlight/Klight, enable DRVEN"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 23, doc:ra8/Iss1/06-ra8-BB p. 37, doc:ra8/Iss1/06-ra8-BB p. 38, doc:ra8/Schematics_1.0 p. 12"
+    - value: null
+      evidence: "[U]"
+      note: "no QWERTY backlight or indicator LED described; looked in: 06-ra8-BB, 02-ra8-parts"
+  sensors:
+    value: "lid hall switch N010 TLE4917 on the QWERTY flex -> COP8 input (magnet I012 in the lid) [APE]; back cover detector switch S4400 -> OMAP [APE]; battery NTC 47 kOhm (R2021) -> UEMEK BTEMP [CMT]"
+    evidence: "[C:fw]"
+    source: "doc:ra8/Iss1/06-ra8-BB p. 17, doc:ra8/Iss1/06-ra8-BB p. 37, doc:ra8/Schematics_1.0 p. 13, doc:ra8/Iss1/02-ra8-parts p. 31, doc:ra8/Schematics_1.0 p. 4, doc:ra8/Iss1/06-ra8-BB p. 22"
+  battery:
+    - value: "SIM [CMT]: small SIM 1.8/3 V, interface in UEMEK driven by the UPP, ASIP R2700 (EMIF03-SIM01F2), connector X2700"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 12, doc:ra8/Iss1/01-ra8-general p. 5, doc:ra8/Schematics_1.0 p. 4, doc:ra8/Iss1/02-ra8-parts p. 32"
+    - value: "battery BP-6M Li-Po 1100 mAh (general and BB chapters; the L1/L2 manual and the block diagram print 970 mAh), 3 contacts VBAT/BSI/GND, NTC in the phone"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/01-ra8-general p. 11, doc:ra8/Iss1/06-ra8-BB p. 22, doc:ra8/L1_L2_1.0 p. 1, doc:ra8/Iss1/06-ra8-BB p. 10"
+    - value: "charging [CMT, UEMEK]: all DCT4 chargers, 2-wire only, 1 Hz PWM; DC jack and Pop-Port VCHAR; fuse F2020 2.0 A"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 23, doc:ra8/Iss1/06-ra8-BB p. 27, doc:ra8/Iss1/02-ra8-parts p. 23"
+    - value: "RTC backup G2400 'RTC CAPACITOR 15UAH 3V3 2.6/3.3V 414-SIZE'"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 23"
+  unusual:
+    - value: "WLAN [APE]: N6300 'WLAN MCM STLC4370 F3 LINEAR EM LFBGA228' = STMicroelectronics three-die multichip module (radio, baseband, energy management), IEEE 802.11b/g; 'WLAN Perf. 2.1' in the block diagram"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 25, doc:ra8/Iss1/06-ra8-BB p. 19, doc:ra8/Iss1/06-ra8-BB p. 10"
+    - value: "WLAN host bus = SPI on OMAP McBSP2: SPI_DIN/SPI_DOUT/SPI_CLK on MCBSP2(5:0) lines, SPI_CSX from an ARMIO line through buffer D6304 ('CS for WLAN'), HOST_IRQ to an ARMIO line through D6305, POWER_UP from an APE_GPIO line ('2.8V if WLAN active'); block diagram: MCBSP2, Clk req, Irq, En, 32K"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Schematics_1.0 p. 10, doc:ra8/Schematics_1.0 p. 7, doc:ra8/Iss1/06-ra8-BB p. 10"
+    - value: "WLAN clocks and power: REF_CLK = 38.4 MHz TCXO G6030 (shared with BT), SLEEP_CLK = UEMEK sleep clock; fed from VBAT, own regulators give V12_WLAN_CORE 1.2 V, V18_WLAN_VCO/RF/DIG 1.8 V, V28_WLAN_RF 2.8 V"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Schematics_1.0 p. 10, doc:ra8/Schematics_1.0 p. 9"
+    - value: "OMAP1510 peripheral map: UART1 = Bluetooth, UART2 = XBUS, UART3 = IrDA; McBSP1 = audio DAC, McBSP2 = WLAN SPI, McBSP3 clock = DAC master clock; MCSI1 = Bluetooth PCM, MCSI2 = XABUS; uWire CS0/CS3 = displays; I2C = audio codec + COP8"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Schematics_1.0 p. 7, doc:ra8/Iss1/06-ra8-BB p. 16"
+    - value: "self-test name ST_APE_RAM_TEST; after-sales test pads; StUF and OMAP JTAG pins"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 57, doc:ra8/Iss1/06-ra8-BB p. 28, doc:ra8/Schematics_1.0 p. 5, doc:ra8/Schematics_1.0 p. 7"
+
+boards:
+  engine:
+    - value: "engine module 1PY: 'Parts List for RA-8 Engine Module (1py_03e)', item I203 '1PY Engine module'; board version 1py_03"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 3, doc:ra8/Iss1/02-ra8-parts p. 9, doc:ra8/Iss1/02-ra8-parts p. 8, doc:ra8/Schematics_1.0 p. 1"
+    - value: "UI flex: BB chapter '1BD is the UI flex module', schematics 1bd_10b; the mechanical list prints I102 '1PY UI MODULE'"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 29, doc:ra8/Schematics_1.0 p. 16, doc:ra8/Iss1/02-ra8-parts p. 7"
+    - value: "QWERTY flex module 1CP (I109), 1cp_09b; three PWBs (engine, QWERTY flex, UI flex)"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 7, doc:ra8/Schematics_1.0 p. 13, doc:ra8/Iss1/06-ra8-BB p. 9"
+    - value: "tools: module jig MJ-83, docking station JBV-1 with adapter DA-21, flash adapter SF-24"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/03-ra8-servsw p. 44, doc:ra8/Iss1/03-ra8-servsw p. 85, doc:ra8/Iss1/03-ra8-servsw p. 77, doc:ra8/Iss1/03-ra8-servsw p. 81"
+  hwid:
+    - value: "the RAE-6 HWID-7100 additions are present from the start: Z4404-Z4406 'ASIP 2-CH MIC EMI/ESD', no R4411/R4412"
+      evidence: "[C:fw]"
+      source: "doc:ra8/Iss1/02-ra8-parts p. 32, doc:ra8/Schematics_1.0 p. 13"
+    - value: null
+      evidence: "[U]"
+      note: "HWID values and hardware-change history not stated; looked in: 02-ra8-parts, schematics; no RA-8 bulletins in the archive"
+
+firmware:
+  census:
+    value: "2 builds; packages that name the type: empty 1 ok 2; more on its shelf that name no type: empty 1 ok 4; images by role: ape-disk 67 mcu 2; versions 2.15.01 to 4.21.40; dates 02-12-05 to 27-04-06; decryption supported 2"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "8 packages; 2 MCU SW versions, 02.15 to 04.21"
+    evidence: "[C]"
+    source: "prior:manifest row 217"
+  record:
+    - value: "library: 8 packages, 2 MCU versions 02.15 .. 04.21"
+      evidence: "[C]"
+      source: "prior:manifest row 217"
+    - value: "CMT image for the flash inside the StUF package, APE partition images for the MDOC (formatting and the user-data areas are handled by the service software)"
+      evidence: "[C:fw]"
+      source: "prior:work the hardware families; the nand_combo cell"
+    - value: "both images are readable by the tools: the cellular engine's is an ordinary DCT-4 MCU image, the application processor's images are plaintext"
+      evidence: "[C]"
+      source: "prior:work the library by family"
+      note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "2.15.01, 4.21.40"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2140 2141 2142"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 00EC:2250 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 2; bytes: dsp 589564; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "19 self-tests named in a build: ST_APE_POST_CODE_TEST ST_APE_RAM_TEST ST_APE_TEST ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CURRENT_GAUGE_IF_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST ST_XABUS_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "35 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "30 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll, wdog; display lcd_sed15g0; dma dma; dsp-interface mdi; flash flash; gauge zocus; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "31 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "stuf"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "upp8m-v4"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "omap1510"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "zocus"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "silicon.companions"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "honi"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "nand"
+    basis: "documents"
+    from:
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "diskonchip"
+    basis: "documents"
+    from:
+      - "memory.flash"
+      - "memory.nand_combo"
+      - "memory.user_drive"
+  - item: "mmc"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "camera-omap"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "bt102-bc02"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "brf6150"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "ir-rpm960"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "codec-tlv320aic23"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "kbd-cop8"
+    basis: "documents"
+    from:
+      - "parts.keypad"
+      - "parts.sensors"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "wlan"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "battery-bp6m"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-640x200"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "omap1510-dsp"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "ti925t"
+    basis: "documents"
+    from:
+      - "silicon.arm_core"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-sed15g0"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "link-xbus"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+      - "silicon.family"
+
+open_questions:
+  conflicts:
+    - about: "identity.label"
+      kind: "record"
+      record: "generation 'DCT4.5 + OMAP APE' (prior:matrix)"
+      finding: "the documents print 'DCT4 common baseband'; 'DCT4.x' appears only in abbreviation lists; 'DCT4.5' nowhere"
+      source: "reading:dct4: doc:rm12/Schematics_4.0 p. 2; doc:rae6/Iss1/06-rae6-BB p. 12; doc:ra2/Iss1/06-ra2-BB p. 5, 10"
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "the cellular engine 'STUF; UPP' with the UPP unidentified; its flash '32 Mbit' (prior:work the hardware families)"
+      finding: "'StUF = Stacked UPP + Flash'; the 9300i's diagram names UPP8M v4.2 + 64 Mbit; the text's 32 Mbit sentence is the 9500's, carried over; no code or marking is printed anywhere"
+      source: "reading:dct4: doc:rae6/Iss1/06-rae6-BB p. 10, 12-13; doc:ra8/Iss1/06-ra8-BB p. 10"
+  questions:
+    - question: "the UPP inside the StUF (the 9300i's diagram says UPP8M v4.2 for the same part name 'V11.2E'; what 'V11.2E' encodes is not explained) and its flash: 64 Mbit by the diagrams, 32 Mbit by a sentence carried over from the 9500's text; the CMT image goes into it"
+      closes_by: "hardware"
+      source: "reading:dct4"
+      answer: "narrowed [C:fw]: the CMT builds accept the ASIC ids 1130 1131 2140 2141 2142 and carry the 24-row UPP block table (census:dct4 two-node CMT images)"
+    - question: "which of the two XBUS side lines (OMAP GPIO8 and ARMIO3, on the UPP's keyboard-port pins P13 and P11) is the application processor's wake and which the cellular engine's; the XBUS protocol and bit rate"
+      closes_by: "firmware"
+      source: "reading:dct4"
+    - question: "the OMAP1510's chip-select base addresses, DPLL multipliers and ARM/DSP clock programming: 150 MHz is the only figure the documents give (a 12 MHz crystal and the SDRAM clock on the Communicators)"
+      closes_by: "firmware"
+      source: "reading:dct4"
+    - question: "the OMAP GPIO/ARMIO numbers of the back-cover switch, the keyboard controller's interrupt and the IrDA shutdown (the schematics give bus indices)"
+      closes_by: "firmware"
+      source: "reading:dct4"
+    - question: "the DiskOnChip: whether the code change 4347077 (9500) to 4347397 (9300) is another device or a second source"
+      closes_by: "hardware"
+      source: "reading:dct4"
+    - question: "where the BRF6150's firmware lives and how the STLC4370's is downloaded; its hardware-id values and any later UEMEK or StUF change"
+      closes_by: "firmware"
+      source: "reading:dct4"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 217
+      designator: "RA-8"
+      family: "APE+CMT (OMAP1510 + UPP8M)"
+      model: "9300i"
+      network: "GSM"
+      main_asic: "STUF; UPP; OMAP1510 (HELEN V1)"
+      companion: "UEMEK v2.0"
+      packages: 8
+      mcu_sw_versions: 2
+      first_version: "02.15"
+      last_version: "04.21"
+  documents:
+    - "read: Iss1 00-ra8-foreword, 01-ra8-general, 02-ra8-parts (whole), 03-ra8-servsw (contents, tools), 06-ra8-BB (WLAN section and block diagram in full, rest by difference against 06-rae6-BB), 07-ra8-RF (by difference against 07-rae6-RF), 08-ra8-schematics; Schematics_1.0 (rendered sheets 4, 5, 7-10, 13); L1_L2_1.0 (ra8/*); missing: any service bulletin (no HWID, component-change or formatting bulletin), a parts list with Nokia codes, repair hints, later manual issues; the BB chapter is largely the RAE-6 text and was not updated for the BRF6150 or the WLAN host interface; looked in: all ra8 documents"
+  documents_status: null
+  web: []

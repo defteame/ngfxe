@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-emu-machine"
+description = "The generic machine: its nodes, the step that runs a phone, the horizon, sync points and snapshots"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+
+[dev-dependencies]
+# screen and state hashes in tests
+ngfxe-digest = { workspace = true }
+# the toy phone node and the run-ahead node
+ngfxe-emu-testkit = { workspace = true }

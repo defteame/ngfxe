@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-testkit"
+description = "Test support: corpus roots, loud-skip trials, synthetic builders, golden plumbing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The tools-track rule: base crates, ngfxe-fw-core and the host services (the data roots and their rule, the git-tree
+# check). Builders never share code with the parsers they feed.
+[dependencies]
+crc32fast = { workspace = true, features = ["std"] }
+libtest-mimic = { workspace = true }
+lzma-rust2 = { workspace = true, features = ["std", "encoder"] } # the .dpc builder's encoder
+miniz_oxide = { workspace = true, features = ["with-alloc"] }
+ngfxe-bytes = { workspace = true }                               # the drive context for producers (fw)
+ngfxe-fw-core = { workspace = true }
+ngfxe-host = { workspace = true }
+# SHA256SUMS digests, the InstallShield set's MD5s (synth::isc), the BB5 header's SHA-1 (synth::bb5), SplitMix64 (rng)
+ngfxe-digest = { workspace = true }
+zip = { workspace = true }          # installers read from archive zips (files::zip_member); the reference zip reader
+
+[target.'cfg(windows)'.dependencies]
+# CPU clocks (`cpu`): process and thread times, thread cycles
+windows-sys = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_System_Threading",
+  "Win32_System_WindowsProgramming",
+] }
+
+[dev-dependencies]
+cab = { workspace = true } # the MSCF reference reader

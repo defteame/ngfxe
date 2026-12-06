@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): the dies made at MACHINE_BEHAVIOUR 31. The network's own name, "ngfxe" (2026-12-04,
+# behaviour 31; its moves file is 2026-12-04-network-name.moves), reaches the phone at its first registration, which the
+# factory makes in its stages A and C, and the phone keeps it in its permanent memory: so six of the nine dies differ
+# (the 7250i's, RH-20 04.08's and RM-37's four, and their bare twins), inside the permanent memory alone; the 5140's,
+# 06.34's and the 3220's are byte for byte the same. Proven: the head with only the name set back ("ngfxe Test Net")
+# lays all nine dies and all seven bare twins byte for byte as at behaviour 30, and on those dies passes every trial
+# below against the goldens as they were (96 of 96). Every value here was taken from the tools' own output (the
+# factory's --json, NGFXE_TRIAL_RECORD's rows, the trials' got lines), never typed.
+#
+# The gate's A/B against 0.3.0 runs with NGFXE_PARITY_SCENARIO_MODE=record, as 2026-12-04-network-name.moves asks: in
+# its default mode 0.3.0 stops at the first checkpoint that shows the old name. Both sides run on the head's dies.
+#
+# Re-recorded, old -> new (SHA-256, the first 16 hex digits):
+#
+# src/emulator/libs/phones/ngfxe-products-upp/src/products/*/mod.rs, each build's `die` and `bare_die` (the guide's
+# step 5: `ngfxe factory build --json`), and @ngfxe/core's generated firmware.json with them (`cargo xtask gen ts`):
+#   nhl4jx-v0541 die: 2e7bb934676a0dbf -> 0e39c8fa1373541a
+#   nhl4jx-v0541 bare_die: 7915b115a02baaec -> 7e32e25e19563512
+#   rh20-0408 die: c5e97ffe06540960 -> c1f9b0a63085bde9
+#   rh20-0408 bare_die: 64bd20a68a186d82 -> a5eca2545c5ddeb8
+#   rm37-0310 die: 504e4fda056adacd -> a10d7a439849daf4
+#   rm37-0410 die: acaf68dc3512c66c -> 4aa2b2c6ed7e2f67
+#   rm37-0420 die: 8b19c592bfdcb9cf -> 6c3c11345a485e6d
+#   rm37-0440 die: 96a41cf9225589f3 -> c855a32a2ed7c21b
+#   rm37-0310 bare_die: d7b50cb401d9cc89 -> 95f4d1fe1f7da91a
+#   rm37-0410 bare_die: e3f0a56a424361d5 -> d83ce8528bba3a80
+#   rm37-0420 bare_die: 2b08ad9e87967bbc -> 66e13c39c971f15c
+#   rm37-0440 bare_die: 23801b924824959a -> 864ee166a31fa60c
+#
+# src/firmware-tools/libs/image/ngfxe-fw-mcu/tests/golden/mcu-facts-ref.tsv, the dies' input hashes (every fact
+# column as recorded):
+#   dies:rh20-0408/r3/final.nor: c5e97ffe06540960 -> c1f9b0a63085bde9
+#   dies:rm37-0310/r3/final.nor: 504e4fda056adacd -> a10d7a439849daf4
+#   dies:rm37-0410/r3/final.nor: acaf68dc3512c66c -> 4aa2b2c6ed7e2f67
+#   dies:rm37-0420/r3/final.nor: 8b19c592bfdcb9cf -> 6c3c11345a485e6d
+#   dies:rm37-0440/r3/final.nor: 96a41cf9225589f3 -> c855a32a2ed7c21b
+#
+# src/firmware-tools/libs/image/ngfxe-fw-write/tests/golden/laid-dies-ref.tsv, the rows on the factory's dies (the
+# Rust laying; `final+ppm+pmm` lays the same die as before, its inputs moved):
+#   rh20-0408 stagea+ppm: stagea:dee6e7067647b384 -> 694231a0f8458fa6; laid 99845b7a580538ca -> 5f09bf809636d5a4
+#   rh20-0408 final: final:c5e97ffe06540960 -> c1f9b0a63085bde9; laid c5e97ffe06540960 -> c1f9b0a63085bde9
+#   rh20-0408 final-as-firmware: final:c5e97ffe06540960 -> c1f9b0a63085bde9; laid c5e97ffe06540960 -> c1f9b0a63085bde9
+#   rh20-0408 final+ppm+pmm: final:c5e97ffe06540960 -> c1f9b0a63085bde9; laid as before
+#   rh20-0408 final+ucp: final:c5e97ffe06540960 -> c1f9b0a63085bde9; laid 4e51088a144f676a -> 7d9f9e01434f117b
+#   rm37-0310 stagea+ppm: stagea:4e68aba423f8038a -> 641f53b633f6bec8; laid 679f8437d6729ea5 -> 9de37abf575af994
+#   rm37-0310 final: final:504e4fda056adacd -> a10d7a439849daf4; laid 504e4fda056adacd -> a10d7a439849daf4
+#   rm37-0310 final-as-firmware: final:504e4fda056adacd -> a10d7a439849daf4; laid 504e4fda056adacd -> a10d7a439849daf4
+#   rm37-0310 final+ppm+pmm: final:504e4fda056adacd -> a10d7a439849daf4; laid as before
+#   rm37-0310 final+ucp: final:504e4fda056adacd -> a10d7a439849daf4; laid 973dfa515515fcc7 -> c4ceb5743b913226
+#   rm37-0410 stagea+ppm: stagea:1f03b3ff3fccf556 -> da572a6c8edbce60; laid fc6b332bf0ef6f06 -> b0b14492c7dc82c2
+#   rm37-0410 final: final:acaf68dc3512c66c -> 4aa2b2c6ed7e2f67; laid acaf68dc3512c66c -> 4aa2b2c6ed7e2f67
+#   rm37-0410 final-as-firmware: final:acaf68dc3512c66c -> 4aa2b2c6ed7e2f67; laid acaf68dc3512c66c -> 4aa2b2c6ed7e2f67
+#   rm37-0410 final+ppm+pmm: final:acaf68dc3512c66c -> 4aa2b2c6ed7e2f67; laid as before
+#   rm37-0410 final+ucp: final:acaf68dc3512c66c -> 4aa2b2c6ed7e2f67; laid 0c8d5396d03113e3 -> 7f179728d3a5b187
+#   rm37-0420 stagea+ppm: stagea:cc4188f8e477b7fb -> b1ef28b7ff278893; laid 155c64eff735f18d -> c7af545048f99df1
+#   rm37-0420 final: final:8b19c592bfdcb9cf -> 6c3c11345a485e6d; laid 8b19c592bfdcb9cf -> 6c3c11345a485e6d
+#   rm37-0420 final-as-firmware: final:8b19c592bfdcb9cf -> 6c3c11345a485e6d; laid 8b19c592bfdcb9cf -> 6c3c11345a485e6d
+#   rm37-0420 final+ppm+pmm: final:8b19c592bfdcb9cf -> 6c3c11345a485e6d; laid as before
+#   rm37-0420 final+ucp: final:8b19c592bfdcb9cf -> 6c3c11345a485e6d; laid 1a5da2649673aa0d -> 42635b1675809a09
+#   rm37-0440 stagea+ppm: stagea:47f682a511821fda -> dcb252b8e42754b9; laid 01e092c747528862 -> afee311618e29c7f
+#   rm37-0440 final: final:96a41cf9225589f3 -> c855a32a2ed7c21b; laid 96a41cf9225589f3 -> c855a32a2ed7c21b
+#   rm37-0440 final-as-firmware: final:96a41cf9225589f3 -> c855a32a2ed7c21b; laid 96a41cf9225589f3 -> c855a32a2ed7c21b
+#   rm37-0440 final+ppm+pmm: final:96a41cf9225589f3 -> c855a32a2ed7c21b; laid as before
+#   rm37-0440 final+ucp: final:96a41cf9225589f3 -> c855a32a2ed7c21b; laid 85eaec9632124889 -> 79f14cd622572d88
+#
+# tests/golden/schema/boot-layout.tsv (NGFXE_TRIAL_RECORD), the boot's layout at its 16 points, rows and hash:
+#   nhl4jx-v0541 s-25000000: rows 6128 -> 6122, layout e7961f101f7946d5 -> 3fb686fcfc1aaf26
+#   nhl4jx-v0541 s-50000000: rows 6130 -> 6124, layout af93858e47824179 -> 378ba802809f11a1
+#   nhl4jx-v0541 s-75000000: rows 6142 -> 6136, layout 2696a988252d1f66 -> 01575cddf60c2aef
+#   nhl4jx-v0541 s-100000000: rows 6151 -> 6145, layout 1d2640476b4fb109 -> d0270c29c26c2ecb
+#   nhl4jx-v0541 s-125000000: rows 6151 -> 6145, layout 1d2640476b4fb109 -> d0270c29c26c2ecb
+#   nhl4jx-v0541 s-150000000: rows 6146 -> 6140, layout 008b9c5e3ec58d39 -> f9e60a9e73c9948f
+#   nhl4jx-v0541 s-175000000: rows 6142 -> 6136, layout b7c5433ef3064d13 -> babcf2ec126dec3e
+#   nhl4jx-v0541 s-200000000: rows 6139 -> 6133, layout 690008d20c939acb -> 30c57813cbd4a3f5
+#   nhl4jx-v0541 s-225000000: rows 6139 -> 6133, layout 690008d20c939acb -> 30c57813cbd4a3f5
+#   nhl4jx-v0541 s-250000000: rows 6139 -> 6133, layout 690008d20c939acb -> 30c57813cbd4a3f5
+#   nhl4jx-v0541 s-275000000: rows 6144 -> 6138, layout 76881ef478d5ec78 -> 1034939f4e5aa1a1
+#   nhl4jx-v0541 s-300000000: rows 6144 -> 6138, layout 76881ef478d5ec78 -> 1034939f4e5aa1a1
+#   nhl4jx-v0541 s-325000000: rows 6144 -> 6138, layout 76881ef478d5ec78 -> 1034939f4e5aa1a1
+#   nhl4jx-v0541 s-350000000: rows 6144 -> 6138, layout 76881ef478d5ec78 -> 1034939f4e5aa1a1
+#   nhl4jx-v0541 s-375000000: rows 6149 -> 6143, layout 7939949a3d48e364 -> d040bd6f21270826
+#   nhl4jx-v0541 s-400000000: rows 6149 -> 6143, layout 7939949a3d48e364 -> d040bd6f21270826
+#   rm37-0310 s-25000000: rows 6124 -> 6120, layout 378ba802809f11a1 -> e5432d08cb9d28e1
+#   rm37-0310 s-50000000: rows 6126 -> 6122, layout 62d8ab15afb78388 -> 3fb686fcfc1aaf26
+#   rm37-0310 s-75000000: rows 6134 -> 6130, layout df12fcac889fd816 -> b6a1f2a4e61b0e59
+#   rm37-0310 s-100000000: rows 6143 -> 6139, layout 9b0c64fce04eb9be -> 6f5e2bd92e0a9fc7
+#   rm37-0310 s-125000000: rows 6143 -> 6139, layout 9b0c64fce04eb9be -> 6f5e2bd92e0a9fc7
+#   rm37-0310 s-150000000: rows 6138 -> 6134, layout edf5698aed4412e9 -> 5ecc7a74fcdbf299
+#   rm37-0310 s-175000000: rows 6134 -> 6134, layout c56555e6b8ae052c -> 5ecc7a74fcdbf299
+#   rm37-0310 s-200000000: rows 6135 -> 6131, layout 58ddf6bc09850db3 -> 81490f022c4e1903
+#   rm37-0310 s-225000000: rows 6135 -> 6131, layout 58ddf6bc09850db3 -> 81490f022c4e1903
+#   rm37-0310 s-250000000: rows 6135 -> 6131, layout 58ddf6bc09850db3 -> 81490f022c4e1903
+#   rm37-0310 s-275000000: rows 6140 -> 6136, layout 2ae5904bcc352d1a -> e4d136b636c39736
+#   rm37-0310 s-300000000: rows 6140 -> 6136, layout 2ae5904bcc352d1a -> e4d136b636c39736
+#   rm37-0310 s-325000000: rows 6140 -> 6136, layout 2ae5904bcc352d1a -> e4d136b636c39736
+#   rm37-0310 s-350000000: rows 6140 -> 6136, layout 2ae5904bcc352d1a -> e4d136b636c39736
+#   rm37-0310 s-375000000: rows 6145 -> 6141, layout e3366b08731b4c8f -> 879716b66e6b0826
+#   rm37-0310 s-400000000: rows 6145 -> 6141, layout e3366b08731b4c8f -> 879716b66e6b0826
+#   rm37-0410 s-25000000: rows 6122 -> 6118, layout 8fdeffdb35a2482b -> 136a8c5d3dffb10a
+#   rm37-0410 s-50000000: rows 6124 -> 6120, layout d56eca12c89f4437 -> c0f78c7cfd7668b9
+#   rm37-0410 s-75000000: rows 6134 -> 6130, layout df12fcac889fd816 -> b6a1f2a4e61b0e59
+#   rm37-0420 s-25000000: rows 6124 -> 6120, layout 378ba802809f11a1 -> e5432d08cb9d28e1
+#   rm37-0410 s-100000000: rows 6143 -> 6139, layout 9b0c64fce04eb9be -> 6f5e2bd92e0a9fc7
+#   rm37-0420 s-50000000: rows 6126 -> 6122, layout 62d8ab15afb78388 -> 3fb686fcfc1aaf26
+#   rm37-0410 s-125000000: rows 6143 -> 6139, layout 9b0c64fce04eb9be -> 6f5e2bd92e0a9fc7
+#   rm37-0420 s-75000000: rows 6136 -> 6132, layout 4e4d7b4ee22bd637 -> 2d384484d6586e7b
+#   rm37-0410 s-150000000: rows 6138 -> 6134, layout edf5698aed4412e9 -> 5ecc7a74fcdbf299
+#   rm37-0420 s-100000000: rows 6145 -> 6141, layout 5deb3877ccf1165a -> d0af0ea7819d1d76
+#   rm37-0410 s-175000000: rows 6134 -> 6134, layout c56555e6b8ae052c -> 5ecc7a74fcdbf299
+#   rm37-0420 s-125000000: rows 6145 -> 6141, layout 5deb3877ccf1165a -> d0af0ea7819d1d76
+#   rm37-0410 s-200000000: rows 6135 -> 6131, layout 58ddf6bc09850db3 -> 81490f022c4e1903
+#   rm37-0410 s-225000000: rows 6135 -> 6131, layout 58ddf6bc09850db3 -> 81490f022c4e1903
+#   rm37-0410 s-250000000: rows 6135 -> 6131, layout 58ddf6bc09850db3 -> 81490f022c4e1903
+#   rm37-0420 s-150000000: rows 6140 -> 6136, layout 1bcbccf82c0395df -> babcf2ec126dec3e
+#   rm37-0410 s-275000000: rows 6140 -> 6136, layout 2ae5904bcc352d1a -> e4d136b636c39736
+#   rm37-0410 s-300000000: rows 6140 -> 6136, layout 2ae5904bcc352d1a -> e4d136b636c39736
+#   rm37-0410 s-325000000: rows 6140 -> 6136, layout 2ae5904bcc352d1a -> e4d136b636c39736
+#   rm37-0410 s-350000000: rows 6140 -> 6136, layout 2ae5904bcc352d1a -> e4d136b636c39736
+#   rm37-0410 s-375000000: rows 6145 -> 6141, layout e3366b08731b4c8f -> 879716b66e6b0826
+#   rm37-0410 s-400000000: rows 6145 -> 6141, layout e3366b08731b4c8f -> 879716b66e6b0826
+#   rm37-0420 s-175000000: rows 6136 -> 6136, layout 0cc875d3e28b11c7 -> babcf2ec126dec3e
+#   rm37-0420 s-200000000: rows 6137 -> 6133, layout ff54e2f328730cc1 -> 30c57813cbd4a3f5
+#   rm37-0420 s-225000000: rows 6137 -> 6133, layout ff54e2f328730cc1 -> 30c57813cbd4a3f5
+#   rm37-0420 s-250000000: rows 6137 -> 6133, layout ff54e2f328730cc1 -> 30c57813cbd4a3f5
+#   rm37-0420 s-275000000: rows 6142 -> 6138, layout b87f410948177e65 -> 1034939f4e5aa1a1
+#   rm37-0420 s-300000000: rows 6142 -> 6138, layout b87f410948177e65 -> 1034939f4e5aa1a1
+#   rm37-0420 s-325000000: rows 6142 -> 6138, layout b87f410948177e65 -> 1034939f4e5aa1a1
+#   rm37-0420 s-350000000: rows 6142 -> 6138, layout b87f410948177e65 -> 1034939f4e5aa1a1
+#   rm37-0420 s-375000000: rows 6147 -> 6143, layout 8cd4b4403d66fedb -> d040bd6f21270826
+#   rm37-0420 s-400000000: rows 6147 -> 6143, layout 8cd4b4403d66fedb -> d040bd6f21270826
+#   rm37-0440 s-50000000: rows 6120 -> 6122, layout e5432d08cb9d28e1 -> 3fb686fcfc1aaf26
+#   rm37-0440 s-75000000: rows 6130 -> 6132, layout c3008e00bd1dadfc -> 2d384484d6586e7b
+#   rm37-0440 s-100000000: rows 6139 -> 6141, layout f54dd00a2e434946 -> d0af0ea7819d1d76
+#   rm37-0440 s-125000000: rows 6139 -> 6141, layout f54dd00a2e434946 -> d0af0ea7819d1d76
+#   rm37-0440 s-150000000: rows 6134 -> 6136, layout d40f0dca381903ff -> babcf2ec126dec3e
+#   rm37-0440 s-175000000: rows 6130 -> 6136, layout b39cd7e41c319a29 -> babcf2ec126dec3e
+#   rm37-0440 s-200000000: rows 6131 -> 6133, layout ff0d1c2b98d23bbb -> 30c57813cbd4a3f5
+#   rm37-0440 s-225000000: rows 6131 -> 6133, layout ff0d1c2b98d23bbb -> 30c57813cbd4a3f5
+#   rm37-0440 s-250000000: rows 6131 -> 6133, layout ff0d1c2b98d23bbb -> 30c57813cbd4a3f5
+#   rm37-0440 s-275000000: rows 6136 -> 6138, layout d1f53a737d2d3c6f -> 1034939f4e5aa1a1
+#   rm37-0440 s-300000000: rows 6136 -> 6138, layout d1f53a737d2d3c6f -> 1034939f4e5aa1a1
+#   rm37-0440 s-325000000: rows 6136 -> 6138, layout d1f53a737d2d3c6f -> 1034939f4e5aa1a1
+#   rm37-0440 s-350000000: rows 6136 -> 6138, layout d1f53a737d2d3c6f -> 1034939f4e5aa1a1
+#   rm37-0440 s-375000000: rows 6141 -> 6143, layout 18aa15323daaf91b -> d040bd6f21270826
+#   rm37-0440 s-400000000: rows 6141 -> 6143, layout 18aa15323daaf91b -> d040bd6f21270826
+#
+# tests/golden/pmm-read.tsv (NGFXE_TRIAL_RECORD), the reading of the factory's dies (verdicts as recorded):
+#   dies:rh20-0408/r3/final.nor: 31fef7c97386d433 -> 1f6bd31c309ca0db
+#   dies:rh20-0408/r3/work/stageA.nor: 1ee02e736ede34c5 -> 829fc9c7d252ccda
+#   dies:rm37-0310/r3/final.nor: d6807dc79b4de489 -> aa855276f1202e30, warnings 73 -> 74
+#   dies:rm37-0310/r3/work/stageA.nor: 69da8d05ae26a433 -> 1e1c7fb699f0e18f
+#
+# tools/testkits/ngfxe-trial-builds/src/upp.rs, lle_batch's pins (the prefix's DSP-only batches, count and steps):
+#   rm37-0310: (4, 482) -> (4, 513)
+#   rm37-0410: (5, 475) -> (4, 476)
+#   rm37-0420: (5, 475) -> (4, 476)
+#
+# tests/tests/synthetic_trial.rs, the snapshots at 250 K, 1 M and the end (the `net` section holds the name; the
+# end's in both of its trials):
+#   322f3aecc63faf34 -> 239bfb92b0ab05a6
+#   d249d2138934c448 -> 312dc395ce0bc7d3
+#   01876bae76afd8b9 -> a2dee74663cd5530
+#
+# tests/tests/web_dsp.rs, the 5140's push-to-talk command: its document (cp-netwpin) is 365 octets in three short
+# messages under "ngfxe", 410 in four under "ngfxe Test Net" (the network's own lines in the trial's run); the welcome
+# (cp-mms, 420 octets in four) did not move: parts 4 -> 3.
+#
+# tests/tests/cover_trial.rs, MID_READ (one of 0.3.0's own reds, not this move's): the 3220's first cover read now runs
+# from about 345.73 M to 345.79 M (run ends 10 K steps apart): 345,880,000 -> 345,750,000, 12 of its 26 bytes read.

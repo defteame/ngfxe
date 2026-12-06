@@ -1,0 +1,93 @@
+schema: 7
+designator: "NHM-6"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NHM-6"
+    packages: 4
+    mcu_sw_versions: 3
+    first_version: "04.16"
+    last_version: "04.50"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 3
+
+builds:
+  - build: "486bb6e10c846b576d0b7bc37808d692c4fde2bda54cd943756f5d46af603da5"
+    version: "04.16"
+    version_source: "version-block"
+    date: "25-06-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-6"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "NHM6NX04.160"
+        size: 2321916
+        sha256: "b30f7b3ff2bd5c08fed3d2640988ce2df67825b26bd343d780105c49ed9a7933"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003D6600"
+        size: 29696
+        code_id: "da8496370cdede00f89906588d9e2bd88ef78c01827d30681ffed492af4a7f36"
+    packages:
+      - file: "nhm6_416.zip"
+        size: 4407335
+        sha256: "fda84e11d69fbc61c380a1038b5dd65e65594a41edef63c46a41ef0992975fab"
+  - build: "a6a64a0543f9a1e1cd76c69564ea01b437965e4ba29b33d3bb167e1779d1b40d"
+    version: "04.30"
+    version_source: "version-block"
+    date: "20-08-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-6"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm6nx04.300"
+        size: 2689928
+        sha256: "a83596b95ddd1247c1c0ab8bf99754858ca9b67304adc8a5e64d0f92bd54dd2f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003D7400"
+        size: 30208
+        code_id: "d626ce36f0b853925b68200bcc94ace72c3837d0fa13679bea3564272b6253c8"
+    packages:
+      - file: "nhm6_mcu430.exe"
+        size: 5488560
+        sha256: "7a9fcdf483785625e34f2e61a8c5a3006b63babf6ced9664c84ee8eb61de0ebd"
+  - build: "6a6d4e8ae8e6fd9c41ff7516f2d120dac4afd627ec8bc0b02506fc66b2903b74"
+    version: "04.50"
+    version_source: "version-block"
+    date: "12-10-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-6"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm6nx04.500"
+        size: 2689928
+        sha256: "fac546ceaf7f56e536383730ec6cadc6519f9a11a08a3a9688f2439e77f3eca8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003D6800"
+        size: 29696
+        code_id: "714badf8c32f8f34d6a1074ae240d76dd5a4b666ff409695373f0c7b288caccb"
+    packages:
+      - file: "nhm6_450.exe"
+        size: 5879190
+        sha256: "87df2605179709ba2500586d28a6ce040c094fe835c81eebcf3c72ff37a302e9"

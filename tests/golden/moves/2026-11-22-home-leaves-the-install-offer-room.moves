@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-22): Home leaves the install offer room at its foot. While the offer shows, Home's content ends
+# above it and a scroll into view stops that far above (`scroll-padding-bottom`), so its last row's Start is no longer
+# under the offer [C:run: 390 x 844 under a finger, iOS Safari's hint and Android's banner].
+#
+# Fails without it [C:run]: e2e-ui.mjs's `offer-room` (web_app.rs's `homes_last_row_stands_clear_of_the_install_offer`),
+# offerRoom.test.tsx, Installable.test.tsx and Home.test.tsx. No shot moves: the matrix shoots Home with no offer. No
+# machine or A/B output moves.

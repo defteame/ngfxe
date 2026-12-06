@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: MPL-2.0
+// The immersive view's quiet notices: on a quiet page (the kit's room, `quiet`) a notice that is no error is held and
+// counted unseen, not toasted; the menu lists, sees and clears them.
+
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { notify, seeHeldNotices, setToastRoom, useHeldNotices } from "@ngfxe/ui-kit/components/sonner";
+import { HeldNotices } from "./HeldNotices";
+
+const room = (quiet: boolean) => ({
+  stage: { left: 0, top: 0, width: 390, height: 844 },
+  clear: () => true,
+  bar: { left: 0, top: 0, width: 390, height: 48 },
+  beside: null,
+  quiet,
+});
+
+function Count() {
+  return <output data-testid="unseen">{useHeldNotices().unseen}</output>;
+}
+
+afterEach(() => {
+  setToastRoom(null);
+  seeHeldNotices(true);
+});
+
+describe("the quiet notices", () => {
+  it("are held on a quiet page, an error not; the menu's list sees them and Clear lets them go", () => {
+    const shown = vi.fn();
+    setToastRoom(room(true));
+    render(<Count />);
+    act(() => {
+      notify.success("Saved screen-000001.png", { description: "2.8 KB, in your downloads" });
+      notify.info("The phone sent multimedia message 3", { action: { label: "Show", onClick: shown } });
+    });
+    expect(screen.getByTestId("unseen").textContent).toBe("2");
+    // an error: a toast (its id sonner's, no held one's)
+    const ids: (string | number)[] = [];
+    act(() => {
+      ids.push(notify.error("The storage is full: nothing was written"));
+    });
+    expect(ids.some((x) => typeof x === "string" && x.startsWith("held-"))).toBe(false);
+    expect(screen.getByTestId("unseen").textContent).toBe("2");
+    // the menu's list: the last first, seen as it shows
+    render(<HeldNotices />);
+    const items = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(items[0]).toContain("multimedia message 3");
+    expect(items[1]).toContain("2.8 KB, in your downloads");
+    expect(screen.getByTestId("unseen").textContent).toBe("0");
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(shown).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.queryByRole("listitem")).toBeNull();
+  });
+
+  it("are toasts where the page is not quiet", () => {
+    setToastRoom(room(false));
+    render(<Count />);
+    act(() => {
+      notify.success("Saved screen-000002.png");
+    });
+    expect(screen.getByTestId("unseen").textContent).toBe("0");
+  });
+});

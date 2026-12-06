@@ -1,0 +1,44 @@
+schema: 7
+designator: "NSB-3"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSB-3"
+    packages: 2
+    mcu_sw_versions: 1
+    first_version: "6.13"
+    last_version: "6.13"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 2
+
+builds:
+  - build: "4ae57f0eed01125efbe0f4e63abf5412b44539069b424f5d6dcf030659a8ebda"
+    version: "6.13"
+    version_source: "version-block"
+    date: "28-04-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSB-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsb3___6.130"
+        size: 880844
+        sha256: "2c9b9a1d4e038b1477c5665f7e39d50a038d42329dff116eee46e488a1ff0471"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002B7000"
+        size: 46080
+        code_id: "f442fb901d720784305e2651fa3dff514908f0a3b1d733206db62def92786b10"
+    packages:
+      - file: "6_13zip.zip"
+        size: 723203
+        sha256: "2b68f8aadd2f9e9eb249d3ce095f7a1be0c723ac8bc97d3ccd514d1a2df4a5e0"
+      - file: "nsb3_613.exe"
+        size: 786432
+        sha256: "d2e684dbef4dc74fd0233ed96c3a3c1f1bdbd9b0615f338aff28e18a20c63d85"

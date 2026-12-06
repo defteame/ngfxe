@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: MPL-2.0
+// A failed session: what happened and the recovery on offer: start again from the kept state (the primary action), or
+// from the last snapshot or the rewind capture (a row each, right under what happened, so a short window shows them
+// with the foot's buttons); the end of the emulator's log under them; or back to Home, stopped as Stop stops a failed
+// phone. A refused start (the options, an image that cannot run) says why the same way. On a phone's window the log is
+// a few lines tall and the body scrolls.
+
+import { HistoryIcon, RewindIcon } from "lucide-react";
+import { useRef } from "react";
+
+import { CodeBlock } from "@ngfxe/ui-kit/components/code-block";
+import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
+import { Button } from "@ngfxe/ui-kit/components/button";
+import { ChoiceRow } from "@ngfxe/ui-kit/components/choice-row";
+import { Callout } from "@ngfxe/ui-kit/components/form";
+import { PathLine } from "@ngfxe/ui-kit/components/path-line";
+import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
+import type { SnapshotInfo } from "../../../core/types";
+import { useShellLayout } from "../../../shared/layout/ShellProvider";
+import { useApp, useAppStore } from "../../../store/context";
+import { failureText } from "../../../model/status/status";
+import { snapshotName } from "../../../model/library/words";
+import { folderPlace } from "../../../model/status/aboutFacts";
+
+export function Failure() {
+  const store = useAppStore();
+  const phone = useApp((s) => s.phone);
+  // the newest snapshot the person took, where the phone's are listed
+  const newest = useApp((s) =>
+    s.phone === null
+      ? undefined
+      : (s.snapshotsOf[s.phone.key] ?? [])
+          .filter((x) => !x.rewind)
+          .reduce<SnapshotInfo | undefined>((a, x) => (a === undefined || x.taken > a.taken ? x : a), undefined),
+  );
+  // a phone's window: the log a few lines, the choices in sight
+  const short = useShellLayout().shell === "phone";
+  // the keyboard on its primary as it opens (Start again, from the kept state), else on what happened
+  const again = useRef<HTMLButtonElement>(null);
+  const text = useRef<HTMLDivElement>(null);
+  const f = phone ? failureText(phone.state) : undefined;
+  if (!phone || !f) return null;
+  const act = store.getState;
+  const refused = typeof phone.state === "object" && "refused" in phone.state;
+  const tail = phone.log.slice(-30).join("\n");
+  return (
+    <Dialog
+      open
+      blocking
+      wide
+      onClose={() => {
+        act().stop(true);
+      }}
+      title={f.title}
+      initialFocus={() => again.current ?? text.current}
+      footer={
+        <>
+          <Button
+            variant="outline"
+            onClick={() => {
+              act().stop(true);
+            }}
+          >
+            Back to Home
+          </Button>
+          {refused ? null : (
+            <Button
+              ref={again}
+              onClick={() => {
+                void act().restart("kept");
+              }}
+            >
+              Start again
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div
+        ref={text}
+        tabIndex={-1}
+        // its text focused as it opens draws no ring and scrolls nothing
+        onFocus={(e) => {
+          if (e.target === e.currentTarget) e.stopPropagation();
+        }}
+        className="flex flex-col gap-4 outline-none"
+      >
+        <Callout variant="destructive" role="alert">
+          <span className="whitespace-pre-line">{f.why}</span>
+        </Callout>
+        {refused ? null : (
+          <>
+            <div className="flex flex-col gap-2">
+              <p className="text-body text-muted-foreground">Its memory, snapshots and rewind captures are kept.</p>
+              <ChoiceRow
+                icon={<HistoryIcon />}
+                title="Start from the last snapshot"
+                {...(newest === undefined ? {} : { description: snapshotName(newest) })}
+                onClick={() => {
+                  void act().restart("newest_snapshot");
+                }}
+              />
+              {phone.rewind ? (
+                <ChoiceRow
+                  icon={<RewindIcon />}
+                  title="Start from the rewind capture"
+                  description={<PathLine inline {...folderPlace(phone.rewind.path)} />}
+                  onClick={() => {
+                    if (phone.rewind) void act().restart({ snapshot: phone.rewind.path });
+                  }}
+                />
+              ) : null}
+            </div>
+            <section className="flex flex-col gap-1" aria-label="Log">
+              <SectionLabel>Log</SectionLabel>
+              <CodeBlock height={short ? "short" : "tall"}>{tail === "" ? "(nothing)" : tail}</CodeBlock>
+            </section>
+          </>
+        )}
+      </div>
+    </Dialog>
+  );
+}

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-scenarios"
+description = "The scenario tiers: a build, a scripted user and checkpoints, each run judged against its golden screen hashes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The scenario tiers' runner, below `ngfxe scenario` (the CLI hands it its die factory, `dies::DieSource`), so the A/B,
+# the trials and the lab read the definitions, golden shards, jobs, starts and report rules without the CLI. A host
+# adapter: it starts `ngfxe run` processes and reads and writes files.
+[dependencies]
+# the console, exit codes, the calendar for scratch folder names, the git-tree check, NGFXE_JOBS, the repository root
+ngfxe-host = { workspace = true }
+# a world event's step, read as `ngfxe run` reads it (`start::split`)
+ngfxe-emu-spec = { workspace = true }
+# the factory's revision
+ngfxe-emu-proto = { workspace = true }
+# a start's SHA-256 key over its blob and the program's digest
+ngfxe-digest = { workspace = true }
+# the golden's shards, one per (family, menu set)
+ngfxe-desc = { workspace = true }
+ngfxe-catalogue = { workspace = true, features = ["upp"] }
+# the definitions (TOML), the golden (JSON), the report's patterns (a scenario's `log` line is a regex), a start's
+# metadata, the command's arguments
+toml = { workspace = true }
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+clap = { workspace = true }

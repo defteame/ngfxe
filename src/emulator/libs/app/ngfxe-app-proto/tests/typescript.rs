@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! `gen ts` for the web core's protocol: what [`ngfxe_app_proto::typescript`] makes (`protocol.ts`, the tap rule's
+//! cases and the options check's, in `src/emulator/libs/app/ngfxe-core/src/generated/`) and the feature flags' register
+//! (`ngfxe_app_model::flags::REGISTER`). `the_web_protocol_is_current` runs with the crate's tests and writes nothing;
+//! `write_the_web_protocol`, ignored, writes the files. `cargo xtask gen ts [--check]` runs the pair with the others.
+//!
+//! The folder's `firmware.json` is the catalogue's table, written by the catalogue's pair:
+//! [`the_support_table_reads_as_the_protocols_type`] holds the two types equal field for field.
+
+use ngfxe_app_proto::support::Support;
+use ngfxe_app_proto::typescript::{
+    FLAGS_REGISTER, OPTIONS_CASES, PROTOCOL_TS, TAP_CASES, options_cases, protocol_ts, tap_cases,
+};
+use ngfxe_testkit::generated::Generator;
+
+/// The firmware this ngfxe runs and builds, as the catalogue's pair writes it for the browser's page.
+const FIRMWARE: &str = "src/emulator/libs/app/ngfxe-core/src/generated/firmware.json";
+
+/// One run of the pair: each file held to what the Rust types make.
+fn run(mut g: Generator) {
+    for (rel, text) in [
+        (PROTOCOL_TS, protocol_ts()),
+        (TAP_CASES, tap_cases()),
+        (OPTIONS_CASES, options_cases()),
+        (FLAGS_REGISTER, ngfxe_app_model::flags::register_markdown()),
+    ] {
+        g.keep(rel, &text, "the Rust types make");
+    }
+    g.finish();
+}
+
+#[test]
+fn the_web_protocol_is_current() {
+    run(Generator::check("ts"));
+}
+
+#[test]
+#[ignore = "writes src/emulator/libs/app/ngfxe-core/src/generated/: protocol.ts, tap-cases.json, options-cases.json; \
+            and the flags' register"]
+fn write_the_web_protocol() {
+    run(Generator::write("ts"));
+}
+
+/// The catalogue's table as the protocol carries it: read as [`Support`] and written again, it is the same text, so the
+/// catalogue's type (`ngfxe_catalogue::support`) and the protocol's agree field for field.
+#[test]
+fn the_support_table_reads_as_the_protocols_type() {
+    let text = ngfxe_testkit::golden::repo_file(FIRMWARE).expect("the generated firmware.json");
+    let text = String::from_utf8(text).expect("the generated firmware.json is text");
+    let back: Support = serde_json::from_str(&text).expect("the catalogue's table reads as the protocol's Support");
+    let mut again = serde_json::to_string_pretty(&back).expect("the protocol's Support serialises");
+    again.push('\n');
+    assert!(
+        again == text,
+        "the catalogue's table (ngfxe_catalogue::support) and the protocol's (ngfxe_app_proto::support) differ in a field"
+    );
+}

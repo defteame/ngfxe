@@ -1,0 +1,481 @@
+schema: 7
+
+summary:
+  designator: "RM-5"
+  aliases: []
+  model: "2300"
+  names:
+    - "2300"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP2M v1.0"
+    - "UPP2M v2"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S30"
+  announced: "2003-08-27"
+  released: "2004-Q1"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 7
+  mcu_sw_versions: 7
+  first_version: "03.44"
+  last_version: "07.36"
+  census: "joined"
+  builds: 7
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "RM-4"
+    note: "the China type of the 2300: the same phone"
+
+identity:
+  designator:
+    value: "RM-5"
+    evidence: "[C]"
+    source: "prior:manifest row 138"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/08-rm4-engine p. 8"
+  names:
+    value: "Nokia 2300, the technical type for China"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/07-rm4-variants p. 9"
+  relations:
+    value: "RM-4 / RM-5 on one platform and one parts list"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/01-rm4-general p. 5; 02-rm4-parts p. 1"
+  radio:
+    value: "GSM 900 / E-GSM / GSM 1800 dual band"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/01-rm4-general p. 5, 8"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named"
+    - value: "Navi key with 4-way scroll, built-in polyphonic ringing tones"
+      evidence: "[C:fw]"
+      source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/01-rm4-general p. 9-10"
+    - value: "S30"
+      evidence: "[D]"
+      source: "prior:manifest row 138"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2003-08-27"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200308/915319_5.html (http://web.archive.org/web/20030906151537/http://press.nokia.com/PR/200308/915319_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today expanded its portfolio … with the introduction of the Nokia 2300' [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: "2004-Q1"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200404/941736_5.html (http://web.archive.org/web/20040507231945/http://press.nokia.com/PR/200404/941736_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q1 2004 report: 'In the first quarter, Mobile Phones started shipping three new phone models: the Nokia 2300 …' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "UPP2M V1.0, marking F751627 C035, UBGA144, code 4377005"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/02-rm4-parts p. 14"
+    - value: "a later HW version carries UPP2M v2, supported from MCU SW 6.64"
+      evidence: "[C:fw]"
+      source: "doc:rh18/Service Bulletins/RM-4/New UPP version supported in MCU SW 6.64 p. 1"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1021 1120 1201 2201"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "26 MHz from the RF ASIC Mjoelner, divided by two to 13 MHz; DSP and MCU PLL multipliers; DBUS 13 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/08-rm4-engine p. 9"
+    - value: null
+      evidence: "[U]"
+      note: "ARM core"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  dsp:
+    - value: "one DSP inside UPP; DBUS controlled by the DSP"
+      evidence: "[C:fw]"
+      source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/08-rm4-engine p. 9"
+    - value: null
+      evidence: "[U]"
+      note: "C55x phase"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 138)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "UEMK W-DOG ENA TO21, TFBGA168, code 4370825"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/02-rm4-parts p. 14"
+    - value: "the engine chapter writes \"UEM\""
+      evidence: "[C:fw]"
+      source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/08-rm4-engine p. 8-9"
+  companions:
+    value: "none beyond the FM receiver and the audio amplifier"
+    evidence: "[D]"
+    note: "parts list via prior:matrix"
+  rf:
+    value: "Mjoelner RF ASIC PMB3347, LFBGA80, code 4370999; PA PF08133B-01 (module 0202187) or RF3162 (module 0202285); VCO 3290-3980 MHz; crystal 26.0 MHz"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/02-rm4-parts p. 14, 23-24"
+
+memory:
+  flash:
+    - value: "FLASH 1MX16 1.8/1.8V, VFBGA44, D450, code 4341373"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/02-rm4-parts p. 14"
+    - value: "2 Mbyte (16 Mbit) burst flash, optional 4 Mbyte (32 Mbit)"
+      evidence: "[C:fw]"
+      source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/08-rm4-engine p. 8, 29"
+    - value: "by the images: the flash driver lists 6 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "UPP-internal SRAM 2 Mbit; no external RAM"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/08-rm4-engine p. 29"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "prior:matrix"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    value: "B/W 96 x 65 full dot matrix; LCD module with light guide, transflector and LEDs"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/01-rm4-general p. 9; 08-rm4-engine p. 29"
+  keypad:
+    value: "Navi key with 4-way scroll; changeable keymat; key pads with grounded outer ring and inner pad on the PWB"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/01-rm4-general p. 9-10; 08-rm4-engine p. 27"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "internal hands-free speaker; MIDI amplifier LM4890ITLX N180 code 4341429"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/01-rm4-general p. 9; 08-rm4-engine p. 22-23; prior:matrix"
+  fm:
+    value: "FM radio (antenna in the headset): TEA5777 AM/FM stereo N360 (code printed 434B283), replaced by TEA5767HN code 4341427 on PWB 1fg_07"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/01-rm4-general p. 9; prior:matrix <- 02-rm4-parts p. 14 and Service Bulletins/RM-4/New FM radio chip (4341427)"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "system connector code 5460119"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/07-rm4-variants p. 6"
+  vibra:
+    value: "vibra motor code 6800053"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/07-rm4-variants p. 6"
+  lights:
+    value: "LEDs inside the LCD module; changeable covers and keymat"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/08-rm4-engine p. 29; 01-rm4-general p. 9"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "AM/FM receiver TEA5777 on the first PWB versions"
+    evidence: "[D]"
+    note: "from the cells of this row"
+
+boards:
+  engine:
+    value: "system/engine module 1fg, BOM codes 0202187 and 0202285; 6-layer PWB"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3L4 Iss1 2004-02 RM-4 RM-5/01-rm4-general p. 5; 07-rm4-variants p. 9; 02-rm4-parts p. 5, 15; 08-rm4-engine p. 9"
+  hwid:
+    - value: "PWB 1fg_05 -> 1fg_07 at HWID 0532 (TEA5767HN; SW 3.65 or later), 1fg_08 -> 1fg_10 at HWID 0571 / 0572, Mjoelner F6 -> F7 at HWID 0526"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- RM-4 bulletins SB-015, SB-017, SB-023"
+    - value: "UPP2M v2 hardware needs MCU SW 6.64 or later"
+      evidence: "[C:fw]"
+      source: "doc:rh18/Service Bulletins/RM-4/New UPP version supported in MCU SW 6.64 p. 1"
+      note: "the bulletins are issued for RM-4"
+
+firmware:
+  census:
+    value: "7 builds; packages that name the type: ok 7; images by role: data-file 38 mcu 7; versions 5.61 to 7.36; dates 10-08-04 to 21-11-05; decryption failed 2 supported 5"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "7 packages; 7 MCU SW versions, 03.44 to 07.36"
+    evidence: "[C]"
+    source: "prior:manifest row 138"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "5.61, 5.62, 6.64, 7.32, 7.36"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1021 1120 1201 2201"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x00022000, 0x000E0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:22D1 0020:8823 0020:8828 0020:88DA 0020:88DE 00EC:2227"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 5; bytes: dsp 215292; head (count/first byte/fill): dsp 00FF/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  tasks:
+    value: "24 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "13 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp2m-v1"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "upp2m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "tea5777"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lead3-head-00ff"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP2M v1.0 (prior:manifest row 138)"
+      finding: "plus a later hardware with UPP2M v2, flashed only with MCU SW 6.64 or later (the bulletin is issued for RM-4)"
+      source: "reading:dct4: RM-4 SB-028"
+    - about: "firmware.census"
+      kind: "firmware"
+      record: "prior work's DCT-4 MCU images 'all readable but one' (prior:work method)"
+      finding: "2 of this product type's 7 builds stay encrypted: the tools' own key recovery finds no key for them"
+      source: "census:dct4 decryption, against prior work"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 138
+      designator: "RM-5"
+      family: "UPP2M"
+      model: "2300"
+      network: "GSM"
+      main_asic: "UPP2M v1.0"
+      companion: "UEMK"
+      packages: 7
+      mcu_sw_versions: 7
+      first_version: "03.44"
+      last_version: "07.36"
+  documents:
+    - "doc:rh18: L3/L4 Issue 1 2004-02 for RM-4/RM-5 (10 chapters), L1/L2 1.0 (RM-4), Repair Hints 1.0, Schematics 2.0-5.0 (RH-18/RM-4), RM-4 bulletins (three not valid PDF); complete; nothing separates RM-5 from RM-4 at component level (archive listing read 2026-10-08)"
+  documents_status: null
+  web: []

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-29): the skin editor is read-only on the app's phone-shaped window (`phoneShaped`: under 640
+# px wide, or under 500 px tall under a finger), turned or not.
+#
+# Fails without it [C:run]: SkinEditor.test.tsx's "shows the skin read-only on a phone turned on its side ..." and
+# shell.test.tsx. Moves in the shot matrix's turned window: the editor read-only, its editing states absent. No machine
+# or A/B output moves.

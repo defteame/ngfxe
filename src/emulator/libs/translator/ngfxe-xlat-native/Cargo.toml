@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-xlat-native"
+description = "The translator's desktop executor: the engine's IR compiled with Cranelift into the process at run time"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-xlat = { workspace = true }
+# the code generator and the in-process module that holds its output (Apache-2.0 WITH LLVM-exception); native only
+# (repo-policy.toml's [wasm] native_only; the browser's executor is ngfxe-xlat-wasm)
+cranelift-codegen = { workspace = true }
+cranelift-frontend = { workspace = true }
+cranelift-jit = { workspace = true }
+cranelift-module = { workspace = true }
+cranelift-native = { workspace = true }
+# the code arena's executable memory (MIT; already in the graph through cranelift-jit)
+region = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# the code arena's huge pages (madvise)
+libc = { workspace = true }
+
+[dev-dependencies]
+# the ARM-shaped toy guest: proof that the executor assumes no C55x
+ngfxe-xlat-testkit = { workspace = true }

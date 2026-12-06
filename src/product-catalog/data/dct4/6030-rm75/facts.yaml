@@ -1,0 +1,394 @@
+schema: 7
+
+summary:
+  designator: "RM-75"
+  aliases: []
+  model: "6030"
+  names:
+    - "6030"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 2nd"
+  announced: "2005-03-01"
+  released: null
+  form_factor: "bar"
+  line: "classic"
+  weight_g: 90
+  size_mm: "104 x 44 x 18"
+  volume_cc: 75
+  display_in: "1.5"
+  battery_mah: 900
+  photos: 11
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 4
+  documents: "none"
+
+about:
+  same_as: "RM-74"
+  inside:
+    value: >-
+      The catalog holds no manual of RM-75. The schematics drawn for RM-74 and RM-75 together, version 3.0, show the
+      UEMCLite version 2.2 power chip and one package of 64 Mbit of NOR flash and 16 Mbit of pseudo-static RAM, on the
+      board versions 1mf 51a and 1ny 52b; which board and which radio parts serve the 850 and 1900 MHz bands is not
+      recorded. Its four builds, MCU software 3.30, 3.31, 3.32 and 5.24, dated from 16 June 2005 to 16 August 2006,
+      accept the same processor ids as the 6030's and carry the same display and keypad drivers; the first three serve
+      RM-74 too and the last RM-225.
+    evidence: "[C:fw] [D]"
+    source: "the catalog: RM-225 identity.relations, RM-225 silicon.pmic, RM-225 memory.flash, RM-225 boards.engine, firmware.census, firmware.versions, firmware.asic_ids, parts.display, parts.keypad, RM-74 firmware.versions, RM-225 firmware.versions"
+    note: "which builds serve which other type is read from the versions of the three folders: 3.30 to 3.32 are among RM-74's, 5.24 among RM-225's"
+  variant:
+    value: >-
+      The 6030b was the 6030 for the Americas, on GSM 850 and 1900 MHz where RM-74 works on 900 and 1800: Nokia's
+      American user guide names it so, device type RM-75 with the FCC identifier QTLRM-75, beside the 6030 (RM-74).
+      Nokia USA still listed it as coming soon in February 2006, and by March Cingular sold it for 19.99 dollars, or
+      free with a two-year contract. Nokia USA gave it a phone book of up to 500 entries, where Nokia Germany gives the
+      6030 250, MP3 as well as MIDI ringing tones to download, and TTY/TDD with a phone adapter, and named an extended
+      battery of 850 mAh. The catalog's collection of service documents files an L1/L2 manual of RM-75 under the name
+      Nokia 6031, a name no source read explains.
+    evidence: "[W] [C:fw]"
+    source: "nokia-guide-6030-us; nokiausa-6030; cnet-review-2006-03-03; nokia-de-6030 (the 250 names); the catalog: RM-74 identity.relations"
+  notable:
+    - value: >-
+        Nokia's American user guide covers both types: the 6030 (RM-74) for 900 and 1800 MHz and the 6030b (RM-75) for
+        850 and 1900 MHz, with the FCC identifier QTLRM-75
+      evidence: "[W]"
+      source: "nokia-guide-6030-us"
+    - value: >-
+        CNET's test on Cingular's network gave 15 hours of talk, against a rated 3 hours, and three days of standby
+        beyond the rated 12
+      evidence: "[W]"
+      source: "cnet-review-2006-03-03"
+    - value: >-
+        Its SAR at the ear by the international method was 0.59 W/kg, against 0.70 W/kg for RM-74; by the American
+        method 0.91 W/kg at the ear and 0.74 W/kg on the body
+      evidence: "[W]"
+      source: "nokia-guide-6030-us"
+    - value: >-
+        Its builds bridge two types: the first three serve RM-74 as well, the last, MCU software 5.24 of 16 August 2006,
+        RM-225
+      evidence: "[C:fw] [D]"
+      source: "the catalog: firmware.census, firmware.versions, RM-74 firmware.versions, RM-225 firmware.versions"
+      note: "a reading of the three folders' versions"
+
+spec:
+  same_as: "RM-74"
+  battery:
+    - value: "BL-5C, Li-Ion, 900 mAh"
+      evidence: "[W]"
+      source: "nokia-guide-6030-us"
+      note: "Nokia's American guide, written for the 6030 and the 6030b"
+    - value: "Li-Ion, 850 mAh"
+      evidence: "[W]"
+      source: "nokiausa-6030"
+      note: "Nokia USA's extended Li-Ion battery of 850 mAh; disagrees with the guide's BL-5C of 900 mAh; not published"
+  memory:
+    value: "a phone book of up to 500 entries, in memory shared with the calendar, the gallery, Java games and applications and messages; up to 4 MB of shared memory and up to 16 MB of flash in all; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-6030 (the phone book, the shared memory); cnet-review-2006-03-03 (500 contacts); nokia-guide-6030-us (the 4 MB, the 16 MB); the catalog: RM-74 memory.card"
+  connectivity:
+    value: "GSM 850/1900 with GPRS; no Bluetooth; TTY/TDD with a phone adapter"
+    evidence: "[W]"
+    source: "nokia-guide-6030-us (the bands); nokiausa-6030 (GPRS, TTY/TDD); cnet-review-2006-03-03 (no Bluetooth)"
+  media:
+    value: "FM radio, played with a headset; polyphonic ringing tones, seven installed, and MIDI and MP3 tones to download; multimedia messages; instant messaging (AOL, Yahoo and ICQ); Java (J2ME) with Block Breaker, Club Pinball and Tetris installed; a WAP 2.0 browser; themes; a speakerphone"
+    evidence: "[W]"
+    source: "cnet-review-2006-03-03; nokiausa-6030 (MP3 and MIDI)"
+  colours:
+    value: "black and silver"
+    evidence: "[W]"
+    source: "cnet-review-2006-03-03"
+    note: "the phone CNET tested on Cingular's network; Nokia USA sold Xpress-on colour covers separately"
+  price:
+    value: "USD 19.99, retail price with Cingular Wireless; free with a two-year contract"
+    evidence: "[W]"
+    source: "cnet-review-2006-03-03"
+    note: "CNET's review of 3 March 2006"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-guide-6030-us; nokiausa-6030; cnet-review-2006-03-03"
+    note: "Nokia USA's page still listed it as coming soon in February 2006; CNET tested it on Cingular's network in San Francisco in March 2006"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the 6030b's box; Nokia's data sheet gives the European one, with the ACP-7 charger and the HS-7 headset"
+
+photos:
+  - same_as: "RM-74"
+    note: "the same model as RM-74, whose builds it shares; its photo shown"
+
+identity:
+  designator:
+    - value: "RM-75"
+      evidence: "[C:fw]"
+      source: "census:dct4 for the catalog (the designators the images name)"
+    - value: "the builds' identity field spells the type `RM-74_75`, `RM225`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  names:
+    value: "the builds' product strings: Nokia 6030"
+    evidence: "[C:fw]"
+    source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "named by the builds of RM-74, each of which serves both product types"
+    evidence: "[C:fw]"
+    source: "census:dct4 roll-up (a shared build counts under each type it serves)"
+  radio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  ui_platform:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  announced:
+    value: "2005-03-01"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200503/982678_5.html (http://web.archive.org/web/20061215210029/http://press.nokia.com/PR/200503/982678_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'Mobile Trio: Nokia strengthens mid-range portfolio with three new products': 'Nokia today unveiled three new mobile phones' (the 6230i, 6021 and 6030); expected at the announcement: 'the Nokia 6030 in the third quarter of 2005'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports. RM-75 is the 6031 (its own L1/L2 manual, the catalog)"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+
+silicon:
+  family:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  main_asic:
+    value: "by the images: the containers accept the ASIC ids 1130 1131 2031 2140 2141 2142 2143"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+    note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  dsp:
+    value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 7 parts of 3 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+
+parts:
+  display:
+    value: "by the images: the display drivers lcd_color, lcd_color_amazon"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "by the images: the keypad driver kbd_timer"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-74"
+
+firmware:
+  census:
+    value: "4 builds; packages that name the type: ok 1; images by role: content 25 erase-only 1 mcu 1 ppm 4; versions y3.30 to 5.24; dates 16-06-05 to 16-08-06; decryption supported 4; builds shared with RM-225, RM-74"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "no row of prior work: the type is not in prior:manifest"
+    evidence: "[C]"
+    source: "prior:manifest"
+  versions:
+    value: "y3.30, y3.31, y3.32, 5.24"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2031 2140 2141 2142 2143"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:882E 0020:88C0 0089:8874 00EC:22F8 00EC:22FA 0089:8809"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 438268-446716; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "17 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "42 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio, buzz; clock pll, wdog; display lcd_color, lcd_color_amazon; dma dma; dsp-interface mdi; flash flash; indicators light, vibra; keypad kbd_timer; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "2 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-color-amazon"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "upp-unnamed"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "what separates RM-75 from RM-74 (a market, band or operator variant): no document read names it, and the two share every build the census reads"
+      closes_by: "documents"
+      source: "census:dct4 for the catalog"
+
+sources:
+  readings:
+    - "census:dct4"
+  record: []
+  documents: []
+  documents_status: "no document of this product type in the collection was read; the type is known from the firmware library's images only"
+  web: []

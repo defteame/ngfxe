@@ -1,0 +1,557 @@
+schema: 7
+
+summary:
+  designator: "RM-146"
+  aliases: []
+  model: "5300"
+  names:
+    - "5300"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPGSM v1.1"
+  pmic:
+    - "Retu"
+    - "Tahvo"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 3rd FP2"
+  announced: "2006-09-27"
+  released: "2006"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 24
+  mcu_sw_versions: 9
+  first_version: "03.50"
+  last_version: "07.20"
+  census: "joined"
+  builds: 4
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-146"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5: 'based on BB5.0 with a RAPGSM main processor and Retu/Tahvo energy management'"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 233"
+    - value: "prior:matrix row: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 5300 RM-146"
+    - value: "'Nokia RAPGSM, BB5.0'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/List_of_Nokia_products, read 2026-10-09"
+  names:
+    - value: "Nokia 5300, type RM-146"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 1, p. 17; doc:rm146/L1L2 p. 1"
+    - value: "the builds' product strings: Nokia 5300"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "four types on one manual: 5300 RM-146 (GSM 900/1800/1900) and RM-147 (GSM 850/1800/1900), 5200 RM-174 (900/1800/1900) and RM-181 (850/1800/1900); the 5300 has a QVGA 2 in display, a 1.3 Mpix camera behind a hardware accelerator, 3 media keys and its own board pair (1TF + 1TG); the 5200 a CSTN 128 x 160 1.8 in display, a VGA camera with no accelerator, 1 media key and the board pair 1TT + 1TU; battery BL-5B 860 mAh (5300) / 820 mAh (5200)"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 17, p. 20, p. 56-60, p. 233-234; doc:rm146/L1L2 p. 1"
+    - value: "RM-146 against RM-147: the band set only - one component parts list covers both"
+      evidence: "[D]"
+      note: "from: doc:rm146/L3L4 p. 17, p. 31"
+  radio:
+    - value: "GSM 900 / 1800 / 1900 (EGSM 900 by the L1/L2 manual), EDGE (EGPRS) class 10, GPRS class 10; no WCDMA"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 17-18; doc:rm146/L1L2 p. 1"
+    - value: "the RF characteristics tables list all four bands 850/900/1800/1900 for the one RF design"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 247-249"
+    - value: "both band sets are listed for the 5300"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5300, read 2026-10-09"
+  ui_platform:
+    - value: "'ISA OS 8.0s Platform', Nokia Series 40 user interface, Java MIDP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 18"
+    - value: "Series 40 3rd Edition, Feature Pack 2"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5300, read 2026-10-09; https://en.wikipedia.org/wiki/Series_40, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.0, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2006-09-27"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1077891 (http://web.archive.org/web/20061107044458/http://www.nokia.com/A4136001?newsid=1077891), read 2026-10-10"
+      note: "Nokia's release: dated 'September 27, 2006', Espoo and New York: 'Nokia today launched an exciting new range of music phones during an exclusive event at Nokia Theatre in New York's Times Square'; published over the second statement: The launch event was on the evening of 26 September 2006 in New York (Phone Scoop's report and Wikipedia carry 26 September; GSMArena: 'Announced 2006, September'); Nokia's own release is dated 27 September 2006 (Espoo). 27 September, the date of Nokia's release, is shown; 26 September is the event's local date.; expected at the announcement: 'will begin shipments in select markets within weeks'; Phone Scoop (26 Sep 2006): '900/1800/1900 version shipping in Europe in Q4. 850/1800/1900 version will ship in U.S. in Q1 2007'"
+    - value: "2006-09-26"
+      evidence: "[W]"
+      source: "https://www.phonescoop.com/articles/article.php?a=1897, read 2026-10-10"
+      note: "the press: Phone Scoop, 'Nokia Reveals Music Slider', published September 26, 2006"
+  released:
+    value: "2006"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1099952 (http://web.archive.org/web/20070128084428/http://www.nokia.com/A4136001?newsid=1099952), read 2026-10-10"
+    note: "Nokia's report: Q4 2006 results of 25 Jan 2007, 'Highlights from 2006': 'the announcement and first shipments of the Nokia 5300 XpressMusic, Nokia 5200 and Nokia 3250 XpressMusic'"
+  dates:
+    - value: "L3/L4 manual (part no. 9254056) original issue 09/2006; service schematics 1.0 14.08.2006; L1/L2 manual 4.0 24.09.2007"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 1-2; doc:rm146/Sch1.0 p. 1; doc:rm146/L1L2 p. 1"
+    - value: "an engineering schematic of the 5300 engine 1tfa_30 created 2006-02-14 (PDF properties)"
+      evidence: "[C:fw]"
+      source: "doc:rm146/Sch-1tfa"
+    - value: "'2006, September'"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_5200-1717.php, read 2026-10-09"
+
+silicon:
+  family:
+    - value: "one node: RAPGSM D2800 is the only processor (ISA cellular software and the Series 40 UI together); no application processor on any sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 233, p. 238; doc:rm146/Sch1.0 p. 1-10"
+    - value: "it owns the display (parallel interface), the key matrix (ROW0-6 / COL0-3 on GENIO), the camera link (CCP + I2C), microSD (through level shifter N3200), the USB controller, IrDA, Bluetooth (UART + PCM), the FM radio's I2C, SIM logic (level shifting and power sequencing in Retu) and CBUS to Retu and Tahvo"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 238, p. 240-245; doc:rm146/Sch1.0 p. 3-7"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAPGSM, 'a BB5.0 ASIC'"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 233, p. 238"
+    - value: "drawn 'RAPGSM_V1.1PA'"
+      evidence: "[C:fw]"
+      source: "doc:rm146/Sch1.0 p. 5"
+    - value: "parts list 'RAPGSM PA v1.1 LF C027 uBGA289'"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 37, p. 50"
+    - value: "prior:matrix row: RAPGSM (D2800), no version"
+      evidence: "[C]"
+      source: "prior:matrix row 5300 RM-146"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101001002 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101001002 000C192101002000 000C192101002100 000C192101002200 000C192101012200 0013192101001002 001C192101001002 0103192101001101 0103192101003000 0103192101003100 0103192101013000 010C192101001101 010C192101003000 010C192101003100 010C192101013000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not named in this manual; looked in: doc:rm146/L3L4 p. 233-249"
+    - value: "the manuals of the same ASIC version name an ARM926 MCU"
+      evidence: "[D]"
+      note: "from: doc:rm56/L3L4 p. 248; doc:rm106/L3L4 p. 265"
+    - value: "'ARM9 ... 237 MHz' for the 5300"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5300, read 2026-10-09"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "VCTCXO G7501 38.4 MHz in the RF part (RFClkP / RFClkN into RAPGSM); 32.768 kHz crystal B2200 at Retu (sleep clock)"
+      evidence: "[C:fw]"
+      source: "doc:rm146/Sch1.0 p. 3, p. 5, p. 10-11"
+    - value: null
+      evidence: "[U]"
+      note: "bus and SMPS clock rates are not printed in this manual"
+    - value: "the sibling manuals of the same engine give SysClk 19.2 MHz, CBUS 2.4 MHz, SMPS Clk 2.4 MHz"
+      evidence: "[D]"
+      note: "from: doc:rm56/L3L4 p. 238, p. 242"
+  dsp:
+    - value: "not named in this manual ('processor modules', 'GSM coder')"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 238"
+    - value: "'Lead3 PH3' DSP inside the same ASIC by the sibling manuals"
+      evidence: "[D]"
+      note: "from: doc:rm56/L3L4 p. 248; doc:rm106/L3L4 p. 265"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    value: "D2200 Retu ('RETU_3.02'; parts list 'RETU 3.02 LF TSA1GJWE TFBGA108': audio codec, SIM, FM audio input, regulators, 32.768 kHz, RTC, vibra) + N2300 Tahvo ('TAHVO_V5.2_LF', TFBGA84: energy-management control, charge control, digital core supply, LED current control, USB/FBUS transceiver pins), both on CBUS"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm146/L3L4 p. 37, p. 39, p. 233, p. 238; doc:rm146/Sch1.0 p. 3-4"
+    note: "[C] prior:matrix row 5300 RM-146"
+  companions:
+    - value: "camera hardware accelerator D3300 'HW ACCELERATOR STV0984N' (RM-146/147 only) with its 1.8 V DC/DC converter N3300 (LM3671); white-LED driver N2301 (TPS61061); microSD level shifter + LDO N3200 (LP3928); stereo headphone amplifier (LM4920 in the parts list, LM4922 on the schematic) and analogue switch TS5A6542 at the AV connector"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 37, p. 39, p. 234, p. 240; doc:rm146/Sch1.0 p. 2, p. 4-5, p. 9"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RAPGSM RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "one RF ASIC N7505 Ahne (AHNE401A on the service schematic and in the parts list; AHNE400A on the 2006-02 engineering schematic), front-end module N7520 RF9282E6.3 (power amplifier + antenna switch), VCTCXO G7501 38.4 MHz, VCO G7500, SAW filters; controlled over RFBus"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm146/L3L4 p. 52, p. 233, p. 237-238; doc:rm146/Sch1.0 p. 10; doc:rm146/Sch-1tfa p. 32"
+    note: "[C] prior:matrix row 5300 RM-146"
+
+memory:
+  flash:
+    - value: "256 Mbit NOR in the combo D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 233; doc:rm146/Sch1.0 p. 5"
+    - value: "the feature list calls it '32 MB flash'"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 19"
+    - value: "part number on the engineering schematic: K5G5629ATB-SF75"
+      evidence: "[C:fw]"
+      source: "doc:rm146/Sch-1tfa p. 28"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "128 Mbit in the combo D3000: 'SDRAM' in the key-components table and in the service schematic's symbol name (COMBO_256MNOR_128MSDRAM), 'DDR DRAM' in the parts list and on the engineering schematic - the documents disagree on the kind"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 37, p. 50, p. 233; doc:rm146/Sch1.0 p. 5; doc:rm146/Sch-1tfa p. 28"
+    - value: "'16 MB RAM' in the feature list"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 19"
+  nand_combo:
+    value: "one combo package D3000 (FBGA133): 256 Mbit NOR + 128 Mbit DRAM; no NAND"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm146/L3L4 p. 37, p. 233; doc:rm146/Sch1.0 p. 5"
+    note: "[C] prior:matrix row 5300 RM-146"
+  card:
+    - value: "microSD, hot swap, up to 2 GB; level shifter + 2.85 V supply N3200 (LP3928) and an ESD filter, removal by a push-detect switch; connector X3200 ('TRANSFLASH' in the parts list)"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 19, p. 43, p. 242; doc:rm146/Sch1.0 p. 5"
+    - value: "the L1/L2 manual prints 'miniSD'"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L1L2 p. 1"
+  user_drive:
+    value: "about 10 MB of user data in the NOR (9 MB gallery and applications, 1 MB contacts, notes, calendar) + the microSD card"
+    evidence: "[C:fw]"
+    source: "doc:rm146/L3L4 p. 19"
+
+parts:
+  display:
+    value: "QVGA 2 in (TFT, 320 x 240, 262,144 colours by the L1/L2 manual, printed '256.644'), parallel interface from RAPGSM, 4 backlight LEDs"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm146/L3L4 p. 17, p. 234, p. 242; doc:rm146/L1L2 p. 1"
+    note: "[C] prior:matrix row 5300 RM-146"
+  keypad:
+    value: "two key pads: numeric keys, power switch, camera capture key and volume keys on the main board; navigation key, soft keys, send / end and 3 media keys on the top board; one matrix ROW0-6 / COL0-3 on RAPGSM GENIO; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm146/L3L4 p. 17-18, p. 242; doc:rm146/Sch1.0 p. 5, p. 7, p. 9"
+  camera:
+    value: "1.3 Mpix (1280 x 1024) SMIA85 module, 8x digital zoom, 'supported by a hardware accelerator' D3300 STV0984N between the module and RAPGSM; camera connector X3300; no flash, no front camera"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm146/L3L4 p. 18, p. 37, p. 233-234, p. 240; doc:rm146/Sch1.0 p. 9"
+    note: "[C] prior:matrix row 5300 RM-146"
+  audio:
+    value: "RAP engine + Retu codec; three transducers: dynamic earpiece and microphone module on the top board, dynamic IHF speaker in the antenna's acoustic chamber (mono); 2.5 mm AV connector X2030 with a stereo headphone amplifier; vibra from Retu"
+    evidence: "[C:fw]"
+    source: "doc:rm146/L3L4 p. 20, p. 43, p. 233, p. 243-244; doc:rm146/Sch1.0 p. 2"
+  fm:
+    value: "single-chip FM stereo receiver N6156 TEA5761 ('TEA5761UK_N4B'), headset as antenna, Visual Radio"
+    evidence: "[C:fw]"
+    source: "doc:rm146/L3L4 p. 19, p. 233, p. 240; doc:rm146/Sch1.0 p. 6"
+  bluetooth:
+    value: "N6030 CSR BC4-ROM ('BC4-ROM1.0RDL'), a single chip on RAPGSM's GENIO / GPIO lines, supplied from VBAT; SIM access, headset, handsfree and stereo-headset profiles"
+    evidence: "[C:fw]"
+    source: "doc:rm146/L3L4 p. 19, p. 233, p. 244; doc:rm146/Sch1.0 p. 6"
+  irda:
+    - value: "IR module N2600 GP2W1302YP, 1.152 Mbit/s, 1 m; the IrDA interface is inside RAPGSM"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 233, p. 245; doc:rm146/Sch1.0 p. 5"
+    - value: "the 2006-02 engineering schematic draws a CIM-51M5 instead"
+      evidence: "[C:fw]"
+      source: "doc:rm146/Sch-1tfa p. 20"
+  usb:
+    - value: "USB 2.0 full speed (12 Mbit/s), hot swap, on a mini-USB connector X2002; PictBridge"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 18, p. 233, p. 244"
+    - value: "the transceiver signals (FSE0, RCV_FRX2) sit on Tahvo N2300"
+      evidence: "[D]"
+      note: "from: pin names on doc:rm146/Sch1.0 p. 4-5"
+  connector:
+    value: "no Pop-Port: mini-USB X2002, 2.5 mm AV connector X2030, 2 mm charger plug, battery connector X2070, SIM X2700, microSD X3200, camera connector X3300"
+    evidence: "[C:fw]"
+    source: "doc:rm146/L3L4 p. 18, p. 43, p. 233; doc:rm146/Sch1.0 p. 2-3, p. 5, p. 8-9"
+  vibra:
+    value: "SMD vibra motor M2100 on Retu's vibra output"
+    evidence: "[C:fw]"
+    source: "doc:rm146/L3L4 p. 233, p. 243; doc:rm146/Sch1.0 p. 3"
+  lights:
+    value: "one white-LED driver N2301 (TPS61061, current set by Tahvo) for three LED sets: 4 display LEDs, 4 blue LEDs under the main keypad, 2 white LEDs under the top keypad; the keypads cannot be lit without the display backlight"
+    evidence: "[C:fw]"
+    source: "doc:rm146/L3L4 p. 234, p. 238, p. 242; doc:rm146/Sch1.0 p. 4"
+  sensors:
+    - value: "slide switch: Hall IC N2400 (HED55XXU12) and a permanent magnet, output high (2.78 V) when the slide is open; battery NTC on the main board"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 233, p. 239, p. 243; doc:rm146/Sch1.0 p. 5"
+    - value: "no accelerometer or light sensor on the sheets"
+      evidence: "[D]"
+      note: "from: doc:rm146/Sch1.0 p. 2-10"
+  battery:
+    value: "one plug-in SIM, 1.8 V / 3 V (power-up, reset and card detect in Retu); battery BL-5B Li-ion 3.7 V, 860 mAh, 3 poles VBAT / BSI / GND, BSI 75 kohm"
+    evidence: "[C:fw]"
+    source: "doc:rm146/L3L4 p. 18, p. 20, p. 233, p. 239, p. 241"
+  unusual:
+    value: "WLAN: none; GPS: none; touch: none; TV-out: none; NFC: none; slide body with music keys; a 2.5 mm AV jack and mini-USB in place of the Pop-Port; camera hardware accelerator on this model only"
+    evidence: "[C:fw]"
+    source: "doc:rm146/L3L4 p. 17-20, p. 233-234"
+
+boards:
+  engine:
+    - value: "slide phone, one main board (baseband, RF, camera) and one top board (LCD, earpiece, keys), joined by a board-to-board slide flex; main board 1TF (layout 1tfa_41a; large-scale layout '1tfa_40a, RM-146/147'; '1TF light swap engine module'), top / UI board 1TG (1tga_41a)"
+      evidence: "[C:fw]"
+      source: "doc:rm146/L3L4 p. 28, p. 56-60, p. 233, p. 266-267"
+    - value: "service schematics titled 'Board version: 1tta_40/1tfa_41'"
+      evidence: "[C:fw]"
+      source: "doc:rm146/Sch1.0 p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID: not looked for"
+
+firmware:
+  census:
+    value: "4 builds; depth sampled: read from 2 packages staged from the full library (RM-146_DP20_1.00__sw-03.50.exe, RM-146_DP20_7.10__sw-07.20.exe); packages: listed 24 ok 2; images by role: content 133 core 2 ppm 33 user-area 11; versions 03.50 to 07.00; dates 14-09-06 to 19-08-08; decryption none needed, plain 4; builds shared with RM-147; the Care packing lists' versions 07.20 V 03.50 V 03.51 (groups EMEA EMEA_Variants EURO MEA MEA_VARIANTS)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "24 packages named for the type in the full library's listing; 9 versions by name, 03.50 to 07.20; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 24 installers in 24 members, 0.91 GiB; package styles: DP20 x24; software versions by name: 8 (03.50 .. 07.20); data-package versions: 24 (1.00 .. 7.10); variants by name: -"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-146_DP20_1.00__sw-03.50.exe (largest, 383 MB); RM-146_DP20_7.10__sw-07.20.exe (latest, 40 MB)"
+  versions:
+    value: "03.50, 03.51, 03.92, 07.00"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101001002 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101001002 000C192101002000 000C192101002100 000C192101002200 000C192101012200 0013192101001002 001C192101001002 0103192101001101 0103192101003000 0103192101003100 0103192101013000 010C192101001101 010C192101003000 010C192101003100 010C192101013000 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x20000; partitions written (name=size): CMT NOLO=14140 CMT UPDAPP=261120 CMT DSP0=1114110 CMT MCUSW=13720312 CMT PMM_CONF=1852 CMT SBIF_CONF=1092 CMT SWBL=393216 CMT SUSD=1024 CMT UPDPACK=1048576 CMT PPM=5767168; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: fat; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v4t CMT:NOLO=none/v5t CMT:PMM_CONF=none/v4 CMT:SBIF_CONF=none/v4 CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 1113134 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "23 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IRDA_LED_STRESS_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MICB1_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "58 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rapgsm-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "ahne"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-320x240"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl5b"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 3 of the 24 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2006; S40 3rd FP2; RAPGSM v1.1; none; Retu + Tahvo; oddities: slide; STV0984N camera accelerator; mini-USB + 2.5 mm AV jack; 900 band variant; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm146/L3L4 = L3_L4 Issue 1 2006-09 (274 p.: general p. 17-22, parts lists p. 28-55, system module p. 233-249); doc:rm146/Sch1.0 = service schematics 1.0 2006-08-14 (13 p., text layer); doc:rm146/Sch-1tfa = Schematics__5200_5300.pdf, an engineering schematic of the engine 1tfa_30 (32 sheets, labels only); doc:rm146/L1L2 = L1_L2 4.0 2007-09-24 (p. 1). Missing: ARM core, DSP and clock paragraphs (this manual has none), HWID values"
+  documents_status: null
+  web: []

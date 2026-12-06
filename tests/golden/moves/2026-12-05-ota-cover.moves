@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): two lines in plainer words. A Java app over the air says nothing of a cover: the sentence
+# "A cover's app installs but can't use the cover." leaves the dialog's line under its title and the offer's answer;
+# the cover's limit is said where the phones and the known limits are. The answer keeps its other sentences, the
+# certificate's date the last. And the data package installer's line says what ngfxe does with the file: it extracts
+# it ("it opens the file" before).
+#
+# Fails without it: the app model's ota.rs tests (the answer ends on the certificate's date), the web protocol's and
+# the factory table's generated files (gen ts --check), the app's OtaDialog.test.tsx (no word of a cover),
+# Build.test.tsx and packageFiles.test.ts (the installer's line).
+#
+# Expected to move in the shot matrix: dialog-ota and dialog-ota-no-network, the line under the title one sentence
+# shorter; model-files-help, the installer's line under What files can I use?. The demo core answers an offer in words
+# of its own, so no matrix toast moves; the real core's offer toast ends on the certificate's date. No machine or A/B
+# output moves.

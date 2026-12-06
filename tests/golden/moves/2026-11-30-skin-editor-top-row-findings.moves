@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor's top row holds two marks (the save state, the check's count), and the
+# check's findings come in a drawer over the canvas and as numbered rings on the picture; F8 steps through them.
+#
+# Fails without it [C:run]: 3 of SkinEditor.test.tsx's 59 tests, among them "is checked by the core as it opens and as
+# it changes: the count, the findings' drawer ...". Moves in the shot matrix: every state with the top row or the foot,
+# and the findings' states. Shot-matrix baselines retaken. No machine or A/B output moves.

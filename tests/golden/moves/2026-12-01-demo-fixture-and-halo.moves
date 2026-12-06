@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): **the demo's photo phone drawn as a phone is, and the stage's halo dithered**.
+# - The demo core's photo phone (the Everyday phone's face, the Demo Phone's drawings in blue and red too): its caps
+#   printed (figures, letters, the soft keys' bars, the call keys' handsets), its keys outlined round as its caps are,
+#   its five-way key's triangles pointing out, its grips light guides on the casing. The built-in package's manifest
+#   keeps its corners square.
+# - A lit place of a photo's lights (a grip) drawn as its outline in the light's colour, opaque, under its glow: it
+#   reads lit on a dark casing in either mode, as the drawn phone's edge lights do.
+# - The halo of Screen light and Phone lights drawn on a canvas of its own, dithered before its 8 bits: the gradients'
+#   steps, rings on the light stage, are gone, its colours as they were. Where the browser cannot draw it, the
+#   gradients' halo as it was.
+#
+# The tests that fail without it [C:run]: mockOutlines.test.ts (a rounded rectangle's ring; the photo phone's caps,
+# triangles and grips); haloShader.test.ts (the halo's fall and its steps round the phone, the sheet's own);
+# ViewLights.test.tsx "are dark until a report lights them" (the lit place in the light's colour, at its level).
+#
+# The shots it moves, in the shot matrix: every state showing the photo phone or its drawing, at every width, under
+# either pointer, in both modes: phone-lit-photo, phone-lit-photo-minimal, phone-vibra-photo and every phone-keys-*
+# state (the face); home, home-* and instance-* (the Everyday phone's and the Photo Phone's pictures); model-library and
+# skins, skins-* (the Demo Phone's drawings); skin-editor and skin-editor-* (the front's drawing on the canvas, its
+# triangles and grips). The halo's own change, at most three levels a pixel, stays under phone-lit's threshold
+# (phone-lit-drawn the same). Shot-matrix baselines retaken. No machine or A/B output moves.

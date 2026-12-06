@@ -1,0 +1,1300 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Every descriptor field that is a hardware fact is a `Fact<T>`, and every fact carries its evidence.
+//!
+//! The walker below visits every descriptor the catalogue reaches and destructures each struct **exhaustively** (no
+//! `..`): a field added to a descriptor type fails to compile here until it is classified as a label, a reference the
+//! walker follows, or a fact it checks. A hardware value typed bare could not be passed to [`Walker::fact`], which
+//! takes `&Fact<T>`. `cargo xtask check-facts` is the same rule as a lint over the type definitions (its precise
+//! statement is in `src/emulator/libs/phones/ngfxe-desc/README.md`); this is its runtime twin over the data.
+//!
+//! Checked for every fact: a known value cites its source (a source of the product catalog's `sources.yaml` by its
+//! id, the catalog itself, or ngfxe's own code: `Cite::names_source`); a contest has at least two candidates, each
+//! with its own cited evidence, and a chosen index in range; an unknown says why. The later families' sketches (never
+//! registered) are walked by the same rules, their media slots included.
+//!
+//! And every reference stays on its board: its step and UI nodes, its keys' and connectors' wires, a board link's
+//! ends (pins of its nodes), a clock from a node, a media slot's node, the parts it holds (fitted on that node) and the
+//! slot a region is a window of (of the same node); no two of its nodes share an id. The sketches' per-board counts
+//! (facts, unknown, contested) are pinned.
+//!
+//! And the machine digest's data side: the walker gathers what documents a value (every title, the parts lists' own
+//! words, every reference designator, citation and unknown fact's reason), and no board's encoding
+//! (`ngfxe_desc::digest`), registered or sketched, nor any sketch's media slot, holds one of them.
+
+#![cfg(feature = "upp")] // the pinned entries are the upp family's
+
+use std::collections::BTreeMap;
+
+use ngfxe_catalogue::CATALOGUE;
+use ngfxe_desc::companion::ccont::CcontFacts;
+use ngfxe_desc::companion::retu::RetuFacts;
+use ngfxe_desc::companion::tahvo::TahvoFacts;
+use ngfxe_desc::companion::uem::{AdcReading, ChargerLevels, HeadsetLevels, UemFacts, UemSetup, UemThermometer};
+use ngfxe_desc::media::{MediaKind, MediaSlot};
+use ngfxe_desc::soc::mad::{MadPoint, MadRevFacts};
+use ngfxe_desc::soc::omap1::{Omap1Point, Omap1RevFacts};
+use ngfxe_desc::soc::rap::{RapPoint, RapRevFacts};
+use ngfxe_desc::soc::tiku::{TikuPoint, TikuRevFacts};
+use ngfxe_desc::soc::upp::{UppPoint, UppRevFacts};
+use ngfxe_desc::soc::wd2::{Wd2Point, Wd2RevFacts};
+use ngfxe_desc::{
+    Accessory, Alias, Attach, BatteryPack, Board, Build, BuildPins, CameraHwaPart, CameraModulePart, ChargerPart,
+    Clock, ClockGraph, ClockSource, CodecPart, Companion, CompanionFacts, CompanionPart, CompanionSetup, CompassPart,
+    Component, Connector, ConnectorPoint, CoreFacts, CoreIds, DspBody, DspFacts, DspProgram, EepromPart, Endpoint, Ev,
+    Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, ImageIdentity, ImageRole, IrPart, Key, Keypad,
+    Lead3MegacellFacts, Legality, Link, LinkKind, MemPackage, NandPart, Node, NorDie, NorGeometry, NorTiming,
+    PackageRule, PanelPart, Part, PartRef, Product, RamDie, RfPart, SiliconRev, SocFacts, Tag, Variant,
+};
+use ngfxe_desc::{AmplifierPart, BluetoothPart, CurrentGaugePart, UsbTransceiverPart};
+
+#[derive(Default)]
+struct Walker {
+    failures: Vec<String>,
+    /// What documents a value: titles, the parts lists' words, reference designators, citations, unknown reasons.
+    prose: Vec<&'static str>,
+    /// The text values of facts (a die's marking, a sensor's name …): a text that documents one value may be another
+    /// one's value (a sketch die's title is its marking).
+    texts: Vec<&'static str>,
+    tags: BTreeMap<Tag, usize>,
+    /// Every fact the walk reaches (a part fitted at four positions counts four times).
+    facts: usize,
+    unknown: usize,
+    contested: usize,
+}
+
+impl Walker {
+    fn ev(&mut self, what: &str, ev: &Ev) {
+        *self.tags.entry(ev.tag).or_default() += 1;
+        self.prose.push(ev.src());
+        if !ev.cite().names_source() {
+            self.failures.push(format!(
+                "{what}: evidence without a namespaced citation: {:?}",
+                ev.src()
+            ));
+        }
+    }
+
+    fn fact<T: FactValue>(&mut self, what: &str, f: &Fact<T>) {
+        self.facts += 1;
+        for (v, _) in f.candidates() {
+            if let Some(text) = (&v as &dyn std::any::Any).downcast_ref::<&'static str>() {
+                self.texts.push(text);
+            }
+        }
+        match f {
+            Fact::Known(_, ev) => self.ev(what, ev),
+            Fact::Candidates { values, chosen } => {
+                self.contested += 1;
+                if values.len() < 2 {
+                    self.failures
+                        .push(format!("{what}: a contest needs two candidates or more"));
+                }
+                if *chosen >= values.len() {
+                    self.failures
+                        .push(format!("{what}: chosen candidate {chosen} out of range"));
+                }
+                for (_, ev) in *values {
+                    self.ev(what, ev);
+                }
+            }
+            Fact::Unknown(why) => {
+                self.unknown += 1;
+                self.prose.push(*why);
+                if why.trim().is_empty() {
+                    self.failures.push(format!("{what}: unknown without a reason"));
+                }
+            }
+        }
+    }
+
+    fn family(&mut self, f: &Family) {
+        let Family {
+            name,
+            products,
+            status: _,
+            capabilities,
+            // the pins: held to every registered board's digest by `machine_digest.rs`
+            machine_digests: _,
+        } = f;
+        assert!(!name.is_empty());
+        self.ev("a family's capabilities", &capabilities.ev);
+        for p in *products {
+            self.product(p);
+        }
+    }
+
+    fn product(&mut self, p: &Product) {
+        let Product {
+            designator,
+            names: _,
+            label,
+            parent,
+            aliases,
+            boards,
+            pairings,
+            builds,
+            variants,
+            reference_variant,
+            default_skin: _,
+            radio,
+            legality,
+        } = p;
+        self.fact(&format!("{designator}.label"), label);
+        if let Some(q) = parent {
+            self.product(q);
+        }
+        for a in *aliases {
+            let Alias { designator: d, ev } = a;
+            assert!(!d.is_empty());
+            self.ev(designator, ev);
+        }
+        for b in *boards {
+            self.board(b);
+        }
+        for f in *pairings {
+            let FirmwarePairing {
+                images,
+                boards: _,
+                package,
+                landmarks: _,
+                landmarks_path: _,
+                dsp: _,
+                ev,
+            } = f;
+            for i in *images {
+                let ImageIdentity { role: _, designator: d } = i;
+                assert!(!d.is_empty());
+            }
+            if let Some(r) = package {
+                let PackageRule {
+                    form: _,
+                    variant: _,
+                    sw_type: _,
+                    pm_sources,
+                    made,
+                    procedure: _,
+                    ev,
+                } = r;
+                self.fact(&format!("{designator}.package.pm_sources"), pm_sources);
+                self.fact(&format!("{designator}.package.made"), made);
+                self.ev(&format!("{designator}.package"), ev);
+            }
+            self.ev(designator, ev);
+        }
+        // a build runs under one pairing of its product, the one whose MCU image carries its designator
+        // (`Product::pairing_of`): no two of a product's pairings carry one
+        for (k, f) in pairings.iter().enumerate() {
+            let d = f.designator(ImageRole::Mcu);
+            assert!(
+                d.is_none() || pairings[..k].iter().all(|g| g.designator(ImageRole::Mcu) != d),
+                "{designator}: two pairings whose MCU image carries {d:?}"
+            );
+        }
+        for b in *builds {
+            self.build(b);
+        }
+        for v in variants.iter().chain(reference_variant) {
+            self.variant(designator, v);
+        }
+        self.fact(&format!("{designator}.radio"), radio);
+        for l in *legality {
+            self.legality(designator, l);
+        }
+    }
+
+    fn build(&mut self, b: &Build) {
+        let Build {
+            id,
+            kind: _,
+            title: _,
+            identity: _,
+            variants,
+            content: _, // the content caps' facts: ngfxe-products-upp's tests/content.rs
+            pins,
+            landmarks: _,
+            dsp: _,
+            dsp_programs,
+            accessory_ids,
+            status: _,
+            ev,
+        } = b;
+        for v in *variants {
+            self.variant(id, v);
+        }
+        if let Some(t) = accessory_ids {
+            self.ev(&format!("{id}.accessory_ids"), &t.ev);
+        }
+        for p in *dsp_programs {
+            let DspProgram {
+                slot,
+                place,
+                code,
+                mailbox,
+                ev,
+            } = p;
+            self.fact(&format!("{id}.{}.place", slot.0), place);
+            self.fact(&format!("{id}.{}.code", slot.0), code);
+            self.fact(&format!("{id}.{}.mailbox", slot.0), mailbox);
+            self.ev(&format!("{id}.{}", slot.0), ev);
+        }
+        if let Some(p) = pins {
+            let BuildPins {
+                package: _,
+                container: _,
+                members: _,
+                product_file: _,
+                mcu: _,
+                board,
+                ev,
+            } = p;
+            self.board(board);
+            self.ev(&format!("{id}.pins"), ev);
+        }
+        self.ev(id, ev);
+    }
+
+    fn variant(&mut self, what: &str, v: &Variant) {
+        let Variant {
+            code,
+            group,
+            operator: _,
+            packs,
+            version: _,
+            ev,
+        } = v;
+        self.fact(&format!("{what}.variant.code"), code);
+        self.fact(&format!("{what}.variant.group"), group);
+        for (_, f) in *packs {
+            self.fact(&format!("{what}.variant.pack"), f);
+        }
+        self.ev(&format!("{what}.variant"), ev);
+    }
+
+    fn legality(&mut self, what: &str, l: &Legality) {
+        match l {
+            Legality::MinSw {
+                image: _,
+                part,
+                version: _,
+                spelled: _,
+                ev,
+            } => {
+                if let Some(p) = part {
+                    self.part_ref(what, p);
+                }
+                self.ev(what, ev);
+            }
+            Legality::Pairing { a, b, ev } => {
+                self.component(what, a);
+                self.component(what, b);
+                self.ev(what, ev);
+            }
+            Legality::Strap { strap, die, ev } => {
+                self.part_ref(what, strap);
+                self.silicon(die);
+                self.ev(what, ev);
+            }
+            Legality::HwidRange { image: _, range: _, ev } => self.ev(what, ev),
+            Legality::SoftwareUnsupportedDie { image: _, die, ev } => {
+                self.silicon(die);
+                self.ev(what, ev);
+            }
+        }
+    }
+
+    fn component(&mut self, what: &str, c: &Component) {
+        match c {
+            Component::Silicon(s) => self.silicon(s),
+            Component::Companion(c) => self.companion_part(c),
+            Component::Part(p) => self.part_ref(what, p),
+        }
+    }
+
+    fn board(&mut self, b: &Board) {
+        let Board {
+            id,
+            title,
+            hwid,
+            nodes,
+            links,
+            clocks,
+            bands,
+            step_node,
+            ui_node,
+            keys,
+            battery,
+            draw_ma,
+            legality,
+            bulletins,
+            connectors,
+        } = b;
+        self.prose.push(*title);
+        self.fact(&format!("{id}.hwid"), hwid);
+        self.fact(&format!("{id}.bands"), bands);
+        if let Some(b) = battery {
+            let BatteryPack {
+                name: _,
+                capacity_mah,
+                r_int_mohm,
+            } = b;
+            self.fact(&format!("{id}.battery.capacity_mah"), capacity_mah);
+            self.fact(&format!("{id}.battery.r_int_mohm"), r_int_mohm);
+        }
+        self.fact(&format!("{id}.draw_ma"), draw_ma);
+        for n in [step_node, ui_node] {
+            assert!(
+                nodes.iter().any(|m| core::ptr::eq(*m, *n)),
+                "{id}: its step and UI nodes are its own"
+            );
+        }
+        for (i, n) in nodes.iter().enumerate() {
+            assert!(
+                !nodes[..i].iter().any(|m| m.id == n.id),
+                "{id}: node id '{}' twice",
+                n.id
+            );
+            self.node(id, n);
+        }
+        let Keypad { keys } = keys;
+        for key in *keys {
+            let Key {
+                name,
+                functions: _,
+                wires,
+                ev,
+            } = key;
+            self.ev(&format!("{id}.keys"), ev);
+            for (node, _) in *wires {
+                assert!(
+                    nodes.iter().any(|n| n.id == *node),
+                    "{id}: key '{name}' is wired to node '{node}', which the board has not"
+                );
+            }
+        }
+        for l in *links {
+            // a board link joins pins of the board's own nodes
+            for e in [l.a, l.b] {
+                let on_board = |n: &Node| nodes.iter().any(|m| core::ptr::eq(*m, n));
+                assert!(
+                    matches!(e, Endpoint::Node(n, pin) if !pin.is_empty() && on_board(n)),
+                    "{id}: a board link's end is not a pin of its nodes"
+                );
+            }
+            self.link(id, l);
+        }
+        self.clocks(id, clocks, nodes);
+        for l in *legality {
+            self.legality(id, l);
+        }
+        for ev in *bulletins {
+            self.ev(&format!("{id}.bulletins"), ev);
+        }
+        for c in *connectors {
+            self.connector(id, c, nodes);
+        }
+    }
+
+    /// A connector: its evidence and each line's and accessory's; its id, line names and accessory titles document it.
+    fn connector(&mut self, board: &str, c: &Connector, nodes: &[&Node]) {
+        let Connector {
+            id,
+            kind: _,
+            points,
+            options,
+            default: _,
+            ev,
+        } = c;
+        let what = format!("{board}.connectors.{id}");
+        self.ev(&what, ev);
+        for p in *points {
+            let ConnectorPoint { line, node, at: _, ev } = p;
+            self.prose.push(*line);
+            self.ev(&format!("{what}.{line}"), ev);
+            assert!(
+                nodes.iter().any(|n| n.id == *node),
+                "{what}: its line {line} reaches node '{node}', which the board has not"
+            );
+        }
+        for a in *options {
+            let Accessory {
+                id: _,
+                title,
+                kind: _,
+                drawn_lights,
+                ev,
+            } = a;
+            self.prose.push(*title);
+            self.ev(&format!("{what}.options"), ev);
+            for l in *drawn_lights {
+                self.ev(&format!("{what}.options.{}", l.id), &l.ev);
+            }
+        }
+    }
+
+    fn node(&mut self, board: &str, n: &Node) {
+        let Node {
+            id,
+            silicon,
+            companions,
+            parts,
+            links,
+            lights,
+        } = n;
+        let what = format!("{board}.{id}");
+        self.silicon(silicon);
+        for c in *companions {
+            let Companion { part, setup } = c;
+            self.companion_part(part);
+            match setup {
+                CompanionSetup::Uem(s) => self.uem_setup(&what, s),
+                CompanionSetup::Unrecorded(ev) => self.ev(&format!("{what}.setup"), ev),
+            }
+        }
+        for p in *parts {
+            self.part(&what, p);
+        }
+        for l in *links {
+            self.link(&what, l);
+        }
+        for l in *lights {
+            self.ev(&format!("{what}.lights.{}", l.id), &l.ev);
+        }
+    }
+
+    fn silicon(&mut self, s: &SiliconRev) {
+        let SiliconRev {
+            id,
+            title,
+            soc: _,
+            marking,
+            nokia_code,
+            process,
+            package,
+            cores,
+            dsps,
+            facts,
+        } = s;
+        self.prose.push(*title);
+        self.fact(&format!("{id}.marking"), marking);
+        self.fact(&format!("{id}.nokia_code"), nokia_code);
+        self.fact(&format!("{id}.process"), process);
+        self.fact(&format!("{id}.package"), package);
+        for c in *cores {
+            self.core(id, c);
+        }
+        for d in *dsps {
+            self.dsp(id, d);
+        }
+        match facts {
+            SocFacts::Upp(u) => {
+                let UppRevFacts {
+                    asic_id,
+                    pdram,
+                    dsp_window,
+                    flash_cs0,
+                    flash_raw_alias,
+                    entry,
+                    genio_pins,
+                    genio_float_level,
+                    testif_lines,
+                } = u;
+                self.fact(&format!("{id}.asic_id"), asic_id);
+                self.fact(&format!("{id}.pdram"), pdram);
+                self.fact(&format!("{id}.dsp_window"), dsp_window);
+                self.fact(&format!("{id}.flash_cs0"), flash_cs0);
+                self.fact(&format!("{id}.flash_raw_alias"), flash_raw_alias);
+                self.fact(&format!("{id}.entry"), entry);
+                self.fact(&format!("{id}.genio_pins"), genio_pins);
+                self.fact(&format!("{id}.genio_float_level"), genio_float_level);
+                self.fact(&format!("{id}.testif_lines"), testif_lines);
+            }
+            SocFacts::Wd2(f) => {
+                let Wd2RevFacts { asic_id, core_mv } = f;
+                self.fact(&format!("{id}.asic_id"), asic_id);
+                self.fact(&format!("{id}.core_mv"), core_mv);
+            }
+            SocFacts::Tiku(f) => {
+                let TikuRevFacts {
+                    pdram_bytes,
+                    boot_rom_bytes,
+                    dsp_dpram_bytes,
+                    asic_id,
+                    ctsi_mcu_banks,
+                    ctsi_adsp_bank,
+                    testif_lines,
+                    genio_float_level,
+                } = f;
+                self.fact(&format!("{id}.pdram_bytes"), pdram_bytes);
+                self.fact(&format!("{id}.boot_rom_bytes"), boot_rom_bytes);
+                self.fact(&format!("{id}.dsp_dpram_bytes"), dsp_dpram_bytes);
+                self.fact(&format!("{id}.asic_id"), asic_id);
+                self.fact(&format!("{id}.ctsi_mcu_banks"), ctsi_mcu_banks);
+                self.fact(&format!("{id}.ctsi_adsp_bank"), ctsi_adsp_bank);
+                self.fact(&format!("{id}.testif_lines"), testif_lines);
+                self.fact(&format!("{id}.genio_float_level"), genio_float_level);
+            }
+            SocFacts::Omap1(f) => {
+                let Omap1RevFacts { boot_rom_bytes } = f;
+                self.fact(&format!("{id}.boot_rom_bytes"), boot_rom_bytes);
+            }
+            SocFacts::Mad(f) => {
+                let MadRevFacts {
+                    blocks,
+                    ext_bytes,
+                    irq_lines,
+                } = f;
+                self.fact(&format!("{id}.blocks"), blocks);
+                self.fact(&format!("{id}.ext_bytes"), ext_bytes);
+                self.fact(&format!("{id}.irq_lines"), irq_lines);
+            }
+            SocFacts::Rap(f) => {
+                let RapRevFacts {
+                    line: _,
+                    secure_modules,
+                } = f;
+                self.fact(&format!("{id}.secure_modules"), secure_modules);
+            }
+        }
+    }
+
+    fn core(&mut self, what: &str, c: &CoreFacts) {
+        let CoreFacts { kind, endian, ids } = c;
+        self.fact(&format!("{what}.core.kind"), kind);
+        self.fact(&format!("{what}.core.endian"), endian);
+        match ids {
+            CoreIds::None => {}
+            CoreIds::Cp15 { midr, ctr } => {
+                self.fact(&format!("{what}.core.midr"), midr);
+                self.fact(&format!("{what}.core.ctr"), ctr);
+            }
+        }
+    }
+
+    fn dsp(&mut self, what: &str, d: &DspFacts) {
+        let DspFacts {
+            id: _,
+            kind,
+            revision,
+            role,
+            interface,
+            accelerators,
+            program,
+            rom,
+            pll,
+            body,
+        } = d;
+        self.fact(&format!("{what}.dsp.kind"), kind);
+        self.fact(&format!("{what}.dsp.revision"), revision);
+        self.fact(&format!("{what}.dsp.role"), role);
+        self.fact(&format!("{what}.dsp.interface"), interface);
+        self.fact(&format!("{what}.dsp.accelerators"), accelerators);
+        self.fact(&format!("{what}.dsp.program"), program);
+        self.fact(&format!("{what}.dsp.rom"), rom);
+        self.fact(&format!("{what}.dsp.pll"), pll);
+        match body {
+            DspBody::Lead3Megacell(m) => {
+                let Lead3MegacellFacts {
+                    internal_ram,
+                    local_map,
+                    banks,
+                    bank_moves,
+                    api_ram,
+                    rhea,
+                    flash,
+                } = m;
+                self.fact(&format!("{what}.dsp.internal_ram"), internal_ram);
+                self.fact(&format!("{what}.dsp.local_map"), local_map);
+                self.fact(&format!("{what}.dsp.banks"), banks);
+                self.fact(&format!("{what}.dsp.bank_moves"), bank_moves);
+                self.fact(&format!("{what}.dsp.api_ram"), api_ram);
+                self.fact(&format!("{what}.dsp.rhea"), rhea);
+                self.fact(&format!("{what}.dsp.flash"), flash);
+            }
+            DspBody::Unread(ev) => self.ev(&format!("{what}.dsp.body"), ev),
+        }
+    }
+
+    fn companion_part(&mut self, c: &CompanionPart) {
+        let CompanionPart {
+            id,
+            title,
+            nokia_code,
+            model,
+            facts,
+        } = c;
+        self.prose.push(*title);
+        self.fact(&format!("{id}.nokia_code"), nokia_code);
+        self.fact(&format!("{id}.model"), model);
+        match facts {
+            CompanionFacts::Uem(u) => {
+                let UemFacts {
+                    cbus_device,
+                    adc_channels,
+                    adc_bits,
+                    loops,
+                } = u;
+                self.fact(&format!("{id}.cbus_device"), cbus_device);
+                self.fact(&format!("{id}.adc_channels"), adc_channels);
+                self.fact(&format!("{id}.adc_bits"), adc_bits);
+                self.fact(&format!("{id}.loops"), loops);
+            }
+            CompanionFacts::Ccont(f) => {
+                let CcontFacts { adc_bits, watchdog_s } = f;
+                self.fact(&format!("{id}.adc_bits"), adc_bits);
+                self.fact(&format!("{id}.watchdog_s"), watchdog_s);
+            }
+            CompanionFacts::Retu(RetuFacts {
+                cbus_device,
+                cbus_data_bits,
+            })
+            | CompanionFacts::Tahvo(TahvoFacts {
+                cbus_device,
+                cbus_data_bits,
+            }) => {
+                self.fact(&format!("{id}.cbus_device"), cbus_device);
+                self.fact(&format!("{id}.cbus_data_bits"), cbus_data_bits);
+            }
+        }
+    }
+
+    fn uem_setup(&mut self, what: &str, s: &UemSetup) {
+        let UemSetup {
+            adc,
+            charger,
+            headset,
+            backup,
+            lights,
+            thermometer,
+        } = s;
+        for a in *adc {
+            let AdcReading {
+                channel: _,
+                value: _,
+                ev,
+            } = a;
+            self.ev(&format!("{what}.adc"), ev);
+        }
+        let ChargerLevels {
+            vchar_in,
+            vchar_out,
+            ichar_on,
+            ichar_off,
+        } = charger;
+        for (n, f) in [
+            ("vchar_in", vchar_in),
+            ("vchar_out", vchar_out),
+            ("ichar_on", ichar_on),
+            ("ichar_off", ichar_off),
+        ] {
+            self.fact(&format!("{what}.charger.{n}"), f);
+        }
+        let HeadsetLevels {
+            detect_in,
+            detect_out,
+            hook_open,
+            hook_up,
+            hook_down,
+        } = headset;
+        for (n, f) in [
+            ("detect_in", detect_in),
+            ("detect_out", detect_out),
+            ("hook_open", hook_open),
+            ("hook_up", hook_up),
+            ("hook_down", hook_down),
+        ] {
+            self.fact(&format!("{what}.headset.{n}"), f);
+        }
+        self.fact(&format!("{what}.backup"), backup);
+        self.fact(&format!("{what}.lights"), lights);
+        if let Some(t) = thermometer {
+            let UemThermometer {
+                supply_channel,
+                sense_channel,
+                supply_reading,
+                r_top_ohm,
+                r25_ohm,
+                beta_k,
+            } = t;
+            self.fact(&format!("{what}.thermometer.supply_channel"), supply_channel);
+            self.fact(&format!("{what}.thermometer.sense_channel"), sense_channel);
+            self.fact(&format!("{what}.thermometer.supply_reading"), supply_reading);
+            self.fact(&format!("{what}.thermometer.r_top_ohm"), r_top_ohm);
+            self.fact(&format!("{what}.thermometer.r25_ohm"), r25_ohm);
+            self.fact(&format!("{what}.thermometer.beta_k"), beta_k);
+        }
+    }
+
+    fn part(&mut self, what: &str, p: &Part) {
+        let Part {
+            refdes,
+            fit,
+            attach,
+            ev,
+        } = p;
+        self.fact(&format!("{what}.refdes"), refdes);
+        self.prose.extend(refdes.value());
+        match fit {
+            Fitment::One(p) => self.part_ref(what, p),
+            Fitment::Alternatives { parts, default: _, ev } => {
+                for p in *parts {
+                    self.part_ref(what, p);
+                }
+                self.ev(what, ev);
+            }
+            Fitment::NotFitted => {}
+        }
+        for a in *attach {
+            self.attach(what, a);
+        }
+        self.ev(what, ev);
+    }
+
+    fn attach(&mut self, what: &str, a: &Attach) {
+        match a {
+            Attach::Upp(point) => match point {
+                UppPoint::FlashCs0 | UppPoint::CameraSensor => {}
+                UppPoint::ExtRam { base, window } => {
+                    self.fact(&format!("{what}.ram.base"), base);
+                    self.fact(&format!("{what}.ram.window"), window);
+                }
+                UppPoint::Lcd { reset_genio, view } => {
+                    self.fact(&format!("{what}.lcd.reset_genio"), reset_genio);
+                    self.fact(&format!("{what}.lcd.view"), view);
+                }
+                UppPoint::Camera { ce_genio } => self.fact(&format!("{what}.camera.ce_genio"), ce_genio),
+                UppPoint::Ir {
+                    sd_genio,
+                    sd_active_high,
+                } => {
+                    self.fact(&format!("{what}.ir.sd_genio"), sd_genio);
+                    self.fact(&format!("{what}.ir.sd_active_high"), sd_active_high);
+                }
+                UppPoint::Cbus { device } => self.fact(&format!("{what}.cbus.device"), device),
+                UppPoint::Genio3Wire { wr, clk, data } => {
+                    self.fact(&format!("{what}.3wire.wr"), wr);
+                    self.fact(&format!("{what}.3wire.clk"), clk);
+                    self.fact(&format!("{what}.3wire.data"), data);
+                }
+                UppPoint::RfBus {
+                    reset_genio,
+                    reset_active_high,
+                } => {
+                    self.fact(&format!("{what}.rfbus.reset_genio"), reset_genio);
+                    self.fact(&format!("{what}.rfbus.reset_active_high"), reset_active_high);
+                }
+            },
+            Attach::Wd2(point) => match point {
+                Wd2Point::FlashBank { base } | Wd2Point::Sdram { base } => self.fact(&format!("{what}.base"), base),
+                Wd2Point::Mmc => {}
+            },
+            Attach::Tiku(point) => match point {
+                TikuPoint::Nor { base } | TikuPoint::Sdram { base } => self.fact(&format!("{what}.base"), base),
+                TikuPoint::Nand { cs, interrupt } => {
+                    self.fact(&format!("{what}.nand.cs"), cs);
+                    self.fact(&format!("{what}.nand.interrupt"), interrupt);
+                }
+                TikuPoint::Mmc { supply } => self.fact(&format!("{what}.mmc.supply"), supply),
+                TikuPoint::Dif { view, reset, tearing } => {
+                    self.fact(&format!("{what}.dif.view"), view);
+                    self.fact(&format!("{what}.dif.reset"), reset);
+                    self.fact(&format!("{what}.dif.tearing"), tearing);
+                }
+                TikuPoint::Ccp { clock, i2c, shutdown } => {
+                    self.fact(&format!("{what}.ccp.clock"), clock);
+                    self.fact(&format!("{what}.ccp.i2c"), i2c);
+                    self.fact(&format!("{what}.ccp.shutdown"), shutdown);
+                }
+                TikuPoint::Usb { control } => self.fact(&format!("{what}.usb.control"), control),
+                TikuPoint::RfBus { reset } => self.fact(&format!("{what}.rfbus.reset"), reset),
+                TikuPoint::Cbus { device } => self.fact(&format!("{what}.cbus.device"), device),
+                TikuPoint::Pins { carries: _, pins } => self.fact(&format!("{what}.pins"), pins),
+            },
+            Attach::Omap1(point) => match point {
+                Omap1Point::Emifs { cs } => self.fact(&format!("{what}.emifs.cs"), cs),
+                Omap1Point::UwireLcd { cs, reset_gpio, view } => {
+                    self.fact(&format!("{what}.uwire.cs"), cs);
+                    self.fact(&format!("{what}.uwire.reset_gpio"), reset_gpio);
+                    self.fact(&format!("{what}.uwire.view"), view);
+                }
+                Omap1Point::Mmc { host } => self.fact(&format!("{what}.mmc.host"), host),
+                Omap1Point::Emiff | Omap1Point::Lcd | Omap1Point::Nand => {}
+            },
+            Attach::Mad(point) => match point {
+                MadPoint::Flash { base } | MadPoint::Sram { base } => self.fact(&format!("{what}.base"), base),
+                MadPoint::Lcd { reset_genio, cd, view } => {
+                    self.fact(&format!("{what}.lcd.reset_genio"), reset_genio);
+                    self.fact(&format!("{what}.lcd.cd"), cd);
+                    self.fact(&format!("{what}.lcd.view"), view);
+                }
+                MadPoint::Codec { bus } => self.fact(&format!("{what}.codec.bus"), bus),
+                MadPoint::Eeprom { genio } => self.fact(&format!("{what}.eeprom.genio"), genio),
+                MadPoint::RfBus => {}
+            },
+            Attach::Rap(point) => match point {
+                RapPoint::MemNor | RapPoint::MemDram | RapPoint::MemNand | RapPoint::Card | RapPoint::Vissi => {}
+            },
+        }
+    }
+
+    fn part_ref(&mut self, what: &str, p: &PartRef) {
+        match p {
+            PartRef::Mem(m) => {
+                let MemPackage {
+                    nokia_code,
+                    desc,
+                    vendor_die,
+                    nor,
+                    ram,
+                } = m;
+                self.fact(&format!("{what}.mem.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.mem.desc"), desc);
+                self.prose.extend(desc.value());
+                self.fact(&format!("{what}.mem.vendor_die"), vendor_die);
+                if let Some(n) = nor {
+                    let NorDie {
+                        title,
+                        jedec,
+                        geometry,
+                        timing,
+                    } = n;
+                    self.prose.push(*title);
+                    self.fact(&format!("{what}.nor.jedec"), jedec);
+                    let NorGeometry {
+                        title,
+                        regions,
+                        total_bytes,
+                        bank_bytes,
+                    } = geometry;
+                    self.prose.push(*title);
+                    self.fact(&format!("{what}.nor.regions"), regions);
+                    self.fact(&format!("{what}.nor.total_bytes"), total_bytes);
+                    self.fact(&format!("{what}.nor.bank_bytes"), bank_bytes);
+                    let NorTiming {
+                        program_ns,
+                        erase_us,
+                        erase_small_us,
+                        suspend_ns,
+                    } = timing;
+                    for f in [program_ns, erase_us, erase_small_us, suspend_ns] {
+                        self.fact(&format!("{what}.nor.timing"), f);
+                    }
+                }
+                if let Some(r) = ram {
+                    let RamDie { title, bytes, kind } = r;
+                    self.prose.push(*title);
+                    self.fact(&format!("{what}.ram.bytes"), bytes);
+                    self.fact(&format!("{what}.ram.kind"), kind);
+                }
+            }
+            PartRef::Panel(x) => {
+                let PanelPart {
+                    id: _,
+                    title,
+                    model,
+                    ram,
+                } = x;
+                self.prose.push(*title);
+                self.fact(&format!("{what}.panel.model"), model);
+                self.fact(&format!("{what}.panel.ram"), ram);
+            }
+            PartRef::CameraHwa(x) => {
+                let CameraHwaPart {
+                    id: _,
+                    title,
+                    nokia_code,
+                    model,
+                } = x;
+                self.prose.push(*title);
+                self.fact(&format!("{what}.hwa.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.hwa.model"), model);
+            }
+            PartRef::CameraModule(x) => {
+                let CameraModulePart {
+                    title,
+                    nokia_code,
+                    sensor,
+                    size,
+                } = x;
+                self.prose.push(*title);
+                self.fact(&format!("{what}.camera.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.camera.sensor"), sensor);
+                self.fact(&format!("{what}.camera.size"), size);
+            }
+            PartRef::Ir(x) => {
+                let IrPart { name: _, nokia_code } = x;
+                self.fact(&format!("{what}.ir.nokia_code"), nokia_code);
+            }
+            PartRef::Fm(x) => {
+                let FmPart {
+                    name: _,
+                    nokia_code,
+                    write_level,
+                    status,
+                } = x;
+                self.fact(&format!("{what}.fm.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.fm.write_level"), write_level);
+                self.fact(&format!("{what}.fm.status"), status);
+            }
+            PartRef::Compass(x) => {
+                let CompassPart {
+                    name: _,
+                    nokia_code,
+                    sensor,
+                    sensor_code,
+                    id,
+                    counts_per_mgauss,
+                    model,
+                } = x;
+                self.fact(&format!("{what}.compass.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.compass.sensor"), sensor);
+                self.fact(&format!("{what}.compass.sensor_code"), sensor_code);
+                self.fact(&format!("{what}.compass.id"), id);
+                self.fact(&format!("{what}.compass.counts_per_mgauss"), counts_per_mgauss);
+                self.fact(&format!("{what}.compass.model"), model);
+            }
+            PartRef::Nand(x) => {
+                let NandPart {
+                    title,
+                    nokia_code,
+                    kind,
+                    bytes,
+                    model,
+                } = x;
+                self.prose.push(*title);
+                self.fact(&format!("{what}.nand.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.nand.kind"), kind);
+                self.fact(&format!("{what}.nand.bytes"), bytes);
+                self.fact(&format!("{what}.nand.model"), model);
+            }
+            PartRef::Rf(x) => {
+                let RfPart {
+                    name: _,
+                    nokia_code,
+                    model,
+                    version,
+                    tx_lead,
+                } = x;
+                self.fact(&format!("{what}.rf.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.rf.model"), model);
+                self.fact(&format!("{what}.rf.version"), version);
+                if let Some(lead) = tx_lead {
+                    self.fact(&format!("{what}.rf.tx_lead"), lead);
+                }
+            }
+            PartRef::Eeprom(x) => {
+                let EepromPart {
+                    title,
+                    nokia_code,
+                    bytes,
+                    model,
+                } = x;
+                self.prose.push(*title);
+                self.fact(&format!("{what}.eeprom.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.eeprom.bytes"), bytes);
+                self.fact(&format!("{what}.eeprom.model"), model);
+            }
+            PartRef::Codec(x) => {
+                let CodecPart {
+                    name: _,
+                    nokia_code,
+                    model,
+                } = x;
+                self.fact(&format!("{what}.codec.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.codec.model"), model);
+            }
+            PartRef::Charger(x) => {
+                let ChargerPart {
+                    name: _,
+                    nokia_code,
+                    model,
+                } = x;
+                self.fact(&format!("{what}.charger.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.charger.model"), model);
+            }
+            PartRef::Bluetooth(x) => {
+                let BluetoothPart {
+                    name: _,
+                    nokia_code,
+                    model,
+                } = x;
+                self.fact(&format!("{what}.bluetooth.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.bluetooth.model"), model);
+            }
+            PartRef::CurrentGauge(x) => {
+                let CurrentGaugePart {
+                    name: _,
+                    nokia_code,
+                    model,
+                } = x;
+                self.fact(&format!("{what}.current_gauge.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.current_gauge.model"), model);
+            }
+            PartRef::UsbTransceiver(x) => {
+                let UsbTransceiverPart {
+                    name: _,
+                    nokia_code,
+                    model,
+                } = x;
+                self.fact(&format!("{what}.usb_transceiver.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.usb_transceiver.model"), model);
+            }
+            PartRef::Amplifier(x) => {
+                let AmplifierPart {
+                    name: _,
+                    nokia_code,
+                    model,
+                } = x;
+                self.fact(&format!("{what}.amplifier.nokia_code"), nokia_code);
+                self.fact(&format!("{what}.amplifier.model"), model);
+            }
+        }
+    }
+
+    /// A media slot of `board`: on one of its nodes, its parts fitted on that node, a region a window of a slot of
+    /// that node.
+    fn media(&mut self, board: &Board, s: &MediaSlot) {
+        let MediaSlot {
+            name,
+            node,
+            kind,
+            source: _,
+            ev,
+        } = s;
+        let what = format!("{}.{name}", node.id);
+        assert!(
+            board.nodes.iter().any(|n| core::ptr::eq(*n, *node)),
+            "{what}: its node is not one of {}'s",
+            board.id
+        );
+        match kind {
+            MediaKind::Parts(parts) => {
+                assert!(!parts.is_empty(), "{what}: a medium of no part");
+                for p in *parts {
+                    assert!(
+                        node.parts.iter().any(|q| core::ptr::eq(*q, *p)),
+                        "{what}: a part its node does not fit"
+                    );
+                }
+            }
+            MediaKind::Region { of, offset, bytes } => {
+                assert!(core::ptr::eq(of.node, *node), "{what}: a region of another node's slot");
+                self.fact(&format!("{what}.offset"), offset);
+                self.fact(&format!("{what}.bytes"), bytes);
+            }
+            MediaKind::OnDie { bytes } => self.fact(&format!("{what}.bytes"), bytes),
+            MediaKind::Card { at } => self.attach(&what, at),
+        }
+        self.ev(&what, ev);
+    }
+
+    fn link(&mut self, what: &str, l: &Link) {
+        let Link { kind, a, b, ev } = l;
+        if let LinkKind::NetDelay { ns } = kind {
+            self.fact(&format!("{what}.link.delay"), ns);
+        }
+        for e in [a, b] {
+            if let Endpoint::Node(n, _) = e {
+                assert!(!n.id.is_empty());
+            }
+        }
+        self.ev(&format!("{what}.link"), ev);
+    }
+
+    /// A board's clocks: each one's rate, a derived clock from a clock of the graph, a node's from a node of the board.
+    fn clocks(&mut self, what: &str, g: &ClockGraph, nodes: &[&Node]) {
+        let ClockGraph { master_hz, clocks } = g;
+        self.fact(&format!("{what}.master_hz"), master_hz);
+        for c in *clocks {
+            let Clock {
+                id,
+                role: _,
+                hz,
+                source,
+            } = c;
+            self.fact(&format!("{what}.clock.{id}"), hz);
+            match source {
+                ClockSource::Crystal => {}
+                ClockSource::Derived(from) => assert!(
+                    clocks.iter().any(|c| std::ptr::eq(*c, *from)),
+                    "{what}: {id} derives from a clock off the graph"
+                ),
+                ClockSource::Node(n) => assert!(
+                    nodes.iter().any(|m| std::ptr::eq(*m, *n)),
+                    "{what}: {id} comes from a node not on the board"
+                ),
+            }
+        }
+    }
+}
+
+/// The later families' sketches keep the registered boards' rules: the same walk over their products and media, each
+/// board's media slots on that board.
+#[test]
+fn the_sketches_keep_the_same_rules() {
+    let mut w = Walker::default();
+    for p in ngfxe_products_sketches::PRODUCTS {
+        w.product(p);
+    }
+    for (b, media) in ngfxe_products_sketches::BOARDS {
+        for s in media {
+            w.media(b, s);
+        }
+    }
+    assert!(w.failures.is_empty(), "{:#?}", w.failures);
+    // mostly unknown, often contested, and every tag in use but [R]: the sketches' last secondary-source fact, the
+    // RAPGSM's Lead3 PH3, is a manual's -- a sketch cites its product catalog folder's cells
+    assert!(
+        w.unknown > w.contested && w.contested > 10,
+        "{} unknown, {} contested",
+        w.unknown,
+        w.contested
+    );
+    for tag in [Tag::C, Tag::D, Tag::S, Tag::U] {
+        assert!(w.tags.get(&tag).is_some_and(|n| *n > 0), "{tag:?} used");
+    }
+}
+
+/// `BOARDS` holds every sketch board once, in product order; each board's walk, media slots included, reaches the facts
+/// pinned here: all of them (a part fitted at four positions counts four times), the unknown ones, the contested ones.
+/// A count that moves says what the data did.
+#[test]
+fn every_sketch_board_is_listed_and_its_facts_counted() {
+    use ngfxe_products_sketches::{BOARDS, PRODUCTS};
+    let listed: Vec<&str> = BOARDS.iter().map(|(b, _)| b.id).collect();
+    let boards: Vec<&str> = PRODUCTS.iter().flat_map(|p| p.boards.iter().map(|b| b.id)).collect();
+    assert_eq!(listed, boards, "BOARDS: every sketch board, in PRODUCTS' order");
+    for (b, _) in BOARDS {
+        assert!(
+            PRODUCTS.iter().any(|p| p.boards.iter().any(|x| core::ptr::eq(*x, b))),
+            "{}: a board of a sketch product",
+            b.id
+        );
+    }
+    let counts: Vec<(&str, usize, usize, usize)> = BOARDS
+        .iter()
+        .map(|(b, media)| {
+            let mut w = Walker::default();
+            w.board(b);
+            for s in *media {
+                w.media(b, s);
+            }
+            assert!(w.failures.is_empty(), "{:#?}", w.failures);
+            (b.id, w.facts, w.unknown, w.contested)
+        })
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            ("nhl10-8214", 111, 61, 6),
+            ("nhm5", 104, 52, 0),
+            ("nse1-up8r", 81, 40, 0),
+            ("nse1-up8p", 81, 40, 0),
+            ("ra2", 105, 40, 4),
+            ("rm356", 45, 28, 1),
+            ("rm84", 81, 37, 4),
+            ("rm86", 44, 27, 0),
+        ],
+        "(board, facts, unknown, contested)"
+    );
+}
+
+/// The `tiku` family's products (registered only under feature `tiku`) keep the registered boards' rules whatever this
+/// build enables: the same walk over their products and the family's own media slot (the first board's card,
+/// `rh12::MMC`).
+#[test]
+fn the_tiku_family_keeps_the_same_rules() {
+    use ngfxe_products_tiku::products::rh12;
+    let mut w = Walker::default();
+    for p in ngfxe_products_tiku::PRODUCTS {
+        w.product(p);
+    }
+    w.media(&rh12::RH12_0660, &rh12::MMC);
+    assert!(w.failures.is_empty(), "{:#?}", w.failures);
+    assert!(
+        w.unknown > 0 && w.contested > 0,
+        "{} unknown, {} contested",
+        w.unknown,
+        w.contested
+    );
+}
+
+#[test]
+fn every_hardware_fact_carries_its_evidence() {
+    let mut w = Walker::default();
+    for f in CATALOGUE.families {
+        w.family(f);
+    }
+    assert!(w.failures.is_empty(), "{:#?}", w.failures);
+    // The census (a change in it is a change in the evidence; the numbers are the walk's, repeats included).
+    let total: usize = w.tags.values().sum();
+    assert!(total > 200, "{total} cited values");
+    assert!(w.contested >= 4, "the contested ASIC ids and the A-die's JEDEC triple");
+    assert!(w.unknown >= 5, "the unknowns are first-class");
+    for tag in [Tag::C, Tag::D, Tag::S, Tag::U, Tag::R] {
+        assert!(w.tags.get(&tag).is_some_and(|n| *n > 0), "{tag:?} used");
+    }
+}
+
+/// The bytes of an encoding.
+struct Bytes(Vec<u8>);
+
+impl ngfxe_desc::digest::Sink for Bytes {
+    fn write(&mut self, bytes: &[u8]) {
+        self.0.extend_from_slice(bytes);
+    }
+}
+
+fn encoded<T: ngfxe_desc::DigestRecord + ?Sized>(value: &T) -> Vec<u8> {
+    let mut out = Bytes(Vec::new());
+    ngfxe_desc::digest::encode(value, &mut out);
+    out.0
+}
+
+/// The machine digest's data side: no title, parts list's words, reference designator, citation or unknown fact's
+/// reason held by the catalogue, the sketches or the `tiku` family is in any board's encoding or media slot: what
+/// documents a value never moves a digest. Texts under eight bytes are left out (a short designator such as `D450` may
+/// be a substring of a value by chance), as is a text that is also a fact's value (a sketch die's title is its
+/// marking). The negative controls of `tests/machine_digest.rs` change those on the registered boards.
+#[test]
+fn no_board_s_digest_holds_what_documents_a_value() {
+    let mut w = Walker::default();
+    for f in CATALOGUE.families {
+        w.family(f);
+    }
+    for p in ngfxe_products_sketches::PRODUCTS
+        .iter()
+        .chain(ngfxe_products_tiku::PRODUCTS)
+    {
+        w.product(p);
+    }
+    let mut encodings: Vec<(String, Vec<u8>)> = CATALOGUE.boards().map(|b| (b.id.to_owned(), encoded(b))).collect();
+    for p in ngfxe_products_tiku::PRODUCTS {
+        encodings.extend(p.boards.iter().map(|b| (b.id.to_owned(), encoded(*b))));
+    }
+    {
+        use ngfxe_products_tiku::products::rh12;
+        w.media(&rh12::RH12_0660, &rh12::MMC);
+        encodings.push((format!("{}.{}", rh12::MMC.node.id, rh12::MMC.name), encoded(&rh12::MMC)));
+    }
+    for (b, media) in ngfxe_products_sketches::BOARDS {
+        encodings.push((b.id.to_owned(), encoded(b)));
+        for s in media {
+            w.media(b, s);
+            encodings.push((format!("{}.{}", s.node.id, s.name), encoded(*s)));
+        }
+    }
+    let texts = std::mem::take(&mut w.texts);
+    w.prose.retain(|p| p.len() >= 8 && !texts.contains(p));
+    w.prose.sort_unstable();
+    w.prose.dedup();
+    assert!(w.prose.len() > 100, "{} texts", w.prose.len());
+    for (what, bytes) in &encodings {
+        for p in &w.prose {
+            assert!(
+                !bytes.windows(p.len()).any(|x| x == p.as_bytes()),
+                "{what}'s encoding holds {p:?}"
+            );
+        }
+    }
+}

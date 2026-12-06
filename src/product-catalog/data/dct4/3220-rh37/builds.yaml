@@ -1,0 +1,536 @@
+schema: 7
+designator: "RH-37"
+census: "joined"
+
+library:
+  - row: 50
+    designator: "RH-37"
+    packages: 25
+    mcu_sw_versions: 15
+    first_version: "03.30"
+    last_version: "06.22"
+    source: "prior:manifest row 50"
+census_packages: 15
+
+flash_ids:
+  - "0020:8804"
+  - "0020:8826"
+  - "0020:882E"
+  - "0020:88C2"
+  - "0089:8809"
+  - "00EC:22E8"
+  - "00EC:22F8"
+
+builds:
+  - build: "e229d4e5071f6ce065c29aa082799fa49a06c2ec483e73ddf48b7e3412583a9d"
+    version: "03.30"
+    version_source: "identity-block"
+    date: "12-07-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh37__03.300"
+        size: 8073463
+        sha256: "a0777f9f2679a5ba922a126f663399f832e60547aba5e0d3acda25933a6bf265"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "f8e08ef4e0de7cc006176a22cf9e5a8ec7594f1bf6539c228fe623576216c2c0"
+    packages:
+      - file: "RH-37dp_v_1.00_mcu03.30.exe"
+        size: 69413207
+        sha256: "0037e4fe827a763dfd8c872af7f917bb0ef248ba2cad22f25c9be1bd08ebaed9"
+  - build: "a803bc5e303643e525539ebc9899ed627fe0d0438e1949cb1d9bda85850f581f"
+    version: "03.35"
+    version_source: "identity-block"
+    date: "12-08-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh37__03.350"
+        size: 8074179
+        sha256: "c6dc9bd4a4090274a503b6a3185ce0de7101300d8bd10038cf3ee5223d35212c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "a2edae4cffd8836ebebe60f7dd9c1a804fcd046e946960cc4f17144c926f4a3e"
+    packages:
+      - file: "RH-37dp_v_1.20__mcu03.30.exe"
+        size: 57984582
+        sha256: "863ed3b8560dcd3aa07a6fdc81fdb51aad13f4b02622759e5d57c9c449d3ce9b"
+  - build: "b920b127bcb952bf9c7c5552638837f003bcee89c5ff11caec752b1715dbf439"
+    version: "03.37"
+    version_source: "identity-block"
+    date: "14-09-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh37__03.370"
+        size: 8075267
+        sha256: "df8420874c0586c62a320656d9a5e2b351769ed793ac47e501092ff5cf77a7d0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "f9a9e653bd3fba83970b8d51a6ae444554cedda4be585fedd9b8b3f10fd49f0e"
+    packages:
+      - file: "RH-37dp_v_1.20__mcu03.30.exe"
+        size: 57984582
+        sha256: "863ed3b8560dcd3aa07a6fdc81fdb51aad13f4b02622759e5d57c9c449d3ce9b"
+  - build: "983516e5e94a8e9c0b8a2e174cad46bfb91149379af74e9a89803f7d033621b0"
+    version: "03.60"
+    version_source: "identity-block"
+    date: "01-10-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh37__03.600"
+        size: 8075891
+        sha256: "f3b0c3d779a549942cec6e9282f50ae0ac9434aaf0b427d9759dd5120167ebc4"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "bbe3d29a67e13187c7b303d1c46c924b7f24de6f385a90063b6fa012ab642d8d"
+    packages:
+      - file: "RH-37dp_v_2.00__mcu03.60.exe"
+        size: 28845476
+        sha256: "9a6b924aa4dbfc33e14c55ec217f6a97b8acb33a933311bbd8fc7e095dbcc3f8"
+      - file: "RH-49dp_v_1.00__mcu03.60.exe"
+        size: 14594468
+        sha256: "a8f7ccb50e00fcf137d88d0b537dfee43a4aeb9db745e4f5a51d04106f73bbf2"
+  - build: "2f3cb660d4cef2af82d94fe17cc8618823a0858ea9d079536cc253f3d6447569"
+    version: "04.30"
+    version_source: "identity-block"
+    date: "01-12-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh37__04.300"
+        size: 8224809
+        sha256: "ce79e8d1ab8d76e313feec60ae6629d4075470bbb6993e8f770a0f4b4a6f7c1b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "a5778f493932b1fd786d758d151c882c6ecee5797dcf993bd85d17ca5849edc4"
+    packages:
+      - file: "RH-37dp_v_3.00__mcu04.30.exe"
+        size: 14122780
+        sha256: "eeacacdd3c19fc085bcdbc5a09fe09bb87bd12ca737d0cf92f7c3d66685d4729"
+  - build: "8cca7141d0140858a92ee0676fa853006f9ecda4c841b3362c6cc26b134dbd0a"
+    version: "04.54"
+    version_source: "identity-block"
+    date: "25-01-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh37__04.540"
+        size: 8225285
+        sha256: "f58c3b59219e9df9cd8b06eb6541078e89d967b6be3a796e259c5be063cf811e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "81219263fdf793788c508145db1ecc3552f13340e3dc212a1a50d905e6feea73"
+    packages:
+      - file: "RH-37dp_v_4.00_mcu04.54.exe"
+        size: 16036232
+        sha256: "b5c5691e4e42293796f3addd46bd0c702b736394847036578dd06b76c3dbd348"
+      - file: "RH-49dp_v_1.10__mcu03.60.exe"
+        size: 36106965
+        sha256: "943d64d138dca51461e67cf5ea3dddd47e51ff4ab932e70d1a64a6ca2376f39a"
+      - file: "RH-49dp_v_2.00__mcu04.54.exe"
+        size: 34718340
+        sha256: "c02e1ff1d18a08cb12adb312a01454db3599edf481de7bbcef4ba549aa4854b1"
+  - build: "d44b170523a653bb499d7ca03e8d9bfd3e65ba742624dee3f027d60934ff59b1"
+    version: "04.58"
+    version_source: "identity-block"
+    date: "07-02-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh37__04.580"
+        size: 8225557
+        sha256: "fc3c3141cd6ec944d6245eb77df773180ddbb95bd184fa2b70affecc22ec1757"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "b7637293d22efb3a48125dfd24a3848acfbbd91fdb960b4ce7382565617507d1"
+    packages:
+      - file: "RH-49dp_v_1.10__mcu03.60.exe"
+        size: 36106965
+        sha256: "943d64d138dca51461e67cf5ea3dddd47e51ff4ab932e70d1a64a6ca2376f39a"
+      - file: "RH-49dp_v_2.00__mcu04.54.exe"
+        size: 34718340
+        sha256: "c02e1ff1d18a08cb12adb312a01454db3599edf481de7bbcef4ba549aa4854b1"
+  - build: "7244e3773e0faaf926fc9e1fc677e13e54f02d03dc251ad24aaef303997eb194"
+    version: "04.59"
+    version_source: "identity-block"
+    date: "18-02-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh37__04.590"
+        size: 8225701
+        sha256: "7dc4e4abcbcdfa4101e859c2d6da5d28a810d0fef110a00f6598e705002995d5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "cd510f6631cc4dc192c003a896f3c5de5c1d05e82481510aa4fa8a5d97b36725"
+    packages:
+      - file: "RH-49dp_v_1.10__mcu03.60.exe"
+        size: 36106965
+        sha256: "943d64d138dca51461e67cf5ea3dddd47e51ff4ab932e70d1a64a6ca2376f39a"
+  - build: "49b58a4b229aa584f6ba4e6ffae616d8f3dc7d471d23e8009e8f2be969ea6cf2"
+    version: "04.60"
+    version_source: "identity-block"
+    date: "30-03-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh37__04.600"
+        size: 8225957
+        sha256: "798982d20d3f059c40e4691855bd22dee11175a2ba63bf73322ca6e4f3f6dae5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "3dcc6644591d4ec36cff4c7a37a5dd44f0e970ef802062f6d70230014c9e5029"
+    packages:
+      - file: "RH-49dp_v_2.00__mcu04.54.exe"
+        size: 34718340
+        sha256: "c02e1ff1d18a08cb12adb312a01454db3599edf481de7bbcef4ba549aa4854b1"
+  - build: "db990ccf2eb7757a8bec84d1821157a468a41a8e3400562a1907194ed12d41c3"
+    version: "04.80"
+    version_source: "identity-block"
+    date: "21-03-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh37__04.800"
+        size: 8225901
+        sha256: "7c8d92a8697aeaf73e6d6a6c8b619f6cc28bf5d4c247a4c68bba951112162f58"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "78b6606626360a3c2436816a2844d7f041776c73fd421aa359d2202255f9bd4f"
+    packages:
+      - file: "RH-37dp_v_5.00_mcu04.80-Jun10-145042.exe"
+        size: 15350102
+        sha256: "fc0a6d2d0e8abe3fc5d66010e959b3ff6b56840b7719b0d956f9add1584c34aa"
+      - file: "RH-37dp_v_5.10_mcu4.80.exe"
+        size: 20443044
+        sha256: "25fc5f98d8bf822bb227c2feb5cc9c022f3fd0be8e51caf041a5d2a1b81df6f7"
+  - build: "4eec7f5e845a43b311e11a4ea0ebf2d23090dea427540f3fb4294e770e7dc6aa"
+    version: "04.94"
+    version_source: "identity-block"
+    date: "30-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh37__04.940"
+        size: 8228589
+        sha256: "d1813a387e130ffdedd743915ca94025ddf203072841ac7a00612eae384e1a89"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "9df80411516828f0ccbb571b2955541a6a8d7d05d4190f9a2b745940d31e7c5c"
+    packages:
+      - file: "RH-37dp_v_6.00_mcu04.94.exe"
+        size: 28757987
+        sha256: "c15533d79c5d31e7d2f48b002274f98bddf4ca72773d75cef7ddc564f7104f6e"
+  - build: "93225eac307b29cf50c4fe95e21d4bd07a89b73efe155b225286fc30819793ad"
+    version: "05.10"
+    version_source: "identity-block"
+    date: "07-09-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh37__05.100"
+        size: 8349181
+        sha256: "1410c1536b25af1ac3ff4d75cc98b1e1b720cf80336e893b505d839c8deb1d17"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "c7c651c7d15469cda14473f57b6e0c19acc9f46aa0bf1b89858293fcfac150b9"
+    packages:
+      - file: "RH-37dp_v_7.00_mcu05.10.exe"
+        size: 16673507
+        sha256: "71abdb80a6cd50747ca4bfc9a817bfda5b66c4f240ffd3fba024632fdea452b5"
+  - build: "72db979d17f3f991134ba53fabce6d8855707771e326017d89fcaa967b3edac7"
+    version: "05.50"
+    version_source: "identity-block"
+    date: "19-12-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh37__05.500"
+        size: 8370119
+        sha256: "7ee901c2e767d68a5bd7bf1c6d6d8abc519f6c874e8c1213b1be8656926e3a1d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "a9bdb1d691be75c795ab11c8c7864b0bb5ddce7b2f90ae17a23c0b8d636b9bd2"
+    packages:
+      - file: "RH-37dp_v_8.00_mcu05.50.exe"
+        size: 28028701
+        sha256: "e2de0efd709e7ed6a3b3ac4a760197f27fc713483d94e31148b67ca095566e71"
+  - build: "ae6057cca153b11014fa05655e66356117d7f53ba2218cbd79da953e9b795027"
+    version: "05.90"
+    version_source: "identity-block"
+    date: "09-05-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh37__05.900"
+        size: 8372731
+        sha256: "ac05f725cf32008230b4b53cce1b1a3c40bfab8c3a0be4df74f6298cdbc270ec"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "87e3c4d926e500c3d4cd45d0afeb9cadb247188219cd8ace73d2f1165b9a56eb"
+    packages:
+      - file: "83491760_RH-37dp_v_9[1].00_mcu05.90.exe"
+        size: 29749425
+        sha256: "bb7b6631dbdff653a09f55390bd551fe4a51fbef748a4e872448bc2171a03695"
+  - build: "af5c49b5f77dfe34a01f8d6e379744c86b1b233cc319e517d229e9789c05ba50"
+    version: "06.22"
+    version_source: "identity-block"
+    date: "23-05-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-37"
+      - "RH-49"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+      - "3160"
+      - "3161"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh37__06.220"
+        size: 8397591
+        sha256: "c3c865d01668f38c2b407b0e5bcf6dd7cc10253594231f69017791cb58119403"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "b687c113cc007fb9c932a76e0ca7bb1037d0a0c8049c64e65149bfae677bd775"
+    packages:
+      - file: "104372149_RH-37dp_v_10[1].00_mcu06.22.exe"
+        size: 38391235
+        sha256: "961eeb1b4409f49e8444bb5ba69312479a7a5d8557954ec871c9df9f4fce8a27"

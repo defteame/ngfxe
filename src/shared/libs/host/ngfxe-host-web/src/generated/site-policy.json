@@ -1,0 +1,33 @@
+{
+  "csp": "script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'",
+  "headers": {
+    "Cross-Origin-Embedder-Policy": "require-corp",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff"
+  },
+  "paths": [
+    {
+      "name": "Cache-Control",
+      "path": "/env.json",
+      "value": "public, max-age=0, must-revalidate"
+    },
+    {
+      "name": "Cache-Control",
+      "path": "/pass/*",
+      "value": "no-store"
+    },
+    {
+      "name": "Cache-Control",
+      "path": "/sw.js",
+      "value": "no-cache"
+    },
+    {
+      "name": "Content-Type",
+      "path": "/manifest.webmanifest",
+      "value": "application/manifest+json"
+    }
+  ],
+  "schema": "ngfxe.site-policy/1"
+}

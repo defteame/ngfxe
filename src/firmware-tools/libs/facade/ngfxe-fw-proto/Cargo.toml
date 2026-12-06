@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fw-proto"
+description = "The tools' serialised forms: DTOs, schemas and events for engine requests and answers, the identify record and the studio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# TypeScript for the studio protocol (`cargo xtask gen ts`). Off in every shipped build; this crate's tests turn it on.
+ts = ["dep:ts-rs", "dep:serde_json"]
+
+# serde alone (no_std + alloc) types the studio protocol and the identify record; the CLI writes its other documents.
+[dependencies]
+serde = { workspace = true }
+ts-rs = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+# the generator's pair (tests/typescript.rs)
+ngfxe-fw-proto = { workspace = true, features = ["ts"] }
+ngfxe-testkit = { workspace = true }

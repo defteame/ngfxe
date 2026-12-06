@@ -1,0 +1,557 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The MCU's waiting loops (the node's `mcu_wait` module) and its quiet reads of the CTSI and the busy die.
+
+use ngfxe_node_upp::inspect::Insides as _;
+
+use super::*;
+
+/// The MCU's waiting and counting loops in PDRAM pass (the MCU virtual) while the die is out of its array, since they
+/// read nothing the die answers and only the MCU's command moves the die. With agent 1 spinning or at its `IDLE`, every
+/// section matches the general steps'.
+#[test]
+fn the_mcu_s_waiting_loops_pass_while_the_die_is_out_of_its_array() {
+    const K: u64 = 20_000;
+    let bf = facts(BOARD);
+    let mut spin = vec![0x6A, 0xFF, 0xFF, 0x04];
+    ins(&mut spin, "0100101E 0LLLLLLL", &[(b'L', 0x80 - 2)], None);
+    // a wait on a zero word of PDRAM; a countdown from 2^20 (`subs`/`bhs`), then `b .`
+    let base = |n: &UppNode| n.fab().pdram_base() + 0x1000;
+    let waiting: fn(u32) -> Vec<u8> =
+        |b| words(&[0xE59F_2008, 0xE592_1000, 0xE351_0000, 0x0AFF_FFFC, b + 0x20, 0, 0, 0, 0]);
+    let counting: fn(u32) -> Vec<u8> = |_| words(&[0xE3A0_0601, 0xE250_0001, 0x2AFF_FFFD, 0xEAFF_FFFE]);
+    for (what, prog) in [("a wait", waiting), ("a countdown", counting)] {
+        for dsp in [Some(&spin[..]), None] {
+            let make = || {
+                let mut n = running_mcu(&bf, dsp);
+                let b = base(&n);
+                lay(&mut n, b, &prog(b));
+                reset_cpu(&mut n, b);
+                die_out_of_array(&mut n);
+                n
+            };
+            let (mut a, mut b) = (make(), make());
+            let batched = interleaved_steps(&mut a, K);
+            gated_steps(&mut b, K);
+            let at = if dsp.is_some() {
+                "the DSP spinning"
+            } else {
+                "the DSP at its IDLE"
+            };
+            assert_eq!(a.clock(), b.clock(), "{what}, {at}");
+            assert!(batched > K / 2, "{what}, {at}: {batched} of {K} steps batched");
+            assert!(a.fab().nor_busy(), "the die still answers its identifier");
+            assert!(
+                sections_of(&mut a) == sections_of(&mut b),
+                "{what}, {at}: every section the general steps'"
+            );
+            let w = a.mcu_wait_stats();
+            assert!(
+                w.entered > 0 && w.steps > K / 2,
+                "{what}, {at}: the MCU virtual while the die is out ({w:?})"
+            );
+        }
+    }
+}
+
+/// The MCU's reads of the CTSI's `IIDR3` and `CTSIMCUIMCR3`, polled as the 3220's flash driver does in its erase wait,
+/// take no device phase, and every section matches the node with the quiet ports off (the die in its array and out of
+/// it).
+#[test]
+fn the_mcu_s_reads_of_the_ctsi_s_pending_words_are_quiet() {
+    const K: u64 = 6_000;
+    let bf = facts(BOARD);
+    let mut spin = vec![0x6A, 0xFF, 0xFF, 0x04];
+    ins(&mut spin, "0100101E 0LLLLLLL", &[(b'L', 0x80 - 2)], None);
+    // `ldr r0, =CTSI + 0x100; loop: ldrh r1, [r0]; ldrh r2, [r0, #-0xEE]; b loop`: IIDR3, then IMCR3 (CTSI + 0x12)
+    let poll = words(&[0xE59F_0008, 0xE1D0_10B0, 0xE150_2EBE, 0xEAFF_FFFC, CTSI + 0x100]);
+    for busy in [false, true] {
+        let make = |quiet: bool| {
+            let mut n = running_mcu(&bf, Some(&spin));
+            let b = n.fab().pdram_base() + 0x1000;
+            lay(&mut n, b, &poll);
+            reset_cpu(&mut n, b);
+            if busy {
+                die_out_of_array(&mut n);
+            }
+            n.set_quiet_ports(quiet);
+            n
+        };
+        let (mut a, mut b) = (make(true), make(false));
+        let (pa, pb) = (a.fab().device_phases(), b.fab().device_phases());
+        let batched = interleaved_steps(&mut a, K);
+        interleaved_steps(&mut b, K);
+        assert_eq!(a.clock(), b.clock());
+        assert!(batched > K / 2, "{batched} of {K} steps batched");
+        let (da, db) = (a.fab().device_phases() - pa, b.fab().device_phases() - pb);
+        assert!(
+            a.mcu_quiet_reads() > K / 4,
+            "the reads found quiet: {}",
+            a.mcu_quiet_reads()
+        );
+        assert!(
+            da * 4 < db,
+            "the device phases the reads asked for gone: {da} against {db}"
+        );
+        assert!(
+            sections_of(&mut a) == sections_of(&mut b),
+            "every section the touched reads' (the die busy: {busy})"
+        );
+    }
+}
+
+/// The MCU's reads of the busy die's status, polled as the 3220's flash driver does, take no device phase (the toggle
+/// bits still flip, each read still counted), and every section matches the node with the quiet ports off.
+#[test]
+fn the_mcu_s_reads_of_the_busy_die_are_quiet() {
+    const K: u64 = 6_000;
+    let bf = facts(BOARD);
+    let mut spin = vec![0x6A, 0xFF, 0xFF, 0x04];
+    ins(&mut spin, "0100101E 0LLLLLLL", &[(b'L', 0x80 - 2)], None);
+    // the die's own timing, not the instant die: its erase lasts
+    let timed = UppOptions {
+        nor_instant: false,
+        ..lle_options()
+    };
+    let make = |quiet: bool| {
+        let mut n = running_mcu_with(&bf, Some(&spin), &timed);
+        let status = die_erasing(&mut n);
+        // `ldr r0, =status; loop: ldrh r1, [r0]; b loop`
+        let b = n.fab().pdram_base() + 0x1000;
+        lay(&mut n, b, &words(&[0xE59F_0004, 0xE1D0_10B0, 0xEAFF_FFFD, status]));
+        reset_cpu(&mut n, b);
+        n.set_quiet_ports(quiet);
+        n
+    };
+    let (mut a, mut b) = (make(true), make(false));
+    let (pa, pb) = (a.fab().device_phases(), b.fab().device_phases());
+    let (ra, quiet0) = (a.fab().devs().nor().n_read, a.mcu_quiet_reads());
+    let batched = interleaved_steps(&mut a, K);
+    interleaved_steps(&mut b, K);
+    assert_eq!(a.clock(), b.clock());
+    assert!(batched > K / 2, "{batched} of {K} steps batched");
+    assert!(a.fab().nor_busy(), "the die still erases");
+    let reads = a.fab().devs().nor().n_read - ra;
+    assert!(reads > K / 4, "the die answered the reads: {reads}");
+    let quiet = a.mcu_quiet_reads() - quiet0;
+    assert!(
+        quiet * 10 >= reads * 9,
+        "the reads of the die found quiet: {quiet} of {reads}"
+    );
+    let (da, db) = (a.fab().device_phases() - pa, b.fab().device_phases() - pb);
+    assert!(
+        da * 4 < db,
+        "the device phases the reads asked for gone: {da} against {db}"
+    );
+    assert!(
+        sections_of(&mut a) == sections_of(&mut b),
+        "every section the touched reads'"
+    );
+}
+
+/// `k` steps of `n` as [`interleaved_steps`] takes them, every line the node printed kept with its step (Debug).
+fn interleaved_lines(n: &mut UppNode, k: u64) -> (u64, Vec<String>) {
+    let to = n.clock().steps + k;
+    let (mut batched, mut lines) = (0, Vec::new());
+    while n.clock().steps < to {
+        let p = n.run_plain(AgentId(0), to, &[]);
+        assert!(!p.tail && p.halt.is_none(), "{p:?}");
+        batched += p.steps;
+        if p.steps == 0 {
+            gated_steps(n, 1);
+        }
+        let mut l = Vec::new();
+        n.take_diags(&mut l);
+        lines.extend(l.iter().map(|e| format!("{e:?}")));
+    }
+    (batched, lines)
+}
+
+/// The 3220 flash driver's poll of the busy die (the CTSI's `IIDR3` against `CTSIMCUIMCR3`, then the die's status,
+/// until the erase ends) is passed whole: a waiting loop of quiet device reads, two passes an iteration on a toggling
+/// die. The MCU is virtual over most of the erase, and every section and printed line (`POLL` included) matches the
+/// waiting loop off. Fails if no loop that reads a device is recorded.
+#[test]
+fn the_mcu_s_poll_of_the_busy_die_passes_whole() {
+    const K: u64 = 120_000;
+    let bf = facts(BOARD);
+    let mut spin = vec![0x6A, 0xFF, 0xFF, 0x04];
+    ins(&mut spin, "0100101E 0LLLLLLL", &[(b'L', 0x80 - 2)], None);
+    let timed = UppOptions {
+        nor_instant: false,
+        ..lle_options()
+    };
+    for dsp in [Some(&spin[..]), None] {
+        let make = |wait: bool| {
+            let mut n = running_mcu_with(&bf, dsp, &timed);
+            let status = die_erasing(&mut n);
+            // the erase's end inside the run
+            let now = n.fab().ctx().now;
+            n.fab_mut().devs_mut().nor_mut().nor.busy_until = now + 90_000;
+            // ldr r0, =CTSI + 0x100; ldr r3, =status
+            // loop: ldrh r1, [r0]; ldrh r2, [r0, #-0xEE]; tst r1, r2; bne out
+            //       ldrh r2, [r3]; tst r2, #0x80; beq loop
+            // out:  b .
+            let b = n.fab().pdram_base() + 0x1000;
+            let prog = words(&[
+                0xE59F_0020,
+                0xE59F_3020,
+                0xE1D0_10B0,
+                0xE150_2EBE,
+                0xE111_0002,
+                0x1A00_0002,
+                0xE1D3_20B0,
+                0xE312_0080,
+                0x0AFF_FFF8,
+                0xEAFF_FFFE,
+                CTSI + 0x100,
+                status,
+            ]);
+            lay(&mut n, b, &prog);
+            reset_cpu(&mut n, b);
+            n.set_mcu_wait(wait);
+            n
+        };
+        let at = if dsp.is_some() {
+            "the DSP spinning"
+        } else {
+            "the DSP at its IDLE"
+        };
+        let (mut a, mut b) = (make(true), make(false));
+        let (batched, la) = interleaved_lines(&mut a, K);
+        let (_, lb) = interleaved_lines(&mut b, K);
+        assert_eq!(a.clock(), b.clock(), "{at}");
+        assert!(batched > K / 2, "{at}: {batched} of {K} steps batched");
+        assert!(!a.fab().nor_busy(), "{at}: the erase ended inside the run");
+        assert!(
+            la.iter().any(|l| l.contains("POLL pc=")),
+            "{at}: the poll detector's lines among them"
+        );
+        assert_eq!(la, lb, "{at}: the same lines at the same steps");
+        assert!(
+            sections_of(&mut a) == sections_of(&mut b),
+            "{at}: every section the interpreted poll's"
+        );
+        let w = a.mcu_wait_stats();
+        assert!(
+            w.entered > 0 && w.steps > K / 2,
+            "{at}: the MCU virtual over the poll ({w:?})"
+        );
+        // agent 1 beside the virtual MCU runs ahead while the die erases, up to its edge (without run-ahead, one run a
+        // step while the die is out of its array)
+        if dsp.is_some() {
+            assert!(
+                w.joint * 8 < w.steps,
+                "{at}: agent 1 ran ahead beside the virtual MCU: {} run(s) over {} step(s)",
+                w.joint,
+                w.steps
+            );
+        }
+    }
+}
+
+/// A waiting loop whose pass crosses from ARM into Thumb, ended by batches at each step of its pass: set in the Thumb
+/// part, the MCU refills its pipeline as the Thumb state fetches, and every section matches the waiting loop off. Fails
+/// without the fetch mask's bit 1 set in the Thumb state: the third `nop` runs twice and the `bx` not at all.
+#[test]
+fn a_waiting_loop_across_both_execution_states_is_set_as_its_state_fetches() {
+    let bf = facts(BOARD);
+    let make = |wait: bool| {
+        let mut n = running_mcu(&bf, None);
+        let b = n.fab().pdram_base() + 0x1000;
+        // ldr r1, =A; ldr r2, =T|1; A: nop; bx r2; T: nop; nop; nop; bx r1; (pad); A; T|1
+        let prog = words(&[
+            0xE59F_1018,
+            0xE59F_2018,
+            0xE1A0_0000,
+            0xE12F_FF12,
+            0x46C0_46C0,
+            0x46C0_4708,
+            0,
+            0,
+            b + 8,
+            b + 17,
+        ]);
+        lay(&mut n, b, &prog);
+        reset_cpu(&mut n, b);
+        n.set_mcu_wait(wait);
+        n
+    };
+    let (mut a, mut b) = (make(true), make(false));
+    // batches of 1,000 to 1,011 steps: the virtual MCU set at every step of its six-step pass
+    for k in 1_000..1_012 {
+        interleaved_steps(&mut a, k);
+        interleaved_steps(&mut b, k);
+        assert_eq!(a.clock(), b.clock());
+        assert!(
+            sections_of(&mut a) == sections_of(&mut b),
+            "after a batch of {k}: every section the interpreted loop's"
+        );
+    }
+    // the MCU virtual in each batch: entered, or parked at a batch's end and resumed at the next one's start
+    let w = a.mcu_wait_stats();
+    assert!(
+        w.entered + w.resumed > 6 && w.steps > 6_000,
+        "the MCU virtual in the loop ({w:?})"
+    );
+}
+
+/// The busy die's poll of `the_mcu_s_poll_of_the_busy_die_passes_whole`, the erase ending 90,000 steps on, with agent
+/// 1 at its `IDLE` or spinning (`spin`): the node and the program's base.
+fn polling_mcu(bf: &BoardFacts, spin: Option<&[u8]>, timed: &UppOptions) -> (UppNode, u32) {
+    let mut n = running_mcu_with(bf, spin, timed);
+    let status = die_erasing(&mut n);
+    let now = n.fab().ctx().now;
+    n.fab_mut().devs_mut().nor_mut().nor.busy_until = now + 90_000;
+    let b = n.fab().pdram_base() + 0x1000;
+    let prog = words(&[
+        0xE59F_0020,
+        0xE59F_3020,
+        0xE1D0_10B0,
+        0xE150_2EBE,
+        0xE111_0002,
+        0x1A00_0002,
+        0xE1D3_20B0,
+        0xE312_0080,
+        0x0AFF_FFF8,
+        0xEAFF_FFFE,
+        CTSI + 0x100,
+        status,
+    ]);
+    lay(&mut n, b, &prog);
+    reset_cpu(&mut n, b);
+    (n, b)
+}
+
+/// `k` steps of `n` with a general step every `cut` steps between batches (as the machine's network pump cuts them,
+/// every 4,096 steps), `between` run at each cut; every line kept with its step.
+fn cut_steps(n: &mut UppNode, k: u64, cut: u64, mut between: impl FnMut(&mut UppNode, u64)) -> Vec<String> {
+    let to = n.clock().steps + k;
+    let mut lines = Vec::new();
+    let mut i = 0;
+    while n.clock().steps < to {
+        let edge = ((n.clock().steps / cut) + 1) * cut;
+        while n.clock().steps < edge.min(to) {
+            let p = n.run_plain(AgentId(0), edge.min(to), &[]);
+            assert!(!p.tail && p.halt.is_none(), "{p:?}");
+            if p.steps == 0 {
+                gated_steps(n, 1);
+            }
+            let mut l = Vec::new();
+            n.take_diags(&mut l);
+            lines.extend(l.iter().map(|e| format!("{e:?}")));
+        }
+        if n.clock().steps < to {
+            gated_steps(n, 1);
+            between(n, i);
+            i += 1;
+        }
+    }
+    lines
+}
+
+/// A confirmed loop parks across the machine's general steps (one every 4,096): each batch's end parks it with the MCU
+/// set and the next batch's start resumes it without recording it again, every section and line matching the waiting
+/// loop off. A write to the loop's code between batches drops the parked record. Fails without the resume's check of
+/// its world.
+#[test]
+fn the_mcu_s_parked_loop_goes_virtual_again_across_the_machine_s_steps() {
+    const K: u64 = 80_000;
+    let bf = facts(BOARD);
+    let mut spin = vec![0x6A, 0xFF, 0xFF, 0x04];
+    ins(&mut spin, "0100101E 0LLLLLLL", &[(b'L', 0x80 - 2)], None);
+    let timed = UppOptions {
+        nor_instant: false,
+        ..lle_options()
+    };
+    for dsp in [Some(&spin[..]), None] {
+        let at = if dsp.is_some() {
+            "the DSP spinning"
+        } else {
+            "the DSP at its IDLE"
+        };
+        // the loop unbroken: parked and resumed at every cut
+        let make = |wait: bool| {
+            let (mut n, b) = polling_mcu(&bf, dsp, &timed);
+            n.set_mcu_wait(wait);
+            (n, b)
+        };
+        let ((mut a, _), (mut b, _)) = (make(true), make(false));
+        let la = cut_steps(&mut a, K, 4096, |_, _| {});
+        let lb = cut_steps(&mut b, K, 4096, |_, _| {});
+        assert_eq!(a.clock(), b.clock(), "{at}");
+        assert_eq!(la, lb, "{at}: the same lines at the same steps");
+        assert!(
+            sections_of(&mut a) == sections_of(&mut b),
+            "{at}: every section the interpreted poll's"
+        );
+        let w = a.mcu_wait_stats();
+        assert!(
+            w.resumed > 8 && w.resumed * 2 > w.parked,
+            "{at}: the parked loop virtual again at the batches' starts ({w:?})"
+        );
+        // its code written between two batches: the loop's `beq` to its head a `b` to its exit
+        let rewrite = |n: &mut UppNode, base: u32, i: u64| {
+            if i == 6 {
+                n.fab_mut().write(By::Runner(0), 4, base + 32, 0xEAFF_FFFF);
+            }
+        };
+        let ((mut a, ba), (mut b, bb)) = (make(true), make(false));
+        let la = cut_steps(&mut a, K, 4096, |n, i| rewrite(n, ba, i));
+        let lb = cut_steps(&mut b, K, 4096, |n, i| rewrite(n, bb, i));
+        assert_eq!(a.clock(), b.clock(), "{at}");
+        assert_eq!(la, lb, "{at}, the code rewritten: the same lines at the same steps");
+        assert!(
+            sections_of(&mut a) == sections_of(&mut b),
+            "{at}, the code rewritten: every section the interpreted poll's"
+        );
+        let w = a.mcu_wait_stats();
+        assert!(w.dropped > 0, "{at}: the parked record dropped at the rewrite ({w:?})");
+        assert_eq!(
+            a.cpu().exec_pc(),
+            ba + 36,
+            "{at}: the MCU at the loop's exit, the new code's"
+        );
+    }
+}
+
+/// A parked loop whose pass changes the execution state: the general step between batches may leave an ARM fetch mask,
+/// and resumed in the Thumb part the MCU refills its pipeline as the Thumb state fetches; every section matches the
+/// waiting loop off. Fails without the fetch mask's bit 1 set in the Thumb state.
+#[test]
+fn a_parked_loop_across_both_execution_states_fetches_as_its_state_does() {
+    const K: u64 = 60_000;
+    let bf = facts(BOARD);
+    let make = |wait: bool| {
+        let mut n = running_mcu(&bf, None);
+        let b = n.fab().pdram_base() + 0x1000;
+        // ldr r1, =A; ldr r2, =H|1; bx r2; H: nop; nop; nop; bx r1; A: nop; bx r2; (pad); A; H|1
+        let prog = words(&[
+            0xE59F_1018,
+            0xE59F_2018,
+            0xE12F_FF12,
+            0x46C0_46C0,
+            0x46C0_4708,
+            0xE1A0_0000,
+            0xE12F_FF12,
+            0,
+            b + 20,
+            b + 13,
+        ]);
+        lay(&mut n, b, &prog);
+        reset_cpu(&mut n, b);
+        n.set_mcu_wait(wait);
+        n
+    };
+    let (mut a, mut b) = (make(true), make(false));
+    let la = cut_steps(&mut a, K, 4096, |_, _| {});
+    let lb = cut_steps(&mut b, K, 4096, |_, _| {});
+    assert_eq!(a.clock(), b.clock());
+    assert_eq!(la, lb, "the same lines at the same steps");
+    assert!(
+        sections_of(&mut a) == sections_of(&mut b),
+        "every section the interpreted loop's"
+    );
+    let w = a.mcu_wait_stats();
+    assert!(
+        w.resumed > 4,
+        "the parked loop virtual again at the batches' starts ({w:?})"
+    );
+}
+
+/// The MCU translator turned on (checking or running) while the busy die's poll is parked: the poll goes virtual again,
+/// and after the erase the translator runs the storing loop that follows, its checks pending across batch ends. Every
+/// section and line matches the waiting loop and the translator off, and no check differs.
+#[cfg(feature = "xlat-native")]
+#[test]
+fn a_parked_loop_then_the_mcu_translator_holds_the_machine_s_steps() {
+    use ngfxe_node_upp::mcu_xlat::{McuXlatMode, McuXlatSetup};
+    const K: u64 = 140_000;
+    let bf = facts(BOARD);
+    let timed = UppOptions {
+        nor_instant: false,
+        ..lle_options()
+    };
+    let make = |wait: bool| {
+        let mut n = running_mcu_with(&bf, None, &timed);
+        let status = die_erasing(&mut n);
+        let now = n.fab().ctx().now;
+        n.fab_mut().devs_mut().nor_mut().nor.busy_until = now + 90_000;
+        let b = n.fab().pdram_base() + 0x1000;
+        // the poll (`polling_mcu`'s) exiting by `b 0x34` to a loop storing r4 = 0x400 down to 1 at b + 0x2000 (a
+        // separate page), then `b .`
+        let prog = words(&[
+            0xE59F_0020,
+            0xE59F_3020,
+            0xE1D0_10B0,
+            0xE150_2EBE,
+            0xE111_0002,
+            0x1A00_0002,
+            0xE1D3_20B0,
+            0xE312_0080,
+            0x0AFF_FFF8,
+            0xEA00_0002,
+            CTSI + 0x100,
+            status,
+            b + 0x2000,
+            0xE3A0_4B01,
+            0xE51F_5010,
+            0xE585_4000,
+            0xE254_4001,
+            0x1AFF_FFFC,
+            0xEAFF_FFFE,
+        ]);
+        lay(&mut n, b, &prog);
+        reset_cpu(&mut n, b);
+        n.set_mcu_wait(wait);
+        // the translator off until the switch (a native build starts with it on), so the reference interprets
+        // throughout
+        n.set_mcu_xlat(McuXlatMode::Off).unwrap();
+        (n, b)
+    };
+    for mode in [McuXlatMode::Check, McuXlatMode::On] {
+        let ((mut a, ba), (mut b, _)) = (make(true), make(false));
+        let mut at_switch = None;
+        let la = cut_steps(&mut a, K, 4096, |n, i| {
+            if i == 4 {
+                let w = n.mcu_wait_stats();
+                assert_eq!(
+                    w.parked,
+                    w.resumed + w.dropped + 1,
+                    "{mode:?}: a record parked at the switch ({w:?})"
+                );
+                let setup = McuXlatSetup {
+                    hot: 1,
+                    here: true,
+                    ..McuXlatSetup::default()
+                };
+                n.set_mcu_xlat_with(mode, setup).unwrap();
+                at_switch = Some(w);
+            }
+        });
+        let lb = cut_steps(&mut b, K, 4096, |_, _| {});
+        assert_eq!(a.clock(), b.clock(), "{mode:?}");
+        assert_eq!(la, lb, "{mode:?}: the same lines at the same steps");
+        assert!(
+            sections_of(&mut a) == sections_of(&mut b),
+            "{mode:?}: every section the interpreted machine's"
+        );
+        assert_eq!(
+            a.cpu().exec_pc(),
+            ba + 0x48,
+            "{mode:?}: the MCU past the stores, at its `b .`"
+        );
+        let (w, w0) = (a.mcu_wait_stats(), at_switch.unwrap());
+        assert!(
+            w.resumed > w0.resumed,
+            "{mode:?}: the parked loop virtual again after the switch ({w:?})"
+        );
+        if mode == McuXlatMode::Check {
+            let (runs, differ, _) = a.mcu_xlat_checks().unwrap();
+            assert!(
+                runs > 0 && differ == 0,
+                "{mode:?}: {runs} run(s) checked, {differ} differ"
+            );
+        }
+    }
+}

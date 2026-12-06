@@ -1,0 +1,645 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A link's far end: a PC tool's endpoint and the PC's side, one at a time ([`Far`]). It is outside the feature
+//! `virtual-pc`, so the web build has it. The PC's side ([`PcSide`]) is either the cable lent to the apps' PC module
+//! ([`PcCable`]) or the virtual PC in process (`crate::virtual_pc::VirtualPc`).
+//!
+//! One at a time, as a cable has one far end. A connected tool keeps the cable, and the PC side's work waits with a
+//! note until the tool leaves. While the PC side has the cable, the tool's endpoint is not polled: a tool that connects
+//! meanwhile waits in the listen queue (a WebSocket's server holds its news) until the PC side is done. A far end whose
+//! PC side never had the cable shows only the tool's endpoint, in its lines and its report.
+//!
+//! The lent cable has no clock: the PC module runs on the guest time the glue hands it. A link the session was not
+//! opened with is opened for it ([`Links::cable_attach`], [`Command::OpenLink`], logged).
+
+use core::time::Duration;
+use std::collections::VecDeque;
+
+use ngfxe_emu_proto::api::Command;
+use ngfxe_emu_proto::common::LinkId;
+
+use crate::endpoint::{Counts, Endpoint, Polled};
+use crate::link::HostLink;
+use crate::links::Links;
+
+/// What the PC's side calls itself, as a tool's client is named by its address.
+pub const NAME: &str = "virtual PC";
+
+/// The PC's side of a far end.
+pub trait PcSide: Endpoint {
+    /// Whether it has work: it wants the cable.
+    fn busy(&self) -> bool;
+    /// A note on its work that waits for the cable while a tool has it.
+    fn note_waiting(&mut self, text: &str);
+    /// Its link's name (`FBUS`, `IrDA`).
+    fn link_name(&self) -> &'static str;
+}
+
+/// Who has the cable.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+enum Holder {
+    Nobody,
+    Tool,
+    Pc,
+}
+
+/// A link's far end: a tool's endpoint `E` and the PC's side `P`, one at a time.
+#[derive(Debug)]
+pub struct Far<E: Endpoint, P: PcSide> {
+    tool: Option<E>,
+    pc: P,
+    holder: Holder,
+    /// The last note sent about work waiting for the tool to leave.
+    said: Option<String>,
+}
+
+impl<E: Endpoint, P: PcSide> Far<E, P> {
+    /// The far end of a link: `tool` (the session listens for a PC tool there) and the PC's side `pc`.
+    #[must_use]
+    pub fn with(tool: Option<E>, pc: P) -> Far<E, P> {
+        Far {
+            tool,
+            pc,
+            holder: Holder::Nobody,
+            said: None,
+        }
+    }
+
+    /// The tool's endpoint, if the session listens for one.
+    #[must_use]
+    pub const fn tool(&self) -> Option<&E> {
+        self.tool.as_ref()
+    }
+
+    /// The tool's endpoint, to change (a test's scripted tool).
+    pub const fn tool_mut(&mut self) -> Option<&mut E> {
+        self.tool.as_mut()
+    }
+
+    /// The PC's side.
+    #[must_use]
+    pub const fn pc(&self) -> &P {
+        &self.pc
+    }
+
+    /// The PC's side, to give it work.
+    pub const fn pc_mut(&mut self) -> &mut P {
+        &mut self.pc
+    }
+
+    /// Whether the PC's side has the cable.
+    #[must_use]
+    pub fn pc_holds(&self) -> bool {
+        self.holder == Holder::Pc
+    }
+
+    /// The PC's side takes the free cable. With a tool's endpoint beside it, a note says that a tool connecting now
+    /// waits.
+    fn take_for_pc(&mut self, ev: &mut Polled) {
+        if let Some(t) = &self.tool {
+            let words = format!(
+                "the virtual PC takes the {} cable: a PC tool connecting to {} waits until its jobs are done",
+                self.pc.link_name(),
+                t.addr()
+            );
+            self.pc.note_waiting(&words);
+        }
+        let p = self.pc.poll();
+        if p.new {
+            self.holder = Holder::Pc;
+            self.said = None;
+            ev.new = true;
+        }
+    }
+}
+
+impl<E: Endpoint, P: PcSide> Endpoint for Far<E, P> {
+    fn poll(&mut self) -> Polled {
+        let mut ev = Polled::default();
+        match self.holder {
+            Holder::Tool => {
+                let Some(t) = self.tool.as_mut() else {
+                    self.holder = Holder::Nobody;
+                    return ev;
+                };
+                if self.pc.busy() {
+                    // the PC's side waits: the tool's client leaving frees the cable, and no other is taken
+                    if t.check() {
+                        self.holder = Holder::Nobody;
+                        ev.gone = true;
+                    } else {
+                        let words = format!(
+                            "waiting: a PC tool ({}) has the {} cable; the job starts when the tool disconnects",
+                            t.peer(),
+                            self.pc.link_name()
+                        );
+                        if self.said.as_deref() != Some(words.as_str()) {
+                            self.pc.note_waiting(&words);
+                            self.said = Some(words);
+                        }
+                    }
+                } else {
+                    let p = t.poll();
+                    ev.gone |= p.gone;
+                    if p.gone && !p.new {
+                        self.holder = Holder::Nobody;
+                    }
+                    ev.new |= p.new;
+                }
+            }
+            Holder::Pc => {
+                let p = self.pc.poll();
+                if p.gone {
+                    self.holder = Holder::Nobody;
+                    ev.gone = true;
+                }
+            }
+            Holder::Nobody => {}
+        }
+        if self.holder == Holder::Nobody {
+            if self.pc.busy() {
+                self.take_for_pc(&mut ev);
+            } else if let Some(t) = self.tool.as_mut() {
+                let p = t.poll();
+                ev.gone |= p.gone; // a client a read or a write dropped, reported now
+                if p.new {
+                    self.holder = Holder::Tool;
+                    ev.new = true;
+                }
+            }
+        }
+        ev
+    }
+
+    fn check(&mut self) -> bool {
+        match (self.holder, self.tool.as_mut()) {
+            (Holder::Tool, Some(t)) => {
+                let gone = t.check();
+                if gone {
+                    self.holder = Holder::Nobody;
+                }
+                gone
+            }
+            (Holder::Nobody, Some(t)) => t.check(),
+            _ => false,
+        }
+    }
+
+    fn connected(&self) -> bool {
+        self.holder != Holder::Nobody
+    }
+
+    fn read(&mut self, buf: &mut [u8]) -> usize {
+        match (self.holder, self.tool.as_mut()) {
+            (Holder::Pc, _) => self.pc.read(buf),
+            // a tool's bytes, and those a tool sent before it closed (they were on the wire first)
+            (_, Some(t)) => t.read(buf),
+            (_, None) => 0,
+        }
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> usize {
+        match (self.holder, self.tool.as_mut()) {
+            (Holder::Pc, _) => self.pc.write(bytes),
+            (_, Some(t)) => t.write(bytes),
+            (_, None) => self.pc.write(bytes), // not connected: dropped and counted there
+        }
+    }
+
+    fn addr(&self) -> &str {
+        self.tool.as_ref().map_or(NAME, Endpoint::addr)
+    }
+
+    fn peer(&self) -> &str {
+        match (self.holder, self.tool.as_ref()) {
+            (Holder::Pc, _) => self.pc.peer(),
+            (Holder::Tool, Some(t)) => t.peer(),
+            _ => "",
+        }
+    }
+
+    fn counts(&self) -> Counts {
+        let a = self.tool.as_ref().map(Endpoint::counts).unwrap_or_default();
+        let b = self.pc.counts();
+        Counts {
+            bytes_in: a.bytes_in + b.bytes_in,
+            bytes_out: a.bytes_out + b.bytes_out,
+            dropped: a.dropped + b.dropped,
+            clients: a.clients + b.clients,
+            refused: a.refused + b.refused,
+        }
+    }
+
+    fn tick(&mut self, guest: Duration) {
+        self.pc.tick(guest);
+        if let Some(t) = self.tool.as_mut() {
+            t.tick(guest);
+        }
+    }
+
+    fn paced(&self) -> bool {
+        match (self.holder, self.tool.as_ref()) {
+            (Holder::Tool, Some(t)) => t.paced(),
+            _ => false,
+        }
+    }
+
+    fn replug(&mut self) {
+        self.pc.replug();
+        if let Some(t) = self.tool.as_mut() {
+            t.replug();
+        }
+    }
+
+    /// The tool's endpoint by its own name (`tcp ADDR`), plus the virtual PC once it has connected, so a run that
+    /// installed nothing reports its links as the tool's endpoint alone does.
+    fn describe(&self) -> String {
+        match &self.tool {
+            Some(t) if self.pc.counts().clients > 0 => format!("{} and the virtual PC", t.describe()),
+            Some(t) => t.describe(),
+            None => self.pc.describe(),
+        }
+    }
+}
+
+impl<E: Endpoint, P: PcSide> Links<Far<E, P>> {
+    /// Whether the PC's side has work on any link.
+    #[must_use]
+    pub fn pc_busy(&self) -> bool {
+        [LinkId::FBUS, LinkId::IR]
+            .into_iter()
+            .filter_map(|id| self.link_ref(id))
+            .any(|l| l.endpoint().pc().busy())
+    }
+
+    /// Whether the PC's side has a cable: the slices are then a link pump's (1 ms), unpaced.
+    #[must_use]
+    pub fn pc_active(&self) -> bool {
+        [LinkId::FBUS, LinkId::IR]
+            .into_iter()
+            .filter_map(|id| self.link_ref(id))
+            .any(|l| l.endpoint().pc_holds())
+    }
+
+    /// Makes the far end of `link` with `pc` when the session was not opened with the link. Returns the command that
+    /// opens it, for the frontend to give the session at once; `None` when the link is open already or does not exist.
+    pub fn open_for_pc(&mut self, link: LinkId, pc: impl FnOnce() -> P) -> Option<Command> {
+        if link.0 > 1 || self.link(link).is_some() {
+            return None;
+        }
+        let (name, kind) = crate::links::KINDS[usize::from(link != LinkId::FBUS)];
+        let (log, quiet, hz) = self.settings();
+        self.install(
+            link,
+            HostLink::new(name, Far::with(None, pc()), log.then_some(kind), quiet, hz),
+        );
+        Some(Command::OpenLink { link })
+    }
+}
+
+/// The end of a cable lent to the apps' PC module (in the browser and natively). Its engine's output waits here for
+/// the phone, and the phone's bytes wait for its input; the glue moves both once a slice, and only while
+/// [`Far::pc_holds`], as the native virtual PC's engine runs only while it has the cable. It wants the cable while the
+/// PC module has work.
+#[derive(Debug, Default)]
+pub struct PcCable {
+    name: &'static str,
+    wanted: bool,
+    connected: bool,
+    to_phone: VecDeque<u8>,
+    from_phone: Vec<u8>,
+    notes: Vec<String>,
+    replugged: bool,
+    n: Counts,
+}
+
+impl PcCable {
+    /// The cable of the link named `name` (`FBUS`, `IrDA`), wanted by nobody yet.
+    #[must_use]
+    pub fn new(name: &'static str) -> PcCable {
+        PcCable {
+            name,
+            ..PcCable::default()
+        }
+    }
+
+    /// The PC module has work on the link (`true`), or none left (`false`: the cable is let go once its last bytes
+    /// are out).
+    pub fn want(&mut self, on: bool) {
+        self.wanted = on;
+    }
+
+    /// Bytes the PC module wrote, for the phone.
+    pub fn give(&mut self, bytes: &[u8]) {
+        self.to_phone.extend(bytes);
+    }
+
+    /// The phone's bytes since the last call.
+    pub fn take(&mut self) -> Vec<u8> {
+        core::mem::take(&mut self.from_phone)
+    }
+
+    /// The notes on its waiting work since the last call (a tool has the cable).
+    pub fn take_notes(&mut self) -> Vec<String> {
+        core::mem::take(&mut self.notes)
+    }
+
+    /// Whether the phone went back to a snapshot since the last call (what the PC module was doing is over).
+    pub fn take_replugged(&mut self) -> bool {
+        core::mem::take(&mut self.replugged)
+    }
+}
+
+impl Endpoint for PcCable {
+    fn poll(&mut self) -> Polled {
+        let mut ev = Polled::default();
+        if self.connected && !self.wanted && self.to_phone.is_empty() {
+            self.connected = false;
+            ev.gone = true;
+        }
+        if !self.connected && self.wanted {
+            self.connected = true;
+            self.n.clients += 1;
+            ev.new = true;
+        }
+        ev
+    }
+
+    fn check(&mut self) -> bool {
+        false
+    }
+
+    fn connected(&self) -> bool {
+        self.connected
+    }
+
+    fn read(&mut self, buf: &mut [u8]) -> usize {
+        if !self.connected {
+            return 0;
+        }
+        let k = self.to_phone.len().min(buf.len());
+        for (d, s) in buf.iter_mut().zip(self.to_phone.drain(..k)) {
+            *d = s;
+        }
+        self.n.bytes_in += k as u64;
+        k
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> usize {
+        if bytes.is_empty() {
+            return 0;
+        }
+        if !self.connected {
+            self.n.dropped += bytes.len() as u64;
+            return 0;
+        }
+        self.from_phone.extend_from_slice(bytes);
+        self.n.bytes_out += bytes.len() as u64;
+        bytes.len()
+    }
+
+    fn addr(&self) -> &str {
+        NAME
+    }
+
+    fn peer(&self) -> &str {
+        if self.connected { NAME } else { "" }
+    }
+
+    fn counts(&self) -> Counts {
+        self.n
+    }
+
+    fn paced(&self) -> bool {
+        false
+    }
+
+    fn replug(&mut self) {
+        self.to_phone.clear();
+        self.from_phone.clear();
+        self.replugged = true;
+    }
+
+    fn describe(&self) -> String {
+        String::from("the virtual PC")
+    }
+}
+
+impl PcSide for PcCable {
+    fn busy(&self) -> bool {
+        self.wanted || !self.to_phone.is_empty()
+    }
+
+    fn note_waiting(&mut self, text: &str) {
+        self.notes.push(String::from(text));
+    }
+
+    fn link_name(&self) -> &'static str {
+        self.name
+    }
+}
+
+impl<E: Endpoint> Links<Far<E, PcCable>> {
+    /// The cable of `link`, when the link is open.
+    fn cable(&mut self, link: LinkId) -> Option<&mut PcCable> {
+        Some(self.link(link)?.endpoint_mut().pc_mut())
+    }
+
+    /// The PC module has work on `link` (`pc_attach`): the cable is wanted. When the session was not opened with the
+    /// link, its far end is made here and the command that opens it is returned.
+    pub fn cable_attach(&mut self, link: LinkId) -> Option<Command> {
+        let name = if link == LinkId::FBUS { "FBUS" } else { "IrDA" };
+        let open = self.open_for_pc(link, || PcCable::new(name));
+        if let Some(c) = self.cable(link) {
+            c.want(true);
+        }
+        open
+    }
+
+    /// The PC module has no work left on `link` (`pc_detach`): the cable is let go once its last bytes are out.
+    pub fn cable_detach(&mut self, link: LinkId) {
+        if let Some(c) = self.cable(link) {
+            c.want(false);
+        }
+    }
+
+    /// The phone's bytes on `link` since the last call (`pc_take`), the notes on the PC module's waiting work, and
+    /// whether the phone went back to a snapshot.
+    pub fn cable_take(&mut self, link: LinkId) -> (Vec<u8>, Vec<String>, bool) {
+        match self.cable(link) {
+            Some(c) => (c.take(), c.take_notes(), c.take_replugged()),
+            None => (Vec::new(), Vec::new(), false),
+        }
+    }
+
+    /// Bytes the PC module wrote for the phone on `link` (`pc_give`): its client's bytes at the next pump.
+    pub fn cable_give(&mut self, link: LinkId, bytes: &[u8]) {
+        if let Some(c) = self.cable(link) {
+            c.give(bytes);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tool's endpoint scripted by the test.
+    #[derive(Debug, Default)]
+    struct Tool {
+        waiting: bool,
+        connected: bool,
+        closing: bool,
+        n: Counts,
+    }
+
+    impl Endpoint for Tool {
+        fn poll(&mut self) -> Polled {
+            let mut p = Polled {
+                gone: self.check(),
+                new: false,
+            };
+            if !self.connected && self.waiting {
+                self.waiting = false;
+                self.connected = true;
+                self.n.clients += 1;
+                p.new = true;
+            }
+            p
+        }
+        fn check(&mut self) -> bool {
+            if self.connected && self.closing {
+                self.connected = false;
+                self.closing = false;
+                return true;
+            }
+            false
+        }
+        fn connected(&self) -> bool {
+            self.connected
+        }
+        fn read(&mut self, _: &mut [u8]) -> usize {
+            0
+        }
+        fn write(&mut self, b: &[u8]) -> usize {
+            b.len()
+        }
+        fn addr(&self) -> &str {
+            "ws page"
+        }
+        fn peer(&self) -> &str {
+            if self.connected { "a tool" } else { "" }
+        }
+        fn counts(&self) -> Counts {
+            self.n
+        }
+    }
+
+    /// The lent cable on a link the session was opened with and on one opened for it, bytes both ways.
+    #[test]
+    fn a_lent_cable_on_an_open_link_and_on_one_opened_for_it() {
+        let end = PcCable::new("IrDA");
+        assert_eq!((end.link_name(), end.describe().as_str()), ("IrDA", "the virtual PC"));
+        let mut links: Links<Far<Tool, PcCable>> = Links::with(
+            [Some(Far::with(None, PcCable::new("FBUS"))), None],
+            false,
+            true,
+            26_000_000,
+        );
+        assert_eq!(links.cable_attach(LinkId::FBUS), None, "the session was opened with it");
+        assert_eq!(
+            links.cable_attach(LinkId::IR),
+            Some(Command::OpenLink { link: LinkId::IR }),
+            "a link the session was not opened with: opened, with a lent cable"
+        );
+        assert!(links.pc_busy() && !links.pc_active());
+        links.cable_give(LinkId::FBUS, &[1, 2, 3]);
+        let mut out = Vec::new();
+        let cmds = links.after_slice(26_000, 26_000, 0, &mut out);
+        assert!(links.pc_active() && !links.pacing());
+        assert!(
+            matches!(cmds.as_slice(), [Command::LinkBytes { link: LinkId::FBUS, bytes }] if bytes == &[1, 2, 3]),
+            "{cmds:?}"
+        );
+        if let Some(l) = links.link(LinkId::FBUS) {
+            l.from_phone(&[9, 8], 26_100, 26_100, &mut out);
+        }
+        assert_eq!(links.cable_take(LinkId::FBUS), (vec![9, 8], vec![], false));
+        links.cable_detach(LinkId::FBUS);
+        links.cable_detach(LinkId::IR);
+        let _ = links.after_slice(52_000, 52_000, 0, &mut out);
+        assert!(!links.pc_active() && !links.pc_busy());
+    }
+
+    #[test]
+    fn the_browsers_cable_carries_both_ways_while_it_is_wanted() {
+        let mut links: Links<Far<Tool, PcCable>> = Links::with([None, None], false, true, 26_000_000);
+        assert_eq!(
+            links.cable_attach(LinkId::FBUS),
+            Some(Command::OpenLink { link: LinkId::FBUS }),
+            "a link the session was not opened with: opened"
+        );
+        assert_eq!(links.cable_attach(LinkId::FBUS), None, "open already");
+        assert!(links.pc_busy() && !links.pc_active());
+        links.cable_give(LinkId::FBUS, &[1, 2, 3]);
+        let mut out = Vec::new();
+        let cmds = links.after_slice(26_000, 26_000, 0, &mut out);
+        assert!(
+            links.pc_active() && !links.pacing(),
+            "the PC module's cable is never paced"
+        );
+        assert!(
+            matches!(cmds.as_slice(), [Command::LinkBytes { link: LinkId::FBUS, bytes }] if bytes == &[1, 2, 3]),
+            "{cmds:?}"
+        );
+        // the phone's bytes reach the PC module's side
+        let from = ngfxe_emu_proto::api::Event::LinkBytes {
+            link: LinkId::FBUS,
+            to_phone: false,
+            step: 27_000,
+            tick: 27_000,
+            bytes: vec![9, 8],
+        };
+        assert!(links.event(&from, &mut out));
+        assert_eq!(links.cable_take(LinkId::FBUS), (vec![9, 8], vec![], false));
+        // no work left: the cable is let go
+        links.cable_detach(LinkId::FBUS);
+        let _ = links.after_slice(28_000, 28_000, 0, &mut out);
+        assert!(!links.pc_active() && !links.pc_busy());
+        let r = links.reports();
+        assert!(r[0].contains("the virtual PC: 1 client(s)"), "{r:?}");
+    }
+
+    #[test]
+    fn a_tool_keeps_the_cable_and_the_pc_module_waits_said_in_words() {
+        let mut links: Links<Far<Tool, PcCable>> = Links::with(
+            [
+                Some(Far::with(
+                    Some(Tool {
+                        waiting: true,
+                        ..Tool::default()
+                    }),
+                    PcCable::new("FBUS"),
+                )),
+                None,
+            ],
+            false,
+            true,
+            26_000_000,
+        );
+        let mut out = Vec::new();
+        let _ = links.after_slice(1, 1, 0, &mut out);
+        assert_eq!(links.cable_attach(LinkId::FBUS), None, "the session was opened with it");
+        let _ = links.after_slice(2, 2, 0, &mut out);
+        let (_, notes, _) = links.cable_take(LinkId::FBUS);
+        assert_eq!(
+            notes,
+            ["waiting: a PC tool (a tool) has the FBUS cable; the job starts when the tool disconnects"]
+        );
+        assert!(!links.pc_active());
+        // a restore: the PC module hears of it
+        let restored = ngfxe_emu_proto::api::Event::Restored { epoch: 1 };
+        let _ = links.event(&restored, &mut out);
+        assert!(links.cable_take(LinkId::FBUS).2);
+    }
+}

@@ -1,0 +1,135 @@
+schema: 7
+designator: "RH-73"
+census: "joined"
+
+library:
+  - row: 127
+    designator: "RH-73"
+    packages: 8
+    mcu_sw_versions: 3
+    first_version: "03.62"
+    last_version: "05.11"
+    source: "prior:manifest row 127"
+census_packages: 6
+
+flash_ids:
+  - "0020:8826"
+  - "0020:882E"
+  - "0020:88C0"
+  - "0089:8874"
+  - "00EC:22E8"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "9f0d37a66c920bfa7cd3aaca8f6b2f16684f1cdce9f9fd31a01c0541b2320863"
+    version: "k3.62"
+    version_source: "identity-block"
+    date: "07-09-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-73"
+      - "RH-74"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh73_74__k3.620"
+        size: 7754875
+        sha256: "3b3b8b12865681f847cba5761cbeedd5144d6cf3383e4fda058be1f60b3808f3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 445692
+        code_id: "32896b1b52483fc84bc57da26234cf6d1e75c70fa058896f1f10ca2063a6bd9d"
+    packages:
+      - file: "RH-73_dp_26.00_ams_sw-k3.62.exe"
+        size: 20446391
+        sha256: "50aa2bf2b622ea0fa0615ce925e3542150d7760c38ba1bbd4d6eda7b93873811"
+  - build: "fa88bbe8d23576da839c37ead9b7552b38e96dcb606598869de5952e67307243"
+    version: "4.10"
+    version_source: "identity-block"
+    date: "20-12-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-73"
+      - "RH-74"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh73_74__4.100"
+        size: 7767627
+        sha256: "fb05c857a59e67d2994ff926b8e7c5e4f2a415ebfd68ce97cd347cbbadfc2565"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 446460
+        code_id: "27907125e88b157eafcf04d63b7b0fb88ccce99114ca3be7b2812145bacf3d80"
+    packages:
+      - file: "66866836_RH-73_dp_54[1].43_ams_sw-4.10.exe"
+        size: 25536722
+        sha256: "ce3156bbde4390e7bf3b3b909548a107c555c6d28407764ddce8ba7264df6637"
+      - file: "71503965_RH-73_dp_61[1].00_ams_eu_sw-4.10.exe"
+        size: 25672528
+        sha256: "2c2a95452498d11e15f0861ac3eafc0870bb3c167249cbdefcd8f9509b37ad6b"
+      - file: "RH-73_dp_46_00_ams_sw_4_10.exe"
+        size: 23720759
+        sha256: "34c24d0edb599d0e91ec34dc72f21bdfc49abf8f70730adff40b44d26e91b93d"
+  - build: "d14a1573710e644d7d35052bec0e62031e3b1ff3116673422c27fec0507685c6"
+    version: "5.11"
+    version_source: "identity-block"
+    date: "30-05-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-73"
+      - "RH-74"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh73_74__5.110"
+        size: 7771745
+        sha256: "1515e046665578c42a078b03bf77517f87a7c9c5776c7242518564a24f3f8bed"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 446716
+        code_id: "dd3f8710454954a1300651170285d1566adcebec9aced1f060c20d10ad6bc231"
+    packages:
+      - file: "78683253_RH-73_dp_67[1].00_AMS_EU_sw-5.11.exe"
+        size: 27502363
+        sha256: "e1ac3dbdfbe411f21ca48a0b63d56d7f9049944239f68a7adcb4d02bbf9d91d7"
+      - file: "90963487_RH-73_dp_76[1].00_AMS_EU_sw-5.11.exe"
+        size: 28429671
+        sha256: "80e9d5057193dcc3cc1d4ed918b8f0bfb5b8f533335f4a77c92527149f95c9f0"

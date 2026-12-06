@@ -1,0 +1,91 @@
+schema: 7
+designator: "RM-588"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-588"
+    packages: 68
+    mcu_sw_versions: 7
+    first_version: "10.0.067"
+    last_version: "20.0.005"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EUROPE EUROPECWM MEA MEACWM"
+census_packages: 2
+
+builds:
+  - build: "d886d3616b6db99c36dce4dc43726e3aa8bfabbe5d4ae3d8141ae71f46d58bb4"
+    version: "12.0.089"
+    version_source: "sw.txt"
+    date: "20-12-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-588"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-588_12.0.089_prd.core.C00"
+        size: 97479916
+        sha256: "d886d3616b6db99c36dce4dc43726e3aa8bfabbe5d4ae3d8141ae71f46d58bb4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817808
+        code_id: "2ace6be373514bce60a2da2d8d954092d818e9149dba4e43abd54c6c10192603"
+    packages:
+      - file: "RM-588_EUROPE_12.0.089_v4.12.exe"
+        size: 183264883
+        sha256: "bea6b6dec7a6bf895b35ba825a7db5405da7b7736e006d19814713fdc7093eda"
+  - build: "0aca2fc315d58a8890c5ccbfbd391c5a81df160417452dce27f6a1be1a262cf9"
+    version: "20.0.005"
+    version_source: "sw.txt"
+    date: "23-03-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-588"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-588_20.0.005_prd.core.C00"
+        size: 107247019
+        sha256: "0aca2fc315d58a8890c5ccbfbd391c5a81df160417452dce27f6a1be1a262cf9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1815672
+        code_id: "1df5359077e6cbeeafeab0493b5d1dce6c20f247097ea92d7f86f53c1e466f79"
+    packages:
+      - file: "RM-588_EUROPE_20.0.005_v6.0.exe"
+        size: 169674890
+        sha256: "0366f448d2458c62fe55d093f8e838daa8094c8d5bde6a1db9f2f77f4531a20a"

@@ -1,0 +1,125 @@
+schema: 7
+designator: "NSM-1"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSM-1"
+    packages: 5
+    mcu_sw_versions: 4
+    first_version: "5.17"
+    last_version: "5.23"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 5
+
+builds:
+  - build: "48776601f9263fa1cb67c18b5cd83428556df4c2f8d657d4a7f757eb71552254"
+    version: "5.17"
+    version_source: "version-block"
+    date: "01-07-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-1"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm1ny_5.170"
+        size: 900830
+        sha256: "65f3e22142a5fbd2cc1f3385f988eb6cf5542bd9e7c758ab4e3e1b4861c887bd"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002C1000"
+        size: 20992
+        code_id: "804def773a420e9ad906e7b67f69a3feffda2e9bf3908e3823a6102abcd316a6"
+    packages:
+      - file: "nsm-1_v5.17.exe"
+        size: 1578244
+        sha256: "50ee608dce9347683ec933fae0e26f31a839edd4451f4cf9b706fe24480de639"
+  - build: "fb3f4e8a62bd40b31f4fdf2c7deac48c707cf69d97bfc6e3bb46dbcc2ef748d9"
+    version: "5.20"
+    version_source: "version-block"
+    date: "20-09-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-1"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm1ny_5.200"
+        size: 919289
+        sha256: "7a0e49b054beafda27665f86c0658cb58161667db63d01f009fd21086ba4ca64"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002C4600"
+        size: 21504
+        code_id: "f704a5706cff8f1c2876b7cb432343d12ce818c72993c526ae09453e18f43eb4"
+    packages:
+      - file: "nsm-1_v5.20.exe"
+        size: 1621309
+        sha256: "f958ea48fa14eb5330f2235d07283d7281d5fb24574e93497d5518e97d6f4205"
+      - file: "nsm1_522.exe"
+        size: 2207744
+        sha256: "1c59e7bc22ca3e7b669738a29e02e05debf6c0a4e2d473f3cea2addd3cf3e202"
+  - build: "c26d4aca069783f68166ddf56bf5a323d92bfbd6f76ace9df8af1a26af6fcef1"
+    version: "5.22"
+    version_source: "version-block"
+    date: "10-11-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-1"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm1ny_5.220"
+        size: 921081
+        sha256: "6ff89a233a7cefeba304097a19fe2be211153e9d3bfc8415466522b3480a662a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002C4A00"
+        size: 21504
+        code_id: "4497eca5933c37af0f3cd1acd973b8089acbd38761d8cbe7df53b18a6c4be81b"
+    packages:
+      - file: "nsm1_522.exe"
+        size: 2207744
+        sha256: "1c59e7bc22ca3e7b669738a29e02e05debf6c0a4e2d473f3cea2addd3cf3e202"
+  - build: "887184a6d85c2435202c06576fe72f8d9f2d72d4d9a60005a1c68888681cbb73"
+    version: "5.23"
+    version_source: "version-block"
+    date: "20-03-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-1"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm1ny_5.230"
+        size: 922361
+        sha256: "7107467eb1b37568431f41fe2d0523687f4acf7ae0a3b769e8483a2d2db7fd59"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002C5000"
+        size: 20992
+        code_id: "2ab964c1a48f01e675d8413b5f5ef533c9540f250cab173bd6bd8d36025820a2"
+    packages:
+      - file: "nsm-1_v5.23up.exe"
+        size: 1625120
+        sha256: "2400213229945c12ab3b0a803348d106da22acdb4148c929b9809cc554fd93d0"
+      - file: "nsm1_523.exe"
+        size: 1585139
+        sha256: "69b882a55bbf8ed5fb81f7e52bd950ec631d619a0e141084d766a98860627904"

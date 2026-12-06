@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# The local stack: the app as the hosted site serves it, on this computer. The site (the app's static files on nginx
+# at /, the firmware studio at /studio/, the site policy's headers, a published images folder at /images/) and the
+# production image of ngfxe-gateway on its own loopback origin, called cross-origin as when hosted (CORS for the site's
+# origin; no gate on a loopback origin; the tests' canned internet by default). No ngfxe server, no database. Guide:
+# docs/guide/self-hosting.md.
+#
+#     cd deploy/local                 # this folder: Compose's project (its .env beside this file)
+#     cp .env.example .env            # the ports, the images folder, the gateway's internet
+#     ngfxe factory publish --out ../../../ngfxe-images   # the registry's images, beside the checkout (Nokia's
+#                                     # firmware: never inside a git work tree, which the publisher refuses)
+#     docker compose up -d --build    # http://127.0.0.1:8433/ — open it by that address (not localhost)
+#
+# Both ports are on the loopback only. A changed NGFXE_GW_PORT needs `--build` (the page's env.json names it); the
+# images folder is read as it is now, so publishing again needs no restart.
+
+name: ngfxe-local
+
+services:
+  site:
+    # built from the repository's root, with the Dockerfile and its ignore file beside this file
+    build:
+      context: ../..
+      dockerfile: deploy/local/Dockerfile
+      args:
+        NGFXE_GW_PORT: ${NGFXE_GW_PORT:-8434}
+    volumes:
+      - ${NGFXE_IMAGES_DIR:-../../../ngfxe-images}:/srv/images:ro
+    ports:
+      - "127.0.0.1:${NGFXE_PORT:-8433}:8080"
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    restart: unless-stopped
+
+  gateway:
+    # the hosted image, built from this checkout (src/hosting/apps/ngfxe-gateway/Dockerfile): local, for the site's
+    # origin only
+    build:
+      context: ../..
+      dockerfile: src/hosting/apps/ngfxe-gateway/Dockerfile
+    environment:
+      NGFXE_GW_ENV: local
+      NGFXE_GW_ORIGIN: http://127.0.0.1:${NGFXE_PORT:-8433}
+      # canned:/internet (the tests' sites: wap.test, txt.test, mix.test), or network (the public internet only)
+      NGFXE_GW_INTERNET: ${NGFXE_GW_INTERNET:-canned:/internet}
+      # a phone's own connections over the relay's WebSocket: on, as on ngfxe's hosted sites; with the canned
+      # internet they echo
+      NGFXE_GW_RELAY: ${NGFXE_GW_RELAY:-on}
+    volumes:
+      - ../../tests/scenarios/internet:/internet:ro
+    ports:
+      - "127.0.0.1:${NGFXE_GW_PORT:-8434}:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped

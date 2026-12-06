@@ -1,0 +1,141 @@
+schema: 7
+designator: "RH-21"
+census: "joined"
+
+library:
+  - row: 20
+    designator: "RH-21"
+    packages: 2
+    mcu_sw_versions: 1
+    first_version: "02.09"
+    last_version: "02.09"
+    source: "prior:manifest row 20"
+census_packages: 7
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0004:227E"
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0020:88DE"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22FA"
+
+builds:
+  - build: "e28cfddb21bdf4d0578fc57599b7956b2ba0b8716e4d543ff6a45ea37435dbdc"
+    version: "01.02"
+    version_source: "identity-block"
+    date: "04-14-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-14"
+      - "RH-21"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+      - "1124"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh14_21a01.02f"
+        size: 4444841
+        sha256: "887cd5a08fc2cf0ee7e0a22d3850e4ceefdbd1fa546d09f7f1e5576c9e1ffa9e"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "d71e95d586cae54bc81ace56d72fc34ad206a065c11328d0592708c865232863"
+    packages:
+      - file: "RH-14_v_1.0_mcusw_01.02.exe"
+        size: 8032885
+        sha256: "617ae7e7f56dcc14b760d12b991d78713032c01448d8254ba72de81270a0571b"
+      - file: "RH-21_v_1.0_mcusw_01.02_20-jun-03.exe"
+        size: 8050317
+        sha256: "c66adab392b4abd70164c0e033afa0ff7e7a7f9d7834f1a6944d000d3cefbfad"
+  - build: "1c367917ff0e39b55cb5bece19a751e5aba3fea34d19761a5388bb16d386869b"
+    version: "02.09"
+    version_source: "identity-block"
+    date: "06-25-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-14"
+      - "RH-21"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+      - "1124"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh14_21a02.09f"
+        size: 4365595
+        sha256: "814156c043c51f74ef5bffd1a3f164b106bdf9eeb87e913e7fd19ad832ccb30a"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "632817dbc9aa68041065ab94e1a7eea0e78b1ebaa59ac5c9d1fec019149c5e85"
+    packages:
+      - file: "RH-14_v_2.0_mcusw_02.09.exe"
+        size: 8319170
+        sha256: "0f31b2465d1c57222fa93249bacb8dc6483389c5dbe9a13559c45cb0b28a0b8d"
+      - file: "RH-21_v_2.0_mcusw_02.09.exe"
+        size: 8053951
+        sha256: "777e0eb5ae3d0bfade862d92631dc5ce86c5c7a16d9fc1eab301b73734a48fd6"
+  - build: "4377960580d3e1f2fcf5ff832edc1534d882288ce90f97c4312a649101db05b6"
+    version: "03.18"
+    version_source: "identity-block"
+    date: "03-24-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-14"
+      - "RH-21"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+      - "1124"
+      - "1126"
+      - "1130"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh14_03.18f"
+        size: 4446379
+        sha256: "01ec866659e7f1539b95f2039163b1fdfdd4f2e75f1ff784f5ee6f1363eb745c"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "a60611350c1842e128cba40a18636b185ac2cef88e0563a2e752f1210e6a4330"
+    packages:
+      - file: "RH-21_v_4.0_mcusw_03.18.exe"
+        size: 7230325
+        sha256: "d0427a7c3e095be8f0e221af5309aceee2ecb46643f1c232565c6d68f7d10c5d"
+      - file: "RH14_DP3.0_SW3.18.exe"
+        size: 7170895
+        sha256: "6b3558ebe0a880525f688601966ca21fc7483390bf974e21d35686c6b51bcf94"
+      - file: "RH21_DP3.0_SW3.18.exe"
+        size: 7234067
+        sha256: "dea1ba7a93645094d82d0de33abc4182ef999f0a2f18222f196e2e60d7dc273e"

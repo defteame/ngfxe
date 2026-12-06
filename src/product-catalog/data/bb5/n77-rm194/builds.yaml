@@ -1,0 +1,192 @@
+schema: 7
+designator: "RM-194"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-194"
+    packages: 16
+    mcu_sw_versions: 6
+    first_version: "2.0720.1.0.1"
+    last_version: "3.0838.22.0.1"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA SWAP"
+census_packages: 9
+
+builds:
+  - build: "9bb7504b00967f8cfb686589eab2aec7c334dc5cc3defeedc8c26fbca2c58400"
+    version: "2.0720.1.0.1"
+    version_source: "sw.txt"
+    date: "18-05-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-194"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-194_2.0720.1.0.1_western_C00_PRD_cc.fpsx"
+        size: 51583350
+        sha256: "9bb7504b00967f8cfb686589eab2aec7c334dc5cc3defeedc8c26fbca2c58400"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "2fb742c13c80e770c5eecd6a48e7e486b5d710d52c3ab9fb84096bab1810a286"
+    packages:
+      - file: "N77 RM-194/RM-194_APAC_2.0720.1.0.1_v1.0.exe"
+        size: 62347023
+        sha256: "b66af8f3dda2fb1fd022128dbc3bc4d1aa3363dc1785a67f55d330d6153e7f17"
+      - file: "N77 RM-194/RM-194_EMEA_2.0720.1.0.1_v1.0.exe"
+        size: 98386113
+        sha256: "a1e1ef96486acc53c65e4b3b3b8aeac9535ed86243cb5c7ceba7cec8fa2a8363"
+  - build: "84674b6d86c0af28d280b842abfad8bae6b93685c8fa11f2bc6924c3847220cc"
+    version: "3.0747.2.0.3"
+    version_source: "sw.txt"
+    date: "22-11-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-194"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-194_3.0747.2.0.3_western_C00_PRD_cc.fpsx"
+        size: 51967149
+        sha256: "84674b6d86c0af28d280b842abfad8bae6b93685c8fa11f2bc6924c3847220cc"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "ec0fb31cfacd61ce9d154e7aabea4b8cd9d8e6ff774030444a419fe61e243a3d"
+    packages:
+      - file: "N77 RM-194/RM-194_EMEA_3.0747.2.0.3_v3.0.exe"
+        size: 99049113
+        sha256: "39c8991ff8e5f27580517830afc77059a6a9025a5a546fc3c90efda865fce031"
+      - file: "N77 RM-194/RM-194_SWAP_3.0747.2.0.3_v1.0.exe"
+        size: 67010962
+        sha256: "4ac553d01be10670879bc816c4c562d104b22d25842282e1d8939914167a1d4e"
+  - build: "fe6af37f7263e3d9992934f84873c01bd7235762e9d32f4ea9b802785703a620"
+    version: "3.0816.21.0.1"
+    version_source: "sw.txt"
+    date: "22-04-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-194"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-194_3.0816.21.0.1_western_C00_PRD_cc.fpsx"
+        size: 51981869
+        sha256: "fe6af37f7263e3d9992934f84873c01bd7235762e9d32f4ea9b802785703a620"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "ec0fb31cfacd61ce9d154e7aabea4b8cd9d8e6ff774030444a419fe61e243a3d"
+    packages:
+      - file: "N77 RM-194/RM-194_EMEA_3.0816.21.0.1_v5.0.exe"
+        size: 99052391
+        sha256: "f864f2396948a23e155970fe577fb5df5a4d83405062973d12ffcc939271b9b9"
+  - build: "9f0afa5938384117489c2543985be917d15b8fa9ddca209273b7691dd6d52c85"
+    version: "3.0820.21.0.1"
+    version_source: "sw.txt"
+    date: "14-05-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-194"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-194_3.0820.21.0.1_western_C00_PRD_cc.fpsx"
+        size: 51983405
+        sha256: "9f0afa5938384117489c2543985be917d15b8fa9ddca209273b7691dd6d52c85"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "ec0fb31cfacd61ce9d154e7aabea4b8cd9d8e6ff774030444a419fe61e243a3d"
+    packages:
+      - file: "N77 RM-194/RM-194_APAC_3.0820.21.0.1_v6.0.exe"
+        size: 72144853
+        sha256: "3e76f5fb0a73c1e8a0eafed054eeb6663819884be74c6b6677da634ad8927219"
+      - file: "N77 RM-194/RM-194_EMEA_3.0820.21.0.1_v6.0.exe"
+        size: 99053138
+        sha256: "c7ad15cfe49015489077b647e3e2587d7d6ed95dac1a138c792423cb0a8865a8"
+  - build: "05986111914dbd2e333e9d86590b21a0c567868436f67ab3ad17a9678459b18d"
+    version: "3.0827.22.0.1"
+    version_source: "sw.txt"
+    date: "04-07-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-194"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-194_3.0827.22.0.1_western_C00_PRD_cc.fpsx"
+        size: 51963949
+        sha256: "05986111914dbd2e333e9d86590b21a0c567868436f67ab3ad17a9678459b18d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "ec0fb31cfacd61ce9d154e7aabea4b8cd9d8e6ff774030444a419fe61e243a3d"
+    packages:
+      - file: "N77 RM-194/RM-194_EMEA_3.0827.22.0.1_v7.0.exe"
+        size: 50832351
+        sha256: "32cfb346586aa69f473d73b6c53468a40a5b57e4128a4a31632f959efa22bdc3"
+  - build: "d61a7632fc62c9101c4e42b27780876b8f8285b06762e19bc47fc003ed3532cb"
+    version: "3.0838.22.0.1"
+    version_source: "sw.txt"
+    date: "18-09-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-194"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-194_3.0838.22.0.1_western_C00_PRD_cc.fpsx"
+        size: 51963949
+        sha256: "d61a7632fc62c9101c4e42b27780876b8f8285b06762e19bc47fc003ed3532cb"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "ec0fb31cfacd61ce9d154e7aabea4b8cd9d8e6ff774030444a419fe61e243a3d"
+    packages:
+      - file: "N77 RM-194/RM-194_EMEA_3.0838.22.0.1_v8.0.exe"
+        size: 99046707
+        sha256: "84de65a2aa7a0d280451a2760ea1b131411553eb92334c3ac01cf4950ef64fb0"

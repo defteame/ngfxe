@@ -1,0 +1,85 @@
+schema: 7
+designator: "RM-577"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-577"
+    packages: 29
+    mcu_sw_versions: 7
+    first_version: "032.005"
+    last_version: "071.004"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS EUROPE SEAP"
+census_packages: 2
+
+builds:
+  - build: "3f06dbbe418782fec68df8750311df936c7950e16a3039cef6468b0b8dba9046"
+    version: "071.004"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM576_ENO_11w02v0.049_APE.fpsx"
+        size: 2390706
+        sha256: "3f06dbbe418782fec68df8750311df936c7950e16a3039cef6468b0b8dba9046"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-576_SEAP_CHINA_071.004_v6.0.exe"
+        size: 290575014
+        sha256: "1837657caff2f85522a08b3afb18b02f8d4f3262d9e2f062085e1bfc3c1ffacb"
+      - file: "RM-577_AMERICAS_071.004_v5.0.exe"
+        size: 124356743
+        sha256: "0acee4592c319fba6415f5f2e9afb8e4b0273c82dba6a426a9f72c66a11a38f1"
+  - build: "145d8a8c34f6f686ea8e55528cde3cd2ded88742521003a1831fbc94e7a1d1e1"
+    version: "071.004"
+    version_source: "sw.txt"
+    date: "09-Jun-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-577"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm577_071.004_prd.core.fpsx"
+        size: 92724284
+        sha256: "145d8a8c34f6f686ea8e55528cde3cd2ded88742521003a1831fbc94e7a1d1e1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "144c6f90a789ed96145dbc0332eef287a333a12197927ac5ddbc26cd1c61791a"
+    packages:
+      - file: "RM-577_AMERICAS_071.004_v5.0.exe"
+        size: 124356743
+        sha256: "0acee4592c319fba6415f5f2e9afb8e4b0273c82dba6a426a9f72c66a11a38f1"

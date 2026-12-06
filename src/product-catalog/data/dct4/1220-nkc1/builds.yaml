@@ -1,0 +1,231 @@
+schema: 7
+designator: "NKC-1"
+census: "joined"
+
+library:
+  - row: 150
+    designator: "NKC-1"
+    packages: 7
+    mcu_sw_versions: 7
+    first_version: "05.01"
+    last_version: "09.08"
+    source: "prior:manifest row 150"
+  - row: 108
+    designator: "NKC-1X"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 108"
+census_packages: 6
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0004:227E"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0020:88DE"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+
+builds:
+  - build: "90859ecb914d3776eb76a659172a543855b62ff03632b5ba226a64cbcdbd54ac"
+    version: "5.01"
+    version_source: "identity-block"
+    date: "30-12-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NKC-1"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nkc1_p05.01f"
+        size: 1346132
+        sha256: "60490af397a0e2879a166068515626f2c5b9de3c44c248e577a2ee9bd98bc132"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 261884
+        code_id: "7338cf2ded2184d409ed1d735508e824b6c0f8c9f01d09ea5eada10a00ef0597"
+    packages:
+      - file: "nkc1_501.exe"
+        size: 3707820
+        sha256: "b0a4c9d4d62a194c6a85b7f7d54931601edf8a62cf576ad9e13c9ff1bfbbb020"
+  - build: "1220a6d19e39bad1237ea948fbb26e610624b633a8fb4b44852c4ae4696ec036"
+    version: "6.00"
+    version_source: "identity-block"
+    date: "19-04-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NKC-1"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nkc1_p06.00f"
+        size: 1342514
+        sha256: "6019087db0f9d966e49c6d6a82d59531d5907b7c52a4cdcac0c6dc66a1667730"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 261884
+        code_id: "f5accb6f1871c67e0b66cd5c1e89e17470a74994bf158fba4e62221413e06132"
+    packages:
+      - file: "NKC-1_v_9.0_MCU-v6.0_25-Apr-03.exe"
+        size: 3895405
+        sha256: "79d6380d76e1c84daf4e5db9ef1c4fdf2f025ed2597b8bc350017587c65cd258"
+  - build: "616f1b4baa0f608e6713225bc468b9617f71992024c5fdbba5aea94ca474e186"
+    version: "6.64"
+    version_source: "identity-block"
+    date: "21-11-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NKC-1"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+      - "1021"
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nkc1_p06.64f"
+        size: 1397668
+        sha256: "4c8a729be441c44114bb58a0b06b394a5f3db8358e72a8ba9e1c62a7c35aabf0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 261884
+        code_id: "b05f8273906b570a1b70c7c1fe6e7cc9d27d664bbec85cef03058a90014cde3a"
+    packages:
+      - file: "NKC-1_v_10.0_mcusw_6.64.exe"
+        size: 3247798
+        sha256: "309331e5a20ee73b1bb0650b35bb7ccd98d0008da0352fd6cfe6155e670732a7"
+      - file: "NKC-1_v_11.0_mcusw_06.64_09.06.exe"
+        size: 5260999
+        sha256: "cd667624408c4f286a2038177d6c1c9b06e444ecb8ac783d2cc76a7086422b6b"
+  - build: "41cd2d014c46e213bf0428810811a0a094dfa9bbd80abae71e41852645b40e00"
+    version: "6.65"
+    version_source: "identity-block"
+    date: "26-03-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NKC-1"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nkc1_p06.65f"
+        size: 1409810
+        sha256: "b5911d86134072dd1e5fe4c7c067d8f9deb5ce7b32ecb545b34baeaa2140e86e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 261884
+        code_id: "906751b2b661c1603f7eda64d29eca49f87117536634a0bbe221bd624c8bec28"
+    packages:
+      - file: "NKC-1_v_12.0_mcusw_06.65_09.07.exe"
+        size: 5289211
+        sha256: "7cc188e93fad5fc454f0373eecfd7bcf5d9963c4b0c571e8e0ed14ce1001cba4"
+      - file: "NKC-1_v_14.0_mcusw_06.65_09.08.exe"
+        size: 5281177
+        sha256: "6d258e03e3828c3bd352ae0511d8f4206b8025c05abf0eefcf3ed7e2a6a3039d"
+  - build: "7c3dd127df92ccb9195eb4cc1e08bdfaf0c9f71583cd4ed37f1c5b8311c46b73"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nkc1_p09.07f"
+        size: 1365350
+        sha256: "7c3dd127df92ccb9195eb4cc1e08bdfaf0c9f71583cd4ed37f1c5b8311c46b73"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "NKC-1_v_12.0_mcusw_06.65_09.07.exe"
+        size: 5289211
+        sha256: "7cc188e93fad5fc454f0373eecfd7bcf5d9963c4b0c571e8e0ed14ce1001cba4"
+  - build: "7f8f1e9c73910894126ef6c42bbb90c9e454072fae6c2203a0019135e9ef3c7d"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nkc1_p09.08f"
+        size: 1365266
+        sha256: "7f8f1e9c73910894126ef6c42bbb90c9e454072fae6c2203a0019135e9ef3c7d"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "NKC-1_v_14.0_mcusw_06.65_09.08.exe"
+        size: 5281177
+        sha256: "6d258e03e3828c3bd352ae0511d8f4206b8025c05abf0eefcf3ed7e2a6a3039d"
+  - build: "b849b3f311323ab334f747cd731a08668a21068a97315a45aa4142432f2edcd1"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nkc1_p09.06f"
+        size: 1364582
+        sha256: "b849b3f311323ab334f747cd731a08668a21068a97315a45aa4142432f2edcd1"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "NKC-1_v_11.0_mcusw_06.64_09.06.exe"
+        size: 5260999
+        sha256: "cd667624408c4f286a2038177d6c1c9b06e444ecb8ac783d2cc76a7086422b6b"

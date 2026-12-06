@@ -1,0 +1,926 @@
+schema: 7
+
+summary:
+  designator: "RM-74"
+  aliases: []
+  model: "6030"
+  names:
+    - "6030"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP4M v3"
+  pmic:
+    - "UEMCLite v2.2"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 2nd"
+  announced: "2005-03-01"
+  released: null
+  form_factor: "bar"
+  line: "classic"
+  weight_g: 90
+  size_mm: "104 x 44 x 18"
+  volume_cc: 75
+  display_in: "1.5"
+  battery_mah: 900
+  photos: 11
+  packages: 19
+  mcu_sw_versions: 10
+  first_version: "03.30"
+  last_version: "05.40"
+  census: "joined"
+  builds: 10
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6030 was a low-priced dual-band bar phone with a colour screen and an FM radio, unveiled by Nokia on 1
+      March 2005 as the least costly of three new phones for the middle of its range. Its data sheet led with the FM
+      radio, the calendar, multimedia messages and the alarm clock, and added an XHTML browser; the screen showed 65,536
+      colours, Java games could be downloaded, and Nokia stressed easy messaging and good ergonomics in a classic
+      design. Nokia expected it to ship in the third quarter of 2005, a quarter after the other two, at an estimated 150
+      euros before taxes and subsidies, for GSM 900 and 1800 MHz; a version for 850 and 1900 MHz, the 6030b (RM-75),
+      served the Americas.
+    evidence: "[W]"
+    source: "nokia-2005-03-01; nokia-2005-04-21 (dual-band); nokia-com-6030-factsheet (the key features, the colours of the screen, the bands); nokia-de-6030 (Java); nokia-guide-6030-us (the 6030b)"
+  lineup:
+    value: >-
+      Nokia unveiled it with the 6230i (RM-72) and the 6021 (RM-94), a trio that its report for the first quarter of
+      2005 said had strengthened its mid-range offer, and it showed the three for the first time at CeBIT in Hanover
+      that month. The data sheet put the 6030 in Nokia's classic category, and Nokia's backgrounder on that category
+      named it with the 6020 (RM-30) and the 6021 for buyers wanting a low-cost phone that is simple to use for calls
+      and messages. Nokia published a user guide for Asia-Pacific beside its English one, and Nokia Germany asked a
+      recommended 129 euros without a contract in November 2005. The 6030b for the Americas, on 850 and 1900 MHz, shared
+      Nokia's American user guide with the 6030; Nokia USA still listed it as coming soon in February 2006, and Cingular
+      sold it by March 2006.
+    evidence: "[W]"
+    source: "nokia-2005-03-01; nokia-2005-04-21; nokia-2005-03-09-h; nokia-com-6030-factsheet; nokia-com-classic-backgrounder; nokia-guide-6030; nokia-guide-6030-apac; nokia-de-6030-price; nokia-guide-6030-us; nokiausa-6030; cnet-review-2006-03-03"
+  design:
+    value: >-
+      A bar of 104 x 44 x 18 mm, 75 cc and 90 grams with its aerial inside. Below the screen are left, right and middle
+      selection keys around a four-way navigation key, then the call and end keys above a keypad whose raised,
+      pill-shaped keys CNET found easy to use without looking; the power key is on top, and the charger socket, the
+      headset connector and a connector for service flashing are at the bottom, with an eyelet for a wrist strap. Its
+      Xpress-on covers change by hand: the back slides off, then the front lifts away by its finger grips and takes the
+      keymat with it to the new cover. Nokia's data sheet lists four colours in the box, black, silver, champagne and
+      red. The FM radio plays only with a headset plugged in, as it needs an aerial other than the phone's own.
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-6030-factsheet (the size, the volume, the weight, the covers, the colours); nokia-guide-6030 (the keys, the connectors, the aerial, the covers, the radio); cnet-review-2006-03-03 (the keypad, the power key, the connectors at the bottom); the catalog: parts.keypad, parts.connector"
+  inside:
+    value: >-
+      Its manual calls the baseband BB4.0 LiteV2: a UPP4M version 3 main chip, with an ARM7TDMI processor and a Lead3
+      DSP, beside a UEMCLite version 2.2 power chip that has fewer regulators than the UEM and no connection for a
+      backup battery. A Hugin+ chip and an RF3282 front-end module make the radio for 900 and 1800 MHz. The system
+      chapter puts 128 Mbit of NOR flash and 16 Mbit of pseudo-static RAM in one package, while the schematics of RM-74
+      and RM-75 draw a 64 Mbit flash; the main chip has 4.5 Mbit of RAM of its own. The screen is a passive-matrix
+      colour glass of 128 x 128 pixels, a TPA2010D1 amplifier drives the loudspeaker and a TEA5761 chip receives FM. The
+      system module, 1MF, came on boards 1MF 51, 1MF 58 and 1MF 61. There is no camera, Bluetooth, infrared or USB, and
+      no Pop-Port.
+    evidence: "[C:fw]"
+    source: "the catalog: identity.label, silicon.main_asic, silicon.arm_core, silicon.dsp, silicon.pmic, silicon.rf, memory.flash, memory.ram, RM-225 memory.flash, parts.display, parts.audio, parts.fm, boards.engine, parts.camera, parts.bluetooth, parts.irda, parts.usb, parts.connector"
+  reception:
+    value: >-
+      CNET reviewed the version Cingular sold in the United States on 3 March 2006 and rated it 6.0 out of 10: a basic
+      phone with some style, its rounded corners and black and silver finish lifting a plain shape, whose raised,
+      pill-shaped keys made dialling by feel easy, but whose small screen of 65,536 colours disappointed, whose
+      navigation keys felt flimsy and which was a little bulky for so simple a phone. It also offered hands-free calls
+      and an FM radio; call quality was good with a slight fuzz, the Web through Cingular's portal was very slow, and
+      the phone gave 15 hours of talk in CNET's test. Wikipedia reports that PCMag, in March 2007, rated it 3.5 out of 5
+      for its looks, sound, battery life and low price.
+    evidence: "[W]"
+    source: "cnet-review-2006-03-03; wikipedia-6030 (PCMag)"
+  after:
+    value: >-
+      The library's builds for RM-74 run from MCU software 3.30 of 16 June 2005 to 5.40 of 15 May 2007; from hardware id
+      0910 and board 1MF 61, with a new FM receiver, the phone needed 5.11 or later. A later type of the 6030, RM-225,
+      had its schematics drawn in August 2006 and its first build that month, and in May 2007 Nokia USA still offered
+      the 6030 through ten American operators. Wikipedia's infobox names the 6070 (RM-166) as its successor, without a
+      reference.
+    evidence: "[C:fw] [W]"
+    source: "the catalog: firmware.census, firmware.versions, boards.hwid, boards.sw_prerequisites, RM-225 identity.dates, RM-225 firmware.census; nokiausa-6030-2007; wikipedia-6030"
+    note: "no Nokia source read names a successor"
+  notable:
+    - value: >-
+        Nokia priced it lowest of the three phones it unveiled on 1 March 2005: an estimated 150 euros before taxes and
+        subsidies, against 200 for the 6021 (RM-94) and 350 for the 6230i (RM-72)
+      evidence: "[W]"
+      source: "nokia-2005-03-01"
+    - value: >-
+        The FM receiver changed in mid-life: from board 1MF 61 and hardware id 0910 a TEA5760 took the place of the
+        TEA5761, and the phone then needed MCU software 5.11 or later
+      evidence: "[C:fw]"
+      source: "the catalog: boards.hwid, boards.sw_prerequisites, silicon.companions, RM-225 boards.hwid"
+    - value: >-
+        It has no Pop-Port: beside the charger socket there are only a headset connector and a bottom connector used for
+        service flashing, and Nokia's data sheet names its connector Plug and Play
+      evidence: "[W] [C:fw]"
+      source: "nokia-com-6030-factsheet; nokia-guide-6030; the catalog: parts.connector, parts.usb"
+    - value: >-
+        One model, three product types: RM-74, the 6030 for 900 and 1800 MHz; RM-75, the 6030b for 850 and 1900 MHz; and
+        the later RM-225, which Nokia USA also certified as a 6030
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-6030-us; nokiausa-6030-fcc; the catalog: RM-225 identity.relations"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-nokia-products; cnet-review-2006-03-03 (a candy bar design)"
+    note: "the list's form factor for the rows of the 6010 to the 6030; Nokia's release speaks of a classic design"
+  dimensions:
+    - value: "104 x 44 x 18 mm; 75 cc"
+      evidence: "[W]"
+      source: "nokia-com-6030-factsheet; nokia-de-6030 (the size); gsmarena-2005"
+    - value: "104 x 43.6 x 18.1 mm"
+      evidence: "[W]"
+      source: "nokia-guide-6030-us"
+      note: "Nokia's American guide, for the 6030 and the 6030b, which gives 74.4 cc; its volume disagrees with the data sheet's 75 cc; not published"
+  weight:
+    - value: "90 g"
+      evidence: "[W]"
+      source: "nokia-com-6030-factsheet; nokia-de-6030; gsmarena-2005; nokiausa-6030 (3.17 ounces)"
+    - value: "89 g"
+      evidence: "[W]"
+      source: "nokia-guide-6030-us"
+      note: "Nokia's American guide, with the BL-5C battery; disagrees by a gram with the data sheet; not published"
+  display:
+    value: "1.5 in, 128 x 128 pixels, 65,536 colours, passive-matrix colour (CSTN)"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-6030-factsheet; gsmarena-2005 (CSTN); cnet-review-2006-03-03 (the inches); the catalog: parts.display"
+    note: "the inches are CNET's, measured on the American version"
+  battery:
+    value: "BL-5C, Li-Ion, 900 mAh"
+    evidence: "[W]"
+    source: "nokia-com-6030-factsheet; nokia-de-6030; nokia-guide-6030-us; gsmarena-2005"
+    note: "Nokia Germany writes the capacity as 900 mA; Nokia USA gives the 6030b (RM-75) an extended Li-Ion battery of 850 mAh"
+  endurance:
+    - value: "talk up to 3 h; standby up to 12 days"
+      evidence: "[W]"
+      source: "nokia-com-6030-factsheet; nokia-de-6030 (up to 180 minutes and 300 h); nokia-guide-6030-apac (up to 3 h and 300 h); gsmarena-2005"
+    - value: "talk up to 5 h; standby up to 300 h"
+      evidence: "[W]"
+      source: "nokia-guide-6030-us"
+      note: "Nokia's American guide; its talk time disagrees with the data sheet's; not published"
+  camera:
+    value: "none"
+    evidence: "[W] [C:fw]"
+    source: "cnet-review-2006-03-03; the catalog: parts.camera"
+  memory:
+    - value: "up to 4 MB shared by the phone book, messages, the gallery, the calendar and Java; a phone book of up to 250 names and up to 500 calendar notes; a multimedia message up to 100 kB; up to 16 MB of flash in all; no memory card"
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-6030-us (the 4 MB, the 16 MB); nokia-de-6030 (the names, the notes, the messages); the catalog: memory.card"
+      note: "Nokia USA gives the 6030b (RM-75) a phone book of up to 500 entries"
+    - value: "3 MB of shared memory; a phone book of 250 names with 10 fields each"
+      evidence: "[W]"
+      source: "gsmarena-2005"
+      note: "the shared memory disagrees with Nokia's American guide; not published"
+  connectivity:
+    value: "GSM 900/1800 with GPRS (class 6, up to 40.2 kbit/s); no Bluetooth, no infrared, no USB; a headset connector and a bottom connector for service flashing, no Pop-Port"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-6030-factsheet; nokia-de-6030 (the bands); nokia-guide-6030 (the connectors); the catalog: identity.radio, parts.bluetooth, parts.irda, parts.usb, parts.connector"
+    note: "Nokia Germany gives up to 40 kbit/s; Wikipedia, without a source, calls the bottom connector an FBus port for which no data cable was sold to users"
+  media:
+    value: "FM radio, played with a headset; polyphonic ringing tones (16 voices); multimedia messages with text, a sound clip and a picture or a video clip, up to 100 kB; Java (MIDP 2.0) with games to download; an XHTML browser over WAP 2.0; OMA DRM; themes; an alarm clock, a calendar and a calculator; a hands-free speaker"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-6030-factsheet; nokia-de-6030 (the messages, Java, WAP 2.0, DRM, the speaker); nokia-guide-6030 (the radio, themes); gsmarena-2005 (the voices, the calculator); the catalog: parts.fm, firmware.java"
+  colours:
+    value: "black, silver, champagne and red"
+    evidence: "[W]"
+    source: "nokia-com-6030-factsheet"
+    note: "the data sheet's colours in the box; GSMArena names black and champagne; CNET's American 6030 was black and silver; Xpress-on covers were sold for it"
+  side_keys:
+    value: "power top"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "EUR 150, estimated retail price before taxes and subsidies"
+      evidence: "[W]"
+      source: "nokia-2005-03-01"
+      note: "Nokia's release: 'available for an estimated retail price, excluding taxes and subsidies, of 150 EUR'"
+    - value: "EUR 129, Nokia Germany's recommended retail price without a contract"
+      evidence: "[W]"
+      source: "nokia-de-6030-price"
+      note: "Nokia Germany's price page as captured on 23 November 2005 (its start page on 26 October 2005 gave the same): a later price, not a disagreement"
+  market:
+    value: "Europe, Africa and Asia-Pacific"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6030; nokia-guide-6030-apac; nokia-guide-6030-us; the catalog: identity.names"
+    note: "the version for 900 and 1800 MHz: the service manual calls RM-74 the EU version, Nokia Germany lists predictive text for languages of Europe and Africa and of Asia-Pacific, and Nokia published a guide for Asia-Pacific; the 6030b (RM-75) was the version for the Americas; shipping expected from the third quarter of 2005"
+  line:
+    value: "classic"
+    evidence: "[W]"
+    source: "nokia-com-6030-factsheet; nokia-com-classic-backgrounder"
+    note: "Nokia's data sheet: 'Mobile Phones Category: Classic'"
+  predecessor:
+    value: "the 6010"
+    evidence: "[W]"
+    source: "wikipedia-6030"
+    note: "Wikipedia's infobox alone, without a reference; no Nokia source read names one; the 6010 is not a product type of the catalog"
+  successor:
+    value: "the 6070 (RM-166)"
+    evidence: "[W]"
+    source: "wikipedia-6030"
+    note: "Wikipedia's infobox alone, without a reference; no Nokia source read names one"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's report for the first quarter of 2005 names it without units"
+  sales_package:
+    value: "the phone, the BL-5C battery, the ACP-7 charger, the HS-7 dual headset and the user's guide"
+    evidence: "[W]"
+    source: "nokia-com-6030-factsheet"
+    note: "Nokia Germany's list names the phone, the BL-5C, the HS-7 headset and the guide, and no charger"
+
+photos:
+  - file: "dct4/6030-rm74/lead.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051103235034/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/01_6030.zip"
+    image_url: "https://web.archive.org/web/20051103235034id_/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/01_6030.zip"
+    date_read: "2026-10-09"
+    sha256: "14a04351f8a28b9647fac868cf770bdbc5d25c50faa6c38bae77e50013f8a75e"
+    bytes: 5804908
+    width: 1656
+    height: 3508
+    file_sha256: "6aedc9ae65d27605a40b79e2b6005b412f654041cc298d7b5daac592f1008b4f"
+    file_bytes: 45304
+    file_width: 566
+    file_height: 1200
+    note: "black, front; Nokia press photo, from the Swiss press archive's high-resolution ZIP"
+  - file: "dct4/6030-rm74/group.webp"
+    original_format: "tif"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/public/global/phone/*"
+    image_url: "https://web.archive.org/web/20051028154720id_/http://nds2.photos.nokia.com:80/press/public/global/phone/6030/31_6030.zip"
+    date_read: "2026-10-12"
+    sha256: "5eac745df6e11d98600490de518097476baf4031e3fc18b912db7ed9c94f53d6"
+    bytes: 8054212
+    width: 3377
+    height: 2480
+    file_sha256: "0f7d6eae0b9e5189180c71b73c003785dba543e7c48c6fe0183c14972a672da7"
+    file_bytes: 28828
+    file_width: 800
+    file_height: 588
+    note: "three phones standing together, silver, champagne and black, the fronts turned a little, pale ground; the press photo bank's high-resolution ZIP 31_6030 (a TIFF), the largest copy found (the bank's and Nokia Austria's low-resolution JPEGs are smaller)"
+  - file: "dct4/6030-rm74/front-silver.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20051030014605id_/http://www.nokia.at:80/pool/pics/about_nokia/press/photo/phones/zip/06_6030.zip"
+    date_read: "2026-10-12"
+    sha256: "6843eeccee492f11cff4b2e3579f124e7cd1572897413398abc4a9f16d7516ce"
+    bytes: 7280140
+    width: 1963
+    height: 3508
+    file_sha256: "f79680adeae9a3eca9cfeeaee54074c0cbaab796135372ec08fc5bc35ccd2ce0"
+    file_bytes: 33382
+    file_width: 448
+    file_height: 800
+    note: "front on in silver, white ground; Nokia Austria's press pool high-resolution ZIP 06_6030 (a TIFF), the largest copy found (the UK Flash demo's silver front is a smaller copy)"
+  - file: "dct4/6030-rm74/back-silver.webp"
+    original_format: "tif"
+    view: "back"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20051030015849id_/http://www.nokia.at:80/pool/pics/about_nokia/press/photo/phones/zip/18_6030.zip"
+    date_read: "2026-10-12"
+    sha256: "6ecc33cf46189ece974f0fb8757a46eb7bdee78e761bebcdacde239c39fc6d6b"
+    bytes: 8894060
+    width: 2339
+    height: 3508
+    file_sha256: "0add400d8d4ca9a14d1941de511ddaaa17da2b45e650b8b35ed6e9f9331bd57a"
+    file_bytes: 52776
+    file_width: 533
+    file_height: 800
+    note: "the back straight on in silver, the battery cover with the Nokia badge, white ground; Nokia Austria's press pool high-resolution ZIP 18_6030 (a TIFF), the largest copy found (the UK Flash demo's silver back is a smaller copy)"
+  - file: "dct4/6030-rm74/right-silver.webp"
+    original_format: "tif"
+    view: "right"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20051030020319id_/http://www.nokia.at:80/pool/pics/about_nokia/press/photo/phones/zip/21_6030.zip"
+    date_read: "2026-10-12"
+    sha256: "f9b0d04db68c63dffee69e9c7558d5bbb03113554549132468cbbf4a547cf745"
+    bytes: 4087536
+    width: 849
+    height: 3508
+    file_sha256: "fd747eed37c378cc92c39d2add2d551883edd7baa315f7d437fd15d5bedad040"
+    file_bytes: 14778
+    file_width: 194
+    file_height: 800
+    note: "a side straight on in silver, the keys' edges to the left (so the right side, read from the picture), white ground; Nokia Austria's press pool high-resolution ZIP 21_6030 (a TIFF), the largest copy found (the UK Flash demo's copy is smaller)"
+  - file: "dct4/6030-rm74/front-champagne.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "champagne"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20051126221927id_/http://www.nokia.at:80/pool/pics/about_nokia/press/photo/phones/jpeg/05_6030_lowres.jpg"
+    date_read: "2026-10-12"
+    sha256: "da50261cfd90b20085c5f26cd78b519a48a77ca40a8dfca2fd4ee94c9f33d73f"
+    bytes: 20667
+    width: 238
+    height: 425
+    file_sha256: "7ac3ae10901c25f016b54ef4ac46f8ed7e0ea6ffcbbd539bbd57b9a69df4421e"
+    file_bytes: 13322
+    file_width: 238
+    file_height: 425
+    note: "front on in champagne, white ground; Nokia Austria's press pool low-resolution JPEG 05_6030, the largest copy archived (the bank's ZIP 05_6030 is not archived; the UK Flash demo's champagne front is smaller)"
+  - file: "dct4/6030-rm74/angled-silver.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "silver"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20051228193401id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6030/PhoneDemo/_Content/_Static_Files/n6030_main.swf"
+    date_read: "2026-10-12"
+    sha256: "6efada7d3b9e246588034e3934502525f23a04ffeb29af8036be1460f94a4e3c"
+    bytes: 10661
+    width: 144
+    height: 261
+    file_sha256: "4f15708146ae80db86768fa5009441d3cd313f8e5ec8e916aeb369e4477221b6"
+    file_bytes: 7862
+    file_width: 144
+    file_height: 261
+    note: "the silver front at an angle, its left side showing; a JPEG stream taken unchanged out of Nokia UK's 6030 phone demo Flash (n6030_main.swf; Nokia Asia's n6030_demo_main.swf holds the same bytes), its transparency mask left out, so the ground is black; the only copy found"
+  - file: "dct4/6030-rm74/left-silver.webp"
+    original_format: "jpg"
+    view: "left"
+    colour: "silver"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20051228193401id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6030/PhoneDemo/_Content/_Static_Files/n6030_main.swf"
+    date_read: "2026-10-12"
+    sha256: "e655aacd89336d47c87bf12ef531559e323fd70ea30c67c9ab4a4746479be4ca"
+    bytes: 4036
+    width: 51
+    height: 261
+    file_sha256: "411edc8aa18085b5fc00da612a57924828b95356c99c8a67417742d90ca3d5c1"
+    file_bytes: 1904
+    file_width: 51
+    file_height: 261
+    note: "the side opposite the press pool's side view, straight on in silver (the left side, read from the picture); a JPEG stream taken unchanged out of Nokia UK's 6030 phone demo Flash (n6030_main.swf), its transparency mask left out, so the ground is black; narrow (51 px wide), the only copy found"
+  - file: "dct4/6030-rm74/back-black.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20051228193401id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6030/PhoneDemo/_Content/_Static_Files/n6030_main.swf"
+    date_read: "2026-10-12"
+    sha256: "faf250be8bbddab2179c8caba090a06b600558d225091055243cdbbbe861353e"
+    bytes: 4063
+    width: 110
+    height: 256
+    file_sha256: "35a2b52735867718b3ea630b3245de1898749bdc0025a2b176699094dd546ff7"
+    file_bytes: 1720
+    file_width: 110
+    file_height: 256
+    note: "the back straight on in black; a JPEG stream taken unchanged out of Nokia UK's 6030 phone demo Flash (n6030_main.swf), its transparency mask left out, so the ground is black; the only black back found"
+  - file: "dct4/6030-rm74/back-champagne.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "champagne"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20051228193401id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6030/PhoneDemo/_Content/_Static_Files/n6030_main.swf"
+    date_read: "2026-10-12"
+    sha256: "f0b1e25a2e23cdfeca15688c07d7c8b2591dce783049f8d8f3e9bc8cfac8032d"
+    bytes: 4460
+    width: 110
+    height: 256
+    file_sha256: "7eaf3c8ac048a63bc19c29472bee750c9edac1425f5df7f79c6164981f8969f0"
+    file_bytes: 1600
+    file_width: 110
+    file_height: 256
+    note: "the back straight on in champagne; a JPEG stream taken unchanged out of Nokia UK's 6030 phone demo Flash (n6030_main.swf), its transparency mask left out, so the ground is black; the only champagne back found"
+  - file: "dct4/6030-rm74/angled-black.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051124174145/http://www.nokiausa.com/phones/6030"
+    image_url: "https://web.archive.org/web/20060112134403id_/http://www.nokiausa.com:80/images/phn/6030-center-top.jpg"
+    date_read: "2026-10-12"
+    sha256: "3396ad7bb0b62f89124b195d26855a33d4d1057bc564eb659ec4d35d2aaccd89"
+    bytes: 14984
+    width: 206
+    height: 284
+    file_sha256: "dcc8ae8b7934a497a9c82890fa44c154327e5ec5de1c21c7a6cbe53434194d79"
+    file_bytes: 12932
+    file_width: 206
+    file_height: 284
+    note: "the black front at an angle, close up and cut off at the bottom, over a beige ground with a dot pattern; the picture of Nokia USA's 6030 page (the American GSM 850/1900 phone, which Nokia's American guide calls the 6030b: its picture goes to this folder); the copy with the zoom icon left out"
+
+identity:
+  designator:
+    - value: "RM-74"
+      evidence: "[C]"
+      source: "prior:manifest row 126"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RM-74_75`, `RM74`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the system chapter places UPP in the \"DCT4 generation\" baseband and names it \"BB4.0 LiteV2\")"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 164, 166"
+  names:
+    - value: "Nokia 6030 (EU version)"
+      evidence: "[C:fw]"
+      source: "doc:rm74/L3 L4 Issue 1 2005-06 RM-74/NOKIA 6030 RM-74 S_M_LEVEL 3&4 p. 17"
+    - value: "the builds' product strings: Nokia 6030"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RM-75 = Nokia 6031 (own L1/L2 manual); RM-225 has its own schematics; the system chapter speaks of \"RM-74/75\""
+    evidence: "[C:fw]"
+    source: "zip folder list; S_M_LEVEL 3&4 p. 164"
+  radio:
+    value: "GSM dual band E-GSM 900 / GSM 1800; GPRS class B multislot class 6"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 17"
+  ui_platform:
+    - value: "Series 40 (\"UI Style: S40\"), OS ISA, MIDP 2.0, MMS 1.2"
+      evidence: "[C:fw]"
+      source: "doc:rm74/S_M_LEVEL 3&4 p. 17"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-03-01"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200503/982678_5.html (http://web.archive.org/web/20061215210029/http://press.nokia.com/PR/200503/982678_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'Mobile Trio: Nokia strengthens mid-range portfolio with three new products': 'Nokia today unveiled three new mobile phones' (the 6230i, 6021 and 6030); expected at the announcement: 'the Nokia 6030 in the third quarter of 2005'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports. RM-75 is the 6031 (its own L1/L2 manual, the catalog)"
+  dates:
+    value: "manual Issue 1 06/2005, Issue 2 11/2005"
+    evidence: "[C:fw]"
+    source: "zip folder names"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 164"
+  main_asic:
+    - value: "UPP4M v3, marking F761522, 10x10 mm uBGA173, D2800; the text names UPP4M_v3 / UPP4Mv4 and UPP2Mv2 as the types the \"LiteV2\" baseband supports"
+      evidence: "[C:fw]"
+      source: "doc:rm74/S_M_LEVEL 3&4 p. 34, 164"
+    - value: "by the images: the containers accept the ASIC ids 1130 1131 2031 2140 2141 2142 2143"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM7TDMI rev4 16/32-bit RISC MCU core"
+      evidence: "[C:fw]"
+      source: "doc:rm74/S_M_LEVEL 3&4 p. 164"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCXO beside the RF IC (N7600) is the baseband system clock, divided by 2 to 13 MHz inside UPP; memory clock 52 MHz; 32 kHz sleep/RTC clock in UEMCLite"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 151, 164"
+  dsp:
+    - value: "one DSP: TI Lead3 16-bit core (\"phase2+\"), with DMA controller, inside UPP4M"
+      evidence: "[C:fw]"
+      source: "doc:rm74/S_M_LEVEL 3&4 p. 164"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 126)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMCLite v2.2 (WD ENA, lead-free, TFBGA), D2200: fewer regulators than UEM (five 2.78 V RF LDOs), audio codec, converters, no backup battery connection"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 34, 164"
+  companions:
+    value: "FM receiver TEA5761UK (N6156, code 4346093; replaced by a new FM circuit on PWB 1MF_61); audio amplifier TPA2010D1 (N2150); analog switches TS5A3159 (N2160/N2161); LED DC/DC TK65600 (N2400); keyboard interface ASIP Z2400"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 35, 37; prior:matrix: SB-015, SB-019"
+  rf:
+    value: "Hugin+ RF IC PMB3258 v1.1 (N7600); FEM RF3282 900/1800 TX/RX (N7700)"
+    evidence: "[C:fw]"
+    source: "prior:matrix: S_M_LEVEL 3&4 p. 34-35"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR, 1.8 V, in the combo; flash interface 16-bit data"
+      evidence: "[C:fw]"
+      source: "doc:rm74/S_M_LEVEL 3&4 p. 164"
+    - value: "by the images: the flash driver lists 7 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit PsRAM in the combo (16-bit data, 14-bit multiplexed address, 52 MHz clock); UPP4Mv3 internal RAM \"4.5 MBit\""
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 164"
+  nand_combo:
+    value: "COMBO 128M NOR + 16M PSRAM TFBGA44, D3000"
+    evidence: "[C:fw]"
+    source: "prior:matrix: S_M_LEVEL 3&4 p. 34-35"
+    note: "no NAND"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 17"
+  user_drive:
+    value: "flash holds program code and user data; no card"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 164"
+
+parts:
+  display:
+    - value: "CSTN colour, 128 x 128, 65536 colours, backlit"
+      evidence: "[C:fw]"
+      source: "doc:rm74/S_M_LEVEL 3&4 p. 17, 164"
+    - value: "by the images: the display drivers lcd_color, lcd_color_amazon"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "ITU-T hardtop keymat, 5-way navigation key with select"
+      evidence: "[C:fw]"
+      source: "doc:rm74/S_M_LEVEL 3&4 p. 17"
+    - value: "by the images: the keypad driver kbd_timer"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 17"
+  audio:
+    value: "speaker on the TPA2010D1 class-D amplifier (N2150); earpiece and microphone on UEMCLite"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 35, 164; prior:matrix"
+  fm:
+    value: "mono FM radio, TEA5761UK (N6156) up to PWB 1MF_58"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 17, 35, 132-133; Service Bulletins/New PWB version (1MF_61) p. 1"
+  bluetooth:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 17"
+  irda:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 17"
+  usb:
+    value: "none; service flashing over the \"Easy flash\" connector"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 17, 28, 109"
+  connector:
+    value: "charger plug + headset connector + \"Easy flash\" connector (no Pop-Port on the phone)"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 17, 28"
+  vibra:
+    value: "internal vibrator"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 17"
+  lights:
+    value: "LED backlight on the TK65600 DC/DC (N2400)"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 164; prior:matrix"
+  sensors:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 17"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "first \"LiteV2\" baseband of the batch: UPP4M v3 + UEMCLite, no RTC backup"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 164"
+
+boards:
+  engine:
+    value: "system module 1MF: PWB 1MF_51 (component layout 1mf_51a), then 1MF_58, then 1MF_61"
+    evidence: "[C:fw]"
+    source: "doc:rm74/S_M_LEVEL 3&4 p. 38, 163; Service Bulletins/New PWB version (1MF_58) p. 1, (1MF_61) p. 1"
+  hwid:
+    value: "HWID 0701 with PWB 1MF_58; HWID 0910 with PWB 1MF_61 (new FM radio circuit)"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Service Bulletins/New PWB version (1MF_58) p. 1; New PWB version (1MF_61) p. 1"
+  sw_prerequisites:
+    value: "MCU SW 5.11 or later is required with HWID 0910; data package v40.0 (MCU SW 3.41) adds support of new combo flashes"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Service Bulletins/New PWB version (1MF_61) p. 2; New major data package v 40.0 (MCU SW 3.41) p. 2"
+
+firmware:
+  census:
+    value: "10 builds; packages that name the type: ok 23; more on its shelf that name no type: empty 1; images by role: content 1161 erase-only 1 mcu 10 ppm 308; versions y3.30 to 5.40; dates 16-06-05 to 15-05-07; decryption supported 10; builds shared with RM-75"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "19 packages; 10 MCU SW versions, 03.30 to 05.40"
+    evidence: "[C]"
+    source: "prior:manifest row 126"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "y3.30, y3.31, y3.32, y3.41, y3.43, y3.44, y4.10, 5.11, 5.20, 5.40"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2031 2140 2141 2142 2143"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:882E 0020:88C0 0089:8874 00EC:22F8 00EC:22FA 0020:8804"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 10; bytes: dsp 438268-446716; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "17 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "42 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio, buzz; clock pll, wdog; display lcd_color, lcd_color_amazon; dma dma; dsp-interface mdi; flash flash; indicators light, vibra; keypad kbd_timer; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "361 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp4m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-color-amazon"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 126
+      designator: "RM-74"
+      family: "UPP4M"
+      model: "6030"
+      network: "GSM"
+      main_asic: "UPP4M v3"
+      companion: "UEMCLite v2.2"
+      packages: 19
+      mcu_sw_versions: 10
+      first_version: "03.30"
+      last_version: "05.40"
+  documents:
+    - "doc:rm74: L3 L4 Issue 1 2005-06 RM-74 (one PDF with a component list), Service Bulletins"
+  documents_status: null
+  web:
+    - key: "nokia-2005-03-01"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Mobile Trio: Nokia strengthens mid-range portfolio with three new products"
+      date: "2005-03-01"
+      url: "http://press.nokia.com/PR/200503/982678_5.html"
+      archived: "http://web.archive.org/web/20050303071216/http://press.nokia.com/PR/200503/982678_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-03-09-h"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The future of mobility: Nokia showcases latest 3G, multimedia and enterprise innovations at CeBIT 2005"
+      date: "2005-03-09"
+      url: "http://press.nokia.com/PR/200503/983890_5.html"
+      archived: "http://web.archive.org/web/20050311033002/http://press.nokia.com/PR/200503/983890_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-04-21"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports Q1 2005 net sales of EUR 7.4 billion and EPS EUR 0.19"
+      date: "2005-04-21"
+      url: "http://press.nokia.com/PR/200504/990321_5.html"
+      archived: "http://web.archive.org/web/20050421171228/http://press.nokia.com/PR/200504/990321_5.html"
+      read: "2026-10-10"
+    - key: "nokia-com-6030-factsheet"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6030 Data Sheet"
+      date: "2005-03"
+      url: "http://www.nokia.com/NOKIA_COM_1/About_Nokia/Press/Press_Events/zz_New_from_Nokia/nokia_6030.pdf"
+      archived: "http://web.archive.org/web/20060324164250/http://www.nokia.com/NOKIA_COM_1/About_Nokia/Press/Press_Events/zz_New_from_Nokia/nokia_6030.pdf"
+      read: "2026-10-12"
+    - key: "nokia-com-classic-backgrounder"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Classic product family"
+      date: "2005"
+      url: "http://www.nokia.com/NOKIA_COM_1/About_Nokia/Press/Press_Events/zz_New_from_Nokia/classic_backgrounder.pdf"
+      archived: "http://web.archive.org/web/20051018025351/http://www.nokia.com/NOKIA_COM_1/About_Nokia/Press/Press_Events/zz_New_from_Nokia/classic_backgrounder.pdf"
+      read: "2026-10-12"
+    - key: "nokia-guide-6030"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6030 user guide, issue 1"
+      date: "2005"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_6030_UG_en.pdf"
+      archived: "http://web.archive.org/web/20051124140850/http://nds1.nokia.com:80/phones/files/guides/Nokia_6030_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-guide-6030-us"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6030 User Guide, issue 1 (United States)"
+      date: "2005"
+      url: "http://nds2.nokia.com/files/support/nam/phones/guides/6030_US_en.PDF"
+      archived: "http://web.archive.org/web/20060516082241/http://nds2.nokia.com/files/support/nam/phones/guides/6030_US_en.PDF"
+      read: "2026-10-12"
+    - key: "nokia-guide-6030-apac"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User's Guide for Nokia 6030 (Asia-Pacific), issue 1"
+      date: "2005"
+      url: "http://nds2.nokia.com/files/support/apac/phones/guides/Nokia_6030_APAC_UG_en.pdf"
+      archived: "http://web.archive.org/web/20051214051842/http://nds2.nokia.com:80/files/support/apac/phones/guides/Nokia_6030_APAC_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-de-6030"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 6030 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6030/funktionen/152754.html"
+      archived: "http://web.archive.org/web/20051029100758/http://www.nokia.de/de/mobiltelefone/modelluebersicht/6030/funktionen/152754.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6030-price"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 6030 - Preisinformation"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6030/preisinformation/176874.html"
+      archived: "http://web.archive.org/web/20051123165621/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/6030/preisinformation/176874.html"
+      read: "2026-10-12"
+    - key: "nokiausa-6030"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6030 Phone Features"
+      date: null
+      url: "http://www.nokiausa.com/phones/6030/0,7747,feat:1,00.html"
+      archived: "http://web.archive.org/web/20060203030013/http://www.nokiausa.com/phones/6030/0,7747,feat:1,00.html"
+      read: "2026-10-12"
+    - key: "nokiausa-6030-2007"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6030 Phone Features"
+      date: null
+      url: "http://www.nokiausa.com/phones/6030/0,7747,feat:1,00.html"
+      archived: "http://web.archive.org/web/20070518170549/http://www.nokiausa.com:80/phones/6030/0,7747,feat:1,00.html"
+      read: "2026-10-12"
+    - key: "nokiausa-6030-fcc"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "FCC Certification Information (SAR)"
+      date: null
+      url: "http://www.nokiausa.com/fcc_info/1,1582,6030,00.html"
+      archived: "http://web.archive.org/web/20070512211240/http://www.nokiausa.com/fcc_info/1,1582,6030,00.html"
+      read: "2026-10-12"
+    - key: "cnet-review-2006-03-03"
+      kind: "review"
+      publisher: "CNET"
+      title: "Nokia 6030 Reviews. Cell Phones Reviews by CNET."
+      date: "2006-03-03"
+      url: "http://reviews.cnet.com/Nokia_6030/4505-6454_7-31392517-2.html"
+      archived: "http://web.archive.org/web/20060623050152/http://reviews.cnet.com:80/Nokia_6030/4505-6454_7-31392517-2.html"
+      read: "2026-10-12"
+    - key: "gsmarena-2005"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6030 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6030-1086.php"
+      archived: "http://web.archive.org/web/20051001000241/http://www.gsmarena.com:80/nokia_6030-1086.php"
+      read: "2026-10-12"
+    - key: "wikipedia-6030"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6030"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6030"
+      archived: null
+      read: "2026-10-12"
+    - key: "wikipedia-nokia-products"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "List of Nokia products"
+      date: null
+      url: "https://en.wikipedia.org/wiki/List_of_Nokia_products"
+      archived: null
+      read: "2026-10-12"

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fmt-dp"
+description = "Data packages: .dpc archives, product INIs and variants, Care XML manifests, DCT-3 flash files, profiles, NFP manifests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-bytes = { workspace = true }
+ngfxe-fw-codec = { workspace = true } # LZMA-alone for .dpc
+ngfxe-fw-core = { workspace = true }
+ngfxe-digest = { workspace = true }   # the NFP header's Password= fingerprint prefix, SHA-256 (the value is never kept)
+
+[dev-dependencies]
+ngfxe-testkit = { workspace = true }
+proptest = { workspace = true }
+
+[[test]]
+name = "corpus"
+harness = false # loud-skip trials over the corpus and the archive

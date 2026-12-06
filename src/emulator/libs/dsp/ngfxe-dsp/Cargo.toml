@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-dsp"
+description = "The MDI boundary of the UPP's MCU-DSP mailbox: the mailbox model's contract and ports, Null, Replay and Shadow's comparator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the shadow's report prints payloads in upper-case hex
+ngfxe-bytes = { workspace = true }
+ngfxe-emu-core = { workspace = true }
+# the state visit's interface (`Visit`, `Visitor`, `Skip`)
+ngfxe-emu-state = { workspace = true }
+# the MDI mailbox codec: the API RAM's rings and records, the transcript, its file and the tap
+ngfxe-mdi = { workspace = true }
+ngfxe-um = { workspace = true }
+
+[dev-dependencies]
+# the fabric the windows' raises are recorded on
+ngfxe-device-bench = { workspace = true }

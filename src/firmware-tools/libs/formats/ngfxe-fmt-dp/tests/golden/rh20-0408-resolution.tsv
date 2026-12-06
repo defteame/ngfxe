@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: MPL-2.0
+# The product codes of RH-20's Data Package rh20_408.exe (MCU 04.08), each resolved independently of this crate: the
+# MCU, PPM and content files its variant takes (the type INI's file patterns filled with the code INI's PpmId and
+# ContentPackageId, the code's own [Flashing] files over them) and whether the package holds all three (yes/no). Names
+# only, a row a code. tests/corpus.rs resolves every code INI of the corpus's extracted product folder and holds the
+# result to its row. Moved only by a golden move.
+code	mcu	ppm	content	present
+0510940	rh2040pra04.080	rh2040_04.08s	rh2040_04.08.ucp_s	yes
+0510941	rh2040pra04.080	rh2040_04.08a	rh2040_04.08.ucp_a	yes
+0510942	rh2040pra04.080	rh2040_04.08r	rh2040_04.08.ucp_r	yes
+0510943	rh2040pra04.080	rh2040_04.08b	rh2040_04.08.ucp_b	yes
+0510944	rh2040pra04.080	rh2040_04.08b	rh2040_04.08.ucp_b	yes
+0510945	rh2040pra04.080	rh2040_04.08q	rh2040_04.08.ucp_q	yes
+0510946	rh2040pra04.080	rh2040_04.08c	rh2040_04.08.ucp_c	yes
+0510947	rh2040pra04.080	rh2040_04.08w	rh2040_04.08.ucp_w	yes
+0510948	rh2040pra04.080	rh2040_04.08c	rh2040_04.08.ucp_c	yes
+0510949	rh2040pra04.080	rh2040_04.08w	rh2040_04.08.ucp_w	yes
+0510950	rh2040pra04.080	rh2040_04.08c	rh2040_04.08.ucp_c	yes
+0510951	rh2040pra04.080	rh2040_04.08u	rh2040_04.08.ucp_u	yes
+0510952	rh2040pra04.080	rh2040_04.08c	rh2040_04.08.ucp_c	yes
+0510953	rh2040pra04.080	rh2040_04.08t	rh2040_04.08.ucp_t	yes
+0510954	rh2040pra04.080	rh2040_04.08c	rh2040_04.08.ucp_c	yes
+0510955	rh2040pra04.080	rh2040_04.08t	rh2040_04.08.ucp_t	yes
+0510956	rh2040pra04.080	rh2040_04.08d	rh2040_04.08.ucp_d	yes
+0510957	rh2040pra04.080	rh2040_04.08t	rh2040_04.08.ucp_t	yes
+0510958	rh2040pra04.080	rh2040_04.08d	rh2040_04.08.ucp_d	yes
+0510959	rh2040pra04.080	rh2040_04.08s	rh2040_04.08.ucp_s	yes
+0510960	rh2040pra04.080	rh2040_04.08e	rh2040_04.08.ucp_e	yes
+0510961	rh2040pra04.080	rh2040_04.08p	rh2040_04.08.ucp_p	yes
+0510962	rh2040pra04.080	rh2040_04.08e	rh2040_04.08.ucp_e	yes
+0510963	rh2040pra04.080	rh2040_04.08h	rh2040_04.08.ucp_h	yes
+0510964	rh2040pra04.080	rh2040_04.08f	rh2040_04.08.ucp_f	yes
+0510965	rh2040pra04.080	rh2040_04.08g	rh2040_04.08.ucp_g	yes
+0510966	rh2040pra04.080	rh2040_04.08g	rh2040_04.08.ucp_g	yes
+0511751	rh2040pra04.080	rh2040_04.08q	rh2040_04.08.ucp_q	yes
+0513615	rh2040pra04.080	rh2040_04.08a	rh2040_04.08.ucp_a	yes
+0513616	rh2040pra04.080	rh2040_04.08c	rh2040_04.08.ucp_c	yes
+0513625	rh2040pra04.080	rh2040_04.08c	rh2040_04.08.ucp_ede	yes
+0513632	rh2040pra04.080	rh2040_04.08u	rh2040_04.08.ucp_u	yes
+0513700	rh2040pra04.080	rh2040_04.08t	rh2040_04.08.ucp_t	yes
+0513704	rh2040pra04.080	rh2040_04.08t	rh2040_04.08.ucp_t	yes
+0513705	rh2040pra04.080	rh2040_04.08s	rh2040_04.08.ucp_s	yes
+0513708	rh2040pra04.080	rh2040_04.08q	rh2040_04.08.ucp_q	yes
+0513709	rh2040pra04.080	rh2040_04.08p	rh2040_04.08.ucp_p	yes
+0513795	rh2040pra04.080	rh2040_04.08u	rh2040_04.08.ucp_dth	yes
+0514002	rh2040pra04.080	rh2040_04.08d	rh2040_04.08.ucp_d	yes
+0514008	rh2040pra04.080	rh2040_04.08a	rh2040_04.08.ucp_vod_a	yes
+0514125	rh2040pra04.080	rh2040_04.08d	rh2040_04.08.ucp_westel	yes

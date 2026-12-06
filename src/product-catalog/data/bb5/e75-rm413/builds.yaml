@@ -1,0 +1,92 @@
+schema: 7
+designator: "RM-413"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-413"
+    packages: 10
+    mcu_sw_versions: 6
+    first_version: "110.48.125"
+    last_version: "211.12.01"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CHINA EURO NAM SEAP"
+census_packages: 2
+
+builds:
+  - build: "af40d6d2114b4f9880e715f15f95b54f5a8ae31eaec77c882796ee49b9f26489"
+    version: "211.12.01"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM412_ENO_A_2009wk42v0.031.fpsx"
+        size: 2882207
+        sha256: "af40d6d2114b4f9880e715f15f95b54f5a8ae31eaec77c882796ee49b9f26489"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-412_EURO_211.12.01_v7.0.exe"
+        size: 481902275
+        sha256: "2d366db4acdf42420cac21af8cdf7782ea1a9c3879f3ec3d9ef2a92d972ba263"
+      - file: "RM-413_NAM_211.12.01_v7.0.exe"
+        size: 139413950
+        sha256: "53976555dc7ecdfd95f19999dd3a0f8ba62f432c7af74bbd083c2f61f241a679"
+  - build: "dbf42d3ef7ece4a8f685ffe43b26343eb80630dd78d93273aee7c43757e7691f"
+    version: "211.12.01"
+    version_source: "sw.txt"
+    date: "31-03-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-412"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM412_2111201_prd.c00"
+        size: 104622317
+        sha256: "dbf42d3ef7ece4a8f685ffe43b26343eb80630dd78d93273aee7c43757e7691f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817584
+        code_id: "26703c50ca982493f0cfd71ab4abfb5ba681b261597192bc9eac223d80a1da32"
+    packages:
+      - file: "RM-412_EURO_211.12.01_v7.0.exe"
+        size: 481902275
+        sha256: "2d366db4acdf42420cac21af8cdf7782ea1a9c3879f3ec3d9ef2a92d972ba263"
+      - file: "RM-413_NAM_211.12.01_v7.0.exe"
+        size: 139413950
+        sha256: "53976555dc7ecdfd95f19999dd3a0f8ba62f432c7af74bbd083c2f61f241a679"

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A tools golden's move (2026-11-16): the firmware tools print no research id (`RB-nn`) and no Rust Debug form. The
+# studio protocol's `rb` fields and the page's "(RB-nn)" go; a node's origin names its codec by id (`via mszip`, was
+# `via CodecId("mszip")`); an outcome is a sentence (`Partial: DecryptOracle`, was `Partial { missing: [Gap { ... }]
+# }`); `ngfxe-fw decrypt` names the key's method by id (`anchor4`, was `Anchor4`); `ngfxe-fw mcu tiku-dsp` says
+# `heads`; the studio's probe gives a job's state as the protocol spells it.
+#
+# No committed golden holds a moved word; the command line's firmware trial expects `anchor4`. Fails without it
+# [C:run]: the facade's `a_decoded_node_names_its_codec_by_its_id`, identify's `outcome_text_is_a_sentence` and the
+# command line's `tiku` checks. No A/B output moves.

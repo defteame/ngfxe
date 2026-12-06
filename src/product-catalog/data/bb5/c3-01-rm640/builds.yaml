@@ -1,0 +1,146 @@
+schema: 7
+designator: "RM-640"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-640"
+    packages: 21
+    mcu_sw_versions: 5
+    first_version: "05.60"
+    last_version: "06.05"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 3
+
+builds:
+  - build: "8f73add76f088b5f84916fe1a491b24d3c1b898bc14e5ef5d425980508d3c3ac"
+    version: "05.60"
+    version_source: "identity-block"
+    date: "06-10-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-640"
+    asic_ids:
+      - "0003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm640__05.60.mcusw"
+        size: 31967599
+        sha256: "8f73add76f088b5f84916fe1a491b24d3c1b898bc14e5ef5d425980508d3c3ac"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00420000"
+        size: 2620464
+        code_id: "d72d989cb30372a9e799a167a3cfcb5372d54c1fbd6f0ca6b832bb368fdaca10"
+    packages:
+      - file: "rm640_CareDP_1.00_NDT_05.60.exe"
+        size: 126619781
+        sha256: "6ff31c655ed9ef893a25987b68c38cc5a59c6412670785a369c0ae633967fc8a"
+      - file: "rm640_CareDP_4.10_OperatorDP.exe"
+        size: 679891993
+        sha256: "e1909eef79cebd9efa761c8d0bfa308a298942631cc4ba783cb972cae05a220e"
+  - build: "40d93a2881d37b39ceb56b8c15ffdce4ea4dc3d151c3288d5e0eb63023870ad6"
+    version: "05.65"
+    version_source: "identity-block"
+    date: "26-11-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-640"
+    asic_ids:
+      - "0003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm640__05.65.mcusw"
+        size: 32153781
+        sha256: "40d93a2881d37b39ceb56b8c15ffdce4ea4dc3d151c3288d5e0eb63023870ad6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00420000"
+        size: 2620464
+        code_id: "23036dcf1398f3802437bd395d9c938b9376d75173af0efc6ea4e699aeeb15bc"
+    packages:
+      - file: "rm640_CareDP_4.10_OperatorDP.exe"
+        size: 679891993
+        sha256: "e1909eef79cebd9efa761c8d0bfa308a298942631cc4ba783cb972cae05a220e"
+  - build: "f4ef068730dda47e2ef8140fad217148711d79bf65465867a165568ecaafc320"
+    version: "05.68"
+    version_source: "identity-block"
+    date: "10-12-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-640"
+    asic_ids:
+      - "0003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm640__05.68.mcusw"
+        size: 32153781
+        sha256: "f4ef068730dda47e2ef8140fad217148711d79bf65465867a165568ecaafc320"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00420000"
+        size: 2620464
+        code_id: "4e91114eae3cc77e640fee67832fd236a0095a6db2bafe66e7056c89a2fc1557"
+    packages:
+      - file: "rm640_CareDP_4.10_OperatorDP.exe"
+        size: 679891993
+        sha256: "e1909eef79cebd9efa761c8d0bfa308a298942631cc4ba783cb972cae05a220e"
+  - build: "871a7c2b040019f58f65275abab7421970d2c4050618d9d2aa13ad62c0dba42e"
+    version: "06.05"
+    version_source: "identity-block"
+    date: "30-05-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-640"
+    asic_ids:
+      - "0003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm640__06.05.mcusw"
+        size: 32091528
+        sha256: "871a7c2b040019f58f65275abab7421970d2c4050618d9d2aa13ad62c0dba42e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00420000"
+        size: 2620464
+        code_id: "b8f9abd2f0d2f8d74df6343a8c1be0d66455e0f37aab5f3e09afdd085eed17a7"
+    packages:
+      - file: "rm640_CareDP_5.00_NDT_06.05.exe"
+        size: 125733481
+        sha256: "f3ffcc515f9be89a2cac1e159cd4614d49507b99c1b11be368b8989ca153cfce"

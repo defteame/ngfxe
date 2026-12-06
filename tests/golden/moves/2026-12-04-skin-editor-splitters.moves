@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): the skin editor's panels are resized by splitters, the kit's new `Splitter`: one beside
+# the canvas for the structure and one for the properties, and one between the structure's skin and view parts. Each
+# is a thin line over the border it replaces, its hit band wider (a finger's target under a finger); a double-click
+# puts it back, and the sizes are kept in this browser. A panel over the canvas or on its rail has none. A structure
+# row's twisty no longer takes the focus when pressed, so the next key draws no ring round it.
+#
+# Fails without it [C:run]: the kit's splitter.test.tsx; the app's Panels.test.ts, SkinEditor.test.tsx (the splitters
+# and where none shows), store.test.ts and keys.test.ts (the sizes kept), Structure.test.tsx (the twisty). Moves in
+# the shot matrix: the kit's gallery (390 under a finger, 1440 under a mouse), a Splitter section added before Status
+# and stage, everything under it lower. The skin-editor states do not move: the editor as it opens at 1440 and 1024
+# matches the base but for a few levels of render noise in the phone's picture (at most 8 of 255). No machine or A/B
+# output moves.

@@ -1,0 +1,964 @@
+// SPDX-License-Identifier: MPL-2.0
+// The store's types (`AppState` and each slice's). Slices import them from here, never from `./store.ts`, so no slice
+// depends on another slice's code or on the store.
+
+import type { StoreApi } from "zustand/vanilla";
+
+import type {
+  SkinChecked,
+  SkinDraftKeep,
+  SkinDraftKept,
+  SkinLibrary,
+  SkinPackage,
+  SkinSaved,
+  SkinSaveFiles,
+} from "@ngfxe/core";
+import type { Hue, Mode } from "@ngfxe/ui-kit/theme";
+
+import type { PickWhat } from "../core/files";
+import type { Feel, Haptics } from "../core/haptics";
+import type {
+  BuildProgress,
+  CameraPreview,
+  ImageOffer,
+  ContentView,
+  CoreInfo,
+  Download,
+  Face,
+  FirmwareFile,
+  GatewayView,
+  ImageTransfer,
+  ImagesSettings,
+  ImportFile,
+  ImportFor,
+  ImportReport,
+  KeymapInfo,
+  Library,
+  Look,
+  MmsSent,
+  Notice,
+  PhoneCommand,
+  PhoneOptions,
+  PhoneState,
+  PhoneStatus,
+  QueueCmd,
+  RestartFrom,
+  ShortcutInfo,
+  SkinDraftOpened,
+  SkinOpened,
+  SnapshotInfo,
+  Support,
+  VariantOffer,
+  Via,
+  DspMode,
+  WindowCommand,
+} from "../core/types";
+import type { DropPlan } from "../model/input/dropRoute";
+import type { TryFailure } from "../model/library/tryIt";
+import type { TryTable } from "../model/library/tryPhones";
+import type { ModelView } from "../model/library/views";
+import type { VibraMotor } from "../model/feel/motor";
+import type { LightsHub } from "../model/lights/lights";
+import type { LogBook } from "../model/log/book";
+import type { MediaStart } from "../model/options/mediaLive";
+import type { SavedOf } from "../model/options/saved";
+import type { SeenAt } from "../model/privacy/seen";
+import type { ThemeStage } from "@ngfxe/ui-tokens/theme";
+import type { NewSkinIn } from "../model/skin/newSkin";
+import type { Measure, Size } from "../model/skin/size";
+import type { AudioQueue } from "./audioQueue";
+import type { SkinEditing, UiSlice } from "./ui";
+
+/** The phone's stage: the backdrop's three settings (`./store.ts`'s `STAGES`, in the menus' order). */
+export type Stage = "minimal" | "dynamic" | "lights";
+
+// The store's own (`./store.ts`)
+
+/** What the store asks of the page. */
+export interface Deps {
+  /** Saves a file for the person (a download). */
+  save(d: Download): void;
+  /** Makes (or gives again) the page's audio context, inside the person's click; null where there is none. */
+  audio(): AudioContext | null;
+  /** Tells `f` of each change of the page's sound (`../app/audio.ts`): its context (a new one once the page replaced
+   *  one that could not play again) and whether its sound is held back. */
+  onAudio?(f: (context: AudioContext, held: boolean) => void): void;
+  /** The phone's output on a context: the node the core's sound goes through (lowered while a sound kept whole
+   *  plays); none: the speakers themselves. */
+  audioOutput?(context: AudioContext): AudioNode;
+  /** Plays a sound kept whole through the page's sound, asked inside the person's click (one at a time); rejects where
+   *  the browser cannot. */
+  playSound?(wav: Blob): Promise<PlayingSound>;
+  /** Opens a file picker (inside the person's click or key). */
+  pick(what: PickWhat): void;
+  /** Wall-clock milliseconds (a notice's six seconds). */
+  now(): number;
+  /** Runs `f` once at the page's next frame (the session's log is taken in once a frame), or a little later where
+   *  the page has no frames (hidden). */
+  frame(f: () => void): void;
+  /** The person's stored preferences (the mode, the hue, ...). */
+  prefs: { get(key: string): string | null; set(key: string, value: string): void };
+  /** This computer's cameras and microphones; none where the page cannot reach them. */
+  media?: MediaDeps;
+  /** What this device can feel, and the way to it (`./feel.ts`); none: nothing felt. */
+  haptics?: Haptics;
+  /** The running theme's stage rule (`../app/stageRule.ts`): which stage a phone shows where the person chose none;
+   *  none: the default theme's (`../model/stage/rule.ts`'s `RELEASE_STAGE`). */
+  stageRule?(): ThemeStage;
+  /** Tells `f` each time the page's theme changes (`data-ui-theme`); none: it never does. */
+  onTheme?(f: () => void): void;
+  /** The list of phones' changes outside this tab (`../app/libraryWatch.ts`); none: the list is read when asked. */
+  library?: LibraryWatch;
+}
+
+/** The list of phones kept current with no Refresh: what may have changed it outside this tab, and the way to tell the
+ *  origin's other tabs that this one did. */
+export interface LibraryWatch {
+  /** Tells the origin's other tabs that this tab changed the list (an import, a delete, a rename, a save). */
+  changed(): void;
+  /** Calls `f` when the list may have changed outside this tab (another tab changed it, or the page is back in view);
+   *  gives its stop. */
+  onOutside(f: () => void): () => void;
+}
+
+/** A line for the launcher's foot: news or an error. */
+export interface Message {
+  text: string;
+  error: boolean;
+}
+
+/** The running phone as the view shows it. */
+export interface PhoneSession {
+  /** Its row in the library. */
+  key: string;
+  /** The options it runs with. */
+  options: PhoneOptions;
+  /** What its camera and microphone started with: what decides which of their changes it takes at once
+   *  (`../model/options/mediaLive.ts`). */
+  started: MediaStart;
+  face: Face;
+  /** Its folder, for people ("" until the core says). */
+  folder: string;
+  status: PhoneStatus;
+  state: PhoneState;
+  /** The tail of what the session printed. */
+  log: string[];
+  /** The host links' own lines (a client connected, gone), kept apart: the log's tail may have moved past them. */
+  links: string[];
+  /** The rewind ring's capture a failure left. */
+  rewind: { step: number; path: string } | null;
+  /** The screen's scale shown, 1..`MAX_SCALE`: its size's (`../model/skin/size.ts`). */
+  scale: number;
+  /** The size the person chose (kept in this browser per stage orientation), else the options'. */
+  size: Size;
+  /** What the view measured of the stage last (null: not laid out yet). */
+  measure: Measure | null;
+  /** The picture look is shown: chosen, the face has one, and it could be had (else the drawn phone). */
+  photo: boolean;
+  /** The views whose pictures could not be loaded in this session: not shown, though the options keep them. */
+  lostViews?: readonly string[];
+  /** The pose shown, by its index in `face.poses` (none: the first, the face's default), as the person chose it (a
+   *  move on a view grabbed, or *View › Pose*) for a phone of several poses. */
+  pose?: number;
+  /** Counts the power-ons: each has its own screen canvas (a restarted core draws on a new one). */
+  session: number;
+  /** An identified accessory pulled out of the Pop-Port that the phone has not noticed yet: it does at its next key
+   *  press (`../model/options/connectorWords.ts`'s `POP_PORT_PULLED`). */
+  popPortPulled?: boolean;
+}
+
+/** One decision of the key listener (the test drivers read the last 64). */
+export interface KeyLogLine {
+  code: string;
+  down: boolean;
+  repeat: boolean;
+  route: string;
+  prevented: boolean;
+  action: string;
+}
+
+/** A file the page handed to the browser to save: its name and size. */
+export interface DownloadLine {
+  name: string;
+  size: number;
+}
+
+/** A sound kept whole in LLE mode: the WAV the machine made in machine time, offered to save. */
+export interface SoundTake {
+  name: string;
+  blob: Blob;
+  /** Seconds of machine time (from the WAV's size: 16-bit mono at 16 kHz after its 44-byte header). */
+  seconds: number;
+  /** Handed to the browser to save. */
+  saved: boolean;
+  /** When it was captured, milliseconds since 1970: its name's stamp (`../model/status/takeWords.ts`), else when it
+   *  came. */
+  at: number;
+}
+
+/** A sound kept whole playing in the page (`Deps.playSound`). */
+export interface PlayingSound {
+  /** Its length, seconds. */
+  seconds: number;
+  /** Resolves once it is over: played to its end, or stopped. */
+  ended: Promise<void>;
+  stop(): void;
+}
+
+/** A Power on that waits on a phone another tab runs (`dialog: "held"`, `core/owner.ts`): what the Power on asked,
+ *  and the phone's lock. */
+export interface HeldAsk {
+  key: string;
+  lock: string;
+  keep: boolean;
+  from: RestartFrom | undefined;
+}
+
+/** A Power on that waits: the kept phone of another machine behaviour asked about (`dialog: "kept"`). */
+export interface KeptAsk {
+  key: string;
+  /** The machine behaviour it was kept under (0: before the browser recorded it). */
+  behaviour: number;
+  /** This core's. */
+  ours: number;
+}
+
+// The pre-built images (`./premade.ts`)
+
+/** The pre-built images as the launcher shows them. */
+export interface ImagesState {
+  /** The section is shown: the core serves pre-built images, and a registry answered a listing. */
+  shown: boolean;
+  /** A listing is under way. */
+  loading: boolean;
+  /** The last offer that came. */
+  catalog: ImageOffer | null;
+  /** Why the last listing failed (the offer before it stays). */
+  error: string | null;
+  /** The HTTP status of that listing, when that is why it failed. */
+  status: number | null;
+  /** Each download as it last stood, by image id: its progress, then how it ended. */
+  transfers: Record<string, ImageTransfer>;
+  /** What each download under way leads to, by image id, where a row's *Start* asked for it: the new phone's dialog
+   *  (`configure`), or a phone made at once (`start`, unused). */
+  then: Record<string, "start" | "configure">;
+}
+
+/** The slice's fields and actions. */
+export interface PremadeSlice {
+  images: ImagesState;
+  /** Asks the registry for its offer (the first answer says whether there is one). */
+  listImages(): Promise<void>;
+  /** Fetches an image (`replace`: over the other die of its build), then lists the offer again. */
+  fetchImage(id: string, replace: boolean): Promise<void>;
+  /** Cancels a download (its partial file stays: the next download resumes it). */
+  cancelImage(id: string): void;
+  /** Gets a pre-built image not here yet (`replace`: over the other die of its build), then makes a new phone of it:
+   *  started with the defaults (`start`), or its dialog opened (`configure`). Cancelled or failed, the row stays as
+   *  it was (a failure's words in its transfer). */
+  fetchThen(id: string, replace: boolean, then: "start" | "configure"): Promise<void>;
+  /** Applies new registry settings on a host that keeps them. Resolves to the new offer, or null if the host keeps
+   *  none or the change failed (`images.error` says why). */
+  setImageSource(settings: ImagesSettings): Promise<ImageOffer | null>;
+}
+
+// The phones and the images (`./phones.ts`)
+/** Where the app is: Home; a model's page (`flow.product`), with a new phone's dialog over it (`flow.configuring`);
+ *  the Skins page (`./skins.ts`); the skin editor opened from it (`editing`). */
+export type Route = "home" | "model" | "skins" | "skin-editor";
+
+/** A model's page and the new phone made from it. */
+export interface Flow {
+  /** The model whose page is open (its type designator). */
+  product: string | null;
+  /** The hardware revision a build from your firmware is for (its board), then the new phone's. */
+  board: string | null;
+  /** The firmware image the new phone is made from (its key). */
+  image: string | null;
+  name: string;
+  options: PhoneOptions;
+  dsp: DspMode;
+  /** The phone is being made. */
+  busy: boolean;
+  error: string | null;
+  /** The new phone's dialog is open (a firmware image's *Start*) over the page it was asked from, until it is given
+   *  up or the phone is made. */
+  configuring: boolean;
+}
+
+/** A sheet Home opens over itself: a phone's configuration, or its snapshots. */
+export interface HomeSheet {
+  kind: "configure" | "snapshots";
+  key: string;
+}
+
+/** A question about a phone or a firmware image (a dialog): Stop's and *Restart now*'s are asked of the running
+ *  phone; `replace-image` asks before a pre-built image is fetched over the person's own (`key`: that image's, empty
+ *  where the library does not list it; `row`: the offer row to fetch; `then`: what the row's button asked for once
+ *  it is here). */
+export interface PhoneAsk {
+  kind: "rename" | "duplicate" | "delete" | "reset" | "delete-image" | "replace-image" | "stop" | "restart";
+  key: string;
+  row?: string;
+  then?: "start" | "configure";
+}
+
+/** A change to the running phone that waits for its restart (the restart bar): an option, or its DSP. */
+export interface Pending {
+  options: Partial<PhoneOptions>;
+  dsp: DspMode | null;
+}
+
+export interface PhonesSlice {
+  route: Route;
+  /** The firmware this ngfxe runs and builds (the core's table); null until it came. */
+  support: Support | null;
+  flow: Flow;
+  /** Each phone's snapshots as the core last listed them, by key. */
+  snapshotsOf: Record<string, SnapshotInfo[]>;
+  sheet: HomeSheet | null;
+  ask: PhoneAsk | null;
+  /** The running phone's changes waiting for its restart. */
+  pending: Pending;
+  /** Each phone's Save the core's listing has not carried yet, by key (`../model/options/saved.ts`): its options
+   *  shown over the listing and used at Start. */
+  savesWaiting: SavedOf;
+  /** The files offered for a build, identified: held while the model's page deals with them, let go when it is left
+   *  (`letGoFiles`). */
+  offered: FirmwareFile[];
+  /** Of the files offered that no build takes, those whose form their first bytes tell
+   *  (`../model/library/packageForms.ts`: an archive by its signature, never by its name alone): the form's id, by
+   *  file name, so its row says what it is and what to do instead. None where the page has no bytes (a host's own
+   *  dialog gives paths): the core's sentence stands. */
+  offeredForms: Record<string, string>;
+  /** Each build as it last stood, by build. */
+  builds: Record<string, BuildProgress>;
+  /** What each build was last given, by build: a product file with its installer, or the installer alone (which
+   *  tells where the image's permanent memory comes from). */
+  builtFrom: Record<string, "product_file" | "installer">;
+  /** The variants each build of the offered files offers, by build: asked once its package's files are there;
+   *  `loading` until the core answers. */
+  variants: Record<string, { loading: true } | { loading: false; entries: VariantOffer[]; why?: string }>;
+  /** The variant chosen for each build, by its slug; none: the reference variant. */
+  chosenVariant: Record<string, string>;
+  /** The variant each build last built, where it was not the reference one (its name): the build's end says so. */
+  builtVariant: Record<string, string>;
+  /** A line at the top of Home until dismissed (a retired configuration link's words). */
+  banner: string | null;
+  /** What each model's page last showed, this session (by type designator). */
+  modelView: Record<string, ModelView>;
+  /** A model's page's option chosen. */
+  chooseView(product: string, view: ModelView): void;
+  setBanner(text: string | null): void;
+
+  /** Home. */
+  goHome(): void;
+  /** A model's page (the revision a build is for: its first that runs). */
+  openModel(product: string): void;
+  /** A firmware image's *Start* (`image`): the new phone's dialog over the page. */
+  configureNew(image: string): void;
+  /** The new phone's dialog given up. */
+  closeNew(): void;
+  /** Makes (and starts) a new phone of the firmware image `image` with a new phone's options and its name (`name`,
+   *  else its own), on DSP `dsp` where its build offers it (else a new phone's, LLE): its key, or null where it was not
+   *  made (the flow says why). */
+  makeNew(image: string, start: boolean, name?: string, dsp?: DspMode): Promise<string | null>;
+  /** A firmware image's *Start* with no question asked: a new phone of it with a new phone's options and name, made
+   *  and started at once; what went wrong said. */
+  startNewFrom(image: string): Promise<void>;
+  /** Answers of the flow (the revision, the name, the DSP). */
+  setFlow(patch: Partial<Flow>): void;
+  /** The phone made (and started): its key, or null where it was not made (the flow says why). */
+  createPhone(start: boolean): Promise<string | null>;
+  /** The firmware table asked of the core. */
+  loadSupport(): Promise<void>;
+  /** A phone started (from its memory, or a snapshot of its). */
+  startPhone(key: string, from?: RestartFrom): Promise<void>;
+  /** A phone's snapshots asked of the core. */
+  listSnapshots(key: string): Promise<void>;
+  /** The running phone's snapshot saved, named. */
+  saveSnapshot(name: string): void;
+  /** Saves a snapshot (named by the time), then stops the phone once it is written (Stop's dialog); where the core
+   *  says it could not be saved, the phone keeps running and the dialog says why (`stopProblem`). */
+  snapshotAndStop(): Promise<void>;
+  /** Switches the phone off by its own power key (its firmware shuts down as when a person holds the key), then
+   *  stops it (Stop's dialog); stops it at once when it is not off within [[SWITCH_OFF_MS]] of machine time, or when
+   *  the machine stands still (`switchOffWaits`). */
+  switchOffAndStop(): Promise<void>;
+  /** Stop's *Switch off and stop* under way (the dialog says so). */
+  switchingOff: boolean;
+  /** Stop's *Stop and delete this phone instance*: stops the phone, then, once its files are written (the core
+   *  deletes no running phone), deletes it with everything in it; its flash image stays. Says when it is gone, or
+   *  that it could not be deleted (the phone is then stopped and still listed). */
+  stopAndDelete(): Promise<void>;
+  /** The instance being deleted after its stop (its key): its row says so, and offers nothing meanwhile. */
+  removing: string | null;
+  /** Removes a firmware image (a download's *Remove it*, a person's own or built image's *Delete it*), its question
+   *  kept open and busy until the core answers. Gone once a library no longer lists it: the registry's rows are
+   *  asked again (a removed download can be downloaded again) and a toast says so. Not removed when the core says
+   *  why (its words: the storage's, a file in use) or does not answer: that is said, and the image is still listed.
+   *  The question closes either way. */
+  removeImage(key: string): Promise<void>;
+  /** The firmware image being removed (its key): its question says so, and is not given up meanwhile. */
+  removingImage: string | null;
+  /** The last firmware image removed, in words (a toast says it). */
+  removedImage: { text: string } | null;
+  /** What Stop's dialog says went wrong with the choice just made (a snapshot that could not be saved: the phone
+   *  still runs), until another is made or the dialog is given up. */
+  stopProblem: string | null;
+  /** Stop's *Save snapshot and stop* waits for its snapshot: an error the core says meanwhile is Stop's dialog's to
+   *  say (`stopProblem`), with no toast and nothing on the status line. */
+  stopSaving: boolean;
+  /** The host's window was asked to close while the phone runs (the desktop's close button): Stop's dialog asks, and
+   *  the window closes once the phone has stopped (`App`); Cancel keeps both. */
+  closeAsked: boolean;
+  /** The host's window asked to close (the core's `closeAsked`): asked as Stop asks (a phone that failed stops at
+   *  once); with no phone running, the window closes. */
+  askClose(): void;
+  /** The host's window closed (`closeAsked`'s end, the phone stopped). */
+  closeWindow(): void;
+  /** The running phone started again from one of its snapshots (any session's). */
+  restoreSnapshot(file: string): void;
+  renameSnapshot(key: string, file: string, name: string): void;
+  deleteSnapshot(key: string, file: string): void;
+  openSheet(sheet: HomeSheet | null): void;
+  openAsk(ask: PhoneAsk | null): void;
+  renamePhone(key: string, name: string): void;
+  duplicatePhone(key: string, name: string): Promise<void>;
+  /** Deletes a phone instance; said once the core answers (deleted, or why not). */
+  deletePhone(key: string): Promise<void>;
+  /** A stopped phone's configuration kept (its options, its DSP). */
+  saveConfig(key: string, options: PhoneOptions, dsp: DspMode): void;
+  /** The running phone's configuration changed: Live applied and kept, On restart held, Fixed refused. */
+  changeRunning(patch: Partial<PhoneOptions>, dsp?: DspMode): void;
+  /** Applies the waiting changes: the phone restarts from its memory with them (after the restart bar's *Restart
+   *  now* asks; `force` is the answer). */
+  restartNow(force?: boolean): Promise<void>;
+  discardPending(): void;
+  /** Files offered for a build: the page's own (picked, dropped) — a folder's with their paths under it. */
+  offerFiles(files: readonly (File | ImportFile)[]): Promise<void>;
+  /** The host's own dialog for a build's files (`host_dialogs`): what is picked comes back identified (`offered`). */
+  pickFirmware(): void;
+  /** The host's own dialog for a package's folder (`host_dialogs`): its files come back identified as one. */
+  pickFirmwareFolder(): void;
+  /** A file offered taken back (its × in the page's list): a version's card goes with its installer. */
+  unofferFile(name: string): void;
+  /** The files offered let go (the model's page left): with them their variants and the ends of the builds made of
+   *  them; a build still running goes on, its image landing among the model's. */
+  letGoFiles(): void;
+  /** The variants a build of the files offered offers, asked of the core. */
+  loadVariants(build: string): Promise<void>;
+  /** A variant chosen for a build by its slug; none: the reference variant. */
+  chooseVariant(build: string, slug: string | null): void;
+  /** A build of the files offered, of its chosen variant. */
+  buildImage(build: string): Promise<void>;
+  cancelBuild(build: string): void;
+}
+
+// The install queue (`./content.ts`)
+
+/** The install queue as the phone's panel shows it. */
+export interface ContentState {
+  /** The core installs content (the demo core does not). */
+  available: boolean;
+  /** The queue as the core last sent it (null before the first install on this phone). */
+  view: ContentView | null;
+  /** The panel is open. */
+  open: boolean;
+}
+
+/** The slice's fields and actions. */
+export interface ContentSlice {
+  content: ContentState;
+  /** Installs files on the running phone (a drop's content, the picker's): the panel opens on the queue. */
+  installFiles(files: File[]): void;
+  /** A drop, routed by what it holds: content to the running phone's install queue, firmware to the list of phones,
+   *  what happened said in words. */
+  dropFiles(plan: DropPlan): void;
+  /** Changes the queue: another route for an item, an item again or off the list, the finished cleared. */
+  contentCommand(cmd: QueueCmd): void;
+  /** Send by: the way the running phone's queue sends the files to come (null: each kind's own first), kept with the
+   *  phone. */
+  sendBy(via: Via | null): void;
+  /** Opens or closes the panel. */
+  showContent(open: boolean): void;
+  /** Forgets the queue: the phone it was for closed, or another opened (the core's PC is the new phone's). */
+  forgetContent(): void;
+}
+
+// The live camera and microphone (`./live.ts`)
+/** A camera or a microphone. */
+export type LiveKind = "camera" | "mic";
+
+/** Where a kind asked for on demand stands. */
+export type AskState = "idle" | "asking" | "live" | "denied" | "declined";
+
+/** Why a kind asked for on demand is refused. */
+export type AskRefusal = "blocked" | "missing" | "busy" | "failed";
+
+/** A device the browser lists. */
+export interface LiveDevice {
+  id: string;
+  label: string;
+}
+
+/** What the store asks of the page for live sources (`Deps.media`). */
+export interface MediaDeps {
+  /** The browser's devices of a kind, allowed first (the permission's prompt); rejects with the browser's error. */
+  devices(kind: LiveKind): Promise<LiveDevice[]>;
+  /** A stream of one device (`""`: the browser's default): a camera's video, or a microphone's sound without the
+   *  browser's processing. Asked at once, inside the person's tap where one asked; a refusal given at once with no
+   *  prompt is marked (`../model/options/mediaWhere.ts`'s `markUnasked`). */
+  open(kind: LiveKind, id: string): Promise<MediaStream>;
+  /** What the browser has kept of the page's permission for a kind (`granted`: it opens with no prompt), where it says. */
+  permission?(kind: LiveKind): Promise<PermissionState | "unknown">;
+}
+
+/** A kind asked for when the phone uses it. */
+export interface AskSide {
+  state: AskState;
+  /** The phone uses it now, as its status says. */
+  inUse: boolean;
+  /** Asking with a prompt the person answers (the browser's, the app's own); false while one allowed before opens. */
+  prompt: boolean;
+  /** Why it is refused (`denied`): blocked (the browser's or the system's permission), missing (none connected),
+   *  busy (another program has it) or failed (anything else, said in `refusal`). */
+  reason: AskRefusal | null;
+  /** What stood in the way, in words, for a reason the bar has no words of its own for (`failed`). */
+  refusal: string | null;
+  /** Kept to the phone's own by the person's kept answer (the desktop app's *Don't allow*): no bar says it. */
+  answered: boolean;
+  /** How many times in a row the browser refused it without a prompt (`../model/options/mediaWhere.ts`'s
+   *  `markUnasked`); 0 once a refusal came otherwise, or it opened. */
+  unasked: number;
+}
+
+/** A line under a choice: what the browser said, or what the source is doing. */
+export interface LiveOutcome {
+  text: string;
+  error: boolean;
+  /** The browser's own name for its refusal (`NotAllowedError`), for the line's tooltip, never its words. */
+  detail?: string;
+}
+
+/** One kind's state. */
+export interface LiveSide {
+  /** The devices listed once the browser allowed them; empty before. */
+  devices: LiveDevice[];
+  /** The device chosen for the next Power on (its id); null: the first listed. */
+  chosen: string | null;
+  /** The line under the choice; null before the browser was asked. */
+  outcome: LiveOutcome | null;
+  /** The browser is being asked, or the device opened. */
+  asking: boolean;
+  /** Given to the running phone's core: its name and how it runs, in words. */
+  attached: { name: string; description: string } | null;
+}
+
+export interface LiveState {
+  live: { camera: LiveSide; mic: LiveSide };
+  /** Asks the browser for its cameras or microphones (the permission's prompt); with the host's own
+   *  (`host_capture`), lists them and chooses the first. */
+  askLive(kind: LiveKind): Promise<void>;
+  /** Lists the host's own cameras or microphones without choosing one (`host_capture`: no prompt to ask). */
+  listLive(kind: LiveKind): Promise<void>;
+  /** Switches the running phone's camera or microphone to a host's device (its id), or back to the options' own
+   *  (null) (`host_capture`: *Emulator › Camera*, *Microphone*). */
+  switchLive(kind: LiveKind, id: string | null): void;
+  /** Chooses a device: the options' camera or microphone becomes live. */
+  chooseLive(kind: LiveKind, id: string): void;
+  /** Gives the chosen devices' streams to the core (at Power on): null, or why not (said, the phone not opened). */
+  attachLive(): Promise<string | null>;
+  /** Takes the sources back and stops their streams (the phone closed): the browser's light goes out. */
+  detachLive(): void;
+  /** Each kind asked for when the phone uses it. */
+  asks: { camera: AskSide; mic: AskSide };
+  /** The phone's use as its status says it (`camera_in_use`, `mic_in_use`): asked for, or let go a while after. */
+  usesSaid(inUse: { camera: boolean; mic: boolean }): void;
+  /** The person's Allow (the app's own prompt), Ask again (refused before) or *Use this computer's camera* (the test
+   *  card kept before): opens this device's camera or microphone for the phone now. */
+  allowAsked(kind: LiveKind): void;
+  /** *Use the test card* / *Use the built-in sound*: the phone keeps its own for the rest of this run. */
+  declineAsked(kind: LiveKind): void;
+  /** The LIVE sign: lets this device's camera and microphone go now (a kind asked for on demand keeps the phone's
+   *  own for the rest of the run). */
+  stopLive(): void;
+  /** The page's sound context replaced (`../app/audio.ts`): the live microphone, which shares it, given to the core
+   *  again on the new one, its stream as it was. */
+  moveLiveSound(context: AudioContext): void;
+  /** The desktop app's own question answered ("Let … use this computer's camera?"): *Allow* opens it now and from
+   *  now on, *Don't allow* keeps the test card (the test sound). Kept with the phone (`camera_access`, `mic_access`;
+   *  changed in Status and in the configuration). */
+  answerAccess(kind: LiveKind, allow: boolean): void;
+  /** The running phone's camera or microphone changed and taken at once (`../model/options/mediaLive.ts`): the
+   *  camera's own source given to the core, a kind no longer asked for on demand let go, the phone's use watched
+   *  while one is. */
+  mediaChanged(before: PhoneOptions, after: PhoneOptions): void;
+  /** What the camera sees, small, while previews are wanted (`wantPreview`): the core's latest; null, none yet. */
+  preview: CameraPreview | null;
+  /** Previews of what the running phone's camera sees wanted (Status's camera and microphone in view), or no more. */
+  wantPreview(on: boolean): void;
+}
+
+// The MMS (`./mms.ts`)
+
+/** A message the phone sent as the page keeps it: the core's, the page's own number for it (the MMSC's may start
+ *  again with the phone), and whether its parts were handed to the browser. */
+export interface SentMms extends MmsSent {
+  key: number;
+  saved: boolean;
+}
+
+/** The slice's fields and actions. */
+export interface MmsSlice {
+  /** The multimedia messages the running phone sent, newest last; forgotten when it closes. */
+  mmsSent: SentMms[];
+  /** A message's parts handed to the browser to save (those the page has: its pictures and its texts), by its `key`. */
+  saveMms(key: number): void;
+  /** A message sent back to the phone (`backOf`), by its `key`. */
+  sendMmsBack(key: number): void;
+  /** Forgets the messages: the phone they were from closed, or another opened. */
+  forgetMms(): void;
+}
+
+// *Try it* (`./tryIt.ts`)
+/** Where a *Try it* is: looking at what this browser holds, asking the registry, downloading the row `row`, making
+ *  the phone, starting it, or ended without it. */
+export type TryStage =
+  | { kind: "looking" }
+  | { kind: "asking" }
+  | { kind: "downloading"; row: string }
+  | { kind: "making" }
+  | { kind: "starting" }
+  | { kind: "failed"; failure: TryFailure };
+
+/** A *Try it* under way: its id, the model's name (null: the id names none) and its stage. */
+export interface TryState {
+  id: string;
+  model: string | null;
+  stage: TryStage;
+}
+
+export interface TrySlice {
+  /** The *Try it* under way, or ended without its phone (its view); null: none (the phone opened, or Home). */
+  tryIt: TryState | null;
+  /** Opens the phone `id` names (`table`: the tests' own; the app's `TRY_PHONES` else). */
+  startTry(id: string, table?: TryTable): Promise<void>;
+  /** Gives up the *Try it* (a download under way cancelled) and goes Home. */
+  endTry(): void;
+}
+
+// The privacy notice (`./privacy.ts`)
+
+/** The slice's fields and actions. */
+export interface PrivacySlice {
+  /** Notes the notice shown at `at` (Home's, whenever Home shows it; Privacy's dialog, whenever it opens). */
+  notePrivacy(at: SeenAt): void;
+  /** Whether the phone view of session `session` shows its card (the notice seen nowhere in this browser when that
+   *  view first asked), noted shown then; the same answer for that session however often it is asked. */
+  privacyCardFor(session: number): boolean;
+}
+
+// The session's log (`./log.ts`)
+
+/** The slice's fields and actions. */
+export interface LogSlice {
+  /** The running phone's log as the Logs section shows it, told to its view once a frame (never a render a line). */
+  logBook: LogBook;
+  /** The Logs section shows the developer's lines (*Developer lines*); kept per browser, off by default. */
+  devDetails: boolean;
+  setDevDetails(on: boolean): void;
+  /** Every line the page keeps of the session's log, as it came and in order (developer's lines included, none
+   *  collapsed), as a text; first says when older lines were dropped. */
+  logText(): string;
+  /** `logText()` saved as a file (a download). */
+  saveLog(): void;
+}
+
+// What the device feels (`./feel.ts`)
+
+/** The slice's fields and actions. */
+export interface FeelSlice {
+  /** What this device can do (the page's haptics; none in a page without them). */
+  feel: Feel;
+  /** A finger's press on the phone gives a tick, where the device has one. */
+  haptics: boolean;
+  /** The device vibrates with the phone's vibra, where it can. */
+  vibraVibrate: boolean;
+  /** The phone's edges buzz while its vibra runs (`../features/phone/face/useVibraLook.ts`). */
+  vibraLook: boolean;
+  /** A soft buzz plays with the phone's sound while its vibra runs. */
+  vibraBuzz: boolean;
+  /** The buzz's level, whole decibels (`../core/buzz.ts`'s `LEVEL`: 0 the model's own sound). */
+  vibraBuzzLevel: number;
+  /** Turns the key presses' tick on or off (kept). */
+  setHaptics(on: boolean): void;
+  /** Turns the vibration with the phone's vibra on or off (kept). */
+  setVibraVibrate(on: boolean): void;
+  /** Turns the vibra's look on or off (kept). */
+  setVibraLook(on: boolean): void;
+  /** Turns the buzz on or off (kept). */
+  setVibraBuzz(on: boolean): void;
+  /** Sets the buzz's level, decibels (kept; outside `LEVEL`'s range or not whole: its fallback). */
+  setVibraBuzzLevel(db: number): void;
+  /** The buzz heard at a level as a slider moves, not kept (`setVibraBuzzLevel` keeps it once it settles). */
+  previewBuzzLevel(db: number): void;
+  /** A finger pressed a phone key: its tick, if wanted (inside the finger's down). */
+  tick(): void;
+  /** A tap's click reached the stage's label (an iPhone's): whether it ticks — a key's tap, the tick wanted. */
+  takeTap(): boolean;
+}
+
+// The whole state: the store's own and every slice's (`./store.ts` makes it)
+
+/** The person's skins as the core last listed them (`skin_library`, its tag left out). */
+export type SkinLibraryView = Omit<SkinLibrary, "type">;
+
+/** The skins (`./skins.ts`): what the core last said of them, and the actions, each a command to the core. */
+export interface SkinsSlice {
+  /** The library as the core last said it; null until it has. */
+  skins: SkinLibraryView | null;
+  /** The last duplicate's or rename's refusal, for the dialog that asked: the id, why, and whether the id is one of
+   *  the person's own (asked again with *Replace*, it is replaced). */
+  skinRefusal: { id: string; words: string; mine: boolean } | null;
+  /** A skin draft's keep is pending (a change waits its second, or is being written): leaving the page asks first,
+   *  and the desktop's window holds its close. */
+  skinKeeping: boolean;
+  /** The editor closed by its way back with its changes kept as a draft: the package's title (a toast says it). */
+  skinKept: { title: string } | null;
+  /** The Skins page, the library asked for again. */
+  openSkins(): void;
+  /** The library asked for again. */
+  refreshSkins(): void;
+  /** Where a package's picture `file` loads from (a card's), or null. */
+  skinPicture(pkg: SkinPackage, file: string): Promise<string | null>;
+  /** Exports a package (`<id>.ngfxe-skin`), a built-in one as it ships: a download in a browser, the save dialog on
+   *  the desktop. */
+  exportSkin(pkg: Pick<SkinPackage, "id" | "built_in" | "files">): void;
+  /** Copies a package as one of the person's own under `id` and `title` (`replace`: one of theirs replaced): whether
+   *  it was saved (else `skinRefusal` says why). */
+  duplicateSkin(from: SkinPackage, id: string, title: string, replace?: boolean): Promise<boolean>;
+  /** A new package of the person's own (*New skin…*: its name, the phone it fits, a photo or colours), its id from its
+   *  name, made by the core (`skinNew`) and opened in the editor from the Skins page: null once made, else the core's
+   *  words why not. */
+  newSkin(n: NewSkinIn): Promise<string | null>;
+  /** An installed package's title changed: whether it was saved (else `skinRefusal` says why). */
+  renameSkin(id: string, title: string): Promise<boolean>;
+  /** An installed package deleted, its draft with it. */
+  deleteSkin(id: string): void;
+  /** A skin draft discarded. */
+  discardSkinDraft(id: string): void;
+  /** Keeps a skin draft under `id` (the core's `skinKeepDraft`): the document the editor holds and its own block; a
+   *  rejection in the core's words. */
+  keepSkinDraft(id: string, draft: SkinDraftKeep): Promise<SkinDraftKept>;
+  /** A skin draft read back for the editor (the core's `skinReadDraft`); a rejection in the core's words. */
+  readSkinDraft(id: string): Promise<SkinDraftOpened>;
+  /** Whether a skin draft's keep is pending (`skinKeeping`). */
+  setSkinKeeping(on: boolean): void;
+  /** `skinRefusal` forgotten (its dialog closed). */
+  clearSkinRefusal(): void;
+  /** A package opened for the skin editor: its manifest's text and its pictures' addresses, or a rejection in words
+   *  (the core's `skinOpen`). */
+  openSkinPackage(pkg: SkinPackage): Promise<SkinOpened>;
+  /** Checks a package's manifest as the editor holds it, neither written nor used (the core's `skinCheck`): its
+   *  findings, each where it points, and its views' rows against the running phone's board, else the first it names;
+   *  a rejection in the core's words. */
+  checkSkin(manifest: string): Promise<SkinChecked>;
+  /** Saves one of the person's own packages in place with the manifest the editor holds and the new pictures and
+   *  copies it brings (`more`; the core's `skinSave`: a version up); a rejection in the core's words. */
+  saveSkin(id: string, manifest: string, more?: SkinSaveFiles): Promise<SkinSaved>;
+  /** Saves the package `from` as one of the person's own with the manifest the editor holds and the new pictures and
+   *  copies it brings (`more`), under its id and title (the core's `skinSaveCopy`; `replace`: replaces one of theirs
+   *  with that id); a rejection in the core's words. */
+  saveSkinCopy(from: SkinPackage, manifest: string, replace?: boolean, more?: SkinSaveFiles): Promise<SkinSaved>;
+  /** The skin editor's door: opens `pkg` for editing from `door` (`editing`), resuming the draft `draft` where given
+   *  (a draft's *Resume*); from the Skins page, its route. */
+  editSkin(pkg: string, door: SkinEditing["door"], draft?: string): void;
+  /** Closes the skin editor, back where it was opened from (`kept`: the title of a package whose changes the way
+   *  back kept as a draft, said). */
+  closeSkinEditor(kept?: string): void;
+}
+
+export interface AppState
+  extends
+    LiveState,
+    PremadeSlice,
+    ContentSlice,
+    PhonesSlice,
+    MmsSlice,
+    TrySlice,
+    PrivacySlice,
+    LogSlice,
+    FeelSlice,
+    SkinsSlice,
+    UiSlice {
+  phase: "starting" | "ready" | "failed";
+  startError: string | null;
+  info: CoreInfo | null;
+  /** The way to the site's gateway as the web core last said it (null: nothing said; it works, or the host reaches
+   *  the internet itself): its state, shown only while a problem lasts, and what it found of the internet. */
+  gateway: GatewayView | null;
+  library: Library | null;
+  /** A listing or an import is under way. */
+  scanning: boolean;
+  /** The phone or firmware image acted on (its key), the page's own choice: the core is not told. */
+  selected: string | null;
+  /** The options shown for the selected phone or image (what Power on uses). */
+  draft: PhoneOptions;
+  message: Message | null;
+  /** The last import's report; null before any. */
+  report: ImportReport | null;
+  /** The last import of images, for the page that asked: the images it brought (their keys: its model's page lists
+   *  them, lit a moment) and its report (a file not imported says why); null once that page is left. */
+  lastImport: { added: readonly string[]; report: ImportReport } | null;
+  phone: PhoneSession | null;
+  /** A phone was closed and the core is still writing its files (a snapshot or a screenshot just taken among them),
+   *  which it says by listing the library again: a page reloaded meanwhile would lose them. */
+  closing: boolean;
+  /** The notice on the hint line: `answers` when it is the core's answer to a command the person just gave
+   *  ([`ANSWERED`]). */
+  notice: (Notice & { id: number; until: number; answers: boolean }) | null;
+  keymap: KeymapInfo | null;
+  shortcuts: ShortcutInfo[];
+  /** The monitor's raw DPI (the desktop app's host says it; null: not said — a browser). */
+  monitorDpi: number | null;
+  /** The colour mode (dark unless the person chose otherwise) and the hue, each kept per browser. */
+  mode: Mode;
+  /** The app's opt-in counts are on (`./counts.ts`): off unless switched on, kept per browser. */
+  counts: boolean;
+  /** The hue chosen, kept per browser; null: none, the theme's own (`--hue-default`). */
+  hue: Hue | null;
+  /** The phone's stage as the running phone shows it ([`stageFor`]: the person's choice for its model, else the
+   *  app's, else the phone's default); with no phone, the app's. */
+  stage: Stage;
+  /** The running phone's lights (`../model/lights/lights.ts`): the face's list and the core's latest report, told to
+   *  the views that draw them; one hub for the page's life, its reports never a render. */
+  lights: LightsHub;
+  /** The lights a fitted accessory shows that the machine never drives (the Fun Shell's strip, `Face.drawn_lights`),
+   *  lit by the app alone: the wave's illustration tells it the column its swing shows (`../model/status/wave.ts`);
+   *  dark otherwise. A hub like the machine's lights', for the same glow layers. */
+  wave: LightsHub;
+  /** The running phone's vibra motor as the page shows it (`../model/feel/motor.ts`): on while the phone is on, its
+   *  motor runs and its machine is not paused (`./feel.ts`'s `vibraRuns`); one for the page's life, its changes
+   *  never a render. */
+  vibra: VibraMotor;
+  /** The sound queued before it plays after a silence (`./audioQueue.ts`): the browser's kept per browser, 1.5 s unless
+   *  chosen; a host that keeps its own (the desktop's) says it. */
+  audioQueue: AudioQueue;
+  /** The page's sound held back by the browser: the page plays the phone's sound (the core's `page_audio`) and its
+   *  AudioContext is not running (made without the person's activation, as by Try it's address, or interrupted: the
+   *  page in the background, a call) or runs silent with its clock stopped. It waits for the next click, tap or key
+   *  (`../app/audio.ts`); the status bar's sound says so, and how to start it. */
+  soundHeld: boolean;
+  keyLog: KeyLogLine[];
+  /** The last files handed to the browser (a snapshot, a screenshot, an exported phone). */
+  downloads: DownloadLine[];
+  /** The DSP the phones powered on here run with: the core's. */
+  dsp: DspMode;
+  /** The core is starting its other module (a DSP chosen). */
+  dspBusy: boolean;
+  /** LLE mode's sounds kept whole, newest last: as many as the running phone keeps (`soundsKeptOf`; none where it
+   *  keeps none, *Keep captured sounds* off). */
+  sounds: SoundTake[];
+  /** How many older ones were let go to keep that many (the list's footer says so). */
+  soundsLetGo: number;
+  /** The sound kept whole playing in the page: its name, its length, and when it started (`Deps.now`); null: none. */
+  playing: { name: string; seconds: number; started: number } | null;
+  /** The kept phone of another machine behaviour a Power on asks about. */
+  keptAsk: KeptAsk | null;
+  /** The phone another tab runs a Power on asks about. */
+  heldAsk: HeldAsk | null;
+  /** A Power on waits for the browser (its camera or microphone prompt): what it waits for, in words. */
+  waiting: string | null;
+
+  start(): Promise<void>;
+  refresh(): void;
+  select(key: string): void;
+  setDraft(patch: Partial<PhoneOptions>): void;
+  /** A picker: the page's own, or the host's own dialog where the host has them (`host_dialogs`). */
+  pick(what: PickWhat): void;
+  importFiles(files: ImportFile[], purpose: ImportFor): void;
+  /** A row's phone folder (`""`: the running phone's) opened in the system's file manager (`host_files`). */
+  openFolder(key: string): void;
+  remove(key: string): void;
+  reset(key: string): void;
+  exportPhone(key: string): Promise<void>;
+  /** *Export image…*: saves a firmware image's file for the person (a download, or the host's save dialog), named
+   *  after its model and firmware. */
+  exportImage(key: string): Promise<void>;
+  /** Powers a row's phone on (`from`: its memory, the default, or one of its snapshots; `owned`: its lock is this
+   *  page's to ask, another tab's asked about already). */
+  powerOn(key?: string, keep?: boolean, from?: RestartFrom, owned?: boolean): Promise<void>;
+  /** The phone another tab runs: taken over here (it stops there) and powered on, or left. */
+  answerHeld(take: boolean): Promise<void>;
+  /** The kept phone of another machine behaviour: kept as it is and powered on, or reset and powered on afresh. */
+  answerKept(keep: boolean): Promise<void>;
+  /** A Power on waiting for the browser's prompt, given up. */
+  cancelPowerOn(): void;
+  /** The DSP for the phones powered on from now on: the core's other module started. */
+  setDsp(dsp: DspMode): Promise<void>;
+  /** A sound kept whole handed to the browser to save. */
+  saveSound(name: string): void;
+  /** Plays a sound kept whole in the page, through the phone's own sound (its output lowered meanwhile); the one
+   *  playing before stops. Asked inside the person's click. */
+  playSound(name: string): void;
+  /** The sound kept whole playing stopped. */
+  stopSound(): void;
+  /** The running phone started again (a failure's recovery, *Restart now*): from its memory or a snapshot, with new
+   *  options and DSP where given. */
+  restart(from: RestartFrom, change?: { options?: PhoneOptions; dsp?: DspMode }): Promise<void>;
+  /** Closes the phone (stopped at once) once its files are saved; `note`: said after the stopped line; `deleting`:
+   *  it is deleted once they are (said so, not that it is saved). */
+  closePhone(note?: string, deleting?: boolean): void;
+  /** Stop: the phone stops and Home returns, whichever page it was started from, always asked first (Stop's dialog
+   *  on every path that stops a running phone; a failed phone at once); `force`: the answer given; `note`: said
+   *  after the stopped line; `deleting`: Stop's *Stop and delete this phone instance* (`stopAndDelete`). */
+  stop(force?: boolean, note?: string, deleting?: boolean): void;
+  phoneCommand(c: PhoneCommand): void;
+  /** The running phone's Pop-Port given its one choice (`../model/options/plugs.ts`'s `popPortChoiceOf`): none, the
+   *  basic headset or an identified accessory, by the plugs and pulls that take it there. */
+  choosePopPort(want: string): void;
+  /** Runs a window command by its name (`./windowCommands.ts`) where it can run now, as a key, a menu item and the
+   *  palette do through the app's command service; for a view that runs one itself. */
+  runCommand(c: WindowCommand): void;
+  /** The size a person chose (the size control, the menus, the palette, the keys): shown at once and kept for the
+   *  stage's orientation; or, with `options`, the phone's options' size changed, so no kept size overrides it any
+   *  more. */
+  setScale(s: number | "fit" | "real", options?: boolean): void;
+  /** The view's measure of the stage (`Measure`): the size's scale shown (a larger one only where `grow`,
+   *  `nextScale`), and where the stage was first laid out or turned, the size kept for that orientation taken. */
+  placeScale(m: Measure, grow: boolean): void;
+  /** No size of a phone's kept (a size the address gives it). */
+  forgetSizes(key: string): void;
+  /** The monitor's raw DPI as the desktop app's host says it (null: none said). */
+  setMonitorDpi(dpi: number | null): void;
+  /** The look and its skin (its reference, `package/skin`; empty, the look's default). */
+  setLook(look: Look, skin: string): void;
+  /** The views of the skin shown (`PhoneOptions.views`), kept with the phone; `said`: what the notices' live region
+   *  says of the change (*Showing front and back*). */
+  setViews(views: readonly string[], said?: string): void;
+  /** The pose the phone is shown in (an index into `face.poses`; one it has not: nothing changes), the views of that
+   *  pose shown; the notices' live region says it (*Showing it open*). */
+  setPose(pose: number): void;
+  photoFailed(): void;
+  /** A view's picture could not be loaded: the view is not shown in this session, and the page says so once. */
+  viewFailed(view: string, title: string): void;
+  setMode(m: Mode): void;
+  /** Turns the app's opt-in counts on or off (kept). */
+  setCounts(on: boolean): void;
+  setHue(a: Hue): void;
+  setStage(s: Stage): void;
+  /** The sound's queue chosen: kept (per browser, or by a host that keeps its own) and the sound's from now. */
+  setAudioQueue(q: AudioQueue): void;
+  say(text: string, error?: boolean): void;
+  showNotice(n: Notice): void;
+  /** `text` put on the clipboard, and said: "<what> copied", or why not. */
+  copyText(text: string, what: string): void;
+  clearNotice(id: number): void;
+  saveKeymap(text: string): Promise<KeymapInfo>;
+  /** The key map read again from its file (*Reload keyboard map*). */
+  reloadKeymap(): void;
+  noteKey(line: KeyLogLine): void;
+}
+
+export type AppStore = StoreApi<AppState>;

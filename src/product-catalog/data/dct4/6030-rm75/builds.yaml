@@ -1,0 +1,152 @@
+schema: 7
+designator: "RM-75"
+census: "joined"
+
+library: []
+census_packages: 4
+
+flash_ids:
+  - "0020:8826"
+  - "0020:882E"
+  - "0020:88C0"
+  - "0089:8809"
+  - "0089:8874"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "fcd76a4b8fe619fb225fd19c536423b459f407b4f52a348788e043aec2bd1349"
+    version: "y3.30"
+    version_source: "identity-block"
+    date: "16-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-74"
+      - "RM-75"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm74_75__y3.300"
+        size: 7052085
+        sha256: "5b567548cd6d2661063c074bb7ca75187bb7aa2ade926a43b5aa01f74c9722aa"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 438268
+        code_id: "0aa27725193a48c637f222551a7cb0cfe002dac4a72ef7c6318a75cb5229fdf6"
+    packages:
+      - file: "RM-74dp_v_30.00_ams_mcuy3.30.exe"
+        size: 16349867
+        sha256: "435d1d51ca6a51d32723498b7683b1036a3f18a484ec965cfcfc89497e022ce1"
+  - build: "817f362268022efcaad5b232995826d5d50fba1a51bf222dd6855d346dd9137d"
+    version: "y3.31"
+    version_source: "identity-block"
+    date: "23-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-74"
+      - "RM-75"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm74_75__y3.310"
+        size: 7054105
+        sha256: "4f77be9ed2f1e6772ed489141abeb681f0216e09861031a90a6a00c96ecf7de8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 438268
+        code_id: "0d42da09be0a9a53170bddb380fc4752b6f55815da048d3a8872d5c85b57976b"
+    packages:
+      - file: "RM-74dp_v_31.00_ams_mcuy3.31.exe"
+        size: 16360208
+        sha256: "0c8ff52dc4870a22d021c1e3c5c99430cf13bf7b86a84b6d86d54958a78314af"
+  - build: "cb220029540331b494b75548d2e6bc7bdcabe1504591fe048130d680c58bd0b3"
+    version: "y3.32"
+    version_source: "identity-block"
+    date: "28-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-74"
+      - "RM-75"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm74_75__y3.320"
+        size: 7054409
+        sha256: "fb7679117b0b0cd518eb6e9410018c10ee0f8fe4ed84c1206d317ca3e8163fb5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 438268
+        code_id: "06d2db512c99ba1b2386648d87bc4a7497d2cf140f8dca3f201e5eb3310d8035"
+    packages:
+      - file: "RM-74dp_v_34.00_ams_mcuy3.32.exe"
+        size: 16598038
+        sha256: "3f9b3cdcd52f042f63107d8e5653f8eeff2719d9be64967abacd37506d671d8e"
+  - build: "c5cf102e306249567a1d57f9996e35e79b8d1fa28e88b6b158b21402b53b88be"
+    version: "5.24"
+    version_source: "identity-block"
+    date: "16-08-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-225"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2031"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm225__5.240"
+        size: 7842633
+        sha256: "bb38d15bd61254f84499a9b4a376ba668db81cb0812869732f5e2f85ed6fe2ea"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 446716
+        code_id: "f7449164aa57cef61c35c6a2dee647ae86141d0e58c194a0b30c2f75f211afa9"
+    packages:
+      - file: "6030b_RM-225_dp_54.00_AMS_sw-5.24.exe"
+        size: 13705010
+        sha256: "f379f96add24dad605c660e316d2413ea16b17e15fb5c3718e244ca17990c0dd"

@@ -1,0 +1,252 @@
+schema: 7
+designator: "NHM-5"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NHM-5"
+    packages: 12
+    mcu_sw_versions: 9
+    first_version: "05.11"
+    last_version: "06.39"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 10
+
+builds:
+  - build: "ad7bebcf51b05a66fe5af3bfecd6bb1078cb5ccf0de63096719bb42d32be2d0b"
+    version: "05.11"
+    version_source: "version-block"
+    date: "19-12-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm5nx05.110"
+        size: 1246552
+        sha256: "6c0cdba43da35a63249fb5a4948f87d8b6d8cbd1a334a0320c7b5dec1cda0001"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002F3A00"
+        size: 30208
+        code_id: "19cf530b57fc4f396de1a46f8cae26480d891017ad2a44e257f539c8203793da"
+    packages:
+      - file: "NHM5_503.exe"
+        size: 5053162
+        sha256: "828b541088822ad12ca18fe0c96cde73c6dea140722170837d78c6d0e043f1a3"
+  - build: "530bbc58b24fc5d465c669231f27ba836f8cd123fc5970180848db37fd3f308e"
+    version: "05.13"
+    version_source: "version-block"
+    date: "11-01-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm5nx05.130"
+        size: 1246552
+        sha256: "3f79ecc11647a7fbf724430b2123f9cf2f4ba91ffc6707cbe9b50ff628e9e726"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002F3A00"
+        size: 30208
+        code_id: "7d5920b892be245b58be4d7d9f1d686b0b4c71eb3359913023036079e491c7af"
+    packages:
+      - file: "nhm-5_5.13.exe"
+        size: 4563888
+        sha256: "5ece1c278e0e2d0b2946178da6002097b989e8f3f921c4923a6e9af30fa2146a"
+  - build: "a9d8f705894824197522cd8655491f805ae42d0021d33dfc4087da98c8a7cfc7"
+    version: "05.57"
+    version_source: "version-block"
+    date: "05-07-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm5ny05.570"
+        size: 1228614
+        sha256: "d239afdb88be98aa4d5a8e57ae884b840dc3dc24bbd4ba7653f26183c6a17734"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002FC200"
+        size: 30208
+        code_id: "41973b94de5b73a526a37b130c6a03e04eb7c7fec6b3cbc53e312978d5e6b55b"
+    packages:
+      - file: "mcu557install.exe"
+        size: 6570591
+        sha256: "d7914870f397c1c881b4833e7c8b15d2e0e9de8cfb5f27fca9af7efbd50607d9"
+  - build: "d389f5b111678105c30c1cee705c463973799157677ab8b0dd6496278b1b4c5c"
+    version: "05.79"
+    version_source: "version-block"
+    date: "11-11-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm5ny05.790"
+        size: 1241944
+        sha256: "39c628aa13f54151a6597f6038eedd9aeb74ac3b59a76b571f194272b2dc10a0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00300C00"
+        size: 29696
+        code_id: "b0b192e50227ea621289f57a68926f6dffdf7996d3749463aaebb175f4a9b73e"
+    packages:
+      - file: "nhm5_579.exe"
+        size: 6879419
+        sha256: "779c826384642d62625ec50037b32e6e832374afacc69bc84df3f791ee3a3a36"
+  - build: "50a398986560bf205c3d70df9988161d1d559f9114e501a0b0313af42a54fae1"
+    version: "05.87"
+    version_source: "version-block"
+    date: "23-01-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm5ny05.870"
+        size: 1242968
+        sha256: "bde7b2749c4abe80a126d0141257affb947c63aa30f267ad0f0b2101747a4ca3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00301000"
+        size: 29696
+        code_id: "c26e41ef510a9a81c79654f8d13222080368a2dc0ac87090950ea68fe3c9bb4e"
+    packages:
+      - file: "nhm5_mcu0587-Jun06-131923.exe"
+        size: 7683951
+        sha256: "c9bb1dd19f655f584b76a85ba72bbcea14fb3eb442e140810a890804bedd9902"
+  - build: "4ff211a8222383199b9643218999538f94b6a63ee02193775433cadf431af820"
+    version: "06.07"
+    version_source: "version-block"
+    date: "17-06-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm5ny06.070"
+        size: 1244504
+        sha256: "37e3209292d41d4c64f7dc201c5abd91068831aea29e24c5faf6db44c7b9133e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00301400"
+        size: 29696
+        code_id: "5b24e52f503f217eda2e993336bb684f3d69b139e800537aebe079ad149821fa"
+    packages:
+      - file: "nhm5_mcu607.exe"
+        size: 7733341
+        sha256: "72d33fc7039b1ab04c5191ffeaf06ff96ab64e2ecf1e1fe6b879635505867827"
+  - build: "41921fd3b36c57428e688fe367ef913b13ff4f1d5766b908cb9951f8f78d8bdf"
+    version: "06.33"
+    version_source: "version-block"
+    date: "28-11-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "stream-012"
+        size: 1249121
+        sha256: "ac1cf90a20ecc6a78d65d688c10ce52311714635a5609d3167ee4c8e6abbc4e0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00301E00"
+        size: 29696
+        code_id: "1ed5fae61d68e516bf817b35196f8630a53f6202655d8e4dbdd6790d683a5437"
+    packages:
+      - file: "3310_6.33.EXE"
+        size: 7989524
+        sha256: "7fb7c2180b450b5088fec86c2f5df4558b5a2f1483d12f153d6559dded82e4df"
+      - file: "nhm5_mcu633.exe"
+        size: 7983168
+        sha256: "e86e7c206296d701a2cb9d07faed8783ad922a774ba8c2701c71fe8476a91933"
+  - build: "eaeafd57a2e4a28658b291be4595386c14396fb744bb69b8d6ffb0140cd3515d"
+    version: "06.37"
+    version_source: "version-block"
+    date: "20-10-04"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm5ny06.370"
+        size: 1249377
+        sha256: "71d92142a5e776e995aad03011ab104449941ba603e77de2126561f28b12239a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00302000"
+        size: 29696
+        code_id: "943c204858b9321a70d99bb07fb29012ce6c3deec25bfd68afbad3c92f6e8d4f"
+    packages:
+      - file: "nhm5_mcu637.exe"
+        size: 7947228
+        sha256: "53c7cc3d317db2996883eb866a4fc04af683006991592181f6ba2a3d83ef89c5"
+  - build: "ae761be207bc7f1223159320431344dbb405762e5d04eb54ab8d09cb5e5611a8"
+    version: "06.39"
+    version_source: "version-block"
+    date: "23-12-04"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm5ny06.390"
+        size: 1249633
+        sha256: "c3710f27f68472a70cca0b2af1f8f5048fa435d40d99a36b0f69ea3ab598ea5f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00302000"
+        size: 29696
+        code_id: "943c204858b9321a70d99bb07fb29012ce6c3deec25bfd68afbad3c92f6e8d4f"
+    packages:
+      - file: "nhm5_mcu0639.exe"
+        size: 7947388
+        sha256: "566f462b525b4ce2318518dcbdac7e6eabe0edf66ee26a1125f18d23d94cbf5f"

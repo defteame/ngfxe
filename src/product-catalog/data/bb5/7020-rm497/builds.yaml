@@ -1,0 +1,42 @@
+schema: 7
+designator: "RM-497"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-497"
+    packages: 29
+    mcu_sw_versions: 5
+    first_version: "05.21"
+    last_version: "10.00"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 2
+
+builds:
+  - build: "b394c062367f57b61136213d93be544cf80fb42defee05a3a90a51c0edc5bd80"
+    version: "10.00"
+    version_source: "identity-block"
+    date: "30-11-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-497"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm497__10.00.mcusw"
+        size: 25510688
+        sha256: "b394c062367f57b61136213d93be544cf80fb42defee05a3a90a51c0edc5bd80"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm497_CareDP_16.00_NDT_10.00.exe"
+        size: 148987366
+        sha256: "ba16ee6e2b1aeac525aaee80794c90c1131bda13b6b45501dd980f2668406a99"
+      - file: "rm497_CareDP_16.15_OperatorDP.exe"
+        size: 34427676
+        sha256: "42de6f86533b208302aeeb02179bcf8b7dfe38b50cde54519a9eecd7745fcf8c"

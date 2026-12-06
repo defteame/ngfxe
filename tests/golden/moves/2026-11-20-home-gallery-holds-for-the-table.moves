@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-20): Home's Start new holds its placeholders until the core's firmware table comes, so the
+# saved phones' rows no longer move down while the page opens.
+#
+# Fails without it [C:run]: Home.test.tsx's "holds Start new's placeholders until the core's firmware table comes ...".
+# No shot moves. No machine or A/B output moves.

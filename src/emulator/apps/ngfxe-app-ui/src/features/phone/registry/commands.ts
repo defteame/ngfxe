@@ -1,0 +1,1114 @@
+// SPDX-License-Identifier: MPL-2.0
+// The running phone's commands, one registration each (`docs/architecture/ui.md#how-to-add`), and where they are placed
+// (VS Code's model: commands, their placements as data). A registration is a group of commands that stand together (the
+// power key's two, the network's messages and calls, the speed's choice): each one's words, icon, shortcut as the core
+// reports it, whether it is offered and enabled, and what it does. The placements:
+// - `menubar`: the desktop's top bar menus (Phone, Emulator, View, Help: `../menu/MenuBar.tsx`), a registration per
+//   block; a choice is radio items, a tick a check item, `sub` a submenu (on a narrow window inline, no shortcut
+//   shown);
+// - `palette`: the command palette (`../../../app/CommandPalette.tsx`), under its menu's name, each item's words
+//   standing alone (`title`, else label and words);
+// - `view`: the phone's View sheet (size, immersive view, look and views);
+// - `appearance`: the View sheet's Appearance group (a phone's window has no Settings menu): the theme, accent and stage
+//   (`../../theme`'s `appearanceIn`);
+// - `stage`: the desktop stage cluster's View menu (`view` without the size, plus the stage and its light);
+// - `more`: the phone menu sheet's ⋯ (what the desktop's top bar has that the sections have not: Help, the palette, the
+//   project's links).
+//
+// `itemsFor(placement, ctx)` is pure, so placements are tested as a matrix (`./commands.test.ts`); views read it
+// through `useItems`. Every item is an existing store action, so a placement adds no behaviour.
+
+import {
+  CameraIcon,
+  CircleHelpIcon,
+  CloudDownloadIcon,
+  CodeXmlIcon,
+  DownloadIcon,
+  FolderSearchIcon,
+  GlobeIcon,
+  HistoryIcon,
+  ImageIcon,
+  KeyboardIcon,
+  LayersIcon,
+  Maximize2Icon,
+  MessageSquareIcon,
+  Minimize2Icon,
+  MinusIcon,
+  MonitorIcon,
+  PackagePlusIcon,
+  PaletteIcon,
+  PanelLeftIcon,
+  PauseIcon,
+  PhoneIcon,
+  PhoneOffIcon,
+  PlayIcon,
+  PlugIcon,
+  PlusIcon,
+  PowerIcon,
+  RadioIcon,
+  RefreshCwIcon,
+  RulerIcon,
+  SaveIcon,
+  ScrollTextIcon,
+  SearchIcon,
+  SendIcon,
+  SettingsIcon,
+  SlidersHorizontalIcon,
+  SmartphoneIcon,
+  UploadIcon,
+  WavesIcon,
+  WifiIcon,
+  ZapIcon,
+} from "lucide-react";
+import { GUIDE_KEYWORDS, GUIDE_TITLE } from "../../../model/guide/quickGuide";
+import { PRIVACY_TITLE } from "../../../model/privacy/notice";
+import { REPOSITORY } from "@ngfxe/brand/project";
+import {
+  createCommandService,
+  itemsFor as kitItemsFor,
+  titleOf,
+  type Item as KitItem,
+  type Placed as KitPlaced,
+  type Registration as KitRegistration,
+  type Scope,
+} from "@ngfxe/ui-kit/registry";
+import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
+import type { PhoneCommand, WindowCommand } from "../../../core/types";
+import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
+import { OTA_OFFER } from "../../../model/messages/ota";
+import { SEND as SEND_SETTINGS, settingsOffered, type SettingsKind } from "../../../model/options/internet";
+import { POP_PORT_NONE, popPortChoices } from "../../../model/options/connectorWords";
+import { identifiedHeadsetOn, pinIn, popPortNow } from "../../../model/options/plugs";
+import { plugState } from "../../../model/status/status";
+import { shortcutOf } from "../../../model/input/shortcuts";
+import { MAX_SCALE } from "../../../model/skin/layout";
+import { lookName, lookOf, lookTitle, lookValue } from "../../../model/skin/looks";
+import { realNear, sizeWords } from "../../../model/skin/size";
+import { offeredSkins, only, showingWords, ticked, viewsOf } from "../../../model/skin/views";
+import { SPEED } from "../../../model/status/meterWords";
+import { hostCan } from "../../../store/can";
+import { canDo, canPick } from "../../../store/context";
+import { MEDIA_GROUP, menuShown, type AppState, type PhoneSession } from "../../../store/store";
+import { WINDOW_COMMANDS } from "../../../store/windowCommands";
+import { appearanceIn } from "../../theme";
+import { setImmersiveFrom } from "../immersive";
+import { showStageControls } from "../stage/StageControls";
+import { sectionsShown } from "./sections";
+
+/** Where a command is placed, in order. */
+export const PLACEMENTS = ["menubar", "palette", "view", "appearance", "stage", "more"] as const;
+export type Placement = (typeof PLACEMENTS)[number];
+
+/** The desktop's top bar menus in order: a registration's menu, and its heading in the palette. */
+export const MENUS = ["Phone", "Emulator", "View", "Help"] as const;
+export type Menu = (typeof MENUS)[number];
+
+/** What the commands read: the app's state and actions, the immersive view, whether the menus are a narrow window's (no
+ *  submenu), whether they are drawn flat otherwise (`flat`: a tablet's menus, the kit's menu, no submenu either), and
+ *  where the project's links go (null: the desktop app, which has none). */
+export interface Ctx {
+  s: AppState;
+  immersive: boolean;
+  narrow: boolean;
+  flat?: boolean;
+  links: { site: string | null } | null;
+}
+
+/** Whether the menus have no submenus: a narrow window's, or drawn flat (a tablet's). */
+const noSubmenus = (ctx: Ctx) => ctx.narrow || ctx.flat === true;
+
+/** The running phone's Pop-Port, with its choices and the one in force; null where the face has none. */
+function popPortOf(p: PhoneSession): { choices: { value: string; label: string }[]; now: string } | null {
+  const port = p.face.connectors.find((c) => c.kind === "pop-port");
+  if (port === undefined || port.options.length === 0) return null;
+  return { choices: popPortChoices(port.options), now: popPortNow(p.face, p.status) };
+}
+
+/** A command as a placement shows it now. */
+export type Item = KitItem<Placement>;
+export type Registration = KitRegistration<Ctx, Placement, Menu>;
+export type Placed = KitPlaced<Placement, Menu>;
+
+/** A running phone's registration: its items read the phone; none offered while no phone runs. */
+type PhoneRegistration = Omit<Registration, "items"> & {
+  items: (ctx: Ctx, phone: PhoneSession) => readonly Item[];
+};
+
+function onPhone(r: PhoneRegistration): Registration {
+  return { ...r, items: (ctx) => (ctx.s.phone === null ? [] : r.items(ctx, ctx.s.phone)) };
+}
+
+/** A window command's first shortcut, for people. */
+const sc = (ctx: Ctx, c: WindowCommand) => shortcutOf(ctx.s.shortcuts, c);
+const run = (ctx: Ctx, c: WindowCommand) => () => {
+  ctx.s.runCommand(c);
+};
+const send = (ctx: Ctx, c: PhoneCommand) => () => {
+  ctx.s.phoneCommand(c);
+};
+
+const SETTINGS_ICONS: Record<SettingsKind, NonNullable<KitItem["icon"]>> = {
+  internet: WifiIcon,
+  mms: ImageIcon,
+  ptt: RadioIcon,
+  all: LayersIcon,
+};
+
+/** The running phone's registrations, in menu order. */
+const PHONE: readonly PhoneRegistration[] = [
+  // — Phone —
+  {
+    id: "power",
+    menu: "Phone",
+    kind: "actions",
+    at: ["menubar", "palette"],
+    items: (ctx, p) =>
+      p.face.names.includes("power")
+        ? [
+            {
+              id: "power",
+              words: "Switch on or off",
+              icon: PowerIcon,
+              shortcut: sc(ctx, "power"),
+              run: run(ctx, "power"),
+            },
+            {
+              id: "power-tap",
+              words: "Tap the power key (Profiles)",
+              icon: PowerIcon,
+              run: send(ctx, { cmd: "power_tap" }),
+            },
+          ]
+        : [],
+  },
+  {
+    id: "network",
+    menu: "Phone",
+    kind: "actions",
+    at: ["menubar", "palette"],
+    items: (ctx, p) => {
+      const sent = ctx.s.mmsSent.length;
+      return [
+        {
+          id: "sms",
+          words: "Incoming text message…",
+          icon: MessageSquareIcon,
+          shortcut: sc(ctx, "sms"),
+          run: run(ctx, "sms"),
+        },
+        // the operator's multimedia messages: one to the phone, and those the phone sent
+        {
+          id: "mms",
+          words: MMS_IN,
+          icon: ImageIcon,
+          keywords: ["mms", "picture", "multimedia"],
+          run: () => {
+            ctx.s.openDialog("mms");
+          },
+        },
+        {
+          id: "mms-sent",
+          words: sentWords(sent),
+          icon: SendIcon,
+          keywords: ["mms", "sent", "multimedia"],
+          disabled: sent === 0,
+          hint: sent === 0 ? MMS_NONE : undefined,
+          run: () => {
+            ctx.s.openDialog("mms-sent");
+          },
+        },
+        // a Java app offered over the air on the operator's server
+        {
+          id: "ota",
+          words: OTA_OFFER,
+          icon: CloudDownloadIcon,
+          keywords: ["ota", "java", "jad", "jar", "midlet", "install", "over the air"],
+          run: () => {
+            ctx.s.openDialog("ota");
+          },
+        },
+        {
+          id: "call",
+          words: "Incoming call…",
+          icon: PhoneIcon,
+          shortcut: sc(ctx, "call"),
+          run: run(ctx, "call"),
+        },
+        {
+          id: "hangup",
+          words: "The caller hangs up",
+          icon: PhoneOffIcon,
+          shortcut: sc(ctx, "hangup"),
+          run: run(ctx, "hangup"),
+        },
+        // the operator's settings again, in the phone's form; the core refuses with a notice where the phone's network
+        // lacks what they carry
+        ...settingsOffered(p.face.names, p.options).map((what) => ({
+          id: what === "internet" ? "settings" : `settings-${what}`,
+          words: SEND_SETTINGS[what],
+          icon: SETTINGS_ICONS[what],
+          keywords: ["settings", "over the air", "provisioning"],
+          run: send(ctx, { cmd: "settings", what }),
+        })),
+      ];
+    },
+  },
+  {
+    // each accessory a connector takes and a key carries, ticked while in (as the configuration rows read it), in their
+    // own submenu (they would make the Phone menu too long); the Pop-Port's are its one choice, the next registration's
+    id: "connectors",
+    menu: "Phone",
+    kind: "ticks",
+    sub: () => ({ title: "Connectors" }),
+    at: ["menubar"],
+    items: (ctx, p) => {
+      const s = p.status;
+      const plugs: Item[] = p.face.connectors
+        .filter((c) => c.kind !== "pop-port")
+        .flatMap((c) =>
+          c.options
+            .filter((o) => o.key !== null && o.key !== undefined)
+            .map((o) => ({
+              id: `plug-${c.id}-${o.id}`,
+              words: o.title,
+              icon: PlugIcon,
+              on: pinIn(c.kind, s, p.options),
+              run: send(ctx, { cmd: "plug", connector: c.id, accessory: o.id }),
+            })),
+        );
+      // the headset's button: the hook key, which the basic headset alone carries; greyed, said why, without it
+      const hook = p.face.names.includes("hook");
+      const button: Item = {
+        id: "headset-button",
+        words: "Press the headset button",
+        disabled: !s.headset,
+        hint: s.headset ? undefined : plugState(s, "hook", identifiedHeadsetOn(p.face, s))?.words,
+        run: send(ctx, { cmd: "headset_button" }),
+      };
+      return [...plugs, ...(hook ? [button] : [])];
+    },
+  },
+  {
+    // the Pop-Port's one choice, as the configuration's and Actions' rows: where the menus have submenus, one of its
+    // own, none and then what it takes, the one in force chosen
+    id: "pop-port",
+    menu: "Phone",
+    kind: "choice",
+    sub: (ctx) => {
+      const port = ctx.s.phone === null ? null : popPortOf(ctx.s.phone);
+      const now = port?.choices.find((c) => c.value === port.now)?.label;
+      return now === undefined ? { title: "Pop-Port" } : { title: "Pop-Port", aside: now };
+    },
+    at: ["menubar"],
+    items: (ctx, p) => {
+      const port = popPortOf(p);
+      if (port === null || noSubmenus(ctx)) return [];
+      return port.choices.map((c) => ({
+        id: `pop-port-${c.value === "" ? "none" : c.value}`,
+        words: c.label,
+        on: port.now === c.value,
+        run: () => {
+          if (port.now !== c.value) ctx.s.choosePopPort(c.value);
+        },
+      }));
+    },
+  },
+  {
+    // where the menus have no submenus (a narrow window's, a tablet's), the choice is one row saying what is in, which
+    // opens Actions at its Connectors, where the choice stands: the menu keeps its length
+    id: "pop-port-row",
+    menu: "Phone",
+    kind: "actions",
+    joined: true,
+    at: ["menubar"],
+    items: (ctx, p) => {
+      const port = popPortOf(p);
+      if (port === null || !noSubmenus(ctx)) return [];
+      const now = port.choices.find((c) => c.value === port.now)?.label ?? POP_PORT_NONE;
+      return [
+        {
+          id: "pop-port-open",
+          words: `Pop-Port: ${now}…`,
+          icon: PlugIcon,
+          run: () => {
+            ctx.s.setMenu(true, "actions", "connectors");
+          },
+        },
+      ];
+    },
+  },
+  {
+    // a phone with a functional cover's contacts (the 3220's Fun Shell): wave messages as the emulator's own
+    // illustration, never the phone's
+    id: "wave",
+    menu: "Phone",
+    kind: "actions",
+    joined: true,
+    at: ["menubar", "palette"],
+    items: (ctx, p) =>
+      p.face.connectors.some((c) => c.kind === "functional-cover" && c.options[0]?.id === "fun-shell")
+        ? [
+            {
+              id: "wave",
+              words: "Wave a message…",
+              icon: WavesIcon,
+              run: () => {
+                ctx.s.openDialog("wave");
+              },
+            },
+          ]
+        : [],
+  },
+  {
+    id: "sounds",
+    menu: "Phone",
+    kind: "actions",
+    at: ["menubar", "palette"],
+    items: (ctx) =>
+      ctx.s.dsp === "lle"
+        ? [
+            {
+              id: "sounds",
+              words: `Captured sounds (${String(ctx.s.sounds.length)})`,
+              icon: WavesIcon,
+              run: () => {
+                ctx.s.openDialog("sounds");
+              },
+            },
+          ]
+        : [],
+  },
+  {
+    id: "install",
+    menu: "Phone",
+    kind: "actions",
+    at: ["menubar", "palette"],
+    items: (ctx) =>
+      ctx.s.content.available
+        ? [
+            {
+              id: "install",
+              words: "Install content…",
+              icon: PackagePlusIcon,
+              run: () => {
+                ctx.s.pick("content");
+              },
+            },
+            {
+              id: "queue",
+              words: "Install queue",
+              icon: PackagePlusIcon,
+              run: () => {
+                ctx.s.showContent(true);
+              },
+            },
+          ]
+        : [],
+  },
+  {
+    id: "stop",
+    menu: "Phone",
+    kind: "actions",
+    at: ["menubar", "palette"],
+    items: (ctx) => [
+      {
+        id: "close",
+        words: "Stop…",
+        title: "Stop the phone…",
+        icon: StopIcon,
+        shortcut: sc(ctx, "close"),
+        keywords: ["quit", "close", "home"],
+        run: run(ctx, "close"),
+      },
+    ],
+  },
+  // — Emulator —
+  {
+    // Pause while the phone runs, Resume while it is paused
+    id: "pause",
+    menu: "Emulator",
+    kind: "actions",
+    at: ["menubar", "palette"],
+    items: (ctx, p) => [
+      {
+        id: "pause",
+        words: p.status.paused ? "Resume" : "Pause",
+        icon: p.status.paused ? PlayIcon : PauseIcon,
+        shortcut: sc(ctx, "pause"),
+        run: run(ctx, "pause"),
+      },
+    ],
+  },
+  {
+    // the speed, a choice of two: the shortcut beside the one it would choose
+    id: "speed",
+    menu: "Emulator",
+    kind: "choice",
+    label: SPEED.title,
+    joined: true,
+    at: ["menubar", "palette"],
+    items: (ctx, p) =>
+      (["realtime", "unlimited"] as const).map((v) => {
+        const fast = v === "unlimited";
+        return {
+          id: `speed-${v}`,
+          words: SPEED[v],
+          icon: ZapIcon,
+          on: p.status.fast === fast,
+          shortcut: p.status.fast === fast ? undefined : sc(ctx, "speed"),
+          keywords: ["speed", "fast", "real time"],
+          run: () => {
+            if (p.status.fast !== fast) ctx.s.phoneCommand({ cmd: "full_speed", on: fast });
+          },
+        };
+      }),
+  },
+  {
+    id: "snapshots",
+    menu: "Emulator",
+    kind: "actions",
+    at: ["menubar", "palette"],
+    items: (ctx, p) => [
+      { id: "save", words: "Save snapshot", icon: SaveIcon, shortcut: sc(ctx, "save"), run: run(ctx, "save") },
+      ...(canPick(ctx.s)
+        ? [
+            {
+              id: "load",
+              words: "Load snapshot file…",
+              icon: UploadIcon,
+              shortcut: sc(ctx, "load"),
+              run: run(ctx, "load"),
+            },
+          ]
+        : []),
+      {
+        id: "load-last",
+        words: "Load the last snapshot",
+        icon: HistoryIcon,
+        shortcut: sc(ctx, "load-last"),
+        run: run(ctx, "load-last"),
+      },
+      // the rewind capture a failure left
+      ...(p.rewind
+        ? [
+            {
+              id: "rewind",
+              words: `Start from the rewind capture (step ${p.rewind.step.toLocaleString("en-US")})`,
+              icon: HistoryIcon,
+              keywords: ["rewind"],
+              at: ["palette"] as const,
+              run: () => {
+                const path = p.rewind?.path;
+                if (path !== undefined) void ctx.s.restart({ snapshot: path });
+              },
+            },
+          ]
+        : []),
+      {
+        id: "snapshots",
+        words: "Snapshots",
+        icon: HistoryIcon,
+        run: () => {
+          ctx.s.setMenu(true, "snapshots");
+        },
+      },
+    ],
+  },
+  {
+    id: "files",
+    menu: "Emulator",
+    kind: "actions",
+    at: ["menubar", "palette"],
+    items: (ctx) => {
+      const hostFiles = hostCan(ctx.s, "host_files");
+      return [
+        {
+          id: "screenshot",
+          words: "Screenshot",
+          icon: CameraIcon,
+          shortcut: sc(ctx, "screenshot"),
+          run: run(ctx, "screenshot"),
+        },
+        ...(canDo(ctx.s, "export")
+          ? [
+              {
+                id: "export",
+                words: hostFiles ? "Export phone instance…" : "Export phone instance",
+                icon: DownloadIcon,
+                run: () => {
+                  void ctx.s.exportPhone("");
+                },
+              },
+            ]
+          : []),
+        ...(hostFiles
+          ? [
+              {
+                id: "folder",
+                words: "Open folder",
+                icon: FolderSearchIcon,
+                keywords: ["snapshots", "screenshots"],
+                run: () => {
+                  ctx.s.openFolder("");
+                },
+              },
+            ]
+          : []),
+      ];
+    },
+  },
+  ...(["camera", "mic"] as const).map((kind): PhoneRegistration => ({
+    // where the core's host has them: its cameras and microphones, switched while the phone runs
+    id: `live-${kind}`,
+    menu: "Emulator",
+    kind: "choice",
+    label: kind === "camera" ? "Camera" : "Microphone",
+    joined: kind === "mic",
+    at: ["menubar"],
+    items: (ctx, p) => {
+      if (!hostCan(ctx.s, "host_capture")) return [];
+      const now = kind === "camera" ? p.status.live_camera : p.status.live_mic;
+      return [
+        { id: `${kind}-own`, words: "Not live", on: now === null, run: () => ctx.s.switchLive(kind, null) },
+        ...ctx.s.live[kind].devices.map((d) => ({
+          id: `${kind}-${d.id}`,
+          words: `Live: ${d.label}`,
+          on: now === d.id,
+          run: () => ctx.s.switchLive(kind, d.id),
+        })),
+      ];
+    },
+  })),
+  {
+    id: "live-find",
+    menu: "Emulator",
+    kind: "actions",
+    joined: true,
+    at: ["menubar"],
+    items: (ctx) => {
+      if (!hostCan(ctx.s, "host_capture")) return [];
+      return [
+        {
+          id: "live-find",
+          words: "Find devices",
+          run: () => {
+            void ctx.s.listLive("camera");
+            void ctx.s.listLive("mic");
+          },
+        },
+      ];
+    },
+  },
+  {
+    id: "config",
+    menu: "Emulator",
+    kind: "actions",
+    at: ["menubar", "palette"],
+    items: (ctx) => [
+      {
+        id: "options",
+        words: "Configuration",
+        icon: SettingsIcon,
+        keywords: ["options", "restart"],
+        run: () => {
+          ctx.s.setMenu(true, "config");
+        },
+      },
+    ],
+  },
+  // — View —
+  {
+    // the immersive view: the bars away, the phone on the whole screen (`../immersive.ts`)
+    id: "immersive",
+    menu: "View",
+    kind: "ticks",
+    compact: "switch",
+    at: ["menubar", "palette", "view", "stage"],
+    items: (ctx) => [
+      {
+        id: "immersive",
+        words: "Immersive view",
+        title: ctx.immersive ? "Leave immersive view" : "Immersive view",
+        keywords: ["full screen", "fullscreen", "hide the bars", "immersive"],
+        icon: ctx.immersive ? Minimize2Icon : Maximize2Icon,
+        on: ctx.immersive,
+        run: () => {
+          setImmersiveFrom(ctx.s, !ctx.immersive);
+        },
+      },
+    ],
+  },
+  {
+    id: "zoom",
+    menu: "View",
+    kind: "actions",
+    at: ["menubar", "palette"],
+    items: (ctx, p) => [
+      {
+        id: "zoom-in",
+        words: "Larger screen",
+        icon: PlusIcon,
+        shortcut: sc(ctx, "zoom-in"),
+        disabled: p.scale >= MAX_SCALE,
+        run: run(ctx, "zoom-in"),
+      },
+      {
+        id: "zoom-out",
+        words: "Smaller screen",
+        icon: MinusIcon,
+        shortcut: sc(ctx, "zoom-out"),
+        disabled: p.scale <= 1,
+        run: run(ctx, "zoom-out"),
+      },
+    ],
+  },
+  {
+    // the screen's sizes: Fit, Real size and each scale (in their own submenu where the menus have room, else eleven
+    // radios would sit between the zoom and the looks), the size in force beside its name
+    id: "size",
+    menu: "View",
+    kind: "choice",
+    label: "Screen size",
+    compact: "stepper",
+    sub: (ctx) => {
+      const p = ctx.s.phone;
+      const aside =
+        p === null
+          ? ""
+          : p.size === "fit"
+            ? `Fit (${String(p.scale)}×)`
+            : sizeWords(p.size, p.scale, p.measure?.real ?? null);
+      return { title: "Screen size", aside };
+    },
+    at: ["menubar", "palette", "view"],
+    items: (ctx, p) => {
+      const real = p.measure?.real ?? null;
+      const fit = p.size === "fit";
+      const steps = ctx.narrow ? [] : Array.from({ length: MAX_SCALE }, (_, i) => i + 1);
+      return [
+        // a sheet's stepper: its steps at its ends (the menus have Larger and Smaller screen)
+        {
+          id: "size-less",
+          words: "Smaller screen",
+          step: -1 as const,
+          disabled: p.scale <= 1,
+          at: ["view"] as const,
+          run: run(ctx, "zoom-out"),
+        },
+        {
+          id: "fit",
+          short: "Fit",
+          words: ctx.narrow
+            ? `Fit${fit ? ` (${String(p.scale)}×)` : ""}`
+            : `Fit${p.measure ? ` (${String(p.measure.fit)}×)` : ""}`,
+          title: "Fit",
+          icon: MonitorIcon,
+          shortcut: sc(ctx, "zoom-fit"),
+          on: fit,
+          run: () => {
+            ctx.s.setScale("fit");
+          },
+        },
+        {
+          id: "real",
+          words: `Real size${
+            real === null ? " (not measured)" : ctx.narrow ? "" : ` (${realNear(real) ? "" : "≈ "}${String(real.n)}×)`
+          }`,
+          title: "Real size",
+          short: "Real",
+          icon: RulerIcon,
+          keywords: ["actual", "physical", "1:1"],
+          disabled: real === null,
+          on: p.size === "real",
+          run: () => {
+            ctx.s.setScale("real");
+          },
+        },
+        {
+          id: "size-more",
+          words: "Larger screen",
+          step: 1 as const,
+          disabled: p.scale >= MAX_SCALE,
+          at: ["view"] as const,
+          run: run(ctx, "zoom-in"),
+        },
+        ...steps.map((n) => ({
+          id: `scale-${String(n)}`,
+          words: `Screen ${String(n)}×`,
+          on: p.size !== "fit" && p.size !== "real" && p.scale === n,
+          at: ["menubar"] as const,
+          run: () => {
+            ctx.s.setScale(n);
+          },
+        })),
+      ];
+    },
+  },
+  {
+    // every look offered: its picture looks, then the drawn ones (by kind in plain words, the skin's title as the
+    // hint); on a phone without a photo, *No phone photo*
+    id: "look",
+    menu: "View",
+    kind: "choice",
+    label: "Look",
+    compact: "select",
+    at: ["menubar", "palette", "view", "stage"],
+    items: (ctx, p) => {
+      const v = viewsOf(p);
+      const current = v.presenter.skin ? lookValue(v.presenter.skin) : "drawn:";
+      const offered = offeredSkins(p.face);
+      const many = offered.length > 1;
+      return [
+        ...(p.face.skins.some((s) => s.kind === "picture")
+          ? []
+          : [
+              {
+                id: "photo:",
+                words: "No phone photo",
+                disabled: true,
+                at: ["menubar"] as const,
+                run: () => undefined,
+              },
+            ]),
+        ...offered.map((k) => {
+          const value = k.skin ? lookValue(k.skin) : "drawn:";
+          const name = k.skin ? lookName(k.skin, p.face.skins) : "Generic";
+          return {
+            id: value,
+            words: name,
+            title: name,
+            short: name,
+            hint: k.skin ? lookTitle(k.skin) : undefined,
+            icon: PaletteIcon,
+            keywords: ["look", "photo", "generic"],
+            on: value === current,
+            // the palette offers a look only where there is a choice
+            ...(many ? {} : { at: ["menubar", "view", "stage"] as const }),
+            run: () => {
+              if (value === current) return;
+              const l = lookOf(value);
+              ctx.s.setLook(l.look, l.skin);
+            },
+          };
+        }),
+      ];
+    },
+  },
+  {
+    // the pose shown, on a phone of several (a clamshell closed or open), as a move on its picture takes it
+    id: "pose",
+    menu: "View",
+    kind: "choice",
+    label: "Pose",
+    compact: "segments",
+    at: ["menubar", "palette", "view", "stage"],
+    items: (ctx, p) => {
+      const v = viewsOf(p);
+      if (p.face.poses.length <= 1) return [];
+      return p.face.poses.map((pose, i) => ({
+        id: `pose-${pose.id}`,
+        words: pose.title === "" ? pose.id : pose.title,
+        title: `Pose: ${pose.title === "" ? pose.id : pose.title}`,
+        keywords: ["pose", "open", "closed", "fold", "flip"],
+        icon: SmartphoneIcon,
+        on: v.pose === i,
+        run: () => {
+          ctx.s.setPose(i);
+        },
+      }));
+    },
+  },
+  {
+    // the views of the skin shown, ticked (never the last one off)
+    id: "views",
+    menu: "View",
+    kind: "ticks",
+    label: "Views",
+    compact: "chips",
+    at: ["menubar", "palette", "view", "stage"],
+    items: (ctx, p) => {
+      const v = viewsOf(p);
+      if (v.views.length <= 1) return [];
+      return v.views.map((view) => {
+        const on = v.shown.includes(view.id);
+        return {
+          id: `view-${view.id}`,
+          words: view.title,
+          title: `View: ${on ? "hide" : "show"} ${view.title}`,
+          keywords: ["views", "side", "back", "left", "right"],
+          icon: LayersIcon,
+          on,
+          disabled: on && v.shown.length <= 1,
+          run: () => {
+            const next = ticked(v.presenter, v.pose, p.options.views, v.shown, view.id, !on);
+            ctx.s.setViews(next, showingWords(v.views.filter((x) => next.includes(x.id))));
+          },
+        };
+      });
+    },
+  },
+  {
+    id: "only-view",
+    menu: "View",
+    kind: "actions",
+    sub: () => ({ title: "Only this view" }),
+    joined: true,
+    at: ["menubar", "stage"],
+    items: (ctx, p) => {
+      const v = viewsOf(p);
+      if (v.views.length <= 1) return [];
+      return v.views.map((view) => ({
+        id: `only-${view.id}`,
+        words: view.title,
+        run: () => {
+          const next = only(v.presenter, v.pose, p.options.views, view.id);
+          ctx.s.setViews(next, showingWords(v.views.filter((x) => next.includes(x.id))));
+        },
+      }));
+    },
+  },
+  {
+    // the light's sliders are the Configuration section's (a menu item holds none); under every stage (under Minimal
+    // the section says why there is no light to set). Its own group, apart from the stages to choose: it opens the
+    // section's row
+    id: "stage-light",
+    menu: "View",
+    kind: "actions",
+    at: ["stage"],
+    items: (ctx) => [
+      {
+        id: "stage-light",
+        words: "Strength and saturation…",
+        icon: SlidersHorizontalIcon,
+        run: () => {
+          showStageControls(ctx.s);
+        },
+      },
+    ],
+  },
+  {
+    // the menu, expanded or collapsed, and each section (the developer's only while its options are shown)
+    id: "menu",
+    menu: "View",
+    kind: "actions",
+    at: ["palette"],
+    items: (ctx) => [
+      {
+        id: "menu",
+        words: menuShown(ctx.s.menu) ? "Hide menu" : "Show menu",
+        keywords: ["panel", "sidebar", "inspector", "sections"],
+        icon: PanelLeftIcon,
+        run: () => {
+          ctx.s.setMenu(!menuShown(ctx.s.menu));
+        },
+      },
+      ...sectionsShown(ctx.s.developer).map(({ id, words, icon }) => ({
+        id: `menu-${id}`,
+        words: `Menu: ${words}`,
+        keywords: ["section", "panel", "inspector"],
+        icon,
+        run: () => {
+          ctx.s.setMenu(true, id);
+        },
+      })),
+      // Status, at its camera and microphone
+      {
+        id: "menu-media",
+        words: "Menu: Status › Camera and microphone",
+        keywords: ["media", "camera", "microphone", "picture", "sound"],
+        icon: CameraIcon,
+        run: () => {
+          ctx.s.setMenu(true, "status", MEDIA_GROUP);
+        },
+      },
+    ],
+  },
+  // — Help —
+  {
+    // the quick guide, a group of its own at the menu's top
+    id: "guide",
+    menu: "Help",
+    kind: "actions",
+    at: ["menubar", "palette", "more"],
+    items: (ctx) => [
+      {
+        id: "guide",
+        words: GUIDE_TITLE,
+        keywords: GUIDE_KEYWORDS,
+        icon: CircleHelpIcon,
+        run: () => {
+          ctx.s.openDialog("guide");
+        },
+      },
+    ],
+  },
+  {
+    id: "keymap",
+    menu: "Help",
+    kind: "actions",
+    at: ["menubar", "palette", "more"],
+    items: (ctx) => [
+      {
+        id: "keymap",
+        words: "Keyboard map",
+        icon: KeyboardIcon,
+        shortcut: sc(ctx, "keymap"),
+        run: run(ctx, "keymap"),
+      },
+      {
+        id: "keymap-reload",
+        words: "Reload keyboard map",
+        icon: RefreshCwIcon,
+        shortcut: sc(ctx, "keymap-reload"),
+        run: run(ctx, "keymap-reload"),
+      },
+      {
+        id: "editor",
+        words: "Edit keyboard map…",
+        icon: KeyboardIcon,
+        run: () => {
+          ctx.s.openDialog("editor");
+        },
+      },
+    ],
+  },
+  {
+    id: "about",
+    menu: "Help",
+    kind: "actions",
+    at: ["menubar", "palette", "more"],
+    items: (ctx) => [
+      {
+        id: "about",
+        words: "About this phone",
+        icon: SmartphoneIcon,
+        run: () => {
+          ctx.s.openDialog("about");
+        },
+      },
+      {
+        id: "credits",
+        words: "Credits and licences",
+        keywords: ["licence", "attribution", "notices", "music", "sounds", "radio"],
+        icon: ScrollTextIcon,
+        run: () => {
+          ctx.s.openDialog("credits");
+        },
+      },
+    ],
+  },
+  {
+    // the privacy notice's words in a small dialog: a phone's sheet's (the desktop's top bar shows Privacy, the palette
+    // its own)
+    id: "privacy",
+    menu: "Help",
+    kind: "actions",
+    at: ["more"],
+    items: (ctx) => [
+      {
+        id: "privacy",
+        words: PRIVACY_TITLE,
+        run: () => {
+          ctx.s.openDialog("privacy");
+        },
+      },
+    ],
+  },
+  {
+    // the palette itself, where no key opens it (a phone's sheet)
+    id: "palette",
+    menu: "Help",
+    kind: "actions",
+    at: ["more"],
+    items: (ctx) => [
+      {
+        id: "palette",
+        words: "Commands…",
+        icon: SearchIcon,
+        run: () => {
+          ctx.s.setPalette(true);
+        },
+      },
+    ],
+  },
+  {
+    // in a browser, the project: the landing site beside a hosted app (same tab: leaving asks first while the phone
+    // runs) and the source on GitHub (a new tab)
+    id: "links",
+    menu: "Help",
+    kind: "actions",
+    at: ["menubar", "more"],
+    items: (ctx) =>
+      ctx.links === null
+        ? []
+        : [
+            ...(ctx.links.site === null
+              ? []
+              : [
+                  {
+                    id: "site",
+                    words: "Website",
+                    icon: GlobeIcon,
+                    href: ctx.links.site,
+                    // the same tab: leaving asks first while the phone runs
+                    run: () => {
+                      if (ctx.links?.site) window.location.assign(ctx.links.site);
+                    },
+                  },
+                ]),
+            {
+              id: "source",
+              words: "GitHub",
+              icon: CodeXmlIcon,
+              href: REPOSITORY,
+              external: true,
+              run: () => {
+                window.open(REPOSITORY, "_blank", "noopener,noreferrer");
+              },
+            },
+          ],
+  },
+];
+
+/** The appearance registrations while a phone runs (`../../theme`'s): the View sheet's Appearance group, and the
+ *  stage's own in the stage's View menu. */
+const APPEARANCE: readonly Registration[] = appearanceIn<Ctx, Placement, Menu>(
+  ({ s }) => s,
+  ["appearance"],
+  "View",
+).map((r) => ({
+  ...r,
+  ...(r.id === "stage" ? { at: ["appearance", "stage"] as const } : {}),
+  items: (ctx: Ctx) => (ctx.s.phone === null ? [] : r.items(ctx)),
+}));
+
+/** The registrations in menu order: the appearance's before the stage's light, which joins the stage's choice. */
+export const COMMANDS: readonly Registration[] = PHONE.flatMap((r) =>
+  r.id === "stage-light" ? [...APPEARANCE, onPhone(r)] : [onPhone(r)],
+);
+
+/** The running phone's scope of the app's command service (`../../../app/commands.ts`): its registrations and the
+ *  window commands by name (`../../../store/windowCommands.ts`: what the keys run), offered while a phone runs. */
+export const PHONE_SCOPE: Scope<Ctx, Placement, Menu> = {
+  id: "phone",
+  active: (ctx) => ctx.s.phone !== null,
+  registrations: COMMANDS,
+  commands: WINDOW_COMMANDS.map((w) => ({
+    id: w.id,
+    can: (ctx: Ctx) => w.can?.(ctx.s) !== false,
+    run: (ctx: Ctx) => {
+      w.run(ctx.s);
+    },
+  })),
+};
+
+/** The running phone's placements as its views read them (`./useItems.ts`): its scope alone, since the page's scopes
+ *  place nothing in the menu bar, the View sheet, the stage's menu or the sheet's ⋯. */
+export const PHONE_COMMANDS = createCommandService([PHONE_SCOPE]);
+
+/** What a placement shows for a state: the kit's `itemsFor` over this app's registrations. */
+export function itemsFor(placement: Placement, ctx: Ctx, registry: readonly Registration[] = COMMANDS): Placed[] {
+  return kitItemsFor(placement, ctx, registry);
+}
+
+export { titleOf };

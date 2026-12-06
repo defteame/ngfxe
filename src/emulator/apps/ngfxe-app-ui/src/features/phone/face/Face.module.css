@@ -1,0 +1,796 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The phone's face: the drawn phone (`./DrawnPhone.tsx`, geometry in `../../../model/skin/drawn.ts`) with its body,
+   keys, highlights and glows; the picture, its shadow and hotspots; the LCD's box, whose canvas the core draws at an
+   integer scale in device pixels. The chrome around it is Tailwind's. */
+
+/* Typing focus. While keys go to the phone (`data-typing`, `./PhoneView.tsx`), a picture look shows a glow round its
+   silhouette (`.photoGlow`, --focus-glow), stronger on :focus-visible; it fades in and out (no fade under reduced
+   motion) and never pulses. The drawn phone shows keyboard focus only, as an accent ring outside its body
+   (`.drawnShadow`), never after a click or tap. Under forced colours shadows are dropped, so the mark is also a
+   Highlight outline. */
+
+.stageFocus {
+  --focus-level: 0;
+}
+
+.stageFocus[data-typing] {
+  --focus-level: var(--focus-glow-level);
+}
+
+.stageFocus[data-typing]:focus-visible {
+  --focus-level: var(--focus-glow-level-keys);
+}
+
+@media (forced-colors: active) {
+  .stageFocus[data-typing] {
+    border-radius: 34px;
+    outline: 2px solid Highlight;
+    outline-offset: 6px;
+  }
+}
+
+/* The drawn phone: its item's box, every layer laid over it at the same CSS pixels (focus glow, art, screen, keys,
+   side lights). Flat, in outline, in the theme's `drawn-*` tokens (a Generic skin's palette sets them
+   inline for its phone alone), every line the theme's weight on whole device pixels (`--drawn-line-width`,
+   `./crisp.ts`). No gradient, bevel, gloss or shadow. */
+.drawn {
+  position: relative;
+  /* the keys' lettering in the drawn phone's face, whatever the page's text face */
+  font-family: var(--font-drawn);
+}
+
+.drawn > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.drawn svg {
+  overflow: visible;
+}
+
+/* The keyboard focus on it: an accent ring outside its body, clear of its outline, shown while the stage has focus from
+   Tab (`data-keyboard-focus`, `./DrawnPhone.tsx`); a click or tap gives the stage the keys with no ring. No shadow. */
+.drawnShadow {
+  outline: calc(2 * var(--drawn-line-width)) solid transparent;
+  outline-offset: calc(2 * var(--drawn-line-width) + 2px);
+  transition: outline-color 160ms ease-out;
+}
+
+.stageFocus[data-typing] .drawn[data-keyboard-focus] > .drawnShadow {
+  outline-color: var(--drawn-focus);
+}
+
+/* the art: never under the pointer (the keys are) */
+.art,
+.drawnLights,
+.drawnBody {
+  pointer-events: none;
+}
+
+.body {
+  fill: var(--drawn-body);
+  stroke: var(--drawn-line);
+  stroke-width: var(--drawn-line-width);
+}
+
+.earpiece,
+.mic {
+  fill: var(--drawn-line);
+}
+
+/* the display's frame: a step from the body, its outline the body's */
+.glass {
+  fill: var(--drawn-glass);
+  stroke: var(--drawn-line);
+  stroke-width: var(--drawn-line-width);
+}
+
+.disc {
+  fill: var(--drawn-key);
+  stroke: var(--drawn-key-line);
+  stroke-width: var(--drawn-line-width);
+}
+
+.discBoss {
+  fill: none;
+  stroke: var(--drawn-key-line);
+  stroke-width: var(--drawn-line-width);
+}
+
+/* a key: its cap is what the pointer takes (the presenter's shape), filled; its line, its state's fill (`.dshade`) and
+   its print are drawn over it and never hit */
+.keys {
+  pointer-events: none;
+}
+
+.dkey {
+  cursor: pointer;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cap {
+  fill: var(--drawn-key);
+  stroke: none;
+  pointer-events: fill;
+}
+
+/* the navigation key's arms over its disc */
+.dkey[data-kind="nav"] > .cap {
+  fill: transparent;
+}
+
+.print {
+  pointer-events: none;
+}
+
+/* a key's print: the secondary words' colour, letters fainter; lit by the keypad light at its level */
+.figure {
+  fill: color-mix(in oklab, var(--drawn-symbol-lit) var(--lit, 0%), var(--drawn-symbol));
+  font-weight: 500;
+}
+
+.letters {
+  fill: color-mix(in oklab, var(--drawn-symbol-lit) var(--lit, 0%), var(--drawn-symbol-faint));
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.mark {
+  fill: color-mix(in oklab, var(--drawn-symbol-lit) var(--lit, 0%), var(--drawn-symbol));
+}
+
+.chevron {
+  fill: none;
+  stroke: color-mix(in oklab, var(--drawn-symbol-lit) var(--lit, 0%), var(--drawn-symbol));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* the call keys' handsets: the symbols' colour (a Generic skin's palette may give its green and red) */
+.handsetSend {
+  fill: var(--send, color-mix(in oklab, var(--drawn-symbol-lit) var(--lit, 0%), var(--drawn-symbol)));
+}
+
+.handsetEnd {
+  fill: var(--end, color-mix(in oklab, var(--drawn-symbol-lit) var(--lit, 0%), var(--drawn-symbol)));
+}
+
+.dkey[data-down] .handsetSend {
+  fill: var(--send-down, var(--drawn-symbol-lit));
+}
+
+.dkey[data-down] .handsetEnd {
+  fill: var(--end-down, var(--drawn-symbol-lit));
+}
+
+/* a key's line and state along its outline: the hover fill where the pointer can hover, the pressed fill while held, an
+   accent line with keyboard focus; a short fade (none under reduced motion); the system colours where forced */
+.dshade {
+  fill: transparent;
+  stroke: var(--drawn-key-line);
+  stroke-width: var(--drawn-line-width);
+  stroke-linejoin: round;
+  pointer-events: none;
+  transition:
+    fill var(--hl-fade) ease-out,
+    stroke var(--hl-fade) ease-out;
+}
+
+.dkey[data-kind="nav"] > .dshade {
+  stroke: transparent;
+}
+
+/* a key on an edge: a cap with no print, its outline its one cue (3:1 on the stage), filled as the body so it stands
+   over its edge's light rather than show it through */
+.dkey[data-kind="side"] > .dshade {
+  fill: var(--drawn-body);
+  stroke: var(--drawn-side-line);
+}
+
+@media (hover: hover) {
+  .dkey:hover > .dshade {
+    fill: var(--drawn-key-hover);
+  }
+}
+
+.dkey:focus-visible > .dshade {
+  stroke: var(--drawn-focus);
+}
+
+.dkey[data-down] > .dshade {
+  fill: var(--drawn-key-pressed);
+  transition-duration: var(--hl-fade-press);
+}
+
+@media (forced-colors: active) {
+  .dkey:hover > .dshade,
+  .dkey:focus-visible > .dshade,
+  .dkey[data-down] > .dshade {
+    stroke: Highlight;
+  }
+}
+
+/* the drawn phone's side lights (`../stage/EdgeLights.tsx`): over the body's box and under the keys, a soft bar per
+   signalling group at its edge, in its colour (--light), its opacity its level; written, never animated */
+.edgeLights {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.edgeLight {
+  position: absolute;
+  border-radius: 999px;
+  background: var(--light, #fff);
+  box-shadow: 0 0 12px 4px var(--light, #fff);
+  will-change: opacity;
+}
+
+.edgeLight[data-edge="left"] {
+  left: -3px;
+  width: 5px;
+}
+
+.edgeLight[data-edge="right"] {
+  right: -3px;
+  width: 5px;
+}
+
+.edgeLight[data-edge="top"] {
+  top: -3px;
+  height: 5px;
+}
+
+.edgeLight[data-edge="bottom"] {
+  bottom: -3px;
+  height: 5px;
+}
+
+/* The vibra look (`../../../store/feel.ts`): while the motor runs (`./useVibraLook.ts`) the phone's outline is echoed
+   outward, three bands a side (0-2, 2-5 and 5-8 px out, at 1, 0.55 and 0.25 of its colour), the two sides swinging out
+   of phase at the theme's beat (`--vibra-beat`, 160 ms in the default: four 40 ms steps). Nothing is drawn beside the
+   phone. Where a side has less than 8 px of room, its echo moves onto the casing's rim, short of the screen and keys
+   (`./vibraEdge.ts`). The phone itself never moves and is never filtered (a filter over the live screen would repaint
+   it every frame).
+
+   It is drawn by small boxes along the outline (laid out by `./useVibraLook.ts`), so each step repaints those alone,
+   never a phone-sized box: one filtered phone-sized box cost 214 ms of raster a second at the 3220's largest size, the
+   strips 19. The steps are registered numbers, painted, never a layer or a compositor animation (an opacity fade made
+   the look and everything above it layers, past the 3220's stage caps).
+
+   It rises as the motor starts and falls a little slower (`--vibra-rise`, `--vibra-fall`: 32 and 45 ms in the default)
+   by its strength alone (`--vibra-alpha`). Under reduced motion it stands still, both sides whole. Its colours: the
+   echo the theme's text (whole on a light stage, 85 % on a dark one), the rim's bands black over a light casing and
+   white over a dark one (the rim's luminance, read from the picture). */
+
+/* the look's strength (0 at rest, 1 while the motor runs) and each side's: registered numbers handed down from the
+   look's two boxes, so a change repaints those alone. At 0 the look is hidden too. Where a browser registers none
+   (Firefox before 128) a change is immediate: the look comes and goes whole and stands still, still no layer. */
+@property --vibra-alpha {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --vibra-left {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --vibra-right {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+/* the outline's anchor (`data-vibra-look`): the drawn body's box, or the picture's silhouette placed as the picture is;
+   read by the look to lay itself out, never drawn */
+.drawnVibra,
+.photoVibra {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+}
+
+/* the look's two boxes: beneath the phone (the echo's strips, under a picture but over its lights' blooms) and over its
+   casing (the rim's bands, under the screen's box). Each is a zero-size box at the face's corner, its content placed
+   from there: a face-sized box over a picture was made a layer for overlapping it (3.54 device megapixels at the 3220's
+   fit, past the stage's cap). Present only while the motor runs or its fall does (`data-vibra-shown`): at rest nothing
+   is laid out, painted or composited for them. */
+.vibraEcho,
+.vibraRim {
+  --vibra-colour: var(--foreground);
+  --vibra-alpha: 0;
+  --vibra-left: 1;
+  --vibra-right: 1;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  display: none;
+  visibility: hidden;
+  transition:
+    --vibra-alpha var(--vibra-fall) ease-out,
+    visibility var(--vibra-fall);
+  pointer-events: none;
+}
+
+.drawn[data-vibra-shown] > .vibraEcho,
+.drawn[data-vibra-shown] > .vibraRim,
+.photoStage[data-vibra-shown] > .vibraEcho,
+.photoStage[data-vibra-shown] > .photo > .vibraRim {
+  display: block;
+}
+
+:global([data-mode="dark"]) .vibraEcho {
+  --vibra-colour: color-mix(in oklab, var(--foreground) 85%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global([data-mode="system"]) .vibraEcho {
+    --vibra-colour: color-mix(in oklab, var(--foreground) 85%, transparent);
+  }
+}
+
+.drawn[data-vibra] > .vibraEcho,
+.drawn[data-vibra] > .vibraRim,
+.photoStage[data-vibra] > .vibraEcho,
+.photoStage[data-vibra] > .photo > .vibraRim {
+  --vibra-alpha: 1;
+  visibility: visible;
+  transition-duration: var(--vibra-rise);
+  animation: vibra-buzz var(--vibra-beat) steps(1, end) infinite;
+}
+
+/* the beat: a side whole and the other at 0.3, both at 0.65, the other side whole, both at 0.65 */
+@keyframes vibra-buzz {
+  0% {
+    --vibra-left: 1;
+    --vibra-right: 0.3;
+  }
+
+  25% {
+    --vibra-left: 0.65;
+    --vibra-right: 0.65;
+  }
+
+  50% {
+    --vibra-left: 0.3;
+    --vibra-right: 1;
+  }
+
+  75% {
+    --vibra-left: 0.65;
+    --vibra-right: 0.65;
+  }
+}
+
+/* each box's side, at its side's strength */
+.vibraEcho > [data-side="left"],
+.vibraRim > [data-side="left"] {
+  --vibra-side: var(--vibra-left);
+}
+
+.vibraEcho > [data-side="right"],
+.vibraRim > [data-side="right"] {
+  --vibra-side: var(--vibra-right);
+}
+
+/* the echo's bands: 1, 0.55 and 0.25 of its colour at its side's strength */
+.vibraEcho > * {
+  --vibra-band1: color-mix(in oklab, var(--vibra-colour) calc(var(--vibra-side) * 100%), transparent);
+  --vibra-band2: color-mix(in oklab, var(--vibra-colour) calc(var(--vibra-side) * 55%), transparent);
+  --vibra-band3: color-mix(in oklab, var(--vibra-colour) calc(var(--vibra-side) * 25%), transparent);
+
+  position: absolute;
+}
+
+/* a picture's strip of its edge: the picture's slice, placed as the picture is, blackened (hidden under the picture)
+   and at the look's strength (opacity() before the shadows, so slice and bands come and go together; a slice kept whole
+   while its bands faded showed through a translucent rim), throwing the side's three bands as unblurred shadows (no
+   seam where strips meet) */
+.vibraSlice {
+  background-repeat: no-repeat;
+}
+
+.vibraSlice[data-side="left"] {
+  filter: brightness(0) opacity(var(--vibra-alpha)) drop-shadow(-2px 0 0 var(--vibra-band1))
+    drop-shadow(-3px 0 0 var(--vibra-band2)) drop-shadow(-3px 0 0 var(--vibra-band3));
+}
+
+.vibraSlice[data-side="right"] {
+  filter: brightness(0) opacity(var(--vibra-alpha)) drop-shadow(2px 0 0 var(--vibra-band1))
+    drop-shadow(3px 0 0 var(--vibra-band2)) drop-shadow(3px 0 0 var(--vibra-band3));
+}
+
+/* the drawn phone's side: a strip of its body (its corner radius, 8 px wide), its bands outer shadows (painted outside
+   its box alone) at the look's strength */
+.vibraSide {
+  --vibra-on1: color-mix(in oklab, var(--vibra-band1) calc(var(--vibra-alpha) * 100%), transparent);
+  --vibra-on2: color-mix(in oklab, var(--vibra-band2) calc(var(--vibra-alpha) * 100%), transparent);
+  --vibra-on3: color-mix(in oklab, var(--vibra-band3) calc(var(--vibra-alpha) * 100%), transparent);
+}
+
+.vibraSide[data-side="left"] {
+  box-shadow:
+    -2px 0 0 var(--vibra-on1),
+    -5px 0 0 var(--vibra-on2),
+    -8px 0 0 var(--vibra-on3);
+}
+
+.vibraSide[data-side="right"] {
+  box-shadow:
+    2px 0 0 var(--vibra-on1),
+    5px 0 0 var(--vibra-on2),
+    8px 0 0 var(--vibra-on3);
+}
+
+/* the rim's bands in the rim's ink at its side's strength: as wide as the rim allows at 45 %, its first 2.5 px whole */
+.vibraRim > * {
+  --vibra-ink-dark: #000;
+  --vibra-ink-light: #fff;
+  --vibra-ink: var(--vibra-ink-dark);
+  --vibra-band: 1;
+  --vibra-near: color-mix(in oklab, var(--vibra-ink) calc(var(--vibra-alpha) * var(--vibra-side) * 100%), transparent);
+  --vibra-wide: color-mix(in oklab, var(--vibra-ink) calc(var(--vibra-alpha) * var(--vibra-side) * 45%), transparent);
+
+  position: absolute;
+}
+
+.vibraRim > [data-ink="light"] {
+  --vibra-ink: var(--vibra-ink-light);
+}
+
+/* a picture's rim band: the strip's box in the ink, masked to the casing within the band's width of its edge (the
+   picture's alpha less the same alpha moved in: `./useVibraLook.ts`) */
+.vibraRimBand {
+  background-color: var(--vibra-near);
+}
+
+.vibraRimBand[data-band="wide"] {
+  background-color: var(--vibra-wide);
+}
+
+/* the drawn phone's rim: the side's strip of its body, its bands inset shadows */
+.vibraRimSide[data-side="left"] {
+  box-shadow:
+    inset 2.5px 0 0 var(--vibra-near),
+    inset var(--vibra-rim) 0 0 var(--vibra-wide);
+}
+
+.vibraRimSide[data-side="right"] {
+  box-shadow:
+    inset -2.5px 0 0 var(--vibra-near),
+    inset calc(-1 * var(--vibra-rim)) 0 0 var(--vibra-wide);
+}
+
+.lcd {
+  position: relative;
+  overflow: clip;
+  background: #000;
+}
+
+/* on the picture, over the keys' hotspots and lights (a tap on the screen is the hotspots' beneath it): no layer needed
+   above it, as the keys and lights paint with the picture */
+.lcdPlaced {
+  composes: lcd;
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+/* another display a view places (`./SubScreen.tsx`) that the core does not draw: dark and struck through by fine lines
+   in the drawn phone's line colour, so it reads as not drawn, not as off */
+.subUndrawn {
+  composes: lcdPlaced;
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--drawn-line) 45%, transparent) 0 1px,
+    transparent 1px 6px
+  );
+}
+
+/* a second placement of the display (`./Lcd.tsx`'s `ScreenCopy`): the canvas copied at the scene's scale, filtered */
+.copy {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+}
+
+/* several views side by side (`../stage/SceneView.tsx`): a box the scene's size, each item at its own box in it (CSS
+   pixels); a single view stands in the stage's flow */
+
+.row {
+  position: relative;
+}
+
+.rowItem {
+  position: absolute;
+}
+
+/* the picture: no card behind it (the pictures are cutouts); its shadow its own silhouette, darkened and blurred once,
+   beneath it (the themes' --shadow-photo-*) */
+
+.photoStage {
+  position: relative;
+}
+
+.photoShadow {
+  position: absolute;
+  background-repeat: no-repeat;
+  filter: brightness(0) blur(var(--shadow-photo-blur));
+  opacity: var(--shadow-photo-opacity);
+  transform: translateY(var(--shadow-photo-y));
+  pointer-events: none;
+}
+
+/* the picture's typing glow: its silhouette once more beneath the picture, blackened so nothing shows through the
+   picture's edge, throwing the glow as a near and a wide shadow; drawn once, shown by its opacity alone */
+.photoGlow {
+  position: absolute;
+  background-repeat: no-repeat;
+  filter: brightness(0) drop-shadow(0 0 1.5px var(--focus-glow)) drop-shadow(0 0 5px var(--focus-glow));
+  opacity: var(--focus-level);
+  transition: opacity 160ms ease-out;
+  pointer-events: none;
+}
+
+/* the picture's box (picture, screen, hotspots), clipped to the body with overflow clip, never hidden: an
+   overflow-hidden box scrolls, and a key brought into view (its focus, a scrollIntoView) scrolled the picture away from
+   its hotspots (23 px on the 6220 at an iPhone's Fit) */
+.photo {
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+}
+
+/* a view's lights (`../stage/ViewLights.tsx`): a glow per place over the picture and under the hotspots, its light
+   added to what is beneath; and a bloom per place beneath the picture, spilling past its edge. Written by opacity (and
+   colour), never animated; small boxes painted with the picture, no layer of their own (a layer under the hotspots made
+   them, the picture and the screen's veil layers too) */
+.lightGlow {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* the lit place itself under its glow: its outline in the light's colour, opaque, its opacity the light's level (a glow
+   alone over a dark casing read as a dull tint) */
+.lightCore {
+  position: absolute;
+  overflow: visible;
+  fill: none;
+  pointer-events: none;
+}
+
+/* the keypad light on a picture (`../stage/KeypadLight.tsx`): the keys lifted through their own colour by a colour
+   dodge of a dim fill (as a backlight brightens a translucent keymat without washing it white), clipped to the keys'
+   outlines; written by opacity and fill, never animated, painted with the picture */
+.keypadLight {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  fill: #000;
+  pointer-events: none;
+  mix-blend-mode: color-dodge;
+}
+
+.lightBloom {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.photoImg {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.hotspots {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  /* what a key's shade inherits where the highlight's colour functions are unsupported: the theme's plain sRGB tint and
+     edge, never SVG's initial paint (opaque black over the key's print) */
+  fill: var(--hl-safe-fill);
+  stroke: var(--hl-safe-edge);
+}
+
+.hot {
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+/* a key's highlight along its outline (what you see is what you press), shared by every skin, its colours, widths and
+   fades the page's `--hl-*` (`globals.css`): hovered (where the pointer hovers) a soft tint and crisp edge over a
+   hairline halo and faint glow; held, a darker tint and firmer edge; with keyboard focus, the edge and the glow. A
+   short fade (none under reduced motion); the system colours where forced */
+.shade {
+  fill: transparent;
+  stroke: none;
+  shape-rendering: geometricPrecision;
+  pointer-events: none;
+  transition: fill var(--hl-fade) ease-out;
+}
+
+/* the key's edge: the outline stroked alone, carrying the halo and glow (a filter on the shade would cast the halo's
+   shadow under the tint, darkening the key's print: a held key's to a third of its contrast) */
+.edge {
+  fill: none;
+  stroke: transparent;
+  stroke-width: var(--hl-width);
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  shape-rendering: geometricPrecision;
+  pointer-events: none;
+  transition:
+    stroke var(--hl-fade) ease-out,
+    filter var(--hl-fade) ease-out;
+}
+
+@media (hover: hover) {
+  .hot:hover > .shade {
+    fill: var(--hl-hover-fill);
+  }
+  .hot:hover > .edge {
+    stroke: var(--hl-hover-edge);
+    filter: drop-shadow(0 0 0.6px var(--hl-halo)) drop-shadow(0 0 var(--hl-glow-radius) var(--hl-glow));
+  }
+}
+
+.hot:focus-visible > .edge {
+  stroke: var(--hl-focus-edge);
+  stroke-width: var(--hl-width-focus);
+  filter: drop-shadow(0 0 0.6px var(--hl-halo)) drop-shadow(0 0 calc(var(--hl-glow-radius) + 1px) var(--hl-glow));
+}
+
+.hot[data-down] > .shade {
+  fill: var(--hl-press-fill);
+  transition-duration: var(--hl-fade-press);
+}
+
+.hot[data-down] > .edge {
+  stroke: var(--hl-press-edge);
+  stroke-width: var(--hl-width-press);
+  filter: drop-shadow(0 0 0.6px var(--hl-halo)) drop-shadow(0 0 2px var(--hl-glow));
+  transition-duration: var(--hl-fade-press);
+}
+
+@media (forced-colors: active) {
+  .hot:hover > .edge,
+  .hot:focus-visible > .edge,
+  .hot[data-down] > .edge {
+    stroke: Highlight;
+    filter: none;
+  }
+}
+
+/* what the pointer takes: each outline exactly (the crate's path, within a sixteenth of a pixel of the chord ring the
+   presenter answers by, held by the contract's tap cases), filled, never stroked or shaded; what shades a key or marks
+   a side key or a move is drawn and never hit */
+.hit {
+  fill: transparent;
+  stroke: none;
+  pointer-events: fill;
+}
+
+/* a move (a place grabbed to change the pose: a clamshell's hinge or lip): unmarked at rest; under the pointer a dashed
+   edge and faint tint in the focus ring's colour (firmer when pressed) and the hand cursor; one edge width at every
+   size, no fade under reduced motion */
+.move {
+  cursor: pointer;
+  outline: none;
+}
+
+.moveMark {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: var(--hl-width-press);
+  stroke-dasharray: 6 4;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  transition:
+    fill var(--hl-fade) ease-out,
+    stroke var(--hl-fade) ease-out;
+}
+
+@media (hover: hover) {
+  .move:hover > .moveMark {
+    fill: color-mix(in oklab, var(--ring) 16%, transparent);
+    stroke: var(--ring);
+  }
+}
+
+.move:active > .moveMark {
+  fill: color-mix(in oklab, var(--ring) 30%, transparent);
+  stroke: var(--ring);
+}
+
+/* the keys on the phone's edges (volume rocker, power key): unmarked on the picture. Their widened hit outline (`.hit`)
+   is never drawn; their mark hugs the key and shows only while the pointer is near (`data-near`, `./sideMarks.ts`), on
+   it, holding it, or it has keyboard focus: fading in quickly and out slowly, no fade under reduced motion */
+.sideMark {
+  pointer-events: none;
+}
+
+.hotSide > .sideMark {
+  opacity: 0;
+  fill: color-mix(in oklab, var(--ring) 30%, transparent);
+  stroke: var(--ring);
+  stroke-width: 1.5px;
+  filter: drop-shadow(0 0 3px var(--ring));
+  transition: opacity 220ms ease-in;
+}
+
+.hotSide[data-near] > .sideMark,
+.hotSide:focus-visible > .sideMark {
+  opacity: 1;
+  transition: opacity 90ms ease-out;
+}
+
+@media (hover: hover) {
+  .hotSide:hover > .sideMark {
+    opacity: 1;
+    transition: opacity 90ms ease-out;
+  }
+}
+
+.hotSide[data-down] > .sideMark {
+  opacity: 1;
+  fill: color-mix(in oklab, var(--ring) 55%, transparent);
+  stroke-width: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawnShadow,
+  .photoGlow,
+  .dshade {
+    transition: none;
+  }
+
+  .shade {
+    transition: none;
+  }
+
+  .hotSide > .sideMark,
+  .hotSide[data-near] > .sideMark,
+  .hotSide:hover > .sideMark,
+  .hotSide:focus-visible > .sideMark,
+  .moveMark {
+    transition: none;
+  }
+}

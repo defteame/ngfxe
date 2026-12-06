@@ -1,0 +1,83 @@
+schema: 7
+designator: "RM-529"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-529"
+    packages: 53
+    mcu_sw_versions: 8
+    first_version: "021.024"
+    last_version: "071.004"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EURO EUROPE LTA NAM SEAP"
+census_packages: 2
+
+builds:
+  - build: "beb424cd28e98856002f3f0b4cadbfe232f53abb6cc30315dde2a197929460d1"
+    version: "071.004"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM530_ENO_APE_ONLY_09wk35_v0.038.fpsx"
+        size: 2710268
+        sha256: "beb424cd28e98856002f3f0b4cadbfe232f53abb6cc30315dde2a197929460d1"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-529_LTA_071.004_v12.03.exe"
+        size: 304815335
+        sha256: "29f8b2238f0617990f7ca181dbad771c932080a581343cedd4070c6281e71a96"
+      - file: "RM-530_EURASIA_071.004_v12.0.exe"
+        size: 599782124
+        sha256: "558c53f5fdce7c501f634a4cbad531d846c2bc0a4e857ad8b9d0a10b624920a8"
+  - build: "b592b9b9d30090af00bc877d57f89062ebcd957f93aa754b23663350e42af376"
+    version: "071.004"
+    version_source: "sw.txt"
+    date: "09-Jun-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-529"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm529_071.004_prd.core.fpsx"
+        size: 112794815
+        sha256: "b592b9b9d30090af00bc877d57f89062ebcd957f93aa754b23663350e42af376"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "144c6f90a789ed96145dbc0332eef287a333a12197927ac5ddbc26cd1c61791a"
+    packages:
+      - file: "RM-529_LTA_071.004_v12.03.exe"
+        size: 304815335
+        sha256: "29f8b2238f0617990f7ca181dbad771c932080a581343cedd4070c6281e71a96"

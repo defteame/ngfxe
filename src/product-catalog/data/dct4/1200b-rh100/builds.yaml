@@ -1,0 +1,53 @@
+schema: 7
+designator: "RH-100"
+census: "joined"
+
+library:
+  - row: 140
+    designator: "RH-100"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "05.32"
+    last_version: "05.32"
+    source: "prior:manifest row 140"
+census_packages: 1
+
+flash_ids:
+  - "0020:8828"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "00EC:2227"
+  - "00EC:2268"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "b25f6919498a683c7846e44ac8c5f0a56cc5c2f72d41373e89644fc240e15874"
+    version: "5.32"
+    version_source: "identity-block"
+    date: "05-18-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-100"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh100_05.320"
+        size: 2158800
+        sha256: "238ff2871cc3ddf459ab312bcfea56d459ae0d0e0a39b0af36255bfb89d06190"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381948
+        code_id: "4dd4e7571547aeded00feb9dd0703b1626baed4ce070249242533d04a9afacaf"
+    packages:
+      - file: "RH-100_dp_v_32_00_MCUSW5_32.exe"
+        size: 7523160
+        sha256: "078a0dbb12518b73730d4010a28597568a0a143e84cc5a8c11f8a2bb779e6555"

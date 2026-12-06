@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+@import "@ngfxe/ui-kit/styles.css";
+@import "@ngfxe/brand/styles.css";
+@import "@ngfxe/ui-tokens/contract.catalog.css";
+@import "@ngfxe/theme-default/theme.css";
+@source "../";

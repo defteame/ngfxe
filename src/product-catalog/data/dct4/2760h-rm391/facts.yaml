@@ -1,0 +1,471 @@
+schema: 7
+
+summary:
+  designator: "RM-391"
+  aliases: []
+  model: "2760h"
+  names:
+    - "2760h"
+    - "2760"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.11"
+  pmic:
+    - "UEMCLite v3.0"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th/6th"
+  announced: "2007-05-03"
+  released: "2007"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 1
+  mcu_sw_versions: 1
+  first_version: "05.45"
+  last_version: "05.45"
+  census: "joined"
+  builds: 1
+  documents: "sibling"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-391"
+    evidence: "[C]"
+    source: "prior:manifest row 157"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the manual names the UPP as the DCT4-generation baseband ASIC); engine 'BB4.0 LiteV2'"
+    evidence: "[C:fw]"
+    source: "doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 156, p. 158"
+  names:
+    - value: "Nokia 2760h ('2760 RM-258/RM-259 / 2760h RM-391'; 'RM-391 added' 17 Apr 2008)"
+      evidence: "[C:fw]"
+      source: "doc:rm391/L1 L2 4.0 2008-04-17/2760_RM_258_RM-259_2760h_RM-391_SM_L1L2 p. 1, p. 3"
+    - value: "the builds' product strings: Nokia 2760"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RM-258 = 2760 EGSM 900/1800; RM-259 = 2760 GSM 850/1900; RM-391 = 2760h (band not stated on the L1/L2 cover); the L3/L4 manual covers RM-258/RM-259 only; schematics shared with the 2660 RM-292/RM-293"
+    evidence: "[C:fw]"
+    source: "doc:rm391/L1 L2 4.0 2008-04-17/2760_RM_258_RM-259_2760h_RM-391_SM_L1L2 p. 1; doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 17"
+  radio:
+    - value: null
+      evidence: "[U]"
+      note: "for RM-391"
+    - value: "siblings: EGSM 900/1800 (RM-258), GSM 850/1900 (RM-259); GPRS class 10"
+      evidence: "[C:fw]"
+      source: "doc:rm391/L1 L2 4.0 2008-04-17/2760_RM_258_RM-259_2760h_RM-391_SM_L1L2 p. 1; doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 17"
+  ui_platform:
+    - value: "Series 40 ('Operating System: Series 40'; 'OS: ISA', 'UI Style: S40'), MIDP 2.0 Java, MMS 1.2"
+      evidence: "[C:fw]"
+      source: "doc:rm391/L1 L2 4.0 2008-04-17/2760_RM_258_RM-259_2760h_RM-391_SM_L1L2 p. 1; doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 18"
+    - value: "S40 5th/6th"
+      evidence: "[D]"
+      source: "prior:manifest row 157"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2007-05-03"
+    evidence: "[D]"
+    source: "the catalog: RM-258"
+    note: "inherited from RM-258 (the 2760): no announcement of this type's own found; RM-391, a later type of the 2760 (the catalog): no announcement or release of its own found"
+  released:
+    value: "2007"
+    evidence: "[D]"
+    source: "the catalog: RM-258"
+    note: "inherited from RM-258 (the 2760): no release of this type's own found; RM-391, a later type of the 2760 (the catalog): no announcement or release of its own found"
+  dates:
+    value: "L3/L4 Issue 1 06/2007; L1/L2 4.0 04/2008 adds RM-391"
+    evidence: "[C:fw]"
+    source: "doc:rm391/L1 L2 4.0 2008-04-17/2760_RM_258_RM-259_2760h_RM-391_SM_L1L2 p. 3"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 156"
+  main_asic:
+    - value: "UPP8M v6.11: BOM line D2800 'UPP8Mv6.11 production new security mode', 4377463 (RM-258 list); 'UPP8Mv6.11' in the manual text; 'UPP8M_V6.11_PROD' on the 2660/2760 schematics"
+      evidence: "[C:fw]"
+      source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 155; doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 156; doc:rm292/Schematics/2660_2760_…_schematics p. 2"
+    - value: "by the images: the containers accept the ASIC ids 3160 3161 3162 3164 3166"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM7TDMI rev4 16/32-bit RISC MCU core"
+      evidence: "[C:fw]"
+      source: "doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 156"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz reference oscillator at the RF IC, 13 MHz in the UPP; 32 kHz sleep clock/RTC in the UEMCLite"
+    evidence: "[C:fw]"
+    source: "doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 156"
+  dsp:
+    - value: "one TI Lead3 16-bit DSP 'phase2+' core with DMA controller inside the UPP"
+      evidence: "[C:fw]"
+      source: "doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 156"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 157)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMCLITE V3.0 WD ENA lead-free TFBGA120, D2200, 4376521"
+    evidence: "[C:fw]"
+    source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 154; doc:rm292/Schematics/2660_2760_…_schematics p. 2"
+  companions:
+    value: "Bluetooth + FM chip (N6000, see bt); audio amplifier TPA2010D1YZF (N2150, 4349805); hall IC (N2000); LED DC/DC TK65600B; regulator LP3999 on the schematics; no camera-accelerator line in the RM-258 BOM"
+    evidence: "[C:fw]"
+    source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 181-184; doc:rm292/Schematics/2660_2760_…_schematics p. 4-5, p. 10"
+  rf:
+    value: "'HUGIN+ PMB3258V1.1 B9C' (N7600, 4380103); FEM 'RF3283E5.2 2B TX/RX, DualBand EU GSM' (N7700, 4355027); 26 MHz crystal B7600 (4510333)"
+    evidence: "[C:fw]"
+    source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 13, r. 185-186; doc:rm292/Schematics/2660_2760_…_schematics p. 6-7"
+
+memory:
+  flash:
+    - value: "256 Mbit NOR in the combo D3000 'COMBO 256M NOR + 32M PSRAM TFBGA44', 4347518, per the BOM and the schematics; the manual's baseband text says '128 Mbit flash' (stale wording)"
+      evidence: "[C:fw]"
+      source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 156; doc:rm292/Schematics/2660_2760_…_schematics p. 2; doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 156"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "32 Mbit PSRAM in the combo per the BOM and the schematics (16 Mbit in the manual text)"
+    evidence: "[C:fw]"
+    source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 156; doc:rm292/Schematics/2660_2760_…_schematics p. 2; doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 156"
+  nand_combo:
+    value: "combo NOR 256 Mbit + PSRAM 32 Mbit; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 156"
+  card:
+    value: "none ('Memory card: ---' on the L1/L2 cover)"
+    evidence: "[C:fw]"
+    source: "doc:rm391/L1 L2 4.0 2008-04-17/2760_RM_258_RM-259_2760h_RM-391_SM_L1L2 p. 1"
+  user_drive:
+    value: "'user data' in the NOR flash"
+    evidence: "[C:fw]"
+    source: "doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 156"
+
+parts:
+  display:
+    value: "two displays: main 'LCD AM TFT a-Si 128 x 160 COG Bengal' 4850175 (65k colours, 24-pin connector); front 'LCD PM 96x68 COG BW Rebun' 4851032 ('black & blue colors', 10-pin connector)"
+    evidence: "[C:fw]"
+    source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Mechanical SPL' r. 14, r. 17; doc:rm391/L1 L2 4.0 2008-04-17/2760_RM_258_RM-259_2760h_RM-391_SM_L1L2 p. 1; doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 165"
+  keypad:
+    value: "fold; keymat with 4-way navigation and centre select; 5x5 matrix of 21 keys on the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 17, p. 165"
+  camera:
+    value: "VGA: 'CAMERA MODULE CCP2 SMIA 65 VGA' 4858128 / 'CAMERA MODULE SMIA65 VGA' 4858010 (640x480)"
+    evidence: "[C:fw]"
+    source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Mechanical SPL' r. 15, r. 58; doc:rm391/L1 L2 4.0 2008-04-17/2760_RM_258_RM-259_2760h_RM-391_SM_L1L2 p. 1"
+  audio:
+    value: "integrated hands-free speaker on the amplifier TPA2010D1, 105 dB at 5 cm"
+    evidence: "[C:fw]"
+    source: "doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 17, p. 156; doc:rm292/Schematics/2660_2760_…_schematics p. 5"
+  fm:
+    value: "FM radio in the Bluetooth/FM chip 'BCM2048KUBGT BTHFMRDS2.0' (N6000)"
+    evidence: "[C:fw]"
+    source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 184; doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 17"
+  bluetooth:
+    value: "'BCM2048KUBGT BTHFMRDS2.0 WLBGA76' (N6000, 4373511; 'BCM2048_A1' on the schematics)"
+    evidence: "[C:fw]"
+    source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 184; doc:rm292/Schematics/2660_2760_…_schematics p. 4; doc:rm391/L1 L2 4.0 2008-04-17/2760_RM_258_RM-259_2760h_RM-391_SM_L1L2 p. 1"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 17"
+  usb:
+    value: "none stated for the phone"
+    evidence: "[C:fw]"
+    source: "doc:rm391/L1 L2 4.0 2008-04-17/2760_RM_258_RM-259_2760h_RM-391_SM_L1L2 p. 1"
+  connector:
+    value: "system connector X2002 'CONN SYST AV2.5 Easyflash Dynamo' (5469663): Easy Flash II + 2.5 mm AV; battery BL-4B"
+    evidence: "[C:fw]"
+    source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 286; doc:rm391/L1 L2 4.0 2008-04-17/2760_RM_258_RM-259_2760h_RM-391_SM_L1L2 p. 1"
+  vibra:
+    value: "SMD vibra motor (M2000, 6800065)"
+    evidence: "[C:fw]"
+    source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 180; doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 17"
+  lights:
+    value: "white LEDs (V2403, V2404) on the DC/DC driver TK65600B"
+    evidence: "[C:fw]"
+    source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 282-283; doc:rm292/Schematics/2660_2760_…_schematics p. 5"
+  sensors:
+    value: "fold detection: 'HALL IC SWITCH SH248CSP' (N2000, 4605953), output on UPP GENIO24"
+    evidence: "[C:fw]"
+    source: "doc:rm391/Spare Parts/2760_RM-258_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 181; doc:rm391/L3 L4 Issue 1 2007-06 RM-258 RM-259/2760_RM-258_RM-259_SM_L3L4 p. 160"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "what the 'h' of 2760h changes is not stated in any document read"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "not stated for RM-391"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "1 build; packages that name the type: ok 1; images by role: content 4 mcu 1 ppm 2; versions 05.45; dates 23-04-08; decryption supported 1"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "1 package; 1 MCU SW version, 05.45"
+    evidence: "[C]"
+    source: "prior:manifest row 157"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "05.45"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3160 3161 3162 3164 3166"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:881C 0020:882C 0020:883C 0089:8981"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 1; bytes: dsp 524028; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "50 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "cam-smia"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor256-psram32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "identity.names"
+      kind: "record"
+      record: "model '2760' (prior:manifest row 157)"
+      finding: "Nokia 2760h, added to the 2760 L1/L2 manual on 17.04.2008"
+      source: "reading:dct4: L1/L2 4.0 p. 1, p. 3"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 157
+      designator: "RM-391"
+      family: "UPP-class (not in the matrix)"
+      model: "2760"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 1
+      mcu_sw_versions: 1
+      first_version: "05.45"
+      last_version: "05.45"
+  documents:
+    - "doc:rm391: L1/L2 1.0, 2.0, 4.0 (the last adds RM-391), L3/L4 Issue 1 2007-06 for RM-258/RM-259 (180 pages), 'Spare Parts/2760_RM-258_Spare_Part_bulletin.xls' (engine BOM, RM-258); second zip 'doc:rm292' with schematics (12 pages, text layer). An L3/L4 manual that names RM-391 exists only truncated in '_broken_corrupt.zip' (6.4 of 53.9 MB, unreadable). Read: L1/L2 4.0 p. 1-3, L3/L4 p. 17-19, 79, 135, 156-165, 171; schematics p. 2-10; the spreadsheet. Nothing RM-391-specific beyond the L1/L2 cover."
+  documents_status: null
+  web: []

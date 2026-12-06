@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-06): a new phone's DSP is LLE, the phone's own DSP code, for every model, whatever the page or
+# the last phone ran; where its build offers no LLE, the offer's first. Reset to defaults and the sections' marks
+# measure against it. A phone's own DSP once made, Duplicate, Import and the page's kept choice stay as they were; a
+# new LLE phone started on a page running HLE loads LLE first and starts.
+#
+# Fails without it: NewPhoneDialog.test.tsx.
+#
+# The shots it moves: none. The demo's page runs LLE, so a new phone's dialog shows LLE as before, and the browser
+# tests' drivers make their scenes' phones on the DSP each scene was written on (the page's). No machine or A/B output
+# moves.

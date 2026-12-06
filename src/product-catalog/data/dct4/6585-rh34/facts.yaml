@@ -1,0 +1,397 @@
+schema: 7
+
+summary:
+  designator: "RH-34"
+  aliases: []
+  model: "6585"
+  names:
+    - "6585"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S40 1st"
+  announced: "2003-03-17"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 6
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/6585-rh34/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103185449id_/http://www.nokiausa.com/images/about/Nokia_6585_hi-res1.zip"
+    date_read: "2026-10-09"
+    sha256: "3ba52fa19551d3df775108dff8caf908bc48c9f0c1eebc05cf39dd4f61bf074c"
+    bytes: 274040
+    width: 418
+    height: 1000
+    file_sha256: "9f8021c2b933e9f228e116a7e90167ca6acd012a339c30629ee753627a730657"
+    file_bytes: 36316
+    file_width: 418
+    file_height: 1000
+    note: "olive green, front on, white ground; Nokia USA press kit photo, still small (1000 px tall); the source is a folder: archive listing of the Nokia USA press-kit folder; no linking page read"
+
+identity:
+  designator:
+    value: "RH-34"
+    evidence: "[C]"
+    source: "prior:manifest row 58"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4"
+    evidence: "[C]"
+    source: "prior:matrix"
+  names:
+    value: "Nokia 6585"
+    evidence: "[C:fw]"
+    source: "doc:rh34/L3L4 Iss1 2003-11/2rh34gen p. 3"
+  relations:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+  radio:
+    value: "CDMA tri-mode: 1900/800 MHz CDMA + 800 MHz AMPS; GPS (E-911)"
+    evidence: "[C:fw]"
+    source: "doc:rh34/L3L4 Iss1 2003-11/2rh34gen p. 3; 13sys34 p. 4"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+    - value: "MIDI polyphonic ringing tones"
+      evidence: "[C:fw]"
+      source: "doc:rh34/L3L4 Iss1 2003-11/13sys34 p. 4"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2003-03-17"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200303/895746_5.html (http://web.archive.org/web/20030407212623/http://press.nokia.com/PR/200303/895746_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Introduced today, the new Nokia 6585 phone' (CTIA 2003, New Orleans) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'Shipments of the Nokia 6585 phone are expected to begin during the fourth quarter of 2003'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "UPP8M V3.5, marking F751542I, code 4375019"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- doc:rh34/L3L4 Iss1 2003-11/3rh34parts p. 25-26"
+    - value: "8 Mbit internal RAM"
+      evidence: "[C:fw]"
+      source: "doc:rh34/L3L4 Iss1 2003-11/13sys34 p. 13"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "ARM core"
+  clocks:
+    value: "VCTCXO 19.2 MHz G503 4510435; GPS TCXO 16.368 MHz B002"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- 3rh34parts p. 25-26"
+  dsp:
+    - value: null
+      evidence: "[U]"
+      note: "DSP inside UPP, no detail read"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 58)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMK W-DOG ENA TO21, D200, code 4370825"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- doc:rh34/L3L4 Iss1 2003-11/3rh34parts p. 25"
+  companions:
+    value: "GPS baseband ASIC TWL5001 V1.2 D051 4370947 and GPS RX TRF5101 N001 4370953"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- 3rh34parts p. 25-26"
+  rf:
+    value: "Robin TX (SSB up-converter) N601 4370857; Batman RX RFIC N701 4370851; \"Alfred\" LNA/mixer N750 4375161; Hornet RF2357 N602; Tomcat RF2356 N603; PAs RF9209 (CDMA800) N801 and RF9318 (CDMA1900) N802"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- doc:rh34/L3L4 Iss1 2003-11/3rh34parts p. 25-26"
+
+memory:
+  flash:
+    - value: "parts list: NOR die of \"Combo 128M NOR + 8M SRAM\" D450 code 4341501"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- doc:rh34/L3L4 Iss1 2003-11/3rh34parts p. 25"
+    - value: "system chapter: 64 Mbit burst flash"
+      evidence: "[C:fw]"
+      source: "doc:rh34/L3L4 Iss1 2003-11/13sys34 p. 4, 13"
+      note: "both recorded"
+  ram:
+    value: "parts list: 8 Mbit SRAM in the combo; system chapter: 4 Mbit SRAM; plus 8 Mbit inside UPP"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- 3rh34parts p. 25; doc:rh34/L3L4 Iss1 2003-11/13sys34 p. 13"
+  nand_combo:
+    value: "combo flash/SRAM, TBGA48, D450, code 4341501"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- 3rh34parts p. 25"
+    note: "no NAND"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    value: "CSTN 130 x 130 full dot matrix, 12 bit (4096 colours), active content area 128 x 128, two white backlight LEDs in the module; LCD code 4850291"
+    evidence: "[C:fw]"
+    source: "doc:rh34/L3L4 Iss1 2003-11/13sys34 p. 4, 12; prior:matrix <- 3rh34parts p. 4-5"
+  keypad:
+    value: "keymat with five individual keys for multiple key pressing; UI board with 6 white keymat LEDs"
+    evidence: "[C:fw]"
+    source: "doc:rh34/L3L4 Iss1 2003-11/13sys34 p. 4, 14"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "audio amplifier LM4855ITLX N150 4341417 with a speaker for MIDI tones"
+    evidence: "[C:fw]"
+    source: "doc:rh34/L3L4 Iss1 2003-11/13sys34 p. 4; prior:matrix <- 3rh34parts p. 26"
+  fm:
+    value: "FM receiver TEA5767HN, N356, code 4341427 (stereo FM reception with an accessory headset)"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- 3rh34parts p. 26; doc:rh34/L3L4 Iss1 2003-11/13sys34 p. 4"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "IrDA port; IR module N350 code 4860181"
+    evidence: "[C:fw]"
+    source: "doc:rh34/L3L4 Iss1 2003-11/13sys34 p. 4; prior:matrix <- 3rh34parts p. 26"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "connector part not read"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:rh34/L3L4 Iss1 2003-11/2rh34gen p. 3; 13sys34 p. 4"
+  lights:
+    value: "6 white LEDs for the keymat, 2 for the LCD"
+    evidence: "[C:fw]"
+    source: "doc:rh34/L3L4 Iss1 2003-11/13sys34 p. 4"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "the CDMA counterpart of the 3200-class UI (same LCD code 4850291 as the RH-30/RH-31 list); inventory level only (out of scope)"
+    evidence: "[D]"
+    note: "from the cells of this row"
+
+boards:
+  engine:
+    value: "6-layer main PWB plus UI board on a 16-pole connector; module code [U] [C:fw]"
+    evidence: "[U] [C:fw]"
+    source: "doc:rh34/L3L4 Iss1 2003-11/13sys34 p. 4, 14"
+  hwid:
+    value: null
+    evidence: "[U]"
+
+firmware:
+  census:
+    - value: "no build read: its packages are locked CDMA NFP archives of the DCT-3 collection (6); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct3 what did not open, the DCT-3 folder"
+    - value: "the DCT-3 collection holds 6 packages new to the DCT-4 library's census (locked CDMA NFP archives)"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 58"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "gps-twl5001"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "lm4855"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-sram8"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "memory.nand_combo"
+      kind: "documents"
+      record: null
+      finding: "parts list 'Combo 128M NOR + 8M SRAM', system chapter 64 Mbit + 4 Mbit"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 58
+      designator: "RH-34"
+      family: "UPP8M v3.x"
+      model: "6585"
+      network: "CDMA"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMK"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rh34: L3/L4 Issue 1 2003-11 (14 chapters, plus an alternative copy of the same issue); no L1/L2, no bulletins (archive listing read 2026-10-08)"
+  documents_status: null
+  web: []

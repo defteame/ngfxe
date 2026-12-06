@@ -1,0 +1,421 @@
+schema: 7
+
+summary:
+  designator: "RM-500"
+  aliases: []
+  model: "2680 slide"
+  names:
+    - "2680 slide"
+    - "1680 classic"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th"
+  announced: "2008-04-02"
+  released: "2008-09"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 1
+  mcu_sw_versions: 1
+  first_version: "05.40"
+  last_version: "05.40"
+  census: "joined"
+  builds: 1
+  documents: "none"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-500"
+    evidence: "[C]"
+    source: "prior:manifest row 156"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "prior:work: UPP-class, not in the matrix"
+  names:
+    - value: "2680 slide"
+      evidence: "[S]"
+      note: "the library's package names read '1680c, 2680s, 2680s-2, 2680s-2b' (prior:manifest row 156): three of four name the 2680 slide; no document names RM-500"
+    - value: "the library manifest names its packages \"1680c, 2680s, 2680s-2, 2680s-2b\""
+      evidence: "[C]"
+      source: "prior:manifest row 156"
+      note: "no service document names RM-500"
+  relations:
+    - value: null
+      evidence: "[U]"
+    - value: "the 1680 classic (RM-394/395, RH-118) and 2680 slide (RM-392/393) manuals and schematics read for this batch do not mention RM-500"
+      evidence: "[C:fw]"
+      source: "text search of both zips"
+  radio:
+    - value: "GSM"
+      evidence: "[C]"
+      source: "prior:manifest row 156"
+    - value: null
+      evidence: "[U]"
+      note: "bands"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "no service document for this type in the collection"
+    - value: "S40 5th"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2008-04-02"
+    evidence: "[D]"
+    source: "the catalog: RM-392"
+    note: "inherited from RM-392 (the 2680 slide): no announcement of this type's own found; RM-500 (the catalog: a type whose packages are named 1680c/2680s) inherits"
+  released:
+    value: "2008-09"
+    evidence: "[D]"
+    source: "the catalog: RM-392"
+    note: "inherited from RM-392 (the 2680 slide): no release of this type's own found; RM-500 (the catalog: a type whose packages are named 1680c/2680s) inherits"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+
+silicon:
+  family:
+    value: null
+    evidence: "[U]"
+    note: "prior:work: UPP-class, not in the matrix"
+  main_asic:
+    value: "by the images: the containers accept the ASIC ids 3160 3161 3162 3164 3166 3168"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+    note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  dsp:
+    - value: null
+      evidence: "[U]"
+      note: "no service document for this type in the collection"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 156)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+
+parts:
+  display:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  keypad:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "no service document for this type in the collection"
+
+firmware:
+  census:
+    value: "1 build; packages that name the type: ok 1; images by role: content 1 mcu 1 ppm 1; versions 05.40; dates 18-05-09; decryption supported 1; builds shared with RM-392"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "1 package; 1 MCU SW version, 05.40"
+    evidence: "[C]"
+    source: "prior:manifest row 156"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "05.40"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3160 3161 3162 3164 3166 3168"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:881C 0020:882C 0020:883C 0089:8981"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 1; bytes: dsp 524028; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "53 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "display-colour-128x160"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "prior-work"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "upp-unnamed"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "no document at all: every hardware fact, and for RM-500 the model"
+      closes_by: "documents"
+      source: "reading:dct4"
+      answer: "narrowed [C:fw]: the firmware cells of this page (ASIC ids 3160 3161 3162 3164 3166 3168, the core class, the block table, the DSP programs, the driver names) are read from its builds (census:dct4); the parts stay unread"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 156
+      designator: "RM-500"
+      family: "UPP-class (not in the matrix)"
+      model: "1680c, 2680s, 2680s-2, 2680s-2b"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 1
+      mcu_sw_versions: 1
+      first_version: "05.40"
+      last_version: "05.40"
+  documents:
+    - "documents missing: no zip named for RM-500, no mention inside the 1680 classic or 2680 slide documents, no row of prior:matrix"
+  documents_status: null
+  web: []

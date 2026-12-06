@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-app-shell"
+description = "The emulator app without a machine: kept phones and images, identification, library cards, launch plans, skins, storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# The shell natively (`docs/architecture/apps.md#the-desktop-app`): the desktop's folders and what is read of them
+# without a machine (phone folders, images, launcher rows, launch plans, the DSP choice, pre-built images, skins,
+# content, dialogs). Turned on by `ngfxe-app-driver`'s `native`; compiled only off wasm32.
+native = [
+  "dep:directories",
+  "dep:ngfxe-host",
+  "dep:ngfxe-images",
+  "dep:ngfxe-signing",
+  "dep:toml",
+]
+
+[lints]
+workspace = true
+
+# The app's typed protocol (`ngfxe-app-proto`) and its host-free model (`ngfxe-app-model`).
+[dependencies]
+ngfxe-app-proto = { workspace = true }
+ngfxe-app-model = { workspace = true }
+# skins: the built-in ones compiled in, imported ones read and checked, each fitted to a board
+ngfxe-skin = { workspace = true }
+# no machine (`repo-policy.toml` [layers.forbidden]): a launch fills the session protocol's options, never the session
+ngfxe-emu-proto = { workspace = true }
+# the board an image pairs with: its card, face, product names, fitted parts and DSP slots
+ngfxe-catalogue = { workspace = true, features = ["upp"] }
+# the ways a build takes content by, for the face (`ContentCaps::transports`)
+ngfxe-desc = { workspace = true }
+# an image staged, its identity and entry read in its MCU span
+ngfxe-fw-mcu = { workspace = true }
+ngfxe-fw-write = { workspace = true }
+# an image's SHA-256; a die's FNV-1a-64 as a snapshot names it
+ngfxe-digest = { workspace = true }
+# skin save and draft files, base64 in the message
+ngfxe-bytes = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# *Export phone instance*'s archive, and reading one on import
+ngfxe-zip = { workspace = true }
+
+# `native`: the backup cell's text and the host's files, the user's folders, `NGFXE_CACHE` and `NGFXE_IMAGE_SERVER`, the
+# pre-built images (the same host code as `ngfxe images`) and the registry keys, `dsp.toml` and `registries.toml`
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ngfxe-host = { workspace = true, optional = true }
+directories = { workspace = true, optional = true }
+ngfxe-images = { workspace = true, optional = true }
+ngfxe-signing = { workspace = true, optional = true }
+toml = { workspace = true, optional = true }
+
+# The built-in skins compiled in: every package under modules/ngfxe-assets/skins/ read and checked with its pictures (a
+# bad package fails the build), stored as canonical text with each picture's SHA-256, bytes and pixel size
+[build-dependencies]
+ngfxe-skin = { workspace = true }
+ngfxe-digest = { workspace = true }
+
+# `gen ts`'s skin cases (tests/skin_cases.rs, the pair that writes them), and the fit (`make`) for each built-in photo
+# view's mirror frame (`ngfxe_skin::fit::symmetry`), which the shell itself never links
+[dev-dependencies]
+ngfxe-testkit = { workspace = true }
+ngfxe-skin = { workspace = true, features = ["make"] }
+
+# browser storage and the files a page hands over (`web`)
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = { workspace = true }
+js-sys = { workspace = true }
+web-sys = { workspace = true, features = [
+  "Blob",
+  "DedicatedWorkerGlobalScope",
+  "File",
+  "FileReaderSync",
+  "FileSystemDirectoryHandle",
+  "FileSystemFileHandle",
+  "FileSystemGetDirectoryOptions",
+  "FileSystemGetFileOptions",
+  "FileSystemHandle",
+  "FileSystemHandleKind",
+  "FileSystemReadWriteOptions",
+  "FileSystemRemoveOptions",
+  "FileSystemSyncAccessHandle",
+  "IdbDatabase",
+  "IdbFactory",
+  "IdbObjectStore",
+  "IdbOpenDbRequest",
+  "IdbRequest",
+  "IdbTransaction",
+  "IdbTransactionMode",
+  "StorageManager",
+  "WorkerGlobalScope",
+  "WorkerNavigator",
+  "console",
+] }

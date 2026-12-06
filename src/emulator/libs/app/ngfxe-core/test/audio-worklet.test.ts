@@ -1,0 +1,552 @@
+// SPDX-License-Identifier: MPL-2.0
+// The PCM sink's processor (src/audio-worklet.ts) with the vibra in the sound (src/motor.ts), run on a stand-in of the
+// worklet's scope (its base class's port, `registerProcessor`, `sampleRate`, `currentTime`, its own wall clock). Each
+// state the core sends is taken where the sound before it plays (the motor's speed and envelope follow from that output
+// sample, and the page hears it at that sample's time), or at once where the ring drops that sound unplayed (a key's
+// cut, a resync's trim, a flush, sound before the context renders). A state after an overflow stays with its sound; a
+// start sent in silence is itself an onset, its sound queued behind it at the machine's spacing however late that sound
+// comes (fed and rendered at real time, as a context renders); and the page's port is the first one the page's message
+// carries, whenever it comes, never a second or one sent otherwise.
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { CAPACITY, IN_RATE, TARGET } from "../src/audio-ring.ts";
+import { AHEAD, PAGE_PORT } from "../src/motor.ts";
+
+const RATE = 48_000;
+const QUANTUM = 128;
+const MODEL = { tauUp: 0.032, tauDown: 0.045, opening: 0.004, hold: 0.05, fadeOut: 0.03, peak: 0.05 };
+
+/** A port as the stand-in has it: what is posted on it kept, whether it was closed. */
+interface StandInPort {
+  onmessage: ((e: { data: unknown; ports: readonly StandInPort[] }) => void) | null;
+  posted: unknown[];
+  closed: boolean;
+  postMessage(data: unknown): void;
+  close(): void;
+}
+
+function standInPort(): StandInPort {
+  return {
+    onmessage: null,
+    posted: [],
+    closed: false,
+    postMessage(data: unknown) {
+      this.posted.push(data);
+    },
+    close() {
+      this.closed = true;
+    },
+  };
+}
+
+interface Processor {
+  port: StandInPort;
+  process(inputs: Float32Array[][], outputs: Float32Array[][], parameters: Record<string, Float32Array>): boolean;
+}
+type ProcessorClass = new (options?: { processorOptions?: unknown }) => Processor;
+
+const scope = globalThis as unknown as Record<string, unknown>;
+let Sink: ProcessorClass;
+let wall = 1_000_000;
+let quanta = 0;
+
+beforeAll(async () => {
+  scope.sampleRate = RATE;
+  scope.currentTime = 0;
+  scope.AudioWorkletProcessor = class {
+    port = standInPort();
+  };
+  scope.registerProcessor = (_name: string, ctor: ProcessorClass) => {
+    Sink = ctor;
+  };
+  vi.spyOn(Date, "now").mockImplementation(() => wall);
+  await import("../src/audio-worklet.ts");
+});
+
+afterAll(() => {
+  vi.restoreAllMocks();
+  for (const k of ["sampleRate", "currentTime", "AudioWorkletProcessor", "registerProcessor"])
+    Reflect.deleteProperty(scope, k);
+});
+
+beforeEach(() => {
+  wall = 1_000_000;
+  quanta = 0;
+  scope.currentTime = 0;
+});
+
+/** The last quantum rendered of the motor's output, its speed and the envelope, and of the sound. */
+interface Motor {
+  speed: Float32Array;
+  level: Float32Array;
+  out: Float32Array;
+}
+
+/** A processor with the page's motor model, rendered once (so it renders: what comes after is not "before rendering"). */
+function sink(queueS = 0): { p: Processor; render: (n?: number) => Motor } {
+  const p = new Sink({ processorOptions: { motor: MODEL } });
+  const render = (n = 1): Motor => {
+    let last: Motor = {
+      speed: new Float32Array(QUANTUM),
+      level: new Float32Array(QUANTUM),
+      out: new Float32Array(QUANTUM),
+    };
+    for (let k = 0; k < n; k++) {
+      scope.currentTime = (quanta * QUANTUM) / RATE;
+      last = { speed: new Float32Array(QUANTUM), level: new Float32Array(QUANTUM), out: new Float32Array(QUANTUM) };
+      p.process([], [[last.out], [last.speed, last.level]], { queue: new Float32Array([queueS]) });
+      quanta++;
+      wall += (QUANTUM * 1000) / RATE;
+    }
+    return last;
+  };
+  render();
+  return { p, render };
+}
+
+function send(p: Processor, data: unknown, ports: StandInPort[] = []): void {
+  p.port.onmessage?.({ data, ports });
+}
+
+/** `n` samples of a steady loud sound, as the core posts them (a 16-byte header, then 16-bit samples). */
+function pcm(p: Processor, n: number, v = 8000): void {
+  const buf = new ArrayBuffer(16 + n * 2);
+  new Int16Array(buf, 16).fill(v);
+  send(p, buf);
+}
+
+/** The page's port given, as the client gives it. */
+function pagePort(p: Processor): StandInPort {
+  const port = standInPort();
+  send(p, { type: PAGE_PORT }, [port]);
+  return port;
+}
+
+/** What the page heard: [state code, context time] each (the queued on count apart: `ahead`). */
+const heard = (port: StandInPort) => (port.posted as number[][]).filter((m) => m[0] !== AHEAD) as [number, number][];
+
+/** The ons on the sound's way as the page was told them: [context time, ons] each. */
+const ahead = (port: StandInPort) =>
+  (port.posted as number[][]).filter((m) => m[0] === AHEAD).map(([, t, n]) => [t, n] as [number, number]);
+
+/** The first output sample louder than `over` and the first the motor moves at, output samples from the start (-1: not
+ *  yet), as the quanta rendered show them. */
+interface Seen {
+  sound: number;
+  motor: number;
+  over: number;
+}
+const seen = (over = 0.01): Seen => ({ sound: -1, motor: -1, over });
+
+/** `q` quanta rendered, each watched for `s`'s firsts. */
+function watch(render: () => Motor, q: number, s: Seen): void {
+  for (let k = 0; k < q; k++) {
+    const { out, speed } = render();
+    const base = (quanta - 1) * QUANTUM;
+    if (s.sound < 0) {
+      const i = out.findIndex((v) => Math.abs(v) > s.over);
+      if (i >= 0) s.sound = base + i;
+    }
+    if (s.motor < 0) {
+      const j = speed.findIndex((v) => v > 0);
+      if (j >= 0) s.motor = base + j;
+    }
+  }
+}
+
+/** `n` samples of `v` (0: silence) as the core sends them at real time: 128 a message (8 ms), each followed by the 8 ms
+ *  of output it lasts (3 quanta at 48 kHz) — rendered as they come, as a context does, never piled up unrendered —
+ *  watched for `s`'s firsts. */
+function live(p: Processor, render: () => Motor, n: number, v: number, s: Seen): void {
+  for (let left = n; left > 0; left -= 128) {
+    pcm(p, Math.min(128, left), v);
+    watch(render, 3, s);
+  }
+}
+
+/** The output sample the next quantum starts at: where a message sent now stands. */
+const now = () => quanta * QUANTUM;
+
+/** `got` output samples within the steer's 0.5 % (and the interpolation's few samples) of `want`. */
+function near(got: number, want: number): void {
+  expect(Math.abs(got - want)).toBeLessThanOrEqual(Math.ceil(want * 0.005) + 3);
+}
+
+describe("the vibra on the sound's way", () => {
+  it("takes a state where the sound said before it plays, the motor following from that output sample", () => {
+    const { p, render } = sink();
+    const page = pagePort(p);
+    // under twice the goal in all, so no resync trims it: played through
+    pcm(p, 1000);
+    send(p, "vibra-on");
+    pcm(p, 500);
+    // the sound primes and plays at a third of an input sample an output sample (a little faster while the fill is
+    // past the target: the steer, at most 0.5 %): the 1000th input sample ~3000 output samples on, ~23 quanta
+    let on = -1;
+    for (let q = 0; q < 40 && on < 0; q++) {
+      const i = render().speed.findIndex((s) => s > 0);
+      if (i >= 0) on = (quanta - 1) * QUANTUM + i;
+    }
+    expect(heard(page)).toHaveLength(1);
+    const [code, at] = heard(page)[0] ?? [];
+    expect(code).toBe(1);
+    // primed in the second quantum (the first rendered before any sound); its first two samples taken then
+    const start = QUANTUM;
+    expect(on - start).toBeGreaterThanOrEqual(Math.floor((998 * 3) / 1.005) - 2);
+    expect(on - start).toBeLessThanOrEqual(998 * 3 + 2);
+    // the page hears it at that sample's time
+    expect(at).toBeCloseTo(on / RATE, 4);
+  });
+
+  it("takes the states in sound a key's cut drops at once, the latest winning", () => {
+    const { p, render } = sink(1.5);
+    const page = pagePort(p);
+    // a sound after silence, queued for 1.5 s (the onset): held unplayed while its queue fills
+    pcm(p, 3000);
+    send(p, "vibra-on");
+    pcm(p, 3000);
+    send(p, "vibra-off");
+    pcm(p, 2000);
+    render(4);
+    expect(heard(page)).toEqual([]);
+    // a key: what is queued dropped back to the target -- the on and the off in it taken, off last
+    send(p, "key");
+    expect(heard(page).map(([c]) => c)).toEqual([0]);
+    expect(render().speed.every((s) => s === 0)).toBe(true);
+  });
+
+  it("keeps a state said in the silence before a queued sound at its own lead over that sound, never ahead of the queue", () => {
+    const { p, render } = sink(1.5);
+    const page = pagePort(p);
+    // silence, the vibra's start sent in it -- an onset itself: the silence before it dropped, the queue's wait from
+    // it --, 200 samples more of silence, then a sound queued behind it, 1.5 s
+    pcm(p, 6000, 0);
+    send(p, "vibra-on");
+    pcm(p, 200, 0);
+    pcm(p, 30000);
+    // not taken with the silence the onset dropped: nothing heard while the queue fills
+    expect(heard(page)).toEqual([]);
+    // the queued stretch plays: the start taken at its own sample, the motor running from there, the sound's first
+    // loud sample the 200 samples of silence later (600 at the output's rate, the steer's 0.5 % either way)
+    let sound = -1;
+    let motor = -1;
+    for (let q = 0; q < 20 && sound < 0; q++) {
+      const { out, speed } = render();
+      const i = out.findIndex((v) => Math.abs(v) > 0.01);
+      const j = speed.findIndex((v) => v > 0);
+      if (motor < 0 && j >= 0) motor = (quanta - 1) * QUANTUM + j;
+      if (i >= 0) sound = (quanta - 1) * QUANTUM + i;
+    }
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    const on = (heard(page)[0]?.[1] ?? 0) * RATE;
+    expect(Math.abs(motor - on)).toBeLessThanOrEqual(1);
+    expect(sound - on).toBeGreaterThanOrEqual(Math.floor(600 / 1.005) - 2);
+    expect(sound - on).toBeLessThanOrEqual(Math.ceil(600 * 1.005) + 2);
+  });
+
+  it("waits the queue with a start said in silence 2 s ahead of its sound: heard the queue after it, the sound the machine's 2 s after it", () => {
+    const { p, render } = sink(1.5);
+    const page = pagePort(p);
+    const s = seen();
+    // at real time: half a second of silence, the vibra's start sent, 2 s more of silence, then a sound
+    live(p, render, 8000, 0, s);
+    const said = now();
+    send(p, "vibra-on");
+    live(p, render, 32000, 0, s);
+    const came = now();
+    live(p, render, 32000, 8000, s);
+    // the start the queue after it was sent (its onset), the sound the 2 s the machine put between them after it --
+    // the sound's own wait the queue's
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    expect((s.motor - said) / RATE).toBeCloseTo(1.5, 1);
+    expect((s.sound - s.motor) / RATE).toBeCloseTo(2, 1);
+    expect((s.sound - came) / RATE).toBeCloseTo(1.5, 1);
+  });
+
+  it("holds its sound behind a start said in silence however late that sound reaches the sink: the machine's spacing kept", () => {
+    const { p, render } = sink(1.5);
+    const page = pagePort(p);
+    const s = seen();
+    // silence at real time: the ring plays it at its target, 50 ms of it held
+    live(p, render, 6400, 0, s);
+    send(p, "vibra-on");
+    // the machine's 16 ms to its sound -- and the sound 170 ms late: nothing comes meanwhile
+    live(p, render, 256, 0, s);
+    watch(render, 64, s);
+    // the start waits with the sound to come, never played out with the silence before it
+    expect(heard(page)).toEqual([]);
+    const came = now();
+    live(p, render, 32000, 8000, s);
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    // the sound the machine's 16 ms after the start (768 output samples), its own wait the queue's
+    near(s.sound - s.motor, 768);
+    expect((s.sound - came) / RATE).toBeCloseTo(1.5, 1);
+  });
+
+  it("keeps a start said in silence 100 ms ahead of its sound 100 ms ahead, both the queue behind the machine", () => {
+    const { p, render } = sink(1.5);
+    const page = pagePort(p);
+    const s = seen();
+    live(p, render, 6400, 0, s);
+    const said = now();
+    send(p, "vibra-on");
+    live(p, render, 1600, 0, s);
+    const came = now();
+    live(p, render, 32000, 8000, s);
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    near(s.sound - s.motor, 4800);
+    expect((s.motor - said) / RATE).toBeCloseTo(1.5, 1);
+    expect((s.sound - came) / RATE).toBeCloseTo(1.5, 1);
+  });
+
+  it("waits the queue with a start said in silence and no sound after it, as a sound would, said on its way at once", () => {
+    const { p, render } = sink(1.5);
+    const page = pagePort(p);
+    const s = seen();
+    live(p, render, 6400, 0, s);
+    const said = now();
+    send(p, "vibra-on");
+    // on its way at once: the page readies what follows the motor
+    const first = ahead(page)[0];
+    expect(first?.[1]).toBe(1);
+    expect(Math.abs((first?.[0] ?? -1) * RATE - said)).toBeLessThanOrEqual(QUANTUM);
+    live(p, render, 40000, 0, s);
+    // heard once the queue's worth of silence after it has come, nothing louder than silence played
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    expect((heard(page)[0]?.[1] ?? 0) - said / RATE).toBeCloseTo(1.5, 1);
+    expect(s.sound).toBe(-1);
+  });
+
+  it("lets no onset follow a start within 300 ms where it came too soon after a sound to be one: its sound in line", () => {
+    const { p, render } = sink(1.5);
+    const page = pagePort(p);
+    const before = seen();
+    live(p, render, 6400, 0, before);
+    // a key's own sound at once (never queued), then 288 ms of quiet: under the 300 ms an onset needs
+    send(p, "key");
+    live(p, render, 3200, 8000, before);
+    live(p, render, 4608, 0, before);
+    const s = seen();
+    const said = now();
+    send(p, "vibra-on");
+    // its sound 100 ms on: 388 ms of quiet since the key's sound, 100 ms since the start
+    live(p, render, 1600, 0, s);
+    live(p, render, 16000, 8000, s);
+    // both at the target: the start at once, the sound the machine's 100 ms after it -- never the queue later
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    expect((s.motor - said) / RATE).toBeLessThan(0.1);
+    near(s.sound - s.motor, 4800);
+  });
+
+  it("is no onset with the queue off: at the target at once, its sound the machine's spacing after it", () => {
+    const { p, render } = sink(0);
+    const page = pagePort(p);
+    const s = seen();
+    live(p, render, 6400, 0, s);
+    const said = now();
+    send(p, "vibra-on");
+    live(p, render, 1600, 0, s);
+    live(p, render, 8000, 8000, s);
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    expect((s.motor - said) / RATE).toBeLessThan(0.1);
+    near(s.sound - s.motor, 4800);
+  });
+
+  it("is no onset within 300 ms of a key (the key's own vibration): at the target at once", () => {
+    const { p, render } = sink(1.5);
+    const page = pagePort(p);
+    const s = seen();
+    live(p, render, 6400, 0, s);
+    send(p, "key");
+    live(p, render, 128, 0, s);
+    const said = now();
+    send(p, "vibra-on");
+    live(p, render, 3200, 0, s);
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    expect((s.motor - said) / RATE).toBeLessThan(0.1);
+  });
+
+  it("is no onset in a queue already held: taken where it was said, the queue behind, its sound in line", () => {
+    const { p, render } = sink(1.5);
+    const page = pagePort(p);
+    // the second sound louder than the first, told apart by it
+    const s = seen(0.4);
+    // a sound after silence (its onset: the queue held from then on), then quiet
+    live(p, render, 6400, 0, s);
+    live(p, render, 3200, 8000, s);
+    live(p, render, 1600, 0, s);
+    const said = now();
+    send(p, "vibra-on");
+    live(p, render, 1600, 0, s);
+    live(p, render, 32000, 20000, s);
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    expect((s.motor - said) / RATE).toBeCloseTo(1.5, 1);
+    near(s.sound - s.motor, 4800);
+  });
+
+  it("takes the states in a resync's trim at once, at the quantum's first sample", () => {
+    const { p, render } = sink();
+    const page = pagePort(p);
+    pcm(p, 900);
+    render();
+    pcm(p, 1000);
+    send(p, "vibra-on");
+    pcm(p, 1000);
+    // past twice the goal: trimmed to it, the on in what is dropped
+    const { speed } = render();
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    expect(speed[0]).toBeGreaterThan(0);
+  });
+
+  it("leaves the latest state at a flush, and says only a change", () => {
+    const { p, render } = sink();
+    const page = pagePort(p);
+    send(p, "vibra-on");
+    pcm(p, 1000);
+    render(2);
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    // an off then an on behind sound not played yet: flushed, the on is last -- no change heard
+    pcm(p, 2000);
+    send(p, "vibra-off");
+    pcm(p, 500);
+    send(p, "vibra-on");
+    pcm(p, 500);
+    send(p, "flush");
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    // the stream's end after the flush: at once
+    send(p, "vibra-none");
+    expect(heard(page).map(([c]) => c)).toEqual([1, -1]);
+    // the motor lets go: it coasts down and closes
+    const { speed, level } = render(60);
+    expect(speed.at(-1)).toBeLessThan(0.01);
+    expect(level.at(-1)).toBe(0);
+  });
+
+  it("keeps a state after an overflow where its sound is", () => {
+    const { p, render } = sink();
+    const page = pagePort(p);
+    // more than the ring holds at once: the rest is not stored
+    pcm(p, CAPACITY + 4000);
+    send(p, "vibra-on");
+    // the burst trimmed to the target, the on behind all that was stored: heard once the target has played -- at the
+    // end of the sound it came after, the 4000 samples never stored not counted
+    let rendered = 0;
+    while (heard(page).length === 0 && rendered < 100) {
+      render();
+      rendered++;
+    }
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    const playedS = ((rendered - 1) * QUANTUM) / RATE;
+    expect(playedS).toBeGreaterThan(TARGET / IN_RATE - 0.01);
+    expect(playedS).toBeLessThan(TARGET / IN_RATE + 0.01);
+  });
+
+  it("says an on on the sound's way at once, and none from the time its sample plays, after the state it brings", () => {
+    const { p, render } = sink(1.5);
+    const page = pagePort(p);
+    // a sound after silence, queued for 1.5 s: the on sent in it is counted at once, nothing heard while it waits
+    pcm(p, 6000, 0);
+    pcm(p, 3000);
+    const said = scope.currentTime as number;
+    send(p, "vibra-on");
+    expect(ahead(page)).toEqual([[said, 1]]);
+    pcm(p, 30000);
+    expect(heard(page)).toEqual([]);
+    // its sample plays: the on heard, and none queued from that same sample's time, reported after it
+    for (let q = 0; q < 400 && heard(page).length === 0; q++) render();
+    const [code, at] = heard(page)[0] ?? [];
+    expect(code).toBe(1);
+    expect(ahead(page)).toEqual([
+      [said, 1],
+      [at, 0],
+    ]);
+    const posted = page.posted as number[][];
+    expect(posted.findIndex((m) => m[0] === 1)).toBeLessThan(posted.findIndex((m) => m[0] === AHEAD && m[2] === 0));
+  });
+
+  it("counts every on on the way, each let go of as its sample plays or the ring lets it go", () => {
+    const { p, render } = sink();
+    const page = pagePort(p);
+    // under twice the goal in all, so no resync trims it
+    pcm(p, 500);
+    send(p, "vibra-on");
+    pcm(p, 200);
+    send(p, "vibra-off");
+    pcm(p, 200);
+    send(p, "vibra-on");
+    pcm(p, 200);
+    // two ons on the way (the off between them not counted)
+    expect(ahead(page).map(([, n]) => n)).toEqual([1, 2]);
+    // the first played
+    for (let q = 0; q < 200 && heard(page).length === 0; q++) render();
+    expect(ahead(page).map(([, n]) => n)).toEqual([1, 2, 1]);
+    // the rest flushed: none on the way, at once -- the off and the on in it taken, the on the latest: no change heard
+    send(p, "flush");
+    expect(ahead(page).map(([, n]) => n)).toEqual([1, 2, 1, 0]);
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+  });
+
+  it("takes the states in what it drops before the context renders at once", () => {
+    const p = new Sink({ processorOptions: { motor: MODEL } });
+    const page = pagePort(p);
+    pcm(p, 2000);
+    send(p, "vibra-on");
+    pcm(p, 100);
+    // not rendering yet: only the newest target's worth kept, the on in what went
+    pcm(p, TARGET);
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+  });
+});
+
+describe("the page's port", () => {
+  it("is taken when the page's message comes after the core's, and hears the state as it stands", () => {
+    const { p, render } = sink();
+    send(p, "vibra-on");
+    pcm(p, 1000);
+    render(2);
+    const page = pagePort(p);
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    send(p, "vibra-off");
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    render(30);
+    expect(heard(page).map(([c]) => c)).toEqual([1, 0]);
+  });
+
+  it("is the first the page's message carries: a second, or a port sent otherwise, is closed unheard", () => {
+    const { p, render } = sink();
+    const page = pagePort(p);
+    const second = pagePort(p);
+    const foreign = standInPort();
+    send(p, { type: "something else" }, [foreign]);
+    const pair = [standInPort(), standInPort()];
+    send(p, { type: PAGE_PORT }, pair);
+    send(p, "vibra-on");
+    render();
+    expect(heard(page).map(([c]) => c)).toEqual([1]);
+    for (const other of [second, foreign, ...pair]) {
+      expect(other.closed).toBe(true);
+      expect(other.posted).toEqual([]);
+    }
+    expect(page.closed).toBe(false);
+  });
+
+  it("hears the ons on the sound's way as they stand when it is taken after the core's messages", () => {
+    const { p } = sink(1.5);
+    // a queued sound, its on not played yet
+    pcm(p, 6000, 0);
+    pcm(p, 3000);
+    send(p, "vibra-on");
+    pcm(p, 3000);
+    const page = pagePort(p);
+    expect(ahead(page).map(([, n]) => n)).toEqual([1]);
+    expect(heard(page)).toEqual([]);
+  });
+
+  it("hears nothing before a state is carried", () => {
+    const { p } = sink();
+    const page = pagePort(p);
+    pcm(p, 500);
+    expect(heard(page)).toEqual([]);
+  });
+});

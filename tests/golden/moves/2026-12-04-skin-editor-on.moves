@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): the skin editor is on by default, on the web and in the desktop app. Its flag,
+# skins.editor, is Released and defaults to on, kept until it expires as a kill switch (an environment's file setting it
+# off); dev's explicit on goes, prod sets nothing. The Skin editor page offers its doors at the flag's default: Edit on
+# each card a person can edit and in its Preview (there the one primary, Duplicate… beside it), and Resume on a draft.
+# Diagnostics' flag list shows the flag on, from its default.
+#
+# Fails without it: the app's Skins.test.tsx "offers the editor's door by default: Edit on a card", and
+# ngfxe-app-proto's typescript test (the generated protocol and flags register). The tests of the page with the flag off
+# now set it off (its kill switch). Moves in the shot matrix (compared dark, under either pointer, at 390, 430, 600,
+# 820, 1024, 1440 and 1920 px; the light mode and the other windows alike): every state of the Skin editor page shot at
+# the flag's default, at every window (skins, skins-delete, skins-draft, skins-duplicate-replace, skins-menu,
+# skins-mine, skins-preview, skins-rename, and the skins-long and skins-library states before their editor's:
+# skins-long, -delete, -discard, -duplicate, -preview, -rename; skins-library, -delete-old, -look, -menu, -preview);
+# skins-duplicate and skins-duplicate-refused where the page shows beside the dialog (1440 px and up); and the
+# Diagnostics dialogs at every window (dialog-diagnostics, home-dialog-diagnostics). The states shot with the flag on
+# (skins-library-editor, the skin editor's) and Home's do not move. No machine or A/B output moves.

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# Hello: the smallest suite, a form that says hello. MIDP 1.0 and CLDC 1.0, so every phone with Java takes it; the
+# internet row offers it over the air (--ota-offer). `cargo xtask midlets` builds its JAR and JAD into
+# <target>/midlets/hello/; it is unsigned.
+name = "Hello"
+vendor = "ngfxe"
+version = "1.0"
+configuration = "CLDC-1.0"
+profile = "MIDP-1.0"
+midlets = [{ name = "Hello", class = "ngfxe.tests.hello.Hello" }]

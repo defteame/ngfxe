@@ -1,0 +1,913 @@
+schema: 7
+
+summary:
+  designator: "NHL-6"
+  aliases: []
+  model: "6800"
+  names:
+    - "6800"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+  pmic:
+    - "UEMK v4.4"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2002-11-04"
+  released: "2003-05-05"
+  form_factor: "flip"
+  line: null
+  weight_g: 122
+  size_mm: "119 x 55 x 23"
+  volume_cc: 105
+  display_in: null
+  battery_mah: 1000
+  photos: 7
+  packages: 5
+  mcu_sw_versions: 2
+  first_version: "03.14"
+  last_version: "05.46"
+  census: "joined"
+  builds: 2
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6800 was a messaging phone whose keypad cover opened out into a full keyboard, launched by Nokia on 4
+      November 2002. Nokia built it for mobile professionals who write a great deal: closed, it worked as an ordinary
+      phone with a number keypad; opened, it gave a keyboard of letters in two halves either side of the colour screen,
+      whose picture turned sideways to suit, so that a message begun with the cover shut could be finished with it open.
+      It sent text and multimedia messages and e-mail through POP3, IMAP4 and SMTP, and carried Java, SyncML
+      synchronisation, a wallet with a security module for signing transactions, a stereo FM radio and a hands-free
+      speaker. Nokia expected the 900 and 1800 MHz version to ship from the first quarter of 2003; sales in Europe began
+      in May.
+    evidence: "[W]"
+    source: "nokia-2002-11-04-h; nokia-2002-11-04-g; mobile-review-2003-02-03 (the halves of the keyboard); the catalog: identity.released"
+  lineup:
+    value: >-
+      Nokia unveiled it at its Mobile Internet Conference in Munich among nine new products, beside the 7250 (NHL-4J),
+      the 6100 (NPL-2), the 5100 (NPM-6), the 8910i (NHM-4NX) and the 2100 (NAM-2); while the other phones of the day
+      went into Nokia's categories (active, classic, fashion, premium) or its new class of entry phones, the 6800 was
+      presented as a new messaging device. On 12 November Nokia's American arm announced a version for the 850 and 1900
+      MHz bands of the Americas, the catalog's 6800a (NSB-9), and on 18 November Nokia showed it at COMDEX in Las Vegas.
+      Mobile-Review read it as Nokia's second attempt at a phone with a full keyboard after the 5510 (NPM-5). By May
+      2003 it was on sale in Russia, and Nokia's annual report for 2003 listed it with the 6810 (RM-2) and the 6820
+      (NHL-9) among the messaging devices of the Terminals unit of Enterprise Solutions.
+    evidence: "[W]"
+    source: "nokia-2002-11-04-g; nokia-2002-11-04-h; nokia-2002-11-12; nokia-2002-11-18-j; mobile-review-2003-02-03 (the 5510); nokia-2003-05-12; nokia-20f-2003"
+  design:
+    value: >-
+      Closed, it was a bar of 119 x 55 x 23 mm and 122 grams, longer than most phones of its day, with a number keypad,
+      two soft keys and a four-way joystick below the screen and, unlike most Nokia phones, the power key above it.
+      Opening it took a firm pull: the lower part lifted and swung round through half a turn, so that the keyboard lay
+      in two halves on either side of the screen, to be typed on with both thumbs. The volume key sat on the left side,
+      the infrared port on the right and the Pop-Port connector at the bottom. Mobile-Review found the outer keypad
+      workable but less comfortable than the 6610's (NHL-4U), the inner keyboard of a good size and quick to learn, and
+      thought the stiff hinge a sign of a robust build. Nokia's press pictures show it in one finish, silver with dark
+      blue keys.
+    evidence: "[W] [D]"
+    source: "nokia-de-6800 (the size); nokia-2002-11-04-h (the weight); mobile-review-2003-02-03 (the keys' places, the opening); nokia-photos-2003 (the finish)"
+    note: "the finish is a reading of Nokia's press pictures; no Nokia text read names a colour"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone with a UPP8M version 2.2 processor, the only version a service bulletin of January 2004
+      allows as a spare, a UEMK power chip and a Hagar radio chip, with 128 Mbit of NOR flash and 8 Mbit of SRAM in one
+      package beside the processor's own 8 Mbit. The cover holds a second, small microcontroller that scans its half of
+      the keyboard and drives its lights over a two-wire link, and a Hall switch with a magnet tells the phone which way
+      the cover stands. A TEA5767 receives the FM radio with the headset as its aerial, an LM4855 amplifier drives the
+      hands-free speaker, and the screen is a 130 x 130 colour STN glass of which 128 x 128 pixels are used.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.main_asic_alternatives, silicon.pmic, silicon.rf, memory.nand_combo, memory.ram, silicon.companions, parts.keypad, parts.lights, parts.sensors, parts.fm, parts.audio, parts.display"
+  reception:
+    value: >-
+      Mobile-Review's review of 3 February 2003 found the keyboard quick for long messages and e-mail and the battery
+      good for about four days in its use, but called the phone bulky, its vibrating alert weak and its key lock
+      awkward, since the lock could only be released with the cover shut; lacking voice dialling and a voice recorder,
+      it seemed to the reviewer a niche phone more for young people than for business, despite Nokia's aim. Nokia's own
+      report on the last quarter of 2002 singled it out among the nine products launched in that quarter. In June 2003
+      it won a red dot award for product design, and in July 2004 Nokia reported that the rise of text messaging in the
+      United States had brought growing demand there for the 6800 and the 6820.
+    evidence: "[W]"
+    source: "mobile-review-2003-02-03; nokia-2003-01-23; nokia-2003-06-30-g; nokia-2004-07-15-b"
+  after:
+    value: >-
+      Nokia followed it on 28 October 2003 with the 6810 (RM-2) and the 6820 (NHL-9), two messaging devices with the
+      same kind of fold-out keyboard, Bluetooth, EDGE on three bands and a five-way joystick; the 6810, which the
+      catalog takes as the 6800's successor from the service archive the two share, kept the FM radio and began selling
+      in Europe in April 2004. Wikipedia says the family as a whole gave way to the E70 (RM-10), a Symbian phone with a
+      keyboard of the same kind, in May 2006; it cites no source for it.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-10-28-g; nokia-2004-04-16; wikipedia-6800-series (the E70); the catalog: RM-2 identity.relations"
+  notable:
+    - value: >-
+        One of only two products in the red dot design competition of 2003, which drew almost 1,500 entries, to be given
+        the further distinction red dot: intelligent design
+      evidence: "[W]"
+      source: "nokia-2003-06-30-g"
+      note: "Nokia's release: 'Two products - one of them the Nokia 6800 mobile phone - were also distinguished'"
+    - value: >-
+        Opening the cover turned the screen's picture to landscape, so that a message started on the number keypad could
+        be carried on at the keyboard
+      evidence: "[W]"
+      source: "nokia-2002-11-04-h; mobile-review-2003-02-03"
+    - value: >-
+        Two processors: besides the phone's own UPP8M, a small microcontroller in the cover scans its half of the
+        keyboard and lights its keys
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.companions, parts.keypad, parts.lights, parts.unusual"
+    - value: >-
+        The hands-free speaker let a call go on with the cover open, so the user could check the calendar or write a
+        message while still talking
+      evidence: "[W]"
+      source: "nokia-2002-11-04-h"
+    - value: >-
+        The library's two builds for the 6800 (NHL-6), software 3.14 and 5.46 of April and December 2003, each also name
+        a second product type, NHL-6U, whose product string reads Nokia 6500
+      evidence: "[C:fw]"
+      source: "the catalog: firmware.census, firmware.versions; NHL-6U identity.names"
+
+spec:
+  form_factor:
+    value: "flip"
+    evidence: "[W] [C:fw]"
+    source: "nokia-guide-6800; nokia-20f-2003; the catalog: parts.keypad, boards.engine"
+    note: "Nokia's guide calls the cover that opens onto the keyboard the flip, the annual report speaks of 'flip-access to a full QWERTY keyboard', and the service manual names it the flip module; closed, it is a bar with a number keypad"
+  dimensions:
+    value: "119 x 55 x 23 mm; 105 cc"
+    evidence: "[W]"
+    source: "nokia-de-6800; gsmarena-2004; mobile-review-2003-02-03 (the size)"
+    note: "closed; Nokia's release gives no size"
+  weight:
+    value: "122 g"
+    evidence: "[W]"
+    source: "nokia-2002-11-04-h; nokia-de-6800 (with the BLC-2 battery); mobile-review-2003-02-03; gsmarena-2004"
+  display:
+    - value: "128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN); turned to landscape with the cover open"
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-6800 (the pixels, the colours, the passive matrix); gsmarena-2004 (the kind); nokia-2002-11-04-h (the landscape picture); the catalog: parts.display (a 130 x 130 glass)"
+    - value: "128 x 128 pixels, 4,096 colours, TFT"
+      evidence: "[W]"
+      source: "mobile-review-2003-02-03"
+      note: "the review's kind disagrees with Nokia Germany's passive matrix and the service manual's STN; not published"
+  battery:
+    value: "BLC-2, Li-Ion, 1000 mAh"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6800 (the BLC-2); mobile-review-2003-02-03; gsmarena-2004 (the capacity); the catalog: RM-2 parts.battery (the BLC-2)"
+  endurance:
+    - value: "talk up to 3-7 h; standby up to 7-15 days"
+      evidence: "[W]"
+      source: "nokia-2002-11-04-h; gsmarena-2004"
+      note: "GSMArena gives the same, standby as 168-360 h"
+    - value: "talk up to 2-6 h; standby up to 150-320 h"
+      evidence: "[W]"
+      source: "mobile-review-2003-02-03"
+      note: "the review's figures, given as the maker's, before sale; they disagree with Nokia's release; not published; the review's sample lasted about four days in its use"
+  camera:
+    value: "none built in; the Camera Headset HS-1C on the Pop-Port connector took pictures for multimedia messages"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-h; nokia-2002-11-04-g (the headset's name); the catalog: parts.camera"
+  memory:
+    - value: "a shared memory for contacts, messages, the gallery's images and tones, the calendar, notes, e-mail and Java applications; up to 500 names in the contacts; multimedia messages up to 45 kB; no memory card"
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-6800; the catalog: memory.card"
+      note: "Nokia's guide gives no size for the shared memory"
+    - value: "a phone book of 300 names"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "disagrees with the 500 names of Nokia's guide; not published"
+    - value: "5 MB of memory"
+      evidence: "[W]"
+      source: "wikipedia-6800-series"
+      note: "Wikipedia's figure, without a reference; no Nokia source read gives a size; not published"
+  connectivity:
+    value: "GSM 900/1800 with GPRS (class 4, 3+1 slots) and HSCSD; infrared; the Pop-Port connector; no Bluetooth, no USB device"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-h; gsmarena-2004 (the GPRS class); the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb"
+  media:
+    value: "stereo FM radio, the headset its aerial; polyphonic ringing tones (four voices; 35 polyphonic and 10 monophonic installed); text messages of up to 459 characters and distribution lists; multimedia messages; e-mail (POP3, IMAP4, SMTP); chat; Java (MIDP 1.0) with Converter II, Portfolio Manager, Triple Pop and Bounce installed; a WAP 1.2.1 browser; a wallet with a security module (WIM); SyncML; notes of up to 3,000 characters; a hands-free speaker"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-h; nokia-de-6800 (the tones, the messages, the applications); gsmarena-2004 (the voices); the catalog: firmware.java, parts.fm"
+  colours:
+    value: "silver, with dark blue soft keys and outer columns of the keypad, and a dark blue face around the screen"
+    evidence: "[D]"
+    source: "nokia-photos-2003 (the pictures)"
+    note: "no Nokia text read names a colour (the release, Nokia Germany's page, the user's guide); a reading of the four pictures of Nokia's press photo bank, which show one finish, closed and open"
+  side_keys:
+    value: "volume left"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "EUR 539, retail price at the start of sales in Europe"
+      evidence: "[W]"
+      source: "mobile-review-2003-05-05"
+      note: "Mobile-review.com's news of 5 May 2003, as the catalog's identity.released cites it"
+    - value: "EUR 500, expected retail price"
+      evidence: "[W]"
+      source: "mobile-review-2003-02-03"
+      note: "the review's expectation in February 2003, before sale, with a fall to about 400 euros later; Nokia's release gives no price"
+  market:
+    value: "Europe, Africa and Asia-Pacific"
+    evidence: "[W]"
+    source: "nokia-2002-11-04-h; nokia-2002-11-04-g"
+    note: "Nokia's release names Europe, Africa and Asia for the 900/1800 MHz version, expected from the first quarter of 2003, for mobile professionals; sales in Europe began in May 2003 (the catalog: identity.released); the 850/1900 MHz version for the Americas is the 6800a (NSB-9)"
+  line:
+    value: null
+    evidence: "[U]"
+    note: "Nokia names no category for it: its release of the day sorts the other phones into active, classic, fashion and premium and calls the 6800 a new messaging device; the annual report for 2003 places it with the Terminals unit of Enterprise Solutions"
+  predecessor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; Mobile-Review calls it Nokia's second try at a full keyboard after the 5510 (NPM-5), without calling that a predecessor"
+  successor:
+    value: "the 6810 (RM-2)"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: RM-2 identity.relations; wikipedia-6800-series"
+    note: "the catalog's reading of the service archive, which files the 6810 as the 6800's successor; Wikipedia calls the 6810 a slightly updated tri-band 6800 and says the family gave way to the E70 (RM-10) in May 2006, without a reference; no Nokia release calls either a successor"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's reports name it, without units"
+  sales_package:
+    value: "the phone, a BLC-2 battery, an ACP-12E travel charger, an HDS-3 stereo headset, a CD-ROM of PC Suite software, the user's guide with a Club Nokia invitation, and a leaflet on setting up the e-mail client"
+    evidence: "[W]"
+    source: "nokia-de-6800; mobile-review-2003-02-03"
+    note: "Nokia Germany's list; Mobile-Review's sample, before sale, held the same less the leaflet and the invitation"
+
+photos:
+  - file: "dct4/6800-nhl6/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20050206182212/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=3"
+    image_url: "https://web.archive.org/web/20060516213033id_/http://nds1.nokia.com/press/photo/phones/zip/6800_1.zip"
+    date_read: "2026-10-09"
+    terms: "Media Use Only. Copyright © Nokia, 2004. These pictures are intended for media use only. The pictures must not be altered in any way."
+    sha256: "5344dfa90a4625dffb305742b62ae06da2aef01b812fef4bf41f1fce08f87a8a"
+    bytes: 2939994
+    width: 1963
+    height: 4064
+    file_sha256: "8cbc3e0c02d6e5b7e17b76ec06c438ef0feb7d8820d16b9d6baf25899985721c"
+    file_bytes: 80390
+    file_width: 580
+    file_height: 1200
+    note: "front, keyboard closed; Nokia press photo, from the press photo bank's high-resolution ZIP"
+  - file: "dct4/6800-nhl6/angled-closed-silver.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "closed"
+    colour: "silver"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/6800/*"
+    image_url: "https://web.archive.org/web/20040614154626id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/6800/6800-01-a-500x728.jpg"
+    date_read: "2026-10-12"
+    sha256: "81aea52f93cc4f795c98c6de8cda5785282d09564f6271efa38ab61ebd94720d"
+    bytes: 44570
+    width: 500
+    height: 728
+    file_sha256: "de70e2df1ed9c9d494a2d85f6ccfd27a125877fb4c609ef43b7f461751027b59"
+    file_bytes: 30048
+    file_width: 500
+    file_height: 728
+    note: "the front at an angle, keyboard closed, its left side toward the camera, white ground; Forum Nokia's device picture (2004), whose 300 px copy and a frame of Nokia's 2004 messaging Flash demo are smaller copies"
+  - file: "dct4/6800-nhl6/angled-open-silver.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "silver"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20041116211240/http://nds1.nokia.com:80/flash/phones/6800/messaging/webversion.swf"
+    image_url: "https://web.archive.org/web/20041116211240id_/http://nds1.nokia.com:80/flash/phones/6800/messaging/webversion.swf"
+    date_read: "2026-10-12"
+    sha256: "625e82e2e31ead49d06458b151beea7a4514073070f0cb70c4c38192d6e0a807"
+    bytes: 17915
+    width: 480
+    height: 257
+    file_sha256: "595a5399023706a07e6f570bf8d197242d81571b8b718b79089c97fe225abfe1"
+    file_bytes: 21852
+    file_width: 480
+    file_height: 257
+    note: "the keyboard fully open and the screen turned across it, seen at an angle, black ground; a picture of Nokia's Flash demo of the 6800's messaging (2004), taken out unchanged without its transparency mask; Forum Nokia's 250 px picture is a smaller copy"
+  - file: "dct4/6800-nhl6/front-open-silver.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "open"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20040501011111/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=6800"
+    image_url: "https://web.archive.org/web/20060516212911id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/6800_3.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "f7ed3e917ab95e434e1b7259b128366f07100843ca56f96789a35c29edcbb718"
+    bytes: 77874
+    width: 850
+    height: 290
+    file_sha256: "3061fb4b29118180e90622aeb60318c9eb0c9ff05bafef41d0b319b9913120ab"
+    file_bytes: 30552
+    file_width: 800
+    file_height: 273
+    note: "front on with the keyboard fully open, its two halves either side of the turned screen, white ground; the press photo bank's low-resolution picture 6800_3 (its ZIP not archived)"
+  - file: "dct4/6800-nhl6/angled-open-silver-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20040501011111/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=6800"
+    image_url: "https://web.archive.org/web/20031103190101id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/6800_2.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "46d322f5206868cdfe2990f49f086e54c8268cfe3395dd30feb4deed89fb0bfb"
+    bytes: 156269
+    width: 809
+    height: 586
+    file_sha256: "3055feeb4392d454c6f881758b3d556c231a2c3a937ea7e72f3b578409271755"
+    file_bytes: 32264
+    file_width: 800
+    file_height: 579
+    note: "the cover half open over the keyboard, seen at an angle, white ground; the press photo bank's low-resolution picture 6800_2 (its ZIP not archived; Nokia Germany's press archive has a smaller copy)"
+  - file: "dct4/6800-nhl6/front-open-silver-2.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "open"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20040501011111/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=6800"
+    image_url: "https://web.archive.org/web/20021230131047id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/6800_4.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "607e3a08009052d8eb9fb1953426ed0cd942f951610b8876452565a8642d5784"
+    bytes: 69002
+    width: 737
+    height: 492
+    file_sha256: "294ace689a076300738b151d720b06c04dc98ecf26152961269dae338334cac0"
+    file_bytes: 19430
+    file_width: 737
+    file_height: 492
+    note: "held open in two hands for typing, the messages menu on its screen, white ground; the press photo bank's low-resolution picture 6800_4 (its ZIP not archived)"
+  - file: "dct4/6800-nhl6/group-silver.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103190250id_/http://www.nokiausa.com:80/images/about/Nokia_6800_hi-res1.zip"
+    date_read: "2026-10-12"
+    sha256: "2950fb06ffa45de7d569b73a6111bb34c6f3cc40e53ea28363f7801ae44d24f4"
+    bytes: 3004706
+    width: 2000
+    height: 2124
+    file_sha256: "2d0e6a647551143b9193bdca1749bb7a30072388e64298ee18eb5e3d2b76dc79"
+    file_bytes: 58878
+    file_width: 753
+    file_height: 800
+    note: "three 6800s, white ground: closed, the cover half open and the keyboard fully open; the JPEG of Nokia USA's high-resolution press ZIP, an American picture of the same phone (the 6800a, NSB-9, is its Americas band type); the press photo bank's hot-topics picture is a smaller copy"
+
+identity:
+  designator:
+    value: "NHL-6"
+    evidence: "[C]"
+    source: "prior:manifest row 35"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the general chapter calls it a 4th-generation transceiver; combo printed 'COMBO NMP DCT4')"
+    evidence: "[C:fw]"
+    source: "Z/02-nhl6-gen p.3; Z/04-nhl6-parts p.9"
+  names:
+    - value: "6800 (NHL-6); 6800a is NSB-9 and 6810 is RM-2 in the same zip"
+      evidence: "[C:fw]"
+      source: "zip folders; Z/02-nhl6-gen p.3"
+    - value: "the builds' product strings: Nokia 6800"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "NSB-9 (6800a, US variant) and RM-2 (6810) have their own L3/L4 manuals in the same zip; the RM-2 list reuses LCD code 4850265"
+    evidence: "[C:fw]"
+    source: "zip listing; prior:matrix"
+  radio:
+    value: "EGSM 900 / GSM 1800 dual band (power class 4 / 1)"
+    evidence: "[C:fw]"
+    source: "Z/02-nhl6-gen p.3, p.5"
+  ui_platform:
+    - value: "Series 40 (the features list's display line names Series 40 as the user of the 130 x 130 area)"
+      evidence: "[C:fw]"
+      source: "Z/02-nhl6-gen p.6"
+    - value: null
+      evidence: "[U]"
+      note: "edition"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2002-11-04"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200211/880062_5.html (http://web.archive.org/web/20021106043951/http://press.nokia.com/PR/200211/880062_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today launched the Nokia 6800, the first messaging device optimized for efficient text input' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'shipments … expected to begin in first quarter 2003 in Europe, Africa and Asia' (GSM 900/1800)"
+  released:
+    - value: "2003-05-05"
+      evidence: "[W]"
+      source: "https://mobile-review.com/fullnews/main/2003/May/05.shtml, read 2026-10-10"
+      note: "the press: Mobile-review.com news, 05-05-2003, 'Nokia 6800 – европейские продажи начались': 'Компания Nokia начала продажи модели Nokia 6800' (539 euros); market: Europe"
+    - value: "2003-05-12"
+      evidence: "[W]"
+      source: "https://mobile-review.com/fullnews/main/2003/May/12.shtml, read 2026-10-10"
+      note: "the press: Mobile-review.com, 12-05-2003: 'Nokia 6800 – начались продажи в России'"
+  dates:
+    value: "L3/L4 manual Issue 01 dated 03/2003; L1/L2 v1.0 2003-03-20"
+    evidence: "[C:fw]"
+    source: "Z/02-nhl6-gen p.1; zip folders"
+
+silicon:
+  family:
+    value: "upp, plus a keyboard microcontroller in the flip module"
+    evidence: "[C:fw]"
+    source: "Z/03-nhl6-sysmod p.8, p.33"
+  main_asic:
+    - value: "UPP8M V2.2, marking F751986B C035, UBGA144, D400, code 4370873"
+      evidence: "[C:fw]"
+      source: "Z/04-nhl6-parts p.9"
+    - value: "block diagram label 'UPP8M V2', 'RAM 8M'"
+      evidence: "[C:fw]"
+      source: "Z/03-nhl6-sysmod p.8"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "none allowed: SB-013 (13.01.04) says only UPP version 2.2 (code 4370873) may be used as a spare for NHL-6"
+    evidence: "[C:fw]"
+    source: "Z/Service Bulletins/Important information of UPP p.1"
+  arm_core:
+    - value: "ARM (abbreviation list only: 'ARM - processor architecture'); core type not stated"
+      evidence: "[C:fw]"
+      source: "Z/03-nhl6-sysmod p.4"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 26 MHz G660 4510349; sleep crystal 32.768 kHz B200 4510219 (RTC with rechargeable backup cell G300); SIM clock 1.083 or 3.25 MHz; UPP core 1.0/1.3/1.5/1.8 V"
+    evidence: "[C:fw]"
+    source: "Z/04-nhl6-parts p.7, p.9; Z/03-nhl6-sysmod p.8, p.34"
+  dsp:
+    - value: "one DSP inside UPP (type not named); DBUS (UEM-DSP), CBUS (UEM-MCU), PCM audio lines; the abbreviation list defines MDI = 'MCU-DSP Interface'"
+      evidence: "[C:fw]"
+      source: "Z/03-nhl6-sysmod p.5, p.9"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 35)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK 4.4 W-DOG ENA TO21 TFBGA168, D200, code 4370825 (block diagram label 'UEM v6'); 6 BB LDOs + 7 RF regulators, RTC, SIM 1.8/3 V, third microphone input used for FM radio audio"
+    evidence: "[C:fw]"
+    source: "Z/04-nhl6-parts p.9; Z/03-nhl6-sysmod p.8-9"
+  companions:
+    value: "flip-module keyboard microcontroller ('Flip MCU'; part not named; own 1.8 V regulator MAS9164 in the block diagram) on a serial clock/data link to UPP GenIO17/18; hall switch TLE4917 N301; LED driver (DC/DC) TK11851 N300 4341309; accessory regulator LP3985 2.8 V N100 switched by UPP GenIO0"
+    evidence: "[C:fw]"
+    source: "Z/03-nhl6-sysmod p.8, p.32-33, p.37; Z/04-nhl6-parts p.10; prior:matrix"
+  rf:
+    value: "HAGAR 5 LFBGA80 N600 4370781; PA RF9203E10.1 900/1800 N700 4350297; VCTCXO 26 MHz"
+    evidence: "[C:fw]"
+    source: "Z/04-nhl6-parts p.9-10; Z/03-nhl6-sysmod p.9; prior:matrix"
+
+memory:
+  flash:
+    - value: "128 Mbit (8M x 16) NOR in the combo, burst mode, multiplexed address/data bus; block diagram: '128M FLASH (incl. EEPROM)'"
+      evidence: "[C:fw]"
+      source: "Z/03-nhl6-sysmod p.8, p.47; Z/04-nhl6-parts p.9"
+    - value: "by the images: the flash driver lists 8 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "8 Mbit external SRAM in the combo (text p.47 and parts list; the block diagram on p.8 prints '4M SRAM') + 8 Mbit (512k x 16) PDRAM inside UPP"
+    evidence: "[C:fw]"
+    source: "Z/03-nhl6-sysmod p.8, p.47; Z/04-nhl6-parts p.9"
+  nand_combo:
+    value: "combo 'COMBO NMP DCT4 128M NOR + 8M SRAM 8MX16/512kX16', D450, code 4341409 (no NAND)"
+    evidence: "[C:fw]"
+    source: "Z/04-nhl6-parts p.9"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    source: "Z/03-nhl6-sysmod p.8"
+    note: "EEPROM emulated in the flash per the block diagram"
+
+parts:
+  display:
+    - value: "passive-matrix colour STN, 4096 colours; text: 130x130 at 8 bpp, 9-bit serial transfer (D/C bit + 8 data bits) from UPP; parts list: 'LCD MODULE 128X128 COF COLOURSTN' I016 4850265"
+      evidence: "[C:fw]"
+      source: "Z/02-nhl6-gen p.6; Z/03-nhl6-sysmod p.42; Z/04-nhl6-parts p.5"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "fold-out keyboard: engine 6x6 UPP matrix (half QWERTY, soft keys, Send/End, arrows, volume; shift on GenIO19; power key = 3rd soft key when open); double-sided flip with ITU-T keys outside and half QWERTY inside on a 4x9 matrix scanned by the flip MCU; 4-way joystick"
+      evidence: "[C:fw]"
+      source: "Z/03-nhl6-sysmod p.31-33; Z/02-nhl6-gen p.6"
+    - value: "by the images: the keypad drivers kbd, kbd_flip"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "earpiece; IHF speaker (in the antenna assembly 0660274) through mono/stereo amplifier LM4855ITLX N150 4341417 (block diagram: LM4855/TS4855); stereo headset; no buzzer"
+    evidence: "[C:fw]"
+    source: "Z/03-nhl6-sysmod p.8, p.30, p.46; Z/04-nhl6-parts p.5, p.10"
+  fm:
+    value: "TEA5767HN single-chip FM stereo receiver N356 4341427; headset as antenna; audio via UEM third mic input and the stereo amplifier"
+    evidence: "[C:fw]"
+    source: "Z/03-nhl6-sysmod p.7-9, p.29-30; prior:matrix"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "IR transceiver CIM-50M5 (1.8 V) N350 4860181; IR interface in UPP, 9600 bit/s-1.152 Mbit/s"
+    evidence: "[C:fw]"
+    source: "Z/03-nhl6-sysmod p.8, p.33; prior:matrix"
+  usb:
+    - value: "none"
+      evidence: "[D]"
+    - value: "FBUS on the system connector, FBUS/MBUS on the production test pattern"
+      evidence: "[C:fw]"
+      source: "Z/03-nhl6-sysmod p.9, p.36"
+  connector:
+    value: "Pop-Port system connector (14 pins: charge, ACI, Vout 2.78 V, FBUS RX/TX, XMIC, stereo HSEAR) + DC jack; 'DCT-3 connector' label for the SIM"
+    evidence: "[C:fw]"
+    source: "Z/03-nhl6-sysmod p.7-8, p.36"
+  vibra:
+    value: "yes, UEM PWM; vibra motor 6800063"
+    evidence: "[C:fw]"
+    source: "Z/03-nhl6-sysmod p.9, p.23; Z/04-nhl6-parts p.5"
+  lights:
+    value: "white LEDs: 3 LCD + 3 engine control keys (series through LED driver TK11851), 3 on each QWERTY side, 4 on the ITU-T keypad; engine LEDs on UEM KLIGHT/DLIGHT, flip LEDs controlled by the flip MCU"
+    evidence: "[C:fw]"
+    source: "Z/03-nhl6-sysmod p.40-41"
+  sensors:
+    value: "flip position: hall switch TLE4917 + magnet in the flip, output on UEM KEYB1 ADC (polls every 140 ms)"
+    evidence: "[C:fw]"
+    source: "Z/03-nhl6-sysmod p.28, p.31, p.33"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "second (small) processor in the flip scanning the keyboard and driving flip LEDs; VBAT load switches V319/V320 select flip supply by position"
+    evidence: "[C:fw]"
+    source: "Z/03-nhl6-sysmod p.32-33, p.40"
+
+boards:
+  engine:
+    value: "system module TB9 (radio module), flip module TF9"
+    evidence: "[C:fw]"
+    source: "Z/03-nhl6-sysmod p.7; Z/04-nhl6-parts p.5"
+  hwid:
+    value: "HWID 1801 (early production) and 1804; they differ only in the position of C307 and R328 (SB-014, 17.02.04)"
+    evidence: "[C:fw]"
+    source: "Z/Service Bulletins/HWID versions 1801 & 1804 p.1"
+
+firmware:
+  census:
+    value: "2 builds; packages that name the type: ok 5; images by role: loader 81 mcu 2 ppm 81; versions 3.14 to 5.46; dates 08-04-03 to 15-12-03; decryption supported 2; builds shared with NHL-6U"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "5 packages; 2 MCU SW versions, 03.14 to 05.46"
+    evidence: "[C]"
+    source: "prior:manifest row 35"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.14, 5.46"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:88BE 0089:8874 0089:8876 00EC:22F0 00EC:22F2 0020:88C0 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 2; bytes: dsp 392956; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "22 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "49-51 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "35 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd, kbd_flip; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "55 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-sram8"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "kbd-flip-mcu"
+    basis: "both"
+    from:
+      - "silicon.companions"
+      - "parts.keypad"
+
+open_questions:
+  conflicts:
+    - about: "memory.ram"
+      kind: "documents"
+      record: null
+      finding: "the block diagram says '4M SRAM' and 'UEM v6'; the parts list and the memory text 8 Mbit SRAM and UEMK 4.4; the LCD is 128x128 in the parts list and 130x130 in the text"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 35
+      designator: "NHL-6"
+      family: "UPP8M v2.x"
+      model: "6800"
+      network: "GSM"
+      main_asic: "UPP8M v2.2"
+      companion: "UEMK v4.4"
+      packages: 5
+      mcu_sw_versions: 2
+      first_version: "03.14"
+      last_version: "05.46"
+  documents:
+    - "Z = doc:nhl6 :: L3 L4 Issue 1 2003-03 NHL-6 (9 chapters) + Service Bulletins; also L1/L2 v1.0 and v2.0, repair hints 1.0, NSB-9 and RM-2 manuals"
+  documents_status: "present (L1/L2, L3/L4 Issue 1, schematics, service bulletins)"
+  web:
+    - key: "nokia-2002-11-04-h"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia launches innovative design concept for mobile managers"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880062_5.html"
+      archived: "http://web.archive.org/web/20021106043951/http://press.nokia.com/PR/200211/880062_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-04-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia launches 9 new products at Nokia Mobile Internet Conference in Munich"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880058_5.html"
+      archived: "http://web.archive.org/web/20021106125109/http://press.nokia.com/PR/200211/880058_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-12"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Open for business: Nokia combines voice and e-mail in one innovative device"
+      date: "2002-11-12"
+      url: "http://press.nokia.com/PR/200211/881205_5.html"
+      archived: "http://web.archive.org/web/20021114192350/http://press.nokia.com/PR/200211/881205_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-18-j"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia demonstrates leadership in mobility at COMDEX Fall 2002"
+      date: "2002-11-18"
+      url: "http://press.nokia.com/PR/200211/882037_5.html"
+      archived: "http://web.archive.org/web/20021120141735/http://press.nokia.com/PR/200211/882037_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-01-23"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia achieves excellent profitability and continued high cash flow in 4Q and 2002"
+      date: "2003-01-23"
+      url: "http://press.nokia.com/PR/200301/889357_5.html"
+      archived: "http://web.archive.org/web/20030207081314/http://press.nokia.com/PR/200301/889357_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-05-12"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia brings mobile multimedia messaging to Russia's regions with MTS"
+      date: "2003-05-12"
+      url: "http://press.nokia.com/PR/200305/903256_5.html"
+      archived: "http://web.archive.org/web/20030819021603/http://press.nokia.com/PR/200305/903256_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-06-30-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Design Team of the Year 2003: Nokia Design Team and Frank Nuovo receive 'red dot award'"
+      date: "2003-06-30"
+      url: "http://press.nokia.com/PR/200306/909763_5.html"
+      archived: "http://web.archive.org/web/20030707092316/http://press.nokia.com/PR/200306/909763_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-10-28-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia extends mobile messaging offering with introduction of two new devices"
+      date: "2003-10-28"
+      url: "http://press.nokia.com/PR/200310/922397_5.html"
+      archived: "http://web.archive.org/web/20031031194515/http://press.nokia.com/PR/200310/922397_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-04-16"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia first quarter 2004 net sales decline 2% to EUR 6.6 billion with continued good profitability and reported EPS (diluted) EUR 0.17"
+      date: "2004-04-16"
+      url: "http://press.nokia.com/PR/200404/941736_5.html"
+      archived: "http://web.archive.org/web/20040507231945/http://press.nokia.com/PR/200404/941736_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-07-15-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports second-quarter net sales of EUR 6 640 million, EPS EUR 0.15"
+      date: "2004-07-15"
+      url: "http://press.nokia.com/PR/200407/952952_5.html"
+      archived: "http://web.archive.org/web/20040717044324/http://press.nokia.com/PR/200407/952952_5.html"
+      read: "2026-10-10"
+    - key: "nokia-20f-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Form 20-F, annual report for the fiscal year ended December 31, 2003"
+      date: "2004-02-06"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000104746904003423/a2127459z20-f.htm"
+      archived: null
+      read: "2026-10-10"
+    - key: "nokia-photos-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia Press Photos: Nokia 6800 Phone"
+      date: null
+      url: "http://www.nokia.com/nokia/0,8764,33325,00.html?appId=6800"
+      archived: "http://web.archive.org/web/20030727101006/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=6800"
+      read: "2026-10-12"
+    - key: "nokia-guide-6800"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User's Guide for Nokia 6800"
+      date: "2003"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_6800_UG_en.pdf"
+      archived: "http://web.archive.org/web/20040719174414/http://nds1.nokia.com:80/phones/files/guides/Nokia_6800_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-de-6800"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 6800 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6800/funktionen/10648.html"
+      archived: "http://web.archive.org/web/20030608072548/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/6800/funktionen/10648.html"
+      read: "2026-10-12"
+    - key: "mobile-review-2003-02-03"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 6800"
+      date: "2003-02-03"
+      url: "http://www.mobile-review.com/review/nokia-6800-en.shtml"
+      archived: "http://web.archive.org/web/20040217102851/http://www.mobile-review.com/review/nokia-6800-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6800 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6800-369.php"
+      archived: "http://web.archive.org/web/20041204152535/http://www.gsmarena.com/nokia_6800-369.php"
+      read: "2026-10-12"
+    - key: "wikipedia-6800-series"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6800 series"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6800_series"
+      archived: null
+      read: "2026-10-12"
+    - key: "mobile-review-2003-05-05"
+      kind: "press"
+      publisher: "Mobile-Review.com"
+      title: "Nokia 6800 – европейские продажи начались"
+      date: "2003-05-05"
+      url: "https://mobile-review.com/fullnews/main/2003/May/05.shtml"
+      archived: null
+      read: "2026-10-12"

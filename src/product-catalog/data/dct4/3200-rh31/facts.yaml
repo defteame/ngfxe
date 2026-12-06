@@ -1,0 +1,454 @@
+schema: 7
+
+summary:
+  designator: "RH-31"
+  aliases: []
+  model: "3200"
+  names:
+    - "3200"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMK_EDGE"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2003-09-11"
+  released: null
+  form_factor: "bar"
+  line: "expression"
+  weight_g: 90
+  size_mm: "107.5 x 45.1 x 20.8"
+  volume_cc: 81
+  display_in: "1.5"
+  battery_mah: 780
+  photos: 8
+  packages: 7
+  mcu_sw_versions: 5
+  first_version: "03.12"
+  last_version: "05.34"
+  census: "joined"
+  builds: 9
+  documents: "full"
+
+about:
+  same_as: "RH-30"
+  variant:
+    value: >-
+      The RH-31 was the 3200 for the Americas, which Wikipedia calls the 3200b: the same phone with GSM 850 as its
+      default band where RH-30 defaults to GSM 900. Nokia announced the model in two versions, this one for GSM 850,
+      1800 and 1900 MHz and meant mainly for the Americas, and it first showed the 3200 at its Latin American event in
+      São Paulo. The service manual treats the pair as one product, with one transceiver code and the same radio module,
+      differing only in mechanics, and its builds name the type RH-30/31 and serve both. Nokia USA listed the phone as
+      coming soon in December 2003 and had it on sale by February 2004 with AT&T Wireless and Cingular Wireless, from
+      99.99 dollars with service, adding TTY/TDD for a phone adapter to its list of features.
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-3200 (the 3200b); nokia-2003-09-12; nokia-2003-09-11-c; nokiausa-3100 (coming soon); nokiausa-3200; the catalog: identity.relations, identity.names, identity.radio, identity.designator, firmware.census"
+
+spec:
+  same_as: "RH-30"
+  endurance:
+    value: "talk up to 4 h; standby up to 12 days"
+    evidence: "[W]"
+    source: "nokiausa-3200"
+  connectivity:
+    value: "GSM 850/1800/1900 with EDGE, GPRS (class 10), HSCSD and CSD; infrared; the Pop-Port connector; PC Suite; TTY/TDD with a phone adapter; no Bluetooth, no USB function"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.radio, identity.relations, parts.irda, parts.bluetooth, parts.usb; nokia-2003-09-12 (the bands); nokia-de-3200 (the data); nokiausa-3200 (TTY/TDD)"
+    note: "the service manual lists GSM 850 and 900 for the pair and sets the default band by type, GSM 850 for RH-31"
+  price:
+    value: "USD 99.99 to 149.99, with a service contract, Nokia USA's online shop"
+    evidence: "[W]"
+    source: "nokiausa-3200"
+    note: "Nokia USA's page as captured on 8 February 2004; Nokia's release gives no price"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2003-09-12; nokia-2003-09-11-c; nokiausa-3200"
+    note: "Nokia's release names the GSM 850/1800/1900 version primarily for the Americas; Nokia USA sold it with AT&T Wireless and Cingular Wireless by February 2004"
+  sales_package:
+    value: "the phone with a headset"
+    evidence: "[W]"
+    source: "nokiausa-3200"
+    note: "Nokia USA: a headset in the box and a stereo headset sold separately; no other list of the RH-31's box read"
+
+photos:
+  - same_as: "RH-30"
+    note: "the GSM 850 type of the 3200, treated as one product by its manual: the same casing"
+
+identity:
+  designator:
+    - value: "RH-31"
+      evidence: "[C]"
+      source: "prior:manifest row 48"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RH-30/31`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4"
+    evidence: "[C]"
+    source: "prior:matrix"
+  names:
+    - value: "Nokia 3200 (the manual treats RH-30/RH-31 as one product, transceiver code 0202020)"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/00-rh30-front p. 1; 01-rh30-genl p. 3"
+    - value: "the builds' product strings: Nokia 3200"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RH-30 = default band GSM900, RH-31 = default band GSM850 in the service-software band selection"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/06-rh30-troubleshoot p. 8"
+    note: "RM-11 (3205) is the CDMA sibling in the same archive"
+  radio:
+    - value: "GSM850 / E-GSM900 / GSM1800 / GSM1900 listed for the pair, described as a triple-band unit; GPRS and EDGE (8-PSK power levels given)"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/01-rh30-genl p. 3, 6"
+    - value: "RH-31 = the GSM850 default"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/06-rh30-troubleshoot p. 8"
+  ui_platform:
+    - value: "\"Jack IV style UI with two soft keys, 4 way scroll\""
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/01-rh30-genl p. 9"
+    - value: null
+      evidence: "[U]"
+      note: "edition"
+    - value: "S40 1st"
+      evidence: "[D]"
+      source: "prior:manifest row 48"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2003-09-11"
+    evidence: "[D]"
+    source: "the catalog: RH-30"
+    note: "inherited from RH-30 (the 3200): no announcement of this type's own found; 3200 (Americas, GSM 850/1800/1900): Phone Scoop (https://www.phonescoop.com/phones/phone.php?p=376) lists AT&T Wireless and Cellular One/Dobson, no date and no news; Nokia's releases hold no US availability release for it"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — 3200 (Americas, GSM 850/1800/1900): Phone Scoop (https://www.phonescoop.com/phones/phone.php?p=376) lists AT&T Wireless and Cellular One/Dobson, no date and no news; Nokia's releases hold no US availability release for it; on sale by 2003-12-05 (https://mobile-review.com/review/nokia-3200.shtml: Mobile-review review, 'Опубликовано — 5 декабря 2003 г.': 'В данный момент ... ее стоимость составляет около 300 долларов' (currently costs about $300)) — an upper bound, not the first sale, so not published"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "UPP8M V3.5, marking F751542I, UBGA144 C035, D400, code 4375019 (both PWB variants)"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/02-rh30-parts p. 11, 24"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1120 1130 1131 2142 2140"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM core named only in the glossary"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 4"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 26 MHz to UPP; 13 MHz RFBUSCLK/DBUSCLK; LCD clock max 6.5 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 17, 37"
+  dsp:
+    - value: "one DSP inside UPP; DBUS for the DSP, CBUS for the MCU; \"MDI - MCU-DSP Interface\" in the glossary"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 5, 9"
+    - value: null
+      evidence: "[U]"
+      note: "C55x phase"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 48)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names none"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK_EDGE WDENA TO25, TFBGA168, D200, code 4370959"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/02-rh30-parts p. 11, 24"
+  companions:
+    value: "camera HW accelerator STV0900 V3.2 (6x6 BGA, uBGA56) D970 code 4370955 on 1bj_09; D970 code 4377033 (STV0900BE) on 1bj_11; DC/DC converter 350 mA N300 4341309; 1.8 V regulator for camera/accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/02-rh30-parts p. 11, 24, 26; 07-rh30-sysmod p. 31; prior:matrix"
+  rf:
+    - value: "HELGO73A, TFBGA108, N500, code 4370949; PA PF09003BN 900/1800/1900 N700 4350427"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/02-rh30-parts p. 12, 26"
+    - value: "VCTCXO 26 MHz G501 (4510417 / 4510447), VCO 3296-3980 MHz G500 4350431"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- 02-rh30-parts p. 8, 11-12, 24"
+
+memory:
+  flash:
+    - value: "64 Mbit (4M x 16) NOR flash die of the combo D450"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 37"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "UPP-internal 8 Mbit PDRAM (512k x 16) plus 4 Mbit external SRAM in the combo"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 37"
+  nand_combo:
+    value: "COMBO 64M NOR + 4M SRAM, FBGA44, 4Mx16 / 256kx16, D450: code 4341531 on 1bj_09, 4347037 on 1bj_11"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/02-rh30-parts p. 11, 24"
+    note: "no NAND"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "130 x 130 passive-matrix colour STN (CSTN), 12 bpp, 4096 colours, 10-pin board-to-board connector"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 51, 53"
+    - value: "LCD module I006 code 4850291"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- 02-rh30-parts p. 6"
+    - value: null
+      evidence: "[U]"
+      note: "controller"
+  keypad:
+    value: "5x4 matrix keyboard on the UI PWB, two soft keys, 4-way scroll; power key on UEM PWRONX outside the matrix"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 28, 51; 01-rh30-genl p. 9"
+  camera:
+    value: "CIF camera module, 352 x 288, connected to the UPP through the HW accelerator IC; camera connector X970 5409259"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 31; 02-rh30-parts p. 14"
+  audio:
+    value: "integrated hands-free speaker driven by a stereo audio amplifier controlled by the UPP: N150 code 4341417 (1bj_09) / 4341659 (1bj_11)"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 35, 57; 02-rh30-parts p. 12, 26"
+  fm:
+    value: "integrated stereo FM radio on the main PWB: TEA5767HN, N356, code 4341427"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/01-rh30-genl p. 9; 07-rh30-sysmod p. 7, 30; 02-rh30-parts p. 26"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "IR link, 9600 bit/s - 1.152 Mbit/s; module RPM960-H7, N350, code 4860121"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 31; 02-rh30-parts p. 26"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: "Pop-Port system connector X101 5460061, ACI, FBUS, MBUS"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/01-rh30-genl p. 9; 02-rh30-parts p. 14; 07-rh30-sysmod p. 4-5"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/01-rh30-genl p. 9"
+  lights:
+    value: "white LEDs for LCD and keypad on a white-LED driver; flashlight with two hyper-bright LEDs switched from the CallLED2 output"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 55-56"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "camera path through an STV0900 accelerator on the shared LCD/camera bus - the same arrangement as the 6220 (RH-20)"
+    evidence: "[D]"
+    note: "prior:matrix note"
+
+boards:
+  engine:
+    value: "system module 1bj (PWB 1BJ, 8 layers; variants 1bj_09 and 1bj_11) plus 4-layer UI PWB 1bk on a 16-pin spring connector; UI board code 0262937"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3L4 Iss2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 7, 40, 51; 02-rh30-parts p. 11, 14, 24; 01-rh30-genl p. 3"
+  hwid:
+    value: "HWID 1601 (new power switch S302 5200065), RoHS HWID 1605, HWID 1606 (MCU SW 5.29 and 5.31 must be used) - bulletins issued for RH-30"
+    evidence: "[C:fw]"
+    source: "doc:rh30/Service Bulletins/New HWID version 1601 p. 1; New RoHS compliant HWID 1605 p. 1; New HWID version 1606 p. 1"
+
+firmware:
+  census:
+    value: "9 builds; packages that name the type: ok 7; more on its shelf that name no type: empty 2; images by role: mcu 5 ppm 45; versions a3.08 to 5.34; dates 11-10-03 to 11-02-05; decryption supported 9; builds shared with RH-30"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "7 packages; 5 MCU SW versions, 03.12 to 05.34"
+    evidence: "[C]"
+    source: "prior:manifest row 48"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "a3.08, a3.12, a3.13, 4.16, 4.17, 4.18, 5.29, 5.31, 5.34"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1120 1130 1131 2142 2140; by build: a3.08 to a3.13: 0120 0121 1120 1130 1131; 4.16 to 4.18: 0120 0121 1120 1130 1131 2142; 5.29 to 5.34: 0120 0121 1120 1130 1131 2140 2142"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000, 0x03000000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 00EC:22F0 00EC:22F2 00EC:22FA 0020:88C0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names none; distinct programs by CodeId: dsp 9; bytes: dsp 507644; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "17-19 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "15 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk-edge"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "helgo73a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-rpm960"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor64-sram4"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "software-identical to its 900 MHz twin by the documents (one MCU SW; the band is a production setting): do the images agree?"
+      closes_by: "answered"
+      source: "reading:dct4"
+      answer: "answered [C:fw]: 9 of its 9 builds are builds of the twin too (one plaintext); the images of the others differ (census:dct4 roll-up)"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 48
+      designator: "RH-31"
+      family: "UPP8M v3.x"
+      model: "3200"
+      network: "GSM"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMK_EDGE"
+      packages: 7
+      mcu_sw_versions: 5
+      first_version: "03.12"
+      last_version: "05.34"
+  documents:
+    - "doc:rh30: L3/L4 Issue 1 2003-10 and Issue 2 2004-11 for RH-30/RH-31 (9 chapters each), L3 1.0, L1/L2 1.0 and 4.0, Repair Hints 1.0, bulletins (three not valid PDF); complete; RH-31 is nowhere given its own component list (archive listing read 2026-10-08)"
+  documents_status: null
+  web:
+    - key: "nokiausa-3100"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 3100 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/3100"
+      archived: "http://web.archive.org/web/20031206073128/http://www.nokiausa.com:80/phones/3100"
+      read: "2026-10-12"
+    - key: "nokiausa-3200"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 3200 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/3200"
+      archived: "http://web.archive.org/web/20040208143155/http://www.nokiausa.com:80/phones/3200"
+      read: "2026-10-12"

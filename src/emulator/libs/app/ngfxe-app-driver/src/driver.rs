@@ -1,0 +1,1233 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A running phone in the core, driven by the core's event loop a slice at a time
+//! (`docs/architecture/apps.md#the-apps-crates`; the desktop runs this driver natively): the session, the key
+//! translator beside it, the Pacer, the host links and the kept state.
+//!
+//! - Slices ([`Phone::step`]): 4 ms of guest time (1 ms while a PC tool's client is connected; [`SLICE_MAX`] steps at
+//!   full speed, [`SLICE_IO`] while a request works through storage), never more than 1 M steps (V8 tiers a function up
+//!   only between calls). After each the worker yields through a `MessageChannel` ([`Next::Yield`]) or sleeps with
+//!   `setTimeout` ([`Next::Sleep`]); commands are taken between slices. Behind real time a turn of the loop runs slices
+//!   back to back for a while before it yields ([`Phone::may_run_on`], [`Phone::turn_us`]).
+//! - Pacing by the `Pacer`: the window rule (2 ms ahead at most, re-anchored 250 ms behind, speed over a second; full
+//!   speed never sleeps) and a connected link's rule (1 ms slices, 4 ms ahead at most), on the worker's
+//!   `performance.now()` ([`Host::wall_us`]). The key translator (`ngfxe_app_model::input`) ticks with machine time
+//!   after every slice.
+//! - Output: frames go to the display when the picture changed, at most at a display's rate ([`Host::frame`],
+//!   [`FRAME_EVERY_US`]); sound to the audio worklet's port ([`Host::pcm`]), flushed on a pause and a restore; status
+//!   four times a second or on a change; the lights' report while they change, at most every 20 ms (`lights`); the
+//!   session's lines to the page and to `session.log`.
+//! - Kept state: the die's changed 64 KiB blocks (found against a copy) and `rtc.txt`, written synchronously
+//!   ([`Host::persist`]) every 10 s of wall time, at a pause, at power-off and at close: what a power cut at that step
+//!   would leave. Snapshots, screenshots and the logs go to the folder in order through the keeper ([`Host::job`]); a
+//!   screenshot and a snapshot also download at once ([`Host::download`]).
+//! - The timeline (`census`): a row every tenth of a second of wall time and the sound's gaps a listener hears, in the
+//!   counters' report ([`CoreStats`]'s `rows` and `gaps`).
+//! - Every window's phone keeps a rewind ring (`--rewind 100M:4`): a failure leaves its capture in the folder to start
+//!   from.
+//! - LLE mode (the default, [`crate::dsp`]) is announced when the session opens; its rewind captures and snapshots are
+//!   marked (`rewind-lle-…`, `snap-lle-…`), and since it runs below real time while the DSP is busy, each sound is kept
+//!   whole in machine time ([`takes`]) in the folder's `sounds/` and offered to the page.
+//! - Live sources ([`Phone::live`]): an attached camera is asked for a frame whenever the phone's camera took the last
+//!   one (the session's [`Event::Need`], the protocol's `need_frame`); a microphone's queued sound ([`Host::mic`]) goes
+//!   to the session at the top of each slice. Live inputs are never kept beside an app's replay log (personal data):
+//!   only a log-taking tool's test entry asks it ([`Launch::keep_live`]).
+//! - On-demand camera and microphone ([`Phone::watch_uses`]): the phone's use of each, read after every slice and held
+//!   in guest time (`uses`), is reported in the status (`camera_in_use`, `mic_in_use`) so the page asks the host for
+//!   its device; meanwhile the camera sees the test card with the page's text (`card`, [`Live::Card`]), pushed as a
+//!   live frame and always kept beside the replay log (it is no one's data), so the log replays.
+//! - The internet through this computer (`--net internet=host`): the operator gateway's requests
+//!   (`Event::InternetRequest`) go to the host ([`Host::internet`]: natively `ngfxe-host-fetch`, in the browser the
+//!   relay `ngfxe-gateway`), and its answers ([`Host::internet_answers`]) go to the session at the top of each slice as
+//!   `Command::InternetAnswer`, logged. A host without an internet answers at once with the reason. The machine runs on
+//!   meanwhile, so a late answer arrives on guest time's terms, as a real network's would.
+//! - The virtual PC (`docs/architecture/apps.md#content-install`): each host link's far end is a tool's endpoint and
+//!   the cable lent to the PC's module (`ngfxe_hostlink::PcCable`), one at a time (in the browser its own wasm module;
+//!   natively the desktop's core). Once a slice, between its events and its poll, the driver hands its host the guest
+//!   time and each cable's news and takes back the PC's bytes, the links it wants (opening one is a logged command, so
+//!   a replay opens it at the same step) and its step lines ([`Host::pc`], [`PcIn`], [`PcOut`]). While the PC has a
+//!   cable, slices are a link pump's 1 ms, never paced.
+//!
+//! Portable: each core supplies the [`Host`] (`crate::web`'s in the worker, `crate::native`'s on the desktop's core
+//! thread); a test supplies one natively.
+//! Portable: each core's own services supply the [`Host`] (`crate::web`'s in the worker, `crate::native`'s on the
+//! desktop's core thread); a test supplies one natively.
+
+mod card;
+mod census;
+mod events;
+mod frame;
+mod host;
+mod internet;
+mod keep;
+mod lights;
+mod live;
+mod ota;
+mod pc;
+mod snapshots;
+mod sounds;
+mod status;
+pub mod takes;
+mod uses;
+mod vibra;
+
+pub use self::host::{FrameHeader, Host, Job, Makings, Persist};
+pub use self::live::{Live, OwnScene, OwnSceneChoice, picture_unread};
+pub use self::ota::KeptSuite;
+pub use self::pc::{Far, PcIn, PcOut};
+pub use self::uses::{CAMERA_IDLE_US, CAMERA_PICTURES, CAMERA_WINDOW_US, MIC_IDLE_US, MIC_SETTLE_US, Uses};
+pub use ngfxe_app_proto::protocol::AudioGap;
+
+use self::frame::{FrameOut, Show};
+use self::internet::NetDue;
+use self::keep::Kept;
+use self::live::LiveState;
+use self::snapshots::SnapshotBook;
+use self::status::phone_status;
+use self::takes::Takes;
+use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState};
+use ngfxe_app_model::input::{Input, KeyEdge, KeyKind};
+use ngfxe_app_model::keymap::KeyMap;
+use ngfxe_app_proto::face::Face;
+use ngfxe_app_proto::protocol::CoreStats;
+/// What a phone posts its page ([`Host::post`]): the typed protocol's event, named here for a host outside the core.
+pub use ngfxe_app_proto::protocol::Event as PageEvent;
+use ngfxe_app_proto::status::{CallView, InternetView, PhoneStatus};
+use ngfxe_emu_proto::api::{Command, Event};
+use ngfxe_emu_proto::common::{PlugAction, PlugAt};
+use ngfxe_emu_proto::options::{DspChoice, Rewind, SessionOptions};
+use ngfxe_emu_proto::payload::RunEnd;
+use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_host::pace::{PaceRule, Pacer};
+use ngfxe_hostlink::frontend::guest_of;
+use ngfxe_hostlink::links::PUMP;
+use ngfxe_hostlink::{Endpoint, Links, PcCable};
+
+use crate::dsp;
+
+/// A slice of guest time, microseconds: a command waits at most this long for its step.
+pub const SLICE_US: u64 = 4_000;
+/// A slice at full speed, steps (at most 1 M: V8 tiers a function up only between calls).
+pub const SLICE_MAX: u64 = 1_000_000;
+/// Full-speed slice, steps, while storage work waits on the loop ([`Host::storage_waits`]): a tenth of [`SLICE_MAX`],
+/// so each storage answer waits a tenth as long (`[C]` Chrome 153: *Export phone instance* 3.9-6.3 s down to 0.6-1.0
+/// s).
+pub const SLICE_IO: u64 = 100_000;
+/// Full-speed slice, steps, while the translator's blocks are made on a second worker ([`Host::makings`]): 4 ms of
+/// guest time, a paced slice's ([`SLICE_US`]). The maker's answers arrive between slices, so a block waits for the end
+/// of the slice it was asked in (measured: whole slices cost a held FR call's first 1.5 guest seconds in WebKit 14–19 %
+/// of the instructions run translated).
+pub const SLICE_MAKER: u64 = 104_000;
+/// Full-speed slice, steps, while makings wait on the loop ([`Makings::Waiting`]): a millisecond of guest time (`[C]`:
+/// 9 % fewer instructions translated at 100,000-step slices, 4 % at 26,000, against blocks made in the core's worker).
+pub const SLICE_MAKING: u64 = 26_000;
+/// A paced slice while makings wait on the loop, microseconds of guest time ([`SLICE_MAKING`]'s).
+pub const SLICE_MAKING_US: u64 = 1_000;
+
+/// The die's blocks found dirty against the copy, bytes.
+pub(crate) const BLOCK: usize = 64 * 1024;
+/// The rewind ring every window's phone runs with when its options name none (`--rewind 100M:4`).
+const REWIND: Rewind = Rewind {
+    every: 100_000_000,
+    slots: 4,
+};
+/// PCM goes to the worklet in chunks of at least this many samples (8 ms at 16 kHz, as measured `[C]`).
+const PCM_CHUNK: usize = 128;
+/// The status goes to the page at least this often while running, microseconds.
+const STATUS_EVERY_US: u64 = 250_000;
+/// A turn of the host's loop runs slices back to back for this many times what a yield costs ([`Phone::turn_us`]).
+pub const TURN_PER_YIELD: u64 = 10;
+/// The shortest turn, wall microseconds: a yield as cheap as Chrome's still comes no more than every 8 ms.
+pub const TURN_MIN_US: u64 = 8_000;
+/// The longest turn, wall microseconds: a key waits no more than this beyond its slice, and the canvas shows at least
+/// ~30 pictures a second while the phone keeps them coming.
+pub const TURN_MAX_US: u64 = 32_000;
+/// How often at most a frame goes to the host while the phone runs, wall microseconds: about a display's rate, since
+/// drawing more often than a screen shows is wasted (`[C]`: the games at real time made 86–153 changed pictures a
+/// second). A held frame goes at the first slice's end after it, before a sleep, at a pause and at the run's end: the
+/// newest picture is always the one shown, at most this late.
+pub const FRAME_EVERY_US: u64 = 15_000;
+/// The counters go to the page this often, microseconds.
+const STATS_EVERY_US: u64 = 1_000_000;
+
+/// What followed a step ([`Phone::step`]'s report of the time between two).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Between {
+    /// A yield to the worker's loop.
+    Yield,
+    /// A sleep.
+    Sleep,
+    /// The next slice at once, in the same turn ([`Phone::run_on`]).
+    On,
+}
+
+/// What the worker does after a step.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Next {
+    /// Run again as soon as the page's messages were taken (a `MessageChannel` round trip).
+    Yield,
+    /// Run again after this many microseconds (`setTimeout`).
+    Sleep(u64),
+    /// Nothing until a command (paused, ended, closed).
+    Wait,
+}
+
+/// What a phone starts with (the glue reads the files; the driver only runs).
+pub struct Launch {
+    /// The session's options.
+    pub options: SessionOptions,
+    /// Its inputs (the image's bytes and the rest, read from storage).
+    pub inputs: SessionInputs,
+    /// The phone as the window draws it.
+    pub face: Face,
+    /// The key map.
+    pub map: KeyMap,
+    /// The folder (its snapshots, screenshots, log, replays).
+    pub dir: String,
+    /// The kept die's and backup domain's paths, when the state is kept.
+    pub keep: Option<(String, String)>,
+    /// A replay log's path for this session, when one is kept.
+    pub replay: Option<String>,
+    /// The snapshots the folder holds, oldest first (Load the last snapshot).
+    pub snapshots: Vec<String>,
+    /// Sound through the PC's speakers.
+    pub sound: bool,
+    /// The live camera frames and microphone sound the machine takes in are kept beside the replay log: personal data,
+    /// never an app session's; only a log-taking tool's test entry asks it (the web core's `hello`'s
+    /// `keep_live_inputs`, a trial's).
+    pub keep_live: bool,
+    /// Where LLE mode's DSP translator profile is kept, with the entries each place holds now (`ngfxe_app_shell::dsp`'s
+    /// warm start): the phone folder's [`XLAT_PROFILE`](ngfxe_app_shell::dsp::XLAT_PROFILE) and its DSP program's under
+    /// the host's root. Written again where the translator's entries differ, at the kept state's pace and at the end.
+    /// The session's warm start (these and its factory's, back to back) is its inputs' `dsp_xlat_profile`. Empty: kept
+    /// nowhere.
+    pub xlat_profiles: Vec<(String, u32)>,
+    /// The plugs the phone was left with (`ngfxe_app_shell::launch::Plan::plugs`): given to the session at its first
+    /// step as logged plug commands, unless it restores a snapshot, which holds its own.
+    pub plugs: Vec<(PlugAt, PlugAction)>,
+    /// The settings of its world it was left with (`ngfxe_app_shell::launch::Plan::sensors`), by id: given like the
+    /// plugs.
+    pub sensors: Vec<(u16, i32)>,
+    /// LLE mode's whole sounds in the folder, by path, oldest first: the host deleted the oldest beyond
+    /// [`Launch::sounds_kept`] as the phone opened (`takes::let_go`).
+    pub takes: Vec<String>,
+    /// How many of them the phone keeps (its options' `sounds_kept`, within its range; 0: none, none taken: *Keep
+    /// captured sounds* off).
+    pub sounds_kept: usize,
+    /// The Java apps offered over the air the folder keeps (`ngfxe_app_model::folder::OTA_DIR`), in name order: offered
+    /// again to the operator's server before the first slice, whether or not the phone restores a snapshot, since the
+    /// server's suites are in none.
+    pub ota: Vec<KeptSuite>,
+}
+
+/// The `--keys` default hold is 3 M steps; a plug is one press, toggling the accessory its key carries at its connector
+/// (the face's connectors).
+fn edge_command(face: &Face, e: KeyEdge) -> Option<Command> {
+    if e.key >= face.names.len() {
+        return None;
+    }
+    if face.kinds.get(e.key) == Some(&KeyKind::Plug) {
+        return face.plug_of(e.key).map(|what| Command::Plug {
+            what,
+            action: PlugAction::Toggle,
+        });
+    }
+    Some(Command::Key {
+        key: Face::key_id(e.key),
+        down: e.down,
+    })
+}
+
+/// A running phone, its host links' far ends a tool's endpoint `E` and the PC's side.
+pub struct Phone<E: Endpoint> {
+    s: Box<Session>,
+    face: Face,
+    dir: String,
+    input: Input,
+    pacer: Pacer,
+    links: Links<Far<E>>,
+    /// The PC module has work, or was just given some: the next slice exchanges with it ([`Host::pc`]).
+    pc_awake: bool,
+    fast: bool,
+    paused: bool,
+    /// Guest time stops when it reaches this, µs (`PhoneCmd::RunFor`: a test driver's key held for the machine's time).
+    pause_at: Option<u64>,
+    ended: bool,
+    closed: bool,
+    sound: bool,
+    shot_scale: u32,
+    rewind_written: ngfxe_host::outputs::RewindFiles,
+    events: Vec<Event>,
+    pcm: Vec<i16>,
+    /// Sound not sent yet, and the index of its first sample in the session's stream.
+    pcm_out: Vec<i16>,
+    pcm_first: u64,
+    /// What the sink was last told of the motor (`vibra`'s module docs).
+    vibra_said: vibra::VibraSaid,
+    /// The kept state: where it is kept, the die as last written and when, the translator's profile's places.
+    kept: Kept,
+    /// The frames handed on: the last made, whether it is held, the picture last shown.
+    frame: FrameOut,
+    last_status: PhoneStatus,
+    last_status_at: u64,
+    /// The lights' envelope over the window since the last report (`lights`).
+    lights: lights::Envelope,
+    last_stats_at: u64,
+    /// The wall time the last slice ended at (its frame and sound handed on), since the last [`Phone::anchor`]: where
+    /// the interval [`DriverStats::gap_max_us`](ngfxe_app_proto::protocol::DriverStats::gap_max_us) measures starts.
+    last_slice_end: Option<u64>,
+    /// The wall time the last step ended at and what followed it, since the last [`Phone::anchor`]: where the time
+    /// between two steps the report's parts measure starts ([`SliceParts`](ngfxe_app_proto::protocol::SliceParts)).
+    step_end: Option<(u64, Between)>,
+    /// What a yield has cost lately, wall microseconds ([`Phone::turn_us`]).
+    yield_cost_us: u64,
+    /// The folder's snapshots and the names used in it.
+    book: SnapshotBook,
+    /// The counters (boxed: the desktop core thread's body holds the phone in its own frame, within `clippy.toml`'s
+    /// stack bound only with them out of line).
+    pub stats: Box<CoreStats>,
+    state: PhoneState,
+    /// The live camera and microphone, where their inputs are kept, the camera's card and its own scene, the
+    /// previews.
+    live: LiveState,
+    /// The phone's use of its camera and microphone, watched ([`Phone::watch_uses`]), and what the status said last.
+    uses: Option<Uses>,
+    /// The loudest sample the phone read from its microphone since the last status that went out.
+    mic_peak: u16,
+    /// The DSP the session runs (the page's choice).
+    dsp: DspChoice,
+    /// LLE mode's sounds kept whole: `None` for the stand-in, which keeps up with real time; those in the folder.
+    takes: Option<Takes>,
+    folder_takes: takes::Folder,
+    /// The internet and the relay through the host: what the host has fetched, the answers due at the next slice's top,
+    /// and whether a missing built-in sound was reported.
+    net: NetDue,
+    /// The timeline a tenth of a second at a time, and the sound's gaps (boxed like the counters).
+    tl: Box<census::Timeline>,
+    /// Whether the firmware trace transport's message-port lines ([`TRACE_PORTS`]) are logged and handed on: on unless
+    /// the host says ([`Phone::trace_ports_logged`]).
+    trace_ports: bool,
+    /// The suites offered over the air and not answered yet (`ota`).
+    offers: ota::Offers,
+}
+
+/// The firmware trace transport's message ports whose traffic a host may leave out of the log: `0xED`/`0xEE`, some 200
+/// lines a second of a running phone (96 % of a session log's lines).
+pub const TRACE_PORTS: [u8; 2] = [0xED, 0xEE];
+
+impl<E: Endpoint> Phone<E> {
+    /// Opens the session and starts the phone, posting its first frame and status. `endpoints` are the host links'
+    /// (FBUS, IrDA), already listening where `listening` says (the session prints the links' lines, or refuses, as
+    /// `ngfxe run` does). The PC's side of each far end is the cable lent to the PC's module.
+    ///
+    /// # Errors
+    /// The session's refusal: the lines it printed, then its refusal's (the window shows them).
+    pub fn open<H: Host>(
+        launch: Launch,
+        endpoints: [Option<E>; 2],
+        listening: ngfxe_hostlink::links::Listening,
+        h: &mut H,
+    ) -> Result<Phone<E>, Vec<String>> {
+        let Launch {
+            mut options,
+            mut inputs,
+            face,
+            map,
+            dir,
+            keep,
+            replay,
+            snapshots,
+            sound,
+            keep_live,
+            xlat_profiles,
+            plugs,
+            sensors,
+            takes: folder_takes,
+            sounds_kept,
+            ota: kept,
+        } = launch;
+        // every window's phone keeps a rewind ring unless its options name one, so a failure leaves a capture to start
+        // from; LLE mode's captures are marked with their mode
+        let dsp_choice = options.machine.dsp.clone();
+        if options.snapshots.rewind.is_none() {
+            options.snapshots.rewind = Some(REWIND);
+            options.snapshots.rewind_out =
+                ngfxe_emu_proto::common::HostPath(format!("{dir}/snapshots/rewind{}.snap", dsp::mark(&dsp_choice)));
+        }
+        options.run.interactive = true;
+        inputs.listening = listening;
+        // the built-in sounds: given by the host that can
+        inputs.sounds = h.sounds_given();
+        let mut s = match Session::open(options.clone(), inputs) {
+            Ok(s) => Box::new(s),
+            Err(e) => {
+                let mut lines: Vec<String> = e.printed.iter().map(|l| l.text.clone()).collect();
+                lines.extend(e.lines.iter().map(|l| format!("ngfxe: {l}")));
+                return Err(lines);
+            }
+        };
+        // the plugs and world settings the phone was left with, given at its first step; a restored snapshot holds its
+        // own
+        if options.snapshots.restore.is_none() {
+            for (what, action) in plugs {
+                s.command(Command::Plug { what, action });
+            }
+            for (id, value) in sensors {
+                s.command(Command::Sensor {
+                    id: ngfxe_emu_proto::common::SensorId(id),
+                    value,
+                });
+            }
+        }
+        // the suites the folder keeps, offered again where the network has an internet for the phone
+        let kept_names: Vec<String> = kept.iter().map(|k| k.name.clone()).collect();
+        let mut offers = ota::Offers::default();
+        let internet = s.options().net.cell.mms_on();
+        let offered = offers.again(&mut s, kept, internet);
+        let hz = s.machine_hz();
+        // each link's far end: the tool's endpoint the session listens with, and the cable lent to the PC's own module
+        let endpoints = {
+            let [f, i] = endpoints;
+            [
+                f.map(|e| Far::with(Some(e), PcCable::new("FBUS"))),
+                i.map(|e| Far::with(Some(e), PcCable::new("IrDA"))),
+            ]
+        };
+        let links = Links::with(endpoints, options.links.link_log, options.outputs.quiet, hz);
+        let mut p = Phone {
+            input: Input::new(&face.name_refs(), &face.kinds, map),
+            face,
+            dir,
+            pacer: Pacer::new(PaceRule::WINDOW, 1_000_000),
+            links,
+            pc_awake: false,
+            fast: false,
+            paused: false,
+            pause_at: None,
+            ended: false,
+            closed: false,
+            sound,
+            shot_scale: 1,
+            rewind_written: ngfxe_host::outputs::RewindFiles::default(),
+            events: Vec::new(),
+            pcm: Vec::with_capacity(4_096),
+            pcm_out: Vec::with_capacity(4_096),
+            pcm_first: 0,
+            vibra_said: vibra::VibraSaid::default(),
+            kept: Kept::new(keep, xlat_profiles, h.wall_us(), h.unix()),
+            frame: FrameOut::default(),
+            last_status: PhoneStatus::default(),
+            last_status_at: 0,
+            lights: lights::Envelope::new(&s.lights(), s.steps()),
+            last_stats_at: 0,
+            last_slice_end: None,
+            step_end: None,
+            yield_cost_us: 0,
+            book: SnapshotBook::new(snapshots),
+            stats: Box::default(),
+            state: PhoneState::Running,
+            live: LiveState::new(replay.as_deref(), keep_live),
+            uses: None,
+            mic_peak: 0,
+            // LLE mode runs below real time while the DSP is busy, so each sound is also kept whole in machine time;
+            // the stand-in keeps up
+            // LLE mode's whole sounds, where the phone keeps any
+            takes: (dsp::lle(&dsp_choice) && sounds_kept > 0).then(Takes::new),
+            folder_takes: takes::Folder::new(folder_takes, sounds_kept),
+            dsp: dsp_choice,
+            net: NetDue::new(
+                (s.options().net.cell.internet == ngfxe_emu_proto::options::Internet::Host).then(|| InternetView {
+                    through: h.internet_through().to_owned(),
+                    as_served: s.options().net.cell.content == ngfxe_emu_proto::options::Content::Served,
+                    ..InternetView::default()
+                }),
+            ),
+            tl: Box::default(),
+            trace_ports: true,
+            offers,
+            s,
+        };
+        p.s.keep_live_inputs(p.live.media_kept());
+        if let Some(path) = replay
+            && let Ok(b) = ngfxe_emu_proto::encode_replay_header(&p.s.replay_header())
+        {
+            h.job(Job::ReplayOpen { path, header: b });
+        }
+        p.kept.copy_die(&p.s);
+        p.anchor(h);
+        p.drain(h);
+        p.say_dsp(h);
+        p.say_kept(h, &kept_names, &offered);
+        p.publish_frame(h, Show::Always);
+        p.set_state(h, PhoneState::Running);
+        p.publish_status(h, true);
+        Ok(p)
+    }
+
+    /// Logs the phone's DSP when the session opens, where it is not the stand-in, with where its sounds are kept; no
+    /// notice (the bar's DSP meter shows the mode).
+    fn say_dsp<H: Host>(&self, h: &mut H) {
+        // the web runs the stand-in or LLE mode (`crate::dsp`): only LLE mode is said
+        if !dsp::lle(&self.dsp) {
+            return;
+        }
+        let Some(words) = dsp::running(&self.dsp) else { return };
+        let mut line = format!("DSP       step {} --dsp {}: {words}", self.s.steps(), self.dsp.name());
+        if self.takes.is_some() {
+            line.push_str(&format!(
+                "; each sound kept whole, in machine time, in {}/{}",
+                self.dir,
+                takes::DIR
+            ));
+        }
+        self.log(h, vec![line]);
+    }
+
+    /// The DSP the session runs.
+    #[must_use]
+    pub fn dsp(&self) -> &DspChoice {
+        &self.dsp
+    }
+
+    /// A gap the host's sound output heard (the census), for the next reports.
+    pub fn audio_gap(&mut self, g: AudioGap) {
+        self.tl.gap(g);
+    }
+
+    /// The session (tests, the probe of a running phone).
+    #[must_use]
+    pub fn session(&self) -> &Session {
+        &self.s
+    }
+
+    /// The face.
+    #[must_use]
+    pub fn face(&self) -> &Face {
+        &self.face
+    }
+
+    /// The folder.
+    #[must_use]
+    pub fn dir(&self) -> &str {
+        &self.dir
+    }
+
+    /// The sound's queue the page or the launcher chose, milliseconds: the model ring's, beside the host output's own.
+    pub fn audio_queue(&mut self, ms: u32) {
+        self.tl.queue(ms);
+    }
+
+    /// Whether the firmware trace transport's message-port traffic ([`TRACE_PORTS`]) goes into the log and to the page:
+    /// the browser leaves it out unless its page asks (`?trace-ports=on`); the desktop keeps it. The transport's other
+    /// lines stay; the machine is untouched.
+    pub fn trace_ports_logged(&mut self, on: bool) {
+        self.trace_ports = on;
+    }
+
+    /// Where the session stands.
+    #[must_use]
+    pub fn state(&self) -> &PhoneState {
+        &self.state
+    }
+
+    /// The camera's sensor size, pixels across and down, when the phone has one (a host camera is opened to cover it):
+    /// the phone's first camera's raster, which the live sources feed.
+    #[must_use]
+    pub fn camera_sensor(&self) -> Option<(u16, u16)> {
+        self.s.cameras().first().map(|c| (c.width, c.height))
+    }
+
+    /// Posts the picture and the status as they are, changed or not (a display attached while the phone runs).
+    pub fn refresh<H: Host>(&mut self, h: &mut H) {
+        self.publish_frame(h, Show::Always);
+        self.publish_status(h, true);
+    }
+
+    fn set_state<H: Host>(&mut self, h: &mut H, st: PhoneState) {
+        self.state = st.clone();
+        h.post(PageEvent::State { state: st });
+    }
+
+    fn notice<H: Host>(h: &mut H, n: Notice) {
+        h.post(PageEvent::Notice(n));
+    }
+
+    /// The settings form the running build's firmware takes: its descriptor's measured fact
+    /// (`ContentCaps::settings_ota` of the build the session resolved, via `Session::settings_ota`); an unlisted or
+    /// unmeasured build is unmeasured (the network sends its own form).
+    fn settings_form(&self) -> ngfxe_app_model::settings::SettingsForm {
+        use ngfxe_app_model::settings::SettingsForm;
+        use ngfxe_emu_session::SettingsOta;
+        match self.s.settings_ota() {
+            Some(SettingsOta::OtaSettings) => SettingsForm::Ota,
+            Some(SettingsOta::ClientProvisioning) => SettingsForm::ClientProvisioning,
+            None => SettingsForm::Unmeasured,
+        }
+    }
+
+    /// Whether the phone's network has the operator's MMSC: a GPRS cell with the operator's internet, where the
+    /// operator's applications are offered too.
+    fn has_mmsc(&self) -> bool {
+        self.s.options().net.cell.mms_on()
+    }
+
+    fn log<H: Host>(&self, h: &mut H, lines: Vec<String>) {
+        if lines.is_empty() {
+            return;
+        }
+        h.job(Job::Log {
+            path: format!("{}/{}", self.dir, ngfxe_app_model::folder::SESSION_LOG),
+            lines: lines.clone(),
+        });
+        h.post(PageEvent::Log { lines });
+    }
+
+    /// Guest time follows the wall from here (a start, a resume, a restore, real time again), unless at full speed.
+    fn anchor<H: Host>(&mut self, h: &H) {
+        // the gap between two slices is measured within one stretch of running, never across a pause or a restore
+        self.last_slice_end = None;
+        self.step_end = None;
+        self.tl.anchor();
+        if self.fast {
+            self.pacer.stop();
+        } else {
+            self.pacer.anchor(self.s.status().guest_us, h.wall_us());
+        }
+    }
+
+    fn give_edges(&mut self) {
+        for e in self.input.take_edges() {
+            if let Some(c) = edge_command(&self.face, e) {
+                self.stats.key_edges += 1;
+                self.s.command(c);
+            }
+        }
+    }
+
+    /// A command from the window, applied now (the session takes it at its slot of the next step).
+    pub fn command<H: Host>(&mut self, c: PhoneCmd, h: &mut H) {
+        match c {
+            PhoneCmd::Key {
+                code,
+                mods,
+                down,
+                repeat,
+            } => {
+                let _ = self.input.pc_key(code, mods, down, repeat);
+                self.give_edges();
+                h.audio_key();
+                self.tl.key(h.wall_us());
+            }
+            PhoneCmd::FocusLost => {
+                self.input.focus_lost();
+                self.give_edges();
+            }
+            PhoneCmd::Pointer { key, down } => {
+                self.input.pointer(key, down);
+                self.give_edges();
+                h.audio_key();
+                self.tl.key(h.wall_us());
+            }
+            PhoneCmd::Hold { key, ms } => {
+                self.input.hold(key, ms);
+                self.give_edges();
+                h.audio_key();
+                self.tl.key(h.wall_us());
+            }
+            PhoneCmd::SetMap(m) => self.input.set_map(m),
+            PhoneCmd::KeepSounds { count } => {
+                // none kept: no sound taken from now on (an open take dropped); some again: taken again in LLE mode
+                if count == 0 {
+                    self.takes = None;
+                } else if self.takes.is_none() && dsp::lle(&self.dsp) {
+                    self.takes = Some(Takes::new());
+                }
+                for path in self.folder_takes.keep(count) {
+                    h.job(Job::Remove { path });
+                }
+            }
+            // the network reaches the phone in either mode the web runs (LLE mode's radio is the DSP's own code)
+            PhoneCmd::Sms { from, text } => {
+                if self.s.options().net.cell.on {
+                    let registered = self.s.status().network.registered;
+                    self.s.command(Command::SmsIn {
+                        from: from.clone(),
+                        text,
+                    });
+                    Self::notice(
+                        h,
+                        Notice::info(format!(
+                            "Text message from {from} on its way{}",
+                            if registered {
+                                ""
+                            } else {
+                                " once the phone is on the network"
+                            }
+                        )),
+                    );
+                } else {
+                    Self::notice(
+                        h,
+                        Notice::error(
+                            "No network: turn on Emulate operator network, then restart, to get a text message",
+                        ),
+                    );
+                }
+            }
+            PhoneCmd::Call { from } => {
+                if self.s.options().net.cell.on {
+                    self.s.command(Command::CallIn { from: from.clone() });
+                    Self::notice(h, Notice::info(format!("Call from {from}")));
+                } else {
+                    Self::notice(
+                        h,
+                        Notice::error("No network: turn on Emulate operator network, then restart, to get a call"),
+                    );
+                }
+            }
+            // a setting of the phone's world: to the machine at once, no notice -- a control sends it as it moves
+            PhoneCmd::Sensor { id, value } => self.s.command(Command::Sensor {
+                id: ngfxe_emu_proto::common::SensorId(id),
+                value,
+            }),
+            PhoneCmd::Hangup => {
+                if self.last_status.call == CallView::None {
+                    Self::notice(h, Notice::error("There is no call to hang up"));
+                } else {
+                    self.s.command(Command::Hangup);
+                    Self::notice(h, Notice::info("The other party hung up"));
+                }
+            }
+            // the operator's settings: sent where the running phone takes what the operator sends, in its form (the
+            // network knows the phone); the answer is true of this phone and its network (`settings::settings`)
+            PhoneCmd::Settings(what) => {
+                use ngfxe_app_model::settings::{Asked, SettingsKind, settings};
+                use ngfxe_emu_proto::options::SettingsFormat;
+                let c = &self.s.options().net.cell;
+                let (send, notice) = settings(&Asked {
+                    cell: c.on,
+                    internet: c.internet != ngfxe_emu_proto::options::Internet::Off,
+                    registered: self.s.status().network.registered,
+                    mms: self.has_mmsc(),
+                    poc: c.poc,
+                    ptt: self.s.handset().poc,
+                    phone: self.settings_form(),
+                    what,
+                });
+                if send {
+                    let format = match what {
+                        SettingsKind::All => SettingsFormat::All,
+                        SettingsKind::Internet => SettingsFormat::Internet,
+                        SettingsKind::Mms => SettingsFormat::Mms,
+                        SettingsKind::Ptt => SettingsFormat::Ptt,
+                    };
+                    self.s.command(Command::SettingsIn { format });
+                }
+                Self::notice(h, notice);
+            }
+            // a multimedia message for the phone: into the operator's MMSC, which notifies it
+            PhoneCmd::Mms {
+                from,
+                subject,
+                text,
+                picture,
+            } => {
+                let (send, notice) = ngfxe_app_model::mms::message_in(
+                    &ngfxe_app_model::mms::Asked {
+                        mmsc: self.has_mmsc(),
+                        registered: self.s.status().network.registered,
+                    },
+                    &from,
+                );
+                if send {
+                    let parts = ngfxe_app_model::mms::parts(&text, picture);
+                    self.s.command(Command::MmsIn { from, subject, parts });
+                }
+                Self::notice(h, notice);
+            }
+            // an identified accessory on the Pop-Port's line: toggled as the machine has it when applied; the answer
+            // says which way it goes
+            PhoneCmd::Accessory { connector, accessory } => {
+                use ngfxe_app_model::accessory as words;
+                let title = self
+                    .s
+                    .accessory_title(&connector, &accessory)
+                    .unwrap_or(accessory.as_str());
+                let ready = self.s.options().board.fitted.iter().any(|f| f.connector.0 == connector);
+                let known = self.s.accessory_identified(&connector, &accessory).is_ok();
+                if !ready {
+                    Self::notice(h, Notice::error(words::NOT_READY));
+                } else if !known {
+                    Self::notice(h, words::unknown(title));
+                } else {
+                    let on = self
+                        .s
+                        .attached()
+                        .iter()
+                        .any(|(c, a)| *c == connector && *a == Some(accessory.as_str()));
+                    let notice = words::plugged(title, !on);
+                    self.s.command(Command::Plug {
+                        what: PlugAt::new(&connector, &accessory),
+                        action: PlugAction::Toggle,
+                    });
+                    Self::notice(h, notice);
+                }
+            }
+            // a Java app offered over the air onto the operator's server, on the same network as the MMSC; the
+            // network's answer comes as the session's event (`Event::OtaOffered`), and a suite it takes is kept
+            PhoneCmd::OtaOffer { jad, jar } => match ngfxe_app_model::ota::offer(self.has_mmsc()) {
+                Ok(()) => self.offers.offer(&mut self.s, jad, jar),
+                Err(notice) => Self::notice(h, notice),
+            },
+            PhoneCmd::Pause(p) => {
+                // a person's pause or resume ends a run for a set time
+                self.pause_at = None;
+                self.set_paused(p, h);
+            }
+            PhoneCmd::RunFor(ms) => self.run_for(ms, h),
+            PhoneCmd::FullSpeed(f) => {
+                self.fast = f;
+                self.anchor(h);
+                if f {
+                    // no sound at full speed: the motor's state no longer on its way (`vibra`)
+                    self.vibra_none(h);
+                } else {
+                    h.audio_flush();
+                }
+                Self::notice(h, Notice::info(if f { "Speed: Unlimited" } else { "Speed: Realtime" }));
+            }
+            PhoneCmd::SaveSnapshot => self.s.command(Command::SaveSnapshot),
+            // the glue reads the file (storage is asynchronous there) and calls `load`
+            PhoneCmd::LoadSnapshot(_) => {}
+            PhoneCmd::Screenshot { scale } => {
+                // taken at the top of the step the machine stands at (the session's slot, applied now; paused too)
+                self.shot_scale = scale;
+                self.s.command(Command::Screenshot);
+            }
+            PhoneCmd::Persist => self.persist(h, "asked"),
+            PhoneCmd::Close => self.close(h),
+        }
+        // what a command made at once (a snapshot, a screenshot, a replay record, a refusal's line) goes out now, not
+        // after the next slice: a paused phone runs none
+        self.drain(h);
+        self.publish_status(h, false);
+    }
+
+    /// Runs `ms` of the phone's own milliseconds from now, then stops (`PhoneCmd::RunFor`); `0` stops now. Quiet: no
+    /// notice, nothing kept at its stop (a test's control, not a person's pause).
+    fn run_for<H: Host>(&mut self, ms: u32, h: &mut H) {
+        let now = self.s.status().guest_us;
+        if ms == 0 {
+            self.pause_at = None;
+            self.pause_quietly(true, h);
+            return;
+        }
+        self.pause_at = Some(now + u64::from(ms) * 1_000);
+        self.pause_quietly(false, h);
+    }
+
+    /// Guest time stopped or let run, as `set_paused` does, but quiet: no notice, nothing kept.
+    fn pause_quietly<H: Host>(&mut self, p: bool, h: &mut H) {
+        if p == self.paused {
+            return;
+        }
+        self.paused = p;
+        self.s.command(if p { Command::Pause } else { Command::Resume });
+        h.audio_flush();
+        if p {
+            self.vibra_none(h);
+            self.publish_frame(h, Show::Held);
+            self.close_take(h);
+        } else {
+            self.anchor(h);
+            h.mic_flush();
+        }
+    }
+
+    fn set_paused<H: Host>(&mut self, p: bool, h: &mut H) {
+        if p == self.paused {
+            return;
+        }
+        self.paused = p;
+        self.s.command(if p { Command::Pause } else { Command::Resume });
+        h.audio_flush();
+        let steps = self.s.steps();
+        self.log(
+            h,
+            vec![format!(
+                "WINDOW    step {steps} {}",
+                if p { "paused" } else { "running again" }
+            )],
+        );
+        if p {
+            // the motor's state no longer on its way: the sound stopped (`vibra`)
+            self.vibra_none(h);
+            // the picture the phone stopped at, not one a frame's time older
+            self.publish_frame(h, Show::Held);
+            // a sound kept whole ends at the pause
+            self.close_take(h);
+            self.persist(h, "pause");
+        } else {
+            self.anchor(h);
+            // what the live microphone heard during the pause is not the phone's
+            h.mic_flush();
+        }
+        Self::notice(h, Notice::info(if p { "Paused" } else { "Running" }));
+    }
+
+    /// Loads a snapshot's bytes (the folder's file `path`, or one the person picked) in two phases; if refused, the
+    /// phone stays as it was.
+    pub fn load<H: Host>(&mut self, path: &str, bytes: Vec<u8>, h: &mut H) {
+        // a restore is the person's, not a stall: the gap between two slices is not measured across it
+        self.last_slice_end = None;
+        self.step_end = None;
+        let epoch = self.s.status().epoch;
+        self.s.command(Command::LoadSnapshot(bytes));
+        let mut events = Vec::new();
+        self.s.drain_events(&mut events);
+        let restored = self.s.status().epoch != epoch;
+        let why: Vec<String> = events
+            .iter()
+            .flat_map(|e| e.lines().into_iter().map(|l| l.text.clone()))
+            .collect();
+        self.handle_events(h, events);
+        if restored {
+            let steps = self.s.steps();
+            self.log(h, vec![format!("restored  {path} at step {steps} (the window)")]);
+            Self::notice(h, Notice::info("Snapshot loaded"));
+        } else if let Some(b) = self.s.status().broken {
+            self.set_state(h, PhoneState::Broken(b));
+            self.ended = true;
+        } else {
+            Self::notice(
+                h,
+                Notice::error(format!(
+                    "Snapshot not loaded: {}",
+                    why.last().map_or("the machine refused it", String::as_str)
+                )),
+            );
+        }
+        self.publish_frame(h, Show::Always);
+        self.publish_status(h, true);
+    }
+
+    /// One slice and what follows it: what the worker does next.
+    pub fn step<H: Host>(&mut self, h: &mut H) -> Next {
+        if self.closed || self.ended || self.paused {
+            self.step_end = None;
+            return Next::Wait;
+        }
+        let start = h.wall_us();
+        // the time since the step before ended: its yield's or its sleep's, and what the worker did meanwhile
+        if let Some((end, then)) = self.step_end.take() {
+            let between = start.saturating_sub(end);
+            self.tl.between(between, then == Between::Sleep);
+            let parts = &mut self.stats.parts;
+            match then {
+                Between::Sleep => parts.sleep_us += between,
+                Between::Yield => {
+                    parts.yield_us += between;
+                    parts.yields += 1;
+                    // what a yield costs here, an average over the last few (an eighth each)
+                    self.yield_cost_us = self.yield_cost_us - self.yield_cost_us / 8 + between / 8;
+                }
+                Between::On => {
+                    parts.yield_us += between;
+                    parts.ran_on += 1;
+                }
+            }
+        }
+        // the virtual PC answers at a link pump's pace, unpaced: 1 ms slices at full speed too; blocks made on a second
+        // worker come back between slices
+        let makings = h.makings();
+        let budget = if self.pc_active() {
+            PUMP
+        } else if self.fast {
+            GuestDuration::Steps(match makings {
+                _ if h.storage_waits() => SLICE_IO,
+                Makings::Here => SLICE_MAX,
+                Makings::Away => SLICE_MAKER,
+                Makings::Waiting => SLICE_MAKING,
+            })
+        } else if self.links.pacing() {
+            PUMP
+        } else if makings == Makings::Waiting {
+            GuestDuration::Micros(SLICE_MAKING_US)
+        } else {
+            GuestDuration::Micros(SLICE_US)
+        };
+        // a run for a set time: no slice past its end, however fast the phone runs
+        let budget = match self.pause_at {
+            Some(at) => {
+                let left = at.saturating_sub(self.s.status().guest_us);
+                let most = match budget {
+                    GuestDuration::Micros(us) => us,
+                    GuestDuration::Steps(_) => SLICE_US,
+                };
+                GuestDuration::Micros(left.clamp(1, most.max(1)))
+            }
+            None => budget,
+        };
+        self.slice(budget, h);
+        if let Some(at) = self.pause_at
+            && self.s.status().guest_us >= at
+        {
+            self.pause_at = None;
+            self.pause_quietly(true, h);
+            self.publish_status(h, true);
+            self.step_end = None;
+            return Next::Wait;
+        }
+        let mut wall = h.wall_us();
+        let mut persisted = 0;
+        if self.kept.due(wall) {
+            self.persist(h, keep::PERIODIC);
+            let now = h.wall_us();
+            persisted = now.saturating_sub(wall);
+            self.stats.parts.persist_us += persisted;
+            wall = now;
+        }
+        if wall.saturating_sub(self.last_stats_at) >= STATS_EVERY_US {
+            self.last_stats_at = wall;
+            self.publish_stats(h);
+        }
+        if self.ended || self.closed {
+            self.publish_frame(h, Show::Held);
+            self.step_end = None;
+            return Next::Wait;
+        }
+        let window = self.pacer.pace(self.s.status().guest_us, wall);
+        let link = if self.links.pacing() {
+            self.links.pace(self.s.tick(), wall)
+        } else {
+            None
+        };
+        let next = match window.max(link) {
+            Some(us) => Next::Sleep(us),
+            None => Next::Yield,
+        };
+        // ahead of real time the worker has time: the frame held back goes before the sleep
+        if matches!(next, Next::Sleep(_)) {
+            self.publish_frame(h, Show::Held);
+        }
+        let end = h.wall_us();
+        self.stats.parts.step_us += end.saturating_sub(start);
+        self.tl.step(end.saturating_sub(start), persisted);
+        self.step_end = Some((
+            end,
+            if matches!(next, Next::Sleep(_)) {
+                Between::Sleep
+            } else {
+                Between::Yield
+            },
+        ));
+        next
+    }
+
+    /// Whether the host may run the next slice at once, in the same turn of its loop, after a step that asked for a
+    /// yield: paced, and nothing the next slice needs comes through the loop (no link pumped, no request's storage
+    /// work, no translator makings waiting). A key or command the page sent meanwhile is taken at the turn's end,
+    /// between two slices as always; a turn lasts [`Phone::turn_us`] at most.
+    #[must_use]
+    pub fn may_run_on<H: Host>(&self, h: &H) -> bool {
+        !(self.fast
+            || self.paused
+            || self.ended
+            || self.closed
+            || self.pc_active()
+            || self.links.pacing()
+            || h.storage_waits())
+            && h.makings() != Makings::Waiting
+    }
+
+    /// How long a turn of the host's loop may run slices back to back ([`Phone::may_run_on`]), wall microseconds: long
+    /// enough that a yield costs about a tenth of the worker's time ([`TURN_PER_YIELD`] times a yield's recent cost),
+    /// from [`TURN_MIN_US`] to [`TURN_MAX_US`] (`[C]`: a yield cost ~0.4 ms in Chrome and 2.4–3.0 ms in Firefox after
+    /// every 4 ms slice, 4–5 % and 21–28 % of the worker in the 3220's games and calls).
+    #[must_use]
+    pub fn turn_us(&self) -> u64 {
+        (self.yield_cost_us * TURN_PER_YIELD).clamp(TURN_MIN_US, TURN_MAX_US)
+    }
+
+    /// The host runs the next slice at once after a step that asked for a yield ([`Phone::may_run_on`]); the report
+    /// counts it apart from the yields.
+    pub fn run_on(&mut self) {
+        if let Some((_, then)) = self.step_end.as_mut()
+            && *then == Between::Yield
+        {
+            *then = Between::On;
+        }
+    }
+
+    fn slice<H: Host>(&mut self, budget: GuestDuration, h: &mut H) {
+        self.feed_mic(h);
+        self.net.feed_internet(h, &mut self.s);
+        self.feed_sounds(h);
+        self.net.feed_relay(h, &mut self.s);
+        let t = h.wall_us();
+        let stop = self.s.run(budget);
+        let took = h.wall_us().saturating_sub(t);
+        self.stats.driver.slices += 1;
+        self.stats.run_us = self.stats.run_us.saturating_add(took);
+        self.tl.ran(took);
+        let parts = &mut self.stats.parts;
+        parts.run_max_us = parts.run_max_us.max(u32::try_from(took).unwrap_or(u32::MAX));
+        let now_ms = self.s.status().guest_us / 1_000;
+        self.input.tick(now_ms);
+        self.give_edges();
+        let t = h.wall_us();
+        self.pcm.clear();
+        self.s.drain_audio(&mut self.pcm);
+        self.stats.driver.audio.produced += self.pcm.len() as u64;
+        // the model ring hears every slice's sound as made, sound on or off, never at full speed
+        if !self.fast {
+            self.tl.pcm(t, &self.pcm);
+        }
+        // LLE mode: each sound kept whole, in machine time (none in a build without LLE mode)
+        if dsp::AVAILABLE {
+            let closed = self.takes.as_mut().map(|t| t.push(&self.pcm)).unwrap_or_default();
+            for c in &closed {
+                self.kept_take(h, c);
+            }
+        }
+        if self.sound && !self.fast {
+            self.pcm_out.extend_from_slice(&self.pcm);
+            if self.pcm_out.len() >= PCM_CHUNK {
+                self.post_pcm(h);
+            }
+        } else {
+            self.pcm_first += (self.pcm_out.len() + self.pcm.len()) as u64;
+            self.pcm_out.clear();
+        }
+        let audio = h.wall_us();
+        self.stats.parts.audio_us += audio.saturating_sub(t);
+        // the links' moments around the slice's events, as every frontend has them (`ngfxe_hostlink::Links`, as
+        // `ngfxe run` calls them): a far end in process moved to guest time and a gone client reported before the
+        // phone's bytes reach it
+        let mut lines = Vec::new();
+        self.links.before_events(&self.s, &mut lines);
+        self.log(h, lines);
+        self.drain(h);
+        // the PC's own module: the phone's bytes of the slice in, its own out for the poll to take
+        self.pc_exchange(h);
+        if self.links.any() {
+            let mut lines = Vec::new();
+            self.links.after_events(&mut self.s, h.wall_us(), &mut lines);
+            self.log(h, lines);
+        }
+        let events = h.wall_us();
+        self.stats.parts.events_us += events.saturating_sub(audio);
+        self.publish_frame(h, Show::Due);
+        self.stats.parts.frame_us += h.wall_us().saturating_sub(events);
+        match stop {
+            RunStop::Budget | RunStop::Paused | RunStop::Off | RunStop::Need(_) => {}
+            RunStop::Ended(why) => {
+                self.s.end();
+                self.drain(h);
+                let text = match why {
+                    RunEnd::NothingWakes => "the phone is off and nothing can switch it on".to_owned(),
+                    RunEnd::Scenario { passed } => {
+                        format!("the scenario ended ({})", if passed { "pass" } else { "fail" })
+                    }
+                    RunEnd::FbusScript => "the FBUS script is done".to_owned(),
+                    RunEnd::ModelStop(w) | RunEnd::Halted(w) => w,
+                };
+                self.close_take(h);
+                self.persist(h, "power-off");
+                self.set_state(h, PhoneState::Ended(text));
+                self.ended = true;
+            }
+            RunStop::Broken(why) => {
+                self.set_state(h, PhoneState::Broken(why));
+                self.ended = true;
+            }
+        }
+        let t = h.wall_us();
+        self.publish_status(h, false);
+        // the motor's state on the sound's way, after the slice's sound (`vibra`)
+        self.say_vibra(h);
+        self.publish_lights(h);
+        // the longest the screen and sound could not move: from one slice's end (frame and sound handed on) to the
+        // next's, covering its run, the sleep or yield before it and the worker's other work
+        let end = h.wall_us();
+        self.stats.parts.status_us += end.saturating_sub(t);
+        if let Some(prev) = self.last_slice_end {
+            let gap = u32::try_from(end.saturating_sub(prev)).unwrap_or(u32::MAX);
+            self.stats.driver.gap_max_us = self.stats.driver.gap_max_us.max(gap);
+        }
+        self.last_slice_end = Some(end);
+        let guest = self.s.status().guest_us;
+        self.tl.slice_end(
+            end,
+            guest,
+            self.pacer.lag_us(guest, end),
+            self.pacer.reanchors(),
+            self.stats.driver.audio.fill,
+            h.makings_done(),
+            h.compile_us(),
+        );
+    }
+
+    fn publish_status<H: Host>(&mut self, h: &mut H, force: bool) {
+        let mut st = phone_status(&self.s);
+        st.speed_pct = self.pacer.speed_pct().unwrap_or(0);
+        st.paused = self.paused;
+        st.fast = self.fast;
+        st.keys_down = self.input.down_bits();
+        // the live sources while the phone has them: the page's indicator
+        self.live.say(&mut st);
+        // the state not kept, while it is not: the bar's mark
+        self.kept.why_not_kept().clone_into(&mut st.not_kept);
+        // the phone's use of its camera and microphone, where the page asks for them on demand
+        let live = self.s.live_status();
+        if let Some(u) = self.uses.as_mut() {
+            let now = u64::try_from(guest_of(&self.s).as_micros()).unwrap_or(u64::MAX);
+            (st.camera_in_use, st.mic_in_use) = u.look(now, live.camera_reads, live.mic_listening);
+        }
+        // the microphone's level: the loudest since the last status that went out (no change of its own)
+        self.mic_peak = self.mic_peak.max(live.mic_level);
+        st.mic_level = self.last_status.mic_level;
+        // the internet through this computer: what the host fetched
+        st.internet = self.net.internet().cloned().map(Box::new);
+        // the window repaints when something it shows changed, or every 250 ms for the clock and the speed
+        let mut shown = st.clone();
+        shown.guest_ms = self.last_status.guest_ms;
+        shown.steps = self.last_status.steps;
+        shown.speed_pct = self.last_status.speed_pct;
+        let changed = shown != self.last_status;
+        let now = h.wall_us();
+        let due = now.saturating_sub(self.last_status_at) >= STATUS_EVERY_US;
+        if force || changed || due {
+            st.mic_level = std::mem::take(&mut self.mic_peak);
+            h.post(PageEvent::Status(Box::new(st.clone())));
+            self.stats.parts.status_posts += 1;
+            self.last_status_at = now;
+        }
+        self.last_status = st;
+        self.publish_preview(h, now);
+    }
+
+    /// The lights' report, when one is due (`lights`: something changed, 20 ms of host time since the last).
+    fn publish_lights<H: Host>(&mut self, h: &mut H) {
+        if let Some(r) = self.lights.report(self.s.steps(), h.wall_us()) {
+            h.post(PageEvent::Lights(Box::new(r)));
+        }
+    }
+
+    fn publish_stats<H: Host>(&mut self, h: &mut H) {
+        let st = self.s.status();
+        self.stats.steps = st.steps;
+        self.stats.driver.guest_us = st.guest_us;
+        self.stats.driver.host_us = h.wall_us();
+        let (sleeps, _) = self.pacer.sleeps();
+        self.stats.driver.sleeps = u32::try_from(sleeps).unwrap_or(u32::MAX);
+        // the MCU's code translated or not, as the machine has it
+        self.stats.mcu_xlat = Some(crate::xlat::mcu_xlat_set(&self.s));
+        self.stats.driver.reanchors = u32::try_from(self.pacer.reanchors()).unwrap_or(u32::MAX);
+        (self.stats.rows, self.stats.gaps) = self.tl.latest();
+        h.post(PageEvent::Stats(self.stats.clone()));
+        // since the previous report
+        self.stats.driver.gap_max_us = 0;
+        self.stats.parts.run_max_us = 0;
+    }
+}

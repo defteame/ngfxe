@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A package's variants (`ngfxe_fw_facade::package::variants`, the default tier) on a synthesised package
+//! (`ngfxe-testkit`'s builders): a product-type file whose templates name the packs by a letter; five product-code
+//! files (two rows that lay the same files, an operator's content, a row whose content pack is missing, a row of
+//! another product); and packs read for what they say of themselves (a language pack's letter and languages named by
+//! the kb, a content pack's files). The same files as an installer and unpacked into an archive's folder give the same
+//! entries; a pack no product code names is an entry by its letter; a file the letter's template names that is no
+//! language pack (the main image here, as on a real package) is none.
+
+use ngfxe_bytes::Memory;
+use ngfxe_fw_core::Error;
+use ngfxe_fw_core::ctx::DefaultCtx;
+use ngfxe_fw_facade::package::{PackageVariant, variants};
+use ngfxe_fw_facade::{Config, HostServices, Session};
+use ngfxe_testkit::synth::isc::{IsFile, IsSetSpec, build};
+use ngfxe_testkit::synth::launcher::installer_b;
+use ngfxe_testkit::synth::ppm::{ChunkSpec, FmanEntry, SubSpec, WindowSpec, window};
+use ngfxe_testkit::synth::zip;
+
+const TYPE_INI: &str = "[ProductInfo]\r\nProductType=AB-12\r\n[Flashing]\r\nImageFile=ab12_01.000\r\n\
+                        ImageFileVersion=01.00\r\nPPMFile=ab12_01.00?\r\nContentFile=ab12_01.00.ucp_?\r\n";
+
+fn code_ini(product: &str, group: &str, ppm: &str, content: &str) -> Vec<u8> {
+    format!(
+        "[ProductInfo]\r\nProductType={product}\r\nDescription={group}\r\nPpmId={ppm}\r\nContentPackageId={content}\r\n"
+    )
+    .into_bytes()
+}
+
+/// A language pack of letter `letter` naming `langs` (`(name, id)`).
+fn language_pack(letter: &str, langs: &[(&[u8; 4], u32)]) -> Vec<u8> {
+    let mut subs: Vec<SubSpec> = langs
+        .iter()
+        .map(|(name, id)| SubSpec {
+            id: *id,
+            name: **name,
+            flags: [0x98, 0, 0, 0],
+            body: vec![0; 4],
+        })
+        .collect();
+    subs.push(SubSpec {
+        id: 0x35,
+        name: *b"COMM",
+        flags: [0x80, 0, 0, 0],
+        body: vec![0; 4],
+    });
+    let mut l = [0u8; 4];
+    l[..letter.len()].copy_from_slice(letter.as_bytes());
+    window(&WindowSpec {
+        letter: l,
+        ..WindowSpec::ppm(vec![ChunkSpec::new(b"TEXT", b"ABC0101", subs)])
+    })
+}
+
+/// A content pack of `files` files under one folder.
+fn content_pack(files: usize) -> Vec<u8> {
+    let mut e = vec![FmanEntry::folder("/", "Gallery")];
+    e.extend((0..files).map(|i| FmanEntry::file("/Gallery/", &format!("f{i}.txt"), 1, b"x")));
+    window(&WindowSpec::ucp(&e))
+}
+
+/// The package's files: `(name, bytes)`.
+fn files() -> Vec<(String, Vec<u8>)> {
+    vec![
+        ("ab_12.ini".into(), TYPE_INI.as_bytes().to_vec()),
+        // the main image: its name is the language pack template's with `0` (ab12_01.00?), and it is no pack
+        ("ab12_01.000".into(), vec![0xA5; 64]),
+        ("0510001.ini".into(), code_ini("AB-12", "Euro A", "a", "a")),
+        ("0510002.ini".into(), code_ini("AB-12", "SWAP Euro A", "a", "a")),
+        ("0510003.ini".into(), code_ini("AB-12", "An Operator", "a", "OPR")),
+        ("0510004.ini".into(), code_ini("AB-12", "Euro B", "b", "b")),
+        ("0510005.ini".into(), code_ini("ZZ-99", "Another product", "a", "a")),
+        (
+            "ab12_01.00a".into(),
+            language_pack("A", &[(b"EN00", 0x01), (b"UK00", 0x29), (b"ZZ99", 0x63)]),
+        ),
+        (
+            "ab12_01.00b".into(),
+            language_pack("B", &[(b"ENGL", 0x01), (b"RUSS", 0x0F)]),
+        ),
+        (
+            "ab12_01.00c".into(),
+            language_pack("C", &[(b"EN00", 0x01), (b"ZH10", 0x17)]),
+        ),
+        ("ab12_01.00.ucp_a".into(), content_pack(3)),
+        ("ab12_01.00.ucp_OPR".into(), content_pack(5)),
+        ("ab12_01.00.ucp_c".into(), content_pack(2)),
+        ("readme.txt".into(), b"a synthetic package\r\n".to_vec()),
+    ]
+}
+
+fn installer() -> Vec<u8> {
+    let set = build(&IsSetSpec::new(
+        &[""],
+        files().into_iter().map(|(n, b)| IsFile::new(&n, 0, b, true)).collect(),
+    ));
+    installer_b(&set).bytes
+}
+
+fn unpacked_zip() -> Vec<u8> {
+    let entries: Vec<zip::Entry> = files()
+        .into_iter()
+        .map(|(n, b)| zip::Entry {
+            name: format!("Products/AB-12/{n}"),
+            data: b,
+            method: zip::Method::Stored,
+        })
+        .collect();
+    zip::build(&entries, &[])
+}
+
+fn listing(bytes: Vec<u8>, name: &str) -> Result<Vec<PackageVariant>, Error> {
+    let s = Session::new(Config::default(), HostServices::default()).unwrap();
+    let d = DefaultCtx::default();
+    let ctx = d.ctx();
+    let root = s.open_source(Memory::source(bytes), name, &ctx).unwrap();
+    variants(&s, root, "AB-12", &ctx)
+}
+
+fn check(v: &[PackageVariant]) {
+    let codes: Vec<Option<&str>> = v.iter().map(|e| e.code.as_deref()).collect();
+    assert_eq!(
+        codes,
+        [Some("0510001"), Some("0510003"), Some("0510004"), None],
+        "by lowest code, then by letter; another product's row is none of them"
+    );
+    let a = &v[0];
+    assert_eq!(
+        a.codes().collect::<Vec<_>>(),
+        ["0510001", "0510002"],
+        "the rows that lay one set of files"
+    );
+    assert_eq!(a.group(), Some("Euro A"), "known by its lowest code's group");
+    assert_eq!(
+        (
+            a.mcu.as_deref(),
+            a.version.as_deref(),
+            a.ppm.as_deref(),
+            a.content.as_deref()
+        ),
+        (
+            Some("ab12_01.000"),
+            Some("01.00"),
+            Some("ab12_01.00a"),
+            Some("ab12_01.00.ucp_a")
+        )
+    );
+    assert_eq!(
+        (a.letter.as_deref(), a.content_files, a.complete),
+        (Some("A"), Some(3), true)
+    );
+    let names: Vec<(&str, u32, Option<&str>, Option<&str>)> = a
+        .languages
+        .iter()
+        .map(|l| (l.name.as_str(), l.id, l.tag.as_deref(), l.english.as_deref()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("EN00", 0x01, Some("en"), Some("English")),
+            ("UK00", 0x29, Some("uk"), Some("Ukrainian")),
+            ("ZZ99", 0x63, None, None),
+        ],
+        "in the pack's order, COMM left out, a name the table lacks by its name alone"
+    );
+    assert_eq!(a.languages[1].own.as_deref(), Some("Українська"));
+    let op = &v[1];
+    assert_eq!(
+        (op.group(), op.content.as_deref(), op.content_files, op.complete),
+        (Some("An Operator"), Some("ab12_01.00.ucp_OPR"), Some(5), true),
+        "an operator's content is an entry of its own"
+    );
+    assert_eq!(
+        op.languages, a.languages,
+        "the one language pack, read once, the same facts"
+    );
+    let b = &v[2];
+    assert_eq!(
+        (b.content.as_deref(), b.letter.as_deref(), b.complete),
+        (None, Some("B"), false),
+        "a row whose content pack the package lacks is listed, not complete"
+    );
+    let c = &v[3];
+    assert_eq!(
+        (
+            c.rows.len(),
+            c.letter.as_deref(),
+            c.content.as_deref(),
+            c.content_files,
+            c.complete
+        ),
+        (0, Some("C"), Some("ab12_01.00.ucp_c"), Some(2), true),
+        "a pack no code names, by its letter, with the content pack of its letter"
+    );
+    assert_eq!(c.group(), None);
+}
+
+#[test]
+fn an_installer_s_variants_are_its_rows_kept_by_the_files_they_lay() {
+    check(&listing(installer(), "AB-12_DP.exe").unwrap());
+}
+
+#[test]
+fn the_files_unpacked_into_an_archive_list_the_same_variants() {
+    check(&listing(unpacked_zip(), "unpacked.zip").unwrap());
+}
+
+#[test]
+fn a_package_without_the_product_s_type_file_has_none_to_list() {
+    let s = Session::new(Config::default(), HostServices::default()).unwrap();
+    let d = DefaultCtx::default();
+    let ctx = d.ctx();
+    let root = s
+        .open_source(Memory::source(installer()), "AB-12_DP.exe", &ctx)
+        .unwrap();
+    assert!(matches!(variants(&s, root, "CD-34", &ctx), Err(Error::NotFound)));
+    let other = s
+        .open_source(Memory::source(b"not a package".to_vec()), "x.bin", &ctx)
+        .unwrap();
+    assert!(matches!(variants(&s, other, "AB-12", &ctx), Err(Error::NotFound)));
+}

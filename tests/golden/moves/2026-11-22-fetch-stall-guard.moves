@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-22): an answer that stops coming no longer holds the worker's fetches for good. A browser can
+# keep a body's last part from the page's reader [C:run: NetLog, four stalls], so downloads, the images' manifest and
+# stamps and a sound's file are read against `STALL_MS` (30 s; worker/stall.ts), asked again, then failed in words.
+#
+# Fails without it [C:run]: images-layer.test.ts's three stall tests and sounds-load.test.ts's two. No machine or A/B
+# output moves.

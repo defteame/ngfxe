@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+dist
+node_modules
+# made by `cargo xtask gen ts` (the generator's own layout)
+src/generated
+# the Markdown follows the repository's own conventions (cargo xtask check-docs), not Prettier's
+*.md

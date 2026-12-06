@@ -1,0 +1,146 @@
+schema: 7
+designator: "RM-58"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-58"
+    packages: 13
+    mcu_sw_versions: 4
+    first_version: "3.01.1"
+    last_version: "4.65.0"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICA UPDATED"
+census_packages: 4
+
+builds:
+  - build: "c7e93cb28a832d4eba2a4cc13f053d7368214758845b42b4fc6855c3277cf3ec"
+    version: "3.01.1"
+    version_source: "sw.txt"
+    date: "18-06-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-58"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM58_3.01_1.C0R"
+        size: 20576500
+        sha256: "c7e93cb28a832d4eba2a4cc13f053d7368214758845b42b4fc6855c3277cf3ec"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "909a2e9f1e9f8256e75ef6c43dd3f80b4d913cbe7913c1fd9b6150319126c2af"
+    packages:
+      - file: "6682 RM-58/RM-58_dp_AMERICA_v_1_0_MCUSW3_01_1.exe"
+        size: 29155745
+        sha256: "c1c5549d84074de082d351f6694bc5ec090cab18ed3d7a4e339d91ee7913367c"
+  - build: "c597942d0316146e57600a73778af5d61a13c16967dca10e934084d6d14d6162"
+    version: "4.41.0"
+    version_source: "sw.txt"
+    date: "12-10-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-58"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM58_4.41.0.C0R"
+        size: 20607367
+        sha256: "c597942d0316146e57600a73778af5d61a13c16967dca10e934084d6d14d6162"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "909a2e9f1e9f8256e75ef6c43dd3f80b4d913cbe7913c1fd9b6150319126c2af"
+    packages:
+      - file: "6682 RM-58/RM-58_dp_AMERICA_v_3_0_MCUSW4_41_0.exe"
+        size: 25424805
+        sha256: "67a127db3e41a44d6262d75505b3eb869518ab31cb691daf6374c7edb229bfa0"
+      - file: "6682 RM-58/rm-58_AMERICA_v_5_0_MCUSW4.62.0_MCUSW4.41.0.exe"
+        size: 70303627
+        sha256: "dbd61f5444eb6bbd122a21b1875a722102ceb7f58338a187a4c364a4ce263eaf"
+  - build: "4242c3d4dcc9dec775359077e6295de97cb535901ab7082f4ce787d34f7820a0"
+    version: "4.62.0"
+    version_source: "sw.txt"
+    date: "28-10-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-58"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM58_4.62.0.C0R"
+        size: 20607943
+        sha256: "4242c3d4dcc9dec775359077e6295de97cb535901ab7082f4ce787d34f7820a0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "909a2e9f1e9f8256e75ef6c43dd3f80b4d913cbe7913c1fd9b6150319126c2af"
+    packages:
+      - file: "6682 RM-58/rm-58_AMERICA_v_5_0_MCUSW4.62.0_MCUSW4.41.0.exe"
+        size: 70303627
+        sha256: "dbd61f5444eb6bbd122a21b1875a722102ceb7f58338a187a4c364a4ce263eaf"
+  - build: "518eaf3beb99c0e98d62fe89d8f8dcc19e364e7a26b6cb0db53019853e143aff"
+    version: "4.65.0"
+    version_source: "sw.txt"
+    date: "24-02-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-58"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM58_4.65.0.C0R"
+        size: 20612423
+        sha256: "518eaf3beb99c0e98d62fe89d8f8dcc19e364e7a26b6cb0db53019853e143aff"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "ab122aff04601959e726dccf61985a4ffa1426d1bc12e0e7066226f8409e7452"
+    packages:
+      - file: "6682 RM-58/rm-58_AMERICA_v_6_0_MCUSW4.65.0.exe"
+        size: 22416215
+        sha256: "262670ef8b1c13c06c60fe6929178d78e7c693ee490eaa67f69b90ceb3112481"

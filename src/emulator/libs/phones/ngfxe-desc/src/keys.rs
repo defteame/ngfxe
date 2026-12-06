@@ -1,0 +1,422 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The board's key set (L7): every key a script or a frontend can press, in script order: the keymat, the keys beside
+//! it, and the plugs a board names as keys (a charger, a headset, the SIM out of its holder).
+//!
+//! **The key set is the board's** ([`Board::keys`](crate::board::Board::keys)); each key says where it is wired, node
+//! by node. Most keys have one wire. A key two models must see has two: a power key on a matrix row that is also a
+//! power-chip input (seven DCT-3 types: one node, two wires), or a Communicator's lid switch both processors read (two
+//! nodes, a wire each). A key reaches a node as the board's key index; the node crate applies what each wire means.
+//!
+//! **A key's name is not its function.** Frontends find the power button, a headset's button and the plugs by
+//! [`KeyFunction`], so a phone that switches on with its End key (14 BB5 types) names the key `end` and gives it
+//! [`KeyFunction::Power`].
+//!
+//! **A wire names its node by id** ([`Node::id`](crate::node::Node::id), e.g. `"upp"`), not by reference, so one key
+//! set serves every board whose nodes carry those ids (the 22-key set: the RH-20's three boards, the RM-37's and the
+//! 7250i's three, each node `upp`). The catalogue refuses a key wired to a node its board lacks.
+
+use crate::digest::{DigestRecord, DigestWriter, Key as DigestKey, digest_fields, digest_keys, digest_record};
+use crate::fact::{Ev, FactValue};
+
+/// Where a key is wired on a node.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum KeyWire {
+    /// A keypad matrix position, in the firmware's bits.
+    Matrix {
+        /// The column: a port 0 bit.
+        col: u8,
+        /// The row: a port 1 bit.
+        row: u8,
+    },
+    /// An input of the node's PMIC.
+    Pmic(PmicInput),
+    /// A SoC general-purpose pin the key grounds (pressed reads low): a key off the matrix with its own interrupt line,
+    /// read by the keyboard server beside the scan (the 3220's select key on GenIO 0, routed to GenIO interrupt line 5;
+    /// eleven more DCT-4 types; measured on the firmware). The interrupt line is the firmware's routing, never a wiring
+    /// fact. The UPP node drives the pin low while pressed, and its edges raise that line.
+    Pin {
+        /// The pin's bank, as wide as the SoC's banks (UPP GenIO 16, PDA GPIO 32; [`KeyWire::pin_index`]).
+        bank: u8,
+        /// The pin in its bank.
+        line: u8,
+    },
+    /// A keypad port line the key grounds whatever the other port drives: no matrix position, a low input the scan
+    /// reads alone (the 3220's Left on port 1 bit 5, its Right on port 0 bit 0; measured on the firmware). The UPP node
+    /// builds it as a [`KeyWire::Pin`] held low while pressed.
+    Line {
+        /// The port: 0 columns, 1 rows.
+        port: u8,
+        /// The port bit.
+        bit: u8,
+    },
+}
+
+impl KeyWire {
+    /// A [`KeyWire::Pin`]'s index, `bank × width + line`, `width` being the SoC's bank width (UPP GenIO 16; PDA GPIO
+    /// 32, so bank 1 line 3 is pin 35). `None` for another wire, a line past the width or an index past `u32`; the node
+    /// checks the pin exists. The 6230's direct keys are [`KeyWire::Line`]s.
+    #[must_use]
+    pub const fn pin_index(&self, width: u32) -> Option<u32> {
+        match *self {
+            KeyWire::Pin { bank, line } if (line as u32) < width => match (bank as u32).checked_mul(width) {
+                Some(b) => b.checked_add(line as u32),
+                None => None,
+            },
+            _ => None,
+        }
+    }
+}
+
+impl FactValue for KeyWire {}
+
+/// A PMIC input a person operates through a key. The PMIC is the node's first companion (the UEM on every registered
+/// board).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PmicInput {
+    /// The power key (`PWRONX`).
+    Pwronx,
+    /// The charger input (`VCHAR`); pressed = plugged in.
+    Charger,
+    /// A headset on the accessory connector; held = plugged in.
+    Headset,
+    /// The headset's button.
+    Hook,
+    /// The SIM out of its holder; held = out.
+    SimOut,
+}
+
+impl FactValue for PmicInput {}
+
+/// What a key is for, beyond its name: the roles frontends and the runner find a key by. Most keys have none (a digit
+/// is found by name). A key may hold several; a set holds at most one key of each.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[non_exhaustive]
+pub enum KeyFunction {
+    /// Switches the phone on and off; a press can wake a switched-off phone.
+    Power,
+    /// The headset's button.
+    Hook,
+    /// A plug: the charger, held = in. Plugging it in can wake a switched-off phone.
+    Charger,
+    /// A plug: a headset on the accessory connector, held = in.
+    Headset,
+    /// A plug: the SIM out of its holder, held = out.
+    SimOut,
+}
+
+impl FactValue for KeyFunction {}
+
+impl KeyFunction {
+    /// Whether this is a plug's function: left in or out, not pressed and released.
+    pub const fn is_plug(self) -> bool {
+        matches!(self, KeyFunction::Charger | KeyFunction::Headset | KeyFunction::SimOut)
+    }
+
+    /// The apps' word for the function (`power`, `hook`, `charger`, `headset`, `sim_out`), which a board's face gives
+    /// the app. The machine digest spells it apart (`sim-out`), so changing these moves no board.
+    pub const fn word(self) -> &'static str {
+        match self {
+            KeyFunction::Power => "power",
+            KeyFunction::Hook => "hook",
+            KeyFunction::Charger => "charger",
+            KeyFunction::Headset => "headset",
+            KeyFunction::SimOut => "sim_out",
+        }
+    }
+}
+
+/// One key, by the name scripts and frontends use.
+#[derive(Clone, Copy, Debug)]
+pub struct Key {
+    /// `"0"`..`"9"`, `"*"`, `"#"`, `"lsk"`, `"up"`, `"power"` …
+    pub name: &'static str,
+    /// Its functions beyond its name (the power key, the hook, a plug).
+    pub functions: &'static [KeyFunction],
+    /// Its wires, each with the id of the node it reaches; one for most keys.
+    pub wires: &'static [(&'static str, KeyWire)],
+    /// How that is known.
+    pub ev: Ev,
+}
+
+impl Key {
+    /// Whether the key holds `function`.
+    pub const fn has(&self, function: KeyFunction) -> bool {
+        let mut i = 0;
+        while i < self.functions.len() {
+            if self.functions[i] as u8 == function as u8 {
+                return true;
+            }
+            i += 1;
+        }
+        false
+    }
+
+    /// Whether the key is a plug ([`KeyFunction::is_plug`]), which a script leaves in place and the window toggles.
+    pub const fn is_plug(&self) -> bool {
+        let mut i = 0;
+        while i < self.functions.len() {
+            if self.functions[i].is_plug() {
+                return true;
+            }
+            i += 1;
+        }
+        false
+    }
+
+    /// The key's wires on the node `node` (its id on the board), in the key's order.
+    pub fn wires_on<'a>(&self, node: &'a str) -> impl Iterator<Item = KeyWire> + 'a {
+        self.wires.iter().filter(move |(n, _)| *n == node).map(|(_, w)| *w)
+    }
+
+    /// The positions in `nodes` (a machine's node ids, in its order) of the key's nodes, each once, in the key's order;
+    /// nodes the machine lacks are skipped. Routes a key to the nodes that must see it.
+    pub fn nodes_among<'a>(&self, nodes: &'a [&str]) -> impl Iterator<Item = usize> + use<'a> {
+        self.nodes().filter_map(move |id| nodes.iter().position(|n| *n == id))
+    }
+
+    /// The ids of the nodes the key is wired to, each once, in the key's order.
+    pub fn nodes(&self) -> impl Iterator<Item = &'static str> + use<> {
+        let wires: &'static [(&'static str, KeyWire)] = self.wires;
+        wires
+            .iter()
+            .enumerate()
+            .filter(move |(i, (n, _))| !wires[..*i].iter().any(|(m, _)| m == n))
+            .map(|(_, (n, _))| *n)
+    }
+}
+
+/// A key set, in script order. A key's index is its session id (`KeyId`), frozen in replay logs.
+#[derive(Clone, Copy, Debug)]
+pub struct Keypad {
+    /// The keys.
+    pub keys: &'static [Key],
+}
+
+impl Keypad {
+    /// No keys, for a board without a key set.
+    pub const NONE: Keypad = Keypad { keys: &[] };
+
+    /// A key by name.
+    pub fn key(&self, name: &str) -> Option<&'static Key> {
+        self.keys.iter().find(|k| k.name == name)
+    }
+
+    /// The first key holding `function`, with its index.
+    pub fn with(&self, function: KeyFunction) -> Option<(usize, &'static Key)> {
+        self.keys.iter().enumerate().find(|(_, k)| k.has(function))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    extern crate alloc;
+    use alloc::vec::Vec;
+
+    use super::{Key, KeyFunction, KeyWire, Keypad, PmicInput};
+    use crate::fact::Ev;
+
+    const fn key(name: &'static str, functions: &'static [KeyFunction]) -> Key {
+        Key {
+            name,
+            functions,
+            wires: &[],
+            ev: Ev::c("a test"),
+        }
+    }
+
+    /// A key is a plug when it holds the charger, headset or SIM-out function, whatever its name or wiring.
+    #[test]
+    fn a_plug_is_read_from_its_functions() {
+        let plugs = [
+            (KeyFunction::Power, false),
+            (KeyFunction::Charger, true),
+            (KeyFunction::Headset, true),
+            (KeyFunction::Hook, false),
+            (KeyFunction::SimOut, true),
+        ];
+        for (function, plug) in plugs {
+            let k = Key {
+                functions: alloc::vec![function].leak(),
+                ..key("k", &[])
+            };
+            assert_eq!(k.is_plug(), plug, "{function:?}");
+            assert!(k.has(function));
+            assert_eq!(function.is_plug(), plug);
+        }
+        assert!(!key("5", &[]).is_plug());
+        // a key that holds two: the End key that also switches the phone on
+        let end = key("end", &[KeyFunction::Power, KeyFunction::Hook]);
+        assert!(end.has(KeyFunction::Power) && end.has(KeyFunction::Hook) && !end.has(KeyFunction::Charger));
+        assert!(!end.is_plug());
+    }
+
+    /// Each function's word is the apps' spelling (`sim_out`, not the digest's `sim-out`).
+    #[test]
+    fn a_function_is_named_in_the_apps_words() {
+        let words = [
+            (KeyFunction::Power, "power"),
+            (KeyFunction::Hook, "hook"),
+            (KeyFunction::Charger, "charger"),
+            (KeyFunction::Headset, "headset"),
+            (KeyFunction::SimOut, "sim_out"),
+        ];
+        for (function, word) in words {
+            assert_eq!(function.word(), word, "{function:?}");
+        }
+    }
+
+    /// A pin key's index counts banks as wide as the SoC's: UPP GenIO 16, PDA GPIO 32.
+    #[test]
+    fn a_pin_key_is_counted_by_its_banks_width() {
+        let pin = |bank, line| KeyWire::Pin { bank, line };
+        // lines of the PDA GPIO's bank 0, then bank 1's line 3
+        assert_eq!(
+            [pin(0, 6), pin(0, 7), pin(0, 13)].map(|w| w.pin_index(32)),
+            [Some(6), Some(7), Some(13)]
+        );
+        assert_eq!(pin(1, 3).pin_index(32), Some(35));
+        // the UPP's GenIO: the 3220's select on GenIO 0, a pin of bank 2
+        assert_eq!((pin(0, 0).pin_index(16), pin(2, 15).pin_index(16)), (Some(0), Some(47)));
+        // a line past the bank's width, another wire, an index past u32
+        assert_eq!(pin(0, 16).pin_index(16), None);
+        assert_eq!(KeyWire::Matrix { col: 1, row: 2 }.pin_index(16), None);
+        assert_eq!(KeyWire::Pmic(PmicInput::Pwronx).pin_index(16), None);
+        assert_eq!(pin(255, 0).pin_index(u32::MAX), None);
+    }
+
+    /// A key is found by function, with its index: the first that holds it.
+    #[test]
+    fn a_key_is_found_by_function() {
+        static KEYS: [Key; 3] = [
+            key("1", &[]),
+            key("end", &[KeyFunction::Power]),
+            key("charger", &[KeyFunction::Charger]),
+        ];
+        let pad = Keypad { keys: &KEYS };
+        assert_eq!(pad.with(KeyFunction::Power).map(|(i, k)| (i, k.name)), Some((1, "end")));
+        assert_eq!(
+            pad.with(KeyFunction::Charger).map(|(i, k)| (i, k.name)),
+            Some((2, "charger"))
+        );
+        assert!(pad.with(KeyFunction::Hook).is_none());
+        assert!(Keypad::NONE.with(KeyFunction::Power).is_none());
+        assert!(Keypad::NONE.key("1").is_none());
+    }
+
+    /// A key's wires by node: one on one node, two on one node (a power key on the matrix and the power chip), one on
+    /// each of two nodes (a lid switch).
+    #[test]
+    fn a_keys_wires_are_read_by_node() {
+        let one = Key {
+            wires: &[("upp", KeyWire::Matrix { col: 1, row: 2 })],
+            ..key("1", &[])
+        };
+        assert_eq!(one.nodes().collect::<Vec<_>>(), ["upp"]);
+        assert_eq!(
+            one.wires_on("upp").collect::<Vec<_>>(),
+            [KeyWire::Matrix { col: 1, row: 2 }]
+        );
+        assert_eq!(one.wires_on("ape").count(), 0);
+        let twice = Key {
+            wires: &[
+                ("mad", KeyWire::Matrix { col: 0, row: 4 }),
+                ("mad", KeyWire::Pmic(PmicInput::Pwronx)),
+            ],
+            ..key("power", &[KeyFunction::Power])
+        };
+        assert_eq!(twice.nodes().collect::<Vec<_>>(), ["mad"]);
+        assert_eq!(twice.wires_on("mad").count(), 2);
+        let lid = Key {
+            wires: &[
+                ("cmt", KeyWire::Pin { bank: 0, line: 3 }),
+                ("ape", KeyWire::Line { port: 1, bit: 5 }),
+                ("cmt", KeyWire::Pmic(PmicInput::Hook)),
+            ],
+            ..key("lid", &[])
+        };
+        assert_eq!(lid.nodes().collect::<Vec<_>>(), ["cmt", "ape"]);
+        // routed to a machine's nodes by their order: both, in the key's order; the one it holds; none
+        assert_eq!(lid.nodes_among(&["cmt", "ape"]).collect::<Vec<_>>(), [0, 1]);
+        assert_eq!(lid.nodes_among(&["ape", "cmt"]).collect::<Vec<_>>(), [1, 0]);
+        assert_eq!(lid.nodes_among(&["ape"]).collect::<Vec<_>>(), [0]);
+        assert_eq!(lid.nodes_among(&["upp"]).count(), 0);
+        assert_eq!(twice.nodes_among(&["mad"]).collect::<Vec<_>>(), [0]);
+        assert_eq!(
+            lid.wires_on("ape").collect::<Vec<_>>(),
+            [KeyWire::Line { port: 1, bit: 5 }]
+        );
+        assert_eq!(lid.wires_on("cmt").count(), 2);
+    }
+}
+
+// The machine digest's entries (`crate::digest`).
+
+impl DigestRecord for KeyWire {
+    fn entries(&self, w: &mut DigestWriter<'_>) {
+        match self {
+            KeyWire::Matrix { col, row } => {
+                w.variant("matrix");
+                w.field("col", col);
+                w.field("row", row);
+            }
+            KeyWire::Pmic(input) => {
+                w.variant("pmic");
+                input.entries(w);
+            }
+            KeyWire::Pin { bank, line } => {
+                w.variant("pin");
+                w.field("bank", bank);
+                w.field("line", line);
+            }
+            KeyWire::Line { port, bit } => {
+                w.variant("line");
+                w.field("port", port);
+                w.field("bit", bit);
+            }
+        }
+    }
+}
+
+digest_keys!(PmicInput {
+    Pwronx => "pwronx",
+    Charger => "charger",
+    Headset => "headset",
+    Hook => "hook",
+    SimOut => "sim-out",
+});
+
+digest_keys!(KeyFunction {
+    Power => "power",
+    Hook => "hook",
+    Charger => "charger",
+    Headset => "headset",
+    SimOut => "sim-out",
+});
+
+/// A key: name, functions and wires; each wire records its node's id (a reference, like a link's far node) and its
+/// place there.
+impl DigestRecord for Key {
+    fn entries(&self, w: &mut DigestWriter<'_>) {
+        let Key {
+            name,
+            functions,
+            wires,
+            ev: _,
+        } = self;
+        w.field("name", name);
+        w.field("functions", functions);
+        w.record(DigestKey::Name("wires"), |w| {
+            for (i, (node, wire)) in wires.iter().enumerate() {
+                w.record(DigestKey::At(u32::try_from(i).unwrap_or(u32::MAX)), |w| {
+                    w.text(DigestKey::Name("node"), node);
+                    w.field("wire", wire);
+                });
+            }
+        });
+    }
+}
+
+digest_fields!(Keypad { keys => "keys" });
+
+digest_record!(KeyWire, Key);

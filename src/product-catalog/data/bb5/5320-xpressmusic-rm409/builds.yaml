@@ -1,0 +1,128 @@
+schema: 7
+designator: "RM-409"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-409"
+    packages: 40
+    mcu_sw_versions: 6
+    first_version: "03.08"
+    last_version: "06.203"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC CHINA EMEA MEA SWAP"
+census_packages: 2
+
+builds:
+  - build: "ed385362fc3ec12937541975dc55c87067cc54d41d999ebbdfe4a3967637dbe9"
+    version: "06.103"
+    version_source: "sw.txt"
+    date: "06-Oct-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-409"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm409_06.103_prd_core.fpsx"
+        size: 75069188
+        sha256: "ed385362fc3ec12937541975dc55c87067cc54d41d999ebbdfe4a3967637dbe9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748760
+        code_id: "38f241ca23c695f617de15551d9ee312f10153a0788e1a656a0af3a5ef23a0c4"
+    packages:
+      - file: "rm409_APAC_06.103_v11.0.exe"
+        size: 249628452
+        sha256: "ce6c129aea7556ec433e2233f98eb8e8a01d8a121f06ee965d7a8d2279b2dcc3"
+  - build: "cda709bb1fe454b0cd084e12892a267d735ebb46eb8b3c7afad47f60db0a1232"
+    version: "06.203"
+    version_source: "sw.txt"
+    date: "06-MAY-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-409"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm409_06.203_prd_core.fpsx"
+        size: 75045124
+        sha256: "cda709bb1fe454b0cd084e12892a267d735ebb46eb8b3c7afad47f60db0a1232"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748760
+        code_id: "38f241ca23c695f617de15551d9ee312f10153a0788e1a656a0af3a5ef23a0c4"
+    packages:
+      - file: "RM-409_CHINA_06.203_v16.02 (2).exe"
+        size: 123064405
+        sha256: "7107b40b3f6ddf8844260d9527ba6689404536d9a91f048c5c1c545dabd1d9c9"
+  - build: "48d7f496f7759e8429e6126d9410a3736385b8dc30e73989d4e9748fcc7a3689"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "0101051103000000"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM409_ENO_x_09wk41v0.a010.fpsx"
+        size: 1858903
+        sha256: "48d7f496f7759e8429e6126d9410a3736385b8dc30e73989d4e9748fcc7a3689"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-409_CHINA_06.203_v16.02 (2).exe"
+        size: 123064405
+        sha256: "7107b40b3f6ddf8844260d9527ba6689404536d9a91f048c5c1c545dabd1d9c9"
+      - file: "rm409_APAC_06.103_v11.0.exe"
+        size: 249628452
+        sha256: "ce6c129aea7556ec433e2233f98eb8e8a01d8a121f06ee965d7a8d2279b2dcc3"

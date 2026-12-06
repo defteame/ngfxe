@@ -1,0 +1,450 @@
+schema: 7
+designator: "NHL-9"
+census: "joined"
+
+library:
+  - row: 60
+    designator: "NHL-9"
+    packages: 17
+    mcu_sw_versions: 13
+    first_version: "03.19"
+    last_version: "05.90"
+    source: "prior:manifest row 60"
+census_packages: 16
+
+flash_ids:
+  - "0020:8826"
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0020:88C2"
+  - "0089:8808"
+  - "0089:8809"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "2be27002035bfde4d36bf69af21eba3480e36bc5471fd17c6a5b2eeb1adb167c"
+    version: "3.19"
+    version_source: "identity-block"
+    date: "28-11-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-9"
+      - "RH-26"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "nhl9__03.190"
+        size: 7748335
+        sha256: "69b907c2221ca73ca9384a2f711377bad65d8cf42381c82c6f1a398ef30e5d0b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "fcdcd514c755c1d14f80fe477122bfdacdc6a5b0e4c3371587c91f28c2bbe228"
+    packages:
+      - file: "nhl9_319_apac.exe"
+        size: 14550087
+        sha256: "ee63e4bf901c62a23bfeceb5f79b27c4c25a93ac39af8f9de99c90aeee033b18"
+  - build: "e502b6c56002b3d900c65b37ddc653e99d83c43bbec95a1f4afa450fbd81d6d7"
+    version: "3.21"
+    version_source: "identity-block"
+    date: "14-01-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-9"
+      - "RH-26"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "nhl9__03.210"
+        size: 7748331
+        sha256: "918d21606da55102897548d16fa29e466ae23fe612e1815b02c87f08ccd23dc9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "06a89aeea8171bba370304e64cbde003a8bb0e43fb8a0f14619b1fa60d199e12"
+    packages:
+      - file: "NHL9_d_p_2_0_MCUSW3_21.exe"
+        size: 42299368
+        sha256: "44a0ae7341d2895a328f79cd1119ddd49a889fa1694e628e80a19b6f69ed0480"
+  - build: "defc2c7f8edb4ac07c6e468f376eaeb30025d207e8eaae9c646071617766efe5"
+    version: "3.70"
+    version_source: "identity-block"
+    date: "05-02-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-9"
+      - "RH-26"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "nhl9__03.700"
+        size: 8064677
+        sha256: "746c53f6dee6c21ede3be1614f1bb8613f47c3574e414f912d145557c512dd29"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "2edab1472fd9c8f9431612b90b06c24128b7ee4c0fea5112313517464358b868"
+    packages:
+      - file: "NHL-9_dp_v_3.0_MCUSW3_70.exe"
+        size: 43604091
+        sha256: "07515153ae8a9e28eaee8fe19a172c85bded8a9625844f1ad5683a4867f134e9"
+  - build: "b7140e1bc1767b4413094c2ca090c38c4652bb7d9e4092243269d2cae163a54e"
+    version: "3.92"
+    version_source: "identity-block"
+    date: "04-02-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-9"
+      - "RH-26"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "nhl9_03.920"
+        size: 7423483
+        sha256: "0b4d138342e68699474a7bec7c3354c3f7a334bede82731bbd8c2d0f8c0ce988"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "3149c62157a3516fac644774be894a885fbd614b09bb029ab3257809392c48b0"
+    packages:
+      - file: "NHL-9_dp_v_5.1_MCUSW4_25.exe"
+        size: 10094594
+        sha256: "710de4773a5b87e9835de4cf1a8d7ce02322e91f9d77f5d2caa82c29276819f4"
+      - file: "RH-26_dp_v_1.0_MCUSW3_92.exe"
+        size: 15350670
+        sha256: "b09f973c275fae10f5a7427d851429f79668dc74e747bf5928227736bb4fedf5"
+  - build: "d88a54e72a78d669f85fcce3ff7d5dfd211bf5de1d4832ec0c8f9ab74a7c817e"
+    version: "4.22"
+    version_source: "identity-block"
+    date: "27-04-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-9"
+      - "RH-26"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "nhl9__04.220"
+        size: 8185589
+        sha256: "8d026de047813574267e23175dd45ee33f5805e35f21623706ac461aeaf51804"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "583956f0253143eb786b0a9c0061dc914c149048a37592783a6dc5dcc9d2abe7"
+    packages:
+      - file: "nhl9_dp_v_4.0_422.exe"
+        size: 57182826
+        sha256: "a1d5530465b92bba80068521ed0a7f176826bd4baa9da698a1c592cd36ce4d2a"
+  - build: "2ced600074febd14b66fb526264bd4b6d5a30d285db13788be432818f2924852"
+    version: "4.25"
+    version_source: "identity-block"
+    date: "27-05-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-9"
+      - "RH-26"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "nhl9__04.250"
+        size: 8185701
+        sha256: "46f121fa82283b683860c1ffe8fbabfc5237f589460078737d883a9e8d684d24"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "0b940696b77cd7c44f27449edf1d167e3af17502c677b2cd716c2268b68926bf"
+    packages:
+      - file: "NHL-9_dp_v_5.0_MCUSW4_25-Jul07-112639.exe"
+        size: 58555559
+        sha256: "c11d6094271565f6743f4193ad27c1cd88443cb6f1bfc8b72513cf1bd819ce7f"
+      - file: "NHL-9_dp_v_6.0_MCUSW5_28.exe"
+        size: 71922294
+        sha256: "dbcc3d38ba21e009a6c452a0115915f9d3f3feb39f63d682f8053c6d18a1feaf"
+      - file: "NHL-9_dp_v_6.1_MCUSW5_28.exe"
+        size: 23192593
+        sha256: "95486d1b6199713a3bab95e6e71da964689b787c08c18359a729d91e8032411c"
+  - build: "3f5bda19fcb01f5305ecff61809959bcb80d0ebdd905b712a1e061dad5429ba6"
+    version: "4.83"
+    version_source: "identity-block"
+    date: "19-05-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-9"
+      - "RH-26"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "nhl9__04.830"
+        size: 7481987
+        sha256: "0ab356bc33a70c4d3d4c293cbe09553701f15d912dac82e38e3b9f9993703bbc"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "c34690081be4b47bca5a36a43dfffb68c1d4a7c0d7444c4384918dae499fccd3"
+    packages:
+      - file: "NHL-9_dp_v_5.2_MCUSW4_25.exe"
+        size: 14548094
+        sha256: "8a81eaa3d18a03cac97341fddda1159d5c9f8e86b72bb1d03f9ab6885760e9e3"
+      - file: "RH-26_dp_v_2.0_MCUSW4_83.exe"
+        size: 13881383
+        sha256: "6183f6710b3a7a4cf68ed983da0b78d2f66902d49b38e0670247ab26952b81bf"
+  - build: "a33af2f519155862fee3cb8d320950a794f1450db5384a1d3fb962e4ec6d1c4b"
+    version: "5.27"
+    version_source: "identity-block"
+    date: "31-08-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-9"
+      - "RH-26"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "nhl9_05.270"
+        size: 8212151
+        sha256: "163893e986d87273c34cb6b113416193d18ae781fa03b3d768f46eb58fac0af8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "af835a663c65341ca7a33c698a0d35cd5a57f488ff96143fcbec9467522042ad"
+    packages:
+      - file: "NHL-9_dp_v_5.4_MCUSW5_27.exe"
+        size: 12890768
+        sha256: "a13e971b0a1a440e4d8fb7af6080935067e07061f4c86edeac1e47b6a84791c2"
+  - build: "a2ec3825a8b647a1a836bef711daecba43c70ad42ef78955e7cec62fb97191f0"
+    version: "5.28"
+    version_source: "identity-block"
+    date: "29-10-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-9"
+      - "RH-26"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "nhl9_05.280"
+        size: 8213625
+        sha256: "95420a99bced68edf7934b61364eddd3b473cc3e147ee099a18da24aef7796a4"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "3a0e1f87bd335a0fa0e832cc50232688fa0b2df6a3b3fd6840f03eb4259012db"
+    packages:
+      - file: "NHL-9_dp_v_5.5_MCUSW4_25.exe"
+        size: 14325736
+        sha256: "3f202f160b0cf697d21db3f606fa73cd5f2a914553c2133060705055247fa0f1"
+      - file: "NHL-9_dp_v_6.0_MCUSW5_28.exe"
+        size: 71922294
+        sha256: "dbcc3d38ba21e009a6c452a0115915f9d3f3feb39f63d682f8053c6d18a1feaf"
+  - build: "d16b98cfa21a22ca77b7becaf2ebaa34d1b52295b8549b8eefedff0c58ea0b1a"
+    version: "5.30"
+    version_source: "identity-block"
+    date: "19-05-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-9"
+      - "RH-26"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "nhl9_05.300"
+        size: 8213753
+        sha256: "6c217551d029f6e033ecd71b2fc250560d043a85274d7cc4c8a3e04b7f253b55"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "b51f89c7761fcce78638dcdce7f5f3fd8c62204d19786e4bd049a5697ca7a67d"
+    packages:
+      - file: "NHL-9_dp_v_7.0_MCUSW5_30.exe"
+        size: 77863362
+        sha256: "41aeed9e039d88e2e932c7a537a322794d547e659ac2f6022fcce72f04081ada"
+  - build: "abc2efb90fe8926ce8deaf909aa1e849a75e1667221134502dc18009508371a6"
+    version: "5.86"
+    version_source: "identity-block"
+    date: "27-08-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-9"
+      - "RH-26"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "nhl9_05.860"
+        size: 8162053
+        sha256: "c6c488b5bd6cdb9208466b6c98a006bd6471fc29fe371121aeae5ed728ff68d1"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "7008a3c0d469b081e2538c52c036ddd530b708389b028ba65cdbb0077b4ba94d"
+    packages:
+      - file: "RH-26_dp_v_2.1_MCUSW5_86.exe"
+        size: 10901043
+        sha256: "e2bb356d953131c11c64cdc0d70c5e710072c16bba4503a962155c8387705351"
+  - build: "06409efbfba177f5d2119db2d9f2973cbf450eb9ed5905602057aa7f0109214e"
+    version: "5.88"
+    version_source: "identity-block"
+    date: "02-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-9"
+      - "RH-26"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "nhl9_05.880"
+        size: 8163573
+        sha256: "4ab8fb2eaf2ed6564ff3a3b0f7120a517f048307ed972c4f981f304b44649a2a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "8023adbc69aaaf3d06310d6009b9ba1e92d2d002de584b9d126e1ea7dc16007d"
+    packages:
+      - file: "NHL-9_dp_v_6.1_MCUSW5_28.exe"
+        size: 23192593
+        sha256: "95486d1b6199713a3bab95e6e71da964689b787c08c18359a729d91e8032411c"
+  - build: "babf8905cb4fb23a3b33919a347f5e77bcaf242613e053ac187470d71bc3943f"
+    version: "5.90"
+    version_source: "identity-block"
+    date: "08-04-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-9"
+      - "RH-26"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "nhl9_05.900"
+        size: 8163573
+        sha256: "f4855ff76f695944ee5992abd4a28b83da2e429b3badf92a6d41a52646eec887"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "482517b521e852db323a8d5c1f8de23829dbeb122b9df6387bb69e523702a867"
+    packages:
+      - file: "NHL-9_dp_v_7.0_MCUSW5_30.exe"
+        size: 77863362
+        sha256: "41aeed9e039d88e2e932c7a537a322794d547e659ac2f6022fcce72f04081ada"
+      - file: "RH-26_dp_v_3.0_MCUSW5_90.exe"
+        size: 16338754
+        sha256: "af879e5bc41f3bc5322c5b0b2fec2eeebe90a960ca35130aead12b23b6a65c60"

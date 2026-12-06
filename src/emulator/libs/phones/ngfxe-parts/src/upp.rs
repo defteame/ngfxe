@@ -1,0 +1,559 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! UPP8M silicon revisions (L4), by die marking, with their core, DSP and self-test facts: v3.01B2, v3.5 (in the
+//! 144-ball and the 173-ball package) and v2.2.
+//!
+//! The literals name no handset; a board picks one by reference. Facts equal on every die are still written per die:
+//! each is measured per die, with its own evidence, and is not a rule of the family.
+
+use ngfxe_desc::soc::upp::{EntryRule, MemWindow, TestifLine, UppRevFacts};
+use ngfxe_desc::{
+    BankMove, CoreFacts, CoreIds, CoreKind, DmaLocalMap, DspBank, DspBody, DspFacts, DspFlash, DspInterface, DspKind,
+    DspProgramHome, DspRamGeometry, DspRole, DspRom, DspWindow, Endian, Ev, Fact, Hwa, Lead3MegacellFacts, PllFormula,
+    RheaMap, SiliconRev, SocFacts, SocKind,
+};
+
+/// The ARM core of every UPP8M: an ARM7TDMI (rev 4), big-endian BE-32, with no MMU and no CP15 (so no MIDR or cache
+/// type register). Measured: 30 images run with no undefined instruction; the service manuals name "ARM7TDMI rev4".
+const ARM7TDMI_BE32: CoreFacts = CoreFacts {
+    kind: Fact::c(CoreKind::Arm7tdmi, "prior:work (30 images executed)"),
+    endian: Fact::c(Endian::Be32, "prior:work (30 images executed)"),
+    ids: CoreIds::None,
+};
+
+// --- the Lead3: the DSP of every UPP8M --------------------------------------------------------
+//
+// Measured on six builds: RH-20's 04.08 and 06.34 (v3.01B2 and v3.5) and RM-37's 03.10, 04.10, 04.20 and 04.40 (v2.2).
+
+/// One shared bank: its number (its `DSP_DMIfCtrlR2` ownership bit), the DSP's program byte, the MCU's byte, its size.
+const fn bank(number: u8, dsp: u32, mcu: u32, bytes: u32) -> DspBank {
+    DspBank {
+        number,
+        window: DspWindow {
+            dsp: Some(dsp),
+            mcu,
+            bytes,
+        },
+    }
+}
+
+/// The seven banks the MCU and the Lead3 share, from `hw_mdi`'s bank table (rows of MCU window, DSP address and
+/// ownership mask for banks 2..8; 0 and 1 are empty). Each bank runs to the next bank in the DSP's space (bank 2 to the
+/// end of data page `0x21`, bank 6 to the end of the 32 KiB aperture whose top 256 bytes are the boot window). The
+/// table points 256 bytes into banks 3 and 8.
+const UPP8M_BANKS: [DspBank; 7] = [
+    bank(2, 0x0042_0000, 0x000C_0000, 0x2_0000),
+    bank(3, 0x0004_0100, 0x007F_8100, 0x1F00),
+    bank(4, 0x0004_2000, 0x007F_A000, 0x2000),
+    bank(5, 0x0004_4000, 0x007F_C000, 0x2000),
+    bank(6, 0x0004_6000, 0x007F_E000, 0x2000),
+    bank(7, 0x0041_0000, 0x000E_0000, 0x1_0000),
+    bank(8, 0x0040_0100, 0x000F_0100, 0xFF00),
+];
+
+/// The API RAM as the MCU maps it: the MDI's window, showing the DSP's words `0x6000`–`0x63F7` (program bytes
+/// `0xC000`–`0xC7EF`) in the first layout, and the second window the firmware declares, whose relation to the first is
+/// \[S\]. The machine sizes the MDI's window to the build's DSP program's layout (`ngfxe_desc::DspProgram::mailbox`).
+const UPP8M_API_RAM: [DspWindow; 2] = [
+    DspWindow {
+        dsp: Some(0xC000),
+        mcu: 0x0500_0000,
+        bytes: 0x7F0,
+    },
+    DspWindow {
+        dsp: None,
+        mcu: 0x0510_0000,
+        bytes: 0x1000,
+    },
+];
+
+/// The MCU's bank decode moves bank 8 to bank 2's window while banks 2 and 7 are both the DSP's.
+const UPP8M_BANK_MOVES: [BankMove; 1] = [BankMove {
+    bank: 8,
+    to: 2,
+    while_dsp_holds: &[2, 7],
+}];
+
+/// The bank move's evidence, every die.
+const BANK_MOVES_EV: &str = "survey:dsp: hw_mdi's bank function returns bank 8's MCU window at 0x000C0100, \
+                             bank 2's, instead of 0x000F0100 while banks 2 and 7 are both the DSP's [C: its own \
+                             branch]; survey:dsp: the MIDI player writes its song there for the DSP to read \
+                             from bank 8 [C]; the silicon shows bank 8 there [D: bank 2 holds the DSP's relocated \
+                             vectors at MCU 0x000C0100 and its largest code section, survey:dsp, which a song \
+                             would overwrite]; what the rest of bank 2's window and bank 8's own show meanwhile [U] \
+                             (survey:dsp)";
+
+/// The API RAM's evidence, every die.
+const API_RAM_EV: &str = "the delta register's L3-MEM-API (survey:dsp): the MDI's 250-word rings are circular \
+                          buffers at DSP words 0x6000 and 0x60FA, the DSP writes exactly the two cursors the MCU's \
+                          layout gives it and its frame counter where the MCU reads it, on all six builds [D: DSP word \
+                          0x6000 + w is MCU byte 0x05000000 + 2w]; the Lead3 running in the machine (survey:dsp) posts its first d2m record through the ring at word 0x60FA and moves its \
+                          head at word 0x61F6, the MCU's 0x050003EC, past it on all six builds [C: its writes, a whole \
+                          record as the MDI tap decodes it; the MCU taking one is another trial's]; the MCU's window 0x7F0 \
+                          bytes (survey:boards) [D] in the first layout -- a DSP program's MDI layout sizes it \
+                          (the later DSP generation's cells reach +0x898, its window 0x9E4: survey:dossiers; the window is the layout's), the silicon's size [U]; the second \
+                          window 0x05100000 declared by 30 of 30 images (survey:boards) [C], 4 KiB as modelled \
+                          [S], the same RAM as the first [S] (design:architecture, survey:dsp), what the DSP sees \
+                          there [U]";
+
+/// The RHEA bus: DSP I/O port `p` is MCU byte `0x06000000 + 2p`, 64 K ports.
+const UPP8M_RHEA: RheaMap = RheaMap {
+    mcu_base: 0x0600_0000,
+    scale: 2,
+    ports: 0x1_0000,
+};
+
+/// The RHEA bus's evidence, every die.
+const RHEA_EV: &str = "survey:dsp (one RHEA bus in Nokia's UPP block diagram [C]; TI's OMAP5910 maps DSP \
+                       peripherals at twice their word offsets [C:doc]); survey:dsp: o = 2p joins 143 of the 151 \
+                       ports the reached code addresses to the UPP8M's declared blocks on all six builds, the other 8 \
+                       lie in the megacell's private pages 0x0800-0x3800 [C]";
+
+/// The NOR as the Lead3 executes it in place, one constant window: program byte `0x800000` is MCU `0x01000000` (data
+/// word `0x400000`), up to the top of the 24-bit program space.
+const UPP8M_FLASH: DspFlash = DspFlash::Window(DspWindow {
+    dsp: Some(0x0080_0000),
+    mcu: 0x0100_0000,
+    bytes: 0x0080_0000,
+});
+
+/// The flash window's evidence, every die.
+const FLASH_EV: &str = "the delta register's L3-MEM-VIEWS (survey:dsp): the reset handler, the vectors and every \
+                        table read through program byte 0x800000 + (flash - 0x01000000) and data word 0x400000 + \
+                        (flash - 0x01000000) / 2 on all six builds [C]; its size to the top of the program space [D]; \
+                        EBUSC's EBCDFPAOR and EBCDFDAOR, never written by the MCU, the likely translation [D] \
+                        (survey:dsp)";
+
+/// The DSP's clock from DSPPLL: `13 MHz × mult / (div + 1)`.
+const UPP8M_PLL: PllFormula = PllFormula::RefTimesMultOverDivPlusOne { ref_hz: 13_000_000 };
+
+/// The clock formula's evidence, every die.
+const PLL_EV: &str = "survey:dsp: the one simple formula through both documented DSPPLL end points (0.25 and \
+                      31) [D]; the firmware programs (10,0), 130 MHz, or (9,0), 117 MHz, for two Intel flash families \
+                      [C]; which one this die's builds program is not settled";
+
+/// The Lead3's on-chip RAM: 64 K words by the image's use \[D\]; the silicon's size and its DARAM/SARAM split \[U\].
+const LEAD3_RAM: Fact<DspRamGeometry> = Fact::u(
+    DspRamGeometry {
+        words: 0x1_0000,
+        daram_words: None,
+    },
+    "the delta register's L3-MEM-INTERNAL (survey:dsp): the reset handler's zero-fill and paint cover data words \
+     0x80-0xFFFF of page 0 but the API RAM's words, and the code sections run at those words' program bytes, on all \
+     six builds [D]; the silicon's size and its DARAM/SARAM split [U] (a later Lead3 has 32 KB DARAM + 128 KB SARAM, \
+     prior:work)",
+);
+
+/// The Lead3's core, every die: TI LEAD3 phase 2+ (C55x class); its revision in TI's C55x numbering is not known.
+const LEAD3_KIND: Fact<DspKind> = Fact::c(DspKind::Lead3, "prior:work");
+
+/// The Lead3's id on a UPP8M, the die's only DSP.
+const UPP8M_DSP_ID: &str = "dsp";
+
+/// Which DSP the UPP8M's Lead3 is: the cellular one, every die.
+const UPP8M_DSP_ROLE: DspRole = DspRole::Cellular;
+
+/// The role's evidence: the radio's blocks are the Lead3's.
+const UPP8M_DSP_ROLE_EV: &str = "survey:dsp: the ports the DSP's reached code addresses lie in the \
+                                            UPP8M's declared blocks on all six builds, the RF interface (MFI) and the \
+                                            CTSI among them [C]; survey:dsp: it answers the MCU behind the MDI \
+                                            [C]; the die's only DSP, so the radio's blocks are its -- the cellular one -- \
+                                            and the tones, the tunes and the speech are its too [D]";
+
+/// The megacell's hardware accelerators: not read on any UPP8M.
+const UPP8M_DSP_HWA: Fact<&'static [Hwa]> = Fact::Unknown(
+    "no document lists a hardware accelerator for a UPP8M's Lead3 (prior:work), and the C55x video accelerators \
+     are an option of each megacell, not of the core type (prior:work: a later die's DSPs carry two); what this \
+     die's megacell carries is not read",
+);
+
+/// Where the Lead3's program lives, every die: in the MCU's image, which the DSP executes in place.
+const UPP8M_DSP_PROGRAM: DspProgramHome = DspProgramHome::McuImage;
+
+/// The program home's evidence, every die.
+const PROGRAM_EV: &str = "survey:dsp: a DCT-4 MCU image holds its Lead3's program from flash 0x104, the \
+                          byte after the boot ROM's branch, to the byte before the MCU's entry, and the die's one \
+                          Lead3 runs that region's reset handler, on all six builds [C]; survey:dsp \
+                          L3-MEM-VIEWS: it reads its vectors and tables there through its flash window [C]";
+
+/// The ROM beside a UPP8M's Lead3: none is named.
+const UPP8M_DSP_ROM: Fact<DspRom> = Fact::Unknown(
+    "no document and no image names a ROM beside a UPP8M's Lead3: its reset handler, its vectors and its tables are \
+     the MCU image's, read through its flash window on all six builds (survey:dsp \
+     L3-MEM-VIEWS), so its program needs none [D]; whether the megacell carries one is not read",
+);
+
+/// The DSP of the v3 dies (v3.01B2 and v3.5): measured on the two RH-20 builds, which run on both.
+const LEAD3_V3: DspFacts = DspFacts {
+    id: UPP8M_DSP_ID,
+    kind: LEAD3_KIND,
+    revision: Fact::Unknown("the Lead3 revision's mapping to a C55x core revision is not known (prior:work)"),
+    role: Fact::d(UPP8M_DSP_ROLE, UPP8M_DSP_ROLE_EV),
+    interface: Fact::c(
+        DspInterface::Mdi,
+        "survey:dsp (the MDI's rings and cursors, in the DSP's own code on the 04.08 and 06.34 builds); \
+         survey:dsp (the interrupts 0x405/0x406); survey:dsp (MADI is other products')",
+    ),
+    accelerators: UPP8M_DSP_HWA,
+    program: Fact::c(UPP8M_DSP_PROGRAM, PROGRAM_EV),
+    rom: UPP8M_DSP_ROM,
+    pll: Fact::d(UPP8M_PLL, PLL_EV),
+    body: DspBody::Lead3Megacell(Lead3MegacellFacts {
+        internal_ram: LEAD3_RAM,
+        local_map: Fact::d(
+            DmaLocalMap::AroundApi,
+            "survey:dsp: the 04.08 build's DMA driver forms a channel's local address around the API RAM -- the \
+             CPU's data words 0x4000-0x5FFF at local 0x0000-0x1FFF, 0x7000-0xFFFF at 0x2000-0xAFFF -- and refuses the \
+             rest (0x4202E7-0x420319) [C]; the driver's map taken as the silicon's, on the two builds of the v3 dies, \
+             which run on both [D]",
+        ),
+        banks: Fact::Known(
+            &UPP8M_BANKS,
+            Ev::c(
+                "survey:dsp (hw_mdi's bank table, 04.08 flash 0x016C543C: rows of MCU window, DSP address, mask \
+                 for banks 0-8, 0 and 1 empty); the same rows on 06.34 at 0x016F56D8, read on the die \
+                 (survey:dsp) [C]; the DSP's own use of those pages, the delta register's L3-MEM-INTERNAL \
+                 (survey:dsp) [C]; sizes to the next bank in the DSP's space [D]; bank 8's MCU window is \
+                 0x000C0100 instead while banks 2 and 7 are both the DSP's (the bank function's own branch, \
+                 survey:dsp) [C]; whether the silicon keeps a master out of a bank it does not own [U] \
+                 (survey:boards)",
+            ),
+        ),
+        bank_moves: Fact::Known(&UPP8M_BANK_MOVES, Ev::d(BANK_MOVES_EV)),
+        api_ram: Fact::Known(&UPP8M_API_RAM, Ev::d(API_RAM_EV)),
+        rhea: Fact::d(UPP8M_RHEA, RHEA_EV),
+        flash: Fact::c(UPP8M_FLASH, FLASH_EV),
+    }),
+};
+
+/// The DSP of the v2.2 die: measured on the four RM-37 builds.
+const LEAD3_V2_2: DspFacts = DspFacts {
+    id: UPP8M_DSP_ID,
+    kind: LEAD3_KIND,
+    revision: Fact::Unknown("the Lead3 revision's mapping to a C55x core revision is not known (prior:work)"),
+    role: Fact::d(UPP8M_DSP_ROLE, UPP8M_DSP_ROLE_EV),
+    interface: Fact::c(
+        DspInterface::Mdi,
+        "survey:dsp (the MDI's rings and cursors, in the DSP's own code on the 03.10, 04.10, 04.20 and 04.40 \
+         builds); survey:dsp (the interrupts 0x405/0x406); survey:dsp (MADI is other products')",
+    ),
+    accelerators: UPP8M_DSP_HWA,
+    program: Fact::c(UPP8M_DSP_PROGRAM, PROGRAM_EV),
+    rom: UPP8M_DSP_ROM,
+    pll: Fact::d(UPP8M_PLL, PLL_EV),
+    body: DspBody::Lead3Megacell(Lead3MegacellFacts {
+        internal_ram: LEAD3_RAM,
+        local_map: Fact::d(
+            DmaLocalMap::High,
+            "survey:dsp: the 03.10 build's DMA driver forms the local address as w - 0x8000 with no check \
+             (0x4202F1) [C]; the driver's map taken as the silicon's [D] -- read by the v3 dies' map, the enhanced \
+             full rate's 5,379-word transfer to local 0x1FF0 ran over the API RAM's rings [C: the machine's runs]",
+        ),
+        banks: Fact::Known(
+            &UPP8M_BANKS,
+            Ev::c(
+                "survey:dsp (hw_mdi's bank function on 03.10: the same hand-over, with 0x18FC); the table's rows \
+                 read on the dies (survey:dsp): 03.10 at flash 0x015CD0CC, 04.10 0x015D1BD4, \
+                 04.20 0x015D4BE8, 04.40 0x015D4B28, equal to 04.08's and 06.34's row for row [C]; the DSP's own use \
+                 of pages 2, 0x20 and 0x21, the delta register's L3-MEM-INTERNAL (survey:dsp) [C]; sizes to the next \
+                 bank in the DSP's space [D]; bank 8's MCU window is 0x000C0100 instead while banks 2 and 7 are both \
+                 the DSP's (survey:dsp) [C]; whether the silicon keeps a master out of a bank it does not own [U] \
+                 (survey:boards)",
+            ),
+        ),
+        bank_moves: Fact::Known(&UPP8M_BANK_MOVES, Ev::d(BANK_MOVES_EV)),
+        api_ram: Fact::Known(&UPP8M_API_RAM, Ev::d(API_RAM_EV)),
+        rhea: Fact::d(UPP8M_RHEA, RHEA_EV),
+        flash: Fact::c(UPP8M_FLASH, FLASH_EV),
+    }),
+};
+
+/// One TESTIF line: (line, GenIO bit, whether the board drives it into the UPP, the UPP pin).
+const fn line(line: u8, genio: u8, upp_in: bool, pin: &'static str) -> TestifLine {
+    TestifLine {
+        line,
+        genio,
+        upp_in,
+        pin,
+    }
+}
+
+/// The TESTIF connection-test lines: which GenIO data bit carries each line and which UPP pin it is. Shared by every
+/// UPP8M die (the same table drives the same tests on v3.01B2, v3.5 and v2.2) and by TIKUEDGE v1.11.
+///
+/// Measured on the firmware's connection table (04.08 flash `0x016CC040` = 06.34 `0x01701DDC`, 15 rows;
+/// byte-identical in the v2.2 image 03.10 at `0x015D6100`). The line ↔ GenIO pairing and the direction are derived
+/// from every loop test's `LOOP(drive, sense)` call; the pin identity from the test names, Nokia's fault-finding pairs
+/// and the schematic's ball list. Lines 10 and 11 are unused by this firmware and left out. Which of lines 12/13/14 is
+/// which GenIO bit is \[S\] (the SIM tests set all three together).
+pub static TESTIF_LINES_UPP8M: [TestifLine; 13] = [
+    line(0, 0, false, "EARDATA"),
+    line(1, 1, true, "MICDATA"),
+    line(2, 2, false, "TXID"),
+    line(3, 3, true, "RXID"),
+    line(4, 4, false, "TXQD"),
+    line(5, 5, true, "RXQD"),
+    line(6, 6, false, "AUXDA"),
+    line(7, 7, true, "UEMINT"),
+    line(8, 8, false, "SLEEPX"),
+    line(9, 9, true, "SLEEPCLK"),
+    line(12, 16, false, "GENIO29"),
+    line(13, 17, true, "GENIO31"),
+    line(14, 18, false, "GENIO30"),
+];
+
+const TESTIF_EV: Ev = Ev::d("survey:boards (table [C], line-GenIO pairing [D], lines 12-14 order [S])");
+
+/// The GenIO pins the PUP addresses: three banks of sixteen, GenIO 0..47.
+const GENIO_PINS: Fact<u8> = Fact::d(48, "survey:boards (three 16-bit banks)");
+
+/// The level an input pad reads with nothing driving it: pulled up.
+const GENIO_FLOAT_HIGH: Fact<u8> = Fact::s(1, "survey:boards");
+
+/// The flash chip select: CS0 at `0x01000000` on every UPP8M the corpus holds.
+const FLASH_CS0: Fact<u32> = Fact::c(0x0100_0000, "survey:boards (v2.2, v3.01, v3.5, v4.2E: 30 images)");
+
+/// The boot ROM's reset branch: the always-condition ARM `B` at `0x01000100`, the PC 8 ahead.
+const ENTRY: Fact<EntryRule> = Fact::c(
+    EntryRule {
+        branch_at: 0x0100_0100,
+        pc_at_branch: 0x0100_0108,
+    },
+    "survey:boards (30/30 images)",
+);
+
+/// The DSP window the firmware uses as RAM: the die's \[D\]; what the DSP sees there is \[U\].
+const DSP_WINDOW: Fact<MemWindow> = Fact::d(
+    MemWindow {
+        base: 0x007F_FF00,
+        bytes: 0x100,
+    },
+    "survey:boards (used as RAM by the 04.08 and 06.34 builds; what the DSP sees there [U])",
+);
+
+/// The 1 MiB PDRAM at `0`.
+const PDRAM_1MIB: MemWindow = MemWindow {
+    base: 0,
+    bytes: 0x0010_0000,
+};
+
+/// UPP8M v3.01B2.
+pub static UPP8M_V3_01B2: SiliconRev = SiliconRev {
+    id: "upp8m-v3.01b2",
+    title: "UPP8M v3.01B2 (F751542A, C035; 4375017)",
+    soc: SocKind::Upp,
+    marking: Fact::c("F751542A", "prior:work (bulletins SB-012, SB-017)"),
+    nokia_code: Fact::c(4_375_017, "prior:work"),
+    process: Fact::c("C035", "prior:work"),
+    package: Fact::c("UBGA144", "prior:work"),
+    cores: &[ARM7TDMI_BE32],
+    dsps: &[LEAD3_V3],
+    facts: SocFacts::Upp(UppRevFacts {
+        // Unknown but constrained: the family gate `(id & 0x0FF0) in {0x120, 0x130, 0x140}` (04.08 0x01357604)
+        // and the major/minor gate (major 3, minor < 4 at 0x0139456E) both pass 0x1130 and 0x1131, and no firmware
+        // in the corpus tells them apart; the build's .fls lists 0120 1120 1131 1130 in its 0xD4 token. Never
+        // 0x1120: it fails the major gate and takes the v2 errata branch.
+        asic_id: Fact::Candidates {
+            values: &[
+                (0x1130, Ev::u("survey:boards (the value modelled)")),
+                (0x1131, Ev::d("survey:boards (passes both gates; in the 0xD4 list)")),
+            ],
+            chosen: 0,
+        },
+        pdram: Fact::c(
+            PDRAM_1MIB,
+            "survey:boards (\"8Mbit (512 x 16bit) PDRAM is integrated\": the service manual p36)",
+        ),
+        dsp_window: DSP_WINDOW,
+        flash_cs0: FLASH_CS0,
+        flash_raw_alias: Fact::c(
+            0x0900_0000,
+            "survey:boards (the 04.08 and 06.34 builds read raw header bytes through it at \
+             0x0900003A; the flash driver's bank table 0x016BACE4)",
+        ),
+        entry: ENTRY,
+        genio_pins: GENIO_PINS,
+        genio_float_level: GENIO_FLOAT_HIGH,
+        testif_lines: Fact::Known(&TESTIF_LINES_UPP8M, TESTIF_EV),
+    }),
+};
+
+/// UPP8M v3.5: the same base die as v3.01B2 (the marking's suffix letter is the revision).
+pub static UPP8M_V3_5: SiliconRev = SiliconRev {
+    id: "upp8m-v3.5",
+    title: "UPP8M v3.5 (F751542I, C035; 4375019)",
+    soc: SocKind::Upp,
+    marking: Fact::c("F751542I", "prior:work (bulletin SB-012; a v3.5 product's parts list)"),
+    nokia_code: Fact::c(4_375_019, "prior:work"),
+    process: Fact::c("C035", "prior:work"),
+    package: Fact::c("UBGA144", "prior:work (\"UPP8M V3.5 F751542I UBGA144\")"),
+    cores: &[ARM7TDMI_BE32],
+    dsps: &[LEAD3_V3],
+    facts: SocFacts::Upp(UppRevFacts {
+        // The flash files written onto v3.5 boards list only 0x1130 or 0x1131 as v3.x ids in their 0xD4 token, so a
+        // v3.5 die answers one of the two [D]; 0x1131 is chosen [S], v3.01B2 having 0x1130 (two revisions, two ids).
+        // 0x1135 (minor >= 4, the other branch of the 0x0139456E gate) stays a candidate [U]. One read of
+        // DSPMIF+0x00 on a unit would settle it.
+        asic_id: Fact::Candidates {
+            values: &[
+                (0x1131, Ev::s("survey:boards")),
+                (
+                    0x1130,
+                    Ev::d("survey:boards (the 0xD4 lists of two builds written onto v3.5 boards)"),
+                ),
+                (0x1135, Ev::u("survey:boards")),
+            ],
+            chosen: 0,
+        },
+        pdram: Fact::c(
+            PDRAM_1MIB,
+            "survey:boards (a v3.5 product's system module manual: \"8Mbit (512k x 16bit) PDRAM is \
+             integrated\")",
+        ),
+        dsp_window: DSP_WINDOW,
+        flash_cs0: Fact::c(0x0100_0000, "survey:boards (the v3.5 images of the corpus)"),
+        flash_raw_alias: Fact::d(
+            0x0900_0000,
+            "survey:boards (the 04.08 and 06.34 builds read through it and run on this \
+             die, no bulletin saying otherwise)",
+        ),
+        entry: Fact::c(
+            EntryRule {
+                branch_at: 0x0100_0100,
+                pc_at_branch: 0x0100_0108,
+            },
+            "survey:boards (the v3.5 images of the corpus)",
+        ),
+        genio_pins: GENIO_PINS,
+        genio_float_level: GENIO_FLOAT_HIGH,
+        testif_lines: Fact::Known(&TESTIF_LINES_UPP8M, TESTIF_EV),
+    }),
+};
+
+/// UPP8M v3.5 LF in the 173-ball package (PBGA_N173): the die of [`UPP8M_V3_5`] in another package, under its own code;
+/// the boards that fit the two are measured apart. Its id names the package, as `upp8m-v3.5` is the UBGA144 literal's
+/// (hashed and frozen). The 9500 Communicator's modem die is the same part, so its sketch fits this literal too.
+///
+/// What the package changes, as read: nothing in the GenIO map. The GenIO pin table (46 rows) and its five bank tables
+/// have one digest on both packages' builds (RH-20 04.08, 06.34; RH-37 04.94, 06.22, NPL-5 3.17, RM-30 03.52), and
+/// RH-37's `hw_st` connection table is the 6220's byte for byte. The floating level is v3.5's, borrowed.
+pub static UPP8M_V3_5_PBGA173: SiliconRev = SiliconRev {
+    id: "upp8m-v3.5-pbga173",
+    title: "UPP8M v3.5 LF (F751542I, C035, PBGA173; 4371105)",
+    soc: SocKind::Upp,
+    marking: Fact::d(
+        "F751542I",
+        "prior:work: v3.5 and v3.5 LF share F751542I; the parts lists of the boards that fit 4371105 print a \
+         description, no marking (survey:dossiers)",
+    ),
+    nokia_code: Fact::c(
+        4_371_105,
+        "survey:dossiers (the catalog's silicon.main_asic cells: D2800, the parts list p.15)",
+    ),
+    process: Fact::c("C035", "survey:dossiers (\"UPP8M V3.5 LF C035 173GPH\")"),
+    package: Fact::c("PBGA173", "survey:dossiers (the parts list's PBGA_N173, \"173GPH\")"),
+    cores: &[ARM7TDMI_BE32],
+    // v3.5's Lead3: the later DSP generation's programs (RH-37 03.30, 04.94, 06.22) run on these facts to registration
+    // [C:run]
+    dsps: &[LEAD3_V3],
+    facts: SocFacts::Upp(UppRevFacts {
+        // v3.5's choice; RH-37's builds run past their hardware set-up on it [C:run]. Their containers accept 1130
+        // 1131 2140-2143 (06.22 also 3160 3161, 03.30 also 0120 1120) [C:fw]
+        asic_id: Fact::Candidates {
+            values: &[
+                (
+                    0x1131,
+                    Ev::c(
+                        "survey:dossiers (the five builds it reads run past their hardware set-up on 0x1131); \
+                         the 144-ball v3.5's choice (survey:boards) [S]",
+                    ),
+                ),
+                (
+                    0x1130,
+                    Ev::d(
+                        "survey:boards (the 0xD4 lists of builds written onto v3.5 boards; survey:dossiers \
+                         note 1's too)",
+                    ),
+                ),
+                (0x1135, Ev::u("survey:boards")),
+            ],
+            chosen: 0,
+        },
+        pdram: Fact::d(
+            PDRAM_1MIB,
+            "survey:boards (v3.5's 1 MiB), the same die; survey:dossiers (the system module chapter: \"8 Mbit \
+             SRAM (PDRAM) inside UPP\", the catalog's memory.ram cell)",
+        ),
+        dsp_window: DSP_WINDOW,
+        flash_cs0: Fact::c(
+            0x0100_0000,
+            "survey:dossiers (the board's images, their window and permanent memory read at their flash \
+             addresses from 0x01000000)",
+        ),
+        flash_raw_alias: Fact::c(
+            0x0900_0000,
+            "survey:dossiers (the board's firmware read its permanent memory at 982 offsets through the raw \
+             alias in the run)",
+        ),
+        entry: ENTRY,
+        genio_pins: Fact::d(
+            48,
+            "survey:dossiers: the firmware's GenIO pin table and its five bank tables, one digest on the 144-ball \
+             and the 173-ball builds, address the PUP's three 16-bit banks (survey:boards) as on the \
+             UBGA144 part [C:run, D]",
+        ),
+        genio_float_level: Fact::s(
+            1,
+            "survey:boards (v3.5's pull-up), borrowed: the same die; the board's builds run to their idle \
+             screen and register on it (survey:dossiers), which contradicts nothing and measures nothing",
+        ),
+        testif_lines: Fact::Known(
+            &TESTIF_LINES_UPP8M,
+            Ev::d(
+                "survey:dossiers (the board's hw_st connection table, 15 rows, and the function table after \
+                 it byte-identical to the 144-ball reference build's in the four builds the note reads); \
+                 survey:boards (the pairing [D], lines 12-14's order [S])",
+            ),
+        ),
+    }),
+};
+
+/// UPP8M v2.2 (it also ships as 4370931, a code printed against both v2.2 and v2.6).
+pub static UPP8M_V2_2: SiliconRev = SiliconRev {
+    id: "upp8m-v2.2",
+    title: "UPP8M v2.2 (F751986B, C035; 4370873)",
+    soc: SocKind::Upp,
+    marking: Fact::c("F751986B", "prior:work (a v2.2 product's parts list, A90 p9)"),
+    nokia_code: Fact::c(4_370_873, "prior:work"),
+    process: Fact::c("C035", "prior:work"),
+    package: Fact::c("UBGA144", "prior:work"),
+    cores: &[ARM7TDMI_BE32],
+    dsps: &[LEAD3_V2_2],
+    facts: SocFacts::Upp(UppRevFacts {
+        // The .fls containers of the corpus's two v2.2 products list only 0120 1120 in their 0xD4 token, and the 03.10
+        // image keeps the family gate with no major/minor gate [C]. 0x1120 rather than 0x0120 [S]: every v3 id carries
+        // the leading 1, and 0x0120 reads as the older part. Nothing 03.10 executes tells them apart.
+        asic_id: Fact::Candidates {
+            values: &[
+                (0x1120, Ev::s("survey:boards")),
+                (0x0120, Ev::d("survey:boards (in the 0xD4 list; the older part)")),
+            ],
+            chosen: 0,
+        },
+        pdram: Fact::s(
+            PDRAM_1MIB,
+            "survey:boards (the service manual gives no figure; \"UPP8M\" names the 8 Mbit; 03.10 runs in it \
+             touching nothing outside)",
+        ),
+        dsp_window: DSP_WINDOW,
+        flash_cs0: FLASH_CS0,
+        flash_raw_alias: Fact::d(
+            0x0900_0000,
+            "survey:boards (the memory map is the v3 one: 03.10 boots and runs its self-tests with it)",
+        ),
+        entry: ENTRY,
+        genio_pins: GENIO_PINS,
+        genio_float_level: GENIO_FLOAT_HIGH,
+        testif_lines: Fact::Known(&TESTIF_LINES_UPP8M, TESTIF_EV),
+    }),
+};

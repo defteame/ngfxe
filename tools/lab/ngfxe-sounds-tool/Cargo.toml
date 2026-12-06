@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-sounds-tool"
+description = "The built-in sounds' tool: each stored file remade from its source by the manifest's recipe, with decodings and frames"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+# A development package (never shipped, native only): one binary, started by `cargo xtask sounds build`. It links the
+# encoder and the speech frames' bit orders, and runs ffmpeg for what has no Rust here: MP3 decoding, resampling, and
+# the full-rate and AMR encoders whose frames the far end sends (libgsm, OpenCORE AMR-NB).
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+ngfxe-digest = { workspace = true }
+# the frames' bit orders: 46.010's parameters into 45.003's d(0..259), and AMR's bits sorted by 45.003 read back
+ngfxe-gsm = { workspace = true }
+ngfxe-sounds = { workspace = true, features = ["decode", "manifest"] }
+# PCM to Ogg Opus by ropus's encoder (`write`)
+ropus = { workspace = true }
+# the repository root of the stored files and the manifest
+ngfxe-testkit = { workspace = true }

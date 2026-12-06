@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-19): the browser's factory module answers in the protocol's types, sending `FirmwareFile` and
+# `VariantOffer` through the desktop's mapping (`ngfxe_app_factory`). A standard variant no longer says `"kind":
+# "standard"` (`VariantOffer::kind` leaves it out), and an identified file carries `path`, `name` and `size` too. The
+# page reads both as before.
+#
+# Fails without it [C:run]: `ngfxe-web-factory`'s `the_answers_are_the_protocol_s_own`. No machine or A/B output moves.

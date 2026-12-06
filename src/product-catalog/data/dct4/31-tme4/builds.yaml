@@ -1,0 +1,52 @@
+schema: 7
+designator: "TME-4"
+census: "joined"
+
+library:
+  - row: 158
+    designator: "TME-4"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "05.10"
+    last_version: "05.10"
+    source: "prior:manifest row 158"
+census_packages: 1
+
+flash_ids:
+  - "0001:227E"
+  - "0004:227E"
+  - "0020:8828"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0089:8872"
+  - "0089:8874"
+
+builds:
+  - build: "5bfca684a57bfb6f60f47b468c5ad5269355831a6ad25d369281ca545502b9d4"
+    version: "5.10"
+    version_source: "identity-block"
+    date: "07-01-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "TME-4"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "tme4_5.100"
+        size: 3090555
+        sha256: "f5463dbbcabe5a6a9f83298454f3a0c8367b393af142fbcf96cd28e4e5709a07"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "0d7907556804b350815f52a0daacbf7229a955b394e9c1a074b88ea5bc9bc01f"
+    packages:
+      - file: "TME-4_dp_v_3_1_MCUSW5_10.exe"
+        size: 4594797
+        sha256: "7755e1f8894f8dbfb922c458fa87083aca9c6eb9f312993ed7117880384a9f0a"

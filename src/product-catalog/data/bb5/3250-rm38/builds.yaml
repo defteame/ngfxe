@@ -1,0 +1,177 @@
+schema: 7
+designator: "RM-38"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-38"
+    packages: 19
+    mcu_sw_versions: 17
+    first_version: "1.00"
+    last_version: "13.02"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC CE CHINA EMEA LTA OM"
+census_packages: 2
+
+builds:
+  - build: "5db00e1d1620b6aba02a5ed0cc865c9366a8ffad4f29dc725f97ae79bb767b6b"
+    version: "04.14"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm38_04.14_prod_core_CMCC_PROD.fpsx"
+        size: 41347372
+        sha256: "5db00e1d1620b6aba02a5ed0cc865c9366a8ffad4f29dc725f97ae79bb767b6b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 908240
+        code_id: "4577ecca8de26fd45097e1f9e36a8e887b7331f505afe244607bf726ba19d6d7"
+    packages:
+      - file: "RM38_EMEA_APAC_10.00.exe"
+        size: 288937357
+        sha256: "db1f0ab3194acd341606eef938c1d7d7a6478ee776b281d229b5a51a9b72fe83"
+  - build: "f525f54242f12361caf782aa838a4245ef791dcf4dda7051964e91b2a104f9c4"
+    version: "04.14"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm38_04.14_prod_core_APAC2.fpsx"
+        size: 41350594
+        sha256: "f525f54242f12361caf782aa838a4245ef791dcf4dda7051964e91b2a104f9c4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 908240
+        code_id: "4577ecca8de26fd45097e1f9e36a8e887b7331f505afe244607bf726ba19d6d7"
+    packages:
+      - file: "RM38_EMEA_APAC_10.00.exe"
+        size: 288937357
+        sha256: "db1f0ab3194acd341606eef938c1d7d7a6478ee776b281d229b5a51a9b72fe83"
+  - build: "ff691782334184417b3a0873a044ac28dacfb5a8084c986a25c1a716a47b23cc"
+    version: "04.14"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm38_04.14_prod_core.fpsx"
+        size: 41350594
+        sha256: "ff691782334184417b3a0873a044ac28dacfb5a8084c986a25c1a716a47b23cc"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 908240
+        code_id: "4577ecca8de26fd45097e1f9e36a8e887b7331f505afe244607bf726ba19d6d7"
+    packages:
+      - file: "RM38_EMEA_APAC_10.00.exe"
+        size: 288937357
+        sha256: "db1f0ab3194acd341606eef938c1d7d7a6478ee776b281d229b5a51a9b72fe83"
+  - build: "419f9e6281c861575aba6bbe63ef9e3dc44d9684a110f693f91f1773f5fc398b"
+    version: "04.60"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm38_04.60_prod_core_APAC2.fpsx"
+        size: 41362389
+        sha256: "419f9e6281c861575aba6bbe63ef9e3dc44d9684a110f693f91f1773f5fc398b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 908240
+        code_id: "4577ecca8de26fd45097e1f9e36a8e887b7331f505afe244607bf726ba19d6d7"
+    packages:
+      - file: "rm38_CareDP_17.3_RM-38.exe"
+        size: 45655279
+        sha256: "3d11621ad96fb1256d7cf80f1847a6010c0e73078855be7b6a690a9861498d79"
+  - build: "9c31cb10668eb2df870aa7f95317e3e20a59da660e975ad57a28b935313ff8ff"
+    version: "04.60"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm38_04.60_prod_core.fpsx"
+        size: 41362389
+        sha256: "9c31cb10668eb2df870aa7f95317e3e20a59da660e975ad57a28b935313ff8ff"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 908240
+        code_id: "4577ecca8de26fd45097e1f9e36a8e887b7331f505afe244607bf726ba19d6d7"
+    packages:
+      - file: "rm38_CareDP_17.3_RM-38.exe"
+        size: 45655279
+        sha256: "3d11621ad96fb1256d7cf80f1847a6010c0e73078855be7b6a690a9861498d79"
+  - build: "b69fad2251ca49a38d8f4ccb68a7a0263c3bed2b2362f4842389c1f1d63b5fcf"
+    version: "04.60"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm38_04.60_prod_core_CMCC_PROD.fpsx"
+        size: 41362389
+        sha256: "b69fad2251ca49a38d8f4ccb68a7a0263c3bed2b2362f4842389c1f1d63b5fcf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 908240
+        code_id: "4577ecca8de26fd45097e1f9e36a8e887b7331f505afe244607bf726ba19d6d7"
+    packages:
+      - file: "rm38_CareDP_17.3_RM-38.exe"
+        size: 45655279
+        sha256: "3d11621ad96fb1256d7cf80f1847a6010c0e73078855be7b6a690a9861498d79"

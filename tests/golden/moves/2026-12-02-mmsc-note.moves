@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): the MMSC's host line for a message to the phone ends "its notification queued for SMS"
+# (with " in N s" for an echo) instead of "its notification goes by short message". Only that NET line moves: no
+# screen, checkpoint, snapshot or section.
+#
+# mms-in and mms-out are long-tier scenarios, so only an A/B run with --long-scenarios sees their run.out move.
+
+allow scenarios/mms-in/*/phase1/run.out
+allow scenarios/mms-out/*/phase1/run.out

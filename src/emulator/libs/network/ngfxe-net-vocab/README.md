@@ -1,0 +1,20 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# ngfxe-net-vocab
+
+The network's words both the machine and its hosts keep: the `--net` options' choices and names, the relay's rules and
+limits, the internet port's bound, methods and failures, the push-to-talk link's wire facts, the hosted gateway's routes
+and wire versions, the bands' carriers. Layer `base`, `no_std`, no allocation. The machine's side of the network and a
+host's side sit in layers that may not name each other (as do the radio and the RF part, which both keep the bands), so
+a fact both keep is here, once ([the copy rule](../../../../../docs/architecture/overview.md#copy-rule)). Only
+`ngfxe-emu-core` and `ngfxe-emu-proto` use it, and each re-exports it for everything else.
+
+- `net_options`: the cell's choices (the internet, the content, the far end's speech, a call's codec, the PDCH's coding
+  scheme) and `--settings-in`'s formats, with their names; serde's derives behind the `serde` feature.
+- `relay`: what a phone's own connection may reach, how much a link carries, why a link ended.
+- `band`: each band's channel numbers (ARFCNs, 45.005 §2) in runs.
+- `internet`: a page's bound, a request's method, why the host has no page.
+- `poc`: the push-to-talk link's frame types and bounds.
+- `gateway`: the hosted gateway's routes and wire versions.
+
+Time limits stay with each side's clock: guest milliseconds in the framework, host seconds in the protocol.

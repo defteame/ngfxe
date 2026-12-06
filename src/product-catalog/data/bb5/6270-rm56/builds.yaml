@@ -1,0 +1,99 @@
+schema: 7
+designator: "RM-56"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-56"
+    packages: 15
+    mcu_sw_versions: 14
+    first_version: "2.00"
+    last_version: "19.00"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA GLOBAL"
+census_packages: 3
+
+builds:
+  - build: "9f3b33f60d987fbf2366300708c71babd475e2b6f60aa93041cc8b362330f726"
+    version: "03.51"
+    version_source: "identity-block"
+    date: "10-11-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-56"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm56b5003.51.bin"
+        size: 11429185
+        sha256: "9f3b33f60d987fbf2366300708c71babd475e2b6f60aa93041cc8b362330f726"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 907912
+        code_id: "36372ba858c8a2b0e608cd486a5d2d67e633068d68cbf8c49a7dfa6b29288d40"
+    packages:
+      - file: "RM-56_EMEA_APAC_2.00.exe"
+        size: 31222798
+        sha256: "5232045c90fc74b54436a73ff7a0796677645242f46ab9c7637bff3f967aeddd"
+  - build: "0cb0624c141f0be89ef9c7c76c744c702d8718b37004cad22a4d9e5450481358"
+    version: "03.81"
+    version_source: "identity-block"
+    date: "14-06-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-56"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm56b5003.81.mcusw.bin"
+        size: 11504751
+        sha256: "0cb0624c141f0be89ef9c7c76c744c702d8718b37004cad22a4d9e5450481358"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 907912
+        code_id: "4047d2c1e787718d989094b2bbf378fb4d931cc402b4da519276e3e3bb0ad59b"
+    packages:
+      - file: "RM-56_EMEA_APAC_15.00.exe"
+        size: 70704801
+        sha256: "0a6d431a356fa5fb2417332ee45d9d916e8b57025a18cbaab77cd7a20d3a2e69"
+  - build: "1470528a6dbdbc1717f7d03dafb5307d88096eac8f837c6b98e2244e132ea602"
+    version: "03.90"
+    version_source: "identity-block"
+    date: "09-02-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-56"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm56b5003.90.mcusw.bin"
+        size: 11592590
+        sha256: "1470528a6dbdbc1717f7d03dafb5307d88096eac8f837c6b98e2244e132ea602"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 907912
+        code_id: "4047d2c1e787718d989094b2bbf378fb4d931cc402b4da519276e3e3bb0ad59b"
+    packages:
+      - file: "RM-56_EMEA_APAC_19.00.exe"
+        size: 41937122
+        sha256: "34ab9b97fcf09d94063966475407ac9327f3a48a8262049dedacf800e3f06947"

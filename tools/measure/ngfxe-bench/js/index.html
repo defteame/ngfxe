@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- `run` in this browser's dedicated worker. Driven by js/browser.mjs, which names the die, the
+     held snapshot and run's arguments in the address; or opened by a person (an iPhone's Safari, say) who picks the die
+     and the held snapshot from the device and runs a class — the machine's speed in this engine, LLE mode's call with
+     the quiet ports off and on alternated. The result is kept in window.__bench for a driver to read. Nothing is
+     fetched beyond this page, its worker and the module; no die or snapshot is served by it. -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ngfxe-bench in a worker</title>
+<style>
+  body {
+    font:
+      14px system-ui,
+      sans-serif;
+    margin: 1em;
+  }
+  label {
+    display: block;
+    margin: 0.4em 0;
+  }
+  pre {
+    white-space: pre-wrap;
+    font-size: 12px;
+  }
+</style>
+<form id="form" hidden>
+  <label>The die (<code>final.nor</code>): <input id="die" type="file" /></label>
+  <label>The held state (<code>.snap</code>): <input id="snap" type="file" /></label>
+  <label>Run's arguments: <input id="args" size="60" value="--dsp lle --steps 52M --quiet" /></label>
+  <label>Rounds (each the quiet ports off, then on): <input id="rounds" type="number" value="3" min="1" /></label>
+  <button id="go" type="button">Measure</button>
+</form>
+<pre id="out"></pre>
+<script type="module">
+  const out = document.getElementById("out");
+  const state = { done: false, result: null, results: [], error: null, engine: navigator.userAgent };
+  window.__bench = state;
+  const say = (s) => (out.textContent += `${s}\n`);
+  const q = new URLSearchParams(location.search);
+  const get = async (u) => (u ? new Uint8Array(await (await fetch(u)).arrayBuffer()) : null);
+
+  /// One run in a fresh worker: its result (the worker's wall time, the counts, the proxy). A driver's run keeps its
+  /// worker (`keep`), so a profiler attached to it can still be asked for its profile.
+  function runOnce(job, keep = false) {
+    return new Promise((ok, fail) => {
+      const w = new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" });
+      w.onmessage = (e) => {
+        if (!keep) w.terminate();
+        if (e.data.error) fail(new Error(e.data.error));
+        else ok(e.data.result);
+      };
+      w.onerror = (e) => {
+        w.terminate();
+        fail(new Error(e.message || "the worker failed"));
+      };
+      w.postMessage(job);
+    });
+  }
+
+  if (q.get("args")) {
+    // a driver's run (js/browser.mjs)
+    (async () => {
+      const job = {
+        die: await get(q.get("die")),
+        snapshot: await get(q.get("snapshot")),
+        scene: await get(q.get("scene")),
+        profile: await get(q.get("profile")),
+        args: JSON.parse(q.get("args")),
+        call: Number(q.get("call") ?? 1e6),
+        yield: q.get("yield") === "1",
+        maker: q.get("maker") === "1",
+        warmAhead: q.has("warm") ? Number(q.get("warm")) : null,
+        makers: Number(q.get("makers") ?? 1),
+        makerDelay: Number(q.get("delay") ?? 0),
+        hashes: q.get("hashes") === "1",
+        mcuAb: q.has("mcuab") ? Number(q.get("mcuab")) : null,
+        mcuAbHeads: q.get("mcuabheads") === "1",
+      };
+      state.result = await runOnce(job, true);
+      out.textContent = JSON.stringify(state.result, null, 1);
+    })()
+      .catch((e) => (state.error = String(e)))
+      .finally(() => (state.done = true));
+  } else {
+    // a person's run: the files from the device, the quiet ports off and on alternated
+    document.getElementById("form").hidden = false;
+    document.getElementById("go").onclick = async () => {
+      try {
+        const die = new Uint8Array(await document.getElementById("die").files[0].arrayBuffer());
+        const snap = new Uint8Array(await document.getElementById("snap").files[0].arrayBuffer());
+        const base = document.getElementById("args").value.trim().split(/\s+/);
+        const rounds = Number(document.getElementById("rounds").value) || 1;
+        say(`${navigator.userAgent}, ${navigator.hardwareConcurrency} threads`);
+        for (let r = 0; r < rounds; r++) {
+          for (const qp of ["off", "on"]) {
+            const args = ["final.nor", ...base, "--snapshot-in", "held.snap", "--quiet-ports", qp];
+            const res = await runOnce({ die, snapshot: snap, args, call: 1e6, yield: true });
+            const gs = res.ran / 26e6;
+            const line = `round ${r}, quiet ports ${qp}: ${(res.ms / 1e3 / gs).toFixed(3)} s a guest second (${(gs / (res.ms / 1e3)).toFixed(3)}× real time)`;
+            say(line);
+            state.results.push({ round: r, quiet: qp, ...res });
+          }
+        }
+        say(state.results.at(-1).proxy);
+      } catch (e) {
+        state.error = String(e);
+        say(`error: ${e}`);
+      }
+      state.done = true;
+    };
+  }
+</script>

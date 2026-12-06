@@ -1,0 +1,385 @@
+schema: 7
+
+summary:
+  designator: "RM-306"
+  aliases: []
+  model: "1650b"
+  names:
+    - "1650b"
+    - "1650"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPPCosto v1.3A"
+  pmic:
+    - "LITTI"
+    - "UEMCLite"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S30"
+  announced: "2007-05-03"
+  released: "2007"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-306"
+    evidence: "[C]"
+    source: "prior:manifest row 145"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 by the manual's wording (UPPCosto is described as made for GSM-only 'DCT4' engines); engine 'BB4.1' / 'GSMCost 4.0' / 'Gefion'"
+    evidence: "[C:fw]"
+    source: "Z p.17, p.117-118"
+  names:
+    - value: "1650b"
+      evidence: "[D]"
+      note: "the archive name pairs RM-306 with '1650b'; the manual: the US version of the 1650"
+    - value: "1650 US version (RM-306; the zip name pairs it with '1650b'); RM-305 = EU version"
+      evidence: "[C:fw]"
+      source: "Z p.17; zip name"
+  relations:
+    value: "RM-305 (GSM 900/1800); same 'Gefion' engine with UPP Costo as the 1200/1208 (RH-99/100/105/106)"
+    evidence: "[C:fw]"
+    source: "Z p.17; prior:matrix"
+  radio:
+    value: "GSM 850/1900 dual band (RM-306, US version); AMR/HR/EFR codecs (FR not in the US version)"
+    evidence: "[C:fw]"
+    source: "Z p.17"
+  ui_platform:
+    - value: "'OS: CUI', 'UI Style: Jack 4', 4-way navigation key; SMS only; 'MP3-grade' and 32 polyphonic ringing tones"
+      evidence: "[C:fw]"
+      source: "Z p.17-18"
+      note: "not Series 40 although the display is 128x160 colour"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2007-05-03"
+    evidence: "[D]"
+    source: "the catalog: RM-305"
+    note: "inherited from RM-305 (the 1650): no announcement of this type's own found; the GSM 850/1900 version of the 1650: no announcement of its own found"
+  released:
+    value: "2007"
+    evidence: "[D]"
+    source: "the catalog: RM-305"
+    note: "inherited from RM-305 (the 1650): no release of this type's own found; the GSM 850/1900 version of the 1650: no announcement of its own found"
+  dates:
+    value: "L3/L4 manual Issue 2 dated 11/2007; L1/L2 1.0 2007-07-04"
+    evidence: "[C:fw]"
+    source: "zip folders"
+
+silicon:
+  family:
+    value: "upp-derived single chip with integrated radio (UPPCosto = UPP2M_v2 base + Digital Radio Processor DRP2)"
+    evidence: "[C:fw]"
+    source: "Z p.117"
+  main_asic:
+    value: "UPPCosto, schematic label D7402 'UPPCOSTO_V1.3A_PROD_UMC12A' (spelled 'Uppcosto' in the RF chapter); 2 Mbit internal RAM"
+    evidence: "[C:fw]"
+    source: "Z p.117; Z-S p.11"
+  main_asic_alternatives:
+    value: "none documented"
+    evidence: "[D]"
+    source: "the parts lists, schematics and bulletins cited in main_asic; none of them names an alternative"
+  arm_core:
+    value: "ARM7 Thumb 16/32-bit RISC MCU core"
+    evidence: "[C:fw]"
+    source: "Z p.117"
+  clocks:
+    value: "26 MHz reference oscillator beside the UPPCosto; 32 kHz sleep clock"
+    evidence: "[C:fw]"
+    source: "Z p.109, p.118; Z-S p.11"
+  dsp:
+    - value: "one DSP inside UPPCosto: LEAD3 16-bit core"
+      evidence: "[C:fw]"
+      source: "Z p.117"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 145)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "mixed-signal ASIC LITTI ('UEMCLite / Litti', D2901)"
+    evidence: "[C:fw]"
+    source: "Z p.118; prior:matrix"
+  companions:
+    value: "FM receiver TEA5760 (below); audio amplifier TPA2010D1 N2150; white-LED DC/DC TK65600B-G N2400"
+    evidence: "[C:fw]"
+    source: "Z-S p.1, p.6"
+  rf:
+    value: "no separate RF IC (DRP2 inside UPPCosto); front-end module N7100; RX SAW filter Z7100"
+    evidence: "[C:fw]"
+    source: "Z p.117; Z-S p.10; prior:matrix"
+
+memory:
+  flash:
+    value: "external NOR flash 2Mx16 (32 Mbit), holds the program code"
+    evidence: "[C:fw]"
+    source: "Z p.117; Z-S p.11"
+  ram:
+    value: "no external RAM; 2 Mbit internal to UPPCosto"
+    evidence: "[C:fw]"
+    source: "Z p.117"
+  nand_combo:
+    value: "none"
+    evidence: "[D]"
+    note: "no combo and no NAND part in the parts list / schematic cited in flash and ram"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    value: "colour 128x160 ('high resolution color display'; colour depth and panel type not stated); serial LCD bus (LCD_CLK, LCD_SDA, LCDCSX, LCD_RESETX) from UPPCosto, 10-pin board-to-board flex"
+    evidence: "[C:fw]"
+    source: "Z p.17, p.121; Z-S p.6"
+  keypad:
+    value: "ITU-T rubber keymat + 4-way navigation with selection key; 5x4 matrix of 20 keys to UPPCosto"
+    evidence: "[C:fw]"
+    source: "Z p.17, p.122"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "'7-11' earpiece + 13 mm speaker on audio amplifier TPA2010D1; headset connector"
+    evidence: "[C:fw]"
+    source: "Z p.17-18; Z-S p.6"
+  fm:
+    value: "TEA5760 (schematic N6100 'TEA5760_PSB-ASE', block 'FM COST 3.0'), headset as antenna (FMANT)"
+    evidence: "[C:fw]"
+    source: "Z p.18, p.109-111; Z-S p.1, p.4"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "system connector 'Easy flash II', charger plug, headset connector"
+    evidence: "[C:fw]"
+    source: "Z p.17-18"
+  vibra:
+    value: "internal vibrator"
+    evidence: "[C:fw]"
+    source: "Z p.18"
+  lights:
+    value: "white-LED DC/DC driver TK65600B-G; flashlight"
+    evidence: "[C:fw]"
+    source: "Z p.18; Z-S p.6"
+  sensors:
+    value: "BSI/BTEMP"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "colour 128x160 on a 2 Mbit-RAM single-chip engine running the 'CUI' OS; FM radio on that engine"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "'Gefion Engine', 4-layer PWB; baseband 'BB4.1'"
+    evidence: "[C:fw]"
+    source: "Z p.17, p.117"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 145"
+
+hardware:
+  - item: "uppcosto"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "uppcosto-radio"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "identity.names"
+      kind: "record"
+      record: "every sales name of the family against each designator (prior:manifest rows 140, 145)"
+      finding: "RH-99 = EU mono, RH-100 = US mono, RH-105 / RH-106 = colour (1208); likewise RM-305 = EU, RM-306 = US"
+      source: "reading:dct4"
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "'UPP Costo' / UEMCLite (prior:manifest rows 140, 145)"
+      finding: "a different class: per the manual a UPP2M_v2 plus an integrated Digital Radio Processor (DRP2); schematic label UPPCOSTO_V1.3A_PROD_UMC12A; the mixed-signal ASIC is called LITTI in the text and labelled UEMCLITE_V3.0_WD_ENA on the schematic; the matrix's 'rf_asic n/a' is correct: there is none"
+      source: "reading:dct4"
+  questions:
+    - question: "the UPPCosto has no RF IC and no RF-converter path of the Hagar / Mjoelner kind: what the image drives in place of the UPP8M RF interface"
+      closes_by: "firmware"
+      source: "reading:dct4"
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 145
+      designator: "RM-306"
+      family: "UPP Costo"
+      model: "1650 / 1650b"
+      network: "GSM"
+      main_asic: "UPP Costo"
+      companion: "UEMCLite"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "Z = doc:rm305 :: L3 L4 Issue 2 2007-11 (one PDF, 136 pages; PDF page numbers); Z-S = same zip :: Schematics/1650_RM-305_Schematics.pdf (text layer); also L1/L2 1.0/3.0"
+  documents_status: "present (L1/L2, L3/L4 Issue 2, schematics titled RM-305); no component parts list; no firmware in the library (Appendix A: 0 packages)"
+  web: []

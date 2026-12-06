@@ -1,0 +1,781 @@
+schema: 7
+
+summary:
+  designator: "NPM-8"
+  aliases: []
+  model: "3590"
+  names:
+    - "3590"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v1.1"
+  pmic:
+    - "UEM v6.0"
+  dsp: "Lead3, API (v1.x) [C]"
+  ui: "S30"
+  announced: "2002-03-18"
+  released: "2002-11-26"
+  form_factor: "bar"
+  line: "expression"
+  weight_g: 112
+  size_mm: "119 x 50 x 23"
+  volume_cc: null
+  display_in: null
+  battery_mah: 825
+  photos: 6
+  packages: 4
+  mcu_sw_versions: 3
+  first_version: "07.14"
+  last_version: "07.64"
+  census: "joined"
+  builds: 3
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 3590 was a black and white phone for the GSM 850 and 1900 MHz networks of the Americas, unveiled by
+      Nokia on 18 March 2002 in Orlando with the 6590 (NSM-9DX) as its first handsets for GPRS on both bands. An
+      expression-category phone for the entry level of the market, it was meant for sociable people who liked to make a
+      phone their own: it downloaded Java applications (MIDP 1.0) over GPRS, browsed with an XHTML browser, received
+      multimedia messages, played polyphonic MIDI ringing tones and took FUNctional Xpress-on covers, among them active
+      covers with lights that flash with the ringing tone, glow-in-the-dark ones and a gaming cover. It also had voice
+      dialling, mobile chat, three games and support for TTY/TDD devices. Nokia expected it to ship in the third quarter
+      of 2002; shipments to Cingular Wireless in the United States began in November.
+    evidence: "[W]"
+    source: "nokia-2002-03-18-d; nokia-2002-03-18-b (the expression category); nokia-2002-03-18-g (the covers); nokia-2002-11-26-b (the shipments)"
+  lineup:
+    value: >-
+      Nokia showed it at CTIA Wireless 2002 as the expression-category partner of the classic 6590, which added an FM
+      radio and infrared for business users. The same day Nokia counted it among three entry-level expression phones
+      with Java, with the 3410 (NHM-2) for Europe and Africa and the CDMA 3585 (NPD-1AW) for the Americas, and launched
+      the FUNctional covers for the 3585 and the 3590 together. Nokia's report for the second quarter of 2002 promised
+      deliveries of the 6590 and 3590 in the third quarter, and on 26 November 2002 Nokia said that shipments of both to
+      Cingular Wireless had begun, with the 6340i (RH-13). In April 2003 Nokia USA sold it with service from AT&T
+      Wireless and Cingular Wireless, while the 3595 (NPM-10), a colour phone for the same bands, was listed as coming
+      soon. Wikipedia counts it as a variant of the 3510 (NHM-8) for the American bands.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-03-18-b; nokia-2002-03-18-d (the 6590); nokia-2002-03-18; nokia-2002-03-18-g; nokia-2002-07-18; nokia-2002-11-26-b; nokiausa-3590; wikipedia-3510; the catalog: NPM-10 identity.radio, NPM-10 parts.display"
+  design:
+    value: >-
+      A bar of 119 x 50 x 23 mm with an internal antenna and vibrating alert, weighing 112 grams with the standard BLC-1
+      battery of 825 mAh and 107 grams with the larger BLC-2. Below the 96 x 65 screen sit the selection and scroll
+      keys, the talk and end keys and the number keys, and a power key switches it on. Its look was meant to change:
+      Nokia launched with it active Xpress-on covers in abstract, animal and space designs whose lights flash in step
+      with the polyphonic ringing tone, glow-in-the-dark covers, one plain and others with designs drawn from nature and
+      tribal art, a tiger among them made with the WWF, and a gaming cover with a full direction pad and two action
+      buttons. The board feeds such covers through pads of their own and detects which cover is fitted.
+    evidence: "[W] [C:fw]"
+    source: "nokia-guide-3590-us (the size, the weight, the batteries, the keys); nokiausa-3590 (the antenna, the vibrating alert); nokia-2002-03-18-d (the standard battery); nokia-2002-03-18-g (the covers); the catalog: parts.connector, parts.lights, parts.sensors, parts.unusual"
+  inside:
+    value: >-
+      Inside it is a UPP8M version 1.1 processor, as in the 3510 (NHM-8), with a UEM version 6.0 power chip, a Mjoelner
+      radio chip with a separate Bifrost VCO chip beside it, and an RF3132 power amplifier for 850 and 1900 MHz. It has
+      64 Mbit of burst NOR flash and no RAM beyond the processor's own 8 Mbit. The black and white 96 x 65 screen and
+      the keys are lit by two yellow-green LEDs each, an LM4890 amplifier drives a SALT speaker for the MIDI ringing
+      tones, and the earpiece is 13 mm. A supply for active covers, switched with the key lights, and a cover detector
+      on an A/D channel serve the FUNctional covers. The block diagram and the parts list show no FM radio, infrared,
+      Bluetooth, camera or hardware accelerator; the engine module is called EN-9, and the phone treats every charger as
+      a two-wire one.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.pmic, silicon.rf, memory.flash, memory.ram, parts.display, parts.lights, parts.audio, parts.sensors, parts.unusual, silicon.companions, parts.bluetooth, parts.camera, boards.engine; the catalog: NHM-8 silicon.main_asic"
+  reception:
+    value: >-
+      No review of the day was read. The sources show its way to buyers: shipments to Cingular Wireless began in
+      November 2002, for new GSM and GPRS networks that Cingular expected to bring its customers new services, and by
+      April 2003 Nokia USA's shop offered it with service from AT&T Wireless or Cingular, from nothing to 99.99 dollars.
+      Wikipedia adds that it was for a time sold through AT&T's GoPhone prepaid service.
+    evidence: "[W]"
+    source: "nokia-2002-11-26-b; nokiausa-3590; wikipedia-3510"
+  after:
+    value: >-
+      Wikipedia's infoboxes name the 6010 as its successor: the 3510 article's for the 3590 and the 3595 together, and
+      the 6010 article's, which gives the 3590 as that phone's predecessor; neither cites a source, and no Nokia source
+      read names one. The catalog holds the 6010 as a later name of the 3595's product type, NPM-10, which Nokia
+      revealed for the Americas on 12 November 2003. The 3590's three builds in the library, MCU software 7.14 to 7.64,
+      are dated from 13 December 2002 to 7 November 2003.
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-3510; wikipedia-6010; nokia-2003-11-12-d; the catalog: NPM-10 identity.names; the catalog: firmware.census, firmware.versions"
+  notable:
+    - value: >-
+        With the 6590, the first Nokia handsets made for GSM and GPRS on both the 850 and the 1900 MHz bands of the
+        Americas
+      evidence: "[W]"
+      source: "nokia-2002-03-18-d"
+      note: "Nokia's release: 'its first handsets designed to support advanced services', on GSM and GPRS at 850 and 1900 MHz"
+    - value: >-
+        Its tiger cover was designed with the WWF, which received 5% of the estimated retail price of every one sold
+      evidence: "[W]"
+      source: "nokia-2002-03-18-g"
+    - value: >-
+        Wikipedia calls it a variant of the 3510, and the two share the order codes of their processor, flash, radio
+        chip, speaker amplifier, speaker and vibra, with a different power chip and power amplifier
+      evidence: "[W] [C:fw] [D]"
+      source: "wikipedia-3510; the catalog: silicon.main_asic, memory.flash, silicon.rf, parts.audio, parts.vibra, silicon.pmic; the catalog: NHM-8 silicon.main_asic, NHM-8 memory.flash, NHM-8 silicon.rf, NHM-8 parts.audio, NHM-8 parts.vibra, NHM-8 silicon.pmic"
+      note: "a reading of the catalog's cells: codes 4370815, 4341207, 4370867, 4341221, 5140243 and 6800049 in both; UEM v6.0 (4370841) against v4.4 (4370805), and an RF3132 for 850 and 1900 MHz (4350347) against a 900/1800 amplifier (4350259)"
+    - value: >-
+        A separate Bifrost VCO chip sits beside its Mjoelner radio chip
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.rf, parts.unusual"
+    - value: >-
+        One of five Java phones Nokia announced in eight days of March 2002, which took its range of Java phones to
+        seven
+      evidence: "[W]"
+      source: "nokia-2002-03-18"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[C:fw]"
+    source: "the catalog: parts.keypad"
+    note: "the catalog's keypad cell, read in Nokia's service manual; the guide's drawing and the catalog's lead picture show a one-piece body with the keypad below the screen"
+  dimensions:
+    value: "119 x 50 x 23 mm"
+    evidence: "[W]"
+    source: "nokia-guide-3590-us; nokia-2002-03-18-d (4.68 x 1.97 x 0.9 in); nokiausa-3590"
+    note: "the release's and Nokia USA's inches, converted, agree; no source read gives a volume"
+  weight:
+    value: "112 g"
+    evidence: "[W]"
+    source: "nokia-guide-3590-us; nokia-2002-03-18-d (3.9 ounces); nokiausa-3590 (3.92 ounces)"
+    note: "the guide: 112.2 g with the BLC-1 battery, 107.3 g with the BLC-2, 79.8 g without one; the release's 3.9 ounces and Nokia USA's 3.92 ounces are about 111 g"
+  display:
+    value: "96 x 65 pixels, black and white, lit"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-3590; the catalog: parts.display, parts.lights"
+    note: "Nokia USA: a high-resolution display; no source read gives its size"
+  battery:
+    - value: "BLC-1, Li-Ion, 825 mAh"
+      evidence: "[W] [C:fw]"
+      source: "nokia-2002-03-18-d (825 mAh, standard); nokia-guide-3590-us (the BLC-1); the catalog: parts.connector"
+      note: "the release's standard battery; the guide also lists the BLC-2 of 950 mAh, and the catalog's connector cell names both"
+    - value: "Li-Ion, 850 mAh"
+      evidence: "[W]"
+      source: "nokiausa-3590"
+      note: "Nokia USA's Extended Li-Ion battery; disagrees with the release's and the guide's 825 mAh; not published"
+  endurance:
+    - value: "talk up to 6.5 h; standby up to 12.5 days"
+      evidence: "[W]"
+      source: "nokiausa-3590; nokia-guide-3590-us (2.5 to 6.5 h, 5 to 12.5 days)"
+    - value: "talk 2.5 to 6 h; standby 5 to 12.5 days"
+      evidence: "[W]"
+      source: "nokia-2002-03-18-d"
+      note: "the release's figures at the announcement; the talk time's upper end disagrees with the guide's and Nokia USA's; not published"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "the catalog: parts.camera"
+  memory:
+    value: "a phone book of up to 500 contacts, each with several numbers and text entries; shared memory for the calendar, notes, the WAP cache and bookmarks, Java applications and more; room for downloaded ringing tones and picture messages; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-3590; nokia-guide-3590-us (500 locations); the catalog: memory.card"
+    note: "Nokia USA's note on memory also says that the phone book can store up to 300 contacts"
+  connectivity:
+    value: "GSM 850/1900 with GPRS; TTY/TDD support; a bottom connector for the charger and headsets; no infrared, no Bluetooth, no USB"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-03-18-d; nokiausa-3590; the catalog: identity.radio, parts.connector, parts.irda, parts.bluetooth, parts.usb"
+  media:
+    value: "Java (MIDP 1.0) for downloaded applications; an XHTML (WAP 2.0) browser; multimedia messages received, viewed and stored; polyphonic MIDI ringing tones, four voices at once from over 40 instruments, 25 ringing tones installed; three games (Space Impact II, Bumper, Nokia Sugar Bowl); mobile chat, e-mail and picture messages; voice dialling for up to 10 numbers; no radio"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-03-18-d; nokiausa-3590 (the tones, the games, the dialling); nokia-guide-3590-us (the voices); the catalog: firmware.java, parts.fm"
+  colours:
+    value: "FUNctional Xpress-on covers: active covers in abstract, animal and space designs with lights; glow-in-the-dark covers, one plain and others with designs drawn from nature and tribal art, a tiger among them; a gaming cover"
+    evidence: "[W]"
+    source: "nokia-2002-03-18-g; nokiausa-3590"
+    note: "Nokia's sources name no colour for the phone itself; the catalog's lead picture, from Nokia USA's press kit, shows a yellow cover"
+  price:
+    value: "USD 0 to 99.99, lowest price with a service contract, Nokia USA's online shop"
+    evidence: "[W]"
+    source: "nokiausa-3590"
+    note: "Nokia USA's page as captured on 16 April 2003, after promotions or rebates; Nokia's releases give no price"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2002-03-18-d; nokia-2002-11-26-b"
+    note: "for the entry level of the market; the first shipments went to Cingular Wireless in the United States from November 2002; Nokia USA named AT&T Wireless and Cingular Wireless as its service providers in April 2003"
+  line:
+    value: "expression"
+    evidence: "[W]"
+    source: "nokia-2002-03-18-b; nokia-2002-03-18; nokia-2002-03-18-g"
+    note: "Nokia's CTIA release names the 'expression' category Nokia 3590 phone; another release counts it among entry-level expression category phones"
+  predecessor:
+    value: "the 3390 (NPB-1)"
+    evidence: "[W]"
+    source: "wikipedia-3510"
+    note: "Wikipedia's infobox alone, without a reference; no Nokia source read names one"
+  successor:
+    value: "the 6010 (NPM-10)"
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-3510; wikipedia-6010; the catalog: NPM-10 identity.names"
+    note: "Wikipedia's infoboxes, the 3510 article's and the 6010 article's (as its predecessor), without a reference; the catalog holds the 6010 as a later name of the 3595's product type, NPM-10; no Nokia source read names a successor"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's releases and quarterly reports of 2002 name it without units"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the box; the guide says that the phone may come with a headset and that the service provider supplies the SIM card"
+
+photos:
+  - file: "dct4/3590-npm8/lead.webp"
+    original_format: "eps"
+    view: "front"
+    colour: "yellow"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103183752id_/http://www.nokiausa.com:80/images/about/Nokia_3590_hi-res1.zip"
+    date_read: "2026-10-09"
+    sha256: "8c02f901c0e56c4855224c91d5819c0ed87f39b6ca8fc36276f80a658cd06519"
+    bytes: 1059610
+    width: 788
+    height: 1800
+    file_sha256: "ddbb3beed7fb5824cd402b84f32f8b9303a1d894f92c52451145578ebb7b84b1"
+    file_bytes: 48612
+    file_width: 525
+    file_height: 1200
+    note: "yellow cover, front on, white ground; Nokia USA press kit photo (an EPS in the hi-res ZIP), its CMYK image converted assuming US Web Coated SWOP; the source is a folder: archive listing of the Nokia USA press-kit folder; no linking page read"
+  - file: "dct4/3590-npm8/group-black.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3590/*"
+    image_url: "https://web.archive.org/web/20040216010547id_/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3590/3590-04-m-500x500.jpg"
+    date_read: "2026-10-09"
+    sha256: "d24b15799df024212f9e3cef931ad79a4bd2a25a9caf305cfd6ebba96e55ab4f"
+    bytes: 22466
+    width: 500
+    height: 500
+    file_sha256: "3c3ed1f5eeff27cbeccf00618f046096025d69773aa8164f3edd615a0f6acebb"
+    file_bytes: 14538
+    file_width: 500
+    file_height: 500
+    note: "two phones in black covers, white ground: one front on, its display reading NOKIA 3590, the other standing behind it to show its left side; Forum Nokia's device picture, the largest copy found (Nokia USA's product picture ph_3590_phd.jpg is a smaller copy)"
+  - file: "dct4/3590-npm8/front-white.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/flash/*"
+    image_url: "https://web.archive.org/web/20030729090609id_/http://www.nokiausa.com/flash/3590.swf"
+    date_read: "2026-10-12"
+    sha256: "c194f7fbda3c07c39108eff09491b35870e9c2954b2e677682cc150775e7525a"
+    bytes: 8458
+    width: 398
+    height: 398
+    file_sha256: "ecec50503ed8d69000ad8a5782fcc07119953e78a7b5b07c93e8a9cb673ddd22"
+    file_bytes: 6226
+    file_width: 398
+    file_height: 398
+    note: "front on in a white cover, the display reading NOKIA 3590, black ground; a JPEG stream taken unchanged out of Nokia USA's 3590 Flash presentation (flash/3590.swf), its transparency mask left out, so the ground is black; the only copy found"
+  - file: "dct4/3590-npm8/left-white.webp"
+    original_format: "jpg"
+    view: "left"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/flash/*"
+    image_url: "https://web.archive.org/web/20030729090609id_/http://www.nokiausa.com/flash/3590.swf"
+    date_read: "2026-10-12"
+    sha256: "b92a5920596d55dc0a0712a70828bc9be32e5eaa4c7eb537bc830e2a8dc1ba7a"
+    bytes: 3892
+    width: 398
+    height: 398
+    file_sha256: "c3ad91718d3d702462a6b5b189fb39a18d226cd66c75c3b3ec47abc68741a125"
+    file_bytes: 1742
+    file_width: 398
+    file_height: 398
+    note: "the left side square on, the white cover's edge, a translucent side panel and the khaki back, black ground; a JPEG stream taken unchanged out of Nokia USA's 3590 Flash presentation (flash/3590.swf), its transparency mask left out, so the ground is black; the only copy found"
+  - file: "dct4/3590-npm8/back-white.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/flash/*"
+    image_url: "https://web.archive.org/web/20030729090609id_/http://www.nokiausa.com/flash/3590.swf"
+    date_read: "2026-10-12"
+    sha256: "a72e53af167e6235679e988df96ef911bcbfe0691a1d1e1bdae9798ca8a86758"
+    bytes: 4346
+    width: 398
+    height: 398
+    file_sha256: "6ff284d22fa44513ed74c94d2a58f2b9d5e6a234293b9eeb5e97a71996671b48"
+    file_bytes: 2626
+    file_width: 398
+    file_height: 398
+    note: "the back square on, the khaki back cover with a black plate carrying the Nokia name, the white front cover's rim around it, black ground; a JPEG stream taken unchanged out of Nokia USA's 3590 Flash presentation (flash/3590.swf), its transparency mask left out, so the ground is black; the only copy found"
+  - file: "dct4/3590-npm8/right-white.webp"
+    original_format: "jpg"
+    view: "right"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/flash/*"
+    image_url: "https://web.archive.org/web/20030729090609id_/http://www.nokiausa.com/flash/3590.swf"
+    date_read: "2026-10-12"
+    sha256: "8be9538a5f5520a7047202dc4d31baca554654fbe6004f486a4efcd82d53e08a"
+    bytes: 4045
+    width: 398
+    height: 398
+    file_sha256: "e220950bdca2365de665d7b6eca71dcfce426a52daa6078ec44af85e0eb4a4ae"
+    file_bytes: 1832
+    file_width: 398
+    file_height: 398
+    note: "the right side square on, the white cover's edge, a translucent side panel and the khaki back, black ground; a JPEG stream taken unchanged out of Nokia USA's 3590 Flash presentation (flash/3590.swf), its transparency mask left out, so the ground is black; the only copy found"
+
+identity:
+  designator:
+    value: "NPM-8"
+    evidence: "[C]"
+    source: "prior:manifest row 2"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (DCT4-generation UEM/UPP baseband per the manual)"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 5"
+  names:
+    value: "Nokia 3590"
+    evidence: "[C:fw]"
+    source: "doc:npm8/2-npm8gen p. 5; zip name"
+  relations:
+    value: null
+    evidence: "[U]"
+    note: "none named in the manual; the sibling GSM850/1900 type 3595 NPM-10 has its own manual"
+  radio:
+    value: "GSM 850/1900 dual band, GPRS; power class 4 (2 W) / class 1 (1 W)"
+    evidence: "[C:fw]"
+    source: "doc:npm8/2-npm8gen p. 5, p. 10; 3-npm8sys p. 5"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "platform not named in the documents"
+    - value: "96x65 B&W display, keymat of 15 matrix + 6 individual keys (Series 30 class by display)"
+      evidence: "[D]"
+    - value: "S30"
+      evidence: "[D]"
+      source: "prior:manifest row 2"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2002-03-18"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200203/852457_5.html (http://web.archive.org/web/20020321022342/http://press.nokia.com/PR/200203/852457_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia leads GSM evolution in Americas with new GPRS handsets' (Orlando): 'Nokia today unveiled … the Nokia 3590 … and the Nokia 6590' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: Nokia's Q2 2002 report: 'The current quarter will bring further key deliveries … the Nokia 6590 and 3590 for GSM 850/1900/GPRS in the Americas'"
+  released:
+    value: "2002-11-26"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200211/883042_5.html (http://web.archive.org/web/20021127102352/http://press.nokia.com/PR/200211/883042_5.html), read 2026-10-10"
+    note: "Nokia's release: 11-26-2002: 'shipments to Cingular Wireless of three new handsets ... have begun ... the Nokia 3590 and 6590'; market: United States (shipments to Cingular Wireless)"
+  dates:
+    value: "manual Issue 1 07/2002"
+    evidence: "[C:fw]"
+    source: "doc:npm8/2-npm8gen p. 2"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 5"
+  main_asic:
+    - value: "UPP8M V1.1, marking F741987A C05, UBGA144, D400, code 4370815"
+      evidence: "[C:fw]"
+      source: "doc:npm8/4-npm8parts p. 15"
+    - value: "by the images: the containers accept the ASIC ids 0010 0120 0121 1120"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "core not named in this manual"
+    - value: "MCU and DSP are both inside the UPP"
+      evidence: "[C:fw]"
+      source: "doc:npm8/3-npm8sys p. 6"
+    - value: "by the images: every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz from the RF ASIC (crystal B600 26.0 MHz) divided by two to the 13 MHz system clock; 32.768 kHz sleep clock (B200); CBUS 1 MHz, DBUS 13 MHz; SIM clock 3.25 MHz"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 6, p. 27; 4-npm8parts p. 15"
+  dsp:
+    - value: "one DSP inside the UPP (speech processing; drives DBUS and the RF bus); core type not named here"
+      evidence: "[C:fw]"
+      source: "doc:npm8/3-npm8sys p. 6-7"
+    - value: "Lead3, API (v1.x) [C]"
+      evidence: "[D] [C]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 2)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEM V6.0 W-DOG ENA TO09L TFBGA168, D200, code 4370841"
+    evidence: "[C:fw]"
+    source: "doc:npm8/4-npm8parts p. 15"
+  companions:
+    value: "none beyond the UEM (no FM, no IR, no hardware accelerator in the block diagram or the parts list)"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 6; 4-npm8parts p. 14-15"
+  rf:
+    value: "Mjoelner RF ASIC S2006 LFBGA80 (N600, 4370867); Bifrost VCO ASIC Z3377 vers. G (N601, 4370865); PA RF3132 GSM850/1900 (N700, 4350347)"
+    evidence: "[C:fw]"
+    source: "doc:npm8/4-npm8parts p. 15"
+
+memory:
+  flash:
+    - value: "NOR flash NMP 64 Mbit 40 MHz, burst type, multiplexed MEMADDA[23:0] bus, 1.8 V, D450, code 4341207"
+      evidence: "[C:fw]"
+      source: "doc:npm8/4-npm8parts p. 15; 3-npm8sys p. 33-34"
+    - value: "by the images: the flash driver lists 9 parts of 5 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "8 Mbit SRAM internal to the UPP; no external RAM"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 33"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 33"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 5"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described in the documents"
+
+parts:
+  display:
+    - value: "B&W 96x65 full dot matrix LCD, 'standard DCT4 interface'; display assembly 4850251"
+      evidence: "[C:fw]"
+      source: "doc:npm8/3-npm8sys p. 5, p. 26; 5-npm8variants p. 7"
+    - value: "by the images: the display drivers lcd_pcf8814, lcd_s6b0727x, lcd_sed15b0"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "bar, ITU-T keymat; 15 keys in the UPP matrix + 6 individual interrupt keys (metal dome)"
+      evidence: "[C:fw]"
+      source: "doc:npm8/3-npm8sys p. 33"
+    - value: "by the images: the keypad driver kbd"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 5"
+  audio:
+    value: "AF amplifier 0.4 W/2.6 V LM4890 (N180, 4341221) driving a SALT speaker for MIDI ringing (5140243); 13 mm earpiece driven by the UEM"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 5-6, p. 28; 4-npm8parts p. 14; 5-npm8variants p. 7"
+  fm:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 5-6"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 5-6"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 5-6"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 14"
+  connector:
+    value: "bottom/system connector X102 (charger, external audio; bottom connector 5409159); DC-out for electrical A-covers; FBUS/MBUS on service pads; battery BLC-1/BLC-2"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 5-6, p. 14, p. 35; 5-npm8variants p. 7"
+  vibra:
+    value: "internal vibra (6800049)"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 5; 5-npm8variants p. 7"
+  lights:
+    value: "2 yellow/green LEDs for the LCD + 2 for the keyboard, shared driver from UEM DLIGHT (PWM); KLIGHT enables the DC-out cover supply"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 26, p. 33"
+  sensors:
+    value: "cover-type detection on the PATEMP A/D channel; no hall or flip sensor"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 26"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "separate Bifrost VCO ASIC beside Mjoelner; DC-out supply for active covers; all chargers treated as 2-wire"
+    evidence: "[C:fw]"
+    source: "doc:npm8/3-npm8sys p. 5, p. 32-33"
+
+boards:
+  engine:
+    value: "module list: basic transceiver NPM-8 0506077, ATO basic transceiver 0507550, custom transceiver 0508439; engine module EN-9 (code not printed)"
+    evidence: "[C:fw]"
+    source: "doc:npm8/2-npm8gen p. 10"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no HWID bulletins in the zip"
+
+firmware:
+  census:
+    value: "3 builds; packages that name the type: ok 7; images by role: data-file 6 loader 114 mcu 3; versions 7.14 to 7.64; dates 13-12-02 to 07-11-03; decryption supported 3"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "4 packages; 3 MCU SW versions, 07.14 to 07.64"
+    evidence: "[C]"
+    source: "prior:manifest row 2"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "7.14, 7.58, 7.64"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0010 0120 0121 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0001:22D1 0004:227E 0020:88DA 0020:88DC 0020:88DE 0089:8872 0089:8874 00EC:22F2"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 3; bytes: dsp 491260; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "17 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "46 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "36-37 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll; display lcd_pcf8814, lcd_s6b0727x, lcd_sed15b0; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd; pmic uem; sim sim, sim_intrs"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "22 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v1"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "upp-core-with-mmu-setup"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-pcf8814"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-s6b0727x"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-sed15b0"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.arm_core"
+      kind: "firmware"
+      record: "ARM7TDMI, big-endian, for every UPP die (prior:work the families)"
+      finding: "every build of this product type sets up an MMU through coprocessor 15 -- the main id and cache-type registers read, the control register, the translation-table base, the domain register and a c15 register written; its builds carry no linker region table. What core runs that code, and whether it is reached, is not read [U]"
+      source: "census:dct4 core, against prior work"
+    - about: "silicon.dsp"
+      kind: "firmware"
+      record: "the MCU-DSP interface of this die class is the API (v1.x) (prior:work the families)"
+      finding: "the builds name MDI tasks and drivers, and their DSP program has the head of the other UPP builds (count 0x00FE)"
+      source: "census:dct4 DSP programs"
+  questions:
+    - question: "what core runs the MMU set-up of these builds, and is the code reached: an ARM7TDMI has no system-control coprocessor"
+      closes_by: "hardware"
+      source: "census:dct4 core"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 2
+      designator: "NPM-8"
+      family: "UPP8M v1.x"
+      model: "3590"
+      network: "GSM"
+      main_asic: "UPP8M v1.1"
+      companion: "UEM v6.0"
+      packages: 4
+      mcu_sw_versions: 3
+      first_version: "07.14"
+      last_version: "07.64"
+  documents:
+    - "doc:npm8: L3/L4 Issue 1 2002-07 (12 chapters). Read: gen, sys p. 3-6, 26-28, 33-36, parts p. 14-15, variants p. 7. No service bulletins in the zip."
+  documents_status: null
+  web:
+    - key: "nokia-2002-03-18"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia, Cingular Wireless and Sun bring Java(TM) development to the mobile world"
+      date: "2002-03-18"
+      url: "http://press.nokia.com/PR/200203/852443_5.html"
+      archived: "http://web.archive.org/web/20020617232429/http://press.nokia.com/PR/200203/852443_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-03-18-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia brings new mobile technologies to life at CTIA Wireless 2002"
+      date: "2002-03-18"
+      url: "http://press.nokia.com/PR/200203/852449_5.html"
+      archived: "http://web.archive.org/web/20021029054853/http://press.nokia.com/PR/200203/852449_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-03-18-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia leads GSM evolution in Americas with new GPRS handsets"
+      date: "2002-03-18"
+      url: "http://press.nokia.com/PR/200203/852457_5.html"
+      archived: "http://web.archive.org/web/20020321022342/http://press.nokia.com/PR/200203/852457_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-03-18-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "News flash: Active, lighted FUNctional covers arrive for Nokia phones"
+      date: "2002-03-18"
+      url: "http://press.nokia.com/PR/200203/852461_5.html"
+      archived: "http://web.archive.org/web/20020818183451/http://press.nokia.com/PR/200203/852461_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-07-18"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "NOKIA 2Q PROFITS AND MARGINS UP — REVENUES IN LINE WITH GUIDANCE"
+      date: "2002-07-18"
+      url: "http://press.nokia.com/PR/200207/866984_5.html"
+      archived: "http://web.archive.org/web/20020720152651/http://press.nokia.com/PR/200207/866984_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-26-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia delivers new dual band GSM and GAIT handsets to Cingular Wireless"
+      date: "2002-11-26"
+      url: "http://press.nokia.com/PR/200211/883042_5.html"
+      archived: "http://web.archive.org/web/20021127102352/http://press.nokia.com/PR/200211/883042_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-3590-us"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 3590 User Guide, issue 1"
+      date: "2002"
+      url: "http://downloads.nokiausa.com/userguides/3590.PDF"
+      archived: "http://web.archive.org/web/20020907111851/http://downloads.nokiausa.com:80/userguides/3590.PDF"
+      read: "2026-10-12"
+    - key: "nokiausa-3590"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 3590 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/3590"
+      archived: "http://web.archive.org/web/20030416232254/http://www.nokiausa.com:80/phones/3590"
+      read: "2026-10-12"
+    - key: "wikipedia-3510"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 3510"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_3510"
+      archived: null
+      read: "2026-10-12"
+    - key: "wikipedia-6010"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6010"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6010"
+      archived: null
+      read: "2026-10-12"
+    - key: "nokia-2003-11-12-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The new Nokia 6010 phone- Simplicity at its best"
+      date: "2003-11-12"
+      url: "http://press.nokia.com/PR/200311/926989_5.html"
+      archived: "http://web.archive.org/web/20031229235355/http://press.nokia.com/PR/200311/926989_5.html"
+      read: "2026-10-10"

@@ -1,0 +1,401 @@
+schema: 7
+
+summary:
+  designator: "RM-257"
+  aliases: []
+  model: "3555"
+  names:
+    - "3555"
+    - "3555b"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAP3GS v2.0E"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 5th"
+  announced: "2007-11"
+  released: "2008-03-17"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 1
+  mcu_sw_versions: 2
+  first_version: "03.01"
+  last_version: "05.07"
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "sibling"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-257"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  names:
+    value: "the builds' product strings: Nokia 3555b"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions"
+  relations:
+    value: "named by the builds of RM-277, each of which serves both product types; the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 product types"
+  radio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  ui_platform:
+    value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 OS and UI"
+    note: "an image does not spell its Series 40 edition"
+  announced:
+    value: "2007-11"
+    evidence: "[D]"
+    source: "the catalog: RM-277"
+    note: "inherited from RM-277 (the 3555): no announcement of this type's own found; 3555b (T-Mobile USA, AWS 3G) - attribution probable, not proven: Phone Scoop's phone page lists FCC approvals 'QMNRM-277: approved May 2, 2007' and 'QMNRM-257: approved Jan 7, 2008'; the RM-257 approval just before the T-Mobile launch and the catalog's name 3555b make RM-257 the likely T-Mobile type."
+  released:
+    value: "2008-03-17"
+    evidence: "[W]"
+    source: "https://www.phonescoop.com/articles/article.php?a=2839, read 2026-10-10"
+    note: "the press: Phone Scoop, '3G Nokia 3555 Goes On Sale at T-Mobile', Mar 17, 2008: 'has been released for sale on T-Mobile's web site'; market: United States (T-Mobile USA)"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+
+silicon:
+  family:
+    value: "by the images: a cellular engine on NOR, no application engine"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement"
+    note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101003000 010C192101003000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "as RM-277, whose builds it shares: RAP3GS v2.0E"
+      evidence: "[D]"
+      source: "reading:bb5's reading of RM-277's documents"
+  arm_core:
+    value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+    evidence: "[D]"
+    source: "census:bb5 SoC"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 1 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    value: "as RM-277: AVILMA, BETTY"
+    evidence: "[D]"
+    source: "reading:bb5's reading of RM-277's documents"
+  companions:
+    value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RETU TAHVO UEM VILMA"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (probe::socnames)"
+    note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+
+memory:
+  flash:
+    value: "by the images: the builds write the cellular engine's NOR"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement"
+  ram:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+
+parts:
+  display:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  keypad:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read: the census names it beside RM-277 (the 3555b by its packing lists; its package was staged from the 3555 RM-527 shelf)"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 1 package staged from the full library (3555B_06.00_sw05.08.exe); packages: listed 1 ok 1; images by role: content 3 core 2 ppm 3; versions 05.07 to 05.08; dates 12-12-07 to 12-02-08; decryption none needed, plain 2; the Care packing lists' versions 05.07 05.08"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    value: "1 package named for the type in the full library's listing; 2 versions by name, 03.01 to 05.07"
+    evidence: "[C:run] [D]"
+    source: "census:bb5 listing"
+    note: "the versions as the names spell them [D]"
+  versions:
+    value: "05.07, 05.08"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101003000 010C192101003000 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x40000; partitions written (name=size): CMT NOLO=11688 CMT UPDAPP=389120 CMT DSP0=1417658 CMT MCUSW=17449168 CMT SWBL=524288 CMT SUSD=4096 CMT NOR_DATA_CF=1156 CMT PPM=7077888; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 1 distinct programs by CodeId, 1416682 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "21 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "64 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rap3gs-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "nor-burst"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+
+open_questions:
+  conflicts:
+    - about: "firmware.census"
+      kind: "firmware"
+      record: "the shelf '3555 RM-527' of the full library, where its package was staged from"
+      finding: "the package 3555B_06.00_sw05.08.exe names RM-257 in its packing lists"
+      source: "census:bb5 misfiled members"
+  questions:
+    - question: "the builds of the packages not staged: the census read 1 of the 1 package the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+
+sources:
+  readings:
+    - "census:bb5"
+  record: []
+  documents: []
+  documents_status: "no document of this product type was read; the type is known from the census, beside RM-277"
+  web: []

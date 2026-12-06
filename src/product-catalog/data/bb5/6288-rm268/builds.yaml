@@ -1,0 +1,43 @@
+schema: 7
+designator: "RM-268"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-268"
+    packages: 2
+    mcu_sw_versions: 1
+    first_version: "03.61"
+    last_version: "03.61"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 1
+
+builds:
+  - build: "8187496c4891b666f4d3b5ef2462e9055f1cf578ff5a86e9a01c3067094aff7a"
+    version: "03.61"
+    version_source: "identity-block"
+    date: "13-02-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-268"
+    asic_ids:
+      - "0103192101013000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm26830003.610.mcusw"
+        size: 16235667
+        sha256: "8187496c4891b666f4d3b5ef2462e9055f1cf578ff5a86e9a01c3067094aff7a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1393218
+        code_id: "18e4e4a7e30c09f145f00ea9e53afc54fff35a7efa567d98c916ed4ac7f62ecf"
+    packages:
+      - file: "RM-268_dp_v_10.0_mcusw03.61.exe"
+        size: 23489211
+        sha256: "4ac86c8bb6bc7b770c00aee8981447089b95b35af5e1da4806c64440e041bf3d"

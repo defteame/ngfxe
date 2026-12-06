@@ -1,0 +1,780 @@
+schema: 7
+
+summary:
+  designator: "RH-73"
+  aliases: []
+  model: "6060"
+  names:
+    - "6060"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP4M v3"
+  pmic:
+    - "UEMCLite v2.2"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 2nd"
+  announced: "2005-06-13"
+  released: null
+  form_factor: "fold"
+  line: null
+  weight_g: 93
+  size_mm: "85 x 44 x 24"
+  volume_cc: 78
+  display_in: "1.8"
+  battery_mah: 760
+  photos: 7
+  packages: 8
+  mcu_sw_versions: 3
+  first_version: "03.62"
+  last_version: "05.11"
+  census: "joined"
+  builds: 3
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6060 was an inexpensive fold phone with a large colour screen, introduced by Nokia on 13 June 2005 at
+      its Nokia Connection events in Helsinki and Singapore as one of seven new phones presented under the heading
+      Simple Pleasures. It came for GSM 900 and 1800 MHz or for 850 and 1900 MHz, at an expected 140 euros before
+      subsidies and taxes, with shipments planned for the third quarter of 2005, and Nokia held it up as proof that good
+      design reached every price. A light on the closed lid pulsed for calls and the phone's state; inside, a screen of
+      128 x 160 pixels in 65,536 colours, able to show large fonts, served multimedia and text messages, e-mail,
+      contacts with presence, an XHTML browser, Java applications, MP3 ringing tones and an Expense Manager for keeping
+      track of spending.
+    evidence: "[W]"
+    source: "nokia-2005-06-13; nokia-2005-06-13-b (good design at every price); nokia-guide-6060 (the light with the fold closed, e-mail, presence, the browser, Java); nokia-de-6060 (the colours of the screen, MP3 tones)"
+  lineup:
+    value: >-
+      Four of the seven phones of that day were for GSM: the 6280 (RM-78) slide with 3G, the quad-band 6270 (RM-56)
+      slide and the 6111 (RM-82) slide, expected at 375, 300 and 270 euros, and the 6060 fold at 140, the only one of
+      them without a camera; the CDMA phones were the 6265 (RM-66), the 2255 (RM-97) fold and the 2125 (RH-71).
+      Mobile-Review saw it as a budget fold with the curved edges and outside antenna of the 6101 (RM-76). RH-73, the
+      GSM 900/1800 type, was for Europe, Africa and Asia-Pacific, where Nokia Germany sold it for 149 euros without a
+      contract by November 2005; the 850/1900 type was sold in the Americas as the 6061 (RH-74), which Nokia USA listed
+      as coming soon in November 2005. Two later product types of the model, the 6060v (RH-97) and RH-98, followed in
+      2006.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2005-06-13; mobile-review-2006-04-04; nokia-de-6060 (the networks and regions); nokia-de-6060-home (the price); nokiausa-6061-2005; the catalog: parts.camera, identity.relations, RH-97 identity.names, RH-97 firmware.census"
+  design:
+    value: >-
+      A fold of 85 x 44 x 24 mm and 78 cc, weighing 93 grams with its BL-5B battery, with an external antenna and no
+      display on the lid: a pulsating light there shows calls and the state of the phone while the fold is shut. Glossy
+      plastic is framed with chrome-look trim front and back, which Mobile-Review found smart from a distance but less
+      so in the hand and quick to show marks; there are no keys on the sides. Inside, a four-way navigation key with a
+      selection key at its centre sits among two more selection keys and the call and end keys, above small numeric keys
+      in silver-edged rows under white light, and the charger and headset sockets and a strap eyelet are at the base.
+      GSMArena lists it in black, silver, red and blue. Mobile-Review saw its buyers in the young, and in parents
+      choosing for their children, who care more for looks than for features.
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6060 (the size, the weight); nokia-guide-6060 (the antenna, the light, the keys, the sockets); nokia-de-6060-home (the chrome); mobile-review-2006-04-04 (the finish, the keypad, the buyers); gsmarena-2005 (the colours); the catalog: parts.unusual, RH-98 parts.display"
+    note: "no display on the lid: the service manual shared by the four types gives the fold one display only"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone on what its manual calls the LiteV2 baseband: a UPP4M version 3 processor with an
+      ARM7TDMI core, a Lead3 DSP and 4.5 Mbit of internal RAM, a UEMCLite version 2.2 power chip with no back-up
+      battery, and a Hugin+ radio chip, the PMB3258, with a front-end module that transmits on four bands and receives
+      on two. A combo package holds 128 Mbit of NOR flash and 16 Mbit of PSRAM on a bus clocked at 52 MHz. The 1.8-inch
+      TFT shows 128 x 160 pixels in 65,536 colours; the 22 keys form a five-by-five matrix; a Hall sensor reports the
+      fold; a TPA2010D1 amplifier drives a 16 mm speaker for hands-free calls and ringing; and an LM3500 or TK65600
+      converter feeds the white LEDs. The Easy Flash connector carries no data, and there is no camera, radio, infrared,
+      Bluetooth or USB.
+    evidence: "[C:fw]"
+    source: "the catalog: identity.label, silicon.main_asic, silicon.arm_core, silicon.dsp, memory.ram, silicon.pmic, silicon.rf, memory.nand_combo, memory.flash, parts.display, parts.keypad, parts.sensors, silicon.companions, parts.audio, parts.lights, parts.usb, parts.connector, parts.camera, parts.fm, parts.irda, parts.bluetooth"
+    note: "the front-end module, an RF3282, is the RH-73 parts list's; the 6061 (RH-74) has a BGY504"
+  reception:
+    value: >-
+      Mobile-Review's review, published in English on 4 April 2006, judged it a typical budget phone whose one real
+      distinction was its look, made for buyers who care about appearance more than specifications. It found the parts
+      tightly fitted but the surface easily marked and the battery cover loose, the TFT screen decent, the numeric keys
+      small yet easy to use, the polyphonic and MP3 ringing tones pleasant and the speakerphone only average; the 760
+      mAh battery lasted about four days in its use. The phone cost about 145 dollars when the review was written, a sum
+      that, it thought, would buy a better-equipped phone of plainer looks.
+    evidence: "[W]"
+    source: "mobile-review-2006-04-04"
+  after:
+    value: >-
+      Nokia's level 1 and 2 service manual of 24 October 2006 added two later product types of the model, the 6060v
+      (RH-97) for 900 and 1800 MHz and RH-98 for 850 and 1900; their two builds, MCU software 3.01 and 3.03, are dated
+      18 September and 26 October 2006 and accept a processor ID that none of RH-73's builds accept. The library's three
+      builds of RH-73, MCU software 3.62 to 5.11, are dated from 7 September 2005 to 30 May 2006, and Nokia's software
+      list of mid-2007 still named 5.11 as the latest. No source read names a successor.
+    evidence: "[C:fw]"
+    source: "the catalog: identity.relations, identity.dates, firmware.census, firmware.versions, firmware.asic_ids, boards.engine, RH-97 identity.names, RH-97 firmware.census, RH-97 firmware.asic_ids"
+    note: "the builds' dates as their identity blocks spell them, day first: 07-09-05, 20-12-05 and 30-05-06; RH-97's 18-09-06 and 26-10-06"
+  notable:
+    - value: >-
+        Nokia expected it at 140 euros before subsidies and taxes, the lowest price of the four GSM phones it showed
+        that day and the only one of them without a camera
+      evidence: "[W] [C:fw]"
+      source: "nokia-2005-06-13; the catalog: parts.camera"
+    - value: >-
+        In place of a second display, a pulsating light on the closed fold signals calls and the state of the phone
+      evidence: "[W] [C:fw]"
+      source: "nokia-2005-06-13; nokia-guide-6060; the catalog: parts.lights, RH-98 parts.display"
+    - value: >-
+        A fold with an external antenna, which Mobile-Review counted, with the curved edges, as part of a look it shared
+        with the 6101 (RM-76)
+      evidence: "[W] [C:fw]"
+      source: "mobile-review-2006-04-04; nokia-guide-6060; the catalog: parts.unusual"
+    - value: >-
+        MP3 files could be set as ringing tones, beside polyphonic tones of up to 16 voices
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-6060; mobile-review-2006-04-04; the catalog: parts.audio"
+    - value: >-
+        The library's three builds serve the 6060 and the 6061 alike, their identity field naming both types, RH-73 and
+        RH-74
+      evidence: "[C:fw]"
+      source: "the catalog: firmware.census, identity.designator"
+
+spec:
+  form_factor:
+    value: "fold"
+    evidence: "[W]"
+    source: "nokia-2005-06-13; nokia-guide-6060"
+    note: "Nokia's release speaks of a fold concept and of two folding designs among the seven phones"
+  dimensions:
+    value: "85 x 44 x 24 mm; 78 cc"
+    evidence: "[W]"
+    source: "nokia-de-6060; mobile-review-2006-04-04; gsmarena-2005"
+    note: "closed; Mobile-Review and GSMArena give the same size without a volume"
+  weight:
+    - value: "93 g"
+      evidence: "[W]"
+      source: "nokia-de-6060"
+      note: "with the BL-5B battery"
+    - value: "92 g"
+      evidence: "[W] [D]"
+      source: "mobile-review-2006-04-04; gsmarena-2005"
+      note: "both give 91.7 g, rounded; disagrees with Nokia Germany's 93 g; not published"
+  display:
+    value: "1.8 in, 128 x 160 pixels, 65,536 colours, active-matrix colour (TFT)"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: parts.display (1.8 inch); nokia-de-6060 (the pixels, the colours, the active matrix); mobile-review-2006-04-04 (28 x 36 mm)"
+    note: "the inches are the service manual's; Mobile-Review's 28 x 36 mm make a diagonal of 45.6 mm, also 1.8 in"
+  battery:
+    value: "BL-5B, Li-Ion, 760 mAh"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6060 (the BL-5B); nokia-guide-6060 (the BL-5B); mobile-review-2006-04-04 (760 mAh); gsmarena-2005; the catalog: parts.connector"
+  endurance:
+    - value: "talk up to 3.5 h; standby up to 400 h"
+      evidence: "[W]"
+      source: "nokia-de-6060"
+    - value: "talk up to 2.5 h; standby up to 260 h"
+      evidence: "[W]"
+      source: "gsmarena-2005; mobile-review-2006-04-04"
+      note: "GSMArena's figures, which Mobile-Review gives as the maker's; they disagree with Nokia Germany's; not published; Mobile-Review's sample lasted about four days"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "the catalog: parts.camera"
+  memory:
+    value: "about 3 MB shared by the gallery, message attachments, e-mail and Java applications, beside a second store for contacts, messages and the calendar; up to 500 contacts; up to 100 text messages; a Java application up to 125 kB; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokia-guide-6060 (the two shared memories); mobile-review-2006-04-04 (3 MB, 125 kB); nokia-de-6060 (the contacts, the text messages); the catalog: memory.card"
+    note: "GSMArena gives 3.2 MB of shared memory"
+  connectivity:
+    value: "GSM 900/1800 with GPRS (class 6); a charger socket and a headset socket; the Easy Flash connector, for service, without data; no infrared, no Bluetooth, no USB"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.radio, parts.connector, parts.usb, parts.irda, parts.bluetooth; nokia-de-6060; nokia-guide-6060 (the sockets, the service connector)"
+  media:
+    value: "MP3 ringing tones and polyphonic ones of up to 16 voices; multimedia messages up to 300 kB; e-mail by POP3, IMAP4 and SMTP; instant messaging and presence-enhanced contacts; Java (MIDP 2.0) with four games (Canal Control, Galaxy Balls, Mikis World, Solitaire), Converter II and Expense Manager; an XHTML browser; voice commands and voice dialling; a hands-free speaker; no radio"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6060; mobile-review-2006-04-04 (the games, the applications, WAP 2.0); nokia-guide-6060 (presence, WAP 2.0); gsmarena-2005 (WAP 2.0); the catalog: firmware.java, parts.fm, identity.ui_platform (WAP 1.2.1)"
+    note: "Nokia Germany and the service manual give the browser a WAP 1.2.1 stack, the guide WAP 2.0 protocols, as do Mobile-Review and GSMArena; Mobile-Review counts 40 tones of polyphony"
+  colours:
+    value: "black, silver, red and blue"
+    evidence: "[W]"
+    source: "gsmarena-2005"
+    note: "no Nokia source read names its colours; the catalog's lead picture shows a black one"
+  price:
+    - value: "EUR 140, estimated retail price before subsidies or taxes"
+      evidence: "[W]"
+      source: "nokia-2005-06-13"
+      note: "Nokia's release: 'an estimated retail price of 140 EUR before subsidies or taxes'"
+    - value: "EUR 149, Nokia Germany's recommended retail price without a contract"
+      evidence: "[W]"
+      source: "nokia-de-6060-home"
+      note: "the start page as captured on 25 November 2005; a later price of another kind"
+    - value: "USD 145, average price when Mobile-Review's review was written"
+      evidence: "[W]"
+      source: "mobile-review-2006-04-04"
+      note: "the review of April 2006; a street price of its own market"
+  market:
+    value: "Europe, Africa and Asia-Pacific"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6060; the catalog: identity.radio, identity.relations"
+    note: "Nokia Germany: GSM 900/1800 networks in Europe, Africa and Asia-Pacific; the 850/1900 type was sold in the Americas as the 6061 (RH-74); Nokia's release planned shipments from the third quarter of 2005"
+  line:
+    value: null
+    evidence: "[U]"
+    note: "no Nokia source read names its category; the release presents it among the Simple Pleasures phones for consumers who want familiar technology in a stylish design"
+  predecessor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; Mobile-Review likens its look to the 6101 (RM-76) without calling it a predecessor; Wikipedia has no article on it, only a row in its list of products"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; the 6060v (RH-97) is a later product type of the same model"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's quarterly reports of 2005 do not name it"
+  sales_package:
+    value: "the phone, a BL-5B battery, the user's guide and a charger, the ACP-7E or the ACP-12E travel charger by country"
+    evidence: "[W]"
+    source: "nokia-de-6060; mobile-review-2006-04-04"
+    note: "Mobile-Review's kit held the handset, a battery, a charger and the guide"
+
+photos:
+  - file: "dct4/6060-rh73/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "open"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060107095526/http://nds2.photos.nokia.com/press/public/global/phone/6060/03_6060.zip"
+    image_url: "https://web.archive.org/web/20060107095526id_/http://nds2.photos.nokia.com/press/public/global/phone/6060/03_6060.zip"
+    date_read: "2026-10-09"
+    sha256: "a5236309756fef2b8d70d152b6cc7e66e9311ec4bded9e4a50ede0139c113424"
+    bytes: 1445128
+    width: 1660
+    height: 4958
+    file_sha256: "a2a9d64bb55b1c33cab30ec006ba53e1d80971d06e55a718608ebb3f2bbfda79"
+    file_bytes: 33134
+    file_width: 402
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: open (front); black, fold open, front; Nokia press photo, from the press photo bank's high-resolution ZIP"
+  - file: "dct4/6060-rh73/front-closed-black.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20051030011959id_/http://www.nokia.at:80/pool/pics/about_nokia/press/photo/phones/zip/01_6060.zip"
+    date_read: "2026-10-12"
+    sha256: "e2e4c713bbdb5424a1eaea45b40035bf552d737a13e8a6964636d0292b388326"
+    bytes: 4004642
+    width: 2145
+    height: 4639
+    file_sha256: "a2b6b95e1a940ad9bb9d3f843b2b0eda991e7e573504d9d026c6199412f9429c"
+    file_bytes: 12008
+    file_width: 370
+    file_height: 800
+    note: "the fold closed, front on, the black lid with its outer display and red stripe, white ground; Nokia Austria's press pool high-resolution ZIP 01_6060 (a JPEG), the largest copy found (the press photo bank's and the Swiss pool's 01_6060 ZIPs are archived at the same size; their low-resolution JPEGs are smaller)"
+  - file: "dct4/6060-rh73/angled-open-black.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/public/global/phone/6060/*"
+    image_url: "https://web.archive.org/web/20060107093223id_/http://nds2.photos.nokia.com:80/press/public/global/phone/6060/02_6060.zip"
+    date_read: "2026-10-12"
+    sha256: "3b5a9b133b9a3c4fc53d308620e1be37afb43efab60dde45caa8b5b49f7688c6"
+    bytes: 3102594
+    width: 2335
+    height: 3316
+    file_sha256: "c910fbe0ff73cc707efb6d4c2d4f0d45ea076bf55291e2fca691e0149f41b3ce"
+    file_bytes: 24954
+    file_width: 563
+    file_height: 800
+    note: "the fold half open at an angle from the left, the lid and the keypad's edge in view, white ground; the press photo bank's high-resolution ZIP 02_6060 (its member is named 08_6060.jpg), the only copy found"
+  - file: "dct4/6060-rh73/angled-open-black-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/public/global/phone/6060/*"
+    image_url: "https://web.archive.org/web/20060107095604id_/http://nds2.photos.nokia.com:80/press/public/global/phone/6060/04_6060.zip"
+    date_read: "2026-10-12"
+    sha256: "dccfa62cf060a4863e0c267b1e6c88a4a7a6874d49a7073f93e3f784b1de78e0"
+    bytes: 2771669
+    width: 2075
+    height: 4992
+    file_sha256: "3761d9eae44fc365e2708aa80f38498047508c9aeb9c431348fe97ba4a4fd91e"
+    file_bytes: 23704
+    file_width: 333
+    file_height: 800
+    note: "the fold open at an angle, display and keypad turned a little to the left, white ground; the press photo bank's high-resolution ZIP 04_6060, the only copy found"
+  - file: "dct4/6060-rh73/angled-open-black-3.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20051227230417id_/http://nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6060/_Content/_Static_Files/n6060_main_page.swf"
+    date_read: "2026-10-12"
+    sha256: "730ff01f71f55840b44490571426f2d8aeb94135373e2af6d79f8b891183f26d"
+    bytes: 8422
+    width: 132
+    height: 272
+    file_sha256: "15aab7e212e6fbcbd0e09a5bba66b6e4fd4f88d988e8fa327a54c665b42cc7c5"
+    file_bytes: 5644
+    file_width: 132
+    file_height: 272
+    note: "the fold open, tipped back and seen from above, a photograph of its own; a JPEG stream taken unchanged out of Nokia UK's 6060 page Flash (n6060_main_page.swf), its transparency mask left out, so the ground is black; the largest copy found (Nokia Asia's 6060_main_page.swf holds slightly smaller ones)"
+  - file: "dct4/6060-rh73/group-black.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20070102062307/http://forum.nokia.com/devices/6060"
+    image_url: "https://web.archive.org/web/20070216235343id_/http://www.forum.nokia.com/devices/pics/6060_main.jpg"
+    date_read: "2026-10-12"
+    sha256: "ee59a496cbb93f1a6c2f86ec57f77e1e72e42e1e99f1a8c3f83ae833d2eff3d0"
+    bytes: 10791
+    width: 302
+    height: 189
+    file_sha256: "d81631cd157de425d4810b9a7af30cd7f787f911cc9676f5d552d25a33b3ddde"
+    file_bytes: 6170
+    file_width: 302
+    file_height: 189
+    note: "two phones side by side: one open at an angle, one closed and turned at an angle (a closed angled view held nowhere else), white ground; Forum Nokia's device picture 6060_main, the only copy found (its detail pictures are 70 px squares)"
+  - file: "dct4/6060-rh73/angled-open-black-4.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/NOKIA_USA_64/*"
+    image_url: "https://web.archive.org/web/20071011000503id_/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/6061/6061_main.jpg"
+    date_read: "2026-10-12"
+    sha256: "e127df64f13d3e5ac2aec9ba7ffef51eacbc1a719492543e959073bb2b83d4bd"
+    bytes: 12199
+    width: 312
+    height: 312
+    file_sha256: "a6b4b5cb3eba13a547de18e0e82c46fa756fc9b041a56558be48e20a53c33de3"
+    file_bytes: 5828
+    file_width: 312
+    file_height: 312
+    note: "the 6061, the American variant (its pictures go to this folder): the fold half open, seen nearly from the front with the keypad showing at the left, white ground; Nokia USA's catalogue picture 6061_main, the largest copy found (the 194 x 320 product picture ph_6061_phd is the same photograph, cropped)"
+
+identity:
+  designator:
+    - value: "RH-73"
+      evidence: "[C]"
+      source: "prior:manifest row 127"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RH-73_74`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the manual names the UPP as the DCT4-generation baseband ASIC, the baseband 'LiteV2', the power management as DCT4 core design)"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+  names:
+    - value: "Nokia 6060"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 1, p. 15"
+    - value: "the builds' product strings: Nokia 6060"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RH-73 = EU 6060 (GSM 900/1800); RH-74 = US 6061 (GSM 850/1900); RH-97/RH-98 (6060v) only in the L1/L2 5.0 manual and the zip name"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 1, p. 15; zip file names"
+  radio:
+    value: "GSM 900/1800 dual band; GPRS class 6"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  ui_platform:
+    - value: "Series 40 ('OS: ISA', 'UI Style: S40', 'Douglas V UI style', 5-way scroll), MIDP 2.0 Java, MMS 1.2, WAP 1.2.1 stack"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 16"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-06-13"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200506/998185_5.html (http://web.archive.org/web/20060521002828/http://press.nokia.com/PR/200506/998185_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Simple Pleasures: Nokia introduces seven new mobile phones' (Nokia Connection 2005): the Nokia 6060, 'GSM 900/1800 or GSM 850/1900' [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports. RH-97 is the later 6060v (the catalog)"
+  dates:
+    value: "manual Issue 1 09/2005; L1/L2 5.0 10/2006"
+    evidence: "[C:fw]"
+    source: "zip folder names"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+  main_asic:
+    - value: "UPP4M V3, marking F761522, 10x10 UBGA173 (PBGA_N173), D2800; the manual lists UPP4M_v3, UPP4Mv4 and UPP2Mv2 as the UPP types of the LiteV2 baseband"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 36, p. 230"
+    - value: "by the images: the containers accept the ASIC ids 1130 1131 2031 2140 2141 2142 2143"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM7TDMI rev4 16/32-bit RISC MCU core"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz crystal (B7600) at the RF IC; memory bus clocked at 52 MHz; 32.768 kHz crystal (B2200), sleep clock/RTC in the UEMCLite"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 28, p. 230-231"
+  dsp:
+    - value: "one TI Lead3 16-bit DSP 'phase2+' core with DMA controller inside the UPP"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 127)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMCLite V2.2 WD ENA lead-free TFBGA120, D2200 (two 2.78 V LDOs, 1.8 V, programmable 1.0-1.5 V, 1.8/3.0 V; five RF LDOs; audio codec; no back-up battery connection)"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 36, p. 230"
+  companions:
+    value: "audio amplifier TPA2010D1YZF 250 kHz (N2150, CSP9); LED DC/DC LM3500/TK65600 (N2400)"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 37-38"
+  rf:
+    value: "'HUGIN + PMB3258V1.1 B9C' (N7600); FEM RF3282E5.1 4-band TX / 2-band RX (N7700); VR1-VR5 supplies named for the PMB3258"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 38, p. 231"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR, burst type with multiplexed address/data bus at 52 MHz, 1.8 V, in the combo D3000 'COMBO 128M NOR + 16M PSRAM TFBGA44'"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 36, p. 230"
+    - value: "by the images: the flash driver lists 7 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit PsRAM in the combo (16-bit data, 14-bit address as printed); the manual prints 4.5 Mbit internal RAM for the UPP4Mv3"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+  nand_combo:
+    value: "combo NOR 128 Mbit + PsRAM 16 Mbit; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  user_drive:
+    value: "'user data' in the NOR flash"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+
+parts:
+  display:
+    - value: "active colour TFT, 65,536 colours, 128x160, 1.8 inch"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15, p. 230"
+    - value: "by the images: the display drivers lcd_color, lcd_color_singlegeneric, lcd_twin_uppsuez"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "fold; keymat with 5-way scroll; 5x5 matrix of 22 keys on the UPP"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15-16, p. 240"
+    - value: "by the images: the keypad drivers kbd_slide, kbd_timer"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  audio:
+    value: "integrated hands-free speaker (16 mm) on the amplifier TPA2010D1, 105 dB at 5 cm; MP3 / 16 polyphonic tones"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15-16, p. 230"
+  fm:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  usb:
+    value: "none (the feature list gives the Easy Flash connector as without data connectivity)"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  connector:
+    value: "Easy Flash connector; charger; battery BL-5B 760 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15-17"
+  vibra:
+    value: "built-in vibra (SMD)"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15, p. 37"
+  lights:
+    value: "white-LED DC/DC driver (N2400); pulsating-light indication"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 16, p. 38"
+  sensors:
+    value: "fold detection: hall sensor SH248 (N2000), output on UPP GENIO24"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 37, p. 236"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "first UPP4M V3 phone of the batch with the 'phase2+' DSP wording and 52 MHz memory clock; external antenna on a fold"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15, p. 230"
+
+boards:
+  engine:
+    - value: "lower block PWB 1pm_50a in the parts list; schematics board '1pn_40a' with symbols UPP4M_V3_UBGA173, UEMCLITE_V2.2_WD_ENA, PMB3258_V1.1, RF3282E5.1, SH248CSP"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 28; doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 1-5"
+    - value: "the parts list prints no order codes ('???????'); latest MCU SW 5.11 (data package 76.0) in Nokia's list of mid-2007"
+      evidence: "[C:fw]"
+      source: "doc:service-bulletins/latest_softwares (2).xls sheet 'latest software' r. 57"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "3 builds; packages that name the type: ok 10; more on its shelf that name no type: ok 2; images by role: content 249 erase-only 1 mcu 3 ppm 85; versions k3.62 to 5.11; dates 07-09-05 to 30-05-06; decryption supported 3; builds shared with RH-74"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "8 packages; 3 MCU SW versions, 03.62 to 05.11"
+    evidence: "[C]"
+    source: "prior:manifest row 127"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "k3.62, 4.10, 5.11"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2031 2140 2141 2142 2143"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:882E 0020:88C0 0089:8874 00EC:22E8 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 3; bytes: dsp 445692-446716; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "16 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "42 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "30 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio, buzz; clock pll, wdog; display lcd_color, lcd_color_singlegeneric, lcd_twin_uppsuez; dma dma; dsp-interface mdi; flash flash; indicators light, vibra; keypad kbd_slide, kbd_timer; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "321 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp4m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-twin-uppsuez"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 127
+      designator: "RH-73"
+      family: "UPP4M"
+      model: "6060"
+      network: "GSM"
+      main_asic: "UPP4M v3"
+      companion: "UEMCLite v2.2"
+      packages: 8
+      mcu_sw_versions: 3
+      first_version: "03.62"
+      last_version: "05.11"
+  documents:
+    - "doc:rh73: L1/L2 2.0 and 5.0, L3/L4 Issue 1 2005-09 (one PDF, 264 pages, with a parts list), schematics 1.0 for RH-73. Read: p. 1, 15-17, 27-28, 36-38, 43-44, 230-231, 236, 240. No bulletins; no L3/L4 data for RH-97/RH-98."
+  documents_status: null
+  web:
+    - key: "nokia-2005-06-13"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Simple Pleasures: Nokia introduces seven new mobile phones"
+      date: "2005-06-13"
+      url: "http://press.nokia.com/PR/200506/998185_5.html"
+      archived: "http://web.archive.org/web/20060521002828/http://press.nokia.com/PR/200506/998185_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-06-13-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "'Human technology' at the heart of Nokia's vision of mobility"
+      date: "2005-06-13"
+      url: "http://press.nokia.com/PR/200506/998188_5.html"
+      archived: "http://web.archive.org/web/20060322004059/http://press.nokia.com/PR/200506/998188_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-6060"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6060 User Guide, 9240636, issue 1"
+      date: "2005"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_6060_UG_en.pdf"
+      archived: "http://web.archive.org/web/20051026082301/http://nds1.nokia.com/phones/files/guides/Nokia_6060_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-de-6060"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 6060 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6060/funktionen/170602.html"
+      archived: "http://web.archive.org/web/20051125015813/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/6060/funktionen/170602.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6060-home"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 6060"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6060/startseite/170594.html"
+      archived: "http://web.archive.org/web/20051125015838/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/6060/startseite/170594.html"
+      read: "2026-10-12"
+    - key: "nokiausa-6061-2005"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6061 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6061"
+      archived: "http://web.archive.org/web/20051124193359/http://www.nokiausa.com:80/phones/6061"
+      read: "2026-10-12"
+    - key: "mobile-review-2006-04-04"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Review of GSM-handset Nokia 6060"
+      date: "2006-04-04"
+      url: "http://www.mobile-review.com/review/nokia-6060-en.shtml"
+      archived: "http://web.archive.org/web/20060406145243/http://www.mobile-review.com:80/review/nokia-6060-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2005"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6060 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6060-1196.php"
+      archived: "http://web.archive.org/web/20051104071531/http://www.gsmarena.com:80/nokia_6060-1196.php"
+      read: "2026-10-12"

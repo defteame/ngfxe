@@ -1,0 +1,83 @@
+schema: 7
+designator: "RH-39"
+census: "joined"
+
+library:
+  - row: 122
+    designator: "RH-39"
+    packages: 3
+    mcu_sw_versions: 2
+    first_version: "03.02"
+    last_version: "07.03"
+    source: "prior:manifest row 122"
+census_packages: 2
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0004:227E"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0020:88DE"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+
+builds:
+  - build: "892ef1839f33663f27d4b1e825f1e3b9c07057a8a374c1ff3ade85e501edca25"
+    version: "3.02"
+    version_source: "identity-block"
+    date: "04-06-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-39"
+      - "RH-41"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh39_41_p03.02f"
+        size: 1345728
+        sha256: "6eb879247f7d01603aaa9b7991314b5bfc3ece6c4de266860fa28ac96eaab133"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 261884
+        code_id: "08da04dda806cc1619f72fe53d62d8ac8782b74bdfe7eb0a28bed2eea2d4d649"
+    packages:
+      - file: "RH39_41_v_2.0_mcusw_03.02.exe"
+        size: 4158018
+        sha256: "6e01450b0b8e71e356131fcf579fea99fe3d5f1c2dcdc37d06116955e1991962"
+      - file: "RH39_41_v_4.0_mcusw_03.02_07.03.exe"
+        size: 5122500
+        sha256: "51a28f0eac5723276b277e92bc206037ccf56ddcffdf397cb5f8a1e737601aa3"
+  - build: "73defcedb76acce680f01884fa9a7692f73afb005581c1b884387a1ca37ad7dc"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh39_41_p07.03f"
+        size: 1368654
+        sha256: "73defcedb76acce680f01884fa9a7692f73afb005581c1b884387a1ca37ad7dc"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "RH39_41_v_4.0_mcusw_03.02_07.03.exe"
+        size: 5122500
+        sha256: "51a28f0eac5723276b277e92bc206037ccf56ddcffdf397cb5f8a1e737601aa3"

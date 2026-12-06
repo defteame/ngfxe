@@ -1,0 +1,500 @@
+schema: 7
+
+summary:
+  designator: "RM-88"
+  aliases: []
+  model: "E62"
+  names:
+    - "E62"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPGSM v1.1"
+  pmic:
+    - "Retu"
+    - "Tahvo"
+  dsp: "RAP DSP, its program in DSP0"
+  ui: "S60 3rd"
+  announced: "2006-09-12"
+  released: "2006-Q3"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 12
+  mcu_sw_versions: 6
+  first_version: "2.0618.06.17"
+  last_version: "18.06.32"
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-88"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 ('In BB5.0 ...'; RAP + two EM ASICs)"
+      evidence: "[C:fw]"
+      source: "doc:rm88/L3L4 p. 194"
+    - value: "prior:matrix row: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row E62 RM-88"
+  names:
+    value: "Nokia E62"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 1; prior:matrix row E62 RM-88"
+  relations:
+    - value: "E61 RM-89: the same QWERTY body with WCDMA, WLAN and a second processor (RAP3GS + HELEN3); the E62 is a different, one-processor board (1QR)"
+      evidence: "[D]"
+      note: "from doc:rm88/L3L4 p. 189 and the E61 cells"
+    - value: "sold in the Americas, no WLAN and no WCDMA"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E61, read 2026-10-09"
+  radio:
+    value: "GSM 850 / 900 / 1800 / 1900, EGPRS class B multislot class 11; no WCDMA"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 16, p. 189"
+  ui_platform:
+    value: "Symbian 9.1a, 'Nokia Series 60 rel 3.0' (S60 3rd Edition)"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 16, p. 189"
+  announced:
+    - value: "2006-09-12"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1074935 (http://web.archive.org/web/20061228000852/http://www.nokia.com/A4136001?newsid=1074935), read 2026-10-10"
+      note: "Nokia's release: 'Cingular, Nokia introduce Nokia E62', September 12, 2006: 'Cingular Wireless and Nokia today introduced the Nokia E62'; expected at the announcement: 'will be available beginning September 29, 2006 in Cingular Wireless retail stores nationwide'"
+    - value: "2006-09"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_e62-1708.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's listing field 'Sep 2006' (its spec page not read)"
+  released:
+    value: "2006-Q3"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1082189 (http://web.archive.org/web/20061105014954/http://www.nokia.com/A4136001?newsid=1082189), read 2026-10-10"
+    note: "Nokia's report: Nokia's results release of 2006-10-19: 'Launched and started shipments of the Nokia E62 in the Americas with Cingular'; market: United States (Cingular)"
+  dates:
+    - value: "L3/L4 Issue 1 2006-06; L1/L2 1.0 2006-07-11; schematics Issue 1"
+      evidence: "[C:fw]"
+      source: "archive file names"
+    - value: "(12 September 2006"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E61, read 2026-10-09"
+      note: ")"
+
+silicon:
+  family:
+    - value: "one node: 'single processor architecture based on CeMEnt G3.1S engine (CeBBo1GSM BB + Ritsa 4.5 RF)' - RAP, N2200, N2300 and one triple combo memory"
+      evidence: "[C:fw]"
+      source: "doc:rm88/L3L4 p. 189-190"
+    - value: "RAP owns display, the I2C to the keyboard controller, miniSD (MMC/SD pins multiplexed with NAND and SIM2), USB/FBUS, IrDA, SIM logic, Bluetooth UART + PCM"
+      evidence: "[C:fw]"
+      source: "doc:rm88/L3L4 p. 194-199, p. 208"
+    - value: "by the images: one engine on NOR and MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAPGSM V1.1 PA, uBGA289"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm88/Sch p. 7; doc:rm88/L3L4 p. 37"
+      note: "[C] prior:matrix row E62 RM-88"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101001101 010C192101001101"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: "ARM926EJ-S MCU"
+      evidence: "[C:fw]"
+      source: "doc:rm88/L3L4 p. 189"
+    - value: "'235 MHz ARM 9'"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_e62-1708.php, read 2026-10-09"
+    - value: "by the images: no MMU set-up found in the software the census probes: the class is not read"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "38.4 MHz VCTCXO G7501 (switched off in deep sleep, sleep clock instead); TxC bus clock 19.2 MHz and RFBUS 9.6 MHz 'in CeBBo1'"
+      evidence: "[C:fw]"
+      source: "doc:rm88/L3L4 p. 189, p. 194, p. 196"
+    - value: null
+      evidence: "[U]"
+      note: "other clocks not read"
+  dsp:
+    - value: "'Lead3 PH3' DSP inside RAP"
+      evidence: "[C:fw]"
+      source: "doc:rm88/L3L4 p. 189-190"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    value: "Retu 3.02 (TFBGA108; N2200 in the text, D2200 in the parts list: audio codec, start-up, SIM interface, TXC/AFC DACs) + Tahvo V5.2 LF (TFBGA84, N2300: buck VCORE, LED boost, charge control, FBUS/USB-OTG level shifters)"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm88/L3L4 p. 37, p. 40, p. 190, p. 202; doc:rm88/Sch p. 3 sheet titles RETU / TAHVO"
+    note: "[C] prior:matrix row E62 RM-88"
+  companions:
+    - value: "keyboard controller D4400 = 8-bit MCU COP8TAB5HYQ8 (LLP44) on I2C; EL driver D381B (N4402); white-LED driver (N2301); miniSD level shifter/regulator LP3928 (N5200)"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm88/L3L4 p. 37, p. 199, p. 208"
+      note: "[C] prior:matrix row E62 RM-88"
+    - value: "by the images: the chip names the software spells: RAP3 RAPGSM RETU"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "RF ASIC N7505 AHNE301A (TFBGA144, 'Ritsa 4.5'), front-end module N7520 RF9282E6.3 (PA + antenna switch), VCO G7500, VCTCXO 38.4 MHz G7501; 19 signals RAP-RF, 8 + VBAT from N2200"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm88/L3L4 p. 189, p. 195-196"
+    note: "[C] prior:matrix row E62 RM-88"
+
+memory:
+  flash:
+    - value: "256 Mbit NOR + 1 Gbit Mux-OneNAND in the triple combo D3000"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm88/L3L4 p. 189-190"
+      note: "[C] prior:matrix row E62 RM-88"
+    - value: "by the images: the builds write the cellular engine's NOR and MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "256 Mbit DDR SDRAM in the same combo"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 189-190"
+  nand_combo:
+    - value: "D3000 'T-combo' (FBGA133): 256 Mbit NOR + 256 Mbit DDR + 1 Gbit Mux-OneNAND by the text and the parts list; the schematic symbol reads KAK27200AM-S4UY with the caption 8Mx16 NOR / 16Mx16 NAND / 8Mx16 SDRAM (raster image; the caption's sizes do not match the text)"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm88/L3L4 p. 189-190; doc:rm88/Sch p. 16"
+      note: "[C] prior:matrix row E62 RM-88"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "miniSD, hot swap, on RAP's MMC/SD interface (multiplexed with NAND and SIM2)"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 16, p. 189, p. 197"
+  user_drive:
+    value: "80 MB internal + miniSD"
+    evidence: "[W]"
+    source: "https://m.gsmarena.com/nokia_e62-1708.php, read 2026-10-09"
+
+parts:
+  display:
+    value: "one: 'Oxford' QVGA 2.8 in TFT, 320 x 240 landscape, 24-bit colour, 8-bit display interface from RAP"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 189, p. 199"
+  keypad:
+    value: "full QWERTY + engine keys: the whole matrix is scanned by an external COP8 microcontroller that talks I2C to RAP; joystick; EL backlight; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 189, p. 199, p. 208"
+  camera:
+    - value: "none: the schematics' 'Camera' sheet holds only the unused ports CCP_CMT / CAM_CTRL_CMT / I2C"
+      evidence: "[C:fw]"
+      source: "doc:rm88/Sch p. 17"
+    - value: "no camera"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_e62-1708.php, read 2026-10-09"
+  audio:
+    value: "RAP + Retu: 7x11 mm earpiece, 20 mm speaker on N2200 HFSpP/HFSpN (digital pulse-modulated IHF amplifier in the EM ASIC), microphone on Mic1; 2.5 mm headset jack"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 189, p. 202-203"
+  fm:
+    value: "none in the hardware list"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 189"
+  bluetooth:
+    value: "CSR BC4-ROM (N6030 BC4-ROM1.0RDL, 'BTH Perf2.3'), Bluetooth 2.0 + EDR; UART + PCM to RAP; own antenna"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm88/L3L4 p. 189, p. 194-195"
+    note: "[C] prior:matrix row E62 RM-88"
+  irda:
+    - value: "IrDA 115.2 kbit/s by the text"
+      evidence: "[C:fw]"
+      source: "doc:rm88/L3L4 p. 189, p. 195"
+    - value: "module N4401 RPM960 '1.15 Mbps' in the parts list"
+      evidence: "[C]"
+      source: "prior:matrix row E62 RM-88"
+  usb:
+    value: "USB 2.0 full speed on a Mini USB-B socket; USB and FBUS multiplexed between N2300 and RAP (USB pins on the RAPGSM sheet)"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 189, p. 195-196; doc:rm88/Sch p. 7"
+  connector:
+    value: "bottom: Mini USB-B + 2.5 mm headset jack + 'Dynamo' DC jack; miniSD; SIM; battery"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 189, p. 197-199"
+  vibra:
+    value: "present, on the EM ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 203"
+  lights:
+    value: "one LED driver (SMPS) for 6 display LEDs (two series of three); keyboard backlight by electroluminescence with a discrete EL driver; e-mail indicator LED"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 199-201"
+  sensors:
+    value: "ambient light: phototransistor V4400 with NTC, read by the EM ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 199-200"
+  battery:
+    value: "one SIM (reachable with the battery out), 1.8 / 3 V through N2200; BP-5L 1500 mAh, 3-pole"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 13, p. 15, p. 197-199"
+  unusual:
+    value: "QWERTY: scanned by a COP8 microcontroller on I2C; WLAN: none; GPS: none; touch: none; camera: none (empty camera sheet); EL keyboard light"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 189, p. 199; doc:rm88/Sch p. 17"
+
+boards:
+  engine:
+    value: "System/RF module 1QR (main PWB); EL dome sheet, display module, keyboard as separate items"
+    evidence: "[C:fw]"
+    source: "doc:rm88/L3L4 p. 15"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID table not looked for"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 2 packages staged from the full library (RM-88_Amer_2.0618.06.17_v2.10_2_.exe, RM-88_DP2.0_APAC_18.06.32.exe); packages: listed 12 ok 2; images by role: core 2 user-area 8 variant 14; versions 2.0618.06.17 to 2.0618.06.32; decryption none needed, plain 2; the Care packing lists' versions 2.0618.06.17 V 2.0618.06.32 (groups Amer)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "12 packages named for the type in the full library's listing; 6 versions by name, 2.0618.06.17 to 18.06.32; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 12 installers in 12 members, 0.50 GiB; package styles: region_sw_v x6; dp_v x5; region_sw x1; software versions by name: 4 (2.0618.06.17 .. 5.0); data-package versions: 5 (2.0 .. 4.0); variants by name: EMEA x5; APAC x3"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-88_Amer_2.0618.06.17_v2.10_2_.exe (largest, 100 MB); RM-88_DP2.0_APAC_18.06.32.exe (latest, 38 MB)"
+  versions:
+    value: "2.0618.06.17, 2.0618.06.32"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from package)"
+    note: "the Care packing lists spell this version with a letter before it ('V 2.0618.06.32'); the builds' core files spell it bare, and so does the catalog since schema 3"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101001101 010C192101001101 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "no MMU set-up found in the software the census probes: the class is not read; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR CMT MuxOneNAND; partitions written (name=size): CMT NOLO=62784 CMT UPDAPP=217088 CMT PMM_CONF=60416 CMT DSP0=916480 CMT SOS+ISASW=1899520 CMT MCUSW=29723648; security partitions named in the table, nothing else of them recorded: KEYS, PASUBTOC, PRIMAPP; OS images: fat rofs rofx; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v4 CMT:PMM_CONF=none/v4 CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 908240 bytes; the interface the software names: none"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+
+hardware:
+  - item: "rapgsm-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "bb5-core-unread"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "kbd-cop8"
+    basis: "documents"
+    from:
+      - "parts.keypad"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "ahne"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+  - item: "nand"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-320x240"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bp5l"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 12 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+    - question: "the core class of the cellular software: the part the census probes (SOS+ISASW) shows no coprocessor-15 pattern"
+      closes_by: "firmware"
+      source: "census:bb5 SoC"
+  remarks:
+    value: "reading:bb5 summary: 2006; S60 3rd (Symbian 9.1); RAPGSM v1.1; none; Retu + Tahvo; oddities: QWERTY via COP8 on I2C; one-node S60; no camera, no WLAN; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm88/L3L4 = L3_L4 Issue 1 2006-06 (238 p.: general p. 11-16, system module p. 189-203, parts list p. 37 searched); doc:rm88/Sch = Schematics Issue 1 Nokia_E62_schem.pdf (18 raster pages; p. 7, p. 16, p. 17 rendered). Not read: L1/L2 1.0, the other schematic sheets, RF chapter. Missing: HWID"
+  documents_status: null
+  web: []

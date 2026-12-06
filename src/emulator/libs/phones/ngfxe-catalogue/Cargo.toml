@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-catalogue"
+description = "The catalogue of the enabled families, the only way to their products, and the resolver from an image to a legal board"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-desc = { workspace = true }
+# the configuration hash and machine digest: FNV-1a-64
+ngfxe-digest = { workspace = true }
+ngfxe-products-upp = { workspace = true, optional = true }
+serde = { workspace = true }                               # the support table (`support`), serialised by its readers
+
+# the tiku family (feature `tiku`), in bring-up, off by default
+ngfxe-products-tiku = { workspace = true, optional = true }
+
+[dev-dependencies]
+ngfxe-parts = { workspace = true }
+# the support table's generator pair (tests/support_table.rs)
+ngfxe-testkit = { workspace = true }
+# the caps serialised
+ngfxe-desc = { workspace = true, features = ["serde"] }
+serde_json = { workspace = true }
+# the sketch boards, never registered: each is refused; also the fact walk and the DSP slot, id and catalog tests
+ngfxe-products-sketches = { workspace = true }
+# the upp family's boards in a test built with `upp` off: each refused
+ngfxe-products-upp = { workspace = true }
+# the tiku family's products in any build (the crate, not the feature): refused at the readers; also the fact walk and
+# the DSP slot, id and catalog tests
+ngfxe-products-tiku = { workspace = true }
+
+[features]
+default = ["upp"]
+# The `upp` family: selects ngfxe-products-upp, never behaviour.
+upp = ["dep:ngfxe-products-upp"]
+# The `tiku` family: selects ngfxe-products-tiku, never behaviour. In bring-up: `ngfxe-node-tiku` runs the 6230's
+# firmware to its idle screen, but no picker offers its boards and no default bundle turns it on.
+tiku = ["dep:ngfxe-products-tiku"]

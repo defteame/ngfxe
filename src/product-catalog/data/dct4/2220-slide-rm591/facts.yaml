@@ -1,0 +1,396 @@
+schema: 7
+
+summary:
+  designator: "RM-591"
+  aliases: []
+  model: "2220 slide"
+  names:
+    - "2220 slide"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.4"
+  pmic:
+    - "UEMCLite v3.0"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th/6th"
+  announced: "2009-11-04"
+  released: "2010-02"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "RM-590"
+    note: "the GSM 850/1900 (US) type of the 2220 slide: the same casing"
+
+identity:
+  designator:
+    value: "RM-591"
+    evidence: "[C]"
+    source: "prior:manifest row 79"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4: the manual places the UPP in the DCT4 baseband generation and names the baseband BB4.0 (UEMCLite); a 2009 product"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142-143"
+  names:
+    value: "2220 slide (US version)"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17"
+  relations:
+    value: "RM-590 = EU version (GSM 900/1800); one manual and one schematic set for both"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17"
+  radio:
+    value: "dual band GSM 850 / 1900; GPRS class 10, EGPRS class 6 \"EDGE down link only\"; FR/EFR/HR/AMR"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17-18"
+  ui_platform:
+    - value: "not named (Series 40 class: Java MIDP 2.0, MP3 ringing tones, Opera Mini)"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 18"
+    - value: "S40 5th/6th"
+      evidence: "[D]"
+      source: "prior:manifest row 79"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2009-11-04"
+    evidence: "[W]"
+    source: "http://www.nokia.com/press/press-releases/showpressrelease?newsid=1352294 (http://web.archive.org/web/20091108211344/http://www.nokia.com/press/press-releases/showpressrelease?newsid=1352294), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'Nokia launches five new affordable mobile phones and Nokia Life Tools in Indonesia' (Jakarta): 'the five new Nokia phones - … Nokia 2220 slide and Nokia 2690'"
+  released:
+    value: "2010-02"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_2220_slide-3005.php (http://web.archive.org/web/20250129193430/https://m.gsmarena.com/nokia_2220_slide-3005.php), read 2026-10-10"
+    note: "GSMArena (a phone database): GSMArena's Announced field: '2009, November. Released 2010, February'"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP8M v6.x) with UEMCLite"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 141-142"
+  main_asic:
+    value: "\"UPP8M v6.4 Prod new security mode 10x10\", code 4377228 (D2800) in the RM-590 spare-part bulletin; \"UPP8 v6.4\" / \"UPP8Mv6.4\" in the manual"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Service Bulletins/RM-590_N2220 Slide_Spare_Part_bulletin_v2_ext.xls, sheet \"Components of Engine Module\" row D2800; doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17, 142"
+  main_asic_alternatives:
+    value: "none in the documents read here (the matrix read \"UPP8Mv6.11\" in the system-module chapter of the other manual issue; the spare-part bulletin and both chapters of Issue 2 say v6.4)"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Service Bulletins/RM-590_N2220 Slide_Spare_Part_bulletin_v2_ext.xls, sheet \"Components of Engine Module\" row D2800; prior:matrix"
+  arm_core:
+    value: "ARM7TDMI rev4 16/32-bit MCU core + TI LEAD3 16-bit DSP \"phase2+\" core with DMA controller, boot ROM; the text gives \"4.5 MBit internal RAM\""
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142"
+  clocks:
+    value: "26 MHz crystal (B7600, 4510333) at the RF IC (VCXO), divided by 2 to 13 MHz inside UPP; 32.768 kHz crystal (B2200, 4530059), sleep/RTC clock in UEMCLite (no backup battery connection)"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Service Bulletins/RM-590_N2220 Slide_Spare_Part_bulletin_v2_ext.xls, sheet \"Components of Engine Module\" rows B7600, B2200; doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 72, 109, 142, 158"
+  dsp:
+    - value: "one DSP inside UPP8M; UEMCLite and RF over CBUS, DBUS and RFBUS"
+      evidence: "[C:fw]"
+      source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 141"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 79)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMCLITE V3.0 WD ENA LEADFREE TFBGA120, code 4376521 (D2200) plus a discrete power supply (\"Liteplus\" appears only in the shared troubleshooting text): two 2.78 V + 1.8 V + 1.0-1.5 V + 1.8/3.0 V BB regulators, five 2.78 V RF LDOs, audio codec, ADCs, RF converters"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Service Bulletins/RM-590_N2220 Slide_Spare_Part_bulletin_v2_ext.xls, sheet \"Components of Engine Module\" row D2200; doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 141-143"
+  companions:
+    value: "camera hardware accelerator \"UPP HWA STV0975 56TFBGA\", code 4377180 (N3303); class-D speaker amplifier TPA2010D1YZF (N2150, 4349805); Hall switch EM0683 (N2000); white-LED DC/DC driver on the UEMCLite KDLIGHT pin; FM radio part not listed among the engine components"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Service Bulletins/RM-590_N2220 Slide_Spare_Part_bulletin_v2_ext.xls, sheet \"Components of Engine Module\" rows N3303, N2150, N2000; doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142"
+  rf:
+    value: "HUGIN+ PMB3258 V1.1 B9C PG-VQFN48, code 4380103 (N7600; the text says Mjoelner / Bifrost); FEM power amplifier RPF88140B (N7700, 4355148 for the EU type), controlled by TXP/Vc1/Vc2/Vc3"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Service Bulletins/RM-590_N2220 Slide_Spare_Part_bulletin_v2_ext.xls, sheet \"Components of Engine Module\" rows N7600, N7700; doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 71-72, 157"
+
+memory:
+  flash:
+    value: "combo 256M NOR + 32M PSRAM FBGA44 PB-free, code 43470L8 (D3000) - agrees with the general chapter (\"32 MB flash, 4 MB\"); the system-module paragraph \"128 Mbit + 16 Mbit\" is carried-over text"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Service Bulletins/RM-590_N2220 Slide_Spare_Part_bulletin_v2_ext.xls, sheet \"Components of Engine Module\" row D3000; doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17, 141-142"
+  ram:
+    value: "32 Mbit PSRAM in the combo (+ UPP internal RAM)"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Service Bulletins/RM-590_N2220 Slide_Spare_Part_bulletin_v2_ext.xls, sheet \"Components of Engine Module\" row D3000; doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17"
+  nand_combo:
+    value: "NOR + PsRAM combo; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 141"
+  card:
+    value: null
+    evidence: "[U]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17-18"
+    note: "none named"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    value: "128x160 TFT, 65k colours; spare part \"LCD MODULE TPO\", code 4850352 (the code the 2323c list names \"LCD AM 128x160 COG Baffin VE\"); on the slide module via a 24-pin board-to-board connector; serial lines LCD_SCL, LCD_SDA, LCD_CSX, LCD_RESX; the system-module \"262144 colors, 240 x 320\" paragraph is carried-over text"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17, 142, 150; doc:rm590/Schematics 2.0 2010-06-04/2220_slide_RM590_RM591_Schematics p. 2; doc:rm590/Service Bulletins/RM-590_N2220 Slide_Spare_Part_bulletin_v2_ext.xls, sheet \"Mechanical SPL\" row 15"
+  keypad:
+    value: "slide phone: function keymat with 4-way navigation key and centre select; matrix keyboard on UPP with ESD protection"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142, 150-152"
+  camera:
+    value: "VGA camera module \"ACME-MINI 640x480\" (ST 4858046 or Toshiba 4858048, H3301), socket type, behind the STV0975 hardware accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Service Bulletins/RM-590_N2220 Slide_Spare_Part_bulletin_v2_ext.xls, sheet \"Components of Engine Module\" rows H3301, N3303; doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17, 128"
+  audio:
+    value: "16 mm speaker (IHF + ringing tones) on a separate amplifier, earpiece on UEMCLite EAR, one microphone; MP3 ringing tones"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17-18, 142, 145"
+  fm:
+    value: "FM radio with mono recording (chip not named)"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17-18"
+  bluetooth:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17-18"
+  irda:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17-18"
+  usb:
+    value: "none on the phone (service access by \"easy flash III\" on the DC port)"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17, 25"
+  connector:
+    value: "2.0 mm charging connector with EFIII (easy flash III) + 3.5 mm AV jack with insertion switch; no Pop-Port"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17, 145, 154"
+  vibra:
+    value: "SMD vibra motor 1.3 V 90 mA (M2000, 6800065)"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Service Bulletins/RM-590_N2220 Slide_Spare_Part_bulletin_v2_ext.xls, sheet \"Components of Engine Module\" row M2000; doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 60"
+  lights:
+    value: "white LED backlight via DC/DC driver on KDLIGHT"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142"
+  sensors:
+    value: "Hall IC switch EM0683CSP, code 4600009 (N2000) for the slide position; temperature sensor near the FEM"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Service Bulletins/RM-590_N2220 Slide_Spare_Part_bulletin_v2_ext.xls, sheet \"Components of Engine Module\" row N2000; doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 157"
+  battery:
+    value: "BL-4C 860 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17"
+  unusual:
+    value: "a 2009 slide phone on the DCT-4 UPP8M platform with no Pop-Port, no MBUS/FBUS connector and no backup battery"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 142, 144"
+
+boards:
+  engine:
+    value: "manual: engine module 2MN + slide module 2MP; schematics 2.0 (04.06.2010): board 3cy_35a"
+    evidence: "[C:fw]"
+    source: "doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 141; doc:rm590/Schematics 2.0 2010-06-04/2220_slide_RM590_RM591_Schematics p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none documented"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 79"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0975"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "cam-smia"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "battery-bl4c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor256-psram32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M v6.11; UEMCLite (prior:manifest row 79)"
+      finding: "UPP8M v6.4 (4377228) in the spare-part bulletin and both chapters of Issue 2; UEMCLITE V3.0 (4376521) confirmed"
+      source: "reading:dct4: RM-590 spare-part bulletin; L3/L4 Issue 2 p. 17, 142"
+  questions:
+    - question: "UPP8M v6.4 against v6.11: the accepted-ASIC-id list of the images"
+      closes_by: "firmware"
+      source: "reading:dct4"
+  remarks:
+    value: "memory: 256 + 32 Mbit (spare-part bulletin, general chapter) vs 128 + 16 Mbit (system-module text); display 128x160 65k vs 240x320 262k (system-module text); UPP8M v6.4 (spare parts, Issue 2) vs v6.11 (prior:work/matrix); engine code 2MN (manual text) vs board 3cy_35a (schematics); the spare-part bulletin is the RM-590 one - no RM-591 sheet exists"
+    evidence: "[C:fw]"
+    source: "doc:rm590/Service Bulletins/RM-590_N2220 Slide_Spare_Part_bulletin_v2_ext.xls, sheet \"Components of Engine Module\"; doc:rm590/L3 L4 Issue 2 2009-11/2220_slide_RM-590_591_SM_L3L4 p. 17, 141-142; doc:rm590/Schematics 2.0 2010-06-04/2220_slide_RM590_RM591_Schematics p. 1"
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 79
+      designator: "RM-591"
+      family: "UPP8M v6.x"
+      model: "2220 slide"
+      network: "GSM"
+      main_asic: "UPP8M v6.11"
+      companion: "UEMCLite"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "L3/L4 Issue 1 and 2 (2009-11) without a parts list; schematics 1.0 and 2.0 (designators only, no part names); L1/L2 1.0; spare-part and data-package spreadsheets (doc:rm590)"
+  documents_status: null
+  web: []

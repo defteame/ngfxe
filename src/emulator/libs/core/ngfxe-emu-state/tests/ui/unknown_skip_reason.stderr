@@ -1,0 +1,5 @@
+error: unknown skip reason `later`: wiring, derived, transient or input
+ --> tests/ui/unknown_skip_reason.rs:6:12
+  |
+6 |     #[skip(later)]
+  |            ^^^^^

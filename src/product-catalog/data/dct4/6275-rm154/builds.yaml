@@ -1,0 +1,14 @@
+schema: 7
+designator: "RM-154"
+census: "none"
+
+library:
+  - row: 203
+    designator: "RM-154"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 203"
+
+builds: []

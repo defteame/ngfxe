@@ -1,0 +1,26 @@
+{
+  "name": "@ngfxe/fw-studio-client",
+  "version": "0.3.1",
+  "private": true,
+  "description": "The firmware studio's client: the studio protocol's commands to its core and events back, over a worker or Tauri",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint --max-warnings 0 .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "static": "npm run lint && npm run format:check",
+    "test": "node ../../../../../vitest-run.mjs run",
+    "check": "npm run typecheck && npm run static && npm run test"
+  },
+  "dependencies": {
+    "@ngfxe/host-web": "0.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/api": "2.12.0"
+  }
+}

@@ -1,0 +1,417 @@
+schema: 7
+designator: "RM-235"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-235"
+    packages: 47
+    mcu_sw_versions: 8
+    first_version: "10.136"
+    last_version: "30.014"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EUROPE MEA"
+census_packages: 35
+
+builds:
+  - build: "8d0b79e73705deac9c619519f28f4ccfce0c1dc202dd278962766c14f98c72c2"
+    version: "10.136"
+    version_source: "sw.txt"
+    date: "08-05-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-235"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-235_10.136_prd.core.fpsx"
+        size: 93305837
+        sha256: "8d0b79e73705deac9c619519f28f4ccfce0c1dc202dd278962766c14f98c72c2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748544
+        code_id: "43026fb6bd06f13bef5e0cabe4a7669663ba8a7b7be8126f441ba94d975df88e"
+    packages:
+      - file: "N78 RM-235/RM-235_EUROPE_PR1.01_10.136_v2.0.exe"
+        size: 167305594
+        sha256: "a6368e32fa60e7fdcad9b34b076e48624796a473180b865de5a364ecfe3cdfad"
+      - file: "N78 RM-235/RM-235_EUROPE_PR1.01_10.136_v2.02.exe"
+        size: 111005154
+        sha256: "8751b7695c9716f60da230399f01f784ac525426bd309e6a4f28d81fd6d04382"
+      - file: "N78 RM-235/RM-235_EUROPE_PR1.01_10.136_v2.03.exe"
+        size: 78782353
+        sha256: "cdecb85457b23d56fe300f6bd777a4faa071a4fdee9939f3750baeccd6fbf67c"
+      - file: "N78 RM-235/RM-235_MEA_PR1.01_10.136_v2.0.exe"
+        size: 93195691
+        sha256: "7aec7ff53eb4dfcdf4abe1a3427e191bed009d0161ac2f1888c3bc3278754690"
+  - build: "df2a2d27d669c7b36a568fde14978daa099b708dbc9c9ae306530561d6f3e952"
+    version: "11.043"
+    version_source: "sw.txt"
+    date: "21-05-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-235"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-235_11.043_prd.core.fpsx"
+        size: 88784724
+        sha256: "df2a2d27d669c7b36a568fde14978daa099b708dbc9c9ae306530561d6f3e952"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748692
+        code_id: "811e7bc3b7d1527ffa5db8fd874c7a24eb7e329c401076ee6827ffeca585692c"
+    packages:
+      - file: "N78 RM-235/RM-235_EUROPE_11.043_v3.0.exe"
+        size: 167210534
+        sha256: "dd9d0c2f9d26b8a269edaa16642a59fe5a30ae11d75dbc5c2eaed4f5ddffa46b"
+      - file: "N78 RM-235/RM-235_EUROPE_11.043_v3.03.exe"
+        size: 88119325
+        sha256: "9c29701f8b188edf75d1647f47ef8134452f3424cac5be7d148035b38ef4c87f"
+      - file: "N78 RM-235/RM-235_EUROPE_11.043_v3.04.exe"
+        size: 89706698
+        sha256: "a77a67843fad5dd269446ba836ebe76720dd98f6ce8eaa899bf84e43db34a174"
+      - file: "N78 RM-235/RM-235_EUROPE_11.043_v3.05.exe"
+        size: 87128657
+        sha256: "bf9c6bdc6afd4eeb6ce8db89503477cfd1fe79115dbcc07be4858ebad2f18bb8"
+      - file: "N78 RM-235/RM-235_EUROPE_11.043_v3.06.exe"
+        size: 78197872
+        sha256: "126ac5e4d21ea6e0be2c6b678f9ef230dc0a14adac61c9ee8fcdc2e0c72f9f0b"
+      - file: "N78 RM-235/RM-235_EUROPE_11.043_v3.07.exe"
+        size: 77822392
+        sha256: "31e4f7a796718ecdf0609eee189d447674ecbf0885c5cf1d299a313f45c28169"
+      - file: "N78 RM-235/RM-235_MEA_11.043_v3.0.exe"
+        size: 93206814
+        sha256: "abbc54534cec160001619d4cee5d393d108f23e93e9879f1b6b42866b5caa62d"
+      - file: "N78 RM-235/RM-235_MEA_11.043_v3.01.exe"
+        size: 76731780
+        sha256: "60b2f741b3c0afe55b1a477d9f3a581f7f7ba40086f1f7408e3d0ae79f0cc107"
+      - file: "N78 RM-235/RM-235_MEA_11.043_v3.02.exe"
+        size: 76884466
+        sha256: "2dfce4eda9a2dc311872922fb3cf2c4be83b538706b641128b0e676bb3a13e84"
+  - build: "363df9775ed39db2a0c2bb3f169b1e203ec4dd7949ae145fff7fe5bcc3f403f6"
+    version: "12.046"
+    version_source: "sw.txt"
+    date: "25-06-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-235"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-235_12.046_prd.core.fpsx"
+        size: 88770407
+        sha256: "363df9775ed39db2a0c2bb3f169b1e203ec4dd7949ae145fff7fe5bcc3f403f6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748696
+        code_id: "603cfc6bd80fb322d16017fceef9e0615534af6a5614903104f049066f54cd85"
+    packages:
+      - file: "N78 RM-235/RM-235_APAC_12.046_v4.0.exe"
+        size: 108702327
+        sha256: "3d863beaf08ffaabe665fa79513f88e38bfe7846e06312b482482004679e7293"
+      - file: "N78 RM-235/RM-235_EUROPE_12.046_v4.0.exe"
+        size: 167548791
+        sha256: "99aa1ba3658dd5164fa4aa41a078dbe32ed2f1993dd019f583137be2910612f3"
+      - file: "N78 RM-235/RM-235_EUROPE_12.046_v4.01.exe"
+        size: 118886648
+        sha256: "d1c57b316fde7941c922381ccdf334ced1e566d436d512f57581a5f374782cd7"
+      - file: "N78 RM-235/RM-235_EUROPE_12.046_v4.04.exe"
+        size: 99560405
+        sha256: "fcf818ee9f8dbdc21acb492677f1f4a81c639abd3949af09e5e27e9186ab4ddc"
+      - file: "N78 RM-235/RM-235_EUROPE_12.046_v4.05.exe"
+        size: 75499068
+        sha256: "8dd43bce362443e8d4a788e97727b93849f6888a64e519916d36a04be5874b58"
+      - file: "N78 RM-235/RM-235_EUROPE_12.046_v4.06.exe"
+        size: 79687477
+        sha256: "a1b241be9932de965c52a2bca7f4fcc36d51b65569cfc24e819fc7fc7460f8e0"
+      - file: "N78 RM-235/RM-235_MEA_12.046_v4.0.exe"
+        size: 93366669
+        sha256: "4140740e83a5fa1ae0981ac84dd3eaa2df4d10d5859b5f4240ace4b63f9d0067"
+      - file: "N78 RM-235/RM-235_MEA_12.046_v4.01.exe"
+        size: 81831404
+        sha256: "5564046062172a9ef26a178aba38a190d120be32ed3f6ec9fb2463bd7b3afebf"
+  - build: "7917dfb8fd52b99b6092180eeb22b93e710b5ddd57b2ccf2e90b73d0db12b5f1"
+    version: "13.052"
+    version_source: "sw.txt"
+    date: "04-09-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-235"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-235_13.052_prd.core.fpsx"
+        size: 92148034
+        sha256: "7917dfb8fd52b99b6092180eeb22b93e710b5ddd57b2ccf2e90b73d0db12b5f1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748696
+        code_id: "603cfc6bd80fb322d16017fceef9e0615534af6a5614903104f049066f54cd85"
+    packages:
+      - file: "N78 RM-235/RM-235_EUROPE_13.052_v5.0.exe"
+        size: 165159061
+        sha256: "c6d70d1dee76d51819670c991828e9d4702f43e90c5de60b4f87b2ef3960a4e8"
+      - file: "N78 RM-235/RM-235_EUROPE_13.052_v5.05.exe"
+        size: 83487341
+        sha256: "f58d37a82aed138ada80790ea62788db114b20871bc3d2d9567e130d5ff0da0e"
+      - file: "N78 RM-235/RM-235_EUROPE_13.052_v5.06.exe"
+        size: 80062572
+        sha256: "704b9f0bb92028c6dc09d725994118ae3f9ce033eb75a9f840fad5e01cc16686"
+  - build: "75c9b8b710a737211e55b7b1daef02f6828bd72b443bfad3bb7ab27c04347d44"
+    version: "20.149"
+    version_source: "sw.txt"
+    date: "08-12-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-235"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-235_20.149_prd.core.fpsx"
+        size: 95466781
+        sha256: "75c9b8b710a737211e55b7b1daef02f6828bd72b443bfad3bb7ab27c04347d44"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748792
+        code_id: "d1454f384cfb176d19237c6fac3fe164a3b9f7c1306f9bb611ed130670d65c5b"
+    packages:
+      - file: "N78 RM-235/RM-235_EUROPE_20.149_v7.0.exe"
+        size: 186710936
+        sha256: "d03edc1644bf8a84db5acbbd319e60330960ac13efc9e8f3dbbd916fc0d2a8ad"
+      - file: "N78 RM-235/RM-235_EUROPE_20.149_v7.01.exe"
+        size: 94273553
+        sha256: "372139bc95165dbbc89f21bb89e02388625e718013b307d8f624632c36ef759b"
+      - file: "N78 RM-235/RM-235_MEA_20.149_v7.0.exe"
+        size: 103145184
+        sha256: "55dc523067f67c7ca81f86567d8e409de965929f96b89542f12991701b2d9057"
+  - build: "7b672eb5af4e949e8ed6cbb8dfc24bbd94ffb16d5b20e6f92c8541787912cbf9"
+    version: "21.002"
+    version_source: "sw.txt"
+    date: "10-03-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-235"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-235_21.002_prd.core.fpsx"
+        size: 95466781
+        sha256: "7b672eb5af4e949e8ed6cbb8dfc24bbd94ffb16d5b20e6f92c8541787912cbf9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748792
+        code_id: "d1454f384cfb176d19237c6fac3fe164a3b9f7c1306f9bb611ed130670d65c5b"
+    packages:
+      - file: "N78 RM-235/RM-235_EUROPE_21.002_v8.01.exe"
+        size: 103033825
+        sha256: "95cf017dd5d7f6293170113e884956006a6807444cc76b3f996e37792cd78ab1"
+      - file: "N78 RM-235/RM-235_EUROPE_21.002_v8.02.exe"
+        size: 83496666
+        sha256: "02a15636ed0643db773a8f39e1e3312b14312b4ae7febc75b0792f52ce4efab6"
+  - build: "0bdae5b3cdf4f375046f0a5369bd3937c2ee5f012af5e73294e81f440032d212"
+    version: "21.002"
+    version_source: "sw.txt"
+    date: "18-02-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-235"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-235_21.002_prd.core.fpsx"
+        size: 95466781
+        sha256: "0bdae5b3cdf4f375046f0a5369bd3937c2ee5f012af5e73294e81f440032d212"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748792
+        code_id: "d1454f384cfb176d19237c6fac3fe164a3b9f7c1306f9bb611ed130670d65c5b"
+    packages:
+      - file: "N78 RM-235/RM-235_EUROPE_21.002_v8.0.exe"
+        size: 187300140
+        sha256: "78393effb6df4323c2041b86e3e59aef1e15004072bbcba83a3bb433fdda2a46"
+      - file: "N78 RM-235/RM-235_MEA_21.002_v8.0.exe"
+        size: 103343937
+        sha256: "b7d0b2dd00bef3577543f908ebbb3653edb7ceb1d6b71c6e31ade4930f846998"
+  - build: "bc9729d3dfa12ecedfd8e1858fb0bba4e93616883283d1d765ed6d3bb24b2cb9"
+    version: "30.011"
+    version_source: "sw.txt"
+    date: "08-05-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-235"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-235_30.011_prd.core.fpsx"
+        size: 95241079
+        sha256: "bc9729d3dfa12ecedfd8e1858fb0bba4e93616883283d1d765ed6d3bb24b2cb9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748760
+        code_id: "38f241ca23c695f617de15551d9ee312f10153a0788e1a656a0af3a5ef23a0c4"
+    packages:
+      - file: "N78 RM-235/RM-235_EUROPE_30.011_v7.0.exe"
+        size: 186033800
+        sha256: "216dfd6c7c2d18268f470a9282b537a653fd1a39fad9637dda0ed478e86195ba"
+      - file: "N78 RM-235/RM-235_EUROPE_30.011_v9.0.exe"
+        size: 186111614
+        sha256: "af895d9cf7150d85ae8f5f3c2c3c06c640b7a3f499e7a2d22cb8c083369eecfa"
+      - file: "N78 RM-235/RM-235_MEA_30.011_v7.0.exe"
+        size: 103354898
+        sha256: "91374dd021949de189a24eb5e367476fb8c781d4341cdedba33a97126b708b80"
+  - build: "6370e8f55c51c8a692e079b84847cdac6cdada6d13f4613c3bf9ed99e9ab52b4"
+    version: "30.014"
+    version_source: "sw.txt"
+    date: "22-06-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-235"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-235_30.014_prd.core.fpsx"
+        size: 95243127
+        sha256: "6370e8f55c51c8a692e079b84847cdac6cdada6d13f4613c3bf9ed99e9ab52b4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748760
+        code_id: "38f241ca23c695f617de15551d9ee312f10153a0788e1a656a0af3a5ef23a0c4"
+    packages:
+      - file: "N78 RM-235/RM-235_MEA_30.014_v8.0.exe"
+        size: 103448836
+        sha256: "cc737b28ad21d4fca01b0d5ac861e2c548c86d7eca7a37d33ed93c33c507f01f"

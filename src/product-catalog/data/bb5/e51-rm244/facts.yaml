@@ -1,0 +1,504 @@
+schema: 7
+
+summary:
+  designator: "RM-244"
+  aliases: []
+  model: "E51"
+  names:
+    - "E51"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPIDO YAWE v1.12"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in SOS*DSP0, MDI"
+  ui: "S60 3rd FP1"
+  announced: "2007-09-18"
+  released: "2007-Q4"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 93
+  mcu_sw_versions: 8
+  first_version: "100.34.20"
+  last_version: "410.34.001"
+  census: "joined"
+  builds: 1
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-244"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.5"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 ('In BB5 ...'; engine 'BB5.41' / 'BB5.4X')"
+      evidence: "[C:fw]"
+      source: "doc:rm244/L3L4 p. 163, p. 167, p. 172-173"
+    - value: "prior:matrix row: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row E51 RM-244"
+  names:
+    value: "Nokia E51 (E51-1)"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 1; prior:matrix row E51 RM-244"
+  relations:
+    value: "E51-2 RM-426: no service document in the collection; a camera-free E51 was announced in February 2008 and RM-426 is taken to be it"
+    evidence: "[S] [W]"
+    source: "https://www.gsmarena.com/nokia_e51_camera_free-2242.php, read 2026-10-09"
+    note: "see the RM-426 cells"
+  radio:
+    value: "GSM 850 / 900 / 1800 / 1900 (EGPRS class A, multislot class 32, DTM class 11) + WCDMA 850 / 2100 with HSDPA 3.6 Mbit/s"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 15-16"
+  ui_platform:
+    - value: "Symbian 9.2, 'Nokia Series 60, 3rd edition, feature pack 3.1' (S60 3rd FP1)"
+      evidence: "[C:fw] [W]"
+      source: "doc:rm244/L3L4 p. 15-16"
+      note: "[W] https://en.wikipedia.org/wiki/Nokia_E51, read 2026-10-09"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0 Series60v3.1"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2007-09-18"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1154247 (http://web.archive.org/web/20070920175158/http://www.nokia.com/A4136001?newsid=1154247), read 2026-10-10"
+      note: "Nokia's release: 'Nokia delivers simplicity and productivity with stylish new Nokia E51', September 18, 2007: 'Nokia today bolstered ... with the introduction of the new Nokia E51'; expected at the announcement: 'globally available during the fourth quarter of 2007'"
+    - value: "2007-09"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_e51-2106.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's listing field 'Sep 2007' (its spec page not read)"
+  released:
+    - value: "2007-Q4"
+      evidence: "[W]"
+      source: "https://www.sec.gov/Archives/edgar/data/924613/000110465908004275/a08-3602_16k.htm, read 2026-10-10"
+      note: "Nokia's report: Nokia's results release of 2008-01-24 (as enclosed in its Form 6-K, SEC EDGAR): 'The slim and elegant Nokia E51 began shipping during the quarter'"
+    - value: "2007-11"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E51, read 2026-10-10"
+      note: "Wikipedia: infobox 'available: November 2007' (no reference)"
+  dates:
+    value: "L3/L4 Issue 1 2007-10; L1/L2 2.0 2007-09-28; schematics undated"
+    evidence: "[C:fw]"
+    source: "archive file names"
+
+silicon:
+  family:
+    - value: "one node: RAPIDO is 'the main digital baseband ASIC', modem and Symbian together; it owns display (MeSSI), the key matrix (GenIO), microSD (MMC pins through a level shifter), camera control, WLAN (SPI), IrDA, USB, SIM logic, CBUS to AVILMA and BETTY, Bluetooth and FM audio"
+      evidence: "[C:fw]"
+      source: "doc:rm244/L3L4 p. 157, p. 165, p. 167-170, p. 174; doc:rm244/Sch p. 27-28"
+    - value: "the IrDA paragraph's 'application processor' is carried-over text (its figure names RAPIDO)"
+      evidence: "[C:fw]"
+      source: "doc:rm244/L3L4 p. 166-167"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAPIDO YAWE V1.12 PA (schematic symbol RAPIDOYAWE_V1.12_PA_385ZWK)"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm244/L3L4 p. 157; doc:rm244/Sch p. 27"
+      note: "[C] prior:matrix row E51 RM-244"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002003 0003192101011103 000C192101002003 000C192101011103 4003192101002003 4003192101011103 4003192101021103 4003192101031103 400C192101002003 400C192101011103 400C192101021103 400C192101031103"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: "ARM1136 with a 256 kbyte level-2 cache"
+      evidence: "[C:fw]"
+      source: "doc:rm244/L3L4 p. 172"
+    - value: "'ARM 11, 369 MHz'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E51, read 2026-10-09"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz VCTCXO G7501; 32.768 kHz from AVILMA; SMPS Clk 2.4 MHz RAPIDO to BETTY (BETTY's RC oscillator at start-up, CLK600); CBUS 2.4 MHz; BT and WLAN take 38.4 MHz from the RF VCTCXO through a BT/WLAN clock buffer"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 163, p. 165, p. 167"
+  dsp:
+    - value: "'UMA 2.5 DSP megacell' with larger internal memories; Yawe HSDPA/WCDMA logic as a die-stack option"
+      evidence: "[C:fw]"
+      source: "doc:rm244/L3L4 p. 172"
+    - value: "by the images: one DSP program a build in its own partition (SOS*DSP0), 1 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    value: "N2200 = AVILMA 1.05C (audio codec, power key, 32.768 kHz, regulators, vibra) + N2300 = BETTY V2.1 / V2.2 LFA (charging, FBUS/USB level shifters, 5 general outputs; its white-LED driver unused in BB5.4); both on CBUS; DC/DC for the RAPIDO core"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm244/L3L4 p. 157, p. 160-161, p. 167, p. 173; doc:rm244/Sch p. 30-32"
+    note: "[C] prior:matrix row E51 RM-244"
+  companions:
+    - value: "camera accelerator D1550 STV0984N ('STV984'); LED driver LP5522 and LP3929 level shifter on the card/UI sheet; stereo class-D IHF amplifier (TPA2012D2 in the prior:matrix row), headphone amplifier TPA4411; WLAN front end RF5924; PA DC/DC LM3202 / LM3206"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm244/L3L4 p. 157, p. 176; doc:rm244/Sch p. 4, p. 8-9, p. 15, p. 17"
+      note: "[C] prior:matrix row E51 RM-244"
+    - value: "by the images: the chip names the software spells: BETTY RAP3NAND RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "RF ASIC N7505 AHNEUS204A; GSM front-end module with PA (N7520), WCDMA PA (N7540), VCTCXO 38.4 MHz G7501"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm244/L3L4 p. 157; doc:rm244/Sch p. 4"
+    note: "[C] prior:matrix row E51 RM-244"
+
+memory:
+  flash:
+    value: "2 Gbit M3 (muxed OneNAND-class) flash in the combo D3000; no NOR"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 157, p. 172, p. 174; doc:rm244/Sch p. 25"
+  ram:
+    value: "768 Mbit DDR SDRAM in the same combo ('96 MB RAM' in the feature list)"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 16, p. 157, p. 174"
+  nand_combo:
+    - value: "D3000 = KAT00F00PM-S4YY: 768 Mbit DDR + 2 Gbit M3 combo on RAPIDO's 16-bit muxed mass-memory interface"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm244/L3L4 p. 157, p. 172, p. 174; doc:rm244/Sch p. 25"
+      note: "[C] prior:matrix row E51 RM-244"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD (hot swap) on the uSD/SIM module, on RAPIDO's MMC pins through an external level shifter with ESD filter"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 16, p. 168; doc:rm244/Sch p. 17, p. 27"
+  user_drive:
+    - value: "'up to 150 MB of user data memory' + microSD"
+      evidence: "[C:fw]"
+      source: "doc:rm244/L3L4 p. 15-16"
+    - value: "130 MB"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E51, read 2026-10-09"
+
+parts:
+  display:
+    value: "one: active-matrix QVGA 240 x 320, 2.0 in (2.2 in in the prior:matrix row), 16M colours, 24-pin board-to-board connector, MeSSI from RAPIDO"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm244/L3L4 p. 16, p. 169, p. 172"
+    note: "[C] prior:matrix row E51 RM-244"
+  keypad:
+    value: "ITU keypad on the UI flex, four E-series keys, 5-way rocker, soft/send/end keys and the side keys (soldered on the engine PWB) all in one matrix on RAPIDO GenIOs; power key on AVILMA PWRONX; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 16, p. 161, p. 170-171"
+  camera:
+    value: "2 Mpix CMOS (1600 x 1200), SMIA85 module behind the camera accelerator STV0984N (D1550); no front camera"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 15-16, p. 141, p. 157; doc:rm244/Sch p. 9"
+  audio:
+    value: "RAPIDO + AVILMA: 7x11 mm earpiece, two 11x15 mm speakers through a stereo class-D IHF amplifier, a digital MEMS microphone straight into RAPIDO (supply from AVILMA), 2.5 mm AV connector"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 16, p. 174-177"
+  fm:
+    value: "FM radio N6100 (TEA5760UK on the schematic), controlled over a serial bus from RAPIDO, headset wire as antenna, VAUX 2.78 V"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 157, p. 165; doc:rm244/Sch p. 1"
+  bluetooth:
+    value: "N6030 CSR BC4-ROM1.0RDL ('Perf2.3'), Bluetooth 2.0 + EDR; UART + PCM to RAPIDO; own antenna"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 15, p. 157, p. 163-164; doc:rm244/Sch p. 11"
+  irda:
+    value: "N2600 RPM921 module ('1.15 Mbps' in the key-components table, 115 kbps in the feature list) on RAPIDO's IrDA interface"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 16, p. 157, p. 166-167; doc:rm244/Sch p. 20"
+  usb:
+    value: "Mini USB, USB 2.0 full speed; RAPIDO has a high-speed OTG controller with ULPI (ULPI nets drawn), the phone uses the full-speed path multiplexed with FBUS through BETTY"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 16, p. 166-167, p. 172; doc:rm244/Sch p. 16, p. 26-27"
+  connector:
+    value: "Mini USB, 2.5 mm Nokia AV connector with ECI, charger jack, microSD, SIM, battery - split between the engine PWB and the uSD/SIM rigid flex (the connector table's rows are scrambled in the text layer)"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 16, p. 167, p. 177"
+  vibra:
+    value: "on AVILMA VibraP/VibraN (PWM)"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 177"
+  lights:
+    value: "LED for e-mail / SMS / missed-call indication; LED driver LP5522 on the schematic; BETTY's white-LED driver unused"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 16, p. 173; doc:rm244/Sch p. 17"
+  sensors:
+    value: "ambient light sensor (connector X2400)"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 16, p. 179"
+  battery:
+    value: "one SIM on the uSD/SIM module, through N2200; BP-6MT 1050 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 18, p. 20, p. 167"
+  unusual:
+    value: "WLAN: STLC4560 (N6300, 'Gen2.6', 802.11b/g) + RF5924, SPI to RAPIDO, 38.4 MHz from the RF VCTCXO through a buffer shared with Bluetooth; GPS: none (a GPS clock net is drawn); TV-out: none; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 16, p. 157, p. 164-165; doc:rm244/Sch p. 8, p. 28, p. 33"
+
+boards:
+  engine:
+    value: "System/RF module 2AV (main PWB; layout label 2av_06a); uSD/SIM card module and UI flex module as separate items (type codes 2CK, 2CL in the same table; the text layer does not tie them to rows)"
+    evidence: "[C:fw]"
+    source: "doc:rm244/L3L4 p. 17, p. 159, p. 170; doc:rm244/Sch p. 35-36"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "1 build; depth sampled: read from 1 package staged from the full library (RM-244_EMEA_410.34.001_v5.0.exe); packages: listed 92 ok 1; more on its shelf that name no type: listed 1; images by role: core 1 user-area 1 variant 13; versions 410.34.001; dates 22-02-2010; decryption none needed, plain 1; the Care packing lists' versions 410.34.001 (groups EMEA)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "93 packages named for the type in the full library's listing; 8 versions by name, 100.34.20 to 410.34.001; 1 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 92 installers in 93 members, 7.59 GiB; package styles: region_sw_v x92; non-exe x1; software versions by name: 8 (100.34.20 .. 410.34.001); data-package versions: 80 (1.0 .. 5.13); variants by name: EMEA x81; APAC x9; LTA x1; SWAP x1"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-244_EMEA_410.34.001_v5.0.exe (largest, 321 MB)"
+  versions:
+    value: "410.34.001"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002003 0003192101011103 000C192101002003 000C192101011103 4003192101002003 4003192101011103 4003192101021103 4003192101031103 400C192101002003 400C192101011103 400C192101021103 400C192101031103 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT ADA=9728 CMT RAP3NAND=114688 CMT SOS*UPDAPP=1572864 CMT SOS*DSP0=1048576 CMT SOS*ISASW=3145728 CMT SOS*CORE=12582912 CMT SOS+ROFS=54525952 CMT SWBL=1835008 CMT SUSD1=131072 CMT SUSD2=131072 CMT SOS*ENO=2097152 CMT SOS+ROFX=32505856 CMT SOS-USER=142606336 CMT SOS-PMM=1441792 CMT SOS-CRASH=131072; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat rofs rofx rom.eka2; flash algorithms XSR 1.5"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:RAP3NAND=arm9/v5t CMT:SOS*UPDAPP=none/v4"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (SOS*DSP0): 1 distinct programs by CodeId, 1750560 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "13 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "42 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "24 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory accpll, aci; audio audio; clock wdog; dsp-interface mdi_rap; flash flash; the files: hw_accpll.c hw_aci.c hw_ad.c hw_audio.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_mdi_rap.c hw_misc.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0 Series60v3.1; device drivers in the ROM's listing: aamdaifdriver.ldd bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd custom.ldd d_display.ldd dataport.csy ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy elocal.fsy elocd.ldd erofs.fsy esound.ldd euart1.pdd eusbc.ldd goofy.ldd ircomm.csy iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd mednand.pdd medsd.pdd minkda.ldd mobilecrashdriver.ldd msfs.fsy nokiaiscdriver.ldd nokiaiscdriverextension.ldd phonetsy.tsy rebootdriver.ldd sampler.ldd sdramcrashloggerext.ldd secldd.ldd sim.tsy sisadriver.ldd usbisa.ldd wlanldd.ldd wlanlddmtum.ldd wlanpdd.pdd wlanpddmtum.pdd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapido-yawe-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "stlc45x0"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "led-i2c"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ahneus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 1 of the 93 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2007; S60 3rd FP1; RAPIDO YAWE v1.12; none; AVILMA + BETTY; oddities: one-node ARM11 with WLAN STLC4560 on SPI; STV0984N; FM; mini USB; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm244/L3L4 = L3_L4 Issue 1 2007-10 (196 p.: general p. 15-17, system module p. 157-181 by keyword incl. the key-components table); doc:rm244/Sch = E51_RM-244_schematics.pdf (36 sheets, text layer: IC labels and net names). Not read: L1/L2 2.0, RF chapter. Missing: HWID; no parts-list chapter in this manual"
+  documents_status: null
+  web: []

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MPL-2.0
+# ngfxe's choices for its hosted dev, shipped in the published chart: the deployment that follows ngfxe's builds takes
+# this file (`valueFiles`) and adds only where and with what the gateway runs (its gate's Secret, resources, priority,
+# placement). The origin is deploy/env/dev.json's `app`.
+env: dev
+origin: https://app-dev.ngfxe.com
+# the phones' own connections on: the deployment's network lets the gateway reach any public address and nothing private
+relay: true
+# a development build's diagnostics: the development shape's collector sends to /api/diag/v1, each event a line of
+# the log shipped below
+diag: true
+dayMiB: 1024
+log:
+  enabled: true
+  # its lines also to the cluster's collector (kept up to 14 days)
+  ship: true
+# the abusers' addresses in a folder of their own, read by the operator alone, never shipped
+abuse:
+  enabled: true

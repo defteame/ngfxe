@@ -1,0 +1,315 @@
+schema: 7
+designator: "RM-104"
+census: "joined"
+
+library:
+  - row: 68
+    designator: "RM-104"
+    packages: 20
+    mcu_sw_versions: 9
+    first_version: "03.33"
+    last_version: "04.91"
+    source: "prior:manifest row 68"
+census_packages: 11
+
+flash_ids:
+  - "0020:8826"
+  - "0089:8876"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+
+builds:
+  - build: "5d8cfcedc95b3267a8dc2de969c9f1f0e874d96f7e762e00f769cdf5b98f447b"
+    version: "03.33"
+    version_source: "identity-block"
+    date: "31-05-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-104"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2142"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm104pra03.330"
+        size: 8883865
+        sha256: "d145ced5ba6fbc909bd815c97f03dee88f6b14641a2ab62afc0c8e47c942816d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 587260
+        code_id: "f2154f158898d2065df932a9f48d7dc5cb57dc04daad969f303015618dba642c"
+    packages:
+      - file: "RM_104_v_1_0_EMEA.exe"
+        size: 39016371
+        sha256: "8db44b1d59a620ac83b7db191f2f339530f2a195ad4357fd98ed2843d4f84a04"
+  - build: "6406effb39a6e9ea47806c9e9c18ca73afed68b3bc0d55d789df8d13057f1e24"
+    version: "03.34"
+    version_source: "identity-block"
+    date: "02-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-104"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2142"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm104pra03.340"
+        size: 8884245
+        sha256: "f65764d84fede438ef432324659f4fe7beec0a253543a0c1540b3a8dc0aa61bd"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 587260
+        code_id: "a8fe16b076c49ef85a7661317e4c5f2e2b8477b4b3454dd420952f3fad4d9d6f"
+    packages:
+      - file: "RM-104_EMEA_2.0_MCU_SW_3.34.exe"
+        size: 17976133
+        sha256: "c256b1288fdd18724c3ecd609493e2b5ef385dca8d84f4de5a79458717aaf0a1"
+      - file: "RM-104_EMEA_APAC_5.0.exe"
+        size: 23680446
+        sha256: "d1157866f06791c4268c57109a09f6b0b766916c6fc02743ced528e27b647fea"
+  - build: "4460868f7210f413aa4276308728806ff0c53e3bc08446be1c3d0d1765002246"
+    version: "03.70"
+    version_source: "identity-block"
+    date: "25-08-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-104"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2142"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm104pra03.700"
+        size: 8918815
+        sha256: "e9bf598989d3ef4ba1e9832baf51a4c900e1b757f67be76668110a6128e4441b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 587260
+        code_id: "f8a658cc5c10251713166861ae45bba58b6ac92299803dbb91a24ad854e9de55"
+    packages:
+      - file: "RM-104_EMEA_4.0.exe"
+        size: 20952396
+        sha256: "63abf944dc641ad1805e63690ef0f4a36d2b86b97ba47dbf7cf55df26e5e1d22"
+  - build: "9e2342816fa43890380914a347c237e10263c29b6a16b9aea1b05b40eecb6995"
+    version: "03.75"
+    version_source: "identity-block"
+    date: "08-12-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-104"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2142"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm104pra03.750"
+        size: 8933347
+        sha256: "6c09fcbba7a97092672a89d20464bbc2ca748ac4c8794c658f582d403ca05ad4"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 587260
+        code_id: "ad204fd3892b968729a65267c78159707c602d3af53df518b14575e34f971200"
+    packages:
+      - file: "RM-104_EMEA_APAC_6.0.exe"
+        size: 25677035
+        sha256: "d2987f2a7fd438a2bd2d7e1558741f61d6a850194632d178ac830613b269be93"
+  - build: "834bbf24d65d9ca566bf76070852409c530f6ebd9f186abca352f9d5270bcebc"
+    version: "03.80"
+    version_source: "identity-block"
+    date: "24-03-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-104"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2142"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm104pra03.800"
+        size: 8934937
+        sha256: "bb1b0ab2564348b0efb51a40cfc6792a637e1c1a74153a410ae6f1d8b3ff24bc"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 587260
+        code_id: "7d8408ddd22f5b2efb10f6dd1b646891d6b50497863586107a7bd7c5de0f3b5a"
+    packages:
+      - file: "68866129_Nokia_firmware_RM-104_EMEA_APAC_8[1].0.exe"
+        size: 23347100
+        sha256: "3bee66163db4eb7eb1f821c4c1a3c6bc670d1a9803d84cd409e24ec6c78b602f"
+  - build: "5b9e05b784fe093e35ab996fd66fc951a31cf4c9248a66dedf63bfa6ebfb56fb"
+    version: "03.85"
+    version_source: "identity-block"
+    date: "10-11-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-104"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2142"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm104pra03.850"
+        size: 8935317
+        sha256: "25d59acec9722f6555eede7c1f2088d4829608fc9431b34519169696d3d8938c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 587260
+        code_id: "a6b7ba3faa50361d73d8856d808ccc88fbf76bc4a675ce061500b24905dfb067"
+    packages:
+      - file: "93994339_Nokia_firmware_RM-104_EMEA_APAC_9[1].0.exe"
+        size: 23653536
+        sha256: "0dc9c3985f4f979fb1e0ec31d2428b3b53d521c52dacc10ddd12927124ad9d55"
+  - build: "edf009dae937e31c3868d6ef33075e4b31e1736c0c25cbe0f7d14fd2bd3d23d0"
+    version: "03.90"
+    version_source: "identity-block"
+    date: "08-05-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-104"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2142"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm104pra03.900"
+        size: 8935853
+        sha256: "bad0061a8b7df83f5038cde74ee4d405048d35900cc23a670126be9ebf48123f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 587260
+        code_id: "8e0bba201aabab3c1c47881a427e0afbea980ea7372c19a888ee9d71eedfee98"
+    packages:
+      - file: "100175874_Nokia_firmware_RM-104_EMEA_APAC_10[1].0.exe"
+        size: 22769121
+        sha256: "325bd13f60c3590ff35d3dc01f3dc7ae64217707028971f6f405cf35dd85a763"
+      - file: "Nokia_firmware_RM_104_EMEA_APAC_11[1].2.exe"
+        size: 14399812
+        sha256: "77bac81b4fcb391c7c5e84be8039089bc74b9712a9b37db6a4b5e816bbe25a9b"
+  - build: "bc72713cb75c248ca070a792e638deeb6dc9fb653ba14de06536b08116619482"
+    version: "03.91"
+    version_source: "identity-block"
+    date: "01-06-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-104"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2142"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm104pra03.910"
+        size: 8935853
+        sha256: "e15607ab62408ff44e16856fac53b3f2933cacc84eb3c62ea85881b0cece028c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 587260
+        code_id: "3474b28c7cdcc7c1b2ee6d03db8c4ebc99249ac5d9a3c1089f422ad7bb72fe25"
+    packages:
+      - file: "100684645_Nokia_firmware_RM_104_EMEA_APAC_11[1].0.exe"
+        size: 22635881
+        sha256: "043ff62af8eb9723d0f8561f46cc2c198803e3ada943bd505773fa3db5402eb9"
+  - build: "2104ef187bcb69867fb68be6f2ec743852d0863079ed9dc8e61e6efa2b615d27"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2142"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm104pra03.700"
+        size: 8919075
+        sha256: "9a78f5fc50471d9305fcdb8444c8a6d3ca7d2cf3b465e1e83208a7d9e4670977"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 587260
+        code_id: "59e65ff779b25194a107182901d327d909fa131f0da7413855881b59c27622b5"
+    packages:
+      - file: "Nokia_firmware_RM-104_EMEA_3.0.exe"
+        size: 20850340
+        sha256: "b85b26f19c31c521718dfdba4e379439745f7de86aa8d61f55841e37bfb1c52d"

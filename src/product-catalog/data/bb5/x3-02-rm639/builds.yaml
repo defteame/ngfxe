@@ -1,0 +1,113 @@
+schema: 7
+designator: "RM-639"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-639"
+    packages: 26
+    mcu_sw_versions: 6
+    first_version: "05.30"
+    last_version: "06.05"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 2
+
+builds:
+  - build: "de64131198c27a42d52c7fbf29256140d785902e92bd2f1776987b6d5f56b576"
+    version: "05.32"
+    version_source: "identity-block"
+    date: "06-09-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-639"
+    asic_ids:
+      - "0003192102011104"
+      - "6003192102021104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm639__05.32.mcusw"
+        size: 31957863
+        sha256: "de64131198c27a42d52c7fbf29256140d785902e92bd2f1776987b6d5f56b576"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00420000"
+        size: 2620464
+        code_id: "82e6e88a7ffd0338674715d4e1ba4bc304fb1174909536b4cd3c816621ff38fb"
+    packages:
+      - file: "rm639_CareDP_6.12_OperatorDP.exe"
+        size: 157910393
+        sha256: "6a82476f217e0589de91d40516329ee11f1181a086cf3e86c82858589d1731ec"
+  - build: "0acd301e2a201aa127e9be070fe6045a618cc83d7887f3fecf379482e6da2649"
+    version: "06.00"
+    version_source: "identity-block"
+    date: "28-03-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-639"
+    asic_ids:
+      - "0003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm639__06.00.mcusw"
+        size: 32084360
+        sha256: "0acd301e2a201aa127e9be070fe6045a618cc83d7887f3fecf379482e6da2649"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00420000"
+        size: 2620464
+        code_id: "11614b31428641006fccd6b46d1b9e694235c88555104820097d2b40e20d22f6"
+    packages:
+      - file: "rm639_CareDP_6.12_OperatorDP.exe"
+        size: 157910393
+        sha256: "6a82476f217e0589de91d40516329ee11f1181a086cf3e86c82858589d1731ec"
+  - build: "9d581fd13ef8bd15f6a74c47d590823c6dbb882a69b8dffd60d39feb1de9d95c"
+    version: "06.05"
+    version_source: "identity-block"
+    date: "30-05-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-639"
+    asic_ids:
+      - "0003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm639__06.05.mcusw"
+        size: 32084360
+        sha256: "9d581fd13ef8bd15f6a74c47d590823c6dbb882a69b8dffd60d39feb1de9d95c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00420000"
+        size: 2620464
+        code_id: "b8f9abd2f0d2f8d74df6343a8c1be0d66455e0f37aab5f3e09afdd085eed17a7"
+    packages:
+      - file: "rm639_CareDP_6.00_NDT_06.05.exe"
+        size: 155323627
+        sha256: "ae0994fdef7cd2d1990d414f36b0d33c0d5d4144006544d60c1c4e16eb4e7057"
+      - file: "rm639_CareDP_6.12_OperatorDP.exe"
+        size: 157910393
+        sha256: "6a82476f217e0589de91d40516329ee11f1181a086cf3e86c82858589d1731ec"

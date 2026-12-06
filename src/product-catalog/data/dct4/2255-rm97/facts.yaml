@@ -1,0 +1,411 @@
+schema: 7
+
+summary:
+  designator: "RM-97"
+  aliases: []
+  model: "2255"
+  names:
+    - "2255"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+  category: "phone"
+  main_asic:
+    - "UPP4M v3"
+  pmic:
+    - "UEMC"
+  dsp: "Lead3 ph2+, MDI [U]; CDMA L1"
+  ui: "S40"
+  announced: "2005-06-13"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 4
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/2255-rm97/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://europe.nokia.com/press/public/global/phone/2255/*"
+    image_url: "https://web.archive.org/web/20060504001011id_/http://europe.nokia.com:80/press/public/global/phone/2255/01_2255_lowres.jpg"
+    date_read: "2026-10-09"
+    sha256: "ec2beb079d45ea9ea554a80c0f380d07c4e26d6e4b0f66e762455a2b676c9e45"
+    bytes: 14258
+    width: 368
+    height: 550
+    file_sha256: "f65efd8686ea27cd813575b99738d618a0a33c7102f7694791db1017ef19bebb"
+    file_bytes: 5474
+    file_width: 368
+    file_height: 550
+    note: "the view as the catalog's photo pass recorded it: front, fold closed; silver and black flip, closed, front on, white ground; Nokia's own low-resolution press file, still small (no larger one is archived); the source is a folder: archive listing of the press-bank folder; no linking page read"
+
+identity:
+  designator:
+    value: "RM-97"
+    evidence: "[C]"
+    source: "prior:manifest row 121"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (\"based on the DCT4.0 standard\")"
+    evidence: "[C:fw]"
+    source: "doc:rm97/08rm97bb p. 5"
+  names:
+    value: "Nokia 2255"
+    evidence: "[C:fw]"
+    source: "doc:rm97/L3 L4 Issue 1 2005-10/02rm97gen p. 3"
+  relations:
+    value: "none named"
+    evidence: "[C:fw]"
+    source: "doc:rm97/02rm97gen p. 3"
+  radio:
+    value: "CDMA 800 single band"
+    evidence: "[C:fw]"
+    source: "doc:rm97/02rm97gen p. 3; 08rm97bb p. 5"
+  ui_platform:
+    - value: "Series label not stated; pre-loaded games and UI themes"
+      evidence: "[C:fw]"
+      source: "doc:rm97/02rm97gen p. 3"
+    - value: "S40"
+      evidence: "[S]"
+      source: "prior:manifest row 121"
+      note: "the edition is unknown"
+  announced:
+    value: "2005-06-13"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200506/998185_5.html (http://web.archive.org/web/20060521002828/http://press.nokia.com/PR/200506/998185_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Simple Pleasures: Nokia introduces seven new mobile phones': the Nokia 2255 [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to begin shipping in the fourth quarter of 2005'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "manual Issue 1 10/2005"
+    evidence: "[C:fw]"
+    source: "doc:rm97/02rm97gen p. 3"
+
+silicon:
+  family:
+    value: "upp (CDMA)"
+    evidence: "[C:fw]"
+    source: "doc:rm97/08rm97bb p. 5"
+  main_asic:
+    value: "UPP4M v3, marking F761522, 10x10 mm uBGA173, D2800 (no part code column)"
+    evidence: "[C:fw]"
+    source: "doc:rm97/03rm97parts p. 12"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "not stated (\"the Main Control Unit (MCU)\") (08rm97bb p. 5)"
+  clocks:
+    value: "19.2 MHz VCTCXO (G7200) into UPP; 32 kHz sleep clock (also to the FM chip)"
+    evidence: "[C:fw]"
+    source: "doc:rm97/08rm97bb p. 16, 33; prior:matrix: 03rm97parts p. 11-13"
+  dsp:
+    - value: "the manual says D2800 holds \"two Digital Signal Processors (DSPs)\", the MCU and the CDMA system logic"
+      evidence: "[C:fw]"
+      source: "doc:rm97/08rm97bb p. 5"
+    - value: "Lead3 ph2+, MDI [U]; CDMA L1"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 121)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMC \"4.4\" (lead-free, W/DOG ENA, VCORE 1V5), D2200"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 03rm97parts p. 11; 08rm97bb p. 5"
+  companions:
+    value: "FM receiver TEA5761UK (N6100); LED DC/DC LM3500 (N2400) switched by UPP GENIO(19); analog switch SN74LVC2G66 (D2100)"
+    evidence: "[C:fw]"
+    source: "doc:rm97/03rm97parts p. 13; 08rm97bb p. 22; prior:matrix"
+  rf:
+    value: "Jedi TX RFIC CX74050 (N7000) + Yoda IF IC (N7100) + Alfred LNA/mixer (N7150); PA RF9349 CDMA800 (N7400); VCTCXO 19.2 MHz"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 03rm97parts p. 11-13"
+
+memory:
+  flash:
+    value: "FLASH 2MX16 1.8 V VFBGA44 (32 Mbit), D3000"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 03rm97parts p. 12"
+  ram:
+    value: "\"FLASH and SRAM memory\" named; no external RAM row in the parts list; UPP internal RAM size not stated"
+    evidence: "[C:fw]"
+    source: "doc:rm97/08rm97bb p. 5; prior:matrix"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "prior:matrix"
+  card:
+    value: "UIM card (operator identity card) only; no memory card"
+    evidence: "[C:fw]"
+    source: "doc:rm97/02rm97gen p. 3"
+  user_drive:
+    value: "\"12MB of internal memory\" per the feature list (against a 32 Mbit flash part in the parts list)"
+    evidence: "[C:fw]"
+    source: "doc:rm97/02rm97gen p. 3; prior:matrix"
+
+parts:
+  display:
+    value: "colour display 128 x 128, 64K colours, serial lines (LCD_DA, LCD_CSX, LCD_RESET) from UPP; the parts list item says \"130 x 130 LCD\""
+    evidence: "[C:fw]"
+    source: "doc:rm97/08rm97bb p. 18-19; 02rm97gen p. 3; prior:matrix: 03rm97parts p. 4"
+  keypad:
+    value: "fold phone, ITU-T keypad, 4-way scrolling, volume/flashlight key"
+    evidence: "[C:fw]"
+    source: "doc:rm97/02rm97gen p. 3; 03rm97parts p. 4"
+  camera:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm97/02rm97gen p. 3"
+  audio:
+    value: "integrated hands-free speaker with LM4990 1 W amplifier (N2100); MIC1 internal, MIC2/MIC3 for the universal headset jack; earpiece"
+    evidence: "[C:fw]"
+    source: "doc:rm97/08rm97bb p. 12-14; prior:matrix"
+  fm:
+    value: "FM receiver TEA5761UK (N6100), headset on the UHJ as antenna, 32 kHz reference"
+    evidence: "[C:fw]"
+    source: "doc:rm97/08rm97bb p. 15-16; 03rm97parts p. 13"
+  bluetooth:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm97/02rm97gen p. 3"
+  irda:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm97/02rm97gen p. 3"
+  usb:
+    value: "not present in the chapter body (the table of contents lists USB and GPS headings left from a template)"
+    evidence: "[C:fw]"
+    source: "doc:rm97/08rm97bb p. 2-3, 19-33"
+  connector:
+    value: "charging jack + 2.5 mm universal headset jack (UHJ); no Pop-Port"
+    evidence: "[C:fw]"
+    source: "doc:rm97/08rm97bb p. 12; 02rm97gen p. 4"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:rm97/02rm97gen p. 3"
+  lights:
+    value: "display and keypad backlight, flashlight LEDs and a call LED on one LED driver: driver enable GENIO(19), display/keypad by UEMC Dlight, flashlight by UEMC Klight, call LED by GENIO(18)"
+    evidence: "[C:fw]"
+    source: "doc:rm97/08rm97bb p. 21-22"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "fold detection not described in the pages read"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "flashlight; \"two DSPs\" stated for the CDMA UPP4M; UIM card"
+    evidence: "[C:fw]"
+    source: "doc:rm97/08rm97bb p. 5, 22"
+
+boards:
+  engine:
+    value: "engine code 0202643, parts list version 009"
+    evidence: "[C:fw]"
+    source: "doc:rm97/03rm97parts p. 6"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents read"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (2255.zip, 5 packages); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 2 packages byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "4 packages; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 121"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its UPP image decrypts end to end"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp4m-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemc"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "128 x 128 (text) against '130 x 130 LCD' (parts item)"
+      source: "reading:dct4"
+    - about: "memory.flash"
+      kind: "documents"
+      record: null
+      finding: "'12MB of internal memory' against a 2Mx16 flash part"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 121
+      designator: "RM-97"
+      family: "UPP4M"
+      model: "2255"
+      network: "CDMA"
+      main_asic: "UPP4M v3"
+      companion: "UEMC v4.4"
+      packages: 4
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rm97: L3 L4 Issue 1 2005-10 (gen, parts, bb), Schematics Issue 1 2005-10"
+  documents_status: null
+  web: []

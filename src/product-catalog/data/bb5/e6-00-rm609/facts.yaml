@@ -1,0 +1,465 @@
+schema: 7
+
+summary:
+  designator: "RM-609"
+  aliases: []
+  model: "E6-00"
+  names:
+    - "E6-00"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPUYAMA"
+  pmic:
+    - "Gazoo"
+    - "Pearl"
+  dsp: "RAP DSP [U]: no image read"
+  ui: "Symbian^3"
+  announced: "2011-04-12"
+  released: "2011-05-31"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 6
+  mcu_sw_versions: 1
+  first_version: "021.014"
+  last_version: "021.014"
+  census: "no-build"
+  builds: null
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-609"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type, by its packages' names"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the census read no image of it (its packages are NSIS installers, which the tools do not open): its generation is the documents' (reading:bb5: RAPUYAMA)"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+  label:
+    - value: "a RAP-line engine (RAPUYAMA with CBUS and RFBus nets); no 'BB5.x' engine name in the pages read"
+      evidence: "[C:fw]"
+      source: "doc:rm609/Iss1 p. 181; doc:rm609/Sch p. 4"
+    - value: "BB5"
+      evidence: "[C]"
+      source: "prior:matrix row E6-00 RM-609"
+  names:
+    value: "Nokia E6-00"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 1, p. 17"
+  relations:
+    value: "one type in the documents (RM-609); platform sibling of the E7-00 RM-626: the same RAPUYAMA + BCM2727B + Gazoo/Pearl + Linko RF + BOB 1.0M-b + GPSCost4.1 set, here in a monoblock with a QWERTY keyboard, a VGA LCD, a card slot and 8 GB eMMC"
+    evidence: "[D]"
+    note: "from: doc:rm609/Iss1 p. 181 against doc:rm626/Iss1 p. 193"
+  radio:
+    value: "EGSM 850/900/1800/1900 + WCDMA 850/900/1700/1900/2100 (bands V, VIII, IV, II, I); HSDPA printed both as 'peak 3.6 Mbit/s' and as 'up to 10.2 Mbps', HSUPA 2 Mbps; GPRS/EGPRS multislot class 33; DTM class 11"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 17, p. 20, p. 24"
+  ui_platform:
+    - value: "the manual prints 'Symbian 9.2 operating system, S60 (release 3.2) UI' - text carried over from an older manual [D] - and MIDP 2.1 [C:fw]"
+      evidence: "[D] [C:fw]"
+      source: "doc:rm609/Iss1 p. 17, p. 20"
+    - value: "Symbian Anna (the Symbian^3 line), upgradeable to Nokia Belle"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E6, read 2026-10-09"
+  announced:
+    - value: "2011-04-12"
+      evidence: "[W]"
+      source: "http://press.nokia.com/2011/04/12/nokia-strengthens-smartphone-portfolio-with-two-new-products-and-a-renewed-user-experience/ (http://web.archive.org/web/20110413234648/http://press.nokia.com/2011/04/12/nokia-strengthens-smartphone-portfolio-with-two-new-products-and-a-renewed-user-experience/), read 2026-10-10"
+      note: "Nokia's release: 'Nokia strengthens smartphone portfolio with two new products and a renewed user experience', 'Published April 12, 2011': 'Nokia today announced the Nokia E6 and the Nokia X7'; expected at the announcement: per Wikipedia citing Nokia's announcement: Q2 2011 in Europe, Q3 2011 in North America"
+    - value: "2011-04"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_e6-3717.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's listing field 'Apr 2011' (its spec page not read)"
+  released:
+    - value: "2011-05-31"
+      evidence: "[W]"
+      source: "https://blogs.windows.com/devices/2011/05/31/nokia-e6-and-nokia-x7-first-symbian-anna-phones-now-shipping/, read 2026-10-10"
+      note: "Nokia's release: Nokia Conversations (Nokia's official blog; archived at blogs.windows.com), 31 May 2011, 'Nokia E6 and Nokia X7, first Symbian Anna phones, now shipping': E6 'available in Europe, Eurasia, Asia/Pacific, as well as the Middle East and Africa'; market: Europe, Eurasia, Asia/Pacific, Middle East and Africa"
+    - value: "2011-Q2"
+      evidence: "[W]"
+      source: "http://press.nokia.com/2011/07/21/nokia-q2-2011-net-sales-eur-9-3-billion-non-ifrs-eps-eur-0-06-reported-eps-eur-0-10/ (http://web.archive.org/web/20110724000659/http://press.nokia.com/2011/07/21/nokia-q2-2011-net-sales-eur-9-3-billion-non-ifrs-eps-eur-0-06-reported-eps-eur-0-10/), read 2026-10-10"
+      note: "Nokia's report: Nokia's results release of 2011-07-21: 'We started shipping the Nokia E6 and the Nokia X7'"
+  dates:
+    value: "L3/L4 Issue 1 04/2011; L1/L2 1.0 2011-03-11; schematics 1.0 11.03.2011"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 2; doc:rm609/Sch p. 1; archive file names"
+
+silicon:
+  family:
+    value: "one OS node plus a multimedia co-processor: RAPUYAMA (D2800) is 'the main digital baseband ASIC' (WCDMA + GSM/EDGE) and the host; D1400 'IVE' = BCM2727B, titled 'multimedia application processor' and described as 'a HW accelerator for imaging and video graphics', with 256 Mbit stacked SDRAM and its own 19.2 MHz crystal B1400; host link: MeSSI-16 and CCP2-Tx; the BCM2727B owns the display (CDP interface, RESET, TE), both cameras (CSI-2 and CCP data, I2C control), and the analogue TV-out; RAPU owns touch (I2C0), keys (IO expander), sensors (I2C_0), eMMC (GenIOs), USB, the WLAN/BT/FM module, GPS (I2C_1), microphones; SIM and microSD pass through the EM ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 67, p. 181, p. 191-202"
+  main_asic:
+    - value: "D2800 RAPUYAMA (RAPU, RapuYama in the text), the combo memory on top of it; the version is not printed [U] [C:fw]"
+      evidence: "[U] [C:fw]"
+      source: "doc:rm609/Iss1 p. 181; doc:rm609/Sch p. 4 rendered"
+    - value: "RAPUYAMA (D2800)"
+      evidence: "[C]"
+      source: "prior:matrix row E6-00 RM-609"
+    - value: null
+      evidence: "[U]"
+      note: "the chip vendor's name"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in the documents read; looked in: doc:rm609/Iss1 p. 181-208"
+    - value: "ARM11 680 MHz"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E6, read 2026-10-09"
+  clocks:
+    value: "38.4 MHz crystal B7500 for the RF ASIC's reference (REFOUT_EXT1 38.4 MHz to the BOB module, REFOUT_EXT2 to GPS; clock requests to RAPU's ExtSysClkReq and genio46); 32.768 kHz crystal B2200 (sleep clock from the EM ASIC); 19.2 MHz crystal B1400 for the BCM2727B; GPS TCXO G6200 16.368 MHz; the table also lists a VCTCXO without a reference; core clock [U] [C:fw]"
+    evidence: "[U] [C:fw]"
+    source: "doc:rm609/Iss1 p. 68, p. 181, p. 193-194"
+  dsp:
+    value: null
+    evidence: "[U]"
+    note: "not described; (looked in: doc:rm609/Iss1 p. 181-208)"
+  pmic:
+    - value: "one EM ASIC N2200 'GAZOO/PEARL' = 'the main audio and energy management controller' (the service schematics title its sheets PEARL): regulators (VIO, VAUX1, VAUX2), RTC with back-up capacitor G2200, power key PWRONX, charging (2 mm plug; ChInd LED), SIM interface with SimDetX, an internal microSD level shifter, earpiece / headset / vibra outputs; in the RF block a separate RF power-management ASIC 'Aura'"
+      evidence: "[C:fw]"
+      source: "doc:rm609/Iss1 p. 181, p. 188, p. 191-192, p. 196, p. 200, p. 205-207; doc:rm609/Sch p. 5-6, p. 8"
+    - value: "GAZOO"
+      evidence: "[C]"
+      source: "prior:matrix row E6-00 RM-609"
+      note: "PEARL (N2200)"
+  companions:
+    - value: "IVE = BCM2727B (D1400) with 256 Mbit stacked SDRAM; a small (25-bump) IO expander for the key matrix; LED driver 'NJOY9'; headphone amplifier TPA6140 (N2000, on I2C_2); mono class-D speaker amplifier with boost converter 'BoostMono Vallu' (N2150); AV switch N2001; HS USB transceiver D3300 ISP1707; 'DiPro' proximity + light sensor"
+      evidence: "[C:fw]"
+      source: "doc:rm609/Iss1 p. 181, p. 196-197, p. 200-201, p. 203, p. 205-206"
+    - value: "'IVE imaging processor BCM2727B with 256Mb stacked SDRAM (D1400)'"
+      evidence: "[C]"
+      source: "prior:matrix row E6-00 RM-609"
+  rf:
+    - value: "'Linko RF' = the transceiver RF ASIC 'ÄLLI' (N7512; the key-components table prints LINKO on that row), an RF power-management ASIC 'Aura', the PA 'Ukko' N7510 (GSM and WCDMA) and the front-end module 'QuBBE' Z7513; 38.4 MHz crystal B7500; digital IQ lines to the baseband (nets *_LINKORXIQDA*, *_LINKOTXIQDA*) and RFBus"
+      evidence: "[C:fw]"
+      source: "doc:rm609/Iss1 p. 122, p. 126, p. 181, p. 207-208; doc:rm609/Sch p. 4, p. 8"
+    - value: "LINKO (N7512)"
+      evidence: "[C]"
+      source: "prior:matrix row E6-00 RM-609"
+
+memory:
+  flash:
+    - value: "M3 NAND in the combo D3000 on top of RAPUYAMA: 8 Gbit per the key-components table and the memory paragraph, '4G M3 POP' on the service schematic's symbol; plus an 8 GB eMMC D3200 as mass memory"
+      evidence: "[C:fw]"
+      source: "doc:rm609/Iss1 p. 181, p. 192; doc:rm609/Sch p. 4 rendered"
+    - value: "1024 MB internal NAND"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E6, read 2026-10-09"
+  ram:
+    - value: "2 Gbit DDR in the combo D3000 ('2 G DDR' on the schematic symbol); the BCM2727B has 256 Mbit SDRAM of its own"
+      evidence: "[C:fw]"
+      source: "doc:rm609/Iss1 p. 181, p. 197; doc:rm609/Sch p. 4"
+    - value: "256 MB mobile DDR"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E6, read 2026-10-09"
+  nand_combo:
+    - value: "combo 'POP4' D3000 = 2 Gbit DDR + 8 Gbit M3 NAND stacked with RAPU (the schematic symbol says 2 G DDR + 4G M3); mass memory = 8 GB eMMC D3200 on a 6-wire bus (clock, command, 4 data) made of RAPU GenIOs, 2.9 V core and 1.8 V I/O supplies"
+      evidence: "[C:fw]"
+      source: "doc:rm609/Iss1 p. 181, p. 192; doc:rm609/Sch p. 4"
+    - value: "'Combo POP4 2Gb DDR + 8Gb M3 NAND, stacked with RAPU (D3000)"
+      evidence: "[C]"
+      source: "prior:matrix row E6-00 RM-609"
+      note: "eMMC 8GB internal mass memory (D3200)'"
+  card:
+    value: "microSD X3200 (up to 32 GB), hot swap; RAPU <-> EM ASIC (internal level shifter) <-> card; a card-door switch on RAPU Genio25 powers the card off when the door is open"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 20, p. 181, p. 192"
+  user_drive:
+    - value: "8 GB internal user memory = the eMMC D3200"
+      evidence: "[C:fw]"
+      source: "doc:rm609/Iss1 p. 19, p. 181, p. 192"
+    - value: "350 MB of the NAND free to the user"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E6, read 2026-10-09"
+
+parts:
+  display:
+    value: "one: 2.46 inch TFT VGA 'Batura', 480 rows x 640 columns, 16M colours, 20-pin FPC board-to-board connector X2450; driven by the BCM2727B over a 'CDP' interface with RESET and TE (the BCM2727B feature list in this manual still says 'nHD OLED DSI display'); analogue PAL/NTSC TV-out from the BCM2727B to the AV connector, the video coming from the host over MeSSI-16"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 17, p. 181, p. 197-198"
+  keypad:
+    value: "QWERTY keyboard on its own flex with navi, Eseries, volume and mute keys: every key except the power key is on a key matrix read through a small (25-bump) IO expander to RAPU (net ExpanderInt); power key to the EM ASIC (PWRONX); touch: an Atmel capacitive touch module on RAPU's I2C0, interrupt on GenIO123, connector X2403 (TOUCH_INT, TOUCH_RESETN and a TOUCH_MATRIX group on the RAPUYAMA sheet)"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 181, p. 188, p. 196, p. 201; doc:rm609/Sch p. 3, p. 9"
+  camera:
+    value: "main 8 megapixel EDOF 'Gambino' (SMIA profile 2, 20-pin socket, data on CSI-2) and a VGA fixed-focus second camera 'Acme mini' (data on a CCP bus); both configured over I2C by the BCM2727B, which takes their data; dual-LED flash (flash module 3DQ) with a red indicator LED"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 17, p. 181, p. 199-200"
+  audio:
+    value: "earpiece on the EM ASIC's EARP / EARN; IHF speakers on the BoostMono 'Vallu' N2150 (inputs from the EM ASIC, enable Genout105 from RAPU); digital microphones on RAPU (clock Genio72, data Genio39); headset through the TPA6140 N2000 (I2C_2 from RAPU) on the 3.5 mm AV connector, headset microphone through the AV switch N2001"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 203, p. 205-206"
+  fm:
+    value: "in the BOB 1.0M-b module N6300 (single-chip WL1271): FM receiver with RDS and an FM transmitter, 76-108 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 19, p. 181, p. 192-193"
+  bluetooth:
+    value: "in the BOB 1.0M-b module N6300 (WL1271 + a separate RF front end): BT 2.1 + EDR; 38.4 MHz REFOUT_EXT1 from the RF ASIC, a clock request shared with WLAN to RAPU's ExtSysClkReq, 32.768 kHz from the EM ASIC; supplied from VBAT with VIO for the interface"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 17, p. 181, p. 192-193"
+  irda:
+    value: "none: not in the feature list or the key-components table"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 20, p. 181"
+  usb:
+    value: "USB 2.0 high speed (480 Mbit/s), hot swap, through the transceiver D3300 ISP1707; micro-USB connector"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 20, p. 181, p. 195"
+  connector:
+    value: "micro-USB; 2 mm charger plug; 3.5 mm AV connector (audio and analogue video); battery connector X2070; UI flex X2400; display X2450; touch module X2403; microSD X3200"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 181, p. 196, p. 206"
+  vibra:
+    value: "on the EM ASIC's VibraN / VibraP lines"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 206"
+  lights:
+    - value: "key illumination (navi 'breathing' key, Eseries keys, QWERTY, volume and mute keys) by the LED driver NJOY9; one white charging LED on the EM ASIC's ChInd pin"
+      evidence: "[C:fw]"
+      source: "doc:rm609/Iss1 p. 200"
+    - value: null
+      evidence: "[U]"
+      note: "display backlight; not read at this depth"
+  sensors:
+    value: "accelerometer N1102 'Ahti_A' (I2C_0, Genio12 / Genio44); 3-axis magnetometer N1103 (I2C_0, Genio40 / Genio41); combined proximity + ambient light sensor 'DiPro' with an external IR LED; card-door switch"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 192, p. 196, p. 202"
+  battery:
+    value: "one SIM, 1.8 / 3.0 V, in a push-push reader with detection and pre-warning switches, changeable without removing the battery: RAPU <-> EM ASIC N2200 <-> contacts, the switch through an inverter to SimDetX; battery BP-4L, blade connector X2070; charging by the EM ASIC from the 2 mm plug"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 21, p. 181, p. 191-192, p. 196"
+  unusual:
+    value: "WLAN: 802.11b/g/n in the BOB 1.0M-b module (WL1271); GPS: N6200 'GPSCost4.1D' single chip on RAPU's I2C_1 + GenIOs (multi-master), 16.368 MHz TCXO and the 38.4 MHz REFOUT_EXT2; touch: Atmel capacitive (I2C0); TV-out: analogue PAL/NTSC from the BCM2727B; FM transmitter in the BOB module; 8 GB eMMC; proximity sensor; magnetometer; NFC: not named"
+    evidence: "[C:fw]"
+    source: "doc:rm609/Iss1 p. 17, p. 181, p. 192-194, p. 196-198"
+
+boards:
+  engine:
+    - value: "System/RF module PWB 3DJ, UI flex module (chassis) 3DH, flash flex module 3DQ per the manual; the service schematics print 'Board: 3DH_04a' in the footer of every sheet, the RAPUYAMA sheets included"
+      evidence: "[C:fw]"
+      source: "doc:rm609/Iss1 p. 21, p. 181 rendered; doc:rm609/Sch p. 1-9"
+    - value: "'Main PWB 3DJ, UI flexi 3DH, Flash module 3DQ'"
+      evidence: "[C]"
+      source: "prior:matrix row E6-00 RM-609"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no HWID table in the pages read"
+
+firmware:
+  census:
+    value: "no build read: its packages are NSIS installers, which the tools do not open (packages listed 6; on its shelf empty 1); depth sampled"
+    evidence: "[C:run]"
+    source: "census:bb5 what did not open, image platform, product types"
+  library:
+    - value: "6 packages named for the type in the full library's listing; one version by name, 021.014; 1 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 6 installers in 6 members, 0.72 GiB; package styles: region_sw_v x6; software versions by name: 1 (021.014 .. 021.014); data-package versions: 3 (2.00 .. 2.02); variants by name: EURO x3; AMERICAS x1; MEA x1; SEAP x1"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-609_euro_021.014_v2.01.exe (largest, 153 MB)"
+
+hardware:
+  - item: "rapuyama-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "gazoo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "pearl"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "rap-dsp"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "wl1271"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+      - "parts.unusual"
+  - item: "usb-ulpi"
+    basis: "documents"
+    from:
+      - "parts.usb"
+      - "silicon.companions"
+  - item: "tpa6130"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "ak8974"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "bcm2727b"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "parts.display"
+      - "silicon.companions"
+  - item: "linko"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "documents"
+    from:
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "emmc"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.user_drive"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-640x360"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "everything the images would say (the builds, the core class, the DSP programs, the layout): no image of the type was read"
+      closes_by: "census"
+      source: "census:bb5 what did not open, product types"
+  remarks:
+    value: "reading:bb5 summary: 2011; Symbian^3 (Symbian Anna); RAPUYAMA (version not printed); BCM2727B multimedia co-processor (not an OS node); Gazoo/Pearl (one EM ASIC) + RF PM ASIC Aura; oddities: capacitive touch + QWERTY (IO expander), 8 GB eMMC, WL1271 WLAN/BT/FM, TV-out, FM transmitter; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: Iss1 = `L3_L4_Issue_1_2011-04__E6-00_RM-609_SM_L3_4_v.1.0` (232 p.: general p. 17-24, the IVE troubleshooting opening p. 67-68, system module p. 181-208; p. 181 rendered); Sch = `Schematics_1.0_2011-03-11__Nokia_E6-00_Schematics_v1.0` (12 sheets; net names and block titles in the text layer, the memory symbol on sheet 4 rendered). Not read: L1/L2 1.0 2011-03-11, the troubleshooting chapters. Missing: the RAPUYAMA version, an ASIC description, a parts list with Nokia codes, HWID information"
+  documents_status: null
+  web: []

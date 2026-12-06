@@ -1,0 +1,80 @@
+schema: 7
+designator: "NHM-10"
+census: "joined"
+
+library:
+  - row: 174
+    designator: "NHM-10"
+    packages: 3
+    mcu_sw_versions: 2
+    first_version: "02.01"
+    last_version: "03.14"
+    source: "prior:manifest row 174"
+census_packages: 3
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0089:8874"
+  - "0089:8876"
+
+builds:
+  - build: "5eaed787e7e4fd860c37f60efa3a8739b240a6a545527c88c934cbffa8e85c7a"
+    version: "2.01"
+    version_source: "sw.txt"
+    date: "22-06-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHM-10"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHM103020.1C5"
+        size: 18983769
+        sha256: "d752cc7d3c6f1c23543a189bad557e85c27cf648a374982794e33584ed6174c4"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 460978
+        code_id: "efb7f68e6fdfc4eb92b933b792bf2cca9e04232da18cf614710a36764ddba5d8"
+    packages:
+      - file: "3600 3620 NHM-10/NHM-10_dp_v1.01_C5_2.01_MCUSW_CE16.1.exe"
+        size: 15710720
+        sha256: "4efb75611099bfd13d937db1063b5fa38bb45dd1b84eb91b4545738681acd3a5"
+      - file: "3600 3620 NHM-10/NHM-10_dp_v3.00_C5_US_2.01_MCUSW_CE16.1.exe"
+        size: 16387301
+        sha256: "06e3ab912d3de16a37975009c19da3677d2baf97390dd97bf62b32d0a8f40a7c"
+  - build: "7b5fa43a77d2d1d11bf2f51c5f7a3217e0ad5f34f566cedac7502144a360644d"
+    version: "3.14"
+    version_source: "sw.txt"
+    date: "06-01-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHM-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHM103031.4C5"
+        size: 19484069
+        sha256: "4c88b0145724aed43a28f6f3463888bc879f6ea4d2f45ec4a98a2429c0ca6bb1"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 461062
+        code_id: "fd377fd8f22727e22a888747a84ed26c0917c041b4bb74fe22a7834c844492e1"
+    packages:
+      - file: "3600 3620 NHM-10/NHM-10_dp_v2.00_C5_3620_US_3.14_MCUSW_SE31.exe"
+        size: 14614549
+        sha256: "063a4d791bf644bc0097916ef2bf04df7b77a775c03cb443de1f64a069537260"

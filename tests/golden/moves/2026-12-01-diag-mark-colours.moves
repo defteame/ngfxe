@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): a development build's "Diagnostics on" mark takes the theme's colour tokens. In a bar it
+# is the bar's quiet words (`--muted-foreground`, no fill, not dimmed); in the window's corner, and its words when open,
+# the popover's (`--popover`). It named the kit's class-only `--color-popover` names, unset on the page, so in a bar its
+# words were the bar's own at 75 % opacity: 3.2 to 4.1:1 against the bar.
+#
+# Fails without it [C:run]: 2 tests of markBars.test.tsx (the mark's colours in Home's status bar and in the window's
+# corner). Moves in the shot matrix: home-diag and phone-diag, every window. Shot-matrix baselines retaken. No machine
+# or A/B output moves.

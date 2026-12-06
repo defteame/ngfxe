@@ -1,0 +1,328 @@
+schema: 7
+designator: "RM-233"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-233"
+    packages: 28
+    mcu_sw_versions: 1
+    first_version: "07.10"
+    last_version: "07.10"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: ALL APAC APPROVAL ARTE CARBON CHINA EAST EUROPE GLOBAL MEA MINUS WEST"
+census_packages: 28
+
+builds:
+  - build: "e7b0abb62e98429275673a9ea62a277e5544e4a196cdf93979854145c8012111"
+    version: "05.20"
+    version_source: "identity-block"
+    date: "12-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-233"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm233__05.20.mcusw"
+        size: 19510439
+        sha256: "e7b0abb62e98429275673a9ea62a277e5544e4a196cdf93979854145c8012111"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1492140
+        code_id: "402dfdc9f841b91ff327122fcb03f8d8bbdac93d40f806907838389abe2d6016"
+    packages:
+      - file: "rm233_CareDP_15.0_All_minus_APAC_China.exe"
+        size: 808379442
+        sha256: "8a98a9f3dc000d0b73f9ae134afc33d231b1846dfa44d84da859959df52819fd"
+      - file: "rm233_CareDP_9.0_All_minus_APAC_China.exe"
+        size: 291504021
+        sha256: "0f3ffe3ac127298a6255b369d6000aab9a0c0ce814f095641fb272a992aac474"
+  - build: "ad579808574b5c8d3a02298cca4e29f3542a53ba27e1f743160015a29269d67f"
+    version: "05.21"
+    version_source: "identity-block"
+    date: "30-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-233"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm233__05.21.mcusw"
+        size: 19510887
+        sha256: "ad579808574b5c8d3a02298cca4e29f3542a53ba27e1f743160015a29269d67f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1492140
+        code_id: "402dfdc9f841b91ff327122fcb03f8d8bbdac93d40f806907838389abe2d6016"
+    packages:
+      - file: "rm233_CareDP_10.0_All_minus_APAC_China.exe"
+        size: 272653529
+        sha256: "1d597830682ccd6e3119afd7d95076d907cb9e023f7ae64906bba48a67cc879a"
+      - file: "rm233_CareDP_14.0_All_minus_APAC_China.exe"
+        size: 617366523
+        sha256: "37ffd88e72860258d653d38a60c354e091e33cc90876343ef07be1600bee5149"
+      - file: "rm233_CareDP_15.0_All_minus_APAC_China.exe"
+        size: 808379442
+        sha256: "8a98a9f3dc000d0b73f9ae134afc33d231b1846dfa44d84da859959df52819fd"
+      - file: "rm233_CareDP_16.0_Europe_West.exe"
+        size: 386793499
+        sha256: "c23ab9a5d709114ab07df7e04e98c1ca716d0c8ea0cd95eb5de8253039da9f02"
+      - file: "rm233_CareDP_17.2_Europe_West.exe"
+        size: 537493991
+        sha256: "78c6379253004fdd07d82b46cfd22c66e6ba73efbcf2691b5d26a2f417698641"
+      - file: "rm233_CareDP_4.0_GLOBAL.exe"
+        size: 277920044
+        sha256: "e6347cd20cb8c16b216377fdc4b9f679c49838736dcf851644b4e647760d90c7"
+      - file: "rm233_CareDP_9.0_All_minus_APAC_China.exe"
+        size: 291504021
+        sha256: "0f3ffe3ac127298a6255b369d6000aab9a0c0ce814f095641fb272a992aac474"
+  - build: "a59dc98f1cc88761538c88dc1e85c4b84211bf860c0f629d693822f3323406ff"
+    version: "06.40"
+    version_source: "identity-block"
+    date: "10-03-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-233"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm233__06.40.mcusw"
+        size: 19735870
+        sha256: "a59dc98f1cc88761538c88dc1e85c4b84211bf860c0f629d693822f3323406ff"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1493536
+        code_id: "aafaa77d24abe093ad1ea4e5a296d0382d46bdda7d032810b40124e79b5a394d"
+    packages:
+      - file: "rm233_CareDP_10.0_All_minus_APAC_China.exe"
+        size: 272653529
+        sha256: "1d597830682ccd6e3119afd7d95076d907cb9e023f7ae64906bba48a67cc879a"
+      - file: "rm233_CareDP_10.1_All_minus_APAC_China.exe"
+        size: 36572434
+        sha256: "6a78019d755a2989360e9c555d200d6497a060a9e5233d2879dbff640004c048"
+      - file: "rm233_CareDP_14.0_APAC_China_Only.exe"
+        size: 341619366
+        sha256: "55eba74942b8340265027894a8e9b2a33ebdfa681ce304f663f2fee75469beea"
+      - file: "rm233_CareDP_14.0_All_minus_APAC_China.exe"
+        size: 617366523
+        sha256: "37ffd88e72860258d653d38a60c354e091e33cc90876343ef07be1600bee5149"
+      - file: "rm233_CareDP_14.3_APAC_China_Only.exe"
+        size: 354306055
+        sha256: "aabb4c988f0d5c763917af1b052101f03144f76dcbc81ef03fb9690c01889ce4"
+      - file: "rm233_CareDP_14.3_All_minus_APAC_China.exe"
+        size: 104072975
+        sha256: "127e660ff5b0365e8a766311310bf1d2d0da36ecd94a78fc6b7e5e24b3d1394c"
+      - file: "rm233_CareDP_15.0_All_minus_APAC_China.exe"
+        size: 808379442
+        sha256: "8a98a9f3dc000d0b73f9ae134afc33d231b1846dfa44d84da859959df52819fd"
+      - file: "rm233_CareDP_16.0_Europe_West.exe"
+        size: 386793499
+        sha256: "c23ab9a5d709114ab07df7e04e98c1ca716d0c8ea0cd95eb5de8253039da9f02"
+      - file: "rm233_CareDP_16.1_Europe_West.exe"
+        size: 70739933
+        sha256: "115a6e190c3e3ab6dd7544951e10c8121980b3ca8fb864f7866e8bfc857d019f"
+      - file: "rm233_CareDP_17.1_Europe_West.exe"
+        size: 532789143
+        sha256: "3c5ae7cc60a1f8ebfcd39bc54694f7a0c3505cc9537ba67ce6a5b8a876061aa5"
+      - file: "rm233_CareDP_17.2_Europe_West.exe"
+        size: 537493991
+        sha256: "78c6379253004fdd07d82b46cfd22c66e6ba73efbcf2691b5d26a2f417698641"
+      - file: "rm233_CareDP_9.0_All_minus_APAC_China.exe"
+        size: 291504021
+        sha256: "0f3ffe3ac127298a6255b369d6000aab9a0c0ce814f095641fb272a992aac474"
+  - build: "c66e5e6fc7b1a91957b9c2ec7382f3fa2d09fdc41d22628ee4cb5084ac7edbf2"
+    version: "07.10"
+    version_source: "identity-block"
+    date: "13-05-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-233"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm233__07.10.mcusw"
+        size: 19741777
+        sha256: "c66e5e6fc7b1a91957b9c2ec7382f3fa2d09fdc41d22628ee4cb5084ac7edbf2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1493080
+        code_id: "10e2ede0cb5787437320b3c8d7604c0986d414132b97669e7ca73b8c86073c69"
+    packages:
+      - file: "rm233_CareDP_14.0_APAC_China_Only.exe"
+        size: 341619366
+        sha256: "55eba74942b8340265027894a8e9b2a33ebdfa681ce304f663f2fee75469beea"
+      - file: "rm233_CareDP_14.0_Carbon_Arte.exe"
+        size: 256720185
+        sha256: "aba8e398ba268dfa95a7524db519b3afa9c816670765cae8d4f5f31988b8af8e"
+      - file: "rm233_CareDP_14.0_Global_Approval_SW_07.10.exe"
+        size: 257000181
+        sha256: "ac06197be80e93c3c043bceae654e050a4e2765b886164dfbb95d128f2e350ac"
+      - file: "rm233_CareDP_14.3_APAC_China_Only.exe"
+        size: 354306055
+        sha256: "aabb4c988f0d5c763917af1b052101f03144f76dcbc81ef03fb9690c01889ce4"
+      - file: "rm233_CareDP_14.3_All_minus_APAC_China.exe"
+        size: 104072975
+        sha256: "127e660ff5b0365e8a766311310bf1d2d0da36ecd94a78fc6b7e5e24b3d1394c"
+      - file: "rm233_CareDP_15.0_All_minus_APAC_China.exe"
+        size: 808379442
+        sha256: "8a98a9f3dc000d0b73f9ae134afc33d231b1846dfa44d84da859959df52819fd"
+      - file: "rm233_CareDP_15.1_All_minus_APAC_China.exe"
+        size: 56543571
+        sha256: "63c7b7fdfd1206a084fa106218046e58da0e953b6e9d9e0bc6c869259270f8c8"
+      - file: "rm233_CareDP_16.0_Europe_East.exe"
+        size: 124399646
+        sha256: "f022097602f44856a132c07432fb56670bc4efcd349fce79764016dd72b86438"
+      - file: "rm233_CareDP_16.0_Europe_West.exe"
+        size: 386793499
+        sha256: "c23ab9a5d709114ab07df7e04e98c1ca716d0c8ea0cd95eb5de8253039da9f02"
+      - file: "rm233_CareDP_16.0_MEA.exe"
+        size: 322986022
+        sha256: "1598808f0f9fff32cb0558b5eccf282a5bbc126cb9da0ef4176e7ce1b4ba2b71"
+      - file: "rm233_CareDP_16.1_Europe_West.exe"
+        size: 70739933
+        sha256: "115a6e190c3e3ab6dd7544951e10c8121980b3ca8fb864f7866e8bfc857d019f"
+      - file: "rm233_CareDP_17.1_Europe_West.exe"
+        size: 532789143
+        sha256: "3c5ae7cc60a1f8ebfcd39bc54694f7a0c3505cc9537ba67ce6a5b8a876061aa5"
+  - build: "6daa41f20523f0e079c1849fec0a3c921370d6beb80f02397415cef3ebbfa093"
+    version: "09.41"
+    version_source: "identity-block"
+    date: "06-11-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-233"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm233__09.41.mcusw"
+        size: 19766628
+        sha256: "6daa41f20523f0e079c1849fec0a3c921370d6beb80f02397415cef3ebbfa093"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1493678
+        code_id: "e32a3b3f0155339f5ab1a0fdbd717ad069500f09d9223737d0da21d5da35e355"
+    packages:
+      - file: "rm233_CareDP_15.0_All_minus_APAC_China.exe"
+        size: 808379442
+        sha256: "8a98a9f3dc000d0b73f9ae134afc33d231b1846dfa44d84da859959df52819fd"
+      - file: "rm233_CareDP_15.1_All_minus_APAC_China.exe"
+        size: 56543571
+        sha256: "63c7b7fdfd1206a084fa106218046e58da0e953b6e9d9e0bc6c869259270f8c8"
+      - file: "rm233_CareDP_16.0_Europe_Carbon_Arte.exe"
+        size: 113019786
+        sha256: "dc6c539519b984f9daaba2115fec123a50b180c0538b5aa1b4bc023186dc906f"
+      - file: "rm233_CareDP_16.0_Europe_East.exe"
+        size: 124399646
+        sha256: "f022097602f44856a132c07432fb56670bc4efcd349fce79764016dd72b86438"
+      - file: "rm233_CareDP_16.0_Europe_West.exe"
+        size: 386793499
+        sha256: "c23ab9a5d709114ab07df7e04e98c1ca716d0c8ea0cd95eb5de8253039da9f02"
+      - file: "rm233_CareDP_16.0_MEA.exe"
+        size: 322986022
+        sha256: "1598808f0f9fff32cb0558b5eccf282a5bbc126cb9da0ef4176e7ce1b4ba2b71"
+      - file: "rm233_CareDP_16.1_Europe_East.exe"
+        size: 49410695
+        sha256: "1eb0312d69cf7452994b1fd89433269b54284966634e0564f1f9093dfc7c5572"
+      - file: "rm233_CareDP_16.1_Europe_West.exe"
+        size: 70739933
+        sha256: "115a6e190c3e3ab6dd7544951e10c8121980b3ca8fb864f7866e8bfc857d019f"
+      - file: "rm233_CareDP_17.1_Europe_West.exe"
+        size: 532789143
+        sha256: "3c5ae7cc60a1f8ebfcd39bc54694f7a0c3505cc9537ba67ce6a5b8a876061aa5"
+      - file: "rm233_CareDP_17.2_Europe_West.exe"
+        size: 537493991
+        sha256: "78c6379253004fdd07d82b46cfd22c66e6ba73efbcf2691b5d26a2f417698641"
+  - build: "971bb28829519530f3d0bec8f680f7aea6a4e14a586fd686d2d241f43833d901"
+    version: "10.00"
+    version_source: "identity-block"
+    date: "28-04-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-233"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm233__10.00.mcusw"
+        size: 19873622
+        sha256: "971bb28829519530f3d0bec8f680f7aea6a4e14a586fd686d2d241f43833d901"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1494094
+        code_id: "aa7887a54d9e6e4468e6d5cd2c572b2c368406f3b26e1a8bc317585bdd76acc9"
+    packages:
+      - file: "rm233_CareDP_17.0_Europe_Carbon_Arte.exe"
+        size: 113086707
+        sha256: "77891ab5c18280f3c7f26267d9aac77d16b08198d85d301dda67d33c34a91d9c"
+      - file: "rm233_CareDP_17.0_Europe_East.exe"
+        size: 163553850
+        sha256: "de462d5a80f68d67f3b6fe49c9786997d3d60f298fb06667a28126666d5f8e20"
+      - file: "rm233_CareDP_17.0_Europe_West.exe"
+        size: 385009028
+        sha256: "29c89fea92c4ff3df7c537917b3ccc8ec8a8604b9a3550b7aa9fd5095175a099"
+      - file: "rm233_CareDP_17.0_MEA.exe"
+        size: 531761561
+        sha256: "eb8ce3dbc5d115622a835ab1d5173ad9f58a292adb0a190d33cd4f44a1051468"
+      - file: "rm233_CareDP_17.1_Europe_West.exe"
+        size: 532789143
+        sha256: "3c5ae7cc60a1f8ebfcd39bc54694f7a0c3505cc9537ba67ce6a5b8a876061aa5"
+      - file: "rm233_CareDP_17.1_MEA.exe"
+        size: 531757496
+        sha256: "3db4110e024989ebca384a25b09d706628252c022140b7fe09fa6944471152b5"
+      - file: "rm233_CareDP_17.2_Europe_Carbon_Arte.exe"
+        size: 113084947
+        sha256: "358e497281e4c22e22b3706924e7ebc0b1d70517e0971c04eb2613c24410dda7"
+      - file: "rm233_CareDP_17.2_Europe_East.exe"
+        size: 163551348
+        sha256: "7b3e16f49f86b9f963e4edb6c53f961481004318af266a12c6d046e477dd1e7a"
+      - file: "rm233_CareDP_17.2_Europe_West.exe"
+        size: 537493991
+        sha256: "78c6379253004fdd07d82b46cfd22c66e6ba73efbcf2691b5d26a2f417698641"
+      - file: "rm233_CareDP_17.2_MEA.exe"
+        size: 531761907
+        sha256: "0fe0a9f9f3f989fbe08c126ace804cf5bb15a96e50544dbf666f05581266dc7b"

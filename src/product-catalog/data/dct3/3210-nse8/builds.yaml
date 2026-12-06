@@ -1,0 +1,93 @@
+schema: 7
+designator: "NSE-8"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSE-8"
+    packages: 4
+    mcu_sw_versions: 3
+    first_version: "05.26"
+    last_version: "06.00"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 3
+
+builds:
+  - build: "ab95dc48c0b67b389c3df1ea912f06dd598386e2515bb87480b7a9fcb2ce27a3"
+    version: "05.26"
+    version_source: "version-block"
+    date: "07-04-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-8"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "NSE8NX05.260"
+        size: 891605
+        sha256: "a92f40b452394711971a8fbcce492d26cd3a91294de5ccff6e91f575e649896b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002BC600"
+        size: 22528
+        code_id: "241acf35c93a09d68689a2132910c78289b8d86c20ebf121ccdd622ba9f8fe83"
+    packages:
+      - file: "NSE8_526.exe"
+        size: 5129486
+        sha256: "c9e4685a82fbad747a706771638f87277f99f38817f41ee01437fb8be2853ccd"
+  - build: "6fa7586e4b6c6a1da7250e65fa398b5869f1cb68f6334c82e79a52eed7fdbd0a"
+    version: "05.36"
+    version_source: "version-block"
+    date: "25-07-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-8"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "NSE8NX05.360"
+        size: 925689
+        sha256: "7a2a8ca3d2715f2aa6b60766fd46d2af38cd18e31904ccfb2610064c2942dbf8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002B6000"
+        size: 49152
+        code_id: "2ec4e45f7c2fa2f1180f5ed74f9a8b8bc901cdc12765a55812eae7e51f12e92c"
+    packages:
+      - file: "NSE8_536.exe"
+        size: 5169152
+        sha256: "5523607f205646547e08ed1c2a73c9317ea0092da373a7d9b0eac7502205ba99"
+  - build: "dab4752b8ff9fb77cc3f00c5a650ae7f719fef608326a6ddd2cb6549b1475dd4"
+    version: "06.00"
+    version_source: "version-block"
+    date: "03-10-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-8"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nse8nx06.000"
+        size: 930818
+        sha256: "f4b8730664af6bad3ce948e4d5605b90fb8e3a145e930edd2e8df4f1a3a68912"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002B7200"
+        size: 49664
+        code_id: "641dacd7a20e6fa6619ddee0573fe284a8c57cc1986280e137ecd43d1e376634"
+    packages:
+      - file: "NSE-8_NSE-9__Mcu_Sw_v.6.00.exe"
+        size: 5451231
+        sha256: "00550789e3870c2b32cbaed2b8e9ff17f121145394e84fafece94fc7963e2c01"

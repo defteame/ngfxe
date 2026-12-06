@@ -1,0 +1,398 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Content install (`docs/architecture/apps.md#content-install`): what a person drops onto the phone (a Java app, a
+//! tone, a picture, a card) as a queue the frontends show, each item going
+//!
+//! checked (its kind from its bytes, the suite's check, a JAD made for a lone JAR, the running build's content caps) →
+//! waiting for the link (the person's step, when the route needs one: turning infrared on; a PC tool holding the cable)
+//! → sending n % → waiting for the phone (it checks and files what it got) → installed (where, and what the phone asks
+//! now), or refused with the reason (ours, the phone's, or the link's).
+//!
+//! This module is the flow's data on every target and feature: the files a frontend hands over ([`ContentFile`]), the
+//! commands it gives the queue ([`QueueCmd`]), the view it shows ([`ContentView`]), and what the running phone's cables
+//! and the PC module exchange once a slice ([`cable`]). The flow itself (`flow::Flow`, feature `content`) turns dropped
+//! files into install plans (`ngfxe-content`) and runs their jobs on the virtual PC (`ngfxe-pc`, through the frontend's
+//! `flow::PcPort`): one implementation for the desktop, the CLI and the browser's PC module.
+//!
+//! The route is the build's first for the kind (`ngfxe_desc::content::ContentCaps`: the cable, through the Phonet file
+//! system as the phone files its own content, then infrared folder browsing, then the inbox; the phone's own reader
+//! first for a card or a calendar entry \[S\]); where the build offers more than one, the person may choose another
+//! ([`QueueCmd::Route`]). The way new items take is the phone's kept *Send by* where their kind has it
+//! ([`QueueCmd::Prefer`], `options::PhoneOptions::send_by`), else that first route.
+
+use serde::{Deserialize, Serialize};
+
+pub mod cable;
+#[cfg(feature = "content")]
+pub mod flow;
+#[cfg(feature = "content")]
+pub mod module;
+
+/// A content kind by its name's extension ([`KINDS`]).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct ContentKind {
+    /// The extension, lower case.
+    pub ext: &'static str,
+    /// Whether *Install content…*'s picker offers it.
+    pub offered: bool,
+    /// What it is, in the page's words (`a Java app`).
+    pub words: &'static str,
+}
+
+const fn kind(ext: &'static str, offered: bool, words: &'static str) -> ContentKind {
+    ContentKind { ext, offered, words }
+}
+
+/// The content kinds by extension (`ngfxe_content::sniff`'s kinds: a Java app and its descriptor, pictures, tones, AMR
+/// speech, a card, a calendar entry). The picker offers all but AMR speech, which no build takes (a dropped one still
+/// goes to the install flow, which says so). Both hosts route a drop by it (the desktop's core, the page's
+/// `dropRoute`), the picker offers it, and an import sends matching files to *Install content…*; the page gets them
+/// from `gen ts` (`CONTENT_EXTS`, `CONTENT_OFFERED`).
+pub const KINDS: [ContentKind; 15] = [
+    kind("jar", true, "a Java app"),
+    kind("jad", true, "a Java app's descriptor"),
+    kind("jpg", true, "a picture"),
+    kind("jpeg", true, "a picture"),
+    kind("gif", true, "a picture"),
+    kind("png", true, "a picture"),
+    kind("bmp", true, "a picture"),
+    kind("wbmp", true, "a picture"),
+    kind("mid", true, "a ringtone"),
+    kind("midi", true, "a ringtone"),
+    kind("nrt", true, "a ringtone"),
+    kind("ott", true, "a ringtone"),
+    kind("amr", false, "AMR speech"),
+    kind("vcf", true, "a business card"),
+    kind("vcs", true, "a calendar entry"),
+];
+
+/// The names the list of phones takes whatever their bytes (the store's image names: a die, an MCU image, a flash file;
+/// and a zip, never phone content by its name): a drop's route on both hosts (the page's from `gen ts`,
+/// `FIRMWARE_EXTS`).
+pub const FIRMWARE_EXTS: [&str; 5] = ["nor", "bin", "fls", "img", "zip"];
+
+/// A firmware package's files by name: an installer, a product file (the desktop's drop; the page tells a package by
+/// its bytes).
+pub const PACKAGE_EXTS: [&str; 2] = ["exe", "pm"];
+
+/// A file's extension by its name, lower case: what follows the last dot of its last path part; empty for a name with
+/// no dot, or whose only dot is its first character (`.nor`).
+#[must_use]
+pub fn ext_of(name: &str) -> String {
+    let last = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    match last.rfind('.') {
+        Some(i) if i > 0 => last[i + 1..].to_ascii_lowercase(),
+        _ => String::new(),
+    }
+}
+
+/// Whether `ext` (a name's extension, lower case) is a content kind's ([`KINDS`]).
+#[must_use]
+pub fn is_content(ext: &str) -> bool {
+    KINDS.iter().any(|k| k.ext == ext)
+}
+
+/// The content kinds' extensions the picker offers ([`KINDS`]), in the table's order.
+pub fn offered() -> impl Iterator<Item = &'static str> {
+    KINDS.iter().filter(|k| k.offered).map(|k| k.ext)
+}
+
+/// What an offered content kind is, in the page's words ([`KINDS`]); `None` for an extension the picker does not offer.
+#[must_use]
+pub fn offered_words(ext: &str) -> Option<&'static str> {
+    KINDS.iter().find(|k| k.offered && k.ext == ext).map(|k| k.words)
+}
+
+/// A way to the phone, for people.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum Via {
+    /// The Pop-Port cable (FBUS).
+    Cable,
+    /// Infrared.
+    Infrared,
+}
+
+impl Via {
+    /// Its name as a phone's options keep it ([`crate::options::PhoneOptions::send_by`]).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Via::Cable => "cable",
+            Via::Infrared => "infrared",
+        }
+    }
+
+    /// The way a kept name names; `None` for any other.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Via> {
+        [Via::Cable, Via::Infrared].into_iter().find(|v| v.name() == name)
+    }
+}
+
+/// A way the phone takes content by, as its face says it before anything is queued: the link, and what the person
+/// does on the phone first (turn infrared on).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SendWay {
+    /// The link.
+    pub via: Via,
+    /// What the person does on the phone first, in its build's words.
+    pub before: Vec<String>,
+}
+
+/// A file the person handed over: its name (the last component is used) and its bytes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContentFile {
+    /// Its name.
+    pub name: String,
+    /// Its bytes.
+    pub bytes: Vec<u8>,
+}
+
+impl ContentFile {
+    /// A file.
+    #[must_use]
+    pub fn new(name: &str, bytes: Vec<u8>) -> ContentFile {
+        ContentFile {
+            name: name.to_owned(),
+            bytes,
+        }
+    }
+}
+
+/// What a frontend asks of the install queue: the protocol's `content` command (`ngfxe_app_proto::protocol`) and the
+/// flow's own. The files travel apart (the protocol's `install` command, the flow's `add`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum QueueCmd {
+    /// The way new items take where their kind has it (`None`: the build's first route for each kind); the items queued
+    /// already keep theirs.
+    Prefer {
+        /// The way.
+        via: Option<Via>,
+    },
+    /// Another route the build offers for an item: its index in the item's `routes`, taken when the item starts or is
+    /// retried.
+    Route {
+        /// The item.
+        item: u32,
+        /// The route's index.
+        route: u32,
+    },
+    /// An item that ended (installed, refused) queued again.
+    Retry {
+        /// The item.
+        item: u32,
+    },
+    /// An item that is not running taken off the list.
+    Remove {
+        /// The item.
+        item: u32,
+    },
+    /// The items that ended taken off the list.
+    Clear,
+}
+
+/// One of the routes the build offers for an item's kind.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RouteView {
+    /// The link it takes.
+    pub via: Via,
+    /// Where the content lands and by which link (`Games or Applications (cable)`).
+    pub words: String,
+    /// What the person does on the phone first (turn infrared on).
+    pub before: Vec<String>,
+    /// What the phone asks of the person once it arrived (an inbox push: show, save).
+    pub after: Vec<String>,
+}
+
+/// Who said no.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum RefusedBy {
+    /// The flow's own check before anything was sent: not content this build takes, over one of its limits, a JAD that
+    /// disagrees with its JAR.
+    Check,
+    /// The phone: its file system's result, its OBEX answer, a copy that differs.
+    Phone,
+    /// The link: the phone did not answer (infrared off, no phone), the protocol stopped.
+    Link,
+    /// Stopped from outside: the phone went back to a snapshot, the queue was cleared.
+    Stopped,
+}
+
+/// Where an item stands.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case", tag = "stage")]
+pub enum Stage {
+    /// Checked and planned: waits its turn.
+    Checked,
+    /// Waiting for the link: why (the person's step; a PC tool holding the cable).
+    WaitingLink {
+        /// The words.
+        words: String,
+    },
+    /// Sending: the content's bytes the phone has taken, of how many.
+    Sending {
+        /// Bytes taken.
+        done: u64,
+        /// Of.
+        total: u64,
+    },
+    /// Everything sent: the phone checks and files it.
+    WaitingPhone {
+        /// The words.
+        words: String,
+    },
+    /// Installed: where it is, and what the phone asks of the person now.
+    Installed {
+        /// The words.
+        words: String,
+    },
+    /// Refused: why, and by whom.
+    Refused {
+        /// The words.
+        words: String,
+        /// Who said no.
+        by: RefusedBy,
+    },
+}
+
+impl Stage {
+    /// Whether the item ended (installed or refused).
+    #[must_use]
+    pub const fn ended(&self) -> bool {
+        matches!(self, Stage::Installed { .. } | Stage::Refused { .. })
+    }
+
+    /// The percentage sent, while sending (100 once waiting for the phone or installed).
+    #[must_use]
+    pub fn percent(&self) -> Option<u8> {
+        match self {
+            Stage::Sending { done, total } if *total > 0 => {
+                Some(u8::try_from((done.min(total) * 100) / total).unwrap_or(100))
+            }
+            Stage::Sending { .. } => Some(0),
+            Stage::WaitingPhone { .. } | Stage::Installed { .. } => Some(100),
+            _ => None,
+        }
+    }
+
+    /// The stage in a few words, for a list.
+    #[must_use]
+    pub fn words(&self) -> String {
+        match self {
+            Stage::Checked => "waiting".to_owned(),
+            Stage::WaitingLink { words } => format!("waiting for the link: {words}"),
+            Stage::Sending { done, total } => {
+                format!("sending: {} % ({done} of {total} bytes)", self.percent().unwrap_or(0))
+            }
+            Stage::WaitingPhone { words } => format!("waiting for the phone: {words}"),
+            Stage::Installed { words } => format!("installed: {words}"),
+            Stage::Refused { words, .. } => format!("refused: {words}"),
+        }
+    }
+}
+
+/// An item of the queue, as the frontends show it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ItemView {
+    /// Its number, from 1.
+    pub id: u32,
+    /// The files it was made of (a JAD and its JAR are one item).
+    pub files: Vec<String>,
+    /// What it is called: the suite's name, the file's.
+    pub title: String,
+    /// Its kind (empty when the bytes are no content the phones take).
+    pub kind: String,
+    /// The bytes sent.
+    pub bytes: u64,
+    /// The routes the build offers for its kind.
+    pub routes: Vec<RouteView>,
+    /// The route taken: an index in `routes`.
+    pub route: Option<usize>,
+    /// Where it stands.
+    pub stage: Stage,
+    /// What it asks that the phone may not give (a later MIDP), what a route drops (a card's second number).
+    pub warnings: Vec<String>,
+}
+
+/// The queue as the frontends show it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ContentView {
+    /// The build the content is for (empty when this phone's content caps are not known).
+    pub phone: String,
+    /// The items, in the order they were given.
+    pub items: Vec<ItemView>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One table: each kind once, the picker offering all but AMR speech, no firmware or package name a content kind's.
+    #[test]
+    fn the_extension_table_is_one_of_each() {
+        let mut kinds: Vec<&str> = KINDS.iter().map(|k| k.ext).collect();
+        kinds.sort_unstable();
+        kinds.dedup();
+        assert_eq!(kinds.len(), KINDS.len(), "a kind twice");
+        assert_eq!(offered().count(), KINDS.len() - 1);
+        assert!(is_content("amr") && !offered().any(|k| k == "amr"));
+        for e in FIRMWARE_EXTS.iter().chain(&PACKAGE_EXTS) {
+            assert!(!is_content(e), "{e}");
+        }
+        assert_eq!(offered_words("jpeg"), Some("a picture"));
+        assert_eq!(offered_words("amr"), None);
+    }
+
+    #[test]
+    fn an_extension_is_the_last_parts_after_its_last_dot() {
+        for (name, ext) in [
+            ("Poly3D.JAR", "jar"),
+            ("cache/junk-0100/r1/final.nor", "nor"),
+            ("dir.v2/notes", ""),
+            (r"C:\phones\a.b\die.NOR", "nor"),
+            (".nor", ""),
+            ("noname", ""),
+            ("x.", ""),
+        ] {
+            assert_eq!(ext_of(name), ext, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_stage_says_where_it_stands() {
+        let s = Stage::Sending {
+            done: 600,
+            total: 1_391,
+        };
+        assert_eq!(s.percent(), Some(43));
+        assert_eq!(s.words(), "sending: 43 % (600 of 1391 bytes)");
+        assert!(!s.ended());
+        assert!(
+            Stage::Refused {
+                words: "x".to_owned(),
+                by: RefusedBy::Check
+            }
+            .ended()
+        );
+        assert_eq!(Stage::Sending { done: 0, total: 0 }.percent(), Some(0));
+        let json = serde_json::to_string(&Stage::WaitingLink {
+            words: "Turn on the phone's infrared".to_owned(),
+        })
+        .unwrap();
+        assert_eq!(
+            json,
+            r#"{"stage":"waiting_link","words":"Turn on the phone's infrared"}"#
+        );
+    }
+}

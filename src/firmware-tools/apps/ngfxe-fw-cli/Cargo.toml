@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fw-cli"
+description = "The firmware-tools command line (identify, extract, decrypt, mcu, pm, fs, die, census)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "ngfxe-fw"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+# the tools track only (the tools-track rule): the facade, the crates whose facts the verbs print, the tools' host
+ngfxe-fw-facade = { workspace = true }
+ngfxe-fw-core = { workspace = true }
+ngfxe-fw-proto = { workspace = true }
+ngfxe-fw-crypt = { workspace = true }
+ngfxe-fw-host = { workspace = true }
+ngfxe-fw-mcu = { workspace = true }
+ngfxe-fw-analyze = { workspace = true }
+ngfxe-fw-census = { workspace = true }
+ngfxe-fw-kb = { workspace = true }      # the census's words a record holds typed (a decryption outcome)
+ngfxe-isa-c55x = { workspace = true }
+ngfxe-digest = { workspace = true }
+clap = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+ngfxe-testkit = { workspace = true }
+
+[[test]]
+name = "cli"
+harness = false # loud-skip trials over the corpus

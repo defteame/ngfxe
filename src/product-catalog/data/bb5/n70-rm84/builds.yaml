@@ -1,0 +1,547 @@
+schema: 7
+designator: "RM-84"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-84"
+    packages: 147
+    mcu_sw_versions: 14
+    first_version: "2.0536.0.2"
+    last_version: "5.1003.3.0.1"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS APAC EMEA EURO RD"
+census_packages: 22
+
+builds:
+  - build: "9f7013139bb3a57ec531ca92b0fc1d7808e5936e6d5480f4582c33ecc6e37888"
+    version: "2.0536.0.2"
+    version_source: "sw.txt"
+    date: "12-09-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM84_2053602.C0"
+        size: 34112021
+        sha256: "9f7013139bb3a57ec531ca92b0fc1d7808e5936e6d5480f4582c33ecc6e37888"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "7727c3fcb0f24f209e7d4fcf0eb73b35ccfee120278cdfa524f8f2783c3d41f2"
+    packages:
+      - file: "RM-84_dp_v1.0_SW2.0536.0.2_EURO.exe"
+        size: 77495515
+        sha256: "332a069e7d6c2ec08ea4d15b8f252ddd6f8dea835f1336b6168a24cdce87d635"
+  - build: "aaa612017a6e53b1978f5112cbeb9aee39df2fb64361ad5e9ff6487e7fc939b1"
+    version: "2.0537.1.7"
+    version_source: "sw.txt"
+    date: "18-09-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM84_2053717.C0"
+        size: 33394291
+        sha256: "aaa612017a6e53b1978f5112cbeb9aee39df2fb64361ad5e9ff6487e7fc939b1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "7727c3fcb0f24f209e7d4fcf0eb73b35ccfee120278cdfa524f8f2783c3d41f2"
+    packages:
+      - file: "RM-84_dp_v2.0_SW2.0537.1.7_EURO.exe"
+        size: 25375312
+        sha256: "65467ccdd44eb230f1939a5ab67a9e05958f6ecd239ea8d337d8cda235c0d4e2"
+  - build: "1ae7e458f1e1b1c191b66074ed5766c7abcf918bd1aee53a6b486adb0b4344d1"
+    version: "2.0539.1.2"
+    version_source: "sw.txt"
+    date: "19-10-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM84rd2053912.C1"
+        size: 28506586
+        sha256: "1ae7e458f1e1b1c191b66074ed5766c7abcf918bd1aee53a6b486adb0b4344d1"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-84_RD_dp_v16.0_SW2.0539.1.2.exe"
+        size: 139642233
+        sha256: "fa1cf0f6ccd00bdfffe3c54883ce89acfaed9e286baf53e67c3b0adcd5c8829a"
+  - build: "b8ce5f122f8248ded1a9de3a799e2725217339eb1b4124ba64d04702e3f2d22d"
+    version: "2.0539.1.2"
+    version_source: "sw.txt"
+    date: "19-10-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM84rd2053912.C0"
+        size: 33398963
+        sha256: "b8ce5f122f8248ded1a9de3a799e2725217339eb1b4124ba64d04702e3f2d22d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "7727c3fcb0f24f209e7d4fcf0eb73b35ccfee120278cdfa524f8f2783c3d41f2"
+    packages:
+      - file: "RM-84_RD_dp_v16.0_SW2.0539.1.2.exe"
+        size: 139642233
+        sha256: "fa1cf0f6ccd00bdfffe3c54883ce89acfaed9e286baf53e67c3b0adcd5c8829a"
+      - file: "RM-84_dp_v2.0_SW2.0539.1.2_APAC.exe"
+        size: 59283443
+        sha256: "c035f652d5e37ce5dd5a6e4f060979869e504e01ba1e8c6f7d262e68a9ffae0f"
+      - file: "RM-84_dp_v3.0_SW2.0539.1.2_EURO.exe"
+        size: 87087367
+        sha256: "8c3b6a0a28c153a62b5a73ab3de9dc5398f7540494c8b9abde01e4267d15b587"
+  - build: "bd02889d54cf09cf9e175dd8b74ba9e81b599243e7c6a60d6b3e7d31ec11d395"
+    version: "3.0546.2.3"
+    version_source: "sw.txt"
+    date: "18-11-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM84_3054623.C0"
+        size: 32590484
+        sha256: "bd02889d54cf09cf9e175dd8b74ba9e81b599243e7c6a60d6b3e7d31ec11d395"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "997de54c340d961a1fd4090dad36bfe947521344e6a588452a7364d8290512ae"
+    packages:
+      - file: "RM-84_dp_v3.0_SW3.0546.2.3_APAC.exe"
+        size: 50712156
+        sha256: "1c6a66e13892eead372650a4e9586e64ac5fc23e31057e5e31ce2f3995163eab"
+      - file: "RM-84_dp_v4.0_SW3.0546.2.3_EURO.exe"
+        size: 86720463
+        sha256: "df7cc1ba13211ceb005f599e166d749983bb3645eaf572bf8ef6593d425a2030"
+  - build: "6e8ad1d0f49296233a167b168eb2528effa7a9d43bccb35e3bed39df81ffa8af"
+    version: "05wk07v25.4.2"
+    version_source: "identity-block"
+    date: "21-09-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm84_05wk07v25.4.2.cmt"
+        size: 4892512
+        sha256: "6e8ad1d0f49296233a167b168eb2528effa7a9d43bccb35e3bed39df81ffa8af"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "7727c3fcb0f24f209e7d4fcf0eb73b35ccfee120278cdfa524f8f2783c3d41f2"
+    packages:
+      - file: "RM-84_RD_dp_v16.0_SW2.0539.1.2.exe"
+        size: 139642233
+        sha256: "fa1cf0f6ccd00bdfffe3c54883ce89acfaed9e286baf53e67c3b0adcd5c8829a"
+  - build: "edc54c6a967899e84889845d401719db545510e6dce540fb80f366a8eaf3009d"
+    version: "5.0609.2.0.1"
+    version_source: "sw.txt"
+    date: "01-03-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM84_50609201.C0"
+        size: 32681312
+        sha256: "edc54c6a967899e84889845d401719db545510e6dce540fb80f366a8eaf3009d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "a7665b697eb0673a46e66438c0dc32da053023342053c364ae7a4472b50a4c64"
+    packages:
+      - file: "RM-84_dp_v5.0_SW5.0609.2.0.1_APAC.exe"
+        size: 49865537
+        sha256: "a27375c2978535068c526eeeb8537c4e024ef888a9958f6937900f6e44de3d01"
+      - file: "RM-84_dp_v6.0_SW5.0609.2.0.1_EURO.exe"
+        size: 80495648
+        sha256: "d47b61f17c90ee9fadf0b86a767cd9a182099caf5fe08f3feb3e5793f04ac6dd"
+  - build: "31c3c4519b14dcff421a79479351a7638ae12326a0c7450b1d1da635785ee71d"
+    version: "5.0616.2.0.3"
+    version_source: "sw.txt"
+    date: "24-04-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM84_50616203.C0"
+        size: 32682976
+        sha256: "31c3c4519b14dcff421a79479351a7638ae12326a0c7450b1d1da635785ee71d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "6e9d02c13477d7b50bdc4961d6f9630ad3519c46cfb8d0e8760768ed1af9f3c7"
+    packages:
+      - file: "RM-84_dp_v8.0_SW5.0616.2.0.3_EURO.exe"
+        size: 80431289
+        sha256: "2bb082d6943639874428994c6b30fb6b81a1890490046074ea2f98d8a94c27e2"
+  - build: "665a6bfe28e0acd09b6ab947b9fa35c80c672c3779aecfd1b720656933ce9299"
+    version: "5.0624.2.1.2"
+    version_source: "sw.txt"
+    date: "14.06.06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM8450624212pe_RM84.C0"
+        size: 32682080
+        sha256: "665a6bfe28e0acd09b6ab947b9fa35c80c672c3779aecfd1b720656933ce9299"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "6e9d02c13477d7b50bdc4961d6f9630ad3519c46cfb8d0e8760768ed1af9f3c7"
+    packages:
+      - file: "RM-84_dp_v1.0_SW5.0624.2.1.2_EMEA.exe"
+        size: 34153949
+        sha256: "ed697febfc82fe9c9a9f1fc97d4650e05c204158329bd6c41b4ebbd934cee9ab"
+  - build: "02383f81f8dc6fd0634c60c063ed1d0b1ddc85e758cbab988d4664ff7ebdd6f9"
+    version: "5.0637.2.1.1"
+    version_source: "sw.txt"
+    date: "26.09.06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM8450637211pe_RM84.C0"
+        size: 32681120
+        sha256: "02383f81f8dc6fd0634c60c063ed1d0b1ddc85e758cbab988d4664ff7ebdd6f9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "125f9360aff64259ff12be937edd038070206aad3562905c7a976f1a62ed8fe0"
+    packages:
+      - file: "RM-84_dp_v2.0_SW5.0637.2.1.1_EMEA.exe"
+        size: 34262076
+        sha256: "638e30fd8a76ff51cd767dec5ff90473b9571f8f4a49a3aca39acee4f7e15e05"
+  - build: "18f58b287a1696267a2b327139f2792e37187c1d67c7feec2eb5d2ae2f1849b2"
+    version: "5.0638.3.0.1"
+    version_source: "sw.txt"
+    date: "18-09-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM84_50638301.C0"
+        size: 30830167
+        sha256: "18f58b287a1696267a2b327139f2792e37187c1d67c7feec2eb5d2ae2f1849b2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "125f9360aff64259ff12be937edd038070206aad3562905c7a976f1a62ed8fe0"
+    packages:
+      - file: "RM-84_AMERICAS_dp_v1.0_SW5.0638.3.0.1.exe"
+        size: 36739503
+        sha256: "5e512e3d7cb2f31d3aa7398060a3517ac5e7ef3d6f69c5e668a24923786ca83f"
+      - file: "RM-84_dp_v8.0_SW5.0638.3.0.1_APAC.exe"
+        size: 98118512
+        sha256: "1e7d05489ad9f33f3e1663f21f384a090917ba4a110be7e6a77feaefdc1850cf"
+      - file: "RM-84_dp_v9.0_SW5.0638.3.0.1_EURO"
+        size: 157645468
+        sha256: "e615b6634433f67377b7616bd87777df09a24ccaa203761de17563c60310f2a9"
+      - file: "RM-84_dp_v9.0_SW5.0638.3.0.1_EURO.exe"
+        size: 157645177
+        sha256: "b24fb16875f11a2d7b169f8cea591884fa85566a67801db85031d70f90f5f473"
+  - build: "1ae1680373f1794736bcd4c74f90b1f5b6dc7b1e40763113a5b5b8da1fe1317e"
+    version: "5.0647.3.0.1"
+    version_source: "sw.txt"
+    date: "22-11-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM84_50647301.C0"
+        size: 30832023
+        sha256: "1ae1680373f1794736bcd4c74f90b1f5b6dc7b1e40763113a5b5b8da1fe1317e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "125f9360aff64259ff12be937edd038070206aad3562905c7a976f1a62ed8fe0"
+    packages:
+      - file: "RM-84_dp_v10.0_SW5.0647.3.0.1_EURO.exe"
+        size: 32427799
+        sha256: "f817cd0e7fa7a7c38d183c0b4547949d6ff5958642cff03ddcda163706001f66"
+  - build: "2c954503ac855b81d2b5d3861ea3e81bb8299ce74eb8f67166189d470f71c9f4"
+    version: "5.0705.3.0.1"
+    version_source: "sw.txt"
+    date: "30-01-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM84_50705301.C0"
+        size: 30833175
+        sha256: "2c954503ac855b81d2b5d3861ea3e81bb8299ce74eb8f67166189d470f71c9f4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "7a24c578dc20c54b0a68e6cce8b2068cae6d1091076d92bda8ff4bc8a945b800"
+    packages:
+      - file: "RM-84_dp_v11.0_SW5.0705.3.0.1_EURO.exe"
+        size: 157735409
+        sha256: "085758505b9e57952e3d096d082250c5cfeb27e2609e1755f3a2967efebb0cee"
+  - build: "7a270d32c9edb94c4b6dc3139faf8bdb282e3d8d50406ebf3e7e4493f8f1eb91"
+    version: "5.0717.3.0.1"
+    version_source: "sw.txt"
+    date: "27-04-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM84_50717301.C0"
+        size: 30839447
+        sha256: "7a270d32c9edb94c4b6dc3139faf8bdb282e3d8d50406ebf3e7e4493f8f1eb91"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "7a24c578dc20c54b0a68e6cce8b2068cae6d1091076d92bda8ff4bc8a945b800"
+    packages:
+      - file: "RM-84_dp_v12.0_SW5.0717.3.0.1_EURO.exe"
+        size: 38739691
+        sha256: "6dcb51311c2eb8a43c2e3186b763fe5a20a481390ea965b8fdae2479ca1030f8"
+  - build: "dbda739f4052e3b86c8e3ca05bf12bd99b3784af4f2ad5dee2e8d72b2ef06f30"
+    version: "5.0737.3.0.1"
+    version_source: "sw.txt"
+    date: "13-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM84_50737301.C0"
+        size: 30839959
+        sha256: "dbda739f4052e3b86c8e3ca05bf12bd99b3784af4f2ad5dee2e8d72b2ef06f30"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "7a24c578dc20c54b0a68e6cce8b2068cae6d1091076d92bda8ff4bc8a945b800"
+    packages:
+      - file: "RM-84_dp_v10.0_SW5.0737.3.0.1_APAC.exe"
+        size: 101657036
+        sha256: "ddc6632cb16b8555599044834c1584b5a0cf7406af397926748e447deba7c8a1"
+      - file: "RM-84_dp_v13.0_SW_5.0737.3.0.1_EURO.exe"
+        size: 157758798
+        sha256: "ab2978b793c9678ca1e87c9879bc63a65f41ea41d775f166cc5ce7b8446c3deb"
+  - build: "b74582bd8052906ae9d7b22a53b6b01a86b574fb11493da70a3099bc4776af4f"
+    version: "5.1003.3.0.1"
+    version_source: "sw.txt"
+    date: "20-01-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-84"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM84_51003301.C0"
+        size: 30833821
+        sha256: "b74582bd8052906ae9d7b22a53b6b01a86b574fb11493da70a3099bc4776af4f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "b1d65b16030767f693b0ece4cb59b583b41d8907c1b2300c7847b016eef96d94"
+    packages:
+      - file: "RM-84_dp_v14.0_SW_5.1003.3.0.1_EURO.exe"
+        size: 158129695
+        sha256: "06b8054384fedf99529c1b2a5ff8437d3ae82410d796a6e0eb741652b44fd6c0"

@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-10-24): the built-in sounds. A call's far end plays by the number (`--net speech=number`, the
+# default: 555 0100 the echo test, 555 0102 music on hold, any other number a contact's tune by its last digit); the FM
+# stations play music; the microphone plays a built-in sample when no `--mic` is given. Each sound is named by the
+# SHA-256 of what the machine takes, asked of the host and logged as its supply. MACHINE_BEHAVIOUR 13 -> 14; no
+# section's layout changes. A replay log the host gives the sounds is format 13, or 14 with the operator's MMSC.
+#
+# [C:run]: with the far end idle and the sounds withheld (`--net speech=idle --sounds none`) the CLI's end states hold,
+# 17 of 17, with the call's replay and the restore; the frames' bit orders match 3GPP's test sequences and reference
+# decoder; the decoders' digests match natively, in the web build's sounds module and in the AVX2 and simd128 builds
+# (sounds_decoders). Fails without it: `ngfxe-vnet`'s farend tests, `ngfxe-ip-upp`'s fmair tests, `ngfxe-part-audio`'s
+# clips and microphone tests, replay format 13, and the scenarios call-echo-test, call-hold-music, call-in, call-out,
+# radio-search and voice-recorder-built-in.
+#
+# The long tier's goldens moved with it (radio-search, voice-recorder, camera-video, call-register, call-received,
+# call-missed); voice-recorder-built-in is new; voice-tag-silent is pinned to `--mic none`.
+
+# The far end's speech (`net.air+72`: 0 -> 3) and the bump, a byte each, in every snapshot of the 7250i, 3220 and 5140
+# (the stand-in builds have no burst-level air).
+expect boot/nhl4jx-v0541/s*.snap#machine,net.air
+expect boot/npl5-v0317/s*.snap#machine,net.air
+expect boot/rh37-v0622/s*.snap#machine,net.air
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine,net.air
+expect scenarios/starts/npl5-v0317/**/*.snap#machine,net.air
+expect scenarios/starts/rh37-v0622/**/*.snap#machine,net.air
+# A call's run: the line naming the far end's plan (`NET  the far end plays "Hyperfun" (Kevin MacLeod), over and over,
+# 2 s apart`), the tune on the DSP's source, the microphone's sample from the answer. Every screen and checkpoint holds;
+# call-in's and call-out's logs now judge the far end's line.
+expect scenarios/call-in/*/phase1/run.out
+expect scenarios/call-in/*/phase1/verdict.txt
+expect scenarios/call-out/*/phase1/run.out
+expect scenarios/call-out/*/phase1/verdict.txt
+expect scenarios/call-far-end/*/phase1/run.out
+# New on the nine builds.
+expect scenarios/call-echo-test/*/phase1/run.out
+expect scenarios/call-echo-test/*/phase1/verdict.txt
+expect scenarios/call-hold-music/*/phase1/run.out
+expect scenarios/call-hold-music/*/phase1/verdict.txt

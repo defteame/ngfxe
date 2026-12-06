@@ -1,0 +1,391 @@
+schema: 7
+
+summary:
+  designator: "RH-17"
+  aliases: []
+  model: "2280"
+  names:
+    - "2280"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S30"
+  announced: "2003-03-17"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 9
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RH-17"
+    evidence: "[C]"
+    source: "prior:manifest row 14"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (\"CDMA (DCT 4.0) engine\")"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/2-rh17gen p. 5"
+  names:
+    value: "2280 (type designators RH-17 CDMA 800/AMPS, RH-17NA CDMA 800, RH-17R CDMA 800 with RUIM support)"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/2-rh17gen p. 6"
+  relations:
+    value: "children RH-17NA, RH-17R (same PWB module 0202073)"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/2-rh17gen p. 6; doc:rh17/L3 L4 Issue 1 2003-04/3-rh17parts p. 4"
+  radio:
+    value: "CDMA 800 (IS-95B, IS-2000 1XRTT) + AMPS (RH-17); CDMA 800 only (RH-17NA, RH-17R)"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/2-rh17gen p. 5-6; doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 5, 27"
+  ui_platform:
+    - value: "not named; monochrome 96x65, \"Nokia Jack style\" keyboard, voice recognition"
+      evidence: "[C:fw]"
+      source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 15; doc:rh17/L3 L4 Issue 1 2003-04/2-rh17gen p. 5"
+    - value: "S30"
+      evidence: "[D]"
+      source: "prior:manifest row 14"
+      note: "derived from the display class and the die"
+  announced:
+    - value: "2003-03-17"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200303/895759_5.html (http://web.archive.org/web/20030322012824/http://press.nokia.com/PR/200303/895759_5.html), read 2026-10-10"
+      note: "Nokia's release: Nokia's CTIA Wireless 2003 release: 'The Nokia 2270, Nokia 2280* and Nokia 2285 phones' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to be available in early September'"
+    - value: "2003-08-29"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200308/915746_5.html (http://web.archive.org/web/20030830223540/http://press.nokia.com/PR/200308/915746_5.html), read 2026-10-10"
+      note: "Nokia's release: 'today Nokia introduced the Nokia 2280, its first CDMA phone in China' (Beijing)"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — the China release of 29 August 2003 is the 2280's launch in China (expected 'in early September'). release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP8M v2.x, CDMA \"Corona\" block)"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 14"
+  main_asic:
+    value: "UPP8M V2.2, marking F751986B, code 4370873 (D400)"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/3-rh17parts p. 16; doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 14"
+  main_asic_alternatives:
+    value: null
+    evidence: "[U]"
+    note: "none documented"
+  arm_core:
+    value: "DSP + MCU inside UPP8Mv2.2 (cores not named in this chapter), 8 Mbit internal RAM (PDRAM)"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 14"
+  clocks:
+    value: "VCTCXO 19.2 MHz (G501, 4510347); 32.768 kHz crystal B200"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 32-33; doc:rh17/L3 L4 Issue 1 2003-04/3-rh17parts p. 16"
+  dsp:
+    - value: "one DSP inside UPP8M (CDMA modem block \"Corona\" in the UPP logic); UEM over CBUS/DBUS"
+      evidence: "[C:fw]"
+      source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 10, 14"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 14)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMK W-DOG ENA TO21 TFBGA168, code 4370825 (D200); VSIM 1.8/3.0 V"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/3-rh17parts p. 16; doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 8-9"
+  companions:
+    value: "white LED driver LM2795BLX 4341397 (D300) switched by UEM Klight"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/3-rh17parts p. 16; doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 16"
+  rf:
+    value: "RobinD SSB up-converter (N601, 4370857); BatmanD receiver RFIC UFBGA84 (N701, 4370851); Tomcat RF2356E4 (N603, 4370885); Alfred LNA/mixer VQFN-24 (N750, 4370863); PA RF9209E6.7 CDMA800 (N801, 4350343); synthesiser LMX2310U (N507, 4341395); VCO 986-1034/2040-2140 MHz (G502)"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/3-rh17parts p. 16; prior:matrix"
+
+memory:
+  flash:
+    value: "NOR flash 64 Mbit, 4Mx16 1V8/1V8 VFBGA44, code 4341381"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/3-rh17parts p. 16; doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 15"
+  ram:
+    value: "no external RAM; UPP internal 8 Mbit"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 14"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 8"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 5-8"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    value: "96x65 monochrome, 38.4 mm wide module; part of UI assembly 9481010"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 15; doc:rh17/L3 L4 Issue 1 2003-04/3-rh17parts p. 4"
+  keypad:
+    value: "Nokia Jack style: up/down navigation keys, two soft keys, ITU-T; power key to UEM"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 15"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/3-rh17parts p. 4"
+  audio:
+    value: "13 mm earpiece capsule on UEM dual-ended output; buzzer 5140159 (B302) on UEM PWM; headset jack 5400293; no IHF"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 10, 17; doc:rh17/L3 L4 Issue 1 2003-04/3-rh17parts p. 4, 16"
+  fm:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/3-rh17parts p. 16"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/3-rh17parts p. 16"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 5-8"
+  usb:
+    value: "optional on the Tomahawk connector (USB 2.0 device, full speed, D+/D- shared with FBUS RX/TX); no USB chip in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 19-20, 22"
+  connector:
+    value: "Tomahawk bottom connector (charging socket + system connector: charging, mono audio, power out, ACI, FBUS)"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 19-20"
+  vibra:
+    value: "on the D-cover, UEM PWM"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 16"
+  lights:
+    value: "7 white LEDs: 4 keyboard (LWL88S) + 3 display (LWY87), LM2795B constant-current driver switched by UEM Klight"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 16"
+  sensors:
+    value: "PA temperature thermistor to UEM ADC; battery NTC/BSI"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/8-rh17sys p. 10, 13, 17"
+  battery:
+    value: "BL-5C Li-Ion 850 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/2-rh17gen p. 5"
+  unusual:
+    value: "two antennas (external whip, capacitively coupled + internal PIFA); RUIM variant RH-17R"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/2-rh17gen p. 5-6"
+
+boards:
+  engine:
+    value: "PWB module code 0202073, parts list EDMS Issue 7.7"
+    evidence: "[C:fw]"
+    source: "doc:rh17/L3 L4 Issue 1 2003-04/3-rh17parts p. 4-5"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none documented (no bulletins in the archive)"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (2280.zip, 3 packages); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 1 package byte-identical to the DCT-4 library's and 6 packages new to the DCT-4 library's census (locked CDMA NFP archives)"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "3 packages; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 14"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its UPP image decrypts end to end"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ruim"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts: []
+  questions: []
+  remarks:
+    value: "none with prior:work/the matrix"
+    evidence: "[C:fw]"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 14
+      designator: "RH-17"
+      family: "UPP8M v2.x"
+      model: "2280"
+      network: "CDMA"
+      main_asic: "UPP8M v2.2"
+      companion: "UEMK"
+      packages: 3
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "L3/L4 Issue 1 (2003-04) complete incl. baseband and RF chapters; corpus copy rh17bb.pdf; no bulletins (doc:rh17)"
+  documents_status: null
+  web: []

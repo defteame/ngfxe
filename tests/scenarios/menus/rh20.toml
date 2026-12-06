@@ -1,0 +1,2948 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# SCRIPTS FOR THE MENU SET `rh20` (the 6220's builds; builds.toml's `menus`): the scenarios' scripts, options and
+# logs for these builds (or for one build, where it differs) and the macros' variants. The scenarios are defined in
+# scenarios.toml; the runner merges this file into its [scenario.X] and [macros] tables and refuses a key both files
+# hold.
+
+[macros]
+# welcome: the operator's settings after the first registration (client provisioning, with the MMS settings on a GPRS
+# cell: one note), saved
+welcome-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received region=16,48,90,24 settle=30M timeout=2500M new
+key lsk
+screen options new
+key down
+screen options-save new
+key lsk
+screen _saved region=0,16,128,96 new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+"""
+# mms-compose: Messages > Multimedia msgs. > Create message, a text, Options > Insert > Image: the Gallery
+mms-compose-rh20 = """
+key lsk
+screen menu new
+key lsk
+screen messages new
+key down
+screen messages-mms new
+key lsk
+screen mms-menu new
+key lsk
+screen editor region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+type 46
+screen typed region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+key lsk
+screen editor-options new
+key down*3
+screen editor-insert new
+key lsk
+screen insert new
+key lsk
+screen gallery timeout=1500M new
+"""
+# mms-send: the picture in, Options > Send to number, 5550100, OK; End; the echo's note, Show
+mms-send-rh20 = """
+wait 400M
+screen with-picture region=0,0,128,12 still=0,0,128,12 timeout=1500M
+key lsk
+screen send-options new
+key lsk
+wait 300M
+type 5550100
+wait 100M
+screen number region={softkeys} still={softkeys} timeout=1500M new
+key lsk
+screen _sent region=0,16,128,96 settle=30M timeout=6000M new
+wait 300M
+key end
+wait 500M
+screen _idle-again region=16,48,90,24 settle=100M timeout=1500M
+screen echo-received region=16,48,90,24 settle=30M timeout=4000M new
+key lsk
+screen echo-shown region=0,12,128,100 still=0,12,128,100 settle=100M timeout=1500M new
+"""
+gw-home-link-rh20-0634 = """
+key down
+wait 100M
+screen home-link new
+"""
+gw-story-post-rh20 = """
+key down
+wait 60M
+screen story-comment region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+key down
+wait 60M
+screen story-choice region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+key down
+wait 60M
+screen story-post region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+"""
+set-clock-rh20 = """
+key lsk
+screen _clk-menu timeout=900M
+key down*3
+key lsk
+screen clk-settings new
+key down*3
+key lsk
+screen clk-timedate new
+key lsk
+screen clk-clock new
+key down
+key lsk
+screen clk-time new
+type 1000
+screen clk-time-typed new
+key lsk
+wait 130M
+key down
+key lsk
+screen clk-date-list new
+key down
+key lsk
+screen clk-date new
+type 23092026
+screen clk-date-typed new
+key lsk
+wait 130M
+key end
+screen clk-idle region={softkeys} new
+"""
+set-clock-rh20-0634 = """
+key lsk
+screen _clk-menu timeout=900M
+key down*3
+key lsk
+screen clk-settings new
+key down*3
+key lsk
+screen clk-timedate new
+key lsk
+screen clk-clock new
+key down
+key lsk
+screen clk-time new
+type 1000
+screen clk-time-typed new
+key lsk
+screen clk-zone new
+key lsk
+wait 130M
+key down
+key lsk
+screen clk-date-list new
+key down
+key lsk
+screen clk-date new
+type 23092026
+screen clk-date-typed new
+key lsk
+wait 130M
+key end
+screen clk-idle region={softkeys} new
+"""
+inet-goto-rh20 = """
+use welcome
+use set-clock
+key lsk
+screen menu new
+key down*10
+screen services-item new
+key lsk
+screen services new
+key down*5
+screen services-goto new
+key lsk
+wait 300M
+"""
+inet-page-rh20 = """
+use inet-goto
+key 9
+key 2
+key 7
+key 1
+key 8
+key 3
+key 3
+key 7
+key 7
+key 7
+key 7
+key 8
+wait 40M
+key lsk
+screen page region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+key lsk
+screen page-options new
+key lsk
+wait 400M
+screen news region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+end
+"""
+inet-mix-rh20 = """
+use inet-goto
+key 6
+key 4
+key 4
+key 4
+key 9
+key 9
+key 1
+key 8
+key 3
+key 3
+key 7
+key 7
+key 7
+key 7
+key 8
+wait 40M
+key lsk
+screen _deck region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+wait 800M
+screen deck region=0,12,128,100 still=0,12,128,100 settle=100M timeout=2000M
+key lsk
+screen deck-options new
+key lsk
+wait 400M
+screen mp region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+wait 600M
+key rsk
+wait 400M
+screen deck region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+wait 600M
+key down
+wait 100M
+screen deck-html region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+key lsk
+screen deck-options new
+key lsk
+wait 400M
+screen html region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+wait 600M
+key down
+wait 100M
+screen html-end region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+end
+"""
+# Settings > Connectivity > GPRS > GPRS connection, from the idle screen
+to-gprs-connection-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*3
+screen settings-item new
+key lsk
+screen settings new
+key down*5
+screen settings-connectivity new
+key lsk
+screen connectivity new
+key down
+screen connectivity-gprs new
+key lsk
+screen gprs new
+key lsk
+screen gprs-connection new
+"""
+# Settings > Connectivity > Infrared, from the idle screen
+infrared-on-rh20 = """
+key lsk
+screen menu new
+key down*3
+screen settings-item new
+key lsk
+screen settings new
+key down*5
+screen connectivity-item new
+key lsk
+screen connectivity new
+key lsk
+"""
+inet-deck-rh20 = """
+use inet-goto
+use type-mix
+wait 40M
+key lsk
+screen deck region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+end
+"""
+# ota-link: on 04.08 one press down reaches the app's link (06.34 scrolls a line first)
+ota-link-rh20-0408 = """
+key down
+wait 60M
+"""
+ota-hello-rh20 = """
+use inet-goto
+key 4
+key 4
+key 6
+key 6
+key 6
+wait 40M
+key 6
+key 3
+key 3
+key 1
+key 6
+key 6
+key 6
+key 7
+key 3
+key 3
+key 7
+key 7
+key 7
+key 2
+key 8
+key 6
+key 6
+key 6
+key 7
+key 7
+key 7
+wait 40M
+key lsk
+screen home region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+use ota-link
+screen at-hello region=0,12,128,100 still=0,12,128,100 settle=30M timeout=600M
+use ota-install
+screen hello region=0,12,128,100 still=0,12,128,100 settle=100M timeout=3000M new
+end
+"""
+ota-install-rh20 = """
+key lsk
+screen link-options new
+key lsk
+screen download settle=30M timeout=2000M new
+key lsk
+screen saved settle=30M timeout=8000M new
+key lsk
+"""
+app-hello-rh20 = """
+use inet-goto
+use type-ota
+wait 40M
+key lsk
+screen apps region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+use ota-install
+screen hello region=0,12,128,100 still=0,12,128,100 settle=100M timeout=3000M new
+end
+"""
+app-jnet-rh20 = """
+use inet-goto
+use type-jnet
+wait 40M
+key lsk
+screen apps region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+use ota-install
+screen allow-web settle=100M timeout=3000M new
+key lsk
+screen allow-socket settle=100M timeout=3000M new
+key lsk
+screen results region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+end
+"""
+
+[scenario.menu-tour]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen m01-first new
+key lsk
+screen m01-open new
+key rsk
+screen m01 new
+key down
+screen m02 new
+key lsk
+screen m02-open new
+key rsk
+screen m02 new
+key down
+screen m03 new
+key lsk
+screen m03-open new
+key rsk
+screen m03 new
+key down
+screen m04 new
+key lsk
+screen m04-open new
+key rsk
+screen m04 new
+key down
+screen m05 new
+key lsk
+screen m05-open new
+key rsk
+screen m05 new
+key down
+screen m06 new
+key lsk
+screen m06-open new
+key rsk
+screen m06 new
+key down
+screen m07 new
+key lsk
+screen m07-open new
+key rsk
+screen m07 new
+key down
+screen m08 new
+key lsk
+screen m08-open new
+key rsk
+screen m08 new
+key down
+screen m09 new
+key lsk
+screen m09-open new
+key rsk
+screen m09 new
+key down
+screen m10 new
+key lsk
+screen m10-open new
+key rsk
+screen m10 new
+key down
+screen m11 new
+key lsk
+screen m11-open new
+key rsk
+screen m11 new
+key down
+screen m12 new
+key lsk
+screen m12-open new
+key rsk
+screen m12 new
+key down
+screen m14 new
+key down
+screen m01-wrap new
+key rsk
+screen idle-again region={softkeys} new
+end
+"""
+
+[scenario.gallery-picture]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*4
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key lsk
+screen clip-arts new
+key lsk
+screen picture-options new
+key lsk
+screen picture new timeout=1500M
+key rsk
+screen clip-arts new
+end
+"""
+script-rh20-0408 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*4
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key down*2
+screen folders-graphics new
+key lsk
+screen graphics new
+key lsk
+screen picture-options new
+key lsk
+screen picture new timeout=1500M
+key rsk
+screen graphics new
+end
+"""
+
+[scenario.java-game]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*7
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen need-time new
+key lsk
+screen time-zone new
+key lsk
+screen date new
+type 23092026
+screen date-typed new
+key lsk
+screen game-list new
+key lsk
+screen game-options new
+key lsk
+screen game-splash new timeout=1500M
+screen game-menu new timeout=1500M
+key lsk
+wait 300M
+mark playing
+key left hold=13M
+key right hold=13M
+wait 50M
+mark steered
+key lsk
+screen paused new timeout=1500M
+key rsk
+screen game-list new
+end
+"""
+script-rh20-0408 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*7
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list new
+key down
+screen game-list-wr new
+key lsk
+screen game-options new
+key lsk
+screen game-splash new timeout=1500M
+screen game-menu new timeout=1500M
+key lsk
+wait 300M
+mark playing
+key left hold=13M
+key right hold=13M
+wait 50M
+mark steered
+key lsk
+screen paused new timeout=1500M
+key rsk
+screen game-list-wr new
+end
+"""
+
+[scenario.settings-cp]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received region=16,48,90,24 settle=30M timeout=2500M new
+key lsk
+screen options new
+key down
+screen options-save new
+key lsk
+screen _saved region=0,16,128,96 new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*10
+screen services-item new
+key lsk
+screen services new
+key down*4
+screen services-settings new
+key lsk
+screen svc-settings new
+key lsk
+screen conn-settings new
+key lsk
+screen sets new
+key rsk
+screen conn-settings-again new
+key down
+screen conn-view-item new
+key lsk
+screen set-name new
+key down
+screen set-homepage new
+key end
+screen idle-again region={softkeys} settle=100M timeout=900M
+key lsk
+screen menu-again new
+key down*10
+screen services-item-again new
+key lsk
+screen services-again new
+key lsk
+screen page region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+end
+"""
+
+[scenario.settings-in]
+script-rh20 = """
+use welcome
+end
+"""
+
+[scenario.camera]
+script-rh20-0408 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*5
+screen media-item new
+key lsk
+screen media new
+key lsk
+screen camera-modes new
+key lsk
+screen viewfinder new timeout=1500M
+key lsk
+screen photo new timeout=1500M
+key rsk
+screen viewfinder-after new timeout=1500M
+key rsk
+screen camera-modes new
+key rsk
+screen media new
+key rsk
+screen media-item new
+key up
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key lsk
+screen images new
+key lsk
+screen photo-options new
+key lsk
+screen photo-open new timeout=1500M
+end
+"""
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*5
+screen media-item new
+key lsk
+screen media new
+key lsk
+screen camera-modes new
+key lsk
+screen viewfinder new timeout=1500M
+key lsk
+screen photo new timeout=1500M
+key rsk
+screen viewfinder-after new timeout=1500M
+key rsk
+screen camera-modes new
+key rsk
+screen media new
+key rsk
+screen media-item new
+key up
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key down
+screen folders-images new
+key lsk
+screen images new
+key lsk
+screen photo-options new
+key lsk
+screen photo-open new timeout=1500M
+end
+"""
+
+[scenario.car-kit]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen idle-car-kit region=40,68,48,20
+key lsk
+screen menu new
+key down*3
+screen settings-item new
+key lsk
+screen settings new
+key up*3
+screen settings-enhancements new
+key lsk
+screen enhancements new
+key lsk
+screen handsfree new
+key down*2
+screen handsfree-ignition new
+key lsk
+screen ignition-detector new
+end
+"""
+
+[scenario.loopset]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen idle-loopset region=40,68,48,20
+key lsk
+screen menu new
+key down*3
+screen settings-item new
+key lsk
+screen settings new
+key up*3
+screen settings-enhancements new
+key lsk
+screen enhancements new
+key lsk
+screen loopset new
+key lsk
+screen default-profile new
+end
+"""
+
+[scenario.alarm]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*6
+screen organiser-item new
+key lsk
+screen organiser new
+key lsk
+screen alarm-clock new
+key lsk
+screen set-clock-first new
+key lsk
+screen alarm-time new
+type 0901
+screen alarm-typed new
+key lsk
+screen alarm-on new
+key rsk
+screen alarm-back-1 new
+key rsk
+screen alarm-back-2 new
+key rsk
+screen idle-alarm-set region=0,0,128,12 new
+key power hold=40M
+off timeout=1000M
+screen dark new
+screen alarm region={softkeys} still={softkeys} timeout=3000M new
+mark alarm-view
+key lsk
+screen switch-on new
+key lsk
+screen idle-after region={softkeys} settle=100M timeout=2000M new
+end
+"""
+script-rh20-0634 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*6
+screen organiser-item new
+key lsk
+screen organiser new
+key lsk
+screen alarm-clock new
+key lsk
+screen set-clock-first new
+key lsk
+screen time-zone new
+key lsk
+screen alarm-time new
+type 0901
+screen alarm-typed new
+key lsk
+screen alarm-on new
+key rsk
+screen alarm-back-1 new
+key rsk
+screen alarm-back-2 new
+key rsk
+screen idle-alarm-set region=0,0,128,12 new
+key power hold=40M
+off timeout=1000M
+screen dark new
+screen alarm region={softkeys} still={softkeys} timeout=3000M new
+mark alarm-view
+key lsk
+screen switch-on new
+key lsk
+screen idle-after region={softkeys} settle=100M timeout=2000M new
+end
+"""
+
+[scenario.voice-mailbox]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key lsk
+screen messages new
+key down*4
+screen messages-voice new
+key lsk
+screen voice new
+key down
+screen voice-number-item new
+key lsk
+screen mailbox-number region={softkeys} still={softkeys} timeout=1500M new
+type 5550199
+screen mailbox-typed region={softkeys} still={softkeys} timeout=1500M new
+mark mailbox-view
+key lsk
+screen voice-set new
+key up
+screen voice-listen new
+key lsk
+wait 200M
+screen calling-mailbox timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.profile-silent]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*3
+screen settings-item new
+key lsk
+screen settings new
+key lsk
+screen profiles new
+key down
+screen profiles-silent new
+key lsk
+screen silent-options new
+key lsk
+wait 200M
+screen idle-silent region=8,26,112,44 timeout=1500M new
+screen idle-silent-icon region=0,0,128,12
+end
+"""
+
+[scenario.colour-scheme]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*3
+screen settings-item new
+key lsk
+screen settings new
+key down*2
+screen settings-display new
+key lsk
+screen display new
+key down
+screen display-colours new
+key lsk
+screen colours new
+key down
+screen colours-violet new
+key lsk
+screen violet-selected new
+key end
+screen idle-violet timeout=1500M new
+end
+"""
+
+[scenario.factory-settings]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*3
+screen settings-item new
+key lsk
+screen settings new
+key up
+screen settings-restore new
+key lsk
+screen security-code region={prompt} still={prompt} timeout=1500M new
+type 12345
+screen code-typed region={softkeys} still={softkeys} timeout=1500M new
+key lsk
+wait 150M
+screen settings-restore timeout=1500M new
+key end
+screen idle-restored region={softkeys} new
+key lsk
+screen menu-again new
+key down*2
+screen contacts-item new
+key lsk
+screen contacts new
+key up
+screen contacts-groups new
+key lsk
+screen groups new
+key rsk
+screen contacts-groups new
+end
+"""
+
+[scenario.countdown]
+script-rh20-0634 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*9
+screen extras-item new
+key lsk
+screen extras new
+key down
+screen extras-countdown new
+key lsk
+screen set-timer new
+type 000100
+screen timer-typed new
+key lsk
+screen timer-note region={prompt} still={prompt} timeout=1500M new
+key lsk
+screen timer-start new
+key lsk
+wait 30M
+key end
+screen idle-timing region={softkeys} timeout=1500M new
+screen time-up region={softkeys} still={softkeys} timeout=2500M new
+mark time-up-view
+key rsk
+screen idle-after region={softkeys} new
+end
+"""
+script-rh20-0408 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*9
+screen extras-item new
+key lsk
+screen extras new
+key down
+screen extras-countdown new
+key lsk
+screen set-timer new
+type 0001
+screen timer-typed new
+key lsk
+screen timer-note region={prompt} still={prompt} timeout=1500M new
+key lsk
+wait 30M
+key end
+screen idle-timing region={softkeys} timeout=1500M new
+screen time-up region={softkeys} still={softkeys} timeout=2500M new
+mark time-up-view
+key lsk
+screen idle-after region={softkeys} new
+end
+"""
+
+[scenario.wallet]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*9
+screen extras-item new
+key lsk
+screen extras new
+key down*3
+screen extras-wallet new
+key lsk
+screen create-code region={prompt} still={prompt} timeout=1500M new
+type 1234
+screen code-typed region={softkeys} still={softkeys} timeout=1500M new
+key lsk
+screen verify-code region={prompt} still={prompt} timeout=1500M new
+type 1234
+screen verify-typed region={softkeys} still={softkeys} timeout=1500M new
+key lsk
+wait 150M
+screen wallet timeout=1500M new
+key down
+screen wallet-cards new
+key lsk
+screen cards new
+end
+"""
+
+[scenario.browser-home]
+script-rh20 = """
+use inet-goto
+key 4
+key 4
+key 6
+key 6
+key 6
+wait 40M
+key 6
+key 3
+key 3
+key 1
+key 6
+key 6
+key 6
+key 7
+key 3
+key 3
+key 7
+key 7
+key 7
+key 2
+key 8
+key 6
+key 6
+key 6
+key 7
+key 7
+key 7
+wait 40M
+key lsk
+screen page region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+end
+"""
+
+[scenario.browser-gateway]
+script-rh20 = """
+use inet-goto
+key 4
+key 4
+key 6
+key 6
+key 6
+wait 40M
+key 6
+key 3
+key 3
+key 1
+key 6
+key 6
+key 6
+key 7
+key 3
+key 3
+key 7
+key 7
+key 7
+key 2
+key 8
+key 6
+key 6
+key 6
+key 7
+key 7
+key 7
+wait 40M
+key lsk
+screen page region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+wait 600M
+screen home-ready region={softkeys} still={softkeys} settle=100M timeout=8000M
+use gw-home-link
+key lsk
+screen about-options new
+key lsk
+wait 200M
+screen _about-loaded region={softkeys} still={softkeys} settle=100M timeout=8000M expect=1CCB84B226A22489
+screen about region=0,12,128,100 still=0,12,128,100 settle=100M timeout=2000M
+wait 600M
+key lsk
+screen sample-options new
+key lsk
+wait 200M
+screen _sample-loaded region={softkeys} still={softkeys} settle=100M timeout=8000M expect=1CCB84B226A22489
+screen sample region=0,12,128,100 still=0,12,128,100 settle=100M timeout=2000M
+wait 600M
+key lsk
+screen story-options new
+key lsk
+wait 200M
+screen _story-loaded region={softkeys} still={softkeys} settle=100M timeout=8000M expect=1CCB84B226A22489
+screen story region=0,12,128,100 still=0,12,128,100 settle=100M timeout=2000M
+wait 800M
+use gw-story-post
+key lsk
+screen thanks-options new
+key lsk
+wait 200M
+screen _thanks-loaded region={softkeys} still={softkeys} settle=100M timeout=8000M expect=1CCB84B226A22489
+screen thanks region=0,12,128,100 still=0,12,128,100 settle=100M timeout=2000M
+wait 600M
+end
+"""
+
+[scenario.internet-page]
+script-rh20 = """
+use inet-page
+"""
+
+[scenario.internet-late]
+script-rh20 = """
+use inet-page
+"""
+
+[scenario.internet-late-short]
+script-rh20 = """
+use inet-page
+"""
+
+[scenario.internet-content]
+script-rh20 = """
+use inet-mix
+"""
+
+[scenario.internet-served]
+script-rh20 = """
+use inet-mix
+"""
+
+[scenario.internet-deck]
+script-rh20 = """
+use inet-deck
+"""
+
+[scenario.internet-deck-served]
+script-rh20 = """
+use inet-deck
+"""
+
+[scenario.internet-ota]
+script-rh20 = """
+use ota-hello
+"""
+
+[scenario.internet-app]
+script-rh20 = """
+use app-hello
+"""
+
+[scenario.internet-app-served]
+script-rh20 = """
+use app-hello
+"""
+
+[scenario.gprs-settings]
+script-rh20 = """
+use to-gprs-connection
+key rsk
+screen gprs new
+key down
+screen gprs-modem-item new
+key lsk
+screen gprs-modem new
+end
+"""
+
+[scenario.radio]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+press headset
+screen idle-headset timeout=1500M new
+key lsk
+screen menu new
+key down*5
+screen media-item new
+key lsk
+screen media new
+key down
+screen media-radio new
+key lsk
+screen radio timeout=1500M new
+key rsk
+screen media-radio new
+end
+"""
+
+[scenario.radio-search]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+press headset
+screen idle-headset timeout=1500M new
+key lsk
+screen menu new
+key down*5
+screen media-item new
+key lsk
+screen media new
+key down
+screen media-radio new
+key lsk
+screen radio timeout=1500M new
+key up hold=40M
+screen radio-91 new settle=100M timeout=1500M
+wait 200M
+end
+"""
+
+[scenario.java-game-2]
+script-rh20-0408 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*7
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list new
+key lsk
+screen game-options new
+key lsk
+screen game-splash timeout=1500M new
+screen game-menu timeout=1500M new
+key lsk
+screen one-player new
+key lsk
+screen board timeout=1500M new
+end
+"""
+script-rh20-0634 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*7
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list new
+key down
+screen game-list-bg new
+key lsk
+screen game-options new
+key lsk
+screen game-splash timeout=1500M new
+screen game-menu timeout=1500M new
+key lsk
+screen one-player new
+key lsk
+screen board timeout=1500M new
+end
+"""
+
+[scenario.services]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*10
+screen services-item new
+key lsk
+screen services new
+key lsk
+screen home-note new
+screen services new
+key up
+screen services-cache new
+key lsk
+screen cache-cleared new
+screen services-cache-after new
+end
+"""
+script-rh20-0634 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*10
+screen services-item new
+key lsk
+screen services new
+key lsk
+screen home-note new
+screen services new
+key up
+screen services-cache new
+key lsk
+screen cache-cleared new
+screen services-cache-after new
+end
+"""
+
+[scenario.todo]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*6
+screen organiser-item new
+key lsk
+screen organiser new
+key down*2
+screen organiser-todo new
+key lsk
+screen todo-empty region=0,12,128,116 still=0,12,128,116 new
+key lsk
+screen todo-options new
+key lsk
+screen subject region={prompt} still={prompt} timeout=1500M new
+key 2
+key 6*2
+wait 60M
+mark subject-view
+key lsk
+screen subject-options new
+key lsk
+screen priority timeout=1500M new
+key lsk
+wait 150M
+screen todo-list region=0,12,128,116 still=0,12,128,116 timeout=1500M new
+key lsk
+screen note-options new
+end
+"""
+
+[scenario.calculator]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*9
+screen extras-item new
+key lsk
+screen extras new
+key lsk
+screen calculator new
+type 12
+screen twelve new
+key star
+screen plus new
+type 30
+screen thirty new
+key lsk
+screen calc-options new
+key lsk
+screen result new
+end
+"""
+
+[scenario.stopwatch]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*9
+screen extras-item new
+key lsk
+screen extras new
+key down*2
+screen extras-stopwatch new
+key lsk
+screen stopwatch new
+key lsk
+screen split-ready new
+key lsk
+screen _running region=0,14,128,18 still=0,14,128,18 settle=1M timeout=300M new
+mark running-view
+key lsk
+wait 26M
+mark split-view
+key rsk
+screen stopped region={softkeys} still={softkeys} timeout=600M new
+screen _held region=0,14,128,96 still=0,14,128,96 settle=52M timeout=600M
+mark stopped-view
+end
+"""
+
+[scenario.java-apps]
+script-rh20-0408 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*8
+screen applications-item new
+key lsk
+screen applications new
+key lsk
+screen app-list new
+key lsk
+screen portfolio-options new
+key lsk
+wait 200M
+screen portfolio timeout=1500M new
+key rsk
+screen app-list timeout=1500M new
+key down*2
+screen app-list-worldclock new
+key lsk
+screen worldclock-options new
+key lsk
+wait 150M
+mark worldclock-note
+key lsk
+screen worldclock-map region={softkeys} still={softkeys} timeout=1500M new
+mark worldclock-map-view
+key rsk
+wait 150M
+mark worldclock-note-again
+key rsk
+screen app-list-worldclock timeout=1500M new
+key up
+screen app-list-converter new
+key lsk
+screen converter-options new
+key lsk
+wait 150M
+screen converter region=0,56,128,40 still=0,56,128,40 timeout=1500M new
+type 212
+screen converted region=0,56,128,40 still=0,56,128,40 new
+end
+"""
+script-rh20-0634 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*8
+screen applications-item new
+key lsk
+screen applications new
+key lsk
+screen app-list new
+key lsk
+screen portfolio-options new
+key lsk
+wait 200M
+screen portfolio timeout=1500M new
+key rsk
+screen app-list timeout=1500M new
+key down*2
+screen app-list-worldclock new
+key lsk
+screen worldclock-options new
+key lsk
+wait 150M
+mark worldclock-note
+key lsk
+screen worldclock-map region={softkeys} still={softkeys} timeout=1500M new
+mark worldclock-map-view
+key rsk
+wait 150M
+mark worldclock-note-again
+key rsk
+screen app-list-worldclock timeout=1500M new
+key up
+screen app-list-converter new
+key lsk
+screen converter-options new
+key lsk
+wait 150M
+screen converter region=0,56,128,40 still=0,56,128,40 timeout=1500M new
+type 212
+screen converted region=0,56,128,40 still=0,56,128,40 new
+end
+"""
+
+[scenario.speed-dial]
+script-rh20-0408 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*2
+screen contacts-item new
+key lsk
+screen contacts new
+key down
+screen contacts-add new
+key lsk
+screen name-prompt region={prompt} still={prompt} timeout=1500M new
+key 2
+key 6*2
+wait 45M
+key 6*2
+wait 60M
+key lsk
+screen number-prompt region={prompt} still={prompt} timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+key lsk
+wait 150M
+screen card timeout=1500M new
+key end
+screen idle-again region={softkeys} new
+key lsk
+screen menu-again new
+key down*2
+screen contacts-item new
+key lsk
+screen contacts new
+key down*7
+screen contacts-speed-dials new
+key lsk
+screen speed-dials new
+key lsk
+screen assign-number region={softkeys} still={softkeys} new
+key lsk
+screen search-contacts region=0,0,128,60 still=0,0,128,60 timeout=1500M new
+key lsk
+screen ann-numbers new
+key lsk
+screen activate-query timeout=1500M new
+key rsk
+screen speed-dial-ann timeout=1500M new
+key end
+screen idle-again region={softkeys} new
+key 2
+screen dial-2 region={softkeys} still={softkeys} new
+key send
+wait 200M
+screen calling-ann timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+script-rh20-0634 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*2
+screen contacts-item new
+key lsk
+screen contacts new
+key down
+screen contacts-add new
+key lsk
+screen name-prompt region={prompt} still={prompt} timeout=1500M new
+key 2
+key 6*2
+wait 45M
+key 6*2
+wait 60M
+key lsk
+screen number-prompt region={prompt} still={prompt} timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+key lsk
+wait 150M
+screen card timeout=1500M new
+key end
+screen idle-again region={softkeys} new
+key lsk
+screen menu-again new
+key down*2
+screen contacts-item new
+key lsk
+screen contacts new
+key down*7
+screen contacts-speed-dials new
+key lsk
+screen speed-dials new
+key lsk
+screen assign-number region={softkeys} still={softkeys} new
+key lsk
+screen search-contacts region=0,0,128,60 still=0,0,128,60 timeout=1500M new
+key lsk
+screen activate-query timeout=1500M new
+key rsk
+screen speed-dial-ann timeout=1500M new
+key end
+screen idle-again region={softkeys} new
+key 2
+screen dial-2 region={softkeys} still={softkeys} new
+key send
+wait 200M
+screen calling-ann timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.business-card]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*2
+screen contacts-item new
+key lsk
+screen contacts new
+key down
+screen contacts-add new
+key lsk
+screen name-prompt region={prompt} still={prompt} timeout=1500M new
+key 2
+key 6*2
+wait 45M
+key 6*2
+wait 60M
+key lsk
+screen number-prompt region={prompt} still={prompt} timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+key lsk
+wait 150M
+screen card timeout=1500M new
+key lsk
+screen card-options new
+key down*12
+screen options-bcard new
+key lsk
+screen send-via new
+key down
+screen via-text new
+key lsk
+screen bcard-number region={prompt} still={prompt} timeout=1500M new
+type 5550123
+screen bcard-typed region={softkeys} still={softkeys} timeout=1500M new
+key lsk
+wait 200M
+screen card timeout=1500M
+end
+"""
+
+[scenario.sim-memory]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*2
+screen contacts-item new
+key lsk
+screen contacts new
+key down*6
+screen contacts-settings new
+key lsk
+screen settings new
+key lsk
+screen memory-in-use new
+key down*2
+screen memory-sim new
+key lsk
+screen settings-sim timeout=1500M new
+key end
+screen idle-again region={softkeys} new
+key lsk
+screen menu-again new
+key down*2
+screen contacts-item new
+key lsk
+screen contacts-sim new
+key down
+screen contacts-add new
+key lsk
+screen name-prompt region={prompt} still={prompt} timeout=1500M new
+key 2
+key 6*2
+wait 45M
+key 6*2
+wait 60M
+key lsk
+screen number-prompt region={prompt} still={prompt} timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+key lsk
+wait 30M
+mark saved-to-sim
+wait 120M
+screen card timeout=1500M new
+key end
+screen idle-after region={softkeys} new
+key rsk
+screen contacts-key new
+key lsk
+screen search region=0,0,128,60 still=0,0,128,60 timeout=1500M new
+end
+"""
+
+[scenario.calendar]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*6
+screen organiser-item new
+key lsk
+screen organiser new
+key down
+screen organiser-calendar new
+key lsk
+screen month timeout=1500M new
+key lsk
+screen month-options new
+end
+"""
+
+[scenario.calendar-reminder]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*6
+screen organiser-item new
+key lsk
+screen organiser new
+key down
+screen organiser-calendar new
+key lsk
+screen _month timeout=1500M new
+key lsk
+screen month-options new
+key down*2
+screen options-make-note new
+key lsk
+screen note-types new
+key down*4
+screen note-types-reminder new
+key lsk
+screen remind-about region={prompt} still={prompt} timeout=1500M new
+key 2
+key 6*2
+screen remind-typed region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+mark remind-view
+key lsk
+screen remind-options new
+key lsk
+screen alarm-on-off timeout=1500M new
+key lsk
+screen alarm-time timeout=1500M new
+type 1100
+screen alarm-typed new
+key lsk
+wait 150M
+screen day-notes region=0,12,128,116 still=0,12,128,116 timeout=1500M new
+key lsk
+screen note-options new
+end
+"""
+
+[scenario.gallery-tone]
+script-rh20-0408 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*4
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key down*3
+screen folders-tones new
+key lsk
+screen tones new
+key lsk
+screen tone-options new
+key lsk
+screen player region=0,12,128,116 still=0,12,128,116 timeout=600M new
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+wait 52M
+key rsk
+screen stopped timeout=600M new
+key rsk
+screen tones new
+end
+"""
+script-rh20-0634 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*4
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key down*4
+screen folders-tones new
+key lsk
+screen tones new
+key lsk
+screen tone-options new
+key lsk
+screen player region=0,12,128,116 still=0,12,128,116 timeout=600M new
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+wait 52M
+key rsk
+screen stopped timeout=600M new
+key rsk
+screen tones new
+end
+"""
+
+[scenario.gallery-tones]
+script-rh20-0408 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*4
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key down*3
+screen folders-tones new
+use three-tones
+end
+"""
+script-rh20-0634 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*4
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key down*4
+screen folders-tones new
+use three-tones
+end
+"""
+
+[scenario.gallery-tones-stop]
+script-rh20-0408 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*4
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key down*3
+screen folders-tones new
+key lsk
+screen tones new
+key lsk
+screen tone-options new
+key lsk
+screen _player region=0,12,128,116 still=0,12,128,116 timeout=600M new
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 27888885
+key rsk
+screen stopped timeout=600M new
+key rsk
+screen tones new
+key down
+screen tones-2 new
+key lsk
+screen tone-options-2 new
+key lsk
+screen _player region=0,12,128,116 still=0,12,128,116 timeout=600M new
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 27888885
+key rsk
+screen stopped-2 timeout=600M new
+key rsk
+screen tones-2 new
+wait 400M
+end
+"""
+script-rh20-0634 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*4
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key down*4
+screen folders-tones new
+key lsk
+screen tones new
+key lsk
+screen tone-options new
+key lsk
+screen _player region=0,12,128,116 still=0,12,128,116 timeout=600M new
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 30155547
+key rsk
+screen stopped timeout=600M new
+key rsk
+screen tones new
+key down
+screen tones-2 new
+key lsk
+screen tone-options-2 new
+key lsk
+screen _player region=0,12,128,116 still=0,12,128,116 timeout=600M new
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 30155547
+key rsk
+screen stopped-2 timeout=600M new
+key rsk
+screen tones-2 new
+wait 400M
+end
+"""
+
+[scenario.sweep-messages]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key lsk
+screen list-00 new
+key lsk
+screen open-00 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key lsk
+screen list-00 new
+key down*1
+screen list-01 new
+key lsk
+screen open-01 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key lsk
+screen list-00 new
+key down*2
+screen list-02 new
+key lsk
+screen open-02 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key lsk
+screen list-00 new
+key down*3
+screen list-03 new
+key lsk
+screen open-03 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key lsk
+screen list-00 new
+key down*4
+screen list-04 new
+key lsk
+screen open-04 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key lsk
+screen list-00 new
+key down*5
+screen list-05 new
+key lsk
+screen open-05 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key lsk
+screen list-00 new
+key down*6
+screen list-06 new
+key lsk
+screen open-06 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key lsk
+screen list-00 new
+key down*7
+screen list-07 new
+key lsk
+screen open-07 region={softkeys} still={softkeys} timeout=1500M new
+mark open-07-view
+key end
+screen idle region={softkeys} new
+end
+"""
+
+[scenario.sweep-call-register]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*1
+screen item new
+key lsk
+screen list-00 new
+key lsk
+wait 150M
+mark open-00-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*1
+screen item new
+key lsk
+screen list-00 new
+key down*1
+screen list-01 new
+key lsk
+wait 150M
+mark open-01-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*1
+screen item new
+key lsk
+screen list-00 new
+key down*2
+screen list-02 new
+key lsk
+wait 150M
+mark open-02-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*1
+screen item new
+key lsk
+screen list-00 new
+key down*3
+screen list-03 new
+key lsk
+screen open-03 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*1
+screen item new
+key lsk
+screen list-00 new
+key down*4
+screen list-04 new
+key lsk
+screen open-04 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*1
+screen item new
+key lsk
+screen list-00 new
+key down*5
+screen list-05 new
+key lsk
+screen open-05 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*1
+screen item new
+key lsk
+screen list-00 new
+key down*6
+screen list-06 new
+key lsk
+screen open-06 timeout=1500M new
+key end
+screen idle region={softkeys} new
+end
+"""
+
+[scenario.sweep-contacts]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*2
+screen item new
+key lsk
+screen list-00 new
+key lsk
+wait 150M
+mark open-00-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*2
+screen item new
+key lsk
+screen list-00 new
+key down*1
+screen list-01 new
+key lsk
+screen open-01 region={softkeys} still={softkeys} timeout=1500M new
+mark open-01-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*2
+screen item new
+key lsk
+screen list-00 new
+key down*2
+screen list-02 new
+key lsk
+screen open-02 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*2
+screen item new
+key lsk
+screen list-00 new
+key down*3
+screen list-03 new
+key lsk
+screen open-03 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*2
+screen item new
+key lsk
+screen list-00 new
+key down*4
+screen list-04 new
+key lsk
+screen open-04 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*2
+screen item new
+key lsk
+screen list-00 new
+key down*5
+screen list-05 new
+key lsk
+screen open-05 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*2
+screen item new
+key lsk
+screen list-00 new
+key down*6
+screen list-06 new
+key lsk
+screen open-06 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*2
+screen item new
+key lsk
+screen list-00 new
+key down*7
+screen list-07 new
+key lsk
+screen open-07 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*2
+screen item new
+key lsk
+screen list-00 new
+key down*8
+screen list-08 new
+key lsk
+screen open-08 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*2
+screen item new
+key lsk
+screen list-00 new
+key down*9
+screen list-09 new
+key lsk
+wait 150M
+mark open-09-view
+key end
+screen idle region={softkeys} new
+end
+"""
+
+[scenario.sweep-settings]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*3
+screen item new
+key lsk
+screen list-00 new
+key lsk
+screen open-00 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*3
+screen item new
+key lsk
+screen list-00 new
+key down*1
+screen list-01 new
+key lsk
+screen open-01 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*3
+screen item new
+key lsk
+screen list-00 new
+key down*2
+screen list-02 new
+key lsk
+screen open-02 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*3
+screen item new
+key lsk
+screen list-00 new
+key down*3
+screen list-03 new
+key lsk
+wait 150M
+mark open-03-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*3
+screen item new
+key lsk
+screen list-00 new
+key down*4
+screen list-04 new
+key lsk
+screen open-04 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*3
+screen item new
+key lsk
+screen list-00 new
+key down*5
+screen list-05 new
+key lsk
+screen open-05 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*3
+screen item new
+key lsk
+screen list-00 new
+key down*6
+screen list-06 new
+key lsk
+screen open-06 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*3
+screen item new
+key lsk
+screen list-00 new
+key down*7
+screen list-07 new
+key lsk
+screen open-07 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*3
+screen item new
+key lsk
+screen list-00 new
+key down*8
+screen list-08 new
+key lsk
+screen open-08 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*3
+screen item new
+key lsk
+screen list-00 new
+key down*9
+screen list-09 new
+key lsk
+screen open-09 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*3
+screen item new
+key lsk
+screen list-00 new
+key down*10
+screen list-10 new
+key lsk
+screen open-10 region={softkeys} still={softkeys} timeout=1500M new
+mark open-10-view
+key end
+screen idle region={softkeys} new
+end
+"""
+
+[scenario.sweep-gallery]
+script-rh20-0408 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*4
+screen item new
+key lsk
+screen list-00 new
+key lsk
+screen open-00 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*4
+screen item new
+key lsk
+screen list-00 new
+key down*1
+screen list-01 new
+key lsk
+screen open-01 region={softkeys} still={softkeys} timeout=1500M new
+mark open-01-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*4
+screen item new
+key lsk
+screen list-00 new
+key down*2
+screen list-02 new
+key lsk
+screen open-02 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*4
+screen item new
+key lsk
+screen list-00 new
+key down*3
+screen list-03 new
+key lsk
+screen open-03 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*4
+screen item new
+key lsk
+screen list-00 new
+key down*4
+screen list-04 new
+key lsk
+screen open-04 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*4
+screen item new
+key lsk
+screen list-00 new
+key down*5
+screen list-05 new
+key lsk
+wait 150M
+mark open-05-view
+key end
+screen idle region={softkeys} new
+end
+"""
+script-rh20-0634 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*4
+screen item new
+key lsk
+screen list-00 new
+key lsk
+screen open-00 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*4
+screen item new
+key lsk
+screen list-00 new
+key down*1
+screen list-01 new
+key lsk
+screen open-01 region={softkeys} still={softkeys} timeout=1500M new
+mark open-01-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*4
+screen item new
+key lsk
+screen list-00 new
+key down*2
+screen list-02 new
+key lsk
+screen open-02 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*4
+screen item new
+key lsk
+screen list-00 new
+key down*3
+screen list-03 new
+key lsk
+screen open-03 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*4
+screen item new
+key lsk
+screen list-00 new
+key down*4
+screen list-04 new
+key lsk
+screen open-04 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*4
+screen item new
+key lsk
+screen list-00 new
+key down*5
+screen list-05 new
+key lsk
+wait 150M
+mark open-05-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*4
+screen item new
+key lsk
+screen list-00 new
+key down*6
+screen list-06 new
+key lsk
+wait 150M
+mark open-06-view
+key end
+screen idle region={softkeys} new
+end
+"""
+
+[scenario.sweep-media]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*5
+screen item new
+key lsk
+screen list-00 new
+key lsk
+screen open-00 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*5
+screen item new
+key lsk
+screen list-00 new
+key down*1
+screen list-01 new
+key lsk
+wait 150M
+mark open-01-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*5
+screen item new
+key lsk
+screen list-00 new
+key down*2
+screen list-02 new
+key lsk
+screen open-02 timeout=1500M new
+key end
+screen idle region={softkeys} new
+end
+"""
+
+[scenario.sweep-organiser]
+script-rh20-0408 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*6
+screen item new
+key lsk
+screen list-00 new
+key lsk
+screen open-00 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*6
+screen item new
+key lsk
+screen list-00 new
+key down*2
+screen list-02 new
+key lsk
+wait 150M
+mark open-02-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*6
+screen item new
+key lsk
+screen list-00 new
+key down*3
+screen list-03 new
+key lsk
+screen open-03 timeout=1500M new
+key end
+screen idle region={softkeys} new
+end
+"""
+script-rh20-0634 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*6
+screen item new
+key lsk
+screen list-00 new
+key lsk
+screen open-00 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*6
+screen item new
+key lsk
+screen list-00 new
+key down*1
+screen list-01 new
+key lsk
+screen open-01 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*6
+screen item new
+key lsk
+screen list-00 new
+key down*2
+screen list-02 new
+key lsk
+wait 150M
+mark open-02-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*6
+screen item new
+key lsk
+screen list-00 new
+key down*3
+screen list-03 new
+key lsk
+screen open-03 timeout=1500M new
+key end
+screen idle region={softkeys} new
+end
+"""
+
+[scenario.sweep-games]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*7
+screen item new
+key lsk
+screen list-00 new
+key lsk
+screen open-00 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*7
+screen item new
+key lsk
+screen list-00 new
+key down*1
+screen list-01 new
+key lsk
+screen open-01 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*7
+screen item new
+key lsk
+screen list-00 new
+key down*2
+screen list-02 new
+key lsk
+screen open-02 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*7
+screen item new
+key lsk
+screen list-00 new
+key down*3
+screen list-03 new
+key lsk
+screen open-03 timeout=1500M new
+key end
+screen idle region={softkeys} new
+end
+"""
+
+[scenario.sweep-applications]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*8
+screen item new
+key lsk
+screen list-00 new
+key lsk
+screen open-00 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*8
+screen item new
+key lsk
+screen list-00 new
+key down*1
+screen list-01 new
+key lsk
+screen open-01 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*8
+screen item new
+key lsk
+screen list-00 new
+key down*2
+screen list-02 new
+key lsk
+screen open-02 timeout=1500M new
+key end
+screen idle region={softkeys} new
+end
+"""
+
+[scenario.sweep-extras]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*9
+screen item new
+key lsk
+screen list-00 new
+key lsk
+screen open-00 region={softkeys} still={softkeys} timeout=1500M new
+mark open-00-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*9
+screen item new
+key lsk
+screen list-00 new
+key down*1
+screen list-01 new
+key lsk
+screen open-01 region={softkeys} still={softkeys} timeout=1500M new
+mark open-01-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*9
+screen item new
+key lsk
+screen list-00 new
+key down*2
+screen list-02 new
+key lsk
+screen open-02 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*9
+screen item new
+key lsk
+screen list-00 new
+key down*3
+screen list-03 new
+key lsk
+screen open-03 region={softkeys} still={softkeys} timeout=1500M new
+mark open-03-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*9
+screen item new
+key lsk
+screen list-00 new
+key down*4
+screen list-04 new
+key lsk
+screen open-04 timeout=1500M new
+key end
+screen idle region={softkeys} new
+end
+"""
+
+[scenario.sweep-services]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*10
+screen item new
+key lsk
+screen list-00 new
+key lsk
+wait 150M
+mark open-00-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*10
+screen item new
+key lsk
+screen list-00 new
+key down*1
+screen list-01 new
+key lsk
+screen open-01 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*10
+screen item new
+key lsk
+screen list-00 new
+key down*2
+screen list-02 new
+key lsk
+screen open-02 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*10
+screen item new
+key lsk
+screen list-00 new
+key down*3
+screen list-03 new
+key lsk
+screen open-03 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*10
+screen item new
+key lsk
+screen list-00 new
+key down*4
+screen list-04 new
+key lsk
+screen open-04 timeout=1500M new
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*10
+screen item new
+key lsk
+screen list-00 new
+key down*5
+screen list-05 new
+key lsk
+screen open-05 region={softkeys} still={softkeys} timeout=1500M new
+mark open-05-view
+key end
+screen idle region={softkeys} new
+key lsk
+screen menu new
+key down*10
+screen item new
+key lsk
+screen list-00 new
+key down*6
+screen list-06 new
+key lsk
+wait 150M
+mark open-06-view
+key end
+screen idle region={softkeys} new
+end
+"""
+
+# The settings (one note), then the message's note.
+[scenario.mms-in]
+script-rh20 = """
+use welcome
+screen mms-received region=16,48,90,24 settle=30M timeout=4000M new
+key lsk
+screen mms-shown region=0,12,128,100 still=0,12,128,100 settle=100M timeout=1500M new
+end
+"""
+
+# mms-compose, the Gallery's first picture (04.08: Graphics' first; 06.34: Clip-arts' first), Insert, then mms-send.
+# 04.08 runs the DSP's own code here: on the stand-in it fetches the echo only on its retry, minutes later.
+[scenario.mms-out]
+args-rh20-0408 = ["--dsp", "lle", "--net", "gprs=1,internet=operator", "--mms-echo"]
+script-rh20 = """
+use welcome
+use mms-compose
+key down*2
+screen gallery-graphics new
+key lsk
+screen graphics timeout=1500M new
+key lsk
+screen picture-options timeout=1500M new
+key lsk
+use mms-send
+end
+"""
+script-rh20-0634 = """
+use welcome
+use mms-compose
+key lsk
+screen clip-arts timeout=1500M new
+key lsk
+screen picture-options timeout=1500M new
+key lsk
+use mms-send
+end
+"""
+
+[scenario.internet-jnet]
+script-rh20 = """
+use app-jnet
+"""

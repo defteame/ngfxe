@@ -1,0 +1,14 @@
+schema: 7
+designator: "NHP-2FX"
+census: "none"
+
+library:
+  - row: 31
+    designator: "NHP-2FX"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 31"
+
+builds: []

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): Home's Files no phone can run gives a file the badge of where it came from, or none. A
+# die read where it lies in a die cache (the demo's zz99-0100) carries no badge, where it said Imported: nothing
+# imported it. A registry's file still says Registry, one built here Built from firmware, an imported one Imported.
+#
+# Fails without it: the app's Home.test.tsx "lists a die cache's die no phone can run, said why, by its build, with
+# Delete… and no word of what it holds". Moves in the shot matrix: home-unrunnable at every window, its row's badge
+# gone (the state moves for the privacy notice's words too). No machine or A/B output moves.

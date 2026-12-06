@@ -1,0 +1,98 @@
+schema: 7
+designator: "RM-420"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-420"
+    packages: 15
+    mcu_sw_versions: 8
+    first_version: "102.07.81"
+    last_version: "510.21.009"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: BRZ CARE GLOBAL LIGHT SWAP"
+census_packages: 3
+
+builds:
+  - build: "864858a3dd201ed10da7f223b4487d6439ad205c30ff3a01a0d555a3935632d4"
+    version: "500.21.009"
+    version_source: "sw.txt"
+    date: "02-06-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-343"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm343_500.21.009_prd.c00"
+        size: 72128077
+        sha256: "864858a3dd201ed10da7f223b4487d6439ad205c30ff3a01a0d555a3935632d4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750504
+        code_id: "d5798e3ee55beb3dffe5dcc1204cdfade3d0d9d9b4a24d95becba26408848f5d"
+    packages:
+      - file: "RM-420_BRZ_500.21.009_v11.0.exe"
+        size: 124969640
+        sha256: "8566db430afbf21402ba20ae64bdb7ee2c4904e96009d33bce5774d3073853f3"
+  - build: "2c52e4180f4168ecb40c35262910fb84cb00047793425417cb59a0b6071e24a5"
+    version: "510.21.009"
+    version_source: "sw.txt"
+    date: "19-03-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-343"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm343_510.21.009_prd.c00"
+        size: 72140877
+        sha256: "2c52e4180f4168ecb40c35262910fb84cb00047793425417cb59a0b6071e24a5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750504
+        code_id: "d5798e3ee55beb3dffe5dcc1204cdfade3d0d9d9b4a24d95becba26408848f5d"
+    packages:
+      - file: "RM-343_APAC_510.21.009_v15.0.exe"
+        size: 268167125
+        sha256: "f93190ed6b90301c5e019580b50af4a3de34d4902088ffd32aaa30d165c427dc"
+      - file: "RM-420_BRZ_510.21.009_v15.0.exe"
+        size: 124949249
+        sha256: "9669baf3bb3ad6a5be4981f3a132a41b8c60fe7abdcabb6afe36006bac2d8e5f"

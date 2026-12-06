@@ -1,0 +1,502 @@
+schema: 7
+
+summary:
+  designator: "NPL-4"
+  aliases: []
+  model: "5140"
+  names:
+    - "5140"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+    - "UPP8M v4.2E"
+    - "UPP8M v4.2"
+  pmic:
+    - "UEMEK v1.1"
+    - "UEMEK v2.0"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2003-11-12"
+  released: "2004-06-23"
+  form_factor: "bar"
+  line: "active"
+  weight_g: 101
+  size_mm: "106.5 x 46.8 x 23.8"
+  volume_cc: 86
+  display_in: "1.5"
+  battery_mah: 760
+  photos: 4
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 5
+  documents: "full"
+
+about:
+  same_as: "NPL-5"
+  variant:
+    value: >-
+      NPL-4 was the 5140 for the Americas: the same phone for GSM 850, 1800 and 1900 MHz where NPL-5 works on 900, 1800
+      and 1900. Nokia announced the two versions together on 12 November 2003, this one mainly for the American market,
+      but in August 2004, two months after shipments had begun, Nokia's site for the United States still listed the 5140
+      as coming soon. One service manual covers both types, with the same silicon codes, and gives each a section of its
+      own in the parts list. Its builds name the phone 5140b; the library's shelf for it holds three installers for the
+      US market, with MCU software 3.10, 3.15 and 3.16, builds it shares with NPL-5.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-11-12-b; nokiausa-5140; nokia-2004-06-23; the catalog: identity.relations, NPL-5 identity.relations, identity.radio, identity.names, boards.engine, firmware.census, open_questions.conflicts (the shelf's three installers)"
+
+spec:
+  same_as: "NPL-5"
+  connectivity:
+    value: "GSM 850, GSM 1800 and GSM 1900 with EDGE (multislot class 6), GPRS (multislot class 10) and HSCSD; push-to-talk over the packet network; infrared; the Pop-Port connector; no Bluetooth, no USB device"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb; nokia-2003-11-12-b"
+  price:
+    value: null
+    evidence: "[U]"
+    note: "no price read for the type for the Americas: Nokia USA's page of August 2004 lists it as coming soon; Nokia Germany's EUR 269 is the European NPL-5's"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2003-11-12-b; nokiausa-5140"
+    note: "Nokia's release: the 850/1800/1900 MHz version 'primarily for the Americas market', expected in the second quarter of 2004; Nokia USA's page of 21 August 2004 still listed the 5140 as coming soon"
+  successor:
+    value: "the 5140i (RM-104)"
+    evidence: "[W]"
+    source: "mobile-review-2005-06-29"
+    note: "Mobile-Review counts the 5140 among the 5140i's predecessors; the 5140i was made for E-GSM 900, 1800 and 1900 only (the catalog: RM-104 identity.radio), and the catalog knows no 850 MHz version of it; no Nokia source read names a successor"
+
+photos:
+  - same_as: "NPL-5"
+    note: "the US-band (850/1800/1900) type of the 5140: the same casing"
+
+identity:
+  designator:
+    - value: "NPL-4"
+      evidence: "[C]"
+      source: "prior:manifest row 53"
+      note: "prior:manifest's row; no package in the library"
+    - value: "the builds' identity field spells the type `NPL-5`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 \"Active segment\" phone; the text describes the engine as DCT4/4.5 (UPP from DCT4, UEMEK with the IHF amplifier from DCT4.5)"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12"
+  names:
+    - value: "Nokia 5140 (US version)"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/00-npl4_5_rm_104-front p. 1; 01-npl4_5_rm_104-gen p. 3"
+    - value: "the builds' product strings: Nokia 5140b"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "NPL-4 = 5140 US (GSM 850/1800/1900), NPL-5 = 5140 EU, RM-104 = 5140i EU (E-GSM 900/1800/1900)"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/01-npl4_5_rm_104-gen p. 3; 07-npl-4_5_rm_104.sysmo p. 12"
+  radio:
+    value: "GSM 850 / 1800 / 1900 triple band; GPRS (MSC10), EGPRS (MSC6), HSCSD"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/01-npl4_5_rm_104-gen p. 3, 11; 07-npl-4_5_rm_104.sysmo p. 12"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "platform not named"
+    - value: "4-way navigation key, 3 soft keys; push-to-talk, Wireless Village, compass application"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/01-npl4_5_rm_104-gen p. 11"
+    - value: "S40 2nd"
+      evidence: "[R]"
+      source: "web:forum-nokia-devices"
+  announced:
+    value: "2003-11-12"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200311/924744_5.html (http://web.archive.org/web/20031206093146/http://press.nokia.com/PR/200311/924744_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia … today unveiled the world's first GSM push-to-talk handset, the sports-inspired Nokia 5140 phone' (New York) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: Nokia's release of 2 February 2004: 'planned to be available in all major markets during the 2nd quarter of 2004'"
+  released:
+    - value: "2004-06-23"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200406/949915_5.html (http://web.archive.org/web/20040804092720/http://press.nokia.com/PR/200406/949915_5.html), read 2026-10-10"
+      note: "Nokia's release: Nokia's release 'Nokia 5140 sprints out of the gate': it 'has started shipping in Europe, Africa, Asia Pacific and the Americas' [the release's date as Nokia's own index of its press releases lists it]; market: Europe, Africa, Asia Pacific and the Americas"
+    - value: "2004-Q2"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200407/952952_5.html (http://web.archive.org/web/20040717044324/http://press.nokia.com/PR/200407/952952_5.html), read 2026-10-10"
+      note: "Nokia's report: Nokia's Q2 2004 report: 'five phone models - … Nokia 5140 - began shipping in the second quarter'"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "UPP8M V3.5 LF C035, 173-ball PBGA footprint, D400, code 4371105"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- doc:npl4/L3L4 Iss2 2005-05/02-npl4_5_rm_104-parts p. 20; the NPL-5 section p. 50 read directly"
+    - value: "from HWID 1705 UPP8M V4.2E, code 4377011"
+      evidence: "[C:fw]"
+      source: "doc:npl4/Service Bulletins/New UPP version p. 1"
+    - value: "the Issue 2 system chapter names only \"UPP8M v4.2\""
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120 1130 1131 2140 2142"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "VCTCXO system clock, 32 kHz sleep crystal; UPP core voltage down to 1.0 / 1.3 / 1.5 V"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 13-14"
+    - value: null
+      evidence: "[U]"
+      note: "ARM core"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  dsp:
+    - value: "one DSP inside UPP; DBUS for the DSP, CBUS for the MCU"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 13"
+    - value: null
+      evidence: "[U]"
+      note: "C55x phase"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 53)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMEK V1.1 LEADFREE WDENA, TFBGA244, D200, code 4371701; later UEMEK 2V0 LF WDENA, code 4376371"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- doc:npl4/L3L4 Iss2 2005-05/02-npl4_5_rm_104-parts p. 20; Service Bulletins/New UEM version p. 1"
+  companions:
+    value: "MagIC compass ASIC (\"MAGIC 1.01 HCMOS7A\") N302 code 4376003 on the CBUS (CBUSCLK/CBUSDA/CBUSENX) with a 2-axis magnetoresistive sensor HMC1052L N303 4342161; camera HW accelerator STV0900BE D970 4377033; DC/DC converter TK11851 N300 4341309"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 13-14, 30; prior:matrix <- 02-npl4_5_rm_104-parts p. 20, 23-24"
+  rf:
+    value: "HELGO85 (HELGO85G) PBFREE, TFBGA88, N500, code 4371005; later HELGO86G code 4380053; PA RF9250E4.1 GSM/EDGE N700 4355641"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- doc:npl4/L3L4 Iss2 2005-05/02-npl4_5_rm_104-parts p. 23-24; Service Bulletins/Helgo changed version 2 p. 1"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR die of the combo"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12-13"
+    - value: "by the images: the flash driver lists 4 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit PSRAM/UtRAM die of the combo; UPP-internal RAM size not stated here"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12-13"
+  nand_combo:
+    value: "COMBO 128M NOR + 16M UTRAM, FBGA44, 8Mx16 / 1Mx16, D450, code 4347043 (interchangeable with 4347111, 128M NOR + 16M PSRAM TFBGA48)"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- doc:npl4/L3L4 Iss2 2005-05/02-npl4_5_rm_104-parts p. 20; Service Bulletins/Combo memory changed version 2 p. 1"
+    note: "no NAND"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "passive-matrix colour STN; general chapter: 128 x 128 pixels, 4096 colours; system chapter: 130 x 130, 12 bpp"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/01-npl4_5_rm_104-gen p. 11; 07-npl-4_5_rm_104.sysmo p. 13, 66"
+    - value: null
+      evidence: "[U]"
+      note: "controller"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "4-way navigation key (system chapter: \"5-way navigation key with select\"), 3 soft keys, volume side keys, PTT key, power key on top; keyboard matrix on a separate UI PWB"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/01-npl4_5_rm_104-gen p. 11; 07-npl-4_5_rm_104.sysmo p. 10, 12, 24"
+  camera:
+    value: "VGA camera (block diagram: VV6450) on the display bus through the HW accelerator STV0900, which controls the camera and compresses pictures"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 13-14"
+  audio:
+    value: "integrated hands-free through a class-D amplifier: \"SW AMP LM4667\" N150 code 4342721; 16 MIDI tones, AMR"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12, 14; prior:matrix <- 02-npl4_5_rm_104-parts p. 23"
+  fm:
+    value: "FM stereo radio TEA5767HN, N356, code 4341427 (third UEMEK microphone input used for FM)"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 13-14; prior:matrix <- 02-npl4_5_rm_104-parts p. 23-24"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "1.8 V IR module CIM-50M5A, N350, code 4860183"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12-13; prior:matrix <- 02-npl4_5_rm_104-parts p. 23-24"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: "Pop-Port (Tomahawk) system connector, DC jack, FBUS/MBUS; FCI (functional cover interface) at the bottom cover"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12-14"
+  vibra:
+    value: "yes"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12"
+  lights:
+    value: "keyboard and display illumination through a DC/DC LED driver; torch (flashlight)"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 12-13"
+  sensors:
+    value: "2-axis electronic compass (magnetoresistive sensor + MagIC ASIC); thermometer function using UEMEK measurement lines"
+    evidence: "[C:fw]"
+    source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 14, 36"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "a third CBUS device (MagIC compass ASIC) besides the PMIC; functional cover interface; PTT key"
+    evidence: "[D]"
+    note: "from the cells of this row"
+
+boards:
+  engine:
+    - value: "parts-list sections \"wv1_16u\" / \"wv1_16e\" (NPL-4 / NPL-5) and \"wv1_19\" (RM-104)"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- 02-npl4_5_rm_104-parts p. 9, 32, 63"
+    - value: "separate UI PWB"
+      evidence: "[C:fw]"
+      source: "doc:npl4/L3L4 Iss2 2005-05/07-npl-4_5_rm_104.sysmo p. 10"
+  hwid:
+    value: "new UPP (V4.2E) fitted from HWID 1705 and only with UEMEK v2.0"
+    evidence: "[C:fw]"
+    source: "doc:npl4/Service Bulletins/New UPP version p. 1 via prior:matrix"
+    note: "bulletin \"MCU SW version 3.70 not allowed to be used\" present in the archive (not read)"
+
+firmware:
+  census:
+    value: "5 builds; packages that name the type: ok 3; images by role: mcu 3 ppm 12; versions 3.10 to 3.17; dates 14-06-04 to 17-02-05; decryption supported 5; builds shared with NPL-5"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 53"
+  versions:
+    value: "3.10, 3.13, 3.15, 3.16, 3.17"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120 1130 1131 2140 2142; by build: 3.10: 0120 1120 1130 1131; 3.13 to 3.17: 0120 1120 1130 1131 2140 2142"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x03200000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0089:8876 00EC:22F0 00EC:22F8"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 5; bytes: dsp 589564; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "21 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "57 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "33 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "6 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "upp8m-v4"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "cam-vv6450"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "magic"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "ntc-thermometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-utram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10ito"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-x4"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "128x128 (general chapter) and 130x130 (system chapter) in one manual"
+      source: "reading:dct4"
+    - about: "firmware.library"
+      kind: "firmware"
+      record: "no package in the library (prior:manifest row 53)"
+      finding: "the library's shelf `doc:npl4-5140b` holds three installers whose product-type files name NPL-4 (NPL-4_v_9_0_US_mcusw_3_10.exe, NPL-4_v_13_0_US_mcusw_3_15.exe, NPL-4_v_14_0_US_mcusw_3_16.exe); the census opened them, and the cell firmware.census counts them"
+      source: "census:dct4 per product type (the census of 2026-10-08, its package records); survey:dossiers"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 53
+      designator: "NPL-4"
+      family: "UPP8M v3.x"
+      model: "5140"
+      network: "GSM"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMEK v1.1"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:npl4: L3/L4 Issue 1 2004-05 (NPL-4/NPL-5) and Issue 2 2005-05 (adds RM-104), 9 chapters each, L1/L2 3.0 and 4.0, Schematics 2.0 (NPL-5), Repair Hints 1.0, bulletins (four not valid PDF); also a second copy; complete (archive listing read 2026-10-08)"
+  documents_status: null
+  web:
+    - key: "nokiausa-5140"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 5140 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/5140"
+      archived: "http://web.archive.org/web/20040821073746/http://www.nokiausa.com:80/phones/5140"
+      read: "2026-10-12"

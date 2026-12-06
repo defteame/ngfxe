@@ -1,0 +1,946 @@
+schema: 7
+
+summary:
+  designator: "RH-9"
+  aliases: []
+  model: "3510i"
+  names:
+    - "3510i"
+    - "3530"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3, API (v1.x) [C]"
+  ui: "S40 1st (96x65)"
+  announced: "2002-09-06"
+  released: null
+  form_factor: "bar"
+  line: "expression"
+  weight_g: 106
+  size_mm: "118 x 49.6 x 17.1"
+  volume_cc: 98
+  display_in: null
+  battery_mah: 950
+  photos: 13
+  packages: 14
+  mcu_sw_versions: 9
+  first_version: "03.40"
+  last_version: "05.35"
+  census: "joined"
+  builds: 9
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 3510i was the colour-screen version of the 3510, introduced by Nokia on 6 September 2002 at its Totally
+      Board event in Marseille as the newest member of its expression family. Its 96 x 65 screen showed 4,096 colours,
+      and it added what the 3510 lacked: multimedia messages that it could send and forward as well as receive, Java, so
+      that games and other programs could be downloaded, with some games installed, a coloured background for the
+      display, a wallet and a security module. It kept the polyphonic ringing tones played through a loudspeaker, the
+      WAP 1.2.1 browser over GPRS, voice dialling and a phone book of 500 names, and its functional Xpress-on covers
+      included active ones that lit up entirely with the ringing tone or in games. Nokia expected it to ship to Europe
+      and Africa in the fourth quarter of 2002.
+    evidence: "[W]"
+    source: "nokia-2002-09-06-b; nokia-de-3510i (the wallet, the security module, the background, the loudspeaker)"
+  lineup:
+    value: >-
+      Nokia announced it on the same day as the 3650 (NHL-8), a Series 60 phone with a camera, and presented the 3510i
+      as more proof of its aim to bring Java to the mass market. Nokia's report for the third quarter of 2002 placed it
+      with two other new phones for mass-market buyers, all three with colour screens and multimedia messages, and named
+      the 3530 as its equivalent for Asia-Pacific, both due to ship by the holiday season. The 3530 is the same product
+      type, RH-9, and Nokia presented it in Brazil at Telexpo in March 2003. In December 2002 Nokia named it among the
+      Java phones that could use the downloading service it built for Wind in Italy, and in May 2003, opening multimedia
+      messaging with MTS, among the multimedia messaging phones sold in Russia. Nokia's service manual, as the catalog
+      reads it, makes the 3595 (NPM-10) of the Americas its derivative for the American bands.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-09-06-c; nokia-2002-10-17; nokia-2003-03-26; nokia-2002-12-19-d; nokia-2003-05-12; the catalog: identity.names, identity.relations"
+  design:
+    value: >-
+      It kept the mechanics of the 3510 (NHM-8): Nokia Germany gives the bar 118 x 49.6 x 17.1 mm, 98 cc and 106 grams
+      with its BLC-2 battery, a gram more than the 3510, and Mobile-Review found that the 3510's covers fitted it. The
+      keys are the 3510's: two selection keys, two scroll keys, the call and end keys, the number keys and a power key.
+      Nokia listed four Xpress-on Inbox covers for it, named Peace, Sand, Life and Blue, and Nokia Germany offered for
+      it the same accessory covers as for the 3510, from plain colours and glow-in-the-dark covers to active and gaming
+      covers. Mobile-Review saw it as a phone for young buyers, rather large and brightly coloured. Wikipedia says the
+      3530, the same phone for Asia-Pacific, had a more conventional keypad.
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.relations; nokia-de-3510i (the size, the weight); nokia-2002-09-06-b (the volume, the covers); mobile-review-2003-01-17 (the weight, the covers, the buyers); nokia-guide-3510i (the keys); nokia-de-3510i-covers; wikipedia-3510 (the 3530)"
+  inside:
+    value: >-
+      Nokia's manual describes it as the 3510 with a colour display and external SRAM. A UPP8M version 2.2 processor and
+      a UEMK power chip work with the 3510's Mjoelner radio chip and 900 and 1800 MHz power amplifier on a transceiver
+      board called EY1A. Beside 64 Mbit of burst flash, later also Samsung parts, one of them described in a bulletin as
+      32 Mbit, it has 4 Mbit of external SRAM and the processor's own 8 Mbit. The screen is a 96 x 65 CSTN colour glass
+      of 4,096 colours from Philips, Seiko Epson or Samsung, lit with the keys by four white LEDs from an LM2795 charge
+      pump, and an LM4890 amplifier drives the speaker for alerts and polyphonic tunes. From board EY1A 06, hardware id
+      2000 and up, every key has a line of its own and the software reads the hardware id to choose its key layout. It
+      has no camera, infrared, Bluetooth, FM radio or USB.
+    evidence: "[C:fw] [D]"
+    source: "the catalog: identity.relations, NHM-8 identity.relations, silicon.main_asic, silicon.pmic, silicon.rf, boards.engine, memory.flash, memory.ram, parts.display, parts.lights, silicon.companions, parts.audio, parts.keypad, boards.hwid, parts.camera, parts.irda, parts.bluetooth, parts.fm, parts.usb"
+    note: "the processor's and the power chip's names are the catalog's readings of their order codes (4370873, 4370825) in sibling parts lists; the absences are the catalog's derived cells"
+  reception:
+    value: >-
+      Mobile-Review's review, published on 17 January 2003 from a sample, found the colours readable in sunlight though
+      not vivid, the keys quick despite the colour screen, and the sound and call quality those of the 3510; sending
+      multimedia messages did not always work yet, which it expected the commercial software to fix. Its sample lasted
+      about three and a half days, a little less than the 3510 in standby. It expected 220 to 240 dollars at the start
+      of sales, falling to 200 to 210, which would make it one of the cheapest mid-range colour phones, ahead of the
+      Panasonic GD67 in features. In the first quarter of 2003 Nokia reported that only one phone in its range sold
+      better than the 3510i, a sign, it said, of a move from black and white to colour.
+    evidence: "[W]"
+    source: "mobile-review-2003-01-17; nokia-2003-04-17"
+  after:
+    value: >-
+      Wikipedia names the 6020 (RM-30) as its successor: the 3510 article's infobox, and the 6020 article, which places
+      the 6020 and the 6021 (RM-94), introduced from November 2004, after the 6010 (NPM-10) in the Americas and after
+      the 3510i and the 6230 (RH-12) elsewhere; no Nokia source read names one. Its nine builds in the library, MCU
+      software 03.40 to 05.35, are dated from 2 December 2002 to 17 August 2004. Wikipedia, without a source, counts it
+      among the Nokia models made for the longest and puts its end around late 2006 or early 2007.
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-3510; wikipedia-6020; the catalog: firmware.census, firmware.versions"
+  notable:
+    - value: >-
+        In the first quarter of 2003 Nokia named it the second-best selling phone of its range
+      evidence: "[W]"
+      source: "nokia-2003-04-17"
+      note: "Nokia's report: 'the Nokia 3510i color model now becoming the second-best selling phone in our portfolio'"
+    - value: >-
+        One product type, two names: RH-9 was the 3510i for Europe and Africa and the 3530 for Asia-Pacific, and its
+        builds carry both names
+      evidence: "[C:fw] [W]"
+      source: "the catalog: identity.names; nokia-2002-10-17"
+    - value: >-
+        Later boards read every key on a line of its own, and the software picks its key layout from the hardware id
+      evidence: "[C:fw]"
+      source: "the catalog: parts.keypad, boards.hwid"
+    - value: >-
+        Mobile-Review found in it a wallet for card details and passwords behind one password, new to a phone of its
+        class
+      evidence: "[W]"
+      source: "mobile-review-2003-01-17"
+    - value: >-
+        Its earliest builds carry the whole memory-management set-up of a TI925T processor core, its later builds none
+        of it
+      evidence: "[D]"
+      source: "the catalog: silicon.arm_core, firmware.core"
+      note: "the catalog's reading of the builds; which core runs the code is not read"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W] [D]"
+    source: "nokia-guide-3510i (the keys); nokia-de-3510i (the size)"
+    note: "no source read names the form; the guide's drawing of the keys and the catalog's lead picture, Nokia's press photo, show a one-piece body with the keypad below the screen and nothing that opens"
+  dimensions:
+    value: "118 x 49.6 x 17.1 mm; 98 cc"
+    evidence: "[W]"
+    source: "nokia-de-3510i; nokia-2002-09-06-b (the volume); mobile-review-2003-01-17; gsmarena-2004"
+    note: "GSMArena's 118 x 50 x 17 mm and 98 cc agree"
+  weight:
+    value: "106 g"
+    evidence: "[W]"
+    source: "nokia-2002-09-06-b; nokia-de-3510i (with the BLC-2 battery); mobile-review-2003-01-17; gsmarena-2004"
+  display:
+    value: "96 x 65 pixels, 4,096 colours, passive-matrix colour (CSTN), lit; up to four lines of text"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-09-06-b; nokia-de-3510i (lit); gsmarena-2004 (CSTN); mobile-review-2003-01-17 (the lines); the catalog: parts.display"
+    note: "no source read gives the screen's size in inches or millimetres; the catalog's 98 x 67 is the glass in pixels with its border"
+  battery:
+    value: "BLC-2, Li-Ion, 950 mAh"
+    evidence: "[W]"
+    source: "nokia-de-3510i; mobile-review-2003-01-17; gsmarena-2004; nokia-guide-3510i (the BLC-2)"
+    note: "Mobile-Review: a BLC-1 could also come with the phone, the BLC-2 being the usual one; the guide: about 3 hours 45 minutes to charge a BLC-2 with the ACP-7, where Nokia Germany gives 4 h 45 min with the ACP-7E; the catalog's service documents do not give the battery (parts.battery is unknown)"
+  endurance:
+    value: "talk 2.5 to 4.5 h; standby up to 13 days"
+    evidence: "[W]"
+    source: "nokia-de-3510i; nokia-2002-09-06-b (up to 4.5 h, up to 13 days); gsmarena-2004"
+    note: "Mobile-Review's sample lasted about three and a half days, with a standby 8 to 10 hours shorter than the 3510's"
+  camera:
+    value: "none"
+    evidence: "[D]"
+    source: "the catalog: parts.camera"
+    note: "the catalog's derived cell; no Nokia page read lists a camera"
+  memory:
+    value: "shared memory for multimedia messages, the gallery's pictures and tones, the calendar and Java games and applications; a phone book of up to 500 names; up to 150 text and 50 picture messages; no memory card"
+    evidence: "[W] [D]"
+    source: "nokia-guide-3510i (the shared memory); nokia-2002-09-06-b (the phone book); mobile-review-2003-01-17 (the messages); the catalog: memory.card"
+    note: "no source read gives the shared memory's size"
+  connectivity:
+    value: "GSM 900/1800 with GPRS (class 4, 3+1 slots); WAP 1.2.1 over GPRS or a circuit-switched call; a bottom connector for the charger and headsets; no infrared, no data cable socket, no Bluetooth, no USB"
+    evidence: "[W] [C:fw] [D]"
+    source: "nokia-2002-09-06-b; nokia-de-3510i (GPRS or CSD); gsmarena-2004 (the slots); mobile-review-2003-01-17 (no infrared, no cable); the catalog: identity.radio, parts.connector, parts.irda, parts.bluetooth, parts.usb"
+    note: "GSMArena also lists HSCSD, which no Nokia source read names"
+  media:
+    value: "Java (MIDP 1.0, CLDC 1.0) with games installed, Bowling and Sky Diver in Mobile-Review's sample; polyphonic ringing tones through a loudspeaker, 34 polyphonic and single-voice tones installed; multimedia messages sent, received and forwarded; picture messages; a WAP 1.2.1 browser; a wallet and a WIM security module; colour schemes for the menus; voice dialling for up to 10 names; no radio"
+    evidence: "[W] [C:fw] [D]"
+    source: "nokia-2002-09-06-b; nokia-de-3510i (the tones, the wallet, the security module, voice dialling); mobile-review-2003-01-17 (the games, the colour schemes); the catalog: firmware.java, parts.fm"
+    note: "no radio: the catalog's derived cell"
+  colours:
+    value: "four Xpress-on Inbox covers, Peace, Sand, Life and Blue; accessory Xpress-on covers in red (SKR-210), pink (SKR-211), blue (SKR-212) and silver (SKR-253), glow-in-the-dark covers (SKR-202, SKR-309, SKR-310), a reflective painted cover (SKR-311), art covers (SKR-256, SKR-307, SKR-308), active covers Fantastic (SKH-634), Foxy (SKH-635), Pixelated (SKH-646), Planet (SKH-656) and two more (SKH-657, SKH-658), and gaming covers in red (SKR-200) and blue (SKR-201) and two more (SKR-312, SKR-313)"
+    evidence: "[W]"
+    source: "nokia-2002-09-06-b (the Inbox covers); nokia-de-3510i-covers"
+    note: "Nokia Germany's names: Red, Pink, Blue, Silver, Glow-in Cover, Reflective Painted, Art Cover, Fantastic, Foxy, Pixelated, Planet, Active Cover, Red Game (c)over, Blue Game (c)over, Gaming Cover, the same list as for the 3510; GSMArena says only Xpress-on covers; the catalog's lead picture shows a gold-beige cover"
+  price:
+    value: "USD 220 to 240, expected retail price at the start of sales"
+    evidence: "[W]"
+    source: "mobile-review-2003-01-17"
+    note: "the review's expectation in January 2003, with a later fall to 200 to 210 dollars; Nokia's release gives no price"
+  market:
+    value: "Europe, Africa, Asia-Pacific and the Americas"
+    evidence: "[W]"
+    source: "nokia-2002-09-06-b; nokia-2002-10-17; nokia-2003-03-26"
+    note: "for mass-volume consumer segments, and in Mobile-Review's view for young buyers; Nokia expected the 3510i in Europe and Africa from the fourth quarter of 2002, and the same product type as the 3530 in Asia-Pacific by the holiday season; the Americas: Nokia's Telexpo release of March 2003 brought the 3530 to Brazil"
+  line:
+    value: "expression"
+    evidence: "[W]"
+    source: "nokia-2002-09-06-b"
+    note: "Nokia's release: 'the latest addition to the expression family'"
+  predecessor:
+    value: "the 3330 (NHM-6)"
+    evidence: "[W]"
+    source: "wikipedia-3510"
+    note: "Wikipedia's infobox alone, without a reference; the 3510i is the colour version of the 3510 (NHM-8), whose mechanics it shares (the catalog: identity.relations); no Nokia source read names a predecessor"
+  successor:
+    value: "the 6020 (RM-30)"
+    evidence: "[W]"
+    source: "wikipedia-6020; wikipedia-3510"
+    note: "the 6020 article's text, with a reference, and the 3510 article's infobox; no Nokia source read names one"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's report for the first quarter of 2003 ranks it second among its phones by sales, without units"
+  sales_package:
+    value: "the phone, a BLC-2 battery and the user's guide"
+    evidence: "[W]"
+    source: "mobile-review-2003-01-17"
+    note: "the review's sample: its standard kit lists the phone and the user's guide, with a BLC-2 or a BLC-1 battery, the BLC-2 being usual; Nokia's release lists four Xpress-on Inbox covers"
+
+photos:
+  - file: "dct4/3510i-rh9/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "beige"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/hot/jpeg/*"
+    image_url: "https://web.archive.org/web/20041229034125id_/http://nds1.nokia.com:80/press/photo/hot/jpeg/lores_3510i.jpg"
+    date_read: "2026-10-09"
+    sha256: "59151f6838c0a0244eb6bdda22a3ff631604dc938897b683c777012ef01f8e0a"
+    bytes: 140366
+    width: 319
+    height: 510
+    file_sha256: "5e0d1ca3a9b52478a848f5f4d075ecb7b83f94f2e0bc84e1ba34311e138a3e4f"
+    file_bytes: 20680
+    file_width: 319
+    file_height: 510
+    note: "gold/beige cover, front; Nokia press photo; only a low-resolution copy is archived"
+  - file: "dct4/3510i-rh9/front-black.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3510i/*"
+    image_url: "https://web.archive.org/web/20040216102445id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/3510i/3510i-00-f-500x691.jpg"
+    date_read: "2026-10-12"
+    sha256: "fe6ce2c8f436a10bc6222cd5c850c2e43444a4a4e97112bbc89ec53b54fb3b94"
+    bytes: 49170
+    width: 500
+    height: 691
+    file_sha256: "a968271d3978abbdc7b9d005f0cba6351206c651efd22c6bcea2bb9dbf33e5c4"
+    file_bytes: 38168
+    file_width: 500
+    file_height: 691
+    note: "front on, the phone in a black cover printed with stars and coloured lights, its yellow keys lit, dark blue ground; Forum Nokia's device picture 3510i-00, the largest copy found of the press photo bank's 'front shot' 3510i_lores_04 (its 369 x 510 low-resolution JPEG left out; the high-resolution ZIP not archived)"
+  - file: "dct4/3510i-rh9/angled-yellow.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "yellow"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030714121312/http://nokia.com:80/nokia/0,8764,33325,00.html?appId=3510i"
+    image_url: "https://web.archive.org/web/20020916230310id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/3510i_lores_01.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "2be1323a61c5d7e9d76fe3243d57690410a3854c3b2c2eb54d4b22a049420d1d"
+    bytes: 127765
+    width: 408
+    height: 510
+    file_sha256: "5a30fd5f4c4a90ec6dce250c81fa78d421636c3c9268a2fe1e41d74a2c3f9b44"
+    file_bytes: 18644
+    file_width: 408
+    file_height: 510
+    note: "the yellow phone with orange sides at an angle, white ground; the press photo bank's low-resolution picture 3510i_lores_01, captioned 'angled frontal' (Forum Nokia's 300 x 300 copy left out; the high-resolution ZIP not archived)"
+  - file: "dct4/3510i-rh9/angled-blue.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030714121312/http://nokia.com:80/nokia/0,8764,33325,00.html?appId=3510i"
+    image_url: "https://web.archive.org/web/20020920172258id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/3510i_lores_02.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "468cba66da6be6c0359f88b8a15724914b55739a0e965b921104da5025506a61"
+    bytes: 127450
+    width: 408
+    height: 510
+    file_sha256: "1a565205d3a976063d0b44e56fc7d1368a7387d78163096506f6b4daed002940"
+    file_bytes: 18260
+    file_width: 408
+    file_height: 510
+    note: "the dark blue phone with orange sides at an angle, white ground; the press photo bank's low-resolution picture 3510i_lores_02, captioned 'angled frontal' (the high-resolution ZIP not archived)"
+  - file: "dct4/3510i-rh9/back-orange.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "orange"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030714121312/http://nokia.com:80/nokia/0,8764,33325,00.html?appId=3510i"
+    image_url: "https://web.archive.org/web/20031215081250id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/3510i_lores_03.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "ebdb659626f4dd8107560b52d219621ec8daaa3692035ea90296eef508e249d4"
+    bytes: 149708
+    width: 408
+    height: 510
+    file_sha256: "8beb4c05214d8f076b5a052397d5ac00519e4e898963f5b74bad38cc436a0a0a"
+    file_bytes: 18946
+    file_width: 408
+    file_height: 510
+    note: "the back in an orange cover printed with a tiger's face, dark blue ground; the press photo bank's low-resolution picture 3510i_lores_03, captioned 'back cover', the largest copy found (Forum Nokia's 300 x 375 copy left out; the high-resolution ZIP not archived)"
+  - file: "dct4/3510i-rh9/angled-blue-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030714121312/http://nokia.com:80/nokia/0,8764,33325,00.html?appId=3510i"
+    image_url: "https://web.archive.org/web/20031215090720id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/3510i_lores_05.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "a74194ab63a62bc662cc108e523a8da68d392926704976d268bc7a7f6e2b422b"
+    bytes: 161727
+    width: 339
+    height: 510
+    file_sha256: "adb24bf5101acb7bacb833985ba80d51c09019dfeb37360f156cdd7cf1e8929d"
+    file_bytes: 26278
+    file_width: 339
+    file_height: 510
+    note: "the phone at an angle in a dark blue cover printed with orange sea creatures, white ground; the press photo bank's low-resolution picture 3510i_lores_05, captioned 'angled frontal', the largest copy found (Forum Nokia's 300 x 451 copy left out; the high-resolution ZIP not archived)"
+  - file: "dct4/3510i-rh9/group-cream.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "cream"
+    cover: "Glow-in cover SKR-309"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com/phones/3510i/*"
+    image_url: "https://web.archive.org/web/20020917011618id_/http://nokia.com:80/phones/3510i/pics/skr_309.jpg"
+    date_read: "2026-10-12"
+    sha256: "3c490a2df4b9458e624f8e921cc42357575b4f4cee3df6cfc35fc187ad2bb461"
+    bytes: 23697
+    width: 350
+    height: 303
+    file_sha256: "b803544346a281d1f7037823d00fb18ce0d19aca36df1a102916c52f345d23f5"
+    file_bytes: 13510
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the cream cover beside its sage green back, white ground; the cover's picture on nokia.com's 3510i pages (2002); the colour display marks the 3510i (Nokia's accessory pop-up of SKR-309, the same picture, left out)"
+  - file: "dct4/3510i-rh9/group-light-green.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "light green"
+    cover: "Art cover SKR-307"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20040915030431id_/http://www.nokia-asia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_307_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "bfc28ce0bde2f064fbb7ba1c1dbc0693e1faa981252bf411a78f9b14b181c649"
+    bytes: 21090
+    width: 350
+    height: 303
+    file_sha256: "6e1e0447f92fa518545cd75852a54de7c761c82f296190208840df61e1578507"
+    file_bytes: 14480
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the pale green cover with a faint print beside its pink back printed with a butterfly, white ground; the cover set's picture on Nokia Asia's accessory pages (2004); the colour display marks the 3510i (the covers fit the 3510 too)"
+  - file: "dct4/3510i-rh9/group-black.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "black"
+    cover: "Art cover SKR-308"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20041229194355id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_308_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "c54d122eff8d963db051722e91b02a6c05961fc1287e2fc9adedd1212ea9f3dd"
+    bytes: 23037
+    width: 350
+    height: 303
+    file_sha256: "f53abee02b9d39c53ca7f0f3946147cb202688655433b6b9b5afc88a09c29454"
+    file_bytes: 15208
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the black cover beside its orange back printed with a tiger's face, white ground; the cover set's picture on Nokia's accessory pages (2004); the colour display marks the 3510i (the covers fit the 3510 too)"
+  - file: "dct4/3510i-rh9/group-pink.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "pink"
+    cover: "Glow-in cover SKR-310"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20040915031835id_/http://www.nokia.co.uk:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_310_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "f07933b9603e2b37b5a12d73e3e8db958425491fb0b2c179945f238f6d1a5086"
+    bytes: 19373
+    width: 350
+    height: 303
+    file_sha256: "955f27ca0c7ae061251a1a388743d75343dd3ef1ca384f8a891a39b47d9dfa02"
+    file_bytes: 10438
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the pink cover beside its sage green back, white ground; the cover set's picture on Nokia UK's accessory pages (2004); the colour display marks the 3510i (the covers fit the 3510 too)"
+  - file: "dct4/3510i-rh9/group-turquoise.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "turquoise"
+    cover: "Reflective Painted cover SKR-311"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20050108173707id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_311_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "1c0abc5e98138c0e96796958bc2d41cf172d4db966bebf5d80227da3be9e1ede"
+    bytes: 23633
+    width: 350
+    height: 303
+    file_sha256: "6c2ac6ff9da5cbe6aff14b1bf851821f06ea6952df41c240f2c6441c4ef5d01a"
+    file_bytes: 16390
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the turquoise cover beside its yellow-green back, white ground; the cover set's picture on Nokia's accessory pages (2005); the colour display marks the 3510i (the covers fit the 3510 too)"
+  - file: "dct4/3510i-rh9/group-white.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "white"
+    cover: "Gaming cover SKR-312"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20031215204439id_/http://www.nokia.co.uk:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_312_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "ae958aec6f078d73529628962d225a793a10d9fce4f94a2f63c30a008140bfae"
+    bytes: 22439
+    width: 350
+    height: 303
+    file_sha256: "73505d5252cec30cc0b157f09ac6fc527896a2822e55795cb3886e435d9037c2"
+    file_bytes: 11916
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the white gaming cover with coloured keys beside its white back, white ground; the cover set's picture on Nokia UK's accessory pages (2003); the colour display marks the 3510i (the covers fit the 3510 too)"
+  - file: "dct4/3510i-rh9/front-olive.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "olive"
+    cover: "Gaming cover SKR-313"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20040915031547id_/http://www.nokia-asia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_313_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "54010192d3251598764d8955532f3d7a8b2f39ba6ed84210953e5d4b0e570ec8"
+    bytes: 13500
+    width: 350
+    height: 303
+    file_sha256: "34d82be5ae350ed10f4653770b0f47d0175816a59fafa12408ad07d7d0e80b1e"
+    file_bytes: 8302
+    file_width: 350
+    file_height: 303
+    note: "front on, the phone in the olive gaming cover with coloured keys, white ground; the cover set's picture on Nokia Asia's accessory pages (2004); the colour display marks the 3510i (the covers fit the 3510 too)"
+
+identity:
+  designator:
+    value: "RH-9"
+    evidence: "[C]"
+    source: "prior:manifest row 100"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the manual says 'DCT4 generation' baseband UEM/UPP with Mjoelner RF)"
+    evidence: "[C:fw]"
+    source: "Z/3-rh-9-sys p.6"
+  names:
+    - value: "3510i and 3530, both RH-9: the L1/L2 manual is titled 3510/3510i (the 3510i differs from the 3510 only by its colour display); the L3/L4 foreword names both Nokia 3510i and Nokia 3530, and one schematics set is titled 3530"
+      evidence: "[C:fw]"
+      source: "Z-L12 p.1, p.9; Z/1-rh-9-foreword p.1; zip listing"
+    - value: "the builds' product strings: Nokia 3510i; Nokia 3530"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "NHM-8 (3510, monochrome) is the same mechanics; baseband derived from the NPE-4 and NHM-7 products and mechanics from NHM-5 per the manual; the 3595 NPM-10 is the US-band derivative"
+    evidence: "[C:fw]"
+    source: "Z/3-rh-9-sys p.6; Z-L12 p.9"
+  radio:
+    value: "EGSM 900 / GSM 1800 dual band; GPRS class 4"
+    evidence: "[C:fw]"
+    source: "Z/2-rh-9-general p.3, p.8; Z/3-rh-9-sys p.6"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named"
+    - value: "'Jack style' UI, two soft keys, colour 96x65; WAP over GPRS, MMS, pre-installed Java games, polyphonic tones"
+      evidence: "[C:fw]"
+      source: "Z/2-rh-9-general p.3"
+    - value: "S40 1st (96x65)"
+      evidence: "[D]"
+      source: "prior:manifest row 100"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2002-09-06"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200209/872838_5.html (http://web.archive.org/web/20021002094228/http://press.nokia.com/PR/200209/872838_5.html), read 2026-10-10"
+    note: "Nokia's release: 'At the Nokia Totally Board event in Marseille, Nokia today introduced the Nokia 3510i' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to start shipping in the fourth quarter, 2002 in Europe and Africa'; the Q3 2002 report: the 3510i and 'the equivalent Nokia 3530 for the Asia Pacific markets' are 'scheduled for shipment by the holiday season'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports. RH-9 is also sold as the 3530 (Asia Pacific)"
+  dates:
+    value: "L3/L4 manual Issue 1 dated 11/2002; L1/L2 3.0 2002-12-05; bulletins 2003-04 to 2004-02"
+    evidence: "[C:fw]"
+    source: "zip folders; Z-SB p.1"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "Z/3-rh-9-sys p.6"
+  main_asic:
+    - value: "D400 code 4370873 (= UPP8M V2.2 F751986B in sibling lists; this parts list has no description column) [C:fw]/ [D]"
+      evidence: "[C:fw] [D]"
+      source: "Z/4-rh-9-parts p.10-12; prior:matrix"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1120"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "none documented"
+    evidence: "[D]"
+    source: "the parts lists, schematics and bulletins cited in main_asic; none of them names an alternative"
+  arm_core:
+    value: "by the images: the earliest builds hold the TI925T's whole MMU set-up, the later builds none of it"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: "26 MHz from the RF ASIC Mjoelner (crystal 26 MHz B600 4510333), divided by two in UPP to 13 MHz, DSP and MCU PLL multipliers; CBUS 1 MHz (MCU); DBUS 13 MHz (DSP); sleep crystal 32.768 kHz B200; SIM clock 13/4 MHz"
+    evidence: "[C:fw]"
+    source: "Z/3-rh-9-sys p.8, p.34, p.43; prior:matrix"
+  dsp:
+    - value: "one DSP inside UPP (type not named), controls DBUS at 13 MHz"
+      evidence: "[C:fw]"
+      source: "Z/3-rh-9-sys p.6, p.8"
+    - value: "Lead3, API (v1.x) [C]"
+      evidence: "[D] [C]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 100)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "D200 code 4370825 (= UEMK W-DOG ENA TO21) [C:fw]/ [D]"
+    evidence: "[C:fw] [D]"
+    source: "Z/4-rh-9-parts p.10-12; prior:matrix"
+  companions:
+    value: "white-LED charge-pump driver LM2795 D320 4341397; audio amplifier LM4890 N180 4341221"
+    evidence: "[C:fw]"
+    source: "Z/3-rh-9-sys p.6-7, p.30; prior:matrix"
+  rf:
+    value: "Mjoelner RF ASIC N600 4370867; PA 900/1800 N700 4350259; VCO G600 4350325 [C:fw]/ [D]"
+    evidence: "[C:fw] [D]"
+    source: "Z/4-rh-9-parts p.10-12; Z/3-rh-9-sys p.6; prior:matrix"
+
+memory:
+  flash:
+    - value: "text: 64 Mbit external burst-type flash"
+      evidence: "[C:fw]"
+      source: "Z/3-rh-9-sys p.7, p.45"
+    - value: "parts: D450 4341203; later Samsung flashes 4341431 and 'FLASH 2MX16 1.8V/1.8V FBGA44' 4347023 (a 32 Mbit description) per SB-012"
+      evidence: "[C:fw]"
+      source: "Z-SB/Flash components used with RH-9 p.1; prior:matrix"
+    - value: "by the images: the flash driver lists 7 parts of 5 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "4 Mbit external SRAM D452 4341423 + 8 Mbit internal to UPP"
+    evidence: "[C:fw]"
+    source: "Z/3-rh-9-sys p.6, p.45; prior:matrix"
+  nand_combo:
+    value: "none (discrete flash + discrete SRAM)"
+    evidence: "[C:fw]"
+    source: "Z/3-rh-9-sys p.7"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    - value: "CSTN colour 96x65 (active area 98x67 with border), 12-bit / 4096 colours, from Philips, Seiko Epson and Samsung; display assembly 485M042/485M043"
+      evidence: "[C:fw]"
+      source: "Z/3-rh-9-sys p.6, p.31; prior:matrix"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds171, lcd_color_s6b33a3, lcd_color_sed15g14"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "ITU-T; part matrix (15 keys) and part individually detected keys (6); two soft keys; from PWB EY1A_06 (HWID >= 2000) every key is checked individually and the software reads the HWID to pick the key layout"
+      evidence: "[C:fw]"
+      source: "Z/3-rh-9-sys p.42-43; Z-SB/PWB version vs. HWID p.1"
+    - value: "by the images: the keypad driver kbd"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "13 mm earpiece; 13 mm speaker replaces the buzzer for alerts and MIDI melodies, through amplifier LM4890"
+    evidence: "[C:fw]"
+    source: "Z/3-rh-9-sys p.7, p.36-37"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "DCT4 bottom connector (charger, 4-wire differential PPH-1/headset audio); DC-out pads for electrical A-covers"
+    evidence: "[C:fw]"
+    source: "Z/3-rh-9-sys p.40-42"
+  vibra:
+    value: "internal vibra, UEM PWM"
+    evidence: "[C:fw]"
+    source: "Z/3-rh-9-sys p.7"
+  lights:
+    value: "4 TBSF white LEDs: 2 LCD + 2 keyboard on the shared charge-pump driver LM2795"
+    evidence: "[C:fw]"
+    source: "Z/3-rh-9-sys p.6, p.29-30"
+  sensors:
+    value: "cover type indicator for DC-out covers (as on the 3595)"
+    evidence: "[C:fw]"
+    source: "Z/3-rh-9-sys p.41-42"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "the firmware selects its key-scan layout from the HWID (below/above 2000)"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "transceiver board 'ey1a' (text refers to ey1a_03); PWB versions EY1A_04 and EY1A_06"
+    evidence: "[C:fw]"
+    source: "Z/3-rh-9-sys p.6; Z-SB/PWB version vs. HWID p.1"
+  hwid:
+    value: "HWID < 2000 = PWB EY1A_04 (rewrite value 1999); HWID >= 2000 = PWB EY1A_06 (rewrite value 2999) (SB-019, 28.11.03); flash 4341431 needs MCU SW 3.51 or later, flash 4347023 needs MCU SW 4.44 or later (SB-012, 27.02.04)"
+    evidence: "[C:fw]"
+    source: "Z-SB/PWB version vs. HWID p.1; Z-SB/Flash components used with RH-9 p.1"
+
+firmware:
+  census:
+    value: "9 builds; packages that name the type: ok 15; more on its shelf that name no type: empty 1 ok 1; images by role: loader 144 mcu 9 ppm 326; versions 03.40 to 05.35; dates 02-12-02 to 17-08-04; decryption supported 9"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "14 packages; 9 MCU SW versions, 03.40 to 05.35"
+    evidence: "[C]"
+    source: "prior:manifest row 100"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.40, 03.51, 04.01, 04.42, 04.44, 05.00, 05.25, 05.30, 05.35"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "the earliest builds hold the TI925T's whole MMU set-up, the later builds none of it; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0004:227E 0020:88DC 0089:8874 00EC:22F2 00EC:22FA 0020:88C0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 9; bytes: dsp 392956; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "10-11 self-tests named in a build: ST_EAR_DATA_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "45-47 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "33-34 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio, buzz; clock pll; display lcd_color, lcd_color_lds171, lcd_color_s6b33a3, lcd_color_sed15g14; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd; pmic uem; sim sim, sim_intrs"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "222 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds171"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-s6b33a3"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g14"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "memory.flash"
+      kind: "documents"
+      record: null
+      finding: "the text says a 64 Mbit flash; bulletin SB-012 lists the later flash 4347023 as 'FLASH 2MX16' (a 32 Mbit description)"
+      source: "reading:dct4"
+    - about: "silicon.dsp"
+      kind: "firmware"
+      record: "the MCU-DSP interface of this die class is the API (v1.x) (prior:work the families)"
+      finding: "the builds name MDI tasks and drivers, and their DSP program has the head of the other UPP builds (count 0x00FE)"
+      source: "census:dct4 DSP programs"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 100
+      designator: "RH-9"
+      family: "UPP8M (rev unstated)"
+      model: "3510i / 3530"
+      network: "GSM"
+      main_asic: "UPP8M"
+      companion: "UEMK"
+      packages: 14
+      mcu_sw_versions: 9
+      first_version: "03.40"
+      last_version: "05.35"
+  documents:
+    - "Z = doc:nhm8 :: L3 L4 Issue 1 2002-11 RH-9 (11 chapters); Z-L12 = same zip :: L1 L2 3.0 2002-12-05; Z-SB = same zip :: Service Bulletins; also schematics 2.0 (2003-11-03), '3530' schematics Issue 1, repair hints 2.0/3.0"
+  documents_status: "present (L1/L2, L3/L4 Issue 1, schematics, service bulletins); the RH-9 parts list has no description column"
+  web:
+    - key: "nokia-2002-09-06-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia introduces color, advanced personalization to consumer market"
+      date: "2002-09-06"
+      url: "http://press.nokia.com/PR/200209/872838_5.html"
+      archived: "http://web.archive.org/web/20021002094228/http://press.nokia.com/PR/200209/872838_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-09-06-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia 3650 based on Series 60 platform enhances global market for new mobile applications"
+      date: "2002-09-06"
+      url: "http://press.nokia.com/PR/200209/872842_5.html"
+      archived: "http://web.archive.org/web/20020909013627/http://press.nokia.com/PR/200209/872842_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-10-17"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "NOKIA SALES RETURN TO GROWTH WITH STRONG PROFITABILITY"
+      date: "2002-10-17"
+      url: "http://press.nokia.com/PR/200210/876919_5.html"
+      archived: "http://web.archive.org/web/20030220181016/http://press.nokia.com/PR/200210/876919_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-12-19-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Wind introduces unparalleled personalization, video content and color mobile games with the Nokia Downloading Solution"
+      date: "2002-12-19"
+      url: "http://press.nokia.com/PR/200212/886187_5.html"
+      archived: "http://web.archive.org/web/20021228235804/http://press.nokia.com/PR/200212/886187_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-03-26"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia launches mobile phones for all technologies used in Brazil at Telexpo 2003"
+      date: "2003-03-26"
+      url: "http://press.nokia.com/PR/200303/896918_5.html"
+      archived: "http://web.archive.org/web/20030407092401/http://press.nokia.com/PR/200303/896918_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-04-17"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia achieves excellent profitability in the first quarter and mobile phone volumes grow faster than market"
+      date: "2003-04-17"
+      url: "http://press.nokia.com/PR/200304/899846_5.html"
+      archived: "http://web.archive.org/web/20030604155959/http://press.nokia.com/PR/200304/899846_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-05-12"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia brings mobile multimedia messaging to Russia's regions with MTS"
+      date: "2003-05-12"
+      url: "http://press.nokia.com/PR/200305/903256_5.html"
+      archived: "http://web.archive.org/web/20030819021603/http://press.nokia.com/PR/200305/903256_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-3510i"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 3510i User's Guide, issue 1"
+      date: "2002"
+      url: "http://nds1.nokia.com/phones/files/guides/3510i_en1.pdf"
+      archived: "http://web.archive.org/web/20030308051507/http://nds1.nokia.com:80/phones/files/guides/3510i_en1.pdf"
+      read: "2026-10-12"
+    - key: "nokia-de-3510i"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 3510i - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/3510i/funktionen/11418.html"
+      archived: "http://web.archive.org/web/20030621184017/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/3510i/funktionen/11418.html"
+      read: "2026-10-12"
+    - key: "nokia-de-3510i-covers"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 3510i - Zubehör - Cover"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/3510i/zubehoer/3954.html"
+      archived: "http://web.archive.org/web/20030803000958/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/3510i/zubehoer/3954.html"
+      read: "2026-10-12"
+    - key: "mobile-review-2003-01-17"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 3510i"
+      date: "2003-01-17"
+      url: "http://www.mobile-review.com/review/nokia-3510i-en.shtml"
+      archived: "http://web.archive.org/web/20030608061948/http://www.mobile-review.com:80/review/nokia-3510i-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 3510i - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_3510i-344.php"
+      archived: "http://web.archive.org/web/20040508231945/http://www.gsmarena.com:80/nokia_3510i-344.php"
+      read: "2026-10-12"
+    - key: "wikipedia-3510"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 3510"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_3510"
+      archived: null
+      read: "2026-10-12"
+    - key: "wikipedia-6020"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6020"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6020"
+      archived: null
+      read: "2026-10-12"

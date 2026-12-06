@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! `ngfxe run`'s own flags, beside the session's (`ngfxe_args::native` parses both): the events' form, the replay log,
+//! the content to install, what the operator's world gives the phone (a canned or late internet, messages, suites,
+//! accessories), the push-to-talk link, the built-in sounds' folder and where LLE mode's threads run.
+
+use ngfxe_host::placement::Policy;
+
+/// `ngfxe`'s own flags of `ngfxe run`, beside the session's.
+#[derive(clap::Args, Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Front {
+    /// Print the events as JSON lines on stdout, one object each, instead of text
+    #[arg(long, help_heading = "ngfxe")]
+    pub(super) json: bool,
+    /// Write a replay log: the options, each input's SHA-256, every command applied
+    #[arg(long, value_name = "LOG", help_heading = "ngfxe")]
+    pub(super) log: Option<String>,
+    /// Replay a logged session: its options, inputs and commands as logged; --steps then sets the step to end at
+    #[arg(long, value_name = "LOG", help_heading = "ngfxe")]
+    pub(super) replay: Option<String>,
+    /// Folder where --replay finds the snapshots the session loaded (repeatable; default: the log's snapshots/ and its
+    /// own folder)
+    #[arg(long, value_name = "DIR", help_heading = "ngfxe")]
+    pub(super) snapshots: Vec<String>,
+    /// Set no landmarks (the run prints `landmarks none`; ASSERT and RESET are not intercepted), as golden runs and
+    /// `plain` scenarios do
+    #[arg(long, conflicts_with = "signatures", help_heading = "ngfxe")]
+    pub(crate) no_landmarks: bool,
+    /// Write the MDI transcript that --dsp replay:FILE reads: the DSP's records both ways, the ring resets and, in LLE
+    /// mode, the DSP's MCU-visible register writes (it holds SIM, text message and call data)
+    #[arg(long, value_name = "FILE", help_heading = "ngfxe")]
+    pub(super) mdi_transcript: Option<String>,
+    /// Install files on the phone as a PC does over its cable: a Java app (JAR, with its JAD), a picture, a tone, a
+    /// card (repeatable). Without --steps the run ends once every file is installed or refused (exit 1 on a refusal)
+    #[arg(long, value_name = "FILE", num_args = 1.., conflicts_with = "replay", help_heading = "Install")]
+    pub(super) install: Vec<String>,
+    /// Queue the --install files at this step (default: at once; over the cable they wait for the phone to answer)
+    #[arg(long, value_name = "STEP", value_parser = p_step, requires = "install", help_heading = "Install")]
+    pub(super) install_at: Option<u64>,
+    /// cable or infrared: the link --install prefers when the phone takes the content over both (infrared must be
+    /// switched on in the phone's menu)
+    #[arg(long, value_name = "LINK", value_parser = p_link, requires = "install", help_heading = "Install")]
+    pub(super) install_over: Option<ngfxe_desc::content::Transport>,
+    /// A Java app in the cover's memory (its JAD, with the JAR its MIDlet-Jar-URL names beside it), installed once the
+    /// cover links; needs --fit cover=fun-shell, not with --log or --replay
+    #[arg(long, value_name = "FILE.jad", conflicts_with_all = ["replay", "log"], help_heading = "Install")]
+    pub(super) cover_suite: Option<String>,
+    /// Serve the phone's pages from DIR/HOST/PATH (index.EXT for a folder; the type from the extension) instead of the
+    /// network; needs --net internet=host
+    #[arg(long, value_name = "DIR", conflicts_with = "replay", help_heading = "ngfxe")]
+    pub(super) internet_from: Option<String>,
+    /// Give the phone each answer STEPS steps after its request, like a host whose fetch takes guest time; needs --net
+    /// internet=host
+    #[arg(long, value_name = "STEPS", value_parser = p_step, conflicts_with = "replay", help_heading = "ngfxe")]
+    pub(super) internet_late: Option<u64>,
+    /// A multimedia message to the phone at STEP from FROM: TEXT (no colon) and an optional PICTURE file (GIF, PNG,
+    /// JPEG, WBMP or binary PPM; the operator's MMSC fits it to the phone); repeatable; needs --net
+    /// gprs=1,internet=operator (or host)
+    #[arg(
+        long,
+        value_name = "STEP:FROM:TEXT[:PICTURE]",
+        conflicts_with = "replay",
+        help_heading = "ngfxe"
+    )]
+    pub(super) mms_in: Vec<String>,
+    /// The operator's MMSC sends each multimedia message the phone sends back to it, from its first recipient; needs
+    /// --net gprs=1,internet=operator (or host)
+    #[arg(long, conflicts_with = "replay", help_heading = "ngfxe")]
+    pub(super) mms_echo: bool,
+    /// Save each multimedia message the phone sends into DIR/<its number>/, one file per part
+    #[arg(long, value_name = "DIR", help_heading = "ngfxe")]
+    pub(super) mms_out: Option<String>,
+    /// Offer a Java app over the air (FILE.jad, with the JAR its MIDlet-Jar-URL names beside it) at
+    /// http://apps.operator/<name>.jad, linked from the operator's home page; repeatable; needs --net
+    /// gprs=1,internet=operator (or host)
+    #[arg(long, value_name = "FILE.jad", conflicts_with = "replay", help_heading = "ngfxe")]
+    pub(super) ota_offer: Vec<String>,
+    /// Plug an accessory in at STEP (repeatable): charger-jack=charger, pop-port=headset, sim=sim-card, or
+    /// pop-port=car-kit, loopset, handsfree, music-stand or identified-headset (these need the port fitted: --fit
+    /// pop-port=empty)
+    #[arg(
+        long,
+        value_name = "STEP:CONNECTOR=ACCESSORY",
+        conflicts_with = "replay",
+        help_heading = "ngfxe"
+    )]
+    pub(super) plug: Vec<String>,
+    /// Unplug an accessory at STEP, named as for --plug; repeatable
+    #[arg(
+        long,
+        value_name = "STEP:CONNECTOR=ACCESSORY",
+        conflicts_with = "replay",
+        help_heading = "ngfxe"
+    )]
+    pub(super) unplug: Vec<String>,
+    /// Join this run's push-to-talk to another run's: PORT listens on 127.0.0.1, HOST:PORT connects (retrying until
+    /// the other listens). Guest time follows the wall clock while joined. Needs --net poc=on; not with --replay
+    #[arg(long, value_name = "PORT|HOST:PORT", help_heading = "ngfxe")]
+    pub(super) poc_link: Option<String>,
+    /// Folder of the built-in sounds (FM stations, a call's far end, the default microphone), or `none` for silence.
+    /// Default: sounds/ beside the program, else the repository's modules/ngfxe-assets/sounds/
+    #[arg(long, value_name = "DIR|none", help_heading = "ngfxe")]
+    pub(super) sounds: Option<String>,
+    /// Where LLE mode's machine and compiler threads run: apart (machine on its own cores, compilers on the rest) or
+    /// off (the OS decides). Default: NGFXE_PLACEMENT, else apart
+    #[arg(long, value_name = "POLICY", value_parser = p_placement, help_heading = "ngfxe")]
+    pub(crate) placement: Option<Policy>,
+}
+
+impl Front {
+    /// The placement policy: `--placement`, else `NGFXE_PLACEMENT`, else the default (`apart`).
+    ///
+    /// # Errors
+    /// `NGFXE_PLACEMENT` names no policy.
+    pub(crate) fn placement(&self) -> Result<Policy, String> {
+        if let Some(p) = self.placement {
+            return Ok(p);
+        }
+        Ok(Policy::from_env()?.unwrap_or_default())
+    }
+}
+
+fn p_placement(s: &str) -> Result<Policy, String> {
+    Policy::parse(s)
+}
+
+fn p_step(s: &str) -> Result<u64, String> {
+    ngfxe_args::values::step_count(s).ok_or_else(|| String::from("want a step count: 421080000, 250M, 1.5G, 40K"))
+}
+
+fn p_link(s: &str) -> Result<ngfxe_desc::content::Transport, String> {
+    match s {
+        "cable" | "fbus" => Ok(ngfxe_desc::content::Transport::Fbus),
+        "infrared" | "irda" | "ir" => Ok(ngfxe_desc::content::Transport::Irda),
+        _ => Err(String::from("want cable or infrared")),
+    }
+}

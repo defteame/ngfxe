@@ -1,0 +1,387 @@
+schema: 7
+
+summary:
+  designator: "NSD-1FW"
+  aliases: []
+  model: "5170i"
+  names:
+    - "5170i"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+  radio:
+    - "cdma"
+  category: "phone"
+  main_asic:
+    - "MAD4 rom2"
+  pmic:
+    - "CCONT 2M"
+  dsp: "MAD4 DSP (CDMA)"
+  ui: null
+  announced: null
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 6
+  mcu_sw_versions: 2
+  first_version: "5.81"
+  last_version: "5.87"
+  census: "no-build"
+  builds: null
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "NSD-1FW"
+    evidence: "[C]"
+    source: "reading:dct3"
+    note: "the library's product type, by its packages' names"
+  generation:
+    value: "dct3"
+    evidence: "[D]"
+    source: "census:dct3 image platform"
+    note: "the image platform generation of the product's packages (the folder); no image of it was read: by its documents and its packages' form"
+  label:
+    value: "\"DCT3\": the baseband \"consists of third generation Digital Core Technology (DCT3) design solutions\"; \"Ccont2h dct3 bb asic\" in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 10; doc:nsd1/L3 L4 Issue 2 2000-09/06PARTS.PDF p. 14"
+  names:
+    value: "Nokia 5170i: \"Transceiver NSD-1FW (5170i)\""
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/05PRODV.PDF p. 2, 7"
+  relations:
+    value: "five designators in one manual: NSD-1FX (CDMA 1900), NSD-1GX (CDMA 800 / AMPS 800), NSD-1FW (5170i), NSD-1GW (5180i), NSD-1AW (5185; \"new variant\" in Issue 2); the memory table reads \"NSD-1FX, 1GX (Nokia 5180, 5170)\"; a \"5185i\" is printed nowhere - the firmware library's packages named 5185i are taken as NSD-1AW [C:fw] [D]"
+    evidence: "[C:fw] [D]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/05PRODV.PDF p. 2-3, 7; doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 12 (rendered); doc:nsd1/L3 L4 Issue 2 2000-09/01FRONT.PDF p. 2"
+  radio:
+    value: "CDMA 1900"
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/02GEN.PDF p. 8"
+  ui_platform:
+    value: "UI module UE4 / UE4S (the UE4 family of the GSM 51xx/61xx)"
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 5"
+  announced:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — Out of scope (CDMA). No announcement found. Nokia's release of 4 Sep 2001 (PR:200109_833255, 'Nokia Successfully Completes CDMA2000 Data Call') says Nokia is 'currently shipping its Nokia 5170i, 5180i, 5185i ...' - shipping by then, start not dated."
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — Out of scope (CDMA). No announcement found. Nokia's release of 4 Sep 2001 (PR:200109_833255, 'Nokia Successfully Completes CDMA2000 Data Call') says Nokia is 'currently shipping its Nokia 5170i, 5180i, 5185i ...' - shipping by then, start not dated."
+  dates:
+    value: "L3/L4 manual Issue 2 dated 09/00"
+    evidence: "[C:fw]"
+    source: "nsd1"
+
+silicon:
+  family:
+    value: "MAD4 - the chapter says the CDMA-specific ASIC of the MAD family is named MAD4"
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 24"
+  main_asic:
+    - value: "Mad4 rom2 f731785 c07 TQFP176, code 4370625, position D101"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/06PARTS.PDF p. 62, 73, 88"
+    - value: "MAD4 \"contains three main components: DSP, MCU and CDMA core logic\"; system logic as listed: PUP, AccIf (FBUS, autobauding), BUSC, RFIfCtrl, CTI, SleepBlk, CAFECtrl, UserIf, RstGen, ClkGen, TestIf"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 10, 24"
+    - value: "\"three versions of MAD4\": the first with 80k words of on-chip DSP RAM; the second with 16k words of DSP RAM and 80k words of on-chip DSP ROM; the third an area-optimised version of the second"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 11"
+  arm_core:
+    - value: "only \"MCU ... for general purpose processing\" - the core is not named; a JTAG interface serves \"coemulation of the DSP and MCU\"; a \"TRUST\" trace interface taps the MCU address and data buses"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 24-25"
+    - value: null
+      evidence: "[U]"
+      note: "core type and endianness are not stated"
+  clocks:
+    value: "VCTCXO 19.2 MHz (G501, code 4510233); CAFE squares it into the 19.2 MHz system clock and makes the 9.8304 MHz CDMA clock by a PLL; both go to MAD4; 32.768 kHz sleep clock from CCONT; a 960 kHz clock for the UIF/CCONT serial bus"
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 12, 16; doc:nsd1/L3 L4 Issue 2 2000-09/06PARTS.PDF p. 61-62"
+  dsp:
+    - value: "the DSP in MAD4: AMPS compressor/expander, the CDMA vocoders, DTMF, RF power control, channel and speech coding; type not named"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 10, 24"
+    - value: "on-chip DSP memory by MAD4 version: 80k words RAM (first version), or 16k words RAM + 80k words ROM - the same 16/80 split the GSM MAD2WD1 manuals print"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 11"
+    - value: "the part name is \"Mad4 rom2\" in every list"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/06PARTS.PDF p. 61-62"
+  pmic:
+    - value: "Ccont 2m wfd163mg64t/8 LFBGA8x8, code 4370719, N302; CHAPS uba2006t SO16, code 4370165, N301"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/06PARTS.PDF p. 62, 73, 88"
+    - value: "CCONT: linear regulators, multiplexed A/D converter, 32 kHz oscillator, watchdog (0-63 s in 1 s steps, set over the serial bus); regulators controlled over a serial data bus from MAD4; PENTA: a 5-output 2.8 V regulator IC for the RF, switched by MAD4; CHAPS: charging switch"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 11, 14"
+  companions:
+    - value: "Cafe d wfa157dt100 TQFP100, code 4370533, position D201 - CAFE: audio and RF codecs, clock squaring, CDMA clock PLL, RF interface; to MAD4 by parallel transmit and receive buses (CDMA and AMPS data) and a serial interface for codec control and data"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/06PARTS.PDF p. 61-62; doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 11, 22-24"
+    - value: "MAD4's serial interface controls the serial LCD and CCONT's registers (DataSelX, DataClk; one chip select per device)"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 24"
+    - value: "n/a"
+      evidence: "[D]"
+      note: "one MAD4; no other processor in the parts lists"
+  rf:
+    value: "Apache mfg-379 QSOP28, code 4370515, N601; TIF wfd165at32t TQFP32, code 4370525, N604; RIF wfd175at32t TQFP32, code 4370527, N702"
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/06PARTS.PDF p. 61-62"
+
+memory:
+  flash:
+    - value: "\"IC, flash mem.\", code 4340585, D103; the memory table gives \"16 Mbit (512 x 16 bit)\" for NSD-1AW and has no row for NSD-1FW / 1GW"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/06PARTS.PDF p. 62, 73, 88; doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 12 (rendered)"
+    - value: "21-bit memory address bus ADD(20:0) from MAD4 to flash and SRAM"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 25"
+  ram:
+    - value: "external SRAM 2 Mbit (256k x 8)"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 12"
+    - value: "\"IC, SRAM\", code 4340499, D102"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/06PARTS.PDF p. 62, 73, 88"
+  eeprom:
+    - value: "\"IC, EEPROM\", code 4340701, D104; the memory table gives \"512 kbit (64x8 bit)\" for NSD-1AW"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/06PARTS.PDF p. 62, 73, 88; doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 12 (rendered)"
+    - value: "a separate EEPROM for user data and tuning parameters; the flash holds the default EEPROM values"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 12"
+  nand_combo:
+    value: "n/a"
+    evidence: "[D]"
+    note: "flash, SRAM and an EEPROM"
+  card:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  user_drive:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+
+parts:
+  display:
+    - value: "serial LCD on the UI board, on MAD4's UI/CCONT serial interface"
+      evidence: "[C:fw]"
+      source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 24"
+    - value: "UI module UE4 / UE4S - the GD40 84 x 48 module in the GSM manuals of the UE4 family"
+      evidence: "[D]"
+      source: "doc:nse1/L3 L4 Issue 2 1999-04/04UE4S.PDF p. 6-8, 10, 12"
+  keypad:
+    value: "keyboard through MAD4's user-interface logic; matrix per the UE4-family UI chapter"
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 10; doc:nsd1/L3 L4 Issue 2 2000-09/04UIF.PDF p. 1-3"
+  camera:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  audio:
+    value: "audio codec in CAFE (microphone and speaker amplification); speech coding in the MAD4 DSP"
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 11, 23"
+  fm:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  bluetooth:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  irda:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no infrared section or part in the chapters read"
+  usb:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  connector:
+    value: "FBUS (full-duplex asynchronous, between the DSP and data accessories; also the flashing data path), MBUS (9.6-57.6 kbit/s; flash download control, testing), JTAG, TRUST"
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 25"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "not read"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "not read"
+  sensors:
+    value: "temperature, battery voltage, charger voltage, current and battery type through CCONT's A/D converter"
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 11"
+  battery:
+    value: "n/a"
+    evidence: "[D]"
+    note: "a CDMA/AMPS phone of this period: no SIM section in the system chapter"
+  unusual:
+    value: "CDMA core logic and an RX modem inside the main ASIC; a separate front-end ASIC (CAFE) on parallel sample buses"
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 10, 24"
+
+boards:
+  engine:
+    value: "system/RF module UF4D (parts list code 0201583); the introduction also names UF4I; UI module UE4 / UE4S"
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/06PARTS.PDF p. 2; doc:nsd1/L3 L4 Issue 2 2000-09/03SYS.PDF p. 5"
+  hwid:
+    value: "six parts lists in the chapter: NSD-1FX EDMS 8.4 and 11.4 (code 0201293), NSD-1GX EDMS 8.5 (0201294), NSD-1FW EDMS 5.13 (0201583), NSD-1GW (0201577), NSD-1AW EDMS 5.16 (0201549)"
+    evidence: "[C:fw]"
+    source: "doc:nsd1/L3 L4 Issue 2 2000-09/06PARTS.PDF p. 2, 3, 15, 27, 51, 63, 75"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "not looked for"
+
+firmware:
+  census:
+    value: "no build read: its packages are WinTesla supplemental packages whose images are of the 'crypted V' form or unrecognised; reading:dct3 attributes them to the type by their names and .pri files [D]"
+    evidence: "[C:run]"
+    source: "census:dct3 what did not open, the DCT-3 folder"
+  library:
+    value: "6 packages in the DCT-3 collection; 2 versions, 5.81 to 5.87"
+    evidence: "[D]"
+    source: "reading:dct3 (by the files' names)"
+
+hardware:
+  - item: "mad4"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "ccont"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cafe"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "nor16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "eeprom-serial"
+    basis: "documents"
+    from:
+      - "memory.eeprom"
+  - item: "display-mono-84x48"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "what the images say: none of its packages was read"
+      closes_by: "firmware"
+      source: "census:dct3 what could not be read"
+
+sources:
+  readings:
+    - "reading:dct3"
+    - "census:dct3"
+  record: []
+  documents:
+    - "doc:nsd1: L3/L4 Issue 2 (2000-09) only. Read: system chapter (baseband ASICs, memories - the table read from a render -, clocks, MAD4 section), parts lists' IC rows, general specifications, product variants. Not read: RF detail, UI chapter, troubleshooting [D] (source: nsd1)"
+  documents_status: null
+  web: []

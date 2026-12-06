@@ -1,0 +1,70 @@
+schema: 7
+designator: "NSB-1"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSB-1"
+    packages: 3
+    mcu_sw_versions: 2
+    first_version: "6.11"
+    last_version: "6.71"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 3
+
+builds:
+  - build: "c9af77ceaea38ba1a4fef849cd48daac3305a4990fef7d5b194c81294fbfe6f0"
+    version: "6.11"
+    version_source: "version-block"
+    date: "28-04-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSB-1"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsb1___6.110"
+        size: 861882
+        sha256: "1467fc4074347cf8150d3fad351ac8eb3e8c696969d9e43c9b04cd6a20a02e4a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002B2C00"
+        size: 45568
+        code_id: "6d487f0d2f9c5f5cd2cc93cde75c1c2cad065b38a9fe0d41ec26f192ee4e04ce"
+    packages:
+      - file: "6_11zip.zip"
+        size: 670001
+        sha256: "dbdbce01b354fa7176c5fb08ff0883bd4f4e1a80e41042c16298b29b0c116730"
+      - file: "nsb1_611.exe"
+        size: 733184
+        sha256: "cb8d9583b1cf761a43fd2c24f5f3c3fe245fc152687b0abd55098b89864aa8e5"
+  - build: "71522e1c338c1408a449c50e76bdcc806c3c6d59449ce52c8e6b1f30f537fe95"
+    version: "6.71"
+    version_source: "version-block"
+    date: "25-01-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSB-1"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsb1___6.710"
+        size: 864442
+        sha256: "6828f4d7e2f7fc536d56d85b1d2d7f086146b92238947e8aedf4b692abc5c395"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002B3400"
+        size: 46080
+        code_id: "f629d16230e61d612ad53cc991a0cb563a5a3a5f216e8ca9cd7de306612dc6ba"
+    packages:
+      - file: "5190e671.zip"
+        size: 687005
+        sha256: "7c7167aba12342fa1ef3810c93bf518b0f8aeb79f67e9637e19d76b34e781128"

@@ -1,0 +1,376 @@
+schema: 7
+
+summary:
+  designator: "RM-513"
+  aliases: []
+  model: "2330 classic"
+  names:
+    - "2330 classic"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.4"
+  pmic:
+    - "Liteplus v2.2"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th/6th"
+  announced: "2008-11-04"
+  released: "2009-06"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-513"
+    evidence: "[C]"
+    source: "prior:manifest row 81"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (the system chapter places UPP in the \"DCT4 generation\" baseband and names it \"BB4.0 Liteplus\")"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 154, 156"
+  names:
+    value: "Nokia 2330 classic (US version); the manual covers 2330/2320/2323 classic"
+    evidence: "[C:fw]"
+    source: "doc:rm512/L3 L4 Issue 2 2009-02/2330_2320_2323c_..._SM_L3L4 p. 17; Schematics 1.0 p. 1"
+  relations:
+    value: "RM-512, RM-514, RM-543 = EU versions (GSM 900/1800); RM-513, RM-515 = US versions (GSM 850/1900); BT+FM only on RM-512/513/543, camera only on RM-512/513"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 17-18"
+  radio:
+    value: "GSM dual band GSM 850 / GSM 1900; GPRS class 6"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 17-18"
+  ui_platform:
+    - value: "Series 40 (\"UI Style: S40\", \"Douglas 8 UI style with 3 soft keys\"), OS ISA, MIDP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm512/SM_L3L4 p. 18-19"
+    - value: "S40 5th/6th"
+      evidence: "[D]"
+      source: "prior:manifest row 81"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2008-11-04"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1266167 (http://web.archive.org/web/20081108021145/http://www.nokia.com/A4136001?newsid=1266167), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today introduced a range of affordable mobile devices …' (New Delhi): the Nokia 2330 classic; expected at the announcement: 'expected to begin shipping during the second quarter of 2009'"
+  released:
+    - value: "2009-06"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_2330_classic-2570.php (http://web.archive.org/web/20250516045605/https://www.gsmarena.com/nokia_2330_classic-2570.php), read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's Announced field: '2008, November. Released 2009, June'"
+    - value: "2009-06-12"
+      evidence: "[W]"
+      source: "http://www.nokia.com/press/press-releases/showpressrelease?newsid=1322329 (http://web.archive.org/web/20090615043604/http://www.nokia.com/press/press-releases/showpressrelease?newsid=1322329), read 2026-10-10"
+      note: "Nokia's release: Nokia's release 'Nokia Life Tools launched across India': 'the newly launched Nokia 2323 classic and Nokia 2330 classic'"
+  dates:
+    value: "manual Issue 1 and Issue 2 dated 02/2009, schematics copyright 2009"
+    evidence: "[C:fw]"
+    source: "zip folder names; Schematics 1.0 p. 1"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 154"
+  main_asic:
+    value: "UPP8M v6.4: schematic D2800 \"UPP8M_V6.4_PROD\" (read from the rendered sheet) and \"UPP8Mv6.4\" in both issues of the manual; prior:work and the matrix carry v6.11"
+    evidence: "[C:fw]"
+    source: "doc:rm512/Schematics 1.0 p. 8; SM_L3L4 p. 154; L3 L4 Issue 1 2009-02 manual p. 152"
+  arm_core:
+    value: "ARM7TDMI rev4 16/32-bit RISC MCU core"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 154"
+  clocks:
+    value: "RFCLK 13/26 MHz from the VCTCXO (\"depending on RF chipset\"; 26 MHz oscillator beside the RF IC N7600); RFBusClk 13 MHz; 32 kHz sleep/RTC clock in Liteplus"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 116, 154, 159-160"
+  dsp:
+    - value: "one DSP: TI Lead3 16-bit core (\"phase2+\"), with DMA controller, inside UPP8M"
+      evidence: "[C:fw]"
+      source: "doc:rm512/SM_L3L4 p. 154"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 81)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "\"Liteplus\" v2.2 (schematic D2200 \"LITEPLUS_V2.2_WDENA\"; the UEMCLite-class energy management ASIC): audio codec, A/D, RF converters, 16 regulators, no backup battery connection"
+    evidence: "[C:fw]"
+    source: "doc:rm512/Schematics 1.0 p. 8; SM_L3L4 p. 56, 154, 156"
+  companions:
+    value: "combined Bluetooth + FM radio IC (N6000; schematic sheet \"BTHFM RDS 2.0D\"); separate IHF audio amplifier; white-LED DC/DC driver"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 78, 154; Schematics 1.0 p. 6"
+  rf:
+    value: "PMB3258 RF IC (N7600; the text also says \"Mjoelner and Bifrost\"); FEM with PA and antenna switch (N7700); 26 MHz oscillator"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 77, 116; prior:matrix"
+
+memory:
+  flash:
+    value: "256 Mbit NOR, 1.8 V, multiplexed interface, in the combo"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 154"
+  ram:
+    value: "32 Mbit PSRAM in the combo; UPP8M internal RAM stated as \"4.5 MBit\""
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 154"
+  nand_combo:
+    value: "combo PF38F4040L0YWA \"COMBO 16Mx16 NOR + 2Mx16 PSRAM\" (256 Mbit + 32 Mbit), D3000 (read from the rendered sheet)"
+    evidence: "[C:fw]"
+    source: "doc:rm512/Schematics 1.0 p. 8; SM_L3L4 p. 154"
+    note: "no NAND"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 18"
+  user_drive:
+    value: "flash holds program code and user data; no card"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 154"
+
+parts:
+  display:
+    value: "TFT colour, 65536 colours, 128 x 160, backlit; 24-pin board-to-board connector"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 18, 154, 162"
+  keypad:
+    value: "ITU-T keypad, 5 x 4 UPP matrix of 21 keys behind a 10-channel filter array; 4-way navigation key with centre select; 3 soft keys"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 19, 154, 162"
+  camera:
+    value: "0.3 megapixel camera on RM-512/513 only (socket module)"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 18, 138, 140"
+  audio:
+    value: "16 mm speaker (IHF and ringing) on a separate audio amplifier, earpiece and one microphone on Liteplus"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 18, 154, 157"
+  fm:
+    value: "FM radio in the combined BT+FM IC (RM-512/513/543 only)"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 18, 78"
+  bluetooth:
+    value: "Bluetooth in the combined BT+FM IC N6000 (RM-512/513/543 only)"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 18, 78"
+  irda:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 18"
+  usb:
+    value: "no USB data interface listed; service flashing through the \"Easy flash II\" connector (FBUS/Flashbus)"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 18, 25, 54"
+  connector:
+    value: "\"Easy flash II\" system connector with an integrated 4-pole audio jack (plug-detect switch) + charger; stereo headset"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 18, 157-158, 164"
+  vibra:
+    value: "built-in vibra"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 18"
+  lights:
+    value: "white-LED backlight on a DC/DC driver controlled by Liteplus; \"pulsating light\" indication"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 19, 154"
+  sensors:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 154"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "no RTC backup; SIM presence taken from the battery BSI line"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 154, 163"
+
+boards:
+  engine:
+    value: "engine module 2VJ"
+    evidence: "[C:fw]"
+    source: "doc:rm512/SM_L3L4 p. 153"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents read"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 81"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor256"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M v6.11; companion UEMCLite (prior:manifest row 81; the matrix)"
+      finding: "UPP8M v6.4: schematic D2800 UPP8M_V6.4_PROD, 'UPP8Mv6.4' in both issues of the manual; PMIC label LITEPLUS_V2.2_WDENA; memory PF38F4040L0YWA, 16Mx16 NOR + 2Mx16 PSRAM (the matrix quoted the manual as saying v6.11; it does not)"
+      source: "reading:dct4: schematics p. 8; L3/L4 p. 154 (Issue 2), p. 152 (Issue 1)"
+  questions:
+    - question: "UPP8M v6.4 against v6.11: the accepted-ASIC-id list of the images"
+      closes_by: "firmware"
+      source: "reading:dct4"
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 81
+      designator: "RM-513"
+      family: "UPP8M v6.x"
+      model: "2330 classic / 2320 classic / 2323 classic"
+      network: "GSM"
+      main_asic: "UPP8M v6.11"
+      companion: "UEMCLite"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rm512: L3 L4 Issue 2 2009-02 (one PDF), Issue 1, Schematics 1.0 (raster images; the baseband sheet p. 8 was rendered and read); no parts list in the archive"
+  documents_status: null
+  web: []

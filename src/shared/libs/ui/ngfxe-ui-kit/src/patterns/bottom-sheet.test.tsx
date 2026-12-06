@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: MPL-2.0
+// The one bottom sheet: a panel (its handle, its name said) and a menu's action sheet under a finger (its title drawn,
+// its rows, Cancel apart) are the same sheet — each an overlay open while drawn (a drawer, a menu), Cancel closing the
+// action sheet.
+
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "../components/menu";
+import { LayoutProvider } from "../layout";
+import { openOverlays } from "../overlay";
+import { BottomSheet, BottomSheetContent } from "./bottom-sheet";
+
+afterEach(cleanup);
+
+const FINGER = { pointer: { fine: false, coarse: true, hover: false }, viewport: "phone" } as const;
+
+describe("the bottom sheet", () => {
+  it("is a panel with its handle and its name said, a drawer among the overlays open", async () => {
+    render(
+      <BottomSheet open onOpenChange={() => undefined}>
+        <BottomSheetContent title="My 6220" data-sheet="">
+          <p>Inside</p>
+        </BottomSheetContent>
+      </BottomSheet>,
+    );
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="drawer"]')).not.toBeNull();
+    });
+    expect(document.querySelector('[data-slot="drawer-handle"]')).not.toBeNull();
+    expect(document.querySelector('[data-slot="drawer"]')?.hasAttribute("data-sheet")).toBe(true);
+    expect(openOverlays().map((o) => o.kind)).toContain("drawer");
+  });
+
+  it("is a menu's action sheet under a finger: its title drawn, its rows, Cancel closing it", async () => {
+    render(
+      <LayoutProvider layout={FINGER}>
+        <Menu>
+          <MenuTrigger>
+            <button type="button">More</button>
+          </MenuTrigger>
+          <MenuContent title="Phone">
+            <MenuItem>Rename</MenuItem>
+          </MenuContent>
+        </Menu>
+      </LayoutProvider>,
+    );
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "More" }));
+    });
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="menu-sheet"]')).not.toBeNull();
+    });
+    expect(document.querySelector('[data-slot="drawer-handle"]')).toBeNull();
+    expect(screen.getByText("Phone")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toBeTruthy();
+    expect(openOverlays().map((o) => o.kind)).toContain("menu");
+    const cancel = document.querySelector('[data-slot="menu-sheet-cancel"]');
+    if (!cancel) throw new Error("no Cancel");
+    act(() => {
+      fireEvent.click(cancel);
+    });
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="menu-sheet"]')).toBeNull();
+    });
+  });
+});

@@ -1,0 +1,534 @@
+schema: 7
+
+summary:
+  designator: "RM-200"
+  aliases: []
+  model: "6151"
+  names:
+    - "6151"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAP3G v3.0E"
+  pmic:
+    - "Retu"
+    - "Tahvo"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 3rd FP1"
+  announced: "2006-06-19"
+  released: "2006"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 17
+  mcu_sw_versions: 6
+  first_version: "03.52"
+  last_version: "82.1"
+  census: "joined"
+  builds: 4
+  depth: "sampled"
+  documents: "partial"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-200"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5"
+      evidence: "[D]"
+      note: "from: a RAP3G main ASIC with Retu and Tahvo on CBUS, doc:rm200/Sch p. 3-4"
+    - value: "prior:matrix row: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 6151 RM-200"
+    - value: "'Nokia RAP3G, BB5.0'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/List_of_Nokia_products, read 2026-10-09"
+  names:
+    - value: "Nokia 6151, type RM-200"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 1"
+    - value: "the builds' product strings: Nokia 6151"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    value: "no sibling type in the document set; the engine (RAP3G v3.0E + Retu + Tahvo + RF module PIHI, discrete NOR and SDRAM, BTHFM module) is that of the 6233 / 6234, with an STV0984N camera accelerator in place of the DM290 and a smaller display"
+    evidence: "[D]"
+    note: "from: doc:rm200/Sch p. 3-6 against doc:rm123/Sch p. 3-8"
+  radio:
+    - value: "GSM 900 / 1800 / 1900 + UMTS 2100 (384 kbit/s)"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6151-1596.php, read 2026-10-09"
+    - value: "the RF sheet shows GSM900 / GSM1800 / GSM1900 paths and one WCDMA path with its own PA and DC/DC converter (band-I nets named 2000)"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 6"
+    - value: null
+      evidence: "[U]"
+      note: "EDGE / HSDPA support not stated in the schematics"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in the schematics"
+    - value: "'S40 3rd Edition Feature Pack 1'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/List_of_Nokia_products, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.0, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2006-06-19"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1057672 (http://web.archive.org/web/20060623183844/http://www.nokia.com/A4136001?newsid=1057672), read 2026-10-10"
+      note: "Nokia's release: dated 'June 19, 2006', Nokia Connection 2006, Singapore: 'Today ... the introduction of ... the Nokia 6151'; expected at the announcement: 'expected to begin shipping in the third quarter of 2006'"
+    - value: "2006-06"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6151-1596.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2006, June"
+  released:
+    value: "2006"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1099952 (http://web.archive.org/web/20070128084428/http://www.nokia.com/A4136001?newsid=1099952), read 2026-10-10"
+    note: "Nokia's report: Q4 2006 results, 'Highlights from 2006': 'the announcement and first shipments of the Nokia 6151 and Nokia 6288'"
+  dates:
+    value: "service schematics 1.0 21.06.2006 - the only document of the type"
+    evidence: "[C:fw]"
+    source: "doc:rm200/Sch p. 1"
+
+silicon:
+  family:
+    - value: "one node: RAP3G D2800 is the only processor on the sheets; the only other digital IC with a core is the camera accelerator D1020"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 3-6"
+    - value: "RAP3G owns the display (MESSI_CMT bus to display connector X2401), the key matrix (Keyb_Row0-3 / Keyb_Col0-3 plus separately routed navigation, send and end keys), the camera link (CCP_CMT through the accelerator), microSD (4-bit SD lines through level shifter N3200), USB (transceiver lines to Tahvo), IrDA, the Bluetooth UART, SIM (through Retu) and CBUS"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 3-5"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAP3G, drawn 'RAP3G_V3.0E-PA'"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 4"
+    - value: "prior:matrix row: 'RAP3G / RAP3G_V3'"
+      evidence: "[C]"
+      source: "prior:matrix row 6151 RM-200"
+    - value: null
+      evidence: "[U]"
+      note: "no parts list exists to give package or code"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101003000 010C192101003000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+    evidence: "[D]"
+    source: "census:bb5 SoC"
+  clocks:
+    - value: "VCTCXO G7501 38.4 MHz in the RF part; 32.768 kHz crystal B2200 at Retu"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 3, p. 6-7"
+    - value: null
+      evidence: "[U]"
+      note: "other clock rates not printed"
+  dsp:
+    - value: "a DSP domain inside RAP3G"
+      evidence: "[D]"
+      note: "from: supply pins VSSDSP1-3 on the D2800 symbol, doc:rm200/Sch p. 4"
+    - value: null
+      evidence: "[U]"
+      note: "type not stated"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 4 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 Retu ('RETU_3.02') + N2300 Tahvo ('TAHVO_V5.2_LF'), both on CBUS"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm200/Sch p. 3"
+      note: "[C] prior:matrix row 6151 RM-200"
+    - value: "the prior:matrix row's third name 'UEME' is only a carried-over note 'to UEME' beside the audio lines on two sheets, not a part"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 2-3"
+  companions:
+    - value: "camera hardware accelerator D1020 STV0984N with DC/DC converter N1005 (LM3671 1.82 V) and an LP3987 regulator; white-LED driver N2500 (TPS61061); microSD level shifter + regulator N3200 (LP3928); regulator N6050 (LP3987 2.85 V) for the FM / LCD rail"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 3-5"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RAPGSM RAPIDO RETU TAHVO UEM UEMC UEMCLITE UEMCR UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "RF module N7500 'PIHI_N2.0' (one GSM + WCDMA RF part), GSM front-end / PA module N7520 PF89001B, WCDMA PA N7540 QCPM-8883 with DC/DC converter N7541 (LM3202), VCTCXO G7501 38.4 MHz, VCO G7500"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 6"
+    - value: "the prior:matrix row names no RF ASIC"
+      evidence: "[C]"
+      source: "prior:matrix row 6151 RM-200"
+
+memory:
+  flash:
+    - value: "D3001 K871315ETA-SE7C, 'FLASHM 16Mx16' = 256 Mbit NOR, a discrete part"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm200/Sch p. 4"
+      note: "[C] prior:matrix row 6151 RM-200"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "D3000 K4M28163PH-KG75, 'SDRAM 8MX16' = 128 Mbit SDRAM, a discrete part"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm200/Sch p. 4"
+    note: "[C] prior:matrix row 6151 RM-200"
+  nand_combo:
+    value: "no combo and no NAND: NOR (D3001) and SDRAM (D3000) are separate packages on RAP3G's flash and SDRAM buses"
+    evidence: "[C:fw]"
+    source: "doc:rm200/Sch p. 4"
+  card:
+    - value: "microSD on connector X3200, 4-bit SD data lines through level shifter + regulator N3200 (LP3928) with a clock-feedback line"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 4"
+    - value: "microSD, dedicated slot"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6151-1596.php, read 2026-10-09"
+    - value: "by the images: the card driver mmc_ti"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  user_drive:
+    value: "'30MB' internal + microSD"
+    evidence: "[W]"
+    source: "https://m.gsmarena.com/nokia_6151-1596.php, read 2026-10-09"
+
+parts:
+  display:
+    - value: "one display on connector X2401, driven from RAP3G's display bus, 2.8 V rail shared with the FM radio"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 4"
+    - value: "1.8 in TFT, 128 x 160, 262,144 colours"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6151-1596.php, read 2026-10-09; https://en.wikipedia.org/wiki/List_of_Nokia_products, read 2026-10-09"
+    - value: "by the images: the display drivers lcd_color, lcd_color_singlegeneric, lcd_gen_messi, lcd_twin_suez"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  keypad:
+    value: "4 x 4 scan matrix (Keyb_Row0-3 / Keyb_Col0-3) plus separately routed up / left / right / select / send / end keys on RAP3G; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm200/Sch p. 4"
+  camera:
+    - value: "one camera on connector X1010 behind the hardware accelerator D1020 STV0984N (CCP to RAP3G)"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 5"
+    - value: "1.3 Mpix"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6151-1596.php, read 2026-10-09"
+    - value: "no front camera"
+      evidence: "[D]"
+      note: "from: doc:rm200/Sch p. 5"
+  audio:
+    - value: "Retu codec with earpiece, speaker and microphone on its pins; system-connector audio (XEAR / MIC2)"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 2-3"
+    - value: "no separate IHF amplifier on the sheets"
+      evidence: "[D]"
+      note: "from: doc:rm200/Sch p. 2-5"
+  fm:
+    - value: "inside the Bluetooth + FM module D6000 ('BTHFM', LBMA48EBR2), FM antenna from the headset lines"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 4"
+    - value: "stereo FM radio"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6151-1596.php, read 2026-10-09"
+  bluetooth:
+    - value: "Bluetooth + FM module D6000 'BTHFM' (LBMA48EBR2-080) on a RAP3G UART (BT_UART_TX / RX / RTS / CTS), reset PURX2BTFM"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 3-4"
+    - value: "Bluetooth 2.0 with A2DP"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6151-1596.php, read 2026-10-09"
+  irda:
+    value: "IR module N2600 RPM960-H14E3A on RAP3G (IRSD shutdown line)"
+    evidence: "[C:fw]"
+    source: "doc:rm200/Sch p. 4"
+  usb:
+    - value: "USB / FBUS transceiver lines between RAP3G and Tahvo (USBFSE0_FTX, USBRCV_FRX2, USBVP_FRX, USBVM_Clk) to the system connector"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 2-4"
+    - value: null
+      evidence: "[U]"
+      note: "speed not stated"
+    - value: "'Pop-Port 2.0'"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6151-1596.php, read 2026-10-09"
+  connector:
+    value: "system connector X2000 with ACI and charge pins, charger plug X2001, SIM X2700, battery connector X2070, microSD X3200, display connector X2401, camera connector X1010"
+    evidence: "[C:fw]"
+    source: "doc:rm200/Sch p. 2-5"
+  vibra:
+    value: "vibra motor M2100 on Retu"
+    evidence: "[C:fw]"
+    source: "doc:rm200/Sch p. 3"
+  lights:
+    value: "white-LED driver N2500 (TPS61061) enabled by Tahvo's PWM (PWMTAHVO), display LED lines LCD_LED_OUT / LCD_LED_FB"
+    evidence: "[C:fw]"
+    source: "doc:rm200/Sch p. 3-4"
+  sensors:
+    value: "none found on the sheets (no Hall, light or motion sensor)"
+    evidence: "[D]"
+    note: "from: doc:rm200/Sch p. 2-6"
+  battery:
+    - value: "one SIM on X2700 through Retu (VSIM1); 3-pole battery connector X2070"
+      evidence: "[C:fw]"
+      source: "doc:rm200/Sch p. 3"
+    - value: "'1100 mAh' Li-ion"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6151-1596.php, read 2026-10-09"
+  unusual:
+    value: "WLAN: none; GPS: none; touch: none; TV-out: none; a one-node Series 40 WCDMA phone; camera accelerator STV0984N; Bluetooth and FM in one module"
+    evidence: "[C:fw]"
+    source: "doc:rm200/Sch p. 4-6"
+
+boards:
+  engine:
+    value: "one board, 'Board version: 1xua_05' on every sheet (system connector, Retu / Tahvo, RAP3G and memories, camera, RF part)"
+    evidence: "[C:fw]"
+    source: "doc:rm200/Sch p. 1-8"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "module names and HWID: no manual, not stated"
+
+firmware:
+  census:
+    value: "4 builds; depth sampled: read from 2 packages staged from the full library (RM-200_CareDP_86.0_EMEA.exe, rm200_CareDP_83.0_GLOBAL.exe); packages: listed 17 ok 2; images by role: content 163 core 4 ppm 47; versions 03.52 to 04.10; dates 06-07-06 to 21-12-06; decryption none needed, plain 4; the Care packing lists' versions 03.52 03.56 03.91 04.10 V 03.52 V 03.91 V 04.10 (groups EMEA EMEA_Variants)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "17 packages named for the type in the full library's listing; 6 versions by name, 03.52 to 82.1; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 17 installers in 17 members, 0.82 GiB; package styles: CareDP x9; dp_v x6; mcusw x2; software versions by name: 5 (03.52 .. 04.11); data-package versions: 13 (39.0 .. 86.0); variants by name: EMEA x6; GLOBAL x4"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm200_CareDP_83.0_GLOBAL.exe (largest, 85 MB); RM-200_CareDP_86.0_EMEA.exe (latest, 46 MB)"
+  versions:
+    value: "03.52, 03.56, 03.91, 04.10"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101003000 010C192101003000 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x20000; partitions written (name=size): CMT NOLO=11192 CMT UPDAPP=261120 CMT DSP0=1394194 CMT MCUSW=13741108 CMT PMM_CONF=1964 CMT SBIF_CONF=1092 CMT SWBL=393216 CMT SUSD=1024 CMT PPM=5242880 CMT UPDPACK=1048576; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v4t CMT:PMM_CONF=none/v4 CMT:SBIF_CONF=none/v4 CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 4 distinct programs by CodeId, 1393218 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "24-25 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_IRDA_LED_STRESS_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SEC_CAMERA_IF_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "65 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "32 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; card mmc_ti; clock timers, wdog; display lcd_color, lcd_color_singlegeneric, lcd_gen_messi, lcd_twin_suez; dsp-interface mdi_rap3g; flash flash; indicators light; the files: hw_aci.c hw_ad.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_kasumi.c hw_lcd_color.c hw_lcd_color_singlegeneric.c hw_lcd_gen_messi.c hw_lcd_twin_suez.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmc_ti.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_timers.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rap3g-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "pihi"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 17 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2006; S40 3rd FP1; RAP3G v3.0E; none; Retu + Tahvo; oddities: one-node S40 WCDMA; RF module PIHI; discrete NOR + SDRAM; STV0984N camera accelerator; BTHFM module; confidence medium"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm200/Sch = service schematics 1.0 2006-06-21 (8 p., text layer) - the archive holds nothing else. Missing: every manual (features, display, camera, memory description, ARM core, clocks, bands in Nokia's words), parts list, HWID"
+  documents_status: null
+  web: []

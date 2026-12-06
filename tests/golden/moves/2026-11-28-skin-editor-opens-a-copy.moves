@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-28): a copy of a built-in skin package opens in the editor: `skin_open` lists its pictures
+# alone, not its readme.
+#
+# Fails without it [C:run]: skinedit.rs's "a copy of a built-in package opens with the pictures its page loads ...". No
+# shot moves. No machine or A/B output moves.

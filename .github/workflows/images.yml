@@ -1,0 +1,245 @@
+# SPDX-License-Identifier: MPL-2.0
+# images: the registry's flash images, made from the installers in the private bucket on a temporary build server in
+# Hetzner's project ngfxe-build, never on a person's machine. On a push to main that touches what makes an image (the
+# factory's and its procedures' revisions, each node kind's machine behaviour, the products' pins, the listings, the
+# registry), and by hand, the listed builds with no image for their pair in this tree (`cargo xtask images due`) are
+# made. The server gets one presigned link and no key (deploy/images/build-server.sh) and is deleted after; any stray
+# is swept. The images are then published to the public files' bucket (each held to its build's recorded image,
+# content-addressed) and its index, and dev's images offer is made again.
+# The `images` environment (main only) holds the build project's token and the images' bucket key; its jobs compile
+# nothing: xtask and the source archive come from jobs that hold neither (`tools`, `source`). Never started by a pull
+# request; off until vars.NGFXE_ACTIONS and vars.NGFXE_PUBLISH are both `on`.
+name: images
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs
+      - src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/*.rs
+      - src/emulator/libs/nodes/ngfxe-node-*/src/lib.rs
+      - src/emulator/libs/phones/**
+      - deploy/images/**
+      - .github/workflows/images.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images
+  cancel-in-progress: false
+
+jobs:
+  tools:
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - name: xtask, built here -- the jobs that hold the keys run it and compile nothing
+        run: |
+          cargo build --locked --quiet -p xtask
+          mkdir -p "$RUNNER_TEMP/xtask"
+          cp target/debug/xtask "$RUNNER_TEMP/xtask/xtask"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask/xtask
+          retention-days: 1
+
+  due:
+    needs: tools
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: images
+    outputs:
+      builds: ${{ steps.due.outputs.builds }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask
+      - name: the listed builds without an image of this tree
+        id: due
+        env:
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NGFXE_S3_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
+          NGFXE_S3_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
+        run: |
+          chmod +x "$RUNNER_TEMP/xtask/xtask"
+          "$RUNNER_TEMP/xtask/xtask" images due --index "https://$ACCOUNT.eu.r2.cloudflarestorage.com/ngfxe-ci/index" \
+            --outputs | tee -a "$GITHUB_OUTPUT"
+
+  source:
+    needs: due
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && github.ref == 'refs/heads/main' && needs.due.outputs.builds != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - name: the source for the server -- the tree, its submodules, its crates vendored (nothing compiled)
+        run: |
+          cargo vendor --locked --versioned-dirs vendor > "$RUNNER_TEMP/vendor.toml"
+          cat "$RUNNER_TEMP/vendor.toml" >> .cargo/config.toml
+          mkdir -p "$RUNNER_TEMP/source"
+          tar --exclude=./.git --exclude=./target --exclude='./modules/*/.git' -czf "$RUNNER_TEMP/source/source.tar.gz" .
+          git checkout -- .cargo/config.toml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source
+          path: ${{ runner.temp }}/source/source.tar.gz
+          retention-days: 1
+
+  build:
+    needs: [tools, due, source]
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && github.ref == 'refs/heads/main' && needs.due.outputs.builds != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    environment: images
+    env:
+      ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+      AWS_DEFAULT_REGION: auto
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: source
+          path: ${{ runner.temp }}/source
+      - name: a stray build server of an earlier run, swept
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+        run: deploy/images/server.sh sweep
+      # the runner's aws CLI lists, deletes and copies within the bucket, which images-publish's S3 client does not
+      - name: the source (the `source` job's archive) staged for the server
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
+        run: >-
+          aws s3 cp --only-show-errors "$RUNNER_TEMP/source/source.tar.gz" "s3://ngfxe-ci/staging/$RUN/source.tar.gz"
+          --endpoint-url "https://$ACCOUNT.eu.r2.cloudflarestorage.com"
+      - name: the server's links, staged, and the one link it is given
+        id: links
+        env:
+          BUILDS: ${{ needs.due.outputs.builds }}
+          NGFXE_S3_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
+          NGFXE_S3_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
+        run: |
+          r2="https://$ACCOUNT.eu.r2.cloudflarestorage.com"
+          chmod +x "$RUNNER_TEMP/xtask/xtask"
+          "$RUNNER_TEMP/xtask/xtask" images links --installers "$r2/ngfxe-installers" --staging "$r2/ngfxe-ci/staging/$RUN" \
+            --source source.tar.gz --builds "$BUILDS" --out "$RUNNER_TEMP/links.json" --expires 14400
+          aws s3 cp --only-show-errors "$RUNNER_TEMP/links.json" "s3://ngfxe-ci/staging/$RUN/links.json" --endpoint-url "$r2"
+          rm -f "$RUNNER_TEMP/links.json"
+          url=$(aws s3 presign "s3://ngfxe-ci/staging/$RUN/links.json" --expires-in 14400 --endpoint-url "$r2")
+          echo "::add-mask::$url"
+          ud=$(<deploy/images/build-server.sh)
+          printf '%s\n' "${ud//@@LINKS_URL@@/"$url"}" > "$RUNNER_TEMP/user-data.sh"
+      - name: the build server, made
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+        run: deploy/images/server.sh create "$RUNNER_TEMP/user-data.sh" "$RUN"
+      - name: the dies, made on it (its done.json awaited, three hours at most; its steps printed as it goes)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
+        run: |
+          r2="https://$ACCOUNT.eu.r2.cloudflarestorage.com"
+          # its own log is never printed here (this log turns public): only its step lines, `== HH:MM:SS <step>`,
+          # the script's own words; the log is kept in the bucket, 14 days
+          last() {
+            aws s3 cp --only-show-errors "s3://ngfxe-ci/staging/$RUN/build.log" "$RUNNER_TEMP/progress.log" \
+              --endpoint-url "$r2" 2>/dev/null || return 1
+            grep -E '^== [0-9]{2}:[0-9]{2}:[0-9]{2} [A-Za-z0-9 .,'"'"'-]+$' "$RUNNER_TEMP/progress.log" | tail -1 | cut -c1-100
+          }
+          for i in $(seq 1 360); do
+            if aws s3 cp --only-show-errors "s3://ngfxe-ci/staging/$RUN/done.json" "$RUNNER_TEMP/done.json" \
+                --endpoint-url "$r2" 2>/dev/null; then break; fi
+            if [ $((i % 10)) = 0 ]; then
+              if step=$(last); then echo "the build server, $((i / 2)) min in: ${step:-its log, no step yet}"
+              else
+                echo "the build server, $((i / 2)) min in: no log yet"
+                # it puts its log in its first minute: twenty minutes of nothing is a server that never ran
+                [ "$i" -lt 40 ] || { echo "the build server never reported in twenty minutes (run $RUN)"; exit 1; }
+              fi
+            fi
+            sleep 30
+          done
+          aws s3 cp --only-show-errors "s3://ngfxe-ci/staging/$RUN/build.log" "s3://ngfxe-ci/logs/$RUN/build.log" \
+            --endpoint-url "$r2" || true
+          [ -f "$RUNNER_TEMP/done.json" ] || {
+            echo "the build server said nothing more in three hours; its last step: $(last || echo none) (its log kept: run $RUN)"
+            exit 1
+          }
+          if ! jq -e '.ok == true' "$RUNNER_TEMP/done.json" >/dev/null; then
+            echo "the build server failed at: $(jq -r '.step // "an unnamed step"' "$RUNNER_TEMP/done.json") (its log kept: run $RUN)"
+            exit 1
+          fi
+      - name: the build server, deleted (whatever happened)
+        if: always()
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+        run: deploy/images/server.sh delete "$RUN"
+      - name: the dies published -- each held to its build's die of record -- by the build server's own binary, with the store's keys alone
+        env:
+          NGFXE_S3_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
+          NGFXE_S3_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
+        run: |
+          eu="https://$ACCOUNT.eu.r2.cloudflarestorage.com"
+          files="https://$ACCOUNT.r2.cloudflarestorage.com/ngfxe-files"
+          aws s3 cp --only-show-errors "s3://ngfxe-ci/staging/$RUN/ngfxe" "$RUNNER_TEMP/ngfxe" --endpoint-url "$eu"
+          chmod +x "$RUNNER_TEMP/ngfxe"
+          "$RUNNER_TEMP/ngfxe" factory publish --from "$eu/ngfxe-ci/staging/$RUN" --s3 "$files" --index "$eu/ngfxe-ci/index"
+      - name: dev's catalogue made again, its index signed (the xtask `tools` built; the signing key in this step's environment alone)
+        env:
+          NGFXE_S3_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
+          NGFXE_S3_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
+          # signs the registry's index (never printed): ngfxe's current signing key, this environment's secret. Only
+          # this step's environment holds it; the step before shares the runner (its files and GITHUB_ENV), so the
+          # split keeps the key out of the build server's binary's environment, not out of its reach.
+          NGFXE_REGISTRY_KEY: ${{ secrets.NGFXE_REGISTRY_KEY }}
+        run: |
+          eu="https://$ACCOUNT.eu.r2.cloudflarestorage.com"
+          files="https://$ACCOUNT.r2.cloudflarestorage.com/ngfxe-files"
+          "$RUNNER_TEMP/xtask/xtask" images catalogue --env dev --files "$files" --index "$eu/ngfxe-ci/index"
+      - name: the run's staging removed
+        if: always()
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
+        run: >-
+          aws s3 rm --only-show-errors --recursive "s3://ngfxe-ci/staging/$RUN/"
+          --endpoint-url "https://$ACCOUNT.eu.r2.cloudflarestorage.com" || true

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-ip-wd2"
+description = "Nokia's PDA-generation blocks, first met on WD2 and on TIKU's die: a module per block it models"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# the framework's devices, register tables and state
+[dependencies]
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-bus = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+
+[dev-dependencies]
+# the device tests' bench
+ngfxe-device-bench = { workspace = true }
+
+[lints]
+workspace = true

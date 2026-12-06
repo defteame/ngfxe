@@ -1,0 +1,19 @@
+{
+  "total_count": 1,
+  "workflow_runs": [
+    {
+      "id": 50000000505,
+      "name": "dev",
+      "head_branch": "main",
+      "head_sha": "d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "failure",
+      "run_number": 505,
+      "run_attempt": 1,
+      "created_at": "2026-11-12T12:00:00Z",
+      "updated_at": "2026-11-12T12:40:00Z",
+      "html_url": "https://github.com/example/ngfxe/actions/runs/50000000505"
+    }
+  ]
+}

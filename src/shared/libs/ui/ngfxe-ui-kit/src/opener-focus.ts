@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: MPL-2.0
+// Gives the keyboard back to whoever opened a dialog with no trigger: one a page's state opens, a command palette.
+// Radix gives the keyboard back only to a trigger, so such a dialog's close would leave the keyboard on the page's body
+// and send a person who opened it from a row's button to the page's top. The element that had the keyboard as the
+// dialog opened is focused again as it closes (scrolled into view if needed, as a Tab would), if it is still on the
+// page; where it went with what the dialog did (a row's button gone with its image, the page moved on) the keyboard is
+// left where the page puts it.
+//
+// A dialog a menu's row opened goes back to the menu's button, since the row is gone with its menu (the menu is named
+// by its button: `aria-labelledby`); where that button is gone too, to the first control of its card (the list item it
+// stood in).
+
+import { useEffect, useLayoutEffect, useRef } from "react";
+
+/** The element that last took the keyboard: a menu's row, gone with its menu by the time a dialog opens where the menu
+ *  closes at once (no closing motion). */
+let last: Element | null = null;
+let watching = false;
+
+function watch(doc: Document): void {
+  if (watching) return;
+  watching = true;
+  doc.addEventListener(
+    "focusin",
+    (e) => {
+      if (e.target instanceof Element) last = e.target;
+    },
+    true,
+  );
+}
+
+/** The control that stands for `el` once its menu is gone: a menu's row stands for the menu's button (outward through
+ *  submenus); anything else for itself. */
+function standIn(el: Element): HTMLElement | null {
+  let at = el;
+  for (let menu = at.closest('[role="menu"]'); menu !== null; menu = at.closest('[role="menu"]')) {
+    const by = menu.getAttribute("aria-labelledby");
+    const button = by === null ? null : el.ownerDocument.getElementById(by);
+    if (button === null || menu.contains(button)) return null;
+    at = button;
+  }
+  return at instanceof HTMLElement ? at : null;
+}
+
+const CONTROLS =
+  'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+/** A dialog's `onCloseAutoFocus`, given `open`. Read as it opens, before the dialog's own focus moves into it (Radix's,
+ *  in an effect after this layout effect). */
+export function useOpenerFocus(open: boolean): (e: Event) => void {
+  const opener = useRef<HTMLElement | null>(null);
+  const card = useRef<Element | null>(null);
+  useEffect(() => {
+    watch(document);
+  }, []);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const a = document.activeElement;
+    // the keyboard on the body: a row gone with its menu, if that is where it was
+    const from = a instanceof HTMLElement && a !== document.body ? a : last?.isConnected === false ? last : null;
+    opener.current = from === null ? null : standIn(from);
+    card.current = opener.current?.closest("li") ?? null;
+  }, [open]);
+  return (e) => {
+    const o = opener.current;
+    const c = card.current;
+    opener.current = null;
+    card.current = null;
+    const to = o?.isConnected ? o : c?.isConnected ? c.querySelector<HTMLElement>(CONTROLS) : null;
+    if (!to) return;
+    e.preventDefault();
+    to.focus();
+  };
+}

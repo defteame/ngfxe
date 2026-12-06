@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): a phone's sensors are a section of its configuration, and its compass asks to be turned.
+# Configuration › Sensors (the 5140's) holds the compass heading, the magnetic field, the temperature and *Turn the
+# phone (calibrate)*, each Live and kept per phone (`sensors` in `options.toml`). While the MagIC calibrates (the UPP's
+# `compass.activity` inspector), a bar says "The phone asks to be turned". The field's default is the part's power-on
+# 200 mG.
+#
+# Fails without it [C:run]: magic.rs, input.rs, status.rs, launch.rs, the configuration table's tests,
+# WorldControls.test.tsx, CompassAsk.test.tsx and ConfigForm.test.tsx. New shot-matrix states `config-sensors`,
+# `config-sensors-closed` and `compass-ask`; no existing shot moves. No machine or A/B output moves.

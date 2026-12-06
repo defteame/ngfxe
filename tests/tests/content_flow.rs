@@ -1,0 +1,598 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The install flow (`ngfxe_app_model::content::flow`) against a fake virtual PC whose phone answers Phonet requests as
+//! the six builds did in measured runs (layouts, CRC). Checks each item's stages in order, the lines, one item at a
+//! time, the refusals (the check's, the phone's, the link's) and a retry, on `ngfxe-content`'s synthetic fixtures.
+
+use ngfxe_content::fixture as synth;
+
+use std::collections::BTreeMap;
+
+use ngfxe_app_model::content::flow::{Flow, FlowOptions, PcPort};
+use ngfxe_app_model::content::{ContentFile, QueueCmd, RefusedBy, Stage, Via};
+use ngfxe_bytes::endian::be_u32;
+use ngfxe_catalogue::caps;
+use ngfxe_desc::content::{ContentCaps, FsFolder, Transport as Link};
+use ngfxe_pc::fbus::seq::{Exchange, GnokiiIdentity, Script, ScriptResult};
+use ngfxe_pc::irda::session::{FolderPutResult, Sent};
+use ngfxe_pc::job::{Job, JobError, Outcome};
+use ngfxe_pc::{JobId, Transport, Update, irda};
+use ngfxe_phonet::fs as phonet;
+use ngfxe_phonet::fs::fs_crc16;
+
+/// The fake virtual PC: the jobs given, numbered per link from 1.
+#[derive(Default)]
+struct Port {
+    jobs: Vec<(Transport, JobId, Job)>,
+    next: [u32; 2],
+    /// Why a job cannot run (a phone without the link), when set.
+    refuse: Option<String>,
+}
+
+impl PcPort for Port {
+    fn run(&mut self, job: Job) -> Result<JobId, String> {
+        if let Some(why) = &self.refuse {
+            return Err(why.clone());
+        }
+        let t = job.transport();
+        let n = &mut self.next[usize::from(t == Transport::Irda)];
+        *n += 1;
+        let id = JobId(*n);
+        self.jobs.push((t, id, job));
+        Ok(id)
+    }
+}
+
+impl Port {
+    /// The last job given.
+    fn last(&self) -> Option<&(Transport, JobId, Job)> {
+        self.jobs.last()
+    }
+}
+
+/// The fake phone's file system: the build's folders by id, the files made and written.
+struct Phone {
+    caps: &'static ContentCaps,
+    next: u32,
+    files: BTreeMap<u32, Vec<u8>>,
+}
+
+impl Phone {
+    fn new(caps: &'static ContentCaps) -> Phone {
+        Phone {
+            caps,
+            next: 0x0001_0070,
+            files: BTreeMap::new(),
+        }
+    }
+
+    fn answer(&mut self, req: &[u8]) -> Vec<u8> {
+        let head = |m: u8| vec![0x01, 0x40, 0x00, m, 1, 0x00];
+        match req[3] {
+            phonet::DETAILS => {
+                let id = be_u32(req, 6).unwrap();
+                let name = self.caps.folders.iter().find(|f| f.id == Some(id)).unwrap().name;
+                let mut v = head(0x15);
+                v.extend_from_slice(&[0; 4]);
+                v.extend_from_slice(&phonet::object(name, 0, phonet::FOLDER, phonet::ROOT, None));
+                v
+            }
+            phonet::FREE => {
+                let mut v = head(0x23);
+                v.extend_from_slice(&3_000_000u32.to_be_bytes());
+                v
+            }
+            m @ (phonet::MAKE_FOLDER | phonet::CREATE) => {
+                let id = self.next;
+                self.next += 1;
+                self.files.insert(id, Vec::new());
+                let mut v = head(m + 1);
+                v.extend_from_slice(&id.to_be_bytes());
+                v
+            }
+            phonet::WRITE => {
+                let (id, n) = (be_u32(req, 6).unwrap(), be_u32(req, 18).unwrap() as usize);
+                self.files.get_mut(&id).unwrap().extend_from_slice(&req[22..22 + n]);
+                head(0x0D)[..5].to_vec()
+            }
+            phonet::CRC => {
+                let mut v = head(0x43);
+                v.extend_from_slice(&fs_crc16(&self.files[&be_u32(req, 6).unwrap()]).to_be_bytes());
+                v
+            }
+            m => panic!("a request the phone was not asked in the runs: {m:#04x}"),
+        }
+    }
+
+    /// gnokii's identify: the phone answers who it is (synthetic values).
+    fn identify(&self, id: JobId) -> Vec<Update> {
+        let g = GnokiiIdentity {
+            imei: String::from("???????????????"),
+            revision: String::from("V 9.99"),
+            date: String::from("01-01-26"),
+            product: String::from("XX-99"),
+            model: String::from("Phone"),
+            ppm: String::from("Z"),
+            seconds: 0.002,
+        };
+        vec![
+            Update::Started {
+                id,
+                what: String::from("identify"),
+            },
+            Update::Finished {
+                id,
+                result: Ok(Outcome::GnokiiIdentity(g)),
+            },
+        ]
+    }
+
+    /// A script's updates as the virtual PC sends them: started, progress after each answer (when the script carries
+    /// content), finished.
+    fn run(&mut self, id: JobId, s: &Script) -> Vec<Update> {
+        let mut ups = vec![Update::Started {
+            id,
+            what: String::from("a script"),
+        }];
+        let mut answers = Vec::new();
+        let mut done = 0;
+        for st in &s.steps {
+            answers.push(Exchange {
+                typ: String::from("6D"),
+                payload: self.answer(&st.payload),
+                frames: 1,
+            });
+            done += st.carries;
+            if s.total != 0 {
+                ups.push(Update::Progress {
+                    id,
+                    done,
+                    total: s.total,
+                });
+            }
+        }
+        ups.push(Update::Finished {
+            id,
+            result: Ok(Outcome::Script(ScriptResult { answers })),
+        });
+        ups
+    }
+}
+
+/// Runs the flow until it is idle, each job answered by `phone` (a script) or `other`; returns every stage each item
+/// passed through, in order.
+fn drive(
+    flow: &mut Flow,
+    port: &mut Port,
+    phone: &mut Phone,
+    other: &mut dyn FnMut(JobId, &Job) -> Vec<Update>,
+) -> BTreeMap<u32, Vec<Stage>> {
+    let mut seen: BTreeMap<u32, Vec<Stage>> = BTreeMap::new();
+    let record = |flow: &Flow, seen: &mut BTreeMap<u32, Vec<Stage>>| {
+        for i in flow.view().items {
+            let v = seen.entry(i.id).or_default();
+            if v.last() != Some(&i.stage) {
+                v.push(i.stage);
+            }
+        }
+    };
+    record(flow, &mut seen);
+    let mut answered = 0;
+    for _ in 0..200 {
+        flow.pump(port);
+        record(flow, &mut seen);
+        if port.jobs.len() == answered {
+            break;
+        }
+        let (t, id, job) = port.last().cloned().unwrap();
+        answered = port.jobs.len();
+        let ups = match &job {
+            Job::Script(s) => phone.run(id, s),
+            Job::Identify { .. } => phone.identify(id),
+            j => other(id, j),
+        };
+        for u in ups {
+            flow.update(t, &u);
+            record(flow, &mut seen);
+        }
+    }
+    seen
+}
+
+fn file(name: &str, bytes: Vec<u8>) -> ContentFile {
+    ContentFile::new(name, bytes)
+}
+
+#[test]
+fn a_suite_is_checked_sent_and_installed_over_the_cable() {
+    let c = caps::by_id("rh20-0408").unwrap();
+    let jar = synth::jar("NgTest", 0xFF00FF, "Nokia-MIDlet-Category: Game\r\n");
+    let mut flow = Flow::new(Some(c));
+    let ids = flow.add(vec![file("NgTest.jar", jar.clone())]);
+    assert_eq!(ids, [1]);
+    let v = flow.view();
+    assert_eq!(v.phone, "Nokia 6220 (RH-20), MCU 04.08");
+    let item = &v.items[0];
+    assert_eq!(
+        (item.title.as_str(), item.kind.as_str(), item.files.as_slice()),
+        ("NgTest", "a Java app (MIDlet suite)", &[String::from("NgTest.jar")][..])
+    );
+    assert_eq!(item.stage, Stage::Checked);
+    let vias: Vec<Via> = item.routes.iter().map(|r| r.via).collect();
+    assert_eq!(
+        vias,
+        [Via::Cable, Via::Infrared],
+        "the cable first, then folder browsing"
+    );
+    assert_eq!(item.route, Some(0));
+    assert!(item.routes[1].before[0].contains("Infrared"), "{:?}", item.routes[1]);
+    let jad_len = item.bytes as usize - jar.len();
+    assert!(jad_len > 100, "a JAD made for the lone JAR, sent with it");
+    assert!(flow.busy());
+    let (mut port, mut phone) = (Port::default(), Phone::new(c));
+    let seen = drive(&mut flow, &mut port, &mut phone, &mut |_, j| {
+        panic!("not a script: {j:?}")
+    });
+    let stages = &seen[&1];
+    assert_eq!(stages[0], Stage::Checked);
+    assert_eq!(
+        stages[1..3],
+        [
+            // the virtual PC takes the cable, then asks the phone who it is (a phone still starting is waited for)
+            Stage::WaitingLink {
+                words: String::from("cable")
+            },
+            Stage::WaitingLink {
+                words: String::from("identifying")
+            }
+        ]
+    );
+    assert!(
+        stages
+            .iter()
+            .any(|s| matches!(s, Stage::Sending { done, .. } if *done > 0)),
+        "{stages:?}"
+    );
+    assert!(stages.iter().any(|s| matches!(s, Stage::WaitingPhone { .. })));
+    assert_eq!(
+        stages.last(),
+        Some(&Stage::Installed {
+            words: String::from("NgTest: in Games or Applications")
+        })
+    );
+    // every job over the cable: identify, the checks, the folder, the JAD and the JAR each made and written
+    assert_eq!(port.jobs.len(), 7);
+    assert!(matches!(
+        port.jobs[0].2,
+        Job::Identify {
+            dialect: ngfxe_pc::fbus::Dialect::Gnokii,
+            ..
+        }
+    ));
+    assert!(port.jobs.iter().all(|(t, _, _)| *t == Transport::Fbus));
+    assert_eq!(
+        phone.files.values().filter(|b| **b == jar).count(),
+        1,
+        "the JAR on the phone"
+    );
+    assert!(!flow.busy());
+    assert_eq!(flow.counts(), (1, 0));
+    let lines = flow.take_lines();
+    for want in [
+        "1 NgTest: checked: a Java app (MIDlet suite)",
+        "1 NgTest: installing Games or Applications (cable)",
+        "1 NgTest: 100 %",
+        "1 NgTest: installed: NgTest: in Games or Applications",
+    ] {
+        assert!(
+            lines.iter().any(|l| l.starts_with(want)),
+            "no line {want:?} in {lines:#?}"
+        );
+    }
+    // a game goes to Games: the folder the checks asked about
+    let Job::Script(s) = &port.jobs[1].2 else { panic!() };
+    let games = c.folder(FsFolder::Games).unwrap().id.unwrap();
+    assert_eq!(s.steps[0].payload, phonet::details(games));
+}
+
+#[test]
+fn a_jad_and_its_jar_are_one_item_and_items_go_one_at_a_time() {
+    let c = caps::by_id("rm37-0310").unwrap();
+    let jar = synth::jar("NgApp", 0x00FF00, "");
+    let jad = synth::jad("NgApp", &jar, "NgApp.jar");
+    let mut flow = Flow::new(Some(c));
+    let ids = flow.add(vec![
+        file("NgApp.jad", jad.clone()),
+        file("NgApp.jar", jar),
+        file("t.mid", synth::midi(&[60, 64, 67])),
+    ]);
+    assert_eq!(ids, [1, 2]);
+    let v = flow.view();
+    assert_eq!(v.items[0].files, [String::from("NgApp.jad"), String::from("NgApp.jar")]);
+    assert_eq!(v.items[1].title, "t.mid");
+    let (mut port, mut phone) = (Port::default(), Phone::new(c));
+    flow.pump(&mut port);
+    assert_eq!(port.jobs.len(), 1, "one job at a time");
+    assert_eq!(flow.view().items[1].stage, Stage::Checked, "the tone waits its turn");
+    let seen = drive(&mut flow, &mut port, &mut phone, &mut |_, j| {
+        panic!("not a script: {j:?}")
+    });
+    assert!(matches!(seen[&1].last(), Some(Stage::Installed { .. })));
+    assert_eq!(
+        seen[&2].last(),
+        Some(&Stage::Installed {
+            words: String::from("t.mid: in Gallery › Tones")
+        })
+    );
+    // the given JAD, beside its JAR
+    assert!(phone.files.values().any(|b| *b == jad));
+}
+
+#[test]
+fn infrared_waits_for_the_person_s_step_and_a_retry_goes_again() {
+    let c = caps::by_id("rm37-0440").unwrap();
+    let gif = synth::gif();
+    let mut flow = Flow::with(
+        Some(c),
+        FlowOptions {
+            prefer: Some(Link::Irda),
+            ..FlowOptions::default()
+        },
+    );
+    flow.add(vec![file("p.gif", gif.clone())]);
+    assert_eq!(flow.view().items[0].route, Some(1), "the person's preference: infrared");
+    let (mut port, mut phone) = (Port::default(), Phone::new(c));
+    // first the phone's infrared is off: the discovery finds nobody
+    let off = |id: JobId, _: &Job| {
+        vec![
+            Update::Started {
+                id,
+                what: String::new(),
+            },
+            Update::Finished {
+                id,
+                result: Err(JobError::Irda(irda::Error::Timeout(String::from(
+                    "no device answered the discovery (is infrared on?)",
+                )))),
+            },
+        ]
+    };
+    let seen = drive(&mut flow, &mut port, &mut phone, &mut { off });
+    // the person's step alone (the PC looks for the phone meanwhile)
+    let step = "Turn on the phone's infrared: Menu › Connectivity › Infrared";
+    assert!(
+        seen[&1].contains(&Stage::WaitingLink {
+            words: String::from(step)
+        }),
+        "{:?}",
+        seen[&1]
+    );
+    assert_eq!(
+        seen[&1].last(),
+        Some(&Stage::Refused {
+            words: String::from("putting 1 file(s) over infrared: no device answered the discovery (is infrared on?)"),
+            by: RefusedBy::Link
+        })
+    );
+    let Job::FolderPut(put) = &port.jobs[0].2 else {
+        panic!("{:?}", port.jobs)
+    };
+    assert_eq!(
+        (put.folder(), put.objects[0].0.as_str()),
+        (String::from("predefgallery/predefgraphics"), "p.gif")
+    );
+    // infrared on: the retry goes again, and the phone takes it
+    flow.command(QueueCmd::Retry { item: 1 });
+    assert_eq!(flow.view().items[0].stage, Stage::Checked);
+    let total = gif.len() as u64;
+    let on = |id: JobId, j: &Job| {
+        let Job::FolderPut(p) = j else { panic!() };
+        vec![
+            Update::Started {
+                id,
+                what: String::new(),
+            },
+            Update::Progress { id, done: 0, total },
+            Update::Progress { id, done: total, total },
+            Update::Finished {
+                id,
+                result: Ok(Outcome::FolderPut(FolderPutResult {
+                    put: p
+                        .objects
+                        .iter()
+                        .map(|(n, b)| Sent {
+                            name: n.clone(),
+                            bytes: b.len(),
+                            packets: 2,
+                        })
+                        .collect(),
+                    ..FolderPutResult::default()
+                })),
+            },
+        ]
+    };
+    let seen = drive(&mut flow, &mut port, &mut phone, &mut { on });
+    let stages = &seen[&1];
+    assert!(stages.contains(&Stage::Sending { done: 0, total }), "{stages:?}");
+    assert!(stages.iter().any(|s| matches!(s, Stage::WaitingPhone { .. })));
+    assert_eq!(
+        stages.last(),
+        Some(&Stage::Installed {
+            words: String::from("p.gif: in Gallery › Graphics")
+        })
+    );
+}
+
+#[test]
+fn refusals_are_said_in_words_and_send_nothing() {
+    let c = caps::by_id("rm37-0410").unwrap();
+    let mut flow = Flow::new(Some(c));
+    let big = synth::jar_padded("NgBig", 70_000);
+    let jar = synth::jar("NgOne", 1, "");
+    let wrong = synth::jad("NgTwo", &jar, "NgOne.jar");
+    flow.add(vec![
+        file("voice.amr", b"#!AMR\n\x3c\x00\x00\x00".to_vec()),
+        file("NgBig.jar", big),
+        file("NgOne.jad", wrong),
+        file("NgOne.jar", jar),
+        file("notes.txt", b"hello".to_vec()),
+    ]);
+    let words: Vec<(String, RefusedBy)> = flow
+        .view()
+        .items
+        .iter()
+        .map(|i| match &i.stage {
+            Stage::Refused { words, by } => (format!("{}: {words}", i.title), *by),
+            s => panic!("{} not refused: {s:?}", i.title),
+        })
+        .collect();
+    assert_eq!(words.len(), 4, "{words:#?}");
+    assert!(words.iter().all(|(_, by)| *by == RefusedBy::Check));
+    assert_eq!(
+        words[0].0,
+        "voice.amr: an AMR recording: no phone here takes one as content"
+    );
+    assert!(
+        words[1].0.starts_with("NgBig: the JAR is ")
+            && words[1]
+                .0
+                .ends_with("runs suites of at most 65536 bytes (it would list this one as broken)"),
+        "{}",
+        words[1].0
+    );
+    assert!(
+        words[2]
+            .0
+            .contains("the JAD says MIDlet-Name is \"NgTwo\" and the JAR's manifest says \"NgOne\"")
+            && words[2].0.contains("broken"),
+        "{}",
+        words[2].0
+    );
+    assert!(words[3].0.starts_with("notes.txt: "), "{}", words[3].0);
+    let mut port = Port::default();
+    flow.pump(&mut port);
+    assert!(port.jobs.is_empty(), "nothing sent");
+    assert!(!flow.busy());
+    assert_eq!(flow.counts(), (0, 4));
+    // a phone whose caps are not known refuses everything
+    let mut flow = Flow::new(None);
+    flow.add(vec![file("t.mid", synth::midi(&[60]))]);
+    assert!(matches!(
+        &flow.view().items[0].stage,
+        Stage::Refused { words, by: RefusedBy::Check } if words.contains("content caps are not known")
+    ));
+    assert_eq!(flow.view().phone, "");
+}
+
+#[test]
+fn the_phone_s_refusal_the_link_s_and_a_snapshot_s_stop() {
+    let c = caps::by_id("rh20-0634").unwrap();
+    let midi = synth::midi(&[60]);
+    let one = |by_irda: bool, result: Result<Outcome, JobError>| {
+        let mut flow = Flow::with(
+            Some(c),
+            FlowOptions {
+                prefer: by_irda.then_some(Link::Irda),
+                ..FlowOptions::default()
+            },
+        );
+        flow.add(vec![file("t.mid", midi.clone())]);
+        let (mut port, mut phone) = (Port::default(), Phone::new(c));
+        let r = result.clone();
+        let mut answer = move |id: JobId, _: &Job| vec![Update::Finished { id, result: r.clone() }];
+        let seen = drive(&mut flow, &mut port, &mut phone, &mut answer);
+        seen[&1].last().cloned().unwrap()
+    };
+    assert_eq!(
+        one(
+            true,
+            Err(JobError::Irda(irda::Error::Refused {
+                what: String::from("SETPATH 'predeftones'"),
+                code: 0xC4
+            }))
+        ),
+        Stage::Refused {
+            words: String::from(
+                "putting 1 file(s) over infrared: the phone has no such folder (Not Found) (the phone's answer to \
+                 OBEX SETPATH 'predeftones': 0xc4)"
+            ),
+            by: RefusedBy::Phone
+        }
+    );
+    assert_eq!(
+        one(
+            true,
+            Err(JobError::Stopped(String::from("the phone went back to a snapshot")))
+        ),
+        Stage::Refused {
+            words: String::from("putting 1 file(s) over infrared: the phone went back to a snapshot"),
+            by: RefusedBy::Stopped
+        }
+    );
+    // a phone without the link: the port says so
+    let mut flow = Flow::new(Some(c));
+    flow.add(vec![file("t.mid", midi)]);
+    let mut port = Port {
+        refuse: Some(String::from("This phone has no FBUS link")),
+        ..Port::default()
+    };
+    flow.pump(&mut port);
+    assert_eq!(
+        flow.view().items[0].stage,
+        Stage::Refused {
+            words: String::from("This phone has no FBUS link"),
+            by: RefusedBy::Link
+        }
+    );
+}
+
+#[test]
+fn the_person_chooses_a_route_and_the_list_is_kept_tidy() {
+    let c = caps::by_id("rh20-0408").unwrap();
+    let mut flow = Flow::new(Some(c));
+    flow.add(vec![file("j.jpg", synth::jpeg())]);
+    let v = flow.view();
+    let vias: Vec<Via> = v.items[0].routes.iter().map(|r| r.via).collect();
+    assert_eq!(
+        vias,
+        [Via::Cable, Via::Infrared, Via::Infrared],
+        "the cable, folder browsing, 04.08's inbox"
+    );
+    // the inbox's route by where the picture lands (the phone asks where to save it) and its link
+    assert_eq!(
+        v.items[0].routes[2].words,
+        "a Gallery folder the person picks (infrared)"
+    );
+    assert!(!v.items[0].routes[2].after.is_empty(), "the phone asks the person");
+    flow.command(QueueCmd::Route { item: 1, route: 2 });
+    assert_eq!(flow.view().items[0].route, Some(2));
+    let mut port = Port::default();
+    flow.pump(&mut port);
+    assert!(
+        matches!(&port.jobs[0].2, Job::ObexPush { mime: Some(m), .. } if m == "image/jpeg"),
+        "{:?}",
+        port.jobs
+    );
+    // a running item keeps its route and cannot be removed; Clear drops the ended
+    flow.command(QueueCmd::Route { item: 1, route: 0 });
+    assert_eq!(flow.view().items[0].route, Some(2));
+    flow.command(QueueCmd::Remove { item: 1 });
+    assert_eq!(flow.view().items.len(), 1, "not while it runs");
+    flow.add(vec![file("x.amr", b"#!AMR\n".to_vec())]);
+    flow.command(QueueCmd::Clear);
+    assert_eq!(
+        flow.view().items.len(),
+        1,
+        "the refused one cleared, the running one kept"
+    );
+    assert!(flow.take_changed());
+    assert!(!flow.take_changed());
+    // the caps index: every registered build's caps (counted from the catalogue, not pinned)
+    assert_eq!(
+        caps::all().count(),
+        ngfxe_catalogue::CATALOGUE
+            .builds()
+            .filter(|(_, b)| b.content.is_some())
+            .count()
+    );
+}

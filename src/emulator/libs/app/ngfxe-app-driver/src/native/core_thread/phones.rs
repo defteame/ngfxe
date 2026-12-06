@@ -1,0 +1,434 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The phones and their snapshots in the desktop's folders (the web core's `web::phones` over the phone folders on
+//! disk): what a scan reads of every phone folder and image for the cards ([`ngfxe_app_shell::cards`]); a phone made
+//! from a flash image, renamed, given another DSP, duplicated, deleted; its snapshots listed, named, deleted; a die of
+//! this ngfxe's cache deleted. What each operation writes is both hosts' (`ngfxe_app_shell::phones`: the records, the
+//! names, the snapshots' list); here the folders are read and written, with this host's refusals.
+
+use std::path::{Path, PathBuf};
+
+use ngfxe_app_model::command::{NotDeleted, Notice, PhoneCmd};
+use ngfxe_app_model::folder::{self, PhoneRecord};
+use ngfxe_app_model::options::PhoneOptions;
+use ngfxe_app_model::recent::path_same;
+use ngfxe_app_model::store::layout::ORIGIN_FILE;
+use ngfxe_app_proto::library::{ImageSource, SnapshotInfo};
+use ngfxe_app_proto::protocol::{DspMode, Event};
+use ngfxe_app_shell::native::folders::{PhoneDir, Roots, copy_atomic, walk, write_atomic};
+use ngfxe_app_shell::native::library::Found;
+use ngfxe_emu_session::snapshot;
+
+use super::{Core, KEEPER_WAIT};
+use ngfxe_app_shell::cards::{self, FolderFacts, ImageFacts, RowKey};
+use ngfxe_app_shell::phones as ops;
+
+/// A phone folder's record, when it has one that reads.
+pub(super) fn record_of(dir: &PhoneDir) -> Option<PhoneRecord> {
+    std::fs::read_to_string(dir.path.join(folder::RECORD_FILE))
+        .ok()
+        .and_then(|t| PhoneRecord::from_toml(&t))
+}
+
+/// Writes a phone folder's record.
+pub(super) fn write_record(dir: &PhoneDir, r: &PhoneRecord) -> Result<(), String> {
+    write_atomic(&dir.path.join(folder::RECORD_FILE), r.to_toml().as_bytes())
+}
+
+/// A phone folder's snapshots of the person's, counted.
+fn snapshot_count(dir: &PhoneDir) -> u32 {
+    let n = std::fs::read_dir(dir.snapshots())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| cards::persons_snapshot(&e.file_name().to_string_lossy()))
+        .count();
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+/// Every phone folder (with a die or a record) and every image with its source, as the cards need them (on the scan
+/// thread).
+pub(super) fn facts(roots: &Roots, found: &Found, defaults: &PhoneOptions) -> (Vec<FolderFacts>, Vec<ImageFacts>) {
+    let mut folders = Vec::new();
+    for p in phone_dirs(roots) {
+        let dir = PhoneDir::new(p);
+        let record = record_of(&dir);
+        let has_die = dir.has_die();
+        if !has_die && record.is_none() {
+            continue;
+        }
+        let die = found
+            .phones
+            .iter()
+            .find(|(d, _, _)| d.path == dir.path)
+            .map(|(_, _, i)| i.clone());
+        folders.push(FolderFacts {
+            slug: dir.slug(),
+            record,
+            stamp: dir.stamp(),
+            die,
+            options: dir.options(defaults),
+            snapshots: snapshot_count(&dir),
+        });
+    }
+    let images = found
+        .images
+        .iter()
+        .map(|i| ImageFacts {
+            key: i.path.display().to_string(),
+            source: if i.from_cache {
+                i.path
+                    .parent()
+                    .and_then(|d| std::fs::read_to_string(d.join(ORIGIN_FILE)).ok())
+                    .map_or(ImageSource::Cache, |t| ImageSource::of_origin(&t))
+            } else {
+                ImageSource::File
+            },
+            img: i.clone(),
+        })
+        .collect();
+    (folders, images)
+}
+
+/// The phones' root's folders, sorted ([`facts`]): the listing in its own frame, as a phone's face is large and
+/// clippy's stack threshold counts every copy.
+#[inline(never)]
+fn phone_dirs(roots: &Roots) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = std::fs::read_dir(roots.phones())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    dirs.sort();
+    dirs
+}
+
+/// The size of everything under `p`, bytes; a linked folder inside is not followed.
+pub(super) fn size_of(p: &Path) -> u64 {
+    match std::fs::metadata(p) {
+        Ok(m) if m.is_file() => m.len(),
+        Ok(m) if m.is_dir() => size_under(p),
+        _ => 0,
+    }
+}
+
+/// The size of the folder `dir`'s files, bytes: a link to a file counts as its file.
+fn size_under(dir: &Path) -> u64 {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| match e.file_type() {
+            Ok(t) if t.is_dir() => size_under(&e.path()),
+            Ok(t) if t.is_symlink() => std::fs::metadata(e.path())
+                .ok()
+                .filter(|m| m.is_file())
+                .map_or(0, |m| m.len()),
+            Ok(_) => std::fs::symlink_metadata(e.path()).map_or(0, |m| m.len()),
+            Err(_) => 0,
+        })
+        .sum()
+}
+
+impl Core {
+    /// A phone's folder by its key (`phone:<slug>`), when it is one of the phones' root.
+    fn phone_dir(&self, key: &str) -> Option<PhoneDir> {
+        RowKey::parse(key).folder().map(|slug| PhoneDir::of(&self.roots, slug))
+    }
+
+    /// A row's phone folder: a phone's own (when it exists), else its image's.
+    pub(super) fn dir_for(&self, key: &str) -> Option<PhoneDir> {
+        if RowKey::parse(key).is_phone() {
+            return self.phone_dir(key).filter(|d| d.path.is_dir());
+        }
+        let img = self.found.image(key, self.windows)?;
+        Some(ngfxe_app_shell::native::library::dir_of(&self.roots, key, &img))
+    }
+
+    /// The phones' names and the folders taken.
+    fn phone_names(&self) -> (Vec<String>, Vec<String>) {
+        let names = self
+            .folders
+            .iter()
+            .filter_map(|f| f.record.as_ref().map(|r| r.name.clone()))
+            .collect();
+        let slugs = std::fs::read_dir(self.roots.phones())
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        (names, slugs)
+    }
+
+    /// A new phone's name made safe and unique, and a free folder for it (`ngfxe_app_shell::phones::place`).
+    fn place(&self, name: &str, fallback: &str) -> (String, PhoneDir) {
+        let (names, slugs) = self.phone_names();
+        let (name, slug) = ops::place(name, fallback, &names, &slugs);
+        (name, PhoneDir::of(&self.roots, &slug))
+    }
+
+    /// The library after a phone folder changed: a scan (on its thread), then the model, and for a phone just made,
+    /// `made` once the model lists it.
+    pub(super) fn phones_changed(&mut self, made: Option<String>) {
+        if let Some(key) = made {
+            self.made.push((key, self.serving));
+        }
+        self.start_scan();
+        self.library();
+    }
+
+    /// The image and folder a phone's key runs (the web core's `row`): a phone made from an image runs from its image,
+    /// its memory kept over it as its options say; a phone whose die is the only copy runs from its die.
+    pub(super) fn phone_row(&self, key: &str) -> Option<(ngfxe_app_shell::native::images::PhoneImage, PhoneDir)> {
+        let dir = self.phone_dir(key)?;
+        if let Some(f) = self.folders.iter().find(|f| f.slug == dir.slug())
+            && f.record.is_some()
+            && let Some(i) = f.image(&self.facts)
+        {
+            return Some((i.img.clone(), dir));
+        }
+        let img = self.found.image(key, self.windows)?;
+        Some((img, dir))
+    }
+
+    /// `make_phone` (the protocol's words).
+    pub(super) fn make_phone(&mut self, image: &str, name: &str, options: &PhoneOptions, dsp: DspMode) {
+        let Some(img) = self
+            .found
+            .images
+            .iter()
+            .find(|i| path_same(&i.path.display().to_string(), image, self.windows))
+            .cloned()
+        else {
+            return self.failed(format!("{image} is not among the flash images"));
+        };
+        if !img.ok {
+            return self.failed(format!("This flash image cannot run: {}.", img.why));
+        }
+        let (name, dir) = self.place(name, &cards::new_name(&img));
+        // its record, with what it is made as: its board, its DSP per slot, its fitted parts
+        let now = i64::try_from(ngfxe_app_shell::native::folders::unix_now()).unwrap_or(0);
+        let record = ops::made(name, now, dsp, &img.path.display().to_string(), &img, options);
+        let r = write_record(&dir, &record)
+            .and_then(|()| dir.save_stamp(&img.stamp()))
+            .and_then(|()| dir.save_options(options));
+        if let Err(e) = r {
+            let _ = std::fs::remove_dir_all(&dir.path);
+            return self.failed(format!("The phone was not made: {e}"));
+        }
+        self.phones_changed(Some(cards::phone_key(&dir.slug())));
+    }
+
+    /// `edit_phone`.
+    pub(super) fn edit_phone(&mut self, key: &str, name: Option<String>, dsp: Option<DspMode>) {
+        let Some(dir) = self.phone_dir(key).filter(|d| d.path.is_dir()) else {
+            return self.notice(Notice::error(format!("{key} is not a phone")));
+        };
+        let mut r = record_of(&dir).unwrap_or_default();
+        if let Some(n) = name {
+            let (names, _) = self.phone_names();
+            if let Err(why) = ops::rename(&mut r, &n, &names) {
+                return self.notice(Notice::error(why));
+            }
+        } else {
+            ops::name_if_nameless(&mut r, &dir.slug());
+        }
+        if let Some(d) = dsp {
+            r.set_dsp(ops::dsp_word(d));
+        }
+        if let Err(e) = write_record(&dir, &r) {
+            self.notice(Notice::error(format!("The phone was not changed: {e}")));
+        }
+        self.phones_changed(None);
+    }
+
+    /// `copy_phone`.
+    pub(super) fn copy_phone(&mut self, key: &str, name: &str) {
+        let Some(from) = self.phone_dir(key).filter(|d| d.path.is_dir()) else {
+            return self.failed(format!("{key} is not a phone"));
+        };
+        // the running phone's memory as it is now, and what the keeper was given before
+        let running = self
+            .phone
+            .as_ref()
+            .is_some_and(|p| Path::new(p.dir()) == from.path || super::slash(&from.path) == p.dir());
+        if running {
+            let _ = self.with_phone(|p, host| p.command(PhoneCmd::Persist, host));
+        }
+        // what the keeper was given before now goes into the copy too, waited for as both hosts wait
+        // (`crate::keeper_wait`): never a copy without it
+        if let Some(why) = crate::keeper_wait::late(self.services.keeper.wait_written()) {
+            return self.failed(format!("The phone was not duplicated: {why}"));
+        }
+        let old = record_of(&from).unwrap_or_default();
+        let (name, to) = self.place(name, &ops::copy_name(&old, &from.slug()));
+        // the files the web's duplicate takes (one rule, `ngfxe_app_shell::cards::duplicated`), each whole or not at
+        // all (an app closed mid-way leaves no truncated file); its record last
+        let files = walk(&from.path, "", usize::MAX);
+        for rel in files.iter().map(|(rel, _)| rel).filter(|r| cards::duplicated(r)) {
+            if let Err(e) = copy_atomic(&from.path.join(rel), &to.path.join(rel)) {
+                let _ = std::fs::remove_dir_all(&to.path);
+                return self.failed(format!("The phone was not duplicated: {rel}: {e}"));
+            }
+        }
+        let now = i64::try_from(ngfxe_app_shell::native::folders::unix_now()).unwrap_or(0);
+        let r = ops::copied(old, name, now);
+        if let Err(e) = write_record(&to, &r) {
+            let _ = std::fs::remove_dir_all(&to.path);
+            return self.failed(format!("The phone was not duplicated: {e}"));
+        }
+        self.phones_changed(Some(cards::phone_key(&to.slug())));
+    }
+
+    /// `remove` of a phone's key: its folder, all of it (not while it runs).
+    pub(super) fn remove_phone(&mut self, key: &str) {
+        let Some(dir) = self.phone_dir(key).filter(|d| d.path.is_dir()) else {
+            return self.notice(Notice::error(format!("{key} is not a phone")));
+        };
+        if self.phone.as_ref().is_some_and(|p| super::slash(&dir.path) == p.dir()) {
+            return self.notice(Notice::error("Stop it first"));
+        }
+        let _ = self.services.keeper.flush(KEEPER_WAIT);
+        if let Err(e) = std::fs::remove_dir_all(&dir.path) {
+            self.notice(Notice::not_deleted(NotDeleted::Phone(e.to_string())));
+        }
+        self.phones_changed(None);
+    }
+
+    /// `remove` of a die of this ngfxe's own cache (a flash image deleted): its revision's folder, with its stamp and
+    /// origin. Another cache is read-only. `false` when `key` is no such die.
+    pub(super) fn remove_die(&mut self, key: &str) -> bool {
+        let Some(own) = self.roots.caches.first() else {
+            return false;
+        };
+        let path = PathBuf::from(key);
+        let Some(img) = self
+            .found
+            .images
+            .iter()
+            .find(|i| i.from_cache && path_same(&i.path.display().to_string(), key, self.windows))
+        else {
+            return false;
+        };
+        let Some(rev) = img.path.parent().map(Path::to_path_buf) else {
+            return false;
+        };
+        if !path.starts_with(own) {
+            self.notice(Notice::error(format!(
+                "{key} is in a cache this app only reads ({}): it stays",
+                rev.display()
+            )));
+            return true;
+        }
+        if let Err(e) = std::fs::remove_dir_all(&rev) {
+            self.notice(Notice::not_deleted(NotDeleted::Image(e.to_string())));
+        }
+        self.phones_changed(None);
+        true
+    }
+
+    /// The folder a snapshot command names: a phone's, or (an empty key) the running phone's.
+    fn snapshot_folder(&self, key: &str) -> Option<PhoneDir> {
+        if key.is_empty() {
+            return self.phone.as_ref().map(|p| PhoneDir::new(PathBuf::from(p.dir())));
+        }
+        self.phone_dir(key)
+    }
+
+    /// `snapshots`: a phone's snapshots, newest first, once the keeper has written what it was given.
+    pub(super) fn snapshots(&mut self, key: &str) {
+        let Some(dir) = self.snapshot_folder(key) else {
+            return self.notice(Notice::error("No phone is running"));
+        };
+        let _ = self.services.keeper.flush(KEEPER_WAIT);
+        let mut list: Vec<SnapshotInfo> = std::fs::read_dir(dir.snapshots())
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let n = e.file_name().to_string_lossy().into_owned();
+                if !n.ends_with(".snap") {
+                    return None;
+                }
+                let file = super::slash(&e.path());
+                let given = std::fs::read_to_string(folder::snapshot_name_file(&file)).ok();
+                let size = e.metadata().map_or(0, |m| m.len());
+                Some(ops::snapshot_info(&n, file, size, given.as_deref()))
+            })
+            .collect();
+        ops::newest_first(&mut list);
+        self.post(&Event::Snapshots {
+            key: cards::phone_key(&dir.slug()),
+            list,
+        });
+    }
+
+    /// A snapshot's file checked to be one of the folder's.
+    fn snapshot_in(dir: &PhoneDir, file: &str) -> bool {
+        let p = Path::new(file);
+        p.parent().is_some_and(|d| d == dir.snapshots()) && file.ends_with(".snap")
+    }
+
+    /// `name_snapshot`.
+    pub(super) fn name_snapshot(&mut self, key: &str, file: &str, name: &str) {
+        let Some(dir) = self.snapshot_folder(key).filter(|d| Self::snapshot_in(d, file)) else {
+            return self.notice(Notice::error(format!("{file} is not a snapshot of that phone")));
+        };
+        let _ = self.services.keeper.flush(KEEPER_WAIT);
+        let clean = folder::clean_name(name);
+        let path = PathBuf::from(folder::snapshot_name_file(file));
+        let r = if clean.is_empty() {
+            match std::fs::remove_file(&path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+                _ => Ok(()),
+            }
+        } else {
+            write_atomic(&path, clean.as_bytes())
+        };
+        if let Err(e) = r {
+            self.notice(Notice::error(format!("The snapshot was not named: {e}")));
+        }
+        self.snapshots(&cards::phone_key(&dir.slug()));
+    }
+
+    /// `remove_snapshot`.
+    pub(super) fn remove_snapshot(&mut self, key: &str, file: &str) {
+        let Some(dir) = self.snapshot_folder(key).filter(|d| Self::snapshot_in(d, file)) else {
+            return self.notice(Notice::error(format!("{file} is not a snapshot of that phone")));
+        };
+        let _ = self.services.keeper.flush(KEEPER_WAIT);
+        let _ = self.with_phone(|p, _| p.forget_snapshot(file));
+        let _ = std::fs::remove_file(folder::snapshot_name_file(file));
+        if let Err(e) = std::fs::remove_file(file) {
+            self.notice(Notice::error(format!("The snapshot was not deleted: {e}")));
+        }
+        self.snapshots(&cards::phone_key(&dir.slug()));
+        self.phones_changed(None);
+    }
+}
+
+/// The start die a snapshot names (`ngfxe_app_shell::startdie`): among the folder's replays' start dies, newest first,
+/// then the image, the one whose hash the snapshot's head holds; `None` when none matches or the snapshot does not read
+/// (the launch then falls back as both hosts do: `ngfxe_app_shell::launch::snapshot_from`).
+pub(super) fn snapshot_named(dir: &PhoneDir, snap: &Path, image: &Path) -> Option<PathBuf> {
+    use std::io::Read as _;
+    let mut head = [0u8; snapshot::HEAD];
+    let die = std::fs::File::open(snap)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .ok()
+        .and_then(|()| snapshot::die_of(&head))?;
+    let root = dir.replays();
+    let replays = ngfxe_app_shell::native::launch::replay_numbers_in(&root);
+    let start = |n: u64| root.join(n.to_string()).join(folder::START_DIE);
+    ngfxe_app_shell::startdie::candidates(replays, start, image.to_path_buf())
+        .find(|c| std::fs::read(c).is_ok_and(|b| ngfxe_app_shell::startdie::die_hash(&b) == die))
+}
+
+/// The firmware this ngfxe runs and builds: the factory's table as the protocol carries it (`cargo xtask gen ts` holds
+/// the two types to each other field for field).
+pub(super) fn support() -> ngfxe_app_proto::support::Support {
+    ngfxe_app_factory::support::support()
+}

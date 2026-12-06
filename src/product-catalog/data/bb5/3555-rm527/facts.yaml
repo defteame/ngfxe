@@ -1,0 +1,431 @@
+schema: 7
+
+summary:
+  designator: "RM-527"
+  aliases: []
+  model: "3555"
+  names:
+    - "3555"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAP3GS v2.0E"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP [U]: no image read"
+  ui: "S40 5th"
+  announced: "2007-11"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 3
+  mcu_sw_versions: 4
+  first_version: "03.01"
+  last_version: "06.00"
+  census: "no-build"
+  builds: null
+  depth: "listed"
+  documents: "sibling"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-527"
+    evidence: "[C]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type, by its packages' names"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the census read no image of it (it was listed only: the package staged from its shelf is the 3555b RM-257's): its generation is the documents' (reading:bb5: RAP3GS v2.0E)"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+  label:
+    value: "BB5 (RAP3GS + AVILMA + BETTY + Ahneus on RM-257's schematics)"
+    evidence: "[D]"
+    note: "from doc:rm257/Sch p. 14-16, p. 26"
+  names:
+    - value: "Nokia 3555, listed as product type RM-527 (archive '3555 RM-527.zip'); no document and no row of prior:matrix; the archive's firmware files are named '3555b_…' and 'RM-257_3555b_…'"
+      evidence: "[D]"
+      note: "from the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+    - value: "RM-527 is most likely RM-257 with two digits swapped"
+      evidence: "[D]"
+      note: "from the member names"
+    - value: "no web page names an RM-527"
+      evidence: "[W]"
+      source: "searched, nothing found"
+  relations:
+    value: "if RM-527 = RM-257 (3555b): WCDMA IV (AWS 1700) type of the 3555 with the GPS5300 A-GPS chip and an HAC earpiece amplifier fitted, beside RM-270 (V + I) and RM-277 (V + II)"
+    evidence: "[D]"
+    note: "from doc:rm257/L1L2-1.0 p. 1; doc:rm257/Sch p. 25, p. 35"
+  radio:
+    - value: "as RM-257 [D]: GSM 850/900/1800/1900 + WCDMA IV (1700) [C:fw]"
+      evidence: "[D] [C:fw]"
+      source: "doc:rm257/L1L2-1.0 p. 1"
+    - value: "web: UMTS 1700/2100"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3555-2319.php, read 2026-10-09"
+    - value: "sold by T-Mobile USA with AWS 1700 3G from 17 March 2008"
+      evidence: "[W]"
+      source: "https://www.phonescoop.com/articles/article.php?a=2839, read 2026-10-09"
+  ui_platform:
+    - value: "Series 40"
+      evidence: "[C:fw]"
+      source: "doc:rm257/L1L2-1.0 p. 1"
+    - value: "Series 40 5th Edition"
+      evidence: "[W]"
+      source: "https://www.gsmchoice.com/en/compare/nokia-3555/, read 2026-10-09"
+  announced:
+    value: "2007-11"
+    evidence: "[D]"
+    source: "the catalog: RM-277"
+    note: "inherited from RM-277 (the 3555): no announcement of this type's own found; Model-level release unknown outside the US: GSMArena has no 'Released'. RM-277 (3555c) and RM-527 inherit the model's (unknown) dates."
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — Model-level release unknown outside the US: GSMArena has no 'Released'. RM-277 (3555c) and RM-527 inherit the model's (unknown) dates."
+  dates:
+    - value: "RM-257's documents: L1/L2 1.0 2007-08-31, schematics undated"
+      evidence: "[D]"
+    - value: "T-Mobile sale 17 March 2008"
+      evidence: "[W]"
+      source: "https://www.phonescoop.com/articles/article.php?a=2839, read 2026-10-09"
+
+silicon:
+  family:
+    value: "one node: RAP3GS D2800 drives display (MESSI_CMT), keypad, camera CCP directly (no accelerator on the sheets), Bluetooth, microSD"
+    evidence: "[C:fw]"
+    source: "doc:rm257/Sch p. 16, p. 20, p. 35"
+  main_asic:
+    value: "as RM-257 [D]: D2800 RAP3GS_V2.0E-PA [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm257/Sch p. 16"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "not named; looked in: doc:rm257/L1L2-1.0, doc:rm257/Sch"
+  clocks:
+    value: "38.4 MHz RF reference, 32.768 kHz sleep crystal; GPS TCXO 16.368 MHz on the GPS sheet (not fitted on RM-277)"
+    evidence: "[C:fw]"
+    source: "doc:rm257/Sch p. 25-26"
+  dsp:
+    value: null
+    evidence: "[U]"
+    note: "inside the RAP, not named"
+  pmic:
+    value: "as RM-257 [D]: AVILMA_1.05C N2200 + BETTY_V2.1_V2.2_LFA N2300 [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm257/Sch p. 13-15"
+  companions:
+    value: "as RM-257 [D]: GPS5300 A-GPS N6200 with 16.368 MHz TCXO G6200 (fitted on RM-257/RM-289), HAC amplifier TPA2010D1 N6602 ('RM-257 ONLY'); no camera accelerator [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm257/Sch p. 25, p. 35"
+  rf:
+    value: "as RM-257 [D]: AHNEUS204A N7505, FEM RF9283E4.2 N7520, WCDMA PA RF3278E4.1 N7540, RM-257 band parts (e.g. 4511820, 4512290) [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm257/Sch p. 26"
+
+memory:
+  flash:
+    value: "as RM-257 [D]: 512 Mbit NOR combo D2801 (K5G1257ATM-DF75) [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm257/Sch p. 16"
+  ram:
+    value: "256 Mbit DDR in the same combo (drawn '16Mx16 DDR DRAM')"
+    evidence: "[C:fw]"
+    source: "doc:rm257/Sch p. 16"
+  nand_combo:
+    value: "no NAND; NOR + DDR combo D2801 stacked on the RAP"
+    evidence: "[C:fw]"
+    source: "doc:rm257/Sch p. 16"
+  card:
+    - value: "microSD up to 2 GB"
+      evidence: "[C:fw]"
+      source: "doc:rm257/L1L2-1.0 p. 1"
+    - value: "microSDHC slot"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3555-2319.php, read 2026-10-09"
+  user_drive:
+    - value: "30 MB"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3555-2319.php, read 2026-10-09"
+    - value: null
+      evidence: "[U]"
+      note: "in the documents"
+
+parts:
+  display:
+    value: "main 1.8 in 128 x 160 262k TFT + sub 1.0 in 96 x 68 monochrome FSTN (on the upper board)"
+    evidence: "[C:fw]"
+    source: "doc:rm257/L1L2-1.0 p. 1; doc:rm257/Sch p. 35"
+  keypad:
+    - value: "main keypad + side keys V1/V2/PTT on the upper PWB"
+      evidence: "[C:fw]"
+      source: "doc:rm257/Sch p. 35"
+    - value: "touch: none"
+      evidence: "[D]"
+  camera:
+    value: "VGA, 4x digital zoom; module X6600 on the upper board, CCP straight to the RAP"
+    evidence: "[C:fw]"
+    source: "doc:rm257/L1L2-1.0 p. 1; doc:rm257/Sch p. 20, p. 35"
+  audio:
+    value: "AVILMA codec; HAC earpiece amplifier TPA2010D1 'RM-257 ONLY'"
+    evidence: "[C:fw]"
+    source: "doc:rm257/Sch p. 35"
+  fm:
+    - value: "none on the sheets or in the L1/L2 feature box"
+      evidence: "[C:fw]"
+      source: "doc:rm257/Sch; doc:rm257/L1L2-1.0 p. 1"
+    - value: "radio: no"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3555-2319.php, read 2026-10-09"
+  bluetooth:
+    value: "BC4-ROM1.0RDL N6030, module 'BTH PERF2.3 (BC4 ROM1.0)' 3646099"
+    evidence: "[C:fw]"
+    source: "doc:rm257/Sch p. 10"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm257/Sch"
+  usb:
+    - value: "'Micro USB' in the L1/L2 feature box, 'mini USB connector' in its disassembly text"
+      evidence: "[C:fw]"
+      source: "doc:rm257/L1L2-1.0 p. 1, p. 9"
+    - value: "USB: proprietary"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3555-2319.php, read 2026-10-09"
+      note: "sources disagree"
+  connector:
+    value: "USB (see usb), AV connector, microSD"
+    evidence: "[C:fw]"
+    source: "doc:rm257/L1L2-1.0 p. 1"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "not read at this depth"
+  lights:
+    - value: "LED drivers on the BETTY sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm257/Sch p. 15"
+    - value: null
+      evidence: "[U]"
+      note: "counts"
+  sensors:
+    value: "hall sensor for the fold (HALL_SENSOR)"
+    evidence: "[C:fw]"
+    source: "doc:rm257/Sch p. 8, p. 16"
+  battery:
+    value: "one SIM; BL-5C"
+    evidence: "[C:fw]"
+    source: "doc:rm257/L1L2-1.0 p. 1"
+  unusual:
+    value: "WLAN: none; GPS: A-GPS GPS5300 (RM-257/RM-289); touch: none; TV-out: none; fold with mono sub-display; HAC amplifier"
+    evidence: "[C:fw]"
+    source: "doc:rm257/Sch p. 25, p. 35"
+
+boards:
+  engine:
+    value: "as RM-257 [D]: main board 2ab (RM-257 assembly 2ab_09s) + upper board 2cs (2cs_06s) [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm257/Sch p. 27-28, p. 36-37"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "no build read: it was listed only: the package staged from its shelf is the 3555b RM-257's (on its shelf listed 3); depth listed"
+    evidence: "[C:run]"
+    source: "census:bb5 what did not open, image platform, product types"
+  library:
+    - value: "3 packages named for the type in the full library's listing; 4 versions by name, 03.01 to 06.00; 1 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 4 installers in 4 members, 0.10 GiB; package styles: region_sw x4; software versions by name: 3 (03.01 .. 06.00); data-package versions: 0 (- .. -); variants by name: -"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: 3555B_06.00_sw05.08.exe (largest, 35 MB)"
+
+hardware:
+  - item: "rap3gs-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "rap-dsp"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "ahneus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts:
+    - about: "firmware.census"
+      kind: "firmware"
+      record: "the shelf '3555 RM-527' of the full library"
+      finding: "its one staged package, 3555B_06.00_sw05.08.exe, is the 3555b RM-257's by its packing lists: RM-527 itself is read from the listing alone (reading:bb5: probably RM-257 with two digits swapped [S])"
+      source: "census:bb5 misfiled members; reading:bb5"
+  questions:
+    - question: "everything the images would say (the builds, the core class, the DSP programs, the layout): no image of the type was read"
+      closes_by: "census"
+      source: "census:bb5 what did not open, product types"
+    - question: "the type's own hardware: its cells are read from a sibling's documents or from web pages"
+      closes_by: "documents"
+      source: "reading:bb5"
+  remarks:
+    value: "reading:bb5 summary: 2007; S40 5th; RAP3GS v2.0E; none; AVILMA + BETTY; oddities: RM-527 likely = RM-257 (3555b, AWS); A-GPS GPS5300; fold; confidence low"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "no document of its own; the archive '3555 RM-257 RM-270 RM-277' read for RM-257: doc:rm257/L1L2-1.0 p. 1, doc:rm257/Sch (39 p.); missing: proof that RM-527 = RM-257 (the firmware scan will show the product code)"
+  documents_status: null
+  web: []

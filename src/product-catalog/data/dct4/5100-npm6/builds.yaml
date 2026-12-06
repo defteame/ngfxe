@@ -1,0 +1,152 @@
+schema: 7
+designator: "NPM-6"
+census: "joined"
+
+library:
+  - row: 26
+    designator: "NPM-6"
+    packages: 7
+    mcu_sw_versions: 4
+    first_version: "03.05"
+    last_version: "83.05"
+    source: "prior:manifest row 26"
+census_packages: 7
+
+flash_ids:
+  - "0001:227E"
+  - "0004:227E"
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0020:88DC"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22FA"
+
+builds:
+  - build: "5af09f358be11df8cee3af8d48808af3fcc223c28bf82fe750b63886aa8c83dc"
+    version: "3.05"
+    version_source: "identity-block"
+    date: "21-02-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-6"
+      - "NPM-6U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npm6_083.050"
+        size: 5596069
+        sha256: "42aaa54f565aabcca3d6b3cd50f6fd20f64ce57c347e794ac0c8a43847f18ece"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "878410b3669ff97dd2e4177dc8c7ecd5c0e83471e10208a6e79a7991b23496e5"
+    packages:
+      - file: "NPM-6_dp_v_3.2_MCUSW_3.05.exe"
+        size: 25373580
+        sha256: "6ae75ee7c4563ef9a431858fafc14434c068cdc39c6aa856c5d4ef59109c579f"
+  - build: "f3f0b5b0d4141f1e3dc7c63227a7a8e54c87ee49bbff46b298cc066efe92d1a4"
+    version: "X3.06"
+    version_source: "identity-block"
+    date: "16-05-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-6X"
+      - "NPM-6"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npm6x_203.060"
+        size: 5892089
+        sha256: "a9d5925f530cc26fc952a1ad013758edb52563080aad7750e03cc2a6be05a67f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 458492
+        code_id: "c96e5ec2cc545836b1d7a8321e625ddc949fba0d48a8d0aa91f32feb33bac199"
+    packages:
+      - file: "NPM-6X_DP_ver_1.0_Americas.exe"
+        size: 8744521
+        sha256: "511d509dd26e62062058bb27330daaf724a058a14c5ad935bec435f7ddf23961"
+  - build: "da8ec4e789bf5d273a092e1f93949f89b9877f71208dfe42a0cb6cafd641d2a4"
+    version: "4.05"
+    version_source: "identity-block"
+    date: "06-06-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-6"
+      - "NPM-6X"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npm6_2304.050"
+        size: 5637009
+        sha256: "5ccb3fbd800028e3e15e574adc9963b2ffe9e1d3180de1dd00937ea479e81943"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "97ebfdc67daf064941deb0617380ab4c10c5e75b18f7768cb8322d8065667b85"
+    packages:
+      - file: "NPM-6_DP_v_6.2_405.exe"
+        size: 25801137
+        sha256: "b8ca86e5f3f82f9f2723ac690bdd837a99a3b7ddd29f33e1dd886ee909e539a6"
+      - file: "NPM-6_DP_ver_5.0-Oct17-091910"
+        size: 25784398
+        sha256: "77cd040a7a23abcda03f8d253e2335b6c7e4f116ca93a6ac8f68dc92738f3d2b"
+  - build: "c1806f1dcfc4bdfb05cc1620be656274c439e06b89330fe778627c3bbd725ea0"
+    version: "5.20"
+    version_source: "identity-block"
+    date: "03-11-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-6"
+      - "NPM-6X"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npm6_4505.200"
+        size: 5365449
+        sha256: "667aa662784ba3bfb52a5aac91dfe03107952cb60b6fe5955ed1a8532c054a50"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "e2ca152e3f3ec413b9a25bb37c58789a9c9df5159c2c9376ac83b4fd8c3dff31"
+    packages:
+      - file: "NPM-6_DP_v_8.0_mcusw5_20-Feb25-095111.exe"
+        size: 24794785
+        sha256: "0c7d0e1329eee57816796905fa58a3ce8d79b6c21fcf5131446c4ac42cb96841"
+      - file: "NPM-6_DP_ver_7_0_mcusw5_20.exe"
+        size: 24936077
+        sha256: "267839c12e0a4b0624f80cb0f2ef25d80901aab70b971f739983ae05071fee0b"
+      - file: "npm6_520.exe"
+        size: 24927047
+        sha256: "a804ceff7f3b05511ffd049087ff8a60ad9e9c665e7387e9b0b8e863bbb1e8a0"

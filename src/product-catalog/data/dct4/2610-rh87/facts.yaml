@@ -1,0 +1,484 @@
+schema: 7
+
+summary:
+  designator: "RH-87"
+  aliases: []
+  model: "2610"
+  names:
+    - "2610"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP4M v4.3"
+    - "UPP4M v3"
+  pmic:
+    - "UEMCLite v3.0"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40"
+  announced: "2006-03-30"
+  released: "2006-Q2"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 10
+  mcu_sw_versions: 5
+  first_version: "03.75"
+  last_version: "06.80"
+  census: "joined"
+  builds: 13
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "RH-86"
+    note: "the US (850/1900) type of the 2610: the same casing"
+
+identity:
+  designator:
+    - value: "RH-87"
+      evidence: "[C]"
+      source: "prior:manifest row 124"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RH-86_87`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4: the manual places the UPP in the DCT4 baseband generation and names the baseband BB4.0 LiteV2"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 202, 204"
+  names:
+    - value: "2610 (US version)"
+      evidence: "[C:fw]"
+      source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 17"
+    - value: "the builds' product strings: Nokia 2610"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RH-86 = 2610 EU/China version (GSM 900/1800); 2626 RM-291 = FM-radio sibling with an identical component table (matrix note); no component-level difference documented between RH-86 and RH-87"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 17; prior:matrix"
+  radio:
+    value: "dual band GSM 850 / 1900; GPRS class B multislot class 6; AMR/HR/FR/EFR"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 17-18"
+  ui_platform:
+    - value: "Series 40 (\"Nokia Series 40 User interface\", \"Douglas 4 platform\", \"4UI-style\"); MMS, WAP browser, Xpress audio messaging"
+      evidence: "[C:fw]"
+      source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 17-18"
+    - value: "S40"
+      evidence: "[S]"
+      source: "prior:manifest row 124"
+      note: "the edition is unknown"
+  announced:
+    value: "2006-03-30"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136002?newsid=1042147 (http://web.archive.org/web/20061115193924/http://www.nokia.com/A4136002?newsid=1042147), read 2026-10-10"
+    note: "Nokia's release: 'Nokia 2610, Nokia 2310 and Nokia 1112 unveiled at Nokia Experience Mobility 2006' (Chongqing)"
+  released:
+    value: "2006-Q2"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1064849 (http://web.archive.org/web/20060831132614/http://www.nokia.com/A4136001?newsid=1064849), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q2 2006 report: 'Sales began of the Nokia 2610, Nokia 2310 and Nokia 1110'"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP4M) with UEMCLite"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 202"
+  main_asic:
+    - value: "UPP4M V4.3 \"PROTO KFAB\" 10x10 UBGA173 (D2800) in the manual's component table; spare part \"UPP4M v4.3 Kfab production 10x10 uBGA173\", code 4377401; the system text says \"UPP4Mv3\""
+      evidence: "[C:fw]"
+      source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 33, 202; doc:rh86/Service Bulletins/Service devices, spare parts and SWAP packages (levels 3 & 4) version 15.xls, sheet \"Spare parts for levels 3&4\" row 230"
+    - value: "by the images: the containers accept the ASIC ids 3040"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: null
+    evidence: "[U]"
+    note: "none documented"
+  arm_core:
+    - value: "16/32-bit RISC MCU core (+ DSP for speech processing) in UPP4M; the text gives \"4.5 MBit internal RAM\""
+      evidence: "[C:fw]"
+      source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 202"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz crystal (B7600, 4510333) at the RF IC, RF clock to BB 13/26 MHz; 32.768 kHz crystal (B2200, 4530059), RTC in UEMCLite"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 202, 211; doc:rh86/Service Bulletins/Service devices, spare parts and SWAP packages (levels 3 & 4) version 15.xls, sheet \"Spare parts for levels 3&4\" rows 232, 235"
+  dsp:
+    - value: "one DSP inside UPP4M; UEMCLite and RF over CBUS, DBUS, RFBUS"
+      evidence: "[C:fw]"
+      source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 202"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 124)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMCLITE V3.0 WD ENA LEADFREE TFBGA120, code 4376521 (D2200) plus a discrete power supply: two 2.78 V + 1.8 V + 1.0-1.5 V + 1.8/3.0 V BB regulators, five 2.78 V RF LDOs"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 33, 202; doc:rh86/Service Bulletins/Service devices, spare parts and SWAP packages (levels 3 & 4) version 15.xls, sheet \"Spare parts for levels 3&4\" row 229"
+  companions:
+    value: "class-D audio amplifier TPA2010D1YZF (N2150, 4349805) with shutdown pin; analog switch TS5A23166 (N2160); LED DC/DC LM3500/TK65600 (N2400); 10-channel LCD filter ASIP (Z2400)"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 33, 206; doc:rh86/Service Bulletins/Service devices, spare parts and SWAP packages (levels 3 & 4) version 15.xls, sheet \"Spare parts for levels 3&4\" rows 220, 227"
+  rf:
+    value: "HUGIN+ PMB3258 V1.1 B9C PG-VQFN48, code 4380103 (N7600); FEM PF88112BS 2-band TX / 2-band RX, code 4355909 (N7700)"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 33, 202-203; doc:rh86/Service Bulletins/Service devices, spare parts and SWAP packages (levels 3 & 4) version 15.xls, sheet \"Spare parts for levels 3&4\" rows 228, 231"
+
+memory:
+  flash:
+    - value: "combo 128M NOR + 16M PSRAM FBGA44 PB-free, code 4347745 (D3000); 1.8 V multiplexed NOR"
+      evidence: "[C:fw]"
+      source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 33, 202; doc:rh86/Service Bulletins/Service devices, spare parts and SWAP packages (levels 3 & 4) version 15.xls, sheet \"Spare parts for levels 3&4\" row 226"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit PsRAM in the combo (the text also calls it SRAM / SDRAM) + UPP internal RAM"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 202"
+  nand_combo:
+    value: "NOR + PsRAM combo; a later data package (v138.0, MCU SW 4.90) adds support for a new combo memory"
+    evidence: "[C:fw]"
+    source: "doc:rh86/Service Bulletins/New major data package v 138.0 (MCU SW 4.90) p. 2"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 17-18"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "CSTN colour, 65,536 colours, 128x128, backlit; LCD panel with a single-chip COG driver (132 x 132 x 16-bit RAM), 10-pin board-to-board connector; LCD module code 4850879"
+      evidence: "[C:fw]"
+      source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 17, 202, 212; doc:rh86/Service Bulletins/Service devices, spare parts and SWAP packages (levels 3 & 4) version 15.xls, sheet \"Spare parts for levels 3&4\" row 238"
+    - value: "by the images: the display drivers lcd_color, lcd_color_amazon, lcd_gen"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "\"4UI-style\" with 5-way navigation key including select; UI on the side opposite the engine"
+      evidence: "[C:fw]"
+      source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 17, 201"
+    - value: "by the images: the keypad driver kbd_timer"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 17-18"
+  audio:
+    value: "one 13 mm speaker for earpiece, IHF and ringing tones through the TPA2010D1 amplifier (disabled by its shutdown pin for accessories); one microphone"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 202, 206"
+  fm:
+    value: "\"Mono FM Radio\" is in the feature list, but no FM IC appears in the changeable-components table or the spare-part sheet - treat as unconfirmed for the 2610"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 18, 33; doc:rh86/Service Bulletins/Service devices, spare parts and SWAP packages (levels 3 & 4) version 15.xls, sheet \"Spare parts for levels 3&4\""
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 17-18"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 17-18"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 17-18"
+  connector:
+    value: "system connector \"twin jack + flash connector\" (I016, 5469473): charger plug + 4-pole audio jack with insertion switch + easy flash contacts; no Pop-Port"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 17-18, 207; doc:rh86/Service Bulletins/Service devices, spare parts and SWAP packages (levels 3 & 4) version 15.xls, sheet \"Spare parts for levels 3&4\" row 245"
+  vibra:
+    value: "SMD vibra motor 1.3 V (M2000, 6800065), PWM driven"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 207; doc:rh86/Service Bulletins/Service devices, spare parts and SWAP packages (levels 3 & 4) version 15.xls, sheet \"Spare parts for levels 3&4\" row 248"
+  lights:
+    value: "white LED backlight via DC/DC, enabled by a UEM output (UEMIO(5) as a jumper option)"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 203"
+  sensors:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 202"
+  battery:
+    value: "BL-5C Li-Ion: 970 mAh (general chapter) / 900 mAh (system chapter); the BL-5C interface has no BTEMP line, temperature is measured on the system board"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 18-19, 216-217"
+  unusual:
+    value: "single transducer for earpiece and IHF; \"UPP4M ... PROTO KFAB\" as a production part name"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 33, 202"
+
+boards:
+  engine:
+    value: "system module 1MF; component layout figures for board 1jv_30a"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 201; prior:matrix"
+  hwid:
+    value: "data package v138.0 (MCU SW 4.90): new combo memory support"
+    evidence: "[C:fw]"
+    source: "doc:rh86/Service Bulletins/New major data package v 138.0 (MCU SW 4.90) p. 2"
+
+firmware:
+  census:
+    value: "13 builds; packages that name the type: ok 43; images by role: content 2159 mcu 13 ppm 694; versions 03.53 to 07.11; dates 05-06-06 to 05-11-08; decryption supported 13; builds shared with RH-86"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "10 packages; 5 MCU SW versions, 03.75 to 06.80"
+    evidence: "[C]"
+    source: "prior:manifest row 124"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.53, 03.71, 03.75, 03.77, 04.50, 04.51, 04.90, 05.65, 05.90, 06.70, 06.73, 06.80, 07.11"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3040"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 00EC:22E8 00EC:22F8 00EC:22FA 0020:8804"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 13; bytes: dsp 519676-519932; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "15 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "42 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "29 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio, buzz; clock pll, wdog; display lcd_color, lcd_color_amazon, lcd_gen; dma dma; dsp-interface mdi; flash flash; indicators light, vibra; keypad kbd_timer; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "upp4m-v4"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "upp4m-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-color-amazon"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "parts.fm"
+      kind: "documents"
+      record: null
+      finding: "an FM radio in the feature list, no FM part in the component table or the spare-part sheet"
+      source: "reading:dct4"
+  questions:
+    - question: "which die answers the ASIC id 3040: the documents name UPP4M v3 or v4.3 for the types whose builds accept it alone"
+      closes_by: "hardware"
+      source: "census:dct4 ASIC ids"
+  remarks:
+    value: "\"UPP4Mv3\" (system text) vs \"UPP4M V4.3\" (component table, spare parts; prior:work agrees with v4.3); memory called PsRAM, SRAM and SDRAM in adjacent paragraphs; module name 1MF (text) vs board 1jv_30a (layout figures); FM radio listed as a feature without a part"
+    evidence: "[C:fw]"
+    source: "doc:rh86/L3 L4 Issue 1 2006-05 RH-86 RH-87/RH-86_87_Issue_1 p. 18, 33, 201-202"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 124
+      designator: "RH-87"
+      family: "UPP4M"
+      model: "2610"
+      network: "GSM"
+      main_asic: "UPP4M v4.3"
+      companion: "UEMCLite v3.0"
+      packages: 10
+      mcu_sw_versions: 5
+      first_version: "03.75"
+      last_version: "06.80"
+  documents:
+    - "L3/L4 Issue 1 (2006-05) for RH-86/RH-87 with a changeable-components table (no code column); schematics 1.0; L1/L2 2.0; 18 bulletins incl. the spare-part spreadsheet with codes (doc:rh86)"
+  documents_status: null
+  web: []

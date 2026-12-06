@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-01): the built-in sounds are three pieces of music, "Sneaky Snitch", "Monkeys Spinning
+# Monkeys" and "Scheming Weasel (faster version)" (Kevin MacLeod, CC BY 4.0), and test patterns the project makes
+# (CC0). MACHINE_BEHAVIOUR 19 -> 20. What the machine asks the host for moves with the set:
+# - a call's far end by the number's last digit: 4 or 9 "Arpeggio" (was "Hyperfun"; the scenarios' 5551234), 5 or 0
+#   "Glide", 6 or 1 "Keypad tones", 7 or 2 "Counting pips"; 555 0102's hold music "Scheming Weasel (faster version)"
+#   (was "Local Forecast - Elevator"); 8 or 3 ("Monkeys Spinning Monkeys") and the echo test hold;
+# - the stations: the first moves from 88.0 to 87.5 MHz, where Radio opens, so Radio opens on music: 87.5 MHz "Monkeys
+#   Spinning Monkeys", 91.5 MHz "Sneaky Snitch", 95.8 MHz "Scheming Weasel (faster version)", 100.1 MHz the test
+#   tones, 103.7 MHz the slow sweep;
+# - the microphone given nothing: the project's "Test phrase" (7.5 s), was "Merry Go" (35 s).
+#
+# [C:run: the A/B, its boot, DR4T, DSP, scenario and plans legs on the nine builds, and --long-scenarios; each log
+# compared with the microphone line removed] No other file moves: every screen and checkpoint frame but `radio-91`,
+# every NOR, WAV, transcript and plan snapshot, and every snapshot section but `machine` holds. The nine dies at 20
+# equal those at 19. No section's layout changes.
+
+# the default tier's calls: the far end's line and sound, the sample in the uplink
+expect scenarios/call-in/*/phase1/run.out
+expect scenarios/call-out/*/phase1/run.out
+expect scenarios/call-far-end/*/phase1/run.out
+expect scenarios/call-echo-test/*/phase1/run.out
+expect scenarios/call-hold-music/*/phase1/run.out
+# their verdicts where the log judges the far end's line (the base's line names the old piece)
+expect scenarios/call-in/*/phase1/verdict.txt
+expect scenarios/call-out/*/phase1/verdict.txt
+expect scenarios/call-hold-music/*/phase1/verdict.txt
+# the long tier: the 3220's voice recorder hears the built-in sample, which its log names; the DSP's code waits on other
+# values (its poll detector's line)
+allow scenarios/voice-recorder-built-in/*/phase*/verdict.txt
+allow scenarios/voice-recorder-built-in/*/phase*/run.err
+# the long tier's radio: Radio opens on 87.5 MHz, now a station; a search up stops on 91.5 MHz (was 88.0), so the
+# checkpoint `radio-91` (was `radio-88`) shows 91.5 MHz on the five builds
+allow checkpoint:radio-search:radio-91
+allow scenarios/radio/*/phase*/verdict.txt
+allow scenarios/radio-search/*/phase*/verdict.txt
+
+# the behaviour's own number
+expect boot/nhl4jx-v0541/*.snap#machine
+expect boot/npl5-v0317/*.snap#machine
+expect boot/rh37-v0622/*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine
+expect scenarios/starts/npl5-v0317/**/*.snap#machine
+expect scenarios/starts/rh37-v0622/**/*.snap#machine
+
+# every run's end report: `audio     microphone: the built-in sample, "Test phrase" (ngfxe), 7.50 s from the phone's
+# first listening, again 2 s after its end`; in the long tier also the calls and the listening (call-received,
+# call-register, contacts, speed-dial, voice-mailbox, ptt-group, voice-recorder-built-in, radio, radio-search)
+allow boot/*/boot.out
+allow dr4t/*/dr4t.out
+allow dsp/*/dsp.out
+allow scenarios/*/*/phase*/run.out
+allow scenarios/starts/*/*/maker-*.txt
+allow plans/**/*.out

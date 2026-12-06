@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor fits its picture in the room its bars leave (`useBarsInset`, `roomOf`),
+# and its canvas carries the marks the page's scenes read (`data-tool`, `data-name`, `data-step`).
+#
+# Fails without it [C:run]: CanvasBars.test.tsx, viewport.test.ts's "fits the frame and frames a box in the room the
+# canvas's bars leave ...", and Canvas.test.tsx and SkinEditor.test.tsx. Moves in the shot matrix: every fitted or
+# framed state. Shot-matrix baselines retaken. No machine or A/B output moves.

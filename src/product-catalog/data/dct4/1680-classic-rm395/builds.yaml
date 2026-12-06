@@ -1,0 +1,14 @@
+schema: 7
+designator: "RM-395"
+census: "none"
+
+library:
+  - row: 117
+    designator: "RM-395"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 117"
+
+builds: []

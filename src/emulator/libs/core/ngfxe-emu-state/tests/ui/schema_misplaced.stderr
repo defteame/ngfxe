@@ -1,0 +1,11 @@
+error: #[schema(...)] takes `prefix = "..."` here
+ --> tests/ui/schema_misplaced.rs:6:10
+  |
+6 | #[schema(name = "p->")]
+  |          ^^^^
+
+error: #[schema(...)] takes `name = "..."` here
+  --> tests/ui/schema_misplaced.rs:14:14
+   |
+14 |     #[schema(prefix = "p->")]
+   |              ^^^^^^

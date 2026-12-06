@@ -1,0 +1,593 @@
+schema: 7
+
+summary:
+  designator: "RA-6"
+  aliases: []
+  model: "E90"
+  names:
+    - "E90"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+    - "omap2"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPIDO YAWE v1.11"
+    - "OMAP2420"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+    - "Menelaus1 V2.2"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S60 3rd FP1"
+  announced: "2007-02-12"
+  released: "2007-Q2"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 40
+  mcu_sw_versions: 6
+  first_version: "07.24.0.3"
+  last_version: "400.34.93"
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RA-6"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.5"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 (CMT sheets associated 'BB5.4X'; RAP + two EM ASICs)"
+      evidence: "[C:fw]"
+      source: "doc:ra6/Sch p. 45, p. 47; doc:ra6/L3L4 p. 149-153"
+    - value: "prior:matrix row: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row E90 RA-6"
+  names:
+    - value: "Nokia E90 Communicator"
+      evidence: "[C:fw]"
+      source: "doc:ra6/L3L4 p. 1; prior:matrix row E90 RA-6"
+    - value: "the builds' product strings: E90"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "two schematic sheets carry assembly variants 'RA6C, RA7C' - an RA-7 sibling exists on the same board; not in this group, its difference not read"
+      evidence: "[C:fw]"
+      source: "doc:ra6/Sch p. 11, p. 20"
+    - value: "the application half shares sheets with another project: the power sheet is titled 'APE POWER, AALTO' and the OMAP pin table marks functions '(Aalto)' against '(Maxi)' = this phone; the manual reuses an RM-159 (N95) figure - that Aalto is the N95 is supposed [S] [C:fw]"
+      evidence: "[S] [C:fw]"
+      source: "doc:ra6/Sch p. 3-4; doc:ra6/L3L4 p. 176"
+  radio:
+    value: "GSM 850 / 900 / 1800 / 1900 (EGPRS class A DTM multislot 11 / class B multislot 32) + WCDMA 2100 with HSDPA 3.6 Mbit/s (3GPP R5)"
+    evidence: "[C:fw]"
+    source: "doc:ra6/L3L4 p. 15-16"
+  ui_platform:
+    - value: "Symbian 9.2, 'Series 60 Platform 3.1 Edition' (S60 3rd FP1)"
+      evidence: "[C:fw] [W]"
+      source: "doc:ra6/L3L4 p. 15-16"
+      note: "[W] https://en.wikipedia.org/wiki/Nokia_E90_Communicator, read 2026-10-09"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0 Series60v3.1"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2007-02-12"
+      evidence: "[W]"
+      source: "http://www.nokia.com/press/press-releases/showpressrelease?newsid=1104232 (http://web.archive.org/web/20090802071421/http://www.nokia.com/press/press-releases/showpressrelease?newsid=1104232), read 2026-10-10"
+      note: "Nokia's release: 'Nokia unleashes second wave of Nokia Eseries business devices', February 12, 2007 (3GSM): 'The Nokia E90 Communicator'; published over the second statement: Nokia's release is dated February 12, 2007 (the first day of 3GSM 2007); Wikipedia's 11 February has no support in Nokia's text - 2007-02-12 is shown.; expected at the announcement: 'First deliveries ... anticipated to take place during the second quarter of 2007, with volume global availability during the third quarter of 2007'"
+    - value: "2007-02-11"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E90_Communicator, read 2026-10-10"
+      note: "Wikipedia: article text 'announced on 11 February 2007 at the 3GSM show'"
+  released:
+    - value: "2007-Q2"
+      evidence: "[W]"
+      source: "https://www.sec.gov/Archives/edgar/data/924613/000110465907058200/a07-20963_16k.htm, read 2026-10-10"
+      note: "Nokia's report: Nokia's results release of 2007-08-02 (as enclosed in its Form 6-K, SEC EDGAR): 'Nokia began early shipments of the Nokia E90 Communicator late in the quarter'"
+    - value: "2007-05-16"
+      evidence: "[W]"
+      source: "http://www.slashphone.com/87/7239.html (http://web.archive.org/web/20070810084250/http://www.slashphone.com/87/7239.html), read 2026-10-10"
+      note: "the press: SlashPhone, 16 May 2007, 'The First Nokia E90 Communicator Sold': first unit sold 'in an auction today in Jakarta'; 'will launch globally next month'"
+  dates:
+    value: "L3/L4 Issue 1 2007-05; L1/L2 2.0 2007-11-21; schematics undated in the file name (sheets dated 2006-11 to 2007-05)"
+    evidence: "[C:fw]"
+    source: "archive file names; doc:ra6/Sch p. 40, p. 45"
+
+silicon:
+  family:
+    - value: "two nodes: ISA modem in the RAP (RAPIDO YAWE; NOR + DDR combo) and Symbian on the application processor OMAP2420 (PoP memory) with its power IC Menelaus; link = net groups MESSI_CMT / SSI1_APE (CAData, CAFlag, CAWake, ACData ... on the OMAP's ssi1 pins) + sleep-clock and clock-request buffers; 19.2 MHz SysClk from RAP; the APE owns both displays (MeSSI + the S1D13745 buffer + LoSSI on SPI1), both keyboards, both cameras (through the camera processor), microSD (Menelaus slot 1), WLAN (SPI2), IrDA (UART3), Bluetooth control (UART1), USB (usb0 pins), TV-out; the modem owns RF, SIM, AVILMA/BETTY on CBUS, audio and the digital microphones, Bluetooth PCM, FM (I2C), GPS"
+      evidence: "[C:fw]"
+      source: "doc:ra6/L3L4 p. 149-150, p. 153-158, p. 161, p. 168; doc:ra6/Sch p. 3-4, p. 13, p. 24, p. 27, p. 29"
+    - value: "by the images: a cellular engine on NOR beside an application engine on NAND whose flash algorithm is 'OMAP2420 UNISTORE-II-1.5.1 ALG'"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "CMT: D2800 RAPIDO YAWE V1.11 PA (symbol RAPIDOYAWE_V1.11_PA_385ZWK); APE: D4800 OMAP2420 PoP PS2.2 N1"
+      evidence: "[C:fw]"
+      source: "doc:ra6/Sch p. 3, p. 43"
+    - value: "the manual says only 'RAP' and 'application processor' (once 'RAPIDO ASIC')"
+      evidence: "[C:fw]"
+      source: "doc:ra6/L3L4 p. 149, p. 158"
+    - value: "prior:matrix row: types not stated"
+      evidence: "[C]"
+      source: "prior:matrix row E90 RA-6"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101001003 0003192101001103 0003192101001203 0003192101002003 000C192101001003 000C192101001103 000C192101001203 000C192101002003 4003192101001203 4003192101002003 4003192101011103 4003192101021103 4003192101031103 400C192101001203 400C192101002003 400C192101011103 400C192101021103 400C192101031103"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "by the images: the application engine's flash algorithm is 'OMAP2420 UNISTORE-II-1.5.1 ALG', its containers accept the hardware ids 24200705"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement, SoC"
+      note: "the algorithm's name is the processor's by its token only [D]"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not printed in the manual; looked in: doc:ra6/L3L4 p. 149-167"
+    - value: "'ARM11 (OMAP2420 @ 330 MHz)'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E90_Communicator, read 2026-10-09"
+    - value: "RAPIDO YAWE = ARM1136 by the E51 manual"
+      evidence: "[D]"
+      note: "from doc:rm244/L3L4 p. 172"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz VCTCXO (regulator gated by SleepX of both processors); 19.2 MHz SysClk from RAP to the APE; 32.768 kHz from N2200 (buffered to the APE); SMPS Clk 2.4 MHz RAP to N2300, N2300 RC 600 kHz at start-up; BT Clk 38.4 MHz from the RF ASIC; WLAN has its own 38.4 MHz reference G6450; an RF clock output for GPS"
+    evidence: "[C:fw]"
+    source: "doc:ra6/L3L4 p. 149, p. 153-155; doc:ra6/Sch p. 25, p. 27, p. 31"
+  dsp:
+    - value: null
+      evidence: "[U]"
+      note: "not described"
+    - value: "the camera processor OMAP-DM290 'GoldenEye' is a separate processor with its own SDRAM"
+      evidence: "[C:fw]"
+      source: "doc:ra6/Sch p. 10; doc:ra6/L3L4 p. 159"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 = AVILMA 1.05C + N2300 = BETTY V2.1 / V2.2 LFA on CBUS (the manual calls them only 'EM ASIC N2200 / N2300'); application processor: N4200 = Menelaus1 V2.2 (VCORE_APE, VIO_APE, VMMC, card-slot level shifting, on the APE's I2C; PWROK to OMAP GPIO36); DC/DC for the RAPIDO core"
+      evidence: "[C:fw]"
+      source: "doc:ra6/Sch p. 3-4, p. 50-52; doc:ra6/L3L4 p. 153, p. 166-167"
+    - value: "prior:matrix row: EM ASIC names not stated"
+      evidence: "[C]"
+      source: "prior:matrix row E90 RA-6"
+  companions:
+    - value: "display buffer D5600 Epson S1D13745 ('Hailstorm': MeSSI 8/16-bit in, CDP serial out, 1280 kbyte buffer, 24 bpp) with LP3990 regulators; camera processor OMAP-DM290 'GoldenEye' + SDRAM K4M64163PK (4Mx16) + AF/shutter driver N5452; keyboard microcontroller COP8TAC5; GPS receiver GPS5300; EL driver N4400; LED SMPS TPS61061; class-D amplifier TPA2012D2 and headphone amplifier TPA4411; analogue switches N2150 (microphones), N4503 (ALS)"
+      evidence: "[C:fw]"
+      source: "doc:ra6/L3L4 p. 159, p. 164-166, p. 168; doc:ra6/Sch p. 7-8, p. 10, p. 18, p. 29-30, p. 38"
+    - value: "by the images: the chip names the software spells: BCM2048 BCM2408 BETTY OMAP2420 RAP3 RAP3G RAPIDO RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "RF ASIC N7505 AHNEUS204A (the manual's block-diagram caption names RM-159 - a reused figure); front-end module N7520, WCDMA PA N7540 with DC/DC LM3202 / LM3206"
+    evidence: "[C:fw] [C]"
+    source: "doc:ra6/Sch p. 53; doc:ra6/L3L4 p. 176"
+    note: "[C] prior:matrix row E90 RA-6"
+
+memory:
+  flash:
+    - value: "CMT: 128 Mbit NOR in the modem combo; APE: 2 Gbit M3 (MuxedOneNAND, 256Mx8) in the PoP stack by the schematic - the manual's text says 1024 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:ra6/Sch p. 12, p. 45-46; doc:ra6/L3L4 p. 149, p. 167"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "CMT: 128 Mbit DDR; APE: 1 Gbit DDR (32Mx32) in the PoP stack by the schematic - the manual's text says 512 Mbit; camera processor: 64 Mbit SDRAM"
+      evidence: "[C:fw]"
+      source: "doc:ra6/Sch p. 10, p. 12, p. 46; doc:ra6/L3L4 p. 149, p. 167"
+    - value: "128 MB RAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E90_Communicator, read 2026-10-09"
+  nand_combo:
+    - value: "modem: combo 8Mx16 NOR + 8Mx16 DDR on RAPIDO YAWE (sheet '128NOR + 128DDR'); APE: 'POP3' memory stacked on the OMAP2420 = 1G DDR + 2G M3 (sheet 'APE MEMORY, 1G DDR 2G M1N'), boot from the 16-bit MuxedOneNAND"
+      evidence: "[C:fw]"
+      source: "doc:ra6/Sch p. 12, p. 45-46"
+    - value: "by the images: the builds write the application engine's NAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD (hot swap) on the SD/SIM flexi, one slot on the application side through Menelaus' card port (MC.S1DAT0-3, VMMC from N4200; slot 2 unused), card-detect pre-warning on OMAP GPIO33"
+    evidence: "[C:fw]"
+    source: "doc:ra6/L3L4 p. 16, p. 153, p. 158; doc:ra6/Sch p. 4-5, p. 17"
+  user_drive:
+    - value: "'at least 128 MB free memory for user data' + microSD"
+      evidence: "[C:fw]"
+      source: "doc:ra6/L3L4 p. 16"
+    - value: "256 MB internal"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E90_Communicator, read 2026-10-09"
+
+parts:
+  display:
+    value: "two: inner 'PDA' display 800 x 352, 16M colours (4 in on the web page), fed by the display buffer S1D13745 over the serial CDP link through the hinge, commands by LoSSI on the APE's SPI1; cover display QVGA 240 x 320, 2.6 in by the manual (2 in on the web page), frame memory in the module (240 x 320 x 24 bit), MeSSi-8 from the APE; the MeSSI bus is shared by buffer (16 bit) and cover display (8 bit) with chip selects; TV-out (PAL/NTSC) from the application processor"
+    evidence: "[C:fw] [W]"
+    source: "doc:ra6/L3L4 p. 15-16, p. 161-164, p. 170; doc:ra6/Sch p. 6-7"
+    note: "[W] https://en.wikipedia.org/wiki/Nokia_E90_Communicator, read 2026-10-09"
+  keypad:
+    value: "two keyboards: the cover ITU keypad (domes on the UI flex 1NP, with send/end and the two soft keys beside the inner display) is a matrix on OMAP GPIOs ('Keyb Row0-6', 'Keyb Col' pins); the inner full QWERTY (pads on the system board) is scanned by a COP8TAC5 microcontroller on the APE's I2C1 with an interrupt on OMAP GPIO35 and reset on GPIO1; side keys on the system board; power key on N2200 PWRONX; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:ra6/L3L4 p. 15-16, p. 164-165; doc:ra6/Sch p. 3, p. 18"
+  camera:
+    - value: "main: autofocus with LED flash - '3Mpix' in the feature list, '5 Megapixel' / 2592 x 1944 in the product text and the camera table (N95 text reused); 3.2 megapixels"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E90_Communicator, read 2026-10-09"
+    - value: "camera processor OMAP-DM290 'GoldenEye' with SDRAM, AF and shutter driver N5452, four-LED flash on pogo pins; second camera QCIF for video calls on the application processor, sharing the CCP bus with the camera processor through switches"
+      evidence: "[C:fw]"
+      source: "doc:ra6/L3L4 p. 15-16, p. 159-161; doc:ra6/Sch p. 9-11, p. 20"
+  audio:
+    value: "RAP + N2200 (AVILMA): 8 mm earpiece and 16 mm speaker (HFSp, DPMA) through the flip flexi, two digital MEMS microphones into the RAP through analogue switch N2150; headset output multiplexed with the video output"
+    evidence: "[C:fw]"
+    source: "doc:ra6/L3L4 p. 167-170"
+  fm:
+    value: "FM receiver in the combined BTHFM1.0 module, I2C from the RAP, audio through N2200, headset as antenna"
+    evidence: "[C:fw]"
+    source: "doc:ra6/L3L4 p. 154-155; doc:ra6/Sch p. 22-23"
+  bluetooth:
+    value: "BTHFM1.0 module (CSR BC4), Bluetooth 2.0 + EDR; UART1 to the application processor, PCM to the RAP; antenna shared with WLAN"
+    evidence: "[C:fw]"
+    source: "doc:ra6/L3L4 p. 15, p. 154-155; doc:ra6/Sch p. 3, p. 22-23"
+  irda:
+    value: "IrDA (SIR) transceiver TFBS5700 on the application processor's UART3"
+    evidence: "[C:fw]"
+    source: "doc:ra6/L3L4 p. 16, p. 156-157; doc:ra6/Sch p. 16"
+  usb:
+    value: "Mini USB type B, USB 2.0 full speed; drawn on the application side (sheet 'APE USB, BETTY': OMAP usb0 pins to BETTY's transceiver); the CMT's USB and high-speed USB sheets are present as well - which is fitted was not read [U] [C:fw]"
+    evidence: "[U] [C:fw]"
+    source: "doc:ra6/L3L4 p. 16, p. 155; doc:ra6/Sch p. 3, p. 13, p. 40, p. 47"
+  connector:
+    value: "Mini USB B; AV plug with TV-out (the feature list prints 3.5 mm); charger; microSD + SIM on the SD/SIM flexi; battery; hinge interface"
+    evidence: "[C:fw]"
+    source: "doc:ra6/L3L4 p. 16, p. 173; doc:ra6/Sch p. 30, p. 38"
+  vibra:
+    value: "on N2200 VibraP/VibraN, spring contacts X2100 / X2101"
+    evidence: "[C:fw]"
+    source: "doc:ra6/L3L4 p. 171"
+  lights:
+    value: "one LED SMPS (TPS61061) for cover display (4 LEDs), PDA display (3 + 3) and cover keypad (3 + 3), PWM about 293 Hz; PDA keyboard lit by an EL lamp with driver N4400"
+    evidence: "[C:fw]"
+    source: "doc:ra6/L3L4 p. 165; doc:ra6/Sch p. 30"
+  sensors:
+    value: "fold: Hall switches (N1100 SH248CSP; hall1 on OMAP GPIO97, hall2 on GPIO47); ambient light sensor (logarithmic, switched by N4503); the OMAP pin table lists an accelerometer interrupt (GPIO24), but no accelerometer is on the sensors sheet"
+    evidence: "[C:fw]"
+    source: "doc:ra6/L3L4 p. 166; doc:ra6/Sch p. 3, p. 19"
+  battery:
+    value: "one SIM behind the battery (logic in the RAP, N2200 VSIM1 1.8 / 3 V); BP-4L"
+    evidence: "[C:fw]"
+    source: "doc:ra6/L3L4 p. 17, p. 32, p. 153, p. 157"
+  unusual:
+    - value: null
+      evidence: "[U]"
+      note: "a DVB-H SPI port is drawn on the top level (nothing fitted read)"
+    - value: "communicator fold with two displays and two keyboards; WLAN: STLC4550 (sheet 'WLAN Gen 2.5') + RF5924 on the APE's SPI2, host interrupt on GPIO87; GPS: TI GPS5300 on the RAPIDO ('GPS Cost 3.0'), stand-alone; TV-out: yes; touch: none"
+      evidence: "[C:fw]"
+      source: "doc:ra6/L3L4 p. 16, p. 155, p. 158; doc:ra6/Sch p. 1, p. 21, p. 24-25, p. 28-29"
+
+boards:
+  engine:
+    value: "System/RF module 1NR (from the schematic file paths 'ra-6/1nr'; also carries the PDA keyboard pads and side keys) + UI flex 1NP in the cover (cover display, cover keypad, power key) through the hinge + SD/SIM flexi; the manual's module table lost its type codes in the text layer"
+    evidence: "[C:fw]"
+    source: "doc:ra6/Sch p. 7, p. 18; doc:ra6/L3L4 p. 17, p. 149, p. 161-165, p. 173"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 2 packages staged from the full library (RA-6_EMEA_07.24.0.3_v1.10.exe, RA-6_EMEA_400.34.93_v8.0.exe); packages: listed 40 ok 2; images by role: core 2 user-area 17 variant 52; versions 07.24.0.3 to 400.34.93; dates 12-06-2007 to 21-04-2009; decryption none needed, plain 2; the Care packing lists' versions 07.24.0.3 400.34.93 (groups EMEA)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "40 packages named for the type in the full library's listing; 6 versions by name, 07.24.0.3 to 400.34.93; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 40 installers in 40 members, 4.51 GiB; package styles: region_sw_v x40; software versions by name: 6 (07.24.0.3 .. 400.34.93); data-package versions: 36 (1.0 .. 8.03); variants by name: EMEA x35; APAC x3; LTA x1; SWAP x1"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RA-6_EMEA_400.34.93_v8.0.exe (largest, 274 MB); RA-6_EMEA_07.24.0.3_v1.10.exe (earliest, 268 MB)"
+  versions:
+    value: "07.24.0.3, 400.34.93; the cellular engine's own identity blocks: 1.0641.30, 400.41.03"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101001003 0003192101001103 0003192101001203 0003192101002003 000C192101001003 000C192101001103 000C192101001203 000C192101002003 4003192101001203 4003192101002003 4003192101011103 4003192101021103 4003192101031103 400C192101001203 400C192101002003 400C192101011103 400C192101021103 400C192101031103 (the middle digits 192101); by build: 07.24.0.3: 4003192101002003 4003192101021103 400C192101002003 400C192101011103 400C192101021103; 400.34.93: 0003192101001003 0003192101001103 0003192101001203 0003192101002003 000C192101001003 000C192101001103 000C192101001203 000C192101002003 4003192101001203 4003192101002003 4003192101011103 4003192101021103 4003192101031103 400C192101001203 400C192101002003 400C192101011103 400C192101021103 400C192101031103; the application engine's flash algorithm 'OMAP2420 UNISTORE-II-1.5.1 ALG' accepts the hardware ids 24200705"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR APE NAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT NOLO=18144 CMT UPDAPP=261120 CMT DSP0=1447194 CMT MCUSW=4062288 APE X-LOADER=36352 APE SOS+XZIP=36864 APE SOS+UPDAPP=1769472 APE SOS*CORE=11440128 APE SOS+ROFS=39411712 CMT SWBL=655360 CMT SUSD=1024 CMT VECTORS=1696 CMT UPDPACK=6684672; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: fat rofs rofx rom.eka2; flash algorithms XSR 1.5"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): APE:SOS+XZIP=none/v4t APE:X-LOADER=arm9/v5t APE:X-LOADER=none/v4 CMT:NOLO=none/v5t CMT:UPDAPP=arm11/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 1445994-1446218 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "16 self-tests named in a build: ST_APE_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CMT_APE_WAKEUP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "45 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "27 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio; clock wdog; dsp-interface mdi_rap3g; flash flash; the files: hw_aci.c hw_ad.c hw_audio.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_l2.c hw_mdi_rap3g.c hw_misc.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_version.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0 Series60v3.1; device drivers in the ROM's listing: bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd camparifpdd.pdd campdd.pdd custom.ldd d_display.ldd dataport.csy ebridgeutil.ldd ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy ehwa.ldd ehwaomap.pdd elocal.fsy elocd.ldd erawfs.fsy erofs.fsy euart.pdd eusbc.ldd ircomm.csy iscisimultiplexer.ldd medint.pdd mednand.pdd medsd.pdd msfs.fsy nokiaiscdriver.ldd nokiaiscdriverextension.ldd omaplcd.ldd phonetsy.tsy rebootdriver.ldd sdramcrashloggerext.ldd secldd.ldd services.ldd sim.tsy sosadlserver.ldd stildd.ldd upinsdrv.ldd usbisa.ldd wlanldd.ldd wlanpdd.pdd xbus.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapido-yawe-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "omap2420"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "link-cmt-ape"
+    basis: "documents"
+    from:
+      - "silicon.family"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "stlc45x0"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "kbd-cop8"
+    basis: "documents"
+    from:
+      - "parts.keypad"
+      - "silicon.companions"
+  - item: "s1d1374x"
+    basis: "documents"
+    from:
+      - "parts.display"
+      - "silicon.companions"
+  - item: "dm290"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "ahneus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "documents"
+    from:
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "nand"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "display-colour-800x352"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "menelaus"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 40 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2007; S60 3rd FP1; RAPIDO YAWE v1.11; OMAP2420 (+ Menelaus); AVILMA + BETTY; oddities: communicator fold: 800x352 display via S1D13745, COP8 QWERTY, GPS5300, DM290 camera processor, TV-out; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:ra6/L3L4 = L3_L4 Issue 1 2007-05 (192 p.: general p. 15-17, system module p. 149-176 by keyword); doc:ra6/Sch = Schematics Schematic.pdf (54 sheets, text layer: sheet names, IC labels, the OMAP pin table, memory, keyboard, sensor, card, USB sheets). Not read: L1/L2 2.0, RF chapter, layouts. Missing: a parts list and a key-components table (the manual has neither), HWID, RA-7's difference"
+  documents_status: null
+  web: []

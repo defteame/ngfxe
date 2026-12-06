@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-17): a skin package is exported only when its pictures may leave (`Package::check_to_export`):
+# a built-in press photograph on its press terms, any other picture under a licence that allows redistribution, with
+# its sources. The tiers' test package `e2e-skin` gains a licence and a source, so its export's bytes move [C:run]; no
+# test pins them. No A/B output moves.

@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-host"
+description = "Host services: files, roots, the portable home, clocks and pacing, thread placement, media codecs, sounds and the camera"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# The live camera: DirectShow on Windows. Only the desktop app's core (`ngfxe-app-driver`'s `native`) turns it on.
+capture = ["dep:windows", "dep:windows-core"]
+# The built-in sounds read from this computer's files and decoded (`sounds::Sounds`), native only. The CLI and the
+# desktop core turn it on; xtask needs only `sounds::BESIDE` and `sounds::MANIFEST`, which build without it.
+sounds = ["dep:ngfxe-sounds"]
+
+[dependencies]
+# the WAV, PNG, BMP and zlib fields
+ngfxe-bytes = { workspace = true }
+# PNG chunk CRC-32s and the zlib stream's Adler-32
+ngfxe-digest = { workspace = true }
+# `--camera FILE`'s PNG data inflated; already in every program that decodes a picture
+miniz_oxide = { workspace = true }
+
+# the `sounds` feature (the browser decodes its sounds in its own module)
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ngfxe-sounds = { workspace = true, optional = true, features = ["decode"] }
+
+# thread placement on Linux, Android and macOS (`placement/os.rs`): `sched_*`, QoS classes, Mach affinity tags
+[target.'cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))'.dependencies]
+libc = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+# thread placement (`placement/os.rs`): CPU sets, group affinity, the ideal processor, priority
+windows-sys = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_System_Kernel",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+] }
+windows-core = { workspace = true, optional = true }
+windows = { workspace = true, optional = true, features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Media_DirectShow",
+  "Win32_Media_MediaFoundation",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Ole",
+  "Win32_System_Variant",
+] }

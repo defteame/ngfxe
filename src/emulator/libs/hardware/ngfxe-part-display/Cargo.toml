@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-part-display"
+description = "LCD controllers and panels: command sets, panel RAM, the glass and its RGB888 rendering"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-emu-core = { workspace = true }
+# the state visit's interface (`Visit`, `Visitor`, `Skip`)
+ngfxe-emu-state = { workspace = true }
+# the screen hash: FNV-1a-64 over the picture
+ngfxe-digest = { workspace = true }
+
+[dev-dependencies]
+# the panel's state round trip
+ngfxe-device-bench = { workspace = true }

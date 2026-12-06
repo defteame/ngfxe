@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-device-bench"
+description = "The device-test bench: a model's accesses through the device bracket, test fabrics, register rows, state round trips"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The framework alone, so every model crate's tests may take it and no model is in its graph: no test links a second
+# copy of its model through it.
+[dependencies]
+ngfxe-emu-core = { workspace = true }
+# a model's registers (`Device`), a bus with no device (`DeviceSet`), a block's table (`RegTable`)
+ngfxe-emu-bus = { workspace = true }
+# the state round trip: a section saved, loaded into its twin, saved again
+ngfxe-emu-state = { workspace = true }

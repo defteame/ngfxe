@@ -1,0 +1,171 @@
+schema: 7
+designator: "NSM-4"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSM-4"
+    packages: 6
+    mcu_sw_versions: 6
+    first_version: "5.13"
+    last_version: "5.23"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 6
+
+builds:
+  - build: "6cfe868fc4e6f6fe5142fdec8db7646f415336f1f2cd52dc962ca47cb1da7c12"
+    version: "5.13"
+    version_source: "version-block"
+    date: "27-01-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-4"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm4_5.130"
+        size: 2689928
+        sha256: "8e9cea28fe2ac6a1ec7ccefd94e372efb84a224a10f72cedb8443b51b0773332"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003F9800"
+        size: 28672
+        code_id: "c16368d95ff8f5138624fec3d82c361c0fdb0e3794b1e0c3b6fc58836c7ce54b"
+    packages:
+      - file: "nsm4_513.zip"
+        size: 3707822
+        sha256: "7178875a0269c58f0eaa902af180796cdb0862bf21da4265168d64a3a74f5b34"
+  - build: "164b4303015146d3d5a44fe5cedd15fc06ac6e321cd9a4f5417d21abf2b24b17"
+    version: "5.16"
+    version_source: "version-block"
+    date: "06-03-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-4"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm4_5.160"
+        size: 2689928
+        sha256: "70f19230a631f6e73cd82a034ec29d95b008ea82b349294efc54c885c208be4e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003FA800"
+        size: 28672
+        code_id: "cadbfbf3f27fa451e4118edd910a7d9a41010640959bc8a5b1bdba889e1d0513"
+    packages:
+      - file: "nsm4_516.zip"
+        size: 3710840
+        sha256: "997f152a5c17c794d34fecd1d02d67128b55a025c83ab54c4be49eed6a6c1fe1"
+  - build: "bf80e6961d37e071c73b0ec5eba448889b4134fa080dfd7f4a6dd04f3a69aac2"
+    version: "5.18"
+    version_source: "version-block"
+    date: "08-04-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-4"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm4_5.180"
+        size: 2689928
+        sha256: "3d1336d253dd007ee8ad59901e13af6ff37e956868e9e1c07310ecef540002ba"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003FAE00"
+        size: 28160
+        code_id: "12ef07407b04bc60cddb96b7803589948e470c89136d8217e4aecc49597e4d2f"
+    packages:
+      - file: "nsm4_518.zip"
+        size: 3714108
+        sha256: "8ef5e4bf68b0b190ca31a51790a80fe13e3fc2aee0dd4fed45975149d9c5807d"
+  - build: "1cb95064601258855c6a19517c7753af04188cef1344990ab614257b54a9e704"
+    version: "5.20"
+    version_source: "version-block"
+    date: "12-08-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-4"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm4_5.200"
+        size: 2689928
+        sha256: "d4055e73766950aa8418dc21ce87f08e1293eaf069c9970a4b8246e9d5ac50ea"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003FB200"
+        size: 28672
+        code_id: "2cd3fdcb469a8786b26d1da74e499321ac285cb40c9992706a5d8b324177fbc2"
+    packages:
+      - file: "nsm4_520.exe"
+        size: 3720908
+        sha256: "124e40ccc4ea2c2f6784d20c60497a75e58f568032515814548724925e6cb0cf"
+  - build: "11482099fb1e37aa4bec1b05141e10e8f7e8b801850cddb73dd48fc3fdb55894"
+    version: "5.22"
+    version_source: "version-block"
+    date: "26-11-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-4"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm4_5.220"
+        size: 2689928
+        sha256: "f818c6afaa5743305fbfd935d6d407f936be147b69bebc4d724b848291efb11d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003FB200"
+        size: 28672
+        code_id: "2c43d14db8ae1dc649237d4ffd9845f78e4dd4309f0a8bc91321321bf8deb3af"
+    packages:
+      - file: "nsm4_522.exe"
+        size: 3721682
+        sha256: "54ce407e4119caf2cde0a1a59a8550d82b6048004873a93a895bc433f0910541"
+  - build: "190e76f0a6eb58d2f3e0a500c7d70584f555b887252343aa1410c1ef9cb65e8b"
+    version: "5.23"
+    version_source: "version-block"
+    date: "19-12-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-4"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm4_5.230"
+        size: 2689928
+        sha256: "aaddf917d24e3728809c681e71bfeeb79df8a8b15eb4a34099ef9a26af76376c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003FB200"
+        size: 28672
+        code_id: "2c43d14db8ae1dc649237d4ffd9845f78e4dd4309f0a8bc91321321bf8deb3af"
+    packages:
+      - file: "nsm4_523.exe"
+        size: 3729764
+        sha256: "0314a549845e995a3b2f2aaed5be6d03e6f6f086dd0abc780dab52e61ae257b4"

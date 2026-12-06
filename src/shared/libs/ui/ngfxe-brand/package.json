@@ -1,0 +1,40 @@
+{
+  "name": "@ngfxe/brand",
+  "version": "0.3.1",
+  "private": true,
+  "description": "What every ngfxe page shows alike: the wordmark, the project's links, the update notice and the appearance controls",
+  "license": "MPL-2.0 AND LicenseRef-Nokia-Cellphone-FC",
+  "type": "module",
+  "exports": {
+    "./wordmark": "./src/wordmark.tsx",
+    "./project": "./src/project.ts",
+    "./update": "./src/update.tsx",
+    "./appearance": "./src/appearance.tsx",
+    "./styles.css": "./src/styles.css"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint --max-warnings 0 .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "kit": "node scripts/kit-rules.mjs",
+    "static": "npm run lint && npm run format:check && npm run kit",
+    "test": "node ../../../../../vitest-run.mjs run",
+    "check": "npm run typecheck && npm run static && npm run test"
+  },
+  "dependencies": {
+    "@ngfxe/ui-kit": "0.3.1",
+    "lucide-react": "1.48.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "happy-dom": "20.14.5",
+    "typescript": "6.0.3",
+    "vitest": "5.0.2"
+  }
+}

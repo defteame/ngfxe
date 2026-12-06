@@ -1,0 +1,154 @@
+schema: 7
+designator: "RM-128"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-128"
+    packages: 12
+    mcu_sw_versions: 4
+    first_version: "10.1.282"
+    last_version: "20.1.172"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS LTA NAM"
+census_packages: 5
+
+builds:
+  - build: "6ff32a8aa44bc65923c5e3ab0843cbb0fdb4e4cd2788fbca307c815dd871a93d"
+    version: "10.1.282"
+    version_source: "sw.txt"
+    date: "24-05-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-128"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM128_10.1.282.C00"
+        size: 45077406
+        sha256: "6ff32a8aa44bc65923c5e3ab0843cbb0fdb4e4cd2788fbca307c815dd871a93d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395198
+        code_id: "e4093d9659c4efe1fb3d953ab366da45036f04edf112a29e0c2d3e770b47dc81"
+    packages:
+      - file: "N75 RM-128/RM-128_Americas_10.1.282_v2.0.exe"
+        size: 48619384
+        sha256: "0e47ac5ec1309d7bd40476835eec0d9aef5960358c5f062bae0231ef9b08a3d5"
+  - build: "0b5bc3dbbc3c129392bb6225239351fea5ed8025d9b3b5016be0aa19d210f941"
+    version: "10.2.055"
+    version_source: "sw.txt"
+    date: "24-04-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-128"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM128_10.2.055.C00"
+        size: 48252945
+        sha256: "0b5bc3dbbc3c129392bb6225239351fea5ed8025d9b3b5016be0aa19d210f941"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395198
+        code_id: "13541fc625bdb5e11cdc6b16602333b9da6f3b974dcd24b0f52367a6daa33c56"
+    packages:
+      - file: "N75 RM-128/RM-128_LTA_NAM_10.2.055_v1.0.exe"
+        size: 57804551
+        sha256: "20c4e5ab00b039cd79b1b96403749c730d06a6e294e2b2ad551a8d71d2af526f"
+  - build: "6f88a40598ec124bcd59de189ebb834fd5f87592b06418ed1454fb42e11bb3fb"
+    version: "10.2.062"
+    version_source: "sw.txt"
+    date: "27-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-128"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM128_10.2.062_prd.C00"
+        size: 48391712
+        sha256: "6f88a40598ec124bcd59de189ebb834fd5f87592b06418ed1454fb42e11bb3fb"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395198
+        code_id: "13541fc625bdb5e11cdc6b16602333b9da6f3b974dcd24b0f52367a6daa33c56"
+    packages:
+      - file: "N75 RM-128/RM-128_LTA_NAM_10.2.062_v1.06.exe"
+        size: 48522220
+        sha256: "34151941b5252a13085b419dbba88424b54a5a02a8f4c5bd840fb80e95a17d44"
+      - file: "N75 RM-128/RM-128_LTA_NAM_10.2.062_v1.07.exe"
+        size: 48566924
+        sha256: "eb6cda699f47b76837fc8373251ce3c2fb3538923b551f85af98306bf07a524b"
+  - build: "3b5a7057f8e8fbbb4be804a412387167414fe6bc5ebf4cffe5805527860bd190"
+    version: "20.1.172"
+    version_source: "sw.txt"
+    date: "30-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-128"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM128_20.1.172_prd.C00"
+        size: 46134869
+        sha256: "3b5a7057f8e8fbbb4be804a412387167414fe6bc5ebf4cffe5805527860bd190"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395198
+        code_id: "64d3b0fcd3e5696b2dc85d0d68a641d678774b83289aa9b2b34fc71cf4c0ceb5"
+    packages:
+      - file: "N75 RM-128/RM-128_Americas_20.1.172_v4.0.exe"
+        size: 51943839
+        sha256: "91f5c940535a34657c41e9e480073bb7c23a466c234c51d9e1cfbbfd3782d260"

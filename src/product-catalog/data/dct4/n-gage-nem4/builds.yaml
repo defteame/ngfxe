@@ -1,0 +1,161 @@
+schema: 7
+designator: "NEM-4"
+census: "joined"
+
+library:
+  - row: 184
+    designator: "NEM-4"
+    packages: 12
+    mcu_sw_versions: 5
+    first_version: "03.03"
+    last_version: "04.17"
+    source: "prior:manifest row 184"
+census_packages: 5
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0089:8874"
+  - "0089:8876"
+
+builds:
+  - build: "5ebec941272df678e9faedab039013539101ae90f49f220ab560ae50b89ddba1"
+    version: "3.03"
+    version_source: "sw.txt"
+    date: "26-08-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NEM-4"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "demo_nem4_303.0d1"
+        size: 19192134
+        sha256: "cf536d7fac800d303c8be62006cec44bd798c1bcf5ff9362ab17d43a144f3a1e"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348548
+        code_id: "acc5948bdd96362b5722e56929529c07d6672c43a51662e5fcd3f3bdece2b419"
+    packages:
+      - file: "N-Gage NEM-4/NEM4_dp_pos_v_1_0_MCUSW3_03-Oct31-064012.exe"
+        size: 13262991
+        sha256: "caca47511801633c0899d092f44e743457bfa72dec9469ea36f9d4bb7f1cd6fb"
+  - build: "a95c57a4bc4a55fccad8497b45228ba24237c65f1c9aa94666a21a7e0bc82409"
+    version: "3.30"
+    version_source: "sw.txt"
+    date: "28-08-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NEM-4"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "nem433.0c1"
+        size: 18708216
+        sha256: "86e36cc470bc8c56f7d125ebf4e9569e8955e47c3b3fa89f836a997298b1908c"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348548
+        code_id: "873a7d9b8da7a8467e2afe10350328575927570cc7ecf3e4f720ccdf134a813e"
+    packages:
+      - file: "N-Gage NEM-4/NEM-4_dp_ea_ams_v_1_0_MCUSW3_30_16MB.exe"
+        size: 41849143
+        sha256: "417308653fc20aa2c1209c29802d042cc10f77bb36fbbd23fe6f07b612ae1ee6"
+  - build: "3c9eacccff60b8b3f242ff743bf37955551c47036d7d8119d7d798c2cd49306b"
+    version: "3.47"
+    version_source: "sw.txt"
+    date: "13-10-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NEM-4"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "nem434.7c5"
+        size: 18704120
+        sha256: "0a19f04852ffecf832da3655a894d6806a9276f3ec1b856ca288ddaf65aca736"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348548
+        code_id: "873a7d9b8da7a8467e2afe10350328575927570cc7ecf3e4f720ccdf134a813e"
+    packages:
+      - file: "N-Gage NEM-4/NEM-4_v_1.0_mcusw_3.47.exe"
+        size: 20244018
+        sha256: "384a43b809db0d7fbe45981f53305e1dcceacbb40ce5a0184e862cc44cb23f42"
+  - build: "e65787f0062dad53a990646b310504c7ba188a22d1eee1a698d691feed67d6d1"
+    version: "4.03"
+    version_source: "sw.txt"
+    date: "26-11-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NEM-4"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "nem440.3c1"
+        size: 18777938
+        sha256: "e948c435c977772a30ff2dd8ef608f7542a978c0acfd257bc0986925fd548690"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348464
+        code_id: "97018fa79e3f9ab16944a6e4b5c9844436af1cdecd5bd1141b22fb0e20f8027d"
+    packages:
+      - file: "N-Gage NEM-4/NEM_4_dp_ea_v_1_0_MCUSW4_03.exe"
+        size: 84829824
+        sha256: "3267ed65c038b61a98f1c2c14aa3c17cc13e10cca8307c8d1663fba6b1e0fcb1"
+  - build: "f1e1e7e6cafb8e22203a26d41f351bbbf776cb175ae5acfc02d05078e8d05580"
+    version: "4.17"
+    version_source: "sw.txt"
+    date: "12-01-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NEM-4"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "nem441.7d1"
+        size: 18777938
+        sha256: "6877010104df36c35e827be3cdbf2968679772fd22989a6b9ce87467b9de07bf"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348464
+        code_id: "97018fa79e3f9ab16944a6e4b5c9844436af1cdecd5bd1141b22fb0e20f8027d"
+    packages:
+      - file: "N-Gage NEM-4/NEM-4_MCUSW4_17_POS_1.0.exe"
+        size: 14172890
+        sha256: "d421d5f78de3ef9643f0ff4d328596cfdbfa51ea42822e62c8a66e5e9ba141be"

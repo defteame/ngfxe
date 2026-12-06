@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-subsys-lead3"
+description = "The Lead3 DSP subsystem as nodes compose it: each DSP an agent on the node's fabric, its shared stores and bank windows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# LLE mode's half: the agent, a Lead3 core behind its gate. Without it `agent` is an empty stand-in
+# (src/agent_absent.rs), so the web's machine module names the same items and compiles no core.
+dsp-lle = []
+
+[dependencies]
+ngfxe-cpu-c55x = { workspace = true }
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-bus = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+# the receive path's noise floor (`rx`) in the DSP's format
+ngfxe-um = { workspace = true }
+
+[dev-dependencies]
+# the Lead3's encoder, for the agent tests' programs
+ngfxe-isa-c55x = { workspace = true }
+# the core's bare harness, for a bare agent's test
+ngfxe-cpu-c55x = { workspace = true, features = ["harness"] }
+# the agent for this crate's tests
+ngfxe-subsys-lead3 = { workspace = true, features = ["dsp-lle"] }

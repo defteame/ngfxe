@@ -1,0 +1,17 @@
+schema: 7
+designator: "RM-60"
+census: "locked"
+
+library:
+  - row: 200
+    designator: "RM-60"
+    packages: 13
+    mcu_sw_versions: 0
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 200"
+
+locked_shelves:
+  - "6235.zip (14)"
+
+builds: []

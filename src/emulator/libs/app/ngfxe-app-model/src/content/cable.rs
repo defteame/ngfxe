@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What the running phone's cables and the PC's module exchange once a slice, as plain data on every build: the phone
+//! as the module needs it ([`PcIdent`]), what each link's far end saw ([`Seen`]) and what an exchange gives back
+//! ([`Exchanged`]). The PC module (`super::module::PcModule`, feature `content`) takes and answers these; the session
+//! driver (`ngfxe-app-driver`, whose web build leaves `content` off) hands them over, natively to the module itself, in
+//! the browser to the PC's wasm module through its hook.
+
+/// The running phone as the PC module needs it (the driver's `pc_ident`): the image's identity and its board's links.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PcIdent {
+    /// The image's type designator, as the identity spells it (empty: not identified).
+    pub product: String,
+    /// Its firmware version, as the identity spells it.
+    pub version: String,
+    /// The board has each link (FBUS, IrDA).
+    pub links: [bool; 2],
+}
+
+/// What the machine's far end of one link saw since the last exchange.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Seen {
+    /// The PC holds the cable: its engine runs, and the phone's bytes are its input.
+    pub held: bool,
+    /// The phone's bytes.
+    pub bytes: Vec<u8>,
+    /// Notes on the PC's work that waits for the cable (a PC tool has it).
+    pub notes: Vec<String>,
+    /// The phone went back to a snapshot: what the PC was doing with it as it was is over.
+    pub replugged: bool,
+}
+
+/// What one exchange gives back.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Exchanged {
+    /// The bytes for the phone, FBUS then IrDA (only on a link whose cable the PC holds): the far end's client's bytes
+    /// at the next pump.
+    pub out: [Vec<u8>; 2],
+    /// Whether the PC wants each link's cable: a job running or queued there, or bytes still to go.
+    pub want: [bool; 2],
+    /// The steps, for the phone's log.
+    pub lines: Vec<String>,
+}

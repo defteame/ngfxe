@@ -1,0 +1,122 @@
+schema: 7
+designator: "RM-465"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-465"
+    packages: 21
+    mcu_sw_versions: 3
+    first_version: "100.48.122"
+    last_version: "200.12.87"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CHINA EURO MEA SEAP SWAP"
+census_packages: 2
+
+builds:
+  - build: "2d8e6c4a878639da20b96ca31c48e7f6d334c3f71dbca6b28f1a7220750cea3d"
+    version: "100.48.122"
+    version_source: "sw.txt"
+    date: "26-05-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-465"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm465_10048122_prd.c00"
+        size: 97111113
+        sha256: "2d8e6c4a878639da20b96ca31c48e7f6d334c3f71dbca6b28f1a7220750cea3d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819332
+        code_id: "8db9c697a592f8c77750169c3607bb89487dc7fadd52881ee3d0a03e4d194a79"
+    packages:
+      - file: "RM-465_EURO_100.48.122_v1.0.exe"
+        size: 580709958
+        sha256: "59d445faacc6e63db129a026f88189c736783e37038fb10de6586077a1fdcc5f"
+  - build: "411ce2c2baee8ce39e376f99557a1490b457592cd969a65666beb877b72854b6"
+    version: "200.12.87"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm465_ENO_2098wk23vA.024.fpsx"
+        size: 2885789
+        sha256: "411ce2c2baee8ce39e376f99557a1490b457592cd969a65666beb877b72854b6"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-465_EURO_200.12.87_v3.01.exe"
+        size: 368193212
+        sha256: "a04a934eaf4dbf53059ddbb8fabe209730bcd141ab4cac0e2a08a51e8949265d"
+  - build: "c2b4f5802eab95adf87bb71c78ce26a5b83988282b6768ce4a8eef80b4882a42"
+    version: "200.12.87"
+    version_source: "sw.txt"
+    date: "18-12-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-465"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm465_2001287_prd.c00"
+        size: 99398020
+        sha256: "c2b4f5802eab95adf87bb71c78ce26a5b83988282b6768ce4a8eef80b4882a42"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819404
+        code_id: "1f99ab95c725dfc466e4771f2980b80921ae121d5389c855404c6bad4d89d7d7"
+    packages:
+      - file: "RM-465_EURO_200.12.87_v3.01.exe"
+        size: 368193212
+        sha256: "a04a934eaf4dbf53059ddbb8fabe209730bcd141ab4cac0e2a08a51e8949265d"

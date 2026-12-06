@@ -1,0 +1,17 @@
+schema: 7
+designator: "RM-20"
+census: "locked"
+
+library:
+  - row: 69
+    designator: "RM-20"
+    packages: 3
+    mcu_sw_versions: 0
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 69"
+
+locked_shelves:
+  - "6012.zip (3)"
+
+builds: []

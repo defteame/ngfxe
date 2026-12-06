@@ -1,0 +1,264 @@
+schema: 7
+designator: "RM-604"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-604"
+    packages: 34
+    mcu_sw_versions: 4
+    first_version: "05.71"
+    last_version: "10.81"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 5
+
+builds:
+  - build: "ac4c969ab54217aa6f831a1cf078a984b61ff68c07bb76890aaf207d879d5be7"
+    version: "05.71"
+    version_source: "identity-block"
+    date: "25-01-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-598"
+      - "RM-604"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm598__05.71.mcusw"
+        size: 30046897
+        sha256: "ac4c969ab54217aa6f831a1cf078a984b61ff68c07bb76890aaf207d879d5be7"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "119b999398bb9539a1853d0a9f2db8d992ce1b90742ad81c53031e200becf416"
+    packages:
+      - file: "rm598_CareDP_1.0_NDT_05.71.exe"
+        size: 37513587
+        sha256: "2bb2a262ba396c14d5b893173df81ceed20b507a7e0a97e8128aedaa997fab59"
+      - file: "rm598_CareDP_4.10_OperatorDP.exe"
+        size: 80150680
+        sha256: "69cac43337dc8d8feb8b6a3374a2abe0855f0acb317bc094a500c64bed142e06"
+      - file: "rm604_CareDP_4.10_OperatorDP.exe"
+        size: 307419546
+        sha256: "df7ca32b11ba9ff1a1010058dad56204f0b35350daec2fd98380299e18701599"
+  - build: "4d654e8df218acbe0f8585fba5110058d6dd46596a760cc16b8f0b6c7e0c1594"
+    version: "06.90"
+    version_source: "identity-block"
+    date: "26-02-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-598"
+      - "RM-604"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm598__06.90.mcusw"
+        size: 30143172
+        sha256: "4d654e8df218acbe0f8585fba5110058d6dd46596a760cc16b8f0b6c7e0c1594"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "4a367267532c888e289b196b1e466dd708385acc15e54491ae811443fdedbb0a"
+    packages:
+      - file: "rm598_CareDP_4.10_OperatorDP.exe"
+        size: 80150680
+        sha256: "69cac43337dc8d8feb8b6a3374a2abe0855f0acb317bc094a500c64bed142e06"
+      - file: "rm604_CareDP_4.10_OperatorDP.exe"
+        size: 307419546
+        sha256: "df7ca32b11ba9ff1a1010058dad56204f0b35350daec2fd98380299e18701599"
+  - build: "8e53a4a0cd028b4ee8e0e19787e03c91a4dd94ab659d529fcde3cf9da827fe4b"
+    version: "06.95"
+    version_source: "identity-block"
+    date: "29-03-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-598"
+      - "RM-604"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm598__06.95.mcusw"
+        size: 30142148
+        sha256: "8e53a4a0cd028b4ee8e0e19787e03c91a4dd94ab659d529fcde3cf9da827fe4b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "4a367267532c888e289b196b1e466dd708385acc15e54491ae811443fdedbb0a"
+    packages:
+      - file: "rm598_CareDP_4.10_OperatorDP.exe"
+        size: 80150680
+        sha256: "69cac43337dc8d8feb8b6a3374a2abe0855f0acb317bc094a500c64bed142e06"
+      - file: "rm604_CareDP_4.10_OperatorDP.exe"
+        size: 307419546
+        sha256: "df7ca32b11ba9ff1a1010058dad56204f0b35350daec2fd98380299e18701599"
+  - build: "f210c8f72ddb7dfcf91cb6e3a26b29bc52c5a001e1e19d4a3c8f2e9e01afa872"
+    version: "09.74"
+    version_source: "identity-block"
+    date: "17-08-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-598"
+      - "RM-604"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm598__09.74.mcusw"
+        size: 30217924
+        sha256: "f210c8f72ddb7dfcf91cb6e3a26b29bc52c5a001e1e19d4a3c8f2e9e01afa872"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "c4cc77320a9d241367b065267ee487787d7c5c65cf995b766ab46c5dcb263225"
+    packages:
+      - file: "rm598_CareDP_4.10_OperatorDP.exe"
+        size: 80150680
+        sha256: "69cac43337dc8d8feb8b6a3374a2abe0855f0acb317bc094a500c64bed142e06"
+  - build: "e3fcff7e9328e38f28a5034f9512959b682eea06340c0a8349c29010de8b7436"
+    version: "09.83"
+    version_source: "identity-block"
+    date: "21-09-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-598"
+      - "RM-604"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm598__09.83.mcusw"
+        size: 30218948
+        sha256: "e3fcff7e9328e38f28a5034f9512959b682eea06340c0a8349c29010de8b7436"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "2dd7419643acddd45d8fad3b963c0e3833d60b61c8f84a6759b15028d5852d21"
+    packages:
+      - file: "rm598_CareDP_4.10_OperatorDP.exe"
+        size: 80150680
+        sha256: "69cac43337dc8d8feb8b6a3374a2abe0855f0acb317bc094a500c64bed142e06"
+      - file: "rm604_CareDP_4.10_OperatorDP.exe"
+        size: 307419546
+        sha256: "df7ca32b11ba9ff1a1010058dad56204f0b35350daec2fd98380299e18701599"
+  - build: "96fe36bce2c5aedac5a0662adfeb0dbee3549a306a374918c7c7e4cb71dc39ee"
+    version: "10.80"
+    version_source: "identity-block"
+    date: "21-01-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-598"
+      - "RM-604"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm598__10.80.mcusw"
+        size: 30226116
+        sha256: "96fe36bce2c5aedac5a0662adfeb0dbee3549a306a374918c7c7e4cb71dc39ee"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "4a8b9486411746d4252e3536e15a9f6d234015d902b6bf166a6b417a72cd8e41"
+    packages:
+      - file: "rm604_CareDP_4.10_OperatorDP.exe"
+        size: 307419546
+        sha256: "df7ca32b11ba9ff1a1010058dad56204f0b35350daec2fd98380299e18701599"
+  - build: "53dd987c38abf2e83972a6f754af481e1c3504034a052607b9a00638cbd56fcd"
+    version: "10.81"
+    version_source: "identity-block"
+    date: "28-02-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-598"
+      - "RM-604"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm598__10.81.mcusw"
+        size: 30226116
+        sha256: "53dd987c38abf2e83972a6f754af481e1c3504034a052607b9a00638cbd56fcd"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "0029b7afdd368b9152e944059d3570be9ba42be7877614f50a3a3f3a7df06569"
+    packages:
+      - file: "rm598_CareDP_4.00_NDT_10.81.exe"
+        size: 38861997
+        sha256: "3c8d094a4da35120814d9abd6be0367fa0b73bf8be80275342b2bc5c66270e16"
+      - file: "rm604_CareDP_4.00_NDT_10.81.exe"
+        size: 72586029
+        sha256: "1c53390cc83da39c74455ba05d63158f6475db3d00007f6d510e068ffaf9f0dc"

@@ -1,0 +1,523 @@
+schema: 7
+
+summary:
+  designator: "RM-348"
+  aliases: []
+  model: "N79"
+  names:
+    - "N79"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPIDO YAWE V1.13"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in SOS*DSP0, MDI"
+  ui: "S60 3rd FP2"
+  announced: "2008-08-26"
+  released: "2008-Q4"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 74
+  mcu_sw_versions: 9
+  first_version: "1.0"
+  last_version: "32.001"
+  census: "joined"
+  builds: 10
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-348"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.5"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    value: "BB5, engine generation 'HW53' ('RAPIDOYAWE is the main digital baseband ASIC in the HW53'; 'CBUS is a main system control bus in BB5')"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 191, p. 199"
+  names:
+    - value: "Nokia N79 (N79-1)"
+      evidence: "[C:fw]"
+      source: "doc:rm348/Iss2 p. 1, p. 15"
+    - value: "the builds' product strings: N79"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    value: "RM-349 = 2G variant (GSM/EGPRS 850/900/1800/1900, no WCDMA, no WLAN); RM-350 (N79-3) = NAM/LTA variant with WCDMA 850/1900 ('in terms of component reference numbers the RF blocks of RM-350 and RM-348 are identical'); only RM-348 is in the firmware library under this name (the library's 'N79 RM-346' is the E71)"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 227, p. 243-245"
+  radio:
+    value: "GSM/GPRS/EGPRS 850/900/1800/1900 + WCDMA 900/2100 with HSDPA 3.6 Mbit/s down, 384 kbit/s up; 3GPP Rel. 5; EGPRS/GPRS class B MSC 32; DTM class A MSC 11; the key-components table gives the WCDMA PA as '850/900/1900/2100'"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 15, p. 18, p. 191"
+  ui_platform:
+    - value: "Symbian OS 9.3, S60 3rd Edition Feature Pack 2; MIDP 2.0, CLDC 1.1"
+      evidence: "[C:fw]"
+      source: "doc:rm348/Iss2 p. 15, p. 18"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0 Series60v3.1 Series60v3.2"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2008-08-26"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1246124 (http://web.archive.org/web/20080829012318/http://www.nokia.com/A4136001?newsid=1246124), read 2026-10-10"
+      note: "Nokia's release: 'Nokia N79 - Powerful fusion of technology and style', August 26, 2008: 'Nokia today unveiled the Nokia N79'; expected at the announcement: 'expected to begin shipping in October 2008'"
+    - value: "2008-08"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_n79-2497.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's listing field 'Aug 2008' (its spec page not read)"
+  released:
+    value: "2008-Q4"
+    evidence: "[W]"
+    source: "https://www.sec.gov/Archives/edgar/data/924613/000110465909003449/a09-3678_16k.htm, read 2026-10-10"
+    note: "Nokia's report: Nokia's results release of 2009-01-22 (as enclosed in its Form 6-K, SEC EDGAR): 2008 highlights: 'announced and began shipments of the Nokia N78, Nokia N79, Nokia N85 and Nokia N96' (the Q3 2008 report says only 'unveiled', so the first shipments fall in Q4 2008)"
+  dates:
+    value: "L3/L4 Issue 2 2008-09 (all three types); L1/L2 1.0 2008-09-10; schematics 1.0 2008-09-18 (RM-348)"
+    evidence: "[C:fw]"
+    source: "archive folder names; doc:rm348/Iss2 p. 1"
+
+silicon:
+  family:
+    - value: "one node: RAPIDOYAWE (D2800; 'RAPIDO v1.13' in the block diagram), 'a die-stacked processor (RAPIDO) with 3G HSDPA logic (YAWE)', is the system ASIC and runs S60; no application processor"
+      evidence: "[C:fw]"
+      source: "doc:rm348/Iss2 p. 191-192 rendered"
+    - value: "around it as on the N78: display controller S1D13747 (LoSSI + ViSSI), camera processor DM500 ('Julie': SPI + interrupt lines JULIE_SPI_*, Julie2Host_int, JulieWakeupInt on the schematic), I/O expander with the key matrix (I2C), capacitive sensing controller (I2C), GPS (I2C + GenIOs), WLAN (SPI slave), Bluetooth + FM (UART, PCM, I2C), FM transmitter (I2C), TV-out ASIC, high-speed USB transceiver, DAC33, microSD, SIM through AVILMA"
+      evidence: "[C:fw]"
+      source: "doc:rm348/Iss2 p. 191, p. 195-203; doc:rm348/Sch1.0"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAPIDOYAWE, drawn 'RAPIDO v1.13'; RM-349 is a 2G variant (its die is not named in the pages read)"
+      evidence: "[C:fw]"
+      source: "doc:rm348/Iss2 p. 191-192, p. 227"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia code not printed"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101021103 4003192101031103 4003192101051103 400C192101002003 400C192101011103 400C192101021103 400C192101031103 400C192101051103"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in this manual; looked in: doc:rm348/Iss2 p. 191-211"
+    - value: "the E71 manual names an ARM1136 with a 256 kbyte level-2 cache for RAPIDOYAWE v1.13"
+      evidence: "[C:fw]"
+      source: "doc:rm346/Iss2 p. 184"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "'HW 53 engine clocks' as HW51: RFCLK 38.4 MHz (VCTCXO G7501), SleepClk 32.768 kHz (crystal B2200), RFCLKEXT 38.4 MHz, SYSCLK 19.2 MHz; CBUS clock 4.39 MHz in HW53; the Bluetooth/FM chip takes CWS_CLK 38.4 MHz and SLEEP_CLK; WLAN on an external 38.4 MHz oscillator shared with it; GPS with its own TCXO + a reference from the RF ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 195-197, p. 199"
+  dsp:
+    - value: null
+      evidence: "[U]"
+      note: "not described for the RAPIDO in this manual; the E71 manual: one 'UMA 2.5 DSP megacell', doc:rm346/Iss2 p. 184"
+    - value: "the camera accelerator OMAP-DM500 with 128 Mbit stacked DDR SDRAM does image and video processing"
+      evidence: "[C:fw]"
+      source: "doc:rm348/Iss2 p. 191, p. 201"
+    - value: "by the images: one DSP program a build in its own partition (SOS*DSP0), 5 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    value: "N2200 AVILMA and N2300 BETTY with the same roles as on the N78 (AVILMA: regulators, audio transceiver, RTC with back-up battery G2200, SIM, ADC, vibra, power key; BETTY: charging switch, FBUS/USB transceiver, core supply, current gauge, display-backlight PWM); CBUS from the RAPIDO at 4.39 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 191, p. 193, p. 199, p. 204-205"
+  companions:
+    - value: "on I2C: I/O expander N2850 (8x6 key matrix + GPIOs; one GenIO interrupt), capacitive finger-position sensing controller, ambient-light sensor (B2180 'DALS'), LED driver N2499 LP5521 (three outputs; the Navi LED on its own output for 'breathing' in sleep), FM transmitter Si4713 (N2600), accelerometer N6501; on SPI: WLAN and the DM500; display controller D2450 S1D13747; TV-out ASIC D2480 with AV switch N2003; DAC33 + TPA6130; TPA2012D2; flash driver ADP1653 (on the DM500); display constant-current regulator N2301; USB transceiver D3300 (ISP1504A1, printed 'ISP15Q4A1')"
+      evidence: "[C:fw]"
+      source: "doc:rm348/Iss2 p. 30, p. 63, p. 191, p. 198, p. 201-204"
+    - value: "by the images: the chip names the software spells: BCM2048 BETTY RAP3NAND RETU TAHVO UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "RF ASIC N7505 Ahneus in the key-components table ('Ritsa 5.x dual band WCDMA' in the block diagram); GSM PA / TX front-end module N7520; WCDMA PA N7540; VCTCXO G7501 38.4 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 191-192"
+
+memory:
+  flash:
+    value: "2 Gbit 'M3' (MuxedMassMemory) inside the combo D3000; no NOR"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 191, p. 206"
+  ram:
+    value: "1 Gbit DDR inside the combo D3000; 128 Mbit DDR stacked in the DM500 camera processor"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 191, p. 201, p. 206"
+  nand_combo:
+    - value: "one combo D3000 = 1 Gbit DDR + 2 Gbit M3; no internal mass memory beyond it"
+      evidence: "[C:fw]"
+      source: "doc:rm348/Iss2 p. 191, p. 206"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD, hot swap, through a level shifter with ESD filter (VSD 2.85 V) on the RAPIDO"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 191, p. 200"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not stated; looked in: doc:rm348/Iss2 p. 15-18, p. 206"
+
+parts:
+  display:
+    value: "one: 2.4 inch QVGA AM-LCD 240x320, 16M colours (24-bit); display controller D2450 S1D13747: control over LoSSI, data over ViSSI 12-bit, panel on its 8-bit MeSSI bus; backlight from the constant-current regulator N2301 on BETTY's PWM; TV-out: TV-out ASIC D2480, composite video (PAL/NTSC) to pin 3 of the 3.5 mm AV connector through switch N2003 (shared with the headset microphone), cable CA-75U"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 15, p. 63, p. 191-192, p. 198, p. 203-204"
+  keypad:
+    value: "slide phone: ITU keypad, five-way cursor control and multimedia key on a cross-point matrix 8x6 connected to the I/O expander (I2C + one GenIO interrupt); capacitive finger-position sensing under the five-way key ('Naviscroll') through a sensing controller on I2C; power key on AVILMA; touch screen: none"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 71, p. 201-203"
+  camera:
+    value: "main: 5 megapixel autofocus with LED flash (ADP1653 driver); secondary: CIF+; camera accelerator N1400 OMAP-DM500 ('Julie') with 128 Mbit stacked DDR - both cameras, flash LED and driver connect to it; SPI and interrupt lines to the RAPIDO"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 15-16, p. 191, p. 201; doc:rm348/Sch1.0"
+  audio:
+    - value: "as the N78: RAPIDOYAWE + AVILMA + DAC33: AVILMA for the earpiece and, through a class-D TPA2012D2, two 8x12 mm speakers; DAC33 -> TPA6130 -> 3.5 mm AV connector (stereo out, mic in, plug detect, ECI; also the TV-out pin) and -> the FM transmitter"
+      evidence: "[C:fw]"
+      source: "doc:rm348/Iss2 p. 198, p. 206-208"
+    - value: "by the images: the audio drivers audio, audio_dac33, audio_tpa6130"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  fm:
+    value: "receiver in the Bluetooth/FM chip N6000 (BTHFMRDS2.0 'discrete'), I2C; transmitter N2600 Si4713 ('FMTx 2.0', I2C from RAPIDO, audio from the DAC33)"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 88, p. 191, p. 196-197"
+  bluetooth:
+    value: "N6000 BTHFMRDS2.0 (discrete, not a module), Bluetooth 2.0 + EDR: UART HCI, PCM, CWS_CLK 38.4 MHz + SLEEP_CLK, powered from VBAT; antenna in the B-cover; coexistence interface with WLAN"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 191, p. 195-196, p. 229"
+  irda:
+    value: null
+    evidence: "[U]"
+    source: "doc:rm348/Iss2 p. 191"
+    note: "none in the key components"
+  usb:
+    value: "high-speed USB 2.0: transceiver D3300 (printed ISP15Q4A1) on the RAPIDO; micro-USB connector"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 18, p. 191, p. 228"
+  connector:
+    value: "micro-USB; 2.0 mm charger plug; 3.5 mm AV connector (pins: 1-2 ground, 3 microphone or composite video, 4-5 ear right/left, 6 plug detect); microSD; SIM; battery; production test pads; FBUS = '2-wire serial bus between the HW53 engine and service software'"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 192, p. 198-199, p. 209"
+  vibra:
+    value: "SMD vibra on AVILMA's vibra outputs"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 192, p. 208"
+  lights:
+    value: "display backlight: constant-current regulator N2301 on BETTY's PWM; keys: LED driver LP5521 N2499 with separate outputs for the ITU/S60 LEDs and the Navi LED (breathing in sleep mode); two lighting zones; brightness from the ambient-light sensor"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 201, p. 203-205"
+  sensors:
+    value: "accelerometer N6501 (3-axis, +-2 g / +-8 g; LIS3L02 by the camera chapter) for display orientation; digital ambient-light sensor ('DALS', B2180); capacitive finger-position sensors under the navigation key; slide/cover detection drawn in the block diagram ('cover detection')"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 30, p. 153, p. 192, p. 205, p. 210"
+  battery:
+    value: "one SIM under the battery: RAPIDO <-> EM ASIC N2200 <-> reader; battery BL-6F, blade connector; charging by N2300 through the 2.0 mm plug; back-up battery G2200"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 191-193, p. 200, p. 209-210"
+  unusual:
+    value: "TV-out: ASIC D2480, composite on the AV jack; FM transmitter: Si4713; GPS: N6200 GPS5350 ('GPSCost4.0'), I2C + GenIO lines to the cellular engine; WLAN: N6300 module ENW49701N ('WLANSize4.0'), SPI slave of the cellular engine, coexistence with Bluetooth; display controller S1D13747; key matrix behind an I2C I/O expander; capacitive scroll sensing; self-tests named ST_LPRF_IF_TEST (UART), ST_BT_WAKEUP_TEST, ST_LPRF_AUDIO_LINES_TEST (PCM), ST_RADIO_TEST (FM I2C), ST_WLAN_TEST, ST_BT_WLAN_COEXISTENCE_TEST; DVB-H: none"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Iss2 p. 63, p. 88, p. 91, p. 99-100, p. 191, p. 196-198"
+
+boards:
+  engine:
+    value: "main PWB 2HX (label 2HX_06 on the schematics); UI module with keymat and capacitive sensing fitted with a jig"
+    evidence: "[C:fw]"
+    source: "doc:rm348/Sch1.0 PWB label; doc:rm348/Iss2 p. 202"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no HWID table in the documents read; looked in: L3/L4 Issue 2 general, system and difference chapters; the 12 non-PDF bulletins not read"
+
+firmware:
+  census:
+    value: "10 builds; depth full: every package of the subset was read; packages: empty 5 listed 74 ok 69; images by role: core 10 rofs 210 user-area 32; versions LvRuRC3 to 32.001; dates 10-09-2008 to 25-10-2009; decryption none needed, plain 10; the Care packing lists' versions 10.045 10.046 11.049 20.175 30.019 31.002 31.101 32.001 LvRuRC3 (groups ENO EUROPE MEA SWAP)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "74 packages named for the type in the full library's listing; 9 versions by name, 1.0 to 32.001; 74 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "library: `N79 RM-348.zip`, 4.73 GB"
+      evidence: "[C]"
+      source: "census:bb5 listing of the BB5 subset (2026-10-09, 60 entries)"
+      note: "contents (versions, variants, image roles, partitions): the census"
+  versions:
+    value: "LvRuRC3, 10.045, 10.046, 11.049, 20.175, 30.019, 31.002, 31.101, 32.001"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from package, sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101021103 4003192101031103 4003192101051103 400C192101002003 400C192101011103 400C192101021103 400C192101031103 400C192101051103 (the middle digits 192101); by build: LvRuRC3 to 20.175: 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101021103 4003192101031103 400C192101002003 400C192101011103 400C192101021103 400C192101031103; 30.019 to (no version): 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101021103 4003192101031103 4003192101051103 400C192101002003 400C192101011103 400C192101021103 400C192101031103 400C192101051103"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT ADA=9728 CMT RAP3NAND=114688 CMT SOS*DSP0=2490368 CMT SOS*ISASW=3145728 CMT SOS*ENO=4194304 CMT SWBL=1835008 CMT SOS*UPDAPP=1572864 CMT SUSD1=131072 CMT SUSD2=131072 CMT SOS*CORE=81526784 CMT SOS+ROFS1=69077396 CMT SOS+ROFS2=30408704 CMT SOS+ROFS3=12582912 CMT SOS-USER=82837504 CMT SOS-PMM=1441792 CMT SOS-CRASH=131072 CMT SOS+CORE=35565736; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat rofs rom.eka2; flash algorithms XSR 1.5"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:RAP3NAND=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (SOS*DSP0): 5 distinct programs by CodeId, 1817744-1818332 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "15 self-tests named in a build: ST_AMB_LIGHT_SENSOR_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_FMTX_TEST ST_HEADSET_AMPLIFIER_TEST ST_HOOKINT_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "46 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "30 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory accpll, aci; audio audio, audio_dac33, audio_tpa6130; clock wdog; dsp-interface mdi_rap; flash flash; the files: hw_accpll.c hw_aci.c hw_ad.c hw_audio.c hw_audio_dac33.c hw_audio_tpa6130.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_mdi_rap.c hw_misc.c hw_radio_acl_bcm2048.c hw_radio_acl_csrbc5.c hw_radio_acl_si4710.c hw_radio_acl_tea5761.c hw_radio_bcm2048.c hw_radio_csrbc5.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0 Series60v3.1 Series60v3.2; device drivers in the ROM's listing: aamdaifdriver.ldd accelerometerldd.ldd accelerometerpdd.pdd bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd camsecondarypdd.pdd custom.ldd d_display.ldd dataport.csy ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy elocal.fsy elocd.ldd erawfs.fsy eremotefs.fsy erofs.fsy esound.ldd eusbc.ldd ircomm.csy iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd mednand.pdd medsd.pdd minkda.ldd mobilecrashdriver.ldd msfs.fsy naviscrollldd.ldd naviscrollpdd.pdd nokiaiscdriver.ldd nokiaiscdriverextension.ldd phonetsy.tsy pipelib.ldd pltwlanpdd.pdd rebootdriver.ldd secldd.ldd sisadriver.ldd tcldd.ldd test.ldd tracecoreostldd.ldd wlanldd.ldd wlanpdd.pdd wlanpltldd.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapido-yawe-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "si4713"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "usb-ulpi"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "dac33"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "tpa6130"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "led-i2c"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "s1d1374x"
+    basis: "documents"
+    from:
+      - "parts.display"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "dm299-dm5xx"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ahneus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: Iss2 = `L3 L4 Issue 2 2008-09/N79_RM-348_RM-349_RM-350_SM_L3&4_v2_0.pdf` (256 p.: general p. 15-18, system module p. 191-212 read by difference against the N78's chapter, the RM-349 and RM-350 difference chapters p. 227-229, 243-245; p. 192 rendered); Sch1.0 = `Schematics 1.0 2008-09-18 RM-348/N79_RM348_schematics_v1_0.pdf` (8 sheets; the text layer carries net names but few part labels). Not read: L1/L2 1.0, the 12 non-PDF bulletins. Missing: a parts list with Nokia codes, HWID information, the schematic part labels (render needed)"
+  documents_status: "doc:rm348"
+  web: []

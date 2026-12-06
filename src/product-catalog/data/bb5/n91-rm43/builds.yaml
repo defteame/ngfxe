@@ -1,0 +1,349 @@
+schema: 7
+designator: "RM-43"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-43"
+    packages: 55
+    mcu_sw_versions: 41
+    first_version: "1.00.028"
+    last_version: "51.03"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS APAC EMEA"
+census_packages: 15
+
+builds:
+  - build: "0a0a22b9a4bbd3832d96cdc0c01d1c8bdef40b674ce4c4379056b5262fc864f9"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM43_V3.00.060.core"
+        size: 36462608
+        sha256: "0a0a22b9a4bbd3832d96cdc0c01d1c8bdef40b674ce4c4379056b5262fc864f9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "532344a781f5733cc47a5ee03883d911639c5d819f904eb2f9d46e06851296b1"
+    packages:
+      - file: "N91 RM-43/RM-43_8GB_EMEA_8.00.exe"
+        size: 80677318
+        sha256: "3f183e7a20bf7ef5da14acdf959788f90f31088852f2e9a3e48d0e2aeed0a5df"
+  - build: "0ec33eb4c220828cae4f8ef475033e61b356fdc640758166bc0d48d01fdf58e2"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM43_V3.10.023.core"
+        size: 36219870
+        sha256: "0ec33eb4c220828cae4f8ef475033e61b356fdc640758166bc0d48d01fdf58e2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "0b16640d7a149b6cc88e51a75f7f73af54cf0f7d1d8b606e1a435a2dd80e48ca"
+    packages:
+      - file: "N91 RM-43/RM-43_8GB_APAC_31.00.exe"
+        size: 59388780
+        sha256: "7371da50c2127078ca3f1d3845808309f699ec251427c36e4708ea6a4758cbc7"
+      - file: "N91 RM-43/RM-43_8GB_Americas_31.00.exe"
+        size: 36538755
+        sha256: "6d3bbcf1b62712db5796722a1627739d6f54828afb4220de41016c164adce064"
+      - file: "N91 RM-43/RM-43_8GB_EMEA_31.00.exe"
+        size: 82772620
+        sha256: "d6d2d5ad4f230721e67c9b49deb889ea9301a7d1b940da77a63b4f1d4d075179"
+  - build: "18f07b201e1378ada9511431161f9094de9d9a55e39f35e9138d4219316f51c7"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM43_V2.20.008.core"
+        size: 34191377
+        sha256: "18f07b201e1378ada9511431161f9094de9d9a55e39f35e9138d4219316f51c7"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "532344a781f5733cc47a5ee03883d911639c5d819f904eb2f9d46e06851296b1"
+    packages:
+      - file: "N91 RM-43/RM-43_APAC_51.00.exe"
+        size: 56278300
+        sha256: "66060ff16ee0517b6163b9e2628435307208bf49cd1ce4e882e2f13509d3c523"
+      - file: "N91 RM-43/RM-43_EMEA_51.00.exe"
+        size: 77534732
+        sha256: "71bce2c5ee082d05c5355c500aaf7ad89a9732db463b41feddcbc1d71a1ecfce"
+  - build: "2da2bd61d6c16fb9bacd36eb719fe7bbe2190ba1a179239763c02e0a29b2cdb9"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM43_V1.01.001.core"
+        size: 34185894
+        sha256: "2da2bd61d6c16fb9bacd36eb719fe7bbe2190ba1a179239763c02e0a29b2cdb9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1275472
+        code_id: "3edd07972a3df8d7020303bba15fa40f24dc7af21b9a80f2d1b4245ad0312f16"
+    packages:
+      - file: "N91 RM-43/RM-43_EMEA_dp4.00.exe"
+        size: 103537674
+        sha256: "84598ee3bf1e66074deced3becf8530bdc512ef7e2c2894d72f1c2373f55f9cf"
+  - build: "2fbc41773a8f06a107c994de2c626f630f0ae886d94aed7649447342e18b8a8b"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM43_V1.11.003.core"
+        size: 34211558
+        sha256: "2fbc41773a8f06a107c994de2c626f630f0ae886d94aed7649447342e18b8a8b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273882
+        code_id: "389cfcd47e17cd4a1048b7d1586a6eb98bbb837bd6273333b824b9a28d8acd0f"
+    packages:
+      - file: "N91 RM-43/RM-43_APAC_10.00.exe"
+        size: 85495667
+        sha256: "e4355b196786da264d1639496313819fb04178691be2c999b7b781b842796e60"
+      - file: "N91 RM-43/RM-43_EMEA_10.00.exe"
+        size: 100272554
+        sha256: "d9abbb86c35484da570abf2520cfcebff425c2100da4a21372ee88e9a50f81a0"
+  - build: "43e87dfb5f1e236d4c31bd695eb6c5a7eca28b5dee6b715792e0c87c8e1d9824"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM43_V2.10.013.core"
+        size: 34188817
+        sha256: "43e87dfb5f1e236d4c31bd695eb6c5a7eca28b5dee6b715792e0c87c8e1d9824"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "532344a781f5733cc47a5ee03883d911639c5d819f904eb2f9d46e06851296b1"
+    packages:
+      - file: "N91 RM-43/RM-43_EMEA_30.00.exe"
+        size: 77492039
+        sha256: "65c7d5c9480a6922954cd897a6cde4dab38c1a760da50940f2fab74d3cd58d01"
+  - build: "ae7fab31a512bf93e84e6f3e04d45aea8c74b70712f4b8f6c253081902eca295"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM43_V3.01.007.core"
+        size: 36198840
+        sha256: "ae7fab31a512bf93e84e6f3e04d45aea8c74b70712f4b8f6c253081902eca295"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "532344a781f5733cc47a5ee03883d911639c5d819f904eb2f9d46e06851296b1"
+    packages:
+      - file: "N91 RM-43/RM-43_8GB_EMEA_8.03.exe"
+        size: 37933414
+        sha256: "b7b8d5e093ba2a17b4abc24f699e26424425f4af8181ec4e82b1c3895864b371"
+      - file: "N91 RM-43/RM-43_8GB_EMEA_8.06.exe"
+        size: 38408250
+        sha256: "266d5d23b3abe4eea6007635babe7acf8d183ccd4979291f4943b0b8032dbaaf"
+  - build: "ddc993ca6e52017de49cc453b76c609a004c24232d22292ab1c6cc5d07a51652"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM43_V1.00.028.core"
+        size: 34185894
+        sha256: "ddc993ca6e52017de49cc453b76c609a004c24232d22292ab1c6cc5d07a51652"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1275472
+        code_id: "3edd07972a3df8d7020303bba15fa40f24dc7af21b9a80f2d1b4245ad0312f16"
+    packages:
+      - file: "N91 RM-43/RM-43_APAC_4.00.exe"
+        size: 56904180
+        sha256: "d109f78224b43bc36576b93b0f56ead1f8f375ab94cee34b888162f64a57ed16"
+      - file: "N91 RM-43/RM-43_EMEA_dp4.00.exe"
+        size: 103537674
+        sha256: "84598ee3bf1e66074deced3becf8530bdc512ef7e2c2894d72f1c2373f55f9cf"
+  - build: "e70af550d5c8a1eef829ce357c81d99b38a58c79360f726979be262e56465624"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM43_V1.10.030.core"
+        size: 34346821
+        sha256: "e70af550d5c8a1eef829ce357c81d99b38a58c79360f726979be262e56465624"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273882
+        code_id: "389cfcd47e17cd4a1048b7d1586a6eb98bbb837bd6273333b824b9a28d8acd0f"
+    packages:
+      - file: "N91 RM-43/RM-43_APAC_10.00.exe"
+        size: 85495667
+        sha256: "e4355b196786da264d1639496313819fb04178691be2c999b7b781b842796e60"
+      - file: "N91 RM-43/RM-43_EMEA_10.00.exe"
+        size: 100272554
+        sha256: "d9abbb86c35484da570abf2520cfcebff425c2100da4a21372ee88e9a50f81a0"
+  - build: "f059655aaff7242dcfa9448a05d17c8a105c3124f429ccfe870bf13fe88ed9ee"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM43_V2.00.052.core"
+        size: 34163710
+        sha256: "f059655aaff7242dcfa9448a05d17c8a105c3124f429ccfe870bf13fe88ed9ee"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "532344a781f5733cc47a5ee03883d911639c5d819f904eb2f9d46e06851296b1"
+    packages:
+      - file: "N91 RM-43/RM-43_APAC_27.00_MCU SW 2.00.052.exe"
+        size: 56275843
+        sha256: "d18420ac8b0abc962e62000e5a9013fc22132c9794836fa283eec710bf5cc864"
+      - file: "N91 RM-43/RM-43_EMEA_27.00.exe"
+        size: 77473097
+        sha256: "da4c87d67bcbe47dec5460c78eb2d421ef2fa5ccf57d4bb885c1d5a3efcc9440"

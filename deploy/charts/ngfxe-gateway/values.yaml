@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: MPL-2.0
+# ngfxe-gateway's values for one environment. Required: `image.digest` (a digest, never a tag) and `origin` (the app's
+# origin); a hosted gateway also needs its gate: the access code's SHA-256 (or `public`) in `gate.value`, or a Secret's
+# key `NGFXE_GW_GATE` named by `gate.secretName`. Each value sets one of the gateway's variables
+# (src/hosting/apps/ngfxe-gateway/README.md). A published chart carries its image's digest here
+# (deploy/publish/gateway.sh) and ngfxe's choices for its two hosted environments beside this file (`values-dev.yaml`,
+# `values-prod.yaml`); a deployment adds where it runs and with what.
+
+image:
+  repository: ghcr.io/defteame/ngfxe-gateway
+  # sha256:<64 hex> -- the chart refuses a tag
+  digest: ""
+  pullPolicy: IfNotPresent
+
+# prod, dev or local (NGFXE_GW_ENV)
+env: prod
+# the app's one origin, https:// for a hosted gateway (NGFXE_GW_ORIGIN)
+origin: ""
+
+gate:
+  # `public`, or the access code's SHA-256, optionally `,<previous hash>` (NGFXE_GW_GATE); ngfxe's hosting gives the
+  # current hash only, so a changed code stops the old one at once
+  value: ""
+  # a Secret in the release's namespace whose key NGFXE_GW_GATE holds the same; it wins over `value`
+  secretName: ""
+
+# the phones' own connections (GET /api/relay/v1, NGFXE_GW_RELAY): on, the gateway reaches the ports its relay allows
+# (contract.json's `relay`: the web and mail reading, TCP), so its network should allow those to public addresses and
+# nothing private
+relay: false
+# a development build's diagnostics (POST /api/diag/v1, NGFXE_GW_DIAG): each event a log line; a prod gateway refuses
+# to start with it on
+diag: false
+# all clients' pages a day, in MiB (NGFXE_GW_DAY_MIB)
+dayMiB: 1024
+# the client's address from Cloudflare's CF-Connecting-IP (NGFXE_GW_TRUST_CF): on only behind Cloudflare
+trustCloudflare: false
+
+# the gateway's log, a file a day kept seven days, read on the admin port (/log/<YYYY-MM-DD>; NGFXE_GW_LOG_DIR), in an
+# emptyDir of this size (Mi or Gi), lost with the pod. The gateway stops writing 56 MiB short of it
+# (NGFXE_GW_LOG_MAX_MIB: 200 of 256): past its size the kubelet evicts the pod
+log:
+  enabled: false
+  sizeLimit: 256Mi
+  # the lines also on a second container's standard output for the cluster's log collector (e.g. Grafana Alloy):
+  # `log-tail` follows the day's file unchanged; the file stays on the admin port for seven days
+  ship: false
+  # busybox 1.37.0 (released 2024-09-26) by its image's digest (rebuilt 2026-10-28): a shell, date, tail and sleep
+  tailImage: docker.io/library/busybox@sha256:8fddc201ee902ceabe7f766612d597201b70592e95451c9410f446440ef4786f
+
+# the operator's store of abusers' addresses (NGFXE_GW_ABUSE_DIR, read at /abuse/<YYYY-MM-DD> on the admin port): its
+# own emptyDir, apart from the log's and never mounted into log-tail, so none of it is shipped; lost with the pod. The
+# block key and the kept blocks (NGFXE_GW_BLOCK_KEY, NGFXE_GW_BLOCKS) come with the gate's Secret (gate.secretName),
+# every key of which the gateway reads
+abuse:
+  enabled: false
+  sizeLimit: 64Mi
+
+# a stop (a rollout, an upgrade, a node drained): the pod leaves the Service at once; preStopSeconds later (the proxy in
+# front has seen it go) SIGTERM starts the drain (NGFXE_GW_DRAIN_S, 20 s): readiness falls, fetches in flight finish,
+# the relay's links close. graceSeconds holds the pause, the drain and 5 s more.
+stop:
+  preStopSeconds: 5
+  graceSeconds: 30
+
+# any other of the gateway's variables (NGFXE_GW_OWN, NGFXE_GW_REFUSE, NGFXE_GW_COOKIE, …), by name
+extraEnv: {}
+
+replicaCount: 1
+
+# requests and limits: memory's request is its limit (18-27 MiB measured with 32 large pages in flight); CPU has a
+# request and no limit, since throttling adds latency on a shared node (`cargo xtask deploy check` refuses one in
+# ngfxe's values)
+resources:
+  requests:
+    memory: 96Mi
+    cpu: 250m
+  limits:
+    memory: 96Mi
+
+priorityClassName: ""
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+service:
+  # the API's port (8080 in the container); the admin port (8081: health, the log) and the metrics port (8082:
+  # GET /metrics alone, the pod's port `metrics` for a scraper) are not published
+  port: 8080

@@ -1,0 +1,238 @@
+schema: 7
+designator: "RM-245"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-245"
+    packages: 12
+    mcu_sw_versions: 7
+    first_version: "10.1.009"
+    last_version: "22.1.002"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CHINA"
+census_packages: 8
+
+builds:
+  - build: "2bc79a196269bd311edfb626d8cd58d69a02c826a633c87a690248422c1e821a"
+    version: "10.1.009"
+    version_source: "sw.txt"
+    date: "22-05-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-245"
+    asic_ids:
+      - "4003192101011105"
+      - "4003192101021105"
+      - "400C192101011105"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-245_10.1.009_PR.C0R"
+        size: 57266921
+        sha256: "2bc79a196269bd311edfb626d8cd58d69a02c826a633c87a690248422c1e821a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1390148
+        code_id: "7986a2776e9bd0fbc6f5dbeddf6498196e3b288f2895a6f4c9cd7723d82f1393"
+    packages:
+      - file: "N95 RM-245/RM-245_CHINA_10.1.009_v1.0.exe"
+        size: 73079058
+        sha256: "98888a0fb92a9ebb3ea64d4602ab820680a0fda0c5efc36be830c1597f0bc042"
+  - build: "c9efa48cd5f28769256a70dd8e9f6a3591c4693092be8100ddfd0e11083870fc"
+    version: "11.1.010"
+    version_source: "sw.txt"
+    date: "19-06-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-245"
+    asic_ids:
+      - "4003192101011105"
+      - "4003192101021105"
+      - "400C192101011105"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-245_11.1.010_PR.C0R"
+        size: 57278185
+        sha256: "c9efa48cd5f28769256a70dd8e9f6a3591c4693092be8100ddfd0e11083870fc"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1390148
+        code_id: "7986a2776e9bd0fbc6f5dbeddf6498196e3b288f2895a6f4c9cd7723d82f1393"
+    packages:
+      - file: "N95 RM-245/RM-245_CHINA_11.1.010_v2.0.exe"
+        size: 103572580
+        sha256: "5c61074491564e22ef8e9ca94aad016a102bcb5f6598f2771d0e9b41c51b07cb"
+  - build: "89b084992ef78c8755c2a4555f5ec87f8d5e496fcef97b343a28b3bd952c19dd"
+    version: "12.1.007"
+    version_source: "sw.txt"
+    date: "26-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-245"
+    asic_ids:
+      - "4003192101011105"
+      - "4003192101021105"
+      - "4003192101031105"
+      - "400C192101011105"
+      - "400C192101021105"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-245_12.1.007_PR.C0R"
+        size: 56956410
+        sha256: "89b084992ef78c8755c2a4555f5ec87f8d5e496fcef97b343a28b3bd952c19dd"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1390148
+        code_id: "25e848bc5439b5a5c74e8e7626348d08bbe974ddc3b3735508523b58bbe8325d"
+    packages:
+      - file: "N95 RM-245/RM-245_CHINA_12.1.007_v3.0.exe"
+        size: 73322725
+        sha256: "419dff58f05b53bdcf61a694fbdc3eedff70b175e38037203be9b0c3b9e914ed"
+  - build: "60f11df4e40a28ed63ec5250dd8916a5f3824ce192a23218665e638eb73d9403"
+    version: "15.1.002"
+    version_source: "sw.txt"
+    date: "10-04-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-245"
+    asic_ids:
+      - "4003192101011105"
+      - "4003192101021105"
+      - "4003192101031105"
+      - "400C192101011105"
+      - "400C192101021105"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-245_15.1.002_PR.C0R"
+        size: 56963892
+        sha256: "60f11df4e40a28ed63ec5250dd8916a5f3824ce192a23218665e638eb73d9403"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1390148
+        code_id: "25e848bc5439b5a5c74e8e7626348d08bbe974ddc3b3735508523b58bbe8325d"
+    packages:
+      - file: "N95 RM-245/RM-245_CHINA_15.1.002_v7.0.exe"
+        size: 73795974
+        sha256: "69c6bef73610a1dc666e9805b4f448617da2ebbb3f00f14e87941a8cfe2f4e37"
+  - build: "842392322b73deab7cf04e27f79d1abc0281328fde45528ecd65d9d5cc6489e3"
+    version: "16.1.001"
+    version_source: "sw.txt"
+    date: "13-08-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-245"
+    asic_ids:
+      - "4003192101011105"
+      - "4003192101021105"
+      - "4003192101031105"
+      - "400C192101011105"
+      - "400C192101021105"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-245_16.1.001_PR.C0R"
+        size: 56963892
+        sha256: "842392322b73deab7cf04e27f79d1abc0281328fde45528ecd65d9d5cc6489e3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1390148
+        code_id: "25e848bc5439b5a5c74e8e7626348d08bbe974ddc3b3735508523b58bbe8325d"
+    packages:
+      - file: "N95 RM-245/RM-245_CHINA_16.1.001_v8.0.exe"
+        size: 73778180
+        sha256: "ca32dc537c987e1176d2c9def71c06843ae39b9b48987de1ff4e5f09cf69f7bf"
+  - build: "898d9fb20960d347b39d48dc0cd05e06c858ded552a3fc09bda51bc280b4e1b6"
+    version: "21.1.002"
+    version_source: "sw.txt"
+    date: "10-04-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-245"
+    asic_ids:
+      - "4003192101011105"
+      - "4003192101021105"
+      - "4003192101031105"
+      - "400C192101011105"
+      - "400C192101021105"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-245_21.1.002_PR.C0R"
+        size: 57827107
+        sha256: "898d9fb20960d347b39d48dc0cd05e06c858ded552a3fc09bda51bc280b4e1b6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1390148
+        code_id: "25e848bc5439b5a5c74e8e7626348d08bbe974ddc3b3735508523b58bbe8325d"
+    packages:
+      - file: "N95 RM-245/RM-245_CHINA_21.1.002_v6.0.exe"
+        size: 74170316
+        sha256: "6d2434610438f521a1b1142f073c05704d55b3f64d59c5ac4ec2e7ad2df9bc7d"
+  - build: "84ce51eafe1bb434bd126b8c50a87b5d71f1e0f0caa853ee41618d553792e58b"
+    version: "22.1.002"
+    version_source: "sw.txt"
+    date: "21-08-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-245"
+    asic_ids:
+      - "4003192101011105"
+      - "4003192101021105"
+      - "4003192101031105"
+      - "400C192101011105"
+      - "400C192101021105"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-245_22.1.002_PR.C0R"
+        size: 57827107
+        sha256: "84ce51eafe1bb434bd126b8c50a87b5d71f1e0f0caa853ee41618d553792e58b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1390148
+        code_id: "25e848bc5439b5a5c74e8e7626348d08bbe974ddc3b3735508523b58bbe8325d"
+    packages:
+      - file: "N95 RM-245/RM-245_CHINA_22.1.002_v9.0.exe"
+        size: 74167058
+        sha256: "16c2f73b7158aefa548f6dd061b364e5e9d774369cfe97e62495a3e998661a06"
+      - file: "N95 RM-245/RM-245_CHINA_22.1.002_v9.01.exe"
+        size: 140254231
+        sha256: "774eb370446660629abf7c8ab6672387389ff70ecdadeef938d6b60889b92ad1"

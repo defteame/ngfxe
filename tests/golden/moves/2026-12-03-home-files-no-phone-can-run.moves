@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-03): Home on the demo core shows no Files no phone can run. The demo core leaves out what an
+# import cannot run (unknown.bin is gone), so the section stands only behind `unrunnable=1`, with a die no demo phone
+# takes in a die cache read in place (zz99-0100). A new state, home-unrunnable, shoots the section there.
+#
+# Moves in the shot matrix: every Home state that showed the section (home, home-diag, home-banner-collapsed,
+# home-theme-menu, home-instance-menu, palette-empty, palette-results, home-dialog-privacy, home-dialog-diagnostics,
+# home-dialog-keymap-editor, home-empty): the section gone. New state home-unrunnable. No machine or A/B output moves.

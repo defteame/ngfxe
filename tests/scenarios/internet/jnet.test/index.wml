@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.1//EN" "http://www.wapforum.org/DTD/wml_1.1.xml">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- A canned internet's site (a test site only): its first link the app Net test's descriptor. The internet row
+     (tests/tests/internet_row.rs) puts jnet.jad and jnet.jar from `cargo xtask midlets` beside it, in a copy of this
+     folder; what the scenario internet-jnet opens. -->
+<wml>
+  <card id="apps" title="Net test">
+    <p><a href="jnet.jad">Net test 1.0</a></p>
+    <p>Each kind of connection a Java app makes.</p>
+  </card>
+</wml>

@@ -1,0 +1,400 @@
+schema: 7
+
+summary:
+  designator: "NPD-1"
+  aliases: []
+  model: "3570"
+  names:
+    - "3570"
+    - "3585"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S30"
+  announced: null
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/3570-npd1/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/*"
+    image_url: "https://web.archive.org/web/20021107081855id_/http://nokiausa.com:80/images/phn/194x320/ph_3570_phd.jpg"
+    date_read: "2026-10-09"
+    sha256: "9c2758294c5a09ac3551c7abb9aac382902d2551571064d49838add07e3d01ad"
+    bytes: 8806
+    width: 194
+    height: 320
+    file_sha256: "73a1cc4662f4d658a82e2fbdb3560f3507b2a9a0f10bc6d4c7720a09105879ae"
+    file_bytes: 8102
+    file_width: 194
+    file_height: 320
+    note: "the view as the catalog's photo pass recorded it: front (plus side view); dark blue, front with a side view, the display reads NOKIA 3570; Nokia USA's own site product shot; tiny, and no press photo is archived"
+
+identity:
+  designator:
+    value: "NPD-1"
+    evidence: "[C]"
+    source: "prior:manifest row 22"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (described as a CDMA tri-mode 'DCT 4.0' engine)"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/2-npd1gen p. 5"
+  names:
+    value: "Nokia 3585 (NPD-1AW) and Nokia 3570 (NPD-1FW)"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/2-npd1gen p. 5; 9-npd1sys p. 5"
+  relations:
+    value: "NPD-1AW = 3585 tri-mode (model 0201822); NPD-1FW = 3570 CDMA 1900 only (model 0202070); code name 'Eagle' in the troubleshooting chapter"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/2-npd1gen p. 5; 3-npd1parts p. 6, p. 20; 8-npd1troubleBB p. 5"
+  radio:
+    value: "3585: CDMA tri-mode (IS-95B/IS-2000 1XRTT, 800 + 1900 CDMA with AMPS); 3570: CDMA 1900 only"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/2-npd1gen p. 5; 9-npd1sys p. 5"
+  ui_platform:
+    - value: "'Jack 3 UI', two soft keys"
+      evidence: "[C:fw]"
+      source: "doc:npd1/L3 L4 Issue 1 2002-11/9-npd1sys p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "platform name not stated"
+    - value: "S30"
+      evidence: "[D]"
+      source: "prior:manifest row 22"
+      note: "derived from the display class and the die"
+  announced:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — no Nokia release or report read names it (NPD-1 is also sold as the 3585, the catalog)"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — no Nokia release or report read names it (NPD-1 is also sold as the 3585, the catalog)"
+  dates:
+    value: "manual Issue 1 11/2002"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/9-npd1sys p. 5"
+
+silicon:
+  family:
+    value: "upp (CDMA variant: UPP body with the CDMA 'Corona' block)"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/9-npd1sys p. 14"
+  main_asic:
+    value: "UPP8M V2.2 F751986B C035 UBGA144, D400, 4370873, in both variants"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/3-npd1parts p. 18, p. 30; 9-npd1sys p. 14"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "core not named"
+    - value: "DSPSS + MCUSS + PDRAM in the UPP 'Brain'"
+      evidence: "[C:fw]"
+      source: "doc:npd1/L3 L4 Issue 1 2002-11/9-npd1sys p. 14"
+  clocks:
+    value: "19.2 MHz VCTCXO (G501) system clock; 32.768 kHz crystal (B200); RF bus clock 9.72 MHz"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/3-npd1parts p. 18; 9-npd1sys p. 14"
+  dsp:
+    - value: "one DSP subsystem inside the UPP"
+      evidence: "[C:fw]"
+      source: "doc:npd1/L3 L4 Issue 1 2002-11/9-npd1sys p. 14"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 22)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMK W-DOG ENA TO21 TFBGA168, D200, 4370825"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/3-npd1parts p. 18"
+  companions:
+    value: "white LED driver LM2795 (N302); DC/DC LM2612 (N271)"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/3-npd1parts p. 18"
+  rf:
+    value: "BatmanD RX RFIC (N701, 4370851); RobinD SSB up-converter (N601, 4370857); Alfred LNA/mixer (N750, 4370863; 4370893 in the 3570 list); Hornet RF2357 PCS driver (N602); Tomcat RF2356 (N603, tri-mode only); PLL LMX2310U (N507); PAs Cumulus 824-849 MHz (N801, tri-mode only) and Nimbus 1850- MHz (N802)"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/3-npd1parts p. 18, p. 30-31"
+
+memory:
+  flash:
+    - value: "NOR 4M x16 (64 Mbit) 1.8 V VFBGA44, D450, 4341381"
+      evidence: "[C:fw]"
+      source: "doc:npd1/L3 L4 Issue 1 2002-11/3-npd1parts p. 18; 8-npd1troubleBB p. 5 'FLASH 64Megabit'"
+    - value: "the system module text says '32-Mbit'"
+      evidence: "[C:fw]"
+      source: "doc:npd1/L3 L4 Issue 1 2002-11/9-npd1sys p. 15"
+  ram:
+    value: "inside the UPP: RAM size printed as '4M' (UPP8M elsewhere 8 Mbit); no external RAM"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/9-npd1sys p. 14"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/8-npd1troubleBB p. 5"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/2-npd1gen p. 5"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described"
+
+parts:
+  display:
+    value: "B&W 'GD51' 96x65 full dot matrix, COG driver, 9-bit serial transfer; the troubleshooting chapter calls it a gray-scale LCD"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/9-npd1sys p. 15; 8-npd1troubleBB p. 5, p. 22"
+  keypad:
+    value: "bar, ITU-T, Jack style: 12 number keys, 2 soft keys, up/down, side volume keys; UPP S/R-line matrix; power key on top in the IR lens, on the UEM"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/9-npd1sys p. 15-16"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/2-npd1gen p. 5"
+  audio:
+    value: "AF amplifier 0.4 W LM4890 (N150, 4341221) for MIDI through a speaker; buzzer also described; voice recognition"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/3-npd1parts p. 18; 9-npd1sys p. 18; 8-npd1troubleBB p. 22; 2-npd1gen p. 5"
+  fm:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/3-npd1parts p. 18"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/2-npd1gen p. 5"
+  irda:
+    value: "IR present (IrDA lines, IR lens; one UEM output driver shared by buzzer, vibra, LEDs and IR)"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/9-npd1sys p. 10, p. 15, p. 25"
+  usb:
+    value: "no USB chip; DKU-5 data cable on the system connector"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/8-npd1troubleBB p. 5"
+  connector:
+    value: "14-pole system connector (X101, 5460061): 'DCT4 system connector' in the system module, '14-pin Tomahawk' in the troubleshooting chapter; battery BLC-2"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/3-npd1parts p. 19; 9-npd1sys p. 20; 8-npd1troubleBB p. 5"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/2-npd1gen p. 5"
+  lights:
+    value: "white LEDs through the LM2795 driver (N302)"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/3-npd1parts p. 18"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "none named"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "the manual disagrees with itself on flash size, RAM size and connector family"
+    evidence: "[C:fw]"
+    source: "the flash, ram and connector cells of this row"
+
+boards:
+  engine:
+    value: "NPD-1AW parts list EDMS Issue 10.1 code 0201822; NPD-1FW EDMS Issue 7.1 code 0202070; RF/BB module 0505713 / 0508537"
+    evidence: "[C:fw]"
+    source: "doc:npd1/L3 L4 Issue 1 2002-11/3-npd1parts p. 6, p. 20; 2-npd1gen p. 5"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "no build read: the packages lie on a locked shelf (3585.zip, 9 packages); nothing inside them was read"
+    evidence: "[C:run]"
+    source: "census:dct4 out-of-scope packages"
+    note: "the shelf is matched to the product type by its model number [D]"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 22"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.pmic"
+      kind: "record"
+      record: "companion UEM (prior:manifest row 22)"
+      finding: "UEMK (4370825)"
+      source: "reading:dct4: parts p. 18"
+    - about: "memory.flash"
+      kind: "documents"
+      record: null
+      finding: "flash 32 Mbit and RAM '4M' in the system chapter against 'FLASH 64 Megabit' and Flash 4M x16 elsewhere; 'DCT4 system connector' against '14-pin Tomahawk'"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 22
+      designator: "NPD-1"
+      family: "UPP8M v2.x"
+      model: "3570 / 3585"
+      network: "CDMA"
+      main_asic: "UPP8M v2.2"
+      companion: "UEM"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:npd1: L3/L4 Issue 1 2002-11 (10 chapters). Read: gen, sys p. 5, 14-17, troubleBB p. 5, parts p. 18-19, 30-31. No service bulletins."
+  documents_status: null
+  web: []

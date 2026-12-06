@@ -1,0 +1,48 @@
+replaced    screen-main: from the rect on line 16
+replaced    key-1: from the rect on line 17
+replaced    key-2: from the path on line 19
+added       key-3: from the circle on line 22
+added       key-star: from the ellipse on line 24
+added       key-hash: from the polygon on line 26
+added       key-4: from the polyline on line 28, named by its label (its id is polyline7)
+added       key-5: from the path on line 31
+refused     key-11: the XY-1 has no key 11 (line 34)
+refused     key-6: the shape on line 36 has this name too: an item's outline comes from one (line 35)
+refused     key-6: the shape on line 35 has this name too: an item's outline comes from one (line 36)
+refused     key-7: it has 2 subpaths: an outline is one (line 37)
+refused     key-8: it crosses or touches itself at (124.00, 716.00) (line 38)
+refused     key-lid: lid is a switch of the XY-1: a view names a pose, not a switch (line 39)
+refused     key-9: a line encloses nothing (line 40)
+refused     key-: a name of its kind gives what it is (`key-…`) (line 41)
+replaced    cap-up_down: from the rect on line 42
+added       caphole-up_down: from the circle on line 43
+replaced    light-keypad: from the rect on line 44, named by its label (its id is rect40)
+added       light-keypad: from the rect on line 45, named by its label (its id is rect41)
+added       light-torch: from the circle on line 46
+replaced    move-closed: from the rect on line 47
+replaced    hole-1: from the polygon on line 48
+added       hole-2: from the polygon on line 49
+refused     hole-4: the cutout has 2 holes: the next is hole-3 (line 50)
+left alone  key-up: not in the drawing: kept as it was
+left alone  key-down: not in the drawing: kept as it was
+left alone  key-select: not in the drawing: kept as it was
+named for no part of the phone, left alone: path12 (line 51)
+with no name, left alone: rect (line 52)
+7 replaced, 9 added, 9 refused, 3 left alone, and 2 shapes that name no part of the phone
+
+screen-main (screen main): [100, 100, 210, 120]
+key-1 (key 1): [[100, 420, 6], [160, 420, 6], [160, 460, 6], [100, 460, 6]]
+key-2 (key 2): [[170, 420, 8], [230, 420, 8], [230, 460, 8], [170, 460, 8]]
+key-3 (key 3): [[240, 420, 20], [280, 420, 20], [280, 460, 20], [240, 460, 20]]
+key-star (key *): [{"at": [160, 520], "in": [0, -8.28], "out": [0, 8.28], "smooth": true}, {"at": [130, 535], "in": [16.57, 0], "out": [-16.57, 0], "smooth": true}, {"at": [100, 520], "in": [0, 8.28], "out": [0, -8.28], "smooth": true}, {"at": [130, 505], "in": [-16.57, 0], "out": [16.57, 0], "smooth": true}]
+key-hash (key #): [[220, 510], [220, 550], [180, 550], [180, 510]]
+key-4 (key 4): [[100, 560], [160, 560], [160, 590], [100, 590]]
+key-5 (key 5): [{"at": [240, 470], "out": [18.82, -6.67]}, {"at": [300, 470], "in": [-21.18, -6.67], "out": [1.76, 10]}, {"at": [297.05, 510], "in": [8.24, -10]}, [247.05, 510]]
+cap-up_down (the cap of up and down): [[168, 288, 10], [232, 288, 10], [232, 392, 10], [168, 392, 10]]
+caphole-up_down (the hole in the cap of up and down): [[191, 331, 9], [209, 331, 9], [209, 349, 9], [191, 349, 9]]
+light-keypad (light keypad): [[100, 600], [300, 600], [300, 616], [100, 616]]
+light-keypad (light keypad): [[100, 640], [300, 640], [300, 656], [100, 656]]
+light-torch (light torch): [[374, 14, 6], [386, 14, 6], [386, 26, 6], [374, 26, 6]]
+move-closed (the move to closed): [[100, 20, 10], [300, 20, 10], [300, 50, 10], [100, 50, 10]]
+hole-1 (cutout hole 1): [[10, 10], [16, 10], [13, 16]]
+hole-2 (cutout hole 2): [[30, 10], [36, 10], [33, 16]]

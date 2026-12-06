@@ -1,0 +1,136 @@
+schema: 7
+designator: "RM-200"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-200"
+    packages: 17
+    mcu_sw_versions: 6
+    first_version: "03.52"
+    last_version: "82.1"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EMEA GLOBAL MOVISTAR"
+census_packages: 2
+
+builds:
+  - build: "995737fd3f5f6ba3b5bc4b841ce38891fe62591a619ac408eb47f6b67a9068f5"
+    version: "03.52"
+    version_source: "identity-block"
+    date: "06-07-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-200"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm20030003.520.mcusw"
+        size: 15366372
+        sha256: "995737fd3f5f6ba3b5bc4b841ce38891fe62591a619ac408eb47f6b67a9068f5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1393218
+        code_id: "fe36cb9d6b50d12f94e5f21b4cf7cd4adeac6cf37b968724ed081853bace27ce"
+    packages:
+      - file: "rm200_CareDP_83.0_GLOBAL.exe"
+        size: 88645722
+        sha256: "179414f529e0935c806b54e9ca976a99b4abfa91a2e60da2310f5aeee151bfb3"
+  - build: "e4e696ffa739ca68110306133a479b05105a6f9537e0196b8b79048cbef02294"
+    version: "03.56"
+    version_source: "identity-block"
+    date: "11-08-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-200"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm20030003.560.mcusw"
+        size: 15366500
+        sha256: "e4e696ffa739ca68110306133a479b05105a6f9537e0196b8b79048cbef02294"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1393218
+        code_id: "2dfc7dbe5d605801697d24902bdd14dbbcfe59e6197810603dfdeeb470c726c4"
+    packages:
+      - file: "RM-200_CareDP_86.0_EMEA.exe"
+        size: 47856745
+        sha256: "70f7663185d2aab2dae4408c3898b57eeaac05bc75f5c69ac484551415c830ca"
+      - file: "rm200_CareDP_83.0_GLOBAL.exe"
+        size: 88645722
+        sha256: "179414f529e0935c806b54e9ca976a99b4abfa91a2e60da2310f5aeee151bfb3"
+  - build: "dd1daae18d1392e2a8d4388aee089ce605f74fec662caa6ce00caee60a290a3e"
+    version: "03.91"
+    version_source: "identity-block"
+    date: "25-09-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-200"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm20030003.910.mcusw"
+        size: 15464022
+        sha256: "dd1daae18d1392e2a8d4388aee089ce605f74fec662caa6ce00caee60a290a3e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1393218
+        code_id: "d2eac279e77f407c381e2b3a4c1c4d36b9fbdc957bb25d4a609c25f60aa18ba4"
+    packages:
+      - file: "RM-200_CareDP_86.0_EMEA.exe"
+        size: 47856745
+        sha256: "70f7663185d2aab2dae4408c3898b57eeaac05bc75f5c69ac484551415c830ca"
+      - file: "rm200_CareDP_83.0_GLOBAL.exe"
+        size: 88645722
+        sha256: "179414f529e0935c806b54e9ca976a99b4abfa91a2e60da2310f5aeee151bfb3"
+  - build: "b30031e0a5206c8081de241750b7ce604933cb44b4ae8698e92dd2da4a03666d"
+    version: "04.10"
+    version_source: "identity-block"
+    date: "21-12-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-200"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm20030004.100.mcusw"
+        size: 15481961
+        sha256: "b30031e0a5206c8081de241750b7ce604933cb44b4ae8698e92dd2da4a03666d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1393218
+        code_id: "c8522861a5a81f1a4cf9ac888ae55e4e9ab96b87c8f18339a5b1998f19270f30"
+    packages:
+      - file: "RM-200_CareDP_86.0_EMEA.exe"
+        size: 47856745
+        sha256: "70f7663185d2aab2dae4408c3898b57eeaac05bc75f5c69ac484551415c830ca"
+      - file: "rm200_CareDP_83.0_GLOBAL.exe"
+        size: 88645722
+        sha256: "179414f529e0935c806b54e9ca976a99b4abfa91a2e60da2310f5aeee151bfb3"

@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The core natively (`docs/architecture/apps.md#the-desktop-app`): the same protocol and driver ([`crate::driver`]) as
+//! the web core in its worker, on the desktop's own threads, storage and sound; the core of the desktop app
+//! (`ngfxe-desktop`, the web app in the system's web view).
+//!
+//! - The wire: the protocol's envelopes as on the web (`{ protocol, command }` in, [`NativeCore::post`];
+//!   `{ protocol, event }` out, [`Outlet::event`]), and the LCD's pictures as frame messages ([`frame_message`],
+//!   [`Outlet::frame`]) that the page's transport draws. The sound never reaches the page: the host plays it (`cpal`,
+//!   `audio`).
+//! - The core thread ([`NativeCore::start`]) takes the page's commands and runs the phone a slice at a time
+//!   ([`crate::driver::Phone::step`]), paced: it sleeps the Pacer's lead a millisecond at a time, checking the channel
+//!   between, so a key waits no longer and a command wakes a waiting phone at once.
+//! - The scan thread (one per refresh) identifies the images, the caches' dies and the kept phones
+//!   ([`ngfxe_app_shell::native::library::scan`]); the phone never waits for it.
+//! - The keeper (one per core, `keeper`) writes the phone folder's files off the core thread: the kept die and
+//!   `rtc.txt` through a temporary file and a rename, and the driver's jobs.
+//! - Storage is the shell's desktop folders ([`Roots`], `ngfxe_app_shell::native::folders`) and its launcher rows and
+//!   panels (`ngfxe_app_shell::native::library`).
+//!
+//! The host's services, announced in `ready` (`Capability::DESKTOP`; `docs/architecture/apps.md#one-ui-two-hosts`):
+//!
+//! - files by path: the window's own dialogs ([`Dialogs`], on their own thread) for every picker the page offers, and
+//!   drops onto the window (`Command::Drop`): an image listed by path, a folder imported, a skin imported into the
+//!   configuration folder's `skins/`, content installed on the running phone; *Export phone instance*'s zip written
+//!   where the save dialog says;
+//! - imported skins (`ngfxe_app_shell::native::skins`), their pictures sent as blob messages ([`blob_message`]);
+//! - content install: the virtual PC's module (`ngfxe_app_model::content::module`) run natively, lent the phone's cable
+//!   once a slice;
+//! - the host's cameras and microphones (DirectShow, `cpal`), chosen by name at start or while the phone runs;
+//! - its window: a close asked while a phone runs, or while the page holds it (`hold_close`: a skin draft still to be
+//!   kept), is the page's to answer ([`NativeCore::close_asked`], `Event::CloseAsked`); the page's `close_window`
+//!   closes it ([`Window`]);
+//! - the pre-built images (`ngfxe_app_shell::native::premade`: `registries.toml`, `NGFXE_IMAGE_SERVER`), the launcher's
+//!   DSP choice (`ngfxe_app_shell::native::dspfile`: `dsp.toml`), a phone folder opened in the file manager.
+//!
+//! Services that need a machine are here (`audio`, `resample`, [`mic`], the keeper, a launch's inputs in `inputs`); the
+//! rest are the shell's (`ngfxe_app_shell::native`). This native layer is the host boundary: it touches the files,
+//! clocks and threads the portable modules must not.
+
+#![allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the native layer is the desktop's host: its files, clocks and threads (module docs)"
+)]
+
+mod audio;
+mod core_thread;
+mod host;
+mod inputs;
+mod keeper;
+pub mod mic;
+mod resample;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Sender};
+use std::thread::JoinHandle;
+
+use ngfxe_app_proto::protocol::Event;
+/// The desktop's binary messages, carried by the outlet beside the envelopes: the protocol's
+/// (`ngfxe_app_proto::protocol::envelope::desktop`), for the shell that reads them.
+pub use ngfxe_app_proto::protocol::envelope::desktop::{BLOB_TAG, blob_message, blob_parts, frame_message};
+use ngfxe_app_proto::protocol::envelope::{drop_json, event_json};
+pub use ngfxe_app_shell::native::folders::Roots;
+/// The registries' defaults a host gives its core ([`Options::images`]): ngfxe's registry's address, its keys.
+pub use ngfxe_app_shell::native::premade::Defaults as ImageDefaults;
+/// Where the desktop program keeps what it writes (the host services' decision, used by the desktop app through this
+/// layer, like its folders' `Roots`).
+pub use ngfxe_host::portable;
+/// The host's environment table and its readers, for the desktop program's own variables.
+pub use ngfxe_host::roots;
+
+use self::core_thread::In;
+pub use ngfxe_app_shell::native::dialogs::{Ask, Dialogs, NoDialogs, Pick};
+
+/// The core thread's stack, bytes (the session's opening and the driver's slices are deep in an unoptimised build).
+const CORE_STACK: usize = 8 << 20;
+
+/// Where the core's words and pictures go (the shell's channel; a test's collector). Called from the core's threads.
+pub trait Outlet: Send + Sync + 'static {
+    /// An event, as its envelope's JSON (`{"protocol":2,"event":{…}}`: the protocol's `envelope::event_json`).
+    fn event(&self, envelope: String);
+    /// A binary message: a picture of the LCD ([`frame_message`]), or an event with its bytes beside
+    /// ([`blob_message`]).
+    fn frame(&self, message: Vec<u8>);
+}
+
+/// The shell's window, as the core closes it when the page answers a close the window asked
+/// ([`NativeCore::close_asked`]) with the protocol's `close_window`, the person having stopped the phone.
+pub trait Window: Send + Sync + 'static {
+    /// Closes the host's window (the app then ends as a closed window ends it: the core stopped, the keeper's files
+    /// written). Called on the core's thread; it must not wait for the window's.
+    fn close(&self);
+}
+
+/// No window (a test, a host without one): a close closes nothing.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoWindow;
+
+impl Window for NoWindow {
+    fn close(&self) {}
+}
+
+/// A file of the page the desktop app embeds, by its path beside the page (`/skins/<id>/<file>`): its bytes, or `None`.
+pub type PageFile = fn(&str) -> Option<&'static [u8]>;
+
+/// How a core starts.
+#[derive(Clone)]
+pub struct Options {
+    /// Where the phones, the configuration and the die caches are.
+    pub roots: Roots,
+    /// Sound through the host's output (false: silent — tests, a host without a device).
+    pub sound: bool,
+    /// The shell's own file dialogs ([`NoDialogs`]: none).
+    pub dialogs: Arc<dyn Dialogs>,
+    /// The shell's window, closed when the page answers a close it asked ([`NoWindow`]: none).
+    pub window: Arc<dyn Window>,
+    /// Another key map file than the configuration folder's `keymap.ini` (the command line's `--keymap FILE`).
+    pub keymap: Option<PathBuf>,
+    /// An image the command line names (`ngfxe-desktop IMAGE`): listed at start as *Import flash image…* lists one.
+    pub image: Option<PathBuf>,
+    /// The registries' defaults (ngfxe's registry's address and the keys its index is held to): the desktop app's
+    /// build's; none by default (a test host names its own server).
+    pub images: ngfxe_app_shell::native::premade::Defaults,
+    /// A file of the page the app embeds, by its path beside the page (`/skins/<id>/<file>`): the desktop app's table
+    /// of its embedded page, which holds the built-in skins' shipped files, from which *Duplicate* copies a built-in
+    /// skin (the core takes no bytes from its page). None: built-in skins are not duplicated.
+    pub page_file: Option<PageFile>,
+}
+
+impl Options {
+    /// A core over `roots`: sound as `sound` says, no dialogs, the configuration's key map, no image named.
+    #[must_use]
+    pub fn new(roots: Roots, sound: bool) -> Options {
+        Options {
+            roots,
+            sound,
+            dialogs: Arc::new(NoDialogs),
+            window: Arc::new(NoWindow),
+            keymap: None,
+            image: None,
+            images: ngfxe_app_shell::native::premade::Defaults::default(),
+            page_file: None,
+        }
+    }
+}
+
+impl core::fmt::Debug for Options {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Options")
+            .field("roots", &self.roots)
+            .field("sound", &self.sound)
+            .field("keymap", &self.keymap)
+            .field("image", &self.image)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The key of the library row an image named by its path is listed under (the recent list's: its path as given): what
+/// the command line's image is started by (`?power=KEY`).
+#[must_use]
+pub fn image_key(path: &std::path::Path) -> String {
+    path.display().to_string()
+}
+
+/// A core running natively: its thread, and the way to it.
+pub struct NativeCore {
+    tx: Sender<In>,
+    thread: Option<JoinHandle<()>>,
+    /// A phone is open on the core's thread (from its `open` to its close; false once the thread ended): what a close
+    /// of the shell's window checks ([`NativeCore::close_asked`]).
+    running: Arc<AtomicBool>,
+    /// The page holds the window's close (`Command::HoldClose`: a skin draft still to be kept): a close asks the page
+    /// even with no phone running.
+    held: Arc<AtomicBool>,
+}
+
+impl NativeCore {
+    /// Starts a core on its thread, speaking to `outlet`.
+    ///
+    /// # Errors
+    /// The host would not start a thread.
+    pub fn start(options: Options, outlet: Arc<dyn Outlet>) -> Result<NativeCore, String> {
+        let (tx, rx) = mpsc::channel();
+        let me = tx.clone();
+        let running = Arc::new(AtomicBool::new(false));
+        let open = Arc::clone(&running);
+        let held = Arc::new(AtomicBool::new(false));
+        let holds = Arc::clone(&held);
+        let thread = std::thread::Builder::new()
+            .name("ngfxe-core".to_owned())
+            .stack_size(CORE_STACK)
+            .spawn(move || {
+                // a machine panic is reported to the page, as the web core reports one before its module traps: the
+                // page shows it and may start a new core (a build that unwinds: `profile.desktop`)
+                let out = Arc::clone(&outlet);
+                let run = std::panic::AssertUnwindSafe(|| core_thread::run(options, outlet, &rx, me, &open, &holds));
+                let ended = std::panic::catch_unwind(run);
+                // whatever ended the thread, no phone runs on it any more
+                open.store(false, Ordering::Relaxed);
+                if let Err(p) = ended {
+                    let message = p
+                        .downcast_ref::<&str>()
+                        .map(|s| (*s).to_owned())
+                        .or_else(|| p.downcast_ref::<String>().cloned())
+                        .unwrap_or_else(|| "the core panicked".to_owned());
+                    out.event(event_json(&Event::Panic { message }, None));
+                }
+            })
+            .map_err(|e| format!("the core's thread did not start: {e}"))?;
+        Ok(NativeCore {
+            tx,
+            thread: Some(thread),
+            running,
+            held,
+        })
+    }
+
+    /// A message from the page: an envelope's JSON (`{"protocol":2,"command":{…}}`). Answered on the outlet.
+    pub fn post(&self, envelope: String) {
+        let _ = self.tx.send(In::Envelope(envelope));
+    }
+
+    /// Files and folders dropped onto the shell's window: the protocol's `drop` with their paths, taken like the page's
+    /// commands.
+    pub fn dropped(&self, paths: &[PathBuf]) {
+        let paths: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
+        self.post(drop_json(&paths));
+    }
+
+    /// Files dragged over the shell's window (`None`: they left, or were dropped): the page is told what their drop
+    /// would do (`Event::Drag`) for its drop overlay, since the shell's drop handling hides the page's drag events.
+    pub fn dragging(&self, paths: Option<&[PathBuf]>) {
+        let _ = self.tx.send(In::Drag(paths.map(<[PathBuf]>::to_vec)));
+    }
+
+    /// The shell's window was asked to close (its close button). `true` when a phone runs or the page holds the close
+    /// (`hold_close`, until its skin draft is kept): the core asks the page (`Event::CloseAsked`), and the shell keeps
+    /// its window open until the page's `close_window` closes it ([`Window::close`]). `false` otherwise, or once the
+    /// core's thread has ended: the window closes at once (and the core ends, [`NativeCore::stop`]).
+    #[must_use]
+    pub fn close_asked(&self) -> bool {
+        (self.running.load(Ordering::Relaxed) || self.held.load(Ordering::Relaxed))
+            && self.tx.send(In::CloseAsked).is_ok()
+    }
+
+    /// Ends the core: its phone closed (its state kept), the keeper's files written, the thread joined.
+    pub fn stop(mut self) {
+        self.end();
+    }
+
+    fn end(&mut self) {
+        if let Some(t) = self.thread.take() {
+            let _ = self.tx.send(In::Stop);
+            let _ = t.join();
+        }
+    }
+}
+
+impl Drop for NativeCore {
+    fn drop(&mut self) {
+        self.end();
+    }
+}

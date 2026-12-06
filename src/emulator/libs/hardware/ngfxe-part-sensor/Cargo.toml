@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-part-sensor"
+description = "Sensor parts: a compass's converter on the power chip's control bus, a thermometer on its converter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the MagIC's section leaf (`ngfxe_emu_core::Leaf`) and its state visit
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-state = { workspace = true }

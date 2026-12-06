@@ -1,0 +1,517 @@
+schema: 7
+
+summary:
+  designator: "RM-504"
+  aliases: []
+  model: "5530 XpressMusic"
+  names:
+    - "5530 XpressMusic"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "Rapido 2G"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in SOS*DSP0, MDI"
+  ui: "S60 5th"
+  announced: "2009-06-15"
+  released: "2009-08"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 131
+  mcu_sw_versions: 7
+  first_version: "10.0.050"
+  last_version: "32.0.007"
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-504"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.5"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "bb5 -- 'Rapido 2G' engine with AVILMA + BETTY on CBUS, the manual's 'In BB5' clocking text, engine name 'HW52' in the CBUS paragraph"
+      evidence: "[C:fw]"
+      source: "doc:rm504/L3L4 Issue 1 p. 165, 170, 172"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 5530 XpressMusic RM-504"
+  names:
+    value: "Nokia 5530 XpressMusic, type RM-504"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 17"
+  relations:
+    value: "no sibling type in the manual (one type)"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 17"
+  radio:
+    - value: "GSM/EDGE 850/900/1800/1900 only -- no WCDMA; EGPRS multislot class 32, DTM class 11"
+      evidence: "[C:fw]"
+      source: "doc:rm504/L3L4 Issue 1 p. 17-18"
+    - value: "the web infobox line reads 'GSM, EGPRS UMTS' while the same article's text says it lacks 3G"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5530_XpressMusic, read 2026-10-09"
+  ui_platform:
+    - value: "S60 5th edition ('S60 5.0'), full-touch UI"
+      evidence: "[C:fw]"
+      source: "doc:rm504/L3L4 Issue 1 p. 17, 19"
+    - value: "by the images: the OS image installs the platform stubs Series60v5.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2009-06-15"
+      evidence: "[W]"
+      source: "http://www.nokia.com/press/press-releases/showpressrelease?newsid=1322472 (http://web.archive.org/web/20090616111839/http://www.nokia.com/press/press-releases/showpressrelease?newsid=1322472), read 2026-10-10"
+      note: "Nokia's release: dated 'June 15, 2009' (Nokia Connection 2009): 'Nokia today introduced the Nokia 5530 XpressMusic'; expected at the announcement: 'expected to begin shipping in the third quarter of 2009'"
+    - value: "2009-06"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_5530_xpressmusic-2832.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2009, June"
+  released:
+    value: "2009-08"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_5530_xpressmusic-2832.php, read 2026-10-10"
+    note: "GSMArena (a phone database): Released 2009, August"
+  dates:
+    value: "L3/L4 Issue 1 2009-06; schematics 1.0 of 17.06.2009; L1/L2 8.0 of 2010-11-15"
+    evidence: "[C:fw]"
+    source: "doc:rm504/Schematics 1.0 p. 1"
+
+silicon:
+  family:
+    - value: "one node: Rapido 2G (D2800) owns display (external display buffer), touch (I2C), card, USB (ULPI), Bluetooth (UART + PCM), WLAN (SPI, WLAN software downloaded from the host); AVILMA + BETTY on CBUS; a slave imaging accelerator DM500 (N1400) on SPI with boot code downloaded at power-on"
+      evidence: "[C:fw]"
+      source: "doc:rm504/L3L4 Issue 1 p. 165, 171-178, 181"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "'Rapido 2G', D2800 -- the GSM/EDGE-only member of the RAPIDO family (no YAWE); version not printed (the D2800 block on the schematic carries no name)"
+      evidence: "[C:fw]"
+      source: "doc:rm504/L3L4 Issue 1 p. 165, 182"
+    - value: "prior:matrix: Rapido 2G (D2800)"
+      evidence: "[C]"
+      source: "prior:matrix row 5530 XpressMusic RM-504"
+    - value: "by the images: the containers accept the ASIC-id entries 4003192101011105 4003192101021105 4003192101051105 400C192101011105 400C192101021105 400C192101031105 400C192101051105"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in the documents read"
+    - value: "'ARM11 @ 434 MHz'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5530_XpressMusic, read 2026-10-09"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz VCTCXO G7501; 32.768 kHz sleep clock from AVILMA (crystal B2200); SMPS Clk 2.4 MHz RAPIDO to BETTY; CBUS 4.39 MHz; a separate 38.4 MHz oscillator for Bluetooth + WLAN"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 165, 170-172"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (SOS*DSP0), 2 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "AVILMA (N2200; the schematic sheet calls it 'Avilmas') + BETTY (N2300) on CBUS"
+      evidence: "[C:fw]"
+      source: "doc:rm504/L3L4 Issue 1 p. 165, 172, 182-183"
+    - value: "matrix same"
+      evidence: "[C]"
+      source: "prior:matrix row 5530 XpressMusic RM-504"
+  companions:
+    - value: "DM500 imaging accelerator 'Julie DM-500' (N1400): SPI control, boot code into its internal memory at power-on, CCP2 to Rapido; AS3645 flash driver (N1451); external display buffer with 8 Mbit display RAM; DAC33 audio D/A + TPA6130; TSC2004 (N2450)"
+      evidence: "[C:fw]"
+      source: "doc:rm504/L3L4 Issue 1 p. 165, 177-178, 180-181, 183"
+    - value: "by the images: the chip names the software spells: BCM2048 BETTY RAP3NAND RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "RF ASIC Ahneus (N7505); quad-band GSM front-end module N7520; no WCDMA PA"
+      evidence: "[C:fw]"
+      source: "doc:rm504/L3L4 Issue 1 p. 165"
+    - value: "matrix same"
+      evidence: "[C]"
+      source: "prior:matrix row 5530 XpressMusic RM-504"
+
+memory:
+  flash:
+    value: "no separate NOR named; the 2 Gbit M3 NAND half of combo D3000"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 165, 183"
+  ram:
+    - value: "1 Gbit DDR SDRAM in combo D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm504/L3L4 Issue 1 p. 165, 183"
+    - value: "128 MB SDRAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5530_XpressMusic, read 2026-10-09"
+  nand_combo:
+    - value: "D3000: 1 Gbit DDR DRAM + 2 Gbit M3 NAND combo"
+      evidence: "[C:fw]"
+      source: "doc:rm504/L3L4 Issue 1 p. 165, 183"
+    - value: "matrix same"
+      evidence: "[C]"
+      source: "prior:matrix row 5530 XpressMusic RM-504"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD to 16 GB, hot-swap, through an external level shifter (VSD 2.85 V)"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 18, 173"
+  user_drive:
+    value: "no mass memory; 70 MB internal user storage and a 4 GB card in the box"
+    evidence: "[W]"
+    source: "https://en.wikipedia.org/wiki/Nokia_5530_XpressMusic, read 2026-10-09"
+
+parts:
+  display:
+    value: "2.9 inch nHD 640 x 360, 16M colours, active area 36.2 x 64.3 mm (p. 17 misprints 362 mm); through the external display buffer over CDP; one chain of four backlight LEDs from TK65604"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 17-18, 181-182"
+  keypad:
+    value: "no keypad: resistive touch panel with TSC2004 (N2450) on I2C; permanent keys in the touch-panel area, the home key a separate button on a GenIO"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 180, 182"
+  camera:
+    value: "3.2 megapixel autofocus (SMIA85 socket X1450) with one LED flash, on the DM500 over CCP2; no second camera fitted (one camera module by the HWA text) although the feature list names CS video call"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 17-18, 177-178"
+  audio:
+    - value: "codec in AVILMA; DAC33 D/A + TPA6130 headphone amplifier; class-D TPA2012D2 for the stereo speakers"
+      evidence: "[C:fw]"
+      source: "doc:rm504/L3L4 Issue 1 p. 18, 183"
+    - value: "by the images: the audio drivers audio, audio_dac33, audio_tpa6130"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  fm:
+    value: "stereo FM receiver in the BTHFMRDS2.2D module (N6000)"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 165, 171"
+  bluetooth:
+    value: "BTHFMRDS2.2D module (N6000) with an external LNA, UART + PCM to Rapido (a figure title on p. 85 says BTHFMRDS2.1M)"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 85, 165, 171"
+  irda:
+    value: "none named"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 18"
+  usb:
+    value: "USB 2.0 high-speed: ULPI transceiver D3300 on the cellular ASIC, micro-B X3300"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 171-172"
+  connector:
+    value: "micro-USB, 3.5 mm AV connector, 2.0 mm charger plug, blade battery connector X2070, RF connector X7501"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 18, 165, 168"
+  vibra:
+    value: "vibra on AVILMA, also the tactile feedback"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 70, 183"
+  lights:
+    value: "display backlight from TK65604 (DISPLAY_PWM); key illumination, LP5521 in the regulator list"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 56, 182"
+  sensors:
+    value: "3-axis accelerometer N6501 on I2C; IR proximity sensor on the upper flex"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 174, 179-180"
+  battery:
+    value: "one SIM under the battery through AVILMA (1.8 / 3 V); BL-4U 1000 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 167, 172-173"
+  unusual:
+    - value: "touch: resistive, TSC2004 on I2C; WLAN: 'Size 4.0' module (N6300), 802.11 b/g, SPI slave of the engine; GPS: none; TV-out: none named by the manual (the web infobox names a video-out jack"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5530_XpressMusic, read 2026-10-09"
+    - value: "); 3G: none"
+      evidence: "[C:fw]"
+      source: "doc:rm504/L3L4 Issue 1 p. 17-18, 175-176, 180"
+
+boards:
+  engine:
+    value: "System/RF module 2UJ (board version 2UJ_07k); UI flex 2UV; upper flex 2UW"
+    evidence: "[C:fw]"
+    source: "doc:rm504/L3L4 Issue 1 p. 19; doc:rm504/Schematics 1.0 p. 1"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 2 packages staged from the full library (RM-504_EUROPE_10.0.050_v1.0.exe, RM-504_EUROPE_32.0.007_v7.0.exe); packages: listed 131 ok 2; images by role: core 2 rofs 29 user-area 2; versions 10.0.050 to 32.0.007; dates 25-06-2009 to 17-10-2010; decryption none needed, plain 2; the Care packing lists' versions 10.0.050 32.0.007 (groups EUROPE)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "131 packages named for the type in the full library's listing; 7 versions by name, 10.0.050 to 32.0.007; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 131 installers in 131 members, 11.72 GiB; package styles: region_sw_v x131; software versions by name: 7 (10.0.050 .. 32.0.007); data-package versions: 84 (1.0 .. 7.05); variants by name: EUROPE x81; AMERICAS x22; APAC x11; MEA x9; CHINA x7; ENO x1"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-504_EUROPE_10.0.050_v1.0.exe (largest, 215 MB); RM-504_EUROPE_32.0.007_v7.0.exe (latest, 164 MB)"
+  versions:
+    value: "10.0.050, 32.0.007"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 4003192101011105 4003192101021105 4003192101051105 400C192101011105 400C192101021105 400C192101031105 400C192101051105 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT ADA=9728 CMT RAP3NAND=114688 CMT SOS*UPDAPP=1232732 CMT SOS*DSP0=2490368 CMT SOS*ISASW=3145728 CMT SOS+CORE=29200552 CMT SOS+ROFS1=69180128 CMT SWBL=1835008 CMT SUSD1=131072 CMT SUSD2=131072 CMT SOS*ENO=4194304 CMT SOS+ROFS2=46137344 CMT SOS+ROFS3=13631488 CMT SOS-USER=93061120 CMT SOS-PMM=1441792 CMT SOS-CRASH=131072; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat rofs rom.eka2; flash algorithms XSR 1.5"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:RAP3NAND=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (SOS*DSP0): 2 distinct programs by CodeId, 1793980-1794052 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "15 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "38-39 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "29 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory accpll, aci; audio audio, audio_dac33, audio_tpa6130; clock wdog; dsp-interface mdi_rap; flash flash; the files: hw_accpll.c hw_aci.c hw_ad.c hw_audio.c hw_audio_dac33.c hw_audio_tpa6130.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_mdi_rap.c hw_misc.c hw_radio_acl_bcm2048.c hw_radio_acl_csrbc5.c hw_radio_acl_tea5761.c hw_radio_bcm2048.c hw_radio_csrbc5.c hw_radio_fmcl.c hw_radio_rds.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v5.0; device drivers in the ROM's listing: aamdaifdriver.ldd accelerometerldd.ldd accelerometerpdd.pdd bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd custom.ldd d_display.ldd dataport.csy ecacm.csy ecomp.fsy ecuart.csy elocal.fsy elocd.ldd erawfs.fsy erofs.fsy esound.ldd eusbc.ldd ircomm.csy iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd medmmc.pdd mednand.pdd medsd.pdd minkda.ldd mobilecrashdriver.ldd msfs.fsy nokiaiscdriver.ldd nokiaiscdriverextension.ldd phonetsy.tsy pipelib.ldd pltwlanpdd.pdd proximityldd.ldd proximitypdd.pdd rebootdriver.ldd secldd.ldd sisadriver.ldd tcldd.ldd test.ldd tracecoreostldd.ldd wlanldd.ldd wlanpdd.pdd wlanpltldd.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapido-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "dac33"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "tpa6130"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "tsc2004"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "led-i2c"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "dm299-dm5xx"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ahneus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-640x360"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 131 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2009; S60 5th; Rapido 2G (version not printed); none (DM500 imaging accelerator); AVILMA + BETTY; oddities: resistive touch, WLAN, 2G only, no GPS; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm504 L3/L4 Issue 1 (p. 17-19, 165-183), schematics 1.0 front page, text layer and a render of the D2800 block, the prior:matrix row; not read: L1/L2 8.0 [D]"
+  documents_status: null
+  web: []

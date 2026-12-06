@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-06): *Settings › Storage…* no longer shows the browser's count where it is wrong. The row
+# "Browser count error" and its note go; the size used is what the rows add up to, never the browser's count. Moves in
+# the shot matrix: home-storage-wrong (the demo core's count read back as nearly 4 GiB), at every width and pointer it
+# is shot: the row and the note gone, the rest as it was. home-storage and its questions do not move (the demo's count
+# there is what the rows add up to). Fails without it: StorageDialog.test.tsx's wrong-count case and use.test.ts's
+# size used. No machine or A/B output moves.

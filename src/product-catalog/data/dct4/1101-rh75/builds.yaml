@@ -1,0 +1,90 @@
+schema: 7
+designator: "RH-75"
+census: "joined"
+
+library:
+  - row: 146
+    designator: "RH-75"
+    packages: 3
+    mcu_sw_versions: 2
+    first_version: "03.05"
+    last_version: "05.04"
+    source: "prior:manifest row 146"
+census_packages: 3
+
+flash_ids:
+  - "0001:22D1"
+  - "0020:8823"
+  - "0020:8828"
+  - "0020:88DA"
+  - "0020:88DE"
+  - "00EC:2227"
+
+builds:
+  - build: "2ef6518b760bf9889c63f1930e02863d118aa5ff0cc92878058630fe6cda7b37"
+    version: "3.05"
+    version_source: "identity-block"
+    date: "15-05-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-75"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh75_03.050"
+        size: 2285102
+        sha256: "f667472707687c29dbdb750ccf2e478f9626429c43919b149c32653171b70c26"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 348156
+        code_id: "07518c762dd1739feaa14b6b8e741329f68886555fda6fde016c370847da2d2a"
+    packages:
+      - file: "50390369_RH-75_dp_v_01_20_MCUSW3_05.exe"
+        size: 14947117
+        sha256: "fcd5ec3635ee98cb4440a0602516db674d64ee27de43ed36f4a7527e3d4ff1e2"
+  - build: "bede531c631a8995d1051a7ce8764af55f28dc3240b70c5feaf8ac93da812cca"
+    version: "5.04"
+    version_source: "identity-block"
+    date: "27-02-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-75"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh75_05.040"
+        size: 2288702
+        sha256: "c973a3ea1a09f424e8d197c54f7b881fb41511cd2ffe4e887113b21aa3953f2c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 348156
+        code_id: "93307621571b5ac762bf378b43cbb66985af55e42c9c6cb4cb0cb8432a1adef8"
+    packages:
+      - file: "64096816_RH-75_dp_v_5_00_MCUSW5_04.exe"
+        size: 15115120
+        sha256: "c8b17cadc58ff766f25c4e1608e083e8322e24a13bc20dc3deac5329e8d42d25"
+      - file: "RH-75_dp_v_5_01_MCUSW5_04.exe"
+        size: 15119063
+        sha256: "78a865745ce64bba2ce8bf1e16fa1915cf943aa05d67c9df1c207700fb9b4584"

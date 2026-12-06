@@ -1,0 +1,2070 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# THE SCENARIOS: the phone used as a person uses it, a scripted user on every target build. `ngfxe scenario run`
+# (src/emulator/libs/host/ngfxe-scenarios/) runs them on the dies `ngfxe factory` builds (builds.toml) and checks each
+# checkpoint's hashes against the golden, one shard per (family, menu set):
+# tests/golden/scenarios/<family>/<menus>.json. A MENU SET is the menus a scripted user walks (a build's `menus` in
+# builds.toml), not the UI platform. A set's scripts may be here or in menus/<menus>.toml; a script every set shares,
+# and every script of a scenario with several phases, stays here.
+#
+# SCRIPTS are `ngfxe run`'s --scenario language:
+#   screen NAME [region=] [still=] [expect=] [settle=] [timeout=] [new]
+#   key NAME [hold=] [gap=]    press NAME / release NAME [gap=]    wait STEPS
+#   plug NAME    unplug CONNECTOR    mark NAME    off [timeout=]    end
+#   sensor ID VALUE   the 5140's compass heading (256, tenths of a degree), field (257, mG) and turn (258, tenths of a
+#                     degree a second); its thermometer (259, tenths of a degree C)
+# and five conveniences the runner expands first:
+#   {name}          a rectangle from [regions]
+#   key NAME*N      the key N times (the * and # keys are `star` and `hash`)
+#   type DIGITS     one key per digit; `*` is the star key
+#   repeat N ... endrepeat
+#   use NAME        the lines of [macros] NAME-<build>, else NAME-<menus>, else NAME
+# The runner adds expect= to every `screen` from the golden. A checkpoint NAME used twice in a scenario must be the
+# same screen both times ("back where it was", "kept across a restart"). `new` waits until the region differs from
+# what it showed at the previous checkpoint, so a key the phone did not take fails even while recording. `screen
+# _NAME` waits the same way but pins no hash, for a screen right in more than one form. While the phone is off the
+# script goes on (`off` passes). A run's boots must match its power log: one per power-up and planned reset.
+#
+# FIELDS
+#   title                     what it shows
+#   status                    passing | failing | pending (see the runner's defs.rs)
+#   why                       for failing and pending: what stands in the way
+#   failing = {build = why}   a per-build exception; likewise pending
+#   builds                    default: every build in builds.toml
+#   plain                     true: the runs intercept no ASSERT or RESET (--no-landmarks) and always boot
+#   long                      the long tier: only with --long (or named); cargo xtask validate --tier long runs it
+#   row                       the gate row that runs it (`internet`: tests/tests/internet_row.rs, on each product's
+#                             builds and DSP cores as the row picks them); the tiers leave it out unless it is named
+#   boot                      true: it always boots. Otherwise runs that begin with the same line on the same machine
+#                             start from one boot's snapshot of that screen: a phase 1 on {die}, not plain, with no
+#                             option the boot reads (--rtc, --keys, ...) and every --call-in, --sms-in and --hangup
+#                             after that first screen
+#   goldens-from              the scenario whose goldens fill the checkpoints this one has none for
+#   script, script-<menus>    one phase; script-<build> is one build's. A variant may be here or in menus/<menus>.toml,
+#                             under the same [scenario.X] (a key both files hold is refused)
+#   [[scenario.X.phase]]      several runs in order, each with its script(s) (kept here), args, flash (default {die}),
+#                             steps, rtc-offset (seconds the phone was off before the phase: the --rtc file's
+#                             saved_unix moved back) and log (regexes the output must match, such as the NET lines)
+#   args-<menus>, log-<menus> a menu set's (or args-<build>, log-<build>: a build's) options and patterns, in place of
+#                             args and log; here or in the set's file
+# args may use {work} (the job's scratch directory), {die}, {defs} (this folder), {scene} and {word} (a camera picture
+# and a spoken word the runner writes) and {device-content} (the assets' device content; a job naming it is skipped
+# where it is absent). Every run also fails if it touches a UPP block no model covers (the scratch rule).
+
+[regions]
+softkeys = "0,112,128,16"     # the soft-key labels: idle is "Menu ... Contacts"
+clock    = "96,0,32,12"       # the idle clock, once the time is set: "09:00" (RH-20)
+thermometer = "40,0,56,12"    # the 5140's temperature left of the idle clock: "25 C"
+prompt   = "0,0,128,40"       # an editor's input mode and prompt, above the text box
+                              # (whose cursor blinks): "Contact name:", "Security code:"
+
+# Paths written once, for `use NAME`. Where they differ, NAME-<menus> and NAME-<build> are in the set's file
+# (menus/<menus>.toml's [macros]); the comments here say what each path is.
+[macros]
+# three-tones (gallery-tones): from the Tones folder highlighted, the first three melodies, each opened, heard,
+# stopped and Back to the list. _player pins nothing (it settles before or after the tune starts); the running time
+# moves only while the tune plays (_playing); `playing` is judged on the soft keys alone (Options, Stop), as the time
+# changes every second. A refused tune's note hides them.
+three-tones = """
+key lsk
+screen tones new
+key lsk
+screen tone-options new
+key lsk
+screen _player region=0,12,128,116 still=0,12,128,116 timeout=600M new
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 26M
+key rsk
+screen stopped timeout=600M new
+key rsk
+screen tones new
+key down
+screen tones-2 new
+key lsk
+screen tone-options-2 new
+key lsk
+screen _player region=0,12,128,116 still=0,12,128,116 timeout=600M new
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 26M
+key rsk
+screen stopped-2 timeout=600M new
+key rsk
+screen tones-2 new
+key down
+screen tones-3 new
+key lsk
+screen tone-options-3 new
+key lsk
+screen _player region=0,12,128,116 still=0,12,128,116 timeout=600M new
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 26M
+key rsk
+screen stopped-3 timeout=600M new
+key rsk
+screen tones-3 new
+"""
+# set-clock: Settings > Time and date, the clock to 10:00 and the date to 23-09-2026, then the idle. The Organiser,
+# the Java applications and Synchronisation want a clock; 06.34 asks for the time zone after the time (GMT first).
+# gw-home-link (browser-gateway): focuses the operator's home page's one link; on 06.34 a press down scrolls to it.
+gw-home-link = """
+wait 1M
+"""
+# gw-story-post (browser-gateway): the story's comment form from its first field to Post, one press per field (Name,
+# Comment, the choice, Post); RM-37 scrolls once more at the choice.
+
+# inet-page (internet-page, internet-late, internet-late-short): a canned page and its first link; the news page is
+# looked at 400 M steps after Open so the checkpoint does not settle on the page before it. inet-goto, its path to the
+# address editor, is shared with inet-mix.
+# inet-mix (internet-content, internet-served): mix.test's deck (a WBMP and a GIF wider than the screen, above two
+# links), the first link's XHTML-MP page, Back, the second link's HTML page, and a press down on it.
+# inet-deck (internet-deck, internet-deck-served): mix.test typed into Go to address (type-mix) and its deck drawn with
+# its two pictures, once the screen has been still for 300 M steps; no fixed wait, so the script ends as soon as the
+# page is in and the internet row's step budget times the fetches. inet-goto ends in the address editor (on the 5140
+# and the 3220: Web > Go to address).
+# ota-hello (internet-ota): the operator's home page (the 6220: Go to address "home.operator"), its link to Hello 1.0
+# (ota-link), the download accepted, the app saved, "Open now?" answered yes: Hello's form.
+# app-hello (internet-app, internet-app-served): ota.test typed into Go to address (type-ota) and its deck drawn with
+# Hello's link first, then ota-install and Hello's form (below the title bar, whose GPRS mark comes and goes with the
+# session). ota-install (ota-hello too): from an app's link focused to the app opening: the link opened, the download
+# accepted, the app saved, "Open now?" answered yes.
+# ota-link (ota-hello): from the top of the operator's home page to the first app's link
+ota-link = """
+key down
+wait 60M
+key down
+wait 60M
+"""
+# type-ota: "ota.test", as type-mix
+type-ota = """
+key 6*3
+key 8
+key 2
+key 1
+key 8
+key 3*2
+key 7*4
+key 8
+"""
+# app-jnet (internet-jnet): jnet.test typed into Go to address (type-jnet) and its deck drawn with Net test's link first,
+# then ota-install; its network access allowed (the MIDP 1.0 phones ask for http:// and again for socket://, the 5140
+# and the 3220 once), and its form when it has run each kind.
+# type-jnet: "jnet.test", as type-mix
+type-jnet = """
+key 5
+key 6*2
+key 3*2
+key 8
+key 1
+key 8
+key 3*2
+key 7*4
+key 8
+"""
+# type-mix: "mix.test" in the address editor's abc mode, no letter right after another on its key
+type-mix = """
+key 6
+key 4*3
+key 9*2
+key 1
+key 8
+key 3*2
+key 7*4
+key 8
+"""
+
+# to-gprs-connection (also gprs-settings): the idle screen to GPRS > GPRS connection (under Settings > Connectivity on
+# RH-20, Connectivity on RM-37). gprs-aon then selects "Always online" and waits out the note and the flash write: the
+# GPRS rig's die (tests/src/gprs.rs).
+gprs-aon = """
+use to-gprs-connection
+key down
+screen gprs-connection-aon new
+key lsk
+screen gprs-aon-enabled new
+wait 300M
+"""
+# infrared-on: Infrared switched on from the idle screen (Settings > Connectivity on RH-20 and the 5140, Connectivity
+# on RM-37). ngfxe_tests::session::infrared_on takes its keys from it.
+
+# ---------------------------------------------------------------------------
+# Booting
+# ---------------------------------------------------------------------------
+
+[scenario.boot-idle]
+title       = "boots to the idle screen with no flag but --flash"
+plain       = true
+# The whole screen. settle=100M: the start-up animation holds still frames for up to 64M steps (06.34's blank before
+# the idle).
+script = """
+screen idle settle=100M timeout=1500M
+end
+"""
+
+# ---------------------------------------------------------------------------
+# The phone behaves as a phone
+# ---------------------------------------------------------------------------
+
+[scenario.menu-scroll]
+title       = "the main menu scrolls: Menu 1 Messages, down 2, down 3, up 2, Exit"
+# On 04.08 the keys need the MCU's clock gate model; without it every key-driven scenario fails.
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu-1 new
+key down
+screen menu-2 new
+key down
+screen menu-3 new
+key up
+screen menu-2 new
+key rsk
+screen idle-again region={softkeys} new
+end
+"""
+
+[scenario.menu-tour]
+title       = "every main-menu item, and every submenu that opens as a list"
+# Radio, Camera (RM-37) and Net monitor are highlighted, not opened: they start hardware or show live cell data.
+# Checkpoints use the menu's numbers (1-12 and 14 on RH-20, 1-15 and 17 on RM-37). RH-20 draws the item number late on
+# a boot's first menu, hence m01-first.
+
+[scenario.gallery-picture]
+title       = "Gallery: a picture from the factory content opens"
+# 06.34: Clip-arts / Clip-art04.gif; RM-37: Graphics / Lights.jpg; 04.08: Graphics, the third folder.
+
+[scenario.java-game]
+title       = "a Java game starts and is played"
+# RH-20: Water Rapids. On 06.34 a fresh die has no clock and the Java games want one, so the phone asks for the date
+# first (04.08 does not, and lists Backgammon first). The river never rests, so the run is marked and the checkpoint is
+# the pause menu, which offers "Continue" only once the MIDlet has run and taken the keys.
+# RM-37: Bounce, the same way: the level at rest, a roll right (marked), the pause menu. Where the ball stops depends
+# on the frame the key lands in, so it is no checkpoint. 03.10 and 04.20 list Chess Puzzle first, 04.10 and 04.40
+# Bounce, hence per-build scripts for 03.10 and 04.20.
+
+[scenario.settings-persist]
+title       = "a setting survives a power-off and a restart from the saved die (--nor-out)"
+# The phone language (Deutsch), which changes every word on the screen.
+
+[[scenario.settings-persist.phase]]
+args = ["--nor-out", "{work}/nor.bin"]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*3
+screen settings-item new
+key lsk
+screen settings new
+key down*7
+screen phone-settings-item new
+key lsk
+screen phone-settings new
+key lsk
+screen languages new
+key down*3
+screen deutsch new
+key lsk
+screen after-select new timeout=1500M
+key rsk
+screen back-1 new
+key rsk
+screen back-2 new
+key rsk
+screen idle-de region={softkeys} new
+key power hold=40M
+off timeout=1000M
+"""
+script-rm37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*4
+screen settings-item new
+key lsk
+screen settings new
+key down*3
+screen phone-settings-item new
+key lsk
+screen phone-settings new
+key lsk
+screen languages new
+key down*2
+screen deutsch new
+key lsk
+screen after-select new timeout=1500M
+key rsk
+screen back-1 new
+key rsk
+screen back-2 new
+key rsk
+screen idle-de region={softkeys} new
+key power hold=40M
+off timeout=1000M
+"""
+# the 5140's and the 3220's: Suomi, as their language packs have no Deutsch
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*3
+screen settings-item new
+key select
+screen settings new
+key down*7
+screen phone-settings-item new
+key select
+screen phone-settings new
+key select
+screen language-settings new
+key select
+screen languages new
+key down*2
+screen suomi new
+key select
+screen after-select new timeout=1500M
+key rsk
+screen back-1 new
+key rsk
+screen back-2 new
+key rsk
+screen back-3 new
+key rsk
+screen idle-fi region={softkeys} new
+key power hold=40M
+off timeout=1000M
+"""
+script-rh37 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*3
+screen settings-item new
+key select
+screen settings new
+key down*8
+screen phone-settings-item new
+key select
+screen phone-settings new
+key select
+screen languages new
+key down*2
+screen suomi new
+key select
+screen after-select new timeout=1500M
+key rsk
+screen back-1 new
+key rsk
+screen back-2 new
+key rsk
+screen back-3 new
+key rsk
+screen idle-fi region={softkeys} new
+key power hold=40M
+off timeout=1000M
+"""
+
+[[scenario.settings-persist.phase]]
+flash = "{work}/nor.bin"
+script-npl5 = """
+screen idle-fi region={softkeys} settle=100M timeout=1500M
+key select
+screen menu-fi new
+end
+"""
+script-rh37 = """
+screen idle-fi region={softkeys} settle=100M timeout=1500M
+key select
+screen menu-fi new
+end
+"""
+script = """
+screen idle-de region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu-de new
+end
+"""
+
+[scenario.power-off]
+title       = "the power key: a tap opens Profiles, Switch off! switches the phone off"
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key power
+screen profiles new
+key lsk
+off timeout=1000M
+"""
+
+[scenario.rtc-clock]
+title       = "the clock, set once, is kept across a power-off (--rtc + --nor-out)"
+builds      = ["rh20-0634"]
+# 06.34 only: its Java games want a clock (04.08's and RM-37's do not), so "kept" shows as Games opening with no
+# prompt after the restart. The phone is off for an hour (rtc-offset): the idle clock reads 09:00, then 10:00.
+
+[[scenario.rtc-clock.phase]]
+args = ["--rtc", "{work}/rtc.txt", "--nor-out", "{work}/nor.bin"]
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*7
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen need-time new
+key lsk
+screen time-zone new
+key lsk
+screen date new
+type 23092026
+screen date-typed new
+key lsk
+screen game-list new
+key rsk
+screen games new
+key rsk
+screen games-item new
+key rsk
+screen idle-set region={clock} new
+key power hold=40M
+off timeout=1000M
+"""
+
+[[scenario.rtc-clock.phase]]
+flash      = "{work}/nor.bin"
+args       = ["--rtc", "{work}/rtc.txt"]
+rtc-offset = 3600
+script = """
+screen idle-hour-later region={clock} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*7
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list new
+end
+"""
+
+[scenario.sms-in]
+title       = "a short message from the network arrives, is shown and read"
+# The message arrives at step 800M, well after the boot (idle by ~330M).
+args = ["--sms-in", "800M:+15551234:Hello from the host"]
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received new timeout=1500M
+key lsk
+screen message new timeout=1500M
+end
+"""
+
+[scenario.settings-in]
+title       = "the operator's internet settings arrive over the air, are saved and read back"
+# With the network's internet option on, the operator sends its settings after the first registration, in the form
+# the phone takes. RM-37 and the 7250i take the OTA settings format (Ericsson/Nokia 7.0): two binary short messages to
+# port 49999 (the network's name, GPRS, the gateway 10.64.0.1 port 9201, the access point `internet`, the home page
+# http://10.64.0.1/). RM-37 shows "Service settings received"; View shows the set; Save activates it; Services >
+# Settings > Connection settings reads it back (Edit active service settings: the name, the home page, Session mode
+# Permanent, Data bearer GPRS, the access point and the IP address). The 6220, the 3220 and the 5140 take OMA client
+# provisioning authenticated by the network PIN: three short messages to the push port, "Connection settings
+# received" (the 3220: "Configuration sett. received"), saved.
+args = ["--net", "internet=operator"]
+log = ['^NET  settings delivered to the phone \(message (2 of 2|3 of 3)\)$']
+
+[scenario.settings-cp]
+title       = "RH-20 takes the operator's settings as authenticated OMA client provisioning, saves them and opens the home page through them"
+# the 3220 and the 5140 too
+builds      = ["rh20-0408", "rh20-0634", "rh37-v0622", "npl5-v0317"]
+# The WAP 2.0 phone takes the operator's settings only as OMA client provisioning, authenticated by the network PIN;
+# the welcome on this GPRS cell carries the MMS application too (three short messages). "Connection settings
+# received"; Options > Save: "Settings saved and activated" (not pinned). Services > Settings > Connection settings
+# names the active set (a provisioned set is viewed, not edited), and Services > Home opens the operator's home page
+# through its proxy. The browser asks for the clock first; it is set after the settings are saved, as otherwise their
+# note arrives mid-menu.
+args = ["--net", "gprs=1,internet=operator"]
+steps = 6_000_000_000
+log = ['^NET  settings delivered to the phone \(message 3 of 3\)$',
+       '^NET  PDP context 5 active: 10\.64\.1\.5, APN "internet"$',
+       '^NET  the operator.s gateway: HTTP \(proxy\) GET http://10\.64\.0\.1/ -> 200 OK$']
+
+[scenario.settings-oma-refused]
+title       = "RH-20 refuses OMA client provisioning: 'Failed to save received connection settings'"
+builds      = ["rh20-0408", "rh20-0634"]
+# Pinned as measured. After the welcome is saved and the clock set (a service message asks for one otherwise),
+# --settings-in sends OMA client provisioning (application/vnd.wap.connectivity-wbxml to the push port 2948); both
+# RH-20 builds take the push, fail the save and show this note for about 50M steps. The document is unauthenticated (a
+# real 6220 refuses it) and puts its code-page switch before the tag, which no phone reads; the form the phones take
+# is settings-cp's (cp-netwpin). The cell keeps its earlier name, "ngfxe Test Net", which the document names: three
+# messages, as measured. Under the default name it is two, and neither build shows a note for those [C:run].
+args = ["--net", "internet=operator,name=ngfxe Test Net", "--settings-in", "1500M:oma"]
+log = ['^NET  settings delivered to the phone \(message 3 of 3\)$']
+script = """
+use welcome
+use set-clock
+screen clock-set region={softkeys} settle=100M timeout=600M
+screen refused region=12,30,104,50 settle=10M timeout=2500M new
+end
+"""
+
+[scenario.soak]
+title       = "30 guest minutes of idle and menu use: no starvation, no assert, no reset"
+long        = true
+steps       = 60_000_000_000   # the budget; the script ends at ~47 x 10^9
+goldens-from = "menu-scroll"
+# Thirty one-minute rounds: idle 1.4 x 10^9 steps, then open the menu, scroll, close. Round 1 is menu-scroll's first
+# half; later rounds do not pin the menu (RH-20 draws the item number only from a boot's second opening). The runner
+# fails a soak on a watchdog starvation, an intercepted ASSERT or RESET, or a second boot.
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu-1 new
+key down
+screen menu-2 new
+key rsk
+screen idle-again region={softkeys} new
+repeat 29
+wait 1400M
+key lsk
+screen _menu new
+key down
+screen menu-2 new
+key rsk
+screen idle-again region={softkeys} new
+endrepeat
+end
+"""
+
+# ---------------------------------------------------------------------------
+# Hardware beyond the keypad and the screen: camera, charger, accessories, power, alarm, messages and calls.
+# ---------------------------------------------------------------------------
+
+[scenario.camera]
+title       = "the camera: a viewfinder, a photo taken, the photo opened from Gallery"
+# `--camera {scene}` shows the runner's still picture (colour bars over a grey ramp); the default test card moves every
+# frame. The viewfinder after the photo counts one photo fewer, hence its own name. RH-20 has the camera under Media;
+# 04.08's Gallery lists Images first, 06.34's second.
+args = ["--camera", "{scene}"]
+
+[scenario.charger]
+title       = "a charger plugged in: the Charging note, then the idle screen charging"
+# `charger` is a board key; `press` keeps it plugged, as a plug key's release is refused (`unplug charger-jack` pulls
+# it out). Checkpoints leave out what moves (measured): the note's filling battery icon (x 103-115) and the idle's
+# battery column (x >= 120). `wait 3M` keeps the recorded timing; taking it out moves the goldens. The last screen is
+# marked, not pinned.
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+press charger
+screen charging region=0,0,100,112 still=0,0,100,112 timeout=600M new
+screen idle-charging region=0,0,118,128 still=0,0,118,128 timeout=1500M new
+wait 3M
+wait 100M
+mark still-charging
+end
+"""
+
+[scenario.car-kit]
+title       = "a car kit fitted at the Pop-Port: its icon, and its Handsfree settings with the ignition detector"
+builds      = ["rh20-0634", "rm37-0440"]
+# The car kit (class 2, type 1, version 1), fitted when the phone is made. Through the UPP's accessory-line engine the
+# phone powers it, measures the line, reads its eight identity registers, writes three and reads its inputs (the
+# report's accessory line). The idle shows the car icon, and Settings gains Enhancement settings (third from the end)
+# with Handsfree: Default profile, Automatic answer, Ignition detector (On, Off); the 6610i adds Lights before the
+# detector.
+args = ["--fit", "pop-port=car-kit"]
+log = ['^accline   accessory 2\.1 v1: powered=1 power-ups=[0-9]+ measured=[0-9]+ registers read=9 written=[0-9]+ inputs=0x00 outputs=0x[0-9A-F]{2}$']
+
+[scenario.loopset]
+title       = "a loopset fitted at the Pop-Port: its icon, and its settings in the phone's own word"
+builds      = ["rh20-0634", "rm37-0440"]
+# The loopset (class 1, type 2, version 1), fitted when the phone is made: its idle icon, and Settings > Enhancement
+# settings > Loopset with Default profile (opening on Current profile) and Automatic answer.
+args = ["--fit", "pop-port=loopset"]
+log = ['^accline   accessory 1\.2 v1: powered=1 power-ups=[0-9]+ measured=[0-9]+ registers read=9 written=[0-9]+ inputs=0x00 outputs=0x[0-9A-F]{2}$']
+
+[scenario.accessory-plug]
+title       = "a car kit plugged in while the phone runs: identified at once; pulled out, gone at the next key; a loopset in its place"
+builds      = ["rh20-0634", "rm37-0440"]
+# The Pop-Port's accessory line ready and empty (--fit pop-port=empty). A car kit plugged in at the idle pulls the line
+# low, the power chip raises HEAD, and the phone identifies it as at power-on (the car icon). Pulled out, it is noticed
+# at the next key (End): the measurements fail, the supply goes off and the icon goes. A loopset then shows its icon.
+# The ACCESSORY lines log each plug; the report counts them.
+args = ["--fit", "pop-port=empty"]
+log = ['^ACCESSORY step [0-9]+ 2\.1 v1 in$',
+       '^ACCESSORY step [0-9]+ 2\.1 v1 out$',
+       '^ACCESSORY step [0-9]+ 1\.2 v1 in$',
+       '^accline   plugged in 2 time\(s\), pulled out 1 time\(s\) while the phone ran$']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+plug car-kit
+screen idle-car-kit region=40,68,48,20 settle=50M timeout=1500M new
+unplug pop-port
+key end
+screen idle-unplugged region=40,68,48,20 settle=50M timeout=1500M new
+plug loopset
+screen idle-loopset region=40,68,48,20 settle=50M timeout=1500M new
+end
+"""
+
+[scenario.power-on]
+title       = "switched off with the power key, and on again with it"
+# Off with a long press; a second press runs the UEM's power-up sequence and the phone boots to idle again.
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key power hold=40M
+off timeout=1000M
+screen dark new
+key power hold=26M
+screen idle-again region={softkeys} settle=100M timeout=2000M new
+end
+"""
+
+[scenario.pin-at-boot]
+title       = "the PIN asked at power-on: a wrong one refused, the right one taken"
+boot        = true
+# --sim pin:1234 enables the mini SIM's CHV1, so the phone asks "Enter PIN code:" before the start-up animation.
+# 0000: "Code error" (marked: gone within 90M), then the prompt again; 1234: the start-up animation and the idle (the
+# user guide's "Switching the phone on").
+args = ["--sim", "pin:1234"]
+script = """
+screen pin-prompt settle=100M timeout=1500M
+type 0000
+screen pin-typed region={softkeys} still={softkeys} new
+key lsk
+wait 30M
+mark code-error
+wait 120M
+screen pin-prompt new
+type 1234
+screen pin-typed region={softkeys} still={softkeys} new
+key lsk
+screen idle region={softkeys} settle=100M timeout=2000M new
+end
+"""
+
+[scenario.alarm]
+title       = "an alarm set on the phone powers the switched-off phone on and rings"
+# Organiser > Alarm clock > Alarm time: "Set clock first", the clock to 09:00 (06.34 asks for the time zone too), the
+# alarm to 09:01. Switched off, the phone is powered on by the RTC alarm about fifty seconds later: "Alarm! 09:01"
+# (blinking, so the checkpoint looks at the soft keys), Stop / Snooze. Stop asks "Switch the phone on?"; Yes restarts
+# it (a planned reset) into the idle.
+
+[scenario.sms-out]
+title       = "a short message typed on the phone reaches the host"
+# Messages > Text messages > Create message; "Go" in multi-tap (4, then 6 three times; the editor starts in "Abc");
+# Options > Send, 5551234, OK. The cursor blinks, so editor checkpoints look at the top row (input mode and characters
+# left: 160/1, then 158/1). After "Sending message" the editor comes back; that checkpoint rests 200M. The NET line
+# shows what the host received (the service centre from the SIM's EF_SMSP).
+log = ['^NET  sms from the phone to 5551234 via \+15550100: "Go"$']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key lsk
+screen messages new
+key lsk
+screen text-messages new
+key lsk
+screen editor region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+key 4
+key 6*3
+screen typed region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+mark typed-view
+key lsk
+screen options region=0,12,128,100 still=0,12,128,100 timeout=1500M new
+key lsk
+screen number region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+mark number-view
+key lsk
+screen typed region=0,0,128,12 still=0,0,128,12 settle=200M timeout=2000M new
+end
+"""
+
+[scenario.call-in]
+title       = "a call comes in, is answered with Send and cleared with End"
+# --call-in rings the phone: "+15551234 calling". The handset icon comes and goes, so the ringing checkpoint looks at
+# the number and "calling" only (x 26-117, y 14-49, measured). Send answers ("Call 1"); End clears.
+args = ["--call-in", "800M:+15551234"]
+log = ['^NET  the phone rings \(call from \+15551234\)$',
+       '^NET  the phone answers: call active$',
+       '^NET  the far end plays "Arpeggio" \(ngfxe\), over and over, 2 s apart$',
+       '^NET  call cleared by the phone after ']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+mark ringing-view
+key send
+screen in-call timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.call-far-end]
+title       = "a call comes in, is answered, and the far end hangs up"
+# As call-in, but the network clears the call (--hangup, ~15 s after the answer): the call's icon greys, then the idle
+# comes back.
+args = ["--call-in", "800M:+15551234", "--hangup", "1300M"]
+log = ['^NET  the phone answers: call active$',
+       '^NET  the far end hangs up$',
+       '^NET  call cleared by the far end after ']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+screen idle-after region={softkeys} timeout=2000M new
+end
+"""
+
+[scenario.call-out]
+title       = "a call made from the phone: dialled, answered, cleared"
+# 5551234, Send: "Calling. 5551234"; the network answers after --net answer's default 3 s; End clears. The screen does
+# not tell ringing from answered (RH-20 shows "Call 1", RM-37 "Calling."), so the scenario waits 200M (7.7 s) and the
+# NET lines show the answer. The far end plays a tune by the number's last digit: 4, "Arpeggio" (a test pattern, CC0).
+log = ['^NET  call from the phone to 5551234$',
+       '^NET  5551234 answers$',
+       '^NET  the far end plays "Arpeggio" \(ngfxe\), over and over, 2 s apart$',
+       '^NET  call cleared by the phone after ']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+type 5551234
+screen dialled region={softkeys} still={softkeys} timeout=1500M new
+mark dialled-view
+key send
+wait 200M
+screen in-call timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.call-echo-test]
+title       = "a call to 555 0100, the echo test: a cue, then the phone's own sound back"
+goldens-from = "call-out"
+# As call-out, to 5550100, the echo test: a second of two rising tones, then the phone's own sound (its microphone's
+# built-in sample, no --mic) back 160 ms later. The screens showing the number have their own goldens.
+log = ['^NET  call from the phone to 5550100$',
+       '^NET  5550100 answers$',
+       '^NET  the far end: the echo test -- a cue, then the phone.s own sound back 160 ms later$',
+       '^NET  call cleared by the phone after ']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+type 5550100
+screen dialled region={softkeys} still={softkeys} timeout=1500M new
+key send
+wait 200M
+screen in-call-echo timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.call-hold-music]
+title       = "a call to 555 0102: music on hold, over and over"
+goldens-from = "call-out"
+# As call-out, to 5550102: the far end plays "Scheming Weasel (faster version)" (Kevin MacLeod, CC BY 4.0) over and
+# over. The screens showing the number have their own goldens.
+log = ['^NET  call from the phone to 5550102$',
+       '^NET  5550102 answers$',
+       '^NET  the far end plays "Scheming Weasel \(faster version\)" \(Kevin MacLeod\), over and over$',
+       '^NET  call cleared by the phone after ']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+type 5550102
+screen dialled region={softkeys} still={softkeys} timeout=1500M new
+key send
+wait 200M
+screen in-call-hold timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+# ---------------------------------------------------------------------------
+# The app sweep (long tier): one pinned path through one application per scenario, on 04.08, 06.34 and RM-37 03.10.
+# A path that does not work is `failing` with what it does instead.
+# ---------------------------------------------------------------------------
+
+[scenario.call-register]
+title       = "the call register after a call made: Dialled numbers, and Call duration counting"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# As call-out, then Call register: Dialled numbers lists 5551234 and its Options. Call duration is waited for, not
+# pinned: its seconds depend on the screens' settling. RM-37 also has Call costs: 0 units (no advice of charge).
+log = ['^NET  call from the phone to 5551234$', '^NET  5551234 answers$',
+       '^NET  call cleared by the phone after ']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+type 5551234
+screen dialled region={softkeys} still={softkeys} timeout=1500M new
+key send
+wait 200M
+screen in-call timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+key lsk
+screen menu new
+key down
+screen callreg-item new
+key lsk
+screen callreg new
+key down*2
+screen callreg-dialled new
+key lsk
+screen dialled-list new
+key lsk
+screen dialled-options new
+key rsk
+screen dialled-list new
+key rsk
+screen callreg-dialled new
+key down*2
+screen callreg-duration new
+key lsk
+screen _durations new
+key rsk
+screen callreg-duration new
+end
+"""
+
+[scenario.call-received]
+title       = "a call answered, then Received calls lists the caller"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+args = ["--call-in", "800M:+15551234", "--hangup", "1300M"]
+log = ['^NET  the phone answers: call active$', '^NET  call cleared by the far end after ']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+screen idle-after region={softkeys} timeout=2000M new
+key lsk
+screen menu new
+key down
+screen callreg-item new
+key lsk
+screen callreg new
+key down
+screen callreg-received new
+key lsk
+screen received-list new
+key lsk
+screen received-options new
+key rsk
+screen received-list new
+end
+"""
+
+[scenario.call-missed]
+title       = "a call the far end gives up on: the missed-call note, and the list it opens"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+goldens-from = "call-far-end"
+# The missed-call note and its List ("1 +15551234": the attempts), as the user guide says; the call rings about eleven
+# seconds. On 06.34 the note needs the MIDI player's answers: without them the ringing tone keeps the audio server
+# spinning, and the call's release leaves no note, no list entry and a lost cell.
+args = ["--call-in", "800M:+15551234", "--hangup", "1100M"]
+log = ['^NET  the phone rings \(call from \+15551234\)$', '^NET  the far end hangs up$',
+       '^NET  call cleared by the far end']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+screen missed-note timeout=1500M new
+key lsk
+screen missed-list new
+key lsk
+screen missed-options new
+key rsk
+screen missed-list new
+end
+"""
+
+[scenario.sms-reply]
+title       = "a short message answered: Reply, typed, and sent back to its sender"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# Options > Reply > Empty screen; "Ok" in multi-tap (6 three times, 5 twice); Options > Send to the sender's number,
+# filled in. As in sms-out, the editor's top row is checked 200M after "Sending message".
+args = ["--sms-in", "800M:+15551234:Hello"]
+log = ['^NET  sms from the phone to \+15551234 via \+15550100: "Ok"$']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received new timeout=1500M
+key lsk
+screen message new timeout=1500M
+key lsk
+screen message-options new
+key down
+screen options-reply new
+key lsk
+screen start-reply new
+key lsk
+screen editor region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+key 6*3
+key 5*2
+screen typed region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+mark typed-view
+key lsk
+screen send-options region=0,12,128,100 still=0,12,128,100 timeout=1500M new
+key lsk
+screen number region={softkeys} still={softkeys} timeout=1500M new
+mark number-view
+key lsk
+screen typed region=0,0,128,12 still=0,0,128,12 settle=200M timeout=2000M new
+end
+"""
+
+[scenario.sms-delete]
+title       = "a short message read and deleted: the Inbox is empty after"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+args = ["--sms-in", "800M:+15551234:Hello"]
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received new timeout=1500M
+key lsk
+screen message new timeout=1500M
+key lsk
+screen message-options new
+key lsk
+screen delete-confirm new
+key lsk
+screen idle-after region={softkeys} timeout=1500M new
+key lsk
+screen menu new
+key lsk
+screen messages new
+key lsk
+screen text-messages new
+key down
+screen text-inbox new
+key lsk
+screen inbox-empty new
+end
+"""
+
+[scenario.sms-templates]
+title       = "Text messages > Templates: a template opens and becomes a message to edit"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# "Please call" > Options > Edit > As text message: the editor holds it (148 characters left of 160).
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key lsk
+screen messages new
+key lsk
+screen text-messages new
+key down*5
+screen text-templates new
+key lsk
+screen templates new
+key lsk
+screen template new
+key lsk
+screen template-options new
+key lsk
+screen edit-as new
+key lsk
+screen template-editor region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+mark template-view
+end
+"""
+
+[scenario.voice-mailbox]
+title       = "Voice messages: the mailbox number set, and Listen to voice messages calls it"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+log = ['^NET  call from the phone to 5550199$', '^NET  5550199 answers$',
+       '^NET  call cleared by the phone after ']
+
+[scenario.profile-silent]
+title       = "Profiles > Silent > Activate: the idle says Silent and shows the silent icon"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# The idle's operator and profile names (x 8-119, y 26-69, measured), then the indicator row with the crossed bell.
+# RM-37 has Profiles in the main menu, RH-20 under Settings. 04.08 says "Activated profile: Silent" first, and every
+# build draws the profile name a moment after the idle returns, so the scenario waits 200M.
+
+[scenario.colour-scheme]
+title       = "Display settings > Colour schemes: Violet, previewed and applied"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# Scrolling to Violet repaints the list at once (the preview); Select says "Colour scheme selected: Violet", and the
+# idle's bars come back violet.
+
+[scenario.factory-settings]
+title       = "Restore factory settings with the security code; Caller groups opens after it"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# 12345, the factory security code. Restoring writes the user settings' defaults, among them the five caller groups
+# that Contacts > Caller groups then lists. 04.08 says "Settings restored", 06.34 "Restoring settings, please wait"
+# and then the same, RM-37 nothing. The scenario waits 150M: the Settings list is back by then on all three, and its
+# Help text comes only after ~15 s at rest.
+
+[scenario.caller-groups]
+title       = "Contacts > Caller groups: the list of groups the phone left the factory with"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+goldens-from = "factory-settings"
+# On a die without the user-data defaults (PMM ids 49 and 65) Select drops to the idle. The die builder's factory set
+# writes them, as Restore factory settings does.
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen _menu new
+key down*2
+screen _contacts-item new
+key lsk
+screen _contacts new
+key up
+screen contacts-groups new
+key lsk
+screen groups new
+end
+"""
+
+[scenario.contacts]
+title       = "Contacts: a name and number added, then found by Search and called"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# "Ann" in multi-tap (2; 6 twice; a pause; 6 twice), 5551234, the new card and its Options; from the idle, the
+# Contacts key, Search, and Send calls her. The name editor's cursor blinks, so it is marked; the card shows what was
+# typed. "Saved to phone memory" is waited out: a key pressed during it is lost on one build and taken by the card on
+# another.
+log = ['^NET  call from the phone to 5551234$']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*2
+screen contacts-item new
+key lsk
+screen contacts new
+key down
+screen contacts-add new
+key lsk
+screen name-prompt region={prompt} still={prompt} timeout=1500M new
+key 2
+key 6*2
+wait 45M
+key 6*2
+wait 60M
+mark name-view
+key lsk
+screen number-prompt region={prompt} still={prompt} timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+mark number-view
+key lsk
+wait 150M
+screen card timeout=1500M new
+key lsk
+screen card-options new
+key rsk
+screen card new
+key end
+screen idle-again region={softkeys} new
+key rsk
+screen contacts-key new
+key lsk
+screen search region=0,0,128,60 still=0,0,128,60 timeout=1500M new
+key send
+wait 200M
+screen calling-ann timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.countdown]
+title       = "Extras > Countdown timer: one minute, then Countdown time up at the idle"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# At the idle the phone "sounds a tone and flashes the note text if it is set or Countdown time up" (the user guide).
+# 06.34 counts h:m:s and starts from Options > Start timer; 04.08 and RM-37 count h:m and start on OK. The running
+# timer ticks in the Extras list, so the scenario leaves for the idle at once; the note blinks, so its soft keys are
+# the checkpoint. About 60 s of guest time pass.
+
+[scenario.wallet]
+title       = "Extras > Wallet: a wallet code created and verified, and the wallet opens"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# 1234 twice, then the wallet's list and Cards. Cards rather than RH-20's first item, Wallet profiles, which differs by
+# build (04.08 lists none; 06.34 says "Cannot create profile. Create a card in Wallet first" for a moment). 04.08's
+# "Wallet code created" is waited out.
+
+[scenario.browser-home]
+title       = "the phone's browser opens the operator's home page over GPRS (HLE mode)"
+long        = true
+# The GPRS user plane (session management, SNDCP, the GGSN, the operator's network 10.64.0.0/16) with no host, on a
+# cell with the operator's internet (internet=operator). RM-37 (WAP 1.x) takes the OTA settings ("Service settings
+# received", View, Save: gateway 10.64.0.1 port 9201, home page http://10.64.0.1/), then the MMS settings' note, the
+# clock, and Services > Home over WSP (UDP 9201). RH-20 (WAP 2.0) takes client provisioning ("Connection settings
+# received", Options > Save: proxy 10.64.0.1 on TCP 8080), the clock, and Services > Go to address "home.operator":
+# HTTP through the proxy. The 3220 takes client provisioning too (Show, Save, the clock, Web > Home). The page's title
+# is the cell's name.
+args = ["--net", "gprs=1,internet=operator"]
+log = ['^NET  PDP context 5 active: 10\.64\.1\.5, APN "internet"$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\) GET http://(home\.operator|10\.64\.0\.1)/|WSP GET http://10\.64\.0\.1/) -> 200 OK$']
+
+[scenario.browser-gateway]
+title       = "the operator's gateway: today's web on a 2003 phone -- a transcoded page, a link followed, a form sent (HLE mode)"
+long        = true
+# The gateway's content rules (ngfxe-transcode) on the operator's sample of today's web (sample.operator, inside the
+# machine: HTML5 with scripts, style sheets, a tracker, hidden banners, a lazy picture and forms). From browser-home's
+# home page, About > Sample of the web: the front page as XHTML-MP (RH-20) or compiled WML (RM-37), main content first
+# (the top story's link and its 640 x 360 JPEG at 120 x 68); the story; its comment form (filled in by the site) sent
+# by POST, the answer naming what was sent. The form is walked 800 M steps after the story: sooner, on RM-37 03.10 and
+# 04.10, the first press down can land as the phone enters deep sleep and scroll past the comment.
+args = ["--net", "gprs=1,internet=operator"]
+steps = 14_000_000_000   # the budget; the script ends at ~9 x 10^9 (RH-20), ~7 x 10^9 (RM-37)
+log = ['^NET  PDP context 5 active: 10\.64\.1\.5, APN "internet"$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://sample\.operator/ -> 200 OK$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://sample\.operator/photo\.jpg -> 200 OK$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://sample\.operator/story -> 200 OK$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) POST http://sample\.operator/comment -> 200 OK$']
+
+[scenario.internet-page]
+title       = "the phone's browser opens a page of the internet through this computer, a canned internet (HLE mode)"
+long        = true
+builds      = ["rh20-0408", "rm37-0440"]
+# The internet port: with --net internet=host the gateway asks the host for what is not its own, and the answer enters
+# later as a logged input. The host answers from a canned internet (--internet-from internet/, no network), so the run
+# is deterministic. browser-home's path with "wap.test" (reserved, RFC 2606) typed after "http://": its WML deck passed
+# to the WAP 2.0 browser (family A, through its proxy) and compiled to WBXML for the WAP 1.x browser (family B, WSP
+# over WTP, Services > Go to address).
+args = ["--net", "gprs=1,internet=host", "--internet-from", "{defs}/internet"]
+log = ['^NET  PDP context 5 active: 10\.64\.1\.5, APN "internet"$',
+       '^NET  the internet: request [0-9]+: GET http://wap\.test/?$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\) GET http://wap\.test/|WSP GET http://wap\.test/?) -> 200 OK \(the internet: (passed|compiled), [0-9]+ octets\)$']
+
+[scenario.internet-late]
+title       = "the phone's browser opens a page of the internet the host answers late: 10 s, the downlink on the CCCH (HLE mode)"
+long        = true
+builds      = ["rh20-0408", "rm37-0440"]
+# internet-page's path, each answer 10 s of guest time after its request (--internet-late 260M). The phone is back in
+# packet idle by then (delayed release: 2 s), so the answer comes on a downlink TBF assigned on the CCCH in its paging
+# block.
+args = ["--net", "gprs=1,internet=host", "--internet-from", "{defs}/internet", "--internet-late", "260M"]
+log = ['^NET  the internet: request [0-9]+: GET http://wap\.test/?$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\) GET http://wap\.test/|WSP GET http://wap\.test/?) -> 200 OK \(the internet: (passed|compiled), [0-9]+ octets\)$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\) GET http://wap\.test/news\.wml|WSP GET http://wap\.test/news\.wml) -> 200 OK']
+
+[scenario.internet-late-short]
+title       = "the phone's browser opens a page of the internet the host answers 1 s late, on the downlink kept open (HLE mode)"
+long        = true
+builds      = ["rh20-0408", "rm37-0440"]
+# internet-page's path, each answer 1 s after its request (--internet-late 26M), about what a fetch through the web
+# app's server takes; the answer rides the downlink TBF kept open for the delayed release (44.060 s9.3.1a, 2 s).
+args = ["--net", "gprs=1,internet=host", "--internet-from", "{defs}/internet", "--internet-late", "26M"]
+log = ['^NET  the internet: request [0-9]+: GET http://wap\.test/?$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\) GET http://wap\.test/|WSP GET http://wap\.test/?) -> 200 OK \(the internet: (passed|compiled), [0-9]+ octets\)$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\) GET http://wap\.test/news\.wml|WSP GET http://wap\.test/news\.wml) -> 200 OK']
+
+[scenario.internet-content]
+title       = "the operator's gateway adapts a site of mixed content for the phone: a deck, its pictures, XHTML-MP, HTML (HLE mode)"
+long        = true
+builds      = ["rh20-0408", "rm37-0440"]
+goldens-from = "internet-page"
+# The default content setting, adapted (content=adapted), on mix.test: internet-page's path with "mix.test" typed. The
+# WML deck is passed (family A) or compiled (family B); the WBMP passed; the 160-pixel GIF scaled to 120; the XHTML-MP
+# page passed to A and rebuilt as WML for B; the HTML page rebuilt for both. internet-served walks the same site as
+# served, for comparison.
+args = ["--net", "gprs=1,internet=host,content=adapted", "--internet-from", "{defs}/internet"]
+steps = 12_000_000_000   # the budget; the script ends at ~9.1 x 10^9 (RH-20), ~7.4 x 10^9 (RM-37)
+log = ['^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/? -> 200 OK \(the internet: (passed|compiled), [0-9]+ octets\)$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/logo\.wbmp -> 200 OK \(the internet: picture passed, 292 octets\)$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/bars\.gif -> 200 OK \(the internet: picture 120x24 image/gif, [0-9]+ octets\)$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/mp\.xhtml -> 200 OK \(the internet: (passed|page 1 of 1), [0-9]+ octets\)$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/web\.html -> 200 OK \(the internet: page 1 of 1, [0-9]+ octets\)$']
+
+[scenario.internet-served]
+title       = "the operator's gateway hands the phone a site of mixed content as served: a deck, its pictures, XHTML-MP, HTML (HLE mode)"
+long        = true
+builds      = ["rh20-0408", "rm37-0440"]
+goldens-from = "internet-page"
+# content=served: internet-content's walk with every page as the site served it: the deck as WML text to family A and
+# compiled to WBXML for family B (nothing else done), the WBMP and the GIF at their own sizes (the GIF cropped by the
+# screen), the XHTML-MP and HTML pages as they are. The NET lines hold each size to the file's.
+args = ["--net", "gprs=1,internet=host,content=served", "--internet-from", "{defs}/internet"]
+steps = 12_000_000_000   # the budget; the script ends at ~9.1 x 10^9 (RH-20), ~7.4 x 10^9 (RM-37)
+log = ['^NET  the operator.s gateway: (HTTP \(proxy\) GET http://mix\.test/ -> 200 OK \(the internet: as served, [0-9]+ octets\)|WSP GET http://mix\.test/? -> 200 OK \(the internet: as served, compiled, [0-9]+ octets\))$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/logo\.wbmp -> 200 OK \(the internet: as served, 292 octets\)$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/bars\.gif -> 200 OK \(the internet: as served, 1564 octets\)$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/mp\.xhtml -> 200 OK \(the internet: as served, [0-9]+ octets\)$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/web\.html -> 200 OK \(the internet: as served, [0-9]+ octets\)$']
+
+[scenario.internet-deck]
+title       = "the internet row: a canned site's deck and its pictures, typed into Go to address, the content adapted"
+row         = "internet"
+# The internet row's page, on every build the trials run on, under each DSP it offers. mix.test's deck from the canned
+# internet (--internet-from internet/), typed after "http://": the WML deck passed (WAP 2.0, through the proxy) or
+# compiled (WAP 1.x), the WBMP passed and the 160-pixel GIF scaled to 120. The row sets each cell's step budget (its
+# measured end and 2 guest seconds) and the wall-clock cap; this budget is for a recording.
+args = ["--net", "gprs=1,internet=host,content=adapted", "--internet-from", "{defs}/internet"]
+steps = 8_000_000_000
+log = ['^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/? -> 200 OK \(the internet: (passed|compiled), [0-9]+ octets\)$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/bars\.gif -> 200 OK \(the internet: picture 120x24 image/gif, [0-9]+ octets\)$']
+
+[scenario.internet-deck-served]
+title       = "the internet row: a canned site's deck and its pictures, typed into Go to address, the content as served"
+row         = "internet"
+goldens-from = "internet-deck"
+# internet-deck's walk with content=served: the deck as WML text (WAP 2.0) or compiled to WBXML and nothing else done
+# (WAP 1.x), the GIF at its own 160 pixels, cropped by the screen.
+args = ["--net", "gprs=1,internet=host,content=served", "--internet-from", "{defs}/internet"]
+steps = 8_000_000_000
+log = ['^NET  the operator.s gateway: (HTTP \(proxy\) GET http://mix\.test/ -> 200 OK \(the internet: as served, [0-9]+ octets\)|WSP GET http://mix\.test/? -> 200 OK \(the internet: as served, compiled, [0-9]+ octets\))$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/bars\.gif -> 200 OK \(the internet: as served, 1564 octets\)$']
+
+[scenario.internet-ota]
+title       = "the internet row: a Java app over the air -- Hello offered on the operator's server, fetched, saved and opened"
+row         = "internet"
+# The internet row's Java cell, on every build whose firmware runs Java, under each DSP it offers: Hello
+# (tests/midlets/hello: MIDP 1.0, CLDC 1.0, unsigned; `cargo xtask midlets`) offered at http://apps.operator/Hello.jad
+# (the row adds --ota-offer). The home page links it; the browser fetches the descriptor, shows the download (the 5140
+# and the 3220 first ask whether to take an app of unknown source), fetches the archive and saves it; "Open now?", yes:
+# Hello's form.
+args = ["--net", "gprs=1,internet=operator"]
+steps = 8_000_000_000
+log = ['^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://apps\.operator/Hello\.jad -> 200 OK$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://apps\.operator/hello\.jar -> 200 OK$']
+
+[scenario.internet-app]
+title       = "the internet row: a Java app from a site of the internet -- Hello's descriptor and archive through the gateway, the content adapted"
+row         = "internet"
+# The internet row's Java cell on the content path, on every build whose firmware runs Java, under each DSP it offers.
+# ota.test's deck from the canned internet, its first link Hello's descriptor; the row puts Hello (tests/midlets/hello,
+# `cargo xtask midlets`) beside it in a copy of the folder. The gateway passes the descriptor and the archive to the
+# phone, whose browser and installer fetch them with their own Accept headers; Hello installs and its form shows.
+args = ["--net", "gprs=1,internet=host,content=adapted", "--internet-from", "{defs}/internet"]
+steps = 8_000_000_000
+log = ['^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://ota\.test/? -> 200 OK \(the internet: (passed|compiled), [0-9]+ octets\)$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://ota\.test/hello\.jad -> 200 OK \(the internet: passed, [0-9]+ octets\)$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://ota\.test/hello\.jar -> 200 OK \(the internet: passed, [0-9]+ octets\)$']
+
+[scenario.internet-app-served]
+title       = "the internet row: a Java app from a site of the internet -- Hello's descriptor and archive through the gateway, the content as served"
+row         = "internet"
+goldens-from = "internet-app"
+# internet-app's walk with content=served: the deck as WML text (WAP 2.0) or compiled (WAP 1.x), the descriptor and the
+# archive as the site served them.
+args = ["--net", "gprs=1,internet=host,content=served", "--internet-from", "{defs}/internet"]
+steps = 8_000_000_000
+log = ['^NET  the operator.s gateway: (HTTP \(proxy\) GET http://ota\.test/ -> 200 OK \(the internet: as served, [0-9]+ octets\)|WSP GET http://ota\.test/? -> 200 OK \(the internet: as served, compiled, [0-9]+ octets\))$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://ota\.test/hello\.jad -> 200 OK \(the internet: as served, [0-9]+ octets\)$',
+       '^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://ota\.test/hello\.jar -> 200 OK \(the internet: as served, [0-9]+ octets\)$']
+
+[scenario.internet-jnet]
+title       = "the internet row: a Java app's own connections -- http:// GET and POST, socket:// and datagram:// to the canned echo"
+row         = "internet"
+# The internet row's Java connections cell, on every build whose firmware runs Java, under each DSP it offers. Net test
+# (tests/midlets/jnet: MIDP 1.0, CLDC 1.0, unsigned; `cargo xtask midlets`) on the canned internet's site jnet.test,
+# the row putting the suite beside its deck in a copy of the folder; installed over the air and opened (app-jnet), its
+# network access allowed. Its connections go to the canned echo on echo.relay.test, the relay on: http:// through the
+# operator's gateway (the 6220 and the 5140 by the proxy, the 6610i and the 7250i by WSP; the 3220 to the site itself,
+# through the relay), socket:// and datagram:// through the relay. Its form shows a line for each kind, `none` where
+# the phone offers no such connection (datagram:// on the MIDP 1.0 phones). The log patterns are each kind's: the
+# gateway's answers, each relay link asked for and open, and the relay's octets each way in all (the form may be done
+# before the phone's last close).
+args = ["--net", "gprs=1,internet=host,relay=on", "--internet-from", "{defs}/internet"]
+steps = 8_000_000_000
+log-rh20 = ['^NET  the operator.s gateway: HTTP \(proxy\) GET http://echo\.relay\.test/get -> 200 OK \(the internet: passed, 10 octets\)$',
+            '^NET  the operator.s gateway: HTTP \(proxy\) POST http://echo\.relay\.test/post -> 200 OK \(the internet: passed, 10 octets\)$',
+            '^NET  the relay: TCP link 1 to 1\.2\.3\.4:7000 asked for \(the phone.s port [0-9]+\)$',
+            '^NET  the relay: link 1 open$',
+            '^relay: links=1 open=1 \(now [01]\) refused=0 failed=0 limits=0  octets up=11 down=11$']
+log-rm37 = ['^NET  the operator.s gateway: WSP GET http://echo\.relay\.test/get -> 200 OK \(the internet: passed, 10 octets\)$',
+            '^NET  the operator.s gateway: WSP POST http://echo\.relay\.test/post -> 200 OK \(the internet: passed, 10 octets\)$',
+            '^NET  the relay: TCP link 1 to 1\.2\.3\.4:7000 asked for \(the phone.s port [0-9]+\)$',
+            '^NET  the relay: link 1 open$',
+            '^relay: links=1 open=1 \(now [01]\) refused=0 failed=0 limits=0  octets up=11 down=11$']
+log-npl5 = ['^NET  the operator.s gateway: HTTP \(proxy\) GET http://echo\.relay\.test/get -> 200 OK \(the internet: passed, 10 octets\)$',
+            '^NET  the operator.s gateway: HTTP \(proxy\) POST http://echo\.relay\.test/post -> 200 OK \(the internet: passed, 10 octets\)$',
+            '^NET  the relay: TCP link 1 to 1\.2\.3\.4:7000 asked for \(the phone.s port [0-9]+\)$',
+            '^NET  the relay: link 1 open$',
+            '^NET  the relay: UDP flow 2 to 1\.2\.3\.4:7000 \(the phone.s port [0-9]+\)$',
+            '^relay: links=2 open=2 \(now [12]\) refused=0 failed=0 limits=0  octets up=20 down=20$']
+log-rh37 = ['^NET  the relay: TCP link 1 to 1\.2\.3\.4:80 asked for \(the phone.s port [0-9]+\)$',
+            '^NET  the relay: link 1 closed \(208 octets up, 94 down\)$',
+            '^NET  the relay: TCP link 2 to 1\.2\.3\.4:80 asked for \(the phone.s port [0-9]+\)$',
+            '^NET  the relay: link 2 closed \(266 octets up, 94 down\)$',
+            '^NET  the relay: TCP link 3 to 1\.2\.3\.4:7000 asked for \(the phone.s port [0-9]+\)$',
+            '^NET  the relay: UDP flow 4 to 1\.2\.3\.4:7000 \(the phone.s port [0-9]+\)$',
+            '^relay: links=4 open=4 \(now [12]\) refused=0 failed=0 limits=0  octets up=494 down=208$']
+
+[scenario.internet-reaccess]
+title       = "a link opened at one moment after a page: the 5140 finds no cell for the new connection"
+long        = true
+builds      = ["npl5-v0317"]
+failing     = {npl5-v0317 = "with the DSP's own code a new data connection opened just after a download can fail (\"Connection not available\") until the phone finds the cell again, about 20 s later. It happens when the key's tone starts at one moment of a radio frame. The Silent profile, which turns keypad tones off, avoids it (docs/reference/known-limitations.md, Data connections): the descriptor's request waits, and the link's first screen comes after the checkpoint's 400 M steps"}
+# The moment: the DSP's first sound interrupt after the link's press (about 62 ms on: the key's tone) runs about
+# 0.11 ms and holds off the frame timer's interrupt at FTC 3700, whose handler then arms the next mark (FTCITR 3800)
+# when FTC has passed it. That mark is missed, the DSP's per-frame list runs one frame late from then on, and every
+# block of the common channels is read a frame off. Not known: whether the phone's DSP runs that interrupt shorter.
+# Across one 52-multiframe (24 moments, 2.2 frames apart) only this one fails; none of 64 on the other four. With
+# the Silent profile (keypad tones off) no sound starts after the press and all 24 moments pass. The DSP's code never
+# checks for a mark armed after FTC has passed it (it re-arms from its list and writes FTCITR with no FTC read), so
+# the emulator's compare stands. Ends when the phone keeps the cell at every moment.
+# The internet row's Java walk (internet-jnet) at the deck's own phase: jnet.test's deck, byte for byte the row's (the
+# moment depends on its length), then its link to a descriptor 300 M steps after the deck settles. The phone's packet
+# channel requests are each answered (IMMEDIATE ASSIGNMENT on the AGCH) but never decoded. The descriptor here is
+# a hand-written stand-in: the walk ends at the installer's first question.
+args = ["--net", "gprs=1,internet=host,relay=on", "--internet-from", "{defs}/internet-reaccess"]
+steps = 3_300_000_000
+
+[scenario.mms-in]
+title       = "a picture message from the network: the operator's MMSC notifies the phone, which fetches it over GPRS and shows it"
+long        = true
+builds      = ["rh20-0408", "rh20-0634", "rm37-0440", "nhl4jx-v0541", "rh37-v0622", "npl5-v0317"]
+# The welcome carries the MMS settings: client provisioning with the MMS application on the 6220, the 3220 and the
+# 5140 (one note); the OTA settings format on the 6610i and the 7250i, the MMS settings in a message of their own
+# ("Multimedia settings received"). With --mms-in the MMSC keeps a message (from +15551234: the runner's scene as a
+# 160 x 120 JPEG, and a text) and pushes its m-notification-ind by short message; the phone fetches it at once (HTTP
+# GET through the proxy; WSP Get on the 6610i and the 7250i), answers m-notifyresp-ind and shows "Multimedia message
+# received"; Show opens it. The 6610i runs the DSP's own code (on the stand-in the fetch never starts: the
+# fidelity-debt register's row). The 3220 sets its clock after the settings, so its notification comes later
+# (`args-rh37`).
+args = ["--net", "gprs=1,internet=operator", "--mms-in", "2500M:+15551234:Hello from the network:{scene}"]
+steps = 9_000_000_000
+log = ['^NET  the MMSC: message 1 for the phone from \+15551234: 3 part\(s\) \(application/smil, image/jpeg, text/plain\), [0-9]+ octets; its notification queued for SMS$',
+       '^NET  MMS notification delivered to the phone \(message 1 of 1\)$',
+       '^NET  the MMSC: the phone fetched message 1 \([0-9]+ octets\)$',
+       '^NET  the MMSC: message 1 retrieved by the phone \(m-notifyresp-ind\)$']
+
+[scenario.mms-out]
+title       = "a picture message from the phone: sent through the operator's MMSC, kept for the host, and echoed back to the phone"
+long        = true
+builds      = ["rh20-0408", "rh20-0634", "rm37-0440", "nhl4jx-v0541", "rh37-v0622", "npl5-v0317"]
+# mms-in's settings with the MMSC's echo on (--mms-echo). The phone sends a text and a Gallery picture to 5550100: an
+# MMS 1.0 m-send-req POSTed through the proxy (multipart.related with SMIL: the 6220, the 3220, the 5140) or a
+# segmented WTP Invoke through the WAP gateway (multipart.mixed: the 6610i, the 7250i); the MMSC answers m-send-conf
+# (Ok). End leaves the editor at once. The echo comes back from the recipient a minute later (ECHO_DELAY_S: a phone
+# notified in its editor defers the fetch or refuses the message), and the phone fetches and shows it. Only the
+# screens' hashes are kept: the pictures are the phone's own.
+args = ["--net", "gprs=1,internet=operator", "--mms-echo"]
+steps = 12_000_000_000
+log = ['^NET  the MMSC: echo on$',
+       '^NET  the MMSC: the phone sent message 1 to 5550100: [23] part\(s\) \([a-z/, ]+\), [0-9]+ octets, MMS 1\.0$',
+       '^NET  the MMSC: message 2 for the phone from 5550100: 3 part\(s\) \([a-z/, ]+\), [0-9]+ octets; its notification queued for SMS in 60 s$',
+       '^NET  the MMSC: message 1 echoed back to the phone as message 2$',
+       '^NET  the MMSC: message 2 retrieved by the phone \(m-notifyresp-ind\)$']
+
+[scenario.ota-gps]
+title       = "a cover's application offered over the air: GPS 1.0.28 fetched by the 5140's browser, installed by its own installer and opened, which says its cover is disconnected"
+long        = true
+builds      = ["npl5-v0317"]
+# The GPS shell fitted, the welcome settings, and GPS 1.0.28 offered on the operator's server (--ota-offer:
+# http://apps.operator/GPS.jad). The suite is the assets' device content, not in this repository; without it the
+# scenario is skipped. The clock is set to 2005: the suite's certificate holds 2004-2015 (in 2026: "Certificate
+# invalid according to phone's date"). Web > Home lists the suite; its link opens the installer's Download screen;
+# Accept fetches it over GPRS (about 10 G steps) and saves it; Yes to "Open now?" opens GPS, which says its cover is
+# disconnected: the phone refuses it the cover's features (lcif), the fidelity-debt register's row.
+args = ["--fit", "cover=gps-shell", "--net", "gprs=1,internet=operator", "--ota-offer", "{device-content}/xpresson-shell-apps/cc-70d-gps-shell/apps/gps/original/GPS_V1_0_28_en_en-US_es-ES_el-GR_de_da-DK_cs-CZ_ar.jad"]
+steps = 20_000_000_000
+log = ['^session: a suite offered over the air at http://apps\.operator/GPS\.jad$',
+       '^NET  the operator.s gateway: HTTP \(proxy\) GET http://apps\.operator/GPS\.jad -> 200 OK$',
+       '^NET  the operator.s gateway: HTTP \(proxy\) GET http://apps\.operator/GPS_V1_0_28_en_en-US_es-ES_el-GR_de_da-DK_cs-CZ_ar\.jar -> 200 OK$']
+
+[scenario.gprs-settings]
+title       = "Connectivity > GPRS: the connection setting and the modem's access point"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# The settings only: GPRS connection and GPRS modem settings (Active access point: Access point 1).
+
+[scenario.radio]
+title       = "the FM radio with a headset plugged in: the tuner opens on 87.5 MHz, the first station, and it plays"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# Without an enhancement the radio says "Connect an enhancement (e.g. headset)". With `headset` in, Radio opens on
+# 87.5 MHz, the first station of ngfxe-part-wireless's air, playing Kevin MacLeod's "Monkeys Spinning Monkeys" (CC BY
+# 4.0) while the power chip routes the receiver to the outputs (the buzzer source counts its clips); the receiver's
+# line names the station.
+log = ['^fm3wire: write-frames=[0-9]+ short=[0-9]+ read-frames=[0-9]+ reg=.* on the air: 87\.5 MHz, level 12$',
+       '^audio     source buzzer   tones=0 offs=0 clips=[1-9][0-9]+ ']
+
+[scenario.radio-search]
+title       = "the FM radio finds a station: a search up from 87.5 MHz stops on 91.5 MHz and its programme plays"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310", "nhl4jx-v0541", "npl5-v0317"]
+long        = true
+# As radio, then up held: the chip's search stops on the next station, 91.5 MHz, playing Kevin MacLeod's "Sneaky
+# Snitch" (CC BY 4.0).
+log = ['^fm3wire: write-frames=[0-9]+ short=[0-9]+ read-frames=[0-9]+ reg=.* on the air: 91\.5 MHz, level 10$',
+       '^audio     source buzzer   tones=0 offs=0 clips=[1-9][0-9]+ ']
+
+[scenario.torch]
+title       = "the torch: # held lights the lamp on the phone's top edge, which stays lit"
+builds      = ["npl5-v0317"]
+# The # key held 0.8 s lights the top edge's white LED (3.17: the power chip's DriverR bit 5 onto CALLED2), which
+# stays lit after release. The screen does not show it; the LIGHTS line does (torch 100%).
+log = ['^LIGHTS   step [0-9]+  display [0-9]+%  keypad [0-9]+%  \(DLIGHT [0-9]+%, KLIGHT 0%, CALLED2 100%\)  torch 100%$']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key hash hold=30M
+wait 52M
+screen idle region={softkeys} timeout=1500M
+end
+"""
+
+[scenario.compass]
+title       = "the compass: calibrated by a turn, then the direction the phone points read on its rose"
+builds      = ["npl5-v0317"]
+# Go to > Compass (the fourth) asks for a calibration first; Yes. The scenario turns the phone at 49 degrees a second
+# (sensor 258, 490: a turn every 7.3 s, within the calibration's window) for 400M steps, then sets the heading (sensor
+# 256): north, east, south-west, north-west, read on 3.17's rose as 4, 86, 225 and 315.
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen goto new
+key down*3
+screen goto-compass new
+key select
+screen must-calibrate new timeout=600M
+screen calibrate-now new settle=50M timeout=1500M
+sensor 258 490
+key lsk
+wait 400M
+sensor 258 0
+sensor 256 0
+screen north new settle=100M timeout=1500M
+sensor 256 900
+screen east new settle=100M timeout=1500M
+sensor 256 2250
+screen southwest new settle=100M timeout=1500M
+sensor 256 3150
+screen northwest new settle=100M timeout=1500M
+end
+"""
+
+[scenario.thermometer]
+title       = "the thermometer: shown on the idle screen, reading the temperature a person sets"
+builds      = ["npl5-v0317"]
+# An NTC on a divider, read on two of the power chip's channels; 25 C from power-on. Applications > Extras >
+# Thermometer > Show thermom. puts it left of the idle clock ({thermometer}). The scenario sets -10 C, then 37 C
+# (sensor 259) and restarts the phone after each: a start reads the temperature as it is, while a running 3.17
+# follows at about a degree a minute. Applications wants the clock set first.
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key select
+screen menu new
+key down*8
+screen applications-item new
+key select
+screen applications new
+key down*2
+screen extras-item new
+key select
+screen extras new settle=50M timeout=900M
+key down*5
+screen thermometer-item new
+key select
+screen thermometer new settle=50M timeout=900M
+key select
+wait 300M
+key end
+screen idle-25 region={thermometer} settle=100M timeout=1500M
+sensor 259 -100
+key power hold=40M
+off timeout=1000M
+wait 100M
+key power hold=40M
+screen idle-again region={softkeys} settle=100M timeout=1500M
+screen idle-minus-10 region={thermometer} settle=100M timeout=600M
+sensor 259 370
+key power hold=40M
+off timeout=1000M
+wait 100M
+key power hold=40M
+screen idle-again region={softkeys} settle=100M timeout=1500M
+screen idle-37 region={thermometer} settle=100M timeout=600M
+end
+"""
+
+[scenario.ptt-on]
+title       = "push-to-talk switched on: the operator's settings saved, the phone registered with its service"
+builds      = ["npl5-v0317"]
+long        = true
+# The push-to-talk client on the operator's service (--net poc=on): the welcome settings carry its application (the
+# server, the user me@operator). Push to talk > Switch PTT on: "Check PTT serv. indicator for connection status"; the
+# client attaches, opens the context and registers, and the idle's top line shows its sign beside GPRS's.
+args = ["--net", "gprs=1,internet=operator,poc=on"]
+log = ['^NET  PDP context 5 active: 10\.64\.1\.5, APN "internet"$',
+       '^NET  PoC: me@operator registered from 10\.64\.1\.5$']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key lsk
+screen options new
+key down
+screen options-save new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*6
+screen ptt-item new
+key select
+screen ptt new
+key select
+screen check-sign settle=20M timeout=1500M new
+key end
+screen idle-ptt region=0,0,128,12 settle=100M timeout=1500M new
+end
+"""
+
+[scenario.ptt-group]
+title       = "push-to-talk in a group: the talker heard, a burst talked and the echo heard"
+builds      = ["npl5-v0317"]
+long        = true
+goldens-from = "ptt-on"
+# ptt-on's start, then a group "team" made (Add group > Guided > Open group, Default, no invitation), joined at the
+# service (sip:team&me@operator). Five seconds later the service's talker talks in it (20 packets, 3.2 s) and the idle
+# shows the group's call. With the PTT key held (about 3.8 s) the phone talks; the service's echo plays the burst back
+# a second after it ends.
+args = ["--net", "gprs=1,internet=operator,poc=on"]
+log = ['^NET  PoC: me@operator registered from 10\.64\.1\.5$',
+       '^NET  PoC: joined the group sip:team&me@operator$',
+       '^NET  PoC: the talker talks in sip:team&me@operator: 20 packets$',
+       '^NET  PoC: a burst from the phone in sip:team&me@operator: [0-9]+ packets$',
+       '^NET  PoC: the echo plays in sip:team&me@operator: [0-9]+ packets$']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key lsk
+screen options new
+key down
+screen options-save new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*6
+screen ptt-item new
+key select
+screen ptt new
+key select
+screen check-sign settle=20M timeout=1500M new
+screen ptt-on-menu region={softkeys} settle=50M timeout=1500M
+key down*4
+screen add-group-item new
+key select
+screen add-group new
+key select
+screen group-security new
+key select
+screen group-name region=0,0,128,40 still=0,0,128,40 timeout=1500M new
+key 8
+key 3*2
+key 2
+key 6
+screen group-named region={softkeys} still={softkeys} timeout=1500M new
+key select
+screen group-status new
+key select
+screen invite new
+key rsk
+screen group-added new
+key end
+screen in-group region={softkeys} settle=100M timeout=1500M new
+wait 400M
+key ptt hold=100M
+screen talked region={softkeys} settle=50M timeout=1500M
+wait 300M
+end
+"""
+
+[scenario.java-game-2]
+title       = "the other Java game: Backgammon (RH-20), Chess Puzzle (RM-37) started and played"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# The other game each build ships (java-game plays Water Rapids and Bounce). Backgammon: 1 player > New game, the
+# board. Chess Puzzle: New game, the banner ("Mate in 1, Easy, Normal"), then the board, judged below the title bar's
+# seconds (y 12-127); right moves the cursor, the left soft key opens the pause menu. 06.34's games want the clock set
+# first, and 06.34 lists Backgammon second.
+
+[scenario.services]
+title       = "Services with no data connection: Home, and Clear the cache"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# No data connection and no home page are set. Home says "Check homepage address" (06.34, with its clock set: "Invalid
+# web address"); Clear the cache says "Cache cleared". Both notes return to the list by themselves, which the scenario
+# waits for.
+
+[scenario.todo]
+title       = "Organiser > To-do list: a note added with its priority, and listed"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# The clock first (the Organiser asks for it). To-do list "(no notes)" > Options > Add; "An" in multi-tap; Options >
+# Save; the priority (Medium); "To-do note saved", waited out; the list and its Options. The list's title bar shows
+# the date and time, so those screens are judged below it.
+
+[scenario.calculator]
+title       = "Extras > Calculator: 12 + 30, Options > Equals: 42"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# The user guide: "Press * once for +, twice for -, three times for *, four times for /"; Options > Equals. Every
+# screen is pinned whole: the calculator draws no cursor.
+
+[scenario.stopwatch]
+title       = "Extras > Stopwatch: split timing started, a split taken, stopped"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# Split timing: Start, Split, Stop. The times depend on the steps between keys, so they are not pinned: running is
+# checked as the time row changing (y 14-31, measured; resting 1M between updates), stopped as Options / Back with
+# the times still for 2 s.
+
+[scenario.notes]
+title       = "Organiser > Notes: a note written, saved, listed"
+builds      = ["rh20-0408", "rh20-0634"]
+long        = true
+# RH-20 only (RM-37's Organiser has no Notes). The clock first ("Set time and date first" otherwise). Make a note;
+# "An" in multi-tap (the top row counts 3000, then 2998 characters left); Options > Save; the list and its Options.
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key lsk
+screen menu new
+key down*6
+screen organiser-item new
+key lsk
+screen organiser new
+key down*3
+screen organiser-notes new
+key lsk
+screen notes-empty new
+key lsk
+screen notes-options new
+key lsk
+screen note-editor region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+key 2
+key 6*2
+screen note-typed region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+mark note-view
+key lsk
+screen note-save-options new
+key lsk
+wait 150M
+screen notes-list timeout=1500M new
+key lsk
+screen note-options new
+end
+"""
+
+[scenario.java-apps]
+title       = "the Java applications: Portfolio II, World clock II (RH-20) and Converter II, opened and used"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# Applications > Select application. Portfolio II: a NOKIA splash, then "(empty)"; Exit. World clock II (RH-20):
+# "Phone time is HH:MM. Set matching time zone."; OK shows the map; Back; Exit. The note carries the time and the map
+# the daylight, so both are marked, not pinned. Converter II: 212 Fahrenheit. 04.08's Converter 2.3 answers "Celsius:
+# 99.99999999" (eleven-digit constants, truncated to 8 places); 06.34 and RM-37 ship 2.9: "Celsius: 100". The result
+# is judged below the input line, where 2.3's cursor blinks (RH-20 y 56-95, RM-37 y 49-88, measured). 06.34 wants the
+# clock set before Java starts.
+
+[scenario.speed-dial]
+title       = "Contacts > Speed dials: key 2 assigned to a contact, and 2 + Send calls it"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# Ann added as in contacts; Speed dials > "2. (empty)" > Assign > Search > Ann (04.08 and RM-37 ask which number) >
+# "Speed dialling off. Activate it now?" No: the key is assigned anyway ("2. Ann"). At the idle, 2 and Send call her
+# (holding 2 would need Speed dialling on).
+log = ['^NET  call from the phone to 5551234$']
+
+[scenario.business-card]
+title       = "Contacts: a contact's business card sent by text message"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# Ann's card (as in contacts) > Options > Send bus. card (13th option on RH-20, 11th on RM-37) > Via text message >
+# 5550123 > OK. A business card goes as a binary smart message, which the NET line prints with an empty text, so the
+# log checks only the number.
+log = ['^NET  sms from the phone to 5550123 via ']
+
+[scenario.sim-memory]
+title       = "Contacts in SIM memory: Memory in use set to SIM card, a contact saved there and found"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# Contacts > Settings (7th on RH-20, 5th on RM-37) > Memory in use > SIM card; then Ann as in contacts ("Saved to SIM
+# card memory", marked) and found by Search. The mini SIM keeps her in EF_ADN. With SIM memory RH-20 greys out
+# Subscribed names, so that list has its own checkpoint.
+
+[scenario.calendar]
+title       = "Organiser > Calendar: the month view on the right weekdays, with the week number"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# The clock first; the month view of 23-09-2026 (week 39, the 1st a Tuesday) and its Options. On 04.08 a die whose
+# first boot was starved holds stale calendar settings: the month drawn a weekday late, week 0.
+
+[scenario.calendar-reminder]
+title       = "Organiser > Calendar: a reminder made, with its alarm time, and listed under the day"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# The clock first. Calendar > Options > Make a note (3rd on RH-20, 2nd on RM-37) > Reminder; "An"; Save; Alarm on at
+# 11:00, an hour ahead (a past time is refused); "Note saved", waited out; the day's notes and their Options. The month
+# view is not pinned (calendar pins it); the day list is judged below its title bar's time. The reminder ringing is
+# not waited for (an hour of guest time).
+
+[scenario.camera-video]
+title       = "Media > Camera > Video: a clip recorded, saved and played back"
+builds      = ["rh20-0408", "rh20-0634", "rh37-v0622"]
+long        = true
+failing     = {rh20-0634 = "the clip's encoder runs ARM MULS (0x015BC6D4, 72 times in a 5 s clip), a form the CPU core fails SingleStepTests on (its C flag), and the tripwire fails the run; that C is dead there -- only N is read, by MOVPL/MVNMI -- and the clip records, saves and plays back"}
+# Ends with a fix to ARM MULS's C flag in the CPU core, or to ngfxe-cpu-arm's tripwire.
+goldens-from = "camera"
+# RH-20 and RH-37; RM-37's camera has no video mode. The 3220's script, microphone and log are in menus/rh37.toml. The
+# video viewfinder asks for 16 bpp YCbCr. Record (the title bar's countdown is not judged), Stop: Video001.3gp is saved
+# (its picture from the phone's H.263 encoder, its sound from the DSP's recorder) and shown; Options > Play plays it to
+# its end (Stop turns to Back). The log asks the camera model for no unknown command and the DSP model for one
+# recording.
+args = ["--camera", "{scene}"]
+log = ['^camera .*\(register writes \d+, unknown 0,',
+       '^dsp-l1: speech: requests=\d+ answers=\d+ records=1 \(frames [1-9]']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*5
+screen media-item new
+key lsk
+screen media new
+key lsk
+screen camera-modes new
+key down*3
+screen camera-video new
+key lsk
+screen video-view timeout=600M new
+key lsk
+screen recording region=0,12,128,116 still=0,12,128,116 timeout=300M new
+wait 130M
+key rsk
+screen clip timeout=900M new
+key lsk
+screen clip-options new
+key lsk
+screen clip-playing region={softkeys} still={softkeys} timeout=300M new
+screen clip-played region={softkeys} still={softkeys} timeout=900M new
+screen clip-end timeout=300M
+end
+"""
+
+[scenario.camera-portrait]
+title       = "Media > Camera > Portrait photo: a raw still taken in one transfer, saved and shown"
+builds      = ["rh20-0408", "rh20-0634"]
+goldens-from = "camera"
+# The portrait photo is a raw 128 x 96 still at 16 bpp (A0 B4 34 26 14 on 04.08, A0 B4 26 34 14 on 06.34), which the
+# v3.x driver takes whole in one transfer armed right after 1A, then cuts and encodes. The model must raise no ready
+# interrupt there: the driver would abort, retry ten times and say "Operation failed". RM-37 takes it by blocks (not
+# tested here). The log asks for no unknown command and one transfer with no interrupt.
+args = ["--camera", "{scene}"]
+log = ['^camera .*\(register writes \d+, unknown 0,',
+       '^camera    viewfinder .* stills=1 blocks=1  status=\d+  interrupts=0  ']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*5
+screen media-item new
+key lsk
+screen media new
+key lsk
+screen camera-modes new
+key down
+screen camera-portrait new
+key lsk
+screen viewfinder-portrait timeout=1500M new
+key lsk
+screen photo-portrait timeout=1500M new
+end
+"""
+
+[scenario.voice-recorder]
+title       = "Media > Voice recorder: Record, Stop, and Replay last"
+builds      = ["rh20-0408", "rh20-0634", "rh37-v0622"]
+long        = true
+# The user guide: "To end the recording, press Stop. The recording will be saved in the Recordings folder of the
+# Gallery." The DSP's speech server records the microphone (the built-in sample, "Test phrase": plain tones, CC0) as
+# AMR frames. The title is judged, as the clock below it runs (04.08 down, 06.34 up). Stop: "Saved to Recordings";
+# Replay last plays it to its end (Stop turns to Back when the DSP reports the last frame). The DSP model reports one
+# recording and one playback. The 3220 records the runner's word on the DSP's own code, which prints no such line
+# (menus/rh37.toml).
+log = ['^dsp-l1: speech: requests=\d+ answers=\d+ records=1 \(frames [1-9]\d* in [1-9]\d* E8/1D\) plays=1 ']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*5
+screen media-item new
+key lsk
+screen media new
+key down*2
+screen media-recorder new
+key lsk
+screen recorder new
+key lsk
+screen recording region=0,0,128,64 still=0,0,128,64 timeout=300M new
+wait 130M
+key rsk
+screen stopped timeout=300M new
+key down*2
+screen replay-item new
+key lsk
+screen replaying region={softkeys} still={softkeys} timeout=300M new
+screen replayed region={softkeys} still={softkeys} timeout=600M new
+screen replay-end timeout=300M
+end
+"""
+
+[scenario.voice-recorder-built-in]
+title       = "Media > Voice recorder with no --mic: the built-in sample recorded and replayed"
+builds      = ["rh37-v0622"]
+long        = true
+goldens-from = "voice-recorder"
+# As voice-recorder on the 3220 (the DSP's own code) with no --mic: the microphone's built-in sample, "Test phrase"
+# (plain tones, CC0), is recorded and played back. The audio report names the sample. The script is in
+# menus/rh37.toml.
+log = ['^audio     microphone: the built-in sample, "Test phrase" \(ngfxe\), 7\.50 s ']
+
+[scenario.voice-tag]
+title       = "Contacts: Add voice tag for a new contact, a word said"
+builds      = ["rh20-0408", "rh20-0634"]
+long        = true
+goldens-from = "contacts"
+# As contacts, then the card's Options > Add voice tag: "Press Start, then speak after tone". `--mic {word}` is the
+# runner's word (half a second of quiet, then a 0.7 s vowel). "Speak now" while the DSP records it; the phone takes
+# its sound and model from the DSP, plays it back ("Playing voice tag"), says "Voice tag saved" and shows the card
+# with the tag's icon. Those notes are judged left of their animated icon and above the moving progress bar. The DSP
+# model reports one tag, taken.
+args = ["--mic", "{word}"]
+log = ['^dsp-l1: speech: .* tags=1 \(taken 1, refused 0\)']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*2
+screen contacts-item new
+key lsk
+screen contacts new
+key down
+screen contacts-add new
+key lsk
+screen name-prompt region={prompt} still={prompt} timeout=1500M new
+key 2
+key 6*2
+wait 45M
+key 6*2
+wait 60M
+key lsk
+screen number-prompt region={prompt} still={prompt} timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+key lsk
+wait 150M
+screen card timeout=1500M new
+key lsk
+screen card-options new
+key lsk
+screen vt-prompt timeout=600M new
+key lsk
+screen vt-listening settle=8M timeout=300M new
+screen vt-speak region=0,0,96,64 still=0,0,96,64 settle=8M timeout=300M new
+screen vt-playing region=0,0,96,64 still=0,0,96,64 settle=8M timeout=600M new
+screen vt-saved timeout=600M new
+screen card-tagged timeout=600M new
+end
+"""
+
+[scenario.voice-tag-silent]
+title       = "Contacts: Add voice tag, and nothing said"
+builds      = ["rh20-0408", "rh20-0634"]
+long        = true
+goldens-from = "voice-tag"
+# As voice-tag with `--mic none` (silence, not the built-in sample). The DSP hears no word in its 2 s and refuses the
+# tag when the phone asks for the word's bounds (E8/09, cause 8, as the DSP's own code answers): "Voice too quiet,
+# try again?", the LLE screens on both builds. Back returns to the card's options. The DSP model reports the tag
+# refused (06.34 begins a second tag while it asks, 04.08 does not).
+args = ["--mic", "none"]
+log = ['^dsp-l1: speech: .* tags=[12] \(taken 0, refused 1\)']
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*2
+screen contacts-item new
+key lsk
+screen contacts new
+key down
+screen contacts-add new
+key lsk
+screen name-prompt region={prompt} still={prompt} timeout=1500M new
+key 2
+key 6*2
+wait 45M
+key 6*2
+wait 60M
+key lsk
+screen number-prompt region={prompt} still={prompt} timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+key lsk
+wait 150M
+screen card timeout=1500M new
+key lsk
+screen card-options new
+key lsk
+screen vt-prompt timeout=600M new
+key lsk
+screen vt-listening settle=8M timeout=300M new
+screen vt-speak region=0,0,96,64 still=0,0,96,64 settle=8M timeout=300M new
+screen vt-too-quiet region=0,0,96,64 timeout=600M new
+key rsk
+screen card-options timeout=600M new
+end
+"""
+
+[scenario.gallery-tone]
+title       = "Gallery > Tones: a ringing tone opened, heard, and stopped"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# The first tone in Tones (RH-20 Archway, RM-37 Carnival 1) > Options > Open: the player counts seconds in its title
+# bar while the MIDI player plays (without the MIDI player's answers: "Unable to open file"). The player is judged
+# below the title bar; the time need only move. Stop: 00:00; Back: the list as it was. Carnival 1 ends by itself after
+# about 12 s, so Stop comes about 4 s in. The log asks for at least 600 of the DSP's 10 ms slices sent to the MIDI
+# source (the start-up tune alone is 461, 463 on RH-20). Tones is the 4th folder on 04.08, the 5th on 06.34, the 3rd
+# on RM-37.
+log = ['^audio +source dsp-midi +tones=0 offs=0 clips=([6-9][0-9]{2}|[1-9][0-9]{3,}) ']
+
+[scenario.gallery-tones]
+title       = "Gallery > Tones: three melodies in a row, each opened, played and stopped"
+# The three-tones path. The player body and soft keys are the same for every melody; the stopped screen carries the
+# melody's name. Tones is the 4th folder on 04.08, the 5th on 06.34, the 3rd on RM-37. After a stop (E9/08) the MIDI
+# player waits for the song's end (E9/14) before it closes the synthesiser; without it every next melody says "Unable
+# to open file" (04.08's states 28 -> 32). The log checks the protocol: four loads and plays (the start-up tune and
+# three melodies), three stops, four ends.
+log = ['^dsp-l1: midi: loads=4 plays=4 stops=3 ended=4 other=4 ']
+# On the 7250i the three melodies play and stop (gallery-tones-stop passes there); only the stand-in's line is missing.
+pending     = {nhl4jx-v0541 = "the scenario pins the stand-in's protocol line (dsp-l1: midi ...), which the DSP's own code -- the one mode the 7250i's program is offered -- does not print (RM-37 04.40 fails it so under --dsp lle); it runs once the stand-in admits the 7250i's program, or once the line it pins is one the DSP's own code gives", rh37-v0622 = "as the 7250i's: the 3220's program runs on the DSP's own code alone, which prints no such line", npl5-v0317 = "as the 3220's: the 5140's program runs on the DSP's own code alone, which prints no such line"}
+
+[scenario.gallery-tones-stop]
+title       = "Gallery > Tones: a melody stopped as its next note is sent, then silence"
+goldens-from = "gallery-tones"
+# The DSP's synthesiser sends each note to the mixer 40 ms ahead; a stop (E9/08) must also silence a note already sent
+# for a later tick. gallery-tones' path with the waits moved so a melody is stopped while its next note is with the
+# mixer (measured: the second melody on RH-20, the first on RM-37), then about 20 s on the Tones list. The log asks
+# that the MIDI source sounded under 15 s in all (a note left sounding runs to the end, 25 s and more).
+log = ['^audio +source dsp-midi +tones=0 offs=0 clips=[0-9]+ sounding ([0-9]|1[0-4])\.[0-9]{2} s ']
+
+[scenario.chat-saved]
+title       = "Messages > Chat > Saved convers. (04.08): the empty list, and back"
+builds      = ["rh20-0408"]
+long        = true
+# "Saved convers. (empty)", then Back. Select asserts (im_engine_mem.c:2153) on a chat index left stale by a die's
+# first boot; the die builder waits Phoenix's BeforeExtractDelay before the extraction, so the index is whole.
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen _menu new
+key lsk
+screen messages new
+key down*3
+screen messages-chat new
+key lsk
+screen chat new
+key down
+screen chat-saved new
+key lsk
+screen saved-convers timeout=600M new
+key rsk
+screen chat-again timeout=300M new
+end
+"""
+
+# ---------------------------------------------------------------------------
+# The menu sweeps (long tier): every item of every main-menu application, opened from the idle and left with End. An
+# item is pinned when its screen rests, judged on its soft keys when it is an editor, and marked when it is a note that
+# goes by itself.
+# ---------------------------------------------------------------------------
+
+[scenario.sweep-messages]
+title       = "the menu sweep: every item of Messages, opened and left"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+
+[scenario.sweep-call-register]
+title       = "the menu sweep: every item of Call register, opened and left"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+
+[scenario.sweep-contacts]
+title       = "the menu sweep: every item of Contacts, opened and left"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# Caller groups (item 10 on RH-20, item 7 on RM-37) is not opened; caller-groups covers it.
+
+[scenario.sweep-profiles]
+title       = "the menu sweep: every item of Profiles, opened and left"
+builds      = ["rm37-0310"]
+long        = true
+
+[scenario.sweep-settings]
+title       = "the menu sweep: every item of Settings, opened and left"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+
+[scenario.sweep-camera]
+title       = "the menu sweep: every item of Camera, opened and left"
+builds      = ["rm37-0310"]
+long        = true
+args        = ["--camera", "{scene}"]
+
+[scenario.sweep-gallery]
+title       = "the menu sweep: every item of Gallery, opened and left"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+
+[scenario.sweep-media]
+title       = "the menu sweep: every item of Media, opened and left"
+builds      = ["rh20-0408", "rh20-0634"]
+long        = true
+
+[scenario.sweep-organiser]
+title       = "the menu sweep: every item of Organiser, opened and left"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+# rh20-0408: item 1 (Calendar) is not opened; calendar covers it.
+
+[scenario.sweep-games]
+title       = "the menu sweep: every item of Games, opened and left"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+
+[scenario.sweep-applications]
+title       = "the menu sweep: every item of Applications, opened and left"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+
+[scenario.sweep-extras]
+title       = "the menu sweep: every item of Extras, opened and left"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true
+
+[scenario.sweep-connectivity]
+title       = "the menu sweep: every item of Connectivity, opened and left"
+builds      = ["rm37-0310"]
+long        = true
+# rm37-0310: item 0 (Infrared) is not opened: it returns to the idle, its icon blinking while the port waits.
+
+[scenario.sweep-services]
+title       = "the menu sweep: every item of Services, opened and left"
+builds      = ["rh20-0408", "rh20-0634", "rm37-0310"]
+long        = true

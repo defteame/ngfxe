@@ -1,0 +1,87 @@
+schema: 7
+designator: "RM-367"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-367"
+    packages: 66
+    mcu_sw_versions: 7
+    first_version: "03.08"
+    last_version: "05.401"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA ENO LTA MEA SWAP"
+census_packages: 2
+
+builds:
+  - build: "f3b80066b377e1b76d5c1a01480ea7d3c123445bb75cfc3c65666a6fca9156fc"
+    version: "03.25"
+    version_source: "sw.txt"
+    date: "29-Aug-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-367"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm367_03.25_prd_core.fpsx"
+        size: 78607272
+        sha256: "f3b80066b377e1b76d5c1a01480ea7d3c123445bb75cfc3c65666a6fca9156fc"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748696
+        code_id: "ab41df9d203ddd59e2ab6ff9cb12da7b0dc8eccb388de5c4541480dc6bb3b837"
+    packages:
+      - file: "RM-367_EMEA_03.25_v2.01.exe"
+        size: 166443929
+        sha256: "bfd1b74b9b5e99d324d6595036be7237c854b47c3c8de6cbe76774fab785476d"
+  - build: "d0d4663acc310bf8950a708615b174e804384e112a265853e7d1956384a815a6"
+    version: "05.601"
+    version_source: "sw.txt"
+    date: "13-September-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-367"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm367_05.601_prd_core.fpsx"
+        size: 78496770
+        sha256: "d0d4663acc310bf8950a708615b174e804384e112a265853e7d1956384a815a6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748760
+        code_id: "38f241ca23c695f617de15551d9ee312f10153a0788e1a656a0af3a5ef23a0c4"
+    packages:
+      - file: "rm367_CareDP_9.0_EMEA.exe"
+        size: 72875694
+        sha256: "c099d7bf40e4d347677f565613853f17eada4c4ee7dbfa87a57c30c99612f732"

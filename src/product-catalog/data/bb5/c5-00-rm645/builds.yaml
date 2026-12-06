@@ -1,0 +1,148 @@
+schema: 7
+designator: "RM-645"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-645"
+    packages: 110
+    mcu_sw_versions: 4
+    first_version: "031.022"
+    last_version: "062.001"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CHINA EUROPE MEA SEAP"
+census_packages: 2
+
+builds:
+  - build: "ead2774eb01fa77448aedd225559efe574a06fe247121e4191593c5e4500c197"
+    version: "061.005"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm645_ENO_v_0.NCP17_APEONLY.fpsx"
+        size: 2466980
+        sha256: "ead2774eb01fa77448aedd225559efe574a06fe247121e4191593c5e4500c197"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-645_SEAP_061.005_v3.01.exe"
+        size: 815008523
+        sha256: "8ec2c6b9a994db97695dbbb17a751fd4b2e2cbe3d695f2582cf21ef436467026"
+  - build: "2b93d8d82a2cc1e07cb8c33d527799733fa72a351ee7e63bf972ccb26fce73a5"
+    version: "061.005"
+    version_source: "sw.txt"
+    date: "27-Oct-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-645"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm645_061.005_prd.core.fpsx"
+        size: 96971609
+        sha256: "2b93d8d82a2cc1e07cb8c33d527799733fa72a351ee7e63bf972ccb26fce73a5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "7cbfaa0117aa3c2c455a8d17502d148a2f71284dd19b77920df5f0c4093452f2"
+    packages:
+      - file: "RM-645_SEAP_061.005_v3.01.exe"
+        size: 815008523
+        sha256: "8ec2c6b9a994db97695dbbb17a751fd4b2e2cbe3d695f2582cf21ef436467026"
+  - build: "2d3561c323e32d7a0735af86aafa769a980c7000dfda00a970f46ac4ff72a3d8"
+    version: "062.001"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM645_ENO_10wk48v0.001.fpsx"
+        size: 2355359
+        sha256: "2d3561c323e32d7a0735af86aafa769a980c7000dfda00a970f46ac4ff72a3d8"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-645_EUROPE_062.001_v4.03.exe"
+        size: 215109038
+        sha256: "bd1c29bb43951ff5bf90d5b86b731a5f15f53aaba6402c3d2369e9a4281a1d54"
+  - build: "0cef965e75868c86498ea258ccfdd6003b99bbf08a072a923eff8823c3c3d955"
+    version: "062.001"
+    version_source: "sw.txt"
+    date: "11-Dec-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-645"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm645_062.001_prd.core.fpsx"
+        size: 97030508
+        sha256: "0cef965e75868c86498ea258ccfdd6003b99bbf08a072a923eff8823c3c3d955"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "89896da5ce7ee6b3d8ec6ddb195113dbf4e690b45be37d0b2612f690defb252a"
+    packages:
+      - file: "RM-645_EUROPE_062.001_v4.03.exe"
+        size: 215109038
+        sha256: "bd1c29bb43951ff5bf90d5b86b731a5f15f53aaba6402c3d2369e9a4281a1d54"

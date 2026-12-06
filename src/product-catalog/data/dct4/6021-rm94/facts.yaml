@@ -1,0 +1,908 @@
+schema: 7
+
+summary:
+  designator: "RM-94"
+  aliases: []
+  model: "6021"
+  names:
+    - "6021"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.2E"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2005-03-01"
+  released: null
+  form_factor: "bar"
+  line: "classic"
+  weight_g: 88
+  size_mm: "106 x 44 x 20"
+  volume_cc: 73
+  display_in: "1.5"
+  battery_mah: 760
+  photos: 8
+  packages: 9
+  mcu_sw_versions: 7
+  first_version: "03.83"
+  last_version: "05.22"
+  census: "joined"
+  builds: 7
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6021 was an affordable tri-band phone for business use with Bluetooth and no camera, unveiled by Nokia
+      on 1 March 2005 as one of three new phones for the middle of its range. Nokia built its case on connections:
+      Bluetooth for wireless headsets and car kits and for keeping contacts and the calendar in step with an office
+      computer, synchronisation over the network as well, push to talk with a key of its own, and voice dialling. EDGE
+      data served its XHTML browser and e-mail, beside multimedia and instant messages, presence-enhanced contacts,
+      infrared and Java. Nokia expected it to ship in the second quarter of 2005 at an estimated 200 euros before taxes
+      and subsidies, for GSM 900, 1800 and 1900 MHz.
+    evidence: "[W]"
+    source: "nokia-2005-03-01; nokia-com-6021-factsheet (EDGE, presence, infrared, synchronisation over the network); nokia-de-6021 (the browser, e-mail, Java, the key); mobile-review-2005-05-20 (no camera)"
+  lineup:
+    value: >-
+      Nokia unveiled it with the 6230i (RM-72) and the 6030 (RM-74), a trio that its report for the first quarter of
+      2005 said had strengthened its mid-range offer of feature-rich phones built around voice, and it showed the three
+      for the first time at CeBIT in Hanover that month. The data sheet put the 6021 in Nokia's classic category, and
+      Nokia's backgrounder on that category named it with the 6020 (RM-30) and the 6030 for buyers wanting a low-cost
+      phone that is simple to use for calls and messages. Mobile-Review read it as the 6020 with Bluetooth in place of
+      the camera, placed a little above it. Nokia also published a user guide for Asia-Pacific; Nokia Germany asked a
+      recommended 239 euros without a contract in July 2005, and that month Nokia named the 6020 and 6021 among four
+      phones that Vodafone Sweden's customers could use for push to talk.
+    evidence: "[W]"
+    source: "nokia-2005-03-01; nokia-2005-04-21; nokia-2005-03-09-h; nokia-com-6021-factsheet; nokia-com-classic-backgrounder; mobile-review-2005-05-20; nokia-guide-6021-apac; nokia-de-6021-start; nokia-2005-07-12"
+  design:
+    value: >-
+      A bar of 106 x 44 x 20 mm, 73 cc and 88 grams, which Nokia sold in black; Mobile-Review found it alike in design
+      to the 6020, its back of plastic with a skin-like grain, and its covers changeable, though Nokia offered none in
+      other colours. The power key on top also switches profiles, the volume keys are on the left side and the
+      push-to-talk key, which also starts the voice recorder, on the right. Below the screen two selection keys flank a
+      large five-way joystick whose press is the middle selection key, above big keypad keys lit in blue that the
+      reviewer found very comfortable. The charger socket and the Pop-Port connector are at the bottom, the infrared
+      port on a side and an eyelet for a wrist strap at the top left.
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-6021-factsheet (the size, the weight, the colour); mobile-review-2005-05-20 (the likeness, the back, the covers, the keys); nokia-guide-6021 (the keys, the connectors, the eyelet); the catalog: parts.keypad"
+  inside:
+    value: >-
+      Inside it follows the 6020 (RM-30), less the camera: the two types share one parts list, in which the camera's
+      parts are marked for RM-30 alone and the Bluetooth aerial for RM-94 alone, and one board module, 1GQ. A UPP8M
+      version 4.2E main chip with its DSP inside works with a lead-free UEMEK version 2.0 power chip, which also holds
+      the hands-free amplifier, a Helgo radio chip and a PF09015B power amplifier for GSM and EDGE; one package holds
+      128 Mbit of NOR flash and 16 Mbit of UtRAM. Bluetooth comes from a BC313143A11 chip with a filter and an aerial of
+      its own, and infrared from a CIM-51M5-T module. The active-matrix screen of 65,536 colours is 128 x 128 pixels in
+      the general chapter and 130 x 130 in the system chapter. There is no USB on the board: the CA-42 cable joins a
+      computer's USB port to the phone's serial bus.
+    evidence: "[C:fw]"
+    source: "the catalog: identity.relations, boards.engine, RM-30 boards.engine, silicon.main_asic, silicon.dsp, silicon.pmic, parts.audio, silicon.rf, memory.nand_combo, parts.bluetooth, parts.irda, parts.display, parts.usb"
+  reception:
+    value: >-
+      Mobile-Review's review of 20 May 2005 called the keypad a great step for Nokia, liked the big joystick and rated
+      Nokia's profiles among the best, but found the screen weak for its class beside Sony Ericsson's T630, fading in
+      sunlight, the e-mail client very poor, with no attachments, Java slow at 35 points in JBenchmark 2.0, and the
+      polyphony behind most rivals, with no MP3 ringing tones. Its sample lasted four days in Moscow with half an hour
+      of calls and a few minutes of other use. At about 200 dollars the reviewer thought it dear for its segment,
+      expected about 175 dollars in July against Motorola's C390 with Bluetooth at no more than 145, and saw its buyers
+      among those who want a plain Nokia with Bluetooth and no camera.
+    evidence: "[W]"
+    source: "mobile-review-2005-05-20"
+  after:
+    value: >-
+      Wikipedia, citing CNET, says that the 6070 (RM-166) succeeded it in 2006, and pairs it with the 6020, one with a
+      camera and no Bluetooth, the other the reverse. By November 2005 Nokia Germany's recommended price had fallen to
+      159 euros, and teltarif.de reported that customers of the operator Base could get the phone free. The library
+      holds seven builds of its software, MCU software 3.83 of 21 March 2005 to 5.22 of 23 May 2007, each serving RM-95
+      as well.
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-6020; nokia-de-6021-price; the catalog: identity.released (its note: teltarif.de of 23 November 2005), firmware.census, firmware.versions"
+    note: "no Nokia source read names a successor"
+  notable:
+    - value: >-
+        The 6020 with Bluetooth in place of the camera: in the catalog the two share one parts list, the camera's parts
+        marked for RM-30 alone and the Bluetooth aerial for RM-94 alone, and one board module, 1GQ
+      evidence: "[C:fw]"
+      source: "the catalog: identity.relations, boards.engine, RM-30 boards.engine"
+    - value: >-
+        Its parts list has a place for an FM radio chip, with two alternative parts listed at the one position, though
+        no feature list of the phone names a radio
+      evidence: "[C:fw] [D]"
+      source: "the catalog: parts.fm"
+      note: "whether a radio chip is fitted in RM-94 is not in the documents read"
+    - value: >-
+        Its Bluetooth 1.2 had the SIM Access profile, so that Nokia's wireless car kits could use the phone's SIM card
+      evidence: "[W]"
+      source: "nokia-de-6021; nokia-guide-6021 (the profiles)"
+    - value: >-
+        Mobile-Review measured 35 points in JBenchmark 2.0, close to the 3220 (RH-37) with 34 on average and below
+        almost every rival it had tested
+      evidence: "[W]"
+      source: "mobile-review-2005-05-20"
+    - value: >-
+        Its last build, MCU software 5.22, carries the same version and the same date, 23 May 2007, as the last build of
+        the 6020
+      evidence: "[C:fw] [D]"
+      source: "the catalog: firmware.versions, firmware.census, RM-30 firmware.versions, RM-30 firmware.census"
+      note: "a reading of the two folders' cells; the census counts them as distinct builds"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-nokia-products; nokia-guide-6021 (the screen and the keys on one body)"
+    note: "the list's form factor for the rows of the 6010 to the 6030; Nokia's pages name no form"
+  dimensions:
+    value: "106 x 44 x 20 mm; 73 cc"
+    evidence: "[W]"
+    source: "nokia-com-6021-factsheet; nokia-de-6021; gsmarena-2005; mobile-review-2005-05-20 (the size)"
+  weight:
+    value: "88 g"
+    evidence: "[W]"
+    source: "nokia-com-6021-factsheet; nokia-de-6021; gsmarena-2005; mobile-review-2005-05-20"
+  display:
+    value: "1.5 in, 128 x 128 pixels, 65,536 colours, active matrix (TFT); a viewing area of 27.5 x 27.5 mm"
+    evidence: "[W] [D] [C:fw]"
+    source: "nokia-com-6021-factsheet (the pixels, the colours); nokia-de-6021 (active matrix); gsmarena-2005 (TFT); mobile-review-2005-05-20 (the viewing area); the catalog: parts.display"
+    note: "the inches derived from the viewing area: a diagonal of 38.9 mm, 1.53 in; the service manual's general chapter gives 128 x 128 and 27.5 x 27.5 mm, its system chapter a glass of 130 x 130"
+  battery:
+    - value: "BL-5B, Li-Ion, 760 mAh"
+      evidence: "[W]"
+      source: "nokia-com-6021-factsheet; mobile-review-2005-05-20; nokia-guide-6021-apac (the BL-5B, Li-ion)"
+      note: "Nokia's data sheet of the launch"
+    - value: "BL-5B, Li-Ion, 900 mAh"
+      evidence: "[W]"
+      source: "nokia-de-6021; gsmarena-2005"
+      note: "Nokia Germany's page gives the BL-5B a capacity of 900 (written 900 mA) and GSMArena 900 mAh; disagrees with Nokia's data sheet; not published"
+  endurance:
+    - value: "talk up to 3 h; standby up to 14 days"
+      evidence: "[W]"
+      source: "nokia-com-6021-factsheet"
+      note: "Mobile-Review's sample lasted four days with half an hour of calls, three days with an hour"
+    - value: "talk up to 3 h; standby up to 320 h"
+      evidence: "[W]"
+      source: "nokia-de-6021; gsmarena-2005"
+      note: "the standby time disagrees with the data sheet's 14 days; not published"
+    - value: "talk 2.5 to 3 h; standby 150 to 350 h"
+      evidence: "[W]"
+      source: "nokia-guide-6021-apac"
+      note: "the Asia-Pacific guide's table of the BL-5B; its upper standby time disagrees with the data sheet's; not published"
+    - value: "talk up to 3 h; standby up to 260 h"
+      evidence: "[W]"
+      source: "mobile-review-2005-05-20"
+      note: "given by the review as the maker's figures; disagrees with Nokia's; not published"
+  camera:
+    value: "none"
+    evidence: "[W] [C:fw]"
+    source: "mobile-review-2005-05-20; the catalog: parts.camera"
+    note: "the parts list it shares with the 6020 (RM-30) marks the camera module for RM-30 alone"
+  memory:
+    value: "2.3 MB shared by contacts, messages, the gallery, the calendar and Java applications (up to 128 kB each); a multimedia message up to 100 kB; up to 1,000 names in the phone book; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "mobile-review-2005-05-20 (the 2.3 MB, the applications, the names); nokia-guide-6021 (the shared memory, the multimedia messages); the catalog: memory.card"
+    note: "the review: about 500 names with six or seven fields filled"
+  connectivity:
+    value: "GSM 900/1800/1900 with EDGE (class 6, up to 177.6 kbit/s), GPRS (class 10, up to 80 kbit/s) and HSCSD (up to 43.2 kbit/s); Bluetooth 1.2; infrared; the Pop-Port connector, with the CA-42 cable for a computer's USB port; PC Suite and SyncML; no USB function in the phone"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-6021-factsheet; nokia-de-6021 (Bluetooth 1.2, the cable); nokia-guide-6021 (the profiles); the catalog: identity.radio, parts.bluetooth, parts.irda, parts.usb"
+    note: "the guide lists ten Bluetooth profiles, SIM access and dial-up networking among them"
+  media:
+    value: "polyphonic ringing tones (MIDI and SP-MIDI, 16 voices); multimedia messages (MMS 1.0), e-mail (POP3, IMAP4, SMTP, APOP), instant messages and flash messages; push to talk with a key of its own; Java (MIDP 2.0) with Backgammon II, Puzzle, Bowling and Beach Rally installed; an XHTML browser (WAP 2.0); OMA DRM 1.1; a wallet; a voice recorder of up to 5 minutes; voice dialling and voice commands; a hands-free speaker; no radio"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6021; nokia-guide-6021 (SP-MIDI, the recorder); mobile-review-2005-05-20 (the voices, the games, flash messages); gsmarena-2005 (MIDP 2.0, WAP 2.0); the catalog: parts.audio, firmware.java, parts.fm"
+  colours:
+    value: "black"
+    evidence: "[W]"
+    source: "nokia-com-6021-factsheet; gsmarena-2005"
+    note: "the data sheet's one colour in the box; Mobile-Review: the panels can be changed, but Nokia offered no other colours; the catalog's press photo shows a dark phone with silver trim"
+  side_keys:
+    value: "power top; volume left"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "EUR 200, estimated retail price before taxes and subsidies"
+      evidence: "[W]"
+      source: "nokia-2005-03-01"
+      note: "Nokia's release: 'available at an estimated retail price, excluding taxes and subsidies, of 200 EUR'"
+    - value: "EUR 239, Nokia Germany's recommended retail price without a contract"
+      evidence: "[W]"
+      source: "nokia-de-6021-start"
+      note: "Nokia Germany's page as captured on 1 July 2005 (and its price page on 24 May 2005); a later price, not a disagreement"
+    - value: "EUR 159, Nokia Germany's recommended retail price without a contract"
+      evidence: "[W]"
+      source: "nokia-de-6021-price"
+      note: "Nokia Germany's price page as captured on 26 November 2005: a later price"
+    - value: "USD 200, retail price in May 2005"
+      evidence: "[W]"
+      source: "mobile-review-2005-05-20"
+      note: "the review's figure, not Nokia's; it expected about 175 dollars in July"
+  market:
+    value: "Europe and Asia-Pacific"
+    evidence: "[W]"
+    source: "nokia-de-6021; nokia-guide-6021-apac; nokia-2005-07-12"
+    note: "Nokia Germany's page: tri-band for networks on five continents, predictive text for the main languages of Europe and Asia-Pacific; a user guide for Asia-Pacific; Vodafone Sweden's push to talk; made for personal and business use; shipping expected from the second quarter of 2005"
+  line:
+    value: "classic"
+    evidence: "[W]"
+    source: "nokia-com-6021-factsheet; nokia-com-classic-backgrounder"
+    note: "Nokia's data sheet: 'Mobile Phones Category: Classic'"
+  predecessor:
+    value: "the 6010 in the Americas; the 3510i (RH-9) and the 6230 (RH-12) elsewhere"
+    evidence: "[W]"
+    source: "wikipedia-6020"
+    note: "Wikipedia's article on the 6020 and 6021, in its text: the 6021 came four months after the 6020 as successor to the 6010 for the Americas and to the 3510i and the 6230 for the rest of the world; the sentence cites only Nokia's Finnish release of the 6020 of 2 November 2004, published four months before the 6021 was announced; no Nokia source read names a predecessor"
+  successor:
+    value: "the 6070 (RM-166)"
+    evidence: "[W]"
+    source: "wikipedia-6020"
+    note: "Wikipedia's article text on the 6020 and 6021, citing CNET's overview page of the 6020 (not read); no Nokia source read names a successor"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's report for the first quarter of 2005 names it without units"
+  sales_package:
+    value: "the phone, the BL-5B battery, a charger (the ACP-7 or the ACP-12) and the user's guide"
+    evidence: "[W]"
+    source: "nokia-com-6021-factsheet; nokia-de-6021 (the charger by country); mobile-review-2005-05-20"
+    note: "Nokia Germany: the ACP-7E standard charger or the ACP-12E travel charger, by country; Mobile-Review's sample came with the phone, a charger and the manual"
+
+photos:
+  - file: "dct4/6021-rm94/lead.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051103234422/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/01_6021.zip"
+    image_url: "https://web.archive.org/web/20051103234422id_/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/01_6021.zip"
+    date_read: "2026-10-09"
+    sha256: "94ab4989d58d3942ac038a6d481778c0daae3fb3ed6c99555b025f3195420259"
+    bytes: 7038964
+    width: 1578
+    height: 3508
+    file_sha256: "86d8dab635579ab098ac32467698905e4f1e1b0cd6710064dff46ee633d6a520"
+    file_bytes: 48664
+    file_width: 540
+    file_height: 1200
+    note: "dark and silver, front; Nokia press photo, from the Swiss press archive's high-resolution ZIP"
+  - file: "dct4/6021-rm94/angled-black.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051218153014/http://europe.nokia.com/nokia/0,,73864,00.html?name=6021"
+    image_url: "https://web.archive.org/web/20051128024324id_/http://europe.nokia.com/press/public/global/phone/6021/02_6021_lowres.jpg"
+    date_read: "2026-10-12"
+    terms: "Media Use Only. Copyright © Nokia, 2005. These pictures are intended for media use only. The pictures must not be altered in any way."
+    sha256: "0b670a635f1829d6c3deab178da581afa20cd64093fe5e8a47dcf5f1fbc5c4b4"
+    bytes: 20759
+    width: 254
+    height: 425
+    file_sha256: "599afd0feab75beaa596798d1a113eafd55c29476e81a5f6f209218bc34ca5f3"
+    file_bytes: 13798
+    file_width: 254
+    file_height: 425
+    note: "the front at an angle, its left side showing, white ground; the press photo bank's low-resolution JPEG 02_6021 as Nokia Europe's press photo page served it, the largest copy archived (the bank's ZIP 02_6021 is not archived)"
+  - file: "dct4/6021-rm94/angled-black-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20060216074438id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6021/_Content/_Static_Files/n6021main.swf"
+    date_read: "2026-10-12"
+    sha256: "7300aaf596c4c87cc71a3c9ece3249c4cb1a25567852b285f944d8f63b88ced5"
+    bytes: 9191
+    width: 172
+    height: 278
+    file_sha256: "792c58c94c189e20df52a4ec2e9e7f922bcf0f2cc067f1219cb0751b314bb472"
+    file_bytes: 6396
+    file_width: 172
+    file_height: 278
+    note: "the front at an angle, nearly upright, its right side showing a little; a JPEG stream taken unchanged out of Nokia UK's 6021 page Flash (n6021main.swf), its transparency mask left out, so the ground is black; the only copy found"
+  - file: "dct4/6021-rm94/angled-black-3.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20060307044017id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6021/PhoneDemo/_Content/_Static_Files/n6021_main.swf"
+    date_read: "2026-10-12"
+    sha256: "4c59b66c019fe7d443bcb75e2aaeea60c2e75bdda199a7d2c4be31039c8bdefb"
+    bytes: 11737
+    width: 145
+    height: 278
+    file_sha256: "e33d3b032d469c9ba2a345d058452664442f64da25116d5e1c958d340f8ed902"
+    file_bytes: 8506
+    file_width: 145
+    file_height: 278
+    note: "the front turned further, its right side and top showing, a photograph of its own; a JPEG stream taken unchanged out of Nokia UK's 6021 phone demo Flash (PhoneDemo n6021_main.swf), its transparency mask left out, so the ground is black; the only copy found"
+  - file: "dct4/6021-rm94/angled-black-4.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20060307044017id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6021/PhoneDemo/_Content/_Static_Files/n6021_main.swf"
+    date_read: "2026-10-12"
+    sha256: "5be89b4b09c4e2a26c8892de37aaba6550d07a6aba5a5f9a21dcf72a89c8bbb5"
+    bytes: 12507
+    width: 192
+    height: 271
+    file_sha256: "e6d9ea2d84269b0a04e6e392868b6892a6bc1b44f00d685ef34c339031f56a9c"
+    file_bytes: 9046
+    file_width: 192
+    file_height: 271
+    note: "the front at an angle with a second unit behind it showing its back; a JPEG stream taken unchanged out of Nokia UK's 6021 phone demo Flash (n6021_main.swf), its transparency mask left out, so the ground is black; the only copy found"
+  - file: "dct4/6021-rm94/back-black.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20060307044017id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6021/PhoneDemo/_Content/_Static_Files/n6021_main.swf"
+    date_read: "2026-10-12"
+    sha256: "5822d0fdcf3abb9db232c789ca0b0ff9b0e7e4173db753bf6101b01fcd0e918a"
+    bytes: 5084
+    width: 112
+    height: 267
+    file_sha256: "b540259bc620f2f2cf0d1ca63dc33b9af7c6b0f09a706e8df0e5ff61aca85ce2"
+    file_bytes: 2424
+    file_width: 112
+    file_height: 267
+    note: "the back straight on, the black battery cover with the Nokia badge; a JPEG stream taken unchanged out of Nokia UK's 6021 phone demo Flash (n6021_main.swf), its transparency mask left out, so the ground is black; the only back view found"
+  - file: "dct4/6021-rm94/left-black.webp"
+    original_format: "jpg"
+    view: "left"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20060307044017id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6021/PhoneDemo/_Content/_Static_Files/n6021_main.swf"
+    date_read: "2026-10-12"
+    sha256: "8f4d67413021db279af392a622a6235380511e7b3d2980e7fbc45327f9a37771"
+    bytes: 3859
+    width: 53
+    height: 269
+    file_sha256: "7579ed225e5c03661988f1e184cbad5fcdfba71147a3b925fcc2a7d136d00627"
+    file_bytes: 1640
+    file_width: 53
+    file_height: 269
+    note: "a side straight on, the front's silver frame to the right (so the left side, read from the picture); a JPEG stream taken unchanged out of Nokia UK's 6021 phone demo Flash (n6021_main.swf), its transparency mask left out, so the ground is black; narrow (53 px wide)"
+  - file: "dct4/6021-rm94/right-black.webp"
+    original_format: "jpg"
+    view: "right"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20060307044017id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6021/PhoneDemo/_Content/_Static_Files/n6021_main.swf"
+    date_read: "2026-10-12"
+    sha256: "57c76a1a9adc210a7e07cba8cc109da2a06880819ff7db83daf9ca2697a850f1"
+    bytes: 4069
+    width: 54
+    height: 269
+    file_sha256: "0ebc37dfa150827262b06fa991fc6b0c8474b13b6187f271f93eae1702a8c624"
+    file_bytes: 1870
+    file_width: 54
+    file_height: 269
+    note: "the other side straight on, the front's silver frame to the left (so the right side, read from the picture); a JPEG stream taken unchanged out of Nokia UK's 6021 phone demo Flash (n6021_main.swf), its transparency mask left out, so the ground is black; narrow (54 px wide)"
+
+identity:
+  designator:
+    value: "RM-94"
+    evidence: "[C]"
+    source: "prior:manifest row 73"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "the system chapter calls it a DCT4.5 phone on a DCT4/4.5 engine (UPP from DCT4, UEMEK from DCT4.5)"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/07-rm94-sysmod p. 8"
+    note: "prior:work files it under UPP8M v4.x (DCT-4)"
+  names:
+    - value: "Nokia 6021"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/00-rm94-front p. 1"
+    - value: "the builds' product strings: Nokia 6021"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "shares its parts list with RM-30 (6020): camera items are flagged \"RM-30 only\", the Bluetooth antenna \"RM-94 only\""
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 6-7"
+  radio:
+    value: "E-GSM 900 / GSM 1800 / GSM 1900 triple band; GPRS class 10, EGPRS class 6, HSCSD/CSD"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/01-rm94-general p. 5, 8"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "platform not named"
+    - value: "5-way navigation key with select"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/07-rm94-sysmod p. 8"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-03-01"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200503/982678_5.html (http://web.archive.org/web/20061215210029/http://press.nokia.com/PR/200503/982678_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'Mobile Trio: Nokia strengthens mid-range portfolio with three new products': 'Nokia today unveiled three new mobile phones' (the 6230i, 6021 and 6030); expected at the announcement: 'expected to start shipping in the second quarter' of 2005"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports. RM-95 is named by RM-94's builds (the catalog) || on sale by 2005-11-23 (https://www.teltarif.de/arch/2005/kw47/s19522.html: teltarif.de, published 2005-11-23: Base customers 'erhalten ... kostenlos ein Nokia 6021') — an upper bound, not the first sale, so not published"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "UPP8M V4.2E C027, 10x10 173-ball package, D2800; code column blank"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 22"
+    - value: "by the images: the containers accept the ASIC ids 1130 1131 2140 2141 2142 2143 3160 3161"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "26 MHz from the RF ASIC Helgo divided by two to the 13 MHz system clock; DSP and MCU PLLs; UPP core 1.0 / 1.3 / 1.5 V; CBUS 1 MHz, DBUS 13 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/07-rm94-sysmod p. 9"
+    - value: null
+      evidence: "[U]"
+      note: "ARM core"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 26 MHz G7501"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 22"
+  dsp:
+    - value: "one DSP inside UPP"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/07-rm94-sysmod p. 9-10"
+    - value: null
+      evidence: "[U]"
+      note: "C55x phase"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 73)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMEK 2V0 LF WDENA, TFBGA244, D2200"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 22"
+  companions:
+    value: "DC/DC converter LM3500/TK65600 N2400; regulator LP3987 2.85 V N6031; single inverter D6030"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 22, 24-25"
+  rf:
+    value: "HELGO86G, TFBGA88, N7500; PA PF09015B GSM/EDGE N7700; VCO 3296-3980 MHz G7500"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 22, 25"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR die of the combo"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/07-rm94-sysmod p. 8; 02-rm94-parts p. 22"
+    - value: "by the images: the flash driver lists 6 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit UtRAM die of the combo; UPP-internal RAM size not stated"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 22"
+  nand_combo:
+    value: "COMBO 128M NOR + 16M UTRAM, FBGA44, 8Mx16, D3000"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 22; prior:matrix"
+    note: "no NAND"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "active-matrix colour display, 64k colours: general chapter 128 x 128 (27.5 x 27.5 mm), system chapter 130 x 130 16 bpp"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/01-rm94-general p. 8; 07-rm94-sysmod p. 8, 21"
+    - value: null
+      evidence: "[U]"
+      note: "controller"
+    - value: "by the images: the display drivers lcd_color, lcd_color_amazon"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "5-way joystick / navigation key with select, volume keys, PoC (push-to-talk) key; tact switches S2300-S2302, S2419"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/01-rm94-general p. 8; 07-rm94-sysmod p. 8; 02-rm94-parts p. 30"
+    - value: "by the images: the keypad driver kbd_genio"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none in RM-94 (VGA camera module and shield are RM-30 only)"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 6-7"
+  audio:
+    - value: "integrated hands-free: the IHF amplifier is inside UEMEK; IHF speaker B2401, earpiece B2400"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/07-rm94-sysmod p. 8; 02-rm94-parts p. 10"
+    - value: "AMR and 16 MIDI tones"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/07-rm94-sysmod p. 8"
+  fm:
+    - value: "two alternative FM receiver rows at one position: TEA5761UK (N6156) and TDA7701 (N6158)"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 25"
+    - value: "FM radio is not in the RM-94 feature lists read [D] - population in RM-94 [U]"
+      evidence: "[D] [U]"
+  bluetooth:
+    value: "BC313143A11 (TFBGA84), N6030, with LTCC filter 2441.75 MHz Z6030 and a Bluetooth antenna (RM-94 only)"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 6-7, 24, 31"
+  irda:
+    value: "IR module CIM-51M5-T, 1.152 Mbit/s, N2600"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 24"
+  usb:
+    value: "none on board; CA-42 cable (USB to FBUS) accessory"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/01-rm94-general p. 6"
+  connector:
+    value: "Pop-Port system connector X2002; 3.5 mm DC jack X2001; FCI on the rear (C) cover"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 31; 07-rm94-sysmod p. 8"
+  vibra:
+    value: "vibra motor M2400"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/02-rm94-parts p. 24"
+  lights:
+    value: "LCD and keyboard LEDs on a step-up DC-DC converter; illuminated Xpress-on grips"
+    evidence: "[C:fw]"
+    source: "doc:rm94/L3L4 Iss1 2005-04/07-rm94-sysmod p. 8, 24"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "functional cover interface; part codes are blanked (\"???????\") throughout this parts list"
+    evidence: "[C:fw]"
+    source: "prior:matrix notes"
+
+boards:
+  engine:
+    - value: "PWB module 1GQ"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/01-rm94-general p. 5"
+    - value: "schematics board version 1nba_40a"
+      evidence: "[C:fw]"
+      source: "doc:rm94/L3L4 Iss1 2005-04/08-rm94-schem p. 4"
+  hwid:
+    value: null
+    evidence: "[U]"
+
+firmware:
+  census:
+    value: "7 builds; packages that name the type: ok 10; more on its shelf that name no type: ok 1; images by role: content 551 mcu 7 ppm 138; versions 03.83 to 05.22; dates 21-03-05 to 23-05-07; decryption supported 7; builds shared with RM-95"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "9 packages; 7 MCU SW versions, 03.83 to 05.22"
+    evidence: "[C]"
+    source: "prior:manifest row 73"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.83, 03.93, 04.10, 04.50, 04.80, 04.90, 05.22"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2140 2141 2142 2143 3160 3161; by build: 03.83 to 04.90: 1130 1131 2140 2141 2142 2143; 05.22: 1130 1131 2140 2141 2142 2143 3160 3161"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x03200000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:882E 0089:8809 00EC:22F8 00EC:22E8 0020:8804"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 7; bytes: dsp 594428-596476; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "21 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "56 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll, wdog; display lcd_color, lcd_color_amazon; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd_genio; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "131 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "bt202-bc3"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-utram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-amazon"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "identity.label"
+      kind: "record"
+      record: "DCT-4 (prior:work keeps 'DCT-4.5' for TIKU; prior:matrix labels it 'DCT4')"
+      finding: "the manual calls its own engine 'DCT4.5' (the UEMEK or UEMCR attributed to DCT4.5, the UPP to DCT4): Nokia's use of the label is wider than prior work's"
+      source: "reading:dct4"
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "128x128 (general chapter) and 130x130 (system chapter) in one manual"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 73
+      designator: "RM-94"
+      family: "UPP8M v4.x"
+      model: "6021"
+      network: "GSM"
+      main_asic: "UPP8M v4.2E"
+      companion: "UEMEK v2.0"
+      packages: 9
+      mcu_sw_versions: 7
+      first_version: "03.83"
+      last_version: "05.22"
+  documents:
+    - "doc:rm94: L3/L4 Issue 1 2005-04 (11 chapters), L1/L2 1.0, Service Schematics 1.0, bulletins; complete, but no part codes (archive listing read 2026-10-08)"
+  documents_status: null
+  web:
+    - key: "nokia-2005-03-01"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Mobile Trio: Nokia strengthens mid-range portfolio with three new products"
+      date: "2005-03-01"
+      url: "http://press.nokia.com/PR/200503/982678_5.html"
+      archived: "http://web.archive.org/web/20050303071216/http://press.nokia.com/PR/200503/982678_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-03-09-h"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The future of mobility: Nokia showcases latest 3G, multimedia and enterprise innovations at CeBIT 2005"
+      date: "2005-03-09"
+      url: "http://press.nokia.com/PR/200503/983890_5.html"
+      archived: "http://web.archive.org/web/20050311033002/http://press.nokia.com/PR/200503/983890_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-04-21"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports Q1 2005 net sales of EUR 7.4 billion and EPS EUR 0.19"
+      date: "2005-04-21"
+      url: "http://press.nokia.com/PR/200504/990321_5.html"
+      archived: "http://web.archive.org/web/20050421171228/http://press.nokia.com/PR/200504/990321_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-07-12"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia to deploy push to talk for Vodafone Sweden"
+      date: "2005-07-12"
+      url: "http://press.nokia.com/PR/200507/1002097_5.html"
+      archived: "http://web.archive.org/web/20051102063038/http://press.nokia.com/PR/200507/1002097_5.html"
+      read: "2026-10-10"
+    - key: "nokia-com-6021-factsheet"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6021 Data Sheet"
+      date: "2005-03"
+      url: "http://www.nokia.com/NOKIA_COM_1/About_Nokia/Press/Press_Events/zz_New_from_Nokia/nokia_6021.pdf"
+      archived: "http://web.archive.org/web/20060324164401/http://www.nokia.com/NOKIA_COM_1/About_Nokia/Press/Press_Events/zz_New_from_Nokia/nokia_6021.pdf"
+      read: "2026-10-12"
+    - key: "nokia-com-classic-backgrounder"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Classic product family"
+      date: "2005"
+      url: "http://www.nokia.com/NOKIA_COM_1/About_Nokia/Press/Press_Events/zz_New_from_Nokia/classic_backgrounder.pdf"
+      archived: "http://web.archive.org/web/20051018025351/http://www.nokia.com/NOKIA_COM_1/About_Nokia/Press/Press_Events/zz_New_from_Nokia/classic_backgrounder.pdf"
+      read: "2026-10-12"
+    - key: "nokia-guide-6021"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6021 user guide, issue 1"
+      date: "2005"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_6021_UG_en.pdf"
+      archived: "http://web.archive.org/web/20050427040929/http://nds1.nokia.com:80/phones/files/guides/Nokia_6021_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-guide-6021-apac"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6021 User's Guide (Asia-Pacific), issue 1"
+      date: "2005"
+      url: "http://nds2.nokia.com/files/support/apac/phones/guides/Nokia_6021_APAC_UG_en.pdf"
+      archived: "http://web.archive.org/web/20050511074010/http://nds2.nokia.com:80/files/support/apac/phones/guides/Nokia_6021_APAC_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-de-6021"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - 6021 Mobiltelefon - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6021/funktionen/152496.html"
+      archived: "http://web.archive.org/web/20050824090107/http://www.nokia.de/de/mobiltelefone/modelluebersicht/6021/funktionen/152496.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6021-start"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 6021 Mobiltelefon"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6021/startseite/152470.html"
+      archived: "http://web.archive.org/web/20050701233938/http://www.nokia.de/de/mobiltelefone/modelluebersicht/6021/startseite/152470.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6021-price"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 6021 - Preisinformation"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6021/preisinformation/166538.html"
+      archived: "http://web.archive.org/web/20051126083749/http://www.nokia.de/de/mobiltelefone/modelluebersicht/6021/preisinformation/166538.html"
+      read: "2026-10-12"
+    - key: "mobile-review-2005-05-20"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Review GSM phone Nokia 6021"
+      date: "2005-05-20"
+      url: "http://www.mobile-review.com/review/nokia-6021-en.shtml"
+      archived: "http://web.archive.org/web/20050627234502/http://www.mobile-review.com:80/review/nokia-6021-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2005"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6021 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6021-1088.php"
+      archived: "http://web.archive.org/web/20051001124747/http://www.gsmarena.com/nokia_6021-1088.php"
+      read: "2026-10-12"
+    - key: "wikipedia-6020"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6020"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6020"
+      archived: null
+      read: "2026-10-12"
+    - key: "wikipedia-nokia-products"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "List of Nokia products"
+      date: null
+      url: "https://en.wikipedia.org/wiki/List_of_Nokia_products"
+      archived: null
+      read: "2026-10-12"

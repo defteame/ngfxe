@@ -1,0 +1,5 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The brand's classes for a page's stylesheet: a page that shows the brand imports this after the kit's styles, so
+   Tailwind generates the classes only the brand's components use (the layer lint holds every app that imports the
+   brand to importing this). */
+@source "./";

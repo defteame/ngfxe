@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What a running phone shows (its panel, lights, network, media, sound streams, microphones and cameras) and the
+//! inspectors its nodes register, for every frontend. Each part is read through `PhoneIo` from the node that has it,
+//! found through the assembly's `BoardSurface`, so a frontend names no node, model or chip. The view types are the
+//! framework's (`ngfxe_emu_core::surface`, `ngfxe_emu_core::inspect`), re-exported so that frontends reach only the
+//! runtime.
+
+use alloc::string::String;
+use alloc::vec::Vec;
+
+pub use ngfxe_emu_core::inspect::{Inspection, InspectorInfo, InspectorKind, Register, names};
+pub use ngfxe_emu_core::surface::{
+    Call, Camera, Headset, IoError, Light, LightKind, MediaHandle, MediaView, MicStats, Microphone, Network, Panel,
+    ReadAt, SimHolder, SoundStream, Supply, Tone, Vibra, read_whole,
+};
+
+use ngfxe_assembly::AnyNode;
+use ngfxe_desc::{Connector, KeyFunction};
+use ngfxe_emu_proto::common::MediaSlot;
+
+use crate::Session;
+
+/// An inspector of the machine, by its place on the board.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Inspector {
+    /// Where it is on the board: `<node id>.<local path>` (`upp.dsp`, the UPP node's DSP slot).
+    pub path: String,
+    /// What its node lists.
+    pub info: InspectorInfo,
+}
+
+impl Session {
+    /// The front panel (output power, the tone and the vibra, the supply, the headset, the SIM holder), each part from
+    /// the node that has it.
+    #[must_use]
+    pub fn panel(&self) -> Panel {
+        self.assembled.machine.panel()
+    }
+
+    /// The board's connectors (`Board::connectors`), in the order a frontend lists them.
+    #[must_use]
+    pub fn connectors(&self) -> &'static [Connector] {
+        self.assembled.resolved.board.connectors
+    }
+
+    /// What is in each of the board's connectors, in order: the connector's id and the id of the accessory in it
+    /// (`None`: empty). Read from the machine's state now, as [`Session::panel`] has it: an identified accessory on the
+    /// Pop-Port's line by the identity it reports, else a pin accessory when its plug key's level says so (the charger
+    /// by the supply, a headset by the headset's part, the SIM card by the holder). A restored snapshot thus brings
+    /// back what was attached. A basic headset beside an identified accessory (one wire, the model's) is reported by
+    /// the panel's `headset`.
+    #[must_use]
+    pub fn attached(&self) -> Vec<(&'static str, Option<&'static str>)> {
+        attached_on(self.connectors(), &self.panel())
+    }
+
+    /// The phone's lights as lit now, in the board's order (such as the display's and the keypad's).
+    #[must_use]
+    pub fn lights(&self) -> Vec<Light> {
+        self.assembled.machine.lights().into_iter().map(|(_, l)| l).collect()
+    }
+
+    /// The network as the phone's radio sees it; `None` for a phone without one.
+    #[must_use]
+    pub fn network(&self) -> Option<Network> {
+        self.assembled.machine.nodes().iter().find_map(AnyNode::network)
+    }
+
+    /// The phone's sound streams, each with its name and format, in the order the session renders them.
+    #[must_use]
+    pub fn sounds(&self) -> Vec<SoundStream> {
+        let m = &self.assembled.machine;
+        (0..m.sounds()).filter_map(|i| m.sound(i)).map(|(_, _, s)| s).collect()
+    }
+
+    /// The phone's microphones now, each with its name and format, in the machine's order; live sources feed the
+    /// first.
+    #[must_use]
+    pub fn microphones(&self) -> Vec<Microphone> {
+        let m = &self.assembled.machine;
+        (0..m.microphones())
+            .filter_map(|i| m.microphone(i))
+            .map(|(_, _, mic)| mic)
+            .collect()
+    }
+
+    /// The phone's cameras, each with its name and sensor raster, in the machine's order; live sources feed the
+    /// first.
+    #[must_use]
+    pub fn cameras(&self) -> Vec<Camera> {
+        let m = &self.assembled.machine;
+        (0..m.cameras())
+            .filter_map(|i| m.camera(i))
+            .map(|(_, _, c)| c)
+            .collect()
+    }
+
+    /// The phone's media now, each under its slot (`upp.nor`), in the machine's order: what a frontend keeps of a phone
+    /// between sessions. Each is a view read on demand ([`MediaView`]: its length, a range, its pages), never a slice
+    /// of the whole.
+    #[must_use]
+    pub fn media(&self) -> Vec<(MediaSlot, MediaView<'_>)> {
+        self.assembled
+            .machine
+            .media()
+            .into_iter()
+            .map(|(n, m)| (MediaSlot(self.assembled.surface.qualify(n, m.name)), m))
+            .collect()
+    }
+
+    /// The inspectors the machine's nodes have now, in node order.
+    #[must_use]
+    pub fn inspectors(&self) -> Vec<Inspector> {
+        self.assembled
+            .machine
+            .inspectors()
+            .into_iter()
+            .map(|(n, info)| Inspector {
+                path: self.assembled.surface.qualify(n, info.at),
+                info,
+            })
+            .collect()
+    }
+
+    /// Reads the inspector `name` at `path` (`upp.dsp`); `None` when there is none there now.
+    #[must_use]
+    pub fn inspect(&self, path: &str, name: &str) -> Option<Inspection> {
+        let (node, at) = self.assembled.surface.resolve(path)?;
+        self.assembled.machine.inspect(node, at, name)
+    }
+
+    /// Reads every inspector named `name` ([`names`]) the machine has now, each with its path, in node order.
+    #[must_use]
+    pub fn inspect_all(&self, name: &str) -> Vec<(String, Inspection)> {
+        self.inspectors()
+            .into_iter()
+            .filter(|i| i.info.name == name)
+            .filter_map(|i| {
+                let found = self.inspect(&i.path, name)?;
+                Some((i.path, found))
+            })
+            .collect()
+    }
+
+    /// What `pick` makes of the first reading it takes, in node order, from an inspector named `name` (a DSP slot's
+    /// translator profile as bytes, a report as text, a mixer's pitch among its counters); `None` if it takes none.
+    #[must_use]
+    pub fn inspect_first<T>(&self, name: &str, pick: impl FnMut(Inspection) -> Option<T>) -> Option<T> {
+        self.inspect_all(name).into_iter().map(|(_, i)| i).find_map(pick)
+    }
+}
+
+/// Whether the plug key of `function` is in on `panel`, as the part its level shows (the supply's charger, the
+/// headset's presence, the SIM holder's card). `false` for a function no part shows.
+fn plugged(function: KeyFunction, panel: &Panel) -> bool {
+    match function {
+        KeyFunction::Charger => panel.supply.is_some_and(|s| s.charger),
+        KeyFunction::Headset => panel.headset.is_some_and(|h| h.present),
+        KeyFunction::SimOut => panel.sim == Some(SimHolder::In),
+        _ => false,
+    }
+}
+
+/// What is in each of `connectors` on `panel` ([`Session::attached`]): the identified accessory on its line, by the
+/// identity it reports, else the first accessory it takes whose plug is in.
+fn attached_on(connectors: &'static [Connector], panel: &Panel) -> Vec<(&'static str, Option<&'static str>)> {
+    connectors
+        .iter()
+        .map(|c| {
+            let on_line = c
+                .options
+                .iter()
+                .find(|a| a.kind.identity().is_some_and(|id| panel.accessory == Some(id.word())));
+            let inside = on_line
+                .or_else(|| {
+                    c.options
+                        .iter()
+                        .find(|a| a.kind.function().is_some_and(|f| plugged(f, panel)))
+                })
+                .map(|a| a.id);
+            (c.id, inside)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ngfxe_emu_core::surface::{Headset, Supply};
+
+    /// What is attached is read from the panel (the charger by the supply, a headset by its part, the SIM card by its
+    /// holder), on the reference boards' three connectors, in order.
+    #[test]
+    fn what_is_attached_is_the_panels() {
+        let board = ngfxe_catalogue::CATALOGUE.boards().next().expect("a board");
+        let none = Panel::default();
+        assert_eq!(
+            attached_on(board.connectors, &none),
+            [("charger-jack", None), ("pop-port", None), ("sim", None)]
+        );
+        let all = Panel {
+            supply: Some(Supply {
+                charger: true,
+                ..Supply::default()
+            }),
+            headset: Some(Headset {
+                present: true,
+                hook: false,
+            }),
+            sim: Some(SimHolder::In),
+            ..Panel::default()
+        };
+        assert_eq!(
+            attached_on(board.connectors, &all),
+            [
+                ("charger-jack", Some("charger")),
+                ("pop-port", Some("headset")),
+                ("sim", Some("sim-card"))
+            ]
+        );
+        let out = Panel {
+            sim: Some(SimHolder::Out),
+            ..Panel::default()
+        };
+        assert_eq!(attached_on(board.connectors, &out)[2], ("sim", None));
+        // a car kit on the Pop-Port's line beside a basic headset: the car kit; the panel reports the headset
+        let both = Panel {
+            accessory: Some((2 << 10) | (1 << 5) | 1),
+            ..all
+        };
+        assert_eq!(attached_on(board.connectors, &both)[1], ("pop-port", Some("car-kit")));
+    }
+}

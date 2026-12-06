@@ -1,0 +1,326 @@
+schema: 7
+
+summary:
+  designator: "DTE-1"
+  aliases: []
+  model: "DTE-1"
+  names:
+    - "DTE-1"
+  generation: "dct4"
+  family: "unknown"
+  nodes: []
+  radio:
+    - "gsm"
+  category: "terminal"
+  main_asic: []
+  pmic: []
+  dsp: null
+  ui: null
+  announced: null
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 4
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 2
+  documents: "none"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "DTE-1"
+    evidence: "[C:fw]"
+    source: "census:dct3 product types"
+    note: "the packages' names and manifests and the images' identity name it"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "census:dct3 image platform"
+      note: "the image platform generation of its packages (the folder)"
+    - value: "the DCT-4 image platform by its containers (a DCT-4 MCU container)"
+      evidence: "[C:fw]"
+      source: "census:dct3 the DCT-3 folder"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  names:
+    value: "the packages' installers title it 'DTE-1 PC Card Data Package'; no document or image read names a marketing model"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder; reading:dct3"
+  relations:
+    value: "a PC Card data terminal: its packages ('DTE-1 PC Card Data Package') carry a DCT-4 MCU container the tools' decryption does not open"
+    evidence: "[C:fw] [D]"
+    source: "reading:dct3; census:dct3 the DCT-3 folder, surprises"
+  radio:
+    value: "GSM (its engine, by its packages)"
+    evidence: "[D]"
+    source: "reading:dct3"
+  ui_platform:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  announced:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — the catalog names no marketing model for this type (a PC Card data terminal); no date can be attached to a designator alone"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — the catalog names no marketing model for this type (a PC Card data terminal); no date can be attached to a designator alone"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  category:
+    value: "terminal"
+    evidence: "[D]"
+    source: "the catalog: identity.relations"
+    note: "a PC Card data terminal"
+
+silicon:
+  family:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  main_asic:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  dsp:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  pmic:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+
+memory:
+  flash:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  ram:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+
+parts:
+  display:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  keypad:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+
+firmware:
+  census:
+    value: "2 builds; packages: ok 4; images by role: loader 57 mcu 2; decryption failed 2; in the DCT-3 collection, new to the DCT-4 library's census"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder, product types"
+  library:
+    value: "4 packages in the DCT-3 collection"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+    note: "which id is which die is not in the images"
+  product_codes:
+    value: "2 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+
+hardware: []
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "what the product is and what it carries: no document of it is in the collection"
+      closes_by: "documents"
+      source: "reading:dct3"
+
+sources:
+  readings:
+    - "census:dct4"
+  record: []
+  documents: []
+  documents_status: "no service document of this product type is in the collection (reading:dct3"
+  web: []

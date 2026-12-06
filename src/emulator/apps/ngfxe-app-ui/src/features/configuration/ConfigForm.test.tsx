@@ -1,0 +1,745 @@
+// SPDX-License-Identifier: MPL-2.0
+// The configuration form held to the core's table: every option `CONFIG_ITEMS` lists has its row, or is part of one (a
+// PIN in the SIM row, the operator name in the network row), or is a fact under the name. The DSP row follows the
+// factory's table (`DieSupport.runs_fully_with`) and offers only what the image's build offers (`BuildSupport.dsp`).
+// The Look row's Delete skin… asks first, as the Skins page does.
+
+import { CONFIG_ITEMS, type Skin } from "@ngfxe/core";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { createMockCore } from "../../core/mock";
+import { NO_FEEL, type Feel } from "../../core/haptics";
+import type { DspMode, Face, PhoneOptions } from "../../core/types";
+import { dspAllowed, dspOfferOf, runsFullyOf } from "../../model/library/models";
+import { notFullyWords } from "../../model/options/dsp";
+import { defaultOptions } from "../../model/options/options";
+import { PC_TOOLS_NOTE } from "../../model/options/summary";
+import { lookOf, lookValue } from "../../model/skin/looks";
+import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
+import type { SoundTake } from "../../store/state";
+import { renderIn, running, started, type Harness } from "../../test/harness";
+import { useApp } from "../../store/context";
+import { ConfigForm } from "./ConfigForm";
+import { MARK_WORDS, markShown, type ConfigMode } from "./kinds";
+
+/** The options shown as part of another's row (the row's id). */
+const PART_OF: Record<string, string> = {
+  network_name: "network",
+  poc: "network",
+  internet_content: "internet_host",
+  relay: "internet_host",
+  pin: "sim",
+  battery_percent: "battery",
+  camera_file: "camera",
+  live_camera: "camera",
+  live_mic: "mic_file",
+  skin: "look",
+  // the basic headset is one of the Pop-Port's choices
+  headset: "pop_port",
+};
+
+/** The rows only a running phone has (its connectors: switched as it runs). */
+const RUNNING_ONLY = new Set(["sim_holder", "charger"]);
+
+/** The rows only a phone with the part has (the 3220's functional cover, the 5140's sensors): the demo's has none. */
+const A_PART_S = new Set(["cover", "sensors"]);
+
+/** The rows only a skin of more than one view has (the demo's has one). */
+const MANY_VIEWS = new Set(["views"]);
+
+/** The rows only the desktop app has, where your device's camera or microphone is asked for on demand: its own
+ *  answers (a page's is the browser's, which asks itself). */
+const HOST_ONLY = new Set(["camera_access", "mic_access"]);
+
+/** The running phone's form, following its status as the phone's menu does. */
+function LiveForm({ face }: { face: Face }) {
+  const now = useApp((s) => s.phone?.status ?? null);
+  return (
+    <TooltipProvider>
+      <ConfigForm
+        mode="running"
+        value={defaultOptions()}
+        onChange={() => undefined}
+        dsp="hle"
+        onDsp={() => undefined}
+        face={face}
+        status={now}
+        fixed={{ model: "Demo Phone (AB-12)", revision: "HWID 0100", firmware: "V 01.00" }}
+      />
+    </TooltipProvider>
+  );
+}
+
+/** The options set elsewhere than the configuration: Send by, in the install queue's head. */
+const QUEUE_OWN = new Set(["send_by"]);
+
+/** The harness of the last form shown. */
+let shownIn: Harness | null = null;
+const h0 = (): Harness => {
+  if (shownIn === null) throw new Error("no form shown");
+  return shownIn;
+};
+
+async function form(mode: ConfigMode, feel: Feel = NO_FEEL, options: Partial<PhoneOptions> = {}) {
+  const h = await started(undefined, undefined, { feel });
+  shownIn = h;
+  // the running phone's connectors are its status's
+  if (mode === "running") {
+    await h.store.getState().powerOn("dies/ab12-0100/r3/final.nor");
+    await running(h);
+  }
+  const value = { ...defaultOptions(), camera: "live" as const, ...options };
+  renderIn(
+    h,
+    <TooltipProvider>
+      <ConfigForm
+        mode={mode}
+        value={value}
+        onChange={() => undefined}
+        dsp="hle"
+        onDsp={() => undefined}
+        face={mode === "running" ? (h.store.getState().phone?.face ?? null) : null}
+        name={{ value: "A phone", onChange: () => undefined }}
+        fixed={{ model: "Demo Phone (AB-12)", revision: "HWID 0100", firmware: "V 01.00" }}
+        status={h.store.getState().phone?.status ?? null}
+      />
+    </TooltipProvider>,
+  );
+  await screen.findByText("Name");
+  return document;
+}
+
+describe("the configuration form", () => {
+  it("says at PC tools' top what it is for, the host's address hint still under its fields", async () => {
+    const doc = await form("stopped");
+    const pc = doc.querySelector<HTMLElement>('[data-config-section="pc"]');
+    if (pc === null) throw new Error("no PC tools");
+    const note = pc.querySelector('[data-section-note="pc"]');
+    expect(note).toHaveTextContent(PC_TOOLS_NOTE);
+    expect(PC_TOOLS_NOTE).toBe(
+      "For PC programs that talk to a Nokia by its cable or infrared, such as Gammu or gnokii. Give a link a port, " +
+        "then point the program at it.",
+    );
+    // a muted note, first in the section, before its rows; no PC Suite named
+    expect(note).toHaveClass("text-note", "text-muted-foreground", "text-pretty");
+    expect(note?.compareDocumentPosition(within(pc).getByLabelText("FBUS cable"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(pc.textContent).not.toMatch(/PC Suite/);
+    // the host's address hint as it was, under the fields, after the note
+    const hint = pc.querySelector('[id$="links-note"]');
+    if (hint === null) throw new Error("no address hint");
+    expect(note?.compareDocumentPosition(hint)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(hint.textContent).not.toBe(PC_TOOLS_NOTE);
+    // the other sections have no such note
+    expect(doc.querySelectorAll("[data-section-note]")).toHaveLength(1);
+  });
+
+  it("has a row or a fact for every option of the core's table, captioned only where its kind informs", async () => {
+    const doc = await form("running");
+    for (const item of CONFIG_ITEMS) {
+      if (A_PART_S.has(item.id) || HOST_ONLY.has(item.id) || MANY_VIEWS.has(item.id) || QUEUE_OWN.has(item.id)) {
+        continue;
+      }
+      const id = PART_OF[item.id] ?? item.id;
+      const row = doc.querySelector(`[data-config-row="${id}"], [data-config-fact="${id}"]`);
+      expect(row, `the row of ${item.id}`).not.toBeNull();
+      if (id !== item.id) continue;
+      // On restart where a change waits for the restart; nothing for what applies at once, nor for the identity
+      const mark = markShown(item.kind, "running");
+      const caption = row?.querySelector('[data-slot="caption"]') ?? null;
+      expect(caption?.textContent ?? null, `the caption of ${item.id}`).toBe(mark === null ? null : MARK_WORDS[mark]);
+      // its why in its help where the table gives one
+      expect(row?.querySelector(`[data-why="${item.id}"]`)?.textContent ?? null, `the why of ${item.id}`).toBe(
+        item.why === "" ? null : `${item.why.charAt(0).toUpperCase()}${item.why.slice(1)}.`,
+      );
+    }
+    // no legend of the marks
+    expect(doc.body.textContent).not.toMatch(/: at once|: next start/);
+  });
+
+  it("names each control by its label alone, its caption describing it, the ⓘ beside the label", async () => {
+    await form("running");
+    const codec = screen.getByRole("combobox", { name: "Call speech codec" });
+    expect(codec).toHaveAccessibleDescription("On restart");
+    expect(screen.getByRole("textbox", { name: "Name" })).not.toHaveAttribute("aria-describedby");
+    cleanup();
+    await form("stopped");
+    const info = screen.getByRole("button", { name: "About Call speech codec" });
+    expect(info.closest("label")).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Call speech codec" })).not.toHaveAccessibleDescription();
+    // where no phone runs, no kind is marked
+    expect(document.querySelector('[data-slot="caption"]')).toBeNull();
+  });
+
+  it("offers what this device can feel, each choice where it can, with a note only where a choice needs one", async () => {
+    const row = () => document.querySelector('[data-config-row="haptics"]');
+    const boxes = () => [...(row()?.querySelectorAll("[data-option]") ?? [])].map((b) => b.getAttribute("data-option"));
+    const line = () => row()?.querySelector("[data-feel-line]")?.textContent ?? "";
+    // a desktop's browser: no key's tick, no vibration; the look and the buzz, and no note
+    await form("stopped");
+    // no option of the phone's: no caption
+    expect(row()?.querySelector('[data-slot="caption"]')).toBeNull();
+    expect(boxes()).toEqual(["vibra_look", "vibra_buzz"]);
+    expect(line()).toBe("");
+    cleanup();
+    // an Android phone: all four, the look off where the device vibrates
+    await form("stopped", { tick: "vibrate", vibra: true });
+    expect(boxes()).toEqual(["haptics", "vibra_vibrate", "vibra_look", "vibra_buzz"]);
+    expect(screen.getByRole("checkbox", { name: "Feel key presses" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Vibrate with the phone" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Show it buzzing when it vibrates" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Buzz when it vibrates" })).toBeChecked();
+    // its choices say what it does: no line under them
+    expect(row()?.querySelector("[data-feel-line]")).toBeNull();
+    // each the person's, this browser's for every phone
+    fireEvent.click(screen.getByRole("checkbox", { name: "Vibrate with the phone" }));
+    expect(screen.getByRole("checkbox", { name: "Vibrate with the phone" })).not.toBeChecked();
+    expect(h0().deps.stored.get("ngfxe.vibra.vibrate")).toBe("off");
+    cleanup();
+    // an iPhone: the tick at the lift, no vibration with the phone; the note says where the tick comes
+    await form("stopped", { tick: "tap", vibra: false });
+    expect(boxes()).toEqual(["haptics", "vibra_look", "vibra_buzz"]);
+    expect(line()).toBe("On iPhone the tick comes as you lift your finger.");
+    cleanup();
+    // less motion asked for: the look offered as ever (it moves nothing), no note
+    const real = window.matchMedia.bind(window);
+    const media = vi.spyOn(window, "matchMedia").mockImplementation((q: string) =>
+      q.includes("reduced-motion")
+        ? ({
+            matches: true,
+            media: q,
+            onchange: null,
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+            addListener: () => undefined,
+            removeListener: () => undefined,
+            dispatchEvent: () => false,
+          } as MediaQueryList)
+        : real(q),
+    );
+    try {
+      await form("stopped");
+      expect(boxes()).toEqual(["vibra_look", "vibra_buzz"]);
+      expect(line()).toBe("");
+    } finally {
+      media.mockRestore();
+    }
+    cleanup();
+    // the phone's own sound off: the buzz with it, said so
+    await form("stopped", undefined, { sound: false });
+    expect(line()).toBe("No buzz without sound.");
+  });
+
+  it("sets the buzz's level under its box in decibels, said in words: heard as it moves, kept once it settles", async () => {
+    await form("stopped");
+    const level = screen.getByRole<HTMLInputElement>("slider", { name: "Buzz level" });
+    const words = () => level.closest("[data-slider]")?.querySelector("output")?.textContent ?? "";
+    expect([level.min, level.max, level.step, level.value]).toEqual(["-30", "0", "1", "-10"]);
+    // written with the minus sign's own character, said in words
+    expect([words(), level.getAttribute("aria-valuetext")]).toEqual(["−10 dB", "minus 10 decibels"]);
+    expect(level).toBeEnabled();
+    // moved: heard at once, not kept
+    fireEvent.input(level, { target: { value: "-1" } });
+    expect([words(), level.getAttribute("aria-valuetext")]).toEqual(["−1 dB", "minus 1 decibel"]);
+    expect(h0().deps.haptics.levels.at(-1)).toBe(-1);
+    expect(h0().deps.stored.has("ngfxe.vibra.buzz.level")).toBe(false);
+    fireEvent.input(level, { target: { value: "0" } });
+    expect([words(), level.getAttribute("aria-valuetext")]).toEqual(["0 dB", "0 decibels"]);
+    // settled: kept
+    fireEvent.change(level, { target: { value: "0" } });
+    expect(h0().deps.stored.get("ngfxe.vibra.buzz.level")).toBe("0");
+    expect(h0().store.getState().vibraBuzzLevel).toBe(0);
+    // the buzz off: its level off with it, kept as it was
+    fireEvent.click(screen.getByRole("checkbox", { name: "Buzz when it vibrates" }));
+    expect(level).toBeDisabled();
+    expect([h0().store.getState().vibraBuzzLevel, h0().deps.stored.get("ngfxe.vibra.buzz.level")]).toEqual([0, "0"]);
+  });
+
+  it("switches the connectors only where the phone runs", async () => {
+    const doc = await form("stopped");
+    for (const id of RUNNING_ONLY) expect(doc.querySelector(`[data-config-row="${id}"]`)).toBeNull();
+    expect(doc.querySelector('[data-config-row="battery"]')).not.toBeNull();
+  });
+
+  it("makes the connectors' rows of the face's connectors, worded by their kind", async () => {
+    const doc = await form("running");
+    // the SIM holder's and the DC jack's switches, each named by its plug; its state the switch's
+    const plug = (name: string) => screen.getByRole("switch", { name });
+    expect(plug("SIM card inserted")).toHaveAttribute("aria-checked", "true");
+    expect(plug("Charger plugged in")).toHaveAttribute("aria-checked", "false");
+    expect(doc.querySelector('[data-config-row="charger"]')?.textContent).toBe("Charger plugged in");
+    // the Pop-Port's one choice, no headset switch of its own
+    expect(screen.queryByRole("switch", { name: "Headset plugged in" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Pop-Port" })).toHaveValue("");
+  });
+
+  it("says, where the DSP is chosen, a mode the phone's image does not run fully with", async () => {
+    // a table whose V 01.00 image runs fully with the stand-in only (both phones' images run fully with both today)
+    const core = createMockCore({ tickMs: 20 });
+    const firmware = core.firmware.bind(core);
+    core.firmware = async () => {
+      const t = await firmware();
+      return {
+        ...t,
+        models: t.models.map((m) => ({
+          ...m,
+          builds: m.builds.map((b) => ({
+            ...b,
+            dies: b.dies.map((d) => (d.id === "ab12-0100" ? { ...d, runs_fully_with: ["hle"] } : d)),
+          })),
+        })),
+      };
+    };
+    const h = await started({ tickMs: 20 }, core);
+    await h.store.getState().loadSupport();
+    const image = "dies/ab12-0100/r3/final.nor";
+    expect(runsFullyOf(h.store.getState(), image)).toEqual(["hle"]);
+    // an image no factory row names (a file's): nothing stated, nothing said
+    expect(runsFullyOf(h.store.getState(), "images/extra-keys.nor")).toBeNull();
+    const show = (dsp: DspMode) =>
+      renderIn(
+        h,
+        <TooltipProvider>
+          <ConfigForm
+            mode="stopped"
+            value={defaultOptions()}
+            onChange={() => undefined}
+            dsp={dsp}
+            onDsp={() => undefined}
+            face={null}
+            image={image}
+          />
+        </TooltipProvider>,
+      );
+    const lle = show("lle");
+    expect(await screen.findByRole("note")).toHaveTextContent("No network with LLE. Use HLE.");
+    lle.unmount();
+    show("hle");
+    expect(document.querySelector("[data-dsp-limit]")).toBeNull();
+  });
+
+  it("offers the phone's own DSP code alone where the build does not offer the stand-in, and moves the choice to it", async () => {
+    // a table whose V 01.00 build is of a program the stand-in has not admitted (the 7250i's case)
+    const core = createMockCore({ tickMs: 20 });
+    const firmware = core.firmware.bind(core);
+    core.firmware = async () => {
+      const t = await firmware();
+      return {
+        ...t,
+        models: t.models.map((m) => ({
+          ...m,
+          builds: m.builds.map((b) => (b.build === "ab12-0100" ? { ...b, dsp: ["lle"] } : b)),
+        })),
+      };
+    };
+    const h = await started({ tickMs: 20 }, core);
+    await h.store.getState().loadSupport();
+    const image = "dies/ab12-0100/r3/final.nor";
+    expect(dspOfferOf(h.store.getState(), image)).toEqual(["lle"]);
+    expect(dspAllowed(h.store.getState(), image, "hle")).toBe("lle");
+    expect(dspAllowed(h.store.getState(), image, "lle")).toBe("lle");
+    // an image no factory row names offers what the launcher always did, unless its card says (the core's word)
+    expect(dspOfferOf(h.store.getState(), "images/extra-keys.nor")).toBeNull();
+    expect(dspAllowed(h.store.getState(), "images/extra-keys.nor", "hle")).toBe("hle");
+    const lib = h.store.getState().library;
+    if (lib) {
+      h.store.setState({
+        library: {
+          ...lib,
+          images: lib.images.map((i) => (i.key === "images/extra-keys.nor" ? { ...i, dsp: ["lle"] } : i)),
+        },
+      });
+    }
+    expect(dspOfferOf(h.store.getState(), "images/extra-keys.nor")).toEqual(["lle"]);
+    expect(dspAllowed(h.store.getState(), "images/extra-keys.nor", "hle")).toBe("lle");
+    const chosen: DspMode[] = [];
+    renderIn(
+      h,
+      <TooltipProvider>
+        <ConfigForm
+          mode="stopped"
+          value={defaultOptions()}
+          onChange={() => undefined}
+          dsp="hle"
+          onDsp={(d) => chosen.push(d)}
+          face={null}
+          image={image}
+        />
+      </TooltipProvider>,
+    );
+    await screen.findAllByRole("radio");
+    const radios = document.querySelectorAll('[data-config-row="dsp"] [role="radio"]');
+    expect(radios).toHaveLength(1);
+    expect(radios[0]).toHaveAttribute("value", "lle");
+    expect(chosen).toContain("lle");
+  });
+
+  it("says nothing of the DSP where the image runs fully with it, or nothing is stated", () => {
+    expect(notFullyWords("lle", ["hle", "lle"])).toBeNull();
+    expect(notFullyWords("hle", ["hle"])).toBeNull();
+    expect(notFullyWords("lle", null)).toBeNull();
+    expect(notFullyWords("hle", [])).toBe("No network with HLE.");
+  });
+
+  it("offers the Fun Shell where the phone has a functional cover's contacts: chosen when made, Fixed after", async () => {
+    const h = await started();
+    await h.store.getState().powerOn("dies/ab12-0100/r3/final.nor");
+    await running(h);
+    const demo = h.store.getState().phone?.face;
+    if (!demo) throw new Error("no face");
+    // the demo's face with a cover's contacts, as the 3220's has them
+    const face = {
+      ...demo,
+      connectors: [
+        ...demo.connectors,
+        {
+          id: "cover",
+          kind: "functional-cover",
+          options: [{ id: "fun-shell", title: "Fun Shell", key: null, inside: "fitted", identified: false }],
+          default: null,
+        },
+      ],
+    };
+    const changes: unknown[] = [];
+    const shown = (mode: ConfigMode, cover: boolean) => (
+      <TooltipProvider>
+        <ConfigForm
+          mode={mode}
+          value={{ ...defaultOptions(), cover }}
+          onChange={(p) => changes.push(p)}
+          dsp="hle"
+          onDsp={() => undefined}
+          face={face}
+          fixed={{ model: "Demo Phone (AB-12)", revision: "HWID 0100", firmware: "V 01.00" }}
+        />
+      </TooltipProvider>
+    );
+    renderIn(h, shown("new", false));
+    const box = document.querySelector('[data-config-row="cover"] [data-option="cover"]');
+    expect(box).not.toBeNull();
+    (box as HTMLElement).click();
+    expect(changes).toContainEqual({ cover: true });
+    cleanup();
+    // made: a fact under the name, unmarked
+    renderIn(h, shown("stopped", true));
+    expect(document.querySelector('[data-config-fact="cover"]')?.textContent).toBe("Fun ShellFitted");
+    expect(document.querySelector('[data-option="cover"]')).toBeNull();
+  });
+
+  it("offers the plugs: checks of their rows when stopped, switches of their own while it runs, kept", async () => {
+    const h = await started();
+    await h.store.getState().powerOn("dies/ab12-0100/r3/final.nor");
+    await running(h);
+    const face = h.store.getState().phone?.face;
+    if (!face) throw new Error("no face");
+    const changes: unknown[] = [];
+    const shown = (mode: ConfigMode, patch: Partial<PhoneOptions>) => (
+      <TooltipProvider>
+        <ConfigForm
+          mode={mode}
+          value={{ ...defaultOptions(), ...patch }}
+          onChange={(p) => changes.push(p)}
+          dsp="hle"
+          onDsp={() => undefined}
+          face={face}
+          status={h.store.getState().phone?.status}
+          fixed={{ model: "Demo Phone (AB-12)", revision: "HWID 0100", firmware: "V 01.00" }}
+        />
+      </TooltipProvider>
+    );
+    // stopped: what the phone starts with, each plug a check of its row, unmarked
+    renderIn(h, shown("stopped", { pop_port: "car-kit" }));
+    expect(screen.getByRole("checkbox", { name: "SIM card inserted" }).closest("[data-config-row]")).toHaveAttribute(
+      "data-config-row",
+      "sim",
+    );
+    expect(screen.getByRole("checkbox", { name: "Charger plugged in" }).closest("[data-config-row]")).toHaveAttribute(
+      "data-config-row",
+      "battery",
+    );
+    expect(screen.queryByRole("checkbox", { name: "Headset plugged in" })).toBeNull();
+    expect(document.querySelector('[data-config-row="pop_port"] [data-slot="caption"]')).toBeNull();
+    // the Pop-Port's one choice: none, the basic headset, the identified accessories
+    const select = screen.getByRole<HTMLSelectElement>("combobox", { name: "Pop-Port" });
+    expect(select.closest("[data-config-row]")).toHaveAttribute("data-config-row", "pop_port");
+    expect([...select.options].map((o) => o.value)).toEqual(["", "headset", "identified-headset", "car-kit"]);
+    expect([...select.options].map((o) => o.text)).toEqual(["None", "Headset", "Identified headset", "Car kit"]);
+    expect(select.value).toBe("car-kit");
+    // what the identified one chosen is, in a few words, under the choice
+    expect(document.querySelector('[data-config-row="pop_port"] [data-accessory-words]')?.textContent).toBe(
+      "Car kit: a car handsfree",
+    );
+    expect(document.querySelector('[data-config-row="pop_port"] [data-note="pop_port"]')?.textContent).toBe(
+      "Plug in or pull out while the phone runs.",
+    );
+    // each choice the options keep: none, the basic headset, an identified one
+    fireEvent.change(select, { target: { value: "headset" } });
+    expect(changes.at(-1)).toEqual({ headset: true, pop_port: "" });
+    fireEvent.change(select, { target: { value: "" } });
+    expect(changes.at(-1)).toEqual({ headset: false, pop_port: "" });
+    fireEvent.change(select, { target: { value: "car-kit" } });
+    expect(changes.at(-1)).toEqual({ headset: false, pop_port: "car-kit" });
+    cleanup();
+    // the basic headset kept: the choice shows it, no words under it
+    renderIn(h, shown("stopped", { headset: true }));
+    expect(screen.getByRole("combobox", { name: "Pop-Port" })).toHaveValue("headset");
+    expect(document.querySelector('[data-config-row="pop_port"] [data-accessory-words]')).toBeNull();
+    cleanup();
+    // no SIM card: its plug off, said why
+    renderIn(h, shown("stopped", { sim: "none" }));
+    expect(screen.getByRole("checkbox", { name: "SIM card inserted" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "SIM card inserted" })).toHaveAccessibleDescription(
+      "Choose a SIM card above first",
+    );
+    cleanup();
+    // running: the status's (the form follows it), plugged in and pulled out by the plug command
+    const cmd = vi.spyOn(h.core, "command");
+    renderIn(h, <LiveForm face={face} />);
+    const live = screen.getByRole<HTMLSelectElement>("combobox", { name: "Pop-Port" });
+    const choose = async (v: string, now: string) => {
+      fireEvent.change(live, { target: { value: v } });
+      await waitFor(() => {
+        expect(live.value).toBe(now);
+      });
+    };
+    expect(live.value).toBe("");
+    await choose("car-kit", "car-kit");
+    expect(cmd).toHaveBeenLastCalledWith({ cmd: "plug", connector: "pop-port", accessory: "car-kit" });
+    // the running phone keeps it: its options follow the status
+    await waitFor(() => {
+      expect(h.store.getState().phone?.options.pop_port).toBe("car-kit");
+    });
+    // None after an identified one: pulled out, and the phone notices at its next key press, said until then
+    cmd.mockClear();
+    await choose("", "");
+    expect(cmd.mock.calls).toEqual([[{ cmd: "plug", connector: "pop-port", accessory: "car-kit" }]]);
+    const pulled = () => document.querySelector('[data-config-row="pop_port"] [data-pop-port-pulled]');
+    expect(pulled()?.textContent).toBe("The phone notices at its next key press.");
+    const key = face.names.findIndex((n, i) => face.kinds[i] === "press" && n !== "power");
+    act(() => {
+      h.store.getState().phoneCommand({ cmd: "press", key, down: true });
+      h.store.getState().phoneCommand({ cmd: "press", key, down: false });
+    });
+    await waitFor(() => {
+      expect(pulled()).toBeNull();
+    });
+    // the basic headset, then None after it: its plug in, then out, no note
+    cmd.mockClear();
+    await choose("headset", "headset");
+    await choose("", "");
+    expect(cmd.mock.calls).toEqual([
+      [{ cmd: "plug", connector: "pop-port", accessory: "headset" }],
+      [{ cmd: "plug", connector: "pop-port", accessory: "headset" }],
+    ]);
+    expect(pulled()).toBeNull();
+    // from the basic headset to an identified one: the headset out, the other in
+    await choose("headset", "headset");
+    cmd.mockClear();
+    await choose("car-kit", "car-kit");
+    expect(cmd.mock.calls).toEqual([
+      [{ cmd: "plug", connector: "pop-port", accessory: "headset" }],
+      [{ cmd: "plug", connector: "pop-port", accessory: "car-kit" }],
+    ]);
+    expect(h.store.getState().phone?.status.headset).toBe(false);
+  });
+
+  it("offers the running phone's sizes as its size control does, and reads the size it shows", async () => {
+    await form("running");
+    const select = screen.getByRole("combobox", { name: "Screen size" });
+    const words = () => [...(select as HTMLSelectElement).options].map((o) => o.textContent);
+    // the size that fits, the real size (none measured here: the demo's skin says no millimetres), the scales
+    expect(words()[0]).toMatch(/^Fit( \(\d×\))?$/);
+    expect(words()[1]).toBe("Real size (not measured)");
+    expect((select as HTMLSelectElement).options[1]?.disabled).toBe(true);
+    expect(words().slice(2)).toEqual(["1×", "2×", "3×", "4×", "5×", "6×", "7×", "8×"]);
+    // the size the control sets is the row's
+    act(() => {
+      h0().store.getState().setScale(3);
+    });
+    expect(select).toHaveValue("3");
+    act(() => {
+      h0().store.getState().setScale("fit");
+    });
+    expect(select).toHaveValue("0");
+    cleanup();
+    // where no phone runs: the options' choices, the control said behind the row's ⓘ
+    await form("stopped");
+    const stopped = screen.getByRole("combobox", { name: "Screen size" });
+    expect([...(stopped as HTMLSelectElement).options].map((o) => o.textContent)).not.toContain(
+      "Real size (not measured)",
+    );
+    expect(screen.getByRole("button", { name: "About Screen size" })).toHaveAttribute("data-slot", "info-toggle");
+  });
+
+  it("is in sections — open where a phone is configured or runs, closed on a new phone's — and its help where it was", async () => {
+    // the running phone's menu: every section open, the help in sight, no ⓘ, On restart where it waits for one
+    let doc = await form("running");
+    const open = () => [...doc.querySelectorAll("[data-config-section]")].map((s) => s.hasAttribute("data-open"));
+    expect(open()).toEqual([true, true, true, true, true, true]);
+    expect(doc.querySelector('[data-note="poc"]')).not.toBeNull();
+    expect(doc.querySelector('[data-slot="info-toggle"]')).toBeNull();
+    expect(doc.querySelector('[data-config-row="battery"] [data-slot="caption"]')).toHaveTextContent("On restart");
+    // a section closed by its heading says its values instead
+    const media = screen.getByRole("button", { name: "Sound and media" });
+    fireEvent.click(media);
+    expect(media).toHaveAttribute("aria-expanded", "false");
+    expect(media.closest("[data-config-section]")?.querySelector("[data-summary]")).toHaveTextContent(/^Sound on · /);
+    cleanup();
+    // a stopped phone's: open, the long help behind each row's ⓘ, no marks
+    doc = await form("stopped");
+    expect(open()).toEqual([true, true, true, true, true, true]);
+    expect(doc.querySelector('[data-note="poc"]')).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "About Network" }));
+    expect(doc.querySelector('[data-note="poc"]')).not.toBeNull();
+    expect(doc.querySelector('[data-config-row="internet_host"] [data-slot="info-toggle"]')).not.toBeNull();
+    expect(doc.querySelector('[data-slot="caption"]')).toBeNull();
+    cleanup();
+    // a new phone's: closed
+    doc = await form("new");
+    expect(open()).toEqual([false, false, false, false, false, false]);
+  });
+
+  it("asks before the Look row deletes a skin of the person's own, as the Skins page asks", async () => {
+    const h = await started(undefined, undefined, { feel: NO_FEEL });
+    shownIn = h;
+    await h.store.getState().powerOn("dies/ab12-0100/r3/final.nor");
+    await running(h);
+    const face = h.store.getState().phone?.face;
+    if (!face) throw new Error("no face");
+    // a look of a skin of the person's own (a generic one: drawn from the phone's keys), the one the phone shows
+    const mine: Skin = {
+      package: "my-skin",
+      id: "main",
+      kind: "generic",
+      installed: true,
+      title: "Main",
+      package_title: "My own skin",
+      swatch: null,
+      views: [],
+      colours: [],
+    };
+    const chosen = lookOf(lookValue(mine));
+    renderIn(
+      h,
+      <TooltipProvider>
+        <ConfigForm
+          mode="running"
+          value={{ ...defaultOptions(), look: chosen.look, skin: chosen.skin }}
+          onChange={() => undefined}
+          dsp="hle"
+          onDsp={() => undefined}
+          face={{ ...face, skins: [...face.skins, mine] }}
+          name={{ value: "A phone", onChange: () => undefined }}
+          fixed={{ model: "Demo Phone (AB-12)", revision: "HWID 0100", firmware: "V 01.00" }}
+          status={h.store.getState().phone?.status ?? null}
+        />
+      </TooltipProvider>,
+    );
+    const removed = vi.spyOn(h.core, "remove");
+    const del = await screen.findByRole("button", { name: "Delete skin…" });
+    // asked: its name in the question, an export offered; Cancel keeps it, the focus back on the button
+    fireEvent.click(del);
+    let ask = await screen.findByRole("alertdialog", { name: "Delete this skin?" });
+    expect(ask.querySelector("[data-skin-asked]")?.textContent).toBe("My own skin");
+    expect(within(ask).getByRole("button", { name: "Export a copy first" })).toBeInTheDocument();
+    fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    expect(removed).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(del).toHaveFocus();
+    });
+    // Delete it: the skin deleted
+    fireEvent.click(del);
+    ask = await screen.findByRole("alertdialog", { name: "Delete this skin?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Delete it" }));
+    expect(removed).toHaveBeenCalledWith("skin:my-skin");
+  });
+
+  it("has its parts' rows in the table (no stale mapping)", () => {
+    const ids = new Set(CONFIG_ITEMS.map((i) => i.id));
+    for (const [part, row] of Object.entries(PART_OF)) {
+      expect(ids.has(part), part).toBe(true);
+      expect(ids.has(row), row).toBe(true);
+    }
+    for (const id of RUNNING_ONLY) expect(CONFIG_ITEMS.find((i) => i.id === id)?.kind).toBe("live");
+  });
+});
+
+describe("Keep captured sounds", () => {
+  /** The running phone's form keeping `held` captured sounds, its options `options`: its changes caught. */
+  async function keepingForm(held: number, options: Partial<PhoneOptions> = {}) {
+    const h = await started();
+    await h.store.getState().powerOn("dies/ab12-0100/r3/final.nor");
+    await running(h);
+    const sounds: SoundTake[] = Array.from({ length: held }, (_, i) => ({
+      name: `sound-lle-20261103-0900${String(i).padStart(2, "0")}.wav`,
+      blob: new Blob([new Uint8Array(44)]),
+      seconds: 1,
+      saved: false,
+      at: 0,
+    }));
+    act(() => {
+      h.store.setState({ sounds });
+    });
+    const changes = vi.fn<(p: Partial<PhoneOptions>) => void>();
+    renderIn(
+      h,
+      <TooltipProvider>
+        <ConfigForm
+          mode="running"
+          value={{ ...defaultOptions(), ...options }}
+          onChange={changes}
+          dsp="lle"
+          onDsp={() => undefined}
+          face={h.store.getState().phone?.face ?? null}
+          name={{ value: "A phone", onChange: () => undefined }}
+          fixed={{ model: "Demo Phone (AB-12)", revision: "HWID 0100", firmware: "V 01.00" }}
+          status={h.store.getState().phone?.status ?? null}
+        />
+      </TooltipProvider>,
+    );
+    const box = await screen.findByRole("checkbox", { name: "Keep captured sounds" });
+    return { changes, box };
+  }
+
+  it("asks before it turns off where the phone keeps some: Cancel leaves it on, Delete turns it off", async () => {
+    const { changes, box } = await keepingForm(3);
+    // a browser keeps them where the phone does not say: on, its count beside it
+    expect(box).toBeChecked();
+    expect(document.querySelector('[data-config-row="sounds_kept"]')).not.toBeNull();
+    fireEvent.click(box);
+    let ask = await screen.findByRole("alertdialog", { name: "Turn off and delete the 3 captured sounds?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    expect(changes).not.toHaveBeenCalled();
+    expect(box).toBeChecked();
+    await waitFor(() => {
+      expect(box).toHaveFocus();
+    });
+    fireEvent.click(box);
+    ask = await screen.findByRole("alertdialog", { name: "Turn off and delete the 3 captured sounds?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Delete" }));
+    expect(changes.mock.calls).toEqual([[{ keep_sounds: false }]]);
+  });
+
+  it("turns off at once where it keeps none, and hides the count while off", async () => {
+    const { changes, box } = await keepingForm(0);
+    fireEvent.click(box);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(changes.mock.calls).toEqual([[{ keep_sounds: false }]]);
+    cleanup();
+    const off = await keepingForm(2, { keep_sounds: false, sounds_kept: 50 });
+    expect(off.box).not.toBeChecked();
+    expect(document.querySelector('[data-config-row="sounds_kept"]')).toBeNull();
+    // turned on: no question
+    fireEvent.click(off.box);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(off.changes.mock.calls).toEqual([[{ keep_sounds: true }]]);
+  });
+});

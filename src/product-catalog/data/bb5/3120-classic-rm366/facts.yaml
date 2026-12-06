@@ -1,0 +1,486 @@
+schema: 7
+
+summary:
+  designator: "RM-366"
+  aliases: []
+  model: "3120 classic"
+  names:
+    - "3120 classic"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAP3GS v2.0E"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP [U]: no image read"
+  ui: "S40 5th"
+  announced: "2008-02-05"
+  released: "2008-04"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 4
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "no-build"
+  builds: null
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-366"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type, by its packages' names"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the census read no image of it (its staged package opened to nothing a reader reaches): its generation is the documents' (reading:bb5: RAP3GS v2.0E)"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+  label:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": BB5 (RAP + AVILMA/BETTY; 'In BB5.0' clock text on the sibling 6212)"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 3120 classic RM-364"
+  names:
+    - value: "Nokia 3120 classic, product type RM-366"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L1L2-1.0 p. 1"
+    - value: "no own prior:matrix row, the RM-364 row covers the model"
+      evidence: "[C]"
+      source: "prior:matrix row 3120 classic RM-364"
+  relations:
+    value: "RM-364 (WCDMA 850/2100), RM-365 (900/2100), RM-366 (850/1900); GSM quad-band on all; one L1/L2 manual; the L3/L4 and schematics are RM-364's - only the WCDMA band parts should differ"
+    evidence: "[S]"
+    source: "doc:rm364/L1L2-1.0 p. 1"
+  radio:
+    - value: "GSM 850/900/1800/1900 + WCDMA 850/1900"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L1L2-1.0 p. 1"
+    - value: "web lists an American version 850/1900"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3120_classic-2240.php, read 2026-10-09"
+  ui_platform:
+    - value: "Series 40"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L1L2-1.0 p. 1"
+    - value: "Series 40 5th edition"
+      evidence: "[W]"
+      source: "https://mobilarena.hu/teszt/nokia_3120_classic_next_level/specifications.html, read 2026-10-09"
+  announced:
+    value: "2008-02-05"
+    evidence: "[D]"
+    source: "the catalog: RM-364"
+    note: "inherited from RM-364 (the 3120 classic): no announcement of this type's own found; No Nokia release found (the Internet Archive's captures of nokia.com's releases of February 2008 do not include it). Release from GSMArena only. The three types are the three 3G band versions Phone Scoop describes (North America; Europe; Australia/South America) - no separate dates found, all inherit."
+  released:
+    value: "2008-04"
+    evidence: "[D]"
+    source: "the catalog: RM-364"
+    note: "inherited from RM-364 (the 3120 classic): no release of this type's own found; No Nokia release found (the Internet Archive's captures of nokia.com's releases of February 2008 do not include it). Release from GSMArena only. The three types are the three 3G band versions Phone Scoop describes (North America; Europe; Australia/South America) - no separate dates found, all inherit."
+  dates:
+    value: "L3/L4 Issue 1 2008-04; schematics 1.0 2008-04-30 (and an undated copy); L1/L2 1.0 2008-04-01"
+    evidence: "[C:fw]"
+    source: "archive file names"
+
+silicon:
+  family:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": one node: RAP D2800 'contains functionality for both WCDMA and GSM EDGE'; the camera accelerator is a co-processor on its camera port, not a second application node"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121; doc:rm364/Sch1.0 p. 3"
+  main_asic:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": D2800 RAP3GS v2.0; drawn RAP3GS_V2.0E-PA"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121; doc:rm364/Sch1.0 p. 3"
+    - value: "prior:matrix: RAP3GS v2.0 (D2800)"
+      evidence: "[C]"
+      source: "prior:matrix row 3120 classic RM-364"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "not named; looked in: doc:rm364/L3L4 ch. 5, doc:rm364/Sch1.0, doc:rm364/L1L2-1.0"
+  clocks:
+    - value: "38.4 MHz VCTCXO G7501, 32.768 kHz sleep crystal"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121; doc:rm364/Sch1.0 p. 3-4"
+    - value: "SMPS 2.4 MHz and BT 38.4 MHz from Ahneus as on the sibling 3610/6263 text"
+      evidence: "[D]"
+      note: "from the rm429 and rm207 cells"
+  dsp:
+    - value: null
+      evidence: "[U]"
+      note: "inside the RAP (glossary 'cellular DSP'), type not named"
+    - value: "the camera accelerator OMAP-DM500 is a separate TI imaging processor"
+      evidence: "[C:fw]"
+      source: "doc:rm364/Sch1.0 p. 3"
+  pmic:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": N2200 AVILMA (drawn AVILMA_1.05C; mainly audio, SIM, power key) + N2300 BETTY (drawn BETTY_V2.1_V2.2_LFA; energy management)"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121, p. 126; doc:rm364/Sch1.0 p. 2"
+    - value: "matrix agrees"
+      evidence: "[C]"
+      source: "prior:matrix row 3120 classic RM-364"
+  companions:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": camera hardware accelerator 'Julie' (key table N1000), drawn OMAP-DM500 N1401 with 'JULIE' beside it; flash LED driver ADP1653 N1400; secondary camera sensor VS6555 N1402; headphone amplifier TPA6130A2 N2000; LED driver TPS61061 N2301"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121, p. 128; doc:rm364/Sch1.0 p. 2-3"
+  rf:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": N7505 Ahneus (drawn AHNEUS204A); GSM FEM N7520 (drawn RF9283E4.2); WCDMA triple-band PA N7540 (drawn RF3278E4.1); VCTCXO 38.4 MHz G7501"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121; doc:rm364/Sch1.0 p. 4"
+    - value: "matrix agrees"
+      evidence: "[C]"
+      source: "prior:matrix row 3120 classic RM-364"
+
+memory:
+  flash:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": 512 Mbit NOR in combo D2801 stacked with the RAP (drawn 'COMBO 32Mx16 NOR')"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121; doc:rm364/Sch1.0 p. 3"
+  ram:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": 256 Mbit DRAM in the same stack (drawn '16Mx16 DDR DRAM')"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121; doc:rm364/Sch1.0 p. 3"
+  nand_combo:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": no NAND; NOR + DDR combo stacked on the RAP (package-on-package)"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121"
+  card:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": microSD, hot swap, level shifter, VMMC 2.85 V, push detect, connector X3200"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121, p. 128"
+  user_drive:
+    - value: "24 MB user memory"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 17"
+    - value: "24 MB"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3120_classic-2240.php, read 2026-10-09"
+
+parts:
+  display:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": 2.0 in 240 x 320, 16M colours, 24-pin board-to-board connector, backlight inside the module"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 17, p. 128"
+  keypad:
+    value: "5-way scroll, two soft keys, send/end, side volume/zoom keys; keypad top-lit by 7 LEDs"
+    evidence: "[C:fw]"
+    source: "doc:rm364/L3L4 p. 17, p. 128"
+  camera:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": main 2.0 Mpix with LED flash and 8x zoom + secondary VGA for video calls, both through the HWA (Julie / OMAP-DM500), which also drives the flash"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 17, p. 128; doc:rm364/Sch1.0 p. 3"
+  audio:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": AVILMA codec with the RAP; digital microphone, earpiece, IHF speaker with class-D amplifiers; TPA6130A2 headphone amplifier; 2.5 mm AV"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 129; doc:rm364/Sch1.0 p. 2"
+  fm:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": stereo FM; text: integrated with Bluetooth in one module"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 131-132"
+    - value: "the schematic draws a separate TEA5760 N6100"
+      evidence: "[C:fw]"
+      source: "doc:rm364/Sch1.0 p. 3"
+      note: "text and sheet disagree"
+  bluetooth:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": BC4-ROM1 (key table D6030; drawn BC4-ROM1.0RDL N6030), Bluetooth 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 17, p. 121; doc:rm364/Sch1.0 p. 3"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm364/L3L4 p. 17-18; doc:rm364/Sch1.0 p. 1-4"
+  usb:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": USB 2.0 full speed, micro-USB X2002"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121, p. 127"
+  connector:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": micro-USB X2002, 2.5 mm AV, 2.0 mm charger, microSD X3200, battery 'Tabby' blade X3400"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121"
+  vibra:
+    value: "vibra output on N2200 AVILMA"
+    evidence: "[C:fw]"
+    source: "doc:rm364/L3L4 p. 129"
+  lights:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": LED driver N2301 (TPS61061), keypad 7 LEDs; camera flash LED via ADP1653"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121, p. 128; doc:rm364/Sch1.0 p. 2-3"
+  sensors:
+    value: "battery temperature on the main board; no ALS or motion sensor named"
+    evidence: "[C:fw]"
+    source: "doc:rm364/L3L4 p. 125"
+  battery:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": one SIM, 1.8/3 V via AVILMA; BL-4U 1000 mAh"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121, p. 124, p. 127"
+  unusual:
+    value: "WLAN: none; GPS: none; touch: none; TV-out: none; front camera for video calls"
+    evidence: "[C:fw]"
+    source: "doc:rm364/L3L4 p. 17"
+
+boards:
+  engine:
+    - value: "as RM-364"
+      evidence: "[D]"
+      note: "one L1/L2 manual for three types; the L3/L4 and schematics are RM-364's"
+    - value: ": main board 2kza (schematic 2KZA_07a) + flash board 2kzb"
+      evidence: "[C:fw]"
+      source: "doc:rm364/L3L4 p. 121; doc:rm364/Sch1.0 p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID not looked for"
+
+firmware:
+  census:
+    value: "no build read: its staged package opened to nothing a reader reaches (packages listed 4; on its shelf empty 1); depth sampled"
+    evidence: "[C:run]"
+    source: "census:bb5 what did not open, image platform, product types"
+  library:
+    - value: "4 packages named for the type in the full library's listing; 1 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 4 installers in 4 members, 0.10 GiB; package styles: CareDP x4; software versions by name: 0 (- .. -); data-package versions: 3 (2.0 .. 2.2); variants by name: GLOBAL x3; LTA x1"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm366_CareDP_2.2_Global.exe (largest, 28 MB)"
+
+hardware:
+  - item: "rap3gs-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "rap-dsp"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "tpa6130"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "dm299-dm5xx"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ahneus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "documents"
+    from:
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "everything the images would say (the builds, the core class, the DSP programs, the layout): no image of the type was read"
+      closes_by: "census"
+      source: "census:bb5 what did not open, product types"
+  remarks:
+    value: "reading:bb5 summary: 2008; S40 5th; RAP3GS v2.0E; none (TI DM500 'Julie' camera co-processor); AVILMA + BETTY; oddities: video-call camera; DM500 camera accelerator; confidence medium"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm364/L1L2-1.0 p. 1 (covers RM-366); everything else from RM-364's L3/L4 and schematics; missing: an RM-366 L3/L4 or schematic"
+  documents_status: null
+  web: []

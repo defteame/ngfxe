@@ -1,0 +1,54 @@
+schema: 7
+designator: "RM-500"
+census: "joined"
+
+library:
+  - row: 156
+    designator: "RM-500"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "05.40"
+    last_version: "05.40"
+    source: "prior:manifest row 156"
+census_packages: 1
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "5938996040e45bc7c42de86f3d76d3676efd3dd04ce50d0c9e200eacdc832d14"
+    version: "05.40"
+    version_source: "identity-block"
+    date: "18-05-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-500"
+      - "RM-392"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm500__05.40.mcusw"
+        size: 12131465
+        sha256: "a72d0853af906f1b9f9e32c514968f1a86f962f0a3c84714b4860c63e550835b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "3839b5d5068a73e2eb97c32baba7b8a7c722509dcea2cefb23cf77d4a08223e5"
+    packages:
+      - file: "rm500_CareDP_52[1].0_05.40.exe"
+        size: 19688218
+        sha256: "129bb82dd8c37034aeb70ea7f43d341f5a573bb16163abaa042e30a49b8a02b5"

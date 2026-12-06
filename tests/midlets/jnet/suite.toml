@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+# Net test: a MIDlet that makes each kind of connection a Java app can open (http:// GET and POST, socket://,
+# datagram://) to the canned echo on echo.relay.test and shows one line for each. MIDP 1.0 and CLDC 1.0, so every
+# phone with Java takes it; the internet row offers it over the air. `cargo xtask midlets` builds its JAR and JAD into
+# <target>/midlets/jnet/; it is unsigned.
+name = "Net test"
+vendor = "ngfxe"
+version = "1.0"
+configuration = "CLDC-1.0"
+profile = "MIDP-1.0"
+# under Games, where a suite put on the phone by its cable is opened
+category = "Game"
+midlets = [{ name = "Net test", class = "ngfxe.tests.jnet.JNet" }]

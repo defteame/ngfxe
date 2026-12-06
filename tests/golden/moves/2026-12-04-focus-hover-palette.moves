@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): focus is one line, hover one calm tier, and the palette one system
+# (`docs/architecture/ui.md#the-palette`, its numbers in `docs/architecture/palette.md`).
+#
+# Focus: the ring lies on a control's edge over its own line (`--focus-offset` is minus the 1 px edge), so a field's, a
+# select's, a box's, a card's or a toggle's edge and the ring never show as two lines; apart, the ground between, only
+# from a fill in its own hue (`--focus-offset-apart`: a primary or destructive button, a link's words, a checked box, a
+# chosen radio, a switch, a slider, a finding's badge) and from bare words or a glyph (a form section's head, a plain
+# disclosure, an info toggle, a sortable column's head); inside a row as before, and on a menu's highlighted item and
+# the palette's chosen row. An invalid field's ring is red. Every kit control draws it through the recipe
+# (`interactive`). The skin editor's canvas ring is the accent's. The splitters' ring lies on their line, the line
+# taking its colour, one bar.
+#
+# Hover: one step over what a control rests on, 1.13 to 1.17:1 on the page, a card and a dialog in both modes (the dark
+# rows' a little calmer on the page, a little firmer on a dialog than before; a card's calmer), laid over the control's
+# own fill, so a chosen radio card, tile, toggle, row or chip keeps its tint under the pointer; a card's edge a step up;
+# fields and menus take the same step (menus and the palette the hover step, not the pressed one), segments and tabs not
+# chosen theirs over the track (`--track-hover`, a little calmer in the dark); a primary or destructive button its own
+# words' colour laid over its fill (in the dark a step darker, where it was a faint step lighter), a soft destructive
+# one's tint a step up, in every hue; a switch's track when off a step toward the words (`--switch-hover`, where it took
+# the secondary words' colour, 1.5:1). The skin editor's finding badges take their own fill's step (a note a card's, an
+# error the destructive action's), and the findings drawer's rows the hover laid over them, the one shown keeping its
+# tint and its line inside (skin-editor-findings).
+#
+# The palette: the neutrals on one scale (the light page 0.985, the light well 0.935, the light control edge 0.6 and the
+# well's darker words folded into it; the dark well and the stage one step, a well's control a card's); the tones on one
+# lightness (light 0.48, dark 0.74) with their tints and lines derived alike (a callout's, a badge's, a destructive
+# button's); a chosen radio filled in the hue like a checked box, a chosen radio card's and tile's edge the selection's
+# line and their titles one weight; the switch's knob a token; selected text and the editor's marquee one selection
+# colour; the drop overlays on the scrim; the desktop programs' window ground follows the page (0.985); a disabled
+# control at half strength (from 45 %), its words held at 3:1 on every surface; a tooltip on the floating surface (its
+# edge, its shadow, the words' colour) where it was drawn inverted.
+#
+# Fails without it [C:run]: focus-ring.test.tsx's one-line rule, parts.test.tsx's toggle under the pointer,
+# menus.test.tsx's action sheet, overlays.test.tsx's hairlines, the token checks' state steps, contrast pairs and
+# disabled words (`check.ts`), visual-checks.test.mjs's ring beside a line, the visual checks' trial (double-bad found,
+# double-ok and double-fill-ok quiet). Moves in the shot matrix: nearly every state, in both modes and at every width,
+# since the neutrals, the tones, the hover step, the focus ring and the chosen marks are on every screen; most visibly
+# every focused or hovered state, configure*, new-phone*, model-*, home*, skins*, skin-editor*, skin-structure-*,
+# palette-*, phone-section-*, dialog-* and kit (its colours also show the states' and the tones' fills and lines). The
+# visual checks gain the `double` rule. No machine or A/B output moves.

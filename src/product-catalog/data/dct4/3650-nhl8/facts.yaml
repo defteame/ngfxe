@@ -1,0 +1,1600 @@
+schema: 7
+
+summary:
+  designator: "NHL-8"
+  aliases: []
+  model: "3650"
+  names:
+    - "3650"
+    - "3660"
+  generation: "dct4"
+  family: "wd2"
+  nodes:
+    - "wd2"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP_WD2 v2.2/2.3"
+    - "UPP_WD2 v2.4"
+    - "UPP_WD2 v3.2"
+  pmic:
+    - "UEMK v4.4"
+  dsp: "Lead3, MDI (WD2 boot)"
+  ui: "S60 1st"
+  announced: "2002-09-06"
+  released: "2003-01"
+  form_factor: "bar"
+  line: "imaging"
+  weight_g: 130
+  size_mm: "130 x 57 x 26"
+  volume_cc: 139
+  display_in: "2.1"
+  battery_mah: 850
+  photos: 20
+  packages: 46
+  mcu_sw_versions: 11
+  first_version: "02.16"
+  last_version: "05.08"
+  census: "joined"
+  builds: 19
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 3650 was a Series 60 imaging phone with a VGA camera, a video recorder and a round keypad laid out like
+      an old telephone dial, announced by Nokia on 6 September 2002 for GSM 900, 1800 and 1900 networks on five
+      continents. Its 176 x 208 screen of 4,096 colours showed pictures and video from the RealOne Player, streamed or
+      stored, and its multimedia messages could carry video clips as well as pictures, text and sound; it also had an
+      XHTML browser, e-mail, Java and Symbian programs, Bluetooth and infrared. Unlike the 7650 (NHL-2NA) before it, it
+      took MMC memory cards, with a 16 MB card in the box, user-changeable Xpress-on covers and a larger 850 mAh
+      battery. A Chinese version went on sale in China and Hong Kong in January 2003, and Nokia began shipping it to
+      Europe, North America and Asia-Pacific in February 2003.
+    evidence: "[W]"
+    source: "nokia-2002-09-06; nokia-2003-02-26; nokia-com-3650 (MMC); nokia-2003-01-09-c (the retro-styled keypad)"
+  lineup:
+    value: >-
+      Nokia unveiled it at its Totally Board event in Marseille and at a launch in Singapore as a new phone of its
+      imaging category and, after the 7650, its second on Series 60, and as the first phone with a built-in camera that
+      it would deliver to North America. In the United States it reached AT&T Wireless's web shop on 9 April 2003 and
+      was also offered through Cingular and T-Mobile; in Europe it was the first Nokia phone for KPN Mobile's i-mode
+      content, through E-Plus in Germany and then in the Netherlands and Belgium, and in Brazil it was among the phones
+      Nokia launched at Telexpo in March 2003. For the GSM 850 and 1900 bands of the Americas Nokia announced a sister
+      phone, the 3600 (NHM-10), in March 2003, and on 9 October 2003 it added the 3660, sold under the same product
+      type, for Europe, the Middle East and Asia-Pacific.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-09-06; nokia-2003-01-09-c (the second Series 60 phone); nokia-2003-04-09; nokiausa-3650 (the operators); nokia-2003-03-11-h; nokia-2003-03-26; nokia-2003-03-17-g; nokia-2003-10-09-c; the catalog: identity.names"
+  design:
+    value: >-
+      A bar of 130 x 57 x 26 mm, 139 cc and 130 grams, made for a younger public than the 7650: Mobile-Review
+      recommended it to buyers of 15 to 22. Its number keys run in a circle round the five-way scroll key, and with the
+      two soft keys, the call keys and the applications, clear and edit keys they make 19 keys, a layout the reviewer
+      found awkward at first. The infrared port is on the left side and the power key on top; one socket at the bottom
+      takes the charger and a headset, and there is no Pop-Port. The camera lens is on the back, and the memory card
+      lies under the battery. Xpress-on covers changed its look: Mobile-Review saw it in dark blue, grey and yellow, and
+      Nokia USA sold covers such as bright blue, pink diamond and green grasshopper. On the 3660, keys in rows took the
+      place of the circle.
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-3650 (the size, the volume, the weight); mobile-review-2003-03-28 (the buyers, the keypad, the sides, the card, the colours); nokiausa-3650-covers; nokia-2003-10-09-c (the 3660); wikipedia-3650 (the 3660's keypad); the catalog: parts.keypad, parts.connector"
+  inside:
+    value: >-
+      Inside it is the CS7 system module with a UPP WD2 main chip of version 2.2 or 2.3, later 2.4; late 3660 boards
+      carry a version 3.2, which the 3650's software does not support. Beside it are a UEMK power chip, a ZOCUS current
+      sensor, a Mjoelner tri-band radio chip with a PF08125B amplifier, three 64 Mbit flash chips for the software and
+      the user's 4 MB, and 64 Mbit of SDRAM. Between the VGA camera and the main chip sits an STV0900 accelerator that
+      cleans up the picture and compresses it to JPEG. An LRB-4 Bluetooth module, a TFDU5102 infrared module and an MMC
+      slot with its own level shifter complete it. The keys are on a separate UI board, a round keymat on the 3650 and
+      the same keys wired to other matrix positions on the 3660, and one display module shows 4,096 colours on the 3650
+      and 65,536 on the 3660, set by software alone. It has no USB and no FM radio.
+    evidence: "[C:fw]"
+    source: "the catalog: boards.engine, silicon.main_asic, silicon.pmic, silicon.companions, silicon.rf, memory.flash, memory.ram, memory.user_drive, parts.unusual, parts.camera, parts.bluetooth, parts.irda, memory.card, parts.keypad, parts.display, parts.usb, parts.fm"
+  reception:
+    value: >-
+      It was chosen as a CES Innovations 2003 award winner in January 2003, before Nokia began shipping it widely.
+      Mobile-Review's review of 28 March 2003 read it as the 7650 put right for younger buyers: memory cards, a larger
+      battery, which lasted about two days in its test with heavier use than its test of the 7650, better pictures and
+      headsets over Bluetooth, though the link to the reviewer's headsets was unreliable; against it counted the round
+      keypad, the card slot under the battery, a quieter ringer and the loss of the 7650's proximity sensor. It expected
+      about 450 dollars at first and 350 later. Nokia's report for the first quarter of 2003 said operators and buyers
+      had received it well in all key markets, and in October 2003 Nokia called it its top-selling imaging phone.
+    evidence: "[W]"
+    source: "nokia-2003-01-09-c; mobile-review-2003-03-28; nokia-2003-04-17; nokia-2003-10-09-c"
+  after:
+    value: >-
+      Nokia continued the product type under another name: the 3660, announced on 9 October 2003, kept the camera, the
+      video and the Series 60 software and added a keypad in rows, a screen showing 65,536 colours and new covers, with
+      shipments expected from the fourth quarter of 2003; its American twin was the 3620 (NHM-10). The library holds 19
+      builds for the two names, MCU software 2.16 to 5.08, dated from 19 December 2002 to 4 March 2004. Nokia's annual
+      report for 2003 listed the 3650 among its Series 60 products on sale, with the 7650 (NHL-2NA), the N-Gage (NEM-4)
+      and the 6600 (NHL-10). Wikipedia's infobox names the 3230 (RM-51) as the successor of the 3650 and the 3660,
+      without a reference, and gives 2006 as the end of its sales.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-10-09-c; nokia-20f-2003; wikipedia-3650; the catalog: identity.names, firmware.census, firmware.versions, parts.display; the catalog: NHM-10 identity.names"
+  notable:
+    - value: >-
+        Nokia's first camera phone for North America, and the phone that took Series 60 to all three GSM bands of 900,
+        1800 and 1900 MHz
+      evidence: "[W]"
+      source: "nokia-2002-09-06; nokia-2002-09-06-c"
+      note: "Nokia's release: 'the first phone with an integrated camera to be delivered to the North America'"
+    - value: >-
+        A CES Innovations 2003 award winner, chosen in Las Vegas in January 2003, some seven weeks before Nokia began
+        shipping it widely
+      evidence: "[W]"
+      source: "nokia-2003-01-09-c; nokia-2003-02-26"
+    - value: >-
+        Its pictures pass through a separate chip, an STV0900 accelerator, which removes noise and defects and makes the
+        JPEG before the main processor receives them
+      evidence: "[C:fw]"
+      source: "the catalog: parts.unusual, parts.camera"
+    - value: >-
+        One product type under two names: the 3650 and the 3660 share the CS7 module and the display module, and differ
+        in the keypad board, the colours shown and software that is not interchangeable
+      evidence: "[C:fw]"
+      source: "the catalog: identity.names, identity.relations, boards.engine, parts.display"
+    - value: >-
+        In March 2003 Nokia announced an Add-on Lens for it, the CC-49, which attaches to the back for sharp close-ups
+        at 5 to 10 centimetres, planned for the third quarter of 2003
+      evidence: "[W]"
+      source: "nokia-2003-03-11-f"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-3650; mobile-review-2003-03-28 (a fixed body)"
+    note: "Wikipedia's infobox: bar; Mobile-Review contrasts its fixed body with the 7650's slide"
+  dimensions:
+    value: "130 x 57 x 26 mm; 139 cc"
+    evidence: "[W]"
+    source: "nokia-com-3650; mobile-review-2003-03-28 (the size); gsmarena-2026; nokia-guide-3650-us (139 cc)"
+    note: "Nokia USA gives 5.10 x 2.24 x 1.00 inches; the 3660 has the same size by GSMArena"
+  weight:
+    value: "130 g"
+    evidence: "[W]"
+    source: "nokia-2002-09-06; nokia-com-3650 (with the battery); nokia-2003-02-26 (4.59 oz); nokiausa-3650 (4.59 ounces); mobile-review-2003-03-28"
+  display:
+    value: "2.1 in, 176 x 208 pixels, 4,096 colours, active-matrix colour (TFT)"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-09-06 (the pixels, the colours); gsmarena-2026 (the inches, TFT); wikipedia-3650 (2.1 in); the catalog: parts.display (active matrix)"
+    note: "GSMArena: 35 x 41 mm; the 3660 shows 65,536 colours on the same module (the catalog: parts.display), which Nokia's release of 9 October 2003 rounds to 65,500 and GSMArena's 3660 page to 65K"
+  battery:
+    value: "BL-5C, Li-Ion, 850 mAh"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-3650; nokia-2002-09-06 (850 mAh, Li-Ion); the catalog: parts.battery"
+  endurance:
+    - value: "talk up to 4 h; standby up to 8 days; charging about 1 h"
+      evidence: "[W]"
+      source: "nokia-2002-09-06; nokia-2003-02-26; nokia-2003-04-09 (the talk and standby times)"
+      note: "Mobile-Review's sample lasted about two days with half an hour of calls and half an hour of other use a day"
+    - value: "talk 2 to 4 h; standby 150 to 200 h; charging 1 h 35 min"
+      evidence: "[W]"
+      source: "nokia-com-3650; mobile-review-2003-03-28 (talk 2.5 to 4 h, standby 150 to 200 h); gsmarena-2026 (the talk and standby times)"
+      note: "nokia.com's full specifications; the charging time disagrees with the releases' about one hour; Nokia USA gives talk up to 4 h and standby up to 200 h; not published"
+  camera:
+    value: "VGA, 640 x 480 pixels, JPEG; a video recorder for clips in 3GP (H.263, 15 frames a second, up to 95 kB, about 10 seconds); the screen is the viewfinder"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-3650; nokiausa-3650 (15 frames, 95 kB); nokia-guide-3650-us (about 10 seconds); the catalog: parts.camera"
+    note: "Mobile-Review: the same lens as the 7650's and the same shooting modes, with better automatic settings"
+  memory:
+    - value: "4 MB of internal memory shared by contacts, messages, pictures, video and applications; an MMC card slot under the battery, with a 16 MB card in the box"
+      evidence: "[W] [C:fw]"
+      source: "nokia-2002-09-06; nokia-com-3650 (3V MMC); nokia-2003-02-26 (the card); mobile-review-2003-03-28 (under the battery); nokia-guide-3650-us (the shared memory); the catalog: memory.user_drive, memory.card"
+      note: "Nokia's AT&T release counts almost 20 MB with the card; the American guide gives about 3 MB of free memory; Nokia's documents name 16 MB and 64 MB cards"
+    - value: "3.4 MB of internal user memory"
+      evidence: "[W]"
+      source: "nokia-2003-02-26; wikipedia-3650 (3.4 MB); gsmarena-3660-2026 (the 3660)"
+      note: "Nokia's shipping release; it disagrees with the 4 MB of the announcement, nokia.com and the service manual; Wikipedia gives the same 3.4 MB as available to the user, and GSMArena 3.4 MB for the 3660; not published"
+  connectivity:
+    value: "GSM 900/1800/1900 with GPRS (up to 40.2 kbit/s) and HSCSD (up to 43.2 kbit/s); Bluetooth 1.1, with headsets; infrared; one socket for the charger and a headset; no Pop-Port, no USB"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-3650; nokiausa-3650 (Bluetooth audio); gsmarena-2026 (1.1); mobile-review-2003-03-28 (no Pop-Port); the catalog: identity.radio, parts.bluetooth, parts.irda, parts.connector, parts.usb"
+    note: "the service manual: GPRS 2+2 and 3+1, class B"
+  media:
+    value: "multimedia messages with video, pictures, text and sound; RealOne Player for 3GP (H.263, MPEG-4) and RealMedia, stored or streamed; MIDI and WAV ringing tones and a tone composer; e-mail (SMTP, POP3, IMAP4); an XHTML browser (WAP 2.0); Java (MIDP 1.0) and Symbian applications; games for several players over infrared and Bluetooth; a voice recorder; voice dialling; a hands-free speaker"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-3650; nokia-2002-09-06; the catalog: firmware.java"
+    note: "Nokia's 3660 release adds polyphonic tones of up to 24 voices and 128 instruments for the 3660"
+  colours:
+    value: "the phone in dark blue, grey or yellow; Xpress-on covers, painted and graphic, sold by Nokia USA in green, yellow, purple and bright blue and as pink diamond, blue diamond, green grasshopper and blue sapphire"
+    evidence: "[W]"
+    source: "mobile-review-2003-03-28; gsmarena-2026; nokia-com-3650 (painted and graphic covers); nokiausa-3650-covers"
+    note: "Nokia USA's names: Bright blue, Yellow, Blue Diamond, Pink Diamond, Green, Purple, Blue sapphire, Green grasshopper; Mobile-Review also names extra covers in blue, fuchsia and purple; the catalog's lead press photo shows a blue-grey cover; GSMArena lists the 3660 in red and blue"
+  side_keys:
+    value: "power top"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "USD 99.99 to 349.99, Nokia USA's price with a service contract"
+      evidence: "[W]"
+      source: "nokiausa-3650"
+      note: "Nokia USA's page of April 2003: 'As low as $99.99 to $349.99 with service', after promotions or rebates; its operators AT&T Wireless, Cingular and T-Mobile; Nokia's releases give no price"
+    - value: "USD 450, expected retail price"
+      evidence: "[W]"
+      source: "mobile-review-2003-03-28"
+      note: "Mobile-Review's expectation for the first phones, falling to about 350 dollars: a price of another market and kind, not a disagreement"
+  market:
+    value: "Europe, Africa, Asia-Pacific, China and the Americas"
+    evidence: "[W]"
+    source: "nokia-2002-09-06-c; nokia-2002-10-17; nokia-2003-02-26; nokia-2003-10-09-c (the 3660)"
+    note: "for young consumers and business users alike; a Chinese version on sale in China and Hong Kong from January 2003, shipments to Europe, North America and Asia-Pacific from February 2003; the 3660 primarily for Europe, the Middle East and Asia-Pacific"
+  line:
+    - value: "imaging"
+      evidence: "[W]"
+      source: "nokia-2002-09-06; nokia-2003-01-09-c"
+      note: "Nokia's release: 'a new product, the Nokia 3650 to its imaging phone category'; published, as the phone's own announcement says"
+    - value: "expression"
+      evidence: "[W]"
+      source: "nokia-2002-09-06-c"
+      note: "Nokia's Series 60 release of the same day: 'an imaging handset in Nokia's high-volume \"Expression\" category'; disagrees with the announcement's imaging category; not published"
+  predecessor:
+    value: "the 7650 (NHL-2NA)"
+    evidence: "[W]"
+    source: "wikipedia-3650; nokia-2002-09-06-c"
+    note: "Wikipedia's text and infobox; Nokia's release: 'The Nokia 3650 follows the Nokia 7650 imaging phone'"
+  successor:
+    value: "the 3230 (RM-51)"
+    evidence: "[W]"
+    source: "wikipedia-3650"
+    note: "Wikipedia's infobox names it for the 3650 and the 3660 and its text calls it the 3660's official successor, without a reference; no Nokia source read names one; Nokia presented the 3660, sold under the same product type, as building on the 3650"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's report for the first quarter of 2003 calls it a high-volume imaging phone and its release of 9 October 2003 its top-selling imaging phone, without units"
+  sales_package:
+    value: "the phone, the ACP-12 travel charger, a 16 MB MMC card, the user's guide and a CD of software"
+    evidence: "[W]"
+    source: "mobile-review-2003-03-28; nokia-com-3650 (the ACP-12); nokia-2003-02-26 (the card); nokia-2003-06-16-d (the Kodak application); nokia-2003-10-09-c (the 3660)"
+    note: "Mobile-Review's list of the standard kit; in June 2003 Nokia said a Kodak picture application would come in the sales packages; the 3660's box also held a 16 MB card"
+
+photos:
+  - file: "dct4/3650-nhl8/lead.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "grey"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060221065209/http://nds1.nokia.com/press/photo/hot/zip/nokia3650_01.zip"
+    image_url: "https://web.archive.org/web/20060221065209id_/http://nds1.nokia.com/press/photo/hot/zip/nokia3650_01.zip"
+    date_read: "2026-10-09"
+    sha256: "bd5d0a5ccb04d3a3a2054d3d88f984bb4c1523f95c4547c57428e8d62f5c6c9c"
+    bytes: 29469170
+    width: 1819
+    height: 4048
+    file_sha256: "d54743a7a57821e41b7c3cf42cf45ee3ee1ad00129adc7c67bb31a0ff5d5812c"
+    file_bytes: 83980
+    file_width: 539
+    file_height: 1200
+    note: "blue-grey cover (hue approximate), front, Nokia's hands on the display; Nokia launch press photo, from a high-resolution press ZIP"
+  - file: "dct4/3650-nhl8/front-yellow.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "yellow"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3650/*"
+    image_url: "https://web.archive.org/web/20030708144947id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/3650/3650-00-f-500x1114.jpg"
+    date_read: "2026-10-13"
+    sha256: "a67f70d44fdb731da3bf52c174f9358c9a63e1afb5000e83f04ae884a51f7a8d"
+    bytes: 66565
+    width: 500
+    height: 1114
+    file_sha256: "024bfd61161f9dad52bb90abe134cbd563c85bc855f97daaed1a69e88aedcef5"
+    file_bytes: 28214
+    file_width: 359
+    file_height: 800
+    note: "front on in yellow, a multimedia message on the display, white ground; Forum Nokia's device picture 3650-00-f, the largest copy found (the press photo bank's 3650_lores_04 and Forum Nokia's square 3650-05-f are smaller copies)"
+  - file: "dct4/3650-nhl8/front-yellow-2.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "yellow"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3650/*"
+    image_url: "https://web.archive.org/web/20030710041924id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/3650/3650-01-f-500x1111.jpg"
+    date_read: "2026-10-13"
+    sha256: "4afac4a2278d37e27e0e96003b51dbad93abe64c967797ee222ae45a7be1e9d2"
+    bytes: 63380
+    width: 500
+    height: 1111
+    file_sha256: "cc82806e02fd2e84af7e3dfd0c263f4fdd5230e1e8916a7515ad3f846117dd5b"
+    file_bytes: 25862
+    file_width: 360
+    file_height: 800
+    note: "front on in yellow, the video player on the display, white ground; the same shot as Forum Nokia's 3650-00-f with another picture on the display, published by Nokia as a picture of its own; Forum Nokia's device picture 3650-01-f, the largest copy found (the press photo bank's 3650_lores_05 is smaller)"
+  - file: "dct4/3650-nhl8/angled-blue.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/3650/*"
+    image_url: "https://web.archive.org/web/20030710093422id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/3650/3650-02-a-500x669.jpg"
+    date_read: "2026-10-13"
+    sha256: "b60d6fd56e958847b6900a0b18d4cb0ce78297450762b63c06dfe72f0a8a9387"
+    bytes: 33146
+    width: 500
+    height: 669
+    file_sha256: "4db22b7df762f9b8f015a75cbcfdad377946e146148980f78596d965fbb37b81"
+    file_bytes: 18774
+    file_width: 500
+    file_height: 669
+    note: "the front at an angle in blue, seen from above, white ground; Forum Nokia's device picture 3650-02-a, the largest copy found (the press photo bank's 3650_lores_01 and Forum Nokia's 3650-07-a are smaller copies)"
+  - file: "dct4/3650-nhl8/group-yellow.webp"
+    original_format: "tif"
+    view: "group"
+    colour: "yellow"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.de/de/77/31488.data/*"
+    image_url: "https://web.archive.org/web/20031121103126id_/http://www.nokia.de:80/de/77/31488.data/pa_26_3650_tif.tif"
+    date_read: "2026-10-13"
+    sha256: "55421d0d5464a30bb6ae2aa0ff4937a2321eb55c2ce17933270aa989286d55a7"
+    bytes: 5296504
+    width: 770
+    height: 1713
+    file_sha256: "9227c24866f15c69fd5bee9d137bd42eedd7a48a0e251d2792fd0bb4474491d0"
+    file_bytes: 15382
+    file_width: 360
+    file_height: 800
+    note: "two yellow phones, white ground: one leaning with its front at an angle, the other behind it showing its back with the camera; a 300 dpi CMYK TIFF from Nokia Germany's press archive (pa_26), the largest copy found (Forum Nokia's 3650-04-m and 3650-08-m and the press photo bank's 3650_lores_03 are smaller copies; the press bank's ZIP nokia3650_26 is archived only in part)"
+  - file: "dct4/3650-nhl8/front-yellow-3.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "yellow"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20020911113130id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/3650_lores_02.jpg"
+    date_read: "2026-10-13"
+    sha256: "cb31240ccb07da11dfa9d52039b96fd9f7b9ea2bbb4ed5034eb0efc5347307a9"
+    bytes: 106100
+    width: 374
+    height: 510
+    file_sha256: "affdf4d51d66529a091cda411e56352249fe164585a77b36cbc549cbd78ae141"
+    file_bytes: 13200
+    file_width: 374
+    file_height: 510
+    note: "the yellow phone held in a hand, its camera viewfinder on the display, white ground, no face; the press photo bank's low-resolution picture 3650_lores_02, the only copy found"
+  - file: "dct4/3650-nhl8/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nokia.com/phones/3650/pics/*"
+    image_url: "https://web.archive.org/web/20020925154353id_/http://nokia.com:80/phones/3650/pics/3650_inbox_col.jpg"
+    date_read: "2026-10-13"
+    sha256: "c792e2fb21e7bc385ccace3a6d113f54c7f0a97e84fb381c78c02c4220679c53"
+    bytes: 34580
+    width: 500
+    height: 322
+    file_sha256: "bf7e1b89527bb44649643b090aa18facd8fb705106d1edd912ef1fc3f30c767d"
+    file_bytes: 28304
+    file_width: 500
+    file_height: 322
+    note: "three fronts side by side, white ground: yellow, blue and grey; the colours picture of Nokia's 3650 pages (2002)"
+  - file: "dct4/3650-nhl8/group-pink.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "pink"
+    cover: "Xpress-on cover SKR-323"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nokia.com/phones/3650/pics/*"
+    image_url: "https://web.archive.org/web/20021107072746id_/http://nokia.com:80/phones/3650/pics/pu_skr_323.jpg"
+    date_read: "2026-10-13"
+    sha256: "a7e9172f1e99510e441ee8c5211ceca7a53c0440f17704e62da94d680bea197b"
+    bytes: 18001
+    width: 350
+    height: 303
+    file_sha256: "e58311ee58591f119000d75f2fa9305de3d78bf9ff96f9f86052fd731129962d"
+    file_bytes: 11284
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the pink cover beside its back, white ground; the cover's pop-up picture on Nokia's 3650 pages (2002; the accessory pages' enhancements_skr_323_pop is the same file); Nokia Asia's Flash presentation has the front alone, smaller"
+  - file: "dct4/3650-nhl8/group-light-blue.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "light blue"
+    cover: "Xpress-on cover SKR-324"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nokia.com/phones/3650/pics/*"
+    image_url: "https://web.archive.org/web/20021107073451id_/http://nokia.com:80/phones/3650/pics/pu_skr_324.jpg"
+    date_read: "2026-10-13"
+    sha256: "4791418bee6e792d642857df598d089e8314d19777a5949ccdd20e11d8685853"
+    bytes: 18454
+    width: 350
+    height: 303
+    file_sha256: "06124fbb783241f8ad5c829a3469f2dfe2acdbe36af5bae31d16950732779cf4"
+    file_bytes: 11938
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the light grey-blue cover beside its back, white ground; the cover's pop-up picture on Nokia's 3650 pages (2002; the accessory pages' enhancements_skr_324_pop is the same file); Nokia Asia's Flash presentation has the front alone, smaller"
+  - file: "dct4/3650-nhl8/group-purple.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "purple"
+    cover: "Purple (Xpress-on cover SKR-325)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nokia.com/phones/3650/pics/*"
+    image_url: "https://web.archive.org/web/20020913115102id_/http://nokia.com:80/phones/3650/pics/pu_skr_325.jpg"
+    date_read: "2026-10-13"
+    sha256: "bef820a7e225b784d2d7db4570b2eb6628506a13630fe641c12f409566c2742e"
+    bytes: 16954
+    width: 350
+    height: 303
+    file_sha256: "802a4f81fe805f4c233c67851fdf1ff2376a878d313e10692b762eb7e3ed2081"
+    file_bytes: 10630
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the lilac cover Nokia USA sold as Purple beside its back, white ground; the cover's pop-up picture on Nokia's 3650 pages (2002; the accessory pages' enhancements_skr_325_pop is the same file); Nokia Asia's Flash presentation has the front alone, smaller"
+  - file: "dct4/3650-nhl8/group-blue.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "blue"
+    cover: "Blue Diamond (Xpress-on cover SKR-326)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030820110317id_/http://www.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_326_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "f1bbcf1529c4db83b0a90ddf3a658c7cb7a62c9935ef1a0e75bdf9d5952e5225"
+    bytes: 19571
+    width: 350
+    height: 303
+    file_sha256: "cc3ff23f376f1790e919f6435f4112f8f43bb73927f2c735f2f0d5ca7af0b768"
+    file_bytes: 12384
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the blue graphic cover Nokia USA sold as Blue Diamond beside its back, white ground; the cover's pop-up picture on Nokia's accessory pages (2003), as the Internet Archive captured it"
+  - file: "dct4/3650-nhl8/group-green.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "green"
+    cover: "Xpress-on cover SKR-327"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030820112901id_/http://www.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_327_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "7f00ce572f5809d229ef3ecb3e33b33822aac40d3d1266cb50affa1397fc8f70"
+    bytes: 18286
+    width: 350
+    height: 303
+    file_sha256: "0bb8124e3b686739cfb916ffe98922803baa4d77246493cede1bb66b83cabe06"
+    file_bytes: 11334
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in a green graphic cover beside its back, white ground; the cover's pop-up picture on Nokia's accessory pages (2003), as the Internet Archive captured it"
+  - file: "dct4/3650-nhl8/group-orange.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "orange"
+    cover: "Xpress-on cover SKR-328"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030820120226id_/http://www.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_328_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "00508beac8a572b42774734cc9118732e0ce8272f0803b5fbc7da982f3d2729e"
+    bytes: 18206
+    width: 350
+    height: 303
+    file_sha256: "0b0c91d0b82f7f054ea03774a1ea6e8f2a6912ea844d3d6e5964dd6defa9b940"
+    file_bytes: 11340
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in an orange and brown graphic cover beside its back, white ground; the cover's pop-up picture on Nokia's accessory pages (2003), as the Internet Archive captured it"
+  - file: "dct4/3650-nhl8/angled-pink.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "pink"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/*"
+    image_url: "https://web.archive.org/web/20030112163121id_/http://nds1.nokia.com:80/pics/phones/phone_models/3650_mainpage_s1.jpg"
+    date_read: "2026-10-13"
+    sha256: "48ec1caacf62d50bbe5e816cf693c680c32924d635a54afe337cf094e3a98b5f"
+    bytes: 17681
+    width: 262
+    height: 404
+    file_sha256: "cb1a0c1e833b4a293de1c03f6d6fc0599528fec78af9e306e05841dedd8b617b"
+    file_bytes: 10562
+    file_width: 262
+    file_height: 404
+    note: "the front at an angle in a pink cover, close up, its top over a strip of the page's yellow ground and the rest on white; a slice of the main picture of Nokia's 3650 page (2003); the only angled view of the pink phone found"
+  - file: "dct4/3650-nhl8/group-blue-2.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/*"
+    image_url: "https://web.archive.org/web/20030530021052id_/http://www.nokiausa.com:80/images/phn/194x320/ph_3650_phd.jpg"
+    date_read: "2026-10-13"
+    sha256: "3432ee494468ac91d0956ce0de37e91d0b1f88db5da902f47fd811742588a421"
+    bytes: 11567
+    width: 194
+    height: 320
+    file_sha256: "1e442cb939c157702724e08ca0b7cb129b366b311863ec76790300251ba8cffb"
+    file_bytes: 9052
+    file_width: 194
+    file_height: 320
+    note: "two blue phones, white ground: one front on, the other beside it showing its right side; the picture of Nokia USA's 3650 page, the only copy found"
+  - file: "dct4/3650-nhl8/group-blue-3.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/*"
+    image_url: "https://web.archive.org/web/20050205024444id_/http://www.nokiausa.com:80/images/phn/3650-center-top.jpg"
+    date_read: "2026-10-13"
+    sha256: "3fcb5b8ea147735bedb7aa56dd45b59953c1964a81a1ee533e84ffad213ba906"
+    bytes: 15767
+    width: 206
+    height: 284
+    file_sha256: "fe6b2984816c774336205b231a3d547e597d7a56e51524ed69c7a51570367fe7"
+    file_bytes: 10648
+    file_width: 206
+    file_height: 284
+    note: "two blue phones: one with its front at an angle, the other behind it showing its back with the camera, over the page's patterned orange ground; the main picture of Nokia USA's 3650 page (2005), the only blue view of the back found"
+  - file: "dct4/3650-nhl8/front-beige.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "beige"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/*"
+    image_url: "https://web.archive.org/web/20120216170340id_/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/3650.swf"
+    date_read: "2026-10-13"
+    sha256: "40fa9496d37128c8cc65abb819a96da0fc39a1aaecf1c484cc9db0a46ca195fe"
+    bytes: 29214
+    width: 129
+    height: 275
+    file_sha256: "30933bdfc632b650d8c9ddae7f844998ef6b1e9f8ead8e1bd69a9011272152d5"
+    file_bytes: 5084
+    file_width: 129
+    file_height: 275
+    note: "front on in a pale beige, an early keypad drawing, black ground; a picture of Nokia Asia's Flash presentation of the 3650, taken out unchanged without its transparency mask; the only beige picture found (the presentation's pink, purple and light blue fronts are smaller copies of the cover pop-ups' fronts, left out)"
+  - file: "dct4/3650-nhl8/angled-blue-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://press.nokia.com/wp-content/uploads/mediaplugin/photo/*"
+    image_url: "https://web.archive.org/web/20130722062301id_/http://press.nokia.com/wp-content/uploads/mediaplugin/photo/3660_highres.jpg"
+    date_read: "2026-10-13"
+    sha256: "de8a1d11fd0482958fe0ca27de487b84edaebfb035a3f3d5bd0f17dfa1e1b8a4"
+    bytes: 3550238
+    width: 1652
+    height: 2480
+    file_sha256: "df38fe8a24683b683ad2f56183e47c7cc81cdbad9300d02e46ba40854135ea16"
+    file_bytes: 30360
+    file_width: 533
+    file_height: 800
+    note: "the 3660, the second name of this product type, with its keys in rows: the front at an angle in blue, white ground; Nokia's press picture 3660_highres, the largest copy found (the press photo bank's 3660_lowres and the press site's 1200, 700 and 600 px copies are smaller)"
+  - file: "dct4/3650-nhl8/front-red.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "red"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20031011045632id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/3660_red_lowres.jpg"
+    date_read: "2026-10-13"
+    sha256: "a6e09cd95974e0e8a2f5ab110f5f46898e421d850ea76252c2c3b7aaedd1d244"
+    bytes: 397728
+    width: 1198
+    height: 2480
+    file_sha256: "065357826078d1522863b6570c1ca1b532e6fb032560ec43c178ee3880d945e6"
+    file_bytes: 24742
+    file_width: 386
+    file_height: 800
+    note: "the 3660, the second name of this product type: front on in red, white ground; the press photo bank's picture 3660_red_lowres, the largest copy found (the bank's high-resolution ZIP is not archived; Nokia Asia's Flash presentation has a smaller copy)"
+  - file: "dct4/3650-nhl8/front-grey.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "grey"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/*"
+    image_url: "https://web.archive.org/web/20120216184115id_/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/3660.swf"
+    date_read: "2026-10-13"
+    sha256: "6ed366100f92e3ad452e1fa134b39545efcb9693a4d7e61a74a4072527cc3cde"
+    bytes: 12476
+    width: 127
+    height: 276
+    file_sha256: "9deece06732ee8f5e88921943047b31053ac322d2e6d63abf3fc4a071d7b8487"
+    file_bytes: 6106
+    file_width: 127
+    file_height: 276
+    note: "the 3660, the second name of this product type: front on in grey, black ground; a picture of Nokia Asia's Flash presentation of the 3660, taken out unchanged without its transparency mask; the only grey 3660 found"
+
+identity:
+  designator:
+    value: "NHL-8"
+    evidence: "[C]"
+    source: "prior:manifest row 175"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 WD2 BT2; flashing procedure WD2 ALGORITHM, WD2 CBUS BT"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    - value: "baseband core UPP_WD2, described as the PDA version of the DCT4 UPP ASIC"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 5"
+    - value: "schematic set headed \"DCT-4 Common overview\" / \"DCT4 Common Schematics\""
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 1"
+    - value: "headset interface called DCT4"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 4"
+    - value: "DCT-4 buses CBUS, DBUS, RFBUS, FBUS, MBUS all present"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 5"
+    - value: "nothing marks a later generation"
+      evidence: "[D]"
+      note: "no such statement in the documents read"
+  names:
+    - value: "Nokia 3650 and Nokia 3660, both type NHL-8"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/L1_L2_4.0 p. 1"
+    - value: "the L3/L4 manual (Issue 1) is titled for the Nokia 3650 only"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/00-nhl8-front p. 1"
+  relations:
+    - value: "3650 and 3660 share the CS7 engine and the LCD module; they differ in the UI module (keyboard layout and matrix), the colour depth used and the software, which is not interchangeable"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Repair_Hints_3.0 p. 3"
+    - value: "NHM-10 (Nokia 3600/3620, GSM850/1900) is the sibling on a board of the same name (CS7) with the same baseband chapter text and the same baseband part set"
+      evidence: "[D]"
+      note: "compared doc:nhl8/Iss1/07-nhl8-baseband p. 4-5 with doc:nhm10/Iss1/07-nhm10-baseband p. 4-5 and the two schematic sets"
+    - value: "the 3660 UI PWB module 9481166 and UI metal shield 9560302 carry the same codes as the 3620 ones"
+      evidence: "[D]"
+      note: "doc:nhl8/L1_L2_4.0 p. 7 against doc:nhm10/Iss2/02-nhm10-partslist_iss2 p. 26"
+  radio:
+    - value: "tri-band E-GSM 900 (Tx 880-915 / Rx 925-960 MHz), DCS 1800 (1710-1785 / 1805-1880), PCS 1900 (1850-1910 / 1930-1990)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/01-nhl8-gen p. 3"
+    - value: "data: HSCSD and GPRS (2+2, 3+1, class B)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/01-nhl8-gen p. 4"
+    - value: "speech codecs HR, FR, EFR; E-OTD"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/01-nhl8-gen p. 4-5"
+    - value: null
+      evidence: "[U]"
+      note: "EGPRS not mentioned; power class; looked in: 01-nhl8-gen, 06b-nhl8-rf-trouble, 07-nhl8-baseband"
+  ui_platform:
+    - value: "Symbian OS \"Pearl 6.1\"; Nokia Series 60 UI; Java MIDP 1.0"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/01-nhl8-gen p. 4-5"
+    - value: "S60 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2002-09-06"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200209/872842_5.html (http://web.archive.org/web/20020909013627/http://press.nokia.com/PR/200209/872842_5.html), read 2026-10-10"
+    note: "Nokia's release: 'New Nokia 3650 based on Series 60 platform …': 'The introduction of the Nokia 3650 today' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'will be available globally in early 2003'"
+  released:
+    - value: "2003-01"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200302/893265_5.html (http://web.archive.org/web/20030301221956/http://press.nokia.com/PR/200302/893265_5.html), read 2026-10-10"
+      note: "Nokia's release: Nokia's release of 26 February 2003: 'The Chinese version of the Nokia 3650 has been available in China and Hong Kong since January 2003' [the release's date as Nokia's own index of its press releases lists it]; market: China and Hong Kong (the Chinese version)"
+    - value: "2003-02-26"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200302/893265_5.html (http://web.archive.org/web/20030301221956/http://press.nokia.com/PR/200302/893265_5.html), read 2026-10-10"
+      note: "Nokia's release: the same release: Nokia 'has begun shipments of the award-winning Nokia 3650 in Europe, North America and Asia Pacific'"
+  dates:
+    - value: "L3/L4 Issue 1: February 2003"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/00-nhl8-front p. 1-2"
+    - value: "L1/L2 v1.0 2003-02-26; v4.0 approved 11.11.2003 (3660 added), keymat change 20.11.2003"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/L1_L2_4.0 p. 1-2"
+    - value: "Repair Hints 1.0 26-05-2003, 2.0 11-08-2003, 3.0 31-03-2004"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Repair_Hints_3.0 p. 20"
+    - value: "Schematics 3.0 (3650/3660) 17.03.2004"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 1"
+    - value: "bulletins from SB-001 v1 24.02.03"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/nhl8-001_v7 p. 1"
+    - value: "to SB-027 v5 11.03.05"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/Component_changes_version_5 p. 1"
+
+silicon:
+  family:
+    - value: "one node: UPP_WD2 (D100) holds the MCU, the DSP and the digital control logic and does all signal-processing, control and PDA tasks"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 4-5"
+    - value: "companion UEMK (D190) joined by CBUS (CBusClk/CBusDa/CBusEnX), DBUS (DBusClk/DBusDa/DBusEn1X), RFCONVDA(5:0) + RFConvClk (I/Q converters), EarData/MicData, UEMInt, SIM IF, FBUS/MBUS"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5"
+    - value: "system reset PURX and the 32.768 kHz SleepClk come from the UEM, the 26 MHz RFClk from Mjoelner"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 5-7"
+    - value: "UPP_WD2 core runs on VCOREA from the discrete SMPS N261 (LM2608)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5"
+  main_asic:
+    - value: "D100 UPP_WD2, UBGA240 (footprint CSP_240): parts list \"UPP_WD2-V2.2 F741973\", code 4370871"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 13"
+    - value: "schematic symbol \"UPP_WD2_V2.2_V2.3\""
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5"
+    - value: "SB-027: 4370871 = WD2-V2.2,2.3 marking F741973C (removed); 4370943 = WD2-V2.4 marking F741973E (removed for 3660, the part to use for 3650 repairs); 4377001 = WD2 V3.2 marking F751748A (added, 3660 only); 4377007 not to be used (needs lead-free rework)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/Component_changes_version_5 p. 1-2"
+    - value: "core voltage set by R263: fitted = 1.5 V for 2.2/2.3/2.4, removed = 1.8 V for 3.1/3.2"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/Component_changes_version_5 p. 2"
+    - value: "R263 is a 0R jumper from N261 VSEL to VBAT_SMPS"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5"
+    - value: "by the images: the containers accept the ASIC ids 0082 1080 1081"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "the documents say only \"MCU\"/\"CPU\" inside UPP_WD2; no ARM core type, cache, MMU or endianness statement (looked in: 07-nhl8-baseband, 06a-nhl8-bb-trouble, Schematics 3.0, Repair Hints 3.0, bulletins)"
+    - value: "by die: TI925T (ARMv4T) on v2.2/2.3/2.4 — measured on the 3650's 2.16 image, which has no core-type test and writes the TI925T-pattern control value; ARM926EJ-S on the 3660's v3.2"
+      evidence: "[D]"
+      source: "survey:tiku-wd2"
+    - value: "by the images: the boot code loads fixed values into the control register (0x00001272 0x0000127F) and tests no id register"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    - value: "26 MHz crystal B601 (4510337) on the VCXO inside Mjoelner; RFClk 26 MHz to UPP_WD2 (test point J170), divided to 13 MHz inside UPP_WD2"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 16"
+    - value: "32.768 kHz crystal B190 (4510303) on the UEM, SleepClk to UPP_WD2, Bluetooth and ZOCUS"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 7"
+    - value: "three DPLLs in UPP_WD2 (MCU, DSP, accessory interfaces); MCU clock up to 104 MHz, DSP maximum 117 MHz; after reset the MCU runs from 26 MHz with the DSP held in reset"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 7"
+    - value: "SDRAM clock 104 MHz; flash burst clock 104/3 MHz"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 5"
+    - value: "figure values: FlashClk max 40 MHz, SDRAM max 104 MHz, CBusClk 1 MHz, DBusClk 13 MHz, RFBusClk 13 MHz, SIMClk 3.25 MHz, differential CCP clock 104 MHz, camera clock 13 MHz, LPRFClk analog 26 MHz"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 7"
+    - value: "MMC clock 8.66 MHz"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 11"
+    - value: "SIM clock 1.083 or 3.25 MHz"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 24"
+    - value: null
+      evidence: "[U]"
+      note: "LCD clock"
+  dsp:
+    - value: "one DSP inside UPP_WD2 (type not named), clock max 117 MHz from its own DPLL, held in reset until started; speech processing is done in UPP_WD2"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 5-7"
+    - value: "the UPP_WD2 symbol has separate supply groups DSPVCC1-3, MCUVCC1-3, COREVCC1-5, PDRAMVCC1-2"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "MCU-DSP interface name and DSP memory; looked in: 07-nhl8-baseband, 06a-nhl8-bb-trouble, schematics"
+    - value: "from the firmware: one Lead3 (C55x), the MCU<->DSP interface is the UPP's MDI unchanged (API RAM at 0x0C100000), measured on this type's image"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "Lead3, MDI (WD2 boot)"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 175)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "D190 UEMK 4.4 \"W-DOG ENA\" TO21, TFBGA168, code 4370825"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 13"
+    - value: "supplies seen: VANA 2.8 V, VFLASH1 2.78 V, VIO 1.8 V, VCORE 1.8 V (used as VCAM), VSIM 1.8/3.0 V, VR1A 4.7 V, VR2-VR5 and VR7 2.8 V, Vref1 1.35 V"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Repair_Hints_3.0 p. 11,17; doc:nhl8/Iss1/07-nhl8-baseband p. 10,13"
+    - value: "11-channel 10-bit ADC (battery voltage, charger voltage and current, BSI, BTEMP, LED temperature) clocked from CBUS, plus an auxiliary ADC for RF"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 9"
+    - value: "RTC with the 32 kHz oscillator and backup battery G190 (3 V 0.1 mAh, 4700129)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 5,9"
+    - value: "charge switch and PWM charging control; three watchdogs (power sequencing 32 s, security block, power key)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 8-9"
+    - value: "audio codec, RF I/Q converters, SIM level shifting, FBUS/MBUS and IR level shifting, vibra and light drivers"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 5; doc:nhl8/Schematics_3.0 p. 4"
+  companions:
+    - value: "ZOCUS current sensor N301 LM3819 (USMD10, code 434C145; schematic label LM3819_VER4) on CBUS, clocked by SleepClk, interrupt Zint to GPIO19, sense resistor a 3.3 mohm PWB track"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 15; doc:nhl8/Schematics_3.0 p. 2; doc:nhl8/Iss1/07-nhl8-baseband p. 10"
+    - value: "MMC level shifter + 2.85 V regulator N401 \"Lester\" LP3928 (parts list LP3928V3 USMD16 434C140; SB-008 LP3928V2 4341461)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 15; doc:nhl8/SB/Special_component_handling_for_NHL-8 p. 2"
+    - value: "core SMPS N261 LM2608 1.5/1.8 V (434C112; 4341463 in SB-008); N262 LP3987 2.85 V (VMEMA: SDRAM core, LCD, IR); N263 LP3985 2.8 V (VAUX2: camera + accelerator, enabled by GenIO7 as drawn on Schematics_3.0 p. 7); N102 LM3353 4.1 V charge pump (keypad LEDs); D135 TK11851 SMPS (display LEDs)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 13,15; doc:nhl8/Iss1/07-nhl8-baseband p. 7"
+    - value: "CBUS devices: UEM, ZOCUS, Bluetooth module"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 36"
+    - value: "no EEPROM, touch or keyboard controller in the parts list"
+      evidence: "[D]"
+    - value: "by the images: the gauge driver zocus"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  rf:
+    - value: "N601 \"Mjoelner\" RF ASIC S2006, LFBGA80, code 4370867: direct-conversion tri-band transceiver with PLL, LNAs and an integrated VCXO using 26 MHz crystal B601; AFC over its serial bus"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 15; doc:nhl8/Iss1/06b-nhl8-rf-trouble-pgs-1-28 p. 10"
+    - value: "PA N801 PF08125B GSM900/1800/1900, code 4350323"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 15"
+    - value: "VCO G701 3420-3980 MHz (code 435H087 in the parts list, 4350315 in SB-008)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 14; doc:nhl8/SB/Special_component_handling_for_NHL-8 p. 2"
+    - value: "antenna switch with SAWs Z601 (4550177), RX SAWs Z602/Z603/Z604, TX SAW Z701, baluns T701/T702, coupler L801, detector V801, EGSM TX buffer V802, external 26 MHz buffer for Bluetooth"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/06b-nhl8-rf-trouble-pgs-1-28 p. 7,10"
+    - value: "control bus RFBUS (RFBusClk, RFBusDA, RFBusEn1x from UPP_WD2) plus reset and TXP; I/Q through the UEM converters"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5; doc:nhl8/Repair_Hints_3.0 p. 18"
+
+memory:
+  flash:
+    - value: "three 64 Mbit dies D310, D311, D313, each \"FLASH 4MX16 1V8/1V8 VTFBGA44\", burst type with multiplexed address/data bus"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 13-14; doc:nhl8/Iss1/07-nhl8-baseband p. 5"
+    - value: "codes: 434B086 (Issue 1 parts list)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 13"
+    - value: "4341203 \"FLASH 4MX16 100/14NS 1.8V UBGA40\""
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/Special_component_handling_for_NHL-8 p. 2"
+    - value: "4341381 = AMD G-die (no longer available 2005), 4341607 = AMD H-die; all three dies must be the same type; an Intel flash also existed (not used in EMEA phones)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/AMD_flash_4341381_component_for_Nhl-8_version_3 p. 1; doc:nhl8/SB/Component_changes_version_5 p. 2"
+    - value: "schematic part label AM29N643GT70MVAI on all three"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 6"
+    - value: "NOR kind"
+      evidence: "[S]"
+      note: "from the AMD part family, not stated"
+    - value: "chip selects: FLCS0X (MEMCONT7) -> D311, FLCS1X (MEMCONT2) -> D310, FLCS2X (MEMCONT9) -> D313; FLCS3X reaches no memory"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5-6"
+    - value: "Nokia names: flash0 = D311, flash1 = D310"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 35"
+    - value: "flash2 = D313"
+      evidence: "[D]"
+      note: "the remaining die"
+    - value: "flashing is decided on the IDs of flash0"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 35"
+    - value: "D311 holds the tuning values"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Repair_Hints_3.0 p. 7"
+    - value: "write-protect pin of each die driven by GenIO17 (D310), GenIO18 (D311), GenIO27 (D313); VPP through R314 4k7"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 6"
+    - value: "core and I/O 1.8 V from VIO"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 5"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "D312 SDRAM 4Mx16 = 64 Mbit (8 Mbyte), \"SDRAM 4MX16 3.0/1.8V WBGA52\" (uBGA52), code 4341341"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 14"
+    - value: "listed as a 133 MHz part"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/Special_component_handling_for_NHL-8 p. 2"
+    - value: "schematic label K4S64163JF-GG75"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5"
+    - value: "16-bit data, 14-bit address, clock 104 MHz, I/O 1.8 V (VIO), core 2.78 V (VMEMA)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 5"
+    - value: "chip select tied to ground; control lines SDRCLK, SDRCKE, SDRRASX, SDRCASX, SDRWEX, SDRDQML, SDRDQMU"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "internal RAM of UPP_WD2"
+    - value: "by the images: external RAM 8 MiB by the boot maps' RAM rows"
+      evidence: "[C:fw]"
+      source: "census:dct4 TIKU and WD2"
+  nand_combo:
+    value: "none"
+    evidence: "[D]"
+    source: "doc:nhl8/Iss1/02-nhl8-partslist p. 13-14; doc:nhl8/Schematics_3.0 p. 6"
+    note: "no NAND, DiskOnChip, combo memory or EEPROM in the parts list or on the Memories sheet"
+  card:
+    - value: "MMC (\"3V MMC\"), slot connector X485 (6-pole, 5460045)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/01-nhl8-gen p. 4; doc:nhl8/Iss1/02-nhl8-partslist p. 21"
+    - value: "host: MMC block of UPP_WD2 (pins MMCClk, MMCDa, MMCCmd, MMCDaDir, MMCCmdDir); three lines clock/data/command, 8.66 MHz"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 11; doc:nhl8/Schematics_3.0 p. 5"
+    - value: "level shifter and 2.85 V card regulator N401 \"Lester\" LP3928 (schematic LP3928TLX-1828), enables from GenIO12 and GenIO15; EMC ASIP R472 EMIF02-MMC02 (412J050; \"ASIP MM-INTERFACE ESD FILT BGA11\" 4120101 in SB-008)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5; doc:nhl8/Iss1/02-nhl8-partslist p. 18"
+    - value: "VMMC noted as 2.8 V when a card is inserted"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5"
+    - value: "no card-detect or cover switch drawn"
+      evidence: "[D]"
+      note: "doc:nhl8/Schematics_3.0 p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "hot swap"
+    - value: "cards named: DTS-64 64 MB (4341231)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/08-nhl8-access p. 3"
+    - value: "DTS-16 16 MB (0630419, later 0244884)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/Flashing_procedure_-_quick_guide p. 2; doc:nhl8/SB/nhl8-001_v7 p. 1"
+    - value: "3660 \"MMC MODULE SYL.\" 0630791/0630792/0630814/0630815, sizes not stated"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/Memory_cards_for_3660 p. 1"
+  user_drive:
+    - value: "4 MB internal user memory"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/01-nhl8-gen p. 4"
+    - value: "user data lives in the flash together with the MCU code"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 5"
+    - value: "the user area is the c: drive (c:/system/data named)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/Memory_full._Delete_some_data._-_error_message p. 1"
+    - value: "erase images named \"erase_LFFS\" and \"erase_flash0_flash1_flash2\""
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/Corrupted_User_Area_Flash p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "which die holds the user area"
+
+parts:
+  display:
+    - value: "176 x 208 active-matrix colour display, \"MD2 type\"; 4096 colours on the 3650, 65536 on the 3660"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 4; doc:nhl8/L1_L2_4.0 p. 1"
+    - value: "one LCD module code 9458985 for both, the colour-depth difference is software only"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Repair_Hints_3.0 p. 3; doc:nhl8/L1_L2_4.0 p. 7"
+    - value: "18-pin display connector X133 (2x9, P0.5)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 10; doc:nhl8/Iss1/02-nhl8-partslist p. 20"
+    - value: "driven from the UPP_WD2 LCD pins: bus LCD(9:0) = LCDDa5..LCDDa0, LCDDISPClk, LCDLLClk, LCDFSP, LCDM through EMI filter Z130 (IP4041CX25) and V101; GPIO26, GPIO27 and GenIO4 also go to the connector"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5,8"
+    - value: null
+      evidence: "[U]"
+      note: "display controller and bus protocol"
+    - value: "backlight: 4 white LEDs with lightguide, SMPS D135 TK11851 + L130, about 13.5 V, switched by the UEM"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 10; doc:nhl8/Schematics_3.0 p. 8"
+    - value: "test points J113, J114, J185-J191"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 9"
+  keypad:
+    - value: "round keymat on a separate UI PWB (20-pin board-to-board X131); lines on UPP_WD2 GPIO pins through EMI filters Z131/Z132"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 10; doc:nhl8/Schematics_3.0 p. 8"
+    - value: "COL1..COL5 = GPIO9, GPIO10, GPIO11, GPIO16, GPIO30; ROW2..ROW5 = GPIO14, GPIO15, GPIO17, GPIO18; three more lines GPIO8, GPIO12, GPIO13"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 8"
+    - value: "19 matrix keys: 0-9, *, #, SHIFT, CLEAR, SEND, END, SOFT1, SOFT2, APP"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 8"
+    - value: "5-way rocker NORTH/SOUTH/EAST/WEST/CTR_PUSH, each switch to ground on ROCKER1..5 = GenIO1, GenIO2, GenIO10, GenIO13, GenIO11"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 8"
+    - value: "3650 (UI CU7) and 3660 (UI 1EE) wire the same keys to different matrix positions, so the UI modules are not interchangeable"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 8; doc:nhl8/Repair_Hints_3.0 p. 3"
+    - value: "power key S130 (side tact switch 5209001) to UEM PWRONX"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 20"
+    - value: "no keyboard controller"
+      evidence: "[D]"
+  camera:
+    - value: "VGA (640x480) still camera module with viewfinder, code 4858005, on connector X136 (\"CCP Camera connector\")"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 13; doc:nhl8/Iss1/02-nhl8-partslist p. 4,20"
+    - value: "data path: camera CCP (CIFClkP/N, CIFDaP/N) -> hardware accelerator D103 (RQP/RQN, RDP/RDN) -> D103 output (TQP/TQN, TDP/TDN) -> UPP_WD2 CCP receiver (CIFClkP/N, CIFDaP/N)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 7"
+    - value: "control: I2C bit-banged by software on GenIO23/GenIO24 to the D103 slave port (SSCL/SSDA); D103 master port (MSCL/MSDA) to the camera"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 13; doc:nhl8/Schematics_3.0 p. 7"
+    - value: "13 MHz camera clock from GenIO3 to D103 and camera; enable from GPIO21"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 7"
+    - value: "CCP up to 104 Mbit/s, VGA at 15 fps"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 13"
+    - value: "supplies VAUX2 2.8 V and VCAM 1.8 V (UEM Vcore)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 49"
+    - value: "no flash/strobe"
+      evidence: "[D]"
+  audio:
+    - value: "codec in the UEM, digital link MICDATA/EARDATA to UPP_WD2"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 11"
+    - value: "earpiece 8 mm 32 ohm on EARP/EARN; one microphone for handset and IHF; IHF speaker 16 mm 8 ohm in the antenna module, also used for ringing tones"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 4,11-12"
+    - value: "IHF amplifier N330 LM4890 (\"Boomer\", 0.4 W, code 4341221) fed from UEM HF/HFCM, shutdown from GenIO8 (test point J104), supplied from the battery"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 15; doc:nhl8/Schematics_3.0 p. 3"
+    - value: "headset: 4-wire fully differential on connector X382 with HeadInt/HookInt detection; UEM mic inputs 1 and 2 used, input 3 unused"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 12-13"
+    - value: "no separate audio DSP/DAC and no stereo path in the documents"
+      evidence: "[D]"
+  fm:
+    value: "none"
+    evidence: "[D]"
+    source: "doc:nhl8/Iss1/02-nhl8-partslist p. 13-15"
+    note: "no FM receiver in the parts list or schematics"
+  bluetooth:
+    - value: "N430 \"BLUETOOTH LRB-4 MODULE\", code 437F027 (parts list) / 0700079 \"LRB-4 LRPF MODULE BT202\" (SB-008); schematic label LMBTB016; 56 pins"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 15; doc:nhl8/SB/Special_component_handling_for_NHL-8 p. 2; doc:nhl8/Schematics_3.0 p. 9"
+    - value: "interface to UPP_WD2: USART pair on GenIO19/GenIO20 (USARTRx/USARTTx), LPRFSync on GenIO21, LPRFInt on GenIO22, CBUS on module pins 34-36, PURX, SleepX, SleepClk; no PCM lines drawn"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 9; doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 36"
+    - value: "clock: LPRFClk analog 26 MHz from Mjoelner through an external buffer, plus the 32.768 kHz sleep clock"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/06b-nhl8-rf-trouble-pgs-1-28 p. 10; doc:nhl8/Iss1/07-nhl8-baseband p. 7"
+    - value: "supplies VBAT, VFLASH1 (VREG), VIO; own watchdog"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 9; doc:nhl8/Iss1/07-nhl8-baseband p. 8"
+    - value: null
+      evidence: "[U]"
+      note: "contents of the module and location of its firmware"
+    - value: "self-test ST_LPRF_IF_TEST"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 10"
+  irda:
+    - value: "V360 TFDU5102 module (code 4860101), IrDA 1.1, rated to 1.152 Mbit/s, used at 9.6-115 kbit/s; replaced by TFDU5103 SIR/MIR (4860105)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 10; doc:nhl8/Iss1/02-nhl8-partslist p. 20; doc:nhl8/SB/Component_changes_version_5 p. 1"
+    - value: "signals Tx, Rx, SD; Tx/Rx pass through the UEM, UPP_WD2 side IrTx = GPIO1, IrRx = GPIO0, shutdown = GPIO29 via V361"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5,9"
+    - value: "logic supply VMEMA 2.78 V, LED from VBAT"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 10"
+  usb:
+    value: "none"
+    evidence: "[D]"
+    source: "doc:nhl8/Iss1/02-nhl8-partslist p. 13-21"
+    note: "no USB controller or connector in the parts list or schematics"
+  connector:
+    - value: "\"plug and play bottom connector\""
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/01-nhl8-gen p. 4"
+    - value: ": one part \"SM CONN DC JACK+HS/HF\" (I021, code 5460101) carrying the 2-wire charger and the 4-wire headset (X382)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/L1_L2_4.0 p. 7; doc:nhl8/Schematics_3.0 p. 2-3"
+    - value: "no data lines on it"
+      evidence: "[D]"
+      note: "doc:nhl8/Schematics_3.0 p. 2-3"
+    - value: "FBUS (FBusTx/FBusRx), MBUS, VPP and GND are on a flash/test pad pattern, reached with the FLA-48 adapter fitted in place of the battery or the MJF-31/JBV-1 docking set; levels shifted by the UEM to 2.78 V"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 13; doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 36-37; doc:nhl8/L1_L2_4.0 p. 12"
+    - value: "flashing over FBUS with FPS-8 or FLS-4S"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/nhl8-026 p. 1"
+  vibra:
+    value: "vibra motor I023 (6800041 in the L3/L4 list, 6800057 in L1/L2), spring contacts, driven by the UEM VIBRA output with V131/V132 and C134/C135"
+    evidence: "[C:fw]"
+    source: "doc:nhl8/Iss1/02-nhl8-partslist p. 4; doc:nhl8/L1_L2_4.0 p. 7; doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 52"
+  lights:
+    - value: "display: 4 white LEDs in the LCD module from SMPS D135 TK11851 (L130, V136)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 10; doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 58"
+    - value: "keypad: 12 LEDs on the UI board (V011-V022 on the 3650 board, V001-V012 on the 3660 board) from charge pump N102 LM3353 at 4.1 V (VKEYB)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 8; doc:nhl8/Iss1/07-nhl8-baseband p. 7"
+    - value: "both switched from UEM driver outputs (bus UIDRV)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 8"
+    - value: "no indicator LED"
+      evidence: "[D]"
+  sensors:
+    - value: "NTC R404 47k on the BTEMP input; NTC R235 47k; ADC channel list includes LED temperature"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 2; doc:nhl8/Iss1/02-nhl8-partslist p. 17-18; doc:nhl8/Iss1/07-nhl8-baseband p. 9"
+    - value: "headset plug switch (HeadInt)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 13"
+    - value: "no hall, lid, tilt, light or cover switch in the parts list or schematics"
+      evidence: "[D]"
+  battery:
+    - value: "SIM: small SIM 1.8 V and 3 V, interface split between UPP_WD2 and UEM (level shifting and VSIM regulator in the UEM), clock 3.25 MHz, SIM ASIP R496 EMIF03-SIM01, connector X470; card detection derived from BSI"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 10; doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 24"
+    - value: "battery BL-5C Li-ion 850 mAh 3.7 V, three contacts VBAT/BSI/GND, BSI resistor read by the UEM ADC, connector X606"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 9; doc:nhl8/Iss1/01-nhl8-gen p. 5; doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 13"
+    - value: "chargers ACP-8, ACP-12, LCH-8/9/12 on the 2-wire DC jack, fuse F380 1.5 A, sense R191 0R22, charge switch in the UEM"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 9; doc:nhl8/Schematics_3.0 p. 2"
+  unusual:
+    - value: "hardware accelerator D103 STV0900 (uBGA_56, 6x6 BGA) in the camera path: removes noise/defects and converts to JPEG"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/07-nhl8-baseband p. 13"
+    - value: "versions: STV0900V3_1 code 4370911 (parts list), V3.2 code 4370955, V4.0 code 4371103 (interchangeable)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 13; doc:nhl8/SB/Component_changes_version_5 p. 2"
+    - value: "symbol label XSTV0900A_V3.2"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 7"
+    - value: "self-tests: ST_AUX_DA_LOOP_TEST, ST_CURRENT_CONS_TEST, ST_EAR_DATA_LOOP_TEST, ST_KEYBOARD_STUCK_TEST, ST_MBUS_RX_TX_LOOP_TEST, ST_SIM_CLK_LOOP_TEST, ST_SIM_IO_CTRL_LOOP_TEST, ST_SLEEP_X_LOOP_TEST, ST_TX_IDP_LOOP_TEST, ST_TX_IQ_DP_LOOP_TEST, ST_UPP_REGISTER_VER_TEST, ST_BACKUP_BATT_TEST, ST_LPRF_IF_TEST, ST_CAMERA_IF_TEST, ST_EXTERNAL_RAM_TEST, ST_FLASH_CHECKSUM_TEST, ST_LCD_TEST, ST_IR_IF_TEST, ST_UEM_CBUS_IF_TEST, ST_AEM_CBUS_IF_TEST, ST_PROX_FAULT_TEST, ST_VIBRA_TEST_TEST"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 10"
+    - value: "ST_ZOCUS_CBUS_IF_TEST"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/06a-nhl8-bb-trouble p. 36"
+    - value: "UPP_WD2 pin AEMSleepX, JTAG/EMU pins, GenTest0 on test point J218, soft watchdog"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 5; doc:nhl8/Iss1/07-nhl8-baseband p. 8"
+
+boards:
+  engine:
+    - value: "engine: \"CS7 System Module\", code 0201764"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 4"
+    - value: "called \"CS7 Cameron system module\""
+      evidence: "[C:fw]"
+      source: "doc:nhl8/L1_L2_4.0 p. 7"
+    - value: "PWB CS7_20"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 1"
+    - value: "UI PWB module 9480949 (Issue 1 list)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Iss1/02-nhl8-partslist p. 4"
+    - value: "9481128 for 3650 and 9481166 for 3660"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/L1_L2_4.0 p. 7"
+    - value: "UI boards named CU7 (3650) and 1EE (3660)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Schematics_3.0 p. 8"
+    - value: "software prerequisite: the 3650 software does not support UPP WD2 V3.2, so 3650 repairs use V2.4"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/Component_changes_version_5 p. 1"
+    - value: "MCU SW seen: 4.13 (3650), 4.57 (3660)"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/Repair_Hints_3.0 p. 5"
+  hwid:
+    - value: null
+      evidence: "[U]"
+      note: "HWID values; none printed in any document read"
+    - value: "hardware changes are listed per component by bulletin, not per HWID: UPP_WD2 2.2/2.3 -> 2.4 -> 3.2 (3660 only), STV0900 3.2 -> 4.0, TFDU5102 -> TFDU5103, AMD G-die -> H-die flash"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/Component_changes_version_5 p. 1-2"
+
+firmware:
+  census:
+    value: "19 builds; packages that name the type: ok 39; more on its shelf that name no type: empty 3 failed 1 ok 3; images by role: core 19 loader 153 variant 454; versions 2.16 to 5.08; dates 19-12-2002 to 04-03-2004; decryption partial 19"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "46 packages; 11 MCU SW versions, 02.16 to 05.08"
+    evidence: "[C]"
+    source: "prior:manifest row 175"
+  record:
+    - value: "library: 46 packages, 11 MCU versions 02.16 .. 05.08 (3650 and 3660 builds)"
+      evidence: "[C]"
+      source: "prior:manifest row 175"
+    - value: "measured on 3650 2.16: no MIDR test (a v2.x-only build: the control register written unconditionally with the TI925T-pattern value), cipher window 0xA000 .. 0x2C1000, user C: device rows at 0x02400000, a permanent-memory flash row at 0x00700000 (0xF0000), an 8 MB SDRAM table, the MDI descriptor identical to UPP8M's"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "joined to the documents: 0x02400000 lies in chip select 1 = D310 (\"flash1\"), 0x00700000 in chip select 0 = D311 (\"flash0\", the die the repair hints tie the tuning values to)"
+      evidence: "[D]"
+      source: "the flash cell"
+    - value: "to check in the census: the 3660 builds must carry the MIDR test, since UPP_WD2 v3.2 (4377001) is fitted on the 3660 only and the 3650 software does not support it"
+      evidence: "[C:fw]"
+      source: "doc:nhl8/SB/Component_changes_version_5 p. 1"
+      note: "for the fitting"
+    - value: "the Symbian ROM is plaintext; the windows of the cellular software decrypt, unproven by a stored checksum (none exists)"
+      evidence: "[C]"
+      source: "census:dct4 decryption; prior:work the library by family"
+      note: "supersedes prior work's 'enciphered' (prior:work the library by family); the census measures this product's own"
+  versions:
+    value: "2.16, 2.20, 2.27, 2.41, 2.50, 3.15, 3.16, 4.13, 4.17, 4.57, 4.59, 5.08"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0082 1080 1081; by build: 2.16: 0082; 2.20 to 3.16: 0082 1080; 4.13 to 5.08: 0082 1081"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "the boot code loads fixed values into the control register (0x00001272 0x0000127F) and tests no id register; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  ram:
+    value: "external RAM 8 MiB by the boot maps' RAM rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0001:22D1 0089:8874 0089:8876"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 7; bytes: dsp 348172-348910; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "22-23 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_EXTERNAL_RAM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_KEYB_LINE_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_VIBRA_TEST ST_ZOCUS_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "41 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "26-27 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio; clock pll; dsp-interface mdi; flash flash; gauge zocus; indicators light, pwm, vibra; pmic uem; sim sim, sim_intrs"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  symbian:
+    value: "platform tokens Series60/0.9 Series60/1.1 Series60/1.2 SymbianOS/6.1; an identity block of the core's own: RD7.5 RD7.8; device drivers in the ROM's listing: audio.ldd btcomm.csy btldd.ldd cameraldd.ldd camerapdd.pdd dataport.csy ecomm.ldd ecuart.csy elocal.fsy eram.fsy euart1.pdd helper.ldd ircomm.csy lcd.ldd medint.pdd medmmc.pdd nosdriver.ldd phonetsy.tsy ramdrive.pdd"
+    evidence: "[C:fw]"
+    source: "census:dct4 WD2"
+    note: "the Symbian ROM is listed, not probed"
+  product_codes:
+    value: "165 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp-wd2-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "upp-wd2-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "zocus"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "mmc"
+    basis: "both"
+    from:
+      - "firmware.symbian"
+      - "memory.card"
+  - item: "bt202-bc3"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "lmbtb016"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-176x208"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm9-wd2-early"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-wd2"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "'UPP_WD2 v2.2' (prior:manifest row 175); '3650, 7650, N-Gage: v2.x' (survey:tiku-wd2)"
+      finding: "the 3660 also carries v3.2 (4377001) -- and the 3650's software does not support it"
+      source: "reading:dct4: doc:nhl8/SB/Component_changes_version_5 p. 1-2"
+    - about: "silicon.clocks"
+      kind: "record"
+      record: "the core-voltage strap 'contradicted between NHL-10 SB-046 and NHL-8 SB-027' (prior:work the hardware families)"
+      finding: "NHL-10: R263 = 1.8 V for v2.x, R264 = 1.5 V for v3.x; NHL-8 SB-027 prints the reverse, but the NHL-8 schematics annotate 1.8 V with R263 fitted, and the v3.2E boards run VCOREA at 1.5 V -- the SB-027 table is the odd one [D]: v2.x 1.8 V, v3.x 1.5 V"
+      source: "reading:dct4: doc:nhl10/SB/nhl10-037 p. 1; doc:nhl8/Schematics_3.0 p. 5; doc:rh51/Schematics 5.0 sheet A-5"
+  questions:
+    - question: "do the 3660 builds (4.57, 5.08) carry the core-type test that the 3650's 2.16 lacks? The 3660 is fitted with v3.2 and the 3650's software does not support it"
+      closes_by: "answered"
+      source: "reading:dct4"
+      answer: "answered [C:fw]: the core class by build -- 2.16 to 5.08: arm9 (arm9: fixed control values, no id test; arm9-by-part: the part-number test) (census:dct4 WD2)"
+    - question: "no service document names the MCU core of UPP_WD2 (every chapter says only \"MCU\"); the pairing v2.x = TI925T, v3.2 / v3.2E = ARM926EJ-S is survey:tiku-wd2's measurement on seven images, applied per die [D]"
+      closes_by: "hardware"
+      source: "reading:dct4"
+      answer: "narrowed [C:fw]: the boot code of this type loads fixed control values (0x1272, 0x127F) and tests no id register (census:dct4 WD2); which core the die carries is not in the images"
+    - question: "the chip inside the LRB-4 / LRB-5 Bluetooth module and where in the module its firmware is stored"
+      closes_by: "hardware"
+      source: "reading:dct4"
+    - question: "the hardware-id values per board state (dies 2.2/2.3/2.4/3.2, G-die or H-die flash, STV0900 3.x or 4.0): none is printed"
+      closes_by: "firmware"
+      source: "reading:dct4"
+    - question: "the display: the controller in the module, the protocol on the LCD pin group (nine lines plus GPIO26/27 and GenIO4), and how 4096 against 65536 colours is selected in software"
+      closes_by: "firmware"
+      source: "reading:dct4"
+    - question: "which flash die carries the user area (c:, 'LFFS') and how the three dies lie in the address map; how an MMC's insertion is detected (no card-detect line is drawn) and whether hot swap is supported"
+      closes_by: "firmware"
+      source: "reading:dct4"
+    - question: "VPP control: GenIO28 or GPIO28 (the documents print both)"
+      closes_by: "documents"
+      source: "reading:dct4"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 175
+      designator: "NHL-8"
+      family: "UPP_WD2"
+      model: "3650; 3660"
+      network: "GSM"
+      main_asic: "UPP_WD2 v2.2"
+      companion: "UEMK v4.4"
+      packages: 46
+      mcu_sw_versions: 11
+      first_version: "02.16"
+      last_version: "05.08"
+  documents:
+    - "read: L3/L4 Issue 1 (00-front, 01-gen, 02-partslist, 03-sersw, 06a-bb-trouble, 06b/06c-rf-trouble, 07-baseband, 08-access, 09-schem); L1/L2 v4.0; Repair Hints 3.0; Schematics 3.0 (sheets rendered); bulletins SB-001, SB-006, SB-008, SB-009, SB-012, SB-013, SB-014, SB-021, SB-023, SB-024, SB-025, SB-026, SB-027, SB-029; skimmed only: L1/L2 v1.0, Repair Hints 2.0, Schematics 2.0 (older issues), language-package and security-code bulletins; missing: L3/L4 chapters 4 (service tools) and 5 (disassembly); any L3/L4 issue covering the 3660 or UPP_WD2 V3.2; an HWID list; names of the MCU/DSP cores; display module/controller data; Bluetooth module contents; RF power class"
+  documents_status: null
+  web:
+    - key: "nokia-2002-09-06"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia announces a new eye-catching imaging phone for the global marketplace"
+      date: "2002-09-06"
+      url: "http://press.nokia.com/PR/200209/872837_5.html"
+      archived: "http://web.archive.org/web/20020911194822/http://press.nokia.com/PR/200209/872837_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-09-06-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia 3650 based on Series 60 platform enhances global market for new mobile applications"
+      date: "2002-09-06"
+      url: "http://press.nokia.com/PR/200209/872842_5.html"
+      archived: "http://web.archive.org/web/20020909013627/http://press.nokia.com/PR/200209/872842_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-10-17"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "NOKIA SALES RETURN TO GROWTH WITH STRONG PROFITABILITY"
+      date: "2002-10-17"
+      url: "http://press.nokia.com/PR/200210/876919_5.html"
+      archived: "http://web.archive.org/web/20030220181016/http://press.nokia.com/PR/200210/876919_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-01-09-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia imaging phone selected as Innovations 2003 winner at International CES"
+      date: "2003-01-09"
+      url: "http://press.nokia.com/PR/200301/887538_5.html"
+      archived: "http://web.archive.org/web/20030111094306/http://press.nokia.com/PR/200301/887538_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-02-26"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The Nokia 3650 imaging phone is now shipping globally"
+      date: "2003-02-26"
+      url: "http://press.nokia.com/PR/200302/893265_5.html"
+      archived: "http://web.archive.org/web/20030301221956/http://press.nokia.com/PR/200302/893265_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-03-11-f"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia introduces innovative mobile enhancements to enrich multimedia messaging"
+      date: "2003-03-11"
+      url: "http://press.nokia.com/PR/200303/894912_5.html"
+      archived: "http://web.archive.org/web/20030313231112/http://press.nokia.com/PR/200303/894912_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-03-11-h"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "KPN Mobile to offer i-mode(TM) content through the Nokia 3650 mobile phone"
+      date: "2003-03-11"
+      url: "http://press.nokia.com/PR/200303/894925_5.html"
+      archived: "http://web.archive.org/web/20030416143214/http://press.nokia.com/PR/200303/894925_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-03-17-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia parades end-to-end wireless expertise and innovation at CTIA Wireless 2003"
+      date: "2003-03-17"
+      url: "http://press.nokia.com/PR/200303/895759_5.html"
+      archived: "http://web.archive.org/web/20030322012824/http://press.nokia.com/PR/200303/895759_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-03-26"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia launches mobile phones for all technologies used in Brazil at Telexpo 2003"
+      date: "2003-03-26"
+      url: "http://press.nokia.com/PR/200303/896918_5.html"
+      archived: "http://web.archive.org/web/20030407092401/http://press.nokia.com/PR/200303/896918_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-04-09"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia and AT&T Wireless announce immediate availability of Nokia 3650 camera phone"
+      date: "2003-04-09"
+      url: "http://press.nokia.com/PR/200304/898828_5.html"
+      archived: "http://web.archive.org/web/20030819021531/http://press.nokia.com/PR/200304/898828_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-04-17"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia achieves excellent profitability in the first quarter and mobile phone volumes grow faster than market"
+      date: "2003-04-17"
+      url: "http://press.nokia.com/PR/200304/899846_5.html"
+      archived: "http://web.archive.org/web/20030604155959/http://press.nokia.com/PR/200304/899846_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-06-16-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia and Kodak to make mobile printing a snap"
+      date: "2003-06-16"
+      url: "http://press.nokia.com/PR/200306/908018_5.html"
+      archived: "http://web.archive.org/web/20030620141954/http://press.nokia.com/PR/200306/908018_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-10-09-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia changes the face of mobile imaging with new phones"
+      date: "2003-10-09"
+      url: "http://press.nokia.com/PR/200310/920018_5.html"
+      archived: "http://web.archive.org/web/20031012090237/http://press.nokia.com/PR/200310/920018_5.html"
+      read: "2026-10-10"
+    - key: "nokia-20f-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Form 20-F, annual report for the fiscal year ended December 31, 2003"
+      date: "2004-02-06"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000104746904003423/a2127459z20-f.htm"
+      archived: null
+      read: "2026-10-10"
+    - key: "nokia-com-3650"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 3650 - Full Specifications"
+      date: null
+      url: "http://www.nokia.com/phones/3650/specifications.html"
+      archived: "http://web.archive.org/web/20021012114344/http://www.nokia.com:80/phones/3650/specifications.html"
+      read: "2026-10-13"
+    - key: "nokiausa-3650"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 3650 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/3650"
+      archived: "http://web.archive.org/web/20030416031630/http://www.nokiausa.com:80/phones/3650/"
+      read: "2026-10-13"
+    - key: "nokiausa-3650-covers"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 3650 Phone Covers"
+      date: null
+      url: "http://www.nokiausa.com/phones/3650/1,1162,colors:1,00.html"
+      archived: "http://web.archive.org/web/20031216123610/http://www.nokiausa.com/phones/3650/1,1162,colors:1,00.html"
+      read: "2026-10-13"
+    - key: "nokia-guide-3650-us"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 3600 and Nokia 3650 User Guide, Issue 1"
+      date: "2003-05"
+      url: "http://downloads.nokiausa.com/userguides/3650.PDF"
+      archived: "http://web.archive.org/web/20031217161122/http://downloads.nokiausa.com/userguides/3650.PDF"
+      read: "2026-10-13"
+    - key: "mobile-review-2003-03-28"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 3650"
+      date: "2003-03-28"
+      url: "http://www.mobile-review.com/review/nokia-3650-en.shtml"
+      archived: "http://web.archive.org/web/20030810123756/http://www.mobile-review.com:80/review/nokia-3650-en.shtml"
+      read: "2026-10-13"
+    - key: "gsmarena-2026"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 3650 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_3650-345.php"
+      archived: null
+      read: "2026-10-10"
+    - key: "gsmarena-3660-2026"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 3660 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_3660-550.php"
+      archived: null
+      read: "2026-10-10"
+    - key: "wikipedia-3650"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 3650"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_3650"
+      archived: null
+      read: "2026-10-13"

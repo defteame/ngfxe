@@ -1,0 +1,35 @@
+image	pmm_generation_hint	dir_found	n_types	max_id	id_list_zero_terminated	n_page_table_entries	n_flash_device_records	device0_categories	cat0_range	cat1_range	cat2_range	cat0_ids(quota)	cat1_ids(quota)	types_cat2
+3100-RH19-03.10.bin	PMM2	True	118	297	False	62						1(1378) 7(84) 53(14) 208(40) 217(32)	4(207) 5(78) 120(1024) 218(3)	
+3100-RH19-03.51.bin	PMM2	True	119	299	True	62	2	[[0, 2], [2, 6], [8, 23]]	0x017FC000..0x017FFFFF(2 pages)	0x017F0000..0x017FBFFF(6 pages)	0x01680000..0x017EFFFF(23 pages)	1(1378) 7(84) 53(14) 208(40) 217(32)	4(207) 5(78) 120(1024) 218(3)	
+3100b-RH50-03.03.bin	PMM2	True	121	297	True	70						1(1378) 7(84) 53(14) 208(40) 217(32)	4(207) 5(78) 120(1024) 218(3)	
+6020-RM30-03.52.bin	PMM2	False												
+6200-03.11.bin	PMM1 (pmm_api/pmm_frag/pmm_writeback_t modules; no 64K page table)	False												
+6200-04.22.bin	PMM1 (pmm_api/pmm_frag/pmm_writeback_t modules; no 64K page table)	False												
+6230-RH12-03.14.ENCRYPTED.bin	encrypted TIKU image (not analysable)	False												
+6230-RH12-03.15.ENCRYPTED.bin	encrypted TIKU image (not analysable)	False												
+6610-04.74.bin	PMM1 (pmm_api/pmm_frag/pmm_writeback_t modules; no 64K page table)	False												
+6610-05.52.bin	PMM1 (pmm_api/pmm_frag/pmm_writeback_t modules; no 64K page table)	False												
+6610i-RM37-03.10.bin	PMM2	True	127	250	True	251	3	[[0, 2], [2, 6], [8, 94]]	0x01FFC000..0x01FFFFFF(2 pages)	0x01FF0000..0x01FFBFFF(6 pages)	0x01A00000..0x01FDFFFF(94 pages)	1(1378) 7(84) 53(14) 208(40) 217(32)	4(211) 5(78) 120(1024) 218(2)	
+6820-NHL9-03.70.bin	PMM2	False												
+7210-04.74.bin	PMM1 (pmm_api/pmm_frag/pmm_writeback_t modules; no 64K page table)	False												
+7210-05.52.bin	PMM1 (pmm_api/pmm_frag/pmm_writeback_t modules; no 64K page table)	False												
+7250-03.12.bin	PMM1 (pmm_api/pmm_frag/pmm_writeback_t modules; no 64K page table)	False												
+7250-03.62.bin	PMM2	True	126	250	False	202						1(1378) 7(84) 53(14) 208(40) 217(32)	4(207) 5(78) 120(1024) 218(3)	
+7250i-04.22.bin	PMM2	True	127	250	True	253	3	[[0, 2], [2, 7], [9, 94]]	0x01FFC000..0x01FFFFFF(2 pages)	0x01FE0000..0x01FFBFFF(7 pages)	0x01A00000..0x01FDFFFF(94 pages)	1(1378) 7(84) 53(14) 208(40) 217(32)	4(211) 5(78) 120(1024) 218(2)	
+7250i-05.30.bin	PMM2	True	127	250	True	251	3	[[0, 2], [2, 6], [8, 94]]	0x01FFC000..0x01FFFFFF(2 pages)	0x01FF0000..0x01FFBFFF(6 pages)	0x01A00000..0x01FDFFFF(94 pages)	1(1378) 7(84) 53(14) 208(40) 217(32)	4(211) 5(78) 120(1024) 218(2)	
+dec_0408.bin	PMM2	True	135	301	True	103	1	[[0, 2], [2, 6], [8, 95]]	0x01FFC000..0x01FFFFFF(2 pages)	0x01FF0000..0x01FFBFFF(6 pages)	0x01A00000..0x01FEFFFF(95 pages)	1(1378) 7(84) 53(14) 208(40) 217(32)	4(207) 5(78) 120(1024) 218(3)	
+dec_0634.bin	PMM2	True	133	308	True	202	2	[[0, 2], [2, 6], [8, 95]]	0x01FFC000..0x01FFFFFF(2 pages)	0x01FF0000..0x01FFBFFF(6 pages)	0x01A00000..0x01FEFFFF(95 pages)	1(1378) 7(84) 53(1024) 208(40) 217(32)	4(211) 5(78) 88(36) 120(1024) 218(2) 308(2)	
+rh20-04.07.bin	PMM2	True	135	301	True	103	1	[[0, 2], [2, 6], [8, 95]]	0x01FFC000..0x01FFFFFF(2 pages)	0x01FF0000..0x01FFBFFF(6 pages)	0x01A00000..0x01FEFFFF(95 pages)	1(1378) 7(84) 53(14) 208(40) 217(32)	4(207) 5(78) 120(1024) 218(3)	
+rh20-04.08.bin	PMM2	True	135	301	True	103	1	[[0, 2], [2, 6], [8, 95]]	0x01FFC000..0x01FFFFFF(2 pages)	0x01FF0000..0x01FFBFFF(6 pages)	0x01A00000..0x01FEFFFF(95 pages)	1(1378) 7(84) 53(14) 208(40) 217(32)	4(207) 5(78) 120(1024) 218(3)	
+rh20-05.15.bin	PMM2	True	135	301	True	202	2	[[0, 2], [2, 6], [8, 95]]	0x01FFC000..0x01FFFFFF(2 pages)	0x01FF0000..0x01FFBFFF(6 pages)	0x01A00000..0x01FEFFFF(95 pages)	1(1378) 7(84) 53(14) 208(40) 217(32)	4(207) 5(78) 88(30) 120(1024) 218(2)	
+rh20-06.29.bin	PMM2	True	133	308	True	202	2	[[0, 2], [2, 6], [8, 95]]	0x01FFC000..0x01FFFFFF(2 pages)	0x01FF0000..0x01FFBFFF(6 pages)	0x01A00000..0x01FEFFFF(95 pages)	1(1378) 7(84) 53(1024) 208(40) 217(32)	4(211) 5(78) 88(36) 120(1024) 218(2) 308(2)	
+rh20-06.34.bin	PMM2	True	133	308	True	202	2	[[0, 2], [2, 6], [8, 95]]	0x01FFC000..0x01FFFFFF(2 pages)	0x01FF0000..0x01FFBFFF(6 pages)	0x01A00000..0x01FEFFFF(95 pages)	1(1378) 7(84) 53(1024) 208(40) 217(32)	4(211) 5(78) 88(36) 120(1024) 218(2) 308(2)	
+rh30-03.08.bin	PMM2	True	116	231	False	112						1(1378) 7(84) 53(14) 208(40) 217(32)	4(211) 5(78) 120(1024) 218(3)	
+rh30-03.12.bin	PMM2	True	117	299	True	112	4	[[0, 2], [2, 6], [8, 22]]	0x017FC000..0x017FFFFF(2 pages)	0x017F0000..0x017FBFFF(6 pages)	0x01690000..0x017EFFFF(22 pages)	1(1378) 7(84) 53(14) 208(40) 217(32)	4(211) 5(78) 120(1024) 218(3)	
+rh30-03.13.bin	PMM2	True	117	299	True	112	4	[[0, 2], [2, 6], [8, 22]]	0x017FC000..0x017FFFFF(2 pages)	0x017F0000..0x017FBFFF(6 pages)	0x01690000..0x017EFFFF(22 pages)	1(1378) 7(84) 53(14) 208(40) 217(32)	4(211) 5(78) 120(1024) 218(3)	
+rh30-04.16.bin	PMM2	True	117	250	True	112	4	[[0, 2], [2, 6], [8, 22]]	0x017FC000..0x017FFFFF(2 pages)	0x017F0000..0x017FBFFF(6 pages)	0x01690000..0x017EFFFF(22 pages)	1(1378) 7(84) 53(14) 208(40) 217(32)	4(211) 5(78) 88(30) 120(1024) 218(2)	
+rh30-04.17.bin	PMM2	True	117	250	True	112	4	[[0, 2], [2, 6], [8, 22]]	0x017FC000..0x017FFFFF(2 pages)	0x017F0000..0x017FBFFF(6 pages)	0x01690000..0x017EFFFF(22 pages)	1(1378) 7(84) 53(14) 208(40) 217(32)	4(211) 5(78) 88(30) 120(1024) 218(2)	
+rh30-04.18.bin	PMM2	True	117	250	True	112	4	[[0, 2], [2, 6], [8, 22]]	0x017FC000..0x017FFFFF(2 pages)	0x017F0000..0x017FBFFF(6 pages)	0x01690000..0x017EFFFF(22 pages)	1(1378) 7(84) 53(14) 208(40) 217(32)	4(211) 5(78) 88(30) 120(1024) 218(2)	
+rh30-05.29.bin	PMM2	True	115	308	True	112	4	[[0, 2], [2, 6], [8, 22]]	0x017FC000..0x017FFFFF(2 pages)	0x017F0000..0x017FBFFF(6 pages)	0x01690000..0x017EFFFF(22 pages)	1(1378) 7(84) 53(1024) 208(40) 217(32)	4(211) 5(78) 88(36) 120(1024) 218(2) 308(2)	
+rh30-05.31.bin	PMM2	True	115	308	True	112	4	[[0, 2], [2, 6], [8, 22]]	0x017FC000..0x017FFFFF(2 pages)	0x017F0000..0x017FBFFF(6 pages)	0x01690000..0x017EFFFF(22 pages)	1(1378) 7(84) 53(1024) 208(40) 217(32)	4(211) 5(78) 88(36) 120(1024) 218(2) 308(2)	
+rh30-05.34.bin	PMM2	True	115	308	True	112	4	[[0, 2], [2, 6], [8, 22]]	0x017FC000..0x017FFFFF(2 pages)	0x017F0000..0x017FBFFF(6 pages)	0x01690000..0x017EFFFF(22 pages)	1(1378) 7(84) 53(1024) 208(40) 217(32)	4(215) 5(78) 88(36) 120(1024) 218(2) 308(2)	

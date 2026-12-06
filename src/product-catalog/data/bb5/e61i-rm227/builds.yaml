@@ -1,0 +1,71 @@
+schema: 7
+designator: "RM-227"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-227"
+    packages: 30
+    mcu_sw_versions: 7
+    first_version: "1.0633.22.05"
+    last_version: "3.0633.69.00"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA LTA US"
+census_packages: 2
+
+builds:
+  - build: "8ad8d345b436b00b40b5bdd37547b76c466d26db169a1b009b746fe31b55382d"
+    version: "2.0633.65.01"
+    version_source: "sw.txt"
+    date: "03-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-227"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm227_m128_h20_ks_prod_206336501_c00_1_combined.bin"
+        size: 43039067
+        sha256: "8ad8d345b436b00b40b5bdd37547b76c466d26db169a1b009b746fe31b55382d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1395036
+        code_id: "cee2d22060dd47d05506e6a98c6dcbe3b38d150cbfca95feeac71ac90cd5eeee"
+    packages:
+      - file: "RM-227_emea_2.0633.65.01_v7.10.exe"
+        size: 43605046
+        sha256: "2dc6b0e4396d57307099961730dedce53a5bea7dd71bdb2c3cfd17d66f27791b"
+  - build: "daceea920ca4deb6540cebd6ee2f3415f8d8ce3392532a2b99b2dc01b145490f"
+    version: "3.0633.69.00"
+    version_source: "sw.txt"
+    date: "06-02-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-227"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm227_m128_h20_ks_prod_306336900_c00_combined.bin"
+        size: 43080036
+        sha256: "daceea920ca4deb6540cebd6ee2f3415f8d8ce3392532a2b99b2dc01b145490f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1395036
+        code_id: "f96036f2ce79e1b120d1657c2679a3daa58995322c5916d0ac2b9df5f11f347a"
+    packages:
+      - file: "RM-227_emea_3.0633.69.00_v7.0.exe"
+        size: 210267292
+        sha256: "6d94503be9c4242a08f8994bc67ecd0ff76f57714f69b3781c92aca04675fc94"

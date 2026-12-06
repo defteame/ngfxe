@@ -1,0 +1,46 @@
+schema: 7
+designator: "RM-209"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-209"
+    packages: 15
+    mcu_sw_versions: 5
+    first_version: "03.90"
+    last_version: "05.50"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 2
+
+builds:
+  - build: "a4b625fb50b2367807dc2bb664c7ed00b33192d6da54b02a9d51bb8e960f54ea"
+    version: "03.90"
+    version_source: "identity-block"
+    date: "06-10-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-209"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm209__03.90.mcusw"
+        size: 14805116
+        sha256: "a4b625fb50b2367807dc2bb664c7ed00b33192d6da54b02a9d51bb8e960f54ea"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "9ea68b548c863f819ef900db525c8d17c77fb48f428c62b5a8c826cff07ae30c"
+    packages:
+      - file: "RM-209_DP20_1.00__sw-03.90.exe"
+        size: 93737033
+        sha256: "1dcd640fbe24f4f8fa8217a9e698c960e7a2f4abf182cb1a2c14446c3dfb7875"
+      - file: "RM-209_DP20_4.10__sw-05.50.exe"
+        size: 28551852
+        sha256: "b3bfd9f88dcb28827d9f6fac91b937b055574cd63bc4893a86a77c64c67f1a49"

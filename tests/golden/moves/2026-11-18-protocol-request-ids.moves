@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): the app's protocol is 2, and a request's answers carry its id (the envelope's `req`); a
+# request's one failure is the event `failed`. Pages and cores of protocols 1 and 2 refuse each other's messages in
+# the version check's words. Each page request (a phone made or duplicated, an import, an image export, a key map's
+# check, a probe, the images layer's hashes and imports) takes its own answer, whatever else comes meanwhile. What a
+# person sees holds.
+#
+# Fails without it [C:run]: app-proto's envelope tests, client.test.ts, images-layer.test.ts, factory.test.ts and
+# tauri.test.ts. No machine or A/B output moves.

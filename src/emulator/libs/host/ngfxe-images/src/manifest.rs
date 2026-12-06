@@ -1,0 +1,631 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The manifest, `ngfxe.images/1` (`docs/formats/images-manifest.md`): the dies a published folder offers. Each entry
+//! holds the facts a frontend shows (product, model name, firmware, board and HWID), the facts that decide whether it
+//! fits this ngfxe (factory revision, machine behaviour), and the sizes and SHA-256s every download is checked
+//! against. It holds no firmware byte.
+//!
+//! [`Manifest::read`] refuses a document without `schema`, of another family, or of another major version (before its
+//! fields are read), and any entry that breaks the format ([`Image::check`]). It ignores fields it does not know, so a
+//! later minor addition reads.
+//!
+//! [`Manifest::to_json`] is deterministic: entries sorted by id, pretty-printed, a trailing newline.
+
+use std::fmt;
+
+use serde::{Deserialize, Serialize};
+
+pub use ngfxe_registry::{Blob, Producer, is_http, is_safe_name, is_sha256};
+use ngfxe_registry::{SHORT_MAX, is_short};
+
+mod read;
+
+/// The schema id this version writes and reads.
+pub const SCHEMA: &str = "ngfxe.images/1";
+/// The schema family: the part before the major version.
+pub const FAMILY: &str = "ngfxe.images/";
+/// The major version read.
+pub const MAJOR: u32 = 1;
+/// The manifest's file name in a published folder.
+pub const MANIFEST_NAME: &str = "manifest.json";
+/// The encoding of an image's file.
+pub const GZIP: &str = "gzip";
+/// The largest die (the machine stages at most 64 MiB).
+pub const IMAGE_MAX: u64 = 64 << 20;
+/// The largest image file: a die's gzip member, stored blocks at worst (5 bytes per 64 KiB) and the member's own 18.
+pub const FILE_MAX: u64 = IMAGE_MAX + (IMAGE_MAX >> 13) + 4096;
+/// The largest factory stamp.
+pub const STAMP_MAX: u64 = 1 << 20;
+/// The largest manifest read.
+pub const MANIFEST_MAX: u64 = 16 << 20;
+/// The longest text field.
+const TEXT_MAX: usize = 200;
+/// The longest notes on an entry, in characters.
+pub const NOTES_MAX: usize = 500;
+
+/// A file on the server: where it is, how it is encoded, and its size and SHA-256 as it comes down.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Remote {
+    /// A relative path (`rh20-0408-r3-m2.nor.gz`) resolved against the manifest's location, or an `http(s)://` URL.
+    pub url: String,
+    /// `gzip` for an image's file; absent for a file served as it is (the stamp).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub encoding: Option<String>,
+    /// Its size in bytes, as it comes down.
+    pub size: u64,
+    /// Its SHA-256, as it comes down.
+    pub sha256: String,
+    /// Other places with the same bytes, tried in order after `url` (from a registry index; a manifest names one
+    /// place).
+    #[serde(skip)]
+    pub mirrors: Vec<String>,
+}
+
+/// One published die and its facts.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Image {
+    /// Its id, stable for a build, a factory revision and a machine behaviour: `<build>-r<N>-m<M>` ([`image_id`]).
+    pub id: String,
+    /// The factory's build: the die cache's folder (`<build>/r<N>/final.nor`).
+    pub build: String,
+    /// The type designator the image's identity block carries.
+    pub product: String,
+    /// The product's marketing name, from the catalogue.
+    pub model: String,
+    /// The MCU SW version the identity block carries.
+    pub firmware: String,
+    /// The identity block's date, when it has one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub firmware_date: String,
+    /// The hardware revision: the board the machine resolves the image to.
+    pub board: String,
+    /// The board's title, from the catalogue.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub board_title: String,
+    /// The board's HWID (`first` or `first..last`), from the catalogue; `null` where the service documents name none.
+    pub hwid: Option<String>,
+    /// The factory's revision (the cache's `r<N>`).
+    pub factory: u32,
+    /// The machine-behaviour version the die was made by (`MACHINE_BEHAVIOUR`).
+    pub machine_behaviour: u32,
+    /// When the die was made (UTC, `YYYY-MM-DDTHH:MM:SSZ`).
+    pub made: String,
+    /// The die: its size and SHA-256.
+    pub image: Blob,
+    /// The die's file on the server: a gzip member.
+    pub file: Remote,
+    /// The factory's stamp of the die (`stamp.json`), when published.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stamp: Option<Remote>,
+    /// Notes shown beside the image: one line, at most [`NOTES_MAX`] characters, absent when empty. An addition to /1:
+    /// a reader that does not know it ignores it, and this one drops bad notes rather than refuse the manifest.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+}
+
+/// An `ngfxe.images/1` manifest.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Manifest {
+    /// [`SCHEMA`].
+    pub schema: String,
+    /// When it was written (UTC, `YYYY-MM-DDTHH:MM:SSZ`).
+    pub made: String,
+    /// Who wrote it.
+    pub producer: Producer,
+    /// The images, by id.
+    pub images: Vec<Image>,
+}
+
+/// Why a manifest was refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ManifestError {
+    /// Larger than [`MANIFEST_MAX`].
+    TooLarge(u64),
+    /// Not JSON.
+    NotJson(String),
+    /// JSON, but not an images manifest: why.
+    NotAManifest(String),
+    /// An images manifest of another major version: its schema.
+    Version(String),
+    /// A field is not what the format says: whose (an id, or `the manifest`), and why.
+    Invalid {
+        /// The entry's id, or `the manifest`.
+        at: String,
+        /// Why.
+        why: String,
+    },
+    /// Two entries with one id.
+    Duplicate(String),
+}
+
+impl fmt::Display for ManifestError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ManifestError::TooLarge(n) => write!(f, "the manifest is {n} bytes: more than a manifest can be"),
+            ManifestError::NotJson(e) => write!(f, "the manifest is not JSON: {e}"),
+            ManifestError::NotAManifest(why) => write!(f, "not an images manifest ({SCHEMA}): {why}"),
+            ManifestError::Version(s) => write!(
+                f,
+                "the manifest is `{s}`; this ngfxe reads `{SCHEMA}` (a newer ngfxe reads it)"
+            ),
+            ManifestError::Invalid { at, why } => write!(f, "the manifest's {at}: {why}"),
+            ManifestError::Duplicate(id) => write!(f, "the manifest lists `{id}` twice"),
+        }
+    }
+}
+
+impl std::error::Error for ManifestError {}
+
+/// An image's id: `<build>-r<factory>-m<machine behaviour>`. A build made again by the same factory revision and
+/// machine behaviour keeps its id, so publishing it again replaces its entry.
+#[must_use]
+pub fn image_id(build: &str, factory: u32, machine_behaviour: u32) -> String {
+    format!("{build}-r{factory}-m{machine_behaviour}")
+}
+
+/// An image's file name in a published folder.
+#[must_use]
+pub fn file_name(id: &str) -> String {
+    format!("{id}.nor.gz")
+}
+
+/// An image's stamp's file name in a published folder.
+#[must_use]
+pub fn stamp_name(id: &str) -> String {
+    format!("{id}.stamp.json")
+}
+
+/// Whether `s` may be an entry's notes: empty, or one line of at most [`NOTES_MAX`] characters.
+#[must_use]
+pub fn is_notes(s: &str) -> bool {
+    s.is_empty() || is_short(s, NOTES_MAX)
+}
+
+/// Whether `r` is a reference a manifest may hold: an absolute `http(s)://` URL with a host (printable ASCII, no
+/// space), or a relative path of plain segments (ASCII letters, digits, `.`, `_`, `~`, `+` and `-`; never `.` or `..`)
+/// with no leading `/`, no `\`, no query or fragment.
+#[must_use]
+pub fn is_reference(r: &str) -> bool {
+    ngfxe_registry::is_url(r)
+}
+
+impl Image {
+    /// The board and its HWID, for people: `board (HWID h)`, or `board (HWID not known)`.
+    #[must_use]
+    pub fn revision(&self) -> String {
+        match &self.hwid {
+            Some(h) => format!("{} (HWID {h})", self.board),
+            None => format!("{} (HWID not known)", self.board),
+        }
+    }
+
+    /// Checks the entry's fields against the format.
+    ///
+    /// # Errors
+    /// Why it does not check.
+    pub fn check(&self) -> Result<(), String> {
+        if !is_safe_name(&self.id) {
+            return Err(format!(
+                "id `{}` is not a safe name (letters, digits, `.`, `_`, `-`)",
+                self.id
+            ));
+        }
+        if !is_safe_name(&self.build) {
+            return Err(format!("build `{}` is not a safe name", self.build));
+        }
+        for (what, v) in [
+            ("product", &self.product),
+            ("model", &self.model),
+            ("firmware", &self.firmware),
+            ("board", &self.board),
+        ] {
+            if !is_short(v, SHORT_MAX) {
+                return Err(format!("{what} `{v}` is empty or not one line of text"));
+            }
+        }
+        for (what, v) in [
+            ("firmware_date", &self.firmware_date),
+            ("board_title", &self.board_title),
+            ("made", &self.made),
+        ] {
+            if !v.is_empty() && !is_short(v, TEXT_MAX) {
+                return Err(format!("{what} is not one line of text"));
+            }
+        }
+        if let Some(h) = &self.hwid
+            && !is_short(h, 32)
+        {
+            return Err(format!("hwid `{h}` is not a HWID"));
+        }
+        if self.factory == 0 || self.machine_behaviour == 0 {
+            return Err("factory and machine_behaviour are counted from 1".to_owned());
+        }
+        if self.image.size == 0 || self.image.size > IMAGE_MAX {
+            return Err(format!("image.size {} is not 1 to {IMAGE_MAX} bytes", self.image.size));
+        }
+        if !is_sha256(&self.image.sha256) {
+            return Err("image.sha256 is not 64 lower-case hex digits".to_owned());
+        }
+        check_remote("file", &self.file, FILE_MAX)?;
+        if self.file.encoding.as_deref() != Some(GZIP) {
+            return Err(format!(
+                "file.encoding is {:?}; {SCHEMA} files are `{GZIP}`",
+                self.file.encoding
+            ));
+        }
+        if let Some(s) = &self.stamp {
+            check_remote("stamp", s, STAMP_MAX)?;
+            if s.encoding.is_some() {
+                return Err("stamp.encoding: a stamp is served as it is".to_owned());
+            }
+        }
+        if !is_notes(&self.notes) {
+            return Err(format!("notes are not one line of at most {NOTES_MAX} characters"));
+        }
+        Ok(())
+    }
+}
+
+fn check_remote(what: &str, r: &Remote, max: u64) -> Result<(), String> {
+    if !is_reference(&r.url) {
+        return Err(format!(
+            "{what}.url `{}` is neither a plain relative path nor an http(s) URL",
+            r.url
+        ));
+    }
+    if r.size == 0 || r.size > max {
+        return Err(format!("{what}.size {} is not 1 to {max} bytes", r.size));
+    }
+    if !is_sha256(&r.sha256) {
+        return Err(format!("{what}.sha256 is not 64 lower-case hex digits"));
+    }
+    Ok(())
+}
+
+/// The major version of a schema id of the family, or why it is not one.
+fn major(schema: &str) -> Result<u32, ManifestError> {
+    let Some(v) = schema.strip_prefix(FAMILY) else {
+        return Err(ManifestError::NotAManifest(format!("its schema is `{schema}`")));
+    };
+    v.parse::<u32>()
+        .map_err(|_| ManifestError::NotAManifest(format!("its schema `{schema}` has no major version")))
+}
+
+impl Manifest {
+    /// An empty manifest.
+    #[must_use]
+    pub fn new(made: &str, producer: Producer) -> Manifest {
+        Manifest {
+            schema: SCHEMA.to_owned(),
+            made: made.to_owned(),
+            producer,
+            images: Vec::new(),
+        }
+    }
+
+    /// Reads and checks a manifest.
+    ///
+    /// # Errors
+    /// [`ManifestError`]: too large, not JSON, not a manifest, another major version, an entry that does not check.
+    pub fn read(bytes: &[u8]) -> Result<Manifest, ManifestError> {
+        if bytes.len() as u64 > MANIFEST_MAX {
+            return Err(ManifestError::TooLarge(bytes.len() as u64));
+        }
+        let v: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| ManifestError::NotJson(e.to_string()))?;
+        let Some(schema) = v.get("schema").and_then(serde_json::Value::as_str) else {
+            return Err(ManifestError::NotAManifest("it has no `schema`".to_owned()));
+        };
+        if major(schema)? != MAJOR {
+            return Err(ManifestError::Version(schema.to_owned()));
+        }
+        let m = Manifest::from_value(&v)?;
+        m.check()?;
+        Ok(m)
+    }
+
+    /// Checks every entry, and that no id comes twice.
+    ///
+    /// # Errors
+    /// The first entry that does not check.
+    pub fn check(&self) -> Result<(), ManifestError> {
+        let mut seen = std::collections::BTreeSet::new();
+        for img in &self.images {
+            img.check().map_err(|why| ManifestError::Invalid {
+                at: format!("image `{}`", img.id),
+                why,
+            })?;
+            if !seen.insert(img.id.as_str()) {
+                return Err(ManifestError::Duplicate(img.id.clone()));
+            }
+        }
+        Ok(())
+    }
+
+    /// The manifest's file text.
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        let mut m = self.clone();
+        m.images.sort_by(|a, b| a.id.cmp(&b.id));
+        let mut s = serde_json::to_string_pretty(&m).unwrap_or_default();
+        s.push('\n');
+        s
+    }
+
+    /// The entry of an id.
+    #[must_use]
+    pub fn find(&self, id: &str) -> Option<&Image> {
+        self.images.iter().find(|i| i.id == id)
+    }
+
+    /// Adds an entry, replacing the one with its id.
+    pub fn upsert(&mut self, img: Image) {
+        match self.images.iter_mut().find(|i| i.id == img.id) {
+            Some(old) => *old = img,
+            None => self.images.push(img),
+        }
+        self.images.sort_by(|a, b| a.id.cmp(&b.id));
+    }
+
+    /// The entries of a build, the best fit for this ngfxe first: the same factory revision and machine behaviour,
+    /// then the highest revision and behaviour.
+    #[must_use]
+    pub fn of_build(&self, build: &str, factory: u32, machine_behaviour: u32) -> Vec<&Image> {
+        let mut v: Vec<&Image> = self.images.iter().filter(|i| i.build == build).collect();
+        v.sort_by(|a, b| {
+            let fits = |i: &Image| i.factory == factory && i.machine_behaviour == machine_behaviour;
+            fits(b)
+                .cmp(&fits(a))
+                .then(b.factory.cmp(&a.factory))
+                .then(b.machine_behaviour.cmp(&a.machine_behaviour))
+                .then(a.id.cmp(&b.id))
+        });
+        v
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    /// A synthetic entry of no real product (the model-name lint's vocabulary stays out of tests).
+    pub(crate) fn image(build: &str) -> Image {
+        let id = image_id(build, 3, 2);
+        Image {
+            id: id.clone(),
+            build: build.to_owned(),
+            product: "AB-12".to_owned(),
+            model: "Test Phone".to_owned(),
+            firmware: "01.00".to_owned(),
+            firmware_date: "01-01-26".to_owned(),
+            board: "ab12-0100".to_owned(),
+            board_title: "a test board".to_owned(),
+            hwid: Some("0100".to_owned()),
+            factory: 3,
+            machine_behaviour: 2,
+            made: "2026-09-25T12:00:00Z".to_owned(),
+            image: Blob {
+                size: 4096,
+                sha256: "a".repeat(64),
+            },
+            file: Remote {
+                url: file_name(&id),
+                encoding: Some(GZIP.to_owned()),
+                size: 100,
+                sha256: "b".repeat(64),
+                mirrors: Vec::new(),
+            },
+            stamp: Some(Remote {
+                url: stamp_name(&id),
+                encoding: None,
+                size: 50,
+                sha256: "c".repeat(64),
+                mirrors: Vec::new(),
+            }),
+            notes: String::new(),
+        }
+    }
+
+    pub(crate) fn manifest(builds: &[&str]) -> Manifest {
+        let mut m = Manifest::new(
+            "2026-09-25T12:00:00Z",
+            Producer {
+                name: "ngfxe".to_owned(),
+                version: "0.1.0".to_owned(),
+            },
+        );
+        for b in builds {
+            m.upsert(image(b));
+        }
+        m
+    }
+
+    #[test]
+    fn a_manifest_round_trips() {
+        let m = manifest(&["zz99-0200", "ab12-0100"]);
+        let text = m.to_json();
+        let back = Manifest::read(text.as_bytes()).unwrap();
+        assert_eq!(back, m);
+        assert_eq!(back.images[0].id, "ab12-0100-r3-m2", "sorted by id");
+        assert_eq!(back.to_json(), text, "written deterministically");
+        assert!(text.ends_with("}\n"));
+        assert!(text.contains("\"schema\": \"ngfxe.images/1\""));
+    }
+
+    #[test]
+    fn other_versions_and_other_documents_are_refused() {
+        let m = manifest(&["ab12-0100"]);
+        let v2 = m.to_json().replace("ngfxe.images/1", "ngfxe.images/2");
+        let e = Manifest::read(v2.as_bytes()).unwrap_err();
+        assert_eq!(e, ManifestError::Version("ngfxe.images/2".to_owned()));
+        assert!(e.to_string().contains("this ngfxe reads `ngfxe.images/1`"), "{e}");
+        // a /2 is refused for its version even when its fields are not /1's
+        let e = Manifest::read(br#"{"schema":"ngfxe.images/2","whatever":1}"#).unwrap_err();
+        assert!(matches!(e, ManifestError::Version(_)));
+        assert!(matches!(
+            Manifest::read(br#"{"schema":"ngfxe.factory.stamp/1"}"#),
+            Err(ManifestError::NotAManifest(_))
+        ));
+        assert!(matches!(
+            Manifest::read(br#"{"images":[]}"#),
+            Err(ManifestError::NotAManifest(_))
+        ));
+        assert!(matches!(
+            Manifest::read(br#"{"schema":"ngfxe.images/x"}"#),
+            Err(ManifestError::NotAManifest(_))
+        ));
+        assert!(matches!(Manifest::read(b"<html>"), Err(ManifestError::NotJson(_))));
+        assert!(matches!(
+            Manifest::read(br#"{"schema":"ngfxe.images/1","made":"x"}"#),
+            Err(ManifestError::Invalid { .. })
+        ));
+        // a field a later minor version adds is ignored
+        let extra = m
+            .to_json()
+            .replacen("\"made\"", "\"mirror\": \"elsewhere\",\n  \"made\"", 1);
+        assert_eq!(Manifest::read(extra.as_bytes()).unwrap(), m);
+    }
+
+    #[test]
+    fn entries_are_checked() {
+        let bad = |f: &dyn Fn(&mut Image)| {
+            let mut m = manifest(&["ab12-0100"]);
+            if let Some(i) = m.images.first_mut() {
+                f(i);
+            }
+            Manifest::read(m.to_json().as_bytes()).unwrap_err()
+        };
+        assert!(matches!(
+            bad(&|i| i.build = "../x".into()),
+            ManifestError::Invalid { .. }
+        ));
+        assert!(matches!(
+            bad(&|i| i.id = ".hidden".into()),
+            ManifestError::Invalid { .. }
+        ));
+        assert!(matches!(
+            bad(&|i| i.image.sha256 = "A".repeat(64)),
+            ManifestError::Invalid { .. }
+        ));
+        assert!(matches!(
+            bad(&|i| i.image.size = IMAGE_MAX + 1),
+            ManifestError::Invalid { .. }
+        ));
+        assert!(matches!(
+            bad(&|i| i.file.url = "../../etc/passwd".into()),
+            ManifestError::Invalid { .. }
+        ));
+        assert!(matches!(
+            bad(&|i| i.file.url = "/abs.gz".into()),
+            ManifestError::Invalid { .. }
+        ));
+        assert!(matches!(
+            bad(&|i| i.file.url = "C:\\x.gz".into()),
+            ManifestError::Invalid { .. }
+        ));
+        assert!(matches!(
+            bad(&|i| i.file.url = "ftp://h/x.gz".into()),
+            ManifestError::Invalid { .. }
+        ));
+        assert!(matches!(
+            bad(&|i| i.file.encoding = None),
+            ManifestError::Invalid { .. }
+        ));
+        assert!(matches!(bad(&|i| i.factory = 0), ManifestError::Invalid { .. }));
+        assert!(matches!(
+            bad(&|i| i.model = "two\nlines".into()),
+            ManifestError::Invalid { .. }
+        ));
+        let mut m = manifest(&["ab12-0100"]);
+        let dup = m.images[0].clone();
+        m.images.push(dup);
+        assert!(matches!(
+            Manifest::read(m.to_json().as_bytes()),
+            Err(ManifestError::Duplicate(_))
+        ));
+        assert!(is_reference("https://objects.example/bucket/x.nor.gz"));
+        assert!(is_reference("sub/dir/x.nor.gz"));
+        assert!(!is_reference("https:///x"));
+        assert!(!is_reference("x.gz?sig=1"));
+    }
+
+    #[test]
+    fn the_hand_reader_reads_as_the_derive_does() {
+        let mut m = manifest(&["ab12-0100", "zz99-0200"]);
+        m.images[1].stamp = None;
+        m.images[1].hwid = None;
+        m.images[1].firmware_date = String::new();
+        let v = serde_json::to_value(&m).unwrap();
+        let derived: Manifest = serde_json::from_value(v.clone()).unwrap();
+        assert_eq!(Manifest::from_value(&v).unwrap(), derived);
+        assert_eq!(derived, m);
+        // an optional field null, a defaulted one left out, an unknown one: as the derive
+        let mut loose = v.clone();
+        loose["images"][0]["stamp"] = serde_json::Value::Null;
+        loose["images"][0].as_object_mut().unwrap().remove("board_title");
+        loose["images"][0]["later"] = serde_json::json!({"x": 1});
+        let derived: Manifest = serde_json::from_value(loose.clone()).unwrap();
+        assert_eq!(Manifest::from_value(&loose).unwrap(), derived);
+        // a field missing or of another type is refused by both
+        for (path, value) in [("factory", serde_json::json!("3")), ("image", serde_json::json!(1))] {
+            let mut bad = v.clone();
+            bad["images"][0][path] = value;
+            assert!(serde_json::from_value::<Manifest>(bad.clone()).is_err());
+            assert!(matches!(Manifest::from_value(&bad), Err(ManifestError::Invalid { .. })));
+        }
+        let mut gone = v;
+        gone["images"][0].as_object_mut().unwrap().remove("build");
+        assert!(serde_json::from_value::<Manifest>(gone.clone()).is_err());
+        let e = Manifest::from_value(&gone).unwrap_err();
+        assert!(e.to_string().contains("missing field `build`"), "{e}");
+        assert!(matches!(Manifest::read(&[0xFF, 0xFE]), Err(ManifestError::NotJson(_))));
+    }
+
+    #[test]
+    fn notes_are_an_addition_a_reader_never_refuses() {
+        let mut m = manifest(&["ab12-0100"]);
+        let plain = m.to_json();
+        assert!(
+            !plain.contains("notes"),
+            "absent when empty: a /1 manifest without notes is unchanged"
+        );
+        m.images[0].notes = "built from the V 01.00 package".into();
+        let text = m.to_json();
+        assert!(text.contains("\"notes\": \"built from the V 01.00 package\""));
+        assert_eq!(Manifest::read(text.as_bytes()).unwrap(), m);
+        // notes that are not one line of text are dropped, the manifest read
+        for bad in [
+            serde_json::json!(42),
+            serde_json::json!(
+                "two
+lines"
+            ),
+            serde_json::json!("n".repeat(NOTES_MAX + 1)),
+        ] {
+            let mut v: serde_json::Value = serde_json::from_str(&plain).unwrap();
+            v["images"][0]["notes"] = bad.clone();
+            let read = Manifest::read(v.to_string().as_bytes()).unwrap();
+            assert_eq!(read.images[0].notes, "", "{bad}");
+        }
+        // an entry made with such notes is refused by its check (the writer's side)
+        m.images[0].notes = "two
+lines"
+            .into();
+        assert!(m.images[0].check().is_err());
+    }
+
+    #[test]
+    fn a_builds_best_fit_comes_first() {
+        let mut m = manifest(&["ab12-0100"]);
+        let mut older = image("ab12-0100");
+        older.machine_behaviour = 1;
+        older.id = image_id("ab12-0100", 3, 1);
+        m.upsert(older);
+        let mut newer = image("ab12-0100");
+        newer.machine_behaviour = 9;
+        newer.id = image_id("ab12-0100", 3, 9);
+        m.upsert(newer);
+        let ids: Vec<&str> = m.of_build("ab12-0100", 3, 2).iter().map(|i| i.id.as_str()).collect();
+        assert_eq!(ids, ["ab12-0100-r3-m2", "ab12-0100-r3-m9", "ab12-0100-r3-m1"]);
+        assert!(m.of_build("zz", 3, 2).is_empty());
+    }
+}

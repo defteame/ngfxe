@@ -1,0 +1,13 @@
+# The dies from the installers alone (tests/tests/dct4_chain.rs) of the builds the reference
+# implementation never laid: the five static layings of each, as ngfxe lays them from its installer and its `.pm`
+# (columns as src/firmware-tools/libs/image/ngfxe-fw-write/tests/golden/laid-dies-ref.tsv's, the flags the golden's for the variant).
+# Hash-only: no byte of an input or a die is here. Recorded by ngfxe alone with NGFXE_TRIAL_RECORD; a build
+# added records its rows, no test edit. Held, as the reference set's are, by its factory's stamp of record: the flat
+# PMM (`pmm:`) the stamp's `laid.pmm`, and `mcu+ucp+pmm` the die its stage A starts from (`stage_a.laid_sha256`), as
+# the six's stamps equal the laid dies' golden.
+build	variant	args	inputs	laid_sha256
+nhl4jx-v0541	mcu	--firmware mcu	mcu:c5645aff4e7e9559	c807fca6d20011b637e0f4cad6fc88d668650de9773181602c0be18cfe3ee117
+nhl4jx-v0541	mcu+pmm	--firmware mcu --pmm pmm	mcu:c5645aff4e7e9559,pmm:c694021678ba5dc4	34579ae7e41238fd32a7f635c97cfd35d9d73d36144ea4f63b1788f3352449c1
+nhl4jx-v0541	mcu+ppm	--firmware mcu --ppm ppm	mcu:c5645aff4e7e9559,ppm:9fcf60529fe6450d	b71d67844a0ff563da12e9e354b6b6870da7c9995b32954af633c9fe6d37e892
+nhl4jx-v0541	mcu+ppm+pmm	--firmware mcu --ppm ppm --pmm pmm	mcu:c5645aff4e7e9559,ppm:9fcf60529fe6450d,pmm:c694021678ba5dc4	d9bf5af36671aa4d72ad5e8ac113c5bbd8880235a91d793cc1cb6d30672c16d4
+nhl4jx-v0541	mcu+ucp+pmm	--firmware mcu --ppm ucp --pmm pmm	mcu:c5645aff4e7e9559,ucp:e18a7d01be810e8c,pmm:c694021678ba5dc4	b372ec8dd2ddf558d60cd505f075e047be421fdccd1b9e63b234a2292112bdb1

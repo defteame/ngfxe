@@ -1,0 +1,287 @@
+schema: 7
+designator: "RM-180"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-180"
+    packages: 31
+    mcu_sw_versions: 8
+    first_version: "2.0617.1.0.3"
+    last_version: "5.0819.4.0.1"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA SWAP"
+census_packages: 15
+
+builds:
+  - build: "21f69d5ee679c333de7b09dc363f5b5f8d2726656c52e1989b49aee5073d0482"
+    version: "2.0617.1.0.3"
+    version_source: "sw.txt"
+    date: "27-04-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-180"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM180_20617103.C0"
+        size: 32336623
+        sha256: "21f69d5ee679c333de7b09dc363f5b5f8d2726656c52e1989b49aee5073d0482"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "3fea2445e3811bdb54ca1a8f31d23f42b51a00b0a38a97e9d8638f50abff8fa5"
+    packages:
+      - file: "N72 RM-180/RM-180_APAC_v1.0_2.0617.1.0.3.exe"
+        size: 39639025
+        sha256: "3d5a1445d3288a474b3260dd782dc10dae21fc6749132f7ba13ba44f8b33730c"
+      - file: "N72 RM-180/RM-180_EMEA_v1.0_2.0617.1.0.3.exe"
+        size: 63266907
+        sha256: "b164e16271a47ff972ea5dc3b6ac2db060750d92588f29314816d0289ce52ae5"
+  - build: "78e79a00c53d2e0ac533758270ae5a623ec0d345aa43abc7fe3c9da18f23bda6"
+    version: "2.0625.2.0.2"
+    version_source: "sw.txt"
+    date: "22-06-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-180"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM180_20625202.C0"
+        size: 32332911
+        sha256: "78e79a00c53d2e0ac533758270ae5a623ec0d345aa43abc7fe3c9da18f23bda6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "3fea2445e3811bdb54ca1a8f31d23f42b51a00b0a38a97e9d8638f50abff8fa5"
+    packages:
+      - file: "N72 RM-180/RM-180_APAC_v2.0_2.0625.2.0.2.exe"
+        size: 42088295
+        sha256: "d3255041000e65bba56a34abdcfdd161b33a26bb9c341da00d19d3486a7ac8ba"
+  - build: "58df67a3f8a173a7fb81ddaac8c4638b3be4a535e5ec4562c30c98aceeb425df"
+    version: "2.0634.2.0.1"
+    version_source: "sw.txt"
+    date: "22-08-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-180"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM180_20634201.C0"
+        size: 32332911
+        sha256: "58df67a3f8a173a7fb81ddaac8c4638b3be4a535e5ec4562c30c98aceeb425df"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "3fea2445e3811bdb54ca1a8f31d23f42b51a00b0a38a97e9d8638f50abff8fa5"
+    packages:
+      - file: "N72 RM-180/RM-180_APAC_v3.0_2.0634.2.0.1.exe"
+        size: 31633719
+        sha256: "dcbb5c65e08b19338f759ae39f21cfc7371825bc34ea321a163bc18eb4859249"
+  - build: "77066e8ecd320262cd86b4649d7b74b5f1cef8a2409b977a2ad2b289fbb6917a"
+    version: "2.0635.3.0.2"
+    version_source: "sw.txt"
+    date: "29-08-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-180"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM180_20635302.C0"
+        size: 32333423
+        sha256: "77066e8ecd320262cd86b4649d7b74b5f1cef8a2409b977a2ad2b289fbb6917a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "3fea2445e3811bdb54ca1a8f31d23f42b51a00b0a38a97e9d8638f50abff8fa5"
+    packages:
+      - file: "N72 RM-180/RM-180_APAC_v4.0_2.0635.3.0.2.exe"
+        size: 41778765
+        sha256: "0bcc7f332448ff1587974d26b3f7f967f3350ec00197cf5325ee55adb46377f9"
+      - file: "N72 RM-180/RM-180_EMEA_v3.0_2.0635.3.0.2.exe"
+        size: 90817695
+        sha256: "bcee0d3a66f2530ebe0a5b2c9ee8294e021cdced792e545aa884752cf8a5bb0a"
+      - file: "N72 RM-180/RM-180_v1.0_SW2.0635.3.0.2_SWAP.exe"
+        size: 47164928
+        sha256: "b73190eb1b4f9bb6accb9b09f5b04a357776a217aae34768603cef3bb2797dad"
+  - build: "7564c64268b2848c5a598711afe18704d0110fcdf0b40cf2254fb7773ab58be2"
+    version: "5.0706.4.0.1"
+    version_source: "sw.txt"
+    date: "05-02-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-180"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM180_50706401.C0"
+        size: 30081109
+        sha256: "7564c64268b2848c5a598711afe18704d0110fcdf0b40cf2254fb7773ab58be2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "f8a6c0212a119783caac8cdb399ad8725f9063b8f53ac464515e89b6702df2ad"
+    packages:
+      - file: "N72 RM-180/RM-180_APAC_v5.0_5.0706.4.0.1.exe"
+        size: 51136546
+        sha256: "b937163300526f0f19cd1d131cd9859bb3871acec3bbdd0756238fc8596de90e"
+      - file: "N72 RM-180/RM-180_EMEA_v4.0_5.0706.4.0.1.exe"
+        size: 94539694
+        sha256: "42047b1b05a0d1dd61f0fd28bf77e3c8f5976c74f1125519d7d65081e36bbb69"
+  - build: "78ab4e2d0f553383f1e6c31cb4ba4549bc5636e739073376596469f350ec8df5"
+    version: "5.0734.4.0.1"
+    version_source: "sw.txt"
+    date: "22-08-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-180"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM180_50734401.C0"
+        size: 30081109
+        sha256: "78ab4e2d0f553383f1e6c31cb4ba4549bc5636e739073376596469f350ec8df5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "f8a6c0212a119783caac8cdb399ad8725f9063b8f53ac464515e89b6702df2ad"
+    packages:
+      - file: "N72 RM-180/RM-180_APAC_v6.0_5.0734.4.0.1.exe"
+        size: 43601994
+        sha256: "8548eb69df7e84b3141a7be5077d7c00bd36ad51997fb5f8a13d6ff10b20bd45"
+      - file: "N72 RM-180/RM-180_EMEA_v5.0_5.0734.4.0.1.exe"
+        size: 96889314
+        sha256: "cc53d7e98ba51be8e42f5a1425a2ed2906b45ccb25d61e866f2efdaad2697f13"
+  - build: "7a4630ef8c77c8dde977dfbee8ab1a0c752ced79a489a550846ac12ddbd6bd2d"
+    version: "5.0741.4.0.1"
+    version_source: "sw.txt"
+    date: "08-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-180"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM180_50741401.C0"
+        size: 30081237
+        sha256: "7a4630ef8c77c8dde977dfbee8ab1a0c752ced79a489a550846ac12ddbd6bd2d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "f8a6c0212a119783caac8cdb399ad8725f9063b8f53ac464515e89b6702df2ad"
+    packages:
+      - file: "N72 RM-180/RM-180_APAC_v7.0_5.0741.4.0.1.exe"
+        size: 43600317
+        sha256: "4a9c8be69bc963e31fc7796abf96bbd23cfe597436edae8ff96b0d907059e81b"
+      - file: "N72 RM-180/RM-180_EMEA_v6.0_5.0741.4.0.1.exe"
+        size: 94529159
+        sha256: "4ebd347a10be23b1f12735c382ac97941243e502003e214846403b3d8eb165cb"
+  - build: "5359d7baa5a237a0e5bffa45e36d76a9300e9b29af18bd8c5a4f3fea3a2ed508"
+    version: "5.0819.4.0.1"
+    version_source: "sw.txt"
+    date: "07-05-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-180"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM180_50819401.C0"
+        size: 30082197
+        sha256: "5359d7baa5a237a0e5bffa45e36d76a9300e9b29af18bd8c5a4f3fea3a2ed508"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "f8a6c0212a119783caac8cdb399ad8725f9063b8f53ac464515e89b6702df2ad"
+    packages:
+      - file: "N72 RM-180/RM-180_APAC_v8.0_5.0819.4.0.1.exe"
+        size: 43782669
+        sha256: "d0b4a4b638a4bc0a250cc16a4af475529f5c1f1e5e3671e1162741e611431201"
+      - file: "N72 RM-180/RM-180_EMEA_v7.0_5.0819.4.0.1.exe"
+        size: 94558819
+        sha256: "e2e66e92def42aa105f61af73427f54f231e92e1fe469ca395eba2127f45bd11"
+  - build: "d469736874f1529f4891e67fe9ff4423ce9a5abecaf722981a245e02b3c4452a"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm180_05wk07v47.cmt"
+        size: 4756976
+        sha256: "d469736874f1529f4891e67fe9ff4423ce9a5abecaf722981a245e02b3c4452a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "f8a6c0212a119783caac8cdb399ad8725f9063b8f53ac464515e89b6702df2ad"
+    packages:
+      - file: "N72 RM-180/RM-180_EMEA_v5.0_5.0734.4.0.1.exe"
+        size: 96889314
+        sha256: "cc53d7e98ba51be8e42f5a1425a2ed2906b45ccb25d61e866f2efdaad2697f13"

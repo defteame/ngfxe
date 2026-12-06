@@ -1,0 +1,382 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! One session on the cable, sans-IO: frames out with the tool's sequence numbers, frames in checked and ACKed,
+//! multi-frame messages put together.
+//!
+//! Every frame but an ACK is ACKed as it is read, before its message is complete, in both dialects, though gnokii
+//! leaves RLP (0xF1) unACKed and Gammu the trace (0x00) (Gammu's `fbus2.c`, gnokii's `fbus.c`). A frame that repeats
+//! its type's last sequence byte is a retransmission: ACKed again, not kept. A frame with 0x40 in its sequence starts
+//! a message; frames-to-go 1 (or 0) ends it.
+//!
+//! **The waits are the tools'.** [`Link::wait`] reads in slices of at most 200 ms, one read of the wire per slice
+//! ([`Link::pump`]); the virtual PC is polled at the same moments of guest time.
+
+use alloc::boxed::Box;
+use alloc::collections::BTreeMap;
+use alloc::format;
+use alloc::vec::Vec;
+use core::time::Duration;
+
+use super::Error;
+use ngfxe_bytes::hex::HexSpaced;
+use ngfxe_phonet::fbus::{LAST_FRAME, SEQ_ACK_MASK, SEQ_COUNTER_MASK, SEQ_FIRST_FRAME, SEQ_INIT_GNOKII};
+use ngfxe_phonet::isi::BODY_MSG_ID;
+
+use super::frame::{BLOCK_MAX, Scan, TYPE_ACK, build_frame};
+use crate::io::{Io, Waiting, Wake};
+
+/// What one read waits at most while a sequence waits for an answer.
+pub const PUMP_SLICE: Duration = Duration::from_millis(200);
+/// A request's patience, unless the sequence says otherwise.
+pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Whose session: gnokii 0.6.31 sets bit 0x20 in its first frame's sequence byte, Gammu 1.42 does not. Nothing else
+/// in a session depends on it (a message of no octets is a frame under either; see `frame`'s table).
+pub use ngfxe_phonet::fbus::Dialect;
+
+/// A frame the phone sent (not an ACK).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Frame {
+    /// Its message type.
+    pub typ: u8,
+    /// Its counted block: the payload, frames-to-go and the sequence byte.
+    pub block: Vec<u8>,
+    /// When it arrived.
+    pub t: Duration,
+}
+
+impl Frame {
+    /// Frames to go, this one included.
+    #[must_use]
+    pub fn ftg(&self) -> u8 {
+        self.block[self.block.len() - 2]
+    }
+
+    /// The sequence byte.
+    #[must_use]
+    pub fn seq(&self) -> u8 {
+        self.block[self.block.len() - 1]
+    }
+}
+
+/// A message the phone sent, put together from its frames.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Message {
+    /// Its type: the PhoNet resource.
+    pub typ: u8,
+    /// The payload of every frame, frames-to-go and sequence bytes stripped.
+    pub payload: Vec<u8>,
+    /// The frames it came in.
+    pub frames: Vec<Frame>,
+    /// When its first frame arrived.
+    pub t: Duration,
+}
+
+impl Message {
+    /// The message id: payload byte 3 (the ISI body's, `isi::BODY_MSG_ID`), if there is one.
+    #[must_use]
+    pub fn msgid(&self) -> Option<u8> {
+        self.payload.get(BODY_MSG_ID).copied()
+    }
+}
+
+/// An ACK the phone sent.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Ack {
+    /// The type it acknowledges.
+    pub typ: u8,
+    /// The sequence it acknowledges (bit 7 set: the phone did not act on the frame).
+    pub seq: u8,
+    /// When it arrived.
+    pub t: Duration,
+}
+
+/// The session's trace (`--trace`): every frame both ways, in hex.
+pub use crate::trace::Log as Trace;
+
+/// One session on the cable.
+pub struct Link {
+    io: Io,
+    scan: Scan,
+    /// The 0..7 counter of the next frame.
+    pub seq: u8,
+    /// gnokii's one-shot: the next frame is the session's first.
+    pub first: bool,
+    parts: BTreeMap<u8, Message>,
+    last_seq: BTreeMap<u8, u8>,
+    /// Messages received and not yet taken by a wait.
+    pub messages: Vec<Message>,
+    /// Every ACK the phone sent (a sequence that counts ACKs clears it first).
+    pub acks: Vec<Ack>,
+    /// Every frame the phone sent, ACKs aside.
+    pub frames: Vec<Frame>,
+    trace: Option<Trace>,
+}
+
+impl core::fmt::Debug for Link {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Link")
+            .field("seq", &self.seq)
+            .field("first", &self.first)
+            .field("messages", &self.messages.len())
+            .field("acks", &self.acks.len())
+            .field("frames", &self.frames.len())
+            .field("bad", &self.scan.bad)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Link {
+    /// A session of `dialect` on the port `io`.
+    #[must_use]
+    pub fn new(io: Io, dialect: Dialect) -> Link {
+        Link {
+            io,
+            scan: Scan::new(),
+            seq: 0,
+            first: dialect == Dialect::Gnokii,
+            parts: BTreeMap::new(),
+            last_seq: BTreeMap::new(),
+            messages: Vec::new(),
+            acks: Vec::new(),
+            frames: Vec::new(),
+            trace: None,
+        }
+    }
+
+    /// Traces every frame both ways to `trace`.
+    #[must_use]
+    pub fn with_trace(mut self, trace: Trace) -> Link {
+        self.trace = Some(trace);
+        self
+    }
+
+    /// The port.
+    #[must_use]
+    pub fn io(&self) -> &Io {
+        &self.io
+    }
+
+    /// The clock.
+    #[must_use]
+    pub fn now(&self) -> Duration {
+        self.io.now()
+    }
+
+    /// Waits `d` (the wire is not read meanwhile).
+    pub async fn sleep(&mut self, d: Duration) {
+        let t = self.io.now() + d;
+        self.io.until(t).await;
+    }
+
+    /// Frames dropped for a failed checksum.
+    #[must_use]
+    pub fn bad(&self) -> u32 {
+        self.scan.bad
+    }
+
+    // --- out ---------------------------------------------------------------------------------------------------------
+
+    /// The next sequence byte: 0x40 (a message's first frame) with the counter, plus 0x20 on a gnokii session's first
+    /// frame.
+    pub fn next_seq(&mut self) -> u8 {
+        let mut s = SEQ_FIRST_FRAME | self.seq;
+        self.seq = (self.seq + 1) & SEQ_COUNTER_MASK;
+        if self.first {
+            s |= SEQ_INIT_GNOKII;
+            self.first = false;
+        }
+        s
+    }
+
+    /// Bytes onto the cable as they are.
+    pub fn send_raw(&mut self, b: &[u8]) {
+        if let Some(t) = self.trace.as_mut() {
+            t(&format!(">> {}", HexSpaced(b)));
+        }
+        self.io.send(b);
+    }
+
+    /// Sends one message as gnokii's `fbus_send_message` does: split at 120 bytes, frames-to-go counting down, the
+    /// first frame with the next sequence byte (0x40 set). Returns that byte.
+    pub fn send(&mut self, typ: u8, payload: &[u8]) -> u8 {
+        let seq = self.next_seq();
+        self.send_with(typ, payload, seq);
+        seq
+    }
+
+    /// [`Link::send`] with the first frame's sequence byte given.
+    pub fn send_with(&mut self, typ: u8, payload: &[u8], seq: u8) {
+        let chunks: Vec<&[u8]> = if payload.is_empty() {
+            alloc::vec![&[][..]]
+        } else {
+            payload.chunks(BLOCK_MAX).collect()
+        };
+        let n = chunks.len();
+        for (k, c) in chunks.into_iter().enumerate() {
+            let s = if k == 0 {
+                seq
+            } else {
+                self.next_seq() & SEQ_COUNTER_MASK
+            };
+            let mut block = c.to_vec();
+            block.push((n - k) as u8);
+            block.push(s);
+            let f = build_frame(typ, &block);
+            self.send_raw(&f);
+        }
+    }
+
+    /// The ACK of a frame of type `typ` with sequence byte `seq`.
+    pub fn ack(&mut self, typ: u8, seq: u8) {
+        let f = build_frame(TYPE_ACK, &[typ, seq & SEQ_ACK_MASK]);
+        self.send_raw(&f);
+    }
+
+    // --- in ----------------------------------------------------------------------------------------------------------
+
+    /// Takes what has arrived: scans the frames, ACKs them, puts messages together.
+    pub fn take(&mut self) {
+        let data = self.io.take();
+        if data.is_empty() {
+            return;
+        }
+        self.scan.push(&data);
+        while let Some(f) = self.scan.next_frame() {
+            if let Some(t) = self.trace.as_mut() {
+                t(&format!("<< {}", HexSpaced(&f.raw)));
+            }
+            self.frame(f.typ, f.block);
+        }
+    }
+
+    /// One read of the wire: waits up to `timeout` for bytes and takes them; false when the phone's end closed.
+    pub async fn pump(&mut self, timeout: Duration) -> bool {
+        let deadline = self.io.now() + timeout;
+        match self.io.readable(deadline).await {
+            Wake::Bytes => {
+                self.take();
+                true
+            }
+            Wake::Time => true,
+            Wake::Closed => false,
+        }
+    }
+
+    /// A frame for the PC.
+    fn frame(&mut self, typ: u8, block: Vec<u8>) {
+        let now = self.io.now();
+        if typ == TYPE_ACK {
+            if block.len() >= 2 {
+                self.acks.push(Ack {
+                    typ: block[0],
+                    seq: block[1],
+                    t: now,
+                });
+            }
+            return;
+        }
+        if block.len() < 2 {
+            return;
+        }
+        let f = Frame { typ, block, t: now };
+        self.frames.push(f.clone());
+        self.ack(typ, f.seq());
+        if self.last_seq.get(&typ) == Some(&f.seq()) {
+            return; // a retransmission: ACKed again, not kept
+        }
+        self.last_seq.insert(typ, f.seq());
+        if f.seq() & SEQ_FIRST_FRAME != 0 || !self.parts.contains_key(&typ) {
+            self.parts.insert(
+                typ,
+                Message {
+                    typ,
+                    payload: Vec::new(),
+                    frames: Vec::new(),
+                    t: now,
+                },
+            );
+        }
+        let last = f.ftg() <= LAST_FRAME;
+        if let Some(m) = self.parts.get_mut(&typ) {
+            m.payload.extend_from_slice(&f.block[..f.block.len() - 2]);
+            m.frames.push(f);
+        }
+        if last && let Some(m) = self.parts.remove(&typ) {
+            self.messages.push(m);
+        }
+    }
+
+    // --- request and answer -----------------------------------------------------------------------------------------
+
+    /// The first message received, earlier ones included, that `pred` accepts, waiting up to `timeout`; `None` when
+    /// none came or the phone's end closed.
+    pub fn wait<'a>(
+        &'a mut self,
+        pred: impl Fn(&Message) -> bool + 'a,
+        timeout: Duration,
+    ) -> Waiting<'a, Option<Message>> {
+        Box::pin(async move {
+            let deadline = self.io.now() + timeout;
+            loop {
+                if let Some(k) = self.messages.iter().position(&pred) {
+                    return Some(self.messages.remove(k));
+                }
+                let now = self.io.now();
+                if now >= deadline {
+                    return None;
+                }
+                if !self.pump((deadline - now).min(PUMP_SLICE)).await {
+                    return None;
+                }
+            }
+        })
+    }
+
+    /// Sends, and waits (10 s) for the phone's message of type `reply` (default `typ`) whose message id is one of
+    /// `msgids` (default any).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NoAnswer`] when none came.
+    pub fn request<'a>(
+        &'a mut self,
+        typ: u8,
+        payload: &'a [u8],
+        reply: Option<u8>,
+        msgids: Option<&'a [u8]>,
+    ) -> Waiting<'a, Result<Message, Error>> {
+        self.request_within(typ, payload, reply, msgids, REQUEST_TIMEOUT)
+    }
+
+    /// [`Link::request`] with its patience given.
+    ///
+    /// # Errors
+    ///
+    /// As [`Link::request`].
+    pub fn request_within<'a>(
+        &'a mut self,
+        typ: u8,
+        payload: &'a [u8],
+        reply: Option<u8>,
+        msgids: Option<&'a [u8]>,
+        timeout: Duration,
+    ) -> Waiting<'a, Result<Message, Error>> {
+        Box::pin(async move {
+            let want = reply.unwrap_or(typ);
+            self.send(typ, payload);
+            let m = self
+                .wait(
+                    move |m| m.typ == want && msgids.is_none_or(|ids| m.msgid().is_some_and(|x| ids.contains(&x))),
+                    timeout,
+                )
+                .await;
+            m.ok_or_else(|| {
+                Error::NoAnswer(format!(
+                    "no answer of type {want:02X} to {typ:02X} {}",
+                    HexSpaced(payload)
+                ))
+            })
+        })
+    }
+}

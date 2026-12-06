@@ -1,0 +1,493 @@
+// SPDX-License-Identifier: MPL-2.0
+// The page's sound: one AudioContext, made inside the person's click and kept playing: resumed whenever it is not
+// running, replaced where it cannot play again. The core plays the phone's sound into it (the store attaches it, again
+// after a replacement).
+//
+// Chrome (153, measured: a page hidden behind another tab, frozen and made active again) and Firefox keep a running
+// context running, and resume a suspended one outside a gesture once the page had the person's activation. WebKit
+// (Safari and every iOS browser; read in its source and bug reports, not measured on a device) suspends it as
+// `interrupted` while the page is in the background, during a call or Siri, while another app plays or the screen is
+// locked. The interruption's end resumes it if allowed (`AudioContext::mayResumePlayback`; never a context the page
+// suspended itself, so the page never suspends at hide), else leaves it `suspended`. This can fail: the context stays
+// `interrupted` after the page comes back (bug 276016, iOS 17.5; bug 273511), or reads `running` with its clock stopped
+// (bugs 263627 and 276016's later comments, 217606 on iOS 14), mended by a suspend and a resume, or only by a new
+// context. A `resume()` WebKit refuses never settles: it waits for `running` (`AudioContext::resumeRendering`).
+//
+// So:
+// - At each gesture (`RESUMING`) and when the page comes back (`visibilitychange` to visible, `pageshow`, `statechange`
+//   out of `interrupted`), a context neither `running` nor `closed` is resumed.
+// - A running context whose clock stands still for `STALL_MS` after it starts running or the page comes back has its
+//   sound held, and is suspended and resumed once.
+// - `CHECK_MS` after a gesture (and `RECHECK_MS` after that), a context still not running, or running with its clock
+//   stopped, is replaced inside the gesture's activation and the old one closed. WebKit forwards a gesture to a timer
+//   set within a second (`DOMTimer`) and keeps an activation five seconds (`LocalDOMWindow`); Chrome five. A context
+//   Chromium still reads `suspended` is its audio device starting late: it waits until `RESUME_PENDING_MS` instead.
+// - A tap that finds the context `interrupted` judges its clock from when it runs again: still for `STALL_MS`, it is
+//   replaced on that tap or, the activation gone, its sound is held until the next tap replaces it. A clock that moved
+//   since the tap is not enough: a resumed context's clock can move a moment and stand still [D: in Chrome, under a
+//   finger, in a run of the gates: the tap's check, which replaces a context whose clock stood still since the tap,
+//   kept it, and seconds later its clock read one value at two readings a second apart, the page holding its sound — so
+//   it had moved after the tap, and stopped; no series was recorded]. Each replacement's reason is kept for the test
+//   drivers (`replacedFor`); the listeners (the store) hear of each new context and whether its sound is held.
+//
+// A sound kept whole (LLE mode's WAVs) plays through the same context (`play`), one at a time, with the phone's output
+// (`output`) lowered to silence meanwhile (`DUCK_S`): the live sound and its recording drown each other out, and summed
+// they clip.
+
+/** The events that resume the page's sound: those that carry the person's activation. A mouse gives it at pointerdown,
+ *  a finger only at pointerup and touchend (pointerdown alone leaves a phone started without a click silent under a
+ *  finger), a key at keydown. */
+export const RESUMING = ["pointerdown", "pointerup", "touchend", "click", "keydown"] as const;
+
+/** How long after a gesture the context is checked again, milliseconds: a resume WebKit refused is still waiting then;
+ *  an allowed one takes effect in a few. Within WebKit's second for a gesture forwarded to a timer. */
+export const CHECK_MS = 400;
+/** A running context whose clock had not moved at the gesture's check is looked at once more this much later. */
+export const RECHECK_MS = 200;
+/** How long after a gesture a context Chromium still reads `suspended` (the gesture's resume unanswered) is checked
+ *  again, each `RECHECK_MS`, before it is replaced, milliseconds. Chromium's resume starts the audio device, which a
+ *  loaded host can delay past `CHECK_MS`; waiting keeps the page's context. Bounded inside the gesture's activation
+ *  (about five seconds in Chrome and WebKit), with room for a new context's start. WebKit's refusal reads
+ *  `interrupted`, and a rejected resume ends the wait at once; a closed context, or a running one whose clock stands
+ *  still, is replaced at `CHECK_MS` (and `RECHECK_MS`). */
+export const RESUME_PENDING_MS = 2000;
+/** How long a running context's clock may stand still (it moves a render quantum, about 3 ms, at a time) after it
+ *  starts running or the page comes back, before its sound is held; and after a tap's resume out of an interruption
+ *  takes effect, before the context is replaced on that tap. */
+export const STALL_MS = 400;
+/** A context made to replace another is not replaced in turn for this long: a call that holds the phone's audio refuses
+ *  every new one too. */
+export const REPLACE_GAP_MS = 3000;
+
+/** What the page's sound uses of the browser (the tests give their own). */
+export interface AudioHost {
+  /** A new AudioContext; throws where the browser makes none. */
+  make(): AudioContext;
+  /** Where the person's gestures and the page's `pageshow` are heard. */
+  window: EventTarget;
+  /** Where the page's visibility is heard and read. */
+  document: EventTarget & { readonly visibilityState: string };
+  /** Whether the page holds the person's activation now (HTML's transient activation); true where the browser does not
+   *  say. */
+  active(): boolean;
+  /** The browser is Chromium's (Chrome, Edge, the desktop app's WebView2): a resume it has not answered yet is its
+   *  audio device starting (`RESUME_PENDING_MS`). */
+  chromium: boolean;
+  /** A clock, milliseconds. */
+  now(): number;
+}
+
+/** The options of the page's AudioContext: interactive latency, or a hint in seconds where the test drivers ask for one
+ *  (`window.__ngfxe.audioLatency`, `./page.ts`) to measure with the queue off, a larger output buffer standing in for a
+ *  phone's. */
+export function contextOptions(latencyHint: number | null = null): AudioContextOptions {
+  return { latencyHint: latencyHint ?? "interactive" };
+}
+
+/** The browser's own host; `latencyHint` gives the next context's hint (`contextOptions`). */
+export function browserAudioHost(latencyHint: () => number | null = () => null): AudioHost {
+  return {
+    make: () => new AudioContext(contextOptions(latencyHint())),
+    window,
+    document,
+    active: () => (navigator as { userActivation?: { isActive: boolean } }).userActivation?.isActive ?? true,
+    now: () => performance.now(),
+    chromium: chromiumBrowser(),
+  };
+}
+
+/** Whether the browser is Chromium (Chrome, Edge, WebView2): from its client hints' brands, which no other engine
+ *  gives, else its user agent's `Chrome/` (iOS's Chrome and Edge are WebKit and say `CriOS` and `EdgiOS`). */
+function chromiumBrowser(): boolean {
+  const n = navigator as Navigator & { userAgentData?: { brands?: readonly { brand: string }[] } };
+  const brands = n.userAgentData?.brands;
+  if (brands) return brands.some((b) => b.brand === "Chromium");
+  return /\bChrom(e|ium)\/\d/.test(n.userAgent);
+}
+
+/** How fast the phone's own output is lowered and raised again round a kept sound: a time constant, seconds. */
+const DUCK_S = 0.015;
+
+/** A sound kept whole playing (`PageSound.play`). */
+export interface Playing {
+  /** Its length, seconds. */
+  seconds: number;
+  /** Resolves once it is over: played to its end, stopped, or let go with its context. */
+  ended: Promise<void>;
+  stop(): void;
+}
+
+/** Why the page replaced a context: `not-running`, still not running at a gesture's check (its resume refused, rejected
+ *  or unanswered); `clock-still`, running at a gesture's check with its clock unmoved since the gesture;
+ *  `resume-still`, resumed out of an interruption by a tap, its clock standing still once it ran again. */
+type ReplacedFor = "not-running" | "clock-still" | "resume-still";
+
+/** The page's sound as the test drivers read it. */
+interface SoundState {
+  /** The current context's state, or null before one is made. */
+  state: string | null;
+  held: boolean;
+  /** Its clock stopped while it reads `running`. */
+  stalled: boolean;
+  /** Contexts made, and how many of them replaced another. */
+  made: number;
+  replaced: number;
+  /** Why the latest replacement was made, or null before one. */
+  replacedFor: ReplacedFor | null;
+  /** A sound kept whole playing, and the phone's own output's level on the current context (null: none made). */
+  playing: boolean;
+  out: number | null;
+}
+
+export interface PageSound {
+  /** The page's context: made at the first ask (inside the person's click), resumed where it is not running; null
+   *  where the browser makes none. */
+  context(): AudioContext | null;
+  /** Tells `f` of each change: the context (a new one once the page replaced it) and whether its sound is held back
+   *  (not running, or running with its clock stopped). */
+  listen(f: (context: AudioContext, held: boolean) => void): void;
+  /** The phone's output on the context `c`: the node the core's sound goes through to the speakers, lowered to silence
+   *  while a sound kept whole plays. */
+  output(c: AudioContext): AudioNode;
+  /** Plays a sound kept whole (its WAV) through the page's context, asked inside the person's click, with the phone's
+   *  own output lowered meanwhile. A new one stops the one before. Rejects where the browser makes no context or cannot
+   *  read the sound. */
+  play(wav: Blob): Promise<Playing>;
+  /** For the test drivers. */
+  debug(): SoundState;
+  /** Its listeners removed, its context closed. */
+  dispose(): void;
+}
+
+/** A resume asked of a context, as it stands; `waiting`: the gesture's check waiting on it (looked at once it
+ *  rejects). */
+interface Ask {
+  c: AudioContext;
+  state: "pending" | "done" | "rejected";
+  waiting: (() => void) | null;
+}
+
+export function pageSound(host: AudioHost): PageSound {
+  let current: AudioContext | null = null;
+  let stalled = false;
+  let made = 0;
+  let replaced = 0;
+  let replacedFor: ReplacedFor | null = null;
+  let replacedAt = -Infinity;
+  /** The page came back and its context was suspended and resumed once since (the mend is tried once a return). */
+  let mended = false;
+  let check: ReturnType<typeof setTimeout> | null = null;
+  /** When the gesture whose check is waiting came. */
+  let checkSince = 0;
+  /** A gesture of the check waiting found the context `interrupted`: its clock is judged from the time it runs again
+   *  (`looked`). */
+  let checkResumes = false;
+  /** The resume the latest gesture asked, as it stands; `waiting`: a check waiting on it, looked at once it rejects. */
+  let asked: Ask | null = null;
+  let probe: ReturnType<typeof setTimeout> | null = null;
+  const listeners: ((context: AudioContext, held: boolean) => void)[] = [];
+  /** The phone's output on each context (`output`). */
+  const outputs = new WeakMap<AudioContext, GainNode>();
+  /** The sound kept whole playing, and the plays asked for (an older one, its sound read late, is let go). */
+  let playing: { c: AudioContext; src: AudioBufferSourceNode; done: () => void } | null = null;
+  let plays = 0;
+
+  const visible = () => host.document.visibilityState === "visible";
+  const stopped = (c: AudioContext) => c.state !== "running" && c.state !== "closed";
+  const held = (c: AudioContext) => stopped(c) || stalled;
+  const tell = () => {
+    const c = current;
+    if (c) for (const f of listeners) f(c, held(c));
+  };
+  const setStalled = (s: boolean) => {
+    if (s === stalled) return;
+    stalled = s;
+    tell();
+  };
+  /** Asks `c` to resume, and gives the ask as it stands (a gesture's check reads it). */
+  const resume = (c: AudioContext): Ask => {
+    const a: Ask = { c, state: "pending", waiting: null };
+    // never awaited: a resume WebKit refuses waits for `running` (the gesture's check sees it waiting)
+    try {
+      void c.resume().then(
+        () => {
+          a.state = "done";
+        },
+        () => {
+          a.state = "rejected";
+          // a check waiting on this resume looks at once: nothing is left to wait for
+          const w = a.waiting;
+          a.waiting = null;
+          if (w && check !== null) {
+            clearTimeout(check);
+            check = null;
+            w();
+          }
+        },
+      );
+    } catch {
+      // a context that cannot even be asked: the gesture's check replaces it
+      a.state = "rejected";
+    }
+    return a;
+  };
+
+  /** Looks at the context's clock `STALL_MS` from now: standing still while it reads running, its sound is held — and,
+   *  once a return, it is suspended and resumed (WebKit bugs 263627, 276016). */
+  const watchClock = (c: AudioContext) => {
+    if (probe !== null) clearTimeout(probe);
+    const from = c.currentTime;
+    probe = setTimeout(() => {
+      probe = null;
+      if (c !== current || c.state !== "running" || !visible()) return;
+      const still = c.currentTime === from;
+      setStalled(still);
+      if (still && !mended) {
+        mended = true;
+        c.suspend()
+          .then(() => c.resume())
+          .catch(() => undefined);
+      }
+    }, STALL_MS);
+  };
+
+  const watch = (c: AudioContext) => {
+    let was = c.state;
+    c.addEventListener("statechange", () => {
+      // a context replaced: its own closing is no news
+      if (c !== current) return;
+      const now = c.state;
+      // out of an interruption, not running (WebKit leaves it suspended where the interruption's end does not resume
+      // it): resumed at once, the page being in front
+      if (was === "interrupted" && stopped(c) && visible()) resume(c);
+      was = now;
+      stalled = false;
+      if (now === "running") watchClock(c);
+      tell();
+    });
+  };
+
+  const make = (): AudioContext | null => {
+    let c: AudioContext;
+    try {
+      c = host.make();
+    } catch {
+      return null;
+    }
+    made++;
+    watch(c);
+    return c;
+  };
+
+  const outputOf = (c: AudioContext): GainNode => {
+    let g = outputs.get(c);
+    if (!g) {
+      g = c.createGain();
+      g.connect(c.destination);
+      outputs.set(c, g);
+    }
+    return g;
+  };
+  /** The phone's own output lowered to silence (`down`) or raised again, smoothly. */
+  const duck = (c: AudioContext, down: boolean) => {
+    const g = outputs.get(c);
+    if (!g || c.state === "closed") return;
+    g.gain.cancelScheduledValues(c.currentTime);
+    g.gain.setTargetAtTime(down ? 0 : 1, c.currentTime, DUCK_S);
+  };
+  /** The sound kept whole playing stopped, the phone's output raised again. */
+  const endPlaying = () => {
+    const p = playing;
+    if (!p) return;
+    playing = null;
+    p.src.onended = null;
+    try {
+      p.src.stop();
+      p.src.disconnect();
+    } catch {
+      // stopped already, or its context closed
+    }
+    duck(p.c, false);
+    p.done();
+  };
+
+  /** Replaces a context that cannot play again (its resume refused or still waiting, or its clock stopped) inside the
+   *  gesture's activation: a new one is made and resumed, then the old one closed, so the browser's audio session is
+   *  kept. */
+  const replace = (old: AudioContext, why: ReplacedFor) => {
+    const c = make();
+    if (!c) return;
+    // a sound kept whole playing on the old one goes with it
+    if (playing?.c === old) endPlaying();
+    current = c;
+    stalled = false;
+    replaced++;
+    replacedFor = why;
+    replacedAt = host.now();
+    if (stopped(c)) resume(c);
+    try {
+      void old.close().catch(() => undefined);
+    } catch {
+      // closed already
+    }
+    tell();
+  };
+
+  const looked = (c: AudioContext, from: number, again: boolean) => {
+    check = null;
+    if (c !== current || c.state === "closed" || !visible()) return;
+    // resumed out of an interruption by the tap, and running: its clock read now and `STALL_MS` later — moved since the
+    // tap is not enough, a resumed clock can move a moment and stand still
+    if (c.state === "running" && checkResumes && !again) {
+      const t = c.currentTime;
+      check = setTimeout(() => {
+        looked(c, t, true);
+      }, STALL_MS);
+      return;
+    }
+    if (c.state === "running" && c.currentTime !== from) {
+      setStalled(false);
+      return;
+    }
+    // running, its clock not moved yet: a resume that has only now taken effect, or a clock that stopped
+    if (c.state === "running" && !again) {
+      const t = c.currentTime;
+      check = setTimeout(() => {
+        looked(c, t, true);
+      }, RECHECK_MS);
+      return;
+    }
+    // Chromium starting its audio device: still `suspended`, the gesture's own resume not answered — looked at again
+    // until `RESUME_PENDING_MS` after the gesture, not replaced (its rejection ends the wait at once)
+    const waited = host.now() - checkSince;
+    const ask = asked;
+    if (
+      host.chromium &&
+      c.state === "suspended" &&
+      ask?.c === c &&
+      ask.state === "pending" &&
+      waited < RESUME_PENDING_MS
+    ) {
+      const look = () => {
+        ask.waiting = null;
+        looked(c, from, again);
+      };
+      ask.waiting = look;
+      check = setTimeout(look, Math.min(RECHECK_MS, RESUME_PENDING_MS - waited));
+      return;
+    }
+    const running = c.state === "running";
+    // no activation (a finger still down, or the tap gone by): the autoplay rule holds it, so it is not replaced; but a
+    // resumed one whose clock stands still is held, the sign asking for the next tap
+    if (!host.active() || host.now() - replacedAt < REPLACE_GAP_MS) {
+      if (running && checkResumes) setStalled(true);
+      return;
+    }
+    let why: ReplacedFor = "not-running";
+    if (running) why = checkResumes ? "resume-still" : "clock-still";
+    replace(c, why);
+  };
+
+  const gesture = () => {
+    const c = current;
+    if (!c || c.state === "closed") return;
+    const interrupted = c.state === "interrupted";
+    if (stopped(c)) asked = resume(c);
+    if (check === null) {
+      const from = c.currentTime;
+      checkSince = host.now();
+      checkResumes = false;
+      check = setTimeout(() => {
+        looked(c, from, false);
+      }, CHECK_MS);
+    }
+    // a finger's pointerdown sets the check, its pointerup lets the resume through: either finds it interrupted
+    if (interrupted) checkResumes = true;
+  };
+
+  const back = () => {
+    const c = current;
+    if (!c || c.state === "closed" || !visible()) return;
+    mended = false;
+    if (stopped(c)) resume(c);
+    else watchClock(c);
+  };
+
+  for (const kind of RESUMING) host.window.addEventListener(kind, gesture, true);
+  host.document.addEventListener("visibilitychange", back);
+  host.window.addEventListener("pageshow", back);
+
+  const context = () => {
+    if (!current) {
+      current = make();
+      if (current) tell();
+    }
+    if (current && stopped(current)) resume(current);
+    return current;
+  };
+
+  return {
+    context,
+    listen(f) {
+      listeners.push(f);
+    },
+    output: outputOf,
+    async play(wav) {
+      endPlaying();
+      const turn = ++plays;
+      const c = context();
+      if (!c) throw new Error("this browser plays no sound here");
+      const buffer = await c.decodeAudioData(await wav.arrayBuffer());
+      // another play asked for meanwhile, or the context replaced: this one is over before it starts
+      if (turn !== plays || c !== current) {
+        return { seconds: buffer.duration, ended: Promise.resolve(), stop: () => undefined };
+      }
+      endPlaying();
+      const src = c.createBufferSource();
+      src.buffer = buffer;
+      src.connect(c.destination);
+      let done: () => void = () => undefined;
+      const ended = new Promise<void>((ok) => {
+        done = ok;
+      });
+      const me = { c, src, done };
+      src.onended = () => {
+        if (playing !== me) return;
+        playing = null;
+        duck(c, false);
+        done();
+      };
+      playing = me;
+      duck(c, true);
+      src.start();
+      return {
+        seconds: buffer.duration,
+        ended,
+        stop: () => {
+          if (playing === me) endPlaying();
+        },
+      };
+    },
+    debug: () => ({
+      state: current?.state ?? null,
+      held: current ? held(current) : false,
+      stalled,
+      made,
+      replaced,
+      replacedFor,
+      playing: playing !== null,
+      out: current ? (outputs.get(current)?.gain.value ?? null) : null,
+    }),
+    dispose() {
+      endPlaying();
+      for (const kind of RESUMING) host.window.removeEventListener(kind, gesture, true);
+      host.document.removeEventListener("visibilitychange", back);
+      host.window.removeEventListener("pageshow", back);
+      if (check !== null) clearTimeout(check);
+      if (probe !== null) clearTimeout(probe);
+      const c = current;
+      current = null;
+      void c?.close().catch(() => undefined);
+    },
+  };
+}

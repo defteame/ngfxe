@@ -1,0 +1,522 @@
+schema: 7
+
+summary:
+  designator: "RM-352"
+  aliases: []
+  model: "3600 slide"
+  names:
+    - "3600 slide"
+    - "3602 slide"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPS v3.03"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40"
+  announced: "2008-04-28"
+  released: "2008-08"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 23
+  mcu_sw_versions: 6
+  first_version: "04.11"
+  last_version: "07.23"
+  census: "joined"
+  builds: 3
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-352"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5"
+      evidence: "[C:fw]"
+      source: "doc:rm352/L3L4 p. 105"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 3600 Slide RM-352"
+  names:
+    - value: "Nokia 3600 slide, product type RM-352"
+      evidence: "[C:fw]"
+      source: "doc:rm352/L3L4 p. 17"
+    - value: "prior:matrix row: 3600 Slide RM-352"
+      evidence: "[C]"
+      source: "prior:matrix row 3600 Slide RM-352"
+    - value: "the builds' product strings: Nokia 3600s; Nokia 3602s"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "7610 Supernova RM-354 (not in this group) shares the L3/L4 and key table; the manual documents no hardware difference except an RGB LED calibrated on RM-354"
+      evidence: "[C:fw]"
+      source: "doc:rm352/L3L4 p. 17, p. 105, p. 114"
+    - value: "engine as the 5310/5220"
+      evidence: "[D]"
+  radio:
+    value: "GSM quad band EGSM 850/900/1800/1900, EGPRS/GPRS MSC 32"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L3L4 p. 17-18; doc:rm352/L1L2-2.0 p. 1"
+  ui_platform:
+    - value: "'Series 40 3rd edition' in the L1/L2 box"
+      evidence: "[C:fw]"
+      source: "doc:rm352/L1L2-2.0 p. 1"
+    - value: "Series 40 5th Edition"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3600_slide, read 2026-10-09"
+      note: "document and web disagree"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2008-04-28"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1213901 (http://web.archive.org/web/20080429091931/http://www.nokia.com/A4136001?newsid=1213901), read 2026-10-10"
+      note: "Nokia's release: dated 'April 28, 2008': 'Nokia today unveiled a trio of mobile devices ... the Nokia 6600 fold, the Nokia 6600 slide and the Nokia 3600 slide'; expected at the announcement: 'expected to start shipping during the third quarter of 2008'"
+    - value: "2008-04"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3600_slide-2356.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2008, April"
+  released:
+    value: "2008-08"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_3600_slide-2356.php, read 2026-10-10"
+    note: "GSMArena (a phone database): Released 2008, August"
+  dates:
+    value: "L3/L4 Issue 1 2008-08; schematics 1.0 2008-08-22 and 2.0 2009-04-17; L1/L2 2.0 2008-10-20"
+    evidence: "[C:fw]"
+    source: "archive file names"
+
+silicon:
+  family:
+    - value: "one node: RAP for GSM EDGE; camera accelerator and TV-out display controller are peripherals"
+      evidence: "[C:fw]"
+      source: "doc:rm352/L3L4 p. 105; doc:rm352/Sch2.0 p. 4-6"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "key table 'RAP3GS v23.1' D2800"
+      evidence: "[C:fw]"
+      source: "doc:rm352/L3L4 p. 105"
+    - value: "schematic D2800 drawn RAPS_V3.03-PA"
+      evidence: "[C:fw]"
+      source: "doc:rm352/Sch2.0 p. 5"
+    - value: "names differ; prior:matrix: RAP3GS v23.1"
+      evidence: "[C]"
+      source: "prior:matrix row 3600 Slide RM-352"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101003000 010C192101013000 030C192101033000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+    evidence: "[D]"
+    source: "census:bb5 SoC"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no clock paragraph; not read on the sheets"
+  dsp:
+    - value: null
+      evidence: "[U]"
+      note: "inside the RAPS, not named"
+    - value: "the DM5012 camera accelerator is a separate TI processor"
+      evidence: "[C:fw]"
+      source: "doc:rm352/Sch2.0 p. 4"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 AVILMA (drawn AVILMA_1.05C) + N2300 BETTY (sheet 'Betty, AVilma, audio, SIM & battery')"
+      evidence: "[C:fw]"
+      source: "doc:rm352/L3L4 p. 105; doc:rm352/Sch2.0 p. 3"
+    - value: "matrix agrees"
+      evidence: "[C]"
+      source: "prior:matrix row 3600 Slide RM-352"
+  companions:
+    - value: "camera accelerator 'Julie' N1400 drawn TMX320DM5012ZAN (TI DM5012); flash driver ADP1653 N1450; TV-out/display controller Epson S1D13771B00B100 D2430 beside the 'TV OUT' net; headphone amplifier TPA6130A2 N2000; RGB LED driver LP5521 N2491"
+      evidence: "[C:fw]"
+      source: "doc:rm352/Sch2.0 p. 2, p. 4, p. 6"
+    - value: "none of these is in the key table"
+      evidence: "[C:fw]"
+      source: "doc:rm352/L3L4 p. 105"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RAPGSM RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N1001 'RF IC' drawn RF9009E1.1, N1002 quad-band FEM drawn RF3251E5.0"
+      evidence: "[C:fw]"
+      source: "doc:rm352/L3L4 p. 105; doc:rm352/Sch2.0 p. 7"
+    - value: "RFMD-style numbers"
+      evidence: "[S]"
+    - value: "not Ahne/Ahneus; prior:matrix: 'not named further'"
+      evidence: "[C]"
+      source: "prior:matrix row 3600 Slide RM-352"
+
+memory:
+  flash:
+    - value: "512 Mbit NOR combo stacked with the RAP (key table D2802; drawn 'COMBO 32Mx16 NOR' at D3000)"
+      evidence: "[C:fw]"
+      source: "doc:rm352/L3L4 p. 105; doc:rm352/Sch2.0 p. 5"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "256 Mbit DRAM in the combo ('16Mx16 DDR DRAM')"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L3L4 p. 105; doc:rm352/Sch2.0 p. 5"
+  nand_combo:
+    value: "no NAND; NOR + DDR combo stacked on the RAP"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L3L4 p. 105"
+  card:
+    value: "microSD hot swap up to 4 GB, level shifter + ESD filter, VMMC 2.85 V"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L3L4 p. 18, p. 111"
+  user_drive:
+    - value: "30 MB"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3600_slide-2356.php, read 2026-10-09"
+    - value: "64 MB internal, 30 MB for the user"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3600_slide, read 2026-10-09"
+
+parts:
+  display:
+    value: "2 in 240 x 320, 16.7M colours, 30.6 x 40.8 mm"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L3L4 p. 17; doc:rm352/L1L2-2.0 p. 1"
+  keypad:
+    - value: "5-way, soft keys, call/end, side volume/zoom keys"
+      evidence: "[C:fw]"
+      source: "doc:rm352/L3L4 p. 18"
+    - value: null
+      evidence: "[U]"
+      note: "matrix"
+  camera:
+    value: "3.2 Mpix autofocus, 8x digital zoom, LED flash (ADP1653), through the DM5012 accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L3L4 p. 18; doc:rm352/L1L2-2.0 p. 1; doc:rm352/Sch2.0 p. 4"
+  audio:
+    - value: "AVILMA for earpiece, vibra and the IHF amplifier; two IHF speakers; TPA6130A2 headphone amplifier; 2.5 mm AV connector"
+      evidence: "[C:fw]"
+      source: "doc:rm352/L3L4 p. 18, p. 114; doc:rm352/Sch2.0 p. 2"
+    - value: null
+      evidence: "[U]"
+      note: "a DAC33 is not drawn"
+  fm:
+    - value: "RDS stereo radio"
+      evidence: "[C:fw]"
+      source: "doc:rm352/L3L4 p. 18"
+    - value: "in the BCM2048"
+      evidence: "[D]"
+      note: "as on the 5310/5220 sheets"
+  bluetooth:
+    value: "BCM2048 N6000 (drawn BCM2048KUBGT), Bluetooth 2.0"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L3L4 p. 18, p. 105; doc:rm352/Sch2.0 p. 4"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L3L4 p. 18"
+  usb:
+    value: "USB 2.0 full speed, micro-USB X2080"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L3L4 p. 105, p. 110"
+  connector:
+    value: "micro-USB X2080, 2.5 mm AV with composite video (COMP_VIDEO, 'for TV Out'), 2 mm DC charger, battery blade X2070"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L1L2-2.0 p. 1; doc:rm352/L3L4 p. 105; doc:rm352/Sch2.0 p. 2"
+  vibra:
+    value: "from AVILMA N2200"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L3L4 p. 114"
+  lights:
+    value: "LP5521 RGB LED driver N2491, TPS75105 key-LED driver; RGB LED calibration on RM-354"
+    evidence: "[C:fw]"
+    source: "doc:rm352/Sch2.0 p. 6; doc:rm352/L3L4 p. 114"
+  sensors:
+    value: "a 'Hall' label on the sheets (slide detection [S]); battery temperature [U]"
+    evidence: "[S] [U]"
+  battery:
+    value: "one SIM via AVILMA; BL-4S 860 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L3L4 p. 105, p. 108, p. 110"
+  unusual:
+    value: "WLAN: none; GPS: none; touch: none; TV-out: yes - Epson S1D13771 D2430 and composite video on the AV connector"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L3L4 p. 18; doc:rm352/Sch2.0 p. 2, p. 6"
+    note: "slider"
+
+boards:
+  engine:
+    value: "key table 'main board 2aza' (the same code as the 5310 table), schematic 'Board version: 2jsa_30'"
+    evidence: "[C:fw]"
+    source: "doc:rm352/L3L4 p. 105; doc:rm352/Sch2.0 p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID"
+
+firmware:
+  census:
+    value: "3 builds; depth sampled: read from 2 packages staged from the full library (RM-352_DP20_1.00__sw-04.11.exe, rm352_CareDP_6.00_07.23-57.23.exe); packages: listed 23 ok 2; images by role: content 348 core 3 ppm 56; versions 04.11 to 57.23; dates 24-06-08 to 17-07-09; decryption none needed, plain 3; the Care packing lists' versions 04.11 07.23 57.23"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "23 packages named for the type in the full library's listing; 6 versions by name, 04.11 to 07.23; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 23 installers in 23 members, 0.98 GiB; package styles: DP20 x15; CareDP x8; software versions by name: 6 (04.11 .. 07.23); data-package versions: 23 (1.00 .. 6.90); variants by name: NDT x2"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm352_CareDP_6.00_07.23-57.23.exe (largest, 124 MB); RM-352_DP20_1.00__sw-04.11.exe (earliest, 46 MB)"
+  versions:
+    value: "04.11, 07.23, 57.23"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101003000 010C192101013000 030C192101033000 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x40000; partitions written (name=size): CMT NOLO=16424 CMT UPDAPP=389120 CMT DSP0=1619012 CMT MCUSW=20128024 CMT SWBL=524288 CMT SUSD=4096 CMT NOR_DATA_CF=1156 CMT PPM=9043968; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 1617168-1618036 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "21-23 self-tests named in a build: ST_BACKLIGHT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_TVOUT_IF_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "56-57 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "raps-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "tpa6130"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-i2c"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "s1d13771"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "dm299-dm5xx"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "rf9006"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl4s"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 23 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2008; S40 (3rd ed. by L1/L2; 5th by web); RAPS v3.03 (key table: 'RAP3GS v23.1'); none (TI DM5012 camera co-processor); AVILMA + BETTY; oddities: TV-out (Epson S1D13771); slider; RF9009 RF IC; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm352/L3L4 (Issue 1 2008-08, 128 p.: p. 17-18, p. 105-119), doc:rm352/Sch2.0 (8 p., text layer), doc:rm352/L1L2-2.0 p. 1; not read: Sch1.0 RM-352 and the RM-354 schematic; missing: HWID, clocks"
+  documents_status: null
+  web: []

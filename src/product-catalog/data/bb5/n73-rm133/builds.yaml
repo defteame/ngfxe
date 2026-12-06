@@ -1,0 +1,865 @@
+schema: 7
+designator: "RM-133"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-133"
+    packages: 224
+    mcu_sw_versions: 30
+    first_version: "2.0628.0.0.1"
+    last_version: "4.0850.43.0.1"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS APAC AUSTRALIA COUNTRIES DATA EMEA EXCLUDING GLOBAL IE INCLUDING ME MINOR NEW PACKAGE SWAP ZEALAND"
+census_packages: 50
+
+builds:
+  - build: "2a32dfc5342b5a40aee60bc00bcd5ba4742cd08f097ca264fa54af382d368c55"
+    version: "2.0628.0.0.1"
+    version_source: "sw.txt"
+    date: "10-07-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "scarfe_2.0628.0.0.1_western_C00_PRD_cc.fpsx"
+        size: 45817762
+        sha256: "2a32dfc5342b5a40aee60bc00bcd5ba4742cd08f097ca264fa54af382d368c55"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "be20577ad2437656f8ac745a784a53dd2a699e0265fc41c794f81b28aca65683"
+    packages:
+      - file: "RM-133_APAC_2.0628.0.0.1_v1.0.exe"
+        size: 87718410
+        sha256: "b19d454fdb42005b1a01d4b1c32a61fa8077f93f40365841f4e590a72ee86d96"
+      - file: "RM-133_EMEA_2.0628.0.0.1_v1.0.exe"
+        size: 120771322
+        sha256: "b074d39ab98514c2e1544bdc8202f368efd5ca6e00e547a5c463d37487611357"
+  - build: "2d135aedccd5179166ebd8a6b72894921df75c3228c39d5098ab736730c9091a"
+    version: "2.0628.0.0.3"
+    version_source: "sw.txt"
+    date: "27-07-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "scarfe_2.0628.0.0.3_western_C00_PRD_cc.fpsx"
+        size: 45819298
+        sha256: "2d135aedccd5179166ebd8a6b72894921df75c3228c39d5098ab736730c9091a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "be20577ad2437656f8ac745a784a53dd2a699e0265fc41c794f81b28aca65683"
+    packages:
+      - file: "RM-133_EMEA_2.0628.0.0.3_v2.0.exe"
+        size: 120757272
+        sha256: "ef4f32ca98f5c362e219c8e90ec6b20dd35d62756c844e868a38ef0b31ba7703"
+  - build: "54eb043ca4f4d68eb5e3a5cb0e76edca882ef04966b9730b14d9576ce5797170"
+    version: "2.0628.0.0.8"
+    version_source: "sw.txt"
+    date: "27-07-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "scarfe_2.0628.0.0.8_western_C00_PRD_cc.fpsx"
+        size: 44654857
+        sha256: "54eb043ca4f4d68eb5e3a5cb0e76edca882ef04966b9730b14d9576ce5797170"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "be20577ad2437656f8ac745a784a53dd2a699e0265fc41c794f81b28aca65683"
+    packages:
+      - file: "RM-133_EMEA_2.0628.0.0.8_v2.02.exe"
+        size: 66460791
+        sha256: "9915933027807eed3a2c146c6a835eef60d422577a820ceedfac5632539df087"
+      - file: "RM-133_EMEA_2.0628.0.0.8_v2.04.exe"
+        size: 85629564
+        sha256: "840752eafac318e51b259acf26a7a18c2b4c89731e43c55ae5e7c2aa7460f613"
+      - file: "RM-133_EMEA_2.0628.0.0.8_v2.07.exe"
+        size: 56541517
+        sha256: "58c0d5d7e0a8fd58fce2e7bee998c59249a758cd1da7d3b364c5eac02b9c3e0b"
+  - build: "fae2514b3978056d5930333e0d50de2b8cb61007f5e701e649a903d437790c53"
+    version: "3.0636.0.0.6"
+    version_source: "sw.txt"
+    date: "31-08-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_3.0636.0.0.6_western_C00_PRD_cc.fpsx"
+        size: 46233798
+        sha256: "fae2514b3978056d5930333e0d50de2b8cb61007f5e701e649a903d437790c53"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "a596badacdfc0ba910697efd86a772865e67294e5fb7a519b4d300b19940c6cf"
+    packages:
+      - file: "RM-133_APAC_3.0636.0.0.6_v2.0.exe"
+        size: 87816660
+        sha256: "4c745f7e4b75c57fe90690eaff8fce10634d8853d99f5716445d0efca1ba2fff"
+  - build: "9b7410e5e0540090a4e8dc3e635e95db80db438963ababc3aeed04957c767445"
+    version: "3.0638.0.0.1"
+    version_source: "sw.txt"
+    date: "30-10-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_3.0638.0.0.1_western_C00_PRD_cc.fpsx"
+        size: 43309919
+        sha256: "9b7410e5e0540090a4e8dc3e635e95db80db438963ababc3aeed04957c767445"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "7a810b1221db490cc579b9e41ac6afe1a83e115a14f89557ae8477acb1e67e18"
+    packages:
+      - file: "RM-133_APAC_3.0638.0.0.1_v3.0.exe"
+        size: 84105882
+        sha256: "3b0cb607332f6ee6b792f53dcd6985b598aa982ea413f4b3bd6a83a5c52c6c6c"
+      - file: "RM-133_EMEA_3.0638.0.0.1_v3.0.exe"
+        size: 133150795
+        sha256: "3bec92c1390f52c47c7306b9340a9055b25676ce3d57e0a908642da7a6972df9"
+  - build: "b73b1f40ca8f5de8283a6a8fe5d316f9e809bc98c6cce4f83804fa84a2a3cdc1"
+    version: "3.0638.0.0.2"
+    version_source: "sw.txt"
+    date: "30-10-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_3.0638.0.0.2_western_C00_PRD_cc.fpsx"
+        size: 45119348
+        sha256: "b73b1f40ca8f5de8283a6a8fe5d316f9e809bc98c6cce4f83804fa84a2a3cdc1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "7a810b1221db490cc579b9e41ac6afe1a83e115a14f89557ae8477acb1e67e18"
+    packages:
+      - file: "RM-133_EMEA_3.0638.0.0.1_v3.02.exe"
+        size: 113363396
+        sha256: "e5b471807d54e8b19330b0743c42ca08bbae5b6473755f3bc206ddf4ad491e4f"
+      - file: "RM-133_EMEA_3.0638.0.0.1_v3.05.exe"
+        size: 329225900
+        sha256: "864a39556fb3049d0369c11bd15db6454188e79b3b52e44acc5de87ee6b41263"
+      - file: "RM-133_EMEA_3.0638.0.0.2_v3.07.exe"
+        size: 82629137
+        sha256: "68f42fe7bb04f6034cb581afca203266c55b5f8a078878848e07df6e9c7b6b29"
+      - file: "RM-133_EMEA_3.0638.0.0.2_v3.10.exe"
+        size: 73707746
+        sha256: "04738fd8008a8996340cfc94c8871235182e1828450f210c2d8541143a83aae8"
+      - file: "RM-133_EMEA_3.0638.0.0.2_v3.13.exe"
+        size: 59398774
+        sha256: "c6398ab26a31128f81e08d6cb01433342e9f4e1be48bda964ae181d62bdcd4ce"
+      - file: "RM-133_EMEA_3.0638.0.0.2_v3.21.exe"
+        size: 62407334
+        sha256: "05318cabe85cdd8250ca7997ea6d87e4e3b420d127b0ab663bc6d1e7ea01d90f"
+      - file: "RM-133_EMEA_3.0638.0.0.2_v3.22.exe"
+        size: 60462650
+        sha256: "a01d00d55684711f02e6b1880ca2db46f551fde8adce3b4007f04dc9373d5c4f"
+  - build: "6c446fcd983633d1edc7b4ec6092a2e9f71e97b84522dee4a3f1971d1b11e61d"
+    version: "3.0638.0.0.30"
+    version_source: "sw.txt"
+    date: "30-10-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_3.0638.0.0.30_western_C00_PRD_cc.fpsx"
+        size: 46059419
+        sha256: "6c446fcd983633d1edc7b4ec6092a2e9f71e97b84522dee4a3f1971d1b11e61d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "7a810b1221db490cc579b9e41ac6afe1a83e115a14f89557ae8477acb1e67e18"
+    packages:
+      - file: "RM-133_ME_APAC_3.0638.0.0.30_v1.0.exe"
+        size: 70757911
+        sha256: "e6df0c7136331269538e9b816f3ad80f8a2243254f6fd8ee809f665bf217f6f3"
+      - file: "RM-133_ME_EMEA_3.0638.0.0.30_v1.0.exe"
+        size: 140326197
+        sha256: "1ca9e7035cc82a80d50a940e9d6644b100343e0933bc4ebcf9a83c32227a3825"
+  - build: "bf8bd31a2d42287171403d6e0e3aa070def5f0ae3cce90d69baa56932de06df1"
+    version: "3.0638.0.0.43"
+    version_source: "sw.txt"
+    date: "30-10-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_3.0638.0.0.43_western_C00_PRD_cc.fpsx"
+        size: 46059419
+        sha256: "bf8bd31a2d42287171403d6e0e3aa070def5f0ae3cce90d69baa56932de06df1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "7a810b1221db490cc579b9e41ac6afe1a83e115a14f89557ae8477acb1e67e18"
+    packages:
+      - file: "RM-133_IE_APAC_3.0638.0.0.43_v1.0.exe"
+        size: 72885987
+        sha256: "7b7c090642683cc5fd8ca127155c02f0653257b0df96406e7dc4e53969ee66a2"
+  - build: "48f67cea2d846813a6124db3c67d08c3813f4adf5d3c9928dbabdc51e4d04b42"
+    version: "3.0649.0.0.1"
+    version_source: "sw.txt"
+    date: "30-11-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_3.0649.0.0.1_western_C00_PRD_cc.fpsx"
+        size: 45180026
+        sha256: "48f67cea2d846813a6124db3c67d08c3813f4adf5d3c9928dbabdc51e4d04b42"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "49bafc003bfe6238e5ef89caa3556ac84c7c01172115b593765c9318d1851038"
+    packages:
+      - file: "RM-133_APAC_3.0649.0.0.1_v4.0.exe"
+        size: 83501287
+        sha256: "9e83b97461b9a7d131adf624e99279a1b2b2bda7a88a6b92ecdc061a76f80d9a"
+      - file: "RM-133_EMEA_3.0649.0.0.1_v4.0.exe"
+        size: 131615574
+        sha256: "05a140dfb9dcb69e2bf1b2a45a5f9a2940b570f5a934a399b25daacb86270a9a"
+  - build: "49fb7341104d1f0f55acaf52a7f7761ab6547a3d9c27af94e4f6b11b2c6874bf"
+    version: "3.0705.1.0.31"
+    version_source: "sw.txt"
+    date: "26-01-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_3.0705.1.0.31_western_C00_PRD_cc.fpsx"
+        size: 46125217
+        sha256: "49fb7341104d1f0f55acaf52a7f7761ab6547a3d9c27af94e4f6b11b2c6874bf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "49bafc003bfe6238e5ef89caa3556ac84c7c01172115b593765c9318d1851038"
+    packages:
+      - file: "RM-133_ME_EMEA_3.0705.1.0.31_v2.0.exe"
+        size: 140627181
+        sha256: "e25e1fe7474b4d830b8710722ad3be3756bb5cfdee5f14c379279e3202eaf8a9"
+  - build: "2d3a3b6b86a15419345368835c49f1152362c748eb1dd8d62b744899ccadb2de"
+    version: "3.0713.1.0.2"
+    version_source: "sw.txt"
+    date: "05-04-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_3.0713.1.0.2_western_C00_PRD_cc.fpsx"
+        size: 45180026
+        sha256: "2d3a3b6b86a15419345368835c49f1152362c748eb1dd8d62b744899ccadb2de"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "e1383dc1c695274f206abc0712706f5fdb8995faa7837f72e4a599b78d803bf3"
+    packages:
+      - file: "RM-133_EMEA_3.0713.1.0.2_v6.0.exe"
+        size: 132425623
+        sha256: "c4837aeef7e70e641baa214220e3bde97dd3c04de59522e91d56492c36a9651a"
+  - build: "85991a087d3a2df3c01999cfcf09e353a60864e6e0c5335629e8f619209d3edb"
+    version: "4.0723.2.0.1"
+    version_source: "sw.txt"
+    date: "06-06-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0723.2.0.1_western_C00_PRD_cc.fpsx"
+        size: 45176172
+        sha256: "85991a087d3a2df3c01999cfcf09e353a60864e6e0c5335629e8f619209d3edb"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "706184f3127fc7b6cfd07465f75bfa4aade9249ed8d0a523c58733216feae647"
+    packages:
+      - file: "RM-133_EMEA_4.0723.2.0.1_v7.0.exe"
+        size: 125922124
+        sha256: "a254b8cafffdd55100f727ebf3d7fca2e2c4fdb76582459491920d2c4f16b3ea"
+  - build: "de13d8654cf969080e10ed9ea7b04fb9623ab4f200c88a8fe4dc1a7ccfdf4d0f"
+    version: "4.0726.2.0.1"
+    version_source: "sw.txt"
+    date: "26-06-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0726.2.0.1_western_C00_PRD_cc.fpsx"
+        size: 45180716
+        sha256: "de13d8654cf969080e10ed9ea7b04fb9623ab4f200c88a8fe4dc1a7ccfdf4d0f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "706184f3127fc7b6cfd07465f75bfa4aade9249ed8d0a523c58733216feae647"
+    packages:
+      - file: "RM-133_EMEA_4.0726.2.0.1_v7.0.exe"
+        size: 125918231
+        sha256: "2ef17fb2ef5c15283e8ede61284d32f27da76e498923cd4aefc5e11affae0ce7"
+      - file: "RM-133_EMEA_4.0726.2.0.1_v7.03.exe"
+        size: 125433596
+        sha256: "75308b9af5dce85e55e11aafc72e21cdbcd79d47dadc866fed0d910b861cddd9"
+  - build: "4e6f6b282569318ba69a295a2b1d8f46010dbdec607634d9a2f4314ede3bff9f"
+    version: "4.0727.2.2.1"
+    version_source: "sw.txt"
+    date: "04-07-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0727.2.2.1_western_C00_PRD_cc.fpsx"
+        size: 47346194
+        sha256: "4e6f6b282569318ba69a295a2b1d8f46010dbdec607634d9a2f4314ede3bff9f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "706184f3127fc7b6cfd07465f75bfa4aade9249ed8d0a523c58733216feae647"
+    packages:
+      - file: "RM-133_ME_EMEA_4.0727.2.2.1_v3.0.exe"
+        size: 131734196
+        sha256: "c7049cc225680fbd8496e48599c7f3146af47b5547876c4aa5f93dbbfadf29dc"
+  - build: "90e7b16b49c85f461b0bf11489c4d252808c6c4bbe9cd72c0a13b75399c155c6"
+    version: "4.0734.2.0.2"
+    version_source: "sw.txt"
+    date: "22-08-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0734.2.0.2_western_C00_PRD_cc.fpsx"
+        size: 45194495
+        sha256: "90e7b16b49c85f461b0bf11489c4d252808c6c4bbe9cd72c0a13b75399c155c6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "706184f3127fc7b6cfd07465f75bfa4aade9249ed8d0a523c58733216feae647"
+    packages:
+      - file: "RM-133_EMEA_4.0734.2.0.2_v8.0.exe"
+        size: 125940464
+        sha256: "3afaaf5d5b8a377ceaff69c08284ccbcad7063a77a2794c95c78064828b11613"
+  - build: "0072d27c1723ccff022d9587ebff519829f89ff041765013990a903f9665eb2d"
+    version: "4.0734.2.2.1"
+    version_source: "sw.txt"
+    date: "25-08-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0734.2.2.1_western_C00_PRD_cc.fpsx"
+        size: 47360997
+        sha256: "0072d27c1723ccff022d9587ebff519829f89ff041765013990a903f9665eb2d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "706184f3127fc7b6cfd07465f75bfa4aade9249ed8d0a523c58733216feae647"
+    packages:
+      - file: "RM-133_ME_EMEA_4.0734.2.2.1_v4.0.exe"
+        size: 138683966
+        sha256: "1d8dbf80aef3adaccae8dbfc2b1a97843d23989235dd9c3ee231d9aeedfd82d2"
+  - build: "ddb66b2bb967a2c829af0d877e8fd1bc3361994d75af6a3c6fb9de8d976aa410"
+    version: "4.0735.3.0.2"
+    version_source: "sw.txt"
+    date: "01-09-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0735.3.0.2_western_C00_PRD_cc.fpsx"
+        size: 48252902
+        sha256: "ddb66b2bb967a2c829af0d877e8fd1bc3361994d75af6a3c6fb9de8d976aa410"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "706184f3127fc7b6cfd07465f75bfa4aade9249ed8d0a523c58733216feae647"
+    packages:
+      - file: "RM-133_EMEA_4.0735.3.0.2_v10.0.exe"
+        size: 127576119
+        sha256: "e095a7d8541819b04615038dca4b4225c7313936564552ff04a12edde5b92625"
+  - build: "781617ce79e9f09f903e74eb910a862a6e0678d8849ca1d0502e63123518ce27"
+    version: "4.0736.2.0.1"
+    version_source: "sw.txt"
+    date: "07-09-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0736.2.0.1_western_C00_PRD_cc.fpsx"
+        size: 45194495
+        sha256: "781617ce79e9f09f903e74eb910a862a6e0678d8849ca1d0502e63123518ce27"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "706184f3127fc7b6cfd07465f75bfa4aade9249ed8d0a523c58733216feae647"
+    packages:
+      - file: "RM-133_EMEA_4.0736.2.0.1_v7.08.exe"
+        size: 50065562
+        sha256: "75fee58a0011b244570f2d9e9d3e999bff758bcb5533a1f99f3d32424e046817"
+  - build: "21a30825db23bb669a6d8d5b78722db204a8176785a5092e67182e0c79246a7c"
+    version: "4.0736.3.2.1"
+    version_source: "sw.txt"
+    date: "04-09-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0736.3.2.1_western_C00_PRD_cc.fpsx"
+        size: 50420428
+        sha256: "21a30825db23bb669a6d8d5b78722db204a8176785a5092e67182e0c79246a7c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "706184f3127fc7b6cfd07465f75bfa4aade9249ed8d0a523c58733216feae647"
+    packages:
+      - file: "RM-133_ME_EMEA_4.0736.3.2.1_v5.0.exe"
+        size: 140331655
+        sha256: "4da0179eb1bf5d0a4bf6592f3273719ba9d663caa6d1f93ed39a27847c87edca"
+  - build: "2297aa4393e7e381671404a12cb59c540e8338aa3f3b2169fa03f85c6bd2b524"
+    version: "4.0743.2.8.2"
+    version_source: "sw.txt"
+    date: "16-11-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0743.2.8.2_western_C00_PRD_cc.fpsx"
+        size: 45901966
+        sha256: "2297aa4393e7e381671404a12cb59c540e8338aa3f3b2169fa03f85c6bd2b524"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "706184f3127fc7b6cfd07465f75bfa4aade9249ed8d0a523c58733216feae647"
+    packages:
+      - file: "RM-133_EMEA_4.0743.2.8.2_v9.00.exe"
+        size: 47624313
+        sha256: "0fdce062ef854471ee7232837ba84245f78965eeb7848d4229fbde6bc6ed65d7"
+  - build: "ea3ba5bd3a8c1eda998748a8700589437bd649f1696fded5e519eb3d1542cd6c"
+    version: "4.0747.31.0.1"
+    version_source: "sw.txt"
+    date: "23-11-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0747.31.0.1_western_C00_PRD_cc.fpsx"
+        size: 48271561
+        sha256: "ea3ba5bd3a8c1eda998748a8700589437bd649f1696fded5e519eb3d1542cd6c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "706184f3127fc7b6cfd07465f75bfa4aade9249ed8d0a523c58733216feae647"
+    packages:
+      - file: "RM-133_EMEA_4.0747.31.0.1_v11.0.exe"
+        size: 130088516
+        sha256: "cc5f5a9d70fe682346bce26c4b7de5e6d739c0c5dea8557b4eb2e0d283fc983b"
+      - file: "RM-133_SWAP_4.0747.31.0.1_v2.0.exe"
+        size: 84729737
+        sha256: "fc1e4b1d88e0607a8683d1a778e3169c8bf842d743e3a1635af7bde8f1345016"
+  - build: "9445293e7a1694246ec452bd9109d4a1945d23430b3f27ef201561777fe6120b"
+    version: "4.0748.2.8.5"
+    version_source: "sw.txt"
+    date: "29-11-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0748.2.8.5_western_C00_PRD_cc.fpsx"
+        size: 46100131
+        sha256: "9445293e7a1694246ec452bd9109d4a1945d23430b3f27ef201561777fe6120b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "706184f3127fc7b6cfd07465f75bfa4aade9249ed8d0a523c58733216feae647"
+    packages:
+      - file: "RM-133_EMEA_4.0748.2.8.5_v12.0.exe"
+        size: 48266756
+        sha256: "f775ffe982b285f6bf25cb741b8c61b52da4a86cc399f47d1ca46aae9ae7bbe0"
+  - build: "e877b7798d8fba325122f6bb552042592f0d5c66cec7147bc4974e844926e2a0"
+    version: "4.0750.31.2.1"
+    version_source: "sw.txt"
+    date: "15-12-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0750.31.2.1_western_C00_PRD_cc.fpsx"
+        size: 50439087
+        sha256: "e877b7798d8fba325122f6bb552042592f0d5c66cec7147bc4974e844926e2a0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "706184f3127fc7b6cfd07465f75bfa4aade9249ed8d0a523c58733216feae647"
+    packages:
+      - file: "RM-133_ME_EMEA_4.0750.31.2.1_v7.0.exe"
+        size: 142572242
+        sha256: "26887c2ed8ed0ffebbb027891f2bbc223d457cd315f6313891564ee78889896a"
+  - build: "bec1d5760a7a7307f8f5be7e6dbce746538e0c597e6bd9492de245259e8b58ff"
+    version: "4.0812.4.0.1"
+    version_source: "sw.txt"
+    date: "21-03-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0812.4.0.1_western_C00_PRD_cc.fpsx"
+        size: 49215536
+        sha256: "bec1d5760a7a7307f8f5be7e6dbce746538e0c597e6bd9492de245259e8b58ff"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "88bf9c52bfc2908d3fe1b72e2da6ab2eb3fa4015b21489948b3f3ccb1bf83cb9"
+    packages:
+      - file: "RM-133_AMERICAS_4.0812.4.0.1_v14.0.exe"
+        size: 49060175
+        sha256: "625b6b7f8ee545e214b2e870bd30f381d38e1169cdc1ab69e6e8d0da2fd3aa94"
+      - file: "RM-133_EMEA_4.0812.4.0.1_v21.0.exe"
+        size: 131591222
+        sha256: "8c7fcd47a400d9271d6421a4ee59a0f98b75773a2ea9e0a0a7ce472de22d38de"
+  - build: "49a4408f3ed89af3db3bc344eca15b029bb1538950acf8e45431de1d4626af7b"
+    version: "4.0812.4.2.1"
+    version_source: "sw.txt"
+    date: "21-03-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0812.4.2.1_western_C00_PRD_cc.fpsx"
+        size: 51382550
+        sha256: "49a4408f3ed89af3db3bc344eca15b029bb1538950acf8e45431de1d4626af7b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "88bf9c52bfc2908d3fe1b72e2da6ab2eb3fa4015b21489948b3f3ccb1bf83cb9"
+    packages:
+      - file: "RM-133_ME_AMERICAS_4.0812.4.2.1_v5.0.exe"
+        size: 55970834
+        sha256: "7348f4ed4a4736eaf6539d385898705a1d4094cbd11328a1b5fd751e1c7e6c95"
+      - file: "RM-133_ME_APAC_4.0812.4.2.1_v10.0.exe"
+        size: 73373596
+        sha256: "cb628b052262e76832b1e6f12066f1c93aa3781d2870714e4181afcec6b1ab86"
+      - file: "RM-133_ME_APAC_4.0812.4.2.1_v11.0.exe"
+        size: 73352407
+        sha256: "3cff66b28a85808cd5e3e6fc4cd742e6f835d234ec8f34c8a7f8cbd8e225ed91"
+      - file: "RM-133_ME_EMEA_4.0812.4.2.1_v10.0.exe"
+        size: 144069804
+        sha256: "d7967ac4594683a80bcace4def0a723dc0403130096674c57a5bd59cf259b8ec"
+      - file: "RM-133_ME_EMEA_4.0812.4.2.1_v11.0.exe"
+        size: 144048981
+        sha256: "39ac82ba63ac340934c78fceeff16c988ada981b6a19a9c146967c2f56a79f30"
+  - build: "c3aad57a078cbe377a28bb2ee5bc6ee18a4bca500320274f5d412f5fcae17953"
+    version: "4.0839.42.0.1"
+    version_source: "sw.txt"
+    date: "25-09-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0839.42.0.1_western_C00_PRD_cc.fpsx"
+        size: 49206832
+        sha256: "c3aad57a078cbe377a28bb2ee5bc6ee18a4bca500320274f5d412f5fcae17953"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "88bf9c52bfc2908d3fe1b72e2da6ab2eb3fa4015b21489948b3f3ccb1bf83cb9"
+    packages:
+      - file: "RM-133_APAC_4.0839.42.0.1_v22.0.exe"
+        size: 86973935
+        sha256: "bb185bc6adf8e25d3045f8782335ad31be51a985aac69c9f3ad2036d2e4b0595"
+      - file: "RM-133_EMEA_4.0839.42.0.1_v22.0.exe"
+        size: 131683379
+        sha256: "4d0552692460fd64650306eb79f57acaa9976d3578317088062c5ac0c814b067"
+  - build: "b6f908e019bcfd516b5bcb2a24bdabf7804486cd63395b955f49c02a52106967"
+    version: "4.0839.42.2.1"
+    version_source: "sw.txt"
+    date: "27-09-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0839.42.2.1_western_C00_PRD_cc.fpsx"
+        size: 51374358
+        sha256: "b6f908e019bcfd516b5bcb2a24bdabf7804486cd63395b955f49c02a52106967"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "88bf9c52bfc2908d3fe1b72e2da6ab2eb3fa4015b21489948b3f3ccb1bf83cb9"
+    packages:
+      - file: "RM-133_ME_APAC_4.0839.42.2.1_v11.0.exe"
+        size: 73452996
+        sha256: "7d2c0b31a64345efda46fb7fc234d5e6a226a27994f18a758a7fd4dfbaa62d28"
+      - file: "RM-133_ME_EMEA_4.0839.42.2.1_v11.0.exe"
+        size: 144370424
+        sha256: "82354325109f56906adcfab1f7879da048a9cd5168c2a7a74c6c224d41abb13a"
+  - build: "85783abad1961545057a276680dbb28bb62f8f22458e76e3741300671a410780"
+    version: "4.0850.43.0.1"
+    version_source: "sw.txt"
+    date: "12-12-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-133"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N73_4.0850.43.0.1_western_C00_PRD_cc.fpsx"
+        size: 49206832
+        sha256: "85783abad1961545057a276680dbb28bb62f8f22458e76e3741300671a410780"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "88bf9c52bfc2908d3fe1b72e2da6ab2eb3fa4015b21489948b3f3ccb1bf83cb9"
+    packages:
+      - file: "RM-133_4.0850.43.0.1_GLOBAL.exe"
+        size: 75758427
+        sha256: "99626dcb72cbdfc5f217739f274d47fe023b5c8690c48998273f0301a9566960"
+      - file: "RM-133_APAC_4.0850.43.0.1_v23.0.exe"
+        size: 87353263
+        sha256: "67189c8f66b3a508358664bf3de2ca0bd24b0a78530751f42189044e3f48a665"

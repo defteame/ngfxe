@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): a flash image's row offers *Export flash image* (with "…" where the desktop asks where
+# the file goes), the verb that brings it back being *Import*, where it said *Save file*.
+#
+# Fails without it: Images.test.tsx and NewPhoneDialog.test.tsx, and the drivers' `listedOnce`, which read the row's
+# buttons by name. Moves in the shot matrix: the model page's rows under a finger (the row's menu) and any shot showing
+# the icon button's tip. No machine or A/B output moves.

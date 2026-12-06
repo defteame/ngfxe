@@ -1,0 +1,93 @@
+schema: 7
+designator: "NHM-2"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NHM-2"
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "05.30"
+    last_version: "05.46"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 3
+
+builds:
+  - build: "fba57e5498ef26e962cf000a0d54b2d9b05b0a6c1abb83be7827f3e17180cfcd"
+    version: "05.30"
+    version_source: "version-block"
+    date: "22-04-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm2nx05.300"
+        size: 2952360
+        sha256: "2ae54dc053521977cb0c5808d9b75bdf0565cea2e923ab7fbbd794097fdf47c8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0046F800"
+        size: 29696
+        code_id: "36c66b726a703ffc124b0385991a7380207de058431d33455bcd53b5d8ab13a3"
+    packages:
+      - file: "nhm2_mcu0530.exe"
+        size: 8305236
+        sha256: "f39446174bfe83188e54b715c912f336cadeb849c118b1ba8a8cc6c24af802ea"
+  - build: "a38f4f8c83262e2ff7f81d032fbc23b46acdf2e6878f93055d015a048ba6aaed"
+    version: "05.42"
+    version_source: "version-block"
+    date: "04-08-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm2nx05.420"
+        size: 2952360
+        sha256: "d173bece8c66000e4871977cb920c81937210e64ab3905f070642c1af5847793"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0046FA00"
+        size: 30208
+        code_id: "a5d0efaac0006879c9590cfcb68a4823dfebd142ca2b6c4229171b007e62e43a"
+    packages:
+      - file: "nhm2_mcu542.exe"
+        size: 8312293
+        sha256: "eb10216c3bf1d925a2b744b315eeedeffd938693063c6a2d0ba086a1b2520374"
+  - build: "3c0847340182d551a5968464a2b5bf4f8540fe752ca71af015754ef952e354cb"
+    version: "05.46"
+    version_source: "version-block"
+    date: "23-12-04"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm2nx05.460"
+        size: 2952360
+        sha256: "713c6de148eabd907b3eefd4dd43637279b621eb2c94bed09385e9dc4094693f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0046FC00"
+        size: 29696
+        code_id: "38cbc4f5c84397fa28f28497f0ce4ddc84ce08dc743663442a81f349fdd38c53"
+    packages:
+      - file: "nhm2_mcu0546.exe"
+        size: 8277611
+        sha256: "3c1ce6af26565941851758bd3162983204910c387a8ad77e6f3fb5cfd058865f"

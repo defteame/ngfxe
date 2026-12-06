@@ -1,0 +1,506 @@
+schema: 7
+
+summary:
+  designator: "RH-40"
+  aliases: []
+  model: "2220"
+  names:
+    - "2220"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "tdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP4M v2.4"
+  pmic:
+    - "UEM v6.0"
+  dsp: "Lead3 ph2+, MDI [U]; TDMA L1"
+  ui: "S30"
+  announced: "2003-02-11"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 9
+  mcu_sw_versions: 8
+  first_version: "02.01"
+  last_version: "08.08"
+  census: "joined"
+  builds: 8
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/2220-rh40/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103185142id_/http://www.nokiausa.com:80/images/about/2220_hi_res.zip"
+    date_read: "2026-10-09"
+    sha256: "8981e21ae18974da0f5dd66d6d2e748b6ceb69dc81a6e92fe73b6119fcc083d8"
+    bytes: 1324360
+    width: 736
+    height: 1747
+    file_sha256: "4b5385f6e9c9ed72f536d2dc325349e4e3c8520ad3fd75b06a541475caac58b7"
+    file_bytes: 98970
+    file_width: 506
+    file_height: 1200
+    note: "silver face, black sides, front on, white ground; Nokia USA press kit photo (the hi-res ZIP's JPEG), colour converted through its embedded profile; the source is a folder: archive listing of the Nokia USA press-kit folder; no linking page read"
+
+identity:
+  designator:
+    - value: "RH-40"
+      evidence: "[C]"
+      source: "prior:manifest row 119"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RH40+42`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (UEM/UPP baseband)"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 12"
+  names:
+    value: "2220"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/2-rh40-general p. 5"
+  relations:
+    value: "RH-42 = the other 2220 type in the same zip (Issue 2 manual); dual-band sibling 2260 RH-39 / RH-41"
+    evidence: "[C:fw]"
+    source: "doc:rh40"
+  radio:
+    value: "single band TDMA 800 + AMPS 800"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/2-rh40-general p. 5-6; doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 9, 42"
+  ui_platform:
+    - value: "not named; monochrome 84x48, Nokia Jack style UI with two soft keys"
+      evidence: "[C:fw]"
+      source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 9, 16"
+    - value: "S30"
+      evidence: "[D]"
+      source: "prior:manifest row 119"
+      note: "derived from the display class and the die"
+  announced:
+    - value: "2003-02-11"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200302/891195_5.html (http://web.archive.org/web/20030216061655/http://press.nokia.com/PR/200302/891195_5.html), read 2026-10-10"
+      note: "Nokia's release: Nokia's release 'Family ties: New Nokia phones designed to keep busy households connected' (Mexico City): 'Nokia … today revealed the new basic-category Nokia 2220 and 2260 phones' [the release's date as Nokia's own index of its press releases lists it]"
+    - value: "2003-03-25"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200303/896918_5.html (http://web.archive.org/web/20030407092401/http://press.nokia.com/PR/200303/896918_5.html), read 2026-10-10"
+      note: "Nokia's release: Nokia's Telexpo 2003 release (São Paulo): the Nokia 2220 among twelve devices introduced in Brazil"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP4M)"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 15"
+  main_asic:
+    - value: "UPP4M V2.4, marking F741809C, code 4370811 (D400); \"UPPv4M\", RAM size 4 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/3-rh40-parts p. 13-14; doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 15"
+    - value: "by the images: the containers accept the ASIC ids 0010 0011 1010 1015"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: null
+    evidence: "[U]"
+    note: "none documented"
+  arm_core:
+    - value: "DSP + MCU in UPP (not named); 4 Mbit internal RAM"
+      evidence: "[C:fw]"
+      source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 15"
+    - value: "by the images: every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 19.44 MHz (G790, 4510307); 32.768 kHz crystal (B200); CBUS 1.0 MHz GSM / 1.08 MHz TDMA"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 14, 42; prior:matrix"
+  dsp:
+    - value: "one DSP inside UPP; UEM over DBUS and CBUS"
+      evidence: "[C:fw]"
+      source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 14"
+    - value: "Lead3 ph2+, MDI [U]; TDMA L1"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 119)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEM V6.0 W-DOG ENA TO09L TFBGA168, code 4370841 (D200)"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/3-rh40-parts p. 13-14"
+  companions:
+    value: "none (UEM + UPP + flash)"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 12"
+  rf:
+    value: "Safari_T2 A807HEGT (BiCMOS, LFBGA), code 4370777; up-converter 900 MHz OM5968 (N900, 4341179); PA MC-7951 TDMA800 (N901, 4350361); cascode LNA BGA416 (N750); power detector (N930); VCO 2 GHz (G780)"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/3-rh40-parts p. 13-14; prior:matrix"
+
+memory:
+  flash:
+    - value: "NOR flash 16 Mbit, 1Mx16 1.8 V TFBGA48, code 4341439 (D450)"
+      evidence: "[C:fw]"
+      source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/3-rh40-parts p. 13-14; doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 12"
+    - value: "by the images: the flash driver lists 9 parts of 4 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "no external RAM; UPP internal 4 Mbit"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 12, 15"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 12"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 9"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "monochrome \"GD46\" 84x48 full dot matrix, COG driver, elastomer connector; LCD module assembly 4850139"
+      evidence: "[C:fw]"
+      source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 16; prior:matrix"
+    - value: "by the images: the display drivers lcd_om6211, lcd_sed15a5"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "Nokia Jack style ITU-T keypad with two soft keys, no side volume keys"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 9, 16"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 9"
+  audio:
+    value: "earpiece and microphone on UEM; buzzer on UEM PWM; no IHF"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 12, 18"
+  fm:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 9"
+  bluetooth:
+    - value: "none"
+      evidence: "[C:fw]"
+      source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 9"
+    - value: "by the images: the bluetooth driver ollie"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 12"
+  usb:
+    value: "none (FBUS/MBUS)"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 12"
+  connector:
+    value: "DCT-4 system connector"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 12"
+  vibra:
+    value: "not listed (UEM drivers named: buzzer, display and keyboard LEDs)"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 15"
+  lights:
+    value: "10 blue LEDs: 6 keyboard + 4 display, UEM Klight/Dlight PWM"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 17"
+  sensors:
+    value: "none beyond battery NTC/BSI"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 18"
+  battery:
+    value: "BMC-3 Ni-MH 900 mAh (BLC-2 Li-Ion also usable)"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 18"
+  unusual:
+    value: "Ni-MH standard battery; the marking F741809C belongs to the F7418xx family (matrix note)"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 18; prior:matrix"
+
+boards:
+  engine:
+    value: "engine module ST6; parts lists EDMS Issue 3.0, codes 0202138 (Reynosa) and 0202139 (Manaus)"
+    evidence: "[C:fw]"
+    source: "doc:rh40/L3 L4 Issue 1 2003-03 RH-40/8-rh40-sys p. 9; prior:matrix"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none documented"
+
+firmware:
+  census:
+    value: "8 builds; packages that name the type: ok 8; more on its shelf that name no type: ok 4; images by role: loader 83 mcu 5 ppm 15; versions 2.01 to 3.02; dates 26-02-03 to 04-06-03; decryption failed 6 supported 2; builds shared with RH-42"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "9 packages; 8 MCU SW versions, 02.01 to 08.08"
+    evidence: "[C]"
+    source: "prior:manifest row 119"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "2.01, 3.02"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0010 0011 1010 1015; by build: 2.01 to 3.02: 0010 0011 1010 1015; (no version): 1201 2201; (no version): 0010 0011 1010 1015; (no version): 1201 2201"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0001:22D1 0004:227E 0020:88DA 0020:88DC 0020:88DE 0089:8872 0089:8874 0089:8876"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 2; bytes: dsp 261884; head (count/first byte/fill): dsp 00B7/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "15 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PSN_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "28-30 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "33 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; bluetooth ollie; clock pll; display lcd_om6211, lcd_sed15a5; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "132 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp4m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "battery-blc2"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "battery-bmc3"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-mono-84x48"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "upp-core-with-mmu-setup"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-head-00b7"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-om6211"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-sed15a5"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "bt-driver-ollie"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "'UPP v2.4' (RH-41), 'UPP4M v2.4' (RH-40), 'UPP v2.3' (NPW-1) (prior:manifest rows 109, 119, 111)"
+      finding: "one code 4370811, one marking F741809C, three names (v2.3 in 2001, UPP4M V2.4 and UPP V2.4 in 2003); all three system chapters say 'UPPv4M, 4 Mbit'"
+      source: "reading:dct4: the parts lists"
+    - about: "silicon.arm_core"
+      kind: "firmware"
+      record: "ARM7TDMI, big-endian, for every UPP die (prior:work the families)"
+      finding: "every build of this product type sets up an MMU through coprocessor 15 -- the main id and cache-type registers read, the control register, the translation-table base, the domain register and a c15 register written; its builds carry no linker region table. What core runs that code, and whether it is reached, is not read [U]"
+      source: "census:dct4 core, against prior work"
+    - about: "firmware.census"
+      kind: "firmware"
+      record: "prior work's DCT-4 MCU images 'all readable but one' (prior:work method)"
+      finding: "6 of this product type's 8 builds stay encrypted: the tools' own key recovery finds no key for them"
+      source: "census:dct4 decryption, against prior work"
+  questions:
+    - question: "what core runs the MMU set-up of these builds, and is the code reached: an ARM7TDMI has no system-control coprocessor"
+      closes_by: "hardware"
+      source: "census:dct4 core"
+  remarks:
+    value: "none with prior:work/the matrix (UPP4M v2.4, UEM v6.0)"
+    evidence: "[C:fw]"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 119
+      designator: "RH-40"
+      family: "UPP4M"
+      model: "2220"
+      network: "TDMA"
+      main_asic: "UPP4M v2.4"
+      companion: "UEM v6.0"
+      packages: 9
+      mcu_sw_versions: 8
+      first_version: "02.01"
+      last_version: "08.08"
+  documents:
+    - "L3/L4 Issue 1 (2003-03) for RH-40 and Issue 2 (2003-09) for RH-42; no bulletins (doc:rh40)"
+  documents_status: null
+  web: []

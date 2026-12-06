@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The checks (the usage's section of that name), each also a step of `validate --tier fast`: every `check-*`
+//! command's module, `guard`, the skins' checks and their fitting (`skins check`, `skins fit`, `skins schema`), the
+//! built-in sounds' (`sounds check`, `credits`, `build`), `clippy-conf`, the derived files' records
+//! (`derived_allow`), which the guard, the size check and the originals' check read, and `check-no-model-names`
+//! (`model_names`, whose vocabulary's catalog half the product catalog's generator writes).
+
+pub(crate) mod chip_names;
+pub(crate) mod citations;
+pub(crate) mod clippy_conf;
+pub(crate) mod compositions;
+pub(crate) mod copies;
+pub(crate) mod debt;
+pub(crate) mod derived_allow;
+pub(crate) mod docs;
+pub(crate) mod errors;
+pub(crate) mod facts;
+pub(crate) mod flags;
+pub(crate) mod fuzz_or_lint;
+pub(crate) mod globals;
+pub(crate) mod guard;
+pub(crate) mod headless;
+pub(crate) mod homes;
+pub(crate) mod host_paths;
+pub(crate) mod layers;
+pub(crate) mod listings;
+pub(crate) mod model_names;
+pub(crate) mod reexports;
+pub(crate) mod residue;
+pub(crate) mod send;
+pub(crate) mod size;
+pub(crate) mod skins;
+pub(crate) mod sounds;
+pub(crate) mod spdx;
+pub(crate) mod twins;
+pub(crate) mod unsafe_code;
+pub(crate) mod unused_deps;
+pub(crate) mod view_orders;

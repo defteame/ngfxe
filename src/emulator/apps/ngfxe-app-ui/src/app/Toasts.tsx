@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: MPL-2.0
+// Toasts, for what would otherwise pass unseen:
+// - a file handed to the browser to save (a snapshot, a screenshot, an exported phone);
+// - an error the launcher's line or the phone's hint line says while the person looks elsewhere;
+// - the core's answer to a command just given (a text message, a call, a hang-up, the operator's settings), for as long
+//   as its words take to read; news that answers nothing is left to a phone's window, whose bar keeps its live status;
+// - a multimedia message the phone sent, with *Show* opening the sent messages;
+// - the site's gateway failing a phone that uses it (busy, used up, not answering, offline), at most one in 30 s, and
+//   *back* once it works again (`../model/status/relayWords.ts`), in the warning's place (one id, `GATEWAY_TOAST`),
+//   or the warning taken away where no *back* is said;
+// - *Tap anywhere for sound* (*Click for sound* away from a touch screen) once the browser holds the phone's sound
+//   back, where no bar says the hint: once a hold, gone at the next tap, when the sound comes through, or after four
+//   seconds (`../model/status/heldWords.ts`);
+// - a skin draft kept on the editor's way back (the Skins page shows the draft, not that nothing was lost). The lines
+//   stay the app's record (the tests read them); a toast repeats one. Shown through the kit's `notify`: in the
+//   immersive view a notice that is no error waits for the menu's badge instead.
+//
+// A warning or an error stays until it is dismissed, so its recovery ends it: the gateway's *back* replaces its warning,
+// and a live camera's or microphone's notice of working again takes away the error that said it could not
+// (`../model/status/noticeSubject.ts`).
+//
+// One channel an event: a file saved is its toast, and the core's notice of it (`ONE_EVENT_MS`, `SAME_STEP_MS`) leaves
+// the status line. An error the open dialog states (the stop dialog's problem) is neither a toast nor on the status
+// line. A multimedia message sent while the sent messages are open shows in their list, with no toast.
+
+import { useEffect, useRef } from "react";
+
+import { notify as toast, Toaster } from "@ngfxe/ui-kit/components/sonner";
+import { formatSize } from "@ngfxe/ui-kit/format";
+import { useApp, useAppStore } from "../store/context";
+import { noticeMs } from "../store/store";
+import { importWords } from "../model/library/importWords";
+import { type ToastMemory, relayToastFor } from "../model/status/relayWords";
+import { HELD_TOAST_MS, heldHint, heldToast } from "../model/status/heldWords";
+import { noticeSubject } from "../model/status/noticeSubject";
+import { useShellLayout } from "../shared/layout/ShellProvider";
+import { useTouch } from "../shared/layout/touch";
+
+const WORKING = { state: "working" } as const;
+
+/** The held sound's toast (one at a time: its id). */
+const HELD_TOAST = "sound-held";
+
+/** The gateway's toast: its warning, and *back* in its place. */
+export const GATEWAY_TOAST = "gateway";
+
+/** A core notice's toast by its subject: its trouble's, taken away by the notice that ends it. */
+const subjectToast = (subject: string) => `notice-${subject}`;
+
+/** How long after a file saved the core's next notice is its notice, ms (the core says both in one step). */
+const ONE_EVENT_MS = 1000;
+
+/** How long before a file saved a notice is its notice, ms (the demo core says the snapshot's first). */
+const SAME_STEP_MS = 250;
+
+/** A screenshot's file, as the core names it. */
+const SCREENSHOT = /^screen-.*\.png$/;
+
+export function Toasts() {
+  const store = useAppStore();
+  const mode = useApp((s) => s.mode);
+  // how the person works the page, and whether the bar shows the hint
+  const touch = useTouch();
+  // (a phone shell's bar keeps its live status: no hint there)
+  const { shell, bar } = useShellLayout();
+  const hint = shell !== "phone" && bar.hint;
+  const where = useRef({ touch, hint });
+  useEffect(() => {
+    where.current = { touch, hint };
+  }, [touch, hint]);
+  useEffect(() => {
+    let relay: ToastMemory = { at: -Infinity, shown: false };
+    // a file saved whose notice has not come yet (when), and the last notice that is neither an error, an answer nor a
+    // file's (when, and its id): each file takes one notice
+    let saved: number | null = null;
+    let said: { id: number; at: number } | null = null;
+    const errors = new Set<ReturnType<typeof setTimeout>>();
+    /** The held sound's toast let go: at the next tap after it was shown. */
+    const gone = () => {
+      toast.dismiss(HELD_TOAST);
+    };
+    const offTap = () => {
+      window.removeEventListener("pointerup", gone, true);
+    };
+    const off = store.subscribe((s, before) => {
+      const heldNow = s.soundHeld && s.phone?.options.sound === true;
+      const heldBefore = before.soundHeld && before.phone?.options.sound === true;
+      const held = heldToast(heldBefore, heldNow, where.current.hint);
+      if (held === "show") {
+        toast.info(heldHint(where.current.touch), { id: HELD_TOAST, duration: HELD_TOAST_MS });
+        window.addEventListener("pointerup", gone, { capture: true, once: true });
+      } else if (held === "hide") {
+        offTap();
+        toast.dismiss(HELD_TOAST);
+      }
+      if (s.downloads !== before.downloads && s.downloads.length > 0) {
+        const d = s.downloads.at(-1);
+        if (d && d !== before.downloads.at(-1)) {
+          const scale = SCREENSHOT.test(d.name) && s.phone ? ` · the screen at ${String(s.phone.scale)}×` : "";
+          toast.success(`Saved ${d.name}`, { description: `${formatSize(d.size)}${scale}` });
+          const at = Date.now();
+          if (said !== null && at - said.at <= SAME_STEP_MS) {
+            store.getState().clearNotice(said.id);
+            said = null;
+            saved = null;
+          } else saved = at;
+        }
+      }
+      const m = s.mmsSent.at(-1);
+      // a message newly kept (by the page's own number: one saved again is the same message), unless its list is open
+      if (m !== undefined && m.key !== before.mmsSent.at(-1)?.key && s.dialog !== "mms-sent") {
+        toast.info(`Multimedia message ${m.id} sent`, {
+          description: m.to.length === 0 ? undefined : `To ${m.to.join(", ")}`,
+          action: {
+            label: "Show",
+            onClick: () => {
+              // the messages go with the phone: a toast outliving it opens nothing
+              if (store.getState().phone) store.getState().openDialog("mms-sent");
+            },
+          },
+        });
+      }
+      // an import that left a file out is a warning: the person picked that file
+      if (s.report !== before.report && s.report !== null) {
+        (s.report.left_out.length > 0 ? toast.warning : toast.success)(importWords(s.report));
+      }
+      if (s.removedImage !== before.removedImage && s.removedImage !== null) toast.success(s.removedImage.text);
+      if (s.skinKept !== before.skinKept && s.skinKept !== null) {
+        toast.success("Kept as a draft", { description: s.skinKept.title });
+      }
+      if (s.message !== before.message && s.message?.error === true) toast.error(s.message.text);
+      const n = s.notice;
+      if (n !== before.notice && n !== null) {
+        const subject = noticeSubject(n.text);
+        if (n.answers) (n.error ? toast.error : toast.info)(n.text, { duration: noticeMs(n.text, true) });
+        else if (n.error) {
+          // after the step that said it: the stop dialog, open again, may state it
+          const t = setTimeout(() => {
+            errors.delete(t);
+            const now = store.getState();
+            if (now.stopProblem?.includes(n.text) === true) now.clearNotice(n.id);
+            else toast.error(n.text, subject === null ? undefined : { id: subjectToast(subject) });
+          }, 0);
+          errors.add(t);
+        } else {
+          // its subject working again: the error that said it could not, gone
+          if (subject !== null) toast.dismiss(subjectToast(subject));
+          const at = Date.now();
+          if (saved !== null && at - saved <= ONE_EVENT_MS) {
+            store.getState().clearNotice(n.id);
+            saved = null;
+          } else said = { id: n.id, at };
+        }
+      }
+      if (s.gateway !== before.gateway) {
+        const using = s.phone?.status.internet != null;
+        const r = relayToastFor(
+          before.gateway?.health ?? WORKING,
+          s.gateway?.health ?? WORKING,
+          using,
+          Date.now(),
+          relay,
+        );
+        relay = r.memory;
+        if (r.toast !== null) (r.toast.back ? toast.success : toast.warning)(r.toast.text, { id: GATEWAY_TOAST });
+        else if ((s.gateway?.health ?? WORKING).state === "working") toast.dismiss(GATEWAY_TOAST);
+      }
+    });
+    return () => {
+      off();
+      offTap();
+      for (const t of errors) clearTimeout(t);
+    };
+  }, [store]);
+  // the kit places toasts clear of every primary action (bottom middle over the status bar on a desktop, top under the
+  // top bar on a phone) and, on the running phone's page, clear of its keys and screens (`useToastRoom`)
+  return <Toaster theme={mode} />;
+}

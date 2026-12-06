@@ -1,0 +1,378 @@
+schema: 7
+
+summary:
+  designator: "RM-85"
+  aliases: []
+  model: "6170"
+  names:
+    - "6170"
+  generation: "dct4"
+  family: "tiku"
+  nodes:
+    - "tiku"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "C-DSP + A-DSP (Lead3) + DCT/ME"
+  ui: "S40 2nd"
+  announced: "2004-06-14"
+  released: "2004-Q4"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 9
+  documents: "none"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "RM-47"
+    note: "the same model as RM-47, whose builds it shares; its photo shown"
+
+identity:
+  designator:
+    - value: "RM-85"
+      evidence: "[C:fw]"
+      source: "census:dct4 for the catalog (the designators the images name)"
+    - value: "the builds' identity field spells the type `RM47_-48`, `RM8_-9`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    value: "the DCT-4 image platform generation by the containers: C2 TIKU BT2; flashing procedure TIKU ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  names:
+    value: "the builds' product strings: Nokia 6170"
+    evidence: "[C:fw]"
+    source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "named by the builds of RM-47, each of which serves both product types"
+    evidence: "[C:fw]"
+    source: "census:dct4 roll-up (a shared build counts under each type it serves)"
+  radio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  ui_platform:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  announced:
+    value: "2004-06-14"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200406/948875_5.html (http://web.archive.org/web/20040616135508/http://press.nokia.com/PR/200406/948875_5.html), read 2026-10-10"
+    note: "Nokia's release: 'the introduction of the Nokia 6170 at the annual Nokia Connection conference' [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: "2004-Q4"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200501/977727_5.html (http://web.archive.org/web/20050204123518/http://press.nokia.com/PR/200501/977727_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q4 2004 report: 'In the fourth quarter, Nokia began shipping nine new models … the Nokia 6170 (GSM)' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+
+silicon:
+  family:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  main_asic:
+    value: "by the images: the containers accept the ASIC ids 1051 1052"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+    note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  dsp:
+    value: "by the images: 2 DSP program slots (adsp, cdsp), interface names MADI MDI"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 6 parts of 2 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: "by the images: external RAM 8 MiB by TIKU's MMU section table"
+    evidence: "[C:fw]"
+    source: "census:dct4 TIKU and WD2"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+
+parts:
+  display:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  keypad:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-47"
+
+firmware:
+  census:
+    value: "9 builds; versions 03.211 to 03.26; dates 11-11-04 to 13-10-05; decryption supported 9; builds shared with RM-47, RM-48, RM-8, RM-9"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "no row of prior work: the type is not in prior:manifest"
+    evidence: "[C]"
+    source: "prior:manifest"
+  versions:
+    value: "03.22, 03.24, 03.25, 03.26, 03.211"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1051 1052"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 57 rows (SHA-256 2b3baf6bfc6db434db8bf6a4ac604aa76936004fc41e19be5009e451974846a6)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "external RAM 8 MiB by TIKU's MMU section table"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22F8 00EC:22E8"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MADI MDI; distinct programs by CodeId: adsp 9 cdsp 9; bytes: adsp 655360 cdsp 388260-388324; head (count/first byte/fill): adsp 0008/6A/20202020 cdsp 0000/6A/5e805f80"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "57 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "ti925t"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-two-programs"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-tiku-57"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "tikuedge-v1"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "what separates RM-85 from RM-47 (a market, band or operator variant): no document read names it, and the two share every build the census reads"
+      closes_by: "documents"
+      source: "census:dct4 for the catalog"
+
+sources:
+  readings:
+    - "census:dct4"
+  record: []
+  documents: []
+  documents_status: "no document of this product type in the collection was read; the type is known from the firmware library's images only"
+  web: []

@@ -1,0 +1,382 @@
+schema: 7
+
+summary:
+  designator: "NPW-2NX"
+  aliases: []
+  model: "6360"
+  names:
+    - "6360"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "tdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP8M v1.1"
+  pmic:
+    - "UEM v4.4"
+  dsp: "Lead3, API (v1.x) [C]; TDMA L1"
+  ui: "S30"
+  announced: "2001-11-06"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "partial"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/6360-npw2nx/lead.webp"
+    original_format: "eps"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103184958id_/http://www.nokiausa.com:80/images/about/Nokia_6360_hi-res1.zip"
+    date_read: "2026-10-09"
+    sha256: "962d5a262218f70ae8af88586f5381e07d7534c1a40c6360a46ed61f1f985e56"
+    bytes: 1817100
+    width: 1050
+    height: 1800
+    file_sha256: "1b7bf720a146f764f3d604300bcca64011ebcc7b3d361d8ed96ad0d3f22e6888"
+    file_bytes: 81314
+    file_width: 700
+    file_height: 1200
+    note: "silver with a black top, front on, white ground; Nokia USA press kit photo (an EPS in the hi-res ZIP), its CMYK image converted assuming US Web Coated SWOP; the source is a folder: archive listing of the Nokia USA press-kit folder; no linking page read"
+
+identity:
+  designator:
+    value: "NPW-2NX"
+    evidence: "[C]"
+    source: "prior:manifest row 6"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (\"designed to operate in a DCT4 engine\")"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 13, rendered"
+  names:
+    value: "Nokia 6360 (zip name); the manual names the type NPW-2NX / NPW-2"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/L3 L4 Issue 1 2002-01/3-npw2sys p. 7, read from the rendered page"
+  relations:
+    value: "none named in the pages read"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 7"
+  radio:
+    value: "TDMA 800 + AMPS and TDMA 1900 + AMPS, dual band dual mode"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/2-npw2gen p. 10, rendered; 3-npw2sys p. 7, rendered"
+  ui_platform:
+    - value: "\"Jack 3 UI with two soft keys\""
+      evidence: "[C:fw]"
+      source: "doc:npw2nx/3-npw2sys p. 7, rendered"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2001-11-06"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200111/839410_5.html (http://web.archive.org/web/20011106205957/http://press.nokia.com/PR/200111/839410_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia … unveiled the new Nokia 6360 (TDMA 800/1900mHz/AMPS) wireless phone' (Communications 2001, Canada) [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "manual Issue 01 dated 01/2002"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 7, rendered"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 13, rendered"
+  main_asic:
+    - value: "UPP8M v1.1, marking F741987A C05, uBGA144, code 4370815"
+      evidence: "[C:fw]"
+      source: "prior:matrix: 4-npw2parts p. 16, read from the rendered page"
+    - value: "the system chapter says \"UPPv8MB\", RAM size 8M, with a CDMA (Corona) block in the body list"
+      evidence: "[C:fw]"
+      source: "doc:npw2nx/3-npw2sys p. 13, rendered"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "not stated (\"both DSP and MCU processors\") (3-npw2sys p. 13, rendered)"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "not read (TDMA siblings of the batch use a 19.44 MHz VCTCXO; this manual's clock tables were not rendered)"
+  dsp:
+    - value: "one DSP subsystem (DSPSS) beside the MCU subsystem inside UPP; phase/interface not stated"
+      evidence: "[C:fw]"
+      source: "doc:npw2nx/3-npw2sys p. 13, rendered"
+    - value: "Lead3, API (v1.x) [C]; TDMA L1"
+      evidence: "[D] [C]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 6)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEM v4.4 (W-DOG ENA, TO09H, TFBGA168), D200, code 4370805; 11-channel ADC; IR interface inside UEM"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 4-npw2parts p. 16; 3-npw2sys p. 13, rendered"
+  companions:
+    value: "none on CBUS beyond UEM in the pages read"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 13, rendered"
+  rf:
+    value: "Safari_T2 (BICMOS6M, LFBGA) N801 code 4370777; upconverter OM5968 (N900); PAs RF9200 TDMA 800 (N901) and RF9201 TDMA 1900 (N960); power detector N930"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 4-npw2parts p. 16, rendered"
+
+memory:
+  flash:
+    value: "64 Mbit external NOR, burst read, 12 V Vpp fast programming; D450 \"NMP DCT4 64MBIT 40MHz\" code 4341207"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 13-14, rendered; prior:matrix"
+  ram:
+    value: "UPP internal RAM (\"The RAM size is 8M\"); no external RAM in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 13, rendered; prior:matrix"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "prior:matrix"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 7, rendered"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "none listed in the documents"
+
+parts:
+  display:
+    value: "monochrome GD51 96 x 65 full dot-matrix display, COG driver, elastomer connector"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 14, rendered"
+  keypad:
+    value: "ITU-T keymat \"Jack III style\" with side keys for volume; UPP S/R-line metal-dome matrix; power key in the IR window on top, wired to UEM PWONX"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 14, rendered"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 7, rendered"
+  audio:
+    value: "earpiece, microphone and buzzer on UEM (buzzer and external vibra alert on separate PWM outputs)"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 13, rendered; contents p. 3-4"
+  fm:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 7, rendered"
+  bluetooth:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 7, rendered"
+  irda:
+    value: "integrated IR link (Vishay module; TFDU5107 1.152 Mbit/s, V351, code 486J907 in the parts list) on the UEM IR interface, shutdown from UPP"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 7, 13 rendered; prior:matrix"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys contents p. 4"
+  connector:
+    value: "system connector, charger interface, MBUS/FBUS (section headings)"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys contents p. 4"
+  vibra:
+    value: "vibra section present; driver in UEM"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 13 rendered; contents p. 3"
+  lights:
+    value: "green LEDs LGM470 (V306-V311 in the parts list) on UEM PWM drivers"
+    evidence: "[C:fw]"
+    source: "prior:matrix; 3-npw2sys p. 13, rendered"
+  sensors:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 7, rendered"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "the manual's text layer is unusable (custom font encoding): pages were read as rendered images"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys"
+
+boards:
+  engine:
+    value: "engine module LN8"
+    evidence: "[C:fw]"
+    source: "doc:npw2nx/3-npw2sys p. 7, rendered"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents read"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 6"
+
+hardware:
+  - item: "upp8m-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 6
+      designator: "NPW-2NX"
+      family: "UPP8M v1.x"
+      model: "6360"
+      network: "TDMA"
+      main_asic: "UPP8M v1.1"
+      companion: "UEM v4.4"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:npw2nx: L3 L4 Issue 1 2002-01 (sys p. 7, 13, 14 rendered; contents pages; parts via the matrix)"
+  documents_status: null
+  web: []

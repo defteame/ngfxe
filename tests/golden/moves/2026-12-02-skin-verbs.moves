@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): the running phone's Configuration › Look row says *Import skin…*, *Import skin folder…*
+# and *Delete skin*, the Skins page's verbs, where it said Install and Remove.
+#
+# Fails without it: the e2e and desktop scenes that press *Delete skin*. Moves in the shot matrix: the configure shots
+# that show the Look row of a running phone. No machine or A/B output moves.

@@ -1,0 +1,978 @@
+schema: 7
+
+summary:
+  designator: "NHM-4"
+  aliases:
+    - "NHM-4N"
+  model: "8910"
+  names:
+    - "8910"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v1.1/1.4"
+    - "UPP8M v2.6/2.10"
+  pmic:
+    - "UEMK"
+    - "UEM v4.4"
+    - "UEM v6.0"
+  dsp: "Lead3, API (v1.x) [C]"
+  ui: "S30"
+  announced: "2002-02-19"
+  released: null
+  form_factor: "slide"
+  line: "premium"
+  weight_g: 110
+  size_mm: "103 x 46 x 20"
+  volume_cc: 83
+  display_in: null
+  battery_mah: 830
+  photos: 10
+  packages: 5
+  mcu_sw_versions: 1
+  first_version: "04.03"
+  last_version: "04.03"
+  census: "none"
+  builds: null
+  documents: "partial"
+
+about:
+  overview:
+    value: >-
+      The Nokia 8910 was a slide phone in a titanium case, announced by Nokia on 19 February 2002 as the newest phone of
+      its premium category and the first Nokia phone with titanium in its outer casing. Pressing two buttons on its
+      sides together made it slide upwards to uncover chrome-finished keys, and a white light lit its high-resolution
+      greyscale screen. Nokia joined the case to Bluetooth, for headsets and for sharing data with other devices, and to
+      GPRS and HSCSD for data, and added voice dialling, spoken commands, a recorder of up to three minutes, conference
+      calls, a phone book with room for 500 names, screen savers showing an analogue or a digital clock, four games and
+      a PC suite to keep its phone book, calendar and to-do list in step. It worked on the 900 and 1800 MHz bands; Nokia
+      planned shipments from the second quarter of 2002, and Mobile-Review dated its sale from July.
+    evidence: "[W]"
+    source: "nokia-2002-02-19-c; nokia-guide-8910 (the side buttons); mobile-review-2003-03-31 (July)"
+  lineup:
+    value: >-
+      Nokia presented it alone, as the latest phone of its premium category, for people who value fine things.
+      Mobile-Review saw it as the heir of the magnesium-cased 8850 (NSM-2), until then the one costly design phone in
+      Nokia's range, and found its features close to those of the 6310 (NPE-4), less the wallet; Wikipedia names the
+      8850 and the 8890 (NSB-6) together as its forerunners. Nokia's site offered it in Europe, Africa and Asia-Pacific
+      from the second quarter of 2002, in natural titanium or black, and Mobile-Review dated its sale from July. In
+      November 2002 Nokia added the 8910i (NHM-4NX), the same titanium design with a colour screen, multimedia messages
+      and Java, and by December 2003 Nokia Germany listed the 8910 among its phones of earlier years and the 8910i among
+      its current ones.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-02-19-c; mobile-review-2003-03-31; wikipedia-8910 (the forerunners); nokia-com-8910 (the markets, the colours); nokia-2002-11-04-l; nokia-de-8910 (still listed); the catalog: NHM-4NX identity.relations"
+  design:
+    value: >-
+      Closed, a slim upright block of 103 x 46 x 20 mm, 83 cc and 110 grams with its battery, opening to 140.5 mm; its
+      shell is titanium but for a plastic panel over the aerial at the back, and Nokia sold it in natural titanium and
+      in black. The two release buttons on its sides open the grip, and opening it answers a call while closing it ends
+      one; the power key is on top, the infrared port on the right side, and the charger and headset connectors at the
+      base. The keypad is chrome-plated: Mobile-Review found the keys under the screen easy to use but the bottom row of
+      number keys awkward, and with only the middle row lit the characters were hard to read in the dark. There are no
+      volume keys; the scroll keys set the earpiece's volume during a call. Inside, a Hall switch tells the phone where
+      the slide is.
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-8910 (the size, the weight, the colours); nokia-de-8910 (the open length); mobile-review-2003-03-31 (the plastic panel, the infrared port, the keypad, the lights, the volume); nokia-guide-8910 (the release buttons, the grip and calls, the power key, the volume); the catalog: parts.connector, parts.keypad, parts.sensors, silicon.companions"
+  inside:
+    value: >-
+      Inside it is an early DCT-4 phone: a UPP8M version 1.1 processor, later an interchangeable version 2.6 or 2.10,
+      with an ARM7 core, a LEAD3 signal processor and 8 Mbit of RAM on the chip, and a UEM power chip that went from
+      version 4.4 to 6.0 with hardware 5600 and later to a UEMK. The LA4 radio board went through layouts 19, 20 and 21,
+      the last also the 8910i's, and the keypad sits on a board of its own, the LK4. A Hagar 5 chip is the radio; a
+      BT102 Bluetooth module on the processor's short-range radio interface shares the internal aerial with the GSM
+      bands and carries voice on a link of its own, and a TFDU5102 module gives infrared. The program lives in 64 Mbit
+      of NOR flash, with no RAM outside the processor. The screen is an 84 x 48 dot-matrix module lit by two white LEDs,
+      twelve light the keys, a buzzer rings, and there is no FM radio, camera or USB.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.main_asic_alternatives, silicon.arm_core, silicon.dsp, silicon.pmic, boards.engine, boards.hwid, parts.keypad, silicon.rf, parts.bluetooth, silicon.companions, parts.connector, parts.unusual, parts.irda, memory.flash, memory.ram, parts.display, parts.lights, parts.audio, parts.fm, parts.camera, parts.usb; the catalog: NHM-4NX boards.engine"
+  reception:
+    value: >-
+      Mobile-Review's review of 31 March 2003 called it a phone without equal, since few makers could yet build titanium
+      cases in numbers, and praised its sound and reception, its loudness, a firm vibrating alert and a screen readable
+      in any light; in its use the battery lasted about five days. It faulted side buttons that could be pressed in a
+      pocket, opening the phone even with the keypad locked, a Bluetooth headset that would not connect, as with the
+      6310 (NPE-4), the missing wallet, a calendar with a daily view only, ringing that went on for about two seconds
+      after opening, and titanium that looked like plastic. It put the first price at about 700 dollars, found the phone
+      rather popular, and suggested it to those who wanted a fashion accessory more than a business phone. In March 2003
+      the 8910 won a silver iF design award for product design.
+    evidence: "[W]"
+    source: "mobile-review-2003-03-31; nokia-2003-03-14-b"
+  after:
+    value: >-
+      In November 2002 Nokia announced the 8910i (NHM-4NX), the same titanium design with a colour screen, which Nokia's
+      service manual adds to the 8910's as its colour successor and Wikipedia names as the 8910's successor. Nokia went
+      on naming the two together: Nokia Germany still described the 8910 at the end of 2003, though among its phones of
+      earlier years, Nokia's CK-7W car kit of March 2004 listed both among the phones it served, and in February 2005
+      Nokia said its Digital Pen worked with all its Bluetooth phones but these two. Wikipedia gives early 2005 as the
+      end of the 8910, without a source, and its article on the 8910i names the 8800 (RM-13), announced in April 2005,
+      as the successor of both, citing a review. The library's manifest lists packages with MCU software 4.03, but the
+      census found none that names the 8910's type.
+    evidence: "[W] [C:fw] [C] [C:run]"
+    source: "nokia-2002-11-04-l; wikipedia-8910; nokia-de-8910; nokia-2004-03-17-d; nokia-2005-02-02-b; wikipedia-8910i; the catalog: NHM-4NX identity.relations, RM-13 identity.announced, firmware.library, firmware.census"
+  notable:
+    - value: >-
+        The first Nokia phone with titanium in its outer casing
+      evidence: "[W]"
+      source: "nokia-2002-02-19-c"
+      note: "Nokia's release: 'the first Nokia phone to utilize titanium in its outer casing'"
+    - value: >-
+        Opening the grip answers a call and closing it ends one; after opening, the guide allows about a second to
+        silence the ringing, and Mobile-Review heard it ring on for two
+      evidence: "[W]"
+      source: "nokia-guide-8910; mobile-review-2003-03-31"
+    - value: >-
+        A silver iF design award in the product design category, in March 2003
+      evidence: "[W]"
+      source: "nokia-2003-03-14-b"
+      note: "Nokia's release of 14 March 2003: the 8910 'won the Silver iF design award', the 3650 (NHL-8) an iF design award"
+    - value: >-
+        Its English user's guide declares conformity for the type NHM-4NX, the 8910i's designator, and Nokia's repair
+        hints say both phones carry NHM-4NX on their labels
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-8910; the catalog: identity.names, identity.relations"
+    - value: >-
+        No volume keys: the earpiece's volume is set with the scroll keys during a call
+      evidence: "[W]"
+      source: "nokia-guide-8910; mobile-review-2003-03-31"
+
+spec:
+  form_factor:
+    value: "slide"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-02-19-c; nokia-guide-8910; the catalog: parts.keypad"
+    note: "the phone slides upwards out of its grip at the press of two buttons on its sides, uncovering the keys"
+  dimensions:
+    value: "103 x 46 x 20 mm; 83 cc"
+    evidence: "[W]"
+    source: "nokia-com-8910; nokia-de-8910; nokia-2002-02-19-c (the volume); mobile-review-2003-03-31 (the size); gsmarena-2004"
+    note: "closed; opened, 140.5 mm long (Nokia's site, Nokia Germany and Mobile-Review)"
+  weight:
+    value: "110 g"
+    evidence: "[W]"
+    source: "nokia-2002-02-19-c; nokia-com-8910 (with the battery); nokia-de-8910 (with the BLB-2 battery); mobile-review-2003-03-31; gsmarena-2004"
+  display:
+    - value: "84 x 48 pixels, greyscale graphic, up to 4 lines of text, white backlight"
+      evidence: "[W] [C:fw]"
+      source: "nokia-com-8910-spec (greyscale, the lines); nokia-2002-02-19-c (the white light); wikipedia-8910 (the pixels); the catalog: parts.display (an 84 x 48 module)"
+      note: "Mobile-Review saw a pastel blue light; no source read gives its size in inches"
+    - value: "96 x 65 pixels, monochrome graphic"
+      evidence: "[W]"
+      source: "wikipedia-8910"
+      note: "the article's features section; it disagrees with its own lead and with the catalog's 84 x 48 module, and is the 8910i's resolution; not published"
+  battery:
+    - value: "BLB-2, Li-Ion, 830 mAh"
+      evidence: "[W]"
+      source: "nokia-com-8910-spec; nokia-de-8910; wikipedia-8910"
+      note: "Nokia's site: charging takes 3 h 30 min with the ACP-7, 2 h with the ACP-8 and 1 h 30 min with the ACP-12; the guide gives about 2 h 30 min with the ACP-8; the catalog's parts.battery is unknown"
+    - value: "BLB-2, Li-Ion, 750 mAh"
+      evidence: "[W]"
+      source: "mobile-review-2003-03-31; gsmarena-2004"
+      note: "disagrees with Nokia's 830 mAh; not published"
+  endurance:
+    - value: "talk 2 to 4 h; standby 100 to 300 h"
+      evidence: "[W]"
+      source: "nokia-com-8910; nokia-de-8910; nokia-2002-02-19-c (the upper ends); mobile-review-2003-03-31; gsmarena-2004"
+      note: "Mobile-Review's sample lasted about five days in its use"
+    - value: "talk 2 h 30 min to 4 h 30 min; standby 150 to 300 h"
+      evidence: "[W]"
+      source: "nokia-com-8910-spec"
+      note: "Nokia's full specifications as captured in October 2002; disagrees with Nokia's summary page, Nokia Germany and the release; not published"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "the catalog: parts.camera"
+  memory:
+    value: "a dynamic phone book of up to 500 names with 3 numbers and a text each, up to 5 numbers and 4 texts at most; up to 150 text or 50 picture messages; 100 to 250 calendar notes; 30 to-do notes; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-8910-spec; nokia-de-8910; the catalog: memory.card"
+  connectivity:
+    value: "GSM 900/1800 with GPRS (class 4, 3+1 slots) and HSCSD (up to 43.2 kbit/s); Bluetooth, with a range of 10 m; infrared; no USB"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-02-19-c; nokia-de-8910 (the HSCSD speed, the range); gsmarena-2004 (the GPRS class); the catalog: identity.radio, parts.bluetooth, parts.irda, parts.usb"
+  media:
+    value: "35 fixed and 5 composed or downloaded ringing tones, played by a buzzer; voice dialling for 10 names, voice commands and a recorder of up to 3 minutes; picture messages and chat by text message; a WAP 1.2.1 browser; the games Snake II, Pairs II, Snowboarding and Bantumi; no radio"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-8910-spec; nokia-2002-02-19-c; the catalog: parts.audio, parts.fm"
+  colours:
+    value: "natural titanium and black"
+    evidence: "[W]"
+    source: "nokia-com-8910; gsmarena-2004; mobile-review-2003-03-31"
+    note: "Nokia's names: Natural Titanium and Black; the catalog's lead picture, a Nokia press photo, shows the titanium one"
+  side_keys:
+    value: "power top"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "USD 700, approximate first retail price"
+      evidence: "[W]"
+      source: "mobile-review-2003-03-31"
+      note: "the review's figure for its first price, little changed by March 2003; no market named; Nokia's release gives no price"
+    - value: "USD 1,500, starting price"
+      evidence: "[W]"
+      source: "wikipedia-8910"
+      note: "Wikipedia cites GSMArena, whose page as captured in 2004 gives no price; disagrees with Mobile-Review; not published"
+  market:
+    value: "Europe, Africa and Asia-Pacific"
+    evidence: "[W]"
+    source: "nokia-com-8910; nokia-de-8910"
+    note: "Nokia's site: available in the second quarter of 2002; Nokia Germany: for networks in Europe, Africa and Asia; Mobile-Review: on sale from July 2002; made, in Nokia's release, for those who appreciate fine things"
+  line:
+    value: "premium"
+    evidence: "[W]"
+    source: "nokia-2002-02-19-c"
+    note: "Nokia's release: 'a new mobile phone in its premium category'"
+  predecessor:
+    value: "the 8850 (NSM-2)"
+    evidence: "[W]"
+    source: "mobile-review-2003-03-31; wikipedia-8910"
+    note: "Mobile-Review calls it the 8850's successor; Wikipedia names the 8850 and the 8890 (NSB-6) together, without a source; no Nokia source read names one"
+  successor:
+    value: "the 8910i (NHM-4NX)"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: NHM-4NX identity.relations; wikipedia-8910"
+    note: "the service manual adds the 8910i to the 8910's as its colour-display successor; Wikipedia's article on the 8910i names the 8800 (RM-13) as the successor of both"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Mobile-Review calls it rather popular without a number, and Nokia's releases do not give one"
+  sales_package:
+    value: "stickers for the warranty card and a Club Nokia invitation card, which comes in the box; the rest of the box not found"
+    evidence: "[W]"
+    source: "nokia-guide-8910"
+    note: "the user's guide; Mobile-Review, Nokia's technical data and GSMArena list no box"
+
+photos:
+  - file: "dct4/8910-nhm4/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "titanium"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060106212906/http://nds1.nokia.com:80/press/photo/phones/jpeg/8910_04_low.jpg"
+    image_url: "https://web.archive.org/web/20060106212906id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/8910_04_low.jpg"
+    date_read: "2026-10-09"
+    sha256: "ea1876375e2e0398ee55e19494632f65a963d9eb23ba8408148e062282de0556"
+    bytes: 83930
+    width: 414
+    height: 571
+    file_sha256: "7c34403b7c21f2d48843a827a8c5829504a84913969f34f74a1e7bc11f105290"
+    file_bytes: 12714
+    file_width: 414
+    file_height: 571
+    note: "titanium, front, closed; Nokia press photo; only a low-resolution copy is archived"
+  - file: "dct4/8910-nhm4/angled-open-black.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/hot/jpeg/*"
+    image_url: "https://web.archive.org/web/20020403101746id_/http://nds1.nokia.com:80/press/photo/hot/jpeg/8910_23_low.jpg"
+    date_read: "2026-10-12"
+    sha256: "b9d93a77ad8295ab033b37e91ea2f8068249df2ca17c09cfd3039866ee996b63"
+    bytes: 72068
+    width: 414
+    height: 571
+    file_sha256: "f6f7150c9c30f81d1a0e8ac2cbbef2b0c0e211de98f410590583ed36a0f11944"
+    file_bytes: 15774
+    file_width: 414
+    file_height: 571
+    note: "the black phone slid open at an angle, its keypad showing, white ground; the press photo archive's hot-topics low-resolution picture 8910_23 (Nokia Switzerland's press pool holds the same size; no high-resolution copy archived)"
+  - file: "dct4/8910-nhm4/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/hot/jpeg/*"
+    image_url: "https://web.archive.org/web/20020305235432id_/http://nds1.nokia.com:80/press/photo/hot/jpeg/8910_38_low.jpg"
+    date_read: "2026-10-12"
+    sha256: "99ad8359b11f9229532c1261ab9cd8ce304523eb8d9be2d3b7b43f7d009edca1"
+    bytes: 110294
+    width: 414
+    height: 571
+    file_sha256: "8532292ff7be89148e2febc92ee5da2271375d672e824c9cbb6f7574b3e02132"
+    file_bytes: 22712
+    file_width: 414
+    file_height: 571
+    note: "two phones, white ground: a black one slid open at an angle in front of a titanium one closed; the press photo archive's hot-topics low-resolution picture 8910_38, the largest copy found (the product page's 293 x 374 pop-up copy left out; the bank's high-resolution ZIP not archived)"
+  - file: "dct4/8910-nhm4/front-closed-black.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20021204052820/http://nds1.nokia.com:80/flash/phones/8910/8910_4.swf?_srp=/flash/phones/8910"
+    image_url: "https://web.archive.org/web/20021204052820id_/http://nds1.nokia.com:80/flash/phones/8910/8910_4.swf?_srp=/flash/phones/8910"
+    date_read: "2026-10-12"
+    sha256: "bc1ff4b525190d21e16f0b39819e997e115c8c8fd4039511529abc64e4a47890"
+    bytes: 5964
+    width: 190
+    height: 314
+    file_sha256: "c1dbbc045a1e45ae4b52708311af1c77a65f30914e0169c8d18c71b6fc3d0b50"
+    file_bytes: 4328
+    file_width: 190
+    file_height: 314
+    note: "the black phone closed, standing in its desk stand, black ground with a reflection; a picture in nokia.com's Flash file 8910_4 (2002), its JPEG stream taken out unchanged"
+  - file: "dct4/8910-nhm4/detail-black.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030703155721/http://nds1.nokia.com:80/flash/phones/8910/8910_spotlight_final.swf"
+    image_url: "https://web.archive.org/web/20030703155721id_/http://nds1.nokia.com:80/flash/phones/8910/8910_spotlight_final.swf"
+    date_read: "2026-10-12"
+    sha256: "9b3338f11334e5b68f78e2d993da42e58372ee5dd0479108ecfc14c713613dde"
+    bytes: 6302
+    width: 214
+    height: 250
+    file_sha256: "8d0558f3825b968ce970daf76027a8e36bc3e30546cfebea83ad48140a7af110"
+    file_bytes: 2236
+    file_width: 214
+    file_height: 250
+    note: "close-up of the black phone's side with the slide's release button, dark ground; one of the close-ups in nokia.com's Flash spotlight on the 8910 (2003), its JPEG stream taken out unchanged without its transparency mask; the frames blurred for the animation's moves left out"
+  - file: "dct4/8910-nhm4/detail-black-2.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030703155721/http://nds1.nokia.com:80/flash/phones/8910/8910_spotlight_final.swf"
+    image_url: "https://web.archive.org/web/20030703155721id_/http://nds1.nokia.com:80/flash/phones/8910/8910_spotlight_final.swf"
+    date_read: "2026-10-12"
+    sha256: "9a95ae5d0b74be7d78e99804e0c2c89dc2fcd3fd5ee2d00da2a48e00d075db65"
+    bytes: 6941
+    width: 446
+    height: 150
+    file_sha256: "7f4c2afc6eeee3b51159c930b5a847b8e586b6440a7446feaa2864880db27862"
+    file_bytes: 3388
+    file_width: 446
+    file_height: 150
+    note: "close-up of two chrome keys seen low from the side, a black band above; one of the close-ups in nokia.com's Flash spotlight on the 8910 (2003), its JPEG stream taken out unchanged without its transparency mask; the frames blurred for the animation's moves left out"
+  - file: "dct4/8910-nhm4/detail-black-3.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030703155721/http://nds1.nokia.com:80/flash/phones/8910/8910_spotlight_final.swf"
+    image_url: "https://web.archive.org/web/20030703155721id_/http://nds1.nokia.com:80/flash/phones/8910/8910_spotlight_final.swf"
+    date_read: "2026-10-12"
+    sha256: "f4f83bc3edb26975881c7ee3c849d387c2320d38940cb56e46eb4381cf9b6a54"
+    bytes: 14920
+    width: 446
+    height: 250
+    file_sha256: "4ad2792f2509da469e6e0bf7aecb5a624edfad9b4b363961589b5c82a4e48ff2"
+    file_bytes: 7718
+    file_width: 446
+    file_height: 250
+    note: "close-up of the chrome navigation and call keys over the black keypad with its 1 and 2 keys; one of the close-ups in nokia.com's Flash spotlight on the 8910 (2003), its JPEG stream taken out unchanged without its transparency mask; the frames blurred for the animation's moves left out"
+  - file: "dct4/8910-nhm4/detail-titanium.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "titanium"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030703155721/http://nds1.nokia.com:80/flash/phones/8910/8910_spotlight_final.swf"
+    image_url: "https://web.archive.org/web/20030703155721id_/http://nds1.nokia.com:80/flash/phones/8910/8910_spotlight_final.swf"
+    date_read: "2026-10-12"
+    sha256: "4b01b3b5616082d9d1125db971ce2014d3b24b7e4ff702fe73b262aa6533f2b8"
+    bytes: 14397
+    width: 446
+    height: 250
+    file_sha256: "d76ec98677fbd09fd4f3cc600d5e68acdfb6fa709f42d7f9ee0a82d8dab17016"
+    file_bytes: 6586
+    file_width: 446
+    file_height: 250
+    note: "close-up of the titanium cover's four small holes in a raised square; one of the close-ups in nokia.com's Flash spotlight on the 8910 (2003), its JPEG stream taken out unchanged without its transparency mask; the frames blurred for the animation's moves left out"
+  - file: "dct4/8910-nhm4/detail-open-titanium.webp"
+    original_format: "jpg"
+    view: "detail"
+    pose: "open"
+    colour: "titanium"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030703155721/http://nds1.nokia.com:80/flash/phones/8910/8910_spotlight_final.swf"
+    image_url: "https://web.archive.org/web/20030703155721id_/http://nds1.nokia.com:80/flash/phones/8910/8910_spotlight_final.swf"
+    date_read: "2026-10-12"
+    sha256: "dc51570be3501b816f30b2c791b2c2a7eecca7f63cdf108a91a940842aeeed01"
+    bytes: 12827
+    width: 209
+    height: 251
+    file_sha256: "f787ce8a634327dee77a742f04d6814ea819df2ef50f0bf88842b126e9a9b25a"
+    file_bytes: 8722
+    file_width: 209
+    file_height: 251
+    note: "close-up of the titanium phone's front slid open, the display with the hands and the top keys, black ground; one of the close-ups in nokia.com's Flash spotlight on the 8910 (2003), its JPEG stream taken out unchanged without its transparency mask; the frames blurred for the animation's moves left out"
+  - file: "dct4/8910-nhm4/detail-open-black.webp"
+    original_format: "jpg"
+    view: "detail"
+    pose: "open"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030703155721/http://nds1.nokia.com:80/flash/phones/8910/8910_spotlight_final.swf"
+    image_url: "https://web.archive.org/web/20030703155721id_/http://nds1.nokia.com:80/flash/phones/8910/8910_spotlight_final.swf"
+    date_read: "2026-10-12"
+    sha256: "fa44a0d899f1f8959c8386298064aa2cc04d92a0afe350bf168e8cffc7edbe82"
+    bytes: 14151
+    width: 229
+    height: 251
+    file_sha256: "a64e04e4130f4f834d560c14c8bf7e653a58533c9be44efdbc1e7eb62c719eac"
+    file_bytes: 10246
+    file_width: 229
+    file_height: 251
+    note: "close-up of the black phone's front slid open, the display with the hands and the top keys, black ground; one of the close-ups in nokia.com's Flash spotlight on the 8910 (2003), its JPEG stream taken out unchanged without its transparency mask; the frames blurred for the animation's moves left out"
+
+identity:
+  designator:
+    - value: "NHM-4"
+      evidence: "[C]"
+      source: "prior:manifest row 106"
+      note: "the library's product type (prior:manifest)"
+    - value: "NHM-4N"
+      evidence: "[S]"
+      source: "reading:dct4 (#170); prior:manifest row 170"
+      note: "the documents know NHM-4 (8910) and NHM-4NX (8910i) only; NHM-4N is the name of one netmonitor package the library files as an 8910 -- which of the two it is, the census decides (prior:manifest row 170)"
+    - value: "not settled by the census: no image of this product type was read (no shelf in the library root)"
+      evidence: "[C:run]"
+      source: "census:dct4 designators the images name"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    - value: "DCT-4 (UPP + UEM baseband; 5 V SIM cards not supported)"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 11-12, rendered"
+    - value: "DCT-4 (flash part printed 'FLASH NMP DCT4 64MBIT')"
+      evidence: "[C:fw]"
+      source: "Z-SB/SWAP packages and spare part list for service levels 3&4 p.3"
+      note: "read under the designator NHM-4N"
+  names:
+    - value: "Nokia 8910"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/Repair Hints 2.0 2003-06-03 p. 1, 5; L3 L4 Issue 3 2003-02/02-nhm4-gene p. 4, rendered"
+    - value: "8910 (the library's 'netmonitor set' code NHM-4N); the documents use NHM-4 for the 8910 and NHM-4NX for the 8910i, state that the 8910 and the 8910i both carry type NHM-4NX on the label, and one swap list writes 'N8910 NHM-4NS'; 'NHM-4N' itself appears only as a line-broken 'NHM-4/NHM-4N X' header"
+      evidence: "[C:fw]"
+      source: "Z-RH p.2, p.10; Z-SB/SWAP packages and spare part list for service levels 3&4 p.5; Z-L12 p.5"
+      note: "read under the designator NHM-4N"
+  relations:
+    - value: "NHM-4NX = 8910i (combo memory, own feature chapter 12-nhm4i-feats); both carry the type label NHM-4NX per the repair hints"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/Repair Hints 2.0 p. 2, 5; prior:matrix"
+    - value: "NHM-4 (8910) and NHM-4NX / 'NHM-4i' (8910i: colour display, combo memory 64M NOR + 4M SRAM); CMT software 3.06 for NHM-4/8910 and 3.01 for NHM-4NX/8910i at the time of the repair hints"
+      evidence: "[C:fw]"
+      source: "Z-RH p.5; Z-SB/Combo memory changed p.1; Z-SB/Content page of NHM-4i p.1"
+      note: "read under the designator NHM-4N"
+  radio:
+    - value: "GSM dual band E-GSM 900 / GSM 1800; GPRS"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 9, rendered; 02-nhm4-gene p. 4, rendered"
+    - value: "E-GSM 900 / GSM 1800 dual band; GPRS; HSCSD in the abbreviation list"
+      evidence: "[C:fw]"
+      source: "Z/02-nhm4-gene p.4 rendered; Z/03-nhm4-syst p.6, p.9 rendered"
+      note: "read under the designator NHM-4N"
+  ui_platform:
+    - value: "\"Jack style UI with two soft keys\"; Series label not stated"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 9, rendered"
+    - value: null
+      evidence: "[U]"
+      note: "not named; read under the designator NHM-4N"
+    - value: "'Jack style' UI, two soft keys, full graphic display"
+      evidence: "[C:fw]"
+      source: "Z/03-nhm4-syst p.9 rendered"
+      note: "read under the designator NHM-4N"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2002-02-19"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200202/849169_5.html (http://web.archive.org/web/20020414195425/http://press.nokia.com/PR/200202/849169_5.html), read 2026-10-10"
+    note: "Nokia's release: 'The Nokia 8910 epitomises elegant sophistication' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'scheduled to start shipping in the 2nd quarter, 2002'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    - value: "manual Issue 1 07/2002, Issue 3 02/2003"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 9, rendered; zip folder names"
+    - value: "L3/L4 manual Issue 1 07/2002, Issue 3 02/2003; L1/L2 3.0 2002-06-17; bulletins 06/2002 to 05/2005"
+      evidence: "[C:fw]"
+      source: "zip folders; Z-SB/Content page of NHM-4 p.1"
+      note: "read under the designator NHM-4N"
+
+silicon:
+  family:
+    - value: "upp"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 11, rendered"
+    - value: "upp, plus a Bluetooth transceiver module on the UPP LPRF interface"
+      evidence: "[C:fw]"
+      source: "Z/03-nhm4-syst p.9 rendered; Z-S p.6"
+      note: "read under the designator NHM-4N"
+  main_asic:
+    - value: "UPP8M uBGA144, D400: v1.1/1.4 marking F741987A C05 (code 4370815), later v2.6/2.10 F751986 C035 (code 4370931, SB-022)"
+      evidence: "[C:fw]"
+      source: "prior:matrix: Service Bulletins/Component changes (D200, D400 & V108) p. 1; schematics p. 4-6"
+    - value: "UPP8M V1.1 (also 'V1.1, 1.4'), marking F741987A C05, UBGA144, D400, code 4370815; schematic label 'UPP8M_V1.1_UBGA144'"
+      evidence: "[C:fw]"
+      source: "Z-SB/SWAP packages and spare part list for service levels 3&4 p.3; Z-SB/Component changes (D200, D400 & V108) p.1; Z-S p.5"
+      note: "read under the designator NHM-4N"
+  main_asic_alternatives:
+    value: "UPP8M V2.6/2.10 F751986 C035, code 4370931, interchangeable from SB-022 (03.12.03)"
+    evidence: "[C:fw]"
+    source: "Z-SB/Component changes (D200, D400 & V108) p.1"
+    note: "read under the designator NHM-4N"
+  arm_core:
+    - value: "\"ARM7 Thump [Thumb] 16/32-bit RISC MCU core\"; 2 kbyte boot ROM and 64-byte cache"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 31-32, rendered"
+    - value: null
+      evidence: "[U]"
+      note: "the system-module chapter's text layer is garbled; not read in full; read under the designator NHM-4N"
+  clocks:
+    - value: "VCTCXO system clock for RF and baseband (block diagram: 13 MHz system clock; 26 MHz RFClk to the Bluetooth module); DBUS 13 MHz, CBUS 1 MHz; 32 kHz sleep clock"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 11-12, 29, rendered"
+    - value: "26 MHz reference (LPRFCLK 26 MHz to the Bluetooth module, EN26MHZ net); 32.768 kHz sleep clock (square wave 1.8 Vpp to UPP and the BT module)"
+      evidence: "[C:fw]"
+      source: "Z-S p.4-6, p.9"
+      note: "read under the designator NHM-4N"
+  dsp:
+    - value: "one DSP: \"LEAD3 16-bit DSP core\" inside UPP (DBUS for DSP, CBUS for MCU); shares the PDRAM with the MCU"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 12, 31-32, rendered"
+    - value: "one DSP inside UPP (the introduction places MCU and DSP in the UPP ASIC)"
+      evidence: "[C:fw]"
+      source: "Z/03-nhm4-syst p.9 rendered"
+      note: "read under the designator NHM-4N"
+    - value: "Lead3, API (v1.x) [C]"
+      evidence: "[D] [C]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 106)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    - value: "UEM, D200: v4.4 TO09H (code 4370805) -> v6.0 TO09L (4370841, HW 5600) -> UEMK TO21 (4370825, SB-022); RTC backup capacitor"
+      evidence: "[C:fw]"
+      source: "prior:matrix: SB-013, SB-022; 03-nhm4-syst p. 12, rendered"
+    - value: "UEM V4.4 W-DOG ENA TO09H TFBGA168 code 4370805 (HW 5451 and older) -> UEM V6.0 TO09L code 4370841 (HW 5600; C207 2u2 -> 1 uF) -> UEMK W-DOG ENA TO21 code 4370825 (SB-022)"
+      evidence: "[C:fw]"
+      source: "Z-SB/New hardware version 5600 p.1; Z-SB/Component changes (D200, D400 & V108) p.1"
+      note: "read under the designator NHM-4N"
+  companions:
+    - value: "Bluetooth module BT102: data/control over CBUS (also shared with UEM), voice over a dedicated FBUS link, LPRFINT / LPRFSYNC lines, 26 MHz clock; LED DC/DC driver; SIM filter EMIF03"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 12, 29, 31, 41, rendered"
+    - value: "Bluetooth transceiver module 'LRB-2' (below); hall switch TLE4917 4341087 (slide/cover position); LED driver N320 for the LCD LEDs"
+      evidence: "[C:fw]"
+      source: "Z-SB/SWAP packages and spare part list for service levels 3&4 p.1, p.3; Z-S p.3, p.9"
+      note: "read under the designator NHM-4N"
+  rf:
+    - value: "Hagar direct-conversion RF ASIC (N600), programmed over the UPP serial interface (SCU), temperature read on PATEMP"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 12, 29, 32, rendered; prior:matrix"
+    - value: "HAGAR 5 TZC6BEGT LFBGA80 N600 4370781 (direct-conversion RF ASIC)"
+      evidence: "[C:fw]"
+      source: "Z-SB/SWAP packages and spare part list for service levels 3&4 p.3; Z/03-nhm4-syst p.6 rendered"
+      note: "read under the designator NHM-4N"
+
+memory:
+  flash:
+    - value: "64 Mbit (printed as \"4096 x 16bit\") burst NOR with multiplexed bus, read-while-write, EEPROM emulated; flash code 4341207 (interchangeable with 4341381)"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 32, rendered; prior:matrix: SB-023"
+    - value: "8910: 'FLASH NMP DCT4 64MBIT 40MHZ' code 4341207 (interchangeable 4341381; both later unavailable, SB-023)"
+      evidence: "[C:fw]"
+      source: "Z-SB/SWAP packages and spare part list for service levels 3&4 p.3; Z-SB/Flash changed version 3 p.1"
+      note: "read under the designator NHM-4N"
+    - value: "schematic sheet name 'nmp64mbit_40mhz'"
+      evidence: "[C:fw]"
+      source: "Z-S p.1"
+      note: "read under the designator NHM-4N"
+  ram:
+    - value: "8 Mbit (printed as \"512 x 16bit\") PDRAM inside UPP; no external RAM on NHM-4"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 31-32, rendered"
+    - value: "8910: no external RAM (UPP8M internal); 8910i: 4 Mbit SRAM in a combo"
+      evidence: "[C:fw]"
+      source: "Z-SB/Combo memory changed p.1"
+      note: "read under the designator NHM-4N"
+  nand_combo:
+    - value: "none on NHM-4; NHM-4NX (8910i): COMBO 64M NOR + 4M SRAM, code 4341531 -> 4347037"
+      evidence: "[C:fw]"
+      source: "prior:matrix: SB-011"
+    - value: "8910: none; 8910i (NHM-4i): 'COMBO 64M NOR + 4M SRAM' D450, TBGA48 code 4341531 -> FBGA44 code 4347037 (SB-011, 03.06.04)"
+      evidence: "[C:fw]"
+      source: "Z-SB/Combo memory changed p.1"
+      note: "read under the designator NHM-4N"
+  card:
+    - value: "none listed"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/02-nhm4-gene p. 4, rendered"
+    - value: "none"
+      evidence: "[D]"
+      note: "read under the designator NHM-4N"
+  user_drive:
+    - value: null
+      evidence: "[U]"
+      note: "none listed in the documents"
+    - value: null
+      evidence: "[U]"
+      note: "read under the designator NHM-4N"
+
+parts:
+  display:
+    - value: null
+      evidence: "[U]"
+      note: "full graphic display on the UI side; type and resolution not read in the rendered pages; 03-nhm4-syst p. 9, rendered"
+    - value: "8910: 'LCD MOD 4GS 84X48 FULLDOTPMX+DRV' code 4850227 (84x48 full dot matrix with driver, '4GS'); LCD supply 7-9 V; the 8910i has its own LED arrangement on the schematic"
+      evidence: "[C:fw]"
+      source: "Z-SB/SWAP packages and spare part list for service levels 3&4 p.4; Z-S p.3, p.9"
+      note: "read under the designator NHM-4N"
+  keypad:
+    - value: "ITU-T keypad as a 5x4 UPP matrix on a separate UI PWB (LK4) joined by a 16-pole spring connector"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 9, 41, rendered"
+    - value: "ITU-T on a separate keyboard module 'LK4' (0201569) on spring connectors; two soft keys; power key on top; sliding grip module ('MNHM4 GRIP MODULE')"
+      evidence: "[C:fw]"
+      source: "Z/03-nhm4-syst p.9-10 rendered; Z-SB/SWAP packages and spare part list for service levels 3&4 p.1, p.4"
+      note: "read under the designator NHM-4N"
+  camera:
+    - value: "none"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/02-nhm4-gene p. 4, rendered"
+    - value: "none"
+      evidence: "[D]"
+      note: "read under the designator NHM-4N"
+  audio:
+    - value: "earpiece, microphone and a buzzer (100 dB(A) at 5 cm) driven by UEM PWM; no audio amplifier named"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 12, 31, rendered"
+    - value: "13 mm earpiece ('DCT3 speaker'); buzzer 102 dB code 5140189; IHF(1:0) net named on the schematic"
+      evidence: "[C:fw]"
+      source: "Z-SB/SWAP packages and spare part list for service levels 3&4 p.4; Z-S p.1-3"
+      note: "read under the designator NHM-4N"
+  fm:
+    - value: "none"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/02-nhm4-gene p. 4, rendered"
+    - value: "none"
+      evidence: "[D]"
+      note: "read under the designator NHM-4N"
+  bluetooth:
+    - value: "Bluetooth module BT102 (2.4 GHz, scan wake-up every 1.25 s, wakes the baseband by LPRFInt)"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 29, rendered"
+    - value: "'LRB-2 BT TRANSCEIVER' module, code 0630271 (designator V130), on the UPP LPRF interface (LPRFInt, LPRFSync, LPRFCLK 26 MHz), 32 kHz sleep clock; range 10 m"
+      evidence: "[C:fw]"
+      source: "Z-SB/SWAP packages and spare part list for service levels 3&4 p.1; Z-S p.6, p.9; Z/02-nhm4-gene p.4 rendered"
+      note: "read under the designator NHM-4N"
+  irda:
+    - value: "IR module on the UEM IR interface (2.7 V transceiver), 9600 bit/s .. 1.152 Mbit/s; the UPP accessory interface block serves IrDA SIR/FIR and LPRF"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 29, 32, rendered"
+    - value: "IrDA TFDU5102 9.6k-1.152M code 4860101 (V351)"
+      evidence: "[C:fw]"
+      source: "Z-SB/SWAP packages and spare part list for service levels 3&4 p.4; Z-S p.4"
+      note: "read under the designator NHM-4N"
+  usb:
+    - value: "none"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 12, rendered"
+    - value: "none"
+      evidence: "[D]"
+      note: "read under the designator NHM-4N"
+  connector:
+    - value: "HS (headset) connector and charger at the bottom connector; FBUS/MBUS only on the production test pattern"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 11-12, rendered"
+    - value: "HF/HS connector, charger; no external antenna connection; internal antenna shared EGSM/PCN/BT"
+      evidence: "[C:fw]"
+      source: "Z/03-nhm4-syst p.9 rendered; Z-SB/SWAP packages and spare part list for service levels 3&4 p.1"
+      note: "read under the designator NHM-4N"
+  vibra:
+    - value: "vibra in the UI section; external vibra alert PWM from UEM"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 9, 12, rendered"
+    - value: "yes (vibra/flex connector)"
+      evidence: "[C:fw]"
+      source: "Z-S p.2-3"
+      note: "read under the designator NHM-4N"
+  lights:
+    - value: "white LEDs: 2 for LCD (LWY87C) and 12 for keypad (LWQ18A) on a DC/DC LED driver, controlled by UEM (CALLED1, K/DLIGHT)"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 41, rendered"
+    - value: "LEDs for the LCD through driver N320; CALLED1/CALLED2 UEM outputs"
+      evidence: "[C:fw]"
+      source: "Z-S p.3-4"
+      note: "read under the designator NHM-4N"
+  sensors:
+    - value: null
+      evidence: "[U]"
+      note: "none read in the rendered pages"
+    - value: "hall sensor (TLE4917)"
+      evidence: "[C:fw]"
+      source: "Z-S p.9; Z-SB/SWAP packages and spare part list for service levels 3&4 p.3"
+      note: "read under the designator NHM-4N"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    - value: "Hagar radio (not Mjoelner) on an early UPP8M; Bluetooth voice on FBUS; text layers of the L3/L4 chapters are unusable (pages read as images)"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 12, 29, rendered"
+    - value: "first Bluetooth phone of the batch, as a separate transceiver module on LPRF rather than a UART chip; grip (slide) module with a hall switch; the manual's body text layer is garbled (custom font encoding) - facts taken from bulletins, schematics and three page renders"
+      evidence: "[D]"
+      note: "the reading's summary of the row's cells; read under the designator NHM-4N"
+
+boards:
+  engine:
+    - value: "system module / radio PWB LA4 (layouts LA4_19, LA4_20, LA4_21), UI PWB LK4; 8-layer PWB"
+      evidence: "[C:fw]"
+      source: "doc:nhm4/03-nhm4-syst p. 9, 11-12, rendered; prior:matrix"
+    - value: "radio module LA4 (PWB layouts LA4_19 -> LA4_20 -> LA4_21), keyboard module LK4"
+      evidence: "[C:fw]"
+      source: "Z/03-nhm4-syst p.9-10 rendered; Z-SB/New hardware version 5600 p.1; Z-SB/New hardware version 5700 p.1"
+      note: "read under the designator NHM-4N"
+  hwid:
+    - value: "HW 5451 -> 5600: PWB LA4_19 -> LA4_20, UEM v4.4 -> v6.0 (C207 changed with it); HW 5600 -> 5700: PWB LA4_20 -> LA4_21"
+      evidence: "[C:fw]"
+      source: "prior:matrix: Service Bulletins/New hardware version 5600 p. 1-2, New hardware version 5700 p. 1"
+    - value: "hardware version 5451 (LA4_19, UEM 4.4) -> 5600 (LA4_20, UEM 6.0; SB-013, 29.08.02) -> 5700 (LA4_21; SB-018, 28.10.02); MCU SW in the 8910 bulletins 3.04 to 4.03, in the 8910i bulletins 2.61 to 5.31"
+      evidence: "[C:fw]"
+      source: "Z-SB/New hardware version 5600 p.1; Z-SB/New hardware version 5700 p.1; Z-SB content pages p.1"
+      note: "read under the designator NHM-4N"
+  sw_prerequisites:
+    value: "none stated in the bulletins read by the matrix; flash SW 3.06 (8910) / 3.01 (8910i) named in the repair hints"
+    evidence: "[C:fw]"
+    source: "doc:nhm4/Repair Hints 2.0 p. 5"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    - value: "4 packages; 1 MCU SW version, 04.03"
+      evidence: "[C]"
+      source: "prior:manifest row 106"
+    - value: "1 package; no MCU SW version read by the manifest"
+      evidence: "[C]"
+      source: "prior:manifest row 170, as NHM-4N"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "upp8m-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "bt102-bc02"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "display-mono-84x48"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor64-sram4"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "identity.names"
+      kind: "record"
+      record: "'NHM-4N', an 8910 netmonitor set, as a product type (prior:manifest row 170)"
+      finding: "the documents know NHM-4 (8910) and NHM-4NX / 'NHM-4i' (8910i); the repair hints say both the 8910 and the 8910i carry NHM-4NX on the label; one swap list writes 'NHM-4NS'; 'NHM-4N' is never a type of its own"
+      source: "reading:dct4"
+    - about: "firmware.library"
+      kind: "firmware"
+      record: "5 packages in the library (prior:manifest)"
+      finding: "the census walked the library root and found no package, manifest, image or shelf that names this product type"
+      source: "census:dct4 designators the images name"
+  questions:
+    - question: "which of NHM-4 (8910) and NHM-4NX (8910i) the netmonitor package named 'NHM-4N' belongs to"
+      closes_by: "firmware"
+      source: "reading:dct4"
+      answer: "not settled: no image, manifest or path of the library names NHM-4N, NHM-4 or NHM-4NX, and the library root holds no shelf for the 8910 (census:dct4 for the catalog, item 1)"
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 106
+      designator: "NHM-4"
+      family: "UPP8M (rev unstated)"
+      model: "8910"
+      network: "GSM"
+      main_asic: "UPP8M"
+      companion: "UEM; UEMK"
+      packages: 4
+      mcu_sw_versions: 1
+      first_version: "04.03"
+      last_version: "04.03"
+    - row: 170
+      designator: "NHM-4N"
+      family: "UPP-class (not in the matrix)"
+      model: "8910 (netmonitor set)"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 1
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:nhm4: L3 L4 Issue 3 2003-02 (02-nhm4-gene p. 4; 03-nhm4-syst p. 9, 11, 12, 29, 31, 32, 41 rendered), Repair Hints 2.0, Service Bulletins via the matrix"
+    - "NHM-4N: Z = doc:nhm4 :: L3 L4 Issue 3 2003-02 (garbled text layer; pages rendered); Z-S = same zip :: Schematics 4.0 2003-03-05; Z-SB = same zip :: Service Bulletins; Z-RH = same zip :: Repair Hints 2.0 2003-06-03; Z-L12 = same zip :: L1 L2 3.0 2002-06-17"
+  documents_status: "present for NHM-4 / NHM-4NX (L1/L2, L3/L4 Issues 1 and 3, schematics, repair hints, bulletins); nothing names NHM-4N as a product type; the L3/L4 chapters' text layer is unusable (broken font map), so the system-module chapter was sampled by rendering, not read in full"
+  web:
+    - key: "nokia-2002-02-19-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The Nokia 8910 epitomises elegant sophistication"
+      date: "2002-02-19"
+      url: "http://press.nokia.com/PR/200202/849169_5.html"
+      archived: "http://web.archive.org/web/20020414195425/http://press.nokia.com/PR/200202/849169_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-04-l"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia brings color to its premium category of mobile phones"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880069_5.html"
+      archived: "http://web.archive.org/web/20021106125032/http://press.nokia.com/PR/200211/880069_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-03-14-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Series 60 wins the iF Design Award for excellent communication design"
+      date: "2003-03-14"
+      url: "http://press.nokia.com/PR/200303/895590_5.html"
+      archived: "http://web.archive.org/web/20030315183038/http://press.nokia.com/PR/200303/895590_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-03-17-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia Advanced Car Kit offers compatibility with a variety of mobile phones"
+      date: "2004-03-17"
+      url: "http://press.nokia.com/PR/200403/938361_5.html"
+      archived: "http://web.archive.org/web/20040411100324/http://press.nokia.com/PR/200403/938361_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-02-02-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "HP and Nokia Bridge Paper and Digital Worlds with New Mobile Forms Initiative"
+      date: "2005-02-02"
+      url: "http://press.nokia.com/PR/200502/978668_5.html"
+      archived: "http://web.archive.org/web/20050204055136/http://press.nokia.com/PR/200502/978668_5.html"
+      read: "2026-10-10"
+    - key: "nokia-com-8910"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 8910"
+      date: null
+      url: "http://www.nokia.com/phones/8910/index.html"
+      archived: "http://web.archive.org/web/20020603235516/http://www.nokia.com:80/phones/8910/index.html"
+      read: "2026-10-12"
+    - key: "nokia-com-8910-spec"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 8910 - Full Specifications"
+      date: null
+      url: "http://www.nokia.com/phones/8910/specifications.html"
+      archived: "http://web.archive.org/web/20021015012937/http://www.nokia.com/phones/8910/specifications.html"
+      read: "2026-10-12"
+    - key: "nokia-de-8910"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 8910 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/8910/funktionen/10536.html"
+      archived: "http://web.archive.org/web/20031220184343/http://www.nokia.de/de/mobiltelefone/modelluebersicht/8910/funktionen/10536.html"
+      read: "2026-10-12"
+    - key: "nokia-guide-8910"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 8910 User's Guide, Issue 1"
+      date: "2002"
+      url: "http://nds1.nokia.com/phones/files/guides/8910_usersguide_en.pdf"
+      archived: "http://web.archive.org/web/20030806170142/http://nds1.nokia.com:80/phones/files/guides/8910_usersguide_en.pdf"
+      read: "2026-10-12"
+    - key: "mobile-review-2003-03-31"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 8910"
+      date: "2003-03-31"
+      url: "http://www.mobile-review.com/review/nokia-8910-en.shtml"
+      archived: "http://web.archive.org/web/20030425172805/http://www.mobile-review.com:80/review/nokia-8910-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 8910 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_8910-310.php"
+      archived: "http://web.archive.org/web/20041010045140/http://www.gsmarena.com:80/nokia_8910-310.php"
+      read: "2026-10-12"
+    - key: "wikipedia-8910"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 8910"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_8910"
+      archived: null
+      read: "2026-10-12"
+    - key: "wikipedia-8910i"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 8910i"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_8910i"
+      archived: null
+      read: "2026-10-12"

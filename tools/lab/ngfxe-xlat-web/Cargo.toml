@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-xlat-web"
+description = "The translator's browser executor on recorded worlds in JS engines: the lockstep test and measurements in V8 and WebKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+# A development package (never shipped): on wasm32 a wasm-bindgen module (`cargo xtask xlat-web` builds it into
+# <target>/xlat-web/ beside js/'s drivers) that replays a recorded world in the engine that runs it: the interpreter
+# alone, the translator on the browser executor, the lockstep test. Natively it only says what it is. The worlds are
+# private (firmware-derived) and never in the tree.
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "ngfxe-xlat-web"
+path = "src/main.rs"
+
+[dependencies]
+ngfxe-xlat = { workspace = true }
+ngfxe-xlat-c55x = { workspace = true }
+# the toy guest's leg, the recorded worlds and the lockstep driver
+ngfxe-xlat-testkit = { workspace = true, features = ["replay"] }
+ngfxe-xlat-wasm = { workspace = true }
+# the block-entry loop's core and bus (`entry`)
+ngfxe-cpu-c55x = { workspace = true }
+ngfxe-emu-core = { workspace = true }
+# the JSON lines `cargo xtask xlat-web` and js/run.mjs read
+serde_json = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+js-sys = { workspace = true }

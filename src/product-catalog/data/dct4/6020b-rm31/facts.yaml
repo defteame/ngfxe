@@ -1,0 +1,458 @@
+schema: 7
+
+summary:
+  designator: "RM-31"
+  aliases: []
+  model: "6020b"
+  names:
+    - "6020b"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.2E"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2004-11-02"
+  released: null
+  form_factor: "bar"
+  line: null
+  weight_g: 96
+  size_mm: "106 x 44 x 20"
+  volume_cc: 73
+  display_in: "1.5"
+  battery_mah: 760
+  photos: 10
+  packages: 1
+  mcu_sw_versions: 1
+  first_version: "03.52"
+  last_version: "03.52"
+  census: "joined"
+  builds: 11
+  documents: "full"
+
+about:
+  same_as: "RM-30"
+  variant:
+    value: >-
+      The 6020b was the version of the 6020 for the Americas: the same phone for GSM 850, 1800 and 1900 MHz where RM-30
+      works on 900, 1800 and 1900. Nokia named both versions when it announced the 6020, and Nokia USA's page of April
+      2005 listed the phone as coming soon with both sets of bands. Its own service manual, issue 1 of March 2005, gives
+      it the same board module, 1GQ, a UPP8M version 4.2E processor, the UEMEK power chip and a Helgo radio chip, with a
+      different power amplifier, an RF9250 where the 6020's parts list names a PF09015B, and its parts chapter still
+      labels the transceiver RM-30. The library holds a single package for it, while the 6020's eleven builds serve both
+      types, and the builds' identity field spells the type RM-30.
+    evidence: "[W] [C:fw] [C]"
+    source: "nokia-2004-11-02-d; nokiausa-6020; the catalog: identity.relations, identity.radio, identity.dates, boards.engine, silicon.main_asic, silicon.pmic, silicon.rf, RM-30 silicon.rf, firmware.library, firmware.census, identity.designator"
+
+spec:
+  same_as: "RM-30"
+  weight:
+    - value: "96 g"
+      evidence: "[W]"
+      source: "nokiausa-6020"
+      note: "Nokia USA's 3.4 ounces, for both versions"
+    - value: "90 g"
+      evidence: "[W]"
+      source: "nokia-de-6020"
+      note: "Nokia Germany's figure with the BL-5B, for the European type; disagrees with Nokia USA's; not published"
+  endurance:
+    - value: "talk up to 3.4 h; standby up to 14 days"
+      evidence: "[W]"
+      source: "nokiausa-6020"
+      note: "Nokia USA's page, which lists both versions"
+    - value: "talk up to 3 h; standby up to 14 days"
+      evidence: "[W]"
+      source: "nokia-2004-11-02-d"
+      note: "Nokia's release for both versions; its talk time disagrees with Nokia USA's; not published"
+  connectivity:
+    value: "GSM 850/1800/1900 with EDGE (class 6), GPRS (class 10) and HSCSD; infrared; the Pop-Port connector for a data cable and headsets; PC Suite and SyncML; no Bluetooth, no USB device"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.radio, parts.irda, parts.bluetooth, parts.usb; nokiausa-6020 (EDGE on 850, 1800 and 1900 MHz); nokia-guide-6020 (the Pop-Port, PC Suite)"
+    note: "no USB function in the phone: its system chapter says none; a computer is reached through a data cable on the Pop-Port"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2004-11-02-d; nokiausa-6020"
+    note: "Nokia's release: 'the GSM 850/ 1800/1900 version for the Americas'; Nokia USA listed the 6020 as coming soon in April 2005"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the 6020b's box; the 6020's is Nokia Germany's, with European chargers"
+
+photos:
+  - same_as: "RM-30"
+    note: "the US-band (850/1800/1900) type of the 6020 (6020b): the same casing"
+
+identity:
+  designator:
+    - value: "RM-31"
+      evidence: "[C]"
+      source: "prior:manifest row 72"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RM-30`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4.5 as the manual names it (a 'DCT4.5' classic-value-segment phone on the 'DCT4/4.5 engine')"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 10"
+  names:
+    - value: "Nokia 6020b"
+      evidence: "[C:fw]"
+      source: "zip name; doc:rm31/L3 L4 Issue 1 2005-03/01-rm31-general p. 5"
+    - value: "the builds' product strings: Nokia 6020"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RM-31 = GSM 850/1800/1900 variant; RM-30 (6020, separate zip) = EU variant with EGSM 900/1800/1900; the parts chapter still labels the basic transceiver RM-30 (BOM1, BOM2)"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 10; 02-rm31-parts p. 10"
+  radio:
+    value: "GSM 850 / 1800 / 1900 triple band; GPRS class 10, EGPRS class 6 (EDGE power class E2), HSCSD/CSD"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/01-rm31-general p. 5, p. 7"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "platform not named anywhere in the zip's documents (text search)"
+    - value: "5-way joystick, volume keys, PoC (push-to-talk) key"
+      evidence: "[C:fw]"
+      source: "doc:rm31/L3 L4 Issue 1 2005-03/01-rm31-general p. 7"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2004-11-02"
+    evidence: "[D]"
+    source: "the catalog: RM-30"
+    note: "inherited from RM-30 (the 6020): no announcement of this type's own found; the GSM 850/1800/1900 version for the Americas, which the 6020's announcement names: no release of its own found"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — the GSM 850/1800/1900 version for the Americas, which the 6020's announcement names: no release of its own found"
+  dates:
+    value: "manual Issue 1 03/2005"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/01-rm31-general p. 5"
+
+silicon:
+  family:
+    value: "upp (UPP8M with the UEMEK companion)"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 10"
+  main_asic:
+    - value: "UPP8M V4.2E C027, PBGA_N173 package, D2800 (no order codes in this parts list)"
+      evidence: "[C:fw]"
+      source: "doc:rm31/L3 L4 Issue 1 2005-03/02-rm31-parts p. 19; 07-rm31-sysmod p. 15"
+    - value: "by the images: the containers accept the ASIC ids 1130 1131 2140 2141 2142 2143 3160 3161"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM7 RISC MCU core, max 50 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 16"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCTCXO (G7501); 32 kHz sleep clock in the UEMEK; UPP core 1.0/1.3/1.5 V; camera/accelerator clocks 19.44/19.2/16.8/13 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 11, p. 26; 02-rm31-parts p. 20"
+  dsp:
+    - value: "one LEAD3 16-bit DSP core, max 200 MHz, inside the UPP"
+      evidence: "[C:fw]"
+      source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 16"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 72)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMEK v2.0 LF WDENA TFBGA244, D2200 (with IHF audio amplifier, two LED drivers)"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/02-rm31-parts p. 19; 07-rm31-sysmod p. 10, p. 16, p. 23"
+  companions:
+    value: "camera hardware accelerator STV0900BE TFBGA, uBGA56 (D1470); camera regulator LP3999 1.8 V (N1470); no FM receiver in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/02-rm31-parts p. 19, p. 21"
+  rf:
+    value: "HELGO86G TFBGA88 (N7500); PA RF9250E4.1 (N7700); VCO 3296-3980 MHz (G7500)"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/02-rm31-parts p. 20-21"
+
+memory:
+  flash:
+    - value: "128 Mbit multiplexed burst NOR in the combo D3000 'COMBO 128M NOR + 16M … 8Mx16'"
+      evidence: "[C:fw]"
+      source: "doc:rm31/L3 L4 Issue 1 2005-03/02-rm31-parts p. 19; 07-rm31-sysmod p. 15, p. 17"
+    - value: "by the images: the flash driver lists 7 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit multiplexed PSRAM (UtRAM) in the combo + UPP internal RAM"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 15, p. 17"
+  nand_combo:
+    value: "combo NOR 128 Mbit + UtRAM 16 Mbit; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 15"
+  card:
+    value: "none; the one SIM connector X2700 is described as 'SM WIM CONNECTOR' in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/02-rm31-parts p. 27"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described"
+
+parts:
+  display:
+    - value: "130x130 active matrix colour, 16 bpp ('Amazon' active display, 64k colours) per the system module; 64k colours and 128x128, 27.5 x 27.5 mm per the general chapter"
+      evidence: "[C:fw]"
+      source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 10, p. 27; 01-rm31-general p. 7"
+    - value: "by the images: the display drivers lcd_color, lcd_color_amazon"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "monoblock; 5-way navigation key with select; 5x4 matrix (ROW0-4 x COL1-4) on KEYB(10:0); volume keys; PoC key"
+      evidence: "[C:fw]"
+      source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 10, p. 30; 01-rm31-general p. 7"
+    - value: "by the images: the keypad driver kbd_genio"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "VGA camera module (socket X1470) through the hardware accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 23-25, p. 38; 02-rm31-parts p. 6, p. 26"
+  audio:
+    value: "IHF speaker on the amplifier inside the UEMEK; Pop-Port audio is mono (stereo not supported per the manual)"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 23"
+  fm:
+    value: "none (not in the feature list, no receiver in the parts list)"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 10; 02-rm31-parts p. 21"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 10"
+  irda:
+    value: "IrDA module RPM960F-H7 (N2600)"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/02-rm31-parts p. 21; 01-rm31-general p. 7"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 33"
+  connector:
+    value: "Pop-Port system connector (X2002) with ACI; 3 mm DC plug; battery BL-5B"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 10, p. 33-35, p. 41"
+  vibra:
+    value: "vibra, UEMEK PWM"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 10, p. 26"
+  lights:
+    value: "keyboard and display backlight on the UEMEK LED drivers with a step-up DC/DC (LM3500, N2400)"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/07-rm31-sysmod p. 16, p. 30; 02-rm31-parts p. 21"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "none named"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "user-changeable covers; PoC key; RTC back-up battery"
+    evidence: "[C:fw]"
+    source: "doc:rm31/L3 L4 Issue 1 2005-03/01-rm31-general p. 7"
+
+boards:
+  engine:
+    - value: "PWB module 1GQ"
+      evidence: "[C:fw]"
+      source: "doc:rm31/L3 L4 Issue 1 2005-03/01-rm31-general p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "no bulletins in the zip"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "11 builds; packages that name the type: ok 1; more on its shelf that name no type: ok 1; images by role: content 8 mcu 1 ppm 2; versions 03.52 to 05.22; dates 14-01-05 to 23-05-07; decryption supported 11; builds shared with RM-30"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "1 package; 1 MCU SW version, 03.52"
+    evidence: "[C]"
+    source: "prior:manifest row 72"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.52, 03.53, 03.82, 03.85, 03.92, 04.10, 04.50, 04.80, 04.90, 05.20, 05.22"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2140 2141 2142 2143 3160 3161; by build: 03.52 to 04.90: 1130 1131 2140 2141 2142 2143; 05.20 to 05.22: 1130 1131 2140 2141 2142 2143 3160 3161"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x03200000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:88C2 0089:8809 00EC:22F8 0020:882E 00EC:22E8 0020:8804"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 11; bytes: dsp 594172-596476; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "19 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "55 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll, wdog; display lcd_color, lcd_color_amazon; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd_genio; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "6 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "ir-rpm960"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-amazon"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "130x130 or 128x160 in the system module against 128x128 in the general chapter"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 72
+      designator: "RM-31"
+      family: "UPP8M v4.x"
+      model: "6020b"
+      network: "GSM"
+      main_asic: "UPP8M v4.2E"
+      companion: "UEMEK v2.0"
+      packages: 1
+      mcu_sw_versions: 1
+      first_version: "03.52"
+      last_version: "03.52"
+  documents:
+    - "doc:rm31: L3/L4 Issue 1 2005-03 (9 chapters). Read: general p. 5, 7, sysmod p. 10-17, 23-35, parts p. 6, 10, 19-21, 26-27. No service bulletins; this manual generation prints no order codes."
+  documents_status: null
+  web: []

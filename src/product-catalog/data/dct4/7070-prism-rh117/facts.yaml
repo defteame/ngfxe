@@ -1,0 +1,373 @@
+schema: 7
+
+summary:
+  designator: "RH-117"
+  aliases: []
+  model: "7070 Prism"
+  names:
+    - "7070 Prism"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.11"
+  pmic:
+    - "UEMCLite"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th"
+  announced: "2008-04-02"
+  released: "2008-08"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "RH-116"
+    note: "the US (850/1900) type of the 7070 Prism: the same casing"
+
+identity:
+  designator:
+    value: "RH-117"
+    evidence: "[C]"
+    source: "prior:manifest row 103"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+  names:
+    value: "Nokia 7070 Prism, US version"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 1, 17"
+  relations:
+    value: "RH-116 = EU version (GSM900/1800), RH-117 = US version (GSM850/1900)"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17"
+  radio:
+    value: "GSM 850 / GSM 1900 dual band; GPRS MSC10, EGPRS MSC6"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17"
+  ui_platform:
+    - value: "OS ISA, UI style S40 (Nokia Series 40), \"Douglas V UI style with 5-way scroll\", MIDP 2.0 Java"
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 18"
+    - value: "S40 5th"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2008-04-02"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1205731 (http://web.archive.org/web/20080405120458/http://www.nokia.com/A4136001?newsid=1205731), read 2026-10-10"
+    note: "Nokia's release: 'Nokia unveils four new devices …' (Johannesburg): 'the stylish Nokia 7070 Prism'; expected at the announcement: 'expected to begin shipping in the third quarter of 2008'"
+  released:
+    value: "2008-08"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_7070_prism-2338.php (http://web.archive.org/web/20250424092551/https://www.gsmarena.com/nokia_7070_prism-2338.php), read 2026-10-10"
+    note: "GSMArena (a phone database): GSMArena's Announced field: '2008, April. Released 2008, August'"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "UPP8M"
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 54, 126"
+    - value: "the shared system-chapter paragraph reads \"UPP8Mv6.11\""
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+    - value: null
+      evidence: "[U]"
+      note: "no parts list or component sheet for this product - fitted revision; prior:work: revision unstated"
+  arm_core:
+    value: "ARM7TDMI rev4 16/32-bit RISC MCU core; 4.5 Mbit internal RAM stated for the UPP8M (shared paragraph)"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+  clocks:
+    value: "26 MHz oscillator beside the RF IC"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 116"
+  dsp:
+    - value: "one DSP inside UPP: TI Lead3 (shared paragraph)"
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 103)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMCLite, D2200; revision and code [U] [C:fw]"
+    evidence: "[U] [C:fw]"
+    source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 60, 126"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "no component list"
+  rf:
+    - value: "\"Mjoelner RF IC\" N7600"
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 80-81, 116"
+    - value: null
+      evidence: "[U]"
+      note: "device type; the sibling UEMCLite products carry the PMB3258 \"Hugin+\" at N7600"
+
+memory:
+  flash:
+    value: "128 Mbit NOR in a combo (shared paragraph)"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+  ram:
+    value: "16 Mbit PSRAM in the combo; UPP-internal 4.5 Mbit (shared paragraph)"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+  nand_combo:
+    - value: "flash + PSRAM stacked in one combo package"
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+    - value: null
+      evidence: "[U]"
+      note: "part; no NAND"
+  card:
+    value: "none stated"
+    evidence: "[D]"
+    note: "not in the feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "TFT 128 x 160, 65536 colours, 1.8 inch active area"
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17, 126"
+    - value: null
+      evidence: "[U]"
+      note: "controller"
+  keypad:
+    value: "fold; 5-way scroll"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17-18"
+  camera:
+    value: "none"
+    evidence: "[D]"
+    note: "not in the feature list"
+  audio:
+    - value: "integrated hands-free speaker through a separate audio amplifier; MP3 and 24-voice polyphonic ringing tones"
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17-18, 126"
+    - value: null
+      evidence: "[U]"
+      note: "amplifier part"
+  fm:
+    value: "none"
+    evidence: "[D]"
+    note: "not in the feature list"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+    note: "not in the feature list"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: "Easy Flash II system connector"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17, 55"
+  vibra:
+    value: "built-in vibra"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17"
+  lights:
+    value: "display and key backlight, indicator LED"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 63-64"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "fold detection part not found in the text"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "none"
+    evidence: "[D]"
+
+boards:
+  engine:
+    - value: "manual text: engine module 2CP (the 2630 wording)"
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3L4 Iss2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 125"
+    - value: null
+      evidence: "[U]"
+      note: "the schematics PDF is image-only - board code"
+  hwid:
+    value: null
+    evidence: "[U]"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 103"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M, revision unstated (prior:manifest row 103)"
+      finding: "the system paragraph it shares with the 2630 family reads 'UPP8Mv6.11'; nothing product-specific confirms it"
+      source: "reading:dct4: L3/L4 p. 126"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 103
+      designator: "RH-117"
+      family: "UPP8M (rev unstated)"
+      model: "7070 Prism"
+      network: "GSM"
+      main_asic: "UPP8M"
+      companion: "UEMCLite"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rh116: L3/L4 Issue 1 2008-06 and Issue 2 2008-10 (no parts chapter), L1/L2 1.0, Schematics Issue 1 (image-only); no parts list, no spare-part sheet, no bulletins (archive listing read 2026-10-08)"
+  documents_status: null
+  web: []

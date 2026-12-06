@@ -1,0 +1,51 @@
+schema: 7
+designator: "NSB-8"
+census: "joined"
+
+library:
+  - row: 10
+    designator: "NSB-8"
+    packages: 2
+    mcu_sw_versions: 1
+    first_version: "07.80"
+    last_version: "07.80"
+    source: "prior:manifest row 10"
+census_packages: 1
+
+flash_ids:
+  - "0001:227E"
+  - "0004:227E"
+  - "0020:88BE"
+  - "0020:88DC"
+  - "0089:8874"
+  - "00EC:22F2"
+
+builds:
+  - build: "c67d9d1fb4a1916822599ae5f5ca31fd60c11237b223b2a715debe427356f13a"
+    version: "7.80"
+    version_source: "identity-block"
+    date: "09-08-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NSB-8"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsb860_7.800"
+        size: 5246615
+        sha256: "d9d9c59f0b7cc6f57bf934678baf02ed354090c265ff55276a1cb68c17086a7b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "8c61fd03f74884d599e0943b8ac5aaec4f62b8dd77a902c2b865425a0118eeae"
+    packages:
+      - file: "nsb8_780.exe"
+        size: 13739494
+        sha256: "94b69a37d306fb19b476bacfd87ba5a6342ba72a9ca7e9fc1faf806bf4cb6ba3"

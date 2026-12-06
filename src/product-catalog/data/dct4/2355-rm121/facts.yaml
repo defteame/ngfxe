@@ -1,0 +1,384 @@
+schema: 7
+
+summary:
+  designator: "RM-121"
+  aliases: []
+  model: "2355"
+  names:
+    - "2355"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP"
+  pmic:
+    - "UEMC"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: null
+  announced: "2005-10-26"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "partial"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/2355-rm121/lead.webp"
+    original_format: "tif"
+    view: "front"
+    pose: "closed"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2006*/http://nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/*"
+    image_url: "https://web.archive.org/web/20060614080451id_/http://nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/n2355_front_side_silver_high_res.zip"
+    date_read: "2026-10-09"
+    sha256: "302fbead95ab29843e88c568e3f72e83997cddab0d927c524c923a300cc71e30"
+    bytes: 874712
+    width: 755
+    height: 1604
+    file_sha256: "ffa372dd45fc1edb36b48a4c1167fa3eeaef5795dde38e755d021a1a1440452d"
+    file_bytes: 30506
+    file_width: 565
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: front (fold closed), with a second unit in side view; silver, front with the fold closed and a second unit side-on; Nokia press photo, from the Asia-Pacific press site's high-resolution download"
+
+identity:
+  designator:
+    value: "RM-121"
+    evidence: "[C]"
+    source: "prior:manifest row 112"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 by its parts (UPP + UEMC sheets)"
+    evidence: "[D]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 7, p. 9"
+  names:
+    value: "Nokia 2355"
+    evidence: "[C:fw]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 1, sheet headers '2355 (RM-121)'"
+  relations:
+    value: null
+    evidence: "[U]"
+    note: "no manual in the library's documents"
+  radio:
+    value: "CDMA, not GSM: Nokia's soldering profiles for RM-121 are named for 'N7000 JEDI TX RFIC', 'N7100 YODA', 'N7150 LNA_MIXER', 'N7400 PW AMP', 'Z7401 DUPL' and 'G7200 VCTXO'; the schematic sheets are Jedi / Yoda / Alfred and an 'ORCA' power amplifier marked AMPS / CELL / CELLULAR, with an R-UIM connector marked as populated on R-UIM modules only"
+    evidence: "[C:fw]"
+    source: "doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RM-121.zip (profile file names) ; doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 10, p. 14-19, text layer in a shifted encoding, decoded"
+  ui_platform:
+    value: null
+    evidence: "[U]"
+    note: "no manual"
+  announced:
+    value: "2005-10-26"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200510/1017838_5.html (http://web.archive.org/web/20051105052035/http://press.nokia.com/PR/200510/1017838_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia introduces two CDMA handsets designed for new growth markets' (the 1255 and the 2355) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to be available during the 1st quarter of 2006'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "schematics Issue 1 02/2006"
+    evidence: "[C:fw]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 1"
+
+silicon:
+  family:
+    value: "upp (CDMA)"
+    evidence: "[D]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 9"
+  main_asic:
+    value: "UPP at D2800 (soldering profile 'D2800 UPP'; schematic sheet 'UPP'); revision not readable"
+    evidence: "[C:fw]"
+    source: "doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RM-121.zip (profile file names) ; doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 9"
+  arm_core:
+    value: null
+    evidence: "[U]"
+  clocks:
+    value: null
+    evidence: "[U]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 1, p. 9"
+    note: "clock nets CLKM_UPP, RFCLK, RFCONVCLK, SLEEPCLK on the sheets; frequencies not readable [C:fw]"
+  dsp:
+    - value: "DSP and MCU inside the UPP (supply pins VDDDSP, VDDMCU; test connector net DSP_MCUTEST)"
+      evidence: "[C:fw]"
+      source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 9, p. 12"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 112)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMC at D2200 (soldering profile 'D2200 UEMC'; schematic sheet 'Power UEMC')"
+    evidence: "[C:fw]"
+    source: "doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RM-121.zip (profile file names) ; doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 7"
+  companions:
+    value: "FM radio sheet with a TEA…UK receiver symbol (bus-mode pins, VAFL/VAFR outputs); an LED/UI driver block 'JOPLIN'; a debug connector 'OSTRICH'"
+    evidence: "[C:fw]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 2-3, p. 12"
+  rf:
+    value: "Jedi TX RFIC (N7000), Yoda (N7100), LNA/mixer Alfred (N7150), power amplifier Orca (N7400) with regulator N7403, duplexer Z7401, VCTCXO G7200"
+    evidence: "[C:fw]"
+    source: "doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RM-121.zip (profile file names) ; doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 14-19"
+
+memory:
+  flash:
+    value: "external flash at D3000 on the UPP memory bus (soldering profile 'D3000 FLASH'); kind and size not readable"
+    evidence: "[C:fw]"
+    source: "doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RM-121.zip (profile file names) ; doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 9, p. 11"
+  ram:
+    value: null
+    evidence: "[U]"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+  card:
+    value: "R-UIM card connector (populated on RUIM modules only)"
+    evidence: "[C:fw]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 10"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    - value: "LCD on a flex connector (LCDUI, LCD reset nets)"
+      evidence: "[C:fw]"
+      source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 8"
+    - value: null
+      evidence: "[U]"
+      note: "size"
+  keypad:
+    - value: "keyboard matrix rows/columns on KEYB, PWRONX"
+      evidence: "[C:fw]"
+      source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 5, p. 8"
+    - value: null
+      evidence: "[U]"
+      note: "form"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "none seen on the sheets"
+  audio:
+    value: "IHF speaker lines (IHFP/IHFN) and an audio amplifier with shutdown pin on the audio sheet"
+    evidence: "[C:fw]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 6, p. 8"
+  fm:
+    value: "FM radio on board (sheet 'Radio', FM antenna on the headset)"
+    evidence: "[C:fw]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 3, p. 6"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "none seen on the sheets"
+  irda:
+    value: "IR pins on the UEMC and UPP symbols (IRLEDC, IRRX, IRTX); a module is not identified"
+    evidence: "[C:fw]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 7, p. 9"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "none seen"
+  connector:
+    value: "system connector + charger connector (sheet 'System Connector'); battery connector"
+    evidence: "[C:fw]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 4"
+  vibra:
+    value: "vibra motor on the UI driver sheet"
+    evidence: "[C:fw]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 5"
+  lights:
+    value: "KLIGHT/DLIGHT LED driver; CALLLED net on the flex connector"
+    evidence: "[C:fw]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 5, p. 8"
+  sensors:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "the only document is a 21-page schematic set whose net and part labels sit in a shifted text encoding; the hardware matrix read only four sheet titles"
+    evidence: "[C:fw]"
+    source: "doc:rm121/Schematics Issue 1 2006-02/2355_schematics p. 1-21"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (2355.zip, 2 packages); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 1 package byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 112"
+
+hardware:
+  - item: "upp-unnamed"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemc"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ruim"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-unread"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts:
+    - about: "identity.radio"
+      kind: "record"
+      record: "network GSM; UPP / UEMC (prior:manifest row 112)"
+      finding: "a CDMA phone: RF chain Jedi / Yoda / Alfred, power amplifier Orca (AMPS / cell), an R-UIM connector; UEMC D2200, UPP D2800, flash D3000"
+      source: "reading:dct4: `doc:rm121` schematics p. 7-19; soldering-profile names"
+  questions:
+    - question: "the image family: a CDMA phone filed under GSM in prior work"
+      closes_by: "firmware"
+      source: "reading:dct4"
+      answer: "not read: its shelf is locked (census:dct4 out-of-scope packages)"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 112
+      designator: "RM-121"
+      family: "UPP (rev unstated)"
+      model: "2355"
+      network: "GSM"
+      main_asic: "UPP"
+      companion: "UEMC"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rm121: schematics Issue 1 2006-02 only (21 pages; labels in a shifted text encoding, decoded). Also 'doc:service-bulletins/…/Soldering Profile APR-5000 for RM-121.zip' (profile file names give the designators). DOCUMENT MISSING: no manual of any level, no parts list, no bulletins."
+  documents_status: null
+  web: []

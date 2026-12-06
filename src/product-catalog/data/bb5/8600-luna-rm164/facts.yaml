@@ -1,0 +1,495 @@
+schema: 7
+
+summary:
+  designator: "RM-164"
+  aliases: []
+  model: "8600 Luna"
+  names:
+    - "8600 Luna"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPGSM v1.1"
+  pmic:
+    - "Retu"
+    - "Tahvo"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 3rd FP1"
+  announced: "2007-05-31"
+  released: "2007-05-31"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 18
+  mcu_sw_versions: 2
+  first_version: "4.04"
+  last_version: "6.0"
+  census: "joined"
+  builds: 5
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-164"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.5"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 ('based on BB5.0 with a RAPGSM main processor and Retu/Tahvo energy management')"
+      evidence: "[C:fw]"
+      source: "doc:rm164/L3L4 p. 139, p. 144"
+    - value: "prior:matrix row: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 8600 Luna RM-164"
+  names:
+    value: "Nokia 8600 (8600 Luna; RM-164)"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 1, p. 17; prior:matrix row 8600 Luna RM-164"
+  relations:
+    - value: "no second type in the documents"
+      evidence: "[C:fw]"
+      source: "doc:rm164/L3L4 p. 1"
+    - value: "6300 RM-217: the same RAPGSM v1.1 / Retu / Tahvo / Ahne 401A engine with a card slot instead of the NAND"
+      evidence: "[D]"
+      note: "from the rm217 cells"
+    - value: "the 8800 RM-13 / Sirocco of the same 8xxx line are TIKU phones"
+      evidence: "[D]"
+      note: "from reading:bb5's context"
+  radio:
+    value: "quad-band GSM 850 / EGSM 900 / 1800 / 1900; GPRS (CS-4) and EGPRS (MCS-9); HSCSD / CSD; no WCDMA"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 17-18"
+  ui_platform:
+    - value: "Series 40 is not named in the pages read (Flash Lite 1.1, MIDP 2.0, FOTA listed)"
+      evidence: "[C:fw]"
+      source: "doc:rm164/L3L4 p. 17-18"
+    - value: "Series 40 3rd Edition, Feature Pack 1"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_8600_Luna, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.0, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2007-05-31"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1130277 (http://web.archive.org/web/20070602111815/http://www.nokia.com/A4136001?newsid=1130277), read 2026-10-10"
+      note: "Nokia's release: dated 'May 31, 2007': 'Nokia today unveiled the Nokia 8600 Luna'; expected at the announcement: 'expected to be available during the 2nd quarter of 2007'"
+    - value: "2007-05"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_8600_luna-1995.php (http://web.archive.org/web/20221207035759/https://www.gsmarena.com/nokia_8600_luna-1995.php), read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2007, May"
+  released:
+    value: "2007-05-31"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_8600_luna_goes_official-news-273.php (http://web.archive.org/web/20071231055312/http://www.gsmarena.com/nokia_8600_luna_goes_official-news-273.php), read 2026-10-10"
+    note: "the press: GSMArena news 'Nokia 8600 Luna goes official', 31 May 2007: 'already available at Carphone Warehouse exclusively for the UK'; market: United Kingdom (Carphone Warehouse)"
+  dates:
+    value: "L3/L4 Issue 1 05/2007; schematics 1.0 2007-05-01; L1/L2 2.0 2007-06-11"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 2; archive file names"
+
+silicon:
+  family:
+    - value: "one node: RAPGSM runs the modem and Series 40; it scans the key matrix on GENIO32-42, takes the digital microphone on GENIO71, holds the USB function core (W2FC), the Bluetooth link on GENIO pins and the camera through the hardware accelerator"
+      evidence: "[C:fw]"
+      source: "doc:rm164/L3L4 p. 139, p. 144, p. 148, p. 151-154; doc:rm164/Sch p. 4"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "RAPGSM, D2800, lettered RAPGSM_V1.1PA on the schematic"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm164/L3L4 p. 139, p. 144; doc:rm164/Sch p. 4"
+      note: "[C] prior:matrix row 8600 Luna RM-164"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101001101 010C192101001101"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+    evidence: "[D]"
+    source: "census:bb5 SoC"
+  clocks:
+    - value: "38.4 MHz VCTCXO on the Ahne page; an RTC part G3300 in the table (on Retu's sheet); USB full speed 12 Mbit/s"
+      evidence: "[C:fw]"
+      source: "doc:rm164/Sch p. 3, p. 7; doc:rm164/L3L4 p. 139, p. 154"
+    - value: null
+      evidence: "[U]"
+      note: "other clock figures not printed"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 1 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    value: "D2200 Retu (RETU_3.02 on the schematic: audio, SIM, FM audio) + N2300 Tahvo ('TAHVO_V5.2_V5.3_LF': energy management control, supply generation, charge control - here from the micro-USB socket -, core supply, LED current control)"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm164/L3L4 p. 139, p. 144-146; doc:rm164/Sch p. 3"
+    note: "[C] prior:matrix row 8600 Luna RM-164"
+  companions:
+    - value: "camera hardware accelerator STV0984N (pixel correction, interpolation, scaling, real-time JPEG, exposure and white balance); white-LED driver N2301 (LM3500, to 13 V) and current-source LED driver N2302 (TPS75105) for the numeric keys; 1.82 V DC/DC LM3677 on the accelerator sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm164/L3L4 p. 139, p. 148, p. 151; doc:rm164/Sch p. 3, p. 5"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAPGSM RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "N7505 AHNE401A ('Ahne'), N7520 front-end module RF9282E6.5 (PA + antenna switch), VCO, 38.4 MHz VCTCXO, SAW filters; antenna module in the acoustic chamber"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm164/L3L4 p. 139, p. 144; doc:rm164/Sch p. 7"
+    note: "[C] prior:matrix row 8600 Luna RM-164"
+
+memory:
+  flash:
+    - value: "NOR + NAND inside the triple combo D3000: 256 Mbit NOR + 1 Gbit NAND by the key-components table; the schematic symbol reads '8Mx16 NOR, 16Mx16 NAND' (128 + 256 Mbit) - the documents disagree, and the same '8Mx16' wording on the 7390's symbol suggests generic symbol text"
+      evidence: "[C:fw]"
+      source: "doc:rm164/L3L4 p. 139; doc:rm164/Sch p. 4"
+    - value: "+"
+      evidence: "[D]"
+      note: "from doc:rm140/Sch p. 5"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "in the triple combo D3000: 256 Mbit SDRAM by the table, '8Mx16 SDRAM' (128 Mbit) on the schematic symbol, whose pins are lettered DDR"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 139; doc:rm164/Sch p. 4"
+  nand_combo:
+    value: "one triple combo D3000, part KAK38200AM-S44Y: NOR + NAND + SDRAM with a NAND_INT line to RAPGSM (sizes: 256 Mbit + 1 Gbit + 256 Mbit by the table, smaller by the schematic symbol)"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm164/L3L4 p. 139, p. 144; doc:rm164/Sch p. 4"
+    note: "[C] prior:matrix row 8600 Luna RM-164"
+  card:
+    value: "none: no card slot; user data in the internal NAND"
+    evidence: "[C:fw] [W]"
+    source: "doc:rm164/L3L4 p. 17, p. 139"
+    note: "[W] https://m.gsmarena.com/nokia_8600_luna-1995.php, read 2026-10-09"
+  user_drive:
+    - value: "'over 100 MB of internal memory for user data'"
+      evidence: "[C:fw]"
+      source: "doc:rm164/L3L4 p. 17"
+    - value: "128 MB"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_8600_luna-1995.php, read 2026-10-09"
+    - value: "in the NAND of the combo"
+      evidence: "[D]"
+      note: "from the 1 Gbit NAND"
+
+parts:
+  display:
+    value: "one: QVGA 320 x 240, 24-bit (16.7 million colours) TFT, 2.0 in, on the flexible PWB; 4 white backlight LEDs with driver feedback"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm164/L3L4 p. 17, p. 151"
+    note: "[C] prior:matrix row 8600 Luna RM-164"
+  keypad:
+    value: "slide phone: numeric keys, 5-way, soft keys, send, volume keys in a 5 x 5 matrix on RAPGSM GENIO32-36 / 38-42; END on PWRONX; slide position by a magneto-resistive sensor (N2400) and the IHF speaker's magnet; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 139, p. 151"
+  camera:
+    value: "one: 2 Mpix SMIA85 module (X6600), raw output only, no flash light, 4x digital zoom, behind the STV0984N accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 17, p. 139, p. 148; doc:rm164/Sch p. 5"
+  audio:
+    value: "RAPGSM + Retu codec; earpiece, one IHF speaker in the acoustic chamber, a digital microphone straight on RAPGSM GENIO71; headset audio shares the micro-USB data pins"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 147, p. 152-153"
+  fm:
+    - value: "single-chip FM stereo receiver TEA5760 (N6100, TEA5760UK N1C, on the schematic; the table prints 'TEA57601' with item N6000, which is the Bluetooth chip's); antenna on the micro-USB XMIC pin"
+      evidence: "[C:fw]"
+      source: "doc:rm164/L3L4 p. 139, p. 147; doc:rm164/Sch p. 6"
+    - value: "prior:matrix row notes the table's duplicate N6000"
+      evidence: "[C]"
+      source: "prior:matrix row 8600 Luna RM-164"
+  bluetooth:
+    value: "Bluetooth 2.0 + EDR, single chip CSR BC4-ROM1.0RDL (N6000) on RAPGSM's GENIO bus, powered from VBAT; A2DP"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 18, p. 139, p. 154; doc:rm164/Sch p. 6"
+  irda:
+    value: "none in the feature list or the system chapter"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 17-18, p. 139-154"
+  usb:
+    value: "USB 2.0 full speed (12 Mbit/s), function core (W2FC) in RAPGSM, on the micro-USB socket X2000, which also carries charging, FBUS and headset audio"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 17, p. 146-147, p. 154"
+  connector:
+    value: "micro-USB only (audio, data, charging: VBUS, D- / FBUS Tx / XEARL, D+ / FBUS Rx / XEARR, XMIC / FM antenna, ground); SIM; 3-pole battery connector; test interface under the battery"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 17, p. 146-147"
+  vibra:
+    value: "vibra motor M2100 on Retu"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 139, p. 153-154"
+  lights:
+    value: "4 display LEDs and the directional-key LEDs on an external white-LED driver (to 13 V); 6 white keyboard LEDs, the numeric ones on a separate current-source driver"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 151"
+  sensors:
+    value: "magneto-resistive sensor N2400 for the slide; battery NTC on the main board"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 139, p. 145, p. 151"
+  battery:
+    value: "one SIM, 1.8 / 3 V, level shifting and power sequencing in Retu; BP-5M 3.7 V 900 mAh Li-polymer, 3-pole (BSI 75 k)"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 139, p. 145-146, p. 148-149"
+  unusual:
+    value: "WLAN: none; GPS: none; touch: none; TV-out: none; micro-USB as the only connector, charging included, on a 2007 Series 40 phone; a digital microphone; NOR + NAND + RAM triple combo on RAPGSM with no card slot"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 17, p. 139, p. 146, p. 153"
+
+boards:
+  engine:
+    value: "slide phone: main board 1XS (1XS_14b) with BB, RF, Bluetooth + a flexible PWB with the LCD, keyboard and earpiece"
+    evidence: "[C:fw]"
+    source: "doc:rm164/L3L4 p. 139-141; doc:rm164/Sch p. 1"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "5 builds; depth sampled: read from 2 packages staged from the full library (8600_CARE_6.0_SW4.04.exe, RM-164_CareDP_5.4_GLOBAL.exe); packages: listed 17 ok 2; more on its shelf that name no type: listed 1; images by role: core 5 ppm 43 user-area 81; versions 03.52 to 04.04; dates 24-05-07 to 05-11-08; decryption none needed, plain 5; the Care packing lists' versions 03.52 03.52.01 04.00 04.02 04.04 V 03.52 (groups EMEA EMEA_VARIANTS EMEA_Variants)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "18 packages named for the type in the full library's listing; 2 versions by name, 4.04 to 6.0; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 18 installers in 18 members, 0.97 GiB; package styles: CareDP x17; region_sw x1; software versions by name: 1 (6.0 .. 6.0); data-package versions: 9 (3.0 .. 5.50); variants by name: GLOBAL x17"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-164_CareDP_5.4_GLOBAL.exe (largest, 82 MB); 8600_CARE_6.0_SW4.04.exe (latest, 41 MB)"
+  versions:
+    value: "03.52, 03.52.01, 04.00, 04.02, 04.04"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101001101 010C192101001101 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x1500000; partitions written (name=size): CMT NOLO=12148 CMT UPDAPP=392192 CMT DSP0=910272 CMT MCUSW=11814912 CMT PMM_CONF=512 CMT SBIF_CONF=64 CMT SWBL=524288 CMT SUSD=1024 CMT UPDPACK=1048576 CMT PPM=6291456; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: fat; flash algorithms XSR 1.5"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v4t CMT:PMM_CONF=none/v4 CMT:SBIF_CONF=none/v4 CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 1 distinct programs by CodeId, 910302 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "23-24 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_NAND_FLASH_ID_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_USB_CHARGING_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "53 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rapgsm-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "ahne"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+  - item: "nand"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+  - item: "display-colour-320x240"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 18 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2007; S40 3rd FP1; RAPGSM v1.1; none; Retu + Tahvo; oddities: micro-USB only (charging too); NOR + NAND + RAM triple combo, no card; digital microphone; STV0984N; slide; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm164/L3L4 = L3/L4 Issue 1 2007-05 (162 p.: general p. 17-20, system module p. 139-155; it has no parts list); doc:rm164/Sch = schematics 1.0 2007-05-01 (8 p., text layer; the combo symbol's text extracted). Not read: L1/L2 2.0. Missing: RAPGSM's core and DSP; which combo sizes are right; a parts list"
+  documents_status: null
+  web: []

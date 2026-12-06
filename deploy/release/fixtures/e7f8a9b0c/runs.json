@@ -1,0 +1,33 @@
+{
+  "total_count": 2,
+  "workflow_runs": [
+    {
+      "id": 50000001313,
+      "name": "dev",
+      "head_branch": "main",
+      "head_sha": "e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success",
+      "run_number": 313,
+      "run_attempt": 1,
+      "created_at": "2026-01-14T10:00:00Z",
+      "updated_at": "2026-01-14T10:40:00Z",
+      "html_url": "https://github.com/example/ngfxe/actions/runs/50000001313"
+    },
+    {
+      "id": 50000001212,
+      "name": "dev",
+      "head_branch": "main",
+      "head_sha": "d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success",
+      "run_number": 212,
+      "run_attempt": 1,
+      "created_at": "2026-01-13T09:00:00Z",
+      "updated_at": "2026-01-13T09:40:00Z",
+      "html_url": "https://github.com/example/ngfxe/actions/runs/50000001212"
+    }
+  ]
+}

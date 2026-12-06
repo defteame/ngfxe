@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# taplo formats every TOML file but the hand-laid scenario definitions and the build output.
+exclude = ["tests/scenarios/**", "target/**"]
+
+[formatting]
+align_entries = false
+reorder_keys = false
+array_auto_collapse = false
+array_auto_expand = false
+column_width = 120

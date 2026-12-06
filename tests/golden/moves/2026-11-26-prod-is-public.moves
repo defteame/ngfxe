@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-26): prod is public, with no access code in front of it (`deploy/env/prod.json`: `"public":
+# true`, `"gate": null`); dev stays gated.
+#
+# Held by [C:run] xtask's `each_environment_renders_its_files` and
+# `a_gated_sites_installed_app_starts_at_the_access_link`, and the site's build tests. No machine or A/B output moves.

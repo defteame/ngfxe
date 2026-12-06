@@ -1,0 +1,145 @@
+schema: 7
+designator: "NSE-5"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSE-5"
+    packages: 4
+    mcu_sw_versions: 3
+    first_version: "04.94"
+    last_version: "05.01"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 3
+
+builds:
+  - build: "279c7629a58c4200588ca0da6848fe462237043511e93c2e6ae0e1da0c698ead"
+    version: "04.94"
+    version_source: "version-block"
+    date: "27-09-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nse5nx04.940"
+        size: 3214792
+        sha256: "d8299be4cbe85c971c08b50b170149febb08965dbd8abe62288ec6e475ee99bd"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00228400"
+        size: 22016
+        code_id: "22a11ff7850401c33a50218ba8da105e872d68ef10f489f8058a7d9b5fb3dbec"
+    packages:
+      - file: "nse5_mcu_4.94.exe"
+        size: 3005300
+        sha256: "ffa78f24995de4c12dcc583700dfc80cb9d66d01e7fa28fedb331c1d60840207"
+  - build: "b5a7c45a444941639d02021a42c7d778086bc8ade2b22a95c96a455d836c2c39"
+    version: "05.00"
+    version_source: "version-block"
+    date: "09-11-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nse5nx05.000"
+        size: 3214792
+        sha256: "f6172c42d7ac2fc89ec9c74a458fff7bccefb64610efe58e837675948c187240"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00228400"
+        size: 22528
+        code_id: "cd601c2e9012b6bb4622fd54cfcf006d8ecd679f143a589bac5fe122266076f8"
+    packages:
+      - file: "nse5_mcu_5.0.exe"
+        size: 6627328
+        sha256: "d5cd836a5cfc704cb359228079b5bf3f80411493a7b649f81e216355d1048951"
+  - build: "d0b870646d3c156a59fac5cdef92cf6fa20d3e1fa6d1dbe0d8ccbcfe9d6b0793"
+    version: "05.00"
+    version_source: "version-block"
+    date: "09-11-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nse5nx05.00_"
+        size: 3280400
+        sha256: "f53334163a8175cfe8479dd3a7edb650131f4cedecb0f734426fd431a31218cb"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00228400"
+        size: 22528
+        code_id: "cd601c2e9012b6bb4622fd54cfcf006d8ecd679f143a589bac5fe122266076f8"
+    packages:
+      - file: "nse5_mcu_5.0.exe"
+        size: 6627328
+        sha256: "d5cd836a5cfc704cb359228079b5bf3f80411493a7b649f81e216355d1048951"
+  - build: "213008ea7ce93162654edd16a8fb9ccb9877fa9449440a2add68d000bce9b774"
+    version: "05.01"
+    version_source: "version-block"
+    date: "08-12-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nse5nx05.01_"
+        size: 3280400
+        sha256: "bb6f62dbb0a068d422f5ac3b0adcc8c4c762772e638648c88c798d069ae9b49e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00228400"
+        size: 22528
+        code_id: "1c1930e62dc076147a02499c0f48df1b2a18c8cb86feac7cfb2b384ecb3e3fcf"
+    packages:
+      - file: "nse5_mcu_5.01.exe"
+        size: 7400440
+        sha256: "d7f4430f75efbdb19f11eb9f4555f8fc8d66edc00dbbdcf52e6a6616ee8bfd50"
+  - build: "5f093c6d066ec5182d452b977c2b81bb77b33035bbed3ef3b177dfa4842918bf"
+    version: "05.01"
+    version_source: "version-block"
+    date: "08-12-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nse5nx05.010"
+        size: 3214792
+        sha256: "f7b5797f5b9a182ac20b8f59486b3ccfb7d953e79c24376e7f6c880c4fc9cb4d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00228400"
+        size: 22528
+        code_id: "1c1930e62dc076147a02499c0f48df1b2a18c8cb86feac7cfb2b384ecb3e3fcf"
+    packages:
+      - file: "nse5_mcu_5.01.exe"
+        size: 7400440
+        sha256: "d7f4430f75efbdb19f11eb9f4555f8fc8d66edc00dbbdcf52e6a6616ee8bfd50"

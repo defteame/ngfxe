@@ -1,0 +1,4 @@
+# NPL-5's boards' machine digests (ngfxe_catalogue::machine_digest; docs/formats/hash-folds.md#the-machine-digest),
+# pinned beside them: `board<TAB>16 hex digits`. Written by `cargo xtask new-product NPL-5 --pin`; a row moves only with
+# a value that reaches the machine, named in its commit (`--pin --repin`).
+npl5-r1	e2391270cac567b9

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-emu-testkit"
+description = "The emulator's test support: the toy phone node (a node crate template), the run-ahead node, and trial programs made in code"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The emulator's framework only. Tools-track crates depend only on repo-policy.toml's allow-list (checked
+# transitively), so none reaches this one; their test support is ngfxe-testkit.
+[dependencies]
+ngfxe-emu-core = { workspace = true, features = ["dsp-lle"] }
+ngfxe-emu-bus = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+# the toy phone node's display controller, behind the toy's own interface
+ngfxe-part-display = { workspace = true }
+# the toy's builder takes a resolved node, like every node crate's builder
+ngfxe-desc = { workspace = true }
+# the run-ahead node (`run_ahead`): the ARM core as its step agent, Lead3 agents as its DSPs, programs assembled in code
+ngfxe-cpu-arm = { workspace = true }
+ngfxe-cpu-c55x = { workspace = true }
+ngfxe-subsys-lead3 = { workspace = true, features = ["dsp-lle"] }
+# the run-ahead node's DSP blocks (`run_ahead::DspBlocks`), each with its DSP side: LLE mode's parts in the models
+ngfxe-ip-lead3 = { workspace = true }
+ngfxe-ip-upp = { workspace = true }
+ngfxe-isa-c55x = { workspace = true }
+
+[dev-dependencies]
+# a registered board's descriptor, for the toy builder's test
+ngfxe-catalogue = { workspace = true, features = ["upp"] }

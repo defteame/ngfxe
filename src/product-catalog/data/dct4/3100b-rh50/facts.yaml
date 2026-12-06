@@ -1,0 +1,518 @@
+schema: 7
+
+summary:
+  designator: "RH-50"
+  aliases: []
+  model: "3100b"
+  names:
+    - "3100b"
+    - "3120b"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMK_EDGE"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2003-06-16"
+  released: null
+  form_factor: "bar"
+  line: "expression"
+  weight_g: 85
+  size_mm: "101.8 x 42.8 x 19.6"
+  volume_cc: 69
+  display_in: "1.5"
+  battery_mah: 850
+  photos: 28
+  packages: 8
+  mcu_sw_versions: 4
+  first_version: "03.03"
+  last_version: "05.01"
+  census: "joined"
+  builds: 4
+  documents: "full"
+
+about:
+  same_as: "RH-19"
+  inside:
+    value: >-
+      Inside it is the 3100's board with a UPP8M version 3.5 processor and an EDGE-capable UEMK power chip, though the
+      phone has no EDGE, and a Mjoelner radio chip with a power amplifier for 850, 1800 and 1900 MHz; one package holds
+      64 Mbit of NOR flash and 4 Mbit of SRAM beside the processor's own 8 Mbit of RAM. The colour glass is 130 x 130
+      pixels with its light inside the module; two white LEDs light the display and six the keypad from a TK11851
+      converter, an LM4890 amplifier drives the hands-free speaker, and the board has a connection for active covers.
+      There is no camera, FM receiver, infrared or Bluetooth on the board.
+    evidence: "[C:fw]"
+    source: "the catalog: identity.relations, silicon.main_asic, silicon.pmic, identity.radio, silicon.rf, memory.flash, memory.ram, parts.display, parts.lights, silicon.companions, parts.connector, parts.camera, parts.fm, parts.irda, parts.bluetooth"
+  after:
+    value: >-
+      Wikipedia's infobox names the 3200 (RH-30) as the successor of the 3100 alone. Nokia's car kit of March 2004 still
+      listed the 3100 among the phones it served in the Americas. Its four builds in the library, MCU software 03.03 to
+      05.01, are dated from 16 October 2003 to 15 November 2004.
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-3100; nokia-2004-03-17-d; the catalog: firmware.census, firmware.versions"
+    note: "no source read names what followed the 3100b"
+  variant:
+    value: >-
+      The 3100b was the 3100 for the Americas: the same phone for GSM 850, 1800 and 1900 MHz where RH-19 works on 900,
+      1800 and 1900. Nokia presented it in Miami on 20 August 2003 as an expression-category phone due in the fourth
+      quarter, with glow-in-the-dark Xpress-on covers in pop blue, pink, lilac and yellow, and Nokia USA sold it with
+      AT&T Wireless service. Its software adds what the 3100 lacks: a voice recorder of up to a minute, a world clock, a
+      grid view of the menu and TTY/TDD for a phone adapter. The service manual puts it on the 3100's board but with a
+      UPP8M version 3.5 processor, an EDGE-capable UEMK power chip in a phone without EDGE, a power amplifier for its
+      own bands and the AMR speech codec; its four builds, MCU software 03.03 to 05.01, also name it the 3120b.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-08-20-b; nokiausa-3100; nokia-guide-3100-us (the recorder, the world clock, the grid, TTY/TDD); the catalog: identity.relations, identity.radio, silicon.main_asic, silicon.pmic, silicon.rf, parts.unusual, identity.names, firmware.census, firmware.versions"
+  notable:
+    - value: >-
+        Nokia called it the first of its phones to take the new generation of Xpress-on gaming covers, whose
+        electroluminescent panels lit up in time with games and ringing tones
+      evidence: "[W]"
+      source: "nokia-2003-06-16-b"
+      note: "Nokia's release: 'the first Nokia phone to offer a new generation' of Xpress-on gaming covers"
+    - value: >-
+        Its front cover glows in the dark: a quarter of an hour under a bright light charges it, so the phone can be
+        found at night
+      evidence: "[W]"
+      source: "nokia-guide-3100; nokia-de-3100"
+    - value: >-
+        An EDGE-capable power chip in a phone without EDGE, as in the 3108 (RH-6), which shares its processor, power
+        chip, radio chip and memory package
+      evidence: "[C:fw] [D]"
+      source: "the catalog: silicon.pmic, identity.radio, silicon.main_asic, silicon.rf, memory.flash; the catalog: RH-6 silicon.main_asic, RH-6 silicon.pmic, RH-6 silicon.rf, RH-6 memory.nand_combo"
+      note: "a reading of the catalog's cells, the 3108's notable fact seen from the 3100b"
+    - value: >-
+        Its builds name it the 3120b as well as the 3100b
+      evidence: "[C:fw]"
+      source: "the catalog: identity.names"
+
+spec:
+  same_as: "RH-19"
+  battery:
+    - value: "BL-5C, Li-Ion, 850 mAh"
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-3100-us; the catalog: parts.battery"
+      note: "Nokia's US guide, written for both types"
+    - value: "Li-Ion, 820 mAh"
+      evidence: "[W]"
+      source: "nokiausa-3100"
+      note: "Nokia USA's page; the service manual names a BR-5C of 820 mAh beside the BL-5C; disagrees with the BL-5C of 850 mAh in Nokia's US guide; not published"
+  endurance:
+    value: "talk up to 6 h; standby up to 17 days"
+    evidence: "[W]"
+    source: "nokiausa-3100; nokia-guide-3100-us (up to 6 h and 410 h)"
+  connectivity:
+    value: "GSM 850/1800/1900 with GPRS; the Pop-Port connector, with a data cable for a computer; TTY/TDD with a phone adapter; no infrared, no Bluetooth"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.radio, parts.connector, parts.usb, parts.irda, parts.bluetooth; nokiausa-3100; nokia-guide-3100-us (TTY/TDD)"
+  media:
+    value: "polyphonic (MIDI) ringing tones, with lights that flash in time; a voice recorder of up to one minute, for a tone of one's own; multimedia messages; Java (MIDP 1.0) with Snake EX2, Bowling and Beach Rally, a world clock and instant messaging; an XHTML browser; animated screen savers; a hands-free speaker; no radio of its own"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-3100; nokia-guide-3100-us (the recorder, the world clock); the catalog: firmware.java, parts.fm"
+  colours:
+    value: "Xpress-on covers in pop blue, pink, lilac and yellow, all with details that glow in the dark; an Xpress-on active cover with electroluminescent lights, sold separately"
+    evidence: "[W]"
+    source: "nokia-2003-08-20-b; nokiausa-3100 (the glowing covers)"
+    note: "Nokia's names in its release; Nokia's US guide lists active covers in blue (CC-72D) and orange (CC-69D), where Nokia Germany's orange gaming cover is CC-63D"
+  price:
+    value: "USD 49.99, lowest price with a service contract, Nokia USA's online shop"
+    evidence: "[W]"
+    source: "nokiausa-3100"
+    note: "Nokia USA's page as captured on 6 December 2003; Nokia's release calls the phone attractively priced but gives no figure"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2003-08-20-b; nokiausa-3100"
+    note: "presented in Miami and expected in the fourth quarter of 2003; Nokia USA's page of December 2003 named AT&T Wireless as its service provider"
+  line:
+    value: "expression"
+    evidence: "[W]"
+    source: "nokia-2003-08-20-b; nokia-20f-2003"
+    note: "Nokia's release: 'the expression category Nokia 3100 phone'"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "Wikipedia's infobox names the 3200 as the successor of the 3100 only and none for the 3100b; no Nokia source read names one"
+
+photos:
+  - same_as: "RH-19"
+    note: "the GSM 850/1800/1900 type of the 3100 (3100b), same board: the same casing"
+
+identity:
+  designator:
+    value: "RH-50"
+    evidence: "[C]"
+    source: "prior:manifest row 44"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (\"DCT-4 generation phone\")"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 5"
+  names:
+    - value: "3100b"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3 L4 Issue 3 2004-05/01-rh19-rh50-general p. 1, 6"
+    - value: "the builds' product strings: Nokia 3100b; Nokia 3120b"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "US-band sibling of 3100/3120 RH-19 on the same PWB; differs in UPP version, UEM (EDGE-capable) and the 850 MHz band"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 5-6"
+  radio:
+    value: "tri-band GSM 850 / GSM 1800 / GSM 1900; GPRS; AMR speech codec (RH-50 only)"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/01-rh19-rh50-general p. 5, 7; doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 5-6"
+  ui_platform:
+    - value: "Jack style UI with two soft keys on a 130x130 colour display (Series 40 class; not named); MIDI polyphonic tones; active covers"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3 L4 Issue 3 2004-05/01-rh19-rh50-general p. 5; doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 5-6"
+    - value: "S40 1st"
+      evidence: "[D]"
+      source: "prior:manifest row 44"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2003-06-16"
+    evidence: "[D]"
+    source: "the catalog: RH-19"
+    note: "inherited from RH-19 (the 3100): no announcement of this type's own found; the GSM 850/1900 type of the 3100 (also sold as the 3120b): no announcement or release of its own found"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — the GSM 850/1900 type of the 3100 (also sold as the 3120b): no announcement or release of its own found"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP8M v3.x)"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 6"
+  main_asic:
+    - value: "UPP8M V3.5, marking F751542I C035, 144-pin uBGA 12x12 mm, code 4375019 (D400)"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3 L4 Issue 3 2004-05/02(a)-rh19-rh50-partslist p. 16; doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 6, 8"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120 1130 1131 2140 2141 2142"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "none documented for RH-50 (the UEM/UPP combination bulletins in the zip are RH-19 bulletins: UPP8M V2.6 4370931 / V2.6-2.10 LF 4377021 / V4.x 4377013 with UEMK 4376001 or UEMC 4376401, V4.x needing UEMC and MCU SW 6.11+)"
+    evidence: "[C:fw]"
+    source: "doc:rh19/Service Bulletins/UEM and UPP combinations p. 1"
+  arm_core:
+    - value: "DSP: TI LEAD3 PH2+ megacell 16-bit, max 200 MHz; MCU: ARM/Thumb 16/32-bit, max 50 MHz; 8 Mbit internal SRAM (PDRAM); core voltage 1.05/1.3/1.5/1.8 V"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 8"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz from the RF chip (Mjoelner), sliced to 13 MHz in UPP, e.g. 145 MHz for the DSP core; frequency list: 52 MHz memory clock, 26 MHz RF clock, 13 MHz DBUS/RFBusClk, 3.25 MHz SIM, RFConvClk up to 1 MHz, 1 MHz CBUS, 32 kHz sleep (SLEEPCLK 32.768 kHz), 1.2 kHz ACI, 1.625/6.5 MHz display IF"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 7-8, 52"
+  dsp:
+    - value: "one DSP (LEAD3 PH2+) inside UPP8M; UEMK over CBUS/DBUS"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 5, 8"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 44)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK Edge WDENA TO25 TFBGA168, code 4370959 (D200) (\"UEMK-edge\")"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/02(a)-rh19-rh50-partslist p. 16; doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 6"
+  companions:
+    value: "IHF amplifier LM4890 with shutdown on UPP GENIO14; LED step-up converter TK11851; accessory supply regulator switched by UPP GENIO(0)"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 18-19, 30, 44-45"
+  rf:
+    value: "MJOELNER RF ASIC PMB3346 LFBGA80, code 4370867 (N601); PA PF08132B 850/1800/1900 MHz (N801); VCO 3296-3980 MHz (G701); 26 MHz crystal (B601, 4510337)"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/02(a)-rh19-rh50-partslist p. 17, 20; prior:matrix"
+
+memory:
+  flash:
+    - value: "combo 64 Mbit NOR (4Mx16) + 4 Mbit SRAM (256kx16), TBGA48, code 4341531 (D450)"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3 L4 Issue 3 2004-05/02(a)-rh19-rh50-partslist p. 16; doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 6, 9"
+    - value: "by the images: the flash driver lists 5 parts of 4 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "4 Mbit SRAM in the combo + UPP internal 8 Mbit"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 6"
+  nand_combo:
+    value: "NOR+SRAM combo; the PWB is prepared for 64 and 128 Mbit flash; RH-19 bulletins list later combos 4347037 (64M + 4M SRAM, MCU SW 5.02+) and 4347095 (64M NOR + 16M PSRAM)"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 7; doc:rh19/Service Bulletins/Combo memory changed version 2 p. 1"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 6"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "130x130 dot colour LCD, 4096 colours, 3-wire serial interface (XCS, clock, data + RESX), illumination inside the LCD module"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 6, 25-27"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "standard ITU-T keypad with 4-way navigation key and two soft keys; power button on top"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 6; doc:rh19/L3 L4 Issue 3 2004-05/02(a)-rh19-rh50-partslist p. 6"
+  camera:
+    value: "none (camera headset accessory)"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/01-rh19-rh50-general p. 9"
+  audio:
+    value: "PICO earpiece on UEMK; IHF speaker via LM4890 from UEMK HF/HFCM or XEAR; MIDI polyphonic ringing tones"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 6, 18-19; doc:rh19/L3 L4 Issue 3 2004-05/02(a)-rh19-rh50-partslist p. 6"
+  fm:
+    value: "none on board (FM radio headset accessory)"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/01-rh19-rh50-general p. 9"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 5-6"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 5-6"
+  usb:
+    value: "none on board (DKU-5 cable accessory)"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/01-rh19-rh50-general p. 9"
+  connector:
+    value: "Pop-Port system connector (ACI, FBUS, Vout) + DC plug; active cover interface"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 5, 17, 78"
+  vibra:
+    value: "internal vibra motor on UEMK"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 6, 21"
+  lights:
+    value: "white LEDs: 2 display + 6 keypad from the TK11851 DC/DC converter; UEMK DLIGHT/KLIGHT; active-cover lights via the cover interface"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 5-6, 30"
+  sensors:
+    value: "none beyond battery NTC/BSI and UEMK on-chip temperature"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 13"
+  battery:
+    value: "BL-5C 850 mAh / BR-5C 820 mAh Li-Ion"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 13"
+  unusual:
+    value: "active (light-up) cover connection; UEMK-edge on a non-EDGE product"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 6"
+
+boards:
+  engine:
+    value: "single 8-layer PWB; parts list headed \"PWB Mx7 components\" (assembly item \"PWB MX5\")"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3 L4 Issue 3 2004-05/02(a)-rh19-rh50-partslist p. 3, 6; doc:rh19/L3 L4 Issue 3 2004-05/06-rh19-rh50-bb-troublesht p. 7"
+  hwid:
+    value: "no RH-50 bulletin in the zip; RH-19 bulletins: RoHS HWID 3xxx, UEMK -> UEMC (SB-026), UPP8M V4.x needs UEMC and MCU SW 6.11+ (SB-030)"
+    evidence: "[C:fw]"
+    source: "doc:rh19/Service Bulletins/UEM and UPP combinations p. 1; doc:rh19/Service Bulletins/RoHS compliant RH-19 (levels 3&4) p. 1"
+
+firmware:
+  census:
+    value: "4 builds; packages that name the type: ok 4; more on its shelf that name no type: ok 5; images by role: loader 47 mcu 4 ppm 45; versions 03.03 to 05.01; dates 16-10-03 to 15-11-04; decryption supported 4"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "8 packages; 4 MCU SW versions, 03.03 to 05.01"
+    evidence: "[C]"
+    source: "prior:manifest row 44"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.03, 04.03, 04.75, 05.01"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120 1130 1131 2140 2141 2142; by build: 03.03: 0120 1120 1130 1131; 04.03 to 04.75: 0120 1120 1130 1131 2140 2141; 05.01: 0120 1120 1130 1131 2140 2141 2142"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 00EC:22F2 00EC:22FA 0001:277E 0020:88C0 0089:8808"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 573180; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "15 self-tests named in a build: ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "46 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "29-31 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "36 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk-edge"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor64-sram4"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10ito"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-x4"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions: []
+  remarks:
+    value: "none with prior:work/the matrix (UPP8M v3.5, UEMK_EDGE)"
+    evidence: "[C:fw]"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 44
+      designator: "RH-50"
+      family: "UPP8M v3.x"
+      model: "3100b"
+      network: "GSM"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMK_EDGE"
+      packages: 8
+      mcu_sw_versions: 4
+      first_version: "03.03"
+      last_version: "05.01"
+  documents:
+    - "L3/L4 Issue 3 (2004-05) covers RH-19 and RH-50; L1/L2 2.0; schematics are RH-19 ones; 35 bulletins, all RH-19; corpus copies of the parts list and BB chapter (doc:rh19)"
+  documents_status: null
+  web:
+    - key: "nokiausa-3100"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 3100 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/3100"
+      archived: "http://web.archive.org/web/20031206073128/http://www.nokiausa.com:80/phones/3100"
+      read: "2026-10-12"

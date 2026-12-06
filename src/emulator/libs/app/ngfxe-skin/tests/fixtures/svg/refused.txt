@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+# Each refused SVG picture of refused/ and the words it is refused in: `<file>: <words>`.
+animation.svg: holds an `animate` element (line 5): an SVG picture is a still drawing
+css-import.svg: holds the at-rule `@import` in its `style` element (line 4): a picture's CSS holds rules of declarations alone
+css-property.svg: sets `transform` in the style of its `rect` (line 4): a picture's CSS sets paint and look alone (`fill`, `stroke`, `opacity` and their kin)
+entities.svg: holds a document type declaration (line 3): an SVG picture declares no document type and no entity
+event-attribute.svg: gives its `rect` (line 4) the event attribute `onload`: an SVG picture is a static drawing, with no script
+external-href.svg: gives its `use` (line 4) the reference `https://example.org/keys.svg#key-5`: a reference names an element of the same file, `#id`
+external-image.svg: embeds in its `image` (line 4) `https://example.org/photo.png`: an embedded picture is a `data:` URL of a PNG, JPEG or WebP picture, base64
+external-url.svg: names `url(https://example.org/paint.svg#shade)` in the `fill` of its `rect` (line 4): a picture's `url()` names an element of the same file, `url(#id)`
+filter.svg: holds a `filter` element (line 4): an SVG picture takes no filter
+foreign-object.svg: holds a `foreignObject` element (line 4): an SVG picture holds SVG alone
+inkscape.svg: declares the namespace `http://www.inkscape.org/namespaces/inkscape` (line 3): an SVG picture uses SVG's and XLink's alone; save the drawing as plain SVG
+link.svg: holds an `a` element (line 4): an SVG picture links nowhere
+no-view-box.svg: gives its root no `viewBox`: an SVG picture's root gives `viewBox="0 0 W H"`, its size in pixels
+script.svg: holds a `script` element (line 5): an SVG picture is a static drawing, with no script
+text.svg: holds a `text` element (line 4): a drawing's lettering is saved as paths, since fonts differ from one computer to another
+use-circle.svg: nests its `use` references more than 8 deep, or round in a circle, from its `use` (line 4)

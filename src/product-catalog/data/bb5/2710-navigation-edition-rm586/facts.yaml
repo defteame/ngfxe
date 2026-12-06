@@ -1,0 +1,493 @@
+schema: 7
+
+summary:
+  designator: "RM-586"
+  aliases: []
+  model: "2710 Navigation Edition"
+  names:
+    - "2710 Navigation Edition"
+  generation: "bb5"
+  family: "juno"
+  nodes:
+    - "juno"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "BCM21351"
+  pmic:
+    - "BCM59036 Loviisa"
+  dsp: "no DSP partition [C:fw]"
+  ui: "S40 6th Ed."
+  announced: "2009-12-07"
+  released: "2010-05"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 27
+  mcu_sw_versions: 6
+  first_version: "06.13"
+  last_version: "09.69"
+  census: "joined"
+  builds: 3
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-586"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "not a Nokia RAP/UPP engine: D2800 'Juno' (BCM21351) + N2201 'Loviisa' (BCM 59036)"
+      evidence: "[C:fw]"
+      source: "doc:rm586/L3L4 p. 131-132, p. 154"
+    - value: "prior:matrix: 'other' - the manual's two BB5 hits are service tools only"
+      evidence: "[C]"
+      source: "prior:matrix row 2710 Navigation Edition RM-586"
+    - value: "list of Nokia products: 'Broadcom BCM21351, BB5.0'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/List_of_Nokia_products, read 2026-10-09"
+  names:
+    - value: "Nokia 2710 Navigation Edition, RM-586"
+      evidence: "[C:fw]"
+      source: "doc:rm586/L3L4 p. 17"
+    - value: "the builds' product strings: Nokia 2710c"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    value: "same 'Voyager' platform (Juno + Loviisa) as the 7020 RM-497, whose system chapter copies this one"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 153; doc:rm497/L3L4 p. 119, p. 141"
+  radio:
+    value: "GSM/EDGE quad band 850/900/1800/1900; integrated RF class 33 capable, used as MSC 32; GMSK power class 4/1, 8PSK E2; no WCDMA"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 17, p. 131, p. 167"
+  ui_platform:
+    - value: "'S40 SPR9.1' in the SW features"
+      evidence: "[C:fw]"
+      source: "doc:rm586/L3L4 p. 18"
+    - value: "'Series 40, 6th Edition'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_2710_Navigation_Edition, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2009-12-07"
+      evidence: "[W]"
+      source: "https://blogs.windows.com/devices/2009/12/07/nokia-2710-navigation-edition-lands/, read 2026-10-10"
+      note: "Nokia's release: Nokia Conversations (Nokia's official blog, as migrated to blogs.windows.com), 7 December 2009: 'Expected to ship in the second quarter of 2010'; published over the second statement: Nokia's blog presented the phone on 7 December 2009; Wikipedia dates a launch event in Cairo on 11 December 2009 (GSMArena: 'Announced 2009, December'). 7 December 2009 is shown.; expected at the announcement: 'Expected to ship in the second quarter of 2010' (Nokia Conversations)"
+    - value: "2009-12-11"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_2710_Navigation_Edition, read 2026-10-10"
+      note: "Wikipedia: infobox/text: launched 11 December 2009 (Cairo)"
+  released:
+    - value: "2010-05"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_2710_navigation_edition-3051.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Released 2010, May"
+    - value: "2010-05"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_2710_Navigation_Edition, read 2026-10-10"
+      note: "Wikipedia: infobox: {{Start date|2010|05}}"
+  dates:
+    value: "L3/L4 Issue 1 2010-03; L1/L2 1.0 2010-03-08; schematics 1.0 2010-03-19 and 2.0 2010-04-19"
+    evidence: "[C:fw]"
+    source: "archive file names; doc:rm586/Sch2 p. 1"
+
+silicon:
+  family:
+    - value: "one node: Juno is a single-chip EDGE multimedia baseband with integrated RF and an ARM9 'for fast applications computing'; LCD (8-bit Messi DBI-B), keypad (GPIO rows/columns), camera (CCP-2 + ISP), SD (SDIO#1), USB OTG, audio, vibra and the BT/FM/GPS UART on Juno; Loviisa supplies all rails and charging and talks to Juno over BSC (I2C)"
+      evidence: "[C:fw]"
+      source: "doc:rm586/L3L4 p. 131-132, p. 144, p. 156-165"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 'Juno' = BCM21351, a 65 nm quad-band EDGE multimedia baseband with an embedded RF transceiver (low-IF RX, polar TX)"
+      evidence: "[C:fw]"
+      source: "doc:rm586/L3L4 p. 131, p. 166-167; doc:rm586/Sch2 p. 2"
+    - value: "prior:matrix: Juno / BCM21351 (Broadcom)"
+      evidence: "[C]"
+      source: "prior:matrix row 2710 Navigation Edition RM-586"
+    - value: "Broadcom announced its 65 nm single-chip EDGE family (BCM21331) on 12 Feb 2007"
+      evidence: "[W]"
+      source: "https://us.design-reuse.com/news/15220/broadcom-mobile-technology-65nm-single-chip-edge-system-solution.html, read 2026-10-09"
+    - value: "by the images: the containers accept the ASIC-id entries 2200050920030000 22000509200C0000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: "ARM9 at 208 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm586/L3L4 p. 131"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "26 MHz crystal B2800 into Juno's integral DCXO (four buffered 26 MHz outputs, RF_XON used); 32 kHz from Loviisa (crystal B2200); flash interface 16-bit 78 MHz, SDRAM 16-bit 156 MHz; the TOM module runs from its own 38.4 MHz TCXO"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 131-132, p. 167, p. 177"
+  dsp:
+    value: "by the images: no DSP partition"
+    evidence: "[C:fw]"
+    source: "census:bb5 image platform"
+  pmic:
+    - value: "N2201 'Loviisa' = BCM 59036: 11 LDOs + 2 switchers, pulse-mode wall charger and switch-mode USB charger, USB OTG status/ID, 32 kHz RTC, interrupt + BSC (I2C) to Juno"
+      evidence: "[C:fw]"
+      source: "doc:rm586/L3L4 p. 137, p. 143-147, p. 154"
+    - value: "prior:matrix: LOVIISA"
+      evidence: "[C]"
+      source: "prior:matrix row 2710 Navigation Edition RM-586"
+  companions:
+    - value: "LED backlight driver TPS61061 (N2301); IHF class-D amplifier TPA2010D1 (N2801); headset amplifier TS4601 (N2000)"
+      evidence: "[C:fw]"
+      source: "doc:rm586/L3L4 p. 154"
+    - value: "by the images: the chip names the software spells: RAP3 RAP3NAND UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "integrated in Juno; external FEM N7500 (Skyworks 77528, amplifier + switch), dual RX SAWs Z7500 (850/900) and Z7501 (1800/1900), 26 MHz crystal B2800"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 132, p. 154, p. 167-169"
+
+memory:
+  flash:
+    value: "1 Gbit OneNAND in the combo D3000, part K5W1G12ACG-BL60 in the power table; schematic 'COMBO 32Mx16 DDR' with NAND/M3 pins"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 131-132, p. 154; doc:rm586/Sch2 p. 2"
+  ram:
+    value: "512 Mbit DDR SDRAM in the same combo (16-bit, 156 MHz); features: '128/64 MB Flash/RAM'"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 17, p. 131"
+  nand_combo:
+    - value: "OneNAND + DDR combo K5W1G12ACG-BL60 (D3000) on independent flash and SDRAM interfaces of Juno; no NOR"
+      evidence: "[C:fw]"
+      source: "doc:rm586/L3L4 p. 131, p. 154"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "micro SD up to 16 GB (2 GB in the box) on Juno SDIO#1, GPIO15 card detect, EMI filter Z2301, 1.8/3.0 V from Loviisa HCLDO2"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 17, p. 156-157"
+  user_drive:
+    value: "in the OneNAND; 'ROM: 128 MB', 'RAM: 64 MB'"
+    evidence: "[W]"
+    source: "https://en.wikipedia.org/wiki/Nokia_2710_Navigation_Edition, read 2026-10-09"
+
+parts:
+  display:
+    - value: "2.2in QVGA in the features, the system page still reads '[tbd]'"
+      evidence: "[C:fw]"
+      source: "doc:rm586/L3L4 p. 17, p. 131"
+    - value: "Juno 8-bit Messi (DBI-B) to connector X2400, GPIO24 reset, GPIO25 tearing effect; Juno supports two MIPI LCDs (DBI-B Messi + DBI-C Lossi)"
+      evidence: "[C:fw]"
+      source: "doc:rm586/L3L4 p. 131, p. 157-158"
+    - value: "256K colours"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_2710_Navigation_Edition, read 2026-10-09"
+  keypad:
+    value: "Juno GPIO0-5 rows, GPIO8-11 columns; keypad on a separate PWB through X2420, EMI filter Z2400; dedicated camera key and GPS key; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 18, p. 158-159"
+  camera:
+    value: "2 Mpix module H1400 on Juno's CCP-2 serial port (1.2 V LVDS), Juno's integrated ISP, BSC#2 control, GPIO23 shutdown"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 17, p. 131, p. 161-162"
+  audio:
+    value: "integrated in Juno (codecs, 64-tone ringer, MP3/AAC/WMA decoders, 5-band EQ); earpiece direct, headset via N2000, IHF via class-D N2801; ACI on the 3.5 mm jack"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 132, p. 163-165"
+  fm:
+    value: "stereo FM RDS receiver in the TOM 1.0 BT/FM/GPS ASIC; TOM has an FM transmitter, 'RM-586 does not support FM Transmit'"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 17, p. 177"
+  bluetooth:
+    value: "TOM 1.0D, BT 2.1 + EDR power class 1 over UART + PCM; the BT paragraph calls the ASIC 'TL5500', the TOM chapter 'NL5500', the power table 'BTFMMTXRDS3_0B' - inconsistent"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 154, p. 170, p. 177"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 17"
+  usb:
+    value: "micro USB; Juno's 480 Mbps USB 2.0 OTG with on-chip PHY; Loviisa switch-mode USB charging (450 mA after enumeration, up to 1 A dedicated)"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 17, p. 132, p. 146-147"
+  connector:
+    value: "micro USB, 3.5 mm AV (X2001), 2 mm Dynamo DC plug, battery connector, SIM holder, micro SD holder"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 17, p. 133, p. 165"
+  vibra:
+    value: "M2100 on Juno's integrated class-D vibra driver"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 133, p. 163"
+  lights:
+    value: "LED driver N2301 (TPS61061) enabled by Juno GPIO17, keypad light by GPEN9; a GPS_LED net on the UI sheet"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 160-161; doc:rm586/Sch2 p. 6"
+  sensors:
+    value: "magnetometer N6500 (digital compass) and accelerometer N6501 (LIS302DL by the power table) on I2C; the scrambled power table also pairs N6500 with 'Hall Sensor'"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 17, p. 133, p. 154; doc:rm586/Sch2 p. 3"
+  battery:
+    value: "one SIM (Juno USIM controller, Loviisa VSIM 1.8/3.0 V, emergency shut-down on battery removal); BL-5C 1020 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 18, p. 155-156"
+  unusual:
+    value: "GPS: A-GPS in the TOM 1.0 ASIC (20-channel, SUPL, own 38.4 MHz TCXO calibrated against REF_CLK, PA blanking, time stamp) on the BT UART"
+    evidence: "[C:fw]"
+    source: "doc:rm586/L3L4 p. 177-180"
+    note: "compass + accelerometer; WLAN: none; touch: none; TV-out: none"
+
+boards:
+  engine:
+    - value: "schematic board '3bx_40b' plus a '3by_20a' sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm586/Sch2 p. 1, p. 11"
+    - value: null
+      evidence: "[U]"
+      note: "module codes in the manual not read"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID not looked for"
+
+firmware:
+  census:
+    value: "3 builds; depth sampled: read from 3 packages staged from the full library (rm586_CareDP_12.0_NDT_06.13.exe, rm586_CareDP_14.00_NDT_06.22.exe, rm586_CareDP_999.00_NDT_09.68.exe); packages: listed 27 ok 3; images by role: core 3 ppm 90 user-area 314; versions 06.13 to 09.68; dates 09-04-10 to 22-02-11; decryption none needed, plain 3; the Care packing lists' versions 06.13 06.22 09.68"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "27 packages named for the type in the full library's listing; 6 versions by name, 06.13 to 09.69; 3 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 27 installers in 27 members, 1.63 GiB; package styles: CareDP x27; software versions by name: 6 (06.13 .. 09.69); data-package versions: 27 (1.00 .. 999.00); variants by name: OPERATORDP x18; NDT x8"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm586_CareDP_14.00_NDT_06.22.exe (largest, 123 MB); rm586_CareDP_999.00_NDT_09.68.exe (latest, 98 MB)"
+  versions:
+    value: "06.13, 06.22, 09.68"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 2200050920030000 22000509200C0000 (the middle digits 050920)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0xA0000; partitions written (name=size): CMT ADA=8380 CMT RAP3NAND=75512 CMT UPDAPP=1572864 CMT MCUSW=24895900 CMT GENIO_INIT=3152 CMT SWBL=1835008 CMT SUSD=262144 CMT PPM=6815744; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat; flash algorithms XSR 1.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v5t CMT:GENIO_INIT=none/v4 CMT:RAP3NAND=none/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "no DSP partition in any build"
+    evidence: "[C:fw]"
+    source: "census:bb5 image platform, DSP"
+  self_tests:
+    value: "20 self-tests named in a build: ST_ACCELEROMETER_TEST ST_BTEMP_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CHIPSET_API_PMU_TEST ST_CHIPSET_API_RFPA_TEST ST_GPS_TEST ST_HOOKINT_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MAGNETOMETER_TEST ST_PWB_TEMP_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_VIBRA_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "3 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "55 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "1 hardware drivers named by source file in a build; the files: hw_brcm_21331.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "bcm21351"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "loviisa"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "ak8974"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "firmware"
+      record: "BCM21351 'Juno' (the documents, reading:bb5)"
+      finding: "BB5 containers (the BB5 token, XSR 1.6, MuxOneNAND, the loaders ADA and RAP3NAND, a cellular software partition MCUSW) with no DSP partition; the software's one hardware driver file is hw_brcm_21331.c: both stand, the container's platform and the board's chip"
+      source: "census:bb5 image platform, against prior work and the readings"
+  questions:
+    - question: "the builds of the packages not staged: the census read 3 of the 27 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2009; S40 6th Ed.; Broadcom BCM21351 'Juno'; none; Broadcom BCM59036 'Loviisa'; oddities: GPS in TOM (NL5500), compass, accelerometer; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read doc:rm586/L3L4 (Issue 1 2010-03, 202 p.: p. 17-19, p. 129-171, p. 175-182), doc:rm586/Sch2 (2.0 2010-04-19, 11 p. text layer). Not read: L1/L2, schematics 1.0. Missing: Juno/Loviisa revisions, HWID"
+  documents_status: null
+  web: []

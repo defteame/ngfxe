@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor's snapping and mirror mode are split buttons (Snap ▾, Mirror ▾, the
+# mirror's panel their popover), and its layers and ground one View ▾ menu.
+#
+# Fails without it [C:run]: Canvas.test.tsx's "switches snapping from its split button ..." and 5 of
+# SkinEditor.test.tsx's 67. Moves in the shot matrix: every editable state; skin-editor-mirror-unlinked with the popover
+# open. Shot-matrix baselines retaken. No machine or A/B output moves.

@@ -1,0 +1,221 @@
+schema: 7
+designator: "RM-292"
+census: "joined"
+
+library:
+  - row: 89
+    designator: "RM-292"
+    packages: 10
+    mcu_sw_versions: 6
+    first_version: "03.62"
+    last_version: "06.82"
+    source: "prior:manifest row 89"
+census_packages: 10
+
+flash_ids: []
+
+builds:
+  - build: "ed93bf3a085ede0827338b1a20b67afa1f0cba0623834aa032f816209dc8eca7"
+    version: "03.62"
+    version_source: "identity-block"
+    date: "05-07-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-292"
+      - "RM-293"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm292__03.62.mcusw"
+        size: 9929545
+        sha256: "9b715c2ac7fdb9bdd20dc777890cb509f262c69e6fec0b67e4d84783f1fa9176"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "311e4abccc5fa46f0484fd8e179dac3c5ddd83f3385d8677ce653f0124e098f1"
+    packages:
+      - file: "RM-293_dp_06.05_ams_sw-03.62.exe"
+        size: 17381944
+        sha256: "9aa0ae9f448e6134fa39071545891e76e152ef4c6eb4de887fa0fc3d7cc2d0ca"
+  - build: "f810a442a3599e9f40845d34be022600b0198c8b6603ddb8e7f583d4525edb3c"
+    version: "03.63"
+    version_source: "identity-block"
+    date: "02-08-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-292"
+      - "RM-293"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm292__03.63.mcusw"
+        size: 9930309
+        sha256: "35bfda5ffeed831fbc11e3c97f026c04c5e8f080c73950971d27665546f2bdf2"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "ceb95a8e2f347bea464f273c9c95365c88252c02a11afec8c01bd142670f5a34"
+    packages:
+      - file: "105071525_RM-292_dp_13[1].00__sw-03.63.exe"
+        size: 22929363
+        sha256: "6d36fd7825f9a84ee2311a6ad7a59cc5e61c15b13c3fb60e87f4cedde6435fcb"
+      - file: "RM-292_dp_14.00_ams_sw-03.63.exe"
+        size: 23603016
+        sha256: "9aad0c72de399195eda256d88df179c987fba9419ed0356d1611ac98371af0b1"
+      - file: "RM-293_dp_05.10__sw-03.63.exe"
+        size: 16580643
+        sha256: "910687c20877ca2e7c04eea0ef495b08a90151b2287a9717aa85a04e5def03e3"
+  - build: "41a60b0da49e3759b16fc97ee392a09ff7d62fad198301fb2398e05d001162bd"
+    version: "05.20"
+    version_source: "identity-block"
+    date: "06-12-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-292"
+      - "RM-293"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm292__05.20.mcusw"
+        size: 9959763
+        sha256: "49e662a2512d08d3ffa4c6b3a4ca4f1acaae01fc33f1df61d7ae86a65f38342e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "985afb33d43d1deb6625ee79b2975c5394f89df4fbf99c313a5c123e810aff2e"
+    packages:
+      - file: "RM-292_dp_05.42__sw-05.20.exe"
+        size: 22071095
+        sha256: "2afa457f08e35e3009608a6a079ff6d2f386ff7c4807a6690d17d721a7a05549"
+      - file: "RM-292_dp_15.06_ams_sw-05.20.exe"
+        size: 24614600
+        sha256: "114ed8d16380e78d7c0c2cb66dc5e4d5c7b9829cc6e1f2c6a735286418a9e0cc"
+  - build: "f32b786e2832990ee1e2990a37dd75ff6e6c3406b195ef81cce88c1962a92cbd"
+    version: "05.61"
+    version_source: "identity-block"
+    date: "18-04-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-292"
+      - "RM-293"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm292__05.61.mcusw"
+        size: 9961915
+        sha256: "e879dbe971b65c56560a7106259b49bb5468b6b38fec2b5a904aa27cb6aaee16"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "7d6cbe0f6ece9b52caa12ad629556a36c79854229ccdc2301252b1edec7f3afb"
+    packages:
+      - file: "RM-292_dp_15.28__sw-05.61.exe"
+        size: 24807033
+        sha256: "c888c1490896265bb3ce2ff4b532c6029fbc6077053b7da7fd2cd6e892e5e373"
+  - build: "9a5215c134f5091902c123916d97407260ee96e4e44fdd27a6f1fe751e7da889"
+    version: "05.62"
+    version_source: "identity-block"
+    date: "02-07-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-292"
+      - "RM-293"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm292__05.62.mcusw"
+        size: 9961959
+        sha256: "2f2d0d5737f36b649cf46ca22cf7387633cf5a46ebe69b644d574b6ee269ef2c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "5474f199b19cef016a08396a800cb0f55667f205327ac35bc827ae17b24b71a1"
+    packages:
+      - file: "RM-292_dp_15.40__sw-05.62.exe"
+        size: 25177881
+        sha256: "c1dee0d5050a7865da6c87626ab7ab43f2eea823f1b51918836eb51c77f38117"
+      - file: "RM-293_dp_06.03__sw-05.62.exe"
+        size: 17495502
+        sha256: "3c4faef734115e12ba0f855a0594f715657d6c0012ddfa8f9af16e8e7146e2d5"
+  - build: "729f0d88ce009770f5e077c4c43a3e810ef8681bbec1f8416978486b48321700"
+    version: "06.82"
+    version_source: "identity-block"
+    date: "26-09-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-292"
+      - "RM-293"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm292__06.82.mcusw"
+        size: 9970565
+        sha256: "c308d07afa7e9bfd1fde18e3254facce721ec5b8e9c7f421f14e569b9a4f283f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "9538bc5800fc10ec3e4308e3d82f91c00e9b0fb12707df756de868e4e8e772ac"
+    packages:
+      - file: "RM-292_dp_15.58__sw-06.82.exe"
+        size: 27098311
+        sha256: "e6bc9b88063c878842a5316c3ea459b19759da7dd8f9600342cf0ce2d2c2d130"

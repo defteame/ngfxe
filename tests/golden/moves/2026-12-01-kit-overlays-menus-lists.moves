@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the kit's dialogs, menus and lists are one frame, one menu spec and one list row. A dialog
+# or sheet has a head, a body that alone scrolls and a foot; menu rows are a target tall, shortcuts gone under a
+# finger; the palette lists a search as one list, best match first, and is a sheet on a phone; the menu bar's titles
+# are in the foreground; the app's frame is clipped, so a section brought into view leaves the page where it stands.
+#
+# Fails without it [C:run]: 42 of the 78 tests in the kit's 11 files it touches. Moves in the shot matrix: every
+# dialog-*, home-dialog-*, palette-*, phone-palette*, home-theme-menu, home-instance-menu, phone-theme-menu,
+# phone-menubar-*, phone-view and kit state; the running phone's states under a mouse from 820 px; phone-config-* under
+# a finger from 1024 px. Shot-matrix baselines retaken. No machine or A/B output moves.

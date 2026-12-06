@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-xlat-testkit"
+description = "The translator's test support: an ARM-shaped toy guest and run loop, test compile schedules, C55x worlds and their lockstep"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Not native-only: ngfxe-xlat-web builds it for wasm32.
+[features]
+# C55x recorded worlds and the lockstep driver (`replay`), for xlat_lockstep, ngfxe-xlat-web and ngfxe-lab.
+replay = ["dep:ngfxe-xlat-c55x", "dep:ngfxe-cpu-c55x", "dep:ngfxe-isa-c55x", "dep:ngfxe-emu-core", "dep:ngfxe-emu-state"]
+# Worlds from LSD1 traces (recorded by ngfxe-cpu-c55x's tracer).
+lsd1 = ["replay", "ngfxe-cpu-c55x/trace"]
+
+[dependencies]
+ngfxe-xlat = { workspace = true }
+# FNV-1a content hashes of the toy's blocks and of recorded worlds
+ngfxe-digest = { workspace = true }
+ngfxe-xlat-c55x = { workspace = true, optional = true }
+ngfxe-cpu-c55x = { workspace = true, optional = true }
+# a bundle's rows by name, for the lockstep's report of where a run diverged
+ngfxe-isa-c55x = { workspace = true, optional = true }
+ngfxe-emu-core = { workspace = true, optional = true }
+# the core's section, saved and loaded at a world's points
+ngfxe-emu-state = { workspace = true, optional = true }

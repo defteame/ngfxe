@@ -1,0 +1,622 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! `ngfxe factory publish --out DIR [BUILD…]`: the cache's flash images made ready for a registry: per image its gzip
+//! member and factory stamp, and `manifest.json` (`ngfxe.images/1`, `ngfxe_images::manifest`), in a folder to upload as
+//! it is. `ngfxe images fetch` (on any machine) puts each image where the factory would have put it. With `--s3` and
+//! `--index` ([`objects`](super::objects)) the images go straight to an object store; `--upload LINKS` after
+//! `--out DIR` sends the folder through presigned links.
+//!
+//! - Each build's image of this ngfxe (this factory revision and machine behaviour) comes from the cache when its key
+//!   matches, else is built (`ngfxe factory build`'s `ensure`, `--jobs` at a time). Without the inputs (or with
+//!   `--no-build`) the cached image is published when its stamp is this ngfxe's and its bytes match the stamp; a build
+//!   with none is skipped.
+//! - A bring-up image is never published: an image whose stamp marks it one (the TIKU bring-up lay,
+//!   `ngfxe_emu_factory::procedure::dct4_tiku`, laid with no first boot) fails ([`bringup_refusal`]).
+//! - An image of more than one medium fails ([`media_refusal`]): `ngfxe.images/1` holds one medium per image, so the
+//!   6230's NAND beside it cannot be published.
+//! - The facts each entry shows come from the machine's own identification of the image (`ngfxe identify`'s: the
+//!   identity block's product, version and date; the catalogue's board, HWID and marketing name), never from a table.
+//! - The folder is added to (one entry per id, replaced when published again) and never inside a git work tree.
+//!
+//! Exit 0 when every build asked for was published (or found the same), 1 when one failed, 77 when none could be for
+//! want of an input, 3 when the folder is refused, 2 for a usage error (no key in the environment, a URL that names no
+//! store, an unknown build, an image without a product file).
+
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use ngfxe_catalogue::FirmwareIdentity;
+use ngfxe_emu_factory::{BuildRecipe, FactoryError, Stamp};
+use ngfxe_emu_session::open::dct4::entry_only;
+use ngfxe_host::console::{Console, To};
+use ngfxe_images::manifest::Producer;
+use ngfxe_images::offer::size_text;
+use ngfxe_images_publish::publish::{Facts, Publisher};
+use ngfxe_images_publish::s3::Bucket;
+use serde_json::{Value, json};
+
+use super::objects::Stored;
+use crate::exit;
+use crate::factory::{self, Resolved, Roots};
+
+/// The facts an entry shows of the die of `build` (module docs): what the machine makes of it, identified as `ngfxe
+/// identify --json` does — its identity block's product, version and date; the board the catalogue resolves it to, its
+/// title and HWID (`first`, or `first..last`, where the catalogue knows it); the product's marketing name (the
+/// designator when it has none) — with the factory revision and machine behaviour it was made by and when it was
+/// `made`.
+///
+/// # Errors
+/// The die has no identity block, does not decode, or resolves to no board.
+pub(crate) fn describe(
+    die: &[u8],
+    name: &str,
+    build: &str,
+    factory: u32,
+    machine: u32,
+    made: String,
+) -> Result<Facts, String> {
+    let e = entry_only(name, &Ok(die.to_vec()), true);
+    let id = e.identity.ok_or("the die carries no identity block")?;
+    if e.entry.is_none() {
+        return Err("the die does not decode as a DCT-4 MCU image".to_owned());
+    }
+    let fi = FirmwareIdentity {
+        product: Some(id.product.as_str()),
+        version: Some(id.version.as_str()),
+        product_type: None,
+        key: None,
+    };
+    let m = ngfxe_catalogue::resolve(&fi, None).map_err(|r| r.why)?;
+    let model = m
+        .product
+        .and_then(|p| p.names.first().copied())
+        .map_or_else(|| id.product.clone(), str::to_owned);
+    let hwid = m.board.hwid.value().map(|h| h.to_string());
+    Ok(Facts {
+        build: build.to_owned(),
+        product: id.product,
+        model,
+        firmware: id.version,
+        firmware_date: id.date,
+        board: m.board.id.to_owned(),
+        board_title: m.board.title.to_owned(),
+        hwid,
+        factory,
+        machine_behaviour: machine,
+        made,
+    })
+}
+
+/// A die to publish: its bytes, its stamp's bytes and the stamp, and whether it was built now.
+struct Die {
+    die: Vec<u8>,
+    stamp_bytes: Vec<u8>,
+    stamp: Stamp,
+    built: bool,
+}
+
+/// The cache's die of `recipe`, when it is this ngfxe's (its stamp's factory revision and machine behaviour are its
+/// build's, `ngfxe_emu_factory::pair_of`: its procedure's revision of record, its board's number) and its bytes are its
+/// stamp's.
+fn cached(r: &Resolved, recipe: &BuildRecipe) -> Result<Die, String> {
+    let stamp_path = ngfxe_host::files::under(&r.dies, &ngfxe_emu_factory::stamp_path(&recipe.build));
+    let die_path = ngfxe_host::files::under(&r.dies, &ngfxe_emu_factory::die_path(&recipe.build));
+    let stamp_bytes = std::fs::read(&stamp_path).map_err(|_| "no die in the cache".to_owned())?;
+    let stamp = Stamp::from_json(&stamp_bytes).ok_or("the cache's stamp is not one this ngfxe reads")?;
+    let (factory, machine) = ngfxe_emu_factory::pair_of(recipe)
+        .ok_or("this ngfxe makes no die of this build (its procedure or its board's line is not in this build)")?;
+    if (stamp.key.factory, stamp.key.machine) != (factory, machine) {
+        return Err(format!(
+            "the cache's die was made by factory revision {} and machine behaviour {}; this ngfxe's are {factory} and \
+             {machine}",
+            stamp.key.factory, stamp.key.machine
+        ));
+    }
+    let die = std::fs::read(&die_path).map_err(|e| format!("{}: {e}", die_path.display()))?;
+    if ngfxe_digest::sha256_hex(&die).to_string() != stamp.die.image.sha256 {
+        return Err("the cache's die is not the one its stamp names".to_owned());
+    }
+    Ok(Die {
+        die,
+        stamp_bytes,
+        stamp,
+        built: false,
+    })
+}
+
+/// Per recipe of `list`, its die (module docs), or why not: `Err((absent, why))`.
+fn dies(
+    list: &[BuildRecipe],
+    r: &Resolved,
+    no_build: bool,
+    jobs: usize,
+    say: &mut dyn FnMut(&str),
+) -> Vec<Result<Die, (bool, String)>> {
+    if no_build {
+        return list.iter().map(|rec| cached(r, rec).map_err(|w| (true, w))).collect();
+    }
+    let opts = ngfxe_emu_factory::Options {
+        rebuild: false,
+        keep_work: false,
+    };
+    let (mut results, _) = factory::ensure_many(list, r, &opts, jobs, say);
+    list.iter()
+        .enumerate()
+        .map(|(i, rec)| match results.get_mut(i).and_then(Option::take) {
+            Some(Ok(ready)) => {
+                let built = ready.status == ngfxe_emu_factory::Status::Built;
+                cached(r, rec).map(|d| Die { built, ..d }).map_err(|w| (false, w))
+            }
+            Some(Err(FactoryError::Absent(why))) => {
+                cached(r, rec).map_err(|w| (true, format!("{w}, and it cannot be built: {why}")))
+            }
+            Some(Err(e)) => Err((false, e.to_string())),
+            None => Err((false, "the worker stopped".to_owned())),
+        })
+        .collect()
+}
+
+/// Where the dies go.
+pub(crate) enum Dest<'a> {
+    /// A folder (`--out`).
+    Folder(&'a Path),
+    /// An object store (`--s3`, `--index`; [`objects`](super::objects)).
+    Store {
+        /// The public files' bucket.
+        files: &'a str,
+        /// The private index's place.
+        index: &'a str,
+        /// `--region`.
+        region: Option<&'a str>,
+        /// Write nothing.
+        dry_run: bool,
+    },
+}
+
+/// Where the dies go, opened: the folder's publisher, or the store's buckets.
+enum Sink {
+    Folder(Publisher),
+    Store {
+        files: Box<Bucket>,
+        index: Box<Bucket>,
+        dry_run: bool,
+    },
+}
+
+/// The sink of `dest`, its notes and its name for the lines; or the exit code.
+fn open_sink(dest: &Dest<'_>, con: &mut Console) -> Result<(Sink, Vec<String>, String), u8> {
+    match dest {
+        Dest::Folder(out) => {
+            if ngfxe_host::files::inside_git_tree(out) {
+                con.line(
+                    To::Err,
+                    &format!(
+                        "ngfxe factory publish: refusing to publish into {}: it is inside a git work tree (images \
+                         never go into git)",
+                        out.display()
+                    ),
+                );
+                return Err(exit::REJECTED);
+            }
+            let producer = Producer {
+                name: "ngfxe".to_owned(),
+                version: env!("CARGO_PKG_VERSION").to_owned(),
+            };
+            match Publisher::open(out, &factory::now_utc(), producer) {
+                Ok((p, notes)) => Ok((Sink::Folder(p), notes, out.display().to_string())),
+                Err(e) => {
+                    con.line(To::Err, &format!("ngfxe factory publish: {e}"));
+                    Err(exit::REJECTED)
+                }
+            }
+        }
+        Dest::Store {
+            files,
+            index,
+            region,
+            dry_run,
+        } => {
+            let (f, i) = super::objects::open(files, index, *region, con)?;
+            let target = f.url();
+            Ok((
+                Sink::Store {
+                    files: Box::new(f),
+                    index: Box::new(i),
+                    dry_run: *dry_run,
+                },
+                Vec::new(),
+                target,
+            ))
+        }
+    }
+}
+
+/// The command (module docs): `upload`, with a folder, the presigned links it is then sent through.
+pub(crate) fn main(
+    builds: &[String],
+    dest: &Dest<'_>,
+    upload: Option<&Path>,
+    no_build: bool,
+    jobs: Option<usize>,
+    roots: &Roots,
+    con: &mut Console,
+) -> u8 {
+    let list = match factory::recipes(builds) {
+        Ok(l) => l,
+        Err(u) => {
+            con.line(To::Err, &format!("ngfxe factory: unknown build(s) {}", u.join(", ")));
+            return exit::USAGE;
+        }
+    };
+    // the pre-built images are the builds' reference dies: an image's id names a build, and has no place for a
+    // second die of it (a build whose pins name no product file has one die, its reference die, laid without one)
+    if let Some(r) = list
+        .iter()
+        .find(|r| ngfxe_catalogue::ids::parse_die_id(&r.build).1 == ngfxe_desc::PmSource::Bare)
+    {
+        con.line(
+            To::Err,
+            &format!(
+                "ngfxe factory publish: {} is a die laid without a product file; the images published are the \
+                 builds' reference dies",
+                r.build
+            ),
+        );
+        return exit::USAGE;
+    }
+    let (mut sink, notes, target) = match open_sink(dest, con) {
+        Ok(x) => x,
+        Err(code) => return code,
+    };
+    let r = match factory::resolve(&roots.given(), !no_build) {
+        Ok(r) => r,
+        Err(e) => {
+            con.line(To::Err, &format!("ngfxe factory publish: {e}"));
+            return exit::REJECTED;
+        }
+    };
+    let t0 = Instant::now();
+    let (kept_before, place) = match &sink {
+        Sink::Folder(p) => (p.manifest().images.len(), Place::Folder),
+        Sink::Store { index, dry_run, .. } => (
+            0,
+            Place::Store {
+                index: index.url(),
+                dry_run: *dry_run,
+            },
+        ),
+    };
+    if !roots.json {
+        con.line(To::Out, &format!("dies      {}", r.dies.display()));
+        let to = match &place {
+            Place::Folder => format!("out       {target}"),
+            Place::Store { index, dry_run } => format!(
+                "to        {target}  (index {index}){}",
+                if *dry_run { "  (a dry run: nothing is sent)" } else { "" }
+            ),
+        };
+        con.line(To::Out, &to);
+        for n in &notes {
+            con.line(To::Out, &format!("  {n}"));
+        }
+        con.flush();
+    }
+    let n = list.len();
+    let jobs = jobs.unwrap_or_else(factory::jobs_default).clamp(1, n.max(1));
+    let found = dies(&list, &r, no_build, jobs, &mut |l| {
+        if !roots.json {
+            con.line(To::Out, l);
+            con.flush();
+        }
+    });
+    let (mut failed, mut skipped, mut same, mut rows): (usize, usize, usize, Vec<Value>) = (0, 0, 0, Vec::new());
+    for (rec, got) in list.iter().zip(found) {
+        match publish_one(rec, got, &mut sink, roots.json, con, &mut rows) {
+            Outcome::Published => {}
+            Outcome::Same => same += 1,
+            Outcome::Skipped => skipped += 1,
+            Outcome::Failed => failed += 1,
+        }
+    }
+    let published = n - failed - skipped - same;
+    let entries = match sink {
+        Sink::Folder(publisher) if published > 0 || !notes.is_empty() => match publisher.finish() {
+            Ok(m) => m.images.len(),
+            Err(e) => {
+                con.line(To::Err, &format!("ngfxe factory publish: {e}"));
+                return exit::FAILURE;
+            }
+        },
+        Sink::Folder(_) => kept_before,
+        Sink::Store { .. } => 0,
+    };
+    let uploaded = match (dest, upload) {
+        (Dest::Folder(dir), Some(links)) if failed == 0 => {
+            match super::objects::upload_after(dir, links, roots.json, con) {
+                Ok(rows) => Some(rows),
+                Err(code) => return code,
+            }
+        }
+        (Dest::Folder(_), Some(_)) => {
+            con.line(
+                To::Err,
+                "ngfxe factory publish --upload: a build failed: nothing is sent (the folder stays as it is)",
+            );
+            None
+        }
+        _ => None,
+    };
+    let code = if failed > 0 {
+        exit::FAILURE
+    } else if published == 0 && same == 0 && skipped > 0 {
+        exit::SKIPPED
+    } else {
+        exit::OK
+    };
+    let summary = Summary {
+        target: &target,
+        place: &place,
+        dies: &r.dies,
+        published,
+        same,
+        failed,
+        skipped,
+        entries,
+        millis: t0.elapsed().as_millis(),
+        code,
+    };
+    report(&summary, rows, uploaded, &notes, roots.json, con);
+    code
+}
+
+/// What publishing one build came to.
+enum Outcome {
+    Published,
+    /// The store has it with these files: nothing written.
+    Same,
+    Skipped,
+    Failed,
+}
+
+/// One build: its die (or why not) identified and published; a line said, a row kept.
+#[inline(never)]
+fn publish_one(
+    rec: &BuildRecipe,
+    got: Result<Die, (bool, String)>,
+    sink: &mut Sink,
+    json_out: bool,
+    con: &mut Console,
+    rows: &mut Vec<Value>,
+) -> Outcome {
+    let refused = |outcome: Outcome, why: String, con: &mut Console, rows: &mut Vec<Value>| {
+        let (word, status) = match outcome {
+            Outcome::Skipped => ("SKIP", "skipped"),
+            _ => ("FAIL", "failed"),
+        };
+        if !json_out {
+            con.line(To::Out, &format!("  {word:<9} {:<10} {why}", rec.build));
+        }
+        rows.push(json!({"build": rec.build, "status": status, "why": why}));
+        outcome
+    };
+    let d = match got {
+        Ok(d) => d,
+        Err((true, why)) => return refused(Outcome::Skipped, why, con, rows),
+        Err((false, why)) => return refused(Outcome::Failed, why, con, rows),
+    };
+    if let Some(why) = bringup_refusal(&d.stamp).or_else(|| media_refusal(&d.stamp)) {
+        return refused(Outcome::Failed, why, con, rows);
+    }
+    let made = if d.stamp.host.built.is_empty() {
+        factory::now_utc()
+    } else {
+        d.stamp.host.built.clone()
+    };
+    let named = format!("{} (the cache's die)", rec.build);
+    let facts = match describe(
+        &d.die,
+        &named,
+        &rec.build,
+        d.stamp.key.factory,
+        d.stamp.key.machine,
+        made,
+    ) {
+        Ok(x) => x,
+        Err(why) => return refused(Outcome::Failed, why, con, rows),
+    };
+    match sink {
+        Sink::Store { files, index, dry_run } => {
+            match to_store(files, index, *dry_run, &facts, &d, json_out, con, rows) {
+                Ok(o) => o,
+                Err(why) => refused(Outcome::Failed, why, con, rows),
+            }
+        }
+        Sink::Folder(publisher) => match publisher.add(&facts, &d.die, Some(&d.stamp_bytes)) {
+            Ok(img) => {
+                if !json_out {
+                    con.line(
+                        To::Out,
+                        &format!("  PUBLISHED {}{}", line_of(&img), built_note(d.built)),
+                    );
+                }
+                let mut v = serde_json::to_value(&img).unwrap_or(Value::Null);
+                v["status"] = json!(if d.built { "built" } else { "cached" });
+                rows.push(v);
+                Outcome::Published
+            }
+            Err(why) => refused(Outcome::Failed, why, con, rows),
+        },
+    }
+}
+/// Why the image a stamp `s` describes is not published, when it is a bring-up image: its lay and what the lay leaves
+/// out.
+pub(crate) fn bringup_refusal(s: &Stamp) -> Option<String> {
+    let b = s.bringup.as_ref()?;
+    let by = s.lay.as_ref().map_or("its procedure", |l| l.procedure.as_str());
+    Some(format!(
+        "a bring-up die ({by}: {}; the NAND {}): laid for its node's bring-up, never published",
+        b.lacks, b.nand
+    ))
+}
+
+/// Why the image a stamp `s` describes is not published, when it holds other media beside its own: the media.
+pub(crate) fn media_refusal(s: &Stamp) -> Option<String> {
+    if s.die.media.is_empty() {
+        return None;
+    }
+    let slots: Vec<&str> = s.die.media.iter().map(|m| m.slot.as_str()).collect();
+    Some(format!(
+        "a die of {} media (its NOR and {}): an image of ngfxe.images/1 holds one medium, so it is not published",
+        slots.len() + 1,
+        slots.join(", ")
+    ))
+}
+
+/// One die to an object store (`--s3`): its entry made, its objects written; a line said, a row kept.
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn to_store(
+    files: &Bucket,
+    index: &Bucket,
+    dry_run: bool,
+    facts: &Facts,
+    d: &Die,
+    json_out: bool,
+    con: &mut Console,
+    rows: &mut Vec<Value>,
+) -> Result<Outcome, String> {
+    let (img, gz) = ngfxe_images_publish::publish::entry(facts, &d.die, Some(&d.stamp_bytes))?;
+    let p = ngfxe_images_publish::objects::publish(files, index, &img, &gz, Some(&d.stamp_bytes), dry_run)?;
+    let (stored, note) = super::objects::fates(&p, dry_run);
+    if !json_out {
+        con.line(
+            To::Out,
+            &format!("  {} {}  ({note}){}", stored.word(), line_of(&img), built_note(d.built)),
+        );
+    }
+    let mut v = serde_json::to_value(ngfxe_images_publish::objects::indexed(&img)).unwrap_or(Value::Null);
+    v["status"] = json!(stored.status());
+    rows.push(v);
+    Ok(if stored == Stored::Same {
+        Outcome::Same
+    } else {
+        Outcome::Published
+    })
+}
+
+/// An image in a line: its id, model, product, firmware, revision and sizes.
+pub(crate) fn line_of(img: &ngfxe_images::manifest::Image) -> String {
+    format!(
+        "{}  {} ({}) V {}, {}  {} -> {}",
+        img.id,
+        img.model,
+        img.product,
+        img.firmware,
+        img.revision(),
+        size_text(img.image.size),
+        size_text(img.file.size),
+    )
+}
+
+fn built_note(built: bool) -> &'static str {
+    if built { "  (built now)" } else { "" }
+}
+
+/// Where a publish's dies went, as its lines say it ([`Sink`]'s two places).
+enum Place {
+    /// A folder (`--out`).
+    Folder,
+    /// An object store (`--s3`).
+    Store {
+        /// The index's place.
+        index: String,
+        /// `--dry-run`: nothing is sent.
+        dry_run: bool,
+    },
+}
+
+/// The numbers of a publish, for its last lines.
+struct Summary<'a> {
+    /// The folder, or the files' bucket.
+    target: &'a str,
+    place: &'a Place,
+    dies: &'a Path,
+    published: usize,
+    same: usize,
+    failed: usize,
+    skipped: usize,
+    entries: usize,
+    millis: u128,
+    code: u8,
+}
+
+/// The last lines: the summary, or the JSON document.
+#[inline(never)]
+fn report(
+    s: &Summary<'_>,
+    rows: Vec<Value>,
+    uploaded: Option<Vec<Value>>,
+    notes: &[String],
+    json_out: bool,
+    con: &mut Console,
+) {
+    if json_out {
+        let mut doc = json!({"schema": "ngfxe.factory/1", "command": "publish",
+                "dies": s.dies.display().to_string(), "images": rows, "notes": notes,
+                "entries": s.entries, "millis": s.millis, "exit": s.code});
+        match s.place {
+            Place::Folder => {
+                doc["out"] = json!(s.target);
+                if let Some(u) = uploaded {
+                    doc["uploaded"] = json!(u);
+                }
+            }
+            Place::Store { index, dry_run } => {
+                doc["s3"] = json!(s.target);
+                doc["index"] = json!(index);
+                doc["dry_run"] = json!(dry_run);
+                doc["same"] = json!(s.same);
+            }
+        }
+        crate::json::line(con, &doc);
+        return;
+    }
+    let plural = if s.entries == 1 { "" } else { "s" };
+    let (holds, same, dry_run) = match s.place {
+        Place::Folder => (
+            format!(
+                "{} holds {} image{plural}",
+                PathBuf::from(s.target)
+                    .join(ngfxe_images::manifest::MANIFEST_NAME)
+                    .display(),
+                s.entries,
+            ),
+            String::new(),
+            false,
+        ),
+        Place::Store { index, dry_run } => (
+            format!("files in {}, the index in {index}", s.target),
+            format!("{} the same, ", s.same),
+            *dry_run,
+        ),
+    };
+    con.line(
+        To::Out,
+        &format!(
+            "publish{}: {} {}, {same}{} failed, {} skipped in {:.1} s; {holds}",
+            if dry_run { " (a dry run)" } else { "" },
+            s.published,
+            if dry_run { "would be sent" } else { "published" },
+            s.failed,
+            s.skipped,
+            s.millis as f64 / 1000.0,
+        ),
+    );
+    if s.published > 0 && matches!(s.place, Place::Folder) && uploaded.is_none() {
+        con.line(
+            To::Out,
+            "publish: upload the folder as it is (a static server, an object store), or publish with --s3 to an \
+             object store; the dies are Nokia's firmware -- keep the server private or unlisted",
+        );
+    }
+}

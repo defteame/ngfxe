@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): captured sounds read by when they were captured, and a phone keeps as many as its
+# configuration says (Sound and media › Captured sounds kept: 5 to 100, a new phone's 20; `sounds_kept`, Live). Status
+# shows the newest five and *See all (N)…*.
+#
+# Fails without it [C:run]: SoundsList.test.tsx and the driver's, configuration's and protocol's tests. Moves in the
+# shot matrix: the configuration with Sound and media open; new states `sounds-newest` and `sounds-all`. Shot-matrix
+# baselines retaken. No machine or A/B output moves.

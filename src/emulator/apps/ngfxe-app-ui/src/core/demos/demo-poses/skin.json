@@ -1,0 +1,299 @@
+{
+  "schema": "ngfxe.skin/5",
+  "id": "demo-poses",
+  "title": "Demo two-pose phone",
+  "version": 1,
+  "author": "the demo core",
+  "description": "A clamshell, closed and open. Closed: the small display on the lid, the volume keys on its edge. Open: the main display in the lid, the keypad below the hinge. Drag the lid's top edge to open it, the hinge to close it.",
+  "fits": ["EF-56"],
+  "looks": [
+    {
+      "kind": "picture",
+      "id": "silver",
+      "title": "Silver",
+      "swatch": "#b8bec8",
+      "views": [
+        {
+          "side": "front",
+          "pose": "closed",
+          "picture": {
+            "file": "closed-front.svg",
+            "credit": "the demo core, 2026",
+            "licence": "CC0-1.0",
+            "sources": [
+              {
+                "url": "https://example.org/ngfxe-demo/closed-front.svg"
+              }
+            ]
+          },
+          "frame": [40, 40, 520, 920],
+          "scale": 10,
+          "screens": [
+            {
+              "display": "sub",
+              "rect": [228, 260, 144, 96]
+            }
+          ],
+          "keys": [
+            {
+              "key": "volup",
+              "outline": [
+                [58, 400, 9],
+                [80, 400, 9],
+                [80, 464, 9],
+                [58, 464, 9]
+              ]
+            },
+            {
+              "key": "voldown",
+              "outline": [
+                [58, 476, 9],
+                [80, 476, 9],
+                [80, 540, 9],
+                [58, 540, 9]
+              ]
+            }
+          ],
+          "moves": [
+            {
+              "to": "open",
+              "outline": [
+                [170, 70, 20],
+                [430, 70, 20],
+                [430, 140, 20],
+                [170, 140, 20]
+              ]
+            }
+          ]
+        },
+        {
+          "side": "front",
+          "pose": "open",
+          "picture": {
+            "file": "open-front.svg",
+            "credit": "the demo core, 2026",
+            "licence": "CC0-1.0",
+            "sources": [
+              {
+                "url": "https://example.org/ngfxe-demo/open-front.svg"
+              }
+            ]
+          },
+          "frame": [40, 40, 520, 1680],
+          "scale": 10,
+          "screens": [
+            {
+              "display": "main",
+              "rect": [140, 260, 320, 320]
+            }
+          ],
+          "keys": [
+            {
+              "key": "lsk",
+              "outline": [
+                [118, 1040, 14],
+                [230, 1040, 14],
+                [230, 1092, 14],
+                [118, 1092, 14]
+              ]
+            },
+            {
+              "key": "rsk",
+              "outline": [
+                [482, 1040, 14],
+                [370, 1040, 14],
+                [370, 1092, 14],
+                [482, 1092, 14]
+              ]
+            },
+            {
+              "key": "send",
+              "outline": [
+                [118, 1118, 26],
+                [230, 1118, 26],
+                [230, 1178, 26],
+                [118, 1178, 26]
+              ]
+            },
+            {
+              "key": "end",
+              "outline": [
+                [370, 1118, 26],
+                [482, 1118, 26],
+                [482, 1178, 26],
+                [370, 1178, 26]
+              ]
+            },
+            {
+              "key": "up",
+              "outline": [
+                [262, 1044],
+                [338, 1044],
+                [300, 1082]
+              ]
+            },
+            {
+              "key": "down",
+              "outline": [
+                [262, 1174],
+                [338, 1174],
+                [300, 1136]
+              ]
+            },
+            {
+              "key": "left",
+              "outline": [
+                [248, 1070],
+                [248, 1148],
+                [286, 1109]
+              ]
+            },
+            {
+              "key": "right",
+              "outline": [
+                [352, 1070],
+                [352, 1148],
+                [314, 1109]
+              ]
+            },
+            {
+              "key": "1",
+              "outline": [
+                [118, 1230, 18],
+                [226, 1230, 18],
+                [226, 1308, 18],
+                [118, 1308, 18]
+              ]
+            },
+            {
+              "key": "2",
+              "outline": [
+                [246, 1230, 18],
+                [354, 1230, 18],
+                [354, 1308, 18],
+                [246, 1308, 18]
+              ]
+            },
+            {
+              "key": "3",
+              "outline": [
+                [374, 1230, 18],
+                [482, 1230, 18],
+                [482, 1308, 18],
+                [374, 1308, 18]
+              ]
+            },
+            {
+              "key": "4",
+              "outline": [
+                [118, 1334, 18],
+                [226, 1334, 18],
+                [226, 1412, 18],
+                [118, 1412, 18]
+              ]
+            },
+            {
+              "key": "5",
+              "outline": [
+                [246, 1334, 18],
+                [354, 1334, 18],
+                [354, 1412, 18],
+                [246, 1412, 18]
+              ]
+            },
+            {
+              "key": "6",
+              "outline": [
+                [374, 1334, 18],
+                [482, 1334, 18],
+                [482, 1412, 18],
+                [374, 1412, 18]
+              ]
+            },
+            {
+              "key": "7",
+              "outline": [
+                [118, 1438, 18],
+                [226, 1438, 18],
+                [226, 1516, 18],
+                [118, 1516, 18]
+              ]
+            },
+            {
+              "key": "8",
+              "outline": [
+                [246, 1438, 18],
+                [354, 1438, 18],
+                [354, 1516, 18],
+                [246, 1516, 18]
+              ]
+            },
+            {
+              "key": "9",
+              "outline": [
+                [374, 1438, 18],
+                [482, 1438, 18],
+                [482, 1516, 18],
+                [374, 1516, 18]
+              ]
+            },
+            {
+              "key": "*",
+              "outline": [
+                [118, 1542, 18],
+                [226, 1542, 18],
+                [226, 1620, 18],
+                [118, 1620, 18]
+              ]
+            },
+            {
+              "key": "0",
+              "outline": [
+                [246, 1542, 18],
+                [354, 1542, 18],
+                [354, 1620, 18],
+                [246, 1620, 18]
+              ]
+            },
+            {
+              "key": "#",
+              "outline": [
+                [374, 1542, 18],
+                [482, 1542, 18],
+                [482, 1620, 18],
+                [374, 1620, 18]
+              ]
+            }
+          ],
+          "moves": [
+            {
+              "to": "closed",
+              "outline": [
+                [150, 930, 24],
+                [450, 930, 24],
+                [450, 996, 24],
+                [150, 996, 24]
+              ]
+            }
+          ]
+        },
+        {
+          "side": "back",
+          "pose": ["closed", "open"],
+          "picture": {
+            "file": "back.svg",
+            "credit": "the demo core, 2026",
+            "licence": "CC0-1.0",
+            "sources": [
+              {
+                "url": "https://example.org/ngfxe-demo/back.svg"
+              }
+            ]
+          },
+          "frame": [40, 40, 520, 920],
+          "scale": 10
+        }
+      ]
+    }
+  ]
+}

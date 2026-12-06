@@ -1,0 +1,272 @@
+schema: 7
+designator: "RM-12"
+census: "joined"
+
+library:
+  - row: 214
+    designator: "RM-12"
+    packages: 10
+    mcu_sw_versions: 10
+    first_version: "02.20"
+    last_version: "04.58"
+    source: "prior:manifest row 214"
+census_packages: 10
+
+flash_ids: []
+
+builds:
+  - build: "3341b53918b15335cb80f4d95c0800e905a4a11bd7647db2561630bd2cf2b0de"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators: []
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm12pr304302.233"
+        size: 2394932
+        sha256: "5208df48f922346837df4271acee566488df85e1b1661757d76fb77b29f8e390"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "db8ab3cc25609e48e658dcf0d58ac6bb337f181f0d2caa0495838464528de0de"
+    packages:
+      - file: "7710 RM-12/RM-12_V1_0_EMEA_Phone_Data_Package.exe"
+        size: 62426387
+        sha256: "82a61e0fe25bfa82bfc1d2bd6069c547395e4feddc52588496f161810312263d"
+  - build: "35361672443ea69fcb7fbd3cd357d7a48b938ed578e39025ea30d9f19ffdc84d"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators: []
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm12pr32602.260"
+        size: 2396228
+        sha256: "08cec8e8763b9befebf23fe1fa2aae4122bd6aad55657ef5bbea49689d4cbeb6"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "66b8d17ebffb6ea400a665940a89ef5309051d1dc9831a58451c63f91bd6bea9"
+    packages:
+      - file: "7710 RM-12/RM-12_V2.0_EMEA_DP-Apr01-152448.exe"
+        size: 47177968
+        sha256: "faa7b181fec3ef85596d6afc1aad43930dfdb9e02b6ba505fc22cd86bf0eb52f"
+      - file: "7710 RM-12/RM-12_V2_1_APAC_DP.exe"
+        size: 71890842
+        sha256: "618be6fe5bdf0ed6c41635e6866a81dcf5913eb0bd3f37d4e034f1383e2af36c"
+  - build: "8989aa5b84ba63482d852a0be01ee2b0a4e8667024211429db5bde4ef267e170"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators: []
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm12prxxx02.240"
+        size: 2395028
+        sha256: "9a1430af6b9c6d91b395d1c3a985f040b21ea990be6083714840eed7608bd0cd"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "be9038bfd6778a93dcba4c2d8ab4ada9253b8e48870ecd6e097b3f9a91b93089"
+    packages:
+      - file: "7710 RM-12/RM-12_V1.1_China_DP.exe"
+        size: 77280797
+        sha256: "7e03630c9e539f00e8afa31ffe16bb3facc88a3625921aacc9b641cae3e5fe24"
+      - file: "7710 RM-12/RM-12_V1_0_APAC_DP.exe"
+        size: 49903512
+        sha256: "6fa778e5b9af1f6d66ed20d9f8b490d9dd2ee9c84ff76209cbc1446b37c25c74"
+      - file: "7710 RM-12/RM-12_V2_1_APAC_DP.exe"
+        size: 71890842
+        sha256: "618be6fe5bdf0ed6c41635e6866a81dcf5913eb0bd3f37d4e034f1383e2af36c"
+  - build: "9184b42f3fa0e038228b489e99a13ed7a90743ddf51fbadc8063870aa8551870"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators: []
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm12pr20702.200"
+        size: 2389826
+        sha256: "f932f40db3615741b45ceb2efc84b39e978720bedc6ef4ff2eff34525c6e659a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "48cfb23573b1d96c727d4d602f9cd648231d31fa39b3a5d834d547d01e877ed0"
+    packages:
+      - file: "7710 RM-12/RM-12_APAC_Vp2.08.1_Phone_Data_Package.exe"
+        size: 23787615
+        sha256: "69c3c0ca2b0532b8fec7971390b098e60a14924cc354e811a2d7d1f8a11e72b1"
+  - build: "98ebf4608e111f7c36d96d28f44cac4d9ab53cddd526809a7c7cb31b33459c61"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators: []
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm12pr304202.231"
+        size: 2394932
+        sha256: "80f7eb9fa6381f5918af4c9c2641a5a94f78b16b8949c58e9c4be85756ea6eeb"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "d0ba16b7e46922027362a74713a2fb1711b725c4abdf22ba2b0fbf497857f30d"
+    packages:
+      - file: "7710 RM-12/RM-12_V1_0_EMEA_Phone_Data_Package.exe"
+        size: 62426387
+        sha256: "82a61e0fe25bfa82bfc1d2bd6069c547395e4feddc52588496f161810312263d"
+  - build: "a0fefa0330dacc50c9b6a930ffa25640a9ee7ab0c08189ad73861ef8c5c98112"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators: []
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm12pr401002.280"
+        size: 2396968
+        sha256: "0547799a2853876254b1f1e87b459d232e0ac521741d8b506c98ae7d53e30b42"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "1385920e021ab49ecf263219ec94fec8f92d7c26b6bf89f92bca3a7aba84df0d"
+    packages:
+      - file: "7710 RM-12/RM-12_DP_EMEA_v4.0_MCU4.01.0.exe"
+        size: 67472585
+        sha256: "2443d8047bac61eb775f47fe1a43fe0f826b43d0118fd78e5daab8cf96869c0f"
+  - build: "da1d38aba98416e6815136d427070a9d26d0b7903cf158f218fbe7311befac20"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators: []
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm12pr410002.300"
+        size: 2397832
+        sha256: "5f825da52d6a2f9d19e38b581d893f8635c6f829f01dacbc94b67ac717b24f71"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "ee8a0e81764ea05684f6c39cf84d81b7783deb16288e1b9d6d6ef98a6aa2a9ff"
+    packages:
+      - file: "7710 RM-12/RM-12_DP_EMEA_v4.0_MCU4.01.0.exe"
+        size: 67472585
+        sha256: "2443d8047bac61eb775f47fe1a43fe0f826b43d0118fd78e5daab8cf96869c0f"
+      - file: "7710 RM-12/RM-12_DP_EMEA_v5.0_MCU4.10.0.exe"
+        size: 50022694
+        sha256: "806caf1151d68aa79518d47559134b5927a381078a93e4e192f80c9cae4d2570"
+      - file: "7710 RM-12/RM-12_DP_EMEA_v5.1.exe"
+        size: 53593606
+        sha256: "70c94ebe0fbc4820c555ad5e04efb4d4f96545e9052f8092c8643868e6b6bc7d"
+  - build: "f77b4bd1f7c294b346b8fe92d3f92ed8f4952a6ff7798029089a30e4660fe8c0"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators: []
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm12pr458002.310"
+        size: 2397832
+        sha256: "6d83d60592024f63e41c1ff199be813b709f7f45e0aee69129e44c933f559075"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "8ef13b36151a53420d2267d8a38a43b32c6d709f0f3fa44f1d66599c85a5b907"
+    packages:
+      - file: "7710 RM-12/RM-12_DP_CHINA_v5.0_MCU4.58.0.exe"
+        size: 107570743
+        sha256: "4e72a3ce9e612aa8721cfc9d8fc57871ccb71d731c771ae7fc78c44271455ea7"

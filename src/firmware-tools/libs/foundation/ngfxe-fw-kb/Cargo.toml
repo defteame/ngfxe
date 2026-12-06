@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fw-kb"
+description = "Knowledge tables in Rust: type designators and their products, platform tokens, cipher profiles, the library census"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-digest = { workspace = true }  # the digest of the tables' canonical serialisation
+ngfxe-fw-core = { workspace = true }
+
+[dev-dependencies]
+ngfxe-testkit = { workspace = true } # an independent check of the Phoenix width table

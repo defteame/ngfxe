@@ -1,0 +1,578 @@
+// SPDX-License-Identifier: MPL-2.0
+// `run` in the web app's core in a browser (the target: the worker placement at >= 26 M steps/s on every busy class).
+// It takes ngfxe-bench's `run` arguments and runs them as the core's probe in headless Chrome (or Playwright's WebKit):
+//
+//   - the web build is served from DIST on a free loopback port and the web app opened at app/;
+//   - the die, the held snapshot and the camera's scene go to the app's probe hook (`window.__ngfxe.probe`, over
+//     `@ngfxe/core`'s `probe`) as files a person picked, through a file input this driver adds to the page;
+//   - the session runs in the core's dedicated worker, unpaced, in slices of 1 M steps with a MessageChannel yield
+//     between them (the phone's own placement), with no landmark set, as `run` runs and the held states were taken;
+//   - the whole-run `speed` line is printed at the end, so an A/B reads it as it reads `run`'s.
+//
+//   node app.mjs (--dist DIR | --url URL) [--engine chrome|webkit] [--xlat on|off|ab] [--mcu-xlat on|off|ab]
+//                  [--maker on|off|ab|rounds]
+//                  [--ring on|off|ab] [--slice N] [--makers N] [--not-isolated] [--rounds N] [--hashes] [--stamp N]
+//                  run DIE --steps N [--snapshot-in FILE] [--net off|gprs=1] [--camera FILE|pattern|none]
+//                  [--keys SPEC] [--quiet] [--dsp hle|lle]
+//
+// `--dsp lle` runs the phone's own DSP code: the page loads the core's LLE module (`?dsp=lle`) and the probe asks for
+// LLE mode, so the bench's LLE classes run in the browser as `run --dsp lle` runs natively.
+//
+// LLE mode's DSP is translated there by default (the browser executor in the core's worker). `--xlat off` asks the probe
+// for the interpreter alone; `--xlat ab` runs the two alternately in one page, `--rounds` times each (a line a run: its
+// speed against real time, 26 M steps a guest second, and the translator's counts; then the medians). `--hashes` prints
+// each run's end (the snapshot of the whole machine and the die), which must be the same for every run.
+// `--mcu-xlat on|off` asks the probe for the MCU's translator on or off (the node's speed switch `mcu-xlat` in the
+// request's `speed`; left out, the core's build decides); `--mcu-xlat ab` runs the two alternately in one page (the
+// interpreted MCU first in odd rounds), printing the translator's first line after each run. `--engine webkit` runs the
+// app in Playwright's WebKit (Safari's engine; `NGFXE_PLAYWRIGHT` names the folder holding its node_modules), which
+// gives wall time only.
+//
+// The translator's blocks are made on a second worker beside the core's by default. `--maker off` opens the app with
+// `?xlatmaker=off` (the core's worker makes them itself); `--maker ab` opens both pages and runs them alternately,
+// `--rounds` times each (translated; a line a run, then the medians and whether every end is the same);
+// `--maker rounds` lets a making ask the maker for a further round (`?xlatmaker=rounds`). `--makers N` starts N makers
+// on the maker's page (`?xlatmakers=N`; else the app's own count). `--slice N` sets the probe's slice length in steps
+// (default 1 M, the app's full speed; the paced app runs 4 ms of guest time a slice, 104,000 steps).
+//
+// The app is served with the build's own headers (the `_headers` `cargo xtask web` writes beside each page, read by
+// tools/browser/site-headers.mjs): the site's CSP, cross-origin isolated as its servers serve it (COOP `same-origin`,
+// COEP `require-corp`, CORP `same-origin`), so the maker's answers come back through shared memory within a slice.
+// `--not-isolated` serves it without those three, so the answers come as messages (`--isolated` is the default).
+// `--ring off` opens the app with `?xlatring=off` (the maker's answers as messages on the isolated page); `--ring ab`
+// opens both and runs them alternately, the ring against messages in one browser. `--url URL` runs the app a server
+// already serves (the Docker stack, with the real app's headers) instead of serving DIST. Each page's isolation is read,
+// not assumed: the page's `crossOriginIsolated`, and whether the core's worker's maker answers through the ring.
+//
+// `--stamp N` asks the probe to stamp the worker's clock at the end of each slice that crosses another N steps from the
+// start (`ProbeRequest::stamp`; 26000000: each guest second) and prints them as a `stamps` line (`<steps>:<ms>` each);
+// with 26 M a stamp it also prints the run's 20 gs window rates (`windows`: a call's cold 0-20 gs and its steady state
+// 40-60 gs, 108), read from one run.
+//
+// Wall time is the worker's own, from its first slice to its last; the session's opening and the snapshot's restore
+// come before it, as for `run`. CPU time is the renderer processes' (CDP's SystemInfo.getProcessInfo) from the request
+// to the answer: the worker's thread, the page's idle main thread, V8's compiles and the session's opening.
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { basename, extname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { launch, openPage, until } from "../../../browser/cdp.mjs";
+import { siteHeaders } from "../../../browser/site-headers.mjs";
+import { median } from "./stats.mjs";
+
+const USAGE =
+  "usage: node app.mjs (--dist DIR | --url URL) [--engine chrome|webkit] [--xlat on|off|ab] [--mcu-xlat on|off|ab] [--maker on|off|ab|rounds] [--ring on|off|ab] [--makers N] [--slice N] [--not-isolated] [--rounds N] [--hashes] [--stamp N] run DIE " +
+  "--steps N [--snapshot-in FILE] [--net off|gprs=1] [--camera FILE|pattern|none] [--keys SPEC] [--quiet] " +
+  "[--dsp hle|lle]";
+const argv = process.argv.slice(2);
+let dist = null;
+let engine = "chrome";
+let xlat = null;
+let mcuXlat = null;
+let maker = "on";
+let slice = 0;
+let makers = 0;
+let isolated = true;
+let ring = "on";
+let at = null;
+let rounds = 1;
+let hashes = false;
+let stamp = 0;
+while (argv.length && argv[0] !== "run") {
+  const k = argv.shift();
+  if (k === "--dist") {
+    dist = argv.shift();
+  } else if (k === "--engine") {
+    engine = argv.shift();
+  } else if (k === "--xlat") {
+    xlat = argv.shift();
+  } else if (k === "--mcu-xlat") {
+    mcuXlat = argv.shift();
+  } else if (k === "--maker") {
+    maker = argv.shift();
+  } else if (k === "--slice") {
+    slice = Number(argv.shift());
+  } else if (k === "--isolated") {
+    isolated = true;
+  } else if (k === "--not-isolated") {
+    isolated = false;
+  } else if (k === "--ring") {
+    ring = argv.shift();
+  } else if (k === "--url") {
+    at = argv.shift();
+  } else if (k === "--makers") {
+    makers = Number(argv.shift());
+  } else if (k === "--rounds") {
+    rounds = Math.max(1, Number(argv.shift()) || 1);
+  } else if (k === "--hashes") {
+    hashes = true;
+  } else if (k === "--stamp") {
+    stamp = Number(argv.shift());
+  } else {
+    console.error(`app.mjs: unknown option ${k}\n${USAGE}`);
+    process.exit(2);
+  }
+}
+argv.shift();
+if (
+  (!dist && !at) ||
+  !argv.length ||
+  !["chrome", "webkit"].includes(engine) ||
+  ![null, "on", "off", "ab"].includes(xlat) ||
+  ![null, "on", "off", "ab"].includes(mcuXlat) ||
+  !["on", "off", "ab", "rounds"].includes(maker) ||
+  !["on", "off", "ab"].includes(ring) ||
+  !(slice >= 0) ||
+  !(stamp >= 0) ||
+  [maker === "ab", xlat === "ab", ring === "ab", mcuXlat === "ab"].filter((x) => x).length > 1
+) {
+  console.error(USAGE);
+  process.exit(2);
+}
+const die = argv[0];
+// no landmark set, as `run` runs (the held states were taken without one)
+const request = { steps: 0, image: basename(die), quiet: false, no_hashes: !hashes, no_landmarks: true };
+if (slice > 0) request.slice = slice;
+if (stamp > 0) request.stamp = stamp;
+let snapshot = null;
+let scene = null;
+for (let i = 1; i < argv.length; i++) {
+  const k = argv[i];
+  const v = () => argv[++i];
+  switch (k) {
+    case "--steps":
+      request.steps = Number(v());
+      break;
+    case "--snapshot-in": {
+      const f = v();
+      request.snapshot = basename(f);
+      snapshot = resolve(f);
+      break;
+    }
+    case "--net":
+      request.net = v();
+      break;
+    case "--camera": {
+      const c = v();
+      request.camera = c;
+      if (c !== "pattern" && c !== "none") {
+        scene = resolve(c);
+      }
+      break;
+    }
+    case "--keys":
+      request.keys = v();
+      break;
+    case "--quiet":
+      request.quiet = true;
+      break;
+    case "--dsp": {
+      const d = v();
+      if (d !== "hle" && d !== "lle") {
+        console.error(`app.mjs: --dsp ${d}: the browser runs hle or lle\n${USAGE}`);
+        process.exit(2);
+      }
+      request.dsp = d;
+      break;
+    }
+    case "--speed-every":
+      v(); // the whole-run line is always printed
+      break;
+    default:
+      console.error(`app.mjs: ${k} is not an option the browser's probe takes\n${USAGE}`);
+      process.exit(2);
+  }
+}
+if (!(request.steps > 0)) {
+  console.error(`app.mjs: run needs --steps\n${USAGE}`);
+  process.exit(2);
+}
+// the input's files in order: the image, then the snapshot and the scene when there are
+const files = [resolve(die), ...(snapshot ? [snapshot] : []), ...(scene ? [scene] : [])];
+
+// the web build's files with the build's own headers (without isolation's three when not isolated), and this runner's
+// media types and `no-cache` over them; a folder's page for a path ending in `/`; no links, as the probe needs none
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ini": "text/plain; charset=utf-8",
+};
+const ISOLATION = ["cross-origin-opener-policy", "cross-origin-embedder-policy", "cross-origin-resource-policy"];
+const buildHeaders = dist ? siteHeaders(resolve(dist)) : () => ({});
+/** The build's headers of an answer for `path`, as this run serves them: without isolation's three when not
+ *  isolated. */
+const headersFor = (path) =>
+  Object.fromEntries(
+    Object.entries(buildHeaders(path)).filter(([k]) => isolated || !ISOLATION.includes(k.toLowerCase())),
+  );
+const server = createServer(async (req, res) => {
+  const asked = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  const headers = headersFor(asked);
+  let path = asked.replace(/^\/+/, "");
+  if (path === "" || path.endsWith("/")) {
+    path += "index.html";
+  }
+  if (path.split(/[\\/]/).some((p) => p === ".." || p.includes(":"))) {
+    res.writeHead(403, headers).end();
+    return;
+  }
+  try {
+    const body = await readFile(join(dist, path));
+    res.writeHead(200, {
+      ...headers,
+      "Content-Type": TYPES[extname(path)] ?? "application/octet-stream",
+      "Cache-Control": "no-cache",
+    });
+    res.end(body);
+  } catch {
+    res.writeHead(404, headers).end();
+  }
+});
+if (!at) await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const base = at ? new URL(at).href : `http://127.0.0.1:${server.address().port}/app/`;
+// a page's address: the maker's page (`withMaker`) or the core's own making's, and whether the maker's answers may
+// come through the ring (`withRing`)
+const urlOf = (withMaker, withRing = ring !== "off") => {
+  const u = new URL(base);
+  const q = u.searchParams;
+  // always named: the page's own default is the phone's own DSP code, the bench's the request's
+  q.set("dsp", request.dsp === "lle" ? "lle" : "hle");
+  if (!withMaker) q.set("xlatmaker", "off");
+  else if (maker === "rounds") q.set("xlatmaker", "rounds");
+  if (withMaker && makers > 0) q.set("xlatmakers", String(makers));
+  if (withMaker && !withRing) q.set("xlatring", "off");
+  return u.href;
+};
+
+/** Evaluated in the core's worker: whether the worker is cross-origin isolated and its maker's answers come through
+ *  the ring. */
+const MAKER_STATE = `(() => {
+  const h = self.ngfxeXlatMaker;
+  return {
+    isolated: self.crossOriginIsolated === true,
+    maker: !!h,
+    alive: h ? h.alive : null,
+    ring: h ? h.ring : null,
+    answers: h && h.answers ? { ...h.answers } : null,
+  };
+})()`;
+
+/** The page, in Chrome over CDP or in Playwright's WebKit: its state, a file input's files, an expression's value (a
+ *  promise awaited), the renderers' CPU time (Chrome only), and its core worker's maker (`maker()`: MAKER_STATE's
+ *  answer, null without an LLE worker). */
+async function open(url) {
+  if (engine === "webkit") {
+    const home = process.env.NGFXE_PLAYWRIGHT;
+    if (!home) throw new Error("--engine webkit needs NGFXE_PLAYWRIGHT (a folder with node_modules/playwright)");
+    const pw = await import(pathToFileURL(join(home, "node_modules", "playwright", "index.mjs")).href);
+    const wb = await pw.webkit.launch({ headless: true });
+    const page = await wb.newPage();
+    await page.goto(url);
+    return {
+      product: `WebKit ${wb.version()} (Playwright)`,
+      state: () => page.evaluate(() => (window.__ngfxe ? window.__ngfxe.state() : null)).catch(() => null),
+      eval: (e) => page.evaluate(e),
+      setFiles: (id, fs) => page.setInputFiles(`#${id}`, fs),
+      cpu: null,
+      maker: async () => {
+        for (const w of page.workers().reverse()) {
+          if (!/worker-lle/.test(w.url())) continue;
+          const v = await w.evaluate(MAKER_STATE).catch(() => null);
+          if (v) return v;
+        }
+        return null;
+      },
+      close: () => wb.close(),
+    };
+  }
+  // the frame rate stays limited: the page is idle while the worker runs, and an unlimited frame clock would spend a
+  // core on it
+  const cb = await launch({ args: ["--mute-audio"], unthrottled: false });
+  const p = await openPage(cb.cdp, url);
+  return {
+    product: cb.product,
+    state: () => p.state(),
+    eval: async (e) => {
+      const r = await p.send("Runtime.evaluate", {
+        expression: e,
+        awaitPromise: true,
+        returnByValue: true,
+        userGesture: true,
+      });
+      if (r.exceptionDetails) {
+        throw new Error(`the probe hook: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
+      }
+      return r.result.value;
+    },
+    setFiles: (id, fs) => p.setFiles(id, fs),
+    // the LLE worker that answers (the last attached first: a worker the page replaced may still be listed)
+    maker: async () => {
+      for (const w of p.workers().reverse()) {
+        if (w.type !== "worker" || !/worker-lle/.test(w.url)) continue;
+        const v = await p.evalIn(w.session, MAKER_STATE).catch(() => null);
+        if (v) return v;
+      }
+      return null;
+    },
+    cpu: async () => {
+      const { processInfo } = await cb.cdp.send("SystemInfo.getProcessInfo");
+      return processInfo.filter((x) => x.type === "renderer").reduce((a, x) => a + x.cpuTime, 0);
+    },
+    close: () => cb.close(),
+  };
+}
+
+/** A page of the app opened and made ready for the probe (its file input holding the run's files). */
+async function ready(url) {
+  const p = await open(url);
+  const s = await until(
+    async () => {
+      const s = await p.state();
+      return s && s.phase !== "starting" && !s.model.scanning ? s : null;
+    },
+    60000,
+    "the web app's launcher",
+  );
+  if (s.phase !== "ready") {
+    throw new Error(`the web app did not start: ${s.startError}`);
+  }
+  // the probe's picker: a file input of this driver's, never shown
+  await p.eval(`(() => {
+    const i = document.createElement("input");
+    i.type = "file";
+    i.multiple = true;
+    i.id = "bench_probe";
+    i.hidden = true;
+    document.body.append(i);
+  })()`);
+  await p.setFiles("bench_probe", files);
+  // its isolation as read: the page's, and in LLE mode its core's worker's maker
+  p.isolated = await p.eval("globalThis.crossOriginIsolated === true");
+  p.makerState =
+    request.dsp === "lle"
+      ? await until(async () => (await p.maker().catch(() => null)) ?? null, 30000, "the LLE worker's maker").catch(
+          () => null,
+        )
+      : null;
+  return p;
+}
+
+/** How a page's maker answers, as text: the ring, messages, or none. */
+const howOf = (p) =>
+  p.makerState === null
+    ? "no maker"
+    : !p.makerState.maker
+      ? "no maker (the core's worker makes its blocks)"
+      : p.makerState.ring
+        ? "the maker's answers through the ring (shared memory)"
+        : "the maker's answers as messages";
+
+let b;
+let pages = [];
+let code = 0;
+try {
+  // one page; with `--maker ab` two: the second worker's (`m`) and the core's own making's (`w`); with `--ring ab` two:
+  // the maker's answers through the ring (`m`) and as messages
+  const withMaker = maker !== "off";
+  b = await ready(urlOf(withMaker));
+  pages = [b];
+  const other = maker === "ab" ? await ready(urlOf(false)) : ring === "ab" ? await ready(urlOf(true, false)) : null;
+  if (other) pages.push(other);
+  for (const pg of pages) {
+    console.log(`page      ${pg === b ? "a" : "b"}: crossOriginIsolated ${pg.isolated}; ${howOf(pg)}`);
+  }
+  // the runs: one as asked, or the interpreter and the translator alternately (the translator first in even rounds),
+  // or the second worker's making and the core's own alternately
+  // (each run's MCU translator: as asked, or both alternately)
+  const plan = [];
+  const mx = mcuXlat === null || mcuXlat === "ab" ? null : mcuXlat === "on";
+  for (let k = 1; k <= rounds; k++) {
+    if (xlat === "ab") plan.push(...(k % 2 ? [false, true] : [true, false]).map((x) => [k, x, withMaker, mx]));
+    else if (maker === "ab" || ring === "ab")
+      plan.push(...(k % 2 ? [true, false] : [false, true]).map((m) => [k, true, m, mx]));
+    else if (mcuXlat === "ab")
+      plan.push(
+        ...(k % 2 ? [false, true] : [true, false]).map((u) => [k, xlat === null ? null : xlat === "on", withMaker, u]),
+      );
+    else plan.push([k, xlat === null ? null : xlat === "on", withMaker, mx]);
+  }
+  const done = [];
+  for (const [k, x, m, u] of plan) {
+    const pg = (maker === "ab" || ring === "ab") && !m ? other : b;
+    let req = x === null ? request : { ...request, xlat: x };
+    if (u !== null) req = { ...req, speed: [{ name: "mcu-xlat", on: u }] };
+    const c0 = pg.cpu ? await pg.cpu() : 0;
+    // the probe's whole call: the session's opening and the snapshot's restore before the first slice, and the answer
+    // after the last (the phone's start, which the run's own wall time leaves out)
+    const tc = performance.now();
+    const value = await pg.eval(`(async () => {
+      const f = document.getElementById("bench_probe").files;
+      const more = {};
+      let n = 1;
+      if (${snapshot ? "true" : "false"}) more.snapshot = f[n++];
+      if (${scene ? "true" : "false"}) more.scene = f[n++];
+      return JSON.stringify(await window.__ngfxe.probe(${JSON.stringify(req)}, f[0], more));
+    })()`);
+    const callMs = performance.now() - tc;
+    const c = pg.cpu ? (await pg.cpu()) - c0 : 0;
+    const res = JSON.parse(value);
+    if (res.error) {
+      throw new Error(res.error);
+    }
+    done.push({ k, x, m, u, res });
+    const wall = res.ms / 1e3;
+    const rate = (t) => (t > 0 ? res.ran / t / 1e6 : 0).toFixed(2);
+    if (plan.length === 1) {
+      console.log(
+        `speed     the run, ${res.ran} steps: ${rate(wall)} M/s of wall time (${wall.toFixed(3)} s), ` +
+          (b.cpu ? `${rate(c)} M/s of CPU time (${c.toFixed(3)} s)` : "no CPU time (WebKit)"),
+      );
+      console.log(
+        `start     the probe's call ${callMs.toFixed(1)} ms, its run ${res.ms.toFixed(1)} ms: ` +
+          `${(callMs - res.ms).toFixed(1)} ms outside the run (the session's opening, the restore, the answer)`,
+      );
+    } else {
+      const rt = wall > 0 ? res.ran / 26e6 / wall : 0;
+      const what =
+        mcuXlat === "ab"
+          ? u
+            ? "the MCU's code translated"
+            : "the MCU's code interpreted"
+          : maker === "ab"
+            ? m
+              ? "blocks made on the second worker"
+              : "blocks made in the core's worker"
+            : ring === "ab"
+              ? m
+                ? "the maker's answers through the ring"
+                : "the maker's answers as messages"
+              : x === null
+                ? "as the page asks"
+                : x
+                  ? "translated"
+                  : "interpreted";
+      console.log(
+        `run       round ${k}, ${what}: ${res.ran} steps, ${rate(wall)} M/s of wall time (${wall.toFixed(3)} s), ` +
+          `${rt.toFixed(3)}x real time`,
+      );
+    }
+    const lines = (res.xlat ?? "").split(/\r?\n/);
+    const first = lines[0];
+    if (first) console.log(`xlat      ${first.replace(/^xlat\s+/, "")}`);
+    for (const l of lines.filter((l) => /^xlat\s+wasm:/.test(l))) console.log(`xlat      ${l.replace(/^xlat\s+/, "")}`);
+    // the MCU's code as it ran (translated as the core is built; the result's `mcu_xlat` is its translator's report
+    // when one ran), and the translator's first line
+    const mcu = (res.mcu_xlat ?? "").split(/\r?\n/)[0];
+    console.log(`mcu       ${mcu ? "translated" : "interpreted"}`);
+    if (mcu) console.log(`mcuxlat   ${mcu.replace(/^mcuxlat\s+/, "")}`);
+    const stamps = res.stamps ?? [];
+    if (stamps.length) {
+      console.log(`stamps    ${stamps.map(([s, ms]) => `${s}:${ms.toFixed(1)}`).join(" ")}`);
+      // each 20 gs window's rate, from the stamp nearest its ends (the run's start its first)
+      if (stamp === 26e6) {
+        const first = res.steps - res.ran;
+        const at = (gs) => (gs === 0 ? [first, 0] : stamps.find(([s]) => s >= first + gs * 26e6));
+        const ws = [];
+        for (let a = 0; a + 20 <= res.ran / 26e6 + 1e-9; a += 20) {
+          const [p, q] = [at(a), at(a + 20)];
+          if (p && q && q[1] > p[1])
+            ws.push(`${a}-${a + 20} gs ${((q[0] - p[0]) / 26e6 / ((q[1] - p[1]) / 1e3)).toFixed(3)}x`);
+        }
+        if (ws.length) console.log(`windows   ${ws.join(", ")} real time`);
+      }
+    }
+    if (hashes) console.log(`end       step ${res.steps}: snapshot ${res.snapshot_sha256}, die ${res.die_sha256}`);
+    if (res.stop) {
+      console.log(`stop      ${res.stop} at step ${res.steps}`);
+    }
+  }
+  if (plan.length > 1 && ring === "ab") {
+    const rt = (m) => median(done.filter((d) => d.m === m).map((d) => d.res.ran / 26e6 / (d.res.ms / 1e3)));
+    const [msg, rg] = [rt(false), rt(true)];
+    // each round's pair: messages' wall time over the ring's (> 1: the ring faster)
+    const pairs = [];
+    for (let k = 1; k <= rounds; k++) {
+      const a = done.find((d) => d.k === k && d.m);
+      const c = done.find((d) => d.k === k && !d.m);
+      if (a && c && a.res.ms > 0) pairs.push(c.res.ms / a.res.ms);
+    }
+    const ends = new Set(done.map((d) => d.res.snapshot_sha256));
+    console.log(
+      `median    as messages ${msg.toFixed(3)}x, through the ring ${rg.toFixed(3)}x real time` +
+        (msg > 0 && rg > 0 ? ` (x${(rg / msg).toFixed(3)})` : "") +
+        (pairs.length > 0
+          ? `; paired x${median(pairs).toFixed(3)} (${Math.min(...pairs).toFixed(2)}-${Math.max(...pairs).toFixed(2)})`
+          : "") +
+        (hashes ? `; the ends ${ends.size === 1 ? "the same" : "DIFFER"}` : ""),
+    );
+    if (hashes && ends.size !== 1) code = 1;
+  } else if (plan.length > 1 && maker === "ab") {
+    const rt = (m) => median(done.filter((d) => d.m === m).map((d) => d.res.ran / 26e6 / (d.res.ms / 1e3)));
+    const [w, mk] = [rt(false), rt(true)];
+    const ends = new Set(done.map((d) => d.res.snapshot_sha256));
+    console.log(
+      `median    the core's own making ${w.toFixed(3)}x, the second worker's ${mk.toFixed(3)}x real time` +
+        (w > 0 && mk > 0 ? ` (x${(mk / w).toFixed(3)})` : "") +
+        (hashes ? `; the ends ${ends.size === 1 ? "the same" : "DIFFER"}` : ""),
+    );
+    if (hashes && ends.size !== 1) code = 1;
+  } else if (plan.length > 1 && mcuXlat === "ab") {
+    // the MCU's interpreter against its translator, each round's pair beside the medians
+    const rt = (u) => median(done.filter((d) => d.u === u).map((d) => d.res.ran / 26e6 / (d.res.ms / 1e3)));
+    const [i, t] = [rt(false), rt(true)];
+    const pairs = [];
+    for (let k = 1; k <= rounds; k++) {
+      const a = done.find((d) => d.k === k && d.u);
+      const c = done.find((d) => d.k === k && !d.u);
+      if (a && c && a.res.ms > 0) pairs.push(c.res.ms / a.res.ms);
+    }
+    const ends = new Set(done.map((d) => d.res.snapshot_sha256));
+    console.log(
+      `median    the MCU interpreted ${i.toFixed(3)}x, translated ${t.toFixed(3)}x real time` +
+        (i > 0 && t > 0 ? ` (x${(t / i).toFixed(3)})` : "") +
+        (pairs.length > 0
+          ? `; paired x${median(pairs).toFixed(3)} (${Math.min(...pairs).toFixed(2)}-${Math.max(...pairs).toFixed(2)})`
+          : "") +
+        (hashes ? `; the ends ${ends.size === 1 ? "the same" : "DIFFER"}` : ""),
+    );
+    if (hashes && ends.size !== 1) code = 1;
+  } else if (plan.length > 1) {
+    const rt = (x) => median(done.filter((d) => d.x === x).map((d) => d.res.ran / 26e6 / (d.res.ms / 1e3)));
+    const [i, t] = [rt(false), rt(true)];
+    const ends = new Set(done.map((d) => d.res.snapshot_sha256));
+    console.log(
+      `median    interpreted ${i.toFixed(3)}x, translated ${t.toFixed(3)}x real time` +
+        (i > 0 && t > 0 ? ` (x${(t / i).toFixed(2)})` : "") +
+        (hashes ? `; the ends ${ends.size === 1 ? "the same" : "DIFFER"}` : ""),
+    );
+    if (hashes && ends.size !== 1) code = 1;
+  }
+  // the answers each page's maker gave, by the path they came (the ring's evidence)
+  for (const pg of pages) {
+    const st = request.dsp === "lle" ? await pg.maker().catch(() => null) : null;
+    if (st?.answers) {
+      console.log(
+        `answers   page ${pg === b ? "a" : "b"}: ${st.answers.ring} through the ring, ${st.answers.messages} as messages`,
+      );
+    }
+  }
+  console.log(
+    `browser   ${b.product}, the web app's core in a dedicated worker, ${done[0]?.res.slices ?? 0} slices` +
+      (b.isolated ? ", cross-origin isolated" : ", not cross-origin isolated") +
+      (at ? ` (the app at ${base})` : ""),
+  );
+} catch (e) {
+  console.error(`app.mjs: ${e.message ?? e}`);
+  code = 1;
+} finally {
+  for (const p of pages) await p.close();
+  if (!at) server.close();
+}
+process.exit(code);

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the page draws each outline from the face's path data and hit-tests it by its chord ring.
+# A picture's credit line says "Drawing:" for an SVG drawing and "Photo:" for a photo.
+#
+# Held by [C:run] PhoneView.test.tsx, looks.test.ts, wasm.test.ts and sideMarks.test.ts. Moves in the shot matrix: at
+# most an edge pixel of phone-lit-photo's keypad light. Shot-matrix baselines retaken where a shot differs. No machine
+# or A/B output moves.

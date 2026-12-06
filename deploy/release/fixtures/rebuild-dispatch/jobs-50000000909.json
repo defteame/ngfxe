@@ -1,0 +1,105 @@
+{
+  "total_count": 10,
+  "jobs": [
+    {
+      "id": 500000009090,
+      "run_id": 50000000909,
+      "name": "tools",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2027-02-21T10:00:00Z",
+      "completed_at": "2027-02-21T10:02:00Z",
+      "html_url": "https://github.com/example/ngfxe/actions/runs/50000000909/job/500000009090"
+    },
+    {
+      "id": 500000009091,
+      "run_id": 50000000909,
+      "name": "plan",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2027-02-21T10:03:00Z",
+      "completed_at": "2027-02-21T10:05:00Z",
+      "html_url": "https://github.com/example/ngfxe/actions/runs/50000000909/job/500000009091"
+    },
+    {
+      "id": 500000009092,
+      "run_id": 50000000909,
+      "name": "gateway",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": null,
+      "completed_at": "2027-02-21T10:06:00Z",
+      "html_url": "https://github.com/example/ngfxe/actions/runs/50000000909/job/500000009092"
+    },
+    {
+      "id": 500000009093,
+      "run_id": 50000000909,
+      "name": "gateway publish",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": null,
+      "completed_at": "2027-02-21T10:09:00Z",
+      "html_url": "https://github.com/example/ngfxe/actions/runs/50000000909/job/500000009093"
+    },
+    {
+      "id": 500000009094,
+      "run_id": 50000000909,
+      "name": "gateway landed",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": null,
+      "completed_at": "2027-02-21T10:12:00Z",
+      "html_url": "https://github.com/example/ngfxe/actions/runs/50000000909/job/500000009094"
+    },
+    {
+      "id": 500000009095,
+      "run_id": 50000000909,
+      "name": "app-build",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2027-02-21T10:15:00Z",
+      "completed_at": "2027-02-21T10:17:00Z",
+      "html_url": "https://github.com/example/ngfxe/actions/runs/50000000909/job/500000009095"
+    },
+    {
+      "id": 500000009096,
+      "run_id": 50000000909,
+      "name": "app deploy",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2027-02-21T10:18:00Z",
+      "completed_at": "2027-02-21T10:20:00Z",
+      "html_url": "https://github.com/example/ngfxe/actions/runs/50000000909/job/500000009096"
+    },
+    {
+      "id": 500000009097,
+      "run_id": 50000000909,
+      "name": "app catalogue",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2027-02-21T10:21:00Z",
+      "completed_at": "2027-02-21T10:23:00Z",
+      "html_url": "https://github.com/example/ngfxe/actions/runs/50000000909/job/500000009097"
+    },
+    {
+      "id": 500000009098,
+      "run_id": 50000000909,
+      "name": "site-build",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": null,
+      "completed_at": "2027-02-21T10:24:00Z",
+      "html_url": "https://github.com/example/ngfxe/actions/runs/50000000909/job/500000009098"
+    },
+    {
+      "id": 500000009099,
+      "run_id": 50000000909,
+      "name": "site deploy",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": null,
+      "completed_at": "2027-02-21T10:27:00Z",
+      "html_url": "https://github.com/example/ngfxe/actions/runs/50000000909/job/500000009099"
+    }
+  ]
+}

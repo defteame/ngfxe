@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- The catalog browser's single page; the URL path is its route. No inline script and nothing from another origin:
+     the server's Content-Security-Policy allows neither. -->
+<html lang="en" data-mode="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- dark unless this browser keeps another mode (public/appearance.js sets it before the first frame) -->
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="The product catalog, to browse: product types, facts, builds, photos and the hardware inventory"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- the index on its way while the script loads; the page's fetch takes it (same address, mode and credentials) -->
+    <link rel="preload" as="fetch" href="/api/catalog" crossorigin />
+    <title>Product catalog</title>
+    <script src="/appearance.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>The catalog browser needs JavaScript.</noscript>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): a chosen check box or radio keeps its edge in the hue under the pointer, its fill taking
+# the primary's hover step (it lost its blue edge to the empty one's grey); an invalid field or check keeps its red edge
+# under the pointer, the hover step laid over its fill (its edge went grey); a slider's thumb takes the primary's
+# hover and pressed steps (nothing changed); a chosen radio's focus ring lies on its edge, as an empty one's, its disc
+# and the ring one larger mark, where it stood 2 px apart and read as rings round rings (`docs/architecture/ui.md`'s
+# outlines).
+#
+# Fails without it [C:run]: parts.test.tsx's chosen, invalid and slider steps under the pointer, focus-ring.test.tsx's
+# chosen radio on its edge. Moves in the shot matrix: the kit-states strips of a focused chosen radio and of a chosen or
+# invalid check, a field and a slider under the pointer, in both modes and densities. No machine or A/B output moves.

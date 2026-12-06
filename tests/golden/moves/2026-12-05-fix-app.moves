@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): nothing covers the running phone's screen, keys or side keys, nor each other, and a
+# notice shows whole.
+# - A toast's lane is found at the toast's own height, its words measured as drawn; words a bar's band cannot hold
+#   grow out of the band, and words scroll only past 60 % of the window. A page with a stage shows one toast at a time.
+# - The restart card, the camera, microphone and compass asks and the install queue stand beside the phone: a column
+#   at the stage's right (above a sideways phone's status and controls), or on an upright phone's window a band at the
+#   stage's top (the cards) and one at its foot (the queue). The phone is laid out in the room they leave.
+# - In the immersive view the menu stands between the bars while they are back.
+# - A version never breaks from its V (a no-break space): Home's rows, the model page's list, About, the Remove,
+#   Delete and Replace questions. About says 128 × 128 and shows its folder in a value's type.
+# - The size menu is the kit's menu (an action sheet under a finger); the Settings button keeps its open fill under a
+#   mouse; the rail's tooltip is gone where its word is the whole name; View's "Strength and saturation…" stands in its
+#   own group; a notice's time stands under its words on a phone's window; Look reads as words with one look and its
+#   buttons wrap; the drawn phone's side keys stand over their edge's light; an image row's Start is its own width;
+#   the panel takes its wider width from 1440 px under either density; the key map editor says "No changes"; a
+#   dialog's first focus is its text, its primary or its field.
+#
+# Fails without it: the kit's notices.test.tsx (the words' rules); the app's toastLane.test.ts (a lane at the words'
+# height, grown out of the band), shells.test.tsx (the bands on a phone's window, the size menu's sheet),
+# DesktopStatusBar.test.tsx (the queue's column), immersive.test.tsx (the menu between the bars), firmware.test.ts and
+# Home.test.tsx, Images.test.tsx (the whole version), PhoneView.test.tsx (About, the failure dialog's focus, the key
+# map's reason), DiagnosticsDialog.test.tsx, CreditsDialog.test.tsx and MmsDialogs.test.tsx (the first focus),
+# ThemeMenu.test.tsx (the open mark), shell.test.tsx (the wide panel).
+#
+# Expected to move in the shot matrix (state names as it shoots them):
+# - phone-toast, phone-toast-long and phone-notices-recent at every window where a lane cut the words (360 to 430,
+#   820, 1024 and 1180 under a finger, 1180 under a mouse): the whole message, no scrollbar; with Recent notices open,
+#   no empty card under the toast; one toast at a time on a phone-shaped window;
+# - phone-install-queue at every window: the queue in a column at the right (a band at the foot on an upright phone's
+#   window), the phone moved left or up, smaller where the room asks it;
+# - phone-restart-stage at every window, and compass-ask (config-sensors' screen) at every window: the card in the
+#   column at the right, or in the top band on an upright phone's window, the phone moved or smaller with it;
+# - phone-held-notices: the rail's and the panel's heads below the top bar;
+# - phone-size-menu under a finger: an action sheet with its Cancel; phone-theme-menu and home-theme-menu under a
+#   mouse: the Settings button's open fill; phone-tip-rail at 820 under a mouse: no tooltip where the rail's word is
+#   the section's name; phone-view: Strength and saturation… with its dots, a line before it;
+# - phone-config-looks, phone-config-end, phone-section-config, configure and configure-feel: Look as words for a
+#   phone with no skin, its Import buttons each on its own row where narrow;
+# - every state that draws the drawn phone (the demo's AB-12, every Generic look: phone, phone-lit-drawn,
+#   phone-vibra-drawn, the phone-keys-* states and the rest): its side keys filled with the body's colour, over the
+#   left edge's light;
+# - phone-notices-recent and home-notices-none at 360 to 600: the times under the words;
+# - dialog-about: "V 01.00" on one line at 390, 128 × 128, the folder in the body's type; dialog-credits at 360 to
+#   430: the dot at the start of the licence's line; dialog-keymap-editor: "No changes" at the foot's start;
+#   dialog-diagnostics: the skin editor's flag without asterisks; dialog-mms and dialog-mms-no-network: the From
+#   number selected; phone-failed: Start again focused (its ring, where the page shows one);
+# - home, home-library, home-instance-menu and home-long-name-tip at 360 to 430: no line break inside "V 02.00";
+#   model-images, model-library, model-downloading and model-not-here at every window: Start at its own width at the
+#   row's end; model-image-remove: "V 01.00" whole in its question;
+# - every phone state and compass-ask at 1440 and 1920 under a mouse (the compact density): the panel at its wider
+#   width, the stage narrower, the phone moved;
+# - the build card: no matrix state shoots a card with files, so none moves; a probe of its own shoots, new,
+#   card-ab12-0110 and card-ab12-v0120 (the cards of V 01.10 and V 01.20 at their end: Start first, Rebuild…, both
+#   outline) and list (the flash image list with both built images, V 01.20 spelled as its card spells it), at 1440
+#   and 390, both modes.
+# No machine or A/B output moves.

@@ -1,0 +1,194 @@
+schema: 7
+designator: "RM-505"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-505"
+    packages: 144
+    mcu_sw_versions: 12
+    first_version: "10.0.012"
+    last_version: "22.0.110"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA FARS MENA"
+census_packages: 3
+
+builds:
+  - build: "652d8652aaa15754f814fd57c767ca17f3aee44c7fae5e00df590326362d3405"
+    version: "10.0.012"
+    version_source: "sw.txt"
+    date: "15-05-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-505"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-505_10.0.012_prd.core.C00"
+        size: 94180795
+        sha256: "652d8652aaa15754f814fd57c767ca17f3aee44c7fae5e00df590326362d3405"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "5a24f1488f39e96e712def128b6a5ff970aad83510895797bd9c174d6125e937"
+    packages:
+      - file: "RM-505_EMEA_10.0.012_v1.0.exe"
+        size: 363732469
+        sha256: "ab3448d14baaa38c1e192589977cfa0bba5b9580609709c74d855ba09e437ff2"
+  - build: "cef635c9407ad8b8486ddc70d0ed098dba39e61c3687f25c5b9839e8deba105e"
+    version: "12.0.024"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm505ENOA09w23v0.010.fpsx"
+        size: 2805450
+        sha256: "cef635c9407ad8b8486ddc70d0ed098dba39e61c3687f25c5b9839e8deba105e"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-505_EMEA_12.0.024_v3.0.exe"
+        size: 365299189
+        sha256: "b2c32951e1e1d4c8994b8f7acc292a3c720a2d1a868e4fc08ac5f714da444b0e"
+  - build: "dd0ef5882813b1f994f5fd314a3dffd96236f655adc9947d0f9aebae4ba4c515"
+    version: "12.0.024"
+    version_source: "sw.txt"
+    date: "04-08-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-505"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-505_12.0.024_prd.core.C00"
+        size: 96385107
+        sha256: "dd0ef5882813b1f994f5fd314a3dffd96236f655adc9947d0f9aebae4ba4c515"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "5a24f1488f39e96e712def128b6a5ff970aad83510895797bd9c174d6125e937"
+    packages:
+      - file: "RM-505_EMEA_12.0.024_v3.0.exe"
+        size: 365299189
+        sha256: "b2c32951e1e1d4c8994b8f7acc292a3c720a2d1a868e4fc08ac5f714da444b0e"
+  - build: "14ed8d7b65cbed34707d8a6f300dc53c6994398328dd1c3018323dfd2e6587ff"
+    version: "22.0.110"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM505_APE_ONLY_ENO_09w23_v0.072.fpsx"
+        size: 2883329
+        sha256: "14ed8d7b65cbed34707d8a6f300dc53c6994398328dd1c3018323dfd2e6587ff"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-505_EMEA_22.0.110_v8.0.exe"
+        size: 320864965
+        sha256: "6294dbe06ac967f65fc72619e35d5eab6b57d8b46ed472298409eebb4bf765f1"
+  - build: "d5b3cd2467edb812ab3a582b67168a962b47e40d222f90c52e89428bdbcf8a20"
+    version: "22.0.110"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-505_22.0.110_prd.core.C00"
+        size: 111508110
+        sha256: "d5b3cd2467edb812ab3a582b67168a962b47e40d222f90c52e89428bdbcf8a20"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819696
+        code_id: "29f37df8a2e283a1eb016fb067e723c816b74bca99a42511956cc739ddf69a42"
+    packages:
+      - file: "RM-505_EMEA_22.0.110_v8.0.exe"
+        size: 320864965
+        sha256: "6294dbe06ac967f65fc72619e35d5eab6b57d8b46ed472298409eebb4bf765f1"

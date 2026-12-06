@@ -1,0 +1,29 @@
+{
+  "total_count": 3,
+  "artifacts": [
+    {
+      "id": 50000000304,
+      "name": "app-build",
+      "size_in_bytes": 121634816,
+      "expired": false,
+      "created_at": "2026-11-12T10:25:00Z",
+      "expires_at": "2027-02-10T10:25:00Z"
+    },
+    {
+      "id": 50000000305,
+      "name": "app-dev",
+      "size_in_bytes": 126877696,
+      "expired": true,
+      "created_at": "2026-11-12T10:29:00Z",
+      "expires_at": "2026-11-19T10:29:00Z"
+    },
+    {
+      "id": 50000000306,
+      "name": "xtask",
+      "size_in_bytes": 31457280,
+      "expired": true,
+      "created_at": "2026-11-12T10:07:00Z",
+      "expires_at": "2026-11-13T10:07:00Z"
+    }
+  ]
+}

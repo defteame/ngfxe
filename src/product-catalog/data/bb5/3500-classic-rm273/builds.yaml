@@ -1,0 +1,44 @@
+schema: 7
+designator: "RM-273"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-273"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "05.51"
+    last_version: "05.51"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 1
+
+builds:
+  - build: "2e6cb709b73e52cd929f625aff2441d8542caafc8fc76dfbbe69780c40aa0c63"
+    version: "07.21"
+    version_source: "identity-block"
+    date: "05-11-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-272"
+      - "RM-273"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm272__07.21.mcusw"
+        size: 15051606
+        sha256: "2e6cb709b73e52cd929f625aff2441d8542caafc8fc76dfbbe69780c40aa0c63"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "27dacfa892361cdad1eba9d693c852d5a1f2669777d984a0d73a97f4126c38e4"
+    packages:
+      - file: "RM-272_DP20_6.00__sw-07.21.exe"
+        size: 52295148
+        sha256: "90635e93bdf70ae54edcc39552ce3939eda22a6e2ea5623d6e68b3a7a4afc134"

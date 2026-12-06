@@ -1,0 +1,494 @@
+schema: 7
+
+summary:
+  designator: "NSE-6"
+  aliases: []
+  model: "8810"
+  names:
+    - "8810"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "MAD2 rom4"
+  pmic:
+    - "CCONT 2H"
+  dsp: "LEAD (C54x) with mask ROM, API; one uploaded run a build [C:fw]"
+  ui: null
+  announced: "1998-03-18"
+  released: "1998-08"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 4
+  mcu_sw_versions: 2
+  first_version: "05.00"
+  last_version: "06.02"
+  census: "joined"
+  builds: 2
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "NSE-6"
+    evidence: "[C:fw]"
+    source: "census:dct3 product types"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "dct3"
+      evidence: "[D]"
+      source: "census:dct3 image platform"
+      note: "the image platform generation of the product's packages (the folder)"
+    - value: "the DCT-3 image platform generation by the images: FIASCO flash files with a DCT-3 version block and ARM code"
+      evidence: "[C:fw]"
+      source: "census:dct3 method, the DCT-3 folder"
+  label:
+    - value: "no generation statement; \"DCT3\" only inside a part name (\"Ccont2h dct3 bb asic\"); \"DCT2 generation\" named as the predecessor in the audio section"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 28, 70, 78"
+    - value: "\"DCT3.5\" not printed"
+      evidence: "[D]"
+      note: "gp search over key nse6: no hit"
+  names:
+    - value: "the documents print only \"NSE-6\" (\"NSE-6 SERIES CELLULAR PHONES\")"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/01FRONT.PDF p. 1"
+    - value: "model name 8810 comes from the archive name only"
+      evidence: "[D]"
+      note: "gp search \"8810\" over key nse6: no hit; archive \"doc:nse6\""
+  relations:
+    value: "transceiver NSE-6NX (Nokia Euro-A), with system module US8 and mechanics MNSE6; variants are in appendices"
+    evidence: "[C:fw]"
+    source: "doc:nse6/L3 L4 Issue 2 1999-11/APP1.PDF p. 3, 4; doc:nse6/L3 L4 Issue 2 1999-11/02GEN.PDF p. 5"
+  radio:
+    - value: "GSM 900 single band (RX 935-960 MHz, TX 890-915 MHz), phase 2, power class 4, 2 W, 15 power levels"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/02GEN.PDF p. 6; doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 5"
+    - value: "no WAP / HSCSD / GPRS named"
+      evidence: "[D]"
+      note: "gp search over key nse6: no hit"
+  ui_platform:
+    value: "full graphic display; two-soft-key user interface; slide; internal antenna, no external antenna connection"
+    evidence: "[C:fw]"
+    source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 5"
+  announced:
+    value: "1998-03-18"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PM/776615.html (http://web.archive.org/web/20000816164039/http://press.nokia.com/PM/776615.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia unveils the world's most elegant GSM phone' (March 18, 1998): announced at CeBIT '98; expected at the announcement: 'will be available for GSM 900 markets in the third quarter of 1998'"
+  released:
+    - value: "1998-08"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/199902/777322_5.html (http://web.archive.org/web/20010622065427/http://press.nokia.com/PR/199902/777322_5.html), read 2026-10-10"
+      note: "Nokia's release: (February 08, 1999): 'the Nokia 8810 (GSM 900), began shipping in Europe and Asia during August 1998'; market: Europe and Asia"
+    - value: "1998"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_8810-20.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 1998"
+  dates:
+    value: "L3/L4 original 08/98; Issue 2 11/99"
+    evidence: "[C:fw]"
+    source: "doc:nse6/L3 L4 Issue 2 1999-11/01FRONT.PDF p. 1, 2"
+
+silicon:
+  family:
+    value: "MAD2 (\"MAD2 ROM4\")"
+    evidence: "[C:fw]"
+    source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 9, 32, 70"
+  main_asic:
+    - value: "MAD2, uBGA176: \"Mad2 rom4 f711512 c12 ubga176\" code 4370383 (US8 EDMS 7.13); \"Mad2 rom4 v14 f721727 c10 UBGA176\" code 4370421 (US8 EDMS 8.2)"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 70, 78"
+    - value: "position D200 (\"MAD2 (D200)\" in the text)"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 21"
+    - value: "the other positions of this row (D220, D230, D240, D402, N100, N101, N202, N250, N310, N500, N540, N700, N701) are taken by column order"
+      evidence: "[D]"
+      note: "the position column of the parts list and its description column are printed in the same order: doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 78; D200, D220 and N100 agree with the text on p. 21, 43"
+    - value: "blocks: ARM RISC processor; TI Lead DSP core with API, serial port, timer, DSP memory; BUSC; System Logic = CTSI, MCUIF (MCU BootROM), DSPIF, MFI, CODER, AccIF, SCU, UIF, SIMI, PUP"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 32, 33"
+  arm_core:
+    - value: "\"ARM RISC processor\", 16-bit THUMB and 32-bit ARM instruction sets; internal boot ROM of MAD2 (execution starts there)"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 32, 43"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; core name and byte order not printed; gp \"ARM7|TDMI|endian\" over key nse6: no hit"
+    - value: "by the images: no MMU set-up, ARMv4T forms, big-endian: the ARM7TDMI class"
+      evidence: "[D]"
+      source: "census:dct3 MCU images"
+  clocks:
+    - value: "13 MHz system clock from the 13 MHz VCXO/VCTCXO; MCU and system logic 6.5 MHz or 13 MHz; DSP 13 MHz multiplied to 52 MHz; 32 kHz sleep clock from CCONT"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 33, 49"
+    - value: "VCTCXO 13.000 M code 4510217; crystal 32.768 k code 4510219; SIM clock 3.25 MHz"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 14, 69, 77"
+    - value: "positions G660 (VCTCXO) and B101 (crystal)"
+      evidence: "[D]"
+      note: "column order of the parts list on doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 69, 77; agrees with the matrix"
+  dsp:
+    - value: "\"TI Lead DSP core\"; API (Arm Port Interface memory) for MCU-DSP communication, DSP code download, MCU interrupt vectors in DSP RAM, DSP booting; DSP clock 52 MHz"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 32, 33"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; DSP mask ROM / ROM version not mentioned"
+    - value: "by the images: one run of C54x code in every MCU image (2 distinct, 20992 bytes) -- the code the MCU uploads beside the mask ROM [D]"
+      evidence: "[C:fw] [D]"
+      source: "census:dct3 DSP code"
+  pmic:
+    - value: "CCONT \"Ccont2h dct3 bb asic lbga8x8\" code 4370393 (N100 named in the text); CHAPS \"Chaps charger control so16\" / \"uba2006t/n2,118\" code 4370165"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 43, 70, 78"
+    - value: "CHAPS position N101"
+      evidence: "[D]"
+      note: "column order, doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 78"
+    - value: "CCONT provides: 6 RF regulators, 2 baseband outputs, +5 V VCP for RF, SIM interface 3 V/5 V, RTC, 32 kHz sleep clock, power-up reset (PURX), charge pump feeding the flash VPP regulator"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 9, 43"
+  companions:
+    - value: "COBBA_GJ \"Cobba gj b09 bb asic ubga\" code 4370371; link to MAD: parallel connection for high-speed signalling + serial connection for PCM audio"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 10, 43, 70, 78"
+    - value: "UI-switch ASIC \"Uiswitch asic tssop20\" / \"sttm23av20t\" code 4370433 (buzzer and vibra control from MAD); dual bus buffer TC7W126FU 4340369; regulator R1120N301B 3 V/150 mA 4340435"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 10, 44, 70, 78"
+    - value: "positions N250 (COBBA), N310 (UI switch), D402 (bus buffer), N202 (regulator)"
+      evidence: "[D]"
+      note: "column order, doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 78; agrees with the matrix"
+    - value: "n/a"
+      evidence: "[D]"
+      note: "block diagram: COBBA, CCONT, MAD, CHAPS, memories only: doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 9"
+  rf:
+    - value: "CRFU1a \"Crfu1a rx+tx uhf gsm v5 SOT401-1\" code 4370253 (front end, BiCMOS); SUMMA \"Summa v2 wfd167ct48t TQFP48\" code 4370351 (IF, IQ modulator, PLLs)"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 8, 49, 70, 78"
+    - value: "PA \"IC, pow.amp. 3.5 V\" 4350153 (MOSFET hybrid module); directional coupler 4551001; VCTCXO 13 MHz; UHF VCO module; dual conversion receiver, 1st IF 71 MHz, 2nd IF 13 MHz, TX IF 116 MHz, VHF 232 MHz"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 46, 49, 78"
+    - value: "the label \"PLUSSA\" appears once in the power distribution diagram"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 48"
+    - value: "positions N500 (CRFU1a), N540 (SUMMA), N700 (PA), N701 (coupler)"
+      evidence: "[D]"
+      note: "column order, doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 78"
+
+memory:
+  flash:
+    - value: "16 Mbit (1024k x 16) external flash; program memory D220; \"IC, flash mem. UBGA\" code 4340295 (EDMS 7.13), \"UBGA48\" code 4340585 (EDMS 8.2)"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 42, 43, 70, 78"
+    - value: "VPP 3 V from regulator N201 (or N202) fed by the CCONT charge pump, routed through UI connector X303, switched by an MCUGenOut pin; flash power-down on ExtSysResetX"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 42, 43"
+    - value: "memory map statement only: 4 GB internal / 4 MB external address space, MCUAd0-MCUAd21, 16-bit data bus; block diagram labels \"16M\" and \"2M\""
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 42; doc:nse6/L3 L4 Issue 2 1999-11/03US8A3.PDF p. 3"
+    - value: "by the images: the MCU image is written from 0x200000 (FIASCO blocks at their address less 0x200000)"
+      evidence: "[C:fw]"
+      source: "census:dct3 MCU images"
+  ram:
+    - value: "SRAM 2 Mbit (128k x 16), \"MBGA48\" package in the text; \"IC, SRAM CSP48\" code 4346015 (EDMS 7.13) and code 4340615 (EDMS 8.2)"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 42, 70, 78"
+    - value: "position D230"
+      evidence: "[D]"
+      note: "column order, doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 78"
+  eeprom:
+    - value: "separate serial EEPROM 256 kbit (32k x 8), default package SO8; \"IC, EEPROM CHIP\" code 4340527"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 42, 70, 78"
+    - value: "MAD2 pins: MCUGenIO0 (EEPROM serial data), MCUGenIO2 (SCL), MCUGenIO3 (WP); EEPROMSelX not used"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 38, 41"
+    - value: "holds: system and tuning parameters, user settings and selections, scratch pad, short code memory (and the per-handset records)"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 42"
+    - value: "position D240"
+      evidence: "[D]"
+      note: "column order, doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 78"
+  nand_combo:
+    value: "n/a"
+    evidence: "[D]"
+    note: "memories are flash, SRAM, EEPROM: doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 42"
+  card:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no card interface: doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 6, 9"
+  user_drive:
+    value: "n/a"
+    evidence: "[D]"
+    note: "user data in the EEPROM short code memory: doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 42"
+
+parts:
+  display:
+    - value: "\"full graphic display\"; LCD module is an assembly part (item 11); serial LCD driver interface on MAD2: LCDCSX, Row5LCDCD (command/data), GenSDIO/GenSClk; LCD reset = MCUGenIO5"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 5, 33, 34, 35; doc:nse6/L3 L4 Issue 2 1999-11/APP1.PDF p. 6"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; resolution, driver IC and module code: not in 03SYS, APP1 or DISTRO text (searched pixel/driver/LCD); the UIF schematic sheet was not rendered"
+  keypad:
+    - value: "keyboard module UK8 (UK8A); MAD2 keyboard lines Row0-Row5 and Col0-Col4; power key part shared with buzzer/earpiece holder"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 5, 34; doc:nse6/L3 L4 Issue 2 1999-11/APP1.PDF p. 6"
+    - value: "on the US8 board: one push-button switch \"s.key\" 5219015 and three tact switches 5219005"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 78"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; number of keys and matrix assignment: no UI chapter in this manual"
+  camera:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no camera block: doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 6"
+  audio:
+    - value: "internal earpiece (dual-ended EAR from COBBA); noise-cancelling microphone in the slide (MICP/MICN to COBBA MIC2); headset on MIC3 / HF / AUXOUT bias"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 5, 14, 28"
+    - value: "buzzer \"85db 2600hz 3.6v\" code 5140087, controlled by BuzzPWM through the UI switch"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 10, 32, 77"
+  fm:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no FM IC in the parts lists: doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 78"
+  bluetooth:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no such block: doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 9"
+  irda:
+    - value: "integrated IR link; \"Us8r ir-link module\" code 0201225; IR ON = MAD2 DSPGenOut3; a dual bus buffer TC7W126FU is on the board"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 5, 41, 78"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; which UART the IR shares is not stated in the 8810 chapter (no IR section); the IR schematic sheet 3/A3-9 was not rendered"
+  usb:
+    value: "n/a"
+    evidence: "[D]"
+    note: "external connections are charger, headset, IR, service pads: doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 8, 11, 12"
+  connector:
+    value: "no bottom system connector: charging connector (DC jack and plates: VIN, L_GND, CHRG_CTRL), headset connector (XMIC, SGND, XEAR), service pads J124 MBUS, J255 FBUS_RX, J256 FBUS_TX, J123 GND; battery connector BVOLT, BSI, BTEMP, BGND; UI connector X303"
+    evidence: "[C:fw]"
+    source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 8, 11, 12, 13, 43"
+  vibra:
+    value: "vibra motor inside the phone (assembly item 17), controlled by MAD2 VibraPWM through the UI-switch ASIC"
+    evidence: "[C:fw]"
+    source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 44; doc:nse6/L3 L4 Issue 2 1999-11/APP1.PDF p. 6"
+  lights:
+    value: "display and keyboard lights supplied from the battery; MAD2 MCUGenIO6 = \"Lights\"; UIF block diagram shows backlight control through the UI switch"
+    evidence: "[C:fw]"
+    source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 16, 35; doc:nse6/L3 L4 Issue 2 1999-11/03US8A3.PDF p. 1"
+  sensors:
+    - value: "\"Slide detect\" block in the UIF diagram; slide connector and slide detector as mechanical parts"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03US8A3.PDF p. 1; doc:nse6/L3 L4 Issue 2 1999-11/APP1.PDF p. 6; doc:nse6/L3 L4 Issue 2 1999-11/DISTRO.PDF p. 4"
+    - value: "battery BSI and BTEMP; HookDet / HeadDet"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 13, 38"
+  battery:
+    value: "3 V and 5 V plug-in SIM through CCONT; SIM clock 3.25 MHz; slot on the left side, reachable with battery removed and slide open; removal detection from the battery BSI contact (threshold 2.4 V), wired to SIMCardDetX of MAD2"
+    evidence: "[C:fw]"
+    source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 5, 9, 13, 14, 21"
+  unusual:
+    value: "slide carrying the microphone; internal antenna (antenna shield with antenna); internal vibra; IR link; RTC backup battery polyacene 0.05 mAh 3.3 V (about 10 minutes)"
+    evidence: "[C:fw]"
+    source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 5, 9, 14; doc:nse6/L3 L4 Issue 2 1999-11/APP1.PDF p. 6"
+
+boards:
+  engine:
+    value: "system/RF module US8 code 0201187 (parts lists EDMS 7.13 and 8.2); PCB US8 100 x 42.4 x 0.75 code 9854297; keyboard module UK8 (UK8A); IR-link module US8R 0201225"
+    evidence: "[C:fw]"
+    source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 5, 63, 71, 78"
+  hwid:
+    - value: "two parts lists: EDMS 7.13 (MAD2 ROM4 C12 4370383, flash 4340295, SRAM 4346015) and EDMS 8.2 (MAD2 ROM4 v14 C10 4370421, flash 4340585, SRAM 4340615); schematics version 7.0 for layout 07"
+      evidence: "[C:fw]"
+      source: "doc:nse6/L3 L4 Issue 2 1999-11/03SYS.PDF p. 4, 70, 78"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; no hardware-ID chart and no service bulletins in the archive"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "unknown; no bulletin folder in the nse6 archive; nothing in 03SYS"
+
+firmware:
+  census:
+    value: "2 builds; depth full: every file of the DCT-3 collection was read; packages: ok 4; images by role: mcu 2 ppm 8; versions 05.00 to 06.02; dates 29-09-99 to 31-03-00; every image plain: nothing is enciphered"
+    evidence: "[C:fw]"
+    source: "census:dct3 per product type; the census of 2026-10-09"
+    note: "a build is a distinct MCU image"
+  library:
+    value: "4 packages in the DCT-3 collection; 2 versions, 05.00 to 06.02"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+  versions:
+    value: "05.00, 06.02"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images (the version block found by its grammar in the data)"
+  core:
+    value: "no build sets up an MMU (no coprocessor-15 pattern); architecture level v4t by the instruction forms: the ARM7TDMI class, probed big-endian"
+    evidence: "[D]"
+    source: "census:dct3 MCU images"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "the flash mapped at 0x200000; the MCU image runs 00200000-00370000; language packs at 0x00370000, letters A B C D; the market files: markets 8 packs 4"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images, language packs"
+  dsp:
+    value: "one run of C54x code in every MCU image: 2 distinct by CodeId, 20992 bytes; it lies 0.63 to 0.64 of the way through the MCU image"
+    evidence: "[C:fw] [D]"
+    source: "census:dct3 DSP code (probe::c54x)"
+    note: "the run is found by its density of C54x opcodes [D]; that it is the code the MCU uploads into the DSP beside its mask ROM is the reading prior work supports [D]; the mask ROM itself is in no package"
+  product_codes:
+    value: "firmware ids in the version blocks: 003AC8F0, 4728BEB2"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images"
+
+hardware:
+  - item: "mad2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "c54x-mask-rom"
+    basis: "both"
+    from:
+      - "firmware.dsp"
+      - "silicon.dsp"
+  - item: "ccont"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cobba"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "crfu-summa"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "eeprom-serial"
+    basis: "documents"
+    from:
+      - "memory.eeprom"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the DSP's mask ROM: in no package; what the uploaded run does beside it"
+      closes_by: "hardware"
+      source: "census:dct3 DSP code"
+
+sources:
+  readings:
+    - "reading:dct3"
+    - "census:dct3"
+  record: []
+  documents:
+    - "archive holds only L3/L4 Issue 1 1998-08 and Issue 2 1999-11 (01FRONT, 02GEN, 03SYS, 03US8A3, APP1, DISTRO, NSACC, SERVT, SSI, TUNING) [D] (toc.py nse6) ;; read: Issue 2 01FRONT, 02GEN, 03SYS (p. 5-17, 28, 32-49, 63-78), APP1, 03US8A3 p. 1 and 3 (text only), DISTRO by search [D] (reading log) ;; missing: UI/keyboard chapter, service bulletins, repair hints [D] (toc.py nse6)"
+  documents_status: null
+  web: []

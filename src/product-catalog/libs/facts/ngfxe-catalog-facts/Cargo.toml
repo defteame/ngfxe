@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-catalog-facts"
+description = "The product catalog's facts: read, checked against schema 7 and written canonically, with page blocks and picture records"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+# the pictures' digests
+ngfxe-digest = { workspace = true }
+# generated files written whole (`files::write_atomic`)
+ngfxe-host = { workspace = true }
+# the source id grammar
+regex = { workspace = true }
+
+[dev-dependencies]
+# scratch folders
+ngfxe-testkit = { workspace = true }

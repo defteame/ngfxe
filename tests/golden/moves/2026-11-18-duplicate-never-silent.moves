@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): a duplicate never fails silently. Each storage request of the web core's `copy_phone` has
+# 30 s, then ends in words ("The phone was not duplicated: <stage> did not answer in 30 s"); both hosts wait for the
+# keeper by Export's rule (`keeper_wait`).
+#
+# Fails without it [C:run]: `duplicate-bounds.ts` (web_core's
+# `a_duplicate_never_hangs_whatever_stage_the_storage_holds_back`). No machine or A/B output moves.

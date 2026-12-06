@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+dist
+coverage
+node_modules
+# the Markdown follows the repository's own conventions (cargo xtask check-docs), not Prettier's
+*.md
+# the test catalog is in the catalog's canonical form (`cargo xtask catalog gen`), not Prettier's
+test/fixture
+# written by `cargo xtask catalog gen`, or by their tests (`WRITE_CASES=1`)
+src/model/generated/
+*-cases.json

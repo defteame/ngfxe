@@ -1,0 +1,220 @@
+schema: 7
+designator: "RM-346"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-346"
+    packages: 234
+    mcu_sw_versions: 15
+    first_version: "3.0"
+    last_version: "510.21.009"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA ENOSW EURO LIGHT LTA MEA SWAP"
+census_packages: 8
+
+builds:
+  - build: "ab8d41b48790cbd3c57ece82eb784333c451fbb71f0288dd162345b2eed7c296"
+    version: "100.07.76"
+    version_source: "sw.txt"
+    date: "08-06-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-346"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm346_100.07.76_prd.c00"
+        size: 62733483
+        sha256: "ab8d41b48790cbd3c57ece82eb784333c451fbb71f0288dd162345b2eed7c296"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750492
+        code_id: "d36d15f08226d45df4d2f176a06f56f9ec693af92350dae523a5ba0189fd9099"
+    packages:
+      - file: "N79 RM-346/RM-346_EURO_100.07.76_v1.12.exe"
+        size: 126848507
+        sha256: "0884932d56a60eff3dc654cf63765f2c34f40845bb6d599a88d53eab1000b72a"
+  - build: "67d22fbb70894b31166fc172b045816b18d158d4722c0996e6bc353e7ab8c87d"
+    version: "110.07.127"
+    version_source: "sw.txt"
+    date: "09-10-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-346"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm346_110.07.127_prd.c00"
+        size: 63016506
+        sha256: "67d22fbb70894b31166fc172b045816b18d158d4722c0996e6bc353e7ab8c87d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750496
+        code_id: "878bf50bbd9e213748d0b624dc1e648f434d32d83cf64765a6ba8016f13f38a2"
+    packages:
+      - file: "N79 RM-346/RM-346_MEA_110.07.127_v2.0.exe"
+        size: 175811725
+        sha256: "e70edf431b562df003ffa07cb2e80401a924369973f9a182c60fc5b46dc313db"
+  - build: "379f8493817fc3c5555d8208f3038fbbe4aee301cf7d4f71f843cd2a01ad16be"
+    version: "300.21.012"
+    version_source: "sw.txt"
+    date: "18-06-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-346"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm346_300.21.012_prd.c00"
+        size: 67455924
+        sha256: "379f8493817fc3c5555d8208f3038fbbe4aee301cf7d4f71f843cd2a01ad16be"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750592
+        code_id: "a9d15a201551d372ea1b2bddf2649f96182db8d4d37627377a4815a3ab6b40ff"
+    packages:
+      - file: "RM-346_EURO_300.21.012_v5.03.exe"
+        size: 535433905
+        sha256: "c5c2da1cf4b627b373872e6d56cd4013cd5bded0839c19ff5d39f5043e812b1b"
+  - build: "ecdd7288f38fade7b34d7f0c0f93289ad7b0cb209be276cde479cdc2b9ae435e"
+    version: "501.21.001"
+    version_source: "sw.txt"
+    date: "10-08-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-346"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm346_501.21.001_prd.c00"
+        size: 71111624
+        sha256: "ecdd7288f38fade7b34d7f0c0f93289ad7b0cb209be276cde479cdc2b9ae435e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750504
+        code_id: "d5798e3ee55beb3dffe5dcc1204cdfade3d0d9d9b4a24d95becba26408848f5d"
+    packages:
+      - file: "RM-357_LTA_501.21.001_v12.0.exe"
+        size: 156923588
+        sha256: "dac61da5ed2d1a3b524cb52e1318896485847f0abcb55decdef4fc71b868bc06"
+      - file: "RM-407_BRAZIL_501.21.001_v12.05.exe"
+        size: 175366998
+        sha256: "67b0f337b998834ce563b5a5ca320937f70be08d6c0c331f074b0ed6ab907d6b"
+  - build: "1772eb690c01847a8befac42ccb3d857353a348b0d51b375171da484d05c8945"
+    version: "510.21.009"
+    version_source: "sw.txt"
+    date: "19-03-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-346"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm346_510.21.009_prd.c00"
+        size: 71123400
+        sha256: "1772eb690c01847a8befac42ccb3d857353a348b0d51b375171da484d05c8945"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750504
+        code_id: "d5798e3ee55beb3dffe5dcc1204cdfade3d0d9d9b4a24d95becba26408848f5d"
+    packages:
+      - file: "RM-346_EURO_510.21.009_v14.0.exe"
+        size: 512583156
+        sha256: "bde68c13c114fd27820668ffc9b2ce8a626a24eaf748d22b9789caf0bb4c8563"
+      - file: "RM-357_LTA_510.21.009_v14.0.exe"
+        size: 156904858
+        sha256: "5d494000dad291f54c80ee5240e155d4915833a84612fb983314b844f033d92e"
+      - file: "RM-407_BRAZIL_510.21.009_v14.0.exe"
+        size: 156645836
+        sha256: "5b69ebf1f76ea2d241f8250a98498266babc93839532c8ca9803c8dc6d0a0f2c"

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the skin editor's two side panels stand open together wherever the canvas keeps 480 px;
+# a panel with no room opens over the canvas, and each panel's fold is kept in this browser.
+#
+# Fails without it [C:run]: SkinEditor.test.tsx's two panel tests and viewport.test.ts's room. Moves in the shot matrix:
+# the states at 1024 and 820; new state `skin-editor-properties-over`. Shot-matrix baselines retaken. No machine or A/B
+# output moves.

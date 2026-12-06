@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MPL-2.0
+# The PM directory's join with a .pm (ngfxe-fw-mcu tests/pmdir_corpus.rs), as the reference tools' join printed it
+# each plaintext corpus sibling with its model's .pm (PAIRS in the trial): the .pm's areas,
+# the identity-map violations, the exact count matches, and a SHA-256 prefix of the join's text after its header line
+# (rendered at `join_text`); `no directory` where the image has none the rule finds. Hash-only. Recorded on the
+# reference tools, which agreed with the Rust on all 28; moved only by a golden move (NGFXE_TRIAL_RECORD writes the rows
+# the Rust measures).
+image	pm	areas	violations	exact	join
+corpus:2-firmware/decrypted-siblings/3100-RH19-03.10.bin	corpus:4-pm-files/3100.PM	-	-	-	no directory
+corpus:2-firmware/decrypted-siblings/3100-RH19-03.51.bin	corpus:4-pm-files/3100.PM	4	0	1	3069bb5ba7890d97
+corpus:2-firmware/decrypted-siblings/6200-03.11.bin	corpus:4-pm-files/6200.pm	-	-	-	no directory
+corpus:2-firmware/decrypted-siblings/6200-04.22.bin	corpus:4-pm-files/6200.pm	-	-	-	no directory
+corpus:2-firmware/decrypted-siblings/6610-04.74.bin	corpus:4-pm-files/6610.pm	-	-	-	no directory
+corpus:2-firmware/decrypted-siblings/6610-05.52.bin	corpus:4-pm-files/6610.pm	-	-	-	no directory
+corpus:2-firmware/decrypted-siblings/6610i-RM37-03.10.bin	corpus:4-pm-files/6610i.pm	6	0	4	748462a3c0cec91d
+corpus:2-firmware/decrypted-siblings/6820-NHL9-03.70.bin	corpus:4-pm-files/6820.pm	-	-	-	no directory
+corpus:2-firmware/decrypted-siblings/7210-04.74.bin	corpus:4-pm-files/7210.pm	-	-	-	no directory
+corpus:2-firmware/decrypted-siblings/7210-05.52.bin	corpus:4-pm-files/7210.pm	-	-	-	no directory
+corpus:2-firmware/decrypted-siblings/7250-03.12.bin	corpus:4-pm-files/7250.pm	-	-	-	no directory
+corpus:2-firmware/decrypted-siblings/7250-03.62.bin	corpus:4-pm-files/7250.pm	-	-	-	no directory
+corpus:2-firmware/decrypted-siblings/7250i-04.22.bin	corpus:4-pm-files/7250I.PM	5	0	3	4550d23ad7e584f0
+corpus:2-firmware/decrypted-siblings/7250i-05.30.bin	corpus:4-pm-files/7250I.PM	5	0	3	4550d23ad7e584f0
+corpus:2-firmware/decrypted-siblings/rh20-04.07.bin	corpus:4-pm-files/6220.pm	6	0	3	49ea171fd8239dc9
+corpus:2-firmware/decrypted-siblings/rh20-04.08.bin	corpus:4-pm-files/6220.pm	6	0	3	49ea171fd8239dc9
+corpus:2-firmware/decrypted-siblings/rh20-05.15.bin	corpus:4-pm-files/6220.pm	6	0	2	7106c6afec6b5534
+corpus:2-firmware/decrypted-siblings/rh20-06.29.bin	corpus:4-pm-files/6220.pm	6	0	2	ece7980e86426d5a
+corpus:2-firmware/decrypted-siblings/rh20-06.34.bin	corpus:4-pm-files/6220.pm	6	0	2	ece7980e86426d5a
+corpus:2-firmware/decrypted-siblings/rh30-03.08.bin	corpus:4-pm-files/3200.pm	-	-	-	no directory
+corpus:2-firmware/decrypted-siblings/rh30-03.12.bin	corpus:4-pm-files/3200.pm	5	0	3	46d36a376b1d4257
+corpus:2-firmware/decrypted-siblings/rh30-03.13.bin	corpus:4-pm-files/3200.pm	5	0	3	46d36a376b1d4257
+corpus:2-firmware/decrypted-siblings/rh30-04.16.bin	corpus:4-pm-files/3200.pm	5	0	3	4c89b06589331dfd
+corpus:2-firmware/decrypted-siblings/rh30-04.17.bin	corpus:4-pm-files/3200.pm	5	0	3	4c89b06589331dfd
+corpus:2-firmware/decrypted-siblings/rh30-04.18.bin	corpus:4-pm-files/3200.pm	5	0	3	4c89b06589331dfd
+corpus:2-firmware/decrypted-siblings/rh30-05.29.bin	corpus:4-pm-files/3200.pm	5	0	3	4c89b06589331dfd
+corpus:2-firmware/decrypted-siblings/rh30-05.31.bin	corpus:4-pm-files/3200.pm	5	0	3	4c89b06589331dfd
+corpus:2-firmware/decrypted-siblings/rh30-05.34.bin	corpus:4-pm-files/3200.pm	5	0	3	36d7f5060568c7de

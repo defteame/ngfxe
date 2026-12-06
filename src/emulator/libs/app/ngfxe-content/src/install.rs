@@ -1,0 +1,724 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! An install plan carried out as the virtual PC's jobs (`ngfxe_pc::job`, `docs/architecture/apps.md#content-install`):
+//! [`Install`] turns a plan's [`PcOp`]s into the [`Job`]s a PC runs on the phone's link one at a time, each built from
+//! the answers to the ones before (a file-system put needs the ids the phone gives the folder and the files it makes),
+//! and judges every answer, reporting a refusal in the phone's words. It is sans-IO like the engines:
+//! [`Install::start`] gives the first [`Next`], and each job's result, handed to [`Install::next`], gives the one
+//! after, until the content is installed or stopped.
+//!
+//! | The plan's operations | The jobs |
+//! |---|---|
+//! | [`PcOp::FsCheckFolder`], [`PcOp::FsNeedSpace`] | one [`Job::Script`]: the folder's details `0x14` (its name, and a folder), drive 1's free bytes `0x22` (at least the plan's bytes) |
+//! | [`PcOp::FsMakeFolder`] | a script: the folder made, `0x04` (the id the phone answers, kept) |
+//! | [`PcOp::FsWriteFile`] | a script: an empty file, `0x02` (its id kept); then a script: writes `0x0C` of the plan's chunk at rising offsets, then the file's CRC `0x42`, equal to [`PlanFile::fs_crc`] — its progress, the file's bytes |
+//! | [`PcOp::FsPathCheckFolder`], [`PcOp::FsPathFree`] (by path) | in the checks' script: the folder's entry `0x68` (its name), the file's `0x68` (none) |
+//! | [`PcOp::FsPathWriteFile`] (by path) | a script: the file made, `0x72` (its handle kept); then a script: writes `0x58` of the plan's chunk, the close `0x74`, and the file's entry `0x68`, its size the file's — its progress, the file's bytes |
+//! | [`PcOp::PhonebookWrite`] | [`Job::ReadPhonebook`], ten locations at a time, to the first empty one; [`Job::WritePhonebook`] there |
+//! | [`PcOp::ObexConnect`] (the inbox), [`PcOp::ObexPut`], [`PcOp::ObexDisconnect`] | [`Job::ObexPush`]: the name, the MIME type, the bytes |
+//! | [`PcOp::ObexConnect`] (folder browsing), [`PcOp::ObexSetPath`]…, [`PcOp::ObexPut`]…, [`PcOp::ObexDisconnect`] | [`Job::FolderPut`] ([`FolderPut`]): down the aliases, the folder made, each file put |
+//!
+//! A script's request is a Phonet message of the file system's resource `0x6D` ([`ngfxe_phonet::fs`]'s bytes); the
+//! answer it waits for is the next message id, or the resource's refusal [`phonet::REFUSED`], for
+//! [`JobOptions::patience`]. Each job is a new gnokii session (`ngfxe_pc::job`): only the ids kept here pass from one
+//! job to the next. The file system's messages, the inbox, folder browsing and the phonebook were measured \[C\].
+//!
+//! Folder browsing is PC Suite's file-transfer service (measured \[C\]): `ngfxe-pc`'s [`Job::FolderPut`], the IrDA
+//! session of [`Job::ObexPush`] with a CONNECT to the Folder Browsing service
+//! ([`ngfxe_pc::irda::obex::FOLDER_BROWSING`]), SETPATH down the phone's aliases, SETPATH making the suite's folder, a
+//! PUT of each file, DISCONNECT (`ngfxe_pc::irda::session`'s docs give the bytes). The phone shows and asks nothing;
+//! its refusal is an OBEX response code, reported here in words ([`irda::obex::response_words`]). [`Install::next`]
+//! takes the job as done when every file was put.
+
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::time::Duration;
+
+use ngfxe_pc::fbus::Memory;
+use ngfxe_pc::fbus::seq::{Script, Step as Request};
+use ngfxe_pc::irda;
+/// The folder-browsing put a plan's folder-browsing route becomes (`ngfxe-pc`'s).
+pub use ngfxe_pc::job::FolderPut;
+use ngfxe_pc::job::{Job, JobError, Outcome};
+
+use ngfxe_bytes::hex::HexSpaced;
+use ngfxe_desc::content::InstallRecipe;
+
+use crate::plan::{FsRef, InstallPlan, ObexTarget, PcOp, PlanFile};
+use ngfxe_phonet::fs::{self as phonet, Answer, FsTime};
+
+/// What to do next.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Next {
+    /// Run the job on the link it names ([`Job::transport`]); hand its result to [`Install::next`].
+    Run(Job),
+    /// Done: where the content is, and what the person does on the phone now.
+    Done(String),
+    /// Stopped: why, in the phone's words (what was written before stays on the phone).
+    Stopped(String),
+}
+
+/// How the jobs are made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct JobOptions {
+    /// How long a file-system request waits for its answer (\[S\]: gnokii's 10 s; a 4,096-byte write takes under 1 s
+    /// at the cable's pace \[C\]).
+    pub patience: Duration,
+    /// How long an infrared job looks for the phone (\[S\]: the virtual PC's trial's 30 s).
+    pub discover: Duration,
+    /// OBEX packets no larger than this (the phone's own limit applies: 1,024 by folder browsing).
+    pub obex_max: usize,
+    /// The phonebook a card goes to (the phone's own: gnokii's write, as measured).
+    pub memory: Memory,
+    /// The time written into the files made (`None`: none, as the phone's own folders).
+    pub time: Option<FsTime>,
+}
+
+impl Default for JobOptions {
+    fn default() -> Self {
+        JobOptions {
+            patience: Duration::from_secs(10),
+            discover: Duration::from_secs(30),
+            obex_max: 65_535,
+            memory: Memory::Phone,
+            time: None,
+        }
+    }
+}
+
+/// How many phonebook locations one read asks for (\[S\]).
+pub const PHONEBOOK_BATCH: u16 = 10;
+
+/// The job whose result is awaited.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Wait {
+    /// The checks of the next `n` operations.
+    Checks(usize),
+    /// A folder made, for the slot.
+    Folder(u8),
+    /// A file made, empty.
+    File,
+    /// A file's writes and its CRC: the plan's file.
+    Filled(usize),
+    /// By path: a file opened, made.
+    Opened,
+    /// By path: a file's writes, its close and its entry: the plan's file.
+    PathFilled(usize),
+    /// The phonebook's locations `first..=last` read.
+    Read(u16, u16),
+    /// The phonebook entry written.
+    Written,
+    /// An OBEX job: the operations it carried, the files it puts.
+    Obex {
+        /// The plan's operations the job carries.
+        ops: usize,
+        /// The files it puts.
+        files: usize,
+    },
+}
+
+/// An install under way.
+#[derive(Clone, Debug)]
+pub struct Install {
+    plan: InstallPlan,
+    opts: JobOptions,
+    /// The operation being carried out.
+    k: usize,
+    /// The job whose result is awaited.
+    wait: Option<Wait>,
+    /// What that job does (a failure says it).
+    doing: String,
+    /// The folders made, by slot.
+    made: Vec<Option<u32>>,
+    /// The file made and not yet written.
+    file: Option<u32>,
+    /// By path: the handle of the file made and not yet written.
+    handle: Option<[u8; 6]>,
+    /// The next phonebook location to read, and the empty one found.
+    read_from: u16,
+    location: Option<u16>,
+    started: bool,
+    end: Option<Next>,
+}
+
+impl Install {
+    /// An install of `plan` with jobs made as `opts` says.
+    #[must_use]
+    pub fn new(plan: InstallPlan, opts: JobOptions) -> Install {
+        Install {
+            plan,
+            opts,
+            k: 0,
+            wait: None,
+            doing: String::new(),
+            made: Vec::new(),
+            file: None,
+            handle: None,
+            read_from: 1,
+            location: None,
+            started: false,
+            end: None,
+        }
+    }
+
+    /// The plan.
+    #[must_use]
+    pub fn plan(&self) -> &InstallPlan {
+        &self.plan
+    }
+
+    /// Whether it ended.
+    #[must_use]
+    pub fn ended(&self) -> bool {
+        self.end.is_some()
+    }
+
+    /// The first job (once; again, the end if it ended, else a refusal to start twice, nothing changed).
+    pub fn start(&mut self) -> Next {
+        if let Some(end) = &self.end {
+            return end.clone();
+        }
+        if self.started {
+            return Next::Stopped(String::from(
+                "the install has started: each job's result goes to next()",
+            ));
+        }
+        self.started = true;
+        self.advance()
+    }
+
+    /// The job after the one whose `result` this is (after the end, the end again).
+    pub fn next(&mut self, result: &Result<Outcome, JobError>) -> Next {
+        if let Some(end) = &self.end {
+            return end.clone();
+        }
+        match self.judge(result) {
+            Ok(()) => self.advance(),
+            Err(why) => self.finish(Next::Stopped(why)),
+        }
+    }
+
+    fn finish(&mut self, n: Next) -> Next {
+        self.wait = None;
+        self.end = Some(n.clone());
+        n
+    }
+
+    fn advance(&mut self) -> Next {
+        match self.job() {
+            Ok(Some(job)) => Next::Run(job),
+            Ok(None) => {
+                let words = self.done();
+                self.finish(Next::Done(words))
+            }
+            Err(why) => self.finish(Next::Stopped(why)),
+        }
+    }
+
+    /// Where the content is, and the person's steps.
+    fn done(&self) -> String {
+        let p = &self.plan;
+        let mut s = match p.recipe {
+            InstallRecipe::ObexInbox { .. } => format!("{}: sent to the phone", p.title),
+            _ => format!("{}: in {}", p.title, p.lands),
+        };
+        if !p.after.is_empty() {
+            s.push_str(" — on the phone: ");
+            s.push_str(&p.after.join(" "));
+        }
+        s
+    }
+
+    /// A file-system request: `payload` (message `msg`) and the answer `msg + 1` or the refusal.
+    fn request(&self, what: String, payload: Vec<u8>, carries: u64) -> Request {
+        let msg = payload.get(3).copied().unwrap_or(0);
+        Request {
+            what,
+            typ: phonet::PN_FILE,
+            payload,
+            reply: None,
+            msgids: Some(alloc::vec![msg.wrapping_add(1), phonet::REFUSED]),
+            timeout: self.opts.patience,
+            carries,
+        }
+    }
+
+    fn script(&mut self, wait: Wait, doing: String, steps: Vec<Request>, total: u64) -> Job {
+        self.wait = Some(wait);
+        self.doing = doing;
+        Job::Script(Script { steps, total })
+    }
+
+    /// A folder's id.
+    fn id(&self, r: FsRef) -> Result<u32, String> {
+        match r {
+            FsRef::Folder(id) => Ok(id),
+            FsRef::Made(slot) => self
+                .made
+                .get(usize::from(slot))
+                .copied()
+                .flatten()
+                .ok_or_else(|| format!("{}: a folder the plan had not made yet", self.plan.title)),
+        }
+    }
+
+    fn plan_file(&self, file: usize) -> Result<&PlanFile, String> {
+        self.plan
+            .files
+            .get(file)
+            .ok_or_else(|| format!("{}: the plan names a file it does not carry", self.plan.title))
+    }
+
+    /// The job for the operation at hand; `None` when every one is done.
+    fn job(&mut self) -> Result<Option<Job>, String> {
+        let Some(op) = self.plan.ops.get(self.k).cloned() else {
+            return Ok(None);
+        };
+        let job = match op {
+            PcOp::FsCheckFolder { .. }
+            | PcOp::FsNeedSpace { .. }
+            | PcOp::FsPathCheckFolder { .. }
+            | PcOp::FsPathFree { .. } => {
+                let n = self.plan.ops[self.k..].iter().take_while(|o| o.is_check()).count();
+                let steps = self.plan.ops[self.k..self.k + n]
+                    .iter()
+                    .map(|o| match o {
+                        PcOp::FsCheckFolder { id, name } => {
+                            self.request(format!("check the folder {name}"), phonet::details(*id), 0)
+                        }
+                        PcOp::FsPathCheckFolder { path, .. } => {
+                            self.request(format!("check the folder {path}"), phonet::list(path), 0)
+                        }
+                        PcOp::FsPathFree { path } => {
+                            self.request(format!("check that {path} is free"), phonet::list(path), 0)
+                        }
+                        _ => self.request(String::from("check the phone's free memory"), phonet::free(), 0),
+                    })
+                    .collect();
+                self.script(
+                    Wait::Checks(n),
+                    String::from("checking the phone before writing"),
+                    steps,
+                    0,
+                )
+            }
+            PcOp::FsMakeFolder { parent, name, slot } => {
+                let parent = self.id(parent)?;
+                let step = self.request(format!("make the folder {name}"), phonet::make_folder(parent, &name), 0);
+                self.script(
+                    Wait::Folder(slot),
+                    format!("making the folder {name}"),
+                    alloc::vec![step],
+                    0,
+                )
+            }
+            PcOp::FsWriteFile {
+                parent,
+                file,
+                fs_type,
+                chunk,
+            } => match self.file {
+                None => {
+                    let parent = self.id(parent)?;
+                    let f = self.plan_file(file)?;
+                    let step = self.request(
+                        format!("make the file {}", f.name),
+                        phonet::create(parent, &f.name, fs_type, self.opts.time),
+                        0,
+                    );
+                    let doing = format!("making the file {}", f.name);
+                    self.script(Wait::File, doing, alloc::vec![step], 0)
+                }
+                Some(id) => {
+                    let f = self.plan_file(file)?;
+                    let chunk = usize::try_from(chunk).unwrap_or(usize::MAX).max(1);
+                    let mut steps = Vec::new();
+                    for (i, piece) in f.bytes.chunks(chunk).enumerate() {
+                        let at = i * chunk;
+                        steps.push(self.request(
+                            format!("write {}: {} bytes at {at}", f.name, piece.len()),
+                            phonet::write(id, at as u32, piece),
+                            piece.len() as u64,
+                        ));
+                    }
+                    steps.push(self.request(format!("check {} (its CRC)", f.name), phonet::crc(id), 0));
+                    let (doing, total) = (format!("writing {}", f.name), f.bytes.len() as u64);
+                    self.script(Wait::Filled(file), doing, steps, total)
+                }
+            },
+            PcOp::FsPathWriteFile { path, file, chunk } => match self.handle {
+                None => {
+                    let step = self.request(format!("make the file {path}"), phonet::open_new(&path), 0);
+                    let doing = format!("making the file {path}");
+                    self.script(Wait::Opened, doing, alloc::vec![step], 0)
+                }
+                Some(h) => {
+                    let f = self.plan_file(file)?;
+                    let chunk = usize::try_from(chunk).unwrap_or(usize::MAX).max(1);
+                    let mut steps = Vec::new();
+                    for (i, piece) in f.bytes.chunks(chunk).enumerate() {
+                        steps.push(self.request(
+                            format!("write {}: {} bytes at {}", f.name, piece.len(), i * chunk),
+                            phonet::path_write(h, piece),
+                            piece.len() as u64,
+                        ));
+                    }
+                    steps.push(self.request(format!("close {}", f.name), phonet::close(h), 0));
+                    steps.push(self.request(format!("check {} (its size)", f.name), phonet::list(&path), 0));
+                    let (doing, total) = (format!("writing {}", f.name), f.bytes.len() as u64);
+                    self.script(Wait::PathFilled(file), doing, steps, total)
+                }
+            },
+            PcOp::PhonebookWrite { name, number } => match self.location {
+                Some(location) => {
+                    self.wait = Some(Wait::Written);
+                    self.doing = format!("writing phonebook location {location}");
+                    Job::WritePhonebook {
+                        memory: self.opts.memory,
+                        location,
+                        name,
+                        number,
+                    }
+                }
+                None => {
+                    let first = self.read_from;
+                    let last = first.saturating_add(PHONEBOOK_BATCH - 1);
+                    self.wait = Some(Wait::Read(first, last));
+                    self.doing = format!("reading phonebook locations {first} to {last}");
+                    Job::ReadPhonebook {
+                        memory: self.opts.memory,
+                        first,
+                        last,
+                    }
+                }
+            },
+            PcOp::ObexConnect { target } => self.obex(target)?,
+            PcOp::ObexSetPath { .. } | PcOp::ObexPut { .. } | PcOp::ObexDisconnect => {
+                return Err(format!(
+                    "{}: the plan's OBEX operations do not start with a CONNECT",
+                    self.plan.title
+                ));
+            }
+        };
+        Ok(Some(job))
+    }
+
+    /// The OBEX job of the operations from the CONNECT at hand to its DISCONNECT.
+    fn obex(&mut self, target: ObexTarget) -> Result<Job, String> {
+        let title = self.plan.title.clone();
+        let bad = |what: &str| format!("{title}: {what}");
+        let end = self.plan.ops[self.k..]
+            .iter()
+            .position(|o| *o == PcOp::ObexDisconnect)
+            .ok_or_else(|| bad("the plan's OBEX session has no DISCONNECT"))?;
+        let body = &self.plan.ops[self.k + 1..self.k + end];
+        let mut path = Vec::new();
+        let mut make = None;
+        let mut objects = Vec::new();
+        let mut mime = None;
+        for o in body {
+            match o {
+                PcOp::ObexSetPath { name, create: false } if make.is_none() && objects.is_empty() => {
+                    path.push(name.clone());
+                }
+                PcOp::ObexSetPath { name, create: true } if make.is_none() && objects.is_empty() => {
+                    make = Some(name.clone());
+                }
+                PcOp::ObexPut { file, mime: m } => {
+                    let f = self.plan_file(*file)?;
+                    objects.push((f.name.clone(), f.bytes.clone()));
+                    mime.clone_from(m);
+                }
+                _ => return Err(bad("an OBEX session this install does not carry")),
+            }
+        }
+        let job = match target {
+            ObexTarget::Inbox => {
+                if objects.len() != 1 || !path.is_empty() || make.is_some() {
+                    return Err(bad("an inbox push is one object, with no folder"));
+                }
+                let (name, data) = objects.remove(0);
+                self.doing = format!("pushing {name} over infrared");
+                Job::ObexPush {
+                    name,
+                    mime,
+                    data,
+                    obex_max: self.opts.obex_max,
+                    timeout: self.opts.discover,
+                }
+            }
+            ObexTarget::FolderBrowsing => {
+                if objects.is_empty() {
+                    return Err(bad("a folder put of nothing"));
+                }
+                let p = FolderPut {
+                    path,
+                    make,
+                    objects,
+                    obex_max: self.opts.obex_max,
+                    timeout: self.opts.discover,
+                };
+                self.doing = format!("putting {} file(s) over infrared", p.objects.len());
+                Job::FolderPut(p)
+            }
+        };
+        let files = match &job {
+            Job::FolderPut(p) => p.objects.len(),
+            _ => 1,
+        };
+        self.wait = Some(Wait::Obex { ops: end + 1, files });
+        Ok(job)
+    }
+
+    /// A script's answers, each read: `n` of them.
+    fn answers(&self, o: &Outcome, n: usize) -> Result<Vec<Answer>, String> {
+        let Outcome::Script(s) = o else {
+            return Err(format!("{}: the job gave no answers of the phone's", self.doing));
+        };
+        if s.answers.len() != n {
+            return Err(format!(
+                "{}: {} answer(s) for {n} request(s)",
+                self.doing,
+                s.answers.len()
+            ));
+        }
+        s.answers
+            .iter()
+            .map(|e| {
+                phonet::answer(&e.payload)
+                    .ok_or_else(|| format!("{}: an answer cut short ({})", self.doing, HexSpaced(&e.payload)))
+            })
+            .collect()
+    }
+
+    /// The phone's refusal.
+    fn refused(&self, a: &Answer) -> String {
+        match a {
+            Answer::Made { result, .. }
+            | Answer::Written { result }
+            | Answer::Free { result, .. }
+            | Answer::Crc { result, .. }
+            | Answer::Details { result, .. } => format!(
+                "{}: {} (the phone's result {result:#04x})",
+                self.doing,
+                phonet::fs_result_words(*result)
+            ),
+            Answer::Listed { result, .. } | Answer::Opened { result, .. } | Answer::Path { result, .. } => format!(
+                "{}: {} (the phone's result {result:#04x})",
+                self.doing,
+                phonet::path_result_words(*result)
+            ),
+            Answer::Other(phonet::REFUSED) => format!("{}: the phone does not serve the request", self.doing),
+            Answer::Other(m) => format!("{}: the phone answered message {m:#04x}", self.doing),
+        }
+    }
+
+    /// Takes the awaited job's result: what it made kept, what the phone refused said.
+    fn judge(&mut self, r: &Result<Outcome, JobError>) -> Result<(), String> {
+        let wait = self
+            .wait
+            .take()
+            .ok_or_else(|| format!("{}: a result, and no job was running", self.plan.title))?;
+        let o = r.as_ref().map_err(|e| match e {
+            // folder browsing's refusal: the phone's response code in words
+            JobError::Irda(irda::Error::Refused { what, code }) => format!(
+                "{}: {} (the phone's answer to OBEX {what}: {code:#04x})",
+                self.doing,
+                irda::obex::response_words(*code)
+            ),
+            e => format!("{}: {e}", self.doing),
+        })?;
+        match wait {
+            Wait::Checks(n) => {
+                let answers = self.answers(o, n)?;
+                for (op, a) in self.plan.ops[self.k..self.k + n].iter().zip(&answers) {
+                    match (op, a) {
+                        (
+                            PcOp::FsCheckFolder { id, name },
+                            Answer::Details {
+                                result: 1,
+                                name: got,
+                                fs_type,
+                                ..
+                            },
+                        ) => {
+                            if got != name || *fs_type != phonet::FOLDER {
+                                return Err(format!(
+                                    "the phone's object {id:#010x} is {got:?} (type {fs_type:#x}), not the folder \
+                                     {name:?} this build's content caps name"
+                                ));
+                            }
+                        }
+                        (PcOp::FsNeedSpace { bytes }, Answer::Free { result: 1, bytes: free }) => {
+                            if u64::from(*free) < *bytes {
+                                return Err(format!("the phone's memory is full: {free} bytes free, {bytes} needed"));
+                            }
+                        }
+                        (
+                            PcOp::FsPathCheckFolder { path, name },
+                            Answer::Listed {
+                                result: 0, name: got, ..
+                            },
+                        ) => {
+                            if got != name {
+                                return Err(format!(
+                                    "the phone's entry {path} is {got:?}, not the folder {name:?} this build's \
+                                     content caps name"
+                                ));
+                            }
+                        }
+                        (
+                            PcOp::FsPathFree { .. },
+                            Answer::Listed {
+                                result: phonet::NONE, ..
+                            },
+                        ) => {}
+                        (PcOp::FsPathFree { path }, Answer::Listed { result: 0, .. }) => {
+                            return Err(format!(
+                                "{path}: a file of that name is on the phone already — it would be replaced (delete \
+                                 or rename it on the phone, or rename the file)"
+                            ));
+                        }
+                        (_, a) => return Err(self.refused(a)),
+                    }
+                }
+                self.k += n;
+            }
+            Wait::Folder(slot) => match self.answers(o, 1)?.remove(0) {
+                Answer::Made { result: 1, id } => {
+                    let slot = usize::from(slot);
+                    if self.made.len() <= slot {
+                        self.made.resize(slot + 1, None);
+                    }
+                    self.made[slot] = Some(id);
+                    self.k += 1;
+                }
+                Answer::Made { result: 0x0A, .. } => {
+                    return Err(format!(
+                        "{}: a folder of that name is there already — the suite may be installed (delete it on \
+                         the phone, or rename it)",
+                        self.doing
+                    ));
+                }
+                a => return Err(self.refused(&a)),
+            },
+            Wait::File => match self.answers(o, 1)?.remove(0) {
+                Answer::Made { result: 1, id } => self.file = Some(id),
+                a => return Err(self.refused(&a)),
+            },
+            Wait::Filled(file) => {
+                let f = self.plan_file(file)?;
+                let (name, want) = (f.name.clone(), f.fs_crc);
+                let writes = match self.plan.ops.get(self.k) {
+                    Some(PcOp::FsWriteFile { chunk, .. }) => f.bytes.chunks((*chunk).max(1) as usize).count(),
+                    _ => return Err(format!("{}: the plan moved under the install", self.plan.title)),
+                };
+                let answers = self.answers(o, writes + 1)?;
+                for a in &answers[..writes] {
+                    if !matches!(a, Answer::Written { result: 1 }) {
+                        return Err(self.refused(a));
+                    }
+                }
+                match &answers[writes] {
+                    Answer::Crc { result: 1, crc } if *crc == want => {}
+                    Answer::Crc { result: 1, crc } => {
+                        return Err(format!(
+                            "the phone's copy of {name} differs from what was sent (its CRC {crc:04X}, the file's \
+                             {want:04X})"
+                        ));
+                    }
+                    a => return Err(self.refused(a)),
+                }
+                self.file = None;
+                self.k += 1;
+            }
+            Wait::Opened => match self.answers(o, 1)?.remove(0) {
+                Answer::Opened { result: 0, handle } => self.handle = Some(handle),
+                a => return Err(self.refused(&a)),
+            },
+            Wait::PathFilled(file) => {
+                let f = self.plan_file(file)?;
+                let (name, want) = (f.name.clone(), f.bytes.len() as u64);
+                let writes = match self.plan.ops.get(self.k) {
+                    Some(PcOp::FsPathWriteFile { chunk, .. }) => f.bytes.chunks((*chunk).max(1) as usize).count(),
+                    _ => return Err(format!("{}: the plan moved under the install", self.plan.title)),
+                };
+                let answers = self.answers(o, writes + 2)?;
+                for a in &answers[..writes] {
+                    if !matches!(a, Answer::Path { msg: 0x59, result: 0 }) {
+                        return Err(self.refused(a));
+                    }
+                }
+                if !matches!(answers[writes], Answer::Path { msg: 0x75, result: 0 }) {
+                    return Err(self.refused(&answers[writes]));
+                }
+                match &answers[writes + 1] {
+                    Answer::Listed { result: 0, size, .. } if u64::from(*size) == want => {}
+                    Answer::Listed { result: 0, size, .. } => {
+                        return Err(format!(
+                            "the phone's copy of {name} holds {size} bytes, the file {want}"
+                        ));
+                    }
+                    a => return Err(self.refused(a)),
+                }
+                self.handle = None;
+                self.k += 1;
+            }
+            Wait::Read(_, last) => {
+                let Outcome::Phonebook(entries) = o else {
+                    return Err(format!("{}: the job read no phonebook", self.doing));
+                };
+                let error = |e: &ngfxe_pc::fbus::decode::PhonebookEntry| e.error.clone().unwrap_or_default();
+                if let Some(e) = entries.iter().find(|e| error(e) == "empty") {
+                    self.location = Some(e.location);
+                } else if entries.is_empty() || entries.iter().any(|e| error(e) == "invalid location") {
+                    return Err(String::from("the phone's phonebook is full"));
+                } else if let Some(e) = entries.iter().find(|e| e.error.is_some()) {
+                    return Err(format!(
+                        "{}: the phone did not read location {} ({})",
+                        self.doing,
+                        e.location,
+                        error(e)
+                    ));
+                } else if last == u16::MAX {
+                    return Err(String::from("the phone's phonebook is full"));
+                } else {
+                    self.read_from = last + 1;
+                }
+            }
+            Wait::Written => {
+                let Outcome::PhonebookWrite(w) = o else {
+                    return Err(format!("{}: the job wrote no phonebook entry", self.doing));
+                };
+                if !w.ok {
+                    return Err(format!(
+                        "{}: the phone refused the entry (its answer {})",
+                        self.doing, w.answer
+                    ));
+                }
+                self.location = None;
+                self.read_from = 1;
+                self.k += 1;
+            }
+            Wait::Obex { ops, files } => {
+                match o {
+                    Outcome::Pushed(s) if s.sent.is_none() => {
+                        return Err(format!("{}: the phone took nothing", self.doing));
+                    }
+                    Outcome::FolderPut(f) if f.put.len() != files => {
+                        return Err(format!(
+                            "{}: the phone took {} of {files} file(s)",
+                            self.doing,
+                            f.put.len()
+                        ));
+                    }
+                    Outcome::Pushed(_) | Outcome::FolderPut(_) => {}
+                    _ => return Err(format!("{}: the job put nothing on the phone", self.doing)),
+                }
+                self.k += ops;
+            }
+        }
+        Ok(())
+    }
+}

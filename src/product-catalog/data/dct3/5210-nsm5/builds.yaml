@@ -1,0 +1,200 @@
+schema: 7
+designator: "NSM-5"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSM-5"
+    packages: 11
+    mcu_sw_versions: 7
+    first_version: "5.13"
+    last_version: "5.40"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 8
+
+builds:
+  - build: "892abb415f69e2997374cf9e2a65cc897f07b2fa64249c8b3e05cbe990087ff4"
+    version: "5.13"
+    version_source: "version-block"
+    date: "27-01-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm5_5.130"
+        size: 2689928
+        sha256: "3e56f9073864763184712b9e3df2a783ae5729140bf6bafcc2bbbef571703410"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00409E00"
+        size: 28672
+        code_id: "6d97eacbaf3634c4f5ab39f755356f9ac28fa0d3853dee77536e36d07ade89f6"
+    packages:
+      - file: "nsm5_513.exe"
+        size: 7823360
+        sha256: "f4ea69eedbe6dd36b3584d0bf78c51d0327859efe003ce12aa64b502f4c4b54f"
+  - build: "e69dded461e1baf99cf2749824b6092eb598f8814d0b66332b8ac40687ca5147"
+    version: "5.16"
+    version_source: "version-block"
+    date: "07-03-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm5_5.160"
+        size: 2689928
+        sha256: "2da07d0f1cee41c18f229cecba6f8bd22704d008a6d7820bd13e999278123bfe"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0040B000"
+        size: 28672
+        code_id: "f30e584a3cc5bc99a446133c621058f1ae407aff153e57967c6263ce23c6ddb3"
+    packages:
+      - file: "nsm5_516.exe"
+        size: 8114176
+        sha256: "2fe1fe20d6e77c8599e61495596aafc4b977c2c8438a37c2f4a1b3fbd849cfc3"
+  - build: "3ff109d7e1a6b4d797f72c2512999f388b9deb1189c83cb7ef9f78993b6d234a"
+    version: "5.18"
+    version_source: "version-block"
+    date: "08-04-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm5_5.180"
+        size: 2689928
+        sha256: "1c84f56d75576007a80728850fb4568c05e54380aed338aab0aa6f367376584d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0040B400"
+        size: 28672
+        code_id: "1108938aac1dc6b9f3cc3d8322cb33acba3585eac590432523d7e7e5dbf8b50e"
+    packages:
+      - file: "nsm5_518.exe"
+        size: 8114176
+        sha256: "d7c340e95e8ca8cb5a4d972565c81d99b66d39ca1f50d851d39992e8f2468f1f"
+  - build: "db20ba595eed50ab8197ed66848d35459ae74ea92630cfb38be57f5f117e970f"
+    version: "5.20"
+    version_source: "version-block"
+    date: "12-08-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm5_5.200"
+        size: 2689928
+        sha256: "b9a77cab0640b18c34bab6cba966c0fc4e69245681793295d5f0160a835a50e3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0040BA00"
+        size: 28160
+        code_id: "197b2d7eed13b2dc06f04cda5c0bdb54c9f2059b1460de14d3fa1083949d2442"
+    packages:
+      - file: "5210_nsm5_520.exe"
+        size: 8057567
+        sha256: "5ca4aff9eeafd38e3c4dc0839f0994fecc42f8d3525457bc5a7ce848bb5f80ec"
+  - build: "d15390d59215bb67576514e070cbb6eeb81000c859bc22d33a33122961e1d52b"
+    version: "5.22"
+    version_source: "version-block"
+    date: "26-11-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm5_5.220"
+        size: 2689928
+        sha256: "ab91b7270e81b699112c4df0241faf3308d5ee325d768060dcb674bcfeb890c9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0040BA00"
+        size: 28160
+        code_id: "a1053bd2aa1775e4d1f6a794bce34e3a016239bebc67b5dea2c4ffde1a94d714"
+    packages:
+      - file: "5210_nsm5_522.exe"
+        size: 8060411
+        sha256: "40772e7a0f507ca7f07a3c91c9dfec3fde3036cc1fe818c6a22309a499d82bad"
+  - build: "807fff2d073d82f716a6f13b93f89d811ec800ef1e470e63fe84e43021dabbe1"
+    version: "5.25"
+    version_source: "version-block"
+    date: "26-02-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm5_5.250"
+        size: 2689928
+        sha256: "f3d09741655019c25bf72b350f7dbe734a014e2ac66bda5b51258a910adb9a16"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0040BA00"
+        size: 28672
+        code_id: "b460a3be9f4d66dea06115feac161faf16713c26d5d82b422076e419fad76266"
+    packages:
+      - file: "5210_nsm5_525-Apr14-131832.exe"
+        size: 8075473
+        sha256: "222a6f5294973a8b0ba117d6c66259c00cf26420eb3ff7f7914f07644bce2b69"
+      - file: "nsm5_525.exe"
+        size: 8131584
+        sha256: "db6eb948a727f4b70e67491aa96b2e594a92fd49c423e0d244ba09ea8780bc75"
+  - build: "0a0a71c24ab77179e953be37d39b49380910643e08d154c9e640c0d1bac7b751"
+    version: "5.40"
+    version_source: "version-block"
+    date: "11-10-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-5"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm5_5.400"
+        size: 2689928
+        sha256: "f4dd4cbaf5df59d0205fdda58fdba6296c96924b90a711bb99b06604c67635f5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0040BA00"
+        size: 28672
+        code_id: "53efcd86638087d30b2bc0097f3eafaceab5a11ef57bf6fe3328cfbd9efc4433"
+    packages:
+      - file: "nsm5_540-Dec31-143314.exe"
+        size: 8159232
+        sha256: "1e2aa6a3556c143ac72213d3b5e6123516eb53b9d244a76b4644c0d863a6f2de"

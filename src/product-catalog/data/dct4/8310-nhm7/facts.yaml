@@ -1,0 +1,963 @@
+schema: 7
+
+summary:
+  designator: "NHM-7"
+  aliases: []
+  model: "8310"
+  names:
+    - "8310"
+    - "6500"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v1.1"
+  pmic:
+    - "UEM v4.4"
+    - "UEM v4.3"
+  dsp: "Lead3, API (v1.x) [C]"
+  ui: "S30"
+  announced: "2001-03-21"
+  released: "2001-09-28"
+  form_factor: "bar"
+  line: "fashion"
+  weight_g: 84
+  size_mm: "97 x 43 x 19"
+  volume_cc: 66
+  display_in: null
+  battery_mah: 750
+  photos: 12
+  packages: 9
+  mcu_sw_versions: 6
+  first_version: "04.04"
+  last_version: "06.20"
+  census: "joined"
+  builds: 6
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 8310 was a small fashion phone with an FM radio and GPRS packet data, unveiled by Nokia on 21 March 2001
+      at CeBIT and planned as the first of its phones with GPRS to go on sale. Nokia's chief designer Frank Nuovo
+      presented it as a phone to dress up: Xpress-on covers for the front and the back over a translucent frame, chrome
+      on the main keys and a screen lit in white. In 84 grams it carried a radio heard through a headset with two
+      earpieces, voice dialling, spoken commands for the radio, the profiles and the infrared link, a voice recorder of
+      up to three minutes, and a WAP 1.2.1 browser that kept cookies and showed alerts pushed by a service; HSCSD served
+      data besides GPRS. It worked on the 900 and 1800 MHz bands. Nokia expected it in the third quarter of 2001, its
+      first units came in September, and in December Nokia credited it with a strong start to the year's last quarter.
+    evidence: "[W]"
+    source: "nokia-2001-03-21-d; nokia-2001-03-21-b (CeBIT, the first GPRS phone on sale); nokia-2001-09-04-c (the first units); nokia-2001-12-11 (the strong start); nokia-de-8310 (the two earpieces); the catalog: identity.released (the first units)"
+  lineup:
+    value: >-
+      Nokia launched it at CeBIT beside the 6310 (NPE-4), a GPRS phone with Bluetooth and SyncML due a quarter later,
+      and the 3330 (NHM-6) for a wider public, a day after it had shown the TDMA 3320 (NPC-1) and 3360 (NPW-1) and two
+      CDMA phones at CTIA for the Americas; the two GPRS phones were for Europe and Asia-Pacific and went on show in
+      Sydney the next day. In June Nokia announced the 8390 (NSB-8) for GSM 1900 in the Americas and pointed the press
+      to the 8310's photos, and in November the 6510 (NPM-9), which Nokia's documents build on the 8310's radio board.
+      Nokia's own page listed Europe, Africa and Asia-Pacific. The first handsets went to a Finnish retailer on 28
+      September 2001 and were in German shops by 10 October, and in November Nokia's Singapore office said it had gone
+      on sale the month before.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2001-03-21-b; nokia-2001-03-21-d; nokia-2001-06-28-d; nokia-com-8310 (the markets); nokia-2001-11-12; the catalog: NPE-4 identity.announced, NPM-9 identity.announced, NPM-9 boards.engine, boards.engine, identity.released"
+    note: "the 6510 was announced on 19 November 2001; both types' boards.engine name the LA5 radio board; the first sales are the catalog's identity.released, read in Tech Monitor (Finland, the retailer Makitorppa) and teltarif.de (Germany)"
+  design:
+    value: >-
+      A small bar of 97 x 43 x 17 to 19 mm, 66 cc and 84 grams, a little more rectangular than the 8210 (NSM-3) and 8250
+      (NSM-3D) before it. Its look was built in layers: Xpress-on covers front and back that wrapped all of it but the
+      aerial's area, a translucent frame round the window, a chrome finish on the main keys, the power key, the bezel of
+      the screen and the battery catch, and a white light behind the screen. The front cover comes off with the key mat
+      inside it, two volume keys sit apart from the keypad, and the headset socket is at the base. It came in nine
+      colour combinations, and six of the covers were also sold on their own: Red Hot, Pink Spot, Sizzling, Eternity,
+      Ice Frost and Glacier. An early review found it solid and comfortable in the hand but its SIM holder, under the
+      battery, flimsy.
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-8310-spec (the size, the weight); nokia-2001-03-21-d (the volume, the covers, the chrome, the light, nine combinations); imobile-review-2001-11-30 (the shape, the covers' reach, the SIM holder); nokia-guide-8310 (the key mat, the volume keys, the headset socket); nokia-com-8310 (six covers sold alone); nokia-com-8310-covers (their names); the catalog: parts.keypad"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone with a UPP8M version 1.1 processor, whose ARM7 core shares the chip with a LEAD3 signal
+      processor and 8 Mbit of RAM, a UEM version 4.4 power chip, and a Hagar radio chip, version 4 on the first boards
+      and version 5 from parts list issue 13.2. They sit on the LA5 radio board, with the keypad on a board of its own,
+      the LK5. The program lives in 64 Mbit of burst NOR flash, and there is no RAM outside the processor. A TEA5757
+      tuner, driven from the processor's general-purpose lines, gives the mono FM radio and takes the headset cable as
+      its aerial; a TFDU5102 module serves infrared at up to 1.152 Mbit/s. Four white LEDs light the monochrome screen
+      and six the keys, a buzzer sounds the ringing tones, there is a rechargeable polyacene backup cell of 0.2 mAh, and
+      the board has no camera, Bluetooth or USB.
+    evidence: "[C:fw]"
+    source: "the catalog: identity.label, silicon.main_asic, silicon.arm_core, silicon.pmic, silicon.rf, boards.engine, parts.keypad, memory.flash, memory.ram, parts.fm, parts.irda, parts.lights, parts.display, parts.audio, parts.unusual, parts.camera, parts.bluetooth, parts.usb"
+  reception:
+    value: >-
+      An Australian review of 30 November 2001, of a phone bought in Hong Kong after a longer wait than Nokia's earlier
+      models had needed, liked how solid and comfortable it felt and how easily its white-lit screen could be read, but
+      found it sometimes slow to respond, its key tones faint even at level 3 and the SIM holder awkward to use. In
+      December the Guardian's guide to the season's phones named it among the stylish choices, smaller than the 8210
+      (NSM-3) and with GPRS, WAP and a radio. Nokia said on 11 December 2001 that a strong start for the 8310 had helped
+      its sales in the fourth quarter, and in June 2002 Capital Radio and Nokia launched an interactive radio service in
+      the UK whose best features needed a phone with both GPRS and an FM radio, naming the 8310 and the 6510 (NPM-9).
+    evidence: "[W]"
+    source: "imobile-review-2001-11-30; guardian-2001-12-13; nokia-2001-12-11; nokia-2002-06-05"
+  after:
+    value: >-
+      No Nokia source read names what followed it. Its radio board went on in the 6510 (NPM-9), announced in November
+      2001 for business users with a sharper screen, and Wikipedia, citing a collector's site, says the 7210 (NHL-4)
+      took its place as Nokia's fashion phones moved from the 8000 to the 7000 numbers; its infobox names the 6610
+      (NHL-4U) too and gives 2004 as the year the 8310 was discontinued. Nokia Germany still kept a page of its
+      technical data in February 2004. The library holds six of its builds, MCU software 4.04 to 6.20, dated from 29
+      October 2001 to 16 April 2003.
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-8310; nokia-de-8310; the catalog: NPM-9 identity.announced, NPM-9 boards.engine, boards.engine, firmware.census, firmware.versions"
+  notable:
+    - value: >-
+        Nokia's first phone with GPRS to go on sale: its first units came in September 2001, ahead of the 6310 (NPE-4)
+        and of the 8390 (NSB-8) for the Americas
+      evidence: "[W]"
+      source: "nokia-2001-03-21-b; nokia-2001-09-04-c; the catalog: identity.released, NPE-4 identity.released, NSB-8 identity.released"
+      note: "Nokia's CeBIT release: 'will be the first Nokia GPRS phone to market'; first units on 28 September 2001, the 6310's on 11 February 2002 and the 8390's on 5 March 2002 (the catalog's identity.released cells)"
+    - value: >-
+        Its FM radio played only with a headset plugged in: the guide names three that work, and the catalog's documents
+        show the tuner taking the headset cable as its aerial
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-8310; the catalog: parts.fm"
+    - value: >-
+        With the 6310 (NPE-4), announced the same day, the catalog's first GSM product type on the DCT-4 platform, a day
+        after the TDMA 3320 (NPC-1) and 3360 (NPW-1)
+      evidence: "[D]"
+      source: "the catalog: identity.announced, identity.generation and identity.radio of the DCT-4 product types"
+      note: "a reading of the catalog's index, not of Nokia's whole range: by identity.announced the 3320 and 3360 come first (20 March 2001), then the 8310 and 6310 (21 March 2001)"
+    - value: >-
+        Its builds carry drivers for a camera and for Bluetooth, though its board has neither
+      evidence: "[C:fw]"
+      source: "the catalog: firmware.drivers, parts.camera, parts.bluetooth"
+    - value: >-
+        Nokia's service manual for NHM-7 gives the type two names, the 8310 and the 6500
+      evidence: "[C:fw]"
+      source: "the catalog: identity.names, identity.relations"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-8310"
+    note: "Wikipedia calls it a candybar; Nokia's sources read name no form"
+  dimensions:
+    - value: "97 x 43 x 19 mm; 66 cc"
+      evidence: "[W]"
+      source: "nokia-com-8310-spec (the size); nokia-2001-03-21-d (the volume); nokia-de-8310; gsmarena-2004"
+      note: "Nokia gives the depth as 17 to 19 mm; GSMArena 97 x 43 x 19 mm and 66 cc"
+    - value: "97 x 43 x 20 mm; 67 cc"
+      evidence: "[W]"
+      source: "wikipedia-8310"
+      note: "Wikipedia's infobox; disagrees with Nokia's depth and volume; not published"
+  weight:
+    value: "84 g"
+    evidence: "[W]"
+    source: "nokia-2001-03-21-d; nokia-com-8310-spec; nokia-de-8310 (with the BLB-2 battery); gsmarena-2004; imobile-review-2001-11-30"
+  display:
+    value: "84 x 48 pixels, monochrome graphic, up to 5 lines of text, white backlight"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-8310-spec; nokia-de-8310; gsmarena-2004 (monochrome graphic); nokia-2001-03-21-d (the white light); the catalog: parts.display"
+    note: "no source read gives its size in inches; the catalog's documents call it a full graphic monochrome LCD on a serial interface"
+  battery:
+    - value: "BLB-2, Li-Ion, 750 mAh"
+      evidence: "[W] [C:fw]"
+      source: "nokia-com-8310-spec; imobile-review-2001-11-30 (the BLB-2); the catalog: parts.battery"
+      note: "nokia.com's full specifications; the charging takes about 3 h with the ACP-7 and 1 h 30 min with the LCH-9"
+    - value: "BLB-2, Li-Ion, 830 mAh"
+      evidence: "[W]"
+      source: "nokia-de-8310"
+      note: "Nokia Germany's technical data; disagrees with nokia.com's 750 mAh; not published"
+  endurance:
+    - value: "talk up to 4 h; standby up to 400 h, or up to 20 h with the radio on"
+      evidence: "[W]"
+      source: "nokia-2001-03-21-d; gsmarena-2004"
+      note: "GSMArena gives talk 2 to 4 h and standby 100 to 400 h, the same upper ends"
+    - value: "talk 2 h 15 min to 4 h; standby 100 to 350 h, up to 20 h with the radio on"
+      evidence: "[W]"
+      source: "nokia-com-8310-spec; nokia-de-8310 (up to 4 h and 350 h)"
+      note: "nokia.com's full specifications; the standby disagrees with the release's 400 h, and nokia.com's own summary page gives up to 8 h with the radio on; not published"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "the catalog: parts.camera"
+    note: "its builds carry a camera driver all the same"
+  memory:
+    value: "a dynamic phone book of up to 500 names with 3 numbers and a text each, up to 5 numbers and 4 texts at most; up to 150 text or 50 picture messages; 100 to 250 calendar notes; 30 to-do notes; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-8310-spec; nokia-de-8310; the catalog: memory.card"
+  connectivity:
+    value: "GSM 900/1800 with GPRS (3+1 or 2+2 slots, up to 40.2 kbit/s) and HSCSD (up to 43.2 kbit/s); WAP 1.2.1 over GPRS or a data call; infrared; no Bluetooth, no USB"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-8310 (the slots, the speeds); nokia-2001-03-21-d (HSCSD, WAP 1.2.1); gsmarena-2004 (class 4); the catalog: identity.radio, parts.irda, parts.bluetooth, parts.usb"
+  media:
+    value: "an FM radio, heard through a headset; 35 fixed and 5 composed or downloaded ringing tones, played by a buzzer; voice dialling for 10 names, voice commands for 5 functions and a voice recorder of up to 3 minutes; picture messages; a WAP 1.2.1 browser; the games Snowboarding, Bumper, Snake II and Pairs II"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-8310-spec; nokia-2001-03-21-d; nokia-guide-8310 (the headsets); the catalog: parts.fm, parts.audio"
+  colours:
+    value: "nine colour combinations of Xpress-on covers, front and back; six sold also as accessories: Red Hot (SKR-109), Pink Spot (SKR-110), Sizzling (SKR-111), Eternity (SKR-112), Ice Frost (SKR-113) and Glacier (SKR-114)"
+    evidence: "[W]"
+    source: "nokia-2001-03-21-d (nine combinations); nokia-com-8310 (six as accessories); nokia-com-8310-covers (the names)"
+    note: "Nokia Germany calls the nine covers transparent; GSMArena lists 9 Xpress-on covers; the catalog's lead picture, a Nokia press photo, shows a dark blue cover"
+  price:
+    value: "GBP 400 or more, retail price when it first shipped in September 2001"
+    evidence: "[W]"
+    source: "wikipedia-8310"
+    note: "Wikipedia: in excess of 400 pounds; of its two citations, Nokia's release of 4 September 2001, read, gives no price, and the other, Nokia's third-quarter slides, was not read; Nokia's releases give none"
+  market:
+    value: "Europe, Africa and Asia-Pacific"
+    evidence: "[W]"
+    source: "nokia-com-8310; nokia-2001-03-21-b"
+    note: "the CeBIT release names Europe and Asia-Pacific; nokia.com adds Africa; the first units went to Finland on 28 September 2001 and Germany by 10 October (the catalog: identity.released), and Singapore in October (nokia-2001-11-12)"
+  line:
+    value: "fashion"
+    evidence: "[W]"
+    source: "nokia-2001-03-21-d; nokia-2001-03-21-b; nokia-2001-11-12"
+    note: "Nokia's release: 'its newest phone model in its fashion category'; Wikipedia calls it a premium candybar, not Nokia's word"
+  predecessor:
+    value: "the 8210 (NSM-3)"
+    evidence: "[W]"
+    source: "wikipedia-8310"
+    note: "Wikipedia's infobox and article call it the 8210's successor; the Guardian and the Australian review compare it with the 8210, the review also with the 8250 (NSM-3D); no Nokia source read names one"
+  successor:
+    value: "the 7210 (NHL-4)"
+    evidence: "[W]"
+    source: "wikipedia-8310"
+    note: "Wikipedia's article, citing a collector's site that was not read; its infobox names the 6610 (NHL-4U) as well; no Nokia source read names one"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's release of 11 December 2001 credits a strong start for the 8310 without a number"
+  sales_package:
+    value: "the phone, a BLB-2 battery, an ACP-8A charger and the HDD-1 headset with two earpieces, needed for the radio; stickers for the warranty card and a Club Nokia invitation card"
+    evidence: "[W]"
+    source: "imobile-review-2001-11-30 (the battery, the charger, the headset); nokia-de-8310 (the headset in the box); nokia-guide-8310 (the stickers, the invitation card)"
+    note: "the Australian review lists what the box should contain; Nokia Germany lists the headset with two earpieces among what comes in the box"
+
+photos:
+  - file: "dct4/8310-nhm7/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20010610111415/http://www.nokia.com:80/press/photo/phones/jpeg/13_8310_lowres.jpg"
+    image_url: "https://web.archive.org/web/20010610111415id_/http://www.nokia.com:80/press/photo/phones/jpeg/13_8310_lowres.jpg"
+    date_read: "2026-10-09"
+    sha256: "649a653c70e22f3f2469a476461e75a03d3c6c9c6796a50c152cea08cc330001"
+    bytes: 52149
+    width: 352
+    height: 680
+    file_sha256: "10bf4066a0b1e89603483aee1555f3c305403f9fce7c014355a894ed2c18f24d"
+    file_bytes: 28978
+    file_width: 352
+    file_height: 680
+    note: "dark blue cover, front; Nokia press photo; only a low-resolution copy is archived"
+  - file: "dct4/8310-nhm7/front-blue.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/8310/*"
+    image_url: "https://web.archive.org/web/20030708074744id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/8310/8310-01-f-500x1039.jpg"
+    date_read: "2026-10-12"
+    sha256: "b7eea8fc4a1cffe4bf673e7c6bc8fccccb4a041e78bbfd27ed253c1062fe5d30"
+    bytes: 68587
+    width: 500
+    height: 1039
+    file_sha256: "118e098607b0820745b0f38c89880e7c560ae97bb64506f88a2ea8304998f851"
+    file_bytes: 34542
+    file_width: 385
+    file_height: 800
+    note: "front on, the silver face in a blue frame shading from dark at the top to light round the lit keys, white ground; Forum Nokia's device picture 8310-01, the largest copy found of the press photo bank's picture 02_8310 (its low-resolution JPEG, 267 x 555, and Forum Nokia's 500 x 900 and 500 x 500 crops left out; the bank's high-resolution ZIP not archived)"
+  - file: "dct4/8310-nhm7/angled-gold.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "gold"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/8310/*"
+    image_url: "https://web.archive.org/web/20030708122026id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/8310/8310-02-a-500x700.jpg"
+    date_read: "2026-10-12"
+    sha256: "3337627b7615635cf12a7227f521a856983d907a31aacf0d85cca69bf29fa2d2"
+    bytes: 35108
+    width: 500
+    height: 700
+    file_sha256: "d252d4b75575123919bde80a16dfd75d0879c893bfc9aed5fabb0badf3b3d1be"
+    file_bytes: 24512
+    file_width: 500
+    file_height: 700
+    note: "the front at an angle, a cover shading from gold at the top to pink, pink sides, the keys lit, white ground; Forum Nokia's device picture 8310-02, the largest copy found of the press photo bank's picture 14_8310 (its low-resolution JPEG, 425 x 595, left out; the high-resolution ZIP not archived)"
+  - file: "dct4/8310-nhm7/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20011104155415id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/15_8310_lowres.jpg"
+    date_read: "2026-10-12"
+    sha256: "8825967d3ca45aad7eba7a7cbb90c8f978e9e9375bb27fabfbf28a7dddffeb46"
+    bytes: 64132
+    width: 822
+    height: 289
+    file_sha256: "8363ff75ea9125a674f59ced7a69d7dbdf66b2b4a1e1836515aea7308a992345"
+    file_bytes: 34296
+    file_width: 800
+    file_height: 281
+    note: "six phones in a row, each leaning a little, in light blue, red, dark blue, pink, gold and dark red covers, white ground; the press photo bank's low-resolution picture 15_8310 (its high-resolution ZIP not archived)"
+  - file: "dct4/8310-nhm7/group-2.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20011104155435id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/22_8310_lowres.jpg"
+    date_read: "2026-10-12"
+    sha256: "b24d2e37baf289fe1d97596f37e5e15af4c90f60b57269ef58c3769ea74f1756"
+    bytes: 37523
+    width: 594
+    height: 307
+    file_sha256: "25665fc8bdb8071e857bb2b2c0c5cf530e2c37059effe789ed3539fa7059c19d"
+    file_bytes: 19766
+    file_width: 594
+    file_height: 307
+    note: "ten phones fanned out in an arc from a blue one lying in front, their covers in many colours, white ground; the press photo bank's low-resolution picture 22_8310, the largest copy found (Forum Nokia's 300 x 155 and the product page's 202 x 103 copies left out; the high-resolution ZIP not archived)"
+  - file: "dct4/8310-nhm7/group-3.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20010607064623id_/http://www.nokia.com:80/press/photo/phones/jpeg/16_8310_lowres.jpg"
+    date_read: "2026-10-12"
+    sha256: "fc20ffb1c48ab5375fa650e90c2c9447cf737d36ad8a80dbb5d47dbcd5b3d793"
+    bytes: 31627
+    width: 510
+    height: 358
+    file_sha256: "7a978a118f2a04e27ba387ece9471724f8e97647855f1800b9612cb482df05eb"
+    file_bytes: 16078
+    file_width: 510
+    file_height: 358
+    note: "ten phones standing in a curved fan seen from above, a blue one in front and the others' backs and sides in red, pink, yellow, light blue and silver, white ground; the press photo archive's low-resolution picture 16_8310 (2001), no larger copy archived"
+  - file: "dct4/8310-nhm7/group-4.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com/phones/8310/*"
+    image_url: "https://web.archive.org/web/20011224114328id_/http://nokia.com:80/phones/8310/pics/8310_covers.jpg"
+    date_read: "2026-10-12"
+    sha256: "9c75d9f16766ea0704a8ee888f1c8ec1d4ff28dccdd92aa0c1f6c966e8ccb48c"
+    bytes: 41169
+    width: 500
+    height: 254
+    file_sha256: "3400ad8c872b1ec46bd387c750b1e890f15c96bd740653265982572cda04fb31"
+    file_bytes: 26404
+    file_width: 500
+    file_height: 254
+    note: "six fronts overlapping side by side in six covers, from red at the left to light blue at the right, white ground; the covers picture of nokia.com's 8310 pages (2001), the largest copy found (the index page's two 256 x 122 copies left out)"
+  - file: "dct4/8310-nhm7/group-red.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "red"
+    cover: "Red Hot, Xpress-on covers SKR-109"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030123212758id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_109_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "ef30cb0142d5199d2a78d47d9425d55031971041035acee5ee298f3771c51ba6"
+    bytes: 17199
+    width: 350
+    height: 303
+    file_sha256: "d45e01d3e24fa28d1d0496248d58c41097b4440f69af0beb8c2391a5cfbffc0c"
+    file_bytes: 10926
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the red cover beside the orange back cover, white ground; the cover set's picture on Nokia's accessory pages (2003)"
+  - file: "dct4/8310-nhm7/group-pink.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "pink"
+    cover: "Pink Spot, Xpress-on covers SKR-110"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20040517040741id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_110_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "87438c695dc02618f1a4bdafe5f5e80460efd3121e828971066dbe7254b637cc"
+    bytes: 17017
+    width: 350
+    height: 303
+    file_sha256: "8069f41b891b8abf7383ea048e4023bcdd22ce46479eeb89844b296ae8c0bfaf"
+    file_bytes: 10936
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the cover shading from pink to yellow beside the pale pink back cover, white ground; the cover set's picture on Nokia's accessory pages (2003)"
+  - file: "dct4/8310-nhm7/group-gold.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "gold"
+    cover: "Sizzling, Xpress-on covers SKR-111"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030302215332id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_111_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "a475efbd94b95c15952e1746c59fde325d0c414587319f7fa45047fb78fe7403"
+    bytes: 17732
+    width: 350
+    height: 303
+    file_sha256: "ffaddf3c12edcb50e545c37157f0134dac778e5be676963710f218235c368c15"
+    file_bytes: 11156
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the cover shading from gold to pink beside the dark red back cover, white ground; the cover set's picture on Nokia's accessory pages (2003)"
+  - file: "dct4/8310-nhm7/group-blue.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "blue"
+    cover: "Eternity, Xpress-on covers SKR-112"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030820005943id_/http://www.nokia.co.uk:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_112_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "a8b86fad6ce80fae189c55f7dd4595a18a1334fd9160bea5011a357912623a9b"
+    bytes: 16947
+    width: 350
+    height: 303
+    file_sha256: "0cef71b069fe4d43969c50c7caf3bcc514df3e80dd9ba3bb0887ee805cfd24bc"
+    file_bytes: 10796
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the cover shading from dark to light blue beside the yellow back cover, white ground; the cover set's picture on Nokia UK's accessory pages (2003)"
+  - file: "dct4/8310-nhm7/group-light-blue.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "light blue"
+    cover: "Ice Frost, Xpress-on covers SKR-113"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030302215554id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_113_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "266a5f8c37c696ad5ecadfae8cb8d2cacf84edbb198deff56860e841955bf489"
+    bytes: 15855
+    width: 350
+    height: 303
+    file_sha256: "173937970641c925bb253ebc7051fb3fe7ef0542367606a7d95e45b2f63f890c"
+    file_bytes: 9974
+    file_width: 350
+    file_height: 303
+    note: "the front of a phone in the cover shading from light blue to dark grey beside the pale green back cover, white ground; the cover set's picture on Nokia's accessory pages (2003)"
+
+identity:
+  designator:
+    value: "NHM-7"
+    evidence: "[C]"
+    source: "prior:manifest row 9"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (UPP/UEM baseband; flash part named \"FLASH NMP DCT4 64MBIT\")"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 8; doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 26"
+  names:
+    value: "8310 and 6500 (the zip name also lists 6510, which is NPM-9 and documented elsewhere)"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/2-NHM7GEN p. 1, 3; prior:matrix"
+  relations:
+    value: "none in the manual (single product type, two marketing names)"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/2-NHM7GEN p. 1"
+  radio:
+    value: "dual band E-GSM 900 / GSM 1800; GPRS; FR/EFR/HR speech"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/2-NHM7GEN p. 3, 7; doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 8"
+  ui_platform:
+    - value: "Jack style UI, two soft keys, full graphic monochrome display (series name not given)"
+      evidence: "[C:fw]"
+      source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 8; doc:nhm7/L3 L4 Issue 2 2002-03/2-NHM7GEN p. 3"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2001-03-21"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200103/813134_5.html (http://web.archive.org/web/20010409192507/http://press.nokia.com/PR/200103/813134_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'New Nokia style engine makes debut' (March 21, 2001): 'Nokia today unveiled … the Nokia 8310' [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    - value: "2001-09-28"
+      evidence: "[W]"
+      source: "https://techmonitor.ai/?p=65101, read 2026-10-10"
+      note: "the press: Computergram/Tech Monitor, 'Nokia: long-delayed handset finally hits the streets', October 10, 2001: 'shipping a very small number of handsets to the Finnish mobile retailer, Makitorppa, on the last working day of the quarter'; market: Finland (retailer Makitorppa); published over the second statement: not a conflict: two markets; Finland is the earlier (2001-09-28, Finland, is shown)"
+    - value: "2001-10-10"
+      evidence: "[W]"
+      source: "https://www.teltarif.de/arch/2001/kw41/s6308.html, read 2026-10-10"
+      note: "the press: teltarif.de, published 2001-10-10: 'Das Nokia 8310 ist ab sofort im Handel erhältlich'"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP8M v1.x)"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 26"
+  main_asic:
+    - value: "UPP8M V1.1, marking F741987A C05, UBGA144, code 4370815 (D400)"
+      evidence: "[C:fw]"
+      source: "doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 10, 18, 26; doc:nhm7/Service Bulletins/nhm7-002 p. 3"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: null
+    evidence: "[U]"
+    note: "none documented"
+  arm_core:
+    - value: "ARM7 Thumb 16/32-bit MCU core + LEAD3 16-bit DSP core, 8 Mbit internal RAM (PDRAM), boot ROM"
+      evidence: "[C:fw]"
+      source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 29"
+    - value: "by the images: every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 26 MHz (RF reference), 13 MHz system clock inside UPP (CTSI); 32 kHz sleep crystal; SIM clock 1.083 or 3.25 MHz; FM reference 75 kHz from UPP CTSI"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 10, 26, 28, 36"
+  dsp:
+    - value: "one DSP (LEAD3) inside UPP8M; UEM over DBUS (DSP) and CBUS (MCU); Hagar over RFBUS"
+      evidence: "[C:fw]"
+      source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 11, 29"
+    - value: "Lead3, API (v1.x) [C]"
+      evidence: "[D] [C]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 9)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEM V4.4 W-DOG ENA TO09H TFBGA168, code 4370805 (D200); listed as UEM V4.3 in the PWB issue 12.0 list and in SB-002/SB-003"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 10, 18, 26; doc:nhm7/Service Bulletins/nhm7-002 p. 3; doc:nhm7/Service Bulletins/nhm7-003 p. 1"
+  companions:
+    value: "FM radio IC on UPP GenIO serial lines (see fm_radio); no other bus devices"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 26"
+  rf:
+    value: "HAGAR 4 STTZA8IG80T LFBGA80 4370731 (N600, PWB issue 11.1) -> HAGAR 5 TZC6BEGT LFBGA80 4370781 (issue 13.2); PA 3.5 V 4350297 (N700)"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 10, 26; prior:matrix"
+
+memory:
+  flash:
+    - value: "NOR flash: 4340835 FBGA40 (PWB issue 11.1) -> 4341207 \"FLASH NMP DCT4 64MBIT\" (issue 13.2) (D450); burst mode"
+      evidence: "[C:fw]"
+      source: "doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 10, 26; doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 30"
+    - value: "by the images: the flash driver lists 6 parts of 5 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "no external RAM; UPP8M internal 8 Mbit (512k x 16)"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 29"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 10"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 8"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "full graphic monochrome LCD, serial interface (XRES, XCS, SDA, SCLK) on the LCD connector; resolution not stated in this manual"
+      evidence: "[C:fw]"
+      source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 8, 19-20"
+    - value: "by the images: the display drivers lcd, lcd_om4073, lcd_sed15a5"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "5x4 matrix keyboard on separate UI PWB LK5 (16-pole board-to-board), two soft keys; UPP keyboard interface"
+      evidence: "[C:fw]"
+      source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 8, 40"
+    - value: "by the images: the keypad driver kbd"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    - value: "none"
+      evidence: "[C:fw]"
+      source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 8"
+    - value: "by the images: the camera driver cam"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  audio:
+    value: "32 ohm dynamic earpiece on UEM; microphone in bottom connector (UEM MIC1); buzzer on UEM PWM (100 dB(A) at 5 cm); headset HF/HFCM; no IHF"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 28, 41"
+  fm:
+    value: "TEA5757 AM/FM receiver LQFP48 4341023 (N356), mono, headset as antenna; control on UPP GenIO(3/8/11/12/27): FMClk 75 kHz, FMCtrlDa, FMCtrlClk, FMWrEn, FMTuneX; audio into UEM MIC3"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 26; doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 26"
+  bluetooth:
+    - value: "none"
+      evidence: "[C:fw]"
+      source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 8"
+    - value: "by the images: the bluetooth driver ollie"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  irda:
+    value: "IR module TFDU5102 4860101 on the UEM IR interface, 9600 bit/s to 1.152 Mbit/s"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 27; doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 26"
+  usb:
+    value: "none (FBUS and MBUS)"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 11"
+  connector:
+    value: "DCT-4 bottom/system connector with microphone capsule; headset connector; no external antenna connector"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 8, 20, 28"
+  vibra:
+    value: "internal vibra, UEM PWM"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 8, 11"
+  lights:
+    value: "white LEDs: 4 for LCD, 6 for keypad (LK5, 4864571), both from UEM KLight via an external constant-current transistor stage; a \"two colour led control\" pin on the UI connector"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 19, 40-41; doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 27"
+  sensors:
+    value: "none beyond battery NTC/BSI and RF temperature (RFTemp to UEM ADC)"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 18, 23"
+  battery:
+    value: "BLB-2 Li-Ion"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 10, 24"
+  unusual:
+    value: "TEA5757 (the older AM/FM tuner with 75 kHz reference from UPP, not the TEA5767 of later models); rechargeable polyacene backup cell 0.2 mAh"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p. 26-27"
+
+boards:
+  engine:
+    value: "radio PWB LA5 (module code 0201510, PWB 9854510) + UI PWB LK5 (code 0201511, PCB 9854511); LA5 layouts 15 and 17"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 2, 26-27"
+  hwid:
+    value: "HW 7.02 = parts list issue 11.1 / PWB 15; HW 8.00 = issue 12.0 / PWB 17; HW 8.01-8.02 = issue 13.2 / PWB 17 (Hagar 4 -> 5 and flash 4340835 -> 4341207 across them)"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 27"
+
+firmware:
+  census:
+    - value: "6 builds; packages that name the type: ok 10; more on its shelf that name no type: failed 1; images by role: data-file 96 loader 134 mcu 6; versions 04.04 to 06.20; dates 29-10-01 to 16-04-03; decryption supported 6"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type; the census of 2026-10-08"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+    - value: "the DCT-3 collection holds 1 package byte-identical to the DCT-4 library's; the census read 1 build there (depth full), every one already listed here"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "9 packages; 6 MCU SW versions, 04.04 to 06.20"
+    evidence: "[C]"
+    source: "prior:manifest row 9"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "04.04, 05.57, 05.80, 06.01, 06.04, 06.20"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120; by build: 04.04: 0120; 05.57 to 06.20: 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0089:8874 0004:227E 0020:88BE 0020:88DC 00EC:22F2"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 6; bytes: dsp 327420; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "21-22 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "45 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "35-36 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; bluetooth ollie; camera cam; clock pll; display lcd, lcd_om4073, lcd_sed15a5; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd; pmic uem; sim sim, sim_intrs"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "213 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v1"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5757"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "battery-blb2"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-mono-84x48"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "upp-core-with-mmu-setup"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-om4073"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-sed15a5"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "bt-driver-ollie"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.arm_core"
+      kind: "firmware"
+      record: "ARM7TDMI, big-endian, for every UPP die (prior:work the families)"
+      finding: "every build of this product type sets up an MMU through coprocessor 15 -- the main id and cache-type registers read, the control register, the translation-table base, the domain register and a c15 register written; its builds carry no linker region table. What core runs that code, and whether it is reached, is not read [U]"
+      source: "census:dct4 core, against prior work"
+    - about: "silicon.dsp"
+      kind: "firmware"
+      record: "the MCU-DSP interface of this die class is the API (v1.x) (prior:work the families)"
+      finding: "the builds name MDI tasks and drivers, and their DSP program has the head of the other UPP builds (count 0x00FE)"
+      source: "census:dct4 DSP programs"
+  questions:
+    - question: "what core runs the MMU set-up of these builds, and is the code reached: an ARM7TDMI has no system-control coprocessor"
+      closes_by: "hardware"
+      source: "census:dct4 core"
+  remarks:
+    value: "UEM version: V4.4 in parts lists 11.1/13.2 vs V4.3 in list 12.0 and SB-002/003 (same code 4370805); prior:work gives \"UEM v4.3/v4.4\" - consistent"
+    evidence: "[C:fw]"
+    source: "doc:nhm7/L3 L4 Issue 2 2002-03/4-NHM7PARTS p. 10, 18, 26"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 9
+      designator: "NHM-7"
+      family: "UPP8M v1.x"
+      model: "8310 / 6500"
+      network: "GSM"
+      main_asic: "UPP8M v1.1"
+      companion: "UEM v4.3/v4.4"
+      packages: 9
+      mcu_sw_versions: 6
+      first_version: "04.04"
+      last_version: "06.20"
+  documents:
+    - "L2 manual; L3/L4 Issue 1 (2001-10) and Issue 2 (2002-03); schematics 4.0; repair hints; 8 bulletins (doc:nhm7)"
+  documents_status: null
+  web:
+    - key: "nokia-2001-03-21-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia style engine makes debut"
+      date: "2001-03-21"
+      url: "http://press.nokia.com/PR/200103/813134_5.html"
+      archived: "http://web.archive.org/web/20010409192507/http://press.nokia.com/PR/200103/813134_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2001-03-21-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia on track to meet next generation targets in mobile communications"
+      date: "2001-03-21"
+      url: "http://press.nokia.com/PR/200103/813129_5.html"
+      archived: "http://web.archive.org/web/20010602194623/http://press.nokia.com/PR/200103/813129_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2001-06-28-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia to deliver new GPRS phone to the Americas"
+      date: "2001-06-28"
+      url: "http://press.nokia.com/PR/200106/826154_5.html"
+      archived: "http://web.archive.org/web/20010630224902/http://press.nokia.com/PR/200106/826154_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2001-09-04-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia confirms GPRS programs are on track, addresses technology outlook"
+      date: "2001-09-04"
+      url: "http://press.nokia.com/PR/200109/833256_5.html"
+      archived: "http://web.archive.org/web/20011031021603/http://press.nokia.com/PR/200109/833256_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2001-11-12"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia Connects You to Mobile Entertainment in a Unique Gen M Underground Party"
+      date: "2001-11-12"
+      url: "http://press.nokia.com/PR/200111/840004_5.html"
+      archived: "http://web.archive.org/web/20011115031522/http://press.nokia.com/PR/200111/840004_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2001-12-11"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia on track to reach fourth quarter sales guidance"
+      date: "2001-12-11"
+      url: "http://press.nokia.com/PR/200112/843096_5.html"
+      archived: "http://web.archive.org/web/20011217233920/http://press.nokia.com/PR/200112/843096_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-06-05"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Capital Radio plc and Nokia launch CapitalM8, the UK's first cross-network interactive radio service for mobile phones"
+      date: "2002-06-05"
+      url: "http://press.nokia.com/PR/200206/862229_5.html"
+      archived: "http://web.archive.org/web/20020606014839/http://press.nokia.com/PR/200206/862229_5.html"
+      read: "2026-10-10"
+    - key: "nokia-com-8310"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 8310"
+      date: null
+      url: "http://www.nokia.com/phones/8310/index.html"
+      archived: "http://web.archive.org/web/20011008174038/http://www.nokia.com:80/phones/8310/index.html"
+      read: "2026-10-12"
+    - key: "nokia-com-8310-spec"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 8310 - Full Specifications"
+      date: null
+      url: "http://www.nokia.com/phones/8310/specifications_page.html"
+      archived: "http://web.archive.org/web/20020203090646/http://www.nokia.com:80/phones/8310/specifications_page.html"
+      read: "2026-10-12"
+    - key: "nokia-com-8310-covers"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 8310 - Image Makers"
+      date: null
+      url: "http://www.nokia.com/phones/8310/image.html"
+      archived: "http://web.archive.org/web/20020204070253/http://www.nokia.com/phones/8310/image.html"
+      read: "2026-10-12"
+    - key: "nokia-de-8310"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 8310 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/8310/funktionen/3262.html"
+      archived: "http://web.archive.org/web/20040209215729/http://www.nokia.de/de/mobiltelefone/modelluebersicht/8310/funktionen/3262.html"
+      read: "2026-10-12"
+    - key: "nokia-guide-8310"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 8310 User's Guide, Issue 2"
+      date: "2002"
+      url: "http://nds1.nokia.com/phones/files/guides/8310_usersguide_en.pdf"
+      archived: "http://web.archive.org/web/20040719161355/http://nds1.nokia.com/phones/files/guides/8310_usersguide_en.pdf"
+      read: "2026-10-12"
+    - key: "imobile-review-2001-11-30"
+      kind: "review"
+      publisher: "iMobile.com.au"
+      title: "Impress and Be Impressed - The new Nokia 8310"
+      date: "2001-11-30"
+      url: "http://www.imobile.com.au/phonereviews/default.asp?ID=reviewsdec0101"
+      archived: "http://web.archive.org/web/20011225101103/http://www.imobile.com.au/phonereviews/default.asp?ID=reviewsdec0101"
+      read: "2026-10-12"
+    - key: "guardian-2001-12-13"
+      kind: "press"
+      publisher: "The Guardian"
+      title: "Six of the best"
+      date: "2001-12-13"
+      url: "https://www.theguardian.com/technology/2001/dec/13/gadgets.electronicgoods"
+      archived: null
+      read: "2026-10-12"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 8310 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_8310-241.php"
+      archived: "http://web.archive.org/web/20041010035314/http://www.gsmarena.com:80/nokia_8310-241.php"
+      read: "2026-10-12"
+    - key: "wikipedia-8310"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 8310"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_8310"
+      archived: null
+      read: "2026-10-12"

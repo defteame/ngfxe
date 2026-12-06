@@ -1,0 +1,76 @@
+schema: 7
+designator: "RM-635"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-635"
+    packages: 40
+    mcu_sw_versions: 6
+    first_version: "09.65"
+    last_version: "10.65"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 3
+
+builds:
+  - build: "89994835be6e00fc7d883b41a7bd988bae024895f0b93e01cc661fd83a97aee2"
+    version: "10.10"
+    version_source: "identity-block"
+    date: "22-04-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-635"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm635__10.10.mcusw"
+        size: 18859592
+        sha256: "89994835be6e00fc7d883b41a7bd988bae024895f0b93e01cc661fd83a97aee2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1617914
+        code_id: "80890eed00357b2599e26473985ba43f1f51f5d4cf83bedaa750525e37ae9a4f"
+    packages:
+      - file: "rm578_CareDP_8.12_OperatorDP.exe"
+        size: 19490060
+        sha256: "cc19957131779ba9fd1ddd66f6e8d1af5a6d253b06903a3e2ac6481f502455d3"
+      - file: "rm635_CareDP_13.0_NDT_10.10.exe"
+        size: 86721306
+        sha256: "7e72d16e92ac4942a59ec7abfced6bf7f375283d14bc78a250f0d05b9fcf869e"
+  - build: "77997f7981b677d17483ff24e57bb4bbba212e5d9046bd6ac5b95f6170dfa31e"
+    version: "10.65"
+    version_source: "identity-block"
+    date: "09-12-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-635"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm635__10.65.mcusw"
+        size: 18859528
+        sha256: "77997f7981b677d17483ff24e57bb4bbba212e5d9046bd6ac5b95f6170dfa31e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1617914
+        code_id: "80890eed00357b2599e26473985ba43f1f51f5d4cf83bedaa750525e37ae9a4f"
+    packages:
+      - file: "rm635_CareDP_16.11_NDT_10.65.exe"
+        size: 37454905
+        sha256: "959768d0d6073558a21162c486613ea8b14137ee67d4c23a5c51831dcf4d6354"

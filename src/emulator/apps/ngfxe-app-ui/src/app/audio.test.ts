@@ -1,0 +1,869 @@
+// SPDX-License-Identifier: MPL-2.0
+// The page's sound (`./audio.ts`) over a fake AudioContext and a fake browser: each browser's way with the context (the
+// module's head), sounds kept whole, and the options the context is made with.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  CHECK_MS,
+  RECHECK_MS,
+  REPLACE_GAP_MS,
+  RESUME_PENDING_MS,
+  RESUMING,
+  STALL_MS,
+  browserAudioHost,
+  contextOptions,
+  pageSound,
+  type AudioHost,
+} from "./audio";
+
+/** What a fake context's `resume()` does: `ok` runs it (where the browser allows: the autoplay rule wants the person's
+ *  activation until it first ran); `wait` waits for `running` as WebKit's refused resume does; `reject`; `never`, a
+ *  promise never settled and the context never running. */
+type Resume = "ok" | "wait" | "reject" | "never";
+
+/** The browser the fakes live in: the person's activation, the page's visibility, the contexts made. */
+interface Browser {
+  active: boolean;
+  doc: EventTarget & { visibilityState: string };
+  win: EventTarget;
+  made: FakeContext[];
+  /** How the next contexts made resume. */
+  resume: Resume;
+  /** The browser is Chromium's (`AudioHost.chromium`). */
+  chromium: boolean;
+}
+
+/** A gain node as the page's sound uses it: its level, set at once. */
+class FakeGain {
+  readonly gain = {
+    value: 1,
+    cancelScheduledValues: () => undefined,
+    setTargetAtTime: (v: number) => {
+      this.gain.value = v;
+    },
+  };
+  connect() {
+    return undefined;
+  }
+}
+
+/** A buffer's source: started, stopped, and ended by the test (`end`) as the browser ends one played through. */
+class FakeSource {
+  buffer: unknown = null;
+  onended: (() => void) | null = null;
+  started = false;
+  stopped = false;
+  connect() {
+    return undefined;
+  }
+  disconnect() {
+    return undefined;
+  }
+  start() {
+    this.started = true;
+  }
+  stop() {
+    this.stopped = true;
+  }
+  end() {
+    this.onended?.();
+  }
+}
+
+class FakeContext extends EventTarget {
+  state: string;
+  readonly destination = {};
+  readonly gains: FakeGain[] = [];
+  readonly sources: FakeSource[] = [];
+  resumes = 0;
+  suspends = 0;
+  closes = 0;
+  /** Its clock advances while it runs (false: WebKit's running and silent). */
+  clockRuns = true;
+  /** Its clock starts again at a suspend and a resume (the mend WebKit's reports name). */
+  mendedBySuspend = true;
+  /** Each time it runs again, its clock stands still this many milliseconds after (null: it runs on) — a resumed clock
+   *  that moves a moment and stops. */
+  stopsAfter: number | null = null;
+  resumeMode: Resume;
+  /** Once it ran, the autoplay rule no longer holds it (WebKit drops its gesture restriction then). */
+  private ran = false;
+  private base = 0;
+  private since = Date.now();
+  /** When its clock stands still while it runs (`stopsAfter`). */
+  private stopsAt = Infinity;
+  private readonly b: Browser;
+
+  constructor(b: Browser, state: string) {
+    super();
+    this.b = b;
+    this.state = state;
+    this.resumeMode = b.resume;
+    if (state === "running") this.ran = true;
+  }
+
+  get currentTime(): number {
+    const runs = this.state === "running" && this.clockRuns;
+    return this.base + (runs ? (Math.min(Date.now(), this.stopsAt) - this.since) / 1000 : 0);
+  }
+
+  become(s: string): void {
+    if (s === this.state) return;
+    this.base = this.currentTime;
+    this.since = Date.now();
+    this.stopsAt = s === "running" && this.stopsAfter !== null ? this.since + this.stopsAfter : Infinity;
+    this.state = s;
+    if (s === "running") this.ran = true;
+    this.dispatchEvent(new Event("statechange"));
+  }
+
+  resume(): Promise<void> {
+    this.resumes++;
+    if (this.state === "closed") return Promise.reject(new DOMException("closed", "InvalidStateError"));
+    const mode = this.resumeMode;
+    if (mode === "reject") return Promise.reject(new DOMException("refused", "InvalidStateError"));
+    if (mode === "never") return new Promise(() => undefined);
+    if (mode === "ok" && (this.ran || this.b.active)) {
+      return Promise.resolve().then(() => {
+        this.become("running");
+      });
+    }
+    // refused for now (`wait`, or not allowed yet): the resume waits for running
+    return new Promise((ok) => {
+      const on = () => {
+        if (this.state === "running") {
+          this.removeEventListener("statechange", on);
+          ok();
+        }
+      };
+      this.addEventListener("statechange", on);
+    });
+  }
+
+  suspend(): Promise<void> {
+    this.suspends++;
+    return Promise.resolve().then(() => {
+      if (this.mendedBySuspend) this.clockRuns = true;
+      this.become("suspended");
+    });
+  }
+
+  createGain(): FakeGain {
+    const g = new FakeGain();
+    this.gains.push(g);
+    return g;
+  }
+
+  createBufferSource(): FakeSource {
+    const s = new FakeSource();
+    this.sources.push(s);
+    return s;
+  }
+
+  /** A WAV read: as long as its bytes are at 16 kHz, 16 bits. */
+  decodeAudioData(data: ArrayBuffer): Promise<{ duration: number }> {
+    return Promise.resolve({ duration: data.byteLength / 32_000 });
+  }
+
+  close(): Promise<void> {
+    this.closes++;
+    return Promise.resolve().then(() => {
+      this.become("closed");
+    });
+  }
+}
+
+function browser(resume: Resume = "ok"): Browser {
+  return {
+    active: false,
+    doc: Object.assign(new EventTarget(), { visibilityState: "visible" }),
+    win: new EventTarget(),
+    made: [],
+    resume,
+    chromium: false,
+  };
+}
+
+/** The `i`th context the page made. */
+function nth(b: Browser, i: number): FakeContext {
+  const c = b.made[i];
+  if (!c) throw new Error(`no context ${i}`);
+  return c;
+}
+
+/** The page's sound over `b`, its contexts made in `first` state, and what its listeners were told. */
+function sound(b: Browser, first = "suspended") {
+  const host: AudioHost = {
+    make: () => {
+      const c = new FakeContext(b, b.made.length === 0 ? first : "suspended");
+      b.made.push(c);
+      return c as unknown as AudioContext;
+    },
+    window: b.win,
+    document: b.doc,
+    active: () => b.active,
+    now: () => Date.now(),
+    chromium: b.chromium,
+  };
+  const s = pageSound(host);
+  const told: { context: FakeContext; held: boolean }[] = [];
+  s.listen((context, held) => {
+    told.push({ context: context as unknown as FakeContext, held });
+  });
+  return { s, told, last: () => told.at(-1) };
+}
+
+/** The person's tap with a finger (its events in order) or a click, the activation theirs from its pointerup. */
+async function tap(b: Browser, kinds: readonly string[] = ["pointerdown", "pointerup", "touchend", "click"]) {
+  for (const k of kinds) {
+    if (k !== "pointerdown") b.active = true;
+    b.win.dispatchEvent(new Event(k));
+    await settle();
+  }
+}
+
+/** The page sent to the background and brought back. */
+async function hide(b: Browser) {
+  b.doc.visibilityState = "hidden";
+  b.doc.dispatchEvent(new Event("visibilitychange"));
+  await settle();
+}
+async function show(b: Browser) {
+  b.doc.visibilityState = "visible";
+  b.doc.dispatchEvent(new Event("visibilitychange"));
+  await settle();
+}
+
+/** Lets the promises' reactions run. */
+async function settle() {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+}
+
+/** The fake clock moved on, the reactions run as it goes. */
+async function after(ms: number) {
+  await vi.advanceTimersByTimeAsync(ms);
+  await settle();
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("the page's AudioContext as the browser makes it", () => {
+  it("has the browser's interactive latency, as every page has it, unless the test drivers ask for a hint", () => {
+    expect(contextOptions()).toEqual({ latencyHint: "interactive" });
+    expect(contextOptions(null)).toEqual({ latencyHint: "interactive" });
+    // the queue-off measurement's stand-in alone: a larger output buffer on this host
+    expect(contextOptions(0.04)).toEqual({ latencyHint: 0.04 });
+    const made: unknown[] = [];
+    // a stand-in the browser's `new AudioContext(options)` makes, keeping its options
+    function FakeContext(options: unknown) {
+      made.push(options);
+    }
+    vi.stubGlobal("AudioContext", FakeContext);
+    try {
+      browserAudioHost().make();
+      browserAudioHost(() => null).make();
+      browserAudioHost(() => 0.04).make();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(made).toEqual([{ latencyHint: "interactive" }, { latencyHint: "interactive" }, { latencyHint: 0.04 }]);
+  });
+});
+
+describe("the page's sound", () => {
+  it("makes its context at the first ask, resumes it, and gives the same one after", async () => {
+    const b = browser();
+    b.active = true;
+    const { s, last } = sound(b);
+    const c = s.context();
+    expect(b.made).toHaveLength(1);
+    expect(last()).toEqual({ context: c, held: true });
+    await settle();
+    expect(b.made[0]?.state).toBe("running");
+    expect(last()).toEqual({ context: c, held: false });
+    expect(s.context()).toBe(c);
+    expect(b.made).toHaveLength(1);
+    expect(s.debug()).toEqual({
+      state: "running",
+      held: false,
+      stalled: false,
+      made: 1,
+      replaced: 0,
+      replacedFor: null,
+      playing: false,
+      out: null,
+    });
+  });
+
+  it("gives null where the browser makes no context, and tells nobody", () => {
+    const b = browser();
+    const told: unknown[] = [];
+    const s = pageSound({
+      make: () => {
+        throw new Error("no Web Audio");
+      },
+      window: b.win,
+      document: b.doc,
+      active: () => true,
+      now: () => Date.now(),
+      chromium: false,
+    });
+    s.listen((c) => told.push(c));
+    expect(s.context()).toBeNull();
+    expect(told).toEqual([]);
+  });
+
+  it("leaves a desktop browser's running context alone: at every gesture, hidden and back, nothing resumed or made", async () => {
+    const b = browser();
+    const { s, told } = sound(b, "running");
+    s.context();
+    const c = b.made[0];
+    for (let i = 0; i < 3; i++) {
+      await tap(b, RESUMING);
+      await after(CHECK_MS + RECHECK_MS + 50);
+      await hide(b);
+      await after(5000);
+      await show(b);
+      await after(STALL_MS + 50);
+    }
+    expect(c?.resumes).toBe(0);
+    expect(c?.suspends).toBe(0);
+    expect(c?.closes).toBe(0);
+    expect(b.made).toHaveLength(1);
+    expect(told.every((t) => !t.held)).toBe(true);
+    expect(s.debug().replaced).toBe(0);
+  });
+
+  it("holds the autoplay rule's suspended context until the first gesture, which resumes it", async () => {
+    const b = browser();
+    const { s, last } = sound(b);
+    s.context();
+    await after(1000);
+    const c = b.made[0];
+    expect(c?.state).toBe("suspended");
+    expect(last()?.held).toBe(true);
+    await tap(b);
+    await after(CHECK_MS + RECHECK_MS + 50);
+    expect(c?.state).toBe("running");
+    expect(last()).toEqual({ context: c, held: false });
+    expect(b.made).toHaveLength(1);
+  });
+
+  it("does not replace a context a finger still holds back (no activation yet), and its lift resumes it", async () => {
+    const b = browser();
+    const { s } = sound(b);
+    s.context();
+    b.win.dispatchEvent(new Event("pointerdown"));
+    await after(CHECK_MS + RECHECK_MS + 500);
+    expect(b.made).toHaveLength(1);
+    await tap(b, ["pointerup", "touchend"]);
+    await after(CHECK_MS + 50);
+    expect(b.made[0]?.state).toBe("running");
+    expect(b.made).toHaveLength(1);
+  });
+
+  it("resumes every state but running and closed at a gesture: a non-standard one too", async () => {
+    for (const state of ["suspended", "interrupted", "something-new"]) {
+      const b = browser();
+      b.active = true;
+      const { s } = sound(b, "running");
+      s.context();
+      const c = b.made[0];
+      c?.become(state);
+      await settle();
+      await tap(b, ["click"]);
+      await after(CHECK_MS + 50);
+      expect(c?.state, state).toBe("running");
+      expect(b.made, state).toHaveLength(1);
+    }
+  });
+
+  describe("on iOS (WebKit's interruption, as its source and its reports have it)", () => {
+    /** A context playing, then interrupted as the page goes to the background (WebKit's statechange). */
+    async function playingThenInterrupted(resume: Resume = "ok") {
+      const b = browser("ok");
+      b.active = true;
+      const t = sound(b);
+      t.s.context();
+      await settle();
+      b.active = false;
+      const c = nth(b, 0);
+      expect(c.state).toBe("running");
+      // from now on, its resume as the case has it
+      c.resumeMode = resume;
+      b.resume = resume;
+      await hide(b);
+      c.become("interrupted");
+      await settle();
+      return { b, c, ...t };
+    }
+
+    it("holds the sign while interrupted, and lets it go as the interruption's end runs the context again", async () => {
+      const { b, c, last } = await playingThenInterrupted("wait");
+      expect(last()).toEqual({ context: c, held: true });
+      await show(b);
+      // the resume at the return: refused while the interruption lasts, it waits
+      expect(c.resumes).toBeGreaterThan(1);
+      c.become("running");
+      await after(STALL_MS + 50);
+      expect(last()).toEqual({ context: c, held: false });
+      expect(b.made).toHaveLength(1);
+    });
+
+    it("resumes at once a context the interruption's end leaves suspended, the page in front: no tap needed", async () => {
+      const { b, c, last } = await playingThenInterrupted("ok");
+      c.resumeMode = "wait";
+      await show(b);
+      c.resumeMode = "ok";
+      const before = c.resumes;
+      c.become("suspended");
+      await settle();
+      expect(c.resumes).toBe(before + 1);
+      expect(c.state).toBe("running");
+      expect(last()).toEqual({ context: c, held: false });
+      expect(b.made).toHaveLength(1);
+    });
+
+    it("resumes at the return where the browser allows it outside a gesture", async () => {
+      const { b, c, last } = await playingThenInterrupted("ok");
+      await show(b);
+      expect(c.state).toBe("running");
+      expect(last()?.held).toBe(false);
+    });
+
+    it("left interrupted after the return, the next tap resumes it — the context the page had", async () => {
+      const { b, c, last } = await playingThenInterrupted("wait");
+      await show(b);
+      await after(2000);
+      expect(c.state).toBe("interrupted");
+      expect(last()?.held).toBe(true);
+      // the tap: WebKit lets this resume through
+      c.resumeMode = "ok";
+      await tap(b);
+      await after(CHECK_MS + RECHECK_MS + 50);
+      expect(c.state).toBe("running");
+      expect(last()).toEqual({ context: c, held: false });
+      expect(b.made).toHaveLength(1);
+    });
+
+    it("left interrupted, a tap whose resume runs the clock a moment and stands it still: replaced on that tap, and heard", async () => {
+      const { b, c, s, last } = await playingThenInterrupted("wait");
+      b.resume = "ok";
+      await show(b);
+      await after(2000);
+      expect(c.state).toBe("interrupted");
+      c.resumeMode = "ok";
+      c.stopsAfter = 20;
+      await tap(b);
+      expect(c.state).toBe("running");
+      // its clock moved since the tap, and stands still: judged from the time it ran again, not from the tap
+      await after(CHECK_MS + 10);
+      expect(b.made).toHaveLength(1);
+      await after(STALL_MS);
+      expect(b.made).toHaveLength(2);
+      const n = nth(b, 1);
+      expect(c.closes).toBe(1);
+      expect(n.state).toBe("running");
+      expect(last()).toEqual({ context: n, held: false });
+      expect(s.context()).toBe(n);
+      expect(s.debug()).toMatchObject({
+        made: 2,
+        replaced: 1,
+        replacedFor: "resume-still",
+        held: false,
+        stalled: false,
+      });
+      // heard: the new context's clock moves on
+      const t = n.currentTime;
+      await after(100);
+      expect(n.currentTime).toBeGreaterThan(t);
+    });
+
+    it("left interrupted, a tap whose resume runs the clock on: the context kept", async () => {
+      const { b, c, s, last } = await playingThenInterrupted("wait");
+      b.resume = "ok";
+      await show(b);
+      await after(2000);
+      c.resumeMode = "ok";
+      await tap(b);
+      await after(CHECK_MS + STALL_MS + RECHECK_MS);
+      expect(c.state).toBe("running");
+      expect(c.closes).toBe(0);
+      expect(b.made).toHaveLength(1);
+      expect(last()).toEqual({ context: c, held: false });
+      expect(s.debug()).toMatchObject({ made: 1, replaced: 0, replacedFor: null, stalled: false });
+    });
+
+    it("left interrupted, a resumed clock standing still once the tap's activation is gone: held, and replaced at the next tap", async () => {
+      const { b, c, s, last } = await playingThenInterrupted("wait");
+      b.resume = "ok";
+      await show(b);
+      await after(2000);
+      c.resumeMode = "ok";
+      c.stopsAfter = 20;
+      await tap(b);
+      b.active = false;
+      await after(CHECK_MS + STALL_MS + 10);
+      expect(b.made).toHaveLength(1);
+      expect(c.state).toBe("running");
+      expect(last()).toEqual({ context: c, held: true });
+      expect(s.debug()).toMatchObject({ stalled: true, replaced: 0 });
+      await tap(b);
+      await after(CHECK_MS + RECHECK_MS);
+      expect(b.made).toHaveLength(2);
+      expect(c.closes).toBe(1);
+      expect(last()).toEqual({ context: nth(b, 1), held: false });
+      expect(s.debug()).toMatchObject({ replaced: 1, replacedFor: "clock-still", held: false });
+    });
+
+    for (const mode of ["never", "reject"] as const) {
+      it(`replaces inside the tap a context that cannot come back (its resume ${mode === "never" ? "never answered" : "rejected"})`, async () => {
+        const { b, c, s, last } = await playingThenInterrupted(mode);
+        b.resume = "ok";
+        await show(b);
+        await tap(b);
+        expect(b.made).toHaveLength(1);
+        await after(CHECK_MS);
+        expect(b.made).toHaveLength(2);
+        const n = nth(b, 1);
+        expect(s.context()).toBe(n);
+        expect(c.closes).toBe(1);
+        expect(n.state).toBe("running");
+        expect(last()).toEqual({ context: n, held: false });
+        expect(s.debug()).toMatchObject({ made: 2, replaced: 1, replacedFor: "not-running", held: false });
+        // the old one's closing is no news
+        expect(c.state).toBe("closed");
+        expect(last()?.context).toBe(n);
+      });
+    }
+
+    it("a context running silent after the return (its clock stopped): held, suspended and resumed once, which mends it", async () => {
+      const { b, c, last } = await playingThenInterrupted("ok");
+      c.clockRuns = false;
+      c.become("running");
+      await show(b);
+      await after(STALL_MS + 10);
+      expect(c.suspends).toBe(1);
+      await after(STALL_MS + 10);
+      expect(c.state).toBe("running");
+      expect(c.clockRuns).toBe(true);
+      expect(last()).toEqual({ context: c, held: false });
+      expect(b.made).toHaveLength(1);
+    });
+
+    it("a context running silent that the suspend and resume do not mend: held, and replaced at the next tap", async () => {
+      const { b, c, s, told, last } = await playingThenInterrupted("ok");
+      c.mendedBySuspend = false;
+      c.clockRuns = false;
+      c.become("running");
+      await show(b);
+      await after(3 * STALL_MS);
+      // mended once only, and held
+      expect(c.suspends).toBe(1);
+      expect(c.state).toBe("running");
+      expect(last()).toEqual({ context: c, held: true });
+      expect(s.debug().stalled).toBe(true);
+      expect(told.some((t) => t.context === c && t.held)).toBe(true);
+      await tap(b);
+      await after(CHECK_MS);
+      expect(b.made).toHaveLength(1);
+      await after(RECHECK_MS);
+      expect(b.made).toHaveLength(2);
+      expect(c.closes).toBe(1);
+      expect(last()).toEqual({ context: b.made[1], held: false });
+      expect(s.debug().replacedFor).toBe("clock-still");
+    });
+
+    it("spaces its replacements: a call that refuses every new context is not answered with one a tap", async () => {
+      const { b, s } = await playingThenInterrupted("never");
+      b.resume = "never";
+      await show(b);
+      await tap(b);
+      await after(CHECK_MS);
+      expect(s.debug().made).toBe(2);
+      await tap(b);
+      await after(CHECK_MS + RECHECK_MS);
+      expect(s.debug().made).toBe(2);
+      await after(REPLACE_GAP_MS);
+      await tap(b);
+      await after(CHECK_MS);
+      expect(s.debug().made).toBe(3);
+    });
+
+    it("leaves the check of a tap to the page's next return when it was hidden meanwhile", async () => {
+      const { b, s } = await playingThenInterrupted("never");
+      await show(b);
+      await tap(b);
+      await hide(b);
+      await after(CHECK_MS + RECHECK_MS);
+      expect(s.debug().made).toBe(1);
+    });
+  });
+
+  describe("a sound kept whole", () => {
+    /** A WAV of `seconds` (its bytes, as the fake reads them). */
+    const wav = (seconds: number) => new Blob([new Uint8Array(seconds * 32_000)]);
+
+    /** The page's sound with its context running and the phone's output on it. */
+    function playingPage() {
+      const b = browser();
+      b.active = true;
+      const t = sound(b, "running");
+      const c = t.s.context() as unknown as FakeContext;
+      const out = t.s.output(c as unknown as AudioContext) as unknown as FakeGain;
+      return { b, c, out, ...t };
+    }
+
+    it("plays through the page's context, the phone's own output lowered meanwhile and raised once it ends", async () => {
+      const { c, out, s } = playingPage();
+      expect(out.gain.value).toBe(1);
+      const p = await s.play(wav(2));
+      expect(p.seconds).toBe(2);
+      expect(c.sources).toHaveLength(1);
+      expect(c.sources[0]?.started).toBe(true);
+      expect(out.gain.value).toBe(0);
+      expect(s.debug()).toMatchObject({ playing: true, out: 0 });
+      c.sources[0]?.end();
+      await p.ended;
+      expect(out.gain.value).toBe(1);
+      expect(s.debug()).toMatchObject({ playing: false, out: 1 });
+    });
+
+    it("plays one at a time: a new one stops the one before, the output kept low until the last ends", async () => {
+      const { c, out, s } = playingPage();
+      const first = await s.play(wav(3));
+      const second = await s.play(wav(1));
+      await first.ended;
+      expect(c.sources[0]?.stopped).toBe(true);
+      expect(c.sources[1]?.started).toBe(true);
+      expect(out.gain.value).toBe(0);
+      second.stop();
+      await second.ended;
+      expect(c.sources[1]?.stopped).toBe(true);
+      expect(out.gain.value).toBe(1);
+      // a stop after its end does nothing
+      first.stop();
+      expect(s.debug().playing).toBe(false);
+    });
+
+    it("lets a sound read late go when another was asked for meanwhile", async () => {
+      const { c, s } = playingPage();
+      const [a, b2] = await Promise.all([s.play(wav(2)), s.play(wav(1))]);
+      await a.ended;
+      expect(c.sources).toHaveLength(1);
+      expect(b2.seconds).toBe(1);
+      expect(s.debug().playing).toBe(true);
+    });
+
+    it("goes with the page's sound: removed whole, it stops", async () => {
+      const { c, s } = playingPage();
+      const p = await s.play(wav(2));
+      s.dispose();
+      await p.ended;
+      expect(c.sources[0]?.stopped).toBe(true);
+    });
+
+    it("plays on a context the browser holds back, resumed inside the person's click", async () => {
+      const b = browser();
+      const { s } = sound(b);
+      s.context();
+      await settle();
+      const c = nth(b, 0);
+      expect(c.state).toBe("suspended");
+      // the click that presses Play
+      b.active = true;
+      const p = await s.play(wav(1));
+      expect(c.state).toBe("running");
+      expect(c.sources[0]?.started).toBe(true);
+      expect(p.seconds).toBe(1);
+    });
+
+    it("refuses where the browser makes no context", async () => {
+      const b = browser();
+      const s = pageSound({
+        make: () => {
+          throw new Error("no Web Audio");
+        },
+        window: b.win,
+        document: b.doc,
+        active: () => true,
+        now: () => Date.now(),
+        chromium: false,
+      });
+      await expect(s.play(wav(1))).rejects.toThrow(/no sound/);
+    });
+  });
+
+  describe("in Chromium (its audio device slow to start on a loaded host)", () => {
+    /** The autoplay rule's suspended context in Chromium, its resume as `answer` has it. */
+    function chromium(answer: (c: FakeContext) => Promise<void>) {
+      const b = browser();
+      b.chromium = true;
+      const t = sound(b);
+      t.s.context();
+      const c = nth(b, 0);
+      c.resume = () => {
+        c.resumes++;
+        return answer(c);
+      };
+      return { b, c, ...t };
+    }
+    /** A resume Chromium answers `ms` after it is asked, the context running then. */
+    const slow = (ms: number) => (c: FakeContext) =>
+      new Promise<void>((ok) => {
+        setTimeout(() => {
+          c.become("running");
+          ok();
+        }, ms);
+      });
+
+    for (const ms of [450, 1200]) {
+      it(`waits for a resume answered in ${String(ms)} ms: the sound back in the same context`, async () => {
+        const { b, c, s, last } = chromium(slow(ms));
+        await tap(b);
+        await after(CHECK_MS + 10);
+        expect(b.made).toHaveLength(1);
+        await after(ms + RECHECK_MS + 50);
+        expect(c.state).toBe("running");
+        expect(b.made).toHaveLength(1);
+        expect(s.debug()).toMatchObject({ made: 1, replaced: 0, held: false });
+        expect(last()).toEqual({ context: c, held: false });
+        await after(RESUME_PENDING_MS);
+        expect(b.made).toHaveLength(1);
+      });
+    }
+
+    it("waits for a slow resume out of an interruption, then judges the clock from there: standing still, replaced on the tap", async () => {
+      const b = browser("ok");
+      b.chromium = true;
+      b.active = true;
+      const { s } = sound(b);
+      s.context();
+      await settle();
+      b.active = false;
+      const c = nth(b, 0);
+      c.become("interrupted");
+      await settle();
+      // the tap lets the resume through: the context reads suspended until its device starts, 450 ms on, and then its
+      // clock runs 20 ms and stands still
+      c.stopsAfter = 20;
+      c.resume = () => {
+        c.resumes++;
+        c.become("suspended");
+        return slow(450)(c);
+      };
+      await tap(b);
+      await after(450 + 10);
+      expect(c.state).toBe("running");
+      expect(b.made).toHaveLength(1);
+      await after(STALL_MS + RECHECK_MS);
+      expect(b.made).toHaveLength(2);
+      expect(c.closes).toBe(1);
+      expect(s.debug()).toMatchObject({ made: 2, replaced: 1, replacedFor: "resume-still", held: false });
+    });
+
+    it("replaces at the bound a suspended context whose resume is never answered", async () => {
+      const { b, c, s, last } = chromium(() => new Promise<void>(() => undefined));
+      await tap(b);
+      await after(CHECK_MS + 10);
+      expect(b.made).toHaveLength(1);
+      await after(RESUME_PENDING_MS - CHECK_MS - 60);
+      expect(b.made).toHaveLength(1);
+      await after(100);
+      expect(b.made).toHaveLength(2);
+      expect(c.closes).toBe(1);
+      expect(s.debug()).toMatchObject({ made: 2, replaced: 1 });
+      expect(last()?.context).toBe(nth(b, 1));
+    });
+
+    it("replaces at once a suspended context whose resume, waited for, is rejected: not at the bound", async () => {
+      const { b, c } = chromium(
+        () =>
+          new Promise<void>((_, no) => {
+            setTimeout(() => {
+              no(new DOMException("refused", "NotAllowedError"));
+            }, 1000);
+          }),
+      );
+      await tap(b);
+      await after(CHECK_MS + 10);
+      expect(b.made).toHaveLength(1);
+      // the rejection, a second after the tap: the replacement with it
+      await after(1000 - CHECK_MS);
+      expect(b.made).toHaveLength(2);
+      expect(c.closes).toBe(1);
+    });
+
+    it("replaces at the gesture's check, as before, a context WebKit's way refuses: interrupted, its resume waiting", async () => {
+      const b = browser("ok");
+      b.chromium = true;
+      b.active = true;
+      const { s } = sound(b);
+      s.context();
+      await settle();
+      b.active = false;
+      const c = nth(b, 0);
+      c.resumeMode = "wait";
+      c.become("interrupted");
+      await settle();
+      await tap(b);
+      await after(CHECK_MS);
+      expect(b.made).toHaveLength(2);
+      expect(c.closes).toBe(1);
+    });
+
+    it("replaces at the gesture's check, as before, a running context whose clock stands still", async () => {
+      const b = browser("ok");
+      b.chromium = true;
+      b.active = true;
+      const { s } = sound(b);
+      s.context();
+      await settle();
+      const c = nth(b, 0);
+      c.mendedBySuspend = false;
+      c.clockRuns = false;
+      await tap(b);
+      await after(CHECK_MS + RECHECK_MS);
+      expect(b.made).toHaveLength(2);
+    });
+
+    it("leaves another browser's suspended context, its resume not answered, to the gesture's check as before", async () => {
+      const b = browser();
+      const { s } = sound(b);
+      s.context();
+      const c = nth(b, 0);
+      c.resume = () => {
+        c.resumes++;
+        return new Promise<void>(() => undefined);
+      };
+      await tap(b);
+      await after(CHECK_MS);
+      expect(b.made).toHaveLength(2);
+    });
+  });
+
+  it("is removed whole: its listeners gone, its context closed", async () => {
+    const b = browser();
+    b.active = true;
+    const { s } = sound(b);
+    s.context();
+    await settle();
+    const c = nth(b, 0);
+    s.dispose();
+    await settle();
+    expect(c.state).toBe("closed");
+    c.state = "suspended";
+    const before = c.resumes;
+    await tap(b);
+    await show(b);
+    await after(CHECK_MS + RECHECK_MS + STALL_MS);
+    expect(c.resumes).toBe(before);
+    expect(b.made).toHaveLength(1);
+  });
+});

@@ -1,0 +1,407 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The infrared port as a PC uses it, on every target build: the phone's IrDA transceiver on a TCP port (`--ir-tcp`),
+//! the Rust peer (`ngfxe_pc_tcp::irda`) as the PC, a scripted user (`--scenario`) on the phone:
+//!
+//! - send (RH-20, NPL-5): Gallery › a picture › Options › Send › Via infrared; the object arrives whole (its OBEX
+//!   Length) under the picture's name. RM-37's Send makes a multimedia message instead, so it is not run.
+//! - receive: Infrared on, the peer pushes a vCard, the phone accepts it (OBEX success) and announces it, and the
+//!   scenario opens it.
+//! - picture: the same with a 147-byte GIF. RM-37 takes pictures only through its PC Suite file-transfer service,
+//!   whose root the file manager refuses (OBEX Bad Request), so the push names a Gallery folder as PC Suite does
+//!   (`predefgallery/predefgraphics/NAME`); RH-20 and NPL-5 take a bare name into Received files.
+//!
+//! Each flow is an ignored trial (the `long` tier); the phone is `ngfxe run` (`src/hostlink.rs`). `NGFXE_LINK_EXE`
+//! drives another `ngfxe` binary; `NGFXE_LINK_BUILDS` narrows the builds; `NGFXE_LINK_KEEP` keeps each flow's files
+//! (the emulator's log, the scenario and its shots, the peer's log, what arrived).
+
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
+use ngfxe_tests::hostlink;
+
+use std::io::Write as _;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use hostlink::{Build, Emulator, Exe, repr};
+use ngfxe_pc_tcp::irda::{self, Options, obex};
+use ngfxe_testkit::trial::{self, Failed, Trial, say};
+
+const VCARD: &[u8] = b"BEGIN:VCARD\r\nVERSION:2.1\r\nN:Tester;Iris\r\nTEL;CELL:+15550099\r\nEND:VCARD\r\n";
+
+/// 40 x 30, a yellow disc on blue: drawn for these tests, nobody's content.
+const GIF_HEX: &str = concat!(
+    "47494638376128001e008100001e5ac8fad2280000000000002c0000000028001e0040086c00",
+    "01081c48b0a0c1830813220cc0b0a1c3870a23027848b1624389122d5ec4c8b1a3c7821a4332",
+    "fc3850a445922853aa5c0932244b81262ba68c7992244d992a6fbedcc9b3a74f94387dc6dc79",
+    "7364cea2466d22ddf87129538f4e93365dba122951933f2752cccab5ebc080003b"
+);
+
+fn gif() -> Vec<u8> {
+    (0..GIF_HEX.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&GIF_HEX[i..i + 2], 16).expect("hex"))
+        .collect()
+}
+
+const IDLE: &str = "screen idle settle=100M timeout=1500M\n";
+/// The IR indicator blinks in the top row.
+const STILL: &str = "still=0,16,128,112";
+
+fn keys(k: &str, n: usize) -> String {
+    (0..n).map(|_| format!("key {k}\n")).collect()
+}
+
+/// Menu › Gallery (item 5) › View folders › the folder `folder_down` below the first › its first file › Options ›
+/// Send (third) › Via infrared.
+fn send_script(folder_down: usize) -> String {
+    let pick = if folder_down > 0 {
+        keys("down", folder_down) + "screen folder-item new\n"
+    } else {
+        String::new()
+    };
+    String::from(IDLE)
+        + "key lsk\nscreen menu new\n"
+        + &keys("down", 4)
+        + "screen gallery-item new\nkey lsk\nscreen gallery new\nkey lsk\n"
+        + "screen folders new\n"
+        + &pick
+        + "key lsk\nscreen folder new\nkey lsk\n"
+        + "screen options new\n"
+        + &keys("down", 2)
+        + "screen options-send new\n"
+        + "key lsk\nscreen send-menu new timeout=1500M\nkey down\n"
+        + "screen send-ir new\nkey lsk\n"
+        + "screen sending new settle=13M timeout=1500M\nwait 600M\nmark after\nend\n"
+}
+
+/// The 5140's send: Menu › Gallery (item 5) › Graphics (third) › Clip-arts › its first file › Options › Send (second) ›
+/// Via infrared (second), selecting with the five-way key's centre. Folders are judged by their title bars, past the
+/// "opening" note.
+fn send_script_npl5() -> String {
+    const TITLE: &str = "region=0,0,128,12 still=0,0,128,12 new timeout=1500M";
+    String::from(IDLE)
+        + "key select\nscreen menu new\n"
+        + &keys("down", 4)
+        + "screen gallery-item new\nkey select\nscreen folders new\n"
+        + &keys("down", 2)
+        + "screen folder-item new\nkey select\n"
+        + &format!("screen graphics {TITLE}\nkey select\nscreen clip-arts {TITLE}\n")
+        + "key lsk\nscreen options new\nkey down\nscreen options-send new\n"
+        + "key select\nscreen send-menu new timeout=1500M\nkey down\n"
+        + "screen send-ir new\nkey select\n"
+        + "screen sending new settle=13M timeout=1500M\nwait 600M\nmark after\nend\n"
+}
+
+/// Infrared on (the macro `infrared-on` in `tests/scenarios/menus/<set>.toml`), wait for the push, then Show it
+/// (`select` on the 5140, the left soft key elsewhere), expanded as `--scenario` reads it. `None` for a menu set with
+/// no such path.
+fn receive_script(build: &str) -> Option<String> {
+    let show = if ngfxe_tests::builds().get(build)?.menus == "npl5" {
+        "select"
+    } else {
+        "lsk"
+    };
+    let script = String::from(IDLE)
+        + "use infrared-on\n"
+        + &format!("wait 500M\nmark received\nkey {show}\n")
+        + &format!("screen shown new {STILL} timeout=1500M\nwait 100M\nmark shown-after\nend\n");
+    let lines = ngfxe_tests::scn::expanded(&script, build).ok()?;
+    Some(lines.join("\n") + "\n")
+}
+
+/// One flow of a build; `object` is the bytes pushed and their OBEX name.
+#[derive(Clone, Debug)]
+struct Flow {
+    name: &'static str,
+    /// The peer receives (the phone sends), or pushes.
+    peer_receives: bool,
+    script: String,
+    object: Option<(Vec<u8>, String)>,
+}
+
+/// The flows of a build: none for a menu set with no scripts here.
+fn flows(b: &Build) -> Vec<Flow> {
+    let (Some(receive), Some(pic)) = (
+        receive_script(&b.name),
+        match b.menus.as_str() {
+            "rm37" => Some("predefgallery/predefgraphics/ngfxe.gif"),
+            "rh20" | "npl5" => Some("ngfxe.gif"),
+            _ => None,
+        },
+    ) else {
+        return Vec::new();
+    };
+    let mut out = vec![
+        Flow {
+            name: "receive",
+            peer_receives: false,
+            script: receive.clone(),
+            object: Some((VCARD.to_vec(), String::from("iris.vcf"))),
+        },
+        Flow {
+            name: "picture",
+            peer_receives: false,
+            script: receive,
+            object: Some((gif(), String::from(pic))),
+        },
+    ];
+    if b.menus == "rh20" {
+        // 06.34 lists Clip-arts first; 04.08 keeps its pictures in Graphics, third
+        out.insert(
+            0,
+            Flow {
+                name: "send",
+                peer_receives: true,
+                script: send_script(if b.name == "rh20-0408" { 2 } else { 0 }),
+                object: None,
+            },
+        );
+    }
+    if b.menus == "npl5" {
+        out.insert(
+            0,
+            Flow {
+                name: "send",
+                peer_receives: true,
+                script: send_script_npl5(),
+                object: None,
+            },
+        );
+    }
+    out
+}
+
+/// A seed for the peer's addresses, from the flow's name (FNV-1a), so reruns are the same on the air.
+fn seed(s: &str) -> u64 {
+    ngfxe_digest::fnv::fnv1a64_of(s.as_bytes())
+}
+
+/// One flow: whether it passed, and why.
+fn run_flow(b: &Build, f: &Flow, exe: &Exe, die: &Path, work: &Path) -> Result<(bool, String), String> {
+    let scn = work.join("user.scn");
+    std::fs::write(&scn, &f.script).map_err(|e| e.to_string())?;
+    let mut emu = Emulator::start(
+        exe,
+        work,
+        &[
+            String::from("--flash"),
+            die.display().to_string(),
+            String::from("--ir-tcp"),
+            String::from("127.0.0.1:0"),
+            String::from("--link-log"),
+            String::from("--scenario"),
+            scn.display().to_string(),
+            String::from("--scenario-shots"),
+            work.display().to_string(),
+            String::from("--steps"),
+            String::from("20000000000"),
+        ]
+        .into_iter()
+        .chain(ngfxe_tests::recorded_dsp(&b.name))
+        .collect::<Vec<_>>(),
+    )?;
+    let Some(port) = emu.wait_for(60.0, Duration::from_millis(200), |t| hostlink::listening(t, "ir-tcp")) else {
+        return Ok((false, String::from("ngfxe run printed no ir-tcp address")));
+    };
+    // the peer: its protocol log to peer.txt
+    let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+    let sink = Arc::clone(&lines);
+    let opts = Options {
+        seed: seed(&format!("{}-{}", b.name, f.name)),
+        log: Some(Box::new(move |l: &str| {
+            if let Ok(mut v) = sink.lock() {
+                v.push(String::from(l));
+            }
+        })),
+        raw: false,
+    };
+    let got_dir = work.join("got");
+    let timeout = Duration::from_secs(900);
+    let (ok_peer, why) = match (f.peer_receives, &f.object) {
+        (true, _) => {
+            let mut keep = |name: &str, body: &[u8]| -> std::io::Result<String> {
+                std::fs::create_dir_all(&got_dir)?;
+                let p = got_dir.join(obex::base_name(name));
+                std::fs::write(&p, body)?;
+                Ok(p.display().to_string())
+            };
+            let r = irda::connect(&port)
+                .map_err(irda::Error::Io)
+                .and_then(|w| irda::receive(w, timeout, opts, &mut keep));
+            match r {
+                Ok(res) => match res.received.first() {
+                    Some(o) => (
+                        o.bytes != 0 && Some(o.bytes as u64) == o.length.map(u64::from),
+                        format!(
+                            "{}: {} of {} byte(s)",
+                            repr(&o.name),
+                            o.bytes,
+                            o.length.map_or_else(|| String::from("None"), |n| n.to_string())
+                        ),
+                    ),
+                    None => (false, String::from("nothing arrived")),
+                },
+                Err(e) => {
+                    push_line(&lines, &format!("peer: {e}"));
+                    (false, String::from("nothing arrived"))
+                }
+            }
+        }
+        (false, Some((data, name))) => {
+            let r = irda::connect(&port)
+                .map_err(irda::Error::Io)
+                .and_then(|w| irda::send(w, data, name, timeout, 65535, opts));
+            match r {
+                Ok(res) => match res.sent {
+                    Some(s) => (true, format!("{} accepted", repr(&s.name))),
+                    None => (false, format!("the phone did not take {}", repr(name))),
+                },
+                Err(e) => {
+                    push_line(&lines, &format!("peer: {e}"));
+                    (false, format!("the phone did not take {}", repr(name)))
+                }
+            }
+        }
+        (false, None) => return Err(String::from("a push with no object")),
+    };
+    if let Ok(v) = lines.lock()
+        && let Ok(mut file) = std::fs::File::create(work.join("peer.txt"))
+    {
+        for l in v.iter() {
+            let _ = writeln!(file, "{l}");
+        }
+    }
+    // the scenario runs to its end
+    if !emu.wait_exit(600.0) {
+        emu.kill();
+    }
+    emu.kill();
+    let text = emu.text();
+    let scn_line = text
+        .lines()
+        .find_map(|l| l.find("SCN result ").map(|k| String::from(&l[k..])));
+    let passed = scn_line.as_deref().is_some_and(|l| l.starts_with("SCN result PASS"));
+    let mut ok = ok_peer;
+    let mut why = why;
+    if !passed {
+        ok = false;
+        why.push_str("; the scripted user ");
+        why.push_str(scn_line.as_deref().unwrap_or("never finished"));
+    }
+    Ok((ok, why))
+}
+
+fn push_line(lines: &Arc<Mutex<Vec<String>>>, l: &str) {
+    if let Ok(mut v) = lines.lock() {
+        v.push(String::from(l));
+    }
+}
+
+fn trial(b: Build, f: Flow, exe: Exe) -> Trial {
+    let name = format!("hostlink_irda: {} {} on {}", b.name, f.name, exe.label());
+    let Some(die) = ngfxe_tests::die(&b.name) else {
+        return trial::absent(
+            &name,
+            &format!(
+                "no die for {} in the ngfxe factory's cache (ngfxe factory build)",
+                b.name
+            ),
+        );
+    };
+    Trial::test(name, move || {
+        let dir = hostlink::work_dir(&exe, &format!("{}/{}", b.name, f.name)).map_err(Failed::from)?;
+        let work = dir.path();
+        let t0 = Instant::now();
+        let (ok, why) = run_flow(&b, &f, &exe, &die, work)
+            .map_err(|e| Failed::from(format!("{} {}: ERROR {e}", b.name, f.name)))?;
+        say(&format!(
+            "{:10} {:8} {}  {why}  ({})  ({:.0} s)",
+            b.name,
+            f.name,
+            if ok { "PASS" } else { "FAIL" },
+            work.display(),
+            t0.elapsed().as_secs_f64()
+        ));
+        if ok {
+            Ok(())
+        } else {
+            Err(Failed::from(format!("{} {}: {why}", b.name, f.name)))
+        }
+    })
+    .with_ignored_flag(true)
+}
+
+/// The synthetic trial: the flows, scripts and objects are the recorded ones.
+fn flows_are_the_recorded_ones() -> Result<(), Failed> {
+    let builds = hostlink::builds();
+    let n: usize = builds.iter().map(|b| flows(b).len()).sum();
+    let want = builds
+        .iter()
+        .map(|b| match b.menus.as_str() {
+            "rh20" | "npl5" => 3,
+            "rm37" => 2,
+            _ => 0,
+        })
+        .sum::<usize>();
+    if n != want {
+        return Err(Failed::from(format!("{n} flows, want {want}")));
+    }
+    // the objects: the GIF (its SHA-256) and the vCard
+    let g = gif();
+    let sha: String = ngfxe_digest::sha256(&g).iter().map(|b| format!("{b:02x}")).collect();
+    if g.len() != 147 || sha != "76f02aa16ddd558e4cd7c025d06658cdc82bd9c2819304e317b647bd988d9db3" {
+        return Err(Failed::from(format!("the GIF: {} bytes, SHA-256 {sha}", g.len())));
+    }
+    if VCARD.len() != 72 {
+        return Err(Failed::from("the vCard"));
+    }
+    // the scripts as recorded (`send_script(2)` and RM-37's `receive_script`, and the line counts of the others)
+    let send2 = "screen idle settle=100M timeout=1500M\nkey lsk\nscreen menu new\nkey down\nkey down\nkey down\n\
+                 key down\nscreen gallery-item new\nkey lsk\nscreen gallery new\nkey lsk\nscreen folders new\nkey down\n\
+                 key down\nscreen folder-item new\nkey lsk\nscreen folder new\nkey lsk\nscreen options new\nkey down\n\
+                 key down\nscreen options-send new\nkey lsk\nscreen send-menu new timeout=1500M\nkey down\n\
+                 screen send-ir new\nkey lsk\nscreen sending new settle=13M timeout=1500M\nwait 600M\nmark after\nend\n";
+    let receive_rm37 = "screen idle settle=100M timeout=1500M\nkey lsk\nscreen menu new\nkey up\nkey up\nkey up\n\
+                        key up\nscreen connectivity-item new\nkey lsk\nscreen connectivity new\nkey lsk\nwait 500M\n\
+                        mark received\nkey lsk\nscreen shown new still=0,16,128,112 timeout=1500M\nwait 100M\n\
+                        mark shown-after\nend\n";
+    if send_script(2) != send2 || receive_script("rm37-0310").as_deref() != Some(receive_rm37) {
+        return Err(Failed::from("a script differs from the recorded one"));
+    }
+    let counts = [
+        receive_script("rh20-0408").map_or(0, |s| s.lines().count()),
+        receive_script("npl5-v0317").map_or(0, |s| s.lines().count()),
+        send_script(0).lines().count(),
+    ];
+    // a menu set with no infrared path gives none, never another set's (the 3220's)
+    if receive_script("rh37-v0622").is_some() {
+        return Err(Failed::from("a third menu set took another's script"));
+    }
+    if counts != [25, 25, 28] {
+        return Err(Failed::from(format!("the scripts' line counts: {counts:?}")));
+    }
+    Ok(())
+}
+
+fn main() {
+    ngfxe_tests::cli_runs::serve();
+    let mut trials = vec![Trial::test(
+        "hostlink_irda: the flows, scripts and objects are the recorded ones",
+        flows_are_the_recorded_ones,
+    )];
+    match Exe::choose() {
+        Ok(exe) => {
+            for b in hostlink::builds() {
+                for f in flows(&b) {
+                    trials.push(trial(b.clone(), f, exe.clone()));
+                }
+            }
+        }
+        Err(e) => trials.push(Trial::test("hostlink_irda: the emulator", move || {
+            Err(Failed::from(e.clone()))
+        })),
+    }
+    trial::run_within_jobs(trials);
+}

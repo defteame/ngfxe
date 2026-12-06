@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-gateway"
+description = "The hosted gateway: the web phone's fetches under the hosted policy, cross-origin, gated and limited"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# A small service the hosted app's worker calls cross-origin (`https://gw.ngfxe.com/api/internet/v1`, through the
+# Cloudflare Tunnel): one static musl binary on distroless (Dockerfile beside this file). Its library is for its tests.
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "ngfxe-gateway"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+# the desktop fetcher's hops under the hosted policy, the canned internet, a URL's address and host
+ngfxe-host-fetch = { workspace = true }
+# NetRequest and NetAnswer canonical bytes, as the web core encodes them
+ngfxe-emu-proto = { workspace = true }
+# the relay's WebSocket frames, over the socket's buffer (`ngfxe bridge` runs the same core)
+ngfxe-ws = { workspace = true }
+# SHA-256 hashes and the log's HMAC
+ngfxe-digest = { workspace = true }
+# the civil calendar: the log line's time, a day's number
+ngfxe-host = { workspace = true }
+# HTTP/1.1 and the WebSocket upgrade: hyper on tokio, a task per connection
+tokio = { workspace = true, features = ["rt-multi-thread", "net", "time", "sync", "signal", "macros", "io-util", "fs"] }
+hyper = { workspace = true, features = ["http1", "server", "client"] }
+# the hosted fetches' TLS on the platform's roots, rustls on ring
+ngfxe-http = { workspace = true }
+rustls = { workspace = true }
+tokio-rustls = { workspace = true }
+hyper-util = { workspace = true, features = ["tokio"] }
+http = { workspace = true }
+http-body-util = { workspace = true }
+bytes = { workspace = true }
+# the log's daily key from system randomness (already in the graph)
+getrandom = { workspace = true }
+# the status answer
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# the app's counts checked against the contract (`tests/web_counts.rs`, `gen ts`)
+ngfxe-testkit = { workspace = true }

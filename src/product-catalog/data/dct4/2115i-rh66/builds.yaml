@@ -1,0 +1,17 @@
+schema: 7
+designator: "RH-66"
+census: "locked"
+
+library:
+  - row: 63
+    designator: "RH-66"
+    packages: 3
+    mcu_sw_versions: 0
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 63"
+
+locked_shelves:
+  - "2116.zip (2)"
+
+builds: []

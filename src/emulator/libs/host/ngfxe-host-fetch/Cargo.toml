@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-host-fetch"
+description = "The internet port's host side: pages fetched over modern TLS for the emulated gateway, the hosted policy, and the relay"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Requests and answers are the session protocol's (`NetRequest`, `NetAnswer`); URL authorities are split by
+# `ngfxe_host::url`, every other rule is this crate's.
+[dependencies]
+ngfxe-emu-proto = { workspace = true }
+ngfxe-host = { workspace = true }
+
+# Natively: the same HTTPS stack as the pre-built images' client. The web build fetches through ngfxe-gateway instead.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ureq = { workspace = true }
+# the HTTPS setup (the agent is the fetcher's own)
+ngfxe-http = { workspace = true }
+
+[dev-dependencies]
+# a server answering by path
+ngfxe-testkit = { workspace = true }

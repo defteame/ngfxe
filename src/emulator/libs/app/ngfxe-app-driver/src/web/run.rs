@@ -1,0 +1,536 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The core's loop: a message taken, a request served in its turn, a phone's command, the display, a tick of the
+//! running phone, the keeper's files written, a download posted.
+
+use std::rc::Rc;
+
+use js_sys::{Array, Reflect};
+use ngfxe_app_model::command::{Notice, PhoneCmd};
+use ngfxe_app_proto::protocol::{Command, Event, PhoneCommand, envelope};
+use wasm_bindgen::{JsCast as _, JsValue};
+use web_sys::{OffscreenCanvas, OffscreenCanvasRenderingContext2d};
+
+use super::host::{Display, with_phone};
+use super::live::{camera_frame, camera_source, live_camera, live_mic, take_audio_port, to_phone};
+use super::probe::probe_tick;
+use super::{Extras, Shared, blob_of, notice, post, post_on, post_req};
+use super::{Port, library};
+use crate::display::Screen;
+use crate::driver::{Job, Next};
+use ngfxe_app_model::store::layout;
+use ngfxe_app_shell::cards;
+use ngfxe_app_shell::web::store::Store;
+use ngfxe_app_shell::web::{set_timeout, unref};
+
+/// A message from the page: an envelope of the typed protocol.
+pub(super) fn on_message(w: &Shared, data: &JsValue) {
+    if !data.is_object() {
+        return;
+    }
+    let field = |name: &str| Reflect::get(data, &JsValue::from_str(name)).unwrap_or(JsValue::UNDEFINED);
+    if let Err(message) = envelope::check_version(field("protocol").as_f64()) {
+        post(w, Event::Error { message });
+        return;
+    }
+    let json = js_sys::JSON::stringify(&field("command"))
+        .ok()
+        .and_then(|s| s.as_string())
+        .unwrap_or_default();
+    let cmd = match envelope::command_of(&json) {
+        Ok(c) => c,
+        Err(message) => {
+            post(w, Event::Error { message });
+            return;
+        }
+    };
+    let files = field("files");
+    let x = Extras {
+        files: if Array::is_array(&files) {
+            Array::from(&files).iter().collect()
+        } else {
+            Vec::new()
+        },
+        port: field("port").dyn_into().ok(),
+        canvas: field("canvas").dyn_into().ok(),
+        pixels: field("pixels").dyn_into().ok(),
+        req: envelope::request_id(field("req").as_f64()),
+    };
+    command(w, cmd, x);
+}
+
+/// A command of the typed protocol.
+pub(super) fn command(w: &Shared, c: Command, x: Extras) {
+    match c {
+        Command::Phone(pc) => phone_typed(w, &pc),
+        Command::Display { scale, dim } => display(w, scale, dim, x.canvas),
+        Command::Audio => match x.port {
+            Some(p) => take_audio_port(w, p),
+            None => notice(w, Notice::error("`audio` came without the worklet's port")),
+        },
+        Command::CheckKeymap { text } => library::check_keymap(w, &text, x.req),
+        Command::SkinCheck { manifest, board } => super::skin_check::check(w, &manifest, board.as_deref(), x.req),
+        Command::SkinImportSvg {
+            manifest,
+            view,
+            svg,
+            size,
+            board,
+        } => super::skin_svg::import(w, (&manifest, &view, &svg), size, board.as_deref(), x.req),
+        Command::SkinExportSvg { manifest, view, size } => super::skin_svg::export(w, &manifest, &view, size, x.req),
+        // the live sources are the phone's, as its keys are: never queued behind a request
+        Command::LiveCamera { name } => live_camera(w, name),
+        Command::CameraFrame { width, height } => camera_frame(w, width, height, x.pixels),
+        Command::LiveMic { name } => live_mic(w, name, x.port),
+        Command::CameraCard { lines } => to_phone(w, crate::driver::Live::Card(lines)),
+        Command::CameraSource { scene, path } => camera_source(w, &scene, path),
+        Command::WatchUses { on } => to_phone(w, crate::driver::Live::WatchUses(on)),
+        Command::PreviewCamera { on } => to_phone(w, crate::driver::Live::Preview(on)),
+        // the pre-built images are the worker script's (`@ngfxe/core`'s `images`), which answers them before they reach
+        // the module: here only when the core was started without it
+        Command::ImageOffer { .. } | Command::FetchImage { .. } | Command::CancelImage { .. } => post(
+            w,
+            Event::Error {
+                message: "the pre-made images are served by @ngfxe/core's worker script, not by the core's module"
+                    .to_owned(),
+            },
+        ),
+        // content install is the worker script's too (its content layer and the PC's module): the core's module only
+        // lends the PC the phone's cable, through its handle
+        Command::Install { .. } | Command::Content { .. } => post(
+            w,
+            Event::Error {
+                message: "installing content is served by @ngfxe/core's worker script (its content layer and the PC's \
+                          own module), not by the core's module"
+                    .to_owned(),
+            },
+        ),
+        // a host's own dialogs, drops, folders, devices and window are the desktop's; this core announces none of their
+        // capabilities, so a page asks for none of them here
+        Command::Pick { .. }
+        | Command::Drop { .. }
+        | Command::OpenFolder { .. }
+        | Command::Devices
+        | Command::CloseWindow
+        | Command::HoldClose { .. } => post(
+            w,
+            Event::Error {
+                message: "a host's own dialogs, folders, devices and window are the desktop app's: the browser's \
+                          page has its own pickers and camera"
+                    .to_owned(),
+            },
+        ),
+        // the web's DSP choice is the page's own (its worker's module), and so is its sound's queue (its worklet's);
+        // the driver's model ring takes it beside the worklet
+        Command::Dsp { .. } => {}
+        Command::AudioQueue { ms } => {
+            let mut wb = w.borrow_mut();
+            wb.audio_queue = ms;
+            if let Some(p) = wb.phone.as_mut() {
+                p.audio_queue(ms);
+            }
+        }
+        // the page's network, or the page shown again: the way to the gateway waits for it, or tries again at once
+        Command::Online { online } => {
+            let g = Rc::clone(&w.borrow().services.gateway);
+            super::internet::online(&g, online);
+        }
+        other => {
+            w.borrow_mut().requests.push_back((other, x));
+            serve_requests(w);
+        }
+    }
+}
+
+/// A phone command of the typed protocol: the driver's command for it on the running (or opening) phone's face.
+fn phone_typed(w: &Shared, pc: &PhoneCommand) {
+    let face = {
+        let wb = w.borrow();
+        wb.phone
+            .as_ref()
+            .map(|p| p.face().clone())
+            .or_else(|| wb.opening.clone())
+    };
+    let Some(face) = face else {
+        // keys with no phone go nowhere, as a window's keys do
+        if !matches!(
+            pc,
+            PhoneCommand::Key { .. } | PhoneCommand::FocusLost | PhoneCommand::Press { .. }
+        ) {
+            notice(w, Notice::error("No phone is running"));
+        }
+        return;
+    };
+    // a snapshot's name, kept beside it once it is written
+    if let PhoneCommand::SaveSnapshot { name } = pc {
+        let _ = with_phone(w, |p, _| p.name_next_snapshot(name.clone()));
+    }
+    match pc.to_cmd(&face) {
+        Ok(c) => phone_command(w, c),
+        Err(why) => notice(w, Notice::error(why)),
+    }
+}
+
+/// A command for the running phone: applied now (queued while it opens); a snapshot to load is read first.
+pub(super) fn phone_command(w: &Shared, cmd: PhoneCmd) {
+    if w.borrow().opening.is_some() {
+        w.borrow_mut().pending.push(cmd);
+        return;
+    }
+    match cmd {
+        PhoneCmd::LoadSnapshot(path) => {
+            let w2 = Rc::clone(w);
+            wasm_bindgen_futures::spawn_local(async move {
+                library::load_snapshot(&w2, path).await;
+            });
+        }
+        PhoneCmd::Close => {
+            w.borrow_mut().appends_forced = true;
+            let _ = with_phone(w, |p, host| p.close(host));
+            library::closed(w);
+        }
+        c => {
+            // what a person leaves is written at once: the appends' batch flushed at a pause, a snapshot, or a
+            // requested persist (the page sends it when hidden or leaving)
+            if matches!(c, PhoneCmd::Persist | PhoneCmd::Pause(true) | PhoneCmd::SaveSnapshot) {
+                w.borrow_mut().appends_forced = true;
+            }
+            let _ = with_phone(w, |p, host| p.command(c, host));
+            schedule(w);
+        }
+    }
+}
+
+/// The display (the typed protocol's `display`): a canvas the page transferred, or a new scale for the one held.
+pub(super) fn display(w: &Shared, scale: u32, dim: bool, canvas: Option<OffscreenCanvas>) {
+    if let Some(canvas) = canvas {
+        let ctx = match canvas.get_context("2d") {
+            Ok(Some(c)) => c.dyn_into::<OffscreenCanvasRenderingContext2d>(),
+            _ => {
+                notice(w, Notice::error("The display's canvas gives no 2D context"));
+                return;
+            }
+        };
+        let Ok(ctx) = ctx else {
+            notice(w, Notice::error("The display's canvas gives no 2D context"));
+            return;
+        };
+        ctx.set_image_smoothing_enabled(false);
+        let mut screen = Screen::new(scale, dim);
+        let lcd = {
+            let wb = w.borrow();
+            wb.phone
+                .as_ref()
+                .map(|p| p.face().clone())
+                .or_else(|| wb.opening.clone())
+                .map(|f| (f.lcd_w, f.lcd_h))
+        };
+        if let Some((lw, lh)) = lcd {
+            screen.blank(lw, lh);
+        }
+        w.borrow_mut().services.display = Some(Display {
+            canvas,
+            ctx,
+            screen,
+            told: None,
+        });
+        // the running phone's picture and light now, not at its next change
+        let _ = with_phone(w, |p, host| p.refresh(host));
+    } else if let Some(d) = w.borrow_mut().services.display.as_mut() {
+        d.screen.set(scale, dim);
+    } else {
+        notice(w, Notice::error("No display: its first `display` carries the canvas"));
+        return;
+    }
+    let port = w.borrow().services.port.clone();
+    if let Some(d) = w.borrow_mut().services.display.as_mut() {
+        d.redraw(&port);
+        if d.told.is_none() {
+            let (width, height) = d.screen.size();
+            let scale = d.screen.scale();
+            d.told = Some((width, height, scale));
+            post_on(&port, &Event::Display { width, height, scale }, None);
+        }
+    }
+}
+
+/// The display shows a phone of this LCD opening or none: black, at its size.
+pub(super) fn display_blank(w: &Shared, lcd: Option<(u16, u16)>) {
+    let port = w.borrow().services.port.clone();
+    if let Some(d) = w.borrow_mut().services.display.as_mut() {
+        let (lw, lh) = lcd.unwrap_or((0, 0));
+        if lw > 0 && lh > 0 {
+            d.screen.blank(lw, lh);
+            d.redraw(&port);
+        } else {
+            d.ctx
+                .clear_rect(0.0, 0.0, f64::from(d.canvas.width()), f64::from(d.canvas.height()));
+        }
+    }
+}
+
+/// Starts the request queue unless it runs: each request in its turn, the storage's work awaited.
+pub(super) fn serve_requests(w: &Shared) {
+    {
+        let mut wb = w.borrow_mut();
+        if wb.services.busy || wb.requests.is_empty() {
+            return;
+        }
+        wb.services.busy = true;
+    }
+    let w2 = Rc::clone(w);
+    wasm_bindgen_futures::spawn_local(async move {
+        loop {
+            let next = w2.borrow_mut().requests.pop_front();
+            let Some((msg, extras)) = next else { break };
+            // the request's answers go with its id while it is served
+            w2.borrow_mut().serving = extras.req;
+            library::request(&w2, msg, extras).await;
+            w2.borrow_mut().serving = None;
+        }
+        w2.borrow_mut().services.busy = false;
+    });
+}
+
+/// Runs the loop again soon (a `MessageChannel` round trip, its ends alternating), unless already scheduled.
+pub(super) fn schedule(w: &Shared) {
+    let mut wb = w.borrow_mut();
+    if wb.scheduled {
+        return;
+    }
+    wb.scheduled = true;
+    wb.tick_first = !wb.tick_first;
+    let port = if wb.tick_first {
+        &wb.tick_ports.0
+    } else {
+        &wb.tick_ports.1
+    };
+    let _ = port.post_message(&JsValue::NULL);
+}
+
+/// One turn of the loop: a slice of the probe, or the phone's slices (one, or several back to back while it runs behind
+/// real time), then a yield, a sleep, or nothing. A yield costs (`[C]`: ~0.4 ms in Chrome, 2.4–3.0 ms in Firefox, after
+/// every 4 ms slice), so while the phone is behind, a turn runs its slices on for as long as the driver says
+/// ([`crate::driver::Phone::turn_us`]) and takes the page's keys and commands at its end, still between two slices. A
+/// phone ahead of real time sleeps, and a slice that waits on the loop (a link pumped, a request's storage, the
+/// translator's makings) is never run on ([`crate::driver::Phone::may_run_on`]).
+pub(super) fn tick(w: &Shared) {
+    w.borrow_mut().scheduled = false;
+    if w.borrow().probe.is_some() {
+        probe_tick(w);
+        return;
+    }
+    let turn = w.borrow().services.perf.now();
+    let mut next;
+    loop {
+        let on;
+        (next, on) = with_phone(w, |p, host| {
+            let next = p.step(host);
+            let on = (next == Next::Yield && p.may_run_on(host)).then(|| p.turn_us() as f64 / 1_000.0);
+            (next, on)
+        })
+        .unwrap_or((Next::Wait, None));
+        let more = on.is_some_and(|ms| {
+            let wb = w.borrow();
+            !wb.scheduled && !wb.services.busy && wb.requests.is_empty() && wb.services.perf.now() - turn < ms
+        });
+        if !more {
+            break;
+        }
+        let _ = with_phone(w, |p, _| p.run_on());
+    }
+    match next {
+        Next::Yield => schedule(w),
+        Next::Sleep(us) => {
+            let mut wb = w.borrow_mut();
+            if wb.scheduled {
+                return;
+            }
+            let ms = i32::try_from(us.div_ceil(1_000).max(1)).unwrap_or(i32::MAX);
+            if let Some(f) = wb.tick_fn.clone() {
+                unref(&set_timeout(&f, ms));
+                wb.scheduled = true;
+            }
+        }
+        Next::Wait => {}
+    }
+}
+
+/// Kicks the keeper: the phone's files written one job after another, in order, the appends to a file queued since
+/// merged into one ([`crate::keeper::Queue::take`]).
+pub(super) fn kick_keeper(w: &Shared) {
+    {
+        let mut wb = w.borrow_mut();
+        if wb.keeping || wb.services.jobs.is_empty() || wb.store.is_none() {
+            return;
+        }
+        // the appends are batched at most once a second, unless a whole file or a flush is waiting, or no phone runs
+        // (`crate::keeper::keeper_due`); a held batch is kicked again when its second is up, so no append waits on a
+        // slice that may never come (a phone closed, paused)
+        let now = wb.services.perf.now();
+        let forced = wb.appends_forced || wb.phone.is_none();
+        if !crate::keeper::keeper_due(wb.services.jobs.iter(), now, wb.appends_at, forced) {
+            if !wb.appends_timer {
+                wb.appends_timer = true;
+                let left =
+                    (wb.appends_at + crate::keeper::APPEND_EVERY_MS - now).clamp(1.0, crate::keeper::APPEND_EVERY_MS);
+                let w2 = Rc::clone(w);
+                wasm_bindgen_futures::spawn_local(async move {
+                    library::sleep_ms(left.ceil() as i32).await;
+                    w2.borrow_mut().appends_timer = false;
+                    kick_keeper(&w2);
+                });
+            }
+            return;
+        }
+        wb.appends_forced = false;
+        if wb.services.jobs.iter().any(Job::appends) {
+            wb.appends_at = now;
+        }
+        wb.keeping = true;
+    }
+    let w2 = Rc::clone(w);
+    wasm_bindgen_futures::spawn_local(async move {
+        loop {
+            let (next, store) = {
+                let mut wb = w2.borrow_mut();
+                let next = wb.services.jobs.take();
+                (next, wb.store.clone())
+            };
+            let Some((job, n)) = next else { break };
+            let Some(store) = store else {
+                let mut wb = w2.borrow_mut();
+                wb.jobs_done += n;
+                wb.services.jobs.done();
+                break;
+            };
+            // the file the job writes (said once while the storage refuses it, then again once it is taken)
+            let written = match &job {
+                Job::Write { path, .. } | Job::Log { path, .. } | Job::ReplayOpen { path, .. } => Some(path.clone()),
+                Job::Replay(_) => w2.borrow().replay_path.clone(),
+                Job::Remove { .. } | Job::Snapshot { .. } => None,
+            };
+            let r = match job {
+                Job::Write { path, bytes } => store.write(&path, &bytes).await.map_err(|e| (path, e)),
+                Job::Log { path, lines } => {
+                    let mut text = String::new();
+                    for l in lines {
+                        text.push_str(&l);
+                        text.push('\n');
+                    }
+                    store.append(&path, text.as_bytes()).await.map_err(|e| (path, e))
+                }
+                Job::ReplayOpen { path, header } => {
+                    w2.borrow_mut().replay_path = Some(path.clone());
+                    store.write(&path, &header).await.map_err(|e| (path, e))
+                }
+                Job::Replay(bytes) => {
+                    let path = w2.borrow().replay_path.clone();
+                    match path {
+                        Some(p) => store.append(&p, &bytes).await.map_err(|e| (p, e)),
+                        None => Ok(()),
+                    }
+                }
+                // a file let go (an old sound kept whole): one that stays is no loss, and not said
+                Job::Remove { path } => {
+                    let _ = store.remove(&path).await;
+                    Ok(())
+                }
+                // the person's snapshot: said here, each time
+                Job::Snapshot { path, bytes, name } => {
+                    Box::pin(kept_snapshot(&w2, &store, &path, &bytes, name)).await;
+                    Ok(())
+                }
+            };
+            {
+                let mut wb = w2.borrow_mut();
+                wb.jobs_done += n;
+                wb.services.jobs.done();
+            }
+            // a file the storage refuses is reported once, until a write of it succeeds again (a full storage refuses
+            // every log append: one notice, not one per line)
+            match r {
+                Err((path, e)) => {
+                    if w2.borrow_mut().refused.insert(path.clone()) {
+                        notice(&w2, Notice::error(format!("{path} NOT written: {e}")));
+                    }
+                }
+                Ok(()) => {
+                    if let Some(p) = written {
+                        w2.borrow_mut().refused.remove(&p);
+                    }
+                }
+            }
+        }
+        w2.borrow_mut().keeping = false;
+    });
+}
+
+/// The person's snapshot written by the keeper: the file, then its name; "Snapshot saved" said only once the file is
+/// in storage, or why it is not. Either way the phone's snapshots go to the page again, listed from storage once the
+/// keeper has written what it was given (`phones::snapshots`), so a saved snapshot is always in the list that follows.
+/// The phone is named by its folder, not as the running one: it may be stopped by then.
+async fn kept_snapshot(w: &Shared, store: &Store, path: &str, bytes: &[u8], name: Option<String>) {
+    match store.write(path, bytes).await {
+        Ok(()) => {
+            if let Some(n) = name {
+                let file = ngfxe_app_model::folder::snapshot_name_file(path);
+                if let Err(e) = store.write(&file, n.as_bytes()).await {
+                    notice(w, Notice::error(format!("{file} NOT written: {e}")));
+                }
+            }
+            notice(w, Notice::info("Snapshot saved"));
+        }
+        Err(e) => {
+            // *Load the last snapshot* does not look for it
+            let _ = with_phone(w, |p, _| p.forget_snapshot(path));
+            notice(w, Notice::error(format!("The snapshot was not saved: {e}")));
+        }
+    }
+    // `phones/<folder>/snapshots/<file>`
+    let folder = layout::name_of(layout::parent_of(layout::parent_of(path)));
+    w.borrow_mut().requests.push_back((
+        Command::Snapshots {
+            key: cards::phone_key(folder),
+        },
+        Extras::default(),
+    ));
+    serve_requests(w);
+}
+
+/// A download's media type by its name: a screenshot's PNG, a zip, else bytes (a snapshot).
+pub(super) fn media_type(name: &str) -> &'static str {
+    match name.rsplit_once('.').map(|(_, e)| e) {
+        Some("png") => "image/png",
+        Some("zip") => "application/zip",
+        _ => "application/octet-stream",
+    }
+}
+
+/// A file for the person as a download, unless the browser makes no file of the bytes: whether it was posted (if not,
+/// the caller reports it in its own words: a waiting page, *Export phone instance*, *Export flash image…*).
+pub(super) fn try_download(w: &Shared, name: &str, bytes: &[u8], kind: &str) -> bool {
+    let Some(b) = blob_of(bytes, kind) else {
+        return false;
+    };
+    let (port, req) = {
+        let wb = w.borrow();
+        (wb.services.port.clone(), wb.serving)
+    };
+    post_req(&port, &Event::Download { name: name.to_owned() }, Some(&b), req);
+    true
+}
+
+/// A download posted on `port` (a notice when the browser makes no file of the bytes).
+pub(super) fn post_download(port: &Port, name: &str, bytes: &[u8], kind: &str) {
+    match blob_of(bytes, kind) {
+        Some(b) => post_on(port, &Event::Download { name: name.to_owned() }, Some(&b)),
+        None => post_on(
+            port,
+            &Event::Notice(Notice::error(format!(
+                "{name}: the browser would not make a file of it"
+            ))),
+            None,
+        ),
+    }
+}

@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-13): the operator's own pages come from the gateway's page renderer, in the markup the
+# browser's `Accept` asks for. MACHINE_BEHAVIOUR 22 -> 23. The operator's built-in site (`ngfxe-ipnet`'s `site`: the
+# home page with or without the suites offered, *About*, *Not found*, *No internet*) had its own writer and took its
+# markup from the browser's last `Accept` header alone. Its pages are documents (`ngfxe_transcode::doc::Doc`), written
+# by `ngfxe_transcode::render::page` like the test pages and the content rules' pages, in the markup
+# `ngfxe_transcode::Markup::of` gives from every `Accept` header the browser sent. No section's layout changes; no die
+# moves.
+#
+# What the phone gets for the same page [D: the two writers' octets, held by ngfxe-ipnet's tests]:
+# - XHTML-MP: the same elements and text, three line ends fewer (after `<html …>`, `</head>` and `</body>`).
+# - WML as text: the XML declaration names its encoding (UTF-8), the card's id is `c` (was `main`), no line ends inside
+#   the deck; a `$` in a text is WML's `$$`.
+# - WML compiled: the card's id `c`; a link to an `http://` address starts with WML's `http://` token (0x4B), where
+#   `href` (0x4A) and the whole address were written.
+# - In every markup, text as the page renderer writes it (an emoji and its joiners dropped, another character past
+#   U+FFFF a `?`), the network's name read as UTF-8.
+# - Over HTTP, for the operator's own pages and its test pages: WML as text for a browser whose `Accept` names WML and
+#   `text/html` but neither XHTML type (it got XHTML as `application/xhtml+xml`); XHTML-MP as `application/xhtml+xml`
+#   for one that names none of the XHTML, HTML and WML types (it got `application/vnd.wap.xhtml+xml`). Over WSP,
+#   compiled WML as before.
+#
+# [D: which runs reach the gateway] Only a session that opens one of the operator's pages, on a cell with GPRS and the
+# operator's internet, sees other octets (the page's, its TCP segments or WTP's, and the steps after them); the screens
+# show the same page. Those are settings-cp in the default tier, and browser-home, browser-gateway, ota-gps and the
+# internet scenarios in the long tier. No boot, DR4T or DSP leg and no snapshot plan has GPRS.
+allow scenarios/settings-cp/**
+allow scenarios/browser-home/**
+allow scenarios/browser-gateway/**
+allow scenarios/ota-gps/**
+allow scenarios/internet-*/**
+#
+# The bump, in the snapshots' `machine` section on the 7250i, 3220 and 5140.
+expect boot/nhl4jx-v0541/*.snap#machine
+expect boot/npl5-v0317/*.snap#machine
+expect boot/rh37-v0622/*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine
+expect scenarios/starts/npl5-v0317/**/*.snap#machine
+expect scenarios/starts/rh37-v0622/**/*.snap#machine

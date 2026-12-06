@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "xtask"
+description = "The gate and the developer commands of the ngfxe workspace"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The gate's own build runs no generator that needs a crate's code: those are the crates' pairs of tests, which `gen
+# ts|signatures|census|flag-map|sounds` run (src/gen/pairs.rs). The metrics and the radare2 comparison are programs it
+# starts (tools/measure/ngfxe-metrics, tools/c55x/ngfxe-c55x-radare), the phone tools a test it runs (hostlink_tools).
+# What is linked is what the commands read as code (leaves, formats and protocols, the catalogue, the tools track's
+# vocabulary and knowledge base), each line saying for what. No crate with a build script is linked: the app shell's
+# refuses a broken skin package, which would stop this build and with it `skins check`, the command that says what is
+# wrong (it makes a board's skin device by `ngfxe_skin::Device::face` instead).
+[features]
+# The `tiku` family, being brought up -- in no default bundle: its products registered in the catalogue, so `new-product
+# RH-12 --pin` and the name checks read them (`cargo run -p xtask --features tiku -- new-product RH-12 --pin`). Off by
+# default: what xtask generates is what a person is offered.
+tiku = ["ngfxe-catalogue/tiku"]
+
+[dependencies]
+anyhow = { workspace = true }
+brotli = { workspace = true }
+# skins check: the boards, their keys and screens, each product's default; gen products and catalog gen: the one
+# slug and the registered model keys; check-debt: the DSP slots a build declares Null; check-no-model-names: what the
+# catalogue names
+ngfxe-catalogue = { workspace = true, features = ["upp"] }
+ngfxe-catalog-facts = { workspace = true }                 # catalog gen, check and originals
+ngfxe-desc = { workspace = true }                          # new-product: the versions and SoC lines it writes and judges
+ngfxe-bytes = { workspace = true }                         # fixed-offset reads: the guard's cabinet word, code-diff's PE fields
+ngfxe-digest = { workspace = true }                        # SHA-256 and hex: the guard, the records, the catalog's photos
+ngfxe-emu-proto = { workspace = true }                     # gateway image: a request to the built relay as the web core encodes it
+ngfxe-app-model = { workspace = true }                     # app render: the app's environment file read and checked
+ngfxe-site-policy = { workspace = true }                   # app render, web, local-trial, deploy check: the site's one header policy
+ngfxe-ws = { workspace = true }                            # gateway probe-relay: the relay's WebSocket asked as the web core asks it
+ngfxe-images = { workspace = true }                        # check-listings: the notes' rule; deploy: a .tar.gz's gzip member; web size: gzip -9
+ngfxe-images-publish = { workspace = true }                # images: the hosted buckets (S3), the members' keys
+ngfxe-signing = { workspace = true }                       # registry keys: a registry's signing keys made; the catalogue's index signed
+ngfxe-registry = { workspace = true }                      # registry check: the schema and the example held to the index's reader
+ngfxe-update = { workspace = true }                        # release update-manifest: the release's update manifest written as the programs read it
+ngfxe-testkit = { workspace = true }                       # web: the build's stamp, which the GUI suites hold a build to; parity ab and bench --base: their scratch folders; the checks' path globs; the guard's Luhn check
+ngfxe-host = { workspace = true }                          # the host's roots: the repository, the data roots' table and rule, the cache, the corpus; the one atomic write (registry keys); the calendar, the time now; the built-in sounds' folder and manifest names (without its `sounds`: no decoder)
+ngfxe-fw-core = { workspace = true }                       # catalog gen: the kb's table typed (`Generation`, `FamilySlug`, `ImagePlatform`)
+ngfxe-fw-kb = { workspace = true }                         # the kb's `OutOfScope`; check-no-model-names' vocabulary held to its product table (tests)
+regex = { workspace = true }                               # check-compositions and check-residue: their patterns
+ngfxe-zip = { workspace = true }                           # deploy: a tool's member read out of its release zip; desktop: the portable zips
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true }
+toml = { workspace = true }
+
+# sounds check, gen sounds, the guard's and the size check's sounds: the built-in sounds' manifest as data, its credits
+# and the set's Rust it makes (the feature `manifest` alone: no decoder, no encoder)
+ngfxe-sounds = { workspace = true, features = ["manifest"] }
+
+# skins check, web: the built-in skin packages read and checked; skins check and fit: the cutouts made again and the
+# outlines fitted, their pictures decoded (the feature `make`)
+ngfxe-skin = { workspace = true, features = ["make"] }
+
+# validate's clocks (steps.json): the job object's accounting and the host's times, declared by the binding crate
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+# the A/B's sides' sounds (worktree.rs's test): a sound answered from the folder beside a settled binary, as the program
+# answers it -- the host's `sounds`, and with it the decoder, in the tests' build alone
+ngfxe-host = { workspace = true, features = ["sounds"] }

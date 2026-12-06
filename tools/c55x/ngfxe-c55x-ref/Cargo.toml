@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-c55x-ref"
+description = "The N-version reference of the Lead3 core: its own decoder from SPRU375G, an executable specification, differential drivers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# The fault table's switch (`Config::faults`) for the mutation tests: the core's tests turn it on, where the N-version
+# differential must catch each planted defect.
+faults = []
+
+# Independence: never a dependency on ngfxe-isa-c55x, ngfxe-cpu-c55x or ngfxe-xlat-c55x, directly or transitively
+# (repo-policy.toml [layers.forbidden], `cargo xtask check-layers`). The delta register (ngfxe-c55x-deltas, facts only)
+# is the Lead3 source both sides receive. The library reads no host state; tests take their seeds through the testkit.
+[dependencies]
+ngfxe-c55x-deltas = { workspace = true }
+
+[[test]]
+# the fault table's negative controls: each site live
+name = "fault_controls"
+required-features = ["faults"]
+
+[dev-dependencies]
+ngfxe-testkit = { workspace = true }

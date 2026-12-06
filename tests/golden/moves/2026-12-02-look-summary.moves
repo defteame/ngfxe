@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): the closed Look section's summary names the look as its select does, Generic or Phone
+# photo, where no skin matches (it said Drawn or Photo).
+#
+# Fails without it: summary.test.ts. Moves in the shot matrix: the new-phone dialog's shots with the Look and feel
+# section closed, where the summary shows that fallback. No machine or A/B output moves.

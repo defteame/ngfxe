@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: MPL-2.0
+# bump: started by the assets repository's `bump` workflow after a push to its main (the bump App's token: Actions
+# write on ngfxe only), or by a maintainer. `regen` checks the submodule out at the asked commit, refuses one not on
+# its main, moves the pointer and runs the checks its content touches; it holds only the submodule's read key, writes
+# nothing and hands the change over as a patch.
+# `commit` holds the write (its own token: contents and actions) and runs no build tool. deploy/bump/commit.mjs
+# checks the patch is only a bump (that submodule's pointer at that commit; no workflow, hook or deployment touched; no
+# other gitlink moved), commits "modules: <submodule> at <id>" to main and pushes it fast-forward. If main moved
+# meanwhile, it asks for the bump again (three attempts in all) and this run fails. It then starts `dev`, since a push
+# with this token starts no workflow. One bump at a time, the newest waiting. A bump to the commit ngfxe already points
+# at (pushed with ngfxe) ends green at once. Off until vars.NGFXE_ACTIONS is `on`.
+name: bump
+
+on:
+  workflow_dispatch:
+    inputs:
+      satellite:
+        description: the submodule's repository
+        required: true
+        type: choice
+        options: [ngfxe-assets]
+      commit:
+        description: its commit (full id), on its main
+        required: true
+        type: string
+      try:
+        description: this bump's try (main moved meanwhile asks again, three at most)
+        required: false
+        type: string
+        default: "1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bump
+  cancel-in-progress: false
+
+jobs:
+  regen:
+    if: vars.NGFXE_ACTIONS == 'on' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      already: ${{ steps.pointer.outputs.already }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - name: the submodule's main, its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/${{ inputs.satellite }}
+          ref: main
+          fetch-depth: 0
+          path: modules/${{ inputs.satellite }}
+          ssh-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+          persist-credentials: false
+      - name: the commit asked, on the submodule's main, and the pointer moved to it
+        id: pointer
+        env:
+          SATELLITE: ${{ inputs.satellite }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "bump: the commit is no full commit id"; exit 1; }
+          git -C "modules/$SATELLITE" merge-base --is-ancestor "$COMMIT" HEAD \
+            || { echo "bump: $COMMIT is not on $SATELLITE's main"; exit 1; }
+          git -C "modules/$SATELLITE" checkout -q --detach "$COMMIT"
+          git add "modules/$SATELLITE"
+          if git diff --cached --quiet -- "modules/$SATELLITE"; then
+            echo "bump: ngfxe's main already points $SATELLITE at $COMMIT -- nothing to do"
+            echo "already=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: the checks its content touches
+        if: steps.pointer.outputs.already != 'true'
+        run: |
+          cargo xtask catalog check
+          cargo xtask check-listings
+          cargo xtask check-facts
+          cargo xtask gen sounds --check
+          cargo xtask sounds check
+          cargo xtask skins check
+          cargo xtask assets attribution --check
+      - name: what the change touches -- the deployables dev will build
+        if: steps.pointer.outputs.already != 'true'
+        id: affected
+        run: |
+          git -c user.name=bump -c user.email=bump@ngfxe.invalid -c commit.gpgsign=false commit -q -m "the bump, here alone"
+          cargo xtask affected --base HEAD~1 --outputs | tee -a "$GITHUB_OUTPUT"
+          git reset -q --soft HEAD~1
+      - uses: ./.github/actions/web-tools
+        if: steps.affected.outputs.app == 'true'
+      - name: the app built, which reads the submodule (dev builds it again)
+        if: steps.affected.outputs.app == 'true'
+        run: cargo xtask web build
+      - name: the change, a patch
+        if: steps.pointer.outputs.already != 'true'
+        run: |
+          git add -A -- . ':!modules/ngfxe-assets'
+          git diff --cached --binary > "$RUNNER_TEMP/bump.patch"
+          git diff --cached --stat
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.pointer.outputs.already != 'true'
+        with:
+          name: bump-patch
+          path: ${{ runner.temp }}/bump.patch
+          retention-days: 1
+
+  commit:
+    needs: regen
+    if: vars.NGFXE_ACTIONS == 'on' && github.ref == 'refs/heads/main' && needs.regen.outputs.already != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bump-patch
+          path: ${{ runner.temp }}/in
+      - name: the bump committed to main -- or asked again, main having moved -- then dev started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SATELLITE: ${{ inputs.satellite }}
+          COMMIT: ${{ inputs.commit }}
+          TRY: ${{ inputs.try }}
+          BASE: ${{ github.sha }}
+        run: |
+          set +e
+          node deploy/bump/commit.mjs --satellite "$SATELLITE" --commit "$COMMIT" --patch "$RUNNER_TEMP/in/bump.patch" \
+            --base "$BASE"
+          code=$?
+          set -e
+          if [ "$code" = 3 ]; then
+            if [ "$TRY" -lt 3 ]; then
+              gh workflow run bump.yml --repo "$GITHUB_REPOSITORY" --ref main \
+                -f satellite="$SATELLITE" -f commit="$COMMIT" -f try="$((TRY + 1))"
+              echo "bump: asked again (try $((TRY + 1)) of 3)"
+            fi
+            exit 1
+          fi
+          [ "$code" = 0 ] || exit "$code"
+          gh workflow run dev.yml --repo "$GITHUB_REPOSITORY" --ref main

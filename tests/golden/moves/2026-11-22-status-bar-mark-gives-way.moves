@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-22): the running phone's status bar keeps the phone's state clear of its meters while a
+# development build's Diagnostics mark stands in it: the hint is never narrower than its word, and the mark is cut
+# short instead. At 1024 under a finger Running drew over the DSP's HLE chip.
+#
+# Fails without it [C:run]: DesktopStatusBar.test.tsx and markBars.test.tsx. Moves in the shot matrix:
+# phone-diag__1024__finger, dark and light. No machine or A/B output moves.

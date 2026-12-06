@@ -1,0 +1,17 @@
+schema: 7
+designator: "RM-41"
+census: "locked"
+
+library:
+  - row: 191
+    designator: "RM-41"
+    packages: 1
+    mcu_sw_versions: 0
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 191"
+
+locked_shelves:
+  - "3155i.zip (1)"
+
+builds: []

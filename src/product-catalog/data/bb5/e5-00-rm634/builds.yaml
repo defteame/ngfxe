@@ -1,0 +1,86 @@
+schema: 7
+designator: "RM-634"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-634"
+    packages: 43
+    mcu_sw_versions: 5
+    first_version: "042.007"
+    last_version: "071.003"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: LTA"
+census_packages: 2
+
+builds:
+  - build: "126fe2c93734dd49f16a0a99eb1713a035fad6bec3b3d351f338237edcb25b13"
+    version: "042.014"
+    version_source: "sw.txt"
+    date: "15-Dec-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-634"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm634_042.014_prd.core.fpsx"
+        size: 104933784
+        sha256: "126fe2c93734dd49f16a0a99eb1713a035fad6bec3b3d351f338237edcb25b13"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875204
+        code_id: "3f7664260f324b27a8e3fdd5fb9180fdafa6204f8004d99b91473faedd60a1f8"
+    packages:
+      - file: "RM-634_LTA_042.014_v4.0.exe"
+        size: 311818118
+        sha256: "fa5eb34c42d17a4785c0b54ae6c02ce1b8fd349ff8c0571ef9df3608f0cecbd0"
+  - build: "4d325472aac874467a82abc6e077f1425a427378b376b087ea52e1f96e6e8faa"
+    version: "071.003"
+    version_source: "sw.txt"
+    date: "20-May-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-634"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm634_071.003_prd.core.fpsx"
+        size: 107954295
+        sha256: "4d325472aac874467a82abc6e077f1425a427378b376b087ea52e1f96e6e8faa"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "144c6f90a789ed96145dbc0332eef287a333a12197927ac5ddbc26cd1c61791a"
+    packages:
+      - file: "RM-634_LTA_071.003_v5.0.exe"
+        size: 303466502
+        sha256: "8d9ce38c4d5b15b3da8f7e9d2f4d016b43b03a39dd7c1216cc8a8bc40acfacc0"

@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: MPL-2.0
+// The immersive view: on by default in an installed app on a phone; switched on from a menu, with real full screen
+// where the browser has it; the bars away over a stage that keeps its room, back for a while at the handle or a tap on
+// the ground, never at a tap a key takes.
+
+import { act, fireEvent, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { overlayRef } from "@ngfxe/ui-kit/overlay";
+
+import { installStore } from "../../store/install";
+import { type Harness, setWindowWidth } from "../../test/harness";
+import { barLift, immersiveByDefault, PEEK_MS, setImmersiveFrom } from "./immersive";
+import { runningPhone } from "../../test/app";
+
+afterEach(() => {
+  setWindowWidth(1024, { resize: false });
+  vi.useRealTimers();
+  installStore.setState({ installed: false, touch: false });
+});
+
+/** A phone running in a window `width` wide, the immersive view set to `on` (null: the device's default). */
+function phone(width: number, on: boolean | null): Promise<Harness> {
+  setWindowWidth(width, { resize: false });
+  return runningPhone("dies/ab12-0100/r3/final.nor", {
+    before: (h) => {
+      if (on !== null) h.store.getState().setImmersive(on);
+    },
+  });
+}
+
+const view = () => document.querySelector<HTMLElement>("[data-immersive]");
+const top = () => document.querySelector<HTMLElement>("[data-bars='top']");
+
+describe("the immersive view", () => {
+  it("is on by default in an installed app on a phone, and nowhere else", () => {
+    expect(immersiveByDefault({ installed: true, touch: true, phoneWindow: true })).toBe(true);
+    expect(immersiveByDefault({ installed: false, touch: true, phoneWindow: true })).toBe(false);
+    expect(immersiveByDefault({ installed: true, touch: false, phoneWindow: true })).toBe(false);
+    expect(immersiveByDefault({ installed: true, touch: true, phoneWindow: false })).toBe(false);
+  });
+
+  it("asks for real full screen where the browser has it, and leaves it with it", () => {
+    const set = vi.fn();
+    const requestFullscreen = vi.fn(() => Promise.resolve());
+    const exitFullscreen = vi.fn(() => Promise.resolve());
+    const doc = {
+      fullscreenEnabled: true,
+      fullscreenElement: null as Element | null,
+      documentElement: { requestFullscreen },
+      exitFullscreen,
+    };
+    setImmersiveFrom({ setImmersive: set }, true, doc as unknown as Document);
+    expect(set).toHaveBeenLastCalledWith(true);
+    expect(requestFullscreen).toHaveBeenCalledOnce();
+    doc.fullscreenElement = document.body;
+    setImmersiveFrom({ setImmersive: set }, false, doc as unknown as Document);
+    expect(set).toHaveBeenLastCalledWith(false);
+    expect(exitFullscreen).toHaveBeenCalledOnce();
+    // a browser without it (an iPhone's): the view alone
+    const none = { ...doc, fullscreenEnabled: false, fullscreenElement: null };
+    setImmersiveFrom({ setImmersive: set }, true, none as unknown as Document);
+    expect(requestFullscreen).toHaveBeenCalledOnce();
+  });
+
+  it("is off on a desktop's window unless turned on, and kept in this browser", async () => {
+    const h = await phone(1440, null);
+    expect(view()).toBeNull();
+    expect(top()?.className).toContain("contents");
+    act(() => {
+      h.store.getState().setImmersive(true);
+    });
+    expect(view()?.dataset.immersive).toBe("on");
+    expect(h.deps.prefs.get("ngfxe.immersive")).toBe("on");
+  });
+
+  it("takes the bars away, brings them back at the handle for a while, then away again", async () => {
+    const h = await phone(390, true);
+    expect(h.store.getState().immersive).toBe(true);
+    expect(view()?.dataset.immersive).toBe("on");
+    expect(top()?.className).toContain("-translate-y-full");
+    expect(top()).toHaveAttribute("inert");
+    // the stage keeps clear of the safe areas at the top and the bottom itself (the notch, the home indicator)
+    const stage = document.querySelector("[data-stage-area]")?.parentElement;
+    expect(stage?.className).toContain("pt-[env(safe-area-inset-top,0px)]");
+    expect(stage?.className).toContain("pb-[env(safe-area-inset-bottom,0px)]");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.click(screen.getByRole("button", { name: "Show bars" }));
+    expect(view()?.dataset.immersive).toBe("peek");
+    expect(top()).not.toHaveAttribute("inert");
+    act(() => {
+      vi.advanceTimersByTime(PEEK_MS + 10);
+    });
+    expect(view()?.dataset.immersive).toBe("on");
+  });
+
+  it("stands the menu between the bars while they are back, so they hide none of its heads; the whole height while away", async () => {
+    // the top bar 48 px high, the status bar 32
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.bars === "top" ? 48 : this.dataset.bars === "bottom" ? 32 : 0;
+    });
+    const h = await phone(1280, true);
+    act(() => {
+      h.store.getState().setMenu(true, "actions");
+    });
+    const menu = () => document.querySelector<HTMLElement>("aside[aria-label='Menu']");
+    expect([menu()?.style.paddingTop, menu()?.style.paddingBottom]).toEqual(["0px", "0px"]);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.click(screen.getByRole("button", { name: "Show bars" }));
+    expect(view()?.dataset.immersive).toBe("peek");
+    expect([menu()?.style.paddingTop, menu()?.style.paddingBottom]).toEqual(["48px", "32px"]);
+    act(() => {
+      vi.advanceTimersByTime(PEEK_MS + 10);
+    });
+    expect([menu()?.style.paddingTop, menu()?.style.paddingBottom]).toEqual(["0px", "0px"]);
+  });
+
+  it("raises the corners' controls above the status bar while it is back, by as far as it reaches into the stage", async () => {
+    // the bar's height less the safe area at the screen's foot, which the stage keeps clear of already
+    expect(barLift(44, 0)).toBe(44);
+    expect(barLift(78, 34)).toBe(44);
+    expect(barLift(20.5, 0)).toBe(21);
+    expect(barLift(20, 34)).toBe(0);
+    // the status bar 44 px high (this page has no safe areas): the corners where they stand while it is away, 44 px
+    // higher while it is back — in one motion with it — and down again as it goes
+    const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.bars === "bottom" ? 44 : 0;
+    });
+    try {
+      await phone(390, true);
+      const corners = () =>
+        [...document.querySelectorAll<HTMLElement>("[data-stage-corner]")].map((c) => c.style.translate);
+      expect(corners()).toEqual([""]);
+      for (const c of document.querySelectorAll<HTMLElement>("[data-stage-corner]"))
+        expect(c.className).toContain("transition-[translate]");
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      fireEvent.click(screen.getByRole("button", { name: "Show bars" }));
+      expect(view()?.dataset.immersive).toBe("peek");
+      expect(corners()).toEqual(["0 -44px"]);
+      act(() => {
+        vi.advanceTimersByTime(PEEK_MS + 10);
+      });
+      expect(view()?.dataset.immersive).toBe("on");
+      expect(corners()).toEqual([""]);
+    } finally {
+      tall.mockRestore();
+    }
+  });
+
+  it("is left at Escape, but for an Escape the phone takes or an open menu's", async () => {
+    const h = await phone(390, true);
+    // taken already (the phone's key map binds it): kept
+    const taken = new KeyboardEvent("keydown", { key: "Escape", cancelable: true, bubbles: true });
+    taken.preventDefault();
+    window.dispatchEvent(taken);
+    expect(h.store.getState().immersive).toBe(true);
+    // a menu open (the kit's overlays open): its own
+    const menu = document.createElement("div");
+    document.body.append(menu);
+    const closed = overlayRef("menu")(menu);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(h.store.getState().immersive).toBe(true);
+    if (typeof closed === "function") closed();
+    menu.remove();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(h.store.getState().immersive).toBe(false);
+    expect(view()).toBeNull();
+  });
+
+  it("brings the bars back at a tap on the stage's ground, not at a tap a key takes", async () => {
+    await phone(390, true);
+    const ground = document.querySelector<HTMLElement>("[data-phone-scroll]");
+    if (!ground) throw new Error("no stage");
+    // on a key (the stage's hit test finds one): the key's, the bars stay away
+    const key = document.querySelector<HTMLElement>("[data-key='5']");
+    if (key) {
+      fireEvent.click(key);
+      expect(view()?.dataset.immersive).toBe("on");
+    }
+    // the ground beside the phone
+    fireEvent.click(ground, { clientX: 1, clientY: 1 });
+    expect(view()?.dataset.immersive).toBe("peek");
+  });
+});

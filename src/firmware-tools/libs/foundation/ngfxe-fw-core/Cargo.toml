@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fw-core"
+description = "Firmware-tools vocabulary: formats, containers, probes, outcomes, diagnostics, privacy classes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-bytes = { workspace = true }
+# a program's identity, `CodeId` (re-exported), shared by both tracks
+ngfxe-digest = { workspace = true }
+thiserror = { workspace = true }
+# key material wiped on drop, the whole buffer, by writes the compiler keeps
+zeroize = { workspace = true }

@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A board as a launcher shows it ([`BoardCard`]), read from the resolved descriptors by role ([`Role`]), never a
+//! family's types, and with no machine built, so a reader that runs no machine (`ngfxe-app-shell`) needs neither the
+//! assembly nor a node crate. `tests/tests/app_shell_card.rs` holds the card equal to the facts the node builds its
+//! machine from, for every registered board.
+//!
+//! Any node may carry the camera or the transceiver. The display modules are the UI node's main display's, read as the
+//! face reads the screen ([`crate::face`]); the die is the resolved node's first flash die ([`crate::media`]).
+
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_desc::{Board, Fitment, Node, PartRef, Role};
+
+use crate::face::{DisplayGap, ui_display};
+use crate::resolve::{FirmwareIdentity, Resolved};
+
+/// What a launcher shows of a board and the machine built for it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct BoardCard {
+    /// The board's id (`rh20-0901`).
+    pub board_id: &'static str,
+    /// Its title.
+    pub board_title: &'static str,
+    /// The SoC's silicon revision id.
+    pub silicon_id: &'static str,
+    /// Its title.
+    pub silicon_title: &'static str,
+    /// The SoC's companion's id (its power manager).
+    pub companion_id: &'static str,
+    /// Its title.
+    pub companion_title: &'static str,
+    /// Where the NOR die decodes on its node's bus: the address an image is linked for.
+    pub flash_base: u32,
+    /// The NOR die's size in bytes.
+    pub flash_bytes: u32,
+    /// A camera is fitted.
+    pub camera: bool,
+    /// An IrDA transceiver is fitted.
+    pub ir: bool,
+    /// The board is sold with a battery pack.
+    pub battery: bool,
+    /// The board has functional-cover contacts, where a modelled accessory is fitted when the phone is made (`--fit`;
+    /// the 3220's Fun Shell).
+    pub cover: bool,
+    /// The id of the cover those contacts take (`fun-shell`, the 5140's `gps-shell`); empty: none.
+    pub cover_shell: &'static str,
+    /// The board's Pop-Port takes identified accessories: plugged in while the phone runs where it has the accessory
+    /// line (the apps make every phone of such a board with it), or fitted when the phone is made (`--fit`).
+    pub pop_port: bool,
+    /// The display modules that may be fitted, the default first; empty: none.
+    pub panels: Vec<&'static str>,
+}
+
+/// Whether a node of `board` fits, at a point of role `want`, a part `is` accepts.
+fn fits(board: &Board, want: impl Fn(&Role) -> bool, is: impl Fn(&PartRef) -> bool) -> bool {
+    board.nodes.iter().any(|n| {
+        n.roles()
+            .any(|(part, role)| want(&role) && part.fit.default_part().as_ref().is_some_and(&is))
+    })
+}
+
+/// The display modules the UI node's main display may be fitted with, by `--lcd` id: the default first, then the others
+/// in descriptor order. A display whose view the roles do not give is refused, as in the face.
+fn display(board: &Board, node: &Node) -> Result<Vec<&'static str>, String> {
+    let at = |why: &str| format!("board {}'s UI node '{}' {why}", board.id, node.id);
+    let words = |gap: DisplayGap| at(&gap.words("its display"));
+    let shown = ui_display(node);
+    let part = match shown {
+        Ok((part, _)) => part,
+        Err(gap) => gap.part().ok_or_else(|| words(gap))?,
+    };
+    let id = |r: &PartRef| match r {
+        PartRef::Panel(p) => Ok(p.id),
+        _ => Err(at("fits a part that is no display module at its display")),
+    };
+    let mut panels = Vec::new();
+    match part.fit {
+        Fitment::One(r) => panels.push(id(&r)?),
+        Fitment::Alternatives { parts, default, .. } => {
+            let first = parts
+                .get(default)
+                .ok_or_else(|| at("names none of its display's alternatives as the default"))?;
+            panels.push(id(first)?);
+            for (i, r) in parts.iter().enumerate() {
+                if i != default {
+                    panels.push(id(r)?);
+                }
+            }
+        }
+        Fitment::NotFitted => {}
+    }
+    shown.map_err(words)?;
+    Ok(panels)
+}
+
+/// The card of the board `r` resolved.
+///
+/// # Errors
+///
+/// What the descriptors do not give: no flash die on the resolved node, a die whose base or size is unknown, a UI node
+/// with no display or no recorded view.
+pub fn card(r: &Resolved) -> Result<BoardCard, String> {
+    let die = crate::media::flash_dies(r.board)?
+        .into_iter()
+        .find(|d| d.node == r.node.id)
+        .ok_or_else(|| format!("board {}: node '{}' fits no flash die", r.board.id, r.node.id))?;
+    let panels = display(r.board, r.board.ui_node)?;
+    Ok(BoardCard {
+        board_id: r.board.id,
+        board_title: r.board.title,
+        silicon_id: r.silicon.id,
+        silicon_title: r.silicon.title,
+        companion_id: r.companion.part.id,
+        companion_title: r.companion.part.title,
+        flash_base: die.base,
+        flash_bytes: die.bytes,
+        camera: fits(
+            r.board,
+            |role| matches!(role, Role::CameraHost),
+            |p| matches!(p, PartRef::CameraHwa(_)),
+        ),
+        ir: fits(
+            r.board,
+            |role| matches!(role, Role::Ir),
+            |p| matches!(p, PartRef::Ir(_)),
+        ),
+        battery: r.board.battery.is_some(),
+        cover: r
+            .board
+            .connectors
+            .iter()
+            .any(|c| c.kind == ngfxe_desc::ConnectorKind::FunctionalCover),
+        cover_shell: r
+            .board
+            .connectors
+            .iter()
+            .find(|c| c.kind == ngfxe_desc::ConnectorKind::FunctionalCover)
+            .and_then(|c| c.options.first())
+            .map_or("", |a| a.id),
+        pop_port: r
+            .board
+            .connectors
+            .iter()
+            .any(|c| c.options.iter().any(|a| a.kind.identity().is_some())),
+        panels,
+    })
+}
+
+/// The card of the registered board `id`, with no image (as `--board` resolves it).
+///
+/// # Errors
+///
+/// The resolver's refusal, or what the descriptors do not give.
+pub fn board_card(id: &str) -> Result<BoardCard, String> {
+    let resolved = crate::resolve(&FirmwareIdentity::default(), Some(id)).map_err(|e| e.why)?;
+    card(&resolved)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::CATALOGUE;
+
+    /// Every registered board has a card with a 16 MiB die at `0x01000000` and its display modules, the pinned default
+    /// first.
+    #[test]
+    fn every_registered_board_has_a_card() {
+        let mut n = 0;
+        for b in CATALOGUE.boards() {
+            let c = board_card(b.id).expect("a card");
+            assert_eq!(c.board_id, b.id);
+            assert!(!c.board_title.is_empty() && !c.silicon_id.is_empty() && !c.companion_id.is_empty());
+            assert_eq!((c.flash_base, c.flash_bytes), (0x0100_0000, 0x0100_0000), "{}", b.id);
+            // the default display module is the one a phone made on this board pins
+            let pinned = crate::fitted::alternatives(b)
+                .into_iter()
+                .find(|a| a.display)
+                .map(|a| a.default);
+            if let Some(d) = pinned {
+                assert_eq!(c.panels.first().copied(), Some(d), "{}", b.id);
+            }
+            assert!(!c.panels.is_empty(), "{}", b.id);
+            n += 1;
+        }
+        assert!(n > 0, "the catalogue holds boards");
+    }
+
+    #[test]
+    fn a_board_that_is_not_registered_has_none() {
+        assert!(board_card("nope").is_err());
+    }
+}

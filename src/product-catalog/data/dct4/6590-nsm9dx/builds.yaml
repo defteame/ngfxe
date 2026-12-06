@@ -1,0 +1,14 @@
+schema: 7
+designator: "NSM-9DX"
+census: "none"
+
+library:
+  - row: 8
+    designator: "NSM-9DX"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 8"
+
+builds: []

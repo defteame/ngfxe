@@ -1,0 +1,493 @@
+schema: 7
+
+summary:
+  designator: "RM-519"
+  aliases: []
+  model: "2720 fold"
+  names:
+    - "2720 fold"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.4"
+    - "UPP8M v6.11"
+  pmic:
+    - "Liteplus v2.2"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th/6th"
+  announced: "2009-05-18"
+  released: "2009-09"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 33
+  mcu_sw_versions: 4
+  first_version: "08.20"
+  last_version: "09.85"
+  census: "joined"
+  builds: 4
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-519"
+    evidence: "[C]"
+    source: "prior:manifest row 93"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4"
+    evidence: "[C:fw]"
+    source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 152"
+  names:
+    - value: "Nokia 2720 fold, EU version"
+      evidence: "[C:fw]"
+      source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 1, 17"
+    - value: "the builds' product strings: Nokia 2720a"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RM-519 = EU version (GSM900/1800), RM-520 = US version (GSM850/1900)"
+    evidence: "[C:fw]"
+    source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 17"
+  radio:
+    value: "E-GSM 900 / GSM 1800 dual band; GPRS class 6"
+    evidence: "[C:fw]"
+    source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 17"
+  ui_platform:
+    - value: "Nokia Series 40, \"Douglas 8 UI style with 3 soft keys\""
+      evidence: "[C:fw]"
+      source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 18"
+    - value: "S40 5th/6th"
+      evidence: "[D]"
+      source: "prior:manifest row 93"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2009-05-18"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1315783 (http://web.archive.org/web/20090521133510/http://www.nokia.com/A4136001?newsid=1315783), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'Nokia maintains its leadership in bringing the Internet to emerging markets': the Nokia 2720 fold; expected at the announcement: 'expected to begin shipping in the third quarter of 2009'"
+  released:
+    value: "2009-09"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_2720_fold-2801.php, read 2026-10-10"
+    note: "GSMArena (a phone database): GSMArena's Announced field: '2009, May. Released 2009, September'"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "spare-part sheet: \"UPP8M v6.4 Prod new security mode 10x10\", D2800, code 4377228"
+      evidence: "[C:fw]"
+      source: "doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 13"
+    - value: "system chapter: \"UPP8Mv6.11\""
+      evidence: "[C:fw]"
+      source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 152"
+      note: "both recorded"
+    - value: "by the images: the containers accept the ASIC ids 3160 3161 3162 3164 3166 3168"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM7TDMI rev4 16/32-bit RISC MCU core; 4.5 Mbit internal RAM stated for the UPP8M"
+      evidence: "[C:fw]"
+      source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 152"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "crystals 26.0 MHz B7600 4510333 and 32.768 kHz B2200 4530059"
+    evidence: "[C:fw]"
+    source: "doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 10-11"
+  dsp:
+    - value: "one DSP inside UPP: TI Lead3"
+      evidence: "[C:fw]"
+      source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 152"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 93)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "LITEPLUS V2.2 WD ENA LEADFREE, TFBGA148, D2200, code 4376041"
+    evidence: "[C:fw]"
+    source: "doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 12"
+    note: "prior:work: \"UEMCLite; UEM\""
+  companions:
+    value: "UPP HW accelerator STV0975 (56 TFBGA) N3303 4377180; white-LED DC/DC converter TK65600 N2400 4342981"
+    evidence: "[C:fw]"
+    source: "doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 19, 22"
+  rf:
+    - value: "\"HUGIN+ PMB3258V1.1 B9C\" N7600 4380103; PA/front-end RF3283CR dual-band EU N7700 4355080"
+      evidence: "[C:fw]"
+      source: "doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 24-25"
+    - value: "\"PMB3258 RF IC\""
+      evidence: "[C:fw]"
+      source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 75"
+
+memory:
+  flash:
+    - value: "spare-part sheet: 256 Mbit NOR die of the combo"
+      evidence: "[C:fw]"
+      source: "doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 14"
+    - value: "system chapter text: 128 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 152"
+      note: "both recorded"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "spare-part sheet: 32 Mbit PSRAM; system chapter text: 16 Mbit; UPP-internal 4.5 Mbit"
+    evidence: "[C:fw]"
+    source: "doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 14; doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 152"
+  nand_combo:
+    value: "COMBO 256M NOR + 32M PSRAM, FBGA44 PBFREE, D3000, code 43470L8"
+    evidence: "[C:fw]"
+    source: "doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 14"
+    note: "no NAND"
+  card:
+    value: "none stated"
+    evidence: "[D]"
+    note: "not in the feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "two displays: 128 x 160 TFT colour main display and 128 x 160 TFT colour second display"
+      evidence: "[C:fw]"
+      source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 17"
+    - value: "LCD \"AM 128x160 COG Baffin VE\" codes 4850250 / 4850352 and LCD \"AM TFT a-Si 128x160 COG Catalina\" codes 4850210 / 4850209"
+      evidence: "[C:fw]"
+      source: "doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Mechanical SPL' rows 17-18, 36-37"
+    - value: null
+      evidence: "[U]"
+      note: "controllers"
+  keypad:
+    value: "fold; ITU-T keypad with 3 soft keys; two side keys S2430 / S2431"
+    evidence: "[C:fw]"
+    source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 18; doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 28-29"
+  camera:
+    value: "1.3 Mpix camera through the HW accelerator STV0975"
+    evidence: "[C:fw]"
+    source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 17; doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 22, sheet 'Mechanical SPL' row 112"
+  audio:
+    - value: "11x15 mm hands-free speaker; MP3/AAC and 24-voice polyphonic ringing tones"
+      evidence: "[C:fw]"
+      source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 17-18"
+    - value: null
+      evidence: "[U]"
+      note: "amplifier part"
+  fm:
+    value: "yes - Bluetooth combined with FM radio: \"BC7-FM BTHFMRDS3.0a\" N6000 code 4370414"
+    evidence: "[C:fw]"
+    source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 17; doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 23"
+  bluetooth:
+    value: "\"BC7-FM\" (Bluetooth + FM + RDS), N6000, code 4370414; 2450 MHz filter Z6000"
+    evidence: "[C:fw]"
+    source: "doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 23, 43"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: "\"EF3 system connector\": 2.0 mm charger connector with flash contacts X2002 5469568; separate 2.5 mm AV jack X2003 5469364"
+    evidence: "[C:fw]"
+    source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 17; doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 34-35"
+  vibra:
+    value: "SMD vibra motor M2000 6800065"
+    evidence: "[C:fw]"
+    source: "doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 17"
+  lights:
+    value: "white LEDs V2410 / V2411 on the DC/DC driver; \"pulsating light\" indication"
+    evidence: "[C:fw]"
+    source: "doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 31-32; doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 18"
+  sensors:
+    - value: "Hall IC switch EM0683CSP N2000 4600009"
+      evidence: "[C:fw]"
+      source: "doc:rm519/Spare Parts/2720_Fold_RM-519_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 18"
+    - value: "role (fold position)"
+      evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "two colour displays on a UPP8M v6.x engine; CSR \"BC7-FM\" combined Bluetooth/FM device (the 2630 and 2330 classic use the BCM2048)"
+    evidence: "[D]"
+    note: "from the cells of this row"
+
+boards:
+  engine:
+    - value: "schematics: board version 2VV_40c"
+      evidence: "[C:fw]"
+      source: "doc:rm519/Schematics 1.0 2009-06-25 RM-519 p. 1-5"
+    - value: "manual text: \"2MN engine module, 2MP slide module\" (the 2220 slide wording)"
+      evidence: "[C:fw]"
+      source: "doc:rm519/L3L4 Iss1 2009-07/2720fold_RM-519_RM-520_SM_L3_4_v1_0 p. 151"
+      note: "both recorded"
+  hwid:
+    value: null
+    evidence: "[U]"
+    source: "prior:matrix"
+    note: "bulletin rm519-008 concerns a side-key issue only [C]"
+
+firmware:
+  census:
+    value: "4 builds; packages that name the type: ok 32; more on its shelf that name no type: ok 1; images by role: content 598 mcu 4 ppm 142; versions 08.20 to 09.85; dates 30-06-09 to 11-03-10; decryption supported 4"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "33 packages; 4 MCU SW versions, 08.20 to 09.85"
+    evidence: "[C]"
+    source: "prior:manifest row 93"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "08.20, 08.42, 09.55, 09.85"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3160 3161 3162 3164 3166 3168"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:881C 0020:882C 0020:883C 0089:8981"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 524028; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "53-54 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0975"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor256-psram32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M v6.11; 'UEMCLite; UEM' (prior:manifest row 93)"
+      finding: "system chapter v6.11, spare-part sheet v6.4 (4377228); PMIC LITEPLUS V2.2; board 2VV by the schematics"
+      source: "reading:dct4: L3/L4 p. 152; spare-part sheet rows 12-13"
+    - about: "boards.engine"
+      kind: "documents"
+      record: null
+      finding: "the text (shared with the 2220 slide's manual) names the '2MN engine / 2MP slide module'; the schematics: 2VV_40c"
+      source: "reading:dct4"
+  questions:
+    - question: "UPP8M v6.4 against v6.11: the accepted-ASIC-id list of the images"
+      closes_by: "hardware"
+      source: "reading:dct4"
+      answer: "not separable from the images [C:fw]: the containers accept 3160 3161 3162 3164 3166 3168, one list for both revisions (census:dct4 ASIC ids)"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 93
+      designator: "RM-519"
+      family: "UPP8M v6.x"
+      model: "2720 fold"
+      network: "GSM"
+      main_asic: "UPP8M v6.11"
+      companion: "UEMCLite; UEM"
+      packages: 33
+      mcu_sw_versions: 4
+      first_version: "08.20"
+      last_version: "09.85"
+  documents:
+    - "doc:rm519: L3/L4 Issue 1 2009-07 (no parts chapter), L1/L2 1.0 and 2.0, Schematics 1.0 for RM-519 and RM-520, Spare Part bulletin (.xls), bulletins; complete (archive listing read 2026-10-08)"
+  documents_status: null
+  web: []

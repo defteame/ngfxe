@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the demo core checks the two-pose package against EF-56's face (main and sub displays,
+# closed and open), not the demo board's.
+#
+# Fails without it [C:run]: a test each of mockDemos.test.ts and mockSkinCheck.test.ts. Moves in the shot matrix:
+# skin-editor-pose-tabs and skin-editor-pose-open. Shot-matrix baselines retaken. No machine or A/B output moves.

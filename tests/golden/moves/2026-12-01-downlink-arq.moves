@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the downlink's acknowledged mode. MACHINE_BEHAVIOUR 26 -> 27. The window's blocks are
+# kept until acknowledged (44.060 s9.1): a block the phone reports missing in its PACKET DOWNLINK ACK/NACK goes again
+# before any new one, polled when it is the last missing; new blocks wait while the window of 64 is full, the oldest
+# going again, polled, every eighth block; the block with FBI goes again, polled, when the answer to its poll does not
+# come (three times, then the TBF ends). A PACKET RESOURCE REQUEST by the TLLI from a phone the network still holds an
+# uplink TBF for ends that TBF and is answered (with a TBF, the phone names its Global TFI).
+#
+# [C:run] Without it the 7250i, writing its MMS right after the welcome, missed two downlink blocks of a TBF: its
+# ACK/NACKs named them missing to the end, the network ended the TBF, the phone's T3190 ended both TBFs mid-upload, and
+# its nine PACKET RESOURCE REQUESTs went unanswered, so the message never went. Fails without it: ngfxe-vnet's
+# `a_downlink_block_the_handset_misses_goes_again`, `the_final_block_goes_again_when_its_answer_does_not_come`,
+# `a_full_window_holds_new_blocks` and `a_resource_request_ends_the_uplink_tbf_the_handset_left`.
+#
+# `net` section version 5 (V(A), the blocks acknowledged and missing, the final block's tries, the blocks sent and not
+# acknowledged with their scheme and octets, the blocks sent again: 22 octets more with none outstanding). Goldens
+# moved with it [C:run]:
+# - tests/golden/schema/shapes.tsv: `net` and `cmt.net`, version 4, 790 rows, shape 7751d1b902925a7b -> version 5,
+#   795 rows, shape 21bbfaa395e16b9e;
+# - tests/golden/schema/boot-layout.tsv: five rows more at every point of the seven builds, all 112 lines;
+# - tests/tests/synthetic_trial.rs: its three snapshots, by the `net` section.
+#
+# In the A/B every snapshot's `net` and `machine` sections move. In the long tier's GPRS scenarios [C:run] a missed
+# block comes again and the screens and checkpoints hold: browser-home and browser-gateway on the 7250i (one block
+# each), mms-out on the 7250i (four) and the 3220 (five), ota-gps on the 5140 (19). mms-out on the 6610i and the 7250i
+# writes its message right after the welcome is saved, without the 1.5 G steps' wait.
+
+expect boot/*/*.snap#net,machine
+expect scenarios/starts/**/*.snap#net,machine
+allow scenarios/**/*.snap#net,machine
+allow plans/**/*.snap#net,machine

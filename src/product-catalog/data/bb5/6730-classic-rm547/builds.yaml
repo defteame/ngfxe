@@ -1,0 +1,113 @@
+schema: 7
+designator: "RM-547"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-547"
+    packages: 34
+    mcu_sw_versions: 4
+    first_version: "021.008"
+    last_version: "031.022"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EURO"
+census_packages: 2
+
+builds:
+  - build: "b28dcc9550ea696ebc97c56314720c25c0aa1e60dba4c41758fdb6bb7fbc8fac"
+    version: "021.008"
+    version_source: "sw.txt"
+    date: "29-May-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-547"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm547_021.008_prd.core.fpsx"
+        size: 89855921
+        sha256: "b28dcc9550ea696ebc97c56314720c25c0aa1e60dba4c41758fdb6bb7fbc8fac"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1805112
+        code_id: "7133667c368a33b1a1745eca9636245f6fcdbfb1ded084c9e6a74b47bd756486"
+    packages:
+      - file: "RM-547_EURO_021.008_v1.0.exe"
+        size: 174735959
+        sha256: "2242dfbc74c44fc144fe769eb6d1d45b8bb0452e2bb64cfed7280fccf5c72226"
+  - build: "6f8856d2b8dd2dfc845276a22d3e3aa79f2e75974b8288e1ed950d80d887db26"
+    version: "031.022"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM547_APE_ONLY_ENO_09w26_v0.024.fpsx"
+        size: 2392632
+        sha256: "6f8856d2b8dd2dfc845276a22d3e3aa79f2e75974b8288e1ed950d80d887db26"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-547_EURO_031.022_v4.02.exe"
+        size: 110606154
+        sha256: "a16fb69801eb665456352713ea4ec31e177160ae4af3159d0cb526f01804b9c8"
+  - build: "c9620dfea10479761a7a1254ae3ee646226ab5475a0ba518541910499f27dbe7"
+    version: "031.022"
+    version_source: "sw.txt"
+    date: "28-Mar-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-547"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm547_031.022_prd.core.fpsx"
+        size: 95526747
+        sha256: "c9620dfea10479761a7a1254ae3ee646226ab5475a0ba518541910499f27dbe7"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1827232
+        code_id: "5a7573acaf282f51afb1fab696e0bb5ae31c45e370725659e42f8c3bf1421892"
+    packages:
+      - file: "RM-547_EURO_031.022_v4.02.exe"
+        size: 110606154
+        sha256: "a16fb69801eb665456352713ea4ec31e177160ae4af3159d0cb526f01804b9c8"

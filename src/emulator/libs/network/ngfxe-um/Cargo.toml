@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-um"
+description = "The radio boundary: AirL2; below it AirBurst, the samples' format (IqFormat, Iq), the GMSK burst modem and the level model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the channel's generator, SplitMix64
+ngfxe-digest = { workspace = true }
+ngfxe-emu-core = { workspace = true }
+ngfxe-gsm = { workspace = true }
+
+[dev-dependencies]
+ngfxe-testkit = { workspace = true }

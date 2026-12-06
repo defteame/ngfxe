@@ -1,0 +1,414 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Call control (3GPP TS 24.008 §5): the network side of a speech call between the subscriber and a far end the host
+//! plays; one call at a time.
+//!
+//! | | |
+//! |---|---|
+//! | to the phone | paged → PAGING RESPONSE → SETUP → CALL CONFIRMED → ASSIGNMENT COMMAND (TCH/F) → ASSIGNMENT COMPLETE; ALERTING (the phone rings), CONNECT (answered) → CONNECT ACKNOWLEDGE: active |
+//! | from the phone | CM SERVICE REQUEST → CM SERVICE ACCEPT → SETUP → CALL PROCEEDING and the ASSIGNMENT → ALERTING (the far end rings) → CONNECT, `answer_ms` later → CONNECT ACKNOWLEDGE: active |
+//! | clearing | by the phone: DISCONNECT → RELEASE → RELEASE COMPLETE; by the far end: DISCONNECT → RELEASE → RELEASE COMPLETE; then CHANNEL RELEASE (44.018 s3.4.13) |
+//!
+//! The transaction identifier's flag (24.007 §11.2.3.1.3) is set by the side that did not originate the transaction:
+//! the network sends flag 0 on a call it set up and flag 1 on the phone's. Message types from the phone carry N(SD) in
+//! bit 7 (24.007 §11.2.3.2.3), masked off.
+
+use ngfxe_gsm::ie::{bcd_decode, cstr, strcpy};
+use ngfxe_gsm::l3::{PD_CC, cc};
+
+use crate::{CStr, Call, CallState, DED, Effects, Vnet, inc, vlog, vout};
+
+/// The state names, in the order of [`CallState`].
+const STATE_NAME: [&str; 12] = [
+    "null",
+    "initiated",
+    "paging",
+    "present",
+    "confirmed",
+    "received",
+    "proceeding",
+    "delivered",
+    "connect",
+    "active",
+    "disconnect",
+    "release",
+];
+
+/// The cause value of a Cause IE whose length octet is at `at` (10.5.4.11: octet 3 coding and location, octet 3a —
+/// present when octet 3's extension bit is 0 — the recommendation, then the cause).
+fn cause_at(m: &[u8], at: usize) -> u8 {
+    let len = m.len();
+    if at + 2 >= len || m[at] < 2 {
+        return 0;
+    }
+    let c = at + if m[at + 1] & 0x80 != 0 { 2 } else { 3 };
+    if c < len { m[c] & 0x7F } else { 0 }
+}
+
+/// DISCONNECT: the cause is mandatory LV right after the type; RELEASE and RELEASE COMPLETE may carry it as TLV
+/// 0x08.
+fn cause_of(m: &[u8]) -> u8 {
+    if m[1] & 0x3F == cc::DISCONNECT {
+        return cause_at(m, 2);
+    }
+    if m.len() > 3 && m[2] == 0x08 {
+        return cause_at(m, 3);
+    }
+    0
+}
+
+/// The network's call state value (10.5.4.6) for STATUS.
+fn state_value(s: CallState) -> u8 {
+    const VALUE: [u8; 12] = [0, 1, 0, 6, 9, 7, 3, 4, 8, 10, 12, 19];
+    0xC0 | VALUE[s as usize]
+}
+
+/// The called party of a SETUP from the phone (24.008 s9.3.23.2): skip the type 1 and 2 IEs, find 0x5E (10.5.4.7)
+/// among the TLVs, into `num`.
+fn called_party(m: &[u8], num: &mut [u8]) {
+    let len = m.len();
+    let cap = num.len();
+    num[0] = 0;
+    let mut k = 2usize;
+    while k < len {
+        let iei = m[k];
+        if iei & 0x80 != 0 {
+            k += 1; // type 1 or type 2
+            continue;
+        }
+        if k + 1 >= len || k + 2 + usize::from(m[k + 1]) > len {
+            return;
+        }
+        if iei == 0x5E && m[k + 1] >= 1 {
+            let mut j = 0usize;
+            if (m[k + 2] >> 4) & 7 == 1 && cap > 1 {
+                num[j] = b'+';
+                j += 1;
+            }
+            bcd_decode(&m[k + 3..k + 2 + usize::from(m[k + 1])], &mut num[j..]);
+            return;
+        }
+        k += 2 + usize::from(m[k + 1]);
+    }
+}
+
+impl Vnet {
+    /// `VNET cc: <what> (state <name>)`.
+    fn cc_say(&self, fx: &mut Effects, what: &str) {
+        vlog!(
+            self,
+            fx,
+            "VNET cc: {what} (state {})",
+            STATE_NAME[self.call.state as usize]
+        );
+    }
+
+    /// The connection carrying the call, if it is in use.
+    fn call_ded(&self) -> Option<usize> {
+        let i = usize::try_from(self.call.ded).ok().filter(|&i| i < DED)?;
+        self.ded[i].active.then_some(i)
+    }
+
+    /// A CC message on the call's connection: `[TI flag | TI | PD][type] body`.
+    fn cc_send(&mut self, ty: u8, body: &[u8]) {
+        let Some(di) = self.call_ded() else { return };
+        let mut m = [0u8; 64];
+        if body.len() + 2 > m.len() {
+            return;
+        }
+        m[0] = if self.call.mt { 0x00 } else { 0x80 } | ((self.call.ti & 7) << 4) | PD_CC;
+        m[1] = ty;
+        m[2..2 + body.len()].copy_from_slice(body);
+        let _ = self.ded[di].l2[0].send(&m[..2 + body.len()]);
+    }
+
+    /// DISCONNECT with a Cause IE, 10.5.4.11: coding standard GSM (11), location user (0).
+    fn send_disconnect(&mut self, fx: &mut Effects, cause: u8) {
+        self.cc_send(cc::DISCONNECT, &[0x02, 0xE0, 0x80 | cause]);
+        self.call.state = CallState::Disconnect;
+        self.cc_say(fx, "DISCONNECT");
+    }
+
+    /// Ends the call: back to null, the channel released.
+    fn call_done(&mut self, fx: &mut Effects, why: &str) {
+        let di = self.call_ded();
+        if self.call.active_at != 0 && self.now > self.call.active_at {
+            let secs = (self.now - self.call.active_at) as f64 / self.machine_hz as f64;
+            vout!(self, fx, "NET  call {why} after {secs:.1} s");
+        } else {
+            vout!(self, fx, "NET  call {why}");
+        }
+        self.call = Call::NONE;
+        if let Some(di) = di {
+            self.rr_release(fx, di);
+        }
+    }
+
+    fn become_active(&mut self) {
+        self.call.state = CallState::Active;
+        self.call.active_at = self.now;
+        inc(&mut self.n_calls_active);
+    }
+
+    // --- to the phone ------------------------------------------------------------------------------------------------
+
+    /// The MS answered paging for the call and is known: SETUP.
+    pub(crate) fn cc_mt_setup(&mut self, fx: &mut Effects, di: usize) {
+        if self.call.state != CallState::MtPaging {
+            self.rr_release(fx, di); // the caller gave up meanwhile
+            return;
+        }
+        self.call.ded = di as i32;
+        self.call.ti = 0;
+        // SETUP, 24.008 s9.3.23.1: bearer capability 1 (10.5.4.5: speech, full rate, circuit mode, GSM coding), the
+        // calling party BCD number (10.5.4.9: international or unknown, ISDN numbering plan).
+        let mut b = [0u8; 32];
+        let mut k = 0usize;
+        b[..3].copy_from_slice(&[0x04, 0x01, 0xA0]);
+        k += 3;
+        let mut num = [0u8; 16];
+        let a = ngfxe_gsm::sms::tp_addr(cstr(&self.call.peer), &mut num) as usize;
+        if a >= 3 {
+            b[k] = 0x5C;
+            b[k + 1] = (a - 1) as u8; // TON/NPI and the BCD octets
+            k += 2;
+            b[k..k + a - 1].copy_from_slice(&num[1..a]);
+            k += a - 1;
+        }
+        self.cc_send(cc::SETUP, &b[..k]);
+        self.call.state = CallState::MtPresent;
+        self.cc_say(fx, "SETUP");
+    }
+
+    // --- from the phone ------------------------------------------------------------------------------------------------
+
+    /// CM service accepted for a call: the MS's SETUP follows.
+    pub(crate) fn cc_mo_accepted(&mut self, di: usize) {
+        self.call = Call {
+            ded: di as i32,
+            mt: false,
+            state: CallState::MoInitiated,
+            ..Call::NONE
+        };
+    }
+
+    fn on_mo_setup(&mut self, fx: &mut Effects, di: usize, m: &[u8], emergency: bool) {
+        if self.call.state != CallState::MoInitiated {
+            self.cc_say(fx, "SETUP out of turn");
+            return;
+        }
+        self.call.ti = (m[0] >> 4) & 7;
+        if emergency {
+            strcpy(&mut self.call.peer, b"emergency");
+        } else {
+            called_party(m, &mut self.call.peer);
+        }
+        vout!(
+            self,
+            fx,
+            "NET  call from the phone to {}",
+            CStr(if self.call.peer[0] != 0 {
+                &self.call.peer
+            } else {
+                b"(no number)"
+            })
+        );
+        // CALL PROCEEDING, then the traffic channel (early assignment).
+        self.cc_send(cc::CALL_PROCEEDING, &[]);
+        self.call.state = CallState::MoProceeding;
+        self.cc_say(fx, "CALL PROCEEDING");
+        if !self.assign_tch(fx, di) {
+            self.send_disconnect(fx, 34); // no circuit available
+        }
+    }
+
+    /// The connection now runs on the TCH/F `di` (ASSIGNMENT COMPLETE).
+    pub(crate) fn cc_assigned(&mut self, fx: &mut Effects, di: usize) {
+        self.call.ded = di as i32;
+        self.cc_say(fx, "the call is on the TCH/F");
+        if self.call.hangup_pending {
+            self.call.hangup_pending = false;
+            self.send_disconnect(fx, cc::CAUSE_NORMAL_CLEARING);
+            return;
+        }
+        if self.call.state == CallState::MoProceeding {
+            // ALERTING (9.3.1.1): the far end rings, and answers `answer_ms` later.
+            self.cc_send(cc::ALERTING, &[]);
+            self.call.state = CallState::MoDelivered;
+            self.call.answer_at = if self.cell.answer_ms != 0 {
+                self.now.wrapping_add(self.ms_ticks(u64::from(self.cell.answer_ms)))
+            } else {
+                0
+            };
+            vout!(self, fx, "NET  {} rings", CStr(&self.call.peer));
+            self.cc_say(fx, "ALERTING");
+        }
+    }
+
+    /// The far end's timed action: answering a call from the phone.
+    pub fn cc_tick(&mut self, fx: &mut Effects) {
+        if self.call.state == CallState::MoDelivered && self.call.answer_at != 0 && self.now >= self.call.answer_at {
+            self.cc_send(cc::CONNECT, &[]);
+            self.call.state = CallState::ConnectInd;
+            vout!(self, fx, "NET  {} answers", CStr(&self.call.peer));
+            self.cc_say(fx, "CONNECT");
+        }
+    }
+
+    // --- clearing ---------------------------------------------------------------------------------------------------
+
+    /// The far end clears the call, whatever state it is in.
+    pub fn call_hangup(&mut self, fx: &mut Effects) {
+        match self.call.state {
+            CallState::Null | CallState::Disconnect | CallState::Release => {} // clearing already
+            CallState::MtPaging => {
+                self.call = Call::NONE;
+                if self.mt_n == 0 && !self.ota_held() {
+                    self.page_left = 0;
+                }
+                vout!(self, fx, "NET  call withdrawn before the phone answered the page");
+            }
+            _ => {
+                vout!(self, fx, "NET  the far end hangs up");
+                if let Some(di) = self.call_ded()
+                    && self.ded[di].moving_to >= 0
+                {
+                    self.call.hangup_pending = true; // mid-assignment: when it lands
+                    return;
+                }
+                self.send_disconnect(fx, cc::CAUSE_NORMAL_CLEARING);
+            }
+        }
+    }
+
+    /// The connection carrying the call is gone (released or lost).
+    pub(crate) fn cc_lost(&mut self, fx: &mut Effects) {
+        if self.call.state == CallState::Null {
+            return;
+        }
+        vout!(self, fx, "NET  call dropped: the channel carrying it was released");
+        self.call = Call::NONE;
+    }
+
+    // --- messages from the phone -----------------------------------------------------------------------------------------
+
+    /// A CC message from the MS on the connection `di`.
+    pub(crate) fn cc_l3(&mut self, fx: &mut Effects, di: usize, m: &[u8]) {
+        if m.len() < 2 {
+            return;
+        }
+        let mt = m[1] & 0x3F;
+        let s = self.call.state;
+        match mt {
+            cc::SETUP | cc::EMERGENCY_SETUP => return self.on_mo_setup(fx, di, m, mt == cc::EMERGENCY_SETUP),
+            cc::CALL_CONFIRMED if s == CallState::MtPresent => {
+                self.call.state = CallState::MtConfirmed;
+                self.cc_say(fx, "CALL CONFIRMED");
+                if !self.assign_tch(fx, di) {
+                    self.send_disconnect(fx, 34);
+                }
+                return;
+            }
+            cc::ALERTING if s == CallState::MtConfirmed || s == CallState::MtPresent => {
+                self.call.state = CallState::MtReceived;
+                vout!(self, fx, "NET  the phone rings (call from {})", CStr(&self.call.peer));
+                self.cc_say(fx, "ALERTING");
+                return;
+            }
+            cc::CONNECT if s == CallState::MtReceived || s == CallState::MtConfirmed => {
+                self.cc_send(cc::CONNECT_ACK, &[]);
+                self.become_active();
+                vout!(self, fx, "NET  the phone answers: call active");
+                self.far_say(fx);
+                self.cc_say(fx, "CONNECT -> CONNECT ACKNOWLEDGE");
+                return;
+            }
+            cc::CONNECT_ACK if s == CallState::ConnectInd => {
+                self.become_active();
+                vout!(self, fx, "NET  call active");
+                self.far_say(fx);
+                self.cc_say(fx, "CONNECT ACKNOWLEDGE");
+                return;
+            }
+            cc::DISCONNECT => {
+                let cause = cause_of(m);
+                vout!(self, fx, "NET  the phone hangs up (cause {cause})");
+                // RELEASE, 9.3.18: no cause needed in answer to a DISCONNECT.
+                self.cc_send(cc::RELEASE, &[]);
+                self.call.state = CallState::Release;
+                self.cc_say(fx, "DISCONNECT -> RELEASE");
+                return;
+            }
+            cc::RELEASE => {
+                self.cc_send(cc::RELEASE_COMPLETE, &[]);
+                self.cc_say(fx, "RELEASE -> RELEASE COMPLETE");
+                self.call_done(
+                    fx,
+                    if self.call.state == CallState::Disconnect {
+                        "cleared by the far end"
+                    } else {
+                        "released by the phone"
+                    },
+                );
+                return;
+            }
+            cc::RELEASE_COMPLETE => {
+                self.cc_say(fx, "RELEASE COMPLETE");
+                if self.call.state != CallState::Release {
+                    vout!(self, fx, "NET  the phone refuses the call (cause {})", cause_of(m));
+                }
+                self.call_done(
+                    fx,
+                    if self.call.state == CallState::Release {
+                        "cleared by the phone"
+                    } else {
+                        "refused"
+                    },
+                );
+                return;
+            }
+            cc::STATUS_ENQUIRY => {
+                // STATUS, 9.3.27: cause 30 (response to STATUS ENQUIRY), call state.
+                let buf = [0x02, 0xE0, 0x80 | 30, state_value(self.call.state)];
+                self.cc_send(cc::STATUS, &buf);
+                return;
+            }
+            cc::STATUS => return self.cc_say(fx, "STATUS"),
+            _ => {}
+        }
+        vlog!(
+            self,
+            fx,
+            "VNET cc: message 0x{mt:02X} in state {}, ignored",
+            STATE_NAME[self.call.state as usize]
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn causes_are_read_as_c_reads_them() {
+        assert_eq!(cause_of(&[0x03, 0x25, 0x02, 0xE0, 0x90]), 16);
+        assert_eq!(cause_of(&[0x03, 0x25, 0x03, 0x60, 0x80, 0x91]), 17, "octet 3a present");
+        assert_eq!(cause_of(&[0x03, 0x2D, 0x08, 0x02, 0xE0, 0x9F]), 31);
+        assert_eq!(cause_of(&[0x03, 0x2D]), 0);
+        assert_eq!(state_value(CallState::Active), 0xCA);
+    }
+
+    #[test]
+    fn the_called_party_is_found_among_the_ies() {
+        let mut num = [0x55u8; 22];
+        called_party(
+            &[0x03, 0x45, 0x04, 0x01, 0xA0, 0x5E, 0x04, 0x81, 0x21, 0x43, 0xF5],
+            &mut num,
+        );
+        assert_eq!(cstr(&num), b"12345");
+        called_party(&[0x03, 0x45, 0xA1, 0x5E, 0x02, 0x91, 0x21], &mut num);
+        assert_eq!(cstr(&num), b"+12");
+        called_party(&[0x03, 0x45, 0x04, 0x09], &mut num);
+        assert_eq!(num[0], 0);
+    }
+}

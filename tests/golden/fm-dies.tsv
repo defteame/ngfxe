@@ -1,0 +1,23 @@
+# The FileManager readings (tests/tests/pm_readings.rs): the FileManager of the factory's dies, each build's stage A and
+# final (NGFXE_CACHE's dies/<build>/r3/…), read by ngfxe-fmt-pm: files, bad files, a SHA-256 prefix of the sorted
+# "path size SHA-256" extraction listing and of the object listing (the reference tool's JSON listing's fields), the
+# compare of the die with its UCP's content list in the reference tool's words, and the reference tool's verdict.
+# Hash-only. Recorded on the reference tools beside the Rust; moved only by a golden move. A phone added is recorded
+# by ngfxe alone, its last column `?` (the 7250i's two dies; the 5140's).
+build	die	files	bad	extract	objects	compare	python
+nhl4jx-v0541	r3/final.nor	72	0	adaa6e50e30e5441	f9e81bbff8857148	-- 72 UCP file(s) byte-identical on the die (682785 bytes), 3 UCP folder(s), 0 problem(s)	?
+nhl4jx-v0541	r3/work/stageA.nor	72	0	adaa6e50e30e5441	17125f8fedc715ff	-- 72 UCP file(s) byte-identical on the die (682785 bytes), 3 UCP folder(s), 0 problem(s)	?
+npl5-v0317	r3/final.nor	67	0	2070bed0298ca472	89e97e445ec5fe8f	-- 51 UCP file(s) byte-identical on the die (900100 bytes), 3 UCP folder(s), 10 problem(s)	?
+npl5-v0317	r3/work/stageA.nor	67	0	1580d80090e33646	9d42ec7089304fef	-- 61 UCP file(s) byte-identical on the die (925558 bytes), 3 UCP folder(s), 0 problem(s)	?
+rh20-0408	r3/final.nor	77	0	8800e3232c2670f6	1333df39bb3ee2d9	-- 73 UCP file(s) byte-identical on the die (754768 bytes), 6 UCP folder(s), 0 problem(s)	extract-same list-same
+rh20-0408	r3/work/stageA.nor	77	0	8800e3232c2670f6	52f7f7adb91cee0d	-- 73 UCP file(s) byte-identical on the die (754768 bytes), 6 UCP folder(s), 0 problem(s)	extract-same list-same
+rh20-0634	r3/final.nor	73	0	e6d59acc029b68c8	09eececf998b8fea	-- 67 UCP file(s) byte-identical on the die (755475 bytes), 6 UCP folder(s), 6 problem(s)	extract-same list-same
+rh20-0634	r3/work/stageA.nor	73	0	e5325da9dae3a6e6	bf079a08ce627ee5	-- 73 UCP file(s) byte-identical on the die (762291 bytes), 6 UCP folder(s), 0 problem(s)	extract-same list-same
+rm37-0310	r3/final.nor	63	0	9802c3a2d1993187	753372fff4e9e2f5	-- 63 UCP file(s) byte-identical on the die (427717 bytes), 4 UCP folder(s), 0 problem(s)	extract-same list-same
+rm37-0310	r3/work/stageA.nor	63	0	9802c3a2d1993187	6f7e2f98c33a1737	-- 63 UCP file(s) byte-identical on the die (427717 bytes), 4 UCP folder(s), 0 problem(s)	extract-same list-same
+rm37-0410	r3/final.nor	63	0	be79f80e2d428831	b82f06fee7a42b28	-- 63 UCP file(s) byte-identical on the die (427483 bytes), 4 UCP folder(s), 0 problem(s)	extract-same list-same
+rm37-0410	r3/work/stageA.nor	63	0	be79f80e2d428831	29439edfd9d161db	-- 63 UCP file(s) byte-identical on the die (427483 bytes), 4 UCP folder(s), 0 problem(s)	extract-same list-same
+rm37-0420	r3/final.nor	63	0	405140d90fa6c50e	516605790bc8c72b	-- 63 UCP file(s) byte-identical on the die (427483 bytes), 4 UCP folder(s), 0 problem(s)	extract-same list-same
+rm37-0420	r3/work/stageA.nor	63	0	405140d90fa6c50e	612a93ee1c4bd6da	-- 63 UCP file(s) byte-identical on the die (427483 bytes), 4 UCP folder(s), 0 problem(s)	extract-same list-same
+rm37-0440	r3/final.nor	63	0	5d1d5ecbb9e5044f	d497eb87f3f08267	-- 63 UCP file(s) byte-identical on the die (427483 bytes), 4 UCP folder(s), 0 problem(s)	extract-same list-same
+rm37-0440	r3/work/stageA.nor	63	0	5d1d5ecbb9e5044f	f13307b5551b2d5b	-- 63 UCP file(s) byte-identical on the die (427483 bytes), 4 UCP folder(s), 0 problem(s)	extract-same list-same

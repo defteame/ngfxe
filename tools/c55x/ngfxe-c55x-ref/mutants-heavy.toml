@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: MPL-2.0
+# The mutation tests' second stage over the N-version reference: a first stage's survivors (mutants.toml, missed or
+# timed out) against the heavier slice. From the workspace root, over the first stage's output directory:
+#
+#   cargo mutants -p ngfxe-c55x-ref --config tools/c55x/ngfxe-c55x-ref/mutants-heavy.toml --iterate -o DIR -j 2 \
+#     --jobserver-tasks 6 --baseline skip --timeout 240
+#
+# (--iterate skips what the first stage in DIR caught or found unviable; the baseline skipped as mutants.toml says.)
+# CARGO_TARGET_DIR unset. The core's run is src/emulator/libs/cpu/ngfxe-cpu-c55x/mutants-heavy.toml.
+
+examine_globs = [
+  "tools/c55x/ngfxe-c55x-ref/src/model/**/*.rs",
+  "tools/c55x/ngfxe-c55x-ref/src/decode.rs",
+  "tools/c55x/ngfxe-c55x-ref/src/pattern.rs",
+]
+
+# The second slice: the first whole, and the core's mutation_heavy -- the row differential at 512 cases a row, the
+# program differential's three shapes at 1,000 / 500 / 250 programs a model, the pair differential at 512 pairs a row,
+# the mode matrices over every row at 2 a cell against the clean core (its firmware check reads the core's boots against
+# their goldens, and skips loudly without the dies).
+test_package = ["ngfxe-c55x-ref", "ngfxe-cpu-c55x"]
+features = ["ngfxe-cpu-c55x/trace"]
+additional_cargo_test_args = [
+  "--test",
+  "examples",
+  "--test",
+  "sequencer",
+  "--test",
+  "addressing",
+  "--test",
+  "decode_rows",
+  "--test",
+  "register",
+  "--test",
+  "coverage",
+  "--test",
+  "drivers",
+  "--test",
+  "fault_controls",
+  "--test",
+  "soft_dual",
+  "--test",
+  "n_version",
+  "--test",
+  "mutation_heavy",
+  "--",
+  "--include-ignored",
+  "--test-threads",
+  "6",
+  "--skip",
+  "the_dual_modes_across_c54cm_arms_circular_and_both_page_models",
+  "--skip",
+  "firmware_boots_trace_as_their_golden",
+]
+additional_cargo_args = ["--config", "profile.test.debug=0", "--config", "profile.dev.debug=0"]
+minimum_test_timeout = 240

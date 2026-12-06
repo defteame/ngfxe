@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-13): the TEA5767 is modelled once. MACHINE_BEHAVIOUR 24 -> 25. The FM receiver on the three
+# GenIO pins of the 6220, 6610i, 7250i and 5140 (W/R, CLOCK and DATA on GenIO 8, 11 and 12) is `ngfxe-part-wireless`'s
+# tuner behind the pin kit's three-wire decoder, the part the 6230's node fits on its GPIO. The UPP node fits it on the
+# PUP's second pin observer with its bus's enable held on (these boards wire none), its DATA driven back into the PUP.
+# The self-test wiring (`ngfxe-ip-upp`'s `stwire`) keeps TESTIF, the companion's loops and MBUS pin-direct mode, and
+# drops its own frame machine for the receiver.
+#
+# The machine does the same [D]: the decoder is told the edges the frame machine took, the tuner drives DATA with the
+# same levels, and the registers, frame counts, read frames and the `fm3wire:` line are the same. `ngfxe-node-upp`'s
+# ports test holds the tuner on its pins, the presence test's frames and the line.
+#
+# The saved layout moves on all nine builds: `upp.stwire` version 2 (TESTIF's ten latches and three counters, 44 bytes,
+# where version 1's 105 held the frame machine); the new sections `tea5767` and `three_wire` on the eight builds that
+# fit the receiver (not the 3220); the bump in `machine`. Every run's stdout and stderr, the DR4T traces, the DSP's
+# logs, every screen, checkpoint and NOR, and `upp.pup` hold [D].
+#
+# Goldens moved with it:
+# - tests/golden/schema/shapes.tsv: `upp.stwire` and `cmt.stwire` version 1, 20 rows, ec9087a485ebb62e -> version 2,
+#   4 rows, 7ac838d4ac46e2e7; new `tea5767` (ngfxe_part_wireless::tea5767, version 1, 9 rows, b2f7e8e92a44d6f6) and
+#   `three_wire` (ngfxe_emu_core::pins::three_wire, version 1, 15 rows, 0689e447e669d105) on nhl4jx-1040, nhl4jx-1455,
+#   nhl4jx-1465, npl5-r1, rh20-0901, rh20-0910, rh20-0913 and rm37, `cmt.tea5767` and `cmt.three_wire` in `cmt+ape`;
+#   the order lines of those boards and of `cmt+ape` count two more (37 -> 39, 44 -> 46, 81 -> 83, 74 -> 76; the
+#   5140's 39 -> 41, 46 -> 48, 83 -> 85, 76 -> 78; `cmt+ape` 45 -> 47, 81 -> 83); the 3220's hold;
+# - tests/golden/schema/boot-layout.tsv: two sections and ten rows more at every point, all 112 lines;
+# - tests/tests/synthetic_trial.rs: 26ae3611.. -> f0a712e4.., c3136947.. -> aa95ee3f.., 8b980d6e.. -> db945d8c.. (on
+#   the move's own base: 54ee2c98.. -> e9e0c4ce.., b4917493.. -> fc8679bf.., 5b79ea47.. -> 18950896..).
+#
+# [C:run] A new snapshot rebuilt in the old layout (the tuner's two sections folded back into `upp.stwire` version 1)
+# equals the old file byte for byte: the synthetic trial's three, and the HLE boots of the 6220 04.08 and 06.34 and the
+# 6610i 03.10 at all 16 points against `ngfxe run --dsp hle` built before the move, each running the receiver.
+
+expect boot/*/*.snap#upp.stwire,tea5767,three_wire,machine
+expect scenarios/**/*.snap#upp.stwire,tea5767,three_wire,machine
+allow plans/**/*.snap#upp.stwire,tea5767,three_wire,machine

@@ -1,0 +1,362 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Held states: `ngfxe run` reaches each once and the bench keeps its snapshot in the cache (`<cache>/bench/`, never in
+//! git), keyed by everything that makes it — the maker and the machine's behaviour
+//! (`ngfxe_emu_session::MACHINE_BEHAVIOUR`, which every golden move bumps), the die's bytes, the options, the script.
+//! The maker is the trials' build table's (`ngfxe_trial_builds::held::snapshot`: three runs a state, the keys'
+//! snapshot checked against the scenario's), which a trial that runs from a held state shares.
+//!
+//! **The program** is the built `ngfxe` that `--ngfxe` names (`cargo xtask bench` builds this tree's and passes it), run
+//! as a process: `ngfxe run --no-landmarks`, its stdout and stderr read as a console would. The key names this bench's
+//! machine behaviour, so a state made by another tree's program would be filed under the wrong key. A state is kept only
+//! when the program's machine behaviour is this bench's (the run that writes the kept snapshot writes its replay log
+//! beside it, `--log`, whose header names the machine's behaviour in either DSP mode) and this bench's machine restores
+//! the snapshot ([`Program`]'s check).
+//!
+//! **A base commit's side** starts from a snapshot of its own ([`base_held_snapshot`]): a base of another machine may
+//! not restore this tree's, so the base's bench runs the build from power-on by the presses kept beside this tree's
+//! snapshot to the same step. A state made with an option the base's `run` refuses (`--call-in`, which only `ngfxe
+//! run` takes) the base cannot reach: its class is measured on this tree's side alone ([`BaseOwn::Refused`]).
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use ngfxe_trial_builds::held::{self, Held};
+
+use crate::machine;
+
+/// What makes the held states, as their cache key spells it: the command and the machine's behaviour
+/// (`ngfxe_trial_builds::held::maker`).
+#[must_use]
+pub(crate) fn maker() -> String {
+    held::maker(ngfxe_emu_session::MACHINE_BEHAVIOUR)
+}
+
+/// `ngfxe run --no-landmarks` as a process of the program `--ngfxe` names, keyed by this machine's
+/// behaviour.
+struct Program<'a> {
+    /// The program; `None`, no program: a held state the cache lacks cannot be made.
+    exe: Option<&'a Path>,
+    /// The replay log of the run whose snapshot is kept ([`log_of`]), which [`held::Maker::check`] reads.
+    log: Option<PathBuf>,
+}
+
+/// The replay log the run of `args` writes: the one that writes the snapshot kept (`--snapshot-out` without
+/// `--snapshot-at`: the keys' run), its log beside that snapshot (`held.snap`, `held.log`); the others write none.
+fn log_of(args: &[String]) -> Option<PathBuf> {
+    if args.iter().any(|a| a == "--snapshot-at") {
+        return None;
+    }
+    let i = args.iter().position(|a| a == "--snapshot-out")?;
+    args.get(i + 1).map(|s| Path::new(s).with_extension("log"))
+}
+
+/// Refuses a state whose program, as its replay log's header names it, is of another machine behaviour than `wanted`
+/// (`exe` the program's name to say).
+fn logged(log: Option<&Path>, wanted: u32, exe: &str) -> Result<(), String> {
+    let log = log.ok_or_else(|| format!("{exe} wrote no replay log to name its machine behaviour by"))?;
+    let bytes = std::fs::read(log).map_err(|e| format!("{}: {e}", log.display()))?;
+    let (header, _) = ngfxe_emu_proto::decode_replay(&bytes).map_err(|e| {
+        format!(
+            "the replay log {exe} wrote ({}) does not read here: {e} (an ngfxe of another tree than this bench's is \
+             the likely reason)",
+            log.display()
+        )
+    })?;
+    match header.machine_behaviour {
+        Some(b) if b == wanted => Ok(()),
+        Some(b) => Err(format!(
+            "{exe} runs machine behaviour {b}, this bench {wanted}: --ngfxe names another tree's ngfxe"
+        )),
+        None => Err(format!(
+            "{exe}'s replay log names no machine behaviour: an older ngfxe than this tree's"
+        )),
+    }
+}
+
+impl held::Maker for Program<'_> {
+    fn behaviour(&self) -> u32 {
+        ngfxe_emu_session::MACHINE_BEHAVIOUR
+    }
+
+    /// The run the program makes, the one that writes the snapshot kept writing its replay log too ([`log_of`]).
+    fn run(&mut self, args: &[String]) -> Result<String, String> {
+        let exe = self
+            .exe
+            .ok_or("no program to make it with: --ngfxe EXE, a built `ngfxe` (`cargo xtask bench` builds one)")?;
+        let mut args = args.to_vec();
+        if let Some(log) = log_of(&args) {
+            args.extend([String::from("--log"), log.display().to_string()]);
+            self.log = Some(log);
+        }
+        let o = Command::new(exe)
+            .args(["run", "--no-landmarks"])
+            .args(&args)
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("cannot run {}: {e}", exe.display()))?;
+        held::outcome(
+            &args,
+            o.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&o.stdout).into_owned(),
+            &String::from_utf8_lossy(&o.stderr),
+        )
+    }
+
+    /// The program's machine behaviour, as the replay log of the run that wrote the snapshot names it, this bench's
+    /// ([`logged`]); then the snapshot restored in this bench's machine, built from the state's options as a class's
+    /// runs build it.
+    fn check(&mut self, h: &Held, die: &[u8], args: &[String], snapshot: &[u8]) -> Result<(), String> {
+        let exe = self.exe.map_or_else(String::new, |p| p.display().to_string());
+        logged(self.log.as_deref(), self.behaviour(), &exe)?;
+        let mut run = vec![
+            h.build.clone(),
+            String::from("--snapshot-in"),
+            String::from("the held snapshot"),
+        ];
+        run.extend(args.iter().cloned());
+        let o = machine::opts(&run)?;
+        let ppm = match o.camera.as_deref() {
+            Some(f) if f != "pattern" && f != "none" => Some(std::fs::read(f).map_err(|e| format!("{f}: {e}"))?),
+            _ => None,
+        };
+        machine::build(die, &o, Some(snapshot), ppm.as_deref()).map(|_| ()).map_err(|e| {
+            format!(
+                "this bench's machine, built from the state's options with the snapshot {exe} made, refuses: {e} (an \
+                 ngfxe of another tree than this bench's is the likely reason)"
+            )
+        })
+    }
+}
+
+/// The held state `h`'s snapshot on `die`, made by the program `ngfxe` names unless the cache has it
+/// (`ngfxe_trial_builds::held::snapshot`); `log` hears what happens.
+///
+/// # Errors
+///
+/// No program where the cache lacks the state, a run failed, the scenario did not reach its mark, the keys' snapshot
+/// is not the scenario's, the program is of another machine behaviour, or this bench's machine does not restore it.
+pub(crate) fn held_snapshot(
+    h: &Held,
+    die: &Path,
+    cache: &Path,
+    scene: &Path,
+    ngfxe: Option<&Path>,
+    log: impl FnMut(&str),
+) -> Result<PathBuf, String> {
+    held::snapshot(h, die, cache, scene, &mut Program { exe: ngfxe, log: None }, log)
+}
+
+/// The run that makes a base commit's own snapshot of a held state: the bench's `run` of `build` from power-on with
+/// the state's options (`args`, the recorded DSP where they name none), the presses kept beside this tree's snapshot,
+/// to their step, writing `out`.
+fn base_held_args(build: &str, args: &[String], p: &held::Presses, out: &Path) -> Vec<String> {
+    let mut a = vec![String::from("run"), build.to_owned()];
+    a.extend(args.iter().cloned());
+    a.extend(held::recorded_dsp_unless_named(args, build));
+    if !p.keys.is_empty() {
+        a.extend([String::from("--keys"), p.keys.clone()]);
+    }
+    a.extend([
+        String::from("--steps"),
+        p.step.to_string(),
+        String::from("--snapshot-out"),
+        out.display().to_string(),
+        String::from("--quiet"),
+    ]);
+    a
+}
+
+/// A base commit's own snapshot of the held state whose snapshot in this tree is `snap`: a base of another machine
+/// may not restore this tree's (a section's version moved since: "'net' was saved by version 5 of its model; this
+/// build's is 4"), so `base` (the base commit's bench) runs `build` from power-on with the state's options `args` and
+/// the presses kept beside `snap` ([`held::presses`]) to their step, and writes its own. It is kept beside `snap`, named
+/// by it and by the base program's bytes, unless the cache has it; `log` hears what happens.
+///
+/// # Errors
+///
+/// No presses beside `snap`, the base program unreadable, its run failed other than by refusing an option, or it
+/// wrote no snapshot.
+pub(crate) fn base_held_snapshot(
+    base: &Path,
+    build: &str,
+    args: &[String],
+    snap: &Path,
+    mut log: impl FnMut(&str),
+) -> Result<BaseOwn, String> {
+    let p = held::presses(snap).ok_or_else(|| {
+        format!(
+            "{}: no presses kept beside it to make the base's own from",
+            snap.display()
+        )
+    })?;
+    let exe = std::fs::read(base).map_err(|e| format!("{}: {e}", base.display()))?;
+    let stem = snap
+        .file_stem()
+        .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+    let out = snap.with_file_name(format!("{stem}-base-{:016x}.snap", ngfxe_digest::fnv::fnv1a64_of(&exe)));
+    if out.is_file() {
+        return Ok(BaseOwn::Made(out));
+    }
+    let work = out.with_extension(format!("{}.part", std::process::id()));
+    log(&format!(
+        "held, the base's own: its presses to step {}, by {} ...",
+        p.step,
+        base.display()
+    ));
+    let a = base_held_args(build, args, &p, &work);
+    let o = Command::new(base)
+        .args(&a)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("cannot run {}: {e}", base.display()))?;
+    if !o.status.success()
+        && let Some(opt) = refused_option(&String::from_utf8_lossy(&o.stderr))
+    {
+        log(&format!(
+            "held, the base's own: its run takes no `{opt}`, so it cannot reach this state"
+        ));
+        return Ok(BaseOwn::Refused(opt));
+    }
+    held::outcome(
+        &a,
+        o.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&o.stdout).into_owned(),
+        &String::from_utf8_lossy(&o.stderr),
+    )?;
+    if !work.is_file() {
+        return Err(format!("{} wrote no snapshot to {}", base.display(), work.display()));
+    }
+    // another bench may have put the same one there meanwhile
+    if let Err(e) = std::fs::rename(&work, &out)
+        && !out.is_file()
+    {
+        return Err(format!("{}: {e}", out.display()));
+    }
+    let _ = std::fs::remove_file(&work);
+    log(&format!("held, the base's own: {}", out.display()));
+    Ok(BaseOwn::Made(out))
+}
+
+/// What a base commit's bench made of a held state ([`base_held_snapshot`]).
+pub(crate) enum BaseOwn {
+    /// Its own snapshot of the state.
+    Made(PathBuf),
+    /// The option its `run` refused: it cannot reach the state.
+    Refused(String),
+}
+
+/// The option a bench's `run` refused, as its error names it (unknown argument `--call-in`).
+fn refused_option(stderr: &str) -> Option<String> {
+    let (_, rest) = stderr.split_once("unknown argument `")?;
+    let (opt, _) = rest.split_once('`')?;
+    Some(opt.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use held::Maker as _;
+    use ngfxe_emu_proto::api::ReplayHeader;
+    use ngfxe_emu_proto::encode_replay_header;
+    use ngfxe_emu_proto::options::SessionOptions;
+    use ngfxe_emu_session::MACHINE_BEHAVIOUR;
+
+    /// A command line's words.
+    fn args(line: &str) -> Vec<String> {
+        line.split_whitespace().map(String::from).collect()
+    }
+
+    /// A base's own snapshot of a held state: its bench's `run` of the build from power-on with the state's options,
+    /// the presses kept beside this tree's snapshot, to their step, quiet; no `--keys` where there were no presses, and
+    /// the state's own `--dsp` kept as it named it.
+    #[test]
+    fn a_base_makes_its_own_held_snapshot_by_the_presses_to_their_step() {
+        let out = Path::new("cache/held-idle-1-base-2.snap");
+        let p = held::Presses {
+            step: 337_903_616,
+            keys: String::from("26000000:pwr:1000000"),
+        };
+        let a = base_held_args("ab12-0100", &args("--net off --dsp hle"), &p, out);
+        assert_eq!(
+            a,
+            args(
+                "run ab12-0100 --net off --dsp hle --keys 26000000:pwr:1000000 --steps 337903616 --snapshot-out \
+                 cache/held-idle-1-base-2.snap --quiet"
+            )
+        );
+        let none = held::Presses {
+            step: 9,
+            keys: String::new(),
+        };
+        let a = base_held_args("ab12-0100", &args("--dsp lle"), &none, out);
+        assert!(!a.iter().any(|w| w == "--keys"), "{a:?}");
+        assert_eq!(
+            a[a.len() - 5..],
+            args("--steps 9 --snapshot-out cache/held-idle-1-base-2.snap --quiet")
+        );
+    }
+
+    /// A base whose `run` refuses an option the state is made with names that option; any other failure names none.
+    #[test]
+    fn a_base_that_refuses_an_option_names_it() {
+        assert_eq!(
+            refused_option("ngfxe-bench: unknown argument `--call-in`\n"),
+            Some(String::from("--call-in"))
+        );
+        assert_eq!(refused_option("ngfxe-bench: ab12-0100: no such build"), None);
+    }
+
+    /// The keys' run, whose snapshot is kept, logs beside it; the scenario's runs log nothing.
+    #[test]
+    fn the_run_that_writes_the_kept_snapshot_logs_beside_it() {
+        let keys = args("--keys 1:lsk:2 --steps 9 --snapshot-out work/held.snap --quiet");
+        assert_eq!(log_of(&keys), Some(PathBuf::from("work/held.log")));
+        let again = args("--scenario work/reach.scn --snapshot-at 9 --snapshot-out work/scn.snap");
+        assert_eq!(log_of(&again), None);
+        assert_eq!(log_of(&args("--scenario work/reach.scn --steps 4000M")), None);
+    }
+
+    /// A state made by an `ngfxe` whose log names another machine behaviour, or none, or that wrote no log, is refused
+    /// before its snapshot is restored; one of this bench's goes on to the restore.
+    #[test]
+    fn a_program_of_another_machine_behaviour_is_refused() {
+        let scratch = ngfxe_testkit::scratch::TempDir::new("bench-held-log").unwrap();
+        let log = scratch.path().join("held.log");
+        let write = |b: Option<u32>| {
+            let h = ReplayHeader {
+                options: SessionOptions::default(),
+                start_media: Vec::new(),
+                rtc: None,
+                blobs: Vec::new(),
+                machine_behaviour: b,
+            };
+            std::fs::write(&log, encode_replay_header(&h).unwrap()).unwrap();
+        };
+        let h = Held {
+            name: String::from("idle"),
+            build: String::from("ab12-0100"),
+            args: Vec::new(),
+            prep: Vec::new(),
+            script: String::new(),
+        };
+        let mut p = Program {
+            exe: Some(Path::new("ngfxe")),
+            log: Some(log.clone()),
+        };
+        write(Some(MACHINE_BEHAVIOUR + 1));
+        let e = p.check(&h, b"die", &[], b"snapshot").unwrap_err();
+        assert!(e.contains("another tree's ngfxe"), "{e}");
+        write(None);
+        let e = p.check(&h, b"die", &[], b"snapshot").unwrap_err();
+        assert!(e.contains("names no machine behaviour"), "{e}");
+        p.log = None;
+        let e = p.check(&h, b"die", &[], b"snapshot").unwrap_err();
+        assert!(e.contains("wrote no replay log"), "{e}");
+        // this bench's behaviour: on to the restore, which a die of three bytes fails
+        write(Some(MACHINE_BEHAVIOUR));
+        p.log = Some(log.clone());
+        let e = p.check(&h, b"die", &[], b"snapshot").unwrap_err();
+        assert!(e.starts_with("this bench's machine"), "{e}");
+    }
+}

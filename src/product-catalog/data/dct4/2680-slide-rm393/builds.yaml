@@ -1,0 +1,14 @@
+schema: 7
+designator: "RM-393"
+census: "no-build"
+
+library:
+  - row: 92
+    designator: "RM-393"
+    packages: 5
+    mcu_sw_versions: 2
+    first_version: "04.56"
+    last_version: "05.28"
+    source: "prior:manifest row 92"
+
+builds: []

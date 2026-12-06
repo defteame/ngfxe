@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-emu-state"
+description = "Machine state: the visitors, the section registry, the D4SN snapshot file, the rewind ring, and #[derive(Visit)]"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# schema values printed in hex
+ngfxe-bytes = { workspace = true }
+# section hashes (`Hasher`) and schema value digests: FNV-1a-64
+ngfxe-digest = { workspace = true }
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-state-derive = { workspace = true }
+
+[dev-dependencies]
+trybuild = { workspace = true }
+# the schema writer's tests need the field names
+ngfxe-emu-core = { workspace = true, features = ["schema-names"] }
+# a fabric that keeps nothing, for the rewind test's queued raise
+ngfxe-device-bench = { workspace = true }

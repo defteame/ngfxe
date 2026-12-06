@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MPL-2.0
+# ngfxe-gateway's Helm chart: one environment's gateway (the phones' fetches and, switched on, their own connections)
+# behind whatever reaches it (a tunnel, an ingress, a load balancer). Published with each release to GHCR as an OCI
+# chart (oci://ghcr.io/defteame/charts/ngfxe-gateway); a deployment pins it by version and its image by digest.
+# deploy/publish/gateway.sh sets `version` and `appVersion` when packaging (the release's X.Y.Z, or X.Y.(Z+1)-dev.N
+# for a build of main) and drops these comments and the SPDX line; the licence is in `annotations`. The two below
+# label only a render from the tree (`cargo xtask deploy check`); a release moves them by hand
+# (docs/guide/releasing.md), and no check holds them.
+apiVersion: v2
+name: ngfxe-gateway
+description: ngfxe's gateway -- the emulated phones' fetch relay and their own connections, for one environment
+type: application
+version: 0.3.1
+appVersion: "0.3.1"
+home: https://github.com/defteame/ngfxe
+sources:
+  - https://github.com/defteame/ngfxe
+kubeVersion: ">=1.30.0-0"
+annotations:
+  licenses: MPL-2.0
+  artifacthub.io/license: MPL-2.0
+  artifacthub.io/links: |
+    - name: the licence (Mozilla Public License 2.0)
+      url: https://mozilla.org/MPL/2.0/

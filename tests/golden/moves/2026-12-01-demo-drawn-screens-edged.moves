@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the drawn demo phones (`?core=demo&skins=svg`, `skins=turned`) draw a dark green rim 5
+# picture pixels wide between the display and the glass.
+#
+# Fails without it [C:run]: mockDemos.test.ts's "draw an edge around each drawn phone's screen, between its display and
+# the glass". Moves in the shot matrix: phone-turned, skin-editor-svg, skin-editor-zoom-64-svg and
+# skin-editor-import-preview. Shot-matrix baselines retaken. No machine or A/B output moves.

@@ -1,0 +1,460 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A set of files, identified: whatever a person gives for a phone (loose flash files, the files of an unpacked or
+//! installed folder, the members of any archive or solid `.dpc` among them), each identified by its content, never by
+//! its name or extension, as one of the kinds of a data package's files ([`What`]).
+//!
+//! - [`Set::open`] opens each file given as a root of one session and walks it as [`crate::package::find`] walks a
+//!   package (through archives, solid `.dpc`s, directories and views, never into a payload), except an installer, which
+//!   is listed as what it is (the factory finds a recipe's members in it by name). Every file reached is identified
+//!   ([`Set::members`]).
+//! - A main image (a Phoenix container of an MCU role) is decrypted in memory, never written, by the factory's
+//!   operation ([`crate::decrypt::decrypt_file`], its stored checksum closing); its plaintext's digest is the build's
+//!   key, and the identity it states is read ([`MainImage`]).
+//! - A language pack (a PPM container whose window carries a banner) states its product, version, letter and languages
+//!   ([`LanguagePack`]). A content package (a UCP container) and a content image state nothing of what they are for: a
+//!   caller matches them by the name the package's templates give them.
+//! - The package's manifests (product-type, product-code and other settings files) and a product file are told by their
+//!   own grammars (`dp.product-type-ini`, `dp.product-code-ini`, `pm.pm-file`; an INI's sections).
+//! - A file given lies in the folder its given name names, a container's member in its parent ([`Member::folder`]); one
+//!   folder's files are one package's.
+//!
+//! The facts are the files' own. Which build a key names, which packs go with it and which variant they make are the
+//! factory's (`ngfxe_emu_factory`'s set); a variant is never chosen here.
+
+use std::collections::VecDeque;
+
+use ngfxe_bytes::Memory;
+use ngfxe_fmt_dp::ids::{PRODUCT_CODE_INI, PRODUCT_TYPE_INI};
+use ngfxe_fmt_dp::ini::{Ini, looks_like_ini};
+use ngfxe_fmt_dp::manifest::{ProductCodeIni, ProductTypeIni};
+use ngfxe_fmt_phoenix::FlashContent;
+use ngfxe_fmt_pm::ids::PM_FILE;
+use ngfxe_fmt_ppm::ids::{PPM_WINDOW, PPM_WINDOW_LE};
+use ngfxe_fmt_ppm::model::Ppm;
+use ngfxe_fw_core::ctx::DefaultCtx;
+use ngfxe_fw_core::{Error, FormatId, Limits, NodeId};
+
+use crate::package::{last_segment, transport};
+use crate::{Config, HostServices, Session};
+
+/// How deep the walk descends (format descents and directories).
+const MAX_DEPTH: usize = 10;
+/// The most members one set lists (an installed folder holds a few hundred files).
+const MAX_MEMBERS: usize = 20_000;
+/// The largest member read whole to be identified (a flash file is a few MiB; an installer tens).
+const MAX_READ: u64 = 256 << 20;
+/// The largest text read as a settings file.
+const MAX_TEXT: u64 = 4 << 20;
+
+/// A main image's facts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MainImage {
+    /// The build's key: the SHA-256 of its plaintext, lower-case hex, where it decrypted and its checksum closed.
+    pub key: Option<String>,
+    /// The version its image states (`6.34`: the identity's field 0 without `V `), where it states one.
+    pub version: Option<String>,
+    /// The type designator its image states (`RH-20`).
+    pub product: Option<String>,
+    /// Why there is no key.
+    pub why: Option<String>,
+}
+
+/// A language pack's facts: its banner's and its header's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LanguagePack {
+    /// The version its banner states (`6.34`: field 0 without `V `).
+    pub version: Option<String>,
+    /// The type designator its banner states (`RH-20`).
+    pub product: Option<String>,
+    /// Its letter (`E`).
+    pub letter: String,
+    /// Its languages, as the reader names them (`EN00`, `UKRA`).
+    pub languages: Vec<String>,
+}
+
+/// What a member is, by its content.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum What {
+    /// A main image's flash file.
+    MainImage(MainImage),
+    /// A language pack.
+    LanguagePack(LanguagePack),
+    /// A content package (UCP): it states nothing of what it is for.
+    ContentPack,
+    /// A content image: likewise.
+    ContentImage,
+    /// The package's product-type file.
+    ProductType(ProductTypeIni),
+    /// A product-code file: one row of the package's table of variants.
+    ProductCode(ProductCodeIni),
+    /// A Phoenix product file (`.pm`).
+    ProductFile,
+    /// Another of the package's settings files (an INI text).
+    Settings,
+    /// None of these: the format recognised, where one was.
+    Other(Option<String>),
+}
+
+impl What {
+    /// Whether it is a flash file of a package's: a main image, a pack or a content image.
+    #[must_use]
+    pub fn is_flash(&self) -> bool {
+        matches!(
+            self,
+            What::MainImage(_) | What::LanguagePack(_) | What::ContentPack | What::ContentImage
+        )
+    }
+
+    /// Whether it is one of a package's settings files: a manifest or another INI.
+    #[must_use]
+    pub fn is_settings(&self) -> bool {
+        matches!(self, What::ProductType(_) | What::ProductCode(_) | What::Settings)
+    }
+}
+
+/// A file a set's walk reached, identified.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Member {
+    /// The file given it is, or lies inside: its index among the files given.
+    pub file: usize,
+    /// Its name: the last part of its path (the file given's own name, without its folder, for the file itself).
+    pub name: String,
+    /// The folder it lies in: the members of one folder are one package's files.
+    pub folder: String,
+    /// Its size, bytes.
+    pub size: u64,
+    /// What it is.
+    pub what: What,
+    /// Its node in the set's session ([`Set::bytes`]).
+    pub node: NodeId,
+}
+
+/// A set of files, opened and identified.
+#[derive(Debug)]
+pub struct Set {
+    session: Session,
+    /// The files given, by the names they were given under.
+    pub files: Vec<String>,
+    /// Every file the walk reached, in the order of the files given, each breadth first.
+    pub members: Vec<Member>,
+}
+
+/// A name's folder and its last part: `a/b/c.ini` → (`a/b`, `c.ini`); `c.ini` → (``, `c.ini`).
+fn split_name(name: &str) -> (&str, &str) {
+    match name.rfind(['/', '\\']) {
+        Some(i) => (
+            name.get(..i).unwrap_or_default(),
+            name.get(i.saturating_add(1)..).unwrap_or_default(),
+        ),
+        None => ("", name),
+    }
+}
+
+/// The version a banner or an identity spells (`V 6.34` → `6.34`), where it spells one.
+fn version_of(field: &str) -> Option<String> {
+    let v = field.trim().strip_prefix("V ").unwrap_or(field).trim();
+    (!v.is_empty()).then(|| v.to_owned())
+}
+
+/// What a Phoenix container is.
+fn phoenix(bytes: Vec<u8>, format: FormatId, limits: &Limits) -> What {
+    let other = What::Other(Some(format.as_str().to_owned()));
+    let Ok(c) = crate::phoenix::FlashFile::parse(bytes, limits) else {
+        return other;
+    };
+    match c.model.role {
+        FlashContent::McuDct4 | FlashContent::McuTiku | FlashContent::McuWd2 => What::MainImage(main_image(&c)),
+        FlashContent::Ppm | FlashContent::PpmLe | FlashContent::UcpLe => match crate::window::window(c.bytes, limits) {
+            Ok(w) => window(&w.bytes).unwrap_or(other),
+            Err(_) => other,
+        },
+        FlashContent::ContentImage => What::ContentImage,
+        _ => other,
+    }
+}
+
+/// A main image's facts: decrypted in memory, its checksum closing.
+fn main_image(c: &crate::phoenix::FlashFile) -> MainImage {
+    match crate::decrypt::decrypt_file(c, &crate::decrypt::DecryptOpts::default()) {
+        Ok(dec) if crate::decrypt::checksum_closes(&dec.report) => {
+            let facts = ngfxe_fw_mcu::image_facts(&dec.plain);
+            let (version, product) = match facts.identity {
+                Ok(id) => (version_of(&id.version), Some(id.product)),
+                Err(_) => (None, None),
+            };
+            MainImage {
+                key: Some(ngfxe_digest::Hex(&ngfxe_digest::sha256(&dec.plain)).to_string()),
+                version,
+                product,
+                why: None,
+            }
+        }
+        Ok(_) => MainImage {
+            key: None,
+            version: None,
+            product: None,
+            why: Some("decrypted, but its checksum does not close".to_owned()),
+        },
+        Err(e) => MainImage {
+            key: None,
+            version: None,
+            product: None,
+            why: Some(format!("it does not decrypt: {e}")),
+        },
+    }
+}
+
+/// What a PPM-area window is: a language pack with a banner, or a content package without one.
+fn window(w: &[u8]) -> Option<What> {
+    let p = Ppm::parse(w).ok()?;
+    if p.header.is_ucp() {
+        return Some(What::ContentPack);
+    }
+    let fields = p.header.banner_fields();
+    Some(What::LanguagePack(LanguagePack {
+        version: fields.first().and_then(|f| version_of(f)),
+        product: fields.get(2).map(|p| p.trim().to_owned()).filter(|p| !p.is_empty()),
+        letter: p.header.letter_text(),
+        languages: p.languages(),
+    }))
+}
+
+/// What a settings text is: a manifest of the package's, a product file, another INI, or `None`.
+fn text(format: Option<FormatId>, bytes: &[u8]) -> Option<What> {
+    match format {
+        Some(PRODUCT_TYPE_INI) => ProductTypeIni::from_ini(&Ini::parse(bytes)).map(What::ProductType),
+        Some(PRODUCT_CODE_INI) => ProductCodeIni::from_ini(&Ini::parse(bytes)).map(What::ProductCode),
+        Some(PM_FILE) => Some(What::ProductFile),
+        _ => looks_like_ini(bytes).then_some(What::Settings),
+    }
+}
+
+impl Set {
+    /// Opens the set of `files` (each a name, a path under a folder given, and its bytes), walked and identified.
+    ///
+    /// # Errors
+    /// What making the session fails with; what walking a file fails with is the file's [`What::Other`], never the
+    /// set's error.
+    pub fn open(files: Vec<(String, Vec<u8>)>) -> Result<Set, Error> {
+        let session = Session::new(Config::default(), HostServices::default())?;
+        let d = DefaultCtx::default();
+        let ctx = d.ctx();
+        let mut names = Vec::with_capacity(files.len());
+        let mut roots = Vec::with_capacity(files.len());
+        for (i, (name, bytes)) in files.into_iter().enumerate() {
+            // a root's name is unique in a session: the index keeps two files of one name apart
+            let root = session.open_source(Memory::source(bytes), &format!("{i}:{name}"), &ctx)?;
+            names.push(name);
+            roots.push(root);
+        }
+        let mut members = Vec::new();
+        for (i, root) in roots.iter().enumerate() {
+            let (folder, name) = split_name(names.get(i).map_or("", String::as_str));
+            let mut q = VecDeque::from([(*root, 0usize)]);
+            while let Some((n, depth)) = q.pop_front() {
+                if members.len() >= MAX_MEMBERS {
+                    break;
+                }
+                let path = session.path_of(n)?;
+                let path = path.as_str().to_owned();
+                let node = session.node(n)?;
+                let format = session.interpretation(n, &ctx).ok().flatten().map(|c| c.format);
+                // the walk's descent: a transport by its format's declared role, but an installer, whose own form the
+                // factory reads; a directory, a view; never a payload
+                let descends = match format {
+                    Some(f) => f.family() != ngfxe_fmt_installer::ids::FAMILY && transport(&session, f) == Some(true),
+                    None => last_segment(&path).starts_with('@') || (depth > 0 && node.source.is_none()),
+                };
+                if depth <= MAX_DEPTH && descends {
+                    if let Ok(kids) = session.children(n, &ctx) {
+                        q.extend(kids.iter().map(|k| (*k, depth.saturating_add(1))));
+                    }
+                    continue;
+                }
+                let Some(src) = node.source.as_ref() else {
+                    continue;
+                };
+                let size = src.len();
+                let read = |limit: u64| {
+                    (size <= limit)
+                        .then(|| crate::package::bytes(&session, n).ok())
+                        .flatten()
+                };
+                let what = match format {
+                    Some(f) if f.family() == ngfxe_fmt_phoenix::ids::FAMILY => match read(MAX_READ) {
+                        Some(b) => phoenix(b, f, ctx.limits),
+                        None => What::Other(Some(f.as_str().to_owned())),
+                    },
+                    Some(f @ (PPM_WINDOW | PPM_WINDOW_LE)) => read(MAX_READ)
+                        .and_then(|b| window(&b))
+                        .unwrap_or(What::Other(Some(f.as_str().to_owned()))),
+                    f => read(MAX_TEXT)
+                        .and_then(|b| text(f, &b))
+                        .unwrap_or_else(|| What::Other(f.map(|f| f.as_str().to_owned()))),
+                };
+                let (member_folder, member_name) = if depth == 0 {
+                    (folder.to_owned(), name.to_owned())
+                } else {
+                    let parent = node.parent.map(|p| session.path_of(p)).transpose()?;
+                    (
+                        format!("{i}!{}", parent.as_ref().map_or("", |p| p.as_str())),
+                        last_segment(&path).to_owned(),
+                    )
+                };
+                members.push(Member {
+                    file: i,
+                    name: member_name,
+                    folder: member_folder,
+                    size,
+                    what,
+                    node: n,
+                });
+            }
+        }
+        Ok(Set {
+            session,
+            files: names,
+            members,
+        })
+    }
+
+    /// A member's bytes, whole.
+    ///
+    /// # Errors
+    /// What reading it fails with.
+    pub fn bytes(&self, m: &Member) -> Result<Vec<u8>, Error> {
+        crate::package::bytes(&self.session, m.node)
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::arithmetic_side_effects)]
+mod tests {
+    use ngfxe_testkit::synth::die::{MCU_AREAS, PPM_AREAS, WINDOW_BASE, mcu, ppm};
+    use ngfxe_testkit::synth::phoenix::{container, records_from_image, typical_mcu_tokens};
+    use ngfxe_testkit::synth::ppm::{FmanEntry, WindowSpec, window as ucp_window};
+    use ngfxe_testkit::synth::{crypt, mcu::BASE, zip};
+
+    use super::*;
+
+    /// A Phoenix container of `image` at `base`, the per-unit hole left out where it is an MCU image's.
+    fn fls(base: u32, image: &[u8], areas: &[(u32, u32)], hole: bool) -> Vec<u8> {
+        let holes: Vec<core::ops::Range<u32>> = if hole {
+            core::iter::once(base + 0x2C..base + 0x64).collect()
+        } else {
+            Vec::new()
+        };
+        container(
+            0xA2,
+            &typical_mcu_tokens(areas),
+            &records_from_image(base, image, 0x4000, &holes),
+        )
+    }
+
+    /// The synthetic main image, enciphered as a DCT-4 MCU file is (from `+0x84`, under a key of the test's).
+    fn main_fls() -> Vec<u8> {
+        let mut cipher = mcu();
+        crypt::encrypt(&mut cipher, BASE, 0x1D2C, 0x84, &[]);
+        fls(BASE, &cipher, &MCU_AREAS, true)
+    }
+
+    fn ucp() -> Vec<u8> {
+        ucp_window(&WindowSpec::ucp(&[FmanEntry::file("/", "a.txt", 1, b"hi")]))
+    }
+
+    /// Loose files, identified by what they hold whatever their names: the main image decrypted for its key and its
+    /// identity, the language pack by its banner, the content package, the manifests, a product file, a stranger.
+    #[test]
+    fn loose_files_are_told_by_their_content() {
+        let set = Set::open(vec![
+            ("x/one".to_owned(), main_fls()),
+            ("x/two.bin".to_owned(), fls(WINDOW_BASE, &ppm(), &PPM_AREAS, false)),
+            ("x/three".to_owned(), fls(WINDOW_BASE, &ucp(), &PPM_AREAS, false)),
+            (
+                "x/zz_00.txt".to_owned(),
+                b"[ProductInfo]\r\nProductType=ZZ-0\r\n[Flashing]\r\nImageFile=zz0?.000\r\nPPMFile=zz0?\r\n\
+                  ImageFileVersion=9.99\r\nBeforeExtractDelay=4000\r\n"
+                    .to_vec(),
+            ),
+            (
+                "x/0000001.ini".to_owned(),
+                b"[ProductInfo]\r\nProductType=ZZ-0\r\nPpmId=t\r\nContentPackageId=t\r\nDescription=Test T\r\n"
+                    .to_vec(),
+            ),
+            ("x/setup.ini".to_owned(), b"[Startup]\r\nAppName=x\r\n".to_vec()),
+            ("mine".to_owned(), ngfxe_testkit::synth::die::PM.to_vec()),
+            ("notes.pm".to_owned(), vec![0x5A; 64]),
+        ])
+        .unwrap();
+        let what: Vec<(&str, &str, &What)> = set
+            .members
+            .iter()
+            .map(|m| (m.folder.as_str(), m.name.as_str(), &m.what))
+            .collect();
+        let main = match what[0].2 {
+            What::MainImage(m) => m.clone(),
+            other => unreachable!("not a main image: {other:?}"),
+        };
+        assert_eq!((what[0].0, what[0].1), ("x", "one"));
+        assert_eq!(
+            (main.version.as_deref(), main.product.as_deref(), main.why.as_deref()),
+            (Some("z9.99"), Some("ZZ-0"), None)
+        );
+        assert_eq!(main.key.as_ref().map(String::len), Some(64), "{main:?}");
+        let lang = match what[1].2 {
+            What::LanguagePack(l) => l.clone(),
+            other => unreachable!("not a language pack: {other:?}"),
+        };
+        assert_eq!(
+            (lang.version.as_deref(), lang.product.as_deref(), lang.letter.as_str()),
+            (Some("z9.99"), Some("ZZ-0"), "t")
+        );
+        assert_eq!(lang.languages, ["ENGL"]);
+        assert_eq!(what[2].2, &What::ContentPack);
+        assert!(matches!(what[3].2, What::ProductType(t) if t.image_file_version.as_deref() == Some("9.99")));
+        assert!(matches!(what[4].2, What::ProductCode(c) if c.description.as_deref() == Some("Test T")));
+        assert_eq!(what[5].2, &What::Settings);
+        assert_eq!((what[6].1, what[6].2), ("mine", &What::ProductFile));
+        assert!(matches!(what[7], ("", "notes.pm", What::Other(_))), "{:?}", what[7]);
+        assert!(set.members.iter().take(3).all(|m| m.what.is_flash()));
+        assert!(set.members.iter().skip(3).take(3).all(|m| m.what.is_settings()));
+        // a member's bytes are the file's
+        assert_eq!(
+            set.bytes(&set.members[2]).unwrap(),
+            fls(WINDOW_BASE, &ucp(), &PPM_AREAS, false)
+        );
+    }
+
+    /// A container among the files given: its members are the set's, each in the folder it lies in; the container
+    /// itself is not a member. A main image that does not decrypt says why.
+    #[test]
+    fn a_container_s_members_are_the_set_s() {
+        let entry = |name: &str, data: Vec<u8>| zip::Entry {
+            name: name.to_owned(),
+            data,
+            method: zip::Method::Stored,
+        };
+        let mut broken = mcu();
+        broken[0x200] ^= 0xFF;
+        let archive = zip::build(
+            &[
+                entry("pkg/a.fls", fls(WINDOW_BASE, &ppm(), &PPM_AREAS, false)),
+                entry("pkg/b.fls", fls(BASE, &broken, &MCU_AREAS, true)),
+            ],
+            &[],
+        );
+        let set = Set::open(vec![("files.zip".to_owned(), archive)]).unwrap();
+        assert_eq!(set.members.len(), 2, "{:?}", set.members);
+        assert_eq!(set.members[0].name, "a.fls");
+        assert!(matches!(set.members[0].what, What::LanguagePack(_)));
+        assert_eq!(set.members[0].folder, set.members[1].folder);
+        assert!(set.members[0].folder.starts_with("0!"), "{}", set.members[0].folder);
+        let m = match &set.members[1].what {
+            What::MainImage(m) => m.clone(),
+            other => unreachable!("not a main image: {other:?}"),
+        };
+        assert_eq!(m.key, None);
+        assert!(m.why.is_some(), "{m:?}");
+    }
+}

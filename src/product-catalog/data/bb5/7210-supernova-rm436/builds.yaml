@@ -1,0 +1,102 @@
+schema: 7
+designator: "RM-436"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-436"
+    packages: 14
+    mcu_sw_versions: 6
+    first_version: "04.62"
+    last_version: "07.23"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 2
+
+builds:
+  - build: "e4c71997f26a122c42f0b30c462004e348ee9ddb9e61b2a6ff6068c50fd83bd1"
+    version: "05.60"
+    version_source: "identity-block"
+    date: "10-12-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-436"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm436__05.60.mcusw"
+        size: 18886894
+        sha256: "e4c71997f26a122c42f0b30c462004e348ee9ddb9e61b2a6ff6068c50fd83bd1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x011A0000"
+        size: 1617290
+        code_id: "ebd448ed8a929622fd5bca8e1c1b1b81edb1135f0bac9a2594a37ebb3b2acab9"
+    packages:
+      - file: "RM-436_DP20_4.00__sw-05.60.exe"
+        size: 96902051
+        sha256: "d996882bdae3e5bf1c01536255685b5d89ef0367c46da3ca4cba7f2f61c165f3"
+  - build: "71e069ff04400b87e9e843c974e1f72e8c247ff9d08720c6f70ea2e2e8ad2c96"
+    version: "05.61"
+    version_source: "identity-block"
+    date: "10-12-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-436"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm436__05.61.mcusw"
+        size: 18877038
+        sha256: "71e069ff04400b87e9e843c974e1f72e8c247ff9d08720c6f70ea2e2e8ad2c96"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x011A0000"
+        size: 1617290
+        code_id: "ebd448ed8a929622fd5bca8e1c1b1b81edb1135f0bac9a2594a37ebb3b2acab9"
+    packages:
+      - file: "RM-436_DP20_4.00__sw-05.60.exe"
+        size: 96902051
+        sha256: "d996882bdae3e5bf1c01536255685b5d89ef0367c46da3ca4cba7f2f61c165f3"
+  - build: "cf59a1d0fd1ee58c49414fd1b42453548dfb3973750fb99cf0bb7ff44e929792"
+    version: "07.23"
+    version_source: "identity-block"
+    date: "17-07-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-436"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm436__07.23.mcusw"
+        size: 18936615
+        sha256: "cf59a1d0fd1ee58c49414fd1b42453548dfb3973750fb99cf0bb7ff44e929792"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x011A0000"
+        size: 1618036
+        code_id: "d59358fa76018c98ef428bd5bf0a5432fe3f49718e98743311850c14ad71e2b1"
+    packages:
+      - file: "RM-436_DP20_6.00__sw-07.23.exe"
+        size: 61475091
+        sha256: "1f2a7eefc21c4a533c03869cc77858d1231bca7a03475a9242aab45c5d66c731"

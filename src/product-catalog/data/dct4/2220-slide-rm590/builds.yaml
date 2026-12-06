@@ -1,0 +1,314 @@
+schema: 7
+designator: "RM-590"
+census: "joined"
+
+library:
+  - row: 78
+    designator: "RM-590"
+    packages: 40
+    mcu_sw_versions: 4
+    first_version: "09.55"
+    last_version: "10.25"
+    source: "prior:manifest row 78"
+census_packages: 40
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "da3357614b48f5b05a654b43a84b900d9de68f02c7fde68122876cc01e1d1880"
+    version: "09.55"
+    version_source: "identity-block"
+    date: "12-11-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-590"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm590__09.55.mcusw"
+        size: 11847575
+        sha256: "aee78e65023e9334d64e35cf001a3cbcffd597796814019c48767ab7e5844ca8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "8955084ad0bdeeeb1fdf2324a56a0ac0e308a8dfe926323d2f0736fbdea5f8bf"
+    packages:
+      - file: "rm590_CareDP_10.0_cayenne.exe"
+        size: 44082112
+        sha256: "575356add563ac6125e56365f73080a1dd9b59b68bf2ce2ecc94b78960baac9b"
+      - file: "rm590_CareDP_10.10_NDT_09.55.exe"
+        size: 22739936
+        sha256: "84d08058e9b5e015ef2d86eeca86446ba39ca910083e08473f054a35679508ce"
+      - file: "rm590_CareDP_10.20_NDT_09.55.exe"
+        size: 19501391
+        sha256: "0eb50c8dd002e69c714def7d6f1fd5b418b47782443f0159d9a0bc7a28141305"
+      - file: "rm590_CareDP_10.3_OperatorDP.exe"
+        size: 29013438
+        sha256: "ce75807a133109e54e5b34dd3f70adcfa17687d293a4810fb2006f6a578b7039"
+      - file: "rm590_CareDP_10.40_NDT_09.55.exe"
+        size: 19846609
+        sha256: "d3fdced4daa2a54293c640474dd5f397c0c778bed524d195c8708420b15c136b"
+      - file: "rm590_CareDP_10.50_NDT_09.55.exe"
+        size: 19501450
+        sha256: "d694c2c8cdaff7ca54489502cd268ddde338ab782f3530cae30ca9035cdb6655"
+      - file: "rm590_CareDP_10.60_NDT_09.55.exe"
+        size: 20660732
+        sha256: "47edf8e958a327185b81ed36db784006439591fdde90b034e22ed769c0356449"
+      - file: "rm590_CareDP_10.70_NDT_09.55.exe"
+        size: 23426999
+        sha256: "45aa7eff535284ff24f1ba4ea866efd54e53fa8b8418b2c33ed1d36292e2d412"
+      - file: "rm590_CareDP_10.90_NDT_09.55.exe"
+        size: 19878912
+        sha256: "a4b198546301468ff64d7cde52997214bb04afcb0659f9a938aa7ac29d97e24e"
+      - file: "rm590_CareDP_11.1_OperatorDP.exe"
+        size: 40195683
+        sha256: "38bca91f7cc7df3566197ac3004df0531c14f7a037596f6d189a4f8d14d00853"
+      - file: "rm590_CareDP_11.2_OperatorDP.exe"
+        size: 32844915
+        sha256: "886073637e43596d178349e7bca8121f7ae9fe06d236c5376705c03d813fc341"
+      - file: "rm590_CareDP_12.1_OperatorDP.exe"
+        size: 67539299
+        sha256: "1e32e8e024fe86a4ee6f22af2b2e7da422bbee293d16f5c36825a4eddfb3352f"
+      - file: "rm590_CareDP_12.2_OperatorDP.exe"
+        size: 36708384
+        sha256: "cbaa1c1100d6efb823ada68f5bcaab6a2c6cdbcde9c39bec756900a84c516c38"
+      - file: "rm590_CareDP_12.3_OperatorDP.exe"
+        size: 48671318
+        sha256: "0927169cedc4ffdc1b7f9ae1c1fcbf7ef70c4402f68c5461cc3ea7ddccd70538"
+      - file: "rm590_CareDP_12.4_OperatorDP.exe"
+        size: 51455948
+        sha256: "1d1eff1dfbf2502fc87573778f680099045080ede9b0942964619cc0ec36d030"
+      - file: "rm590_CareDP_13.10_OperatorDP.exe"
+        size: 100559060
+        sha256: "13a00b19fbc2cc964752539b3ac5b8c970f00eb0d134016c51d462cd45df804e"
+      - file: "rm590_CareDP_13.11_OperatorDP.exe"
+        size: 47655493
+        sha256: "86f0e7b7467774f295fd3665ff741802c058905fc807fd0f78c728db125a48b2"
+      - file: "rm590_CareDP_13.23_OperatorDP.exe"
+        size: 43044834
+        sha256: "eade12a5a30e076fdee840252a5ebe6647eb3fa9d1134a9675f9d7aa96b99735"
+  - build: "8f1eedf4c633209ab7ab900bffcfee5154e253caa01f5d8082cd7a3dd48b7e77"
+    version: "09.75"
+    version_source: "identity-block"
+    date: "07-01-10"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-590"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm590__09.75.mcusw"
+        size: 11861363
+        sha256: "456c55a025223543dd13595f16bae9359474e837f6713d13056b59e7f1fee985"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "29efb600efa1a1cd5ba430502cd79a074b07257334a542d8380aa900370f3045"
+    packages:
+      - file: "rm590_CareDP_11.0_NDT_09.75.exe"
+        size: 44965730
+        sha256: "325f80398be7f4d5c903d5646e9cbd2ffe34b19938395d548d9a9c4663cf2b74"
+      - file: "rm590_CareDP_11.3_NDT_09.75.exe"
+        size: 24610872
+        sha256: "012f1791e2988ca0ebbc8bc95d299ae3ced6220459f038c660ae46c1557beef1"
+      - file: "rm590_CareDP_12.1_OperatorDP.exe"
+        size: 67539299
+        sha256: "1e32e8e024fe86a4ee6f22af2b2e7da422bbee293d16f5c36825a4eddfb3352f"
+      - file: "rm590_CareDP_12.2_OperatorDP.exe"
+        size: 36708384
+        sha256: "cbaa1c1100d6efb823ada68f5bcaab6a2c6cdbcde9c39bec756900a84c516c38"
+      - file: "rm590_CareDP_12.3_OperatorDP.exe"
+        size: 48671318
+        sha256: "0927169cedc4ffdc1b7f9ae1c1fcbf7ef70c4402f68c5461cc3ea7ddccd70538"
+      - file: "rm590_CareDP_12.4_OperatorDP.exe"
+        size: 51455948
+        sha256: "1d1eff1dfbf2502fc87573778f680099045080ede9b0942964619cc0ec36d030"
+      - file: "rm590_CareDP_13.10_OperatorDP.exe"
+        size: 100559060
+        sha256: "13a00b19fbc2cc964752539b3ac5b8c970f00eb0d134016c51d462cd45df804e"
+      - file: "rm590_CareDP_13.13_OperatorDP.exe"
+        size: 42873941
+        sha256: "c17f976ed8dac41ebe9d538eff1cd87f032d4f34dc3eb6cf62db06125af810e7"
+  - build: "a675bff3daae4ac50f871e02b0fbb4d2829eab1148cfb8fd87ea8c6cad7cade3"
+    version: "10.20"
+    version_source: "identity-block"
+    date: "04-05-10"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-590"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm590__10.20.mcusw"
+        size: 11867345
+        sha256: "6084fd82a5a0f2b71c9523ab75b4f98aa42e5ce17397c49c0b979993e5f13521"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "649737a568df6eb2ef7daf4d7bad15fe99787f360ecb5d72f480402c15783409"
+    packages:
+      - file: "rm590_CareDP_12.0_NDT_10.20.exe"
+        size: 60028929
+        sha256: "65755886b119a3355727788d00dfdb9f8cb1c969428f5b11568fde2755c09caa"
+      - file: "rm590_CareDP_12.3_OperatorDP.exe"
+        size: 48671318
+        sha256: "0927169cedc4ffdc1b7f9ae1c1fcbf7ef70c4402f68c5461cc3ea7ddccd70538"
+      - file: "rm590_CareDP_12.4_OperatorDP.exe"
+        size: 51455948
+        sha256: "1d1eff1dfbf2502fc87573778f680099045080ede9b0942964619cc0ec36d030"
+      - file: "rm590_CareDP_12.5_OperatorDP.exe"
+        size: 36880296
+        sha256: "3d58ce0d937b965af62a1c485f5b11d3f814ad1e0b4b471c0fb0ac8e269135b4"
+      - file: "rm590_CareDP_12.6_NDT_10.20.exe"
+        size: 21820912
+        sha256: "ecd57381170d311a0044d940a3d270707e66119a8832a1e4b8667455b4f45f31"
+      - file: "rm590_CareDP_13.10_OperatorDP.exe"
+        size: 100559060
+        sha256: "13a00b19fbc2cc964752539b3ac5b8c970f00eb0d134016c51d462cd45df804e"
+      - file: "rm590_CareDP_13.11_OperatorDP.exe"
+        size: 47655493
+        sha256: "86f0e7b7467774f295fd3665ff741802c058905fc807fd0f78c728db125a48b2"
+      - file: "rm590_CareDP_13.12_OperatorDP.exe"
+        size: 36271067
+        sha256: "7a52d506515fb16c8f602b4fe1ee18974dc3ef6bb90373c87794a825e03c0470"
+      - file: "rm590_CareDP_13.13_OperatorDP.exe"
+        size: 42873941
+        sha256: "c17f976ed8dac41ebe9d538eff1cd87f032d4f34dc3eb6cf62db06125af810e7"
+      - file: "rm590_CareDP_13.19_OperatorDP.exe"
+        size: 19333477
+        sha256: "41a5e05ba3073ec7e82d94ac4cdd244c3b305782196e5294f826c755723fe7dc"
+      - file: "rm590_CareDP_13.20_OperatorDP.exe"
+        size: 31922649
+        sha256: "b6bcae1235c515e0ab109329b74d6fb87d46b65d8b917c210ab4159d5a0863e1"
+      - file: "rm590_CareDP_13.21_OperatorDP.exe"
+        size: 26602020
+        sha256: "e7c5220c7c79c4157b241e55c336a12b0c7cf8fc609ad6c2d32c9e7ba158e540"
+      - file: "rm590_CareDP_13.22_OperatorDP.exe"
+        size: 25796469
+        sha256: "497625c23f0d9c4e1a074dcf33e85951a419ec4c3ebcae327cd87e91052bb57a"
+      - file: "rm590_CareDP_13.23_OperatorDP.exe"
+        size: 43044834
+        sha256: "eade12a5a30e076fdee840252a5ebe6647eb3fa9d1134a9675f9d7aa96b99735"
+      - file: "rm590_CareDP_13.29_OperatorDP.exe"
+        size: 28037389
+        sha256: "c590fec8a7775b8f9d93ab459d2ef1dc98485d1b362e3d9f82a10f0fabcb4e4c"
+  - build: "40a89ef1333064bcd61285217c3e906ea6a77bbae2cf2a473ac532e285b570e1"
+    version: "10.25"
+    version_source: "identity-block"
+    date: "30-07-10"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-590"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm590__10.25.mcusw"
+        size: 11867457
+        sha256: "99d0dc6c4cfcd8480841850031f833a457e85e03705f78026277af1087e6d17b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "9347b1b49b9c49b2de572a4386179738a3461d59b32f6eff43f17d181440fe16"
+    packages:
+      - file: "rm590_CareDP_13.00_NDT_10.25.exe"
+        size: 31070403
+        sha256: "2982ff94b7ec2b53e949a3ff6893ac3b175918468e39b869f953148dff118f5e"
+      - file: "rm590_CareDP_13.11_OperatorDP.exe"
+        size: 47655493
+        sha256: "86f0e7b7467774f295fd3665ff741802c058905fc807fd0f78c728db125a48b2"
+      - file: "rm590_CareDP_13.12_OperatorDP.exe"
+        size: 36271067
+        sha256: "7a52d506515fb16c8f602b4fe1ee18974dc3ef6bb90373c87794a825e03c0470"
+      - file: "rm590_CareDP_13.13_OperatorDP.exe"
+        size: 42873941
+        sha256: "c17f976ed8dac41ebe9d538eff1cd87f032d4f34dc3eb6cf62db06125af810e7"
+      - file: "rm590_CareDP_13.14_OperatorDP.exe"
+        size: 21743545
+        sha256: "5ba4ccdb3f7def0a7478423c867382f000247a69c1c62312264b386786a1f2d7"
+      - file: "rm590_CareDP_13.15_OperatorDP.exe"
+        size: 23615649
+        sha256: "35093e7c3b2a8015812e412e1142be49a0b433eefb1ded63ee90f2114e9b177c"
+      - file: "rm590_CareDP_13.16_NDT_10.25.exe"
+        size: 37489165
+        sha256: "776180520e62e263077730c15493a88936f9c0d33b5b0e5265103ec5461b6336"
+      - file: "rm590_CareDP_13.18_OperatorDP.exe"
+        size: 19321308
+        sha256: "1c9dd775a56fd40e60a749355b6b9c0191d9bf464a066182b2f399c7ae49f3d3"
+      - file: "rm590_CareDP_13.20_OperatorDP.exe"
+        size: 31922649
+        sha256: "b6bcae1235c515e0ab109329b74d6fb87d46b65d8b917c210ab4159d5a0863e1"
+      - file: "rm590_CareDP_13.21_OperatorDP.exe"
+        size: 26602020
+        sha256: "e7c5220c7c79c4157b241e55c336a12b0c7cf8fc609ad6c2d32c9e7ba158e540"
+      - file: "rm590_CareDP_13.22_OperatorDP.exe"
+        size: 25796469
+        sha256: "497625c23f0d9c4e1a074dcf33e85951a419ec4c3ebcae327cd87e91052bb57a"
+      - file: "rm590_CareDP_13.23_OperatorDP.exe"
+        size: 43044834
+        sha256: "eade12a5a30e076fdee840252a5ebe6647eb3fa9d1134a9675f9d7aa96b99735"
+      - file: "rm590_CareDP_13.24_OperatorDP.exe"
+        size: 24852997
+        sha256: "5b5c63a0efa47b77ab2739e48214f3cd43a139b9932488ca684397f9918a360a"
+      - file: "rm590_CareDP_13.25_NDT_10.25.exe"
+        size: 20849723
+        sha256: "ecc2db56ebbed6929e899c73dd5cf1fda833e611c6a1f12dea292a8e007320a2"
+      - file: "rm590_CareDP_13.26_OperatorDP.exe"
+        size: 20048206
+        sha256: "5219a116ec5fe0c37eccbca5ccdec0fb1f2c76b2836f8e8407d2718f07b9fb72"
+      - file: "rm590_CareDP_13.27_OperatorDP.exe"
+        size: 20156771
+        sha256: "6f55448ad82dea335526a44050f8e7c820b5533ca5bd7ed25a0eb57524f33a64"
+      - file: "rm590_CareDP_13.28_OperatorDP.exe"
+        size: 21200886
+        sha256: "1d3cc46ed115131916a252d1fe213b6189edd82800128dc413cc80112a5073cc"
+      - file: "rm590_CareDP_13.29_OperatorDP.exe"
+        size: 28037389
+        sha256: "c590fec8a7775b8f9d93ab459d2ef1dc98485d1b362e3d9f82a10f0fabcb4e4c"

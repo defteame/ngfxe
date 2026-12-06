@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: MPL-2.0
+// The phone's size on the stage, always a crisp scale (whole device pixels per phone pixel, 1..MAX_SCALE). **Fit**: the
+// largest scale at which the phone stands in the stage clear of the corner controls (`./scene.ts`'s `fitScale`; one
+// size for every pose). **A scale**: at or below the fit it is a ceiling (shrinking with the room, back as it returns);
+// above the fit it is kept and the stage scrolls. **Real size**: the crisp scale nearest the phone's own size on this
+// screen (the skin's millimetres and `./density.ts`), marked ≈ where more than `REAL_CLOSE` off or the density is not
+// measured; never shown larger than the fit where the phone would stand in the stage. Kept per phone and per
+// orientation in this browser (`sizeKey`); with none kept, the options' (`PhoneOptions.scale`, 0: Fit). A larger scale
+// waits while the window is dragged (`nextScale`).
+
+import { clampScale, MAX_SCALE } from "./layout";
+
+/** A size chosen: Fit, Real, or a scale and whether it was above the fit (kept) or not (a ceiling). */
+export type Size = "fit" | "real" | { n: number; above: boolean };
+
+/** The real size on this screen: its crisp scale (`n`), its exact scale, and whether the density is measured. */
+export interface RealStep {
+  n: number;
+  exact: number;
+  sure: boolean;
+}
+
+/** What the view measured: the fit's scale, the real size's step (null: no measured size), whether the stage is
+ *  tall. */
+export interface Measure {
+  fit: number;
+  real: RealStep | null;
+  tall: boolean;
+}
+
+/** How far off its exact scale the real size's step may be and still be called real, not about it (≈). */
+const REAL_CLOSE = 0.03;
+
+/** The real size's step for an exact scale (`exact`: device pixels a phone pixel at its own size) on a density that is
+ *  (or is not) measured. */
+export function realStep(exact: number, sure: boolean): RealStep {
+  return { n: clampScale(Math.round(exact)), exact, sure };
+}
+
+/** The real size's step kept to the fit where the phone would stand in the stage anyway; larger only where it would
+ *  not (the stage then scrolls). */
+export function realWithin(real: RealStep | null, fit: number, stands: (n: number) => boolean): RealStep | null {
+  if (real === null || real.n <= fit || !stands(real.n)) return real;
+  return { ...real, n: fit };
+}
+
+/** Whether the real size's step is the phone's own size — measured, and within `REAL_CLOSE` of it. */
+export function realNear(r: RealStep): boolean {
+  return r.sure && Math.abs(r.n / r.exact - 1) <= REAL_CLOSE;
+}
+
+/** A scale chosen with the fit as it is: a ceiling at or below it, kept above it. */
+export function chosen(n: number, fit: number): Size {
+  const c = clampScale(n);
+  return { n: c, above: c > fit };
+}
+
+/** The scale a size shows at: the fit, the real size's step (the fit where there is none), a ceiling's at most the
+ *  fit, a scale chosen above it as chosen. */
+export function shownScale(size: Size, fit: number, real: RealStep | null): number {
+  if (size === "fit") return fit;
+  if (size === "real") return real?.n ?? fit;
+  return size.above ? clampScale(size.n) : Math.min(clampScale(size.n), fit);
+}
+
+/** The scale shown after a measure: the target at once where it is smaller (the phone never stands larger than its
+ *  room) or where it may grow (`grow`: not while the window is dragged, `../../shared/layout/room.ts`'s `midDrag`),
+ *  else the one shown now. */
+export function nextScale(now: number, target: number, grow: boolean): number {
+  return target < now || grow ? target : now;
+}
+
+/** The wheel's travel, CSS pixels, that takes one step (a notch of a mouse's wheel is about 100; a trackpad's pinch
+ *  is a wheel with Ctrl, a few at each move). */
+export const WHEEL_STEP = 60;
+
+/** The size as its control names it: Fit, Real (≈ Real: about it), or the scale shown (`N×`). */
+export function sizeWords(size: Size, shown: number, real: RealStep | null): string {
+  if (size === "fit") return "Fit";
+  if (size === "real") return real === null ? "Fit" : realNear(real) ? "Real" : "≈ Real";
+  return `${shown}×`;
+}
+
+/** Where a phone's size is kept in this browser, per orientation of the stage. */
+export function sizeKey(phone: string, tall: boolean): string {
+  return `ngfxe.size.${phone}.${tall ? "tall" : "wide"}`;
+}
+
+/** A size as it is kept: `fit`, `real`, `N` (a ceiling) or `N+` (chosen above the fit). */
+export function sizeText(size: Size): string {
+  if (size === "fit" || size === "real") return size;
+  return `${clampScale(size.n)}${size.above ? "+" : ""}`;
+}
+
+/** A kept size read back (`sizeText`); null: none, or not one. */
+export function sizeOf(text: string | null): Size | null {
+  if (text === "fit" || text === "real") return text;
+  const m = text === null ? null : /^([1-9]\d?)(\+?)$/.exec(text);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n > MAX_SCALE ? null : { n, above: m[2] === "+" };
+}
+
+/** The size a phone's options give (`PhoneOptions.scale`: 0, as large as fits; else a scale, chosen with the fit as
+ *  it is). */
+export function optionsSize(scale: number, fit: number): Size {
+  return scale === 0 ? "fit" : chosen(scale, fit);
+}
+
+export function sameMeasure(a: Measure, b: Measure): boolean {
+  const r = (x: RealStep | null, y: RealStep | null) =>
+    x === null || y === null ? x === y : x.n === y.n && x.exact === y.exact && x.sure === y.sure;
+  return a.fit === b.fit && a.tall === b.tall && r(a.real, b.real);
+}
+
+export function sameSize(a: Size, b: Size): boolean {
+  return typeof a === "string" || typeof b === "string" ? a === b : a.n === b.n && a.above === b.above;
+}

@@ -1,0 +1,303 @@
+schema: 7
+designator: "RM-313"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-313"
+    packages: 72
+    mcu_sw_versions: 6
+    first_version: "10.0.046"
+    last_version: "35.0.002"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS APAC BG BLACK EMEA EUROPE LIGHT MEA MOD PROD RO SWAP"
+census_packages: 26
+
+builds:
+  - build: "72e17858af5f60e4e7f5e2c1b11cecc7fe90f10bbab887139cf2368af25daca3"
+    version: "10.0.046"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm313_ENO_x_2007wk38v0.120.fpsx"
+        size: 8931862
+        sha256: "72e17858af5f60e4e7f5e2c1b11cecc7fe90f10bbab887139cf2368af25daca3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446098
+        code_id: "d007be531a5b43c73f3bc7f858b449ef679c843e686d0184da159d6601c65b63"
+    packages:
+      - file: "N82 RM-313/RM-313_LIGHT_SWAP_10.0.046_v1.0.exe"
+        size: 7629518
+        sha256: "a5cb4ce925659a05a1fd9e49fd0a34df60080a4e9b107fd33aa6044a9c123954"
+  - build: "dcdaa4638e3381d811a7d78946e9e6b705abe8d0745882167c383785d6e9bc22"
+    version: "10.0.046"
+    version_source: "sw.txt"
+    date: "24-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-313"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-313_10.0.046_PR.C0R"
+        size: 72264447
+        sha256: "dcdaa4638e3381d811a7d78946e9e6b705abe8d0745882167c383785d6e9bc22"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446098
+        code_id: "7789b188ab0efdf94f849beea4468fe9545f7222d74b2cdb5c018703bb1b4879"
+    packages:
+      - file: "N82 RM-313/RM-313_AMERICAS_10.0.046_v1.0.exe"
+        size: 67747892
+        sha256: "a12d125740db6f56e19517c1ab0af52e5fbb48d1f7df7a8e0c4189cffd3be046"
+      - file: "N82 RM-313/RM-313_AMERICAS_10.0.046_v1.01.exe"
+        size: 148171527
+        sha256: "b54bb82db9c0a9d02f6445073de34439c8d76241bf4ac6f45c3908958fe7fa29"
+      - file: "N82 RM-313/RM-313_APAC_10.0.046_v1.0.exe"
+        size: 131963003
+        sha256: "89eac881feb082e36b5bda396c333bfa81ec464d618755bba06c55ad22394ac3"
+      - file: "N82 RM-313/RM-313_EMEA_10.0.046_v1.0.exe"
+        size: 163517985
+        sha256: "de83ffb8f65adf864ee6cf1a393a53d936933a3926877afa95e3325824eebe0b"
+      - file: "N82 RM-313/RM-313_EMEA_10.0.046_v1.01.exe"
+        size: 163958243
+        sha256: "cfb1a4ec250669680e12ee12ad2730899e9f1c66593d59a8d2e2740ca9302b4f"
+      - file: "N82 RM-313/RM-313_swap_prod_10.0.046_v1.0.exe"
+        size: 68933143
+        sha256: "17abe01638d3d60042e7a8357cf584ca28d0549e6bb8cfd230318a3b3afd66df"
+      - file: "N82 RM-313/RM-313_swap_prod_10.0.046_v1.0_mod.exe"
+        size: 68980566
+        sha256: "d1bf0b52c93720a4e78bcb1b31a1a16bab571b14ed21d21971e8e8be9b6d03d8"
+  - build: "000fd83110dbee51615f37ed3749dcbb5d6dcbee85380a9aafa753f500c869ee"
+    version: "11.0.117"
+    version_source: "sw.txt"
+    date: "10-12-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-313"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-313_11.0.117_PR.C0R"
+        size: 72427493
+        sha256: "000fd83110dbee51615f37ed3749dcbb5d6dcbee85380a9aafa753f500c869ee"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446234
+        code_id: "a5377c8c56b8485826b5d5149ea0daa6fb105a21d2d76629374d4ade764deedb"
+    packages:
+      - file: "N82 RM-313/RM-313_EMEA_11.0.117_v2.0.exe"
+        size: 164059629
+        sha256: "088d89fa8f44944e07a22ec247d879a7a0b9d745fb7debfa914dd17f6f44cf4f"
+  - build: "01c8e92701228c28aed3300c3967c69cf026231a3f9a0af08c4c6d0abd13e092"
+    version: "20.0.062"
+    version_source: "sw.txt"
+    date: "28-02-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-313"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-313_20.0.062_PR.C0R"
+        size: 73412749
+        sha256: "01c8e92701228c28aed3300c3967c69cf026231a3f9a0af08c4c6d0abd13e092"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446158
+        code_id: "4b69f7fce8ae54f41ec2750daf1396978fa81676e37432f1c51e0780150323bf"
+    packages:
+      - file: "N82 RM-313/RM-313_AMERICAS_20.0.062_v3.0.exe"
+        size: 149351717
+        sha256: "d6b410d3384c53c0141ec5851612caed03dee7c803ceff459b96b4016de26501"
+      - file: "N82 RM-313/RM-313_Black_swap_prod_20.0.062_v3.0.exe"
+        size: 52486768
+        sha256: "a07aa6c2452fd81795f3395e4822316ca71e58c3c884826eceb9c775facf4898"
+      - file: "N82 RM-313/RM-313_EMEA_20.0.062_v3.0.exe"
+        size: 277186089
+        sha256: "0af839aa2a03aa097393825b9b9083dc0613da3296d3d25b32bbc0d0a81c8f98"
+  - build: "d83308c535e50b4d783b5383f563a0e4c29ac6ff8250bde325cc83023ef305d2"
+    version: "30.0.019"
+    version_source: "sw.txt"
+    date: "23-07-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-313"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-313_30.0.019_PR.C0R"
+        size: 75652376
+        sha256: "d83308c535e50b4d783b5383f563a0e4c29ac6ff8250bde325cc83023ef305d2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445938
+        code_id: "0a0486de6e5a54bb829be9304b41ca256763c5c8b67405133db892de63c9574f"
+    packages:
+      - file: "N82 RM-313/RM-313_AMERICAS_30.0.019_v4.0.exe"
+        size: 77746739
+        sha256: "4abaa55592be656f8ff964dbf8746b2508845feef88d1e43926dd144d8bde120"
+      - file: "N82 RM-313/RM-313_APAC_30.0.019_v4.0.exe"
+        size: 149262968
+        sha256: "eaffed5ac1842db172ff7366195d30483747417101c4d42c913c6c36878acc27"
+      - file: "N82 RM-313/RM-313_Europe_30.0.019_v4.0.exe"
+        size: 120060221
+        sha256: "57c6f92e35a1f90e818b8010401f5fa9c3f30fe73421782a7f908a2c0addf0e8"
+      - file: "N82 RM-313/RM-313_MEA_30.0.019_v4.0.exe"
+        size: 85399618
+        sha256: "c7545a1c185337ed0cf05df4cc37cb17d25ee46442f30996aad4e0fe08c35fb4"
+  - build: "51254c3b242efad62fd521b905b80c5a54bb0a77d4ed4b6ea531e54a5103aeda"
+    version: "31.0.016"
+    version_source: "sw.txt"
+    date: "09-12-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-313"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-313_31.0.016_PR.C0R"
+        size: 75668651
+        sha256: "51254c3b242efad62fd521b905b80c5a54bb0a77d4ed4b6ea531e54a5103aeda"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445994
+        code_id: "1d94f4bc4447521a01bda9f18dfe6cdf01e137dfa0bf5210d9acdd07b83c5d76"
+    packages:
+      - file: "N82 RM-313/RM-313_AMERICAS_31.0.016_v5.0.exe"
+        size: 78013082
+        sha256: "e6add8b72306ebe12bff2097b035f4d87572d455373a3a54f9a67a505bb034e8"
+      - file: "N82 RM-313/RM-313_APAC_31.0.016_v5.0.exe"
+        size: 179956189
+        sha256: "0747588c02cec76f01f45ac7200f5ce107c76a73284fd2b0d20c4d0c92f50474"
+      - file: "N82 RM-313/RM-313_Europe_31.0.016_v5.0.exe"
+        size: 120318303
+        sha256: "b874c7abe716d9dae3d7f766c9e40261192d25cc5780982515753c95364f20b1"
+      - file: "N82 RM-313/RM-313_MEA_31.0.016_v5.0.exe"
+        size: 85562479
+        sha256: "b0137f622d2bd885d978f7a4131210b5da1d74f4713f4477a2e829519e36551c"
+  - build: "0eb1adcf99777137bfd1b9baded6f036efb955718c2352b9c26e8af8bc7d4301"
+    version: "35.0.002"
+    version_source: "sw.txt"
+    date: "17-11-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-313"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-313_35.0.002_PR.C0R"
+        size: 75668651
+        sha256: "0eb1adcf99777137bfd1b9baded6f036efb955718c2352b9c26e8af8bc7d4301"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445994
+        code_id: "611105b7ae6bbf2cd08b2ed63b87165cb8359875d56f547a1d86c02f14780908"
+    packages:
+      - file: "N82 RM-313/RM-313_35.0.002_BG_Ro.exe"
+        size: 82906964
+        sha256: "b63a4ab21cb2ea7bf22d072d1fd964bbf04f7baf08ecab83bcee3d2da95ae7d3"
+      - file: "N82 RM-313/RM-313_APAC_35.0.002_v6.0.exe"
+        size: 179965273
+        sha256: "aaf6beda4ae7152451b6269af7c4011e07f940784a2c596d9bdc48b64eb75712"
+      - file: "N82 RM-313/RM-313_Americas_35.0.002_v6.0.exe"
+        size: 78013149
+        sha256: "cee85ee86c6257f7ff9304407266e818d06a90d8c590afb829e82abb01fc9361"
+      - file: "N82 RM-313/RM-313_Europe_35.0.002_v6.0.exe"
+        size: 120315485
+        sha256: "ecbf2a8e476f8e3142483950d59739e1cd78dee46e2cf7805ff1f76d18f9a5c4"
+      - file: "N82 RM-313/RM-313_MEA_35.0.002_v6.0.exe"
+        size: 85562277
+        sha256: "94419133c4de37af042db363c2bfebbf8771766c32a576916c0c095c0a7952db"
+      - file: "N82 RM-313/RM-313_MEA_35.0.002_v6.01.exe"
+        size: 85562325
+        sha256: "238c0901e0012e2ab1020f61b4b52c44b7e73b8a10f13e02494b191d14803d45"

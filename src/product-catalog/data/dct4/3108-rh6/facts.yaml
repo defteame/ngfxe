@@ -1,0 +1,669 @@
+schema: 7
+
+summary:
+  designator: "RH-6"
+  aliases: []
+  model: "3108"
+  names:
+    - "3108"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMK_EDGE"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2003-11-11"
+  released: null
+  form_factor: "flip"
+  line: null
+  weight_g: 93
+  size_mm: "106 x 46.4 x 24"
+  volume_cc: 83
+  display_in: null
+  battery_mah: 720
+  photos: 3
+  packages: 3
+  mcu_sw_versions: 3
+  first_version: "03.01"
+  last_version: "05.30"
+  census: "joined"
+  builds: 3
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 3108 was an entry-level phone with pen input for young Chinese-speaking users in Asia-Pacific, announced
+      by Nokia in Singapore on 11 November 2003. It took the handwriting recognition of the 6108 (RH-4) to a wider and
+      younger public: lifting its keymat uncovered a touch pad on which a stylus wrote Chinese characters and Latin
+      letters, while the keys still served for ordinary typing. Designers at Nokia's Product Creation Centre in Beijing
+      styled it on a futuristic warrior theme, and Nokia filled it with content for that audience: wallpapers and
+      animated screen savers by the comic artist Ma Wing Shing, the game Empire Mahjong and a lunar calendar, beside a
+      128 x 128 screen of 4,096 colours, multimedia messages, Java and an XHTML browser, in 93 grams.
+    evidence: "[W]"
+    source: "nokia-2003-11-11-b"
+  lineup:
+    value: >-
+      Nokia presented it as the follow-up to its first pen-based phone, the 6108 (RH-4) of May 2003, which it said had
+      been very well received in China and in the other Asia-Pacific markets with many Chinese speakers; its report for
+      the fourth quarter of 2003 described the 6108 as high-end and the 3108 as the entry-level product that followed
+      it. Nokia expected the 3108 in selected Asia-Pacific markets in the fourth quarter of 2003, and offered for it,
+      through its Pop-Port connector, the Fun Camera and the Radio Headset that it had first shown with the 3100 (RH-19)
+      in June.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-11-11-b; nokia-2004-01-22; nokia-2003-06-16-b (the accessories); the catalog: RH-4 identity.announced, parts.connector"
+  design:
+    value: >-
+      A body of about 106 x 46.4 x 24 mm and 93 grams whose number keys sit on a keymat that lifts like a flip; under it
+      lies the touch pad, lit from below by an electroluminescent lamp, and a Hall switch tells the phone when the
+      keymat is open. Two selection keys and a four-way scroll key sit below the screen, with two keys on the side;
+      white LEDs light the display and the keys, and four blue LEDs the flip. The stylus was shaped for an easy grip,
+      and the styling drew on a futuristic warrior theme for a younger buyer. It was sold in grey or in white.
+    evidence: "[W] [C:fw]"
+    source: "gsmarena-2004 (the size); nokia-2003-11-11-b (the weight, the keymat, the stylus, the theme, the colours); the catalog: parts.keypad, parts.lights, parts.sensors"
+  inside:
+    value: >-
+      Inside it is a UPP8M version 3.5 phone with an EDGE-capable UEMK power chip, though the phone itself has GPRS and
+      HSCSD but no EDGE, and a Mjoelner radio chip with a tri-band power amplifier; one package holds 64 Mbit of NOR
+      flash and 4 Mbit of SRAM beside the processor's own 8 Mbit. The pen works on a resistive touch panel read by a
+      TSC2046 controller, which the processor drives over six of its general-purpose lines, with an electroluminescent
+      lamp beneath it and a Hall switch for the flip. A DC-DC driver feeds the white LEDs and a transistor the four blue
+      ones, and an LM4890 amplifier drives the hands-free speaker. The screen is a 130 x 130 glass of 4,096 colours;
+      there is no camera, FM receiver or Bluetooth, and the feature list names no infrared.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.pmic, identity.radio, silicon.rf, memory.nand_combo, memory.ram, silicon.companions, parts.sensors, parts.lights, parts.audio, parts.display, parts.camera, parts.fm, parts.bluetooth, parts.irda"
+  reception:
+    value: >-
+      Nokia's report for the fourth quarter of 2003 counted the 3108 and the 6108 as two popular products made for local
+      markets, without figures.
+    evidence: "[W]"
+    source: "nokia-2004-01-22; gsmarena-2004"
+    note: "no review of the day found in the archive, at Mobile-Review or at GSMArena, which kept only a specification page"
+  after:
+    value: >-
+      Its three builds in the library, MCU software 03.01, 05.08 and 05.30, are dated from 3 December 2003 to 7 December
+      2004, so its software was still being revised a year after the launch.
+    evidence: "[W] [C:fw] [D]"
+    source: "nokia-2003-11-11-b (the launch); the catalog: firmware.census, firmware.versions"
+    note: "no source read names what followed it; a year: from the announcement on 11 November 2003 to the last build of 7 December 2004, thirteen months"
+  notable:
+    - value: >-
+        Its wallpapers and animated screen savers took the theme of Storm Riders, Feng Yun in Chinese, and were drawn by
+        the Chinese comic artist Ma Wing Shing
+      evidence: "[W]"
+      source: "nokia-2003-11-11-b"
+    - value: >-
+        Its pen input is wired as the 6108's: a TSC2046 touch controller on the same six general-purpose lines of the
+        processor, an electroluminescent lamp under the touch pad and a Hall switch of the same order code for the flip
+      evidence: "[C:fw] [D]"
+      source: "the catalog: silicon.companions, parts.sensors, parts.lights; the catalog: RH-4 silicon.companions, RH-4 parts.sensors"
+      note: "a reading of the catalog's cells: GenIO 11, 12, 15, 17, 18 and 25 in both; Hall switch 4341087 in both"
+    - value: >-
+        Like the 3100b (RH-50), it pairs an EDGE-capable power chip with a radio that has no EDGE, and the two share the
+        order codes of their processor, power chip, radio chip and memory package
+      evidence: "[C:fw] [D]"
+      source: "the catalog: silicon.main_asic, silicon.pmic, silicon.rf, memory.nand_combo, identity.radio; the catalog: RH-50 silicon.main_asic, RH-50 silicon.pmic, RH-50 silicon.rf, RH-50 memory.flash, RH-50 parts.unusual"
+      note: "a reading of the catalog's cells: codes 4375019, 4370959, 4370867 and 4341531 in both; no source read relates the two phones"
+
+spec:
+  form_factor:
+    - value: "flip"
+      evidence: "[W] [C:fw]"
+      source: "nokia-2003-11-11-b (the keymat lifts); gsmarena-2004 (the touch pad under the keys); the catalog: parts.keypad, parts.sensors"
+      note: "a keymat that lifts over a touch pad, as on the 6108; the service manual names a flip module and a Hall switch"
+    - value: "bar"
+      evidence: "[W]"
+      source: "wikipedia-nokia-products"
+      note: "Wikipedia's list; disagrees with the lifting keymat that Nokia and the service manual describe; not published"
+  dimensions:
+    value: "106 x 46.4 x 24 mm; 83 cc"
+    evidence: "[W]"
+    source: "gsmarena-2004"
+    note: "no Nokia source read gives the size"
+  weight:
+    value: "93 g"
+    evidence: "[W]"
+    source: "nokia-2003-11-11-b; gsmarena-2004"
+  display:
+    value: "128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN); eight lines of text"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-11-11-b; gsmarena-2004 (the kind, the lines); the catalog: parts.display (a 130 x 130 glass)"
+    note: "no source read gives its size in inches"
+  battery:
+    value: "Li-Ion, 720 mAh"
+    evidence: "[W]"
+    source: "gsmarena-2004"
+    note: "no Nokia source read names the battery, and the catalog's cell is unread"
+  endurance:
+    value: "talk 2-6 h; standby 150-360 h"
+    evidence: "[W]"
+    source: "nokia-2003-11-11-b; gsmarena-2004 (up to 6 h, up to 360 h)"
+  camera:
+    value: "none built in; the Nokia Fun Camera, a separate VGA camera with a viewfinder and a flash, connected through the Pop-Port connector"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-11-11-b; the catalog: parts.camera"
+    note: "Nokia's release gives the Fun Camera 1 MB for up to 50 pictures"
+  memory:
+    value: "shared memory for contacts, the calendar and Java applications; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "gsmarena-2004; the catalog: memory.card"
+    note: "no source read gives the memory's size"
+  connectivity:
+    value: "GSM 900/1800/1900 with GPRS and HSCSD; the Pop-Port connector; no infrared in the feature list, no Bluetooth"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-11-11-b; gsmarena-2004 (no infrared); the catalog: identity.radio, parts.connector, parts.irda, parts.bluetooth"
+  media:
+    value: "handwriting recognition of Chinese characters and Latin letters on the touch pad; polyphonic ringing tones (16 voices); multimedia messages and e-mail; Java (MIDP 1.0) with Empire Mahjong; an XHTML browser; a lunar calendar; themed wallpapers and animated screen savers; a hands-free speaker; no radio of its own (the Radio Headset was an accessory)"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-11-11-b; gsmarena-2004 (e-mail); the catalog: parts.audio, firmware.java, parts.fm"
+  colours:
+    value: "grey and white"
+    evidence: "[W]"
+    source: "nokia-2003-11-11-b"
+    note: "Nokia's names: Grey and White, in the standard sales package"
+  price:
+    value: null
+    evidence: "[U]"
+    note: "Nokia's release gives none, and no review was found"
+  market:
+    value: "Asia-Pacific"
+    evidence: "[W]"
+    source: "nokia-2003-11-11-b; nokia-2004-01-22"
+    note: "for younger Chinese-speaking users; Nokia expected it in selected Asia-Pacific markets in the fourth quarter of 2003, and its fourth-quarter report named it as the entry-level follow-up to the 6108, a phone for the Chinese market"
+  line:
+    value: null
+    evidence: "[U]"
+    note: "no Nokia source read names its category; Nokia's report for the fourth quarter of 2003 calls it an entry-level product"
+  predecessor:
+    value: "the 6108 (RH-4)"
+    evidence: "[W]"
+    source: "nokia-2004-01-22; nokia-2003-11-11-b"
+    note: "Nokia's report: 'It was followed by an entry-level product, the Nokia 3108'; an entry-level pen phone after a high-end one"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; looked in: Nokia's release and quarterly reports, GSMArena's page, Wikipedia's list"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's report calls it popular without units"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the box's contents; Nokia's release names only the two colours of the standard sales package"
+
+photos:
+  - file: "dct4/3108-rh6/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "grey"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/*"
+    image_url: "https://web.archive.org/web/20051216123244id_/http://www.nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/img__3108_black2_low_res.zip"
+    date_read: "2026-10-12"
+    sha256: "ee445e798d8c7207051126e6e64fc02e68e86059f5a12b72a70f5ba2df988e4e"
+    bytes: 169164
+    width: 591
+    height: 1313
+    file_sha256: "d1f44d05ed657cb4d9eb4fd3aaa33bdcf9c234ba53e4d9cd7fc0abc558c7aef6"
+    file_bytes: 58200
+    file_width: 540
+    file_height: 1200
+    note: "front on, flip closed, the grey phone, the display reads NOKIA 3108, white ground; the JPEG of the Asia-Pacific press site's download marked low resolution (a CMYK JPEG of 591 x 1313), larger than the TIFF of its high-resolution download, the lead since 2026-10-12"
+  - file: "dct4/3108-rh6/front-closed-white.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20120214143321/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/3108.swf"
+    image_url: "https://web.archive.org/web/20120214143321id_/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/3108.swf"
+    date_read: "2026-10-12"
+    sha256: "f07ee7e91be4a87489bc40c36a387618121d69abf1d5893ac05c1cefec895e35"
+    bytes: 17263
+    width: 138
+    height: 400
+    file_sha256: "f49553ff8c2baff688cb86a16e0b9d8feaf3e76b1c5e854429d72000c0b6eb35"
+    file_bytes: 6636
+    file_width: 138
+    file_height: 400
+    note: "front on, flip closed, the white phone with orange trim beside the keys, black ground; a picture of Nokia Asia's Flash presentation of the 3108, which labels it White (its other picture, labelled Silver, is the lead's photograph cut out), taken out unchanged without its transparency mask; the only white 3108 found"
+  - file: "dct4/3108-rh6/front-closed-grey.webp"
+    original_format: "tif"
+    view: "front"
+    pose: "closed"
+    colour: "grey"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/*"
+    image_url: "https://web.archive.org/web/20051103022920id_/http://www.nokia.co.uk:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/img_3108_black2_high_res.zip"
+    date_read: "2026-10-09"
+    sha256: "d85802b024d2a4faebe55c27b47b5c766bd23194fb6e8097f3469518f1897294"
+    bytes: 2229856
+    width: 500
+    height: 1110
+    file_sha256: "8420f4ad019b0af477f1a2b2d75ab55d6cd2f32981421d64c90ebb0105f14b25"
+    file_bytes: 26926
+    file_width: 360
+    file_height: 800
+    note: "superseded as the lead on 2026-10-12 by a larger copy of the same photograph (the JPEG of the Asia-Pacific press site's other download, 591 x 1313; a larger copy of the same picture leads), kept with its original: front, flip closed, the grey phone, the display reads NOKIA 3108; Nokia press photo, the TIFF of the Asia-Pacific press site's high-resolution download (500 x 1110)"
+
+identity:
+  designator:
+    value: "RH-6"
+    evidence: "[C]"
+    source: "prior:manifest row 46"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (\"DCT-4 generation phone\", \"DCT4 common Baseband chipset\")"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 5"
+  names:
+    - value: "Nokia 3108"
+      evidence: "[C:fw]"
+      source: "doc:rh6/L3 L4 Issue 1 2003-10/01-rh6-general p. 3"
+    - value: "the builds' product strings: Nokia 3108"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "none named; the BB chapter once calls the product \"RN-4\" (carried-over text)"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 28"
+  radio:
+    value: "GSM triple band E-GSM 900 / GSM 1800 / GSM 1900; GPRS, HSCSD"
+    evidence: "[C:fw]"
+    source: "doc:rh6/01-rh6-general p. 3, 6; 06-rh6-BB p. 5-6"
+  ui_platform:
+    - value: "Series 40 (\"Nokia series 40 user interface\"), Jack style UI with two soft keys, pen input with Chinese handwriting recognition"
+      evidence: "[C:fw]"
+      source: "doc:rh6/01-rh6-general p. 3-4"
+    - value: "S40 1st"
+      evidence: "[D]"
+      source: "prior:manifest row 46"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2003-11-11"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200311/924578_5.html (http://web.archive.org/web/20031119040123/http://press.nokia.com/PR/200311/924578_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'The Pen-Based Nokia 3108 Makes Messaging Fun & Expressive' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to be commercially available in select Asia Pacific markets during the fourth quarter of 2003'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "manual Issue 1 10/2003"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 5"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 5"
+  main_asic:
+    - value: "UPP8M v3.5, marking F751542I, D400, code 4375019"
+      evidence: "[C:fw]"
+      source: "prior:matrix: 02-rh6-partslist__ p. 16"
+    - value: "the BB chapter says \"UPP8Mv3.x\" in the feature list and \"UPP8M v2.x\" in the touchpad figure"
+      evidence: "[C:fw]"
+      source: "doc:rh6/06-rh6-BB p. 6, 27"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120 1130 1131"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: "26 MHz RF clock from Mjoelner (crystal B601) = system clock; 13 MHz DBUS/RFBusClk; up to 1 MHz CBUS; 54 MHz memory clock; 3.25 MHz SIM; display interface 6.5 MHz max; 32 kHz sleep clock"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 7, 33"
+  dsp:
+    - value: "one DSP inside UPP; phase/interface not stated"
+      evidence: "[C:fw]"
+      source: "doc:rh6/06-rh6-BB p. 5"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 46)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK_EDGE (\"UEM_Edge\", WDENA, uBGA168), D200, code 4370959"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 02-rh6-partslist__ p. 16; 06-rh6-BB p. 6"
+  companions:
+    value: "touch screen controller TI TSC2046 (N306, code 4341649) on a software SPI over UPP GenIO 11 (clk), 17 (DIN), 12 (DOUT), 18 (busy), 25 (IRQ), 15 (CS); EL lamp driver for the touchpad; LED step-up DC/DC TK11851"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 7, 26-28; prior:matrix"
+  rf:
+    value: "Mjoelner RF ASIC LFBGA80 (N601, code 4370867); PA PF08125B-03 (N801, code 4350409); VCO 3420-3980 MHz G701; diplexer + switch module Z601"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 02-rh6-partslist__ p. 19-20, 23; 06-rh6-BB p. 32-33"
+
+memory:
+  flash:
+    - value: "64 Mbit NOR in the combo package"
+      evidence: "[C:fw]"
+      source: "doc:rh6/06-rh6-BB p. 6-7"
+    - value: "by the images: the flash driver lists 8 parts of 4 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "8 Mbit SRAM internal to UPP + 4 Mbit external SRAM in the combo"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 6"
+  nand_combo:
+    value: "COMBO 64M NOR + 4M SRAM TBGA48, D450, code 4341531"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 02-rh6-partslist__ p. 16; 06-rh6-BB p. 7"
+    note: "no NAND"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 6"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "none listed in the documents"
+
+parts:
+  display:
+    - value: "colour display 130 x 130 pixels, 4096 colours (128 x 128 in the general chapter), serial interface; LCD module I048"
+      evidence: "[C:fw]"
+      source: "doc:rh6/06-rh6-BB p. 6, 25; 01-rh6-general p. 4; prior:matrix"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "standard keypad with 4-way navigation key, two soft keys and two side keys; touchpad with stylus; separate touchpad and flip modules carry the keypad contacts (24-pin connectors)"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 6, 26-28; 01-rh6-general p. 3"
+  camera:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 6"
+  audio:
+    value: "IHF speaker with LM4890 bridge-tied amplifier (enable on GENIO14); earpiece and microphone on UEM; 16-voice polyphonic MIDI tones"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 17-18; 01-rh6-general p. 3"
+  fm:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 6"
+  bluetooth:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 6"
+  irda:
+    value: "not in the feature list; the regulator text mentions an IrDA module on VFLASH1 (generic wording)"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 6, 13"
+  usb:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 35"
+  connector:
+    value: "Pop-Port (\"Tomahawk\") system connector with ACI; plug and play HF"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 5, 35-36"
+  vibra:
+    value: "internal vibra motor"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 6"
+  lights:
+    value: "white LEDs: 2 display, 2 function keys, 4 number keys on a DC/DC LED driver enabled by UEM DLIGHT (PWM); 4 blue flip LEDs on a transistor driver; EL backlight for the touchpad"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 6, 27-28"
+  sensors:
+    value: "resistive touch panel (4 measured values per stylus position); Hall IC switch N301 (code 4341087)"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 27; prior:matrix"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "touch input with stylus and Chinese handwriting recognition on a Series 40 UPP8M phone; EL lamp driver"
+    evidence: "[C:fw]"
+    source: "doc:rh6/01-rh6-general p. 3; 06-rh6-BB p. 6-7"
+
+boards:
+  engine:
+    value: "single 8-layer PWB, 1.2 mm; board code not given in the pages read"
+    evidence: "[C:fw]"
+    source: "doc:rh6/06-rh6-BB p. 7"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents read"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+
+firmware:
+  census:
+    value: "3 builds; packages that name the type: ok 3; images by role: mcu 3 ppm 24; versions 03.01 to 05.30; dates 03-12-03 to 07-12-04; decryption supported 3"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "3 packages; 3 MCU SW versions, 03.01 to 05.30"
+    evidence: "[C]"
+    source: "prior:manifest row 46"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.01, 05.08, 05.30"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120 1130 1131"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:88BE 0089:8874 0089:8876 00EC:22F0 00EC:22F2 0001:227E 0001:277E 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 3; bytes: dsp 380668; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "16 self-tests named in a build: ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "45 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "36 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk-edge"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor64-sram4"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10ito"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-x4"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "tsc2046"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "documents"
+      record: null
+      finding: "'UPP8Mv3.x' in the feature list, 'UPP8M v2.x' in the touchpad figure, v3.5 in the parts list"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 46
+      designator: "RH-6"
+      family: "UPP8M v3.x"
+      model: "3108"
+      network: "GSM"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMK_EDGE"
+      packages: 3
+      mcu_sw_versions: 3
+      first_version: "03.01"
+      last_version: "05.30"
+  documents:
+    - "doc:rh6: L3 L4 Issue 1 2003-10 (general, BB; parts list via the matrix - its text columns are misaligned)"
+  documents_status: null
+  web:
+    - key: "nokia-2003-11-11-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The Pen-Based Nokia 3108 Makes Messaging Fun & Expressive"
+      date: "2003-11-11"
+      url: "http://press.nokia.com/PR/200311/924578_5.html"
+      archived: "http://web.archive.org/web/20031119040123/http://press.nokia.com/PR/200311/924578_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-06-16-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 3100 Sheds Light on Mobile Personal Expression"
+      date: "2003-06-16"
+      url: "http://press.nokia.com/PR/200306/908009_5.html"
+      archived: "http://web.archive.org/web/20030624001320/http://press.nokia.com/PR/200306/908009_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-01-22"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia closes 2003 with excellent fourth quarter"
+      date: "2004-01-22"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000110465904001557/a04-1491_16k.htm"
+      archived: null
+      read: "2026-10-12"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 3108 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_3108-586.php"
+      archived: "http://web.archive.org/web/20040823043254/http://www.gsmarena.com:80/nokia_3108-586.php"
+      read: "2026-10-12"
+    - key: "wikipedia-nokia-products"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "List of Nokia products (Nokia 3108 redirects to it)"
+      date: null
+      url: "https://en.wikipedia.org/wiki/List_of_Nokia_products"
+      archived: null
+      read: "2026-10-12"

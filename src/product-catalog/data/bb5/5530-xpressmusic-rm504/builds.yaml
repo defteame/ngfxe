@@ -1,0 +1,81 @@
+schema: 7
+designator: "RM-504"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-504"
+    packages: 131
+    mcu_sw_versions: 7
+    first_version: "10.0.050"
+    last_version: "32.0.007"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS APAC CHINA ENO EUROPE MEA"
+census_packages: 2
+
+builds:
+  - build: "dee332bcd4aa4de7468d40f1f6dc88b5256d080839fac133d76a6ce6180374ec"
+    version: "10.0.050"
+    version_source: "sw.txt"
+    date: "25-06-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-504"
+    asic_ids:
+      - "4003192101011105"
+      - "4003192101021105"
+      - "4003192101051105"
+      - "400C192101011105"
+      - "400C192101021105"
+      - "400C192101031105"
+      - "400C192101051105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-504_10.0.050_prd.core.C00"
+        size: 86393715
+        sha256: "dee332bcd4aa4de7468d40f1f6dc88b5256d080839fac133d76a6ce6180374ec"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1793980
+        code_id: "c27221b97dc006ddd17b5deb38f15a78458728f124ded4782f88f09bd009dbd7"
+    packages:
+      - file: "RM-504_EUROPE_10.0.050_v1.0.exe"
+        size: 225446922
+        sha256: "85ff47fccf6568267efcdbddf7297bfeb11c91e1441160286b7c323d15b405e7"
+  - build: "5202badd5a549ee7ec9ccf0f8141fd3424dbd5f1b0c0487a071ceb4ff53eb30b"
+    version: "32.0.007"
+    version_source: "sw.txt"
+    date: "17-10-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-504"
+    asic_ids:
+      - "4003192101011105"
+      - "4003192101021105"
+      - "4003192101051105"
+      - "400C192101011105"
+      - "400C192101021105"
+      - "400C192101031105"
+      - "400C192101051105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-504_32.0.007_prd.core.C00"
+        size: 107927541
+        sha256: "5202badd5a549ee7ec9ccf0f8141fd3424dbd5f1b0c0487a071ceb4ff53eb30b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1794052
+        code_id: "57984e7b0b00513c917bce49a3886143ef86e71ceaa07e6e1d0d5ffa150b9101"
+    packages:
+      - file: "RM-504_EUROPE_32.0.007_v7.0.exe"
+        size: 171499897
+        sha256: "36f2886c564e4d24dcd028db104199011b102180c9aceacafbdf6aa93c4103d9"

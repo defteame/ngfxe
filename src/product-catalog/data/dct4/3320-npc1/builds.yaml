@@ -1,0 +1,117 @@
+schema: 7
+designator: "NPC-1"
+census: "joined"
+
+library:
+  - row: 110
+    designator: "NPC-1"
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "03.04"
+    last_version: "04.00"
+    source: "prior:manifest row 110"
+census_packages: 3
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0004:227E"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0020:88DE"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+
+builds:
+  - build: "d8d67926e3f171ab390ddee0848d597583d3a9510e7f407c576cda4bba8706eb"
+    version: "03.04"
+    version_source: "identity-block"
+    date: "26-08-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPC-1"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npc1_a03.04f"
+        size: 3200410
+        sha256: "c034e2db366dd421c7bcd24d24825f2a306bb60627227f72e726344e9ef3ea6d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 261884
+        code_id: "f2bf41f158306864ccdefc2edf420f21fd808392901849a8b25a016202f52627"
+    packages:
+      - file: "npc1_304.exe"
+        size: 6000357
+        sha256: "c0703f70874d62409644da7adee5868a22ab5603c70ddf7210f8e56d1de47d2a"
+  - build: "586d1fc36866795152e202b65cc3bef005e11883bd62bd4bfeea116337c4ad98"
+    version: "03.08"
+    version_source: "identity-block"
+    date: "12-11-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPC-1"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npc1_a03.08f"
+        size: 3200410
+        sha256: "f4453047a0cd5d995c8fe5bd1444cacda381f6245f6e7cba6c48c5ed958ad113"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 261884
+        code_id: "dd5fcd1328a3e39ce941ef0c967e304c074d465bd6ba87152f9660c346907551"
+    packages:
+      - file: "NPC-1_v_3.08_3_0_20-nov-02.exe"
+        size: 6223922
+        sha256: "576892d895bca651619d7a5c8f6763d72353061e7917a73f03d9aebe0dd05975"
+  - build: "3bd58d03fc9575c87fc9c0f71e5dfd87279458ca6a8a0401f191e975d4ef5eb0"
+    version: "04.00"
+    version_source: "identity-block"
+    date: "14-01-2003"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPC-1"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+      - "1021"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npc1_a04.00f"
+        size: 3200460
+        sha256: "715aba9f6bbb31442e7387aae0ec8816e8df6f3f5c79e51d84e9ec7650646aeb"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 257788
+        code_id: "bd301b6cd1266708627be2157383a174e33cbd9d13dedb533227928187670e16"
+    packages:
+      - file: "npc1_400.exe"
+        size: 6211821
+        sha256: "f12b922ab43ae3ce9ea85d416851e6a895d6bdfd2a10d8b16cda2f0a5b329d4c"

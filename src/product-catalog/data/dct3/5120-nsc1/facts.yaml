@@ -1,0 +1,411 @@
+schema: 7
+
+summary:
+  designator: "NSC-1"
+  aliases: []
+  model: "5120"
+  names:
+    - "5120"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+  radio:
+    - "tdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "MAD1 rom2"
+    - "MAD1 v18 rom6"
+  pmic:
+    - "CCONT 2H"
+    - "CCONT 2I"
+  dsp: "MAD1 DSP, API"
+  ui: null
+  announced: "1998-09-23"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 2
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "no-build"
+  builds: null
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "NSC-1"
+    evidence: "[C]"
+    source: "census:dct3 product types"
+    note: "the library's product type, by its packages' names"
+  generation:
+    value: "dct3"
+    evidence: "[D]"
+    source: "census:dct3 image platform"
+    note: "the image platform generation of the product's packages (the folder); no image of it was read: by its documents and its packages' form"
+  label:
+    value: "\"dct3\" is printed in a part name (Ccont \"dct3 bb asic\"); the system chapter prints no generation label; the ASIC is called MAD1 in the text (\"MAD1 supports both\")"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 51; doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 21"
+  names:
+    value: "Nokia 5120 by the archive's name; the manual names the type NSC-1 [C:fw] [D]"
+    evidence: "[C:fw] [D]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/Ch2geninfo.pdf p. 5, 12-13"
+  relations:
+    value: "one transceiver NSC-1 (\"TDMA 800\"; the general chapter also says \"dualband/dualmode\"); system module US4RSM"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/Ch2geninfo.pdf p. 5, 13"
+  radio:
+    value: "TDMA 800 (IS-136 digital control and traffic channels) and AMPS 800 analogue channels; the RF tables also carry \"tdma1900\" columns for the dual-band sister products"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 8; doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 24-37"
+  ui_platform:
+    value: "full graphic display and a two-soft-key user interface; UI module UE4S (code 0201360)"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/Ch2geninfo.pdf p. 13-14; doc:nsc1/L3 L4 Issue 4 2001-04/UE4SNEW.PDF p. 1-3"
+  announced:
+    - value: "1998-09-23"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PM/778573.html (http://web.archive.org/web/20000816162306/http://press.nokia.com/PM/778573.html), read 2026-10-10"
+      note: "Nokia's release: 'PCS'98' release dated (September 23, 1998): 'Nokia today debuted two new TDMA additions to its 5100 series ... the Nokia 5120 (800 MHz single band/dual mode)'"
+    - value: "1998-09"
+      evidence: "[W]"
+      source: "https://web.lib.aalto.fi/fi/old/yrityspalvelin/pdf/1998/enokia.pdf, read 2026-10-10"
+      note: "Nokia's report: Annual Report 1998: 'in September the Nokia 5120 dual mode and the Nokia 5160 trimode models for the American market'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — Out of scope (TDMA/AMPS). The announcement gives no availability timing; no shipping statement found (Nokia's 1998 Annual Report notes only the September introduction)."
+  dates:
+    value: "L3/L4 manual Issue 2 (1999-03), Issue 3 (1999-11), Issue 4 (2001-04; the system chapter's pages are still dated 11/99)"
+    evidence: "[C:fw]"
+    source: "nsc1"
+
+silicon:
+  family:
+    value: "MAD1 - \"MAD ASIC (MCU, DSP, System Logic)\" in the text, \"Mad1\" in the parts lists"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 19; doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 60"
+  main_asic:
+    - value: "Mad1 rom2 f711857 c12 TQFP144 (US4RSM EDMS 4.0)"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 51"
+    - value: "Mad1 v18 rom6 f731575 c07, code 4370557, position D202 (US4RSM EDMS 6.0)"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 60"
+    - value: "system logic blocks as listed: CTIM, CTID, DSP general I/O, reset and interrupts, API (MCU-DSP interface), MCUif, PUP (PWMs, general I/O, USART for MBUS), Rxmodem, UIF (keyboard, CCONT, LCD drivers), BUSC, DSPif, AccIf (DSP UART), MFI (modulation, transmit filter, serial interface to COBBA), SCU"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 20"
+  arm_core:
+    - value: "only \"MCU\" - the core is not named in the chapter"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 19"
+    - value: null
+      evidence: "[U]"
+      note: "core type and endianness are not stated"
+    - value: "22-bit address bus, 8/16-bit data bus; chip selects ROM1SELX, ROM2SELX, RAMSELX, EEPROMSELX"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 19"
+  clocks:
+    - value: "VCTCXO 19.44 MHz (RFC), passed by COBBA to MAD as COBBACLK at 9.72 MHz; the DSP has its own PLL multiplier on the 9.72 MHz input"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 20, 21"
+    - value: "32 kHz sleep clock in CCONT (crystal 32.768 kHz); PCM clocks 1.08 / 1.215 MHz with 8.0 / 8.1 kHz frame sync from COBBA"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 21, 23"
+  dsp:
+    - value: "a DSP block \"and internal ROM and RAM memory\", for the IS-136 channel and speech coding; input clock 9.72 MHz with an internal PLL multiplier; interfaces to the MCU (API) and, through the system logic, to COBBA and RF; the DSP type is not named"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 20"
+    - value: "the part name carries the ROM version: \"Mad1 rom2\", \"Mad1 v18 rom6\""
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 51, 60"
+  pmic:
+    - value: "Ccont2h \"dct3 bb asic\" TQFP64 (US4RSM EDMS 4.0)"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 51"
+    - value: "Ccont2i wfd163kt64, code 4370479, N150; CHAPS uba2006t, code 4370165, N151 (EDMS 6.0)"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 60"
+    - value: "CCONT: seven 2.8 V regulators for RF and one for the baseband, VR1_SW, a programmable 2 V output (V2V), VSIM 3/5 V, V5V, a 1.5 V reference; power-up/down and reset logic; charging PWM and charger detection; watchdog; 32 kHz sleep clock; 8-channel A/D converter. CHAPS: charging switch and over-voltage protection"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 23"
+    - value: "the MCU controls CCONT \"via serial bus\" and supplies the bus clock for its A/D conversions; the serial interface from MAD to the LCD is \"common for CCONT\""
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 19, 20"
+  companions:
+    - value: "Cobba_d b06 twl91302pm, code 4370107, N250"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 60"
+    - value: "COBBA (Cobba_D): audio codec, RF A/D and D/A converters, a \"DEMO\" block for FM demodulation in analogue mode, AFC and TXC converters; two serial buses to MAD - RXTXSIO (COBBACLK, COBBACSX, COBBASD, COBBADAX) and the codec SIO (PCM)"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 21, 22"
+    - value: "n/a"
+      evidence: "[D]"
+      note: "one MAD1; no other processor in the parts lists"
+  rf:
+    value: "Plussa5 wfd146et64t, code 4370273, N750; up-converter uPC8106T (N900); VCO 985.2-1010.2 MHz (G850, code 4350121); VCTCXO 19.44 MHz (code 4510165); double-conversion receiver"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 59-60, 27"
+
+memory:
+  flash:
+    - value: "flash 8 Mbit (512k x 16), with 4 Mbit and 16 Mbit as layout-compatible options; holds the MCU program and the EEPROM default values"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 21"
+    - value: "\"IC, flash mem.\", code 4340711, D201"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 60"
+  ram:
+    - value: "SRAM 128k x 8 or 256k x 8, STSOP32"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 21"
+    - value: "\"IC, SRAM\", code 4340397, D200"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 60"
+  eeprom:
+    - value: "EEPROM 16k x 8, optional 8k x 8; \"serial or optional parallel interface can be used (MAD1 supports both), but serial interface is used\""
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 21"
+    - value: "\"IC, EEPROM\", code 4340357, D203"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 60"
+  nand_combo:
+    value: "n/a"
+    evidence: "[D]"
+    note: "flash, SRAM and a serial EEPROM"
+  card:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  user_drive:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+
+parts:
+  display:
+    - value: "UI module UE4S (code 0201360); the LCD is driven over the serial interface from MAD that CCONT shares"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 19; doc:nsc1/L3 L4 Issue 4 2001-04/UE4SNEW.PDF p. 1-3"
+    - value: "the UE4/UE4S UI modules carry the GD40 LCD module, 84 x 48, in the GSM manuals of the same module family"
+      evidence: "[D]"
+      source: "doc:nse1/L3 L4 Issue 2 1999-04/04UE4S.PDF p. 6-8, 10, 12"
+  keypad:
+    value: "PWR key, keyboard matrix and a flip/door switch handled by the MCU through the UIF block; matrix per the UE4-family UI chapter"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 19; doc:nsc1/L3 L4 Issue 4 2001-04/UE4SNEW.PDF p. 1-3"
+  camera:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  audio:
+    value: "earpiece and microphone on COBBA; buzzer on the BuzzerPWM output of MAD"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 22"
+  fm:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  bluetooth:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  irda:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no infrared section or part in the system chapter read"
+  usb:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  connector:
+    value: "system connector with M2BUS (also for factory test and service), FBUS for data transfer, accessory detection by an A/D input (EAD, XMIC/HEADSETINT)"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 19"
+  vibra:
+    value: "not in the phone: in a vibra battery, on the VibraPWM output of MAD"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 22"
+  lights:
+    value: "backlight controlled by the MCU"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 19"
+  sensors:
+    value: "battery type, temperature and voltage, charger voltage and current, RF temperature (VCXOTEMP) and RSSI through CCONT's A/D converter; flip/door switch"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 19, 20"
+  battery:
+    value: "no SIM in a TDMA/AMPS phone; CCONT's VSIM output exists (3/5 V) [C:fw] [D]"
+    evidence: "[C:fw] [D]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 23"
+  unusual:
+    value: "two watchdogs: one in MAD (the \"SW watchdog\", primary) and one in CCONT"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 15, 19"
+
+boards:
+  engine:
+    value: "system module US4RSM (code 0201343); UI module UE4S"
+    evidence: "[C:fw]"
+    source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 1, 43; doc:nsc1/L3 L4 Issue 4 2001-04/Ch2geninfo.pdf p. 14"
+  hwid:
+    - value: "parts list US4RSM EDMS 4.0 - Mad1 rom2"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 43"
+    - value: "parts list US4RSM EDMS 6.0 - Mad1 v18 rom6, Ccont2i, Cobba_d b06"
+      evidence: "[C:fw]"
+      source: "doc:nsc1/L3 L4 Issue 4 2001-04/03SYS.PDF p. 52"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "not looked for"
+
+firmware:
+  census:
+    value: "no build read: its two packages are enciphered images of the 'crypted V' form, which no profile serves"
+    evidence: "[C:run]"
+    source: "census:dct3 what did not open, the DCT-3 folder"
+  library:
+    value: "2 packages in the DCT-3 collection"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+
+hardware:
+  - item: "mad1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "ccont"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cobba"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "nor8"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "nor16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "eeprom-serial"
+    basis: "documents"
+    from:
+      - "memory.eeprom"
+  - item: "display-mono-84x48"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "what the images say: none of its packages was read"
+      closes_by: "firmware"
+      source: "census:dct3 what could not be read"
+
+sources:
+  readings:
+    - "reading:dct3"
+    - "census:dct3"
+  record: []
+  documents:
+    - "doc:nsc1: L3/L4 Issues 2, 3 and 4. Read: Issue 4 system chapter (modes, control unit, DSP, memories, COBBA, power unit, two parts lists), general. Not read: RF detail, the UI chapter beyond its contents, tuning [D] (source: nsc1)"
+  documents_status: null
+  web: []

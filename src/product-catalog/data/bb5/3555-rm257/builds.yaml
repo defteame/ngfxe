@@ -1,0 +1,71 @@
+schema: 7
+designator: "RM-257"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-257"
+    packages: 1
+    mcu_sw_versions: 2
+    first_version: "03.01"
+    last_version: "05.07"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 1
+
+builds:
+  - build: "ec46b3d7a5c249ccb2ac4b917f082b8c99a1630b1be80c428a418d91e675dd2c"
+    version: "05.07"
+    version_source: "identity-block"
+    date: "12-12-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-257"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm257__05.07.mcusw"
+        size: 19086678
+        sha256: "ec46b3d7a5c249ccb2ac4b917f082b8c99a1630b1be80c428a418d91e675dd2c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1416682
+        code_id: "e55ded5330cdbb2c1fe15a156225ae65bb285a51c1f5777ab838a16bed7d5705"
+    packages:
+      - file: "3555B_06.00_sw05.08.exe"
+        size: 36611030
+        sha256: "09ced4a087f460f57c7125074dbadb53c9e32f7a8bdf70f0534cb21558de7017"
+  - build: "df7e574df63bd1358552e5038a4ceb7d2ff55921491fe05b7f25c880470fb436"
+    version: "05.08"
+    version_source: "identity-block"
+    date: "12-02-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-257"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm257__05.08.mcusw"
+        size: 19277799
+        sha256: "df7e574df63bd1358552e5038a4ceb7d2ff55921491fe05b7f25c880470fb436"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1416682
+        code_id: "e55ded5330cdbb2c1fe15a156225ae65bb285a51c1f5777ab838a16bed7d5705"
+    packages:
+      - file: "3555B_06.00_sw05.08.exe"
+        size: 36611030
+        sha256: "09ced4a087f460f57c7125074dbadb53c9e32f7a8bdf70f0534cb21558de7017"

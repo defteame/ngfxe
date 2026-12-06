@@ -1,0 +1,203 @@
+schema: 7
+designator: "RM-69"
+census: "joined"
+
+library:
+  - row: 76
+    designator: "RM-69"
+    packages: 14
+    mcu_sw_versions: 6
+    first_version: "04.46"
+    last_version: "05.21"
+    source: "prior:manifest row 76"
+census_packages: 8
+
+flash_ids:
+  - "0020:8826"
+  - "0020:88C2"
+  - "0089:8809"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F8"
+
+builds:
+  - build: "6e8e69c932bb8fb8eb2921e986282bfc16a54cf2fda24d1c3e5f36b0c31129af"
+    version: "4.46"
+    version_source: "identity-block"
+    date: "18-02-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-69"
+      - "RM-68"
+    asic_ids:
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm69_04.460"
+        size: 9032373
+        sha256: "b654555b918f1107f80baf7dcd4c9f77a7c2c414d68575212a999e84006a7045"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "5563510d8e5e749881e6ad53cca3da0f43f271b9f1e1db19fe1fc508ec70e0bc"
+    packages:
+      - file: "RM-69_dp_for_v_2_0_MCUSW4_46.exe"
+        size: 45145675
+        sha256: "326202e103f9b859f26d588cef14650a10ac71bb03af7f7d4716dc9b4c3ff9be"
+  - build: "9d872191babcd7c778ad6191888e49c083db76189dcb15da9e59a8663672bd9f"
+    version: "4.48"
+    version_source: "identity-block"
+    date: "11-03-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-69"
+      - "RM-68"
+    asic_ids:
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm69_04.480"
+        size: 9033351
+        sha256: "f238769d5466bf8a3acf008a0dc5925ffcec520b70ce2365509edc20a628c02d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "54996180c187cfc4dc659382ab2aac6ca3ccca4a065cd9a223acdf6c15aeab34"
+    packages:
+      - file: "RM-68_dp_v_1_0_MCUSW4_48.exe"
+        size: 20025270
+        sha256: "36c46b691d41fcc577ad7160bef7bafc586adea9278ba92ec3917ec7d0a53d91"
+      - file: "RM-69_dp_v_3_0_MCUSW4_48.exe"
+        size: 66208908
+        sha256: "b903465438ef28d7710c5b89761fbd7d617f9f0c8d0bf7f1444fca4cb2cfcd4e"
+  - build: "105350bd46ec20faf1e719621baccee64f5eca142fad05f8ef9c62e6dca53903"
+    version: "4.49"
+    version_source: "identity-block"
+    date: "11-03-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-69"
+      - "RM-68"
+    asic_ids:
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm69_04.490"
+        size: 9032053
+        sha256: "ed722c8603f1f1475ec3645f97c4f273b6e14c9d63c184fb6aafe78de7fb8e57"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "f4cfe57dbd8e3c73f1caa13130f3a4a145a2b350c90c54ff9853ad14b5ae7dcc"
+    packages:
+      - file: "RM-69_dp_v_3_2_MCUSW4_48.exe"
+        size: 34740379
+        sha256: "340f0d94cf015dd25e63e2b0029dbf1978e70158ef159935576e749bd6ed0200"
+  - build: "e566ebeab3425cd042efa5dc7705473bf11694dff4f5862ac20cce9e75b2ab5e"
+    version: "4.50"
+    version_source: "identity-block"
+    date: "22-03-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-69"
+      - "RM-68"
+    asic_ids:
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm69_04.500"
+        size: 9027537
+        sha256: "8467670c052c240c6370e2b2883398345e68c56f4401891d0aa84433d654a6f1"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "07d6bbb50abb4ee382112790a97fed6da8820677f4b700457a72d6816712d726"
+    packages:
+      - file: "RM-69_dp_v_3_0_MCUSW4_48.exe"
+        size: 66208908
+        sha256: "b903465438ef28d7710c5b89761fbd7d617f9f0c8d0bf7f1444fca4cb2cfcd4e"
+  - build: "86e1de6302619d6df899622628dcfb0781e6e8c13e34ba7bfd2174b7c0916967"
+    version: "4.52"
+    version_source: "identity-block"
+    date: "19-05-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-69"
+      - "RM-68"
+    asic_ids:
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm69_04.520"
+        size: 9022521
+        sha256: "e0632501f4e358759fb954e7be2fa3265022d3f0a65131b8471060e4e2dba2ca"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "38e48001138bff1fc5aeaa993398267be641179053af7340d3d8c3f518ca03f3"
+    packages:
+      - file: "105185001_Nokia_firmware_rm-69_Vodafone_UK_1[1].0.exe"
+        size: 12652700
+        sha256: "90dab8503f755b81b3bed5951ea0384a9581e91a3a2d218652ac9fca47daf3b7"
+      - file: "RM-68_dp_v_1_1_MCUSW4_48.exe"
+        size: 13497563
+        sha256: "a43fed3c6ca34701214b313402ffc2e5fd3cc0f982d2a0c027c3009f86d69ee5"
+      - file: "RM-69_dp_v_4_0_MCUSW4_52.exe"
+        size: 78924899
+        sha256: "541fdf7e712e786481d11fa392fc010f21d95cbc1a98b89995fc472e183029df"
+      - file: "RM-69_dp_v_5_0_MCUSW5_21.exe"
+        size: 113908984
+        sha256: "524a30d3aea379eeacd286b4e0998b972f1749f5711631550b7a2fbd36f018d2"
+  - build: "73e3ee20c68edb7b81d21e8733e961babf40441a9bfe0bed482e7867050ae305"
+    version: "5.21"
+    version_source: "identity-block"
+    date: "04-11-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-69"
+      - "RM-68"
+    asic_ids:
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm69_05.210"
+        size: 9066099
+        sha256: "59c1b4a06d6aee8deedd6dc4bbd287dbba71e3c368c0f194ba3e2a562dd93c8c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "eb093b411fb173e205a83c1a5eb20743042e798de4d72662dc60e25460828924"
+    packages:
+      - file: "RM-69_dp_v_5_0_MCUSW5_21.exe"
+        size: 113908984
+        sha256: "524a30d3aea379eeacd286b4e0998b972f1749f5711631550b7a2fbd36f018d2"

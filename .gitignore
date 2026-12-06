@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: MPL-2.0
+# `cargo xtask guard` (run by the pre-commit hook) is the real check; this file keeps the obvious things out of
+# `git status`. A comment must start its line: a trailing "# ..." becomes part of the pattern.
+
+# ==== Firmware, packages and device data: never commit (`docs/decisions.md#no-firmware-in-git`) ====
+# Firmware, flash images, permanent memory and keys live in the user's corpus and cache (NGFXE_CORPUS, NGFXE_FIRMWARES,
+# NGFXE_CACHE). Folders are root-anchored: a bare name would also hide tracked folders of that name.
+/firmware/
+/corpus/
+/roms/
+/dumps/
+/samples/
+/out/
+*.fls
+*.fia
+*.fpsx
+*.rpl
+*.mcusw
+*.ppm
+*.ucp
+*.pmm
+*.cnt
+*.dec
+*.nor
+*.nvram
+*.pmstate
+*.pm
+*.PM
+*.psw
+*.bin
+*.dpc
+*.nfp
+*.NFP
+*.nep
+*.cab
+*.hdr
+*.msi
+*.rar
+*.7z
+*.zip
+*.exe
+*.jar
+*.jad
+dec_*.bin
+enc_*.bin
+flash_*.bin
+# sidecars carry recovered keys (private)
+*.ngfxe.json
+ngfxe-spill-*
+# runtime state of a specific handset
+/snapshots/
+/savestates/
+*.d4sn
+
+# ==== Build output ====
+/target/
+**/target/
+/tools/fuzz/ngfxe-fuzz-targets/corpus/
+/tools/fuzz/ngfxe-fuzz-targets/artifacts/
+/tools/fuzz/ngfxe-fuzz-targets/coverage/
+**/dist/
+# npm packages, and the wasm glue `cargo xtask web` writes for @ngfxe/core and @ngfxe/fw-studio-client (their
+# hand-written `*.d.ts` stay tracked)
+node_modules/
+/src/emulator/libs/app/ngfxe-core/wasm/*.js
+/src/firmware-tools/libs/facade/ngfxe-fw-studio-client/wasm/*.js
+# Tauri's schemas, written by tauri-build
+/src/emulator/apps/ngfxe-desktop/gen/
+/src/firmware-tools/apps/ngfxe-fw-studio/gen/
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.so
+*.dylib
+*.o
+*.obj
+*.wasm
+
+# ==== Editors and OS ====
+.vs/
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==== Local settings and secrets, the local stack's too (deploy/local/compose.yaml) ====
+/.env
+/.secrets/
+/deploy/local/.env

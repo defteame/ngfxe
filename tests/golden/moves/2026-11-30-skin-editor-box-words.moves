@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor's strip names R and U Box and Rounded box, and its "?" sheet lists every
+# key the editor takes.
+#
+# Fails without it [C:run]: 2 of SkinEditor.test.tsx's 71 tests (the strip's tools; the sheet's groups). Moves in the
+# shot matrix: the states with R's or U's tooltip, and the sheet's. Shot-matrix baselines retaken. No machine or A/B
+# output moves.

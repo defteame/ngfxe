@@ -1,0 +1,211 @@
+schema: 7
+designator: "RM-340"
+census: "joined"
+
+library:
+  - row: 85
+    designator: "RM-340"
+    packages: 16
+    mcu_sw_versions: 5
+    first_version: "05.21"
+    last_version: "07.60"
+    source: "prior:manifest row 85"
+census_packages: 16
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "ccbcf618653c2d94d6f28b63b54b4e6b38c09df17dc30c47c319f4b096bd6cdc"
+    version: "05.21"
+    version_source: "identity-block"
+    date: "18-12-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-340"
+      - "RM-341"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm340__05.21.mcusw"
+        size: 11214989
+        sha256: "eb2400ab621e702902656d31033455713155fc756999d3048ec1d3ca4d06db56"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "4d6a193ba72696ee572733775e6c5cedfbfd066c442ee1d0f923976859fea73a"
+    packages:
+      - file: "RM-340_dp_02.45_ams_sw-05.21.exe"
+        size: 77076724
+        sha256: "4aed440c0cfd47ff240cd27ad3e3607a5863bce5174ef50d91ffb4900ee1be0e"
+      - file: "RM-340_dp_02_02_ams_sw-05_21.exe"
+        size: 54203079
+        sha256: "9e53289a261bf8ccbd17ae2b18aa097c55fa38eba2371fb9fcfb55708c597c27"
+      - file: "RM-340_dp_06.20__sw-05.21.exe"
+        size: 18222387
+        sha256: "9169b3bd3f764df90b5074bbaf5122ddeaa2906e4cfe5f0f2e6e30587df2b4a3"
+  - build: "90964df5189aef0660f4ab08039dcfea3128b450b33ae356284d328947ae2fd9"
+    version: "05.22"
+    version_source: "identity-block"
+    date: "31-01-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-340"
+      - "RM-341"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm340__05.22.mcusw"
+        size: 11215977
+        sha256: "87ea4498f3439a15818f84592fa381db49046444a7e2b1657bcb77bb1f9427e8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "50b6e51a90b9964a79d40b76453da10c2b8acabb2ac2e8409534dca435ea5885"
+    packages:
+      - file: "RM-340_dp_02.10_ams_sw-05.22.exe"
+        size: 54718412
+        sha256: "e8675223d439d6a72ffb6eac88e4d368a909489b06efd26f655f11b117d20a8c"
+      - file: "RM-340_dp_02.30_ams_sw-05.22.exe"
+        size: 70037787
+        sha256: "585e4208fd3a733c0c52e25870843f3fae118adf82d90d5ecf69c09a3156e83d"
+  - build: "514af14dc9fe55bfcd5c6be8dfaad70a5b658b0f0be128a27b4877e0b18d8ffb"
+    version: "05.61"
+    version_source: "identity-block"
+    date: "18-04-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-340"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm340__05.61.mcusw"
+        size: 11219281
+        sha256: "2585d44fa1b234538c60070b188fa74ef513cc38f51e4c2ac05afbd3e748c4e1"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "e877a49c3905bc75b97a3dcfe5e2b8a45c6864a00d92307cc5ddeae205ed0922"
+    packages:
+      - file: "RM-340_dp_00.23__sw-05.61.exe"
+        size: 64632037
+        sha256: "6647207c69254a48d016b4f448a7fb1321ec77ee68b452bc78ea2f01abbfb523"
+      - file: "RM-340_dp_02.31__sw-05.61.exe"
+        size: 69341491
+        sha256: "b9adf25d8112b4b530f61defb8f66cf63188a1cafdf85985b9ec5ec59e833f61"
+      - file: "RM-340_dp_02.33_ams_sw-05.61.exe"
+        size: 73233814
+        sha256: "eaf46eeddee5aeddcd74d2646fabb2b34c1ad908a188894d30f8d7b9701289bb"
+      - file: "RM-340_dp_02.44__sw-05.61.exe"
+        size: 18326435
+        sha256: "f97a69554f6eec75fa745ed9d0bc80c20fad6ce6b97c8383b4d815b0bb3d6faf"
+      - file: "RM-340_dp_02.62_Israel_UAheader_fixing_sw-05.61.exe"
+        size: 18295454
+        sha256: "bec0853098bd1e83244baa7740fbdba3f1296aa9f19db1c5f3d2244fbe8c689c"
+      - file: "RM-340_dp_04.00_ams_sw-05.61.exe"
+        size: 86101510
+        sha256: "3a5f671b15b63eea2dc7853e5278506fcbb71058dab0473e1b22d508478df97b"
+  - build: "27c787db63e353732ca47d50ce692c3d6d21e581a1ee1ef0cb7b9ba20e1ef48b"
+    version: "06.82"
+    version_source: "identity-block"
+    date: "26-09-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-340"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm340__06.82.mcusw"
+        size: 11228421
+        sha256: "4ca6da724fc71f3f131f4005e7eb4886597055458e4ca058d88947714249cc1a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "07b9e4e8c15d4c89dbfb9356894714ff0361378641f63557abf2e9dc280ab3d1"
+    packages:
+      - file: "RM-340_dp_02.61__sw-06.82.exe"
+        size: 82521123
+        sha256: "7b9e7c243b34d791d8dce37daf70d4d8b2dbd8464e9cfc25f20e24e1e57a3724"
+      - file: "RM-340_dp_06.00_CARE_sw-06.82.exe"
+        size: 107183314
+        sha256: "2de24b54725b64a2e532fc22cb43124b065310790323a22a4687b108c59e9790"
+  - build: "95a813bf91cf8bd5035454d99a5c6006116e4c0314896a6b0f6d5ff72641f3a4"
+    version: "07.60"
+    version_source: "identity-block"
+    date: "10-04-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-340"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm340__07.60.mcusw"
+        size: 11230013
+        sha256: "08cea0ef46f0aeedcf7e82b7284e9ff82888329ec65c4d6297b0d8ea83735b6e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "2f361d4a8415bcba35c95780fd49007bee6ecdc34c39e359989528e71e7642a5"
+    packages:
+      - file: "rm340_CareDP_7.0_07.60.exe"
+        size: 68987750
+        sha256: "8397e1a476adb00c6f0c8c104383f38b8706a44f67e5aa2325fb11c5a7f6022d"
+      - file: "rm340_CareDP_7.10_07.60.exe"
+        size: 105319964
+        sha256: "1a41206468f9857e88902a69a2cf63562e19a2bd8882aff9c6af874fdc6babdb"
+      - file: "rm340_CareDP_7.30_07.60.exe"
+        size: 26147920
+        sha256: "08ccf44975c9aa287d2f5bb4d9cee3c63d5bd80131497314622bce146002d236"

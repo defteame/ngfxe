@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-26): a photo's credit names its year, and its credit, only where the skin records them
+# (`photoCredit`). The 6230's About [C: the assets' skins/rh-12/skin.json] read "Photo: Nokia press image, 0 -- ...".
+#
+# Held by [C:run] looks.test.ts. No shot moves [C:run: dialog-about and configure-looks hold]. No machine or A/B output
+# moves.

@@ -1,0 +1,6 @@
+# NHL-4JX's boards' machine digests (ngfxe_catalogue::machine_digest; docs/formats/hash-folds.md#the-machine-digest),
+# pinned beside them: `board<TAB>16 hex digits`. Written by `cargo xtask new-product NHL-4JX --pin`; a row moves only
+# with a value that reaches the machine, named in its commit (`--pin --repin`).
+nhl4jx-1040	38b52004dc28e834
+nhl4jx-1455	856ac2a540685c15
+nhl4jx-1465	6adc6b4e2ec8e872

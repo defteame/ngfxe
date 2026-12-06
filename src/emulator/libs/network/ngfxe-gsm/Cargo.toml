@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-gsm"
+description = "Pure 3GPP codecs: IEs, CSN.1, LAPDm, RR/MM/CC/SMS/GMM/SM, LLC, SNDCP, RLC/MAC, TDMA, 45.003 channel coding, 45.002 bursts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-emu-core.workspace = true
+# the state visit's interface (`Visit`, `Visitor`, `Skip`)
+ngfxe-emu-state.workspace = true
+
+[dev-dependencies]
+ngfxe-testkit.workspace = true
+proptest.workspace = true

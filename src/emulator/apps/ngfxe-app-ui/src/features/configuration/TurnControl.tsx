@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: MPL-2.0
+// The calibration turn as a control (`./compassTurn.ts`): its button, and while the phone turns, its progress and Stop.
+// It drives the running phone's `sensor` command; a phone that stops running stops it.
+
+import { Button } from "@ngfxe/ui-kit/components/button";
+import { Progress } from "@ngfxe/ui-kit/components/form";
+
+import { useApp, useAppStore } from "../../store/context";
+import { startTurn, stopTurn, useTurn } from "./compassTurn";
+
+/** The turn's control for `phone` from heading `from` (tenths of a degree); `label`: its button's words. */
+export function TurnControl({ phone, from, label }: { phone: string; from: number; label: string }) {
+  const store = useAppStore();
+  const progress = useTurn(phone);
+  const turns = useApp((s) => s.phone?.face.sensors?.some((x) => x.name === "turn") === true);
+  const sensor = (name: string) => (value: number) => {
+    const s = store.getState();
+    if (s.phone?.key !== phone) {
+      stopTurn();
+      return;
+    }
+    s.phoneCommand({ cmd: "sensor", name, value });
+  };
+  if (progress === null) {
+    return (
+      <Button
+        variant="outline"
+        data-turn=""
+        onClick={() => {
+          startTurn(phone, from, {
+            heading: sensor("heading"),
+            turn: turns ? sensor("turn") : undefined,
+            clock: () => store.getState().phone?.status.guest_ms ?? null,
+          });
+        }}
+      >
+        {label}
+      </Button>
+    );
+  }
+  const percent = Math.round(progress * 100);
+  return (
+    <div className="flex w-full min-w-0 items-center gap-3" data-turn="turning">
+      <Progress
+        className="min-w-0 flex-1"
+        value={percent}
+        aria-label="Turning the phone"
+        aria-valuetext={`${String(percent)} %`}
+      />
+      <Button variant="outline" onClick={stopTurn}>
+        Stop
+      </Button>
+    </div>
+  );
+}

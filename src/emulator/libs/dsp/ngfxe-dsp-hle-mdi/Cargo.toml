@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-dsp-hle-mdi"
+description = "The HLE: a fast stand-in for the DSP at the MDI mailbox, with GSM layer 1, tones, MIDI, speech and the audio chain"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# The synthesiser's song made in code (`synth::fixture`), for this crate's and the node's tests; never shipped.
+fixture = []
+# The audio path's tap (`audio::Tap`), read by the tests crate's `hle_audio` alone.
+trial = []
+
+[dependencies]
+ngfxe-dsp = { workspace = true }
+# the MDI mailbox codec: the API RAM's rings and records, the transcript's directions
+ngfxe-mdi = { workspace = true }
+ngfxe-emu-core = { workspace = true }
+# the state visit's interface (`Visit`, `Visitor`, `Skip`)
+ngfxe-emu-state = { workspace = true }
+# a layout's FNV-1a digest over 16-bit words, and CodeId, the DSP program a layout was measured on
+ngfxe-digest = { workspace = true }
+ngfxe-gsm = { workspace = true }
+ngfxe-um = { workspace = true }
+
+[dev-dependencies]
+# `fixture` for this crate's tests
+ngfxe-dsp-hle-mdi = { workspace = true, features = ["fixture"] }
+# the fabric the bench records the window's raises on
+ngfxe-device-bench = { workspace = true }

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-pc"
+description = "The PC's sans-IO protocol engines: FBUS v2 and Phonet, the IrDA stack with IrOBEX, PC operations as jobs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# a frame's bytes in hex in the traces and job results
+ngfxe-bytes = { workspace = true }
+# SIR's frame check sequence (CRC-16/X.25) and the peer addresses' SplitMix64
+ngfxe-digest = { workspace = true }
+# the FBUS v2 codec: the wire's constants, the checksums, a frame around its block
+ngfxe-phonet = { workspace = true }
+# job results as `ngfxe fbus --json` and `ngfxe irda --json` print them
+serde = { workspace = true }
+
+[dev-dependencies]
+# `ngfxe fbus send --json` answers checked against the same answer with its payload as hex text
+serde_json = { workspace = true }

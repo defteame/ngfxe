@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- a style sheet that loads another -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="200" viewBox="0 0 100 200">
+  <style>@import url("https://example.org/theme.css"); rect { fill: #333 }</style>
+  <rect width="100" height="200"/>
+</svg>

@@ -1,0 +1,183 @@
+schema: 7
+designator: "NSE-3"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSE-3"
+    packages: 6
+    mcu_sw_versions: 6
+    first_version: "4.06"
+    last_version: "5.48"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 6
+
+builds:
+  - build: "3228ab29fae44dcd5c123cf031b3836cb4db3f9e0dec8f4e106c8cc1a07d2940"
+    version: "4.06"
+    version_source: "version-block"
+    date: "16-01-98"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "NSE32514.060"
+        size: 782176
+        sha256: "efc34ed1b4420de6f466ab435f24db3b27631dbb5f7f482f4da5ac37abe8dda1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002A5800"
+        size: 24064
+        code_id: "ae3981a067de6c0983067ea76d3b6524c2fa8dc4960db3e38bdd4d44a9cc105a"
+    packages:
+      - file: "Nse-3_v4.06.exe"
+        size: 673764
+        sha256: "851c5c3df031055a5023665bb8ead3e3c69fa38fd40a0c04443c1511730f4cbb"
+  - build: "ea03335730ba589b6d2cbca7a0b71f90cd2c3787fcfb47843655b74a754db0a8"
+    version: "05.40"
+    version_source: "version-block"
+    date: "25-05-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nse3nx05.400"
+        size: 785248
+        sha256: "a977d4053fdc84ebbd9c0700bbdfbf738473a0522f932b7f22daa7edc1c7578c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002A7600"
+        size: 20480
+        code_id: "ef4e212dd489d7af811f1f300e432093bc26764f1ea0f29fae6e4b9a5ea7a08d"
+    packages:
+      - file: "nse3_v540.exe"
+        size: 1171659
+        sha256: "259ee516e3614554eea00af3f6f48dc7d0873542dc1bed881dd5e9048c7e8f2a"
+  - build: "6883f921924ff7afb5bd785154631d59cd7490358d11e650261263994c091163"
+    version: "05.47"
+    version_source: "version-block"
+    date: "01-07-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nse3nx05.470"
+        size: 785248
+        sha256: "808fad9b7cad2b12d66d4aaa95b28554c161ff2a0585d15fe093895cfc755fe0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002A7800"
+        size: 19968
+        code_id: "ad894a0a5bd11b93e8903c274e2bfce1c4a458bd5b86b53428826a2b264d7d7f"
+    packages:
+      - file: "nse3_v547.exe"
+        size: 2323762
+        sha256: "ea5c7288ddab921f3d058234dfeb159042fa497612ea01a7b861ab26880ea039"
+  - build: "75e965872fbdaeabdcca71f0b3cbcde062154e7e5da6ed3be67a1ac5ec94533c"
+    version: "5.47"
+    version_source: "version-block"
+    date: "30-06-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nse3nx_5.470"
+        size: 787296
+        sha256: "f9fafeae7e59ef6efe85a79a74aeee835473525833c671c05f1fba2c3494408a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002A6E00"
+        size: 24576
+        code_id: "b08c36834317d9599ec3104af826f6b99c9f83b3e1e65127ced3c66c04a3de52"
+    packages:
+      - file: "nse3_v547.exe"
+        size: 2323762
+        sha256: "ea5c7288ddab921f3d058234dfeb159042fa497612ea01a7b861ab26880ea039"
+  - build: "363518d588d16f44e6b8214d14b12d51eff5c3ec7cb8e2549b73ace2f78f0d6e"
+    version: "05.48"
+    version_source: "version-block"
+    date: "03-09-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nse3nx05.480"
+        size: 787040
+        sha256: "5126588116fa441c0fe0586b4dd4866941e9512783dde69581c136a8a19b272a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002A7C00"
+        size: 19968
+        code_id: "a095d6720f777fba0df5c4908fc7296e2e44d21d9ed7834afef9db95fac1ce86"
+    packages:
+      - file: "nse3_548.exe"
+        size: 2371584
+        sha256: "01631387b7f587903d28053ef9dc1a9fb59ad6342e29cc766e1b06127dbc9f25"
+      - file: "nse3_v5.48.exe"
+        size: 2376521
+        sha256: "39b7304d2bde3da01073aaa9b631db04b98b91117ba90b3f5eb5b985560be20b"
+      - file: "nse3_v548.exe"
+        size: 2329558
+        sha256: "806270f50857039b5bcf49f7261a46e5424fb6c1bca1802b45aaf1c6bfc55218"
+  - build: "2b8451550e1dd60269d26e7df35ed196bd78f312906747b0261b0b6386b73e68"
+    version: "5.48"
+    version_source: "version-block"
+    date: "08-09-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nse3nx_5.480"
+        size: 782176
+        sha256: "bff2b8418bdb726acb1450e570bdb00ac3860f5d1375f4f080edb68ea4dfa822"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002A5E00"
+        size: 25088
+        code_id: "46647678033cffb5cbd883b16265b926eb9fc658774c2cc5786422c06b66011c"
+    packages:
+      - file: "nse3_548.exe"
+        size: 2371584
+        sha256: "01631387b7f587903d28053ef9dc1a9fb59ad6342e29cc766e1b06127dbc9f25"
+      - file: "nse3_v5.48.exe"
+        size: 2376521
+        sha256: "39b7304d2bde3da01073aaa9b631db04b98b91117ba90b3f5eb5b985560be20b"
+      - file: "nse3_v548.exe"
+        size: 2329558
+        sha256: "806270f50857039b5bcf49f7261a46e5424fb6c1bca1802b45aaf1c6bfc55218"

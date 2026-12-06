@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-17): a skin package that leaves ngfxe is held to its pictures' terms to ship (`ngfxe-skin`'s
+# `Package::check_to_ship`). A press photograph leaves on its press terms (`terms` given, no `licence`); any other
+# picture needs a licence that allows redistribution (`CC-BY-4.0`, `CC-BY-SA-4.0`, `CC0-1.0`; `CC-BY-3.0` or
+# `CC-BY-SA-3.0` for an older picture), its `credit`, `licence`, `sources` and, under CC BY-SA, its share-alike
+# `terms`. `cargo xtask skins check` holds the built-in packages to it, and they pass [C:run]. No A/B output moves.

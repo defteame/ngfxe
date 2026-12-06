@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): the demo core's built-in package, and the packages made from it (its curves and its
+# colours), outlines its caps round, r 18, as its picture draws them and as the demo's photo phone does.
+#
+# Fails without it [C:run]: 7 of SkinEditor.test.tsx's 82, which spell the caps' paths through the demo's own
+# outlines (`cap`). Moves in the shot matrix: the skin editor's states on a demo package (skin-editor, skin-editor-*,
+# skin-structure-*), the caps' outlines and marks on the canvas, at every width, under either pointer, in both modes.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

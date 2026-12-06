@@ -1,0 +1,69 @@
+schema: 7
+designator: "RM-171"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-171"
+    packages: 21
+    mcu_sw_versions: 5
+    first_version: "06.27.01"
+    last_version: "07.36.0.0"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA GLOBAL LTA"
+census_packages: 2
+
+builds:
+  - build: "83589266ca8d555f801a8411b04194c9fbbb492a62506805e3f155cab9fbe613"
+    version: "06.27.01"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM171p_06271.C01"
+        size: 45057629
+        sha256: "83589266ca8d555f801a8411b04194c9fbbb492a62506805e3f155cab9fbe613"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 910302
+        code_id: "7e461d666db91f5c9cffc2ac3bdd06d70a243b3de58848cd672f733546dc36fe"
+    packages:
+      - file: "RM-171_EMEA_LTA_06.27.01_v2.0.exe"
+        size: 323666556
+        sha256: "5024de404fcc8435921bb8c5b5b0b42199c8d695745a404a27edf9e39998692b"
+  - build: "e0157d87229dd7c0aa2dd478dc97c37f3ed2dcd628d429404b21b435cce2ce84"
+    version: "07.36.0.0"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM171p_0736.C01"
+        size: 45411971
+        sha256: "e0157d87229dd7c0aa2dd478dc97c37f3ed2dcd628d429404b21b435cce2ce84"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1113134
+        code_id: "552a14688f56ae43d9648502a5f1d61785188c699e3451c6d4abefd5289abfc4"
+    packages:
+      - file: "RM-171_EMEA_07.36.0.0_v6.70.exe"
+        size: 221770019
+        sha256: "694ac4e1828d27d789776f209f6312740a2d0e4de2f4b00dbe671df050f261aa"

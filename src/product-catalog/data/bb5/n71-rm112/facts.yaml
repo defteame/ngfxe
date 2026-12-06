@@ -1,0 +1,668 @@
+schema: 7
+
+summary:
+  designator: "RM-112"
+  aliases: []
+  model: "N71"
+  names:
+    - "N71"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+    - "omap1"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAP3G V2.20E"
+    - "HELEN3 PS2.0"
+  pmic:
+    - "Retu 3.02"
+    - "Tahvo V5.2"
+  dsp: "RAP DSP, its program in DSP0, MDI + HELEN3's C55x (APE)"
+  ui: "S60 3rd"
+  announced: "2005-11-02"
+  released: "2006-06"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 5
+  mcu_sw_versions: 2
+  first_version: "03.01"
+  last_version: "4.0642.5.05"
+  census: "joined"
+  builds: 3
+  depth: "full"
+  documents: "partial"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-112"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  names:
+    - value: "Nokia N71: \"RM-67 RM-112\" on the level 1/2 manual, \"RM-112\" on its schematics"
+      evidence: "[C:fw]"
+      source: "doc:rm67/L1L2-4.0 p. 1; doc:rm67/Sch112 p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "no N71-n style suffix printed; looked in: doc:rm67/Sch112, L1L2-4.0"
+    - value: "the builds' product strings: N71"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "variant of the N71 RM-67 on the same three PWBs (main, lid, BT)"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 8, 9, 11, 14, 15"
+    - value: "difference: the WCDMA branch is not fitted - main-PWB component index without N7503 (WCDMA PA), N7504 (PA DC/DC), T7500, Z7501, Z7502, Z7505, Z7506 and X7401; the WCDMA antenna spring clip is boxed \"Not in use!\"; the Hinku 2 GHz input pins end at ground symbols (read from a coarse scan); the band table lists GSM 900, GSM 1800, GSM 1900 only"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 12, 14"
+    - value: "so RM-112 is the GSM / EDGE-only build of the N71"
+      evidence: "[D]"
+      note: "from: those sheets against doc:rm67/Sch2.0 p. 13, 15"
+    - value: null
+      evidence: "[U]"
+      note: "no L3/L4 manual, parts list or bulletin for RM-112 in the archive"
+  radio:
+    - value: "GSM 900 / 1800 / 1900 only: no WCDMA transmit or receive chain on the RM-112 sheets"
+      evidence: "[D]"
+      note: "from: doc:rm67/Sch112 p. 12, 14 - see relatives"
+    - value: "the level 1/2 manual prints one list for both types, \"Tri-band phone for GSM 900/1800/1900MHz and WCDMA 2100\""
+      evidence: "[C:fw]"
+      source: "doc:rm67/L1L2-4.0 p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "GPRS / EGPRS classes for RM-112 not stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  ui_platform:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    value: "2005-11-02"
+    evidence: "[D]"
+    source: "the catalog: RM-67"
+    note: "inherited from RM-67 (the N71): no announcement of this type's own found; N71 (GSM-only variant): No announcement or release of its own found in Nokia's releases and interim reports; inherits."
+  released:
+    value: "2006-06"
+    evidence: "[D]"
+    source: "the catalog: RM-67"
+    note: "inherited from RM-67 (the N71): no release of this type's own found; N71 (GSM-only variant): No announcement or release of its own found in Nokia's releases and interim reports; inherits."
+  dates:
+    - value: "schematics \"Issue 1\", copyright 2006"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 1"
+    - value: "first named in the level 1/2 manual version 4.0 of 12.Dec.2006 (version 3.0 of 28.Jul.2006 names RM-67 alone)"
+      evidence: "[C:fw]"
+      source: "doc:rm67/L1L2-4.0 p. 1, 2; doc:rm67/L1L2-3.0 p. 1"
+
+silicon:
+  family:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": sheets \"RAP3G, memories\" and \"OMAP, combo memory\" with the same buses between them"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 4, 5"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+    - value: "by the images: a cellular engine on NOR beside an application engine on NAND whose flash algorithm is 'OMAP1710 UNISTORE-II-1.2.1 ALG'"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "CMT ASIC titled RAP3G (D2800) and application processor titled OMAP (D4800) on sheets drawn like the RM-67 ones"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 4, 5"
+    - value: null
+      evidence: "[U]"
+      note: "the part labels (versions) cannot be read at the scan resolution"
+    - value: null
+      evidence: "[U]"
+      note: "no parts list for RM-112; looked in: doc:rm67/Sch112, L1L2-4.0"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "by the images: the application engine's flash algorithm is 'OMAP1710 UNISTORE-II-1.2.1 ALG', its containers accept the hardware ids 17100700 17100701 17100702 17100708"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement, SoC"
+      note: "the algorithm's name is the processor's by its token only [D]"
+  arm_core:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": VCTCXO and both VCOs present in the component index (G7500, G7501, G7502)"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 14"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  dsp:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": sheets \"RETU, audio\" and \"TAHVO\" (N2200, N2300 in the component index)"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 2, 3, 14"
+    - value: null
+      evidence: "[U]"
+      note: "versions not legible"
+  companions:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": the lid sheet shows the same level shifter (ST16C32245TBR) and the same four camera regulators"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 10"
+    - value: "N7504 (LM2706 PA DC/DC) absent from the main-PWB index"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 14"
+    - value: "by the images: the chip names the software spells: BETTY OMAP1610 OMAP1710 RAP3 RAP3G RAPGSM RAPIDO RETU TAHVO UEM UEMC UEMCLITE UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N7500 Hinku, N7501 Vinku, N7502 GSM PA, G7500 / G7502 VCOs, G7501 VCTCXO, Z7503 antenna switch, Z7504 SAW, T7501-T7503 present; N7503 WCDMA PA, N7504 PA DC/DC, T7500, Z7501, Z7502 duplexer, Z7505 isolator, Z7506 and RF connector X7401 absent from the component index"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 14"
+    - value: "the Hinku 2 GHz input pins (INP_2000 / INM_2000 on the RM-67 sheet) end at ground symbols (read from a coarse scan); WCDMA antenna clip \"Not in use!\"; band table GSM 900 / 1800 / 1900 (Tx 897.4, 1747.8, 1880 MHz)"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 12"
+    - value: null
+      evidence: "[U]"
+      note: "part versions not legible"
+
+memory:
+  flash:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": D3000 on the \"RAP3G, memories\" sheet, NAND inside D5000"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 4, 5, 14"
+    - value: null
+      evidence: "[U]"
+      note: "part labels not legible"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": D3001 SDRAM on the CMT, DDR inside D5000"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 4, 5, 14"
+    - value: null
+      evidence: "[U]"
+      note: "part labels not legible"
+  nand_combo:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": block \"Combo memory\" D5000 with NAND flash and DDR data groups"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "part label not legible"
+    - value: "by the images: the builds write the application engine's NAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": \"Bluetooth PWB\" sheet with SD connector, two SD level shifters LP3928TLX, MiniSD EMIF and SD detector, same drawing as RM-67"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 11"
+    - value: "\"CARD TYPE: miniSD\""
+      evidence: "[C:fw]"
+      source: "doc:rm67/L1L2-4.0 p. 1"
+  user_drive:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+
+parts:
+  display:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": main display connector X1350 \"Broadway\" on MESSI_VIDEO(25:0) and cover display connector X1300 \"Naxos\" on SPI(4:0)"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 10"
+    - value: "main 2.4 in QVGA 320 x 240, 262,144 colours; cover 1.36 in, 96 x 68 pixels, 65,536 colours"
+      evidence: "[C:fw]"
+      source: "doc:rm67/L1L2-4.0 p. 1"
+  keypad:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": \"UI part\" sheet with the same key switches (S4420-S4439, S4400) in the component index"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 7, 14"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  camera:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": back camera connector X1450 on CCP(3:0) and front camera connector X1400 with level shifter N1400 on ETM_APE(16:0) are both drawn"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 10"
+    - value: "\"2 Megapixel camera (1600 x 1200) ... VGA camera (640 x 480)\""
+      evidence: "[C:fw]"
+      source: "doc:rm67/L1L2-4.0 p. 1"
+  audio:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": sheet \"RETU, audio\""
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 2"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  fm:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": sheet \"FM radio\", N6156 in the component index"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 6, 14"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  bluetooth:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": N6030 PBRF6150DZSLR 4376425 on the \"Bluetooth PWB\" sheet with the same LPRF / PCM / BT_CLK_REQ buses"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 11"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  irda:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": N4600 in the main-PWB component index"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 14"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  usb:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": sheets \"System connector\" and \"TAHVO\""
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 1, 3"
+    - value: "\"Pop-Port connector\""
+      evidence: "[C:fw]"
+      source: "doc:rm67/L1L2-4.0 p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  connector:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": X2001, X2070, X4100, X4300, X7400 in the index; RF connector X7401 absent"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 14"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  vibra:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": M2100 in the main-PWB component index"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 14"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  lights:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": keyboard LEDs V4420-V4427 in the index"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 14"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  sensors:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": hall sensor N4401 in the index"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 14"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  battery:
+    - value: "as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: ": SIM and SIM EMIF on the \"Bluetooth PWB\" sheet; BL-5C 970 mAh"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 11; doc:rm67/L1L2-4.0 p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+  unusual:
+    - value: "a 3G-less build of a two-node 3G design: the engine keeps the RAP3G + OMAP arrangement and the WCDMA-capable RF ASICs while the WCDMA PA branch is left off"
+      evidence: "[D]"
+      note: "from: doc:rm67/Sch112 p. 4, 5, 12, 14"
+    - value: "otherwise as RM-67"
+      evidence: "[D]"
+      note: "from: one shared level 1/2 manual and a parallel schematic set whose sheets match the RM-67 drawings"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+
+boards:
+  engine:
+    - value: "same three boards as RM-67: main PWB, lid PWB, BT PWB (sheet titles \"Board to board connector, main PWB / lid PWB\", \"Bluetooth PWB\", \"Component finder, main PWB\", \"Component finder, lid and BT PWB\")"
+      evidence: "[C:fw]"
+      source: "doc:rm67/Sch112 p. 8, 9, 11, 14, 15"
+    - value: null
+      evidence: "[U]"
+      note: "PWB codes and versions are not legible on the scanned sheets"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID values: none stated; looked in: doc:rm67/Sch112, L1L2-4.0"
+
+firmware:
+  census:
+    value: "3 builds; depth full: every package of the subset was read; packages: listed 5 ok 2; more on its shelf that name no type: ok 3; images by role: core 3 variant 2; versions 3.0620.5.25 to 4.0642.5.05; dates 04-07-2006 to 28-11-2006; decryption none needed, plain 3"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "5 packages named for the type in the full library's listing; 2 versions by name, 03.01 to 4.0642.5.05; 5 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "library: `N71 RM-112.zip`, 0.10 GB"
+      evidence: "[C]"
+      source: "census:bb5 listing of the BB5 subset (2026-10-09, 60 entries)"
+      note: "contents (versions, variants, image roles, partitions): the census"
+  versions:
+    value: "3.0620.5.25, 4.0642.5.05"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200 (the middle digits 192101); the application engine's flash algorithm 'OMAP1710 UNISTORE-II-1.2.1 ALG' accepts the hardware ids 17100700 17100701 17100702 17100708"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR APE NAND; the table of contents at CMT 0x400; partitions written (name=size): CMT NOLO=9840 CMT DSP0=1274862 CMT MCUSW=3335944 CMT ADL=43416 APE X-LOADER=8704 APE SOS+LOADER=12800 APE ADL=86016 APE SOS+XZIP=35328 APE SOS*CORE=36321792 CMT RAP3=0 CMT VECTORS=1848; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: rofs rofx rom.eka2; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): APE:ADL=arm9/v4t APE:SOS+LOADER=arm9/v5t APE:SOS+XZIP=none/v4t APE:X-LOADER=none/v5t CMT:ADL=arm9/v4t CMT:NOLO=none/v4t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 1273882-1273886 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "15 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_VIBRA_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "39 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "28 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; clock timers, wdog; dsp-interface mdi_rap3g; flash flash; indicators light; the files: hw_aci.c hw_ad.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_kasumi.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_timers.c hw_version.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0; device drivers in the ROM's listing: bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd camparifpdd.pdd campdd.pdd custom.ldd d_display.ldd dataport.csy ebridgeutil.ldd ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy ehwa.ldd ehwaomap.pdd elocal.fsy elocd.ldd erofs.fsy euart.pdd eusbc.ldd ircomm.csy iscdriver.ldd iscdriverextension.ldd iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd mednand.pdd medsd.pdd msfs.fsy phonetsy.tsy secldd.ldd sim.tsy sosadlserver.ldd ssi.pdd stildd.ldd test.ldd usbisa.ldd xbus.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+  product_codes:
+    value: "1 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:bb5 Care manifests"
+
+hardware:
+  - item: "rap3g-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "helen3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "helen3-c55x"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "brf6150"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "hinku-vinku"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "nand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "nor-burst"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "display-colour-320x240"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read [C:fw]: Sch112 = Schematics_Issue_1_RM-112__N71.pdf (15 scanned sheets at about 1400 x 930 px, sheet titles only in the text layer; rendered: RF part, RAP3G, OMAP, lid, Bluetooth PWB, component finder); L1L2-4.0 = L1_L2_4.0_2006-12-12__90959688_N71_RM-67_RM-112_SM_Level_1_2.pdf (names RM-112 only on its front sheet and footers); missing [U]: an L3/L4 manual and parts list for RM-112, bulletins, HWID list; the schematic scan is too coarse to read part labels and pin names"
+  documents_status: "doc:rm67"
+  web: []

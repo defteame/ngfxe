@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-19): the skin editor lists what keeps a package from export one line per finding, its views
+# named together ("views `front`, `back`, `left`, `right`: ...").
+#
+# Fails without it [C:run]: the editor's page test "says in its menu why Export and Save are off ...". Moves in the
+# shot matrix: skin-editor-menu. No machine or A/B output moves.

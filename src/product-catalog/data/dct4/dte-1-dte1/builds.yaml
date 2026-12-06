@@ -1,0 +1,64 @@
+schema: 7
+designator: "DTE-1"
+census: "joined"
+
+library:
+  - row: null
+    designator: "DTE-1"
+    packages: 4
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "the DCT-3 collection: census:dct3 the DCT-3 folder, product types"
+census_packages: 3
+
+builds:
+  - build: "85013f1b56d5d1295d30d62a45efa2af77b4c7260575c8b4aee460a4e7d7d989"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "dte1prod04.010.one"
+        size: 3466825
+        sha256: "85013f1b56d5d1295d30d62a45efa2af77b4c7260575c8b4aee460a4e7d7d989"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "DTE-1_dp_v_2_0_MCUSW4_01.exe"
+        size: 5575678
+        sha256: "415b904a5cf0b8b2c2c888a496740cc0720f1f5160ae74f571eb1651f1e733a9"
+      - file: "DTE-1_dp_v_3_0_MCUSW4_01-Nov24-144820.exe"
+        size: 4730752
+        sha256: "b556e667765ee1ef60ee0decbe2a392b88e779a228567ffca9b65fe5dde31fb4"
+  - build: "895e7c2c74fea97b3261395fce4e7f272976da888c47def855b41bd674143064"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "dte1prod02.320.one"
+        size: 3465249
+        sha256: "895e7c2c74fea97b3261395fce4e7f272976da888c47def855b41bd674143064"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "dte-1_dp_v_1.0.exe"
+        size: 5111105
+        sha256: "c45de813f1460f544dc5990febb43260eb42dbd86a56c7e262c0bc075288a453"

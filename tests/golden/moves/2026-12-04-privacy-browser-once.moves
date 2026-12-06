@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): a browser's privacy notice names this browser once. It reads "ngfxe runs entirely in this
+# browser: your phones, their data and the phone network stay here." before what uses a server, and its one-line form
+# (Home's notice folded, no gateway) "ngfxe runs entirely in this browser; your phones and their data stay here.",
+# where both said "stay in this browser" too. The desktop app's words do not change, nor the notice's version: what
+# it says is the same, so no browser is shown it again.
+#
+# Fails without it: the app's notice.test.ts (2 of its 4 tests). Moves in the shot matrix (compared dark, under either
+# pointer, at 390, 430, 600, 820, 1024, 1440 and 1920 px; the light mode and the other windows alike): every Home state
+# at every window, the notice first on the page (home, home-diag, home-banner-collapsed with its one-line form,
+# home-theme-menu, home-instance-menu, home-library, home-long-name, home-empty, home-unrunnable, palette-empty,
+# palette-results, home-dialog-privacy, home-dialog-diagnostics, instance-delete, instance-duplicate, instance-rename,
+# instance-rename-long, instance-reset); instance-snapshots from 820 px, where Home shows beside its sheet; and the
+# running phone's Privacy dialog, dialog-privacy, at every window. No machine or A/B output moves.

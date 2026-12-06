@@ -1,0 +1,169 @@
+schema: 7
+designator: "RM-364"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-364"
+    packages: 42
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EUROPE INDIA LTA MEA SEAP"
+census_packages: 4
+
+builds:
+  - build: "5c4d7997cf056bb4a6393519752a779d8ee51d02c1b6ece3ea8528134a2d8610"
+    version: "06.20"
+    version_source: "identity-block"
+    date: "29-02-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-364"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm364__06.20.mcusw"
+        size: 20898070
+        sha256: "5c4d7997cf056bb4a6393519752a779d8ee51d02c1b6ece3ea8528134a2d8610"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1493056
+        code_id: "096931875cdcfc797686f5e1c86bd9e5d382cc36be53b346e1ccf2dcbe51f28a"
+    packages:
+      - file: "rm364_CareDP_15.0_Europe.exe"
+        size: 221293973
+        sha256: "ed90a0bad5ee531202dca3eb5aa925415dff7d42e8517b64052894ca4d6a719e"
+  - build: "cffea0203ca96274a15c3d6401f122458b4d2ad716f3c2b629fcc0ae771ea2db"
+    version: "07.16"
+    version_source: "identity-block"
+    date: "27-05-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-364"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm364__07.16.mcusw"
+        size: 21585167
+        sha256: "cffea0203ca96274a15c3d6401f122458b4d2ad716f3c2b629fcc0ae771ea2db"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1493080
+        code_id: "10e2ede0cb5787437320b3c8d7604c0986d414132b97669e7ca73b8c86073c69"
+    packages:
+      - file: "rm364_CareDP_15.0_Europe.exe"
+        size: 221293973
+        sha256: "ed90a0bad5ee531202dca3eb5aa925415dff7d42e8517b64052894ca4d6a719e"
+      - file: "rm365_CareDP_2.0_GLOBAL_APPROVAL_SW_07.16.exe"
+        size: 162878129
+        sha256: "98ca62482a3c9b1ef296ad5965afc4b15965cc565dc8ee876ce4375feaf58670"
+      - file: "rm365_CareDP_5.0_Europe.exe"
+        size: 75884652
+        sha256: "d0f7b78c6e9c29359e8ae7e983cf856ba31558310fbec83d7a42d39cbbc1fc6e"
+  - build: "4e77b77659850119e5ee8665294df47b8bf418e211276f2c2bb4a02164c079d8"
+    version: "09.41"
+    version_source: "identity-block"
+    date: "06-11-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-364"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm364__09.41.mcusw"
+        size: 21606293
+        sha256: "4e77b77659850119e5ee8665294df47b8bf418e211276f2c2bb4a02164c079d8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1493678
+        code_id: "e32a3b3f0155339f5ab1a0fdbd717ad069500f09d9223737d0da21d5da35e355"
+    packages:
+      - file: "rm364_CareDP_15.0_Europe.exe"
+        size: 221293973
+        sha256: "ed90a0bad5ee531202dca3eb5aa925415dff7d42e8517b64052894ca4d6a719e"
+      - file: "rm365_CareDP_9.1_Europe.exe"
+        size: 25368172
+        sha256: "d48ae872a6cb6fc169c78675e261f965ef3c4fa4757c7280d7bcd7b6fb785ebc"
+  - build: "853d7eacf9c48124870da2bc8c33c4a2f9641f661159c8889402d0f510ee9393"
+    version: "10.00"
+    version_source: "identity-block"
+    date: "06-03-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-364"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm364__10.00.mcusw"
+        size: 21619093
+        sha256: "853d7eacf9c48124870da2bc8c33c4a2f9641f661159c8889402d0f510ee9393"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1494094
+        code_id: "aa7887a54d9e6e4468e6d5cd2c572b2c368406f3b26e1a8bc317585bdd76acc9"
+    packages:
+      - file: "rm364_CareDP_15.0_Europe.exe"
+        size: 221293973
+        sha256: "ed90a0bad5ee531202dca3eb5aa925415dff7d42e8517b64052894ca4d6a719e"
+  - build: "6792440b5dcd1346cf23d09f7c11a4f7fb664cd5f819e85d97d9113eaa950761"
+    version: "10.30"
+    version_source: "identity-block"
+    date: "23-04-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-364"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm364__10.30.mcusw"
+        size: 21621333
+        sha256: "6792440b5dcd1346cf23d09f7c11a4f7fb664cd5f819e85d97d9113eaa950761"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1494094
+        code_id: "aa7887a54d9e6e4468e6d5cd2c572b2c368406f3b26e1a8bc317585bdd76acc9"
+    packages:
+      - file: "rm364_CareDP_15.0_Europe.exe"
+        size: 221293973
+        sha256: "ed90a0bad5ee531202dca3eb5aa925415dff7d42e8517b64052894ca4d6a719e"

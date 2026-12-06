@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A schema move (2026-11-13): the MIDI player's clock is a fact of the `dsp` section. The synthesiser's `m->machine_hz`
+# was saved as state (`v.u64`), so a load took the player's clock from the file; the HLE's own clock (`d->machine_hz`)
+# and the speech server's (`s->machine_hz`) are facts, held to the machine's. It is a fact now (`v.fact`, "the machine
+# clock"). The player is opened on the HLE's clock, so every machine writes the same eight bytes at the same offset.
+#
+# Fails without it [C:run]: `ngfxe-dsp-hle-mdi`'s `midi::tests::a_synthesiser_of_another_clock_is_refused` (saved on
+# 26 MHz, loaded on 13 MHz: refused, MISMATCH, "dsp: the machine clock is 26000000 (0x18CBA80) in the snapshot and
+# 13000000 (0xC65D40) in this machine").
+#
+# The row's kind moves from `u64` to `fact` (offset, length, width and count the same), so the shape moved:
+# `HleDsp::SECTION` 9 -> 10, and a version-9 section is refused. Goldens re-recorded with NGFXE_TRIAL_RECORD [C:run]:
+# - tests/golden/schema/shapes.tsv: `dsp` (every board; hle, hle+all) and `cmt.dsp.hle` (cmt+ape, hle): version 9,
+#   410 rows, shape 466e7bc261e73a11 -> version 10, 410 rows, shape c221a8abd17c5831;
+# - tests/golden/schema/boot-layout.tsv: the layout hash of all 112 lines; every count holds;
+# - tests/tests/synthetic_trial.rs, by the `dsp` section's version alone (`ngfxe snapshot diff`): f0a712e4.. ->
+#   fcdee807.., aa95ee3f.. -> 859cf410.., db945d8c.. -> 1d69b00e..; its DR4T trace and LST1 window hold.
+#
+# MACHINE_BEHAVIOUR stays 25. Only the `dsp` section's version moves, in every stand-in snapshot: the boot points and
+# end, the starts, and the snapshot plans (`--long` only, so allowed). LLE builds save no `dsp` section.
+expect boot/*/s-*.snap#dsp
+expect boot/*/s.snap#dsp
+expect scenarios/starts/**/*.snap#dsp
+allow plans/**/*.snap#dsp

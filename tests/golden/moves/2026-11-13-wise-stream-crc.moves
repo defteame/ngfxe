@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A tools golden's move (2026-11-13): a Wise installer's stream CRC-32s are their own check, `WiseCrc`
+# (`ngfxe-fw-core`'s `CheckKind`; a failure is `Mismatch`, as for a zip, 7z or RAR member's CRC-32), where
+# `ngfxe-fmt-installer` reported them as `ZipCrc`, a zip entry's check. Verdicts, spans and the failure class hold; the
+# name moves wherever a check is named by its kind (the facade's check rows, which the studio shows, and the trials'
+# counts).
+#
+# The golden, old -> new [C:run: `tests/tests/dct3_corpus.rs` over the whole collection, `--include-ignored`]:
+# `tests/golden/dct3-corpus.tsv`'s 20 rows whose root is `installer.wise` (3310_6.33.EXE and the 19 CDMA packages
+# `Npb1*`/`npb1*`), their checks column only: `ZipCrc=N/0` -> `WiseCrc=N/0`, N each row's stream count (15 to 37). The
+# other 296 rows, `dct3-images.tsv` and `dct3-nfp.tsv` hold.
+#
+# No A/B output moves.

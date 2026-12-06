@@ -1,0 +1,14 @@
+schema: 7
+designator: "RM-707"
+census: "no-build"
+
+library:
+  - row: null
+    designator: "RM-707"
+    packages: 7
+    mcu_sw_versions: 2
+    first_version: "021.013"
+    last_version: "022.014"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS CHINA EURO MEA SEAP SWAP"
+
+builds: []

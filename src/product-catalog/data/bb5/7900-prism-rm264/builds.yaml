@@ -1,0 +1,100 @@
+schema: 7
+designator: "RM-264"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-264"
+    packages: 8
+    mcu_sw_versions: 1
+    first_version: "03.40"
+    last_version: "03.40"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC CHINA EUROPE GLOBAL MEA"
+census_packages: 1
+
+builds:
+  - build: "e9c28b294821fa3e1b519f22d794c77718e0d28b282b78491172c3b99af88d15"
+    version: "04.80"
+    version_source: "identity-block"
+    date: "31-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-264"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm264__04.80.mcusw"
+        size: 18657301
+        sha256: "e9c28b294821fa3e1b519f22d794c77718e0d28b282b78491172c3b99af88d15"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1492140
+        code_id: "3b3e3f1329aea36ad1fda76cd0f15dfe79c608b11c1abd50e7315b523cb9683f"
+    packages:
+      - file: "rm264_CareDP_23.0_EUROPE.exe"
+        size: 439378792
+        sha256: "5686bee4f7856017282ff41a0b22ca7f7aa6da8b95e3caf1da68627661758fcb"
+  - build: "7e5be0495a4cae2346ab425d96b6fc54022756995fc022e2e4cbd21971b05e97"
+    version: "04.84"
+    version_source: "identity-block"
+    date: "06-12-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-264"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm264__04.84.mcusw"
+        size: 18658837
+        sha256: "7e5be0495a4cae2346ab425d96b6fc54022756995fc022e2e4cbd21971b05e97"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1492536
+        code_id: "403229d360579373537000c46f65e3dfe98386e095e720b92a70da2c1fda0351"
+    packages:
+      - file: "rm264_CareDP_23.0_EUROPE.exe"
+        size: 439378792
+        sha256: "5686bee4f7856017282ff41a0b22ca7f7aa6da8b95e3caf1da68627661758fcb"
+  - build: "f82ec1638babff03ad046afbc1c4d4fd14d1535f0caec76675c68bc2c1383e3a"
+    version: "06.61"
+    version_source: "identity-block"
+    date: "26-03-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-264"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm264__06.61.mcusw"
+        size: 18738967
+        sha256: "f82ec1638babff03ad046afbc1c4d4fd14d1535f0caec76675c68bc2c1383e3a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1493472
+        code_id: "60708b6a098c92a73e3df9a6c3ebef16d2aaf8792919317a29cbfa1aa23608e7"
+    packages:
+      - file: "rm264_CareDP_23.0_EUROPE.exe"
+        size: 439378792
+        sha256: "5686bee4f7856017282ff41a0b22ca7f7aa6da8b95e3caf1da68627661758fcb"

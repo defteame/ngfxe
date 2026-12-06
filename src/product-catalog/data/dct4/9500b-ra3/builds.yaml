@@ -1,0 +1,14 @@
+schema: 7
+designator: "RA-3"
+census: "none"
+
+library:
+  - row: 219
+    designator: "RA-3"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 219"
+
+builds: []

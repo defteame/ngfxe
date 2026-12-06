@@ -1,0 +1,77 @@
+schema: 7
+designator: "RM-470"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-470"
+    packages: 69
+    mcu_sw_versions: 2
+    first_version: "10.60"
+    last_version: "13.10"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC CHINA EUROPE MEA NDT OPERATORDP"
+census_packages: 2
+
+builds:
+  - build: "bdd58986c2c02d373dff8395dde97d9b99418a9e4697fd2fce01c284429742e4"
+    version: "10.50"
+    version_source: "identity-block"
+    date: "23-11-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-470"
+    asic_ids:
+      - "0400000200000000"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm470__10.50.mcusw"
+        size: 26370544
+        sha256: "bdd58986c2c02d373dff8395dde97d9b99418a9e4697fd2fce01c284429742e4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00420000"
+        size: 2620464
+        code_id: "72ee1aa1c3b30b2d36c6817e3a460db2650eac99d48e4db8d39d7b72ca431c76"
+    packages:
+      - file: "rm470_CareDP_10.0_Europe.exe"
+        size: 700502941
+        sha256: "c104486a85edb2e19be1512e7e576db6ccfe34add38b46498c50416fea824dfd"
+  - build: "23f5722c6771d4ddd2db382c11f74995a37dbb6da904bad2cf4e351d35ae7f2a"
+    version: "13.10"
+    version_source: "identity-block"
+    date: "16-06-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-470"
+    asic_ids:
+      - "0400000200000000"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm470__13.10.mcusw"
+        size: 26430448
+        sha256: "23f5722c6771d4ddd2db382c11f74995a37dbb6da904bad2cf4e351d35ae7f2a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00420000"
+        size: 2620464
+        code_id: "ef63fe6f516a995c2e6c799fce70b1c3234ee6387b3ff1298a0578c65445d112"
+    packages:
+      - file: "rm470_CareDP_12.00_NDT_13.10.exe"
+        size: 194258164
+        sha256: "da9b400be696c1776bcf717a33e0826a8ab0b6e63e8cdf640a5ebeea99dd7efe"

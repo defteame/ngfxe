@@ -1,0 +1,137 @@
+schema: 7
+designator: "RH-52"
+census: "joined"
+
+library:
+  - row: 181
+    designator: "RH-52"
+    packages: 6
+    mcu_sw_versions: 3
+    first_version: "4.0440"
+    last_version: "7.0642"
+    source: "prior:manifest row 181"
+census_packages: 11
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0001:277E"
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "c6cd6730c5f60ada74c7141d1304f4e8c8f6339cc2dc4d1b9897cb5e51380ee7"
+    version: "4.0440.2"
+    version_source: "sw.txt"
+    date: "01-10-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH51_52_67_68PE404402.C1"
+        size: 24622583
+        sha256: "19ba348f244a1c05c6f44647f90a423b81bf7bbedc986b14aefa19d9996b4248"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 454904
+        code_id: "ed1f97901282ca626bfb65ffb9f7c3ddd02bd1fa5995b02251d0ca222a6f8d54"
+    packages:
+      - file: "6670b RH-68/RH-68_dp_US_RC_v_1_0_mcusw_4.0440.2.exe"
+        size: 34341478
+        sha256: "3da30a42741ac03fb288e09ec7639de09b9947692e7acf0bea6db94194e66d0c"
+      - file: "7610b RH-52/RH-52_dp_US_v_4_0_MCU4_0440_2 (2).exe"
+        size: 21439904
+        sha256: "f4109cc5e43a62b0b7db2e304c119331adce1a765d56433a363943c96daea009"
+      - file: "7610b RH-52/RH-52_dp_US_v_4_0_MCU4_0440_2.exe"
+        size: 19516624
+        sha256: "811b290c19ce919dfe9439d6f44ec1f1d3c924f7bafe0fbca6301ac6fb5593de"
+  - build: "1d705f5389115a693df12ed8d3a962718c79e3c349fd7e41259cd1342c6c5d5c"
+    version: "6.0522.0"
+    version_source: "sw.txt"
+    date: "02-06-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH51_52_67_68PE605220.C1"
+        size: 25697045
+        sha256: "d1b08f5a1a3dc59bcb9cc2cdbc6630274c50e0193503757d01a15fc0c30de5b6"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 454964
+        code_id: "789dc9782b5b6d143c5ba8b706d86c8b92b436ca163284ec53283bb2fabf8875"
+    packages:
+      - file: "6670 RH-67/RH-67_dp_EA_v_3_0_MCU6_0522_0.exe"
+        size: 116069673
+        sha256: "513cc2079dd280710dbc8537781cbf81b7965ef1b3eed01254045299ed985514"
+      - file: "6670b RH-68/RH-68_dp_US_v_3_0_MCU6_0522_0.exe"
+        size: 18286956
+        sha256: "85fe0ed09d0ec6526cdd3a02a42120ac20e7f9ebdd4d018a69d3f4b2caab7bf2"
+      - file: "7610 RH-51/RH-51_dp_EA_v_6_0_MCU6_0522_0.exe"
+        size: 140896099
+        sha256: "9c4af83a25b923c008d0f41a37c1b56bc98c7835f6389ddb9786fa9eafbfaedb"
+      - file: "7610b RH-52/RH-52_dp_US_v_6_0_MCU6_0522_0.exe"
+        size: 20387981
+        sha256: "fc910efb94c46cc67efaad4cdca20780f6d4ce6f8c24f10e0117ab89a8036e7a"
+  - build: "90d5ad51286bb992eaaef2bf5ac7ceced8abb9501700b1296810c17e66fc1aa9"
+    version: "7.0642.0"
+    version_source: "sw.txt"
+    date: "18-10-06"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-51"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH51_52_67_68PE706420.C1"
+        size: 25697045
+        sha256: "d90f3a8fa1ebf6bbe648682eba6a5c44ded9b2a9fe4cbc7849d9667b46d13edb"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 454964
+        code_id: "789dc9782b5b6d143c5ba8b706d86c8b92b436ca163284ec53283bb2fabf8875"
+    packages:
+      - file: "6670 RH-67/RH-67_dp_EA_v_4_0_MCU7_0642_0.exe"
+        size: 82846891
+        sha256: "95d0c9a03c8e1b3f0da86c939d1cc272e423d7a8a859b28f15fa29af49670e71"
+      - file: "6670b RH-68/RH-68_dp_US_v_4_0_MCU7_0642_0.exe"
+        size: 20743528
+        sha256: "f3a91af98140ca82dc1ff92d9255215a28d2542bd251ca6cb21d4f94c8f691cf"
+      - file: "7610 RH-51/RH-51_dp_EA_v_7_0_MCU7_0642_0.exe"
+        size: 79475043
+        sha256: "c951122ceaafba0f875ccdea8161aeedd95af93245ac7965ece15519250a7324"
+      - file: "7610b RH-52/RH-52_dp_US_v_7_0_MCU7_0642_0.exe"
+        size: 20569587
+        sha256: "12970890ed97649406ff35fa6819cc2aeae053802e1bb1c26b5c0eb68d9f6355"

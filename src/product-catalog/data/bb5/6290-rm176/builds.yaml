@@ -1,0 +1,120 @@
+schema: 7
+designator: "RM-176"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-176"
+    packages: 6
+    mcu_sw_versions: 5
+    first_version: "1.0"
+    last_version: "6.1"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA"
+census_packages: 2
+
+builds:
+  - build: "fef43dbae2ff723915ca238e6e103ef04736b1c3832ada68b62ac8cf04c53eee"
+    version: "03.03"
+    version_source: "sw.txt"
+    date: "09-03-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-176"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm176_03.03_prd_core.fpsx"
+        size: 48289775
+        sha256: "fef43dbae2ff723915ca238e6e103ef04736b1c3832ada68b62ac8cf04c53eee"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406608
+        code_id: "e0dbd3a737c9d1b57f7bc3b6c6521520d5ef817894f07cae024dd419c67c6116"
+    packages:
+      - file: "RM-176_EMEA_APAC_2.0.exe"
+        size: 223049150
+        sha256: "b169621fcd13ace4ab4391c77278e827a724b6017795ec6b3c045755aa166f61"
+      - file: "rm176_CareDP_8.0_EMEA.exe"
+        size: 137434940
+        sha256: "a74c08333f7fe5e970cd676c4516898389f8080f31478b7fbc3df768b92194e5"
+  - build: "b41fca37d1392c2c07299afaa9767e3a01926dcbdc315a8206ba07ccb5bf2eb8"
+    version: "03.04"
+    version_source: "sw.txt"
+    date: "26-03-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-176"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm176_03.04_prd_core.fpsx"
+        size: 48289263
+        sha256: "b41fca37d1392c2c07299afaa9767e3a01926dcbdc315a8206ba07ccb5bf2eb8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406608
+        code_id: "e0dbd3a737c9d1b57f7bc3b6c6521520d5ef817894f07cae024dd419c67c6116"
+    packages:
+      - file: "RM-176_EMEA_APAC_2.0.exe"
+        size: 223049150
+        sha256: "b169621fcd13ace4ab4391c77278e827a724b6017795ec6b3c045755aa166f61"
+  - build: "565271df5591a42734836c7fcd0572d35556d8c45b1ce288243743d09513a6dc"
+    version: "04.21"
+    version_source: "sw.txt"
+    date: "09-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-176"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm176_04.21_prd_core.fpsx"
+        size: 49905954
+        sha256: "565271df5591a42734836c7fcd0572d35556d8c45b1ce288243743d09513a6dc"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "2f20bbbde3a6f1141586f3b58738b654141f21748abec528fe074adc401bb688"
+    packages:
+      - file: "rm176_CareDP_8.0_EMEA.exe"
+        size: 137434940
+        sha256: "a74c08333f7fe5e970cd676c4516898389f8080f31478b7fbc3df768b92194e5"

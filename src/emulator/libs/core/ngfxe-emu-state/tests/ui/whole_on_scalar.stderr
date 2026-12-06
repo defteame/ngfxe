@@ -1,0 +1,26 @@
+error[E0277]: `u32` is not a fixed buffer
+ --> tests/ui/whole_on_scalar.rs:6:5
+  |
+4 |   #[derive(ngfxe_emu_state::Visit)]
+  |            ---------------------- required by a bound introduced by this call
+5 |   struct NotABuffer {
+6 | /     #[whole]
+7 | |     x: u32,
+  | |_____^ #[whole] saves a fixed buffer whole
+  |
+  = help: the trait `WholeBuffer` is not implemented for `u32`
+  = note: #[whole] takes `[T; N]`, `Box<[T; N]>` or a boxed slice: fixed-shape state never grows
+help: the following other types implement trait `WholeBuffer`
+ --> $WORKSPACE/src/emulator/libs/core/ngfxe-emu-core/src/visit.rs
+  |
+  | impl<T, const N: usize> WholeBuffer for [T; N] {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `[T; N]`
+  | impl<T> WholeBuffer for [T] {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `[T]`
+  | impl<T: WholeBuffer + ?Sized> WholeBuffer for Box<T> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Box<T>`
+note: required by a bound in `ngfxe_emu_state::__derive::visit_whole`
+ --> $WORKSPACE/src/emulator/libs/core/ngfxe-emu-core/src/visit.rs
+  |
+  | pub fn visit_whole<T: WholeBuffer + Visit + ?Sized>(v: &mut dyn Visitor, field: &mut T) {
+  |                       ^^^^^^^^^^^ required by this bound in `visit_whole`

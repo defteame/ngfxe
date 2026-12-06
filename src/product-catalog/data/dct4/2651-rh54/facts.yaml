@@ -1,0 +1,665 @@
+schema: 7
+
+summary:
+  designator: "RH-54"
+  aliases: []
+  model: "2651"
+  names:
+    - "2651"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.6/2.10"
+  pmic:
+    - "UEMK"
+    - "UEMC"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2004-11-10"
+  released: "2004-Q4"
+  form_factor: "fold"
+  line: "entry"
+  weight_g: 97
+  size_mm: "86 x 46 x 22.9"
+  volume_cc: 77
+  display_in: null
+  battery_mah: 760
+  photos: 9
+  packages: 2
+  mcu_sw_versions: 3
+  first_version: "03.04"
+  last_version: "05.23"
+  census: "joined"
+  builds: 2
+  documents: "full"
+
+about:
+  same_as: "RH-53"
+  overview:
+    value: >-
+      The Nokia 2651 was an affordable fold phone with a colour screen for the GSM 850 and 1900 MHz networks of Latin
+      America, launched by Nokia on 10 November 2004 to widen its entry-level range. Nokia presented it at a
+      videoconference held at once in Argentina, Mexico, Brazil, Venezuela, Ecuador, Colombia and Peru, in the fold of
+      the 2650 (RH-53) but with a list of features that reads like the 2600's (RH-59): a 4,096-colour screen with
+      wallpapers and colour themes, built-in polyphonic MIDI ringing tones that could be given to a contact, lights
+      outside the fold that flash for calls and messages, a spreadsheet for keeping an eye on costs, a calendar with
+      reminders, business cards sent by text message and games installed at the factory. Nokia expected it in the fourth
+      quarter of 2004, and its report for that quarter said it had begun shipping.
+    evidence: "[W] [D]"
+    source: "nokia-2004-11-10; nokia-2004-06-14-g (the 2600's features); nokiausa-2651-features (the 4,096 colours); nokia-2005-01-27 (the shipping)"
+    note: "the likeness is the catalog's reading of Nokia's releases: its text for the 2651 repeats its text for the 2600's spreadsheet, calendar, business cards, tones and games, and names none of the 2650's multimedia messages, browser or Java"
+  lineup:
+    value: >-
+      It was the counterpart for the Americas of the 2650, which works on 900 and 1800 MHz. Nokia's report for the
+      fourth quarter of 2004 said that Nokia had announced and begun shipping two entry models in that quarter, the 1108
+      for Asian markets and the 2651, an affordable fold aimed at Latin America. A month before the launch, Engadget had
+      written that the 2651, the North American version of the 2650, was said to have just been approved by the FCC. In
+      the United States, Nokia USA's page of October 2005 named a single service provider for it, EDGE Wireless, and
+      offered it for nothing with a service plan and rebates.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2005-01-27; engadget-2004-10-10; nokiausa-2651; the catalog: identity.relations, RH-53 identity.radio"
+  design:
+    value: >-
+      The same small fold as the 2650: its US guide gives 86 x 46 x 22.9 mm, 77 cc and 97 grams with its 760 mAh
+      battery. Inside the fold two selection keys and a four-way scroll key sit above the call and end keys, and the end
+      key serves as the power key too. Closing the fold ends a call or leaves any function, and a setting chooses
+      whether a call is answered at once or after a short pause when the fold is opened. The SIM card goes in under a
+      cover on the side, the charger and headset connectors are on the base and the antenna is inside. The phone lights
+      up in time with its polyphonic tones and, through the closed fold, for calls and messages. Nokia offered it in red
+      and silver.
+    evidence: "[W]"
+    source: "nokia-guide-2651-us (the size, the weight, the keys, the fold, the SIM cover, the connectors, the antenna); nokiausa-2651-features (the lights in time with the tones); nokia-2004-11-10 (the outside lights, the colours)"
+  inside:
+    value: >-
+      By the service manual it shares with the 2650 it has the 2650's engine: the parts list gives the 2651 a module of
+      its own, 1EJA-09C under code 0202244, where the 2650 has 1EJA-09A, with a lead-free UPP8M version 2.6 or 2.10, a
+      UEMK power chip under a code of its own, a Mjoelner radio chip and a front-end module whose clipped description
+      still reads GSM 900 and 1800. One combo package holds 64 Mbit of burst NOR flash and 16 Mbit of PSRAM, and the
+      screen is a 130 x 130 transflective CSTN glass of 4,096 colours. A Hall switch senses the fold, an LM4890
+      amplifier drives the one speaker that is both earpiece and ringer, two white LEDs light the display and two the
+      keys, three blue ones make the light effects, and the SIM reader sits in the upper half. There is no camera,
+      radio, infrared, Bluetooth or USB. Its builds, though, follow the 2600's, and which engine it carries is an open
+      question.
+    evidence: "[C:fw] [D]"
+    source: "the catalog: boards.engine, silicon.main_asic, silicon.pmic, silicon.rf, memory.flash, memory.ram, memory.nand_combo, parts.display, parts.sensors, parts.audio, parts.lights, parts.unusual, parts.camera, parts.fm, parts.irda, parts.bluetooth, parts.usb, firmware.block_table, RH-59 firmware.block_table, open_questions.questions"
+    note: "a reading of the shared service manual and of the builds: the parts list names the 2651's module beside the 2650's, while its builds carry RH-59's block table (firmware.block_table); the catalog keeps the engine as an open question"
+  reception:
+    value: >-
+      No review of the day was read. Engadget, writing of the 2650 and the 2651 together in October 2004, liked the
+      fold's looks but found the phone sparse in design and features, with no Bluetooth, no camera and a 4,096-colour
+      screen when many new phones showed 262,000 colours. Wikipedia says, while asking for a source, that the 2651 was
+      quite popular in Latin America but that no large carrier in the United States showed interest; the only service
+      provider on Nokia USA's page of October 2005 was EDGE Wireless.
+    evidence: "[W]"
+    source: "engadget-2004-10-10; wikipedia-2651; nokiausa-2651"
+  after:
+    value: >-
+      No source read names a successor to the 2651: the 2652 that Nokia presented on 21 September 2005 as building on
+      the 2650 was meant for Europe, the Middle East, Africa and Greater China. The library holds two packages and two
+      builds of RH-54, MCU software 3.78, dated 26 October 2004, and 5.23 of 2005. The service bulletins that brought
+      the 2650 a new HWID and the later 1EJM board are all headed RH-53, and the catalog's cells for RH-54 name no later
+      board.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2005-09-21-b; the catalog: firmware.library, firmware.census, firmware.versions, boards.hwid, boards.engine, sources.documents"
+    note: "the builds' dates as their identity blocks spell them, month first: 10-26-04 and 07-04-05, the second either 4 July or 7 April 2005; the library's manifest lists MCU software 03.04 to 05.23"
+  variant:
+    value: >-
+      The 2651 was the 2650 (RH-53) made for GSM 850 and 1900 MHz where the 2650 works on 900 and 1800: one service
+      manual covers both, naming RH-54 the Nokia 2651 for the USA, and gives it its own module, 1EJA-09C. Nokia sold it
+      under its own number in Latin America, launching it on 10 November 2004 and shipping it that quarter, and Nokia
+      USA offered it through EDGE Wireless in 2005. It kept the 2650's fold, but Nokia described it with the 2600's
+      tools, a spreadsheet and games, its US guide shows no multimedia messages, browser or Java, and its two builds,
+      MCU software 3.78 and 5.23, follow the 2600's software layout rather than the 2650's. Nokia offered it in red and
+      silver.
+    evidence: "[C:fw] [W] [D]"
+    source: "the catalog: identity.relations, identity.names, identity.radio, boards.engine, firmware.versions, firmware.block_table, RH-59 firmware.block_table, RH-53 firmware.block_table; nokia-2004-11-10; nokia-2005-01-27; nokiausa-2651; nokia-guide-2651-us"
+    note: "the layout is the catalog's reading of the builds' cells (see the notable facts)"
+  notable:
+    - value: >-
+        Its builds follow the 2600 (RH-59), not the 2650: the same hardware table of 25 rows with the same digest, the
+        same RAM areas and flash parts and an MDI interface to the DSP, where the 2650's carry a table of 24 rows
+      evidence: "[C:fw] [D]"
+      source: "the catalog: firmware.block_table, firmware.ram, firmware.flash_ids, firmware.dsp, RH-59 firmware.block_table, RH-59 firmware.ram, RH-59 firmware.flash_ids, RH-53 firmware.block_table, RH-53 firmware.dsp"
+      note: "a reading of the catalog's cells: the 2650's builds carry another table digest, other RAM areas and a DSP interface that names none"
+    - value: >-
+        Its US guide describes no multimedia messages, browser or Java, all three of which Nokia announced for the 2650,
+        though Nokia USA's page listed multimedia messages and GPRS
+      evidence: "[W]"
+      source: "nokia-guide-2651-us; nokia-2004-06-14-g; nokiausa-2651-features"
+    - value: >-
+        Nokia launched it by a videoconference held at once in seven Latin American countries, from Buenos Aires
+      evidence: "[W]"
+      source: "nokia-2004-11-10"
+    - value: >-
+        A month before Nokia's launch Engadget wrote that it was said to have passed the FCC, and the earlier of its two
+        builds in the library, MCU software 3.78, is dated 26 October 2004, a fortnight before
+      evidence: "[W] [C:fw]"
+      source: "engadget-2004-10-10; nokia-2004-11-10; the catalog: firmware.census, firmware.versions"
+
+spec:
+  same_as: "RH-53"
+  dimensions:
+    - value: "86 x 46 x 22.9 mm; 77 cc"
+      evidence: "[W]"
+      source: "nokia-guide-2651-us"
+    - value: "84.8 x 46 x 22.9 mm"
+      evidence: "[W] [D]"
+      source: "nokiausa-2651-features"
+      note: "Nokia USA's 3.34 x 1.81 x 0.9 inches, converted; disagrees with the guide's length; not published"
+  weight:
+    value: "97 g"
+    evidence: "[W]"
+    source: "nokia-guide-2651-us"
+    note: "the guide: 97 g with the 760 mAh battery; Nokia's release gives 96.5 grams, and Nokia USA 3.4 ounces, about 96 g"
+  battery:
+    - value: "BL-4C, Li-Ion, 760 mAh"
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-2651-us (760 mAh); the catalog: parts.connector (the BL-4C)"
+    - value: "Li-Ion, 720 mAh"
+      evidence: "[W]"
+      source: "nokiausa-2651-features"
+      note: "Nokia USA's page; disagrees with the guide's 760 mAh; not published"
+  endurance:
+    - value: "talk up to 3 h; standby up to 300 h"
+      evidence: "[W]"
+      source: "nokia-guide-2651-us; nokiausa-2651-features (12.5 days)"
+    - value: "talk up to 3 h; standby up to 250 h"
+      evidence: "[W]"
+      source: "nokia-2004-11-10"
+      note: "Nokia's release; its standby time disagrees with the guide's; not published"
+  memory:
+    value: "a phone book of up to 200 names; up to 60 text messages; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-2651-features; the catalog: memory.card"
+  connectivity:
+    value: "GSM 850/1900 with GPRS (up to 43.2 kbit/s by Nokia USA); a charger connector and a headset connector; no infrared, no Bluetooth, no USB"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.radio, parts.connector, parts.irda, parts.bluetooth, parts.usb; nokiausa-2651-features (GPRS); nokia-guide-2651-us (the connectors)"
+    note: "the US guide describes no function that uses GPRS"
+  media:
+    - value: "polyphonic MIDI ringing tones, with lights that flash in time; picture messages; games installed at the factory; a spreadsheet and a calculator with currency conversion; the guide shows no multimedia messages, browser or Java; no radio"
+      evidence: "[W] [C:fw]"
+      source: "nokia-2004-11-10; nokia-guide-2651-us; nokiausa-2651-features (the lights); the catalog: parts.fm"
+    - value: "multimedia messages, mobile Internet over GPRS and three games installed"
+      evidence: "[W]"
+      source: "nokiausa-2651-features"
+      note: "Nokia USA's feature page; disagrees with the guide on messages and the browser; not published"
+  colours:
+    value: "red and silver"
+    evidence: "[W]"
+    source: "nokia-2004-11-10"
+    note: "Nokia's release: 'The available colors for the standard sales packages will be red and silver'"
+  price:
+    value: "USD 0, with a service plan and rebates, Nokia USA's online shop"
+    evidence: "[W]"
+    source: "nokiausa-2651"
+    note: "Nokia USA's page as captured on 13 October 2005; Nokia's release gives no price"
+  market:
+    value: "the Americas"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2004-11-10; nokia-2005-01-27; nokiausa-2651; the catalog: identity.names"
+    note: "launched for Latin America; Nokia's report: 'an affordable, fold phone targeting the Latin American market'; the service manual names it the Nokia 2651 (USA), and Nokia USA sold it with EDGE Wireless in 2005"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "the 2652, which Nokia presented as building on the 2650, was for Europe, the Middle East, Africa and Greater China; no source read names a successor of the 2651"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's report for the fourth quarter of 2004 names the 2651 without units; Wikipedia says it was popular in Latin America, without a source"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the 2651's box; its US guide names no contents"
+
+photos:
+  - same_as: "RH-53"
+    note: "the US (850/1900) type of the 2650, in the same housing: the same casing"
+  - file: "dct4/2651-rh54/angled-open-silver.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "silver"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/20051013063735/http://www.nokiausa.com:80/phones/2651"
+    image_url: "https://web.archive.org/web/20051212102759id_/http://www.nokiausa.com:80/images/phn/2651-center-top.jpg"
+    date_read: "2026-10-12"
+    sha256: "a8d8f9020feb42e15e45c606472db51e70bc27a0cd1c0cb7a5f3db5aa2c15440"
+    bytes: 8095
+    width: 206
+    height: 284
+    file_sha256: "d2e7ad7a0822eb16ea2a23843bcd68fe6fd420a2ceb5bd131f5dc286914b7ef6"
+    file_bytes: 4612
+    file_width: 206
+    file_height: 284
+    note: "the silver fold open at an angle, its display showing the hands, over the page's pale grey ground; the product picture of Nokia USA's 2651 page (2005), whose last row of keys sits in a 40-pixel strip below it on the page (2651-center-bottom, left out); the 2651's own picture, staged after the folder's same_as entry"
+
+identity:
+  designator:
+    value: "RH-54"
+    evidence: "[C]"
+    source: "prior:manifest row 17"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (DCT4-generation UEM/UPP baseband, 'common baseband engine 4.0')"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 9"
+  names:
+    value: "Nokia 2651 (USA)"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/02-rh53_54-general p. 3, p. 5"
+  relations:
+    value: "US variant of RH-53 (Nokia 2650, 900/1800); one manual and one engine family 1EJA for both"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/02-rh53_54-general p. 5; 03-rh54_54-parts p. 13, p. 23"
+  radio:
+    value: "GSM 850/1900 dual band, GPRS"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/02-rh53_54-general p. 5; 08-RH53_54-sysmo p. 9"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "platform not named"
+    - value: "'Jack UI style', 20 keys with 4-way scroll, 130x130 4096-colour display, Java, MMS"
+      evidence: "[C:fw]"
+      source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10-11"
+    - value: "S40 1st"
+      evidence: "[D]"
+      source: "prior:manifest row 17"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2004-11-10"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200411/968588_5.html (http://web.archive.org/web/20041113033413/http://press.nokia.com/PR/200411/968588_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia expands entry-level portfolio with the launch of the Nokia 2651 phone' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to be commercially available during the fourth quarter of 2004'"
+  released:
+    value: "2004-Q4"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200501/977727_5.html (http://web.archive.org/web/20050204123518/http://press.nokia.com/PR/200501/977727_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q4 2004 report: 'Nokia also announced and has begun shipping two new models … the Nokia 2651' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: "manual Issue 1 09/2004, Issue 2 06/2005"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 28; zip folder names"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 9"
+  main_asic:
+    - value: "UPP8M V2.6/2.10 LF (lead free), D400, 4377021 (marking clipped 'F75…' in the table)"
+      evidence: "[C:fw]"
+      source: "doc:rh53/L3 L4 Issue 1 2004-09/03-rh54_54-parts p. 27; 08-RH53_54-sysmo p. 10"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1021 1120 1130 1131 1201 2140 2142 2201"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "core not named in this manual"
+    - value: "MCU and DSP in the UPP, each with a PLL clock multiplier (x0.25 to x31)"
+      evidence: "[C:fw]"
+      source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz from the RF ASIC Mjoelner (crystal B600 26.0 MHz) divided to 13 MHz; 32768 Hz sleep clock (B200); CBUS 1 MHz, DBUS 13 MHz; SIM 1.083/3.25 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10, p. 28; 03-rh54_54-parts p. 23"
+  dsp:
+    - value: "one DSP inside the UPP (DBUS master, speech processing)"
+      evidence: "[C:fw]"
+      source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 17)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK W-DOG ENA, D200, 4376001 (RH-53 lists 4370825); the text provides for a later UEMC"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/03-rh54_54-parts p. 27; 08-RH53_54-sysmo p. 10, p. 24"
+  companions:
+    value: "DC/DC converter N303 (LM3500 up to HWID 1000, TK65600 from HWID 1002) for the LEDs; no FM, IR, camera or accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rh53/Service Bulletins/New HWID version 1002 p. 1; doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10-11"
+  rf:
+    value: "Mjolner RF ASIC PMB3347 LFLGA80 (N600, 4380013; F7 version 4380061 not underfilled, SB-014); PA front-end module (N700, 4355633; description printed 'PW AMP FEM GSM900/1800…', clipped); VCO 3296-3980 MHz (G600)"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/03-rh54_54-parts p. 27-28; doc:rh53/Service Bulletins/Underfilling of Mjolner removed p. 1"
+
+memory:
+  flash:
+    - value: "64 Mbit (8 Mbyte) burst NOR in a combo package, 1.8 V, D450, 4347153 (description clipped: 'MB_54MHZ_MAX … COMBO')"
+      evidence: "[C:fw]"
+      source: "doc:rh53/L3 L4 Issue 1 2004-09/03-rh54_54-parts p. 27; 08-RH53_54-sysmo p. 9-10, p. 28"
+    - value: "by the images: the flash driver lists 6 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit (2 Mbyte) PSRAM in the combo package; UPP internal RAM not sized in this manual"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10, p. 28"
+  nand_combo:
+    value: "combo NOR 64 Mbit + PSRAM 16 Mbit (no NAND)"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 9-10"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10-11"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described"
+
+parts:
+  display:
+    value: "130 x 3RGB x 130 CSTN passive matrix, 4096/256/8 colours, transflective, serial interface ('X4_CSTN', Nile display family)"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10, p. 28"
+  keypad:
+    value: "fold; 20 keys with 4-way scroll, multiple key press; power key integrated in the keypad (common with End)"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10-11"
+  audio:
+    value: "AF amplifier 0.4 W LM4890 (N180, 4342429); one speaker used as earpiece and ringer, polyphonic ringing tones"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/03-rh54_54-parts p. 28; 08-RH53_54-sysmo p. 23"
+  fm:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10-11"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10-11"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10-11"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10"
+  connector:
+    value: "bottom connector with headset switch (HOOKINT/HEADINT) and charger; FBUS/MBUS on production test pattern; battery BL-4C; board-to-board 2x15 to the upper block (X302)"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10, p. 22; 03-rh54_54-parts p. 30"
+  vibra:
+    value: "internal vibra, UEMK PWM"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10, p. 25"
+  lights:
+    value: "2 white LEDs LCD backlight; 2 white LEDs keymat + 3 blue light-effect LEDs in the keymat"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 11"
+  sensors:
+    value: "fold detection: hall switch SH248CSP (N306, 4605953) in the lower block, magnet in the upper block; output high when open"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 28; 03-rh54_54-parts p. 28"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    - value: "SIM card reader in the upper block; 8-layer PWB; light-effect LEDs"
+      evidence: "[C:fw]"
+      source: "doc:rh53/L3 L4 Issue 1 2004-09/08-RH53_54-sysmo p. 10-11, p. 29"
+    - value: "the RH-53 schematics (board 1EJA_09) carry the symbols UPP8M_V2.6_2.10, UEMK_V4.4_WDOGS_ENABLED, MJOLNER_PMB3347_F7 and a front-end 'RF3290'"
+      evidence: "[C:fw]"
+      source: "doc:rh53/Schematics 3.0 2005-03-11 RH-53/Schematics 2650_RH-53 p. 1-7"
+
+boards:
+  engine:
+    value: "RH-54 module 1EJA-09C, code 0202244 (RH-53: 1EJA-09A 0202236); general chapter lists system modules 0202236/0202424/0202294"
+    evidence: "[C:fw]"
+    source: "doc:rh53/L3 L4 Issue 1 2004-09/03-rh54_54-parts p. 13, p. 23; 02-rh53_54-general p. 5"
+  hwid:
+    value: "bulletins issued for RH-53: HWID 1000 -> 1002 (DC/DC N303), PWB 1EJA -> 1EJM"
+    evidence: "[C:fw]"
+    source: "doc:rh53/Service Bulletins/New HWID version 1002 p. 1; New PWB version 1EJM p. 1"
+
+firmware:
+  census:
+    value: "2 builds; packages that name the type: ok 2; images by role: data-file 4 mcu 2; versions 3.78 to 5.23; dates 10-26-04 to 07-04-05; decryption supported 2"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "2 packages; 3 MCU SW versions, 03.04 to 05.23"
+    evidence: "[C]"
+    source: "prior:manifest row 17"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.78, 5.23"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1021 1120 1130 1131 1201 2140 2142 2201"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x00022000, 0x000E0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8828 0020:88C0 0020:88DA 00EC:22F0 00EC:22FA 00EC:2227"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 2; bytes: dsp 343548; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  tasks:
+    value: "22 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "32 hardware drivers named by source file in a build; by kind: audio audio, buzz; clock pll; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim_emulator"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "14 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "uemc"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+
+open_questions:
+  conflicts:
+    - about: "identity.relations"
+      kind: "firmware"
+      record: "the documents: the US variant of RH-53 (the 2650), one manual and one engine family for both"
+      finding: "its two builds are its own and are not the 2650's kind. Its two packages name RH-54 in their product-type files, and the images spell RH-54 in their identity fields and their file names (rh54_03.780, rh54_05.230): the census's join of the builds to the type holds. They are images of 1.6 million bytes where RH-53's seven are of 5.6 million; their containers accept ten ASIC ids (0120 0121 1021 1120 1130 1131 1201 2140 2142 2201) where RH-53's accept six (0120 0121 1120 1130 1131 2142); their RAM marks are 0x00022000 and 0x000E0000 where RH-53's are 0x000C0000 and 0x03000000; and they spell their dates month first (10-26-04, 07-04-05) where RH-53's spell the day first"
+      source: "census:dct4 per product type (the census of 2026-10-08, its package and image records); survey:dossiers"
+  questions:
+    - question: "which engine the 2651 is: the manual's, shared with the 2650, or the smaller platform its two builds are of"
+      closes_by: "documents"
+      source: "survey:dossiers"
+      answer: "the census settles the builds' side: both packages and both images name RH-54 themselves, so no package was joined to the wrong type; what is open is the documents' side, whose schematics sets and bulletins are all headed RH-53"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 17
+      designator: "RH-54"
+      family: "UPP8M v2.x"
+      model: "2651"
+      network: "GSM"
+      main_asic: "UPP8M v2.6/2.10"
+      companion: "UEMK"
+      packages: 2
+      mcu_sw_versions: 3
+      first_version: "03.04"
+      last_version: "05.23"
+  documents:
+    - "doc:rh53: L1/L2 3.0, L3/L4 Issue 1 2004-09 (9 chapters) and Issue 2 2005-06 (one 276-page PDF), repair hints, two schematics sets (RH-53), 28 service bulletins (all headed RH-53). Read: general, sysmo p. 9-11, 28, parts p. 13-31, bulletins SB-009, -014, -016."
+  documents_status: null
+  web:
+    - key: "nokia-2004-06-14-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia expands entry-level portfolio with the launch of Nokia 2650 phone and Nokia 2600 phone"
+      date: "2004-06-14"
+      url: "http://press.nokia.com/PR/200406/948871_5.html"
+      archived: "http://web.archive.org/web/20040616133642/http://press.nokia.com/PR/200406/948871_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-11-10"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia expands entry-level portfolio with the launch of the Nokia 2651 phone"
+      date: "2004-11-10"
+      url: "http://press.nokia.com/PR/200411/968588_5.html"
+      archived: "http://web.archive.org/web/20041113033413/http://press.nokia.com/PR/200411/968588_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-01-27"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports fourth-quarter 2004 net sales of EUR 9.1 billion, EPS EUR 0.23, and Nokia reports 2004 net sales of EUR 29.3 billion, EPS EUR 0.70"
+      date: "2005-01-27"
+      url: "http://press.nokia.com/PR/200501/977727_5.html"
+      archived: "http://web.archive.org/web/20050204123518/http://press.nokia.com/PR/200501/977727_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-09-21-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia Introduces Nokia 2652, fold design for new growth markets, Major milestone reached - one billionth Nokia mobile phone sold this summer"
+      date: "2005-09-21"
+      url: "http://press.nokia.com/PR/200509/1012651_5.html"
+      archived: "http://web.archive.org/web/20051030190025/http://press.nokia.com/PR/200509/1012651_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-2651-us"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 2651 User Guide, part no. 9241442, issue 1A"
+      date: "2005"
+      url: "http://nds2.nokia.com/files/support/nam/phones/guides/2651_US_en.PDF"
+      archived: "http://web.archive.org/web/20140919232004/http://nds2.nokia.com/files/support/nam/phones/guides/2651_US_en.PDF"
+      read: "2026-10-12"
+    - key: "nokiausa-2651"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 2651 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/2651"
+      archived: "http://web.archive.org/web/20051013063735/http://www.nokiausa.com:80/phones/2651"
+      read: "2026-10-12"
+    - key: "nokiausa-2651-features"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 2651 Phone (Phone Features)"
+      date: null
+      url: "http://www.nokiausa.com/phones/2651/0,7747,feat:1,00.html"
+      archived: "http://web.archive.org/web/20051013055103/http://www.nokiausa.com:80/phones/2651/0,7747,feat:1,00.html"
+      read: "2026-10-12"
+    - key: "engadget-2004-10-10"
+      kind: "press"
+      publisher: "Engadget"
+      title: "Nokia's 2650 and 2651"
+      date: "2004-10-10"
+      url: "https://www.engadget.com/2004-10-10-nokias-2650-and-2651.html"
+      archived: null
+      read: "2026-10-12"
+    - key: "wikipedia-2651"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 2651"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_2651"
+      archived: null
+      read: "2026-10-12"

@@ -1,0 +1,758 @@
+schema: 7
+
+summary:
+  designator: "RM-127"
+  aliases: []
+  model: "7360"
+  names:
+    - "7360"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.2E"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2005-10-19"
+  released: null
+  form_factor: "bar"
+  line: "fashion"
+  weight_g: 92
+  size_mm: "105 x 45 x 18"
+  volume_cc: 72
+  display_in: "1.8"
+  battery_mah: 760
+  photos: 4
+  packages: 12
+  mcu_sw_versions: 4
+  first_version: "03.21"
+  last_version: "05.22"
+  census: "joined"
+  builds: 4
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 7360 was a compact fashion phone with a VGA camera and a stereo FM radio, the least expensive of the
+      three phones of the L'Amour Collection that Nokia introduced on 19 October 2005. Nokia drew the collection from
+      crafts and natural materials and aimed the 7360 at trend-conscious men and women, with patterned and textured
+      finishes in coffee brown or warm amber, each version with graphics, screensavers and accessories of its own, among
+      them straps and carrying pouches. Besides the camera and the radio it offered MP3 ringing tones, Nokia Xpress
+      audio messages, push to talk, e-mail, a hands-free speaker and voice commands, with EDGE data on GSM 900, 1800 and
+      1900 MHz and the Series 40 interface. Nokia expected it in the first quarter of 2006 at about 200 euros before
+      taxes and subsidies.
+    evidence: "[W]"
+    source: "nokia-2005-10-19; nokia-com-7360-factsheet (EDGE, the bands, the interface, push to talk, the hands-free speaker)"
+  lineup:
+    value: >-
+      Nokia unveiled the collection in Hong Kong, Florence and New York: beside the 7360 stood the 7370 (RM-70), which
+      swivels open, at about 300 euros, and the 7380 (RM-111), with a keyless dial and a 2-megapixel camera, at about
+      500, all three due in the first quarter of 2006. Nokia's report for the last quarter of 2005 counted them as
+      fashion-category GSM phones, and its data sheet put the 7360 in its fashion category. Mobile-Review saw the
+      collection renewing the Art Deco line of a year before, the 7360 taking the place of the 7260 (RM-17). Forum Nokia
+      listed it for Europe, Africa, Asia-Pacific, China and Latin America. In September 2006 Nokia's renewed L'Amour
+      Collection brought the 7360 back in new colours beside the 7373 (RM-209) and the 7390 (RM-140), and its report for
+      that quarter named the three.
+    evidence: "[W]"
+    source: "nokia-2005-10-19; nokia-2006-01-26; nokia-com-7360-factsheet; mobile-review-2005-11-01; nokia-forum-7360; nokia-2006-09-04-b; nokia-2006-10-19"
+  design:
+    value: >-
+      A small bar of 105 x 45 x 18 mm, 72 cc and 92 grams, the size and weight of the 7260 (RM-17). Mobile-Review
+      described a mirror-finished metal insert on the front, a back partly styled as leather, sides in a matt metal
+      finish with a translucent emerald strip on the left, an emerald select button in the middle of the navigation key
+      and, on the right side, a small label like a garment's, which every L'Amour phone carried; it judged the look
+      likely to draw more women than men. Its controls are three selection keys, a four-way navigation key, the call and
+      end keys and a keypad lit in blue. The volume keys, which double as the push-to-talk and voice-command keys, are
+      on the left, the loudspeaker and the infrared port on the right, the Pop-Port connector and the charger socket at
+      the bottom and the camera lens on the back.
+    evidence: "[W] [C:fw] [D]"
+    source: "nokia-com-7360-factsheet (the size, the weight); mobile-review-2005-11-01 (the finishes, the label, the sides, the key light); nokia-guide-7360 (the keys and their places); the catalog: parts.keypad; the catalog: RM-17 spec.dimensions, RM-17 spec.weight"
+    note: "the 7260's size and weight: the catalog's cells for RM-17 give 105 x 45 x 18 mm, 72 cc and 92 g, the same figures"
+  inside:
+    value: >-
+      Its service manual calls it a DCT-4.5 phone of the fashion segment on the DCT-4/4.5 engine: a UPP8M version 4.2E
+      processor, which holds an ARM7 core of up to 50 MHz and a Lead3 DSP of up to 200 MHz, works with a lead-free UEMEK
+      version 2.0 power chip that also drives the hands-free speaker, the lights and the vibra. A Helgo radio chip,
+      printed as HELGO85G in the schematics and HELGO86G in the parts list, and an RF9250 power amplifier serve three
+      GSM bands with EDGE. One package holds 128 Mbit of NOR flash and 16 Mbit of pseudo-static RAM, beside 8 Mbit
+      inside the processor. The VGA camera reaches the processor through an STV0900 accelerator, and a TEA5761 receiver
+      on the control bus gives the stereo radio. One chapter gives the active-matrix screen 128 x 160 pixels, another
+      128 x 128. It has two boards, a system module and a UI module, and no Bluetooth, USB or memory card.
+    evidence: "[C:fw]"
+    source: "the catalog: identity.label, silicon.main_asic, silicon.arm_core, silicon.dsp, silicon.pmic, parts.audio, parts.lights, parts.vibra, silicon.rf, identity.radio, memory.flash, memory.ram, silicon.companions, parts.camera, parts.fm, parts.display, boards.engine, parts.bluetooth, parts.usb, memory.card"
+  reception:
+    value: >-
+      Mobile-Review's review of 1 November 2005 called it a barely updated 7260 (RM-17) with a larger screen, MP3
+      ringing tones and a phone book like that of the 6230i (RM-72), and saw its design as its main strength: it liked
+      the colours, the metal and leather-look finishes and the label, and expected many buyers to choose it for its
+      looks alone, as the 7260 had sold well beyond fashion buyers. It found the TFT screen ordinary and poorer than the
+      6230i's, the navigation key small and stiff and the 24-voice polyphony behind its rivals, but praised the
+      comfortable keys, the call quality, the loud ringing, the FM radio and a battery that lasted about five days in
+      Moscow. It reported Nokia's plan to sell it from late January or early February 2006 at 200 euros, and expected
+      more in Russia. Nokia's report for the first quarter of 2006 spoke of an excellent start for its new fashion line.
+    evidence: "[W]"
+    source: "mobile-review-2005-11-01; nokia-2006-04-20-b"
+  after:
+    value: >-
+      In September 2006 Nokia brought the 7360 back in its renewed L'Amour Collection, beside the 7373 (RM-209) and the
+      7390 (RM-140), its first 3G fashion phone: now in a chrome and black version and a powder pink one, with a
+      leather-effect wrap and ceramic-like surfaces, again at about 200 euros and due that autumn. The library's four
+      builds for it, MCU software 3.21 to 5.22, are dated from 21 November 2005 to 23 May 2007, and Nokia's software
+      list of mid-2007 gives 5.20 as its latest. Wikipedia's infobox names the 7500 Prism (RM-249), the 7900 Prism
+      (RM-264) and the 7900 Crystal Prism as its successors, without a reference; no Nokia source read names one.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2006-09-04-b; nokia-2006-10-19; the catalog: firmware.census, firmware.versions, boards.engine; wikipedia-7360"
+  notable:
+    - value: >-
+        The cheapest of the three L'Amour phones of 2005: Nokia expected about 200 euros for it, against about 300 for
+        the 7370 (RM-70) and about 500 for the 7380 (RM-111), all before taxes and subsidies
+      evidence: "[W]"
+      source: "nokia-2005-10-19"
+    - value: >-
+        The three L'Amour phones of 2005 stand on three different engines in the catalog: the 7360 on a UPP8M processor,
+        the 7380 (RM-111) on a TikuEDGE and the 7370 (RM-70) on BB5's RAPGSM
+      evidence: "[C:fw] [D]"
+      source: "the catalog: silicon.main_asic; the catalog: RM-111 silicon.main_asic, RM-70 silicon.main_asic"
+      note: "a reading of the catalog's cells: the 7380's main chip is a TikuEDGE (TESP) v2S, the 7370's a RAPGSM v1.1 of BB5"
+    - value: >-
+        It kept the size and weight of the 7260 (RM-17) exactly, yet moved from that phone's UPP8M version 3.5 to a
+        version 4.2E and from its 128 x 128 screen to one of 128 x 160 pixels
+      evidence: "[W] [C:fw] [D]"
+      source: "nokia-com-7360-factsheet; the catalog: silicon.main_asic, parts.display; the catalog: RM-17 silicon.main_asic, RM-17 parts.display, RM-17 spec.dimensions, RM-17 spec.weight"
+      note: "a reading of the catalog's cells; the 7260's system module gives a 130 x 130 glass and its general chapter 128 x 128"
+    - value: >-
+        Every L'Amour phone carried a small label on its side, as clothes do; the 7360's, in emerald, sits on the right
+      evidence: "[W]"
+      source: "mobile-review-2005-11-01"
+    - value: >-
+        Its FM receiver takes its reference from the 32 kHz sleep clock and keeps working while the phone sleeps
+      evidence: "[C:fw]"
+      source: "the catalog: parts.fm, silicon.clocks"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: parts.keypad; wikipedia-7360"
+    note: "the service manual: a monoblock in a fashion form; Wikipedia's infobox: candybar; Nokia's data sheet names no form"
+  dimensions:
+    value: "105 x 45 x 18 mm; 72 cc"
+    evidence: "[W]"
+    source: "nokia-com-7360-factsheet; mobile-review-2005-11-01 (the size); gsmarena-2005; wikipedia-7360 (the size)"
+  weight:
+    - value: "92 g"
+      evidence: "[W]"
+      source: "nokia-com-7360-factsheet; mobile-review-2005-11-01; gsmarena-2005; wikipedia-7360"
+    - value: "94 g"
+      evidence: "[W]"
+      source: "nokia-forum-7360"
+      note: "Forum Nokia's figure; disagrees with Nokia's data sheet; not published"
+  display:
+    value: "1.8 in, 128 x 160 pixels, 65,536 colours, active matrix (TFT)"
+    evidence: "[W] [D] [C:fw]"
+    source: "nokia-com-7360-factsheet (the pixels, the colours); mobile-review-2005-11-01 (TFT, the area); gsmarena-2005 (TFT); the catalog: parts.display"
+    note: "the inches derived from Mobile-Review's area of 29 x 36 mm: a diagonal of 46.2 mm, 1.82 in; the catalog's system module gives an active matrix of 128 x 160 at 16 bits a pixel, its general chapter 128 x 128"
+  battery:
+    - value: "BL-5B, Li-Ion, 760 mAh"
+      evidence: "[W] [C:fw]"
+      source: "nokia-com-7360-factsheet; mobile-review-2005-11-01; gsmarena-2005; nokia-guide-7360 (the BL-5B); the catalog: parts.connector (the BL-5B)"
+      note: "the guide: the AC-3 charger fills a BL-5B in about 1 hour 10 minutes with the phone in standby"
+    - value: "BL-5B, Li-Ion, 850 mAh"
+      evidence: "[W]"
+      source: "wikipedia-7360"
+      note: "disagrees with Nokia's 760 mAh; not published"
+  endurance:
+    - value: "talk up to 4 h; standby up to 14 days"
+      evidence: "[W]"
+      source: "nokia-com-7360-factsheet"
+      note: "GSMArena gives up to 4 h and up to 330 h; Mobile-Review's sample lasted about five days in Moscow"
+    - value: "talk up to 4 h; standby up to 450 h"
+      evidence: "[W]"
+      source: "mobile-review-2005-11-01"
+      note: "given by the review as the maker's figures; the standby time disagrees with Nokia's data sheet; not published"
+    - value: "talk up to 4.5 h; standby up to 415 h"
+      evidence: "[W]"
+      source: "wikipedia-7360"
+      note: "disagrees with Nokia's data sheet; not published"
+  camera:
+    value: "VGA, 640 x 480 pixels, JPEG, with a night mode and a portrait mode of 80 x 96 pixels; video clips in 3GP (H.263) at 128 x 96 pixels with AMR sound; the lens on the back"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-7360-factsheet (the pixels, the video); nokia-guide-7360 (JPEG, 3GP, the lens); mobile-review-2005-11-01 (the modes, the sound); the catalog: parts.camera"
+  memory:
+    - value: "4 MB of shared memory for contacts, messages, the gallery, the calendar and Java applications (up to 166 kB each); up to 1,000 names; a multimedia message up to 100 kB; no memory card"
+      evidence: "[W] [C:fw]"
+      source: "nokia-forum-7360 (4 MB, the applications); gsmarena-2005 (4 MB); mobile-review-2005-11-01 (the names, the messages); nokia-guide-7360 (the shared memory); the catalog: memory.card"
+    - value: "2.8 MB in all, about 1,200 kB of it free when new"
+      evidence: "[W]"
+      source: "mobile-review-2005-11-01"
+      note: "the review's count; disagrees with the 4 MB of Forum Nokia and GSMArena; not published"
+  connectivity:
+    - value: "GSM 900/1800/1900 with EDGE (class 6, up to 177.6 kbit/s), GPRS (class 10, up to 86.2 kbit/s), HSCSD and CSD; infrared (up to 1.15 Mbit/s); the Pop-Port connector; PC Suite and SyncML; no Bluetooth, no USB device"
+      evidence: "[W] [C:fw]"
+      source: "nokia-com-7360-factsheet; nokia-guide-7360 (the bands); nokia-forum-7360 (HSCSD, SyncML); mobile-review-2005-11-01 (PC Suite); the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb"
+      note: "no USB function in the phone: its service manual lists none; a computer is reached by infrared or a cable on the Pop-Port connector"
+    - value: "USB through the Pop-Port connector"
+      evidence: "[W]"
+      source: "nokia-forum-7360; wikipedia-7360"
+      note: "Forum Nokia lists USB among its links to a computer and Wikipedia a USB data cable on the Pop-Port; read as a cable it agrees with the manual (a supposition), as a USB function in the phone it disagrees; not published"
+  media:
+    value: "stereo FM radio, the headset its aerial; MP3 ringing tones, true tones and polyphonic MIDI ringing tones (SP-MIDI, 24 voices); multimedia messages (up to 100 kB), Nokia Xpress audio messages, e-mail (POP3, IMAP4, SMTP), instant messages and presence; push to talk; Java (MIDP 2.0, CLDC 1.1) with Backgammon and a puzzle game installed; an XHTML browser (WAP 2.0); a video player; a voice recorder of up to 5 minutes; voice dialling and voice commands; a hands-free speaker; fashion themes"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-7360-factsheet; nokia-forum-7360 (the tones, Java, e-mail); nokia-guide-7360 (the aerial); mobile-review-2005-11-01 (the games, the recorder, the messages); the catalog: parts.fm, firmware.java"
+  colours:
+    value: "coffee brown and warm amber; from September 2006, chrome and black, and powder pink"
+    evidence: "[W]"
+    source: "nokia-2005-10-19; nokia-com-7360-factsheet; nokia-2006-09-04-b (the later colours)"
+    note: "Nokia's names; GSMArena and Mobile-Review give the same two of 2005; Wikipedia lists pink, yellow, brown and black; the catalog's lead picture shows the coffee brown phone"
+  price:
+    value: "EUR 200, expected retail price, before taxes and subsidies"
+    evidence: "[W]"
+    source: "nokia-2005-10-19; mobile-review-2005-11-01 (the dollars, Russia); nokia-2006-09-04-b (the renewed 7360)"
+    note: "Nokia's release: 'approximately €200, excluding taxes and subsidies'; Mobile-Review gave Nokia's planned 200 euros as 240 to 250 dollars and expected more in Russia; Nokia gave the same estimate for the renewed 7360 of September 2006"
+  market:
+    value: "Europe, Africa, Asia-Pacific, China and the Americas"
+    evidence: "[W]"
+    source: "nokia-forum-7360; nokia-2005-10-19"
+    note: "Forum Nokia's list: Africa, China, Latin America, Asia-Pacific and Europe (the Americas here are Latin America); Nokia's release: for trend-conscious men and women, unveiled in Hong Kong, Florence and New York, expected in the first quarter of 2006"
+  line:
+    value: "fashion"
+    evidence: "[W]"
+    source: "nokia-com-7360-factsheet; nokia-2006-01-26; nokia-2006-04-20-b"
+    note: "Nokia's data sheet: 'Mobile Phones Category: Fashion'; its report: 'fashion category GSM phones'; the service manual also calls it a phone of the fashion segment (the catalog: identity.label)"
+  predecessor:
+    value: "the 7260 (RM-17)"
+    evidence: "[W]"
+    source: "mobile-review-2005-11-01; wikipedia-7360"
+    note: "Mobile-Review: the 7360 is the 7260 renewed, the collection keeping the old numbers with the second digit raised by one; Wikipedia's infobox, without a reference; no Nokia source read names one"
+  successor:
+    value: "the 7500 Prism (RM-249), the 7900 Prism (RM-264) and the 7900 Crystal Prism"
+    evidence: "[W]"
+    source: "wikipedia-7360"
+    note: "Wikipedia's infobox alone, without a reference; no Nokia source read names one; the catalog holds no product type of the 7900 Crystal Prism"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's reports of the fourth quarter of 2005 and the first of 2006 name the collection without units"
+  sales_package:
+    value: "the phone, a BL-5B battery, the AC-3 compact charger with the CA-44 charger adapter, the HS-31 fashion stereo headset, a carrying pouch and a finger strap, and the user guide"
+    evidence: "[W]"
+    source: "nokia-com-7360-factsheet; mobile-review-2005-11-01"
+    note: "Nokia's data sheet; Mobile-Review's sample came with the phone, a battery, the manual, a charger, a hand strap, a case and a headset"
+
+photos:
+  - file: "dct4/7360-rm127/lead.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "brown"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060429205911/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/02_7360_hires.zip"
+    image_url: "https://web.archive.org/web/20060429205911id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/02_7360_hires.zip"
+    date_read: "2026-10-09"
+    sha256: "df2263c69d392420637a5123fd4d8adb28d9604e063d813a4b45b615ad5dd2e8"
+    bytes: 2280572
+    width: 1134
+    height: 3543
+    file_sha256: "53a2cd8b82da6182b1861edbc97392d01ec298ab8c985504c5c1ea4c196290e1"
+    file_bytes: 35798
+    file_width: 384
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: angle (front and left side); coffee brown, angled, front and left side; Nokia press photo, from the Swiss press archive's high-resolution ZIP"
+  - file: "dct4/7360-rm127/front-brown.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "brown"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://europe.nokia.com/press/public/global/phone/7360/*"
+    image_url: "https://web.archive.org/web/20060520181924id_/http://europe.nokia.com/press/public/global/phone/7360/01_7360_1c_lowres.jpg"
+    date_read: "2026-10-12"
+    sha256: "de67473cadf3ff809621f56ee6fa340c180de9a3883146c404fc4caadf1db7a2"
+    bytes: 39262
+    width: 269
+    height: 550
+    file_sha256: "31c664c728f3200fdb2133e0a67a54eee6bac35198d2e53ef92b64cb50bc625f"
+    file_bytes: 19156
+    file_width: 269
+    file_height: 550
+    note: "front on in coffee brown, the flower pattern on the display and the light blue side strip, white ground; the press photo bank's low-resolution JPEG 01_7360_1c as Nokia Europe served it (linked from the L'Amour press kit), the largest copy archived (its ZIP h_01_7360_1c, listed on the bank's 7360 page, is not archived; the UK and Asian Flash files' fronts are under 250 px)"
+  - file: "dct4/7360-rm127/front-amber.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "amber"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://europe.nokia.com/press/public/global/phone/7360/*"
+    image_url: "https://web.archive.org/web/20060310055346id_/http://europe.nokia.com/press/public/global/phone/7360/03_7360_1w_lowres.jpg"
+    date_read: "2026-10-12"
+    sha256: "4908373942cbaaa3465ad45f547261d9e625996631f932ce9ea8d95a7fc2edb6"
+    bytes: 42804
+    width: 269
+    height: 550
+    file_sha256: "9f1f4ed7e14d9f39bb4b785670bb7253daedcee53bcf4534c2c3fa75c7cf4a6e"
+    file_bytes: 20272
+    file_width: 269
+    file_height: 550
+    note: "front on in warm amber, cream and gold with the orange side strip and navigation key, white ground; the press photo bank's low-resolution JPEG 03_7360_1w as Nokia Europe served it, the largest copy archived (its ZIP h_03_7360_1w is not archived)"
+  - file: "dct4/7360-rm127/angled-amber.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "amber"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://europe.nokia.com/press/public/global/phone/7360/*"
+    image_url: "https://web.archive.org/web/20060314220411id_/http://europe.nokia.com/press/public/global/phone/7360/04_7360_16w_lowres.jpg"
+    date_read: "2026-10-12"
+    sha256: "b1945f74a866641895808201cde620184cbdac0adf7e495bf6016b1af914f887"
+    bytes: 33686
+    width: 198
+    height: 550
+    file_sha256: "6d2c3e88f654e00b25873a2097d60b65b51467a1a9a5cf8a9491e755207bce03"
+    file_bytes: 17096
+    file_width: 198
+    file_height: 550
+    note: "the warm amber phone at an angle, its left side with the orange strip showing, white ground; the press photo bank's low-resolution JPEG 04_7360_16w as Nokia Europe served it, the largest copy archived (its ZIP h_04_7360_16w is not archived); the lead is the same pose in coffee brown"
+
+identity:
+  designator:
+    value: "RM-127"
+    evidence: "[C]"
+    source: "prior:manifest row 77"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4.5 as the manual names it (a 'DCT4.5' fashion-segment phone on the 'DCT4/4.5 engine')"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 10"
+  names:
+    - value: "Nokia 7360"
+      evidence: "[C:fw]"
+      source: "zip name; doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 10"
+    - value: "the builds' product strings: Nokia 7360"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "none; SYS module PWB 1SM, UI module PWB 1ST"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/01-rm127-general p. 5"
+  radio:
+    value: "EGSM 900 / GSM 1800 / GSM 1900 triple band; GPRS class 10, EGPRS class 6, HSCSD/CSD"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 10; 01-rm127-general p. 7"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "platform not named anywhere in the zip's documents (text search)"
+    - value: "5-way joystick, volume keys"
+      evidence: "[C:fw]"
+      source: "doc:rm127/L3 L4 Issue 1 2005-11/01-rm127-general p. 7"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-10-19"
+    evidence: "[W]"
+    source: "https://www.sec.gov/Archives/edgar/data/924613/000110465905051331/a05-19291_16k.htm, read 2026-10-10"
+    note: "Nokia's release: Nokia's release of 19 October 2005, as enclosed in its Form 6-K: 'Oh L'Amour! …': 'Nokia has introduced … the Nokia 7360, Nokia 7370 and Nokia 7380' [SEC EDGAR, Nokia's Form 6-K]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "manual Issue 1 11/2005; L1/L2 5.0 10/2006"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 10; zip folder names"
+
+silicon:
+  family:
+    value: "upp (UPP8M with the UEMEK companion)"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 10"
+  main_asic:
+    - value: "'UPP8M V4.2E C027 10X10 173UBGA', D2800, 4377011 (Nokia's soldering table; the L3/L4 parts list prints no codes); symbol 'UPP8M_V4.2E_173uBGA' on the schematics"
+      evidence: "[C:fw]"
+      source: "doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RM-127.zip/Soldering_Profiles_APR_RM127_7360_work.xls sheet 'RM-127' (D2800 row); doc:rm127/L3 L4 Issue 1 2005-11/02-rm127-parts p. 20; doc:rm127/Schematics 1.0 2005-10-27/…7360_RM-127_schematics_V1_0 p. 5"
+    - value: "by the images: the containers accept the ASIC ids 1130 1131 2140 2141 2142 2143 3160 3161"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM7 RISC MCU core, max 50 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 16"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCTCXO (G7501); 32 kHz sleep clock (also the FM reference); UIF bus 6.5 MHz; camera/accelerator clocks 19.44/19.2/16.8/13 MHz (UIF mode also 9.72/9.6/8.4 MHz)"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 26, p. 32; 02-rm127-parts p. 21"
+  dsp:
+    - value: "one LEAD3 16-bit DSP core, max 200 MHz, inside the UPP"
+      evidence: "[C:fw]"
+      source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 16"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 77)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "'UEMEK2v0 LF WDENA TFBGA244', D2200, 4376371"
+    evidence: "[C:fw]"
+    source: "doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RM-127.zip/Soldering_Profiles_APR_RM127_7360_work.xls sheet 'RM-127' (D2200 row); doc:rm127/L3 L4 Issue 1 2005-11/02-rm127-parts p. 20; 07-rm127-sysmod p. 15-16"
+  companions:
+    value: "camera hardware accelerator STV0900BE TFBGA (D1470, 4377033) on the UIF bus; FM receiver TEA5761UK on CBUS; camera regulator LP3999 1.8 V (N1470); LED DC/DC TK65600 (N2400, 4342981)"
+    evidence: "[C:fw]"
+    source: "doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RM-127.zip/Soldering_Profiles_APR_RM127_7360_work.xls sheet 'RM-127' (D1470, N2400 rows); doc:rm127/L3 L4 Issue 1 2005-11/02-rm127-parts p. 20, p. 23; 07-rm127-sysmod p. 26, p. 32"
+  rf:
+    value: "'HELGO86G Line TFD8 TFBGA88' (N7500, 4380053) in the soldering table and HELGO86G in the parts list; the schematics symbol reads 'HELGO85G' and the system module text says 'Helgo85' / 'Helgo 8.5'; PA RF9250E5.1 Micro GSM/EDGE (N7700, 4355787); VCO 3296-3980 MHz (G7500, 4350459); VCTCXO 26 MHz (G7501, 4510447)"
+    evidence: "[C:fw]"
+    source: "doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RM-127.zip/Soldering_Profiles_APR_RM127_7360_work.xls sheet 'RM-127' (N7500, N7700, G75xx rows); doc:rm127/L3 L4 Issue 1 2005-11/02-rm127-parts p. 23; doc:rm127/Schematics 1.0 2005-10-27/…7360_RM-127_schematics_V1_0 p. 8; doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 43, p. 55"
+
+memory:
+  flash:
+    - value: "128 Mbit (8M x16) multiplexed burst multibank NOR in the combo D3000 'COMBO 128M NOR + 16M PSRAM FBGA44', 4347043"
+      evidence: "[C:fw]"
+      source: "doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RM-127.zip/Soldering_Profiles_APR_RM127_7360_work.xls sheet 'RM-127' (D3000 row); doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 15-16"
+    - value: "by the images: the flash driver lists 6 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit multiplexed PSRAM (UtRAM) in the combo + 8 Mbit SRAM (PDRAM) inside the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 15-16"
+  nand_combo:
+    value: "combo NOR 128 Mbit + UtRAM 16 Mbit; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 15"
+  card:
+    value: "none; the one SIM connector X2700 is described as 'SM WIM CONNECTOR' in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/02-rm127-parts p. 29"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described"
+
+parts:
+  display:
+    value: "128x160 active matrix colour, 16 bpp (64k), serial 9-bit transfer, per the system module; 64k colours and 128x128 per the general chapter"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 26; 01-rm127-general p. 7"
+  keypad:
+    value: "monoblock (fashion form); 5-way joystick/navigation key with select; volume keys"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 10; 01-rm127-general p. 7"
+  camera:
+    value: "VGA camera (socket X1470) through the hardware accelerator (CCP/CCI or UIF mode)"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 10, p. 26; 02-rm127-parts p. 7, p. 28"
+  audio:
+    value: "IHF speaker on the amplifier inside the UEMEK; 'AMR and 16 MIDI tones'"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 10"
+  fm:
+    value: "stereo FM receiver 'TEA5761UK N3D (Ti) CSP' (N6156, 4346093; 'TEA5761UK_V2C' on the schematics; the key-component table prints N6158), controlled over CBUS, 32 kHz sleep clock as reference, works in sleep mode"
+    evidence: "[C:fw]"
+    source: "doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RM-127.zip/Soldering_Profiles_APR_RM127_7360_work.xls sheet 'RM-127' (N6156 row); doc:rm127/Schematics 1.0 2005-10-27/…7360_RM-127_schematics_V1_0 p. 6; doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 15, p. 31-32"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 10"
+  irda:
+    value: "IrDA module 1.15 Mbit/s (N2600, 4865403)"
+    evidence: "[C:fw]"
+    source: "doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RM-127.zip/Soldering_Profiles_APR_RM127_7360_work.xls sheet 'RM-127' (N2600 row); doc:rm127/L3 L4 Issue 1 2005-11/02-rm127-parts p. 23"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 10"
+  connector:
+    value: "Pop-Port system connector (X2002); DCT charger plug; battery BL-5B"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 10; 01-rm127-general p. 7; 02-rm127-parts p. 29"
+  vibra:
+    value: "vibra, UEMEK PWM (64/129/258/520 Hz)"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 26"
+  lights:
+    value: "keyboard and display backlight on the UEMEK LED drivers, DC/DC LM3500 (N2400)"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 16; 02-rm127-parts p. 23"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "none named"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "FM receiver on CBUS; back-up battery"
+    evidence: "[C:fw]"
+    source: "doc:rm127/L3 L4 Issue 1 2005-11/07-rm127-sysmod p. 10, p. 32"
+
+boards:
+  engine:
+    - value: "PWB SYS module 1SM, UI module 1ST; schematics board '1sma_20a'"
+      evidence: "[C:fw]"
+      source: "doc:rm127/L3 L4 Issue 1 2005-11/01-rm127-general p. 5; doc:rm127/Schematics 1.0 2005-10-27/…7360_RM-127_schematics_V1_0 p. 1-4"
+    - value: "latest MCU SW 5.20 (data package 3.0) in Nokia's list of mid-2007"
+      evidence: "[C:fw]"
+      source: "doc:service-bulletins/latest_softwares (2).xls sheet 'latest software' r. 121"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "4 builds; packages that name the type: ok 9; more on its shelf that name no type: ok 12; images by role: content 431 mcu 4 ppm 110; versions 03.21 to 05.22; dates 21-11-05 to 23-05-07; decryption supported 4"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "12 packages; 4 MCU SW versions, 03.21 to 05.22"
+    evidence: "[C]"
+    source: "prior:manifest row 77"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.21, 04.90, 05.20, 05.22"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2140 2141 2142 2143 3160 3161; by build: 03.21 to 04.90: 1130 1131 2140 2141 2142 2143; 05.20 to 05.22: 1130 1131 2140 2141 2142 2143 3160 3161"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:882E 0089:8809 00EC:22E8 00EC:22F8 0020:8804"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 595452; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "55 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "322 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "silicon.rf"
+      kind: "documents"
+      record: "the matrix notes a Helgo conflict"
+      finding: "HELGO86G in the parts list and the soldering table (4380053); 'HELGO85G' on the schematics and 'Helgo85' in the text"
+      source: "reading:dct4"
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "130x130 or 128x160 in the system module against 128x128 in the general chapter"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 77
+      designator: "RM-127"
+      family: "UPP8M v4.x"
+      model: "7360"
+      network: "GSM"
+      main_asic: "UPP8M v4.2E"
+      companion: "UEMEK v2.0"
+      packages: 12
+      mcu_sw_versions: 4
+      first_version: "03.21"
+      last_version: "05.22"
+  documents:
+    - "doc:rm127: L1/L2 1.0 and 5.0, L3/L4 Issue 1 2005-11 (9 chapters), schematics 1.0 (text layer), 10 service bulletins. Also the RM-127 soldering table in 'doc:service-bulletins' (component codes). Read: general p. 5, 7, sysmod p. 10, 15-16, 26, 31-32, 43, 55, parts p. 7, 20-23, 28-29, schematics p. 1-8, the soldering table."
+  documents_status: null
+  web:
+    - key: "nokia-2005-10-19"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Oh L'Amour! Cultural contrasts, craft and ethnic influences inspire Nokia's latest fashion collection"
+      date: "2005-10-19"
+      url: "http://press.nokia.com/PR/200510/1016653_5.html"
+      archived: "http://web.archive.org/web/20051027022911/http://press.nokia.com/PR/200510/1016653_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2006-01-26"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports fourth quarter 2005 net sales of EUR 10.3 billion, EPS of EUR 0.25 and Nokia reports 2005 net sales of EUR 34.2 billion, EPS of EUR 0.83"
+      date: "2006-01-26"
+      url: "http://press.nokia.com/PR/200601/1031482_5.html"
+      archived: "http://web.archive.org/web/20060209120321/http://press.nokia.com/PR/200601/1031482_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2006-04-20-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports Q1 2006 net sales of EUR 9.5 billion and EPS of EUR 0.25"
+      date: "2006-04-20"
+      url: "http://press.nokia.com/PR/200604/1045813_5.html"
+      archived: "http://web.archive.org/web/20060421235205/http://press.nokia.com/PR/200604/1045813_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2006-09-04-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Style with substance: tribal art, ethnic decoration define the latest models of Nokia's L'Amour Collection"
+      date: "2006-09-04"
+      url: "http://www.nokia.com/A4136001?newsid=1073354"
+      archived: "http://web.archive.org/web/20061122023300/http://www.nokia.com/A4136001?newsid=1073354"
+      read: "2026-10-10"
+    - key: "nokia-2006-10-19"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia in the third quarter 2006"
+      date: "2006-10-19"
+      url: "http://www.nokia.com/A4136001?newsid=1082189"
+      archived: "http://web.archive.org/web/20061105014954/http://www.nokia.com:80/A4136001?newsid=1082189"
+      read: "2026-10-10"
+    - key: "nokia-com-7360-factsheet"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 7360 Data Sheet"
+      date: "2005"
+      url: "http://www.nokia.com/NOKIA_COM_1/About_Nokia/Press/Press_Events/zz_lamour/nokia_7360_fact_sheet.pdf"
+      archived: "http://web.archive.org/web/20060324151824/http://www.nokia.com/NOKIA_COM_1/About_Nokia/Press/Press_Events/zz_lamour/nokia_7360_fact_sheet.pdf"
+      read: "2026-10-12"
+    - key: "nokia-guide-7360"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 7360 User Guide, 9243654 Issue 1"
+      date: "2005"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_7360_UG_en.pdf"
+      archived: "http://web.archive.org/web/20060227122659/http://nds1.nokia.com:80/phones/files/guides/Nokia_7360_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-forum-7360"
+      kind: "nokia"
+      publisher: "Forum Nokia"
+      title: "Device Details -- Nokia 7360"
+      date: null
+      url: "http://www.forum.nokia.com/devices/7360"
+      archived: "http://web.archive.org/web/20060828154246/http://www.forum.nokia.com:80/devices/7360"
+      read: "2026-10-12"
+    - key: "mobile-review-2005-11-01"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Review GSM phone Nokia 7360"
+      date: "2005-11-01"
+      url: "http://www.mobile-review.com/review/nokia-7360-en.shtml"
+      archived: "http://web.archive.org/web/20070101115623/http://www.mobile-review.com/review/nokia-7360-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2005"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 7360 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_7360-1330.php"
+      archived: "http://web.archive.org/web/20051024021551/http://www.gsmarena.com/nokia_7360-1330.php"
+      read: "2026-10-12"
+    - key: "wikipedia-7360"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 7360"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_7360"
+      archived: null
+      read: "2026-10-12"

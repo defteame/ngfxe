@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): the quick guide, a dialog of short parts (what ngfxe is, what you need, starting a phone,
+# the DSP, calls, messages and the internet, Java apps, keeping your work, keys, more), its phones from the factory's
+# table. The top bar of Home, a model's page and the Skins page leads its links with Guide (a circled question mark and
+# its word, the word gone where the other links' names go), the last part of that bar to give way. A running phone's
+# bar has Guide too from 896 px of bar on (under that the Help menu alone), the first part to give way. A running
+# phone's Help menu and its sheet's More have Quick guide first, a group of its own; the palette has it under Help, at
+# Home after Go to.
+#
+# Fails without it: GuideDialog.test.tsx and quickGuide.test.ts; ProjectLinks.test.tsx (Guide first), HomeBar.test.tsx
+# and shells.test.tsx (each bar's order of giving way), commands.test.ts (both: Help's first group, the palette's Help
+# heading), paletteCommands.test.ts, Privacy.test.tsx (the links' order); desktop-e2e.mjs's privacy (Guide before
+# Privacy in the desktop app's bar).
+#
+# The shots it moves [C:run: the shot matrix against the base commit, both modes and pointers; Home's home,
+# home-storage, home-empty, instance, model, new-phone and configure at 360, 390, 820, 1024 and 1440 px; the running
+# phone's phone and phone-dialogs at 390, 820, 1024 and 1440 px]: only the top bar's band, but for the Help menu's
+# open shots. Every state of Home's bar at every window (home*, palette-*, instance-*, home-storage*, model-*,
+# new-phone* and configure*), but at 360 and 390 px the ones whose sheet or dialog covers the bar; palette-empty also
+# shows Help's Quick guide after Go to. On a model's page at 360 and 390 px Guide's room sends Skin editor and the
+# source link away (the Settings menu and the wordmark keep their ways), and at 1024 px the bar's page title (the
+# page's own heading stays). The running phone's states with the top bar at 1024 and 1440 px (phone*, dialog-*); at
+# 820 px its bar is as before (Guide gone under 896 px); phone-menubar-help at every window (its new first group).
+# New: home-dialog-guide and home-dialog-guide-end at every window, dialog-guide at 390, 820, 1024 and 1440 px. Not
+# moving: the phone's window (390 px and the other phone-shaped windows: no top bar), phone-immersive (its bar slid
+# away). By the same bars, not run: the Skins page's skins*, the skin editor's skin-editor* and skin-structure-*, and
+# the running phone's phone-lit*, phone-keys*, phone-vibra*, config-sensors*, compass-ask and sounds-* at 1024 px and
+# wider. No machine or A/B output moves.

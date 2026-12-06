@@ -1,0 +1,530 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# The UI: one design system, two densities
+
+How the web app, the desktop app's page and the firmware studio are drawn. One kit (`@ngfxe/ui-kit`,
+`src/shared/libs/ui/ngfxe-ui-kit`) serves both a desktop with a fine pointer and a phone under a finger, so a change to
+a component, a style or a command is made once and is right on both. Platform differences live in three places only:
+the kit's layout adapter, its responsive presentation components, and the app's shells (with an environment module
+that asks what the device can do: its display mode, reduced motion, a touch screen).
+
+The theme is Monolith (`@ngfxe/theme-default`): graphite neutrals with no hue, one signal blue, hairlines in place
+of shadows (only what floats keeps a soft one), and the [Geist](https://vercel.com/font) fonts.
+
+## The layers
+
+Each layer takes only from the layers below it. No package imports an app, and the apps stand apart: the
+emulator's app, the firmware studio, the catalog browser and the landing site never import each other. What two apps
+need and is no ngfxe content (the frame, the palette, menus, sheets) is the kit's; the kit holds no ngfxe content (no
+words, links or name of its own). The layer lint (`@ngfxe/ui-kit/lint/layers`, the app's `npm run deps`) holds the
+apps apart and the kit's tiers in order.
+
+| Layer | Where | What |
+|---|---|---|
+| tokens | `@ngfxe/ui-tokens` (the schema, the compiler, the checks); a theme's values in `@ngfxe/theme-<id>` | colours, type, sizes, radii, motion, elevation, states; the modes, the densities, the hues |
+| primitives | the kit's `src/components/`: [shadcn/ui](https://ui.shadcn.com)'s components over [Radix](https://www.radix-ui.com), adapted; the bottom sheet over [Base UI](https://base-ui.com)'s Drawer (Radix has no drawer), and the popover and the toolbar over Base UI's too, as the kit already depends on it | Button, Input, Switch, Tabs, Tooltip, Dialog, Sheet, DropdownMenu, Menubar, Command, the Toaster … |
+| composites | the kit's `src/components/` | SectionLabel and SectionHead, Segmented, RadioCards, [the forms' parts](#forms) (FormRow, FormSection, KeyValueList), List and its rows, Tile, PanelHeader, Meter, Level, FormField, FilePick, ChoiceRow, Table, Empty … |
+| presentation | the kit's `Menu`, `Tip`, `Dialog`, `BottomSheet`, `Toaster` | one API, drawn as the device's own: a dropdown or an action sheet, a tooltip or nothing, a centred dialog or a bottom sheet |
+| frame | the kit's `src/frame/AppFrame.tsx`; the app's shells and its stage (`features/phone/stage/StageArea.tsx`) | the page in slots: the bars, a rail and a panel, the stage, overlays |
+| layout | the kit's `src/layout.ts`, `src/env.ts`, `src/overlay.ts`; the app's `shared/layout/` | the layout model (`useLayout()`: the density, the pointers, a phone-shaped window, the orientation), `usePresentation()`, `DensityScope`; the app's `shellLayout()` and `ShellProvider` |
+| brand | `@ngfxe/brand` | what every ngfxe page shows alike: the wordmark, the desktop programs' update notice, the appearance's controls, and the project's addresses (`project.ts`). The project's links in a bar are the app's and the site's; the firmware studio and the catalog browser are tools, and name the project in About (the studio's) and Licences (the catalog's) |
+| registries | the app's `features/phone/registry/` | headless: the running phone's sections and commands, each registered once with the placements it feeds (`itemsFor(placement, ctx)`) |
+| shells | the app's `features/phone/shell/` | the running phone's three shells (desktop, tablet, phone): the one place the layout is chosen |
+| features | the app's `features/` | pages, sections and the shells' parts, built of kit components and layout classes only |
+
+The kit's `src/gallery/Gallery.tsx` draws every token, primitive, composite and presentation in every state, both
+densities side by side. The app shows it at `?view=kit` on the demo core (`?core=demo&view=kit`), and the end-to-end
+shots capture it, so drift is seen.
+
+## The densities
+
+| Density | Where | The controls |
+|---|---|---|
+| compact | a fine pointer is present (`any-pointer: fine`) and the window is 1,024 px wide or more: desktops, laptops, a tablet with a trackpad | body 13/20, controls 28/32/36, icons 16, a 44 px hit area where a finger can touch too |
+| comfortable | otherwise: phones, tablets, narrow windows | body 16/22 (iOS zooms a field under 16), controls 40/44/48 with a 44 px hit area, icons 20 |
+
+The density is decided in CSS, before the first paint: the theme's stylesheet holds the comfortable values on the root,
+and one `@media (any-pointer: fine) and (min-width: 1024px)` block swaps the compact ones in (a second gives a touch
+laptop its 44 px hit areas back). (The page's content security policy runs no inline script, so nothing else could
+decide before the paint.) A subtree can force one with `data-density`, and `DensityScope` makes the kit's components and
+overlays agree with it; a development build also lets a person choose one for the device. `useLayout()` reads the same
+queries for what CSS cannot do: which presentation, which shell.
+
+Density sizes controls and type, never a page's rhythm. The pages' own tokens (`--spacing-page-*`,
+`--spacing-grid-*`, `--text-page-title` …) are the same in both densities; under 640 px only the page's padding and its
+pictures shrink.
+
+## The tokens
+
+The contract. A token is named once, in `@ngfxe/ui-tokens`'s schema (`src/schema.ts`): its group, what it changes
+with (the colour mode, the density, a narrow window, reduced motion) and, for a colour, its role. A theme package
+(`@ngfxe/theme-<id>`, `src/index.ts`) gives every token a value, and its fonts; a token with a default in the contract
+may be left out. The compiler (`npm run gen` in `@ngfxe/ui-tokens`) writes:
+
+- `generated/theme.css`, the theme on the root, which each page imports after the kit's stylesheet;
+- `theme.scoped.css`, the same under `[data-ui-theme="<id>"]`;
+- `meta.ts`, the theme's facts (the browser's bars' colours, the stage a phone shows by default, its fonts' names,
+  which the credits list);
+- `generated/contract.css`, each Tailwind name mapped to its variable with no value, so `bg-card` or `text-body` reads
+  the theme on the page, and `generated/names.ts`, the class helper's groups.
+
+Every mode, density and hue block is generated, none written by hand. The checks refuse a theme with a value missing,
+any colour in the chrome (a surface, text, line, fill or overlay with any chroma: colour belongs to the marks alone,
+the primary action, focus, the selection, links and status marks), words under 4.5:1, or a field's edge, the faint
+level, the selection's line or a quiet state's mark under 3:1, each on every surface it stands on, under every hue (a
+translucent colour laid over its ground as the browser draws it).
+
+Dark first. Every surface is dark with nothing chosen, whatever the system's mode, from its first frame on: the web app,
+the access-link page, the try pages, the firmware studio, the catalog browser, the landing site, the core's demo, the
+build's root page, the desktop programs' windows (their ground and title bar before the page loads) and the manifest's
+and the bars' colours. Each page says so in its HTML before any script runs (`data-mode="dark"`, a dark `color-scheme`,
+a dark `theme-color`); a script before the first frame lays a choice the browser keeps over it. The system's mode is a
+choice, *System*, never a default: chosen, a page follows the system and changes with it as it changes; light only where
+the light mode or *System* on a light system was chosen. `tools/browser/dark-first.mjs` holds a build to this: every
+surface in an empty profile under a light system, scripts off and on, and *System* chosen where a page reads it (light,
+then dark as the system turns). A native dialog a desktop program opens (a file picker, a message box) is the system's
+own and takes the system's look; the program's own dialogs are pages.
+
+The page's `<html>` carries `data-mode` (dark where none was chosen, before the first frame), a chosen `data-hue` and
+`data-density`, and in a development build `data-ui-theme`; the kit's `ThemeProvider` puts them there and keeps the
+choices. Code never copies a value: it reads one (`@ngfxe/ui-kit/tokens`: `readToken`, `tokenPx`, `tokenMs`, read
+again when the theme, mode, hue, density or a media condition changes). What must be fixed before the page runs (the
+bars' colours in `index.html` and the manifest, the desktop windows' ground) is generated from the theme. The
+computed-token snapshot (`@ngfxe/ui-tokens`'s `test/snapshot.mjs`) holds a change of the token machinery to no change
+on the page.
+
+Monolith's values, by group:
+
+- Colour: [the palette](#the-palette): one neutral scale (sunken, page, raised, floating; the hairline, the floating
+  edge, the strong line, the control edge; secondary words and words), the steps laid over a ground (the quiet tint,
+  hover and pressed: the words' colour, a little of it, so the same step on every surface), one accent (a primary
+  action, focus, on and checked: never navigation) with the selection's tint and line, three tones of one lightness,
+  one scrim. Dark shows its elevation. Which role takes which: [the outlines](#outlines).
+- Surfaces: a surface that needs firmer words and lines declares them again for what stands on it (the kit's
+  `data-surface`; the contract's `SURFACES`): the running phone's menu well its secondary words, faint level and
+  selection's line (`--menu-muted`, `--menu-faint`, `--menu-selected-border`) and its controls' surface
+  (`--menu-control`, as its `--card`), the stage its faint level. The checks hold every pair the page holds on these
+  grounds too.
+- Type: [the roles](#the-type) below.
+- Sizes: `--spacing-control-sm`, `-control`, `-control-lg`, `-card`, `-input`, the icons', the rows', `-hit` (and
+  `-hit-text`, an inline link's band: 13 px under a finger); an icon's stroke at 1.5 ([lucide](https://lucide.dev)'s
+  icons).
+- Forms and panels: a settings row's label column `--spacing-form-label` (10 · 12 rem) and a choice's width
+  `--spacing-field` (18 rem) in two columns, its rows `--spacing-form-gap` apart (16 · 20 px), a text-first control's
+  lead `--spacing-field-lead` (6 · 11 px: its first line on a field's); a panel's head and the rail's block beside it
+  `--panel-head` (the large control's height).
+- Radii 3 · 4 · 6 · 10 px (`--radius: .375rem`): badges and keys, controls, cards and menus, dialogs and sheets.
+- Motion: `--dur-fast` 100 ms (a colour), `--dur` 160 (a press), `--dur-panel` 200 in and 150 out; all 0 under
+  reduced motion.
+- States: one vocabulary: hover (`hover:`, kept to a pointer that hovers), `pressed:` (set on pointer down, so a tap
+  shows at once), `busy:`, disabled at 50 % opacity, one focus ring (2 px wide, one line: on a control's edge, apart
+  from a fill in its hue or from bare words, or inside a row), `aria-pressed` or `data-state` for a choice.
+- The section label: every section's label on every page, and a menu's group heading, is the kit's
+  `SectionLabel`: Geist Mono in capitals, letter-spaced, at the label's size. Its words are written in sentence case
+  (the capitals are the style's, so a screen reader reads words). Sections are told apart by room, not by a bigger
+  label.
+
+## The palette
+
+One accent on calm neutrals; colour says something or nothing at all. The values are the theme's
+(`src/shared/libs/ui/ngfxe-theme-default/src/index.ts`); every number below is held by the token checks
+(`@ngfxe/ui-tokens`'s `check.ts`) and written out with its ratio in [the palette's reference](palette.md), generated from
+the theme, so the page and the checks cannot disagree.
+
+What it follows, and from where:
+
+- One perceptual ramp of neutrals, each step one job (Radix Colors' scales): built in OKLCH with no hue, the same ramp
+  in both modes, light and dark designed as a pair rather than inverted (in the dark the surfaces rise lighter with
+  their elevation; in the light the raised and floating surfaces are white over a near-white page, set apart by their
+  edge and shadow). The dark is not black (the page is 0.165) and its words are not white (0.91).
+- States as layers of the words' colour laid over whatever a control rests on (Material 3's state layers): the same
+  step on the page, a card, a dialog, the well, so a state looks the same everywhere.
+- One focus ring, 2 px in the accent, on the control's edge (Apple's focus ring, Primer's outline), never beside its
+  own line.
+- Contrast as WCAG 2.2 has it: words 4.5:1 on their real ground (3:1 large), a control's edge, a chosen line and the
+  focus ring 3:1.
+- Nothing by hue alone: a chosen thing also has its line and its words' weight or its filled check; a destructive one
+  its words; focus its ring's shape; an error its words beside the red.
+
+### The neutral scale
+
+| Step | Its job | Light | Dark |
+|---|---|---|---|
+| sunken | the running phone's menu well, the stage floor | 0.935 | 0.11 |
+| page | the page, the bars | 0.985 | 0.165 |
+| raised | a card, a control on the well | 1 | 0.2 |
+| floating | a menu, a popover, a tooltip, a dialog, a sheet | 1 | 0.235 |
+| hairline | a divider, a container's or a card's edge (`--border`) | 0.92 | 0.27 |
+| edge | a floating surface's edge, the hairline at 2x (`--edge`), a card's edge under the pointer (`--card-edge-hover`) | 0.88 | 0.31 |
+| strong | a line tab's line under the pointer, a sheet's grip (`--edge-hover`) | 0.83 | 0.37 |
+| control | a field's and a check's edge, a faint mark (`--input`, `--faint-foreground`), 3:1 | 0.6 | 0.53 |
+| secondary | secondary words (`--muted-foreground`), 4.5:1, the well's tint and a badge on a lit row included | 0.49 | 0.68 |
+| words | the words (`--foreground`) | 0.2 | 0.91 |
+
+Every other neutral is the words' colour laid over its ground: the quiet tint (5 % light, 7 % dark) a secondary button
+and a track take, the hover and pressed steps, a chosen thumb. No other grey exists; the menu's well and its controls,
+the studio's die map and the stage take steps of the scale.
+
+### The accent and the tones
+
+The accent is the person's hue preset (blue by default), one per mode, and nothing else in the chrome has colour. A
+chosen thing takes the accent's tint (7 %, `--selected`; on a card `--selected-card`) and its line (70 to 75 %,
+`--selected-border`, 3:1). The tones share one lightness a mode (0.48 light, 0.74 dark) and as much chroma as their
+hue reaches there (nine tenths of it: red, green and amber alike), so none shouts over another; each derives its
+variants the same way: its tint 12 % (`--destructive-tint`, `--success-tint`, `--warning-tint`, `--primary-tint`), its
+quiet line 30 % (`-edge`), its words the tone itself, 4.5:1 on every surface and on its own tint. Informing is the
+accent's tone.
+
+### States
+
+Each is defined once, in the tokens and the kit's recipes (`interactive`, `cardButton`, the components), and looks the
+same on every control:
+
+| State | Drawn as | Without colour |
+|---|---|---|
+| rest | the tier's fill and edge (Outlines) | |
+| hover | one step over what it rests on, 1.12 to 1.18:1 in both modes (`--hover` on a row, `--card-hover` on a card's own fill, `--tint-hover` for the tint, `--track-hover` over a segment's or a tab's track, a filled action's own words laid over its fill, a chosen check's or radio's and a slider's thumb the primary's step); a card's edge a step up; an invalid field or check keeps its red edge, a chosen one its edge in the hue | the pointer's own change |
+| pressed | one step past the hover's (1.16 to 1.3:1), set on pointer down, on every control (a segment or tab its track's, a check or switch its fill's, a words-only control its words in the text's colour); a step laid over a tint never stacks past the band | |
+| selected, checked, on | the accent's tint and its 3:1 line; a check or radio filled in the accent | the line; a check's mark, a radio's dot; a tab's or segment's thumb and stronger words |
+| selected under the pointer | the selection stays: the hover step is laid over it, never in its place | |
+| current (a page, a tab, a segment) | the thumb on a track, or the selection's line and tint on a toggle | the thumb's shape, the line |
+| focus | the 2 px accent ring on the edge (Outlines) | the ring's shape |
+| disabled | 50 % (`--opacity-disabled`), its words 3:1 or more, its reason in sight and at full strength (a row's or a tile's note is never dimmed with it: `dim-off`); a filled action (primary, destructive) the quiet tint and the secondary words instead, its hue gone | dimmed with its words |
+| invalid | a field's and a check's edge, and its ring, in the destructive colour, its words beside it | the words |
+| read only | the value as words, no edge (`ReadOnlyValue`) | no control drawn |
+
+The steps are translucent so they are the same on every ground; the secondary words keep 4.5:1 on the pressed step
+over a dialog, the darkest case. The menu's well, darker than the page, takes a little more of the words
+(`--menu-hover`) to the same 1.15:1.
+
+### Selection
+
+Selected text (`::selection`) and the skin editor's chosen area take one colour, `--selection`: the editor's blue
+(`--edit-point`) at 30 %, the same in every hue, as the editor's marks are, so a selection never looks like an orange
+handle under an amber accent.
+
+## Outlines
+
+One system for every edge, fill, corner and shadow, drawn by the kit; a page adds none of its own.
+
+| What | Its edge | Its fill |
+|---|---|---|
+| A surface: the page, a bar, a panel, the well, a dialog's body | none; a divider (`--border`) where two meet | its own ground |
+| A container: a card, a list, a callout, a code block, an empty row | the hairline, `--border` | the card's, or the tint |
+| A clickable card: a choice row, a tile, a radio card, a page's card (`cardButton`) | the hairline; one step up under the pointer, no more than its fill's (`--card-edge-hover`) | the card's; the hover step laid over it (`overlay-card-hover`), more while held |
+| A floating surface (`surface`'s `FLOATING`, `MODAL`): a menu, a popover, a tooltip, a toast, a chip over the stage; a dialog, a sheet, the drop target | `--edge` | the popover's |
+| A field: an input, a select, a check box, a radio button | the field's edge, `--input` (3:1); under the pointer while valid a step up no more than its fill's (`--input-hover`), a check's or a radio's while empty to the secondary words (their only hover) (an invalid one keeps its red edge, a chosen one its edge in the hue) | none: its surface's; the hover step laid over it under the pointer; a chosen check or radio its fill in the hue, the primary's step under the pointer |
+| A button: secondary (`outline` is its other name), a cluster or a toolbar group in a row, the palette's hint | none | `--tint`; `--tint-hover`, `--tint-pressed` |
+| A filled action: primary, destructive, a soft destructive | none | its hue; its own words' colour laid over it under the pointer and more while held (`--primary-hover`, `--primary-pressed`, `--destructive-hover`, `--destructive-pressed`), the soft one's tint a step up (`--destructive-tint-hover`) |
+| A ghost button, a row that goes somewhere (`Rows`, `RowButton`), a menu's or the palette's item | none | none; the hover step under the pointer (`overlay-hover`, `--hover`); a menu's highlighted item `--hover` with the ring inside it, the palette's chosen row too |
+| A choice in a track: a segment, a tab | none | the thumb (`--thumb`, `--shadow-thumb`) on the tinted track; one not chosen, the track's hover step (`--track-hover`) under the pointer; a line tab's line `--edge-hover` |
+| A state: a toggle on, the current page, a tile on, a recommended choice, a chosen radio card | the selection's line, `--selected-border` | `--selected`; on a card `--selected-card` |
+| A tone: a callout, a badge's edge, a choice that loses something | the tone at 30 % | the tone at 10 to 12 % |
+| Focus | one line, the ring (`--ring`, 2 px, 3:1): on the control's edge, over its own line (`--focus-offset`); apart from a fill in its hue (a button's, a chosen check's, radio's or switch's, a slider's thumb, round its rim) or from bare words (`--focus-offset-apart`); on an empty check's, radio's and switch's edge; inside a row, a segment, a tab, a tile, a cluster's part | none |
+
+- A button never takes a line and a fill at once. A line in the hue carries a state (on, chosen, current,
+  recommended), never decoration; a chosen segment has none, its thumb and brighter words saying it. No dashes at
+  rest: a drop zone is the empty row's box, its line in the hue only while files are over it.
+- Corners: 3 px a badge, a key, a thumb, a menu's item (`rounded-sm`); 4 px a box a control tall or less: a button, a
+  field, a track, a cluster (`rounded-md`); 6 px a card, a container, a menu, a popover, a tooltip, a toast
+  (`rounded-lg`); 10 px a dialog or a sheet (`rounded-xl`).
+- Shadows: none on a control or a card but the chosen thumb's; under what floats, the menu's where it is anchored
+  (`--shadow-menu`), the overlay's where it is modal (`--shadow-overlay`); `--shadow-float` and `--shadow-sheet` hold
+  the same two.
+- A sheet, the bottom sheet too, is one recipe: the popover's fill, `--edge` on its open sides, the overlay's shadow.
+- Lines inside a page: a bar or a rail draws an inset hairline on its side (`hairline-b`, `hairline-t`, `hairline-l`,
+  `hairline-r`; half a pixel on a dense screen). A page's own rows are one list with a line between them (`List`, a
+  `ul` as `List asChild` with `LIST_ROW_LINE`), never a card each; parts of a page part on a `Separator`.
+- A colour is shown as a `Swatch`, a ring of the words inside; progress as `Progress`, or a 2 px line on a row's foot
+  (`edge`). A picture in a row takes 4 px, a card's 6 px.
+- Disabled: `--opacity-disabled`, once. Invalid: a field's or a check's edge in the destructive colour; a button has
+  none.
+- A slider is drawn the same under every pointer: a 6 px track filled in the hue, the hue's thumb, a step under the
+  pointer and while held (`--primary-hover`, `--primary-pressed`).
+- Focus is one line. The ring lies on a control's edge and covers its own line (a field's, a box's, a card's, a
+  toggle's), so the two never show side by side. An empty check box, radio or switch takes it on its edge, over its
+  grey line. Filled in the ring's hue (a chosen check or radio, a switch that is on, a slider's thumb), a control
+  takes it apart, the ground between, as a primary button's fill does: on the fill the ring would only grow the mark a
+  pixel, a focus no one sees, and with no grey edge of its own a filled control still shows one line (the slider's
+  thumb its rim the ground between). It stands apart, the ground between, only from a fill in its own hue (a primary
+  or destructive button, a chosen check, radio or switch, a slider's thumb, a finding's badge), a link's words, and
+  bare words or a glyph with no edge of their own (a form section's head, a plain disclosure, an info toggle, a
+  sortable column's head), so it never touches them; and inside where a list's edge would cut it. A search field's
+  clear button lays its ring over the field's own edge where they meet. An invalid field's ring is the destructive
+  colour. Text fields show it under a mouse too; every other control under the keyboard alone (a select picked with
+  the pointer shows none, though the browser would draw it): a dialog or a sheet a pointer opened takes the focus
+  itself (no ring) unless its first control is a text field, and a menu's or the palette's row the pointer moved to
+  shows its highlight alone, its ring once a key moves it (`open-focus.ts`'s `data-input`: a mouse's move says the
+  pointer, a key the keyboard).
+- Hover is one tier: one step over what a control rests on, 1.12 to 1.18:1 in both modes on every surface (the numbers
+  are [the palette's](#states)), quieter than a state, never a line in the hue, laid over a control's own fill so a
+  chosen one stays chosen. A card takes it on its own fill, its edge one step up and no more (`--card-edge-hover`), so
+  a hovered card reads calm; a row, a ghost button, a menu's or the palette's item on the ground under them; a segment
+  or tab not chosen over its track (`--track-hover`, a little less of the words, since the track's tint lies under
+  it); a secondary button the tint's next step; a field its fill's step and its edge one step up (`--input-hover`), an
+  invalid one its red edge kept; a check box or radio while empty its edge to the secondary words, chosen its fill the
+  primary's step, its edge in the hue kept; a slider's thumb the primary's step; a chip its edge. Pressed is one step
+  more, at least 1.08:1 past the hover on every control (`--pressed` and each fill's held step), so a click under a
+  mouse shows. A skin's keys keep the skin's own highlight (`Face.module.css`), its line in the hue included: the
+  one exception.
+
+## The themes
+
+A theme is a package of values for the token contract. Monolith (`@ngfxe/theme-default`) is the one theme: every
+build carries it, and there is no other. One switch, `NGFXE_UI_THEMES`, gives a page's build one of two shapes from one
+pipeline:
+
+| Shape | What the page carries |
+|---|---|
+| `default` (a release's, a desktop build's, dev's site's, the development server's unless asked) | Monolith compiled into the page's stylesheet, its fonts' licences in the page's notices |
+| `all` (a development build's) | the same page and one script tag, the loader's, which marks it a development build (the density choice in the Settings menu); a theme package beside the default would be laid in `themes/<id>/`, and there is none |
+
+Every page's Vite configuration lists `@ngfxe/ui-tokens`'s plugin (`src/vite.ts`), which reads the switch: unset,
+`default`, on the development server as in a build: every theme is asked for by name (`NGFXE_UI_THEMES=all`; the shot
+matrix and compare.mjs can ask it of their own dev servers).
+`cargo xtask web build --themes default|all` sets it for the pages' builds (`default` unless asked). The plugin
+writes the development shape's files after the page's bundle, so every other file is the release's byte for byte;
+`@ngfxe/ui-tokens`'s `test/shapes.mjs` holds two builds to that, and dev's workflow builds both and runs it.
+
+The app's diagnostics collector (`build/diag.ts`) has a switch of its own, `NGFXE_UI_DIAG`: `on`
+(`cargo xtask web build --diag`) puts it beside the app's page in either shape; unset, the development server and the
+development shape carry it and a release's build does not.
+
+The loader (`themes/loader.<hash>.js`) is a script of its own that imports nothing. It registers the build's themes
+through the kit's hook (`globalThis.__ngfxeThemes`: ids, names, stage defaults, fonts' names and `load(id)`) before the
+page's own script runs; a page without the hook (a release's, a desktop build's, dev's site's, the development server's
+unasked) is not a development build, and its Settings menu offers no density. The size budgets (`npm run size`) are a
+release's.
+
+A release never builds the app itself: it ships the `--themes default` build (`app-build`) that dev's workflow made
+for that app (`deploy/release/dev-build.mjs`). Beside it dev's workflow builds the development shape, which the
+shapes check holds to it and nothing deploys, and dev's site's build: the same in the release's theme with the
+diagnostics collector (`--themes default --diag`).
+
+## The type
+
+Geist for every word, Geist Mono for code and a section's label, both self-hosted (Geist's Latin and Latin Extended
+files, Geist Mono's Latin file; OFL-1.1). A role is a size token with its own line height, a weight, a face and, for a
+title, a tracking, written as the classes below and nothing else (the kit's rules hold it). Sizes are compact, then
+comfortable; a page's title keeps one size.
+
+| Role | Classes | Size / line | Weight |
+|---|---|---|---|
+| page title | `font-heading text-page-title font-semibold tracking-tight` | 22/28 | 600 |
+| card title (Home's models, the skins) | `font-heading text-card-title font-semibold tracking-tight` | 17/24 · 20/28 | 600 |
+| title (a dialog's, a sheet's, a panel's) | `font-heading text-title font-semibold tracking-tight` | 15/22 · 20/28 | 600 |
+| section title (a heading in a dialog) | `font-heading text-section-title font-semibold` | 14/20 · 18/24 | 600 |
+| body | `text-body` | 13/20 · 16/22 | 400 |
+| label (a field's) | the kit's `Label`: `text-body text-muted-foreground` | 13/20 · 16/22 | 400 |
+| sub-label (a control's own label inside a row) | `Label size="note"` | 12/16 · 13/18 | 400 |
+| emphasis (a word stressed in a line) | `font-medium` | the line's | 450 |
+| control (a button's, a tab's, a menu item's words) | the kit's controls: `font-control` | 13/20 · 16/22 | 400 |
+| strong (what stands out among its peers: a row's title, a chosen option's) | `font-strong` | 13/20 · 16/22 | 500 |
+| field (what is typed) | the kit's fields: `text-field` | 13/20 · 16/22 | 400 |
+| note (a row's second line, the status) | `text-note` | 12/16 · 13/18 | 400 |
+| meter (a figure that changes) | `text-note font-medium tabular-nums` | 12/16 · 13/18 | 450 |
+| micro (a badge's, a key's, a tooltip's words) | `text-micro` | 11/16 · 12/16 | 400 |
+| code (a path, a file's name, a log, a flag) | `font-mono text-note` | 12/16 · 13/18 | 400 |
+| section label | `SectionLabel`; the kit's menus | 11/16 · 12/16 | 400 |
+
+Each weight has one job: 400 the text, a field's label and a control's words, 450 an emphasis, 500 what stands out
+among its peers, 600 a heading (always with `font-heading`). An option's own words (a check's, a switch's, a radio
+card's) are in the text's colour, a field's label in the secondary words'. There is no italic: an emphasis is upright
+at 450, and the page never synthesises a slant (`font-synthesis-style: none`). The drawn phone's lettering has a face of its own
+(`--font-drawn`, the text's unless the theme gives one).
+
+## Forms
+
+Every settings form (New phone, Configure, the running phone's Configuration, the stage's and the media's controls) is
+built of one row, the kit's `FormRow` (`form-row.tsx`): two columns at most, what it is | what you set.
+
+- Layout. Two columns where the form's container is 32 rem or wider (`@lg`): the label column is
+  `--spacing-form-label`, and the label's first line is level with the control's first line. Narrower (the side panel,
+  the drawer, the phone's sheet), it stacks: the label's line, then the control 6 px under it.
+- The label's line (`RowHead`): the field's label, an ⓘ (`InfoToggle`) joined to its last word that shows the
+  row's help (`RowHelp`), and a `Caption`. The ⓘ stands beside the label, never in it, so the control's name is the
+  label alone; its hit area reaches 44 px without making the line taller.
+- A caption marks the exception. "On restart" on a running phone, "Waiting for restart" (the warning's colour) for a
+  change waiting, "Can't change later" in New phone. What applies at once has no mark, "On restart" shows only where a
+  phone runs, and there is no legend. The control's `aria-describedby` names its caption.
+- First lines. A field (an input, a select, a segmented control at `size="field"`, a button) centres its text in its
+  height. A control led by words (`CheckRow`, `ReadOnlyValue`, a radio card) carries `--spacing-field-lead`, so its
+  first line stands where a field's text does and one line of it is a field's height; checks one under another stand
+  at that pitch.
+- One control per job. A segmented control for two to four short words; radio cards where each choice needs a line;
+  `CheckRow` for an option of the phone, and for a plug before it runs; `ToggleRow` for a state that flips now (stacked
+  only); a select for more than four choices or long words. In two columns a choice is `--spacing-field` wide
+  (`width="field"`); stacked, every control takes the column.
+- Sections. `FormSection`: a hairline between sections; a head with its label at the rows' edge, a changed mark,
+  the closed section's values and the chevron last (the values on a line of their own under a finger or under 24 rem);
+  rows `--spacing-form-gap` apart. A page's and a menu's sections head with `SectionHead`: the label and the section's
+  actions, one band a small control tall with or without them; the actions are ghost buttons, the last drawn back to
+  the edge of what the section holds (`pull="end"`). A page's section stands 8 px over what it holds, a menu's group
+  4 px.
+- Facts. `KeyValueList`: names in the secondary words' colour, values in the text's, figures tabular, the code's
+  face for a literal alone. Under 32 rem, where a form stacks, each name stands over its value, so facts beside a form
+  or in a panel keep its one rhythm. `layout="form"` lines the values up with a form's controls; lists in one
+  `KeyValueGrid` share their name column.
+- States. A thing's state is a tinted `Badge` after its title; a live status in a bar or a head is a `StatusDot`
+  and its word; an option's kind is a `Caption`; something waiting takes the warning's colour, something wrong the
+  destructive's. A note is never in the destructive's colour.
+- Alignment. A ghost button at the start of a text column draws back by its padding (`pull="start"`), so its icon
+  stands on the text's edge; a small button in a line of text keeps the line's height (`flush`); a link in text takes
+  `--spacing-hit-text` above and below (`TextLink`); a small item in a bar reaches a target's height only where a finger
+  can touch (`interactive({ hit: "item" })`).
+- The well. The running phone's menu stands on the kit's `Well`: its own ground, firmer secondary words and lines,
+  and its controls on `--menu-control`.
+
+## Overlays, menus and lists
+
+One of each, all the kit's:
+
+- The dialog frame (`components/dialog.tsx`, `layout="sections"`; the pattern `Dialog` and the sheets' `SheetHeader`,
+  `SheetBody`, `SheetFooter` draw it too): a head, a body that alone scrolls and a foot, each edge to edge with its
+  own padding (the head 20 px from the top, the foot 16 px above the end), the page's gutter (`--spacing-pad`) at
+  phone width. A hairline lies under the head and over the foot only while the body scrolls (`snug-scroll`'s
+  `data-overflow`); a head with no body draws none, its floating edge its one line. The body's end padding is the
+  largest hit band its last row can carry, so nothing at its end makes it scroll, and a scrolling body's edge fades
+  keep the keyboard's focus clear of them (their scroll padding). The foot holds a secondary action at its start, then
+  the dismiss and the one primary; on an upright phone it stacks, the primary on top, every button the column's width,
+  the start's action under them, a disabled primary's reason over it, written in that order so the keyboard meets them
+  top to bottom (a page's fragment foot turned the same); a `pair` (an editor's Cancel and Save, in a dialog or a
+  sheet) stays one row, and on a phone turned on its side every foot is one row, its buttons sharing the width. The
+  start's words are the secondary colour; a button there keeps its own. Sizes run `default`, `question`, `wide`,
+  `form`, `reading` and `code`, each its width on a phone turned on its side too (capped by the window less its
+  gutters: width is what that window has); a dialog whose body grows stays where it opened (`grows`). The frame itself
+  never scrolls (`overflow-clip`). An info dialog closes by its × at desktop widths and by a full-width Close at its
+  foot at phone width, beside an action of its own at the start. A confirmation is the `AlertDialog`, in the same
+  frame's room: two buttons, the focus on Cancel, no ×. Every open dialog, sheet and drawer keeps toasts clear of it
+  (`toast-clear.ts`: where no place is clear, a shown toast steps out of sight until it closes, never over its head or
+  its close), puts the overlays opened inside it in its own element (a row's action sheet in a sheet: their presses
+  and focus are its own, never under its page-wide block, a tap on an item never reaching what lies under it), and
+  stands its cards on its own fill (`--card` is the popover's there, set apart by their line, as in the light).
+- The menu spec (`components/menu-row.ts`, for the dropdown and the menu bar alike): rows a target tall, a chosen
+  row's tick at its end (its room kept on every row that can be chosen, so shortcuts line up), a shortcut muted and
+  gone under a finger, a two-line row's title on one line with its note wrapping, a greyed row dimmed all but its
+  reason, a line before every labelled block, the menu as wide as its widest row between 12rem and 20rem (or the room
+  beside its trigger). The kit's `Menu` is an action sheet on a phone-shaped window (the window's whole width there)
+  and under a finger on a window under 1024 px (a tablet held upright: the sheet near the thumb); everywhere else, a
+  mouse's window or a large touch screen, a dropdown anchored at its trigger, its rows a finger's target under a
+  finger; above or below its trigger it scrolls where the window is too short, so a row's menu in a tall list opens
+  beside its row (`side="right"`) and slides whole into the window. The sheet's title sits over a line, a group is set
+  apart by an 8 px band of the quiet tint; in a short window its list scrolls under its edge fades, and the arrows,
+  Home and End move among its items as in the dropdown. The palette's rows are a target tall, each with its icon's
+  room, their shortcuts key chips gone under a finger, a greyed row's reason its second line, and a search lists its
+  rows as one list, best match first. A tooltip (`Tip`) shows under the pointer and for the keyboard's focus, never
+  for the focus an overlay gives back as it closes nor over an open overlay, and keeps 8 px from the window's edge.
+- The list row (`components/list.tsx`'s `ActionList` and `ActionRow`): a lead where the list has one, its words
+  (`RowWords`: a strong title with its tag on its first line, its facts on a muted line, one line under a mouse and
+  two under a finger, each fact kept whole with its dot), its action (under its words where the list is narrow) and
+  its icon button (`RowIconButton`); the rows share their columns, a column no row fills taking no room. An empty list
+  is `Empty variant="row"` where its rows would stand; a whole sheet's or page's is the centred `Empty`, with no box
+  round it. The row is one quiet box, a faint fill and a divider's hairline (no dashes), which a drop zone at rest
+  shares.
+- A dialog's fields (`FormField`: its label over its control, its help and error under it; `FilePick`, `PathLine`,
+  `ChoiceRow`) and the table (`components/table.tsx`).
+
+## Why this approach
+
+From current practice for one React, Tailwind v4 and Radix codebase that serves both kinds of device:
+
+- Semantic size tokens swapped by CSS, one class list per component: Tailwind v4's utilities read the variables
+  (`h-control` is `height: var(--spacing-control)`), so swapping a variable resizes every control with nothing to edit
+  in a component, and no component carries a platform variant.
+- Variants for meaning only ([class-variance-authority](https://cva.style)): intent and hierarchy (`default`,
+  `outline`, `ghost`; `sm`, `default`, `lg`), each size a token.
+- Container queries for what sits in panels of any width; the viewport and the pointer are the tokens' and the
+  adapter's alone.
+- Responsive presentation, as [React Spectrum](https://react-spectrum.adobe.com)'s picker becomes a tray on a
+  phone: one component, its presentation chosen by the adapter when it opens; features never write two trees.
+- Headless shared logic: the layout adapter, and the registries (the kit's `@ngfxe/ui-kit/registry`): the
+  sections, and the commands with their placements as data, as
+  [VS Code's contribution points](https://code.visualstudio.com/api/references/contribution-points) declare them,
+  read by every shell.
+- One command service (the kit's `createCommandService`; the app's `app/commands.ts`): the page's scopes and the
+  running phone's in one. A key, a row or a menu item runs a command by its id, from the state of the moment it runs.
+  The palette is the kit's (`patterns/command-palette`). The skin editor keeps its own key resolver
+  (`features/skin-editor/useCanvasKeys.ts`) and is not in the palette.
+
+## The shells
+
+The running phone's page is drawn in one of three shells around one stage. `shellLayout()`
+(`shared/layout/shell.ts`) picks it and `ShellProvider` keeps it for the page: in the desktop app's window always the
+desktop's; in a browser the phone's on a phone-shaped window, a tablet's on a larger window under a finger alone, else
+the desktop's. All three are built from the same registrations.
+
+| | Desktop | Tablet | Phone |
+|---|---|---|---|
+| over the stage | the top bar: the wordmark, the way Home (← Home, asking as Stop asks), the phone's menus (the `menubar` placement), its name and state, the links (Privacy, the website, the source), the palette, Settings | the top bar, its menus as action sheets | nothing |
+| beside the stage | the rail and the panel (the section shown, under the kit's `PanelHeader`, on the kit's well); under 1024 px the rail, the panel a modal drawer beside it | the rail, each icon over its word, and the panel | — |
+| under the stage | one bar: the hint, the meters, and at its end the View menu and the size control (the phone's state is the top bar's alone) | as the desktop's, with a finger's targets | one bar: the meters, then View, Menu and the bar's toggle |
+| the menu | the panel | the panel | a sheet a finger drags (the kit's `BottomSheet`): its head the way Home (← Home, asking as Stop asks), the phone's name and state and ⋯ (the links among its items), the sections as tabs |
+
+The panel is `--chrome-panel` wide with its rail, `--chrome-panel-wide` under the comfortable density in a window
+1280 px wide or more and under either from 1440 px (`widePanel`); the comfortable rail has room for a word under each
+icon.
+
+Home, a model's page and the Skins page share one top bar (`HomeBar`). It spans the window, as the phone's and the
+editor's bars do, and the page's column stands centred under it, at most `--spacing-page-max` wide. Where the bar has
+room its tools carry their words, so a finger reads each name; where it has none they give way one at a time
+(`useGiveWay`): the words first, then the website and the source (into the Settings menu), the environment's badges, and
+Guide last (into the menu too); never Skin editor (the Skins page's door: the Settings menu has no Skin editor…) or
+Privacy. A phone-shaped window has no keyboard tools. Their status bar stands only while it has something to say (the
+core's news, Loading…, an error, a development build's diagnostics mark), at every window and in both densities: its row
+at the window's foot then, the page keeping its own bottom padding meanwhile, so nothing above it moves; while it is
+away its words are still a live region, so what comes is read out. On a phone turned on its side the page leads with its
+content: a tighter column and a compact head.
+
+Each shell is the kit's `AppFrame` filled (`features/phone/shell/DesktopShell.tsx`, `TabletShell.tsx`,
+`PhoneShell.tsx`) around the one stage. *Fit* keeps every key and screen clear of what each shell floats on the stage,
+measured as it is drawn (`shared/layout/occluders.ts`). The restart card, the asks (camera, microphone, compass) and the
+install queue stand beside the phone instead, never over it nor over each other: the phone is laid out in the room they
+leave (`StageArea.tsx`'s docks). A shell's parts ask the shell (`useShellLayout()`), never the
+window's media. Every bar stands by one rule (`barsOf`), and every change of the phone's room or size a person makes
+eases from where the phone stood (`StageTransition`). A change of shell waits while an overlay is open or a field has
+the keyboard.
+
+## The rules
+
+Held by `@ngfxe/ui-kit/lint/kit-rules` (a UI's `npm run static`) and the end-to-end audits:
+
+1. No restyling of the kit. An element of a kit component takes layout classes only (margin, flex and grid
+   placement, width in the layout, order, span), never a size, colour, border, radius, font, padding or `style`. A
+   page's CSS declares nothing on a kit class or a `data-slot`.
+2. No platform branch in a feature. `useLayout`, `usePresentation`, `matchMedia`, `innerWidth`, `visualViewport`
+   and the pointer and viewport variants (`pointer-coarse:`, `sm:` … `2xl:`) belong to the kit's presentation
+   components and the shells alone.
+3. Values are tokens, spaces the scale: no colour, z-index, duration or easing of a page's own; no arbitrary
+   padding, margin, gap or inset; no control's height or icon's size from Tailwind's scale. Each is held to a
+   baseline that only shrinks.
+4. The type is its roles ([the type](#the-type)): no size, line height, tracking, weight or face but a role's, no
+   italic, no `font-semibold` without `font-heading`, in the app's sources and the kit's own.
+5. The computed audit, on the gallery and every page in both densities: every text's size and line height a token
+   pair, every control a token's height, icons and radii tokens, no button's label on two lines.
+6. No desktop idioms on touch: no target under 44 × 44 px, no name that only a tooltip gives, no shortcut hint, no
+   hover-only affordance, no dropdown where a sheet belongs, no menu bar.
+7. Toasts cover no primary action, and never the running phone's keys or screens. The running phone's view gives
+   the kit its room (`useToastRoom`) and the kit's `toastLane` places each toast where it covers nothing; in the
+   immersive view a notice that is no error is held and counted instead. On a phone's window, words no clear lane
+   holds stand across the whole bar, rising from its foot, over the bar's controls while they show and never over the
+   keys. A phone turned on its side keeps a larger window's toast. Every toast has its close at its top end, in every window and under every pointer: the kit's ghost
+   × named *Close*, in a room kept for it beside the words, closing it at once as a swipe does (a swipe a pointer
+   cannot tell); its own action stays beside the words. A page says its notices through `notify`.
+   Held on every registered skin (`toastLane.test.ts`) and in the browser (the `toasts` scene).
+
+What each UI breaks today stands in its baseline, and the list only shrinks.
+
+## How to add
+
+| To add | Edit only | It appears |
+|---|---|---|
+| a component | the kit (`src/components/`), its gallery entry, its row in the kit's README | wherever it is used, in both densities |
+| a difference of presentation between devices | a presentation component in the kit | wherever that component is used |
+| a token | `@ngfxe/ui-tokens`'s schema (group, axis, role, utility), then its value in every theme package; `npm run gen` | every component that reads it (the completeness check names a theme that lacks it) |
+| a command of the running phone | one registration in `features/phone/registry/commands.ts`: its items and its placements (`PLACEMENTS`: `menubar`, `palette`, `view`, `appearance`, `stage`, `more`) | the menus, the palette, the View menu and sheet, the phone sheet's ⋯, as it names them (`commands.test.ts`) |
+| an appearance's choice (the theme, the accent, the stage) | `features/theme/appearance.ts` (`appearanceIn`) | the Settings menu on the desktop and the tablet, the phone's View sheet's Appearance group, the palette (`shells.test.tsx`) |
+| a command of the page | one registration in `app/paletteCommands.tsx` (a key of its own: `PAGE_SCOPE`, `PAGE_KEYS`) | the palette, under its heading (`paletteCommands.test.ts`) |
+| a section of the running phone's menu | one row of `features/phone/registry/sections.ts` (its id in the store's `MENU_SECTIONS`) | the desktop's rail and panel, the phone sheet's tabs, the palette |
+| a meter of the running phone's status | one row of `features/phone/registry/meters.tsx` (its places: `bar`, `line`) | the desktop's status bar, the phone's status line (`shells.test.tsx`) |
+| a control of the stage | one row of `features/phone/registry/stage.tsx` (its places: `end`, `bar`, `aside`) | the bar's end, the phone's bar, a turned phone's corner, kept clear by *Fit* (`model/skin/scene.ts`) |
+| a difference between the shells | the shells' parts (`features/phone/shell/`), through `useShellLayout()` | that shell alone |

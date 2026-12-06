@@ -1,0 +1,243 @@
+schema: 7
+designator: "RH-38"
+census: "joined"
+
+library:
+  - row: 131
+    designator: "RH-38"
+    packages: 9
+    mcu_sw_versions: 7
+    first_version: "03.48"
+    last_version: "07.36"
+    source: "prior:manifest row 131"
+census_packages: 9
+
+flash_ids:
+  - "0001:22D1"
+  - "0020:8823"
+  - "0020:8828"
+  - "0020:88DA"
+  - "0020:88DE"
+  - "00EC:2227"
+
+builds:
+  - build: "b1e1392e91b1e02d900de1a8af908108fd13bf6094482140eb3f07981958d0bb"
+    version: "5.60"
+    version_source: "identity-block"
+    date: "14-07-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-38"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh38_05.600"
+        size: 1427194
+        sha256: "e59174afd046272d0d1dd4d5832a12fb491704654066ccefe83b84996abbd9cd"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 237820
+        code_id: "dee343d3bd6a7b98687813ae32eb241cfebf336ec51d5fdfb15363170de624a6"
+    packages:
+      - file: "RH-38_dp_AS_V_22_0_MSUSW5_60.exe"
+        size: 5638148
+        sha256: "b3655c8c94f900bb2b969deba06a928d429dd351dae0ea949166a222aa419170"
+  - build: "da483baa1d77e85e22fb58c09155b6178934b2ae5f8f413014df06227dcbd620"
+    version: "5.62"
+    version_source: "identity-block"
+    date: "25-10-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-38"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh38_05.620"
+        size: 1427386
+        sha256: "82bd9ed21a3b2e7b4b50653437e29f56043af58038f4818c5d6e29c7878c6677"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 237820
+        code_id: "d18ed58070fc64bff48f284d26ee03a90947006f2d2d1c411cd8717291c4146f"
+    packages:
+      - file: "RH-38_dp_v_23_00_MCUSW5_62.exe"
+        size: 5641018
+        sha256: "663581e248250f29b7015375a7d3273348bfe9e1c8387c5c2bbdf90ebe2c79b8"
+      - file: "RH-38_dp_v_23_02_MCUSW5_62.exe"
+        size: 5642425
+        sha256: "02a24552c55c917e2c485a7adb3a58e36875c47fa46d95dc21649dc9768f60e9"
+  - build: "76fa7d8f8c908387758dd11874f4ef899a8cef8f5fa930443a2a707ba812497f"
+    version: "6.64"
+    version_source: "identity-block"
+    date: "08-04-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-38"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh38_06.640"
+        size: 1438394
+        sha256: "1228a928a56b50fd415290730f74a7bd36df2992ffd525f45439b9030c8c8e01"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 237820
+        code_id: "6b0f5590a671073d45d72f5833b2f32097b4c2792a7531bdf56a6445c0bd831b"
+    packages:
+      - file: "N1100-1108_dp_v24_20_v6_64new-Jun01-124118.exe"
+        size: 6373046
+        sha256: "675eecc2f37b03699f12036f127e87479bc3aaec561bb0f2201fa2aff1299634"
+      - file: "RH-38_dp_v_24_10_MCUSW6_64.exe"
+        size: 6054538
+        sha256: "e5d0e73c437e5d891eb4d449942fb361837f24483ebb380b9eaea86ce5f681ed"
+  - build: "68298a18a38bd825e7cd6a8f770996fbae9dbb703f464fd722ed0a277d880f48"
+    version: "7.34"
+    version_source: "identity-block"
+    date: "20-10-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-38"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh38_07.340"
+        size: 1446820
+        sha256: "d84b6c6bde8e32b62708a3bbad0f3745f5e1d1ece202088e16569bbf8604b5aa"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 237820
+        code_id: "a76e9e589e1fb66f062f9c6251cbebd528fdb1ca764994b0d9efb822f67e5060"
+    packages:
+      - file: "RH-38_dp_v_26_00_MCUSW7_34.exe"
+        size: 6131236
+        sha256: "e52c706aff57c0294c0ca7a2f0cf7478d8c05731651464737bc4eebaa6a72f4f"
+  - build: "fa7f7a5b53092152cbd6f2608032a75ebd443054204b1ea97dd23e2fc78bd59b"
+    version: "7.36"
+    version_source: "identity-block"
+    date: "21-11-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-38"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh38_07.360"
+        size: 1446852
+        sha256: "f9a24976cd38942f3fd6bd44be8c9800141975adea363dcb090cb49af989f5e0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 237820
+        code_id: "409c0a8974d1d35e84ffc6d9cbf7bef78a232ec41c7d11fab6c36eeb63e01ecb"
+    packages:
+      - file: "RH-38_dp_v_27_00_MCUSW7_36.exe"
+        size: 6131316
+        sha256: "8e925bad3e161c3e557c89c47a6778927eecdaff6490e6fca1994705458bc178"
+  - build: "33cc73a046c1fc2f078909d652cffda90a9087a15e296c572c5bea969814e243"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh38_04.290"
+        size: 1446112
+        sha256: "33cc73a046c1fc2f078909d652cffda90a9087a15e296c572c5bea969814e243"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "rh38_429.exe"
+        size: 5431296
+        sha256: "5051f64091c776fd588d7216776f0a153b283af0f88720aaccb82be0106a58c5"
+  - build: "7efd5af620f19e192c8091354efbcdab701358b4fffe2cffe91d758a9c993b3d"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh38_03.480"
+        size: 1446500
+        sha256: "7efd5af620f19e192c8091354efbcdab701358b4fffe2cffe91d758a9c993b3d"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "rh38_348.exe"
+        size: 5777232
+        sha256: "d0b8d36d23b074acf4e17a886fa5323001482c4e86e60330f2354a235e1b9948"

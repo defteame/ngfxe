@@ -1,0 +1,416 @@
+schema: 7
+
+summary:
+  designator: "RH-3P"
+  aliases: []
+  model: "2270"
+  names:
+    - "2270"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.6"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S30"
+  announced: "2003-03-17"
+  released: "2003-06-30"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 3
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/2270-rh3p/lead.webp"
+    original_format: "eps"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103184828id_/http://www.nokiausa.com:80/images/about/2270_hi_res.zip"
+    date_read: "2026-10-09"
+    sha256: "1234eb8804fa62c16235a6b3a36e10c8cc5966806a4b6f4234711263fdc67d6d"
+    bytes: 7478455
+    width: 763
+    height: 1620
+    file_sha256: "b665f3688054098abe84e790cea297747feb76c9fcc7c1af16e04f6c7589d768"
+    file_bytes: 56156
+    file_width: 565
+    file_height: 1200
+    note: "blue, front on, white ground; Nokia USA press kit photo (an EPS in the hi-res ZIP), its CMYK raster converted assuming US Web Coated SWOP; the source is a folder: archive listing of the Nokia USA press-kit folder; no linking page read"
+
+identity:
+  designator:
+    value: "RH-3P"
+    evidence: "[C]"
+    source: "prior:manifest row 12"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (CDMA DCT4 baseband; the manual names NHP-2 and NPD-1 as its predecessors)"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/9-bb p. 5"
+  names:
+    value: "Nokia 2270 (model 2270 = RH-3P)"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/2-rh3gen p. 5"
+  relations:
+    value: "RH-3 family: 2285 = RH-3 (CDMA 800/1900 + GPS), 2270 = RH-3P (CDMA 1900 + GPS), 2275 = RH-3DNG (dual band, no GPS); 2272 only in the zip name and the L1/L2 file name"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/2-rh3gen p. 5"
+  radio:
+    value: "CDMA 1900 (PCS) single band, 1XRTT, built-in GPS engine for E-911; no AMPS"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/2-rh3gen p. 5"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "platform not named"
+    - value: "Nokia Jack style keyboard, 96x65 monochrome display"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3 L4 Issue 1 2003-06/12-sys p. 14; 2-rh3gen p. 5"
+    - value: "S30"
+      evidence: "[D]"
+      source: "prior:manifest row 12"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2003-03-17"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200303/895759_5.html (http://web.archive.org/web/20030322012824/http://press.nokia.com/PR/200303/895759_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's CTIA Wireless 2003 release: 'The Nokia 2270, Nokia 2280* and Nokia 2285 phones' [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: "2003-06-30"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200306/909626_5.html (http://web.archive.org/web/20030803115508/http://press.nokia.com/PR/200306/909626_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'New cdma2000 1X Nokia 2270 phone makes debut at MetroPCS': 'Nokia delivers its first shipments … to MetroPCS' [the release's date as Nokia's own index of its press releases lists it]; market: the United States (MetroPCS)"
+  dates:
+    value: "manual Issue 1 06/2003"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/2-rh3gen p. 3"
+
+silicon:
+  family:
+    value: "upp (CDMA variant: the UPP body carries the CDMA 'Corona' block)"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/12-sys p. 13"
+  main_asic:
+    - value: "UPP8M V2.6, marking F751986E C035, UBGA144, D400, 4370931"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3 L4 Issue 1 2003-06/3-rh3parts p. 37"
+    - value: "the RH-3DNG list prints the same code 4370931 as 'UPP8M V2.6 F751986B C035'"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3 L4 Issue 1 2003-06/3-rh3parts p. 52"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "core not named"
+    - value: "'both DSP and MCU processors', DSPSS + MCUSS + PDRAM in the UPP 'Brain'"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3 L4 Issue 1 2003-06/12-sys p. 12-13"
+  clocks:
+    value: "19.2 MHz VCTCXO (G500, 4510383) as system clock; 32.768 kHz crystal (B200); RF bus clock 9.6 MHz; GPS TCXO 16.368 MHz (B001)"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/3-rh3parts p. 38; 12-sys p. 12; 11-GPS p. 16"
+  dsp:
+    - value: "one DSP subsystem inside the UPP (CDMA modem logic 'Corona' in the UPP body); separate GPS baseband ASIC (see companions)"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3 L4 Issue 1 2003-06/12-sys p. 13; 9-bb p. 5"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 12)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMK W-DOG ENA TO21 TFBGA168, D200, 4370825"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/3-rh3parts p. 37"
+  companions:
+    value: "GPS engine: TWL5001 GPS BB ASIC V1.2 (N050, 4370947; volatile code store, reloaded at each power-up; UART and SPI to the cellular engine) + GPS RX TRF5101 PG2.1 (N054, 4370953); white LED driver LM2795 (D300)"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/3-rh3parts p. 37-38; 11-GPS p. 11, p. 19"
+  rf:
+    value: "Jedi TX RFIC (N601, 4370941); Yoda DIG-V1 IF IC (N700, 4370937); Alfred LNA/mixer (N901, 4370863); PA CX77110 CDMA1900 (N802, 4350393); VCO 1051-1082/2108-2183 MHz (G501)"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/3-rh3parts p. 38"
+
+memory:
+  flash:
+    value: "64 Mbit NOR, 4M x16, 1.8 V, VFBGA44, burst + asynchronous read, boot-sectored (8 x 8 Kb + 63(sic) x 64 Kb sectors), D450, 4341471"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/3-rh3parts p. 37; 12-sys p. 13"
+  ram:
+    value: "8 Mbit inside the UPP (RAM size printed as 8 Mbit); no external RAM"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/12-sys p. 12; 9-bb p. 5"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/9-bb p. 5"
+  card:
+    value: "none; an R-UIM/SIM connector 6-pole (X386) is in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/3-rh3parts p. 38"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described"
+
+parts:
+  display:
+    value: "B&W LCD: '96x65 pixels' in the general chapter, '96 lines x 64 rows' in the system module; 3-wire serial + reset from the UPP, 9-bit transfer"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/2-rh3gen p. 5; 12-sys p. 13; 9-bb p. 20"
+  keypad:
+    value: "bar, ITU-T, Jack style: 12 number keys, 2 soft keys, up/down, send/end in a UPP S/R-line matrix (S1-S4 x R0-R4); power key on the UEM"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/12-sys p. 14"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/2-rh3gen p. 5"
+  audio:
+    value: "buzzer (B302, 5140159) from a UEM PWM driver; earpiece from the UEM; a MIDI speaker appears in the troubleshooting charts"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/3-rh3parts p. 38; 12-sys p. 16; 9-bb p. 34"
+  fm:
+    value: "none on board (FM antenna pin exists in the Tomahawk connector definition)"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/12-sys p. 17"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/2-rh3gen p. 5"
+  irda:
+    value: "none in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/3-rh3parts p. 37-38"
+  usb:
+    value: "no USB chip; data through the DKU-5 cable on the Tomahawk connector"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/2-rh3gen p. 6; 9-bb p. 5"
+  connector:
+    value: "14-pin Tomahawk system connector (X104, 5460061) + charger jack; 2.5 mm universal headset jack with TTY/TDD; battery BL-5C (Lynx)"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/9-bb p. 5; 3-rh3parts p. 38; 2-rh3gen p. 5"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/2-rh3gen p. 5"
+  lights:
+    value: "7 white LEDs: 4 keyboard (V300-V303, LWL88S) + 3 display (V304-V306, LWY87C), LM2795 driver"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/12-sys p. 14; 3-rh3parts p. 37"
+  sensors:
+    value: "battery temperature sensor in the phone (Lynx battery); PA temperature on a UEM A/D"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/9-bb p. 5; 12-sys p. 12"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "second processor node: a GPS baseband ASIC with downloaded code; whip + PIFA antennas"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/11-GPS p. 11; 2-rh3gen p. 5"
+
+boards:
+  engine:
+    value: "RH-3P (2270) parts list EDMS Issue 3.49, engine code 0202081"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3 L4 Issue 1 2003-06/3-rh3parts p. 26"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (2270.zip, 1 package); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 1 package byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "3 packages; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 12"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its UPP image decrypts end to end"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ruim"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "gps-twl5001"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "documents"
+      record: null
+      finding: "one order code for two UPP markings: 4370873 is 'UPP8M V2.2 F751986B' in most lists and 'UPP8M V2.6 F751986E' in the TME-3 list; 4370931 is printed 'V2.6 F751986E' (RH-3P) and 'V2.6 F751986B' (RH-3DNG) in the same parts chapter"
+      source: "reading:dct4 (the matrix caution confirmed): parts p. 37, p. 52"
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "96x65 (general chapter) against 96 x 64 (system module)"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 12
+      designator: "RH-3P"
+      family: "UPP8M v2.x"
+      model: "2270"
+      network: "CDMA"
+      main_asic: "UPP8M v2.6"
+      companion: "UEMK"
+      packages: 3
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rh3: L1/L2 1.0 2005-03, L3/L4 Issue 1 2003-06 (13 chapters). Read: gen, sys p. 12-16, bb p. 5-6, GPS (clock and ASIC lines), parts p. 26-38, 52. No service bulletins."
+  documents_status: null
+  web: []

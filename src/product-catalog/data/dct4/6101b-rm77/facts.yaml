@@ -1,0 +1,549 @@
+schema: 7
+
+summary:
+  designator: "RM-77"
+  aliases: []
+  model: "6101b"
+  names:
+    - "6101b"
+    - "6102b"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.2E"
+    - "UPP8M v4.3"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2005-02-14"
+  released: "2005-09-22"
+  form_factor: "fold"
+  line: null
+  weight_g: 97
+  size_mm: "85 x 45 x 24"
+  volume_cc: null
+  display_in: "1.8"
+  battery_mah: 760
+  photos: 14
+  packages: 1
+  mcu_sw_versions: 1
+  first_version: "04.62"
+  last_version: "04.62"
+  census: "joined"
+  builds: 10
+  documents: "full"
+
+about:
+  same_as: "RM-76"
+  inside:
+    value: >-
+      Inside it is the 6101 for other bands: the same engine board, 1LG, and lid board, 1LH, the same UPP8M processor,
+      UEMEK power chip and Helgo radio chip, 128 Mbit of NOR flash with 16 Mbit of pseudo-static RAM, and an FM receiver
+      for the European and American bands. Its service manual gives it no parts list of its own: an appendix names as
+      the differences only the aerial stub and a few matching parts around the radio for 850 MHz. The band is set in
+      software as much as in parts: one MCU software serves both versions, the choice between 850 and 900 MHz being
+      written into the phone in production and read at each start, and written again from the service software after the
+      flash is replaced. The manual mentions two hardware versions, BOM1 and BOM1A, and the L1/L2 manual's feature list
+      gives 3.5 MB of shared memory for the user.
+    evidence: "[C:fw]"
+    source: "the catalog: boards.engine, silicon.main_asic, silicon.pmic, silicon.rf, memory.flash, memory.ram, parts.fm, parts.unusual, boards.hwid, memory.nand_combo"
+  after:
+    value: >-
+      In the Americas the 6101 and 6102 were followed by the Bluetooth versions Nokia announced on 5 January 2006, the
+      6102i, which kept the 6102's design, and the 6103, each in a version for 850, 1800 and 1900 MHz meant mainly for
+      the Americas, which the catalog keeps as RM-162. The library holds a single package of this type's own, MCU
+      software 04.62, while the ten builds of the 6101's census, 03.34 to 05.22, dated from June 2005 to May 2007, serve
+      both types.
+    evidence: "[W] [C:fw] [C]"
+    source: "nokia-2006-01-05; the catalog: RM-162 identity.radio, RM-162 identity.names, firmware.library, firmware.census, firmware.versions"
+    note: "Nokia's release builds the 6102i and 6103 on the 6101 and 6102 without pairing their band versions; the pairing is the catalog's"
+  variant:
+    value: >-
+      The 6101b was the 6101 for the Americas: the same phone for GSM 850, 1800 and 1900 MHz where RM-76 works on 900,
+      1800 and 1900, sold under both of the model's names. Nokia named this version when it announced the 6101 in
+      February 2005. T-Mobile USA introduced the 6101 on 22 September 2005 in a black and silver case, for its prepaid
+      customers too, and Nokia USA offered it with T-Mobile service; by October 2005 Nokia USA also listed the 6102 with
+      Cingular, Cincinnati Bell and SunCom Wireless. The L1/L2 service manual names this type the 6101 and 6102 for GSM
+      850, 1800 and 1900, the main service manual covers it in an appendix, and its builds spell the type RM-76 in their
+      identity field.
+    evidence: "[W] [C:fw] [D]"
+    source: "nokia-2005-02-14-g; nokia-2005-09-22-c; nokiausa-6101; nokiausa-6102; nokiausa-6101-features (850, 1800 and 1900 MHz); the catalog: identity.radio, identity.names, identity.relations, identity.designator, identity.released"
+    note: "the T-Mobile 6101 read as RM-77 from the bands Nokia USA gives it, the 6102 of Cingular, Cincinnati Bell and SunCom Wireless from those American operators, and both from the catalog's names of RM-77; Nokia's releases do not name the type"
+  notable:
+    - value: >-
+        One MCU software serves both band versions of the 6101: whether a phone works on 850 or 900 MHz is written into
+        it in production and read at start-up
+      evidence: "[C:fw]"
+      source: "the catalog: parts.unusual"
+    - value: >-
+        T-Mobile USA put it into its prepaid range, T-Mobile To Go, as well as into its stores and online shop
+      evidence: "[W]"
+      source: "nokia-2005-09-22-c"
+    - value: >-
+        Nokia's report for the last quarter of 2005 named the 6101 clamshell family among its phones that did well in
+        North America, after Nokia had lacked enough mid-priced clamshells there early in the year
+      evidence: "[W]"
+      source: "nokia-2006-01-26"
+    - value: >-
+        Its builds name it RM-76 in their identity field, and the library holds a single package for RM-77 itself, MCU
+        software 04.62
+      evidence: "[C:fw] [C]"
+      source: "the catalog: identity.designator, firmware.library"
+
+spec:
+  same_as: "RM-76"
+  connectivity:
+    value: "GSM 850/1800/1900 with EDGE (class 6, up to 177.6 kbit/s), GPRS (class 10) and HSCSD (up to 43.2 kbit/s); infrared; the Pop-Port connector, with a data cable for a computer; PC Suite and SyncML; no Bluetooth, no USB device"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb; nokiausa-6101-features (the bands, the speeds, PC Suite, SyncML)"
+    note: "the L1/L2 manual: USB only through a Pop-Port data cable"
+  media:
+    value: "FM stereo radio, the headset's lead as aerial; ringing tones in 24-voice MIDI, True Tones and MP3; Nokia Xpress audio messages; push to talk; multimedia messages, e-mail (POP3, IMAP4, SMTP) and instant messages with presence; an XHTML browser; Java (MIDP 2.0) with applications and games downloaded over the air; a voice recorder; voice dialling and voice commands; a video player; a hands-free speaker; downloadable themes"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-6101-features; nokia-2005-09-22-c (Java games, the radio); nokia-forum-6101 (24 voices); nokia-guide-6101 (the aerial); the catalog: parts.fm, firmware.java"
+    note: "the games installed on the American phones are not in the sources read; T-Mobile offered Java games and its HiFi Ringers through its T-Zones service"
+  colours:
+    value: "black and silver"
+    evidence: "[W]"
+    source: "nokia-2005-09-22-c"
+    note: "T-Mobile's 6101; no source read names the colours of the 6102 sold in the Americas"
+  price:
+    - value: "EUR 250, estimated retail price as an upper bound, before taxes and subsidies"
+      evidence: "[W]"
+      source: "nokia-2005-02-14-g"
+      note: "Nokia's estimate for both versions at the announcement"
+    - value: "USD 149, Nokia USA's online price, October 2005"
+      evidence: "[W]"
+      source: "nokiausa-6101"
+      note: "the page shows the figure above a link to buy with a plan and rebates and does not say whether it assumes a contract; a later price, not a disagreement"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2005-02-14-g; nokia-2005-09-22-c; nokiausa-6101; nokiausa-6102"
+    note: "Nokia's release: 'a GSM 850/1800/1900 model targeted towards the Americas'; in the United States T-Mobile from 22 September 2005 as the 6101, and Cingular, Cincinnati Bell and SunCom Wireless by October 2005 as the 6102"
+  predecessor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one for the version for the Americas; Wikipedia's infobox names the 6060 (RH-73) for the 6101, a phone for 900 and 1800 MHz whose own version for 850 and 1900 MHz is the 6061 (RH-74)"
+  successor:
+    value: "the 6102i (RM-162)"
+    evidence: "[W] [D]"
+    source: "nokia-2006-01-05; wikipedia-6101; the catalog: RM-162 identity.radio"
+    note: "Wikipedia's text calls the 6102i an updated version of the 6102, and Nokia's release builds the 6102i and 6103 on the 6101 and 6102; the 6102i's type, RM-162, is the one for 850, 1800 and 1900 MHz, like this one; the pairing is the catalog's"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the American box; Nokia USA says the radio's headset was sold separately, while T-Mobile's release speaks of the radio with headphones; the 6101's box is Mobile-Review's sample from Russia"
+
+photos:
+  - same_as: "RM-76"
+    note: "the 850 MHz (US) type of the 6101/6102: the same casing"
+
+identity:
+  designator:
+    - value: "RM-77"
+      evidence: "[C]"
+      source: "prior:manifest row 168"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RM-76`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "the system chapter calls RM-76/161 a DCT4.5 phone on a DCT4/4.5 engine (UPP from DCT4, UEMEK from DCT4.5)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287"
+    note: "prior:work files RM-77 as \"UPP-class (not in the matrix)\""
+  names:
+    - value: "6101b"
+      evidence: "[C]"
+      note: "'6101b', '6102b' are the library's names (prior:work); the documents: the 6101 and 6102 in their GSM 850/1800/1900 version"
+    - value: "Nokia 6101 and 6102, the GSM 850/1800/1900 version"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L1L2 3.0 2006-09-21 RM-76 RM-77 p. 1"
+      note: "prior:work lists it as \"6101b 6102b\" from the firmware side"
+    - value: "the builds' product strings: Nokia 6101; Nokia 6102"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RM-76 = GSM 900/1800/1900, RM-77 = GSM 850/1800/1900 (same for 6101 and 6102); RM-161 / RM-162 = 6103 / 6102i with Bluetooth"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L1L2 3.0 2006-09-21 RM-76 RM-77 p. 1; doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 21, 361"
+  radio:
+    value: "GSM 850 / 1800 / 1900 triple band; GPRS class 10, EGPRS class 6, HSCSD"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L1L2 3.0 2006-09-21 RM-76 RM-77 p. 1; doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 20"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named in the pages read"
+    - value: "XHTML browser, e-mail client, video recording"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L1L2 3.0 2006-09-21 RM-76 RM-77 p. 1"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-02-14"
+    evidence: "[D]"
+    source: "the catalog: RM-76"
+    note: "inherited from RM-76 (the 6101): no announcement of this type's own found; the GSM 850/1800/1900 version for the Americas, which the announcement names (also sold as the 6102b): no release of its own found; That the T-Mobile USA 6101 is the GSM 850/1800/1900 version RM-77 is inferred from the band plan (Nokia: 'a GSM 850/1800/1900 model targeted towards the Americas'), not stated by the release. Mobile-review 2005-09-26 reports the same launch."
+  released:
+    - value: "2005-09-22"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200509/1012887_5.html (http://web.archive.org/web/20051102063417/http://press.nokia.com/PR/200509/1012887_5.html), read 2026-10-10"
+      note: "Nokia's release: 'Nokia and T-Mobile Combine Form and Function in Latest Flip Phone', September 22, 2005: 'announced the introduction of the all-new Nokia 6101 phone at T-Mobile retail stores'; market: United States (T-Mobile)"
+    - value: "2005-09-22"
+      evidence: "[W]"
+      source: "https://www.sec.gov/Archives/edgar/data/924613/000110465905046781/a05-17086_16k.htm, read 2026-10-10"
+      note: "Nokia's release: the same release enclosed in Nokia's 6-K filed 2005-10-03"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "RM-76 list: UPP8M V4.2E C027, 10x10 173-ball, D2800, no code column"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 39"
+    - value: "the key-component table says \"UPP8Mv4.3\""
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 292"
+    - value: "no separate list for RM-77 - the appendix limits the RM-77 differences to the antenna and five RF matching parts"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 361"
+    - value: "by the images: the containers accept the ASIC ids 1130 1131 2140 2141 2142 2143 3160 3161"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "MCU ARM7 RISC core max 50 MHz; DSP max 200 MHz; internal 8 Mbit SRAM (PDRAM)"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 293"
+    - value: "26 MHz from the RF ASIC; core 1.35 V; CBUS 1 MHz, DBUS 13 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 288"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  dsp:
+    - value: "one LEAD3 16-bit DSP core with 32-bit interface inside UPP"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 293"
+    - value: null
+      evidence: "[U]"
+      note: "C55x phase"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 168)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "UEMEK 2V0 LF WDENA, TFBGA244, D2200"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 39; prior:matrix"
+    - value: "\"UEMEKv2.0\""
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 292"
+  companions:
+    value: "camera HW accelerator STV0900BE (uBGA56) D1470 on the flap board"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 69, 292"
+  rf:
+    - value: "HELGO86G LB, TFBGA88, N7500; PA PF09015B GSM/EDGE N7700; VCTCXO 26 MHz G7501"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 39, 42; prior:matrix"
+    - value: "the 850 MHz version changes L7702, Z7700, Z7803, C7511 and the antenna stub"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 361"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR die of the combo"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287, 292"
+    - value: "by the images: the flash driver lists 6 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit PSRAM die of the combo; UPP-internal 8 Mbit"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 292-293"
+  nand_combo:
+    - value: "COMBO 128M NOR + 16M PSRAM, TFBGA44, D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 39, 292; prior:matrix"
+    - value: "no NAND; 3.5 MB internal shared memory for the user"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L1L2 3.0 2006-09-21 RM-76 RM-77 p. 1"
+  card:
+    value: "none stated"
+    evidence: "[D]"
+    note: "not in the feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "two displays: main active-matrix 64k colours, 132 x 162 (\"Suez\"; the L1/L2 page says 128 x 160, 65536 colours); secondary passive-matrix 4k colours, 98 x 67 (\"Malta2\")"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287-288; doc:rm76/L1L2 3.0 2006-09-21 RM-76 RM-77 p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "controllers"
+  keypad:
+    value: "fold; 5-way navigation key with select"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 20, 287"
+  camera:
+    value: "VGA camera through the HW accelerator STV0900BE on the flap board"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 20, 69, 287"
+  audio:
+    value: "integrated hands-free: the IHF amplifier is inside UEMEK; AMR and 24 MIDI tones; HAC circuit for hearing aids (RM-76)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287"
+  fm:
+    value: "FM stereo radio: TEA5761UK (CSP) N6156; European and US bands"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 42, 292, 313"
+  bluetooth:
+    value: "none on RM-76/RM-77 (BC04 Bluetooth chip N6030 only on RM-161/RM-162)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 21, 292"
+  irda:
+    value: "IrDA module 1.15 Mbit/s (RPM960 footprint), N2600"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 21, 41"
+  usb:
+    value: "no USB device on board; USB through a Pop-Port data cable"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L1L2 3.0 2006-09-21 RM-76 RM-77 p. 1"
+  connector:
+    value: "Pop-Port connector; 2 mm DC jack"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 20-21, 287"
+  vibra:
+    value: "vibra motor in the engine component list"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 41, 287"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "not read"
+  sensors:
+    value: "Hall IC switch on the engine board with a magnet in the flap, detecting the flap position"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 29, 41, 287"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "one MCU SW for both band versions: the 850/900 choice is written in production and read at boot; after a flash exchange the band is rewritten from the service software"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 362-363"
+
+boards:
+  engine:
+    value: "engine board 1LG and flap board 1LH (parts lists 1lga_50a / 1lha_50a; schematics board version 1lg_50)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 17; prior:matrix <- doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 31-47, 68-70; doc:rm76/Schematics 1.0 2005-07-22 RM-76 RM-77 p. 1"
+  hwid:
+    value: "two hardware versions \"BOM1\" and \"BOM1A\" referred to in the key-component list and the schematics"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3L4 Iss2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 362"
+
+firmware:
+  census:
+    value: "10 builds; packages that name the type: ok 6; more on its shelf that name no type: ok 1; images by role: content 23 mcu 6 ppm 9; versions 03.34 to 05.22; dates 03-06-05 to 23-05-07; decryption supported 10; builds shared with RM-76"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "1 package; 1 MCU SW version, 04.62"
+    evidence: "[C]"
+    source: "prior:manifest row 168"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.34, 03.35, 03.36, 03.38, 04.10, 04.50, 04.62, 04.80, 04.90, 05.22"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2140 2141 2142 2143 3160 3161; by build: 03.34 to 04.90: 1130 1131 2140 2141 2142 2143; 05.22: 1130 1131 2140 2141 2142 2143 3160 3161"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:882E 0089:8809 00EC:22E8 00EC:22F8 0020:8804"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 10; bytes: dsp 595452-595708; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "55 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "14 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-rpm960"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "identity.label"
+      kind: "record"
+      record: "DCT-4 (prior:work keeps 'DCT-4.5' for TIKU; prior:matrix labels it 'DCT4')"
+      finding: "the manual calls its own engine 'DCT4.5' (the UEMEK or UEMCR attributed to DCT4.5, the UPP to DCT4): Nokia's use of the label is wider than prior work's"
+      source: "reading:dct4"
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "'UPP-class (not in the matrix)' (prior:manifest row 168)"
+      finding: "the hardware of RM-76 (UPP8M V4.2E / 'v4.3', UEMEK v2.0, Helgo86G) with a different antenna stub and five RF matching parts; one MCU SW for both"
+      source: "reading:dct4: L3/L4 p. 39, 292, 361-362"
+    - about: "silicon.main_asic"
+      kind: "documents"
+      record: null
+      finding: "parts list 'UPP8M V4.2E', key-component table 'UPP8Mv4.3'"
+      source: "reading:dct4"
+  questions:
+    - question: "software-identical to its 900 MHz twin by the documents (one MCU SW; the band is a production setting): do the images agree?"
+      closes_by: "answered"
+      source: "reading:dct4"
+      answer: "answered [C:fw]: 10 of its 10 builds are builds of the twin too (one plaintext); the images of the others differ (census:dct4 roll-up)"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 168
+      designator: "RM-77"
+      family: "UPP-class (not in the matrix)"
+      model: "6101b 6102b"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 1
+      mcu_sw_versions: 1
+      first_version: "04.62"
+      last_version: "04.62"
+  documents:
+    - "doc:rm76: L3/L4 Issue 1 2005-05 (RM-76) and Issue 2 2006-02 (RM-76/RM-161, with an appendix on RM-77/RM-162), L1/L2 1.0 and 3.0 for RM-76/RM-77, Schematics for RM-76/RM-77; no parts list for RM-77 itself; RM-77 is not in the matrix (archive listing read 2026-10-08)"
+  documents_status: null
+  web:
+    - key: "nokiausa-6101"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6101 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6101"
+      archived: "http://web.archive.org/web/20051013062520/http://www.nokiausa.com:80/phones/6101"
+      read: "2026-10-12"

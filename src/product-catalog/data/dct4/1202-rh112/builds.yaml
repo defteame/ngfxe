@@ -1,0 +1,138 @@
+schema: 7
+designator: "RH-112"
+census: "joined"
+
+library:
+  - row: 149
+    designator: "RH-112"
+    packages: 5
+    mcu_sw_versions: 4
+    first_version: "02.80"
+    last_version: "04.03"
+    source: "prior:manifest row 149"
+census_packages: 5
+
+flash_ids:
+  - "0020:8828"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "00EC:2227"
+  - "00EC:2254"
+  - "00EC:2268"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "71e5a88e6b1bdef86dad86aaae383f0285a9445b0e8a147f8c49e7e705b8d68b"
+    version: "02.80"
+    version_source: "identity-block"
+    date: "26-09-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-112"
+    asic_ids:
+      - "2293"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh112_002.800"
+        size: 2398374
+        sha256: "29c1313d68df22eb65c0142aef95b53bbcd2deb47114f2e1baae780787ce15e2"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 383740
+        code_id: "8aa7b859c051a486aea84867de35f517c6d1dd2ebfc7220e11a59d9956249c69"
+    packages:
+      - file: "RH-112_dp_v_02_00_MCUSW02_80.exe"
+        size: 86363831
+        sha256: "64311098bffb24d8dd32b279aa6c85dd986d45be4568119061ec73389ed6a789"
+  - build: "9ea54202bcc5d06295acea66c7e25073e5b81da32342fa242b7af150cae44239"
+    version: "03.00"
+    version_source: "identity-block"
+    date: "14-11-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-112"
+    asic_ids:
+      - "2293"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh112_003.000"
+        size: 2400630
+        sha256: "ae928998c3db25c11c77c9f528afb2f0554d27a1c57a4509193f23017fb312cb"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 383740
+        code_id: "36d587408ef8cc6acfcf11f591242f4e46c331a2ba14627df450a3144a1ed4e3"
+    packages:
+      - file: "RH-112_dp_v_03_00_MCUSW03_00.exe"
+        size: 86741964
+        sha256: "73ed71882a7dcd36dbc9bdb0a9efbbaf3285ee676b715da4101df3b4385956ff"
+  - build: "a6aefbc2962bfd32c0e9c9a3d8a6d125689b882644b83dfb5bbcb705dc96c12d"
+    version: "03.10"
+    version_source: "identity-block"
+    date: "21-01-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-112"
+    asic_ids:
+      - "2293"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh112_003.100"
+        size: 2403162
+        sha256: "431d365b576be3df37343de5ab1458cc366d36a5bc248a3aa810f8c1d3c6a873"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 383740
+        code_id: "e7a5cbb506e569186eb39825989cead3a73b6e8c877c40d360aa0cd6de09427b"
+    packages:
+      - file: "RH-112_dp_v_04_00_MCUSW03_10.exe"
+        size: 87903666
+        sha256: "807d6e70ccd45abda68365403dcce5c59aebcb87d99a2c223378d4ce597f5d58"
+      - file: "RH-112_dp_v_04_20_variant_MCUSW03_10.exe"
+        size: 79081510
+        sha256: "540c4ed8f5991746124e79423a87986af5d8377e802c70a56c0f178a5df8a7a9"
+  - build: "09ce842e6b965d10db1591017d8e2f0e6073bc1d73a16b1f993d0440b13bb580"
+    version: "04.03"
+    version_source: "identity-block"
+    date: "29-06-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-112"
+    asic_ids:
+      - "2293"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh112_004.030"
+        size: 2404442
+        sha256: "cf5b5db65865bd5bcae9500880d6402d2732030c268b25bc7444caf288039095"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 383228
+        code_id: "f3526c15b22402bdd0572bc0cea7fa4fdeb238de3a29b262f8470858f7f0f8e2"
+    packages:
+      - file: "RH-112_dp_v_07_00_MCUSW04_03.exe"
+        size: 89083622
+        sha256: "d2dc8234afb182a11cf2aaf320fa47aab9d458668245d4a07e8ee661eddfe758"

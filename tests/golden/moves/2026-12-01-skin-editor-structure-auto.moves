@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): an empty colour field says *auto*, and a panel opened over the canvas takes the focus.
+#
+# Fails without it [C:run]: Structure.test.tsx's colour field and SkinEditor.test.tsx's panels at 820. Moves in the
+# shot matrix: a generic look's properties and the panel-over states. Shot-matrix baselines retaken. No machine or A/B
+# output moves.

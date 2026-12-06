@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-27): a skin package is installed whole: written into `.<id>.new` beside it, then swapped in,
+# the manifest last, so a failed write leaves the installed package as it was. The storage gains `rename` and `size`.
+# *Save* in place holds a built-in picture's credit, licence and terms, as *Save as copy…* does.
+#
+# Fails without it [C:run]: two skinedit.rs tests; [D] two more. No shot, machine or A/B output moves.

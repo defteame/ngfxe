@@ -1,0 +1,137 @@
+schema: 7
+designator: "NHL-6U"
+census: "joined"
+
+library: []
+census_packages: 5
+
+flash_ids:
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "d71c4b765e6d6d18b64c7d2c690ff82f8640b83498f97c5b9768ef5eabdd3ffd"
+    version: "3.14"
+    version_source: "identity-block"
+    date: "08-04-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-6"
+      - "NHL-6U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl6_1503.140"
+        size: 6077767
+        sha256: "662d34002de92c47d635ae858c754f807ad0f3c281ce3485740c35978dbf8f2d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "befd9e43a6a47cd044cf299fd87e414db11834e98eab994e0c96e21acc56ca31"
+    packages:
+      - file: "NHL-6_dp_v_1_0_MCUSW3_14a.exe"
+        size: 27964537
+        sha256: "312bc5324e7c69730954c33ab020fb7bfbd7b070d8e33c4154f514e92c2b9310"
+      - file: "nhl6_314.exe"
+        size: 27976994
+        sha256: "c72b0c0ac9b2991221fa0c8ae36c58771f31058ce518411ff9d39f9e932d5522"
+  - build: "c21240832ee7a9a2fba3a0d83c0e9a66df39c77ceeb17b10fd9255d2283a36b4"
+    version: "4.17"
+    version_source: "identity-block"
+    date: "17-04-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NSB-9"
+      - "NHL-6U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nsb9_04.170"
+        size: 6470043
+        sha256: "8ba378a5c18fe6fbdc0dc25b17cbf7643980a10e1a6dfe86e269bf1a9886dfb0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 458764
+        code_id: "1c15e166c50f24f40c9209f84e5df12b4506dbf3bc02d49b6487766d75630c51"
+    packages:
+      - file: "nsb9_417.exe"
+        size: 9371838
+        sha256: "011a244aa5a6f074db161edce8af509fcf3012b4f28f61abebdb431992ad1e5a"
+  - build: "81989db896ba4d6c0cacd1c0ec2b793b981892ce876a98718669c6b3f39d2ea0"
+    version: "5.46"
+    version_source: "identity-block"
+    date: "15-12-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-6"
+      - "NHL-6U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl6_5105.460"
+        size: 6482033
+        sha256: "74c407a59f4ce4084accc4e4a1ef67e10de24cacf525dc481b8d6229619246d5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "2e90ba150d2c2af30114f4417b1bce5d35ab8bbcbc062dcfccf146ae2acd0532"
+    packages:
+      - file: "nhl6_546.exe"
+        size: 27947137
+        sha256: "c7b47d5a7b92f181ee1b7c734fb1a8ac53f2c34a10a5a13507ccfb7e2428f4b8"
+  - build: "b1aee06666adfce8c2f33ce0bf69949180af4670fddc1de0c5ca8145337f56ab"
+    version: "5.58"
+    version_source: "identity-block"
+    date: "14-04-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NSB-9"
+      - "NHL-6U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nsb9_05.580"
+        size: 6282589
+        sha256: "ad5dbcab156a77b9d4dffeca1bcd1c26d8744239b88654db05fb2775807710fd"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 458764
+        code_id: "7dd3b8c2a20aaf7819f03cdcad112c2d543e13a7df636da2951a54c4b61c69e9"
+    packages:
+      - file: "NSB-9_dp_v_8_0_MCUSW5_58.exe"
+        size: 10614016
+        sha256: "f5bce49b3663cb6aba75a2d7bc20d8fd8c19ca8597a5166f9d2a5616f8886e74"

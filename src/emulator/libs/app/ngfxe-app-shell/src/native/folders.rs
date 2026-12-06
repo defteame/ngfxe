@@ -1,0 +1,531 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The desktop app's files: where they live, and the phone folders' I/O (made, read, reset, listed, written a file at a
+//! time through a temporary file and a rename, so what is on disk is always a whole file, what a power cut would
+//! leave).
+//!
+//! | Root | Default | What |
+//! |---|---|---|
+//! | the data root | `%LOCALAPPDATA%\ngfxe` (XDG data home, `~/Library/Application Support`) | `phones/<slug>/`, `images/` (the local images folder), `dsp-xlat/<program>.xlp` (the DSP translator's profiles kept by DSP program: `crate::dsp`) |
+//! | the configuration | `%APPDATA%\ngfxe` (XDG config home) | `keymap.ini`, `gui.toml` (the launcher's memory), `dsp.toml`, `registries.toml`, `skins/<id>/` (the imported skins) |
+//! | the die cache | `$NGFXE_CACHE/dies`, else `ngfxe factory`'s (`%LOCALAPPDATA%\ngfxe\dies`) | `<build>/r<N>/final.nor` |
+//!
+//! Those are an installed program's. A portable copy keeps all three in its `data\` beside the program
+//! ([`Roots::portable`]: the data root that folder, `config\` and `dies\` in it), and `--data DIR` under `DIR`
+//! ([`Roots::under`]: `data/`, `config/`, `dies/`); `ngfxe_host::portable::home` decides which ([`Roots::of_home`]).
+
+use std::path::{Path, PathBuf};
+
+use ngfxe_app_model::folder::{self, ImageStamp};
+use ngfxe_app_model::options::PhoneOptions;
+use ngfxe_app_model::store::layout;
+use ngfxe_host::files::{self, AtomicError, AtomicStep};
+
+/// The roots.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Roots {
+    /// `<data>/ngfxe`.
+    pub data: PathBuf,
+    /// `<config>/ngfxe`.
+    pub config: PathBuf,
+    /// The die caches to list, in order.
+    pub caches: Vec<PathBuf>,
+}
+
+impl Roots {
+    /// The host's roots: the user's folders, `NGFXE_CACHE` for the die cache.
+    ///
+    /// # Errors
+    /// When the host names no home folder.
+    pub fn of_host() -> Result<Roots, String> {
+        let base = directories::BaseDirs::new().ok_or("the host names no home folder")?;
+        let data = base.data_local_dir().join("ngfxe");
+        let config = base.config_dir().join("ngfxe");
+        // `ngfxe factory`'s cache, the host's spelling of it: `NGFXE_CACHE`, else the user's cache directory
+        // (`%LOCALAPPDATA%\ngfxe`, `$XDG_CACHE_HOME/ngfxe`, `~/Library/Caches/ngfxe`), its `dies/`
+        let cache = ngfxe_host::roots::cache().map_err(|_| "the host names no cache folder")?;
+        Ok(Roots {
+            data,
+            config,
+            caches: vec![cache.join(layout::DIES)],
+        })
+    }
+
+    /// Roots under one folder (tests, `--data`): `data/`, `config/`, `dies/`.
+    #[must_use]
+    pub fn under(dir: &Path) -> Roots {
+        Roots {
+            data: dir.join("data"),
+            config: dir.join(layout::CONFIG),
+            caches: vec![dir.join(layout::DIES)],
+        }
+    }
+
+    /// A portable copy's roots in its data folder `dir` beside the program: the data root is the folder itself (its
+    /// `phones/`, `images/`, `dsp-xlat/`), with `config/` and `dies/` in it.
+    #[must_use]
+    pub fn portable(dir: &Path) -> Roots {
+        Roots {
+            data: dir.to_path_buf(),
+            config: dir.join(layout::CONFIG),
+            caches: vec![dir.join(layout::DIES)],
+        }
+    }
+
+    /// The roots of a data home (`ngfxe_host::portable::home`, where the desktop decides): a named folder's
+    /// ([`Roots::under`]), a portable copy's ([`Roots::portable`]), else the user's folders ([`Roots::of_host`]),
+    /// including a portable copy that cannot write its folder once the person has chosen the user's folders.
+    ///
+    /// # Errors
+    /// [`Roots::of_host`]'s.
+    pub fn of_home(home: &ngfxe_host::portable::Home) -> Result<Roots, String> {
+        use ngfxe_host::portable::Home;
+        match home {
+            Home::Given(dir) => Ok(Roots::under(dir)),
+            Home::Beside(dir) => Ok(Roots::portable(dir)),
+            Home::User | Home::Unwritable { .. } => Roots::of_host(),
+        }
+    }
+
+    /// The phones' root.
+    #[must_use]
+    pub fn phones(&self) -> PathBuf {
+        self.data.join(layout::PHONES)
+    }
+
+    /// Where the DSP translator profile kept for the DSP program of identity `id` lies
+    /// ([`crate::dsp::program_profile_of`]): `<data>/dsp-xlat/<id>.xlp`.
+    #[must_use]
+    pub fn program_profile(&self, id: &str) -> PathBuf {
+        self.data.join(crate::dsp::PROGRAMS).join(format!("{id}.xlp"))
+    }
+
+    /// The key map.
+    #[must_use]
+    pub fn keymap(&self) -> PathBuf {
+        self.config.join(layout::KEYMAP_FILE)
+    }
+
+    /// The launcher's memory.
+    #[must_use]
+    pub fn gui_toml(&self) -> PathBuf {
+        self.config.join(layout::LAUNCHER_FILE)
+    }
+
+    /// The installed skin packages, a folder each (`<configuration>/skins/<id>/`).
+    #[must_use]
+    pub fn skins(&self) -> PathBuf {
+        self.config.join(layout::SKINS)
+    }
+
+    /// A person's skin drafts, a folder each beside the installed packages (`skin-drafts/<id>/`).
+    #[must_use]
+    pub fn skin_drafts(&self) -> PathBuf {
+        self.config.join(layout::SKIN_DRAFTS)
+    }
+}
+
+/// Writes `bytes` as the whole of `path` through `path.tmp` and a rename, so the file is either as it was or all new
+/// (the host's atomic write, [`ngfxe_host::files::write_atomic`], with the app's temporary name, which the folder walks
+/// skip, and its words).
+///
+/// # Errors
+/// The host's; the message names the file.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let tmp = files::sibling(path, ".tmp");
+    files::write_atomic(path, &tmp, bytes).map_err(|AtomicError { step, at, error: e }| match step {
+        AtomicStep::Dir => format!("cannot create {}: {e}", at.display()),
+        AtomicStep::Write => format!("cannot write {}: {e}", tmp.display()),
+        AtomicStep::Rename => format!("cannot rename {} to {}: {e}", tmp.display(), path.display()),
+    })
+}
+
+/// Copies `from` to `to` through `to.tmp` and a rename, as [`write_atomic`] writes: `to` is either as it was or the
+/// whole copy, never part of it (a phone's files duplicated or taken in, the app closed mid-way).
+///
+/// # Errors
+/// The host's; the message names the file.
+pub fn copy_atomic(from: &Path, to: &Path) -> Result<(), String> {
+    let tmp = files::sibling(to, ".tmp");
+    let r = to
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .map_err(|e| format!("cannot create the folder of {}: {e}", to.display()))
+        .and_then(|()| {
+            std::fs::copy(from, &tmp)
+                // synced through a handle that may write (Windows flushes no file opened to read)
+                .and_then(|_| std::fs::OpenOptions::new().write(true).open(&tmp).and_then(|f| f.sync_all()))
+                .map_err(|e| format!("cannot copy {} to {}: {e}", from.display(), tmp.display()))
+        })
+        .and_then(|()| {
+            std::fs::rename(&tmp, to).map_err(|e| format!("cannot rename {} to {}: {e}", tmp.display(), to.display()))
+        });
+    if r.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    r
+}
+
+/// Every file under `dir`, each as its `/`-separated path below it (after `top` when that is not empty: the walked
+/// folder's own name, where a zip holds the folder), with where it is on disk, sorted by path. A linked folder inside
+/// is not followed; a file or a link to a file is listed. At most `max` files, and `max` folders entered (past that,
+/// the first the host listed; the caller reports it). A folder that does not read holds none.
+#[must_use]
+pub fn walk(dir: &Path, top: &str, max: usize) -> Vec<(String, PathBuf)> {
+    let mut out = Vec::new();
+    let mut entered = 0;
+    let mut todo = vec![(top.to_owned(), dir.to_path_buf())];
+    while let Some((rel, d)) = todo.pop() {
+        if entered >= max {
+            break;
+        }
+        entered += 1;
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            if out.len() >= max {
+                break;
+            }
+            let Ok(kind) = e.file_type() else { continue };
+            let name = e.file_name();
+            let name = name.to_string_lossy();
+            let r = if rel.is_empty() {
+                name.into_owned()
+            } else {
+                format!("{rel}/{name}")
+            };
+            let p = e.path();
+            if kind.is_dir() {
+                todo.push((r, p));
+            } else if !kind.is_symlink() || p.is_file() {
+                out.push((r, p));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Opens a folder or a file with the system's own program (the file manager, the editor), as the desktop app opens its
+/// folders.
+pub fn open_path(path: &str) {
+    let r = if cfg!(windows) {
+        std::process::Command::new("explorer").arg(path).spawn()
+    } else if cfg!(target_os = "macos") {
+        std::process::Command::new("open").arg(path).spawn()
+    } else {
+        std::process::Command::new("xdg-open").arg(path).spawn()
+    };
+    drop(r);
+}
+
+/// Seconds since 1970 now (the host's wall clock, `ngfxe_host::clock::unix_now`; 0 if it reads before 1970):
+/// `rtc.txt`'s `saved_unix`, file names.
+#[must_use]
+pub fn unix_now() -> u64 {
+    ngfxe_host::clock::unix_now().unwrap_or(0)
+}
+
+/// A phone folder on disk.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PhoneDir {
+    /// Its path.
+    pub path: PathBuf,
+}
+
+impl PhoneDir {
+    /// The folder at `path`.
+    #[must_use]
+    pub fn new(path: PathBuf) -> PhoneDir {
+        PhoneDir { path }
+    }
+
+    /// The folder for a slug under the phones' root.
+    #[must_use]
+    pub fn of(roots: &Roots, slug: &str) -> PhoneDir {
+        PhoneDir::new(roots.phones().join(slug))
+    }
+
+    /// Its name (the slug).
+    #[must_use]
+    pub fn slug(&self) -> String {
+        self.path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+    }
+
+    /// The kept die.
+    #[must_use]
+    pub fn die(&self) -> PathBuf {
+        self.path.join(folder::MEDIA_DIR).join(folder::NOR_FILE)
+    }
+
+    /// The backup domain.
+    #[must_use]
+    pub fn rtc(&self) -> PathBuf {
+        self.path.join(folder::RTC_FILE)
+    }
+
+    /// The options.
+    #[must_use]
+    pub fn options_path(&self) -> PathBuf {
+        self.path.join(folder::OPTIONS_FILE)
+    }
+
+    /// The source image's record.
+    #[must_use]
+    pub fn stamp_path(&self) -> PathBuf {
+        self.path.join(folder::STAMP_FILE)
+    }
+
+    /// The snapshots.
+    #[must_use]
+    pub fn snapshots(&self) -> PathBuf {
+        self.path.join(folder::SNAPSHOTS_DIR)
+    }
+
+    /// The replay logs.
+    #[must_use]
+    pub fn replays(&self) -> PathBuf {
+        self.path.join(folder::REPLAYS_DIR)
+    }
+
+    /// Whether it holds a kept die: a file with something in it (an empty one is no memory: [`Self::die_is_empty`]).
+    #[must_use]
+    pub fn has_die(&self) -> bool {
+        std::fs::metadata(self.die()).is_ok_and(|m| m.is_file() && m.len() > 0)
+    }
+
+    /// Whether its kept die is an empty file: no memory (`ngfxe_app_shell::launch::Place::empty_die`; a die from a save
+    /// cut short).
+    #[must_use]
+    pub fn die_is_empty(&self) -> bool {
+        std::fs::metadata(self.die()).is_ok_and(|m| m.is_file() && m.len() == 0)
+    }
+
+    /// The options it keeps, over `base`; `base` when it keeps none (or they do not read).
+    #[must_use]
+    pub fn options(&self, base: &PhoneOptions) -> PhoneOptions {
+        std::fs::read_to_string(self.options_path())
+            .ok()
+            .and_then(|t| PhoneOptions::from_toml(&t, base).ok())
+            .unwrap_or_else(|| base.clone())
+    }
+
+    /// Writes its options.
+    ///
+    /// # Errors
+    /// The host's error.
+    pub fn save_options(&self, o: &PhoneOptions) -> Result<(), String> {
+        write_atomic(&self.options_path(), o.to_toml().as_bytes())
+    }
+
+    /// Its source image's record, if it has one that reads.
+    #[must_use]
+    pub fn stamp(&self) -> Option<ImageStamp> {
+        std::fs::read_to_string(self.stamp_path())
+            .ok()
+            .and_then(|t| ImageStamp::from_toml(&t))
+    }
+
+    /// Writes its source image's record.
+    ///
+    /// # Errors
+    /// The host's error.
+    pub fn save_stamp(&self, s: &ImageStamp) -> Result<(), String> {
+        write_atomic(&self.stamp_path(), s.to_toml().as_bytes())
+    }
+
+    /// Forgets the kept state (*Reset*: the die and the RTC; snapshots and screenshots stay).
+    ///
+    /// # Errors
+    /// The host's.
+    pub fn reset(&self) -> Result<(), String> {
+        for p in [self.die(), self.rtc()] {
+            match std::fs::remove_file(&p) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(format!("cannot remove {}: {e}", p.display())),
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The kept phones under the phones' root: each folder with its record (none for a folder without one).
+#[must_use]
+pub fn kept_phones(roots: &Roots) -> Vec<(PhoneDir, Option<ImageStamp>)> {
+    let Ok(rd) = std::fs::read_dir(roots.phones()) else {
+        return Vec::new();
+    };
+    let mut v: Vec<(PhoneDir, Option<ImageStamp>)> = rd
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .map(|e| {
+            let d = PhoneDir::new(e.path());
+            let s = d.stamp();
+            (d, s)
+        })
+        .collect();
+    v.sort_by(|a, b| a.0.path.cmp(&b.0.path));
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ngfxe_testkit::scratch::TempDir;
+
+    #[test]
+    fn atomic_writes_leave_whole_files() {
+        let scratch = TempDir::new("core-folders-atomic").unwrap();
+        let d = scratch.path();
+        let p = d.join("a").join("b.bin");
+        write_atomic(&p, b"one").unwrap();
+        write_atomic(&p, b"two!").unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"two!");
+        assert!(!d.join("a").join("b.bin.tmp").exists());
+        // a copy the same way: whole, over what was there, no temporary left
+        let c = d.join("c").join("copy.bin");
+        write_atomic(&c, b"old").unwrap();
+        copy_atomic(&p, &c).unwrap();
+        assert_eq!(std::fs::read(&c).unwrap(), b"two!");
+        assert!(!d.join("c").join("copy.bin.tmp").exists());
+        assert!(copy_atomic(&d.join("absent"), &c).is_err());
+        assert_eq!(
+            std::fs::read(&c).unwrap(),
+            b"two!",
+            "a copy that fails leaves the file as it was"
+        );
+    }
+
+    #[test]
+    fn a_folder_is_walked_sorted_under_its_top_and_up_to_its_cap() {
+        let scratch = TempDir::new("core-folders-walk").unwrap();
+        let d = scratch.path();
+        std::fs::create_dir_all(d.join("media").join("deep")).unwrap();
+        for f in ["b.txt", "a.txt", "media/die.nor", "media/deep/x"] {
+            std::fs::write(d.join(f), b"x").unwrap();
+        }
+        let names = |top: &str, max| -> Vec<String> { walk(d, top, max).into_iter().map(|(r, _)| r).collect() };
+        assert_eq!(
+            names("", usize::MAX),
+            ["a.txt", "b.txt", "media/deep/x", "media/die.nor"]
+        );
+        assert_eq!(
+            names("phone", usize::MAX),
+            [
+                "phone/a.txt",
+                "phone/b.txt",
+                "phone/media/deep/x",
+                "phone/media/die.nor"
+            ]
+        );
+        assert_eq!(walk(d, "", usize::MAX)[3].1, d.join("media").join("die.nor"));
+        assert_eq!(names("", 2).len(), 2, "no more than the cap");
+        assert!(
+            walk(&d.join("absent"), "", usize::MAX).is_empty(),
+            "a folder that does not read holds none"
+        );
+    }
+
+    /// A link at `link` to the folder `to`: a symbolic link.
+    #[cfg(unix)]
+    fn link_dir(to: &Path, link: &Path) -> Option<()> {
+        std::os::unix::fs::symlink(to, link).ok()
+    }
+
+    /// A link at `link` to the folder `to`: a symbolic link, else a junction (which needs no privilege).
+    #[cfg(windows)]
+    fn link_dir(to: &Path, link: &Path) -> Option<()> {
+        std::os::windows::fs::symlink_dir(to, link).ok().or_else(|| {
+            std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(link)
+                .arg(to)
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|_| ())
+        })
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn a_linked_folder_inside_is_not_followed_and_a_loop_ends() {
+        let scratch = TempDir::new("core-folders-links").unwrap();
+        let d = scratch.path();
+        let (top, other) = (d.join("top"), d.join("other"));
+        std::fs::create_dir_all(top.join("a")).unwrap();
+        std::fs::create_dir_all(top.join("b")).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::File::create(top.join("a").join("x")).unwrap();
+        std::fs::File::create(other.join("y")).unwrap();
+        // two links back to the top and one out of it
+        for (at, to) in [("a/up", &top), ("b/up", &top), ("out", &other)] {
+            link_dir(to, &files::under(&top, at)).unwrap_or_else(|| panic!("a folder link at {at}"));
+        }
+        let names: Vec<String> = walk(&top, "", usize::MAX).into_iter().map(|(r, _)| r).collect();
+        assert_eq!(names, ["a/x"]);
+        // the walked folder itself may be a link
+        assert_eq!(walk(&top.join("out"), "", usize::MAX).len(), 1);
+    }
+
+    #[test]
+    fn folders_entered_count_toward_the_cap() {
+        let scratch = TempDir::new("core-folders-deep").unwrap();
+        let d = scratch.path();
+        let deep = files::under(d, "a/b/c/d");
+        std::fs::create_dir_all(&deep).unwrap();
+        std::fs::File::create(deep.join("f")).unwrap();
+        assert_eq!(walk(d, "", 5).len(), 1);
+        assert!(
+            walk(d, "", 4).is_empty(),
+            "four folders entered: the fifth, which holds the file, is not"
+        );
+    }
+
+    #[test]
+    fn a_portable_copy_keeps_every_root_in_its_data_folder() {
+        use ngfxe_host::portable::Home;
+        let d = PathBuf::from("copy").join("data");
+        let r = Roots::of_home(&Home::Beside(d.clone())).unwrap();
+        assert_eq!(r, Roots::portable(&d));
+        assert_eq!(r.phones(), d.join("phones"));
+        for p in [r.gui_toml(), r.keymap(), r.skins(), r.program_profile("x")] {
+            assert!(p.starts_with(&d), "{} in the data folder", p.display());
+        }
+        assert!(r.caches.iter().all(|c| c.starts_with(&d)));
+        assert_eq!(Roots::of_home(&Home::Given(d.clone())).unwrap(), Roots::under(&d));
+    }
+
+    #[test]
+    fn a_phone_folder_keeps_and_resets() {
+        let scratch = TempDir::new("core-folders-phone").unwrap();
+        let d = scratch.path();
+        let roots = Roots::under(d);
+        let p = PhoneDir::of(&roots, "AB-12-v1.00-01020304");
+        assert_eq!(p.slug(), "AB-12-v1.00-01020304");
+        assert!(!p.has_die() && !p.die_is_empty());
+        // no backup domain file yet: a new cell
+        assert!(matches!(
+            ngfxe_host::rtc::load(&files::Native, &p.rtc().display().to_string(), 0),
+            Ok(None)
+        ));
+        // an empty die is no memory
+        write_atomic(&p.die(), &[]).unwrap();
+        assert!(!p.has_die() && p.die_is_empty());
+        write_atomic(&p.die(), &[1, 2, 3]).unwrap();
+        write_atomic(&p.rtc(), b"the backup domain").unwrap();
+        assert!(p.has_die() && p.rtc().exists());
+        let o = PhoneOptions {
+            scale: 4,
+            ..PhoneOptions::default()
+        };
+        p.save_options(&o).unwrap();
+        assert_eq!(p.options(&PhoneOptions::default()).scale, 4);
+        p.reset().unwrap();
+        assert!(!p.has_die() && !p.rtc().exists());
+        assert!(p.options_path().exists(), "a reset keeps the options");
+        assert_eq!(kept_phones(&roots).len(), 1);
+    }
+}

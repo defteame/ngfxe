@@ -1,0 +1,39 @@
+{
+  "name": "@ngfxe/core",
+  "version": "0.3.1",
+  "private": true,
+  "description": "The web core's typed client: its worker scripts, the page's flash image builds, a mock, and what only the desktop shell answers",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./mock": "./src/mock/index.ts",
+    "./desktop": "./src/desktop.ts",
+    "./options-cases.json": "./src/generated/options-cases.json",
+    "./sound-credits.json": "./src/generated/sound-credits.json",
+    "./skin-cases.json": "./src/generated/skin-cases.json",
+    "./intake-cases.json": "./src/generated/intake-cases.json",
+    "./ring-cases.json": "./src/generated/ring-cases.json",
+    "./counts.json": "./src/generated/counts.json",
+    "./operator-services.json": "./src/generated/operator-services.json",
+    "./diag.json": "./src/generated/diag.json"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint --max-warnings 0 .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "static": "npm run lint && npm run format:check",
+    "test": "node ../../../../../vitest-run.mjs run",
+    "check": "npm run typecheck && npm run static && npm run test",
+    "build": "vite build demo",
+    "demo": "vite demo"
+  },
+  "dependencies": {
+    "@ngfxe/host-web": "0.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/api": "2.12.0",
+    "ajv": "8.17.1"
+  }
+}

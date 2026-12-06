@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: MPL-2.0
+// What a person can reach from the phone on the emulated operator network, in the page's words (the running phone's
+// Actions, *From the phone*): a row each, what to do and where ("Call 555 0100"), and what happens, in a line short
+// enough to stand on one line in the menu at every density. The numbers, the addresses and the waits are the network's
+// own (`@ngfxe/core/operator-services.json`, written by `cargo xtask gen ts` from ngfxe-vnet's dial plan and default
+// cell and ngfxe-ipnet's push-to-talk service); only the words are the page's.
+
+import services from "@ngfxe/core/operator-services.json" with { type: "json" };
+
+import type { PhoneOptions } from "../../core/types";
+import { pttOn } from "../options/internet";
+
+/** The network's numbers and addresses, as generated. */
+export const OPERATOR_SERVICES = services;
+
+/** The group's title. */
+export const SERVICES_TITLE = "From the phone";
+
+/** Said where the list would stand when the phone has no network. */
+export const NO_NETWORK =
+  "No network. Turn on Emulate operator network (Configuration › Network and internet), then restart the phone.";
+
+/** One thing to reach: its kind (the row's icon), what to do (`verb`) and where (`to`: a number or an address, `literal`;
+ *  or words for any), and what happens. */
+export interface ServiceRow {
+  kind: "call" | "message" | "ptt";
+  verb: string;
+  to: string;
+  literal: boolean;
+  what: string;
+}
+
+/** A row's title: what to do and where (`Call 555 0100`). */
+export function serviceTitle(r: ServiceRow): string {
+  return `${r.verb} ${r.to}`;
+}
+
+/** A number spaced to read: the last four digits apart, then three (`5550100` → `555 0100`, `+15550100` →
+ *  `+1 555 0100`). */
+export function spacedNumber(n: string): string {
+  const m = /^(\+?\d*?)(\d{3})?(\d{4})$/.exec(n);
+  if (!m) return n;
+  return [m[1], m[2], m[3]].filter((p) => p !== undefined && p !== "").join(" ");
+}
+
+/** Milliseconds as whole or tenths of seconds (`3000` → `3 s`). */
+function seconds(ms: number): string {
+  return `${String(Math.round(ms / 100) / 10)} s`;
+}
+
+/** A call's row. */
+function call(to: string, literal: boolean, what: string): ServiceRow {
+  return { kind: "call", verb: "Call", to, literal, what };
+}
+
+/** What a call answers with, by the phone's *Other side of a call* (`far_end`): the dial plan's numbers when it goes
+ *  by the number (the default), else one row for any number. */
+function callRows(farEnd: string): ServiceRow[] {
+  const { echo, hold, answer_ms } = services.calls;
+  const answers = `Answers in ${seconds(answer_ms)}`;
+  switch (farEnd) {
+    case "":
+    case "number":
+      return [
+        call(spacedNumber(echo), true, "Echo test: your voice comes back"),
+        call(spacedNumber(hold), true, "Music on hold"),
+        call("any other number", false, `${answers} and plays a tune`),
+      ];
+    case "echo":
+      return [call("any number", false, `${answers}, your voice comes back`)];
+    case "idle":
+      return [call("any number", false, `${answers}, then silence`)];
+    default:
+      return [call("any number", false, answers)];
+  }
+}
+
+/** What the phone can reach, in order: calls, messages, then push to talk where the phone has it. None without the
+ *  network. */
+export function serviceRows(
+  o: Pick<PhoneOptions, "network" | "poc" | "far_end">,
+  keys: readonly string[],
+): ServiceRow[] {
+  if (!o.network) return [];
+  const rows: ServiceRow[] = [
+    ...callRows(o.far_end),
+    {
+      kind: "message",
+      verb: "Message",
+      to: "any number",
+      literal: false,
+      what: "Text or multimedia message: no reply",
+    },
+  ];
+  if (pttOn(keys, o)) {
+    const { domain, echo, echo_ms, talker, talker_ms } = services.ptt;
+    rows.push(
+      { kind: "ptt", verb: "Talk in", to: "any group", literal: false, what: "Push to talk: the echo and talker join" },
+      {
+        kind: "ptt",
+        verb: "Talk to",
+        to: `${echo}@${domain}`,
+        literal: true,
+        what: `Plays your talk back ${seconds(echo_ms)} later`,
+      },
+      {
+        kind: "ptt",
+        verb: "Talk to",
+        to: `${talker}@${domain}`,
+        literal: true,
+        what: `Talks to you ${seconds(talker_ms)} after you call`,
+      },
+    );
+  }
+  return rows;
+}

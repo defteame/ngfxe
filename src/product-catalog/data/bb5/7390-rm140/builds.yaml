@@ -1,0 +1,133 @@
+schema: 7
+designator: "RM-140"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-140"
+    packages: 8
+    mcu_sw_versions: 2
+    first_version: "03.84"
+    last_version: "04.51"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: GLOBAL"
+census_packages: 3
+
+builds:
+  - build: "d0d94e7265a1eca6bbffc21c862af69f7663299a1a7efae173f74dc1f01655fa"
+    version: "03.84"
+    version_source: "identity-block"
+    date: "23-10-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-140"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm140__003.840.mcusw"
+        size: 18808024
+        sha256: "d0d94e7265a1eca6bbffc21c862af69f7663299a1a7efae173f74dc1f01655fa"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1424300
+        code_id: "76feafe243026bff0969fc7e74725a6f334723c60d91ed479c446fdcdc99560b"
+    packages:
+      - file: "RM-140_dp_v_121.0_mcusw03.84.exe"
+        size: 222393716
+        sha256: "4062b119640145946d741fea1f349187abe819eeda4538f484ca6b8158404d31"
+      - file: "rm140_CareDP_142.0_GLOBAL.exe"
+        size: 150706869
+        sha256: "3e48b2940fae8ea3947916e8b9f7a2aac746ece4b6dfc6b9fce33d2bb302ef1c"
+  - build: "beb132e5fbccd45f5f4b90bfa492a82a9ccd97fae186b63419854e657cd477e0"
+    version: "04.51"
+    version_source: "identity-block"
+    date: "29-11-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-140"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm140__004.510.mcusw"
+        size: 18702054
+        sha256: "beb132e5fbccd45f5f4b90bfa492a82a9ccd97fae186b63419854e657cd477e0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1424300
+        code_id: "117df4bfc0864226837756a37717c86836500c5e665763a3234dc19bcfe638df"
+    packages:
+      - file: "RM-140_dp_v_137.0_mcusw04.51.exe"
+        size: 397387278
+        sha256: "5c337dd6b240ad0d821e9bedc8f47d5e3cf3be71ee31c11c6d5c28d18cbd145b"
+      - file: "rm140_CareDP_142.0_GLOBAL.exe"
+        size: 150706869
+        sha256: "3e48b2940fae8ea3947916e8b9f7a2aac746ece4b6dfc6b9fce33d2bb302ef1c"
+  - build: "a39b99161ed0cd645f9ab9fb54f1c0befa2409d6367cca954edd85197849ee6f"
+    version: "04.54"
+    version_source: "identity-block"
+    date: "09-07-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-140"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm140__004.540.mcusw"
+        size: 18702694
+        sha256: "a39b99161ed0cd645f9ab9fb54f1c0befa2409d6367cca954edd85197849ee6f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1424300
+        code_id: "117df4bfc0864226837756a37717c86836500c5e665763a3234dc19bcfe638df"
+    packages:
+      - file: "rm140_CareDP_142.0_GLOBAL.exe"
+        size: 150706869
+        sha256: "3e48b2940fae8ea3947916e8b9f7a2aac746ece4b6dfc6b9fce33d2bb302ef1c"
+  - build: "58c25a852852834fbde0439b552fd829650b9f0238b16f72d16ac10439050043"
+    version: "05.04"
+    version_source: "identity-block"
+    date: "26-07-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-140"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm140__005.040.mcusw"
+        size: 18732601
+        sha256: "58c25a852852834fbde0439b552fd829650b9f0238b16f72d16ac10439050043"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1424320
+        code_id: "af51f3408c4181a10b173f4768476417deedee04433518f2eb8d5908cf2168ab"
+    packages:
+      - file: "rm140_CareDP_142.0_GLOBAL.exe"
+        size: 150706869
+        sha256: "3e48b2940fae8ea3947916e8b9f7a2aac746ece4b6dfc6b9fce33d2bb302ef1c"

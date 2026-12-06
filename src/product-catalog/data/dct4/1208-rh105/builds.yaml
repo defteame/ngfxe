@@ -1,0 +1,372 @@
+schema: 7
+designator: "RH-105"
+census: "joined"
+
+library:
+  - row: 141
+    designator: "RH-105"
+    packages: 27
+    mcu_sw_versions: 11
+    first_version: "03.72"
+    last_version: "06.00"
+    source: "prior:manifest row 141"
+census_packages: 27
+
+flash_ids:
+  - "0020:8828"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "00EC:2227"
+  - "00EC:2254"
+  - "00EC:2268"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "96dc7bfae401c44c8582108e4d3115b6cfe6376e68e4099735df87f9c1a39439"
+    version: "3.72"
+    version_source: "identity-block"
+    date: "14-09-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-105"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh105_03.720"
+        size: 2372418
+        sha256: "d625d7fdd5a031e1b085bbaec359b97dd696fdba2dfbde30ffb752203160b5d0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 378876
+        code_id: "fd7fd5bc2f93b91118330ff771c474e047821fbfa7b37c4ad943bb1b70eb01e1"
+    packages:
+      - file: "RH-105_dp_v_18_00_MCUSW3_72.exe"
+        size: 82277458
+        sha256: "930f036fae83251cf01f2df000cd90fac3ca1397ca7678c8e489ea9cd4e979a6"
+      - file: "RH-105_dp_v_18_10_MCUSW3_72.exe"
+        size: 7027612
+        sha256: "e928c0c7ccbe7df22f3ca9053ffebb73d0fed0705915fef332dcbda165720efc"
+      - file: "RH-105_dp_v_18_20_MCUSW3_72.exe"
+        size: 77087165
+        sha256: "b4a5196d07fb1041ec3390d04b43919bd38ab81562560d20015057d2feb645d2"
+  - build: "8b5f57e025507a37e364cf9468a4254604a06acf9924150b68acb9b0b653d25d"
+    version: "4.00"
+    version_source: "identity-block"
+    date: "19-10-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-105"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh105_04.000"
+        size: 2372834
+        sha256: "bff25906407aea8df13dccfb908b342255086b0ccb59d10c1274871c14557670"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 379644
+        code_id: "417bbcc164809b9348edea1af9329d0008c7e5befadaf47c0aa88bb95045e3d2"
+    packages:
+      - file: "RH-105_dp_v_24_00.exe"
+        size: 84562962
+        sha256: "187a986ae416bdcd5d46b2cede3905f48a29d4b78fa56351494e428683dfebbf"
+      - file: "RH-105_dp_v_24_10_MCUSW4_00.exe"
+        size: 7101555
+        sha256: "414328189af2572f813793fb6fecff98012b2d04539d0973131ae21133a6ee38"
+      - file: "RH-105_dp_v_24_20_MCUSW4_00.exe"
+        size: 76514137
+        sha256: "ed486f106e376b94f2640bba483e834f2ad27bb6d098e04e75bc2d27600525e2"
+      - file: "RH-105_dp_v_24_30_MCUSW4_00.exe"
+        size: 7184157
+        sha256: "29fd817b78078abf7e4b7a064ed4f06c592b4c1cefc23c30a8a87e5e656fea6e"
+      - file: "RH-105_dp_v_24_40_MCUSW4_00.exe"
+        size: 7553976
+        sha256: "7eb83a98e5cfb7dbd2a8bdb9993738d92e876b560f6e1b14504f403d24eb3eb0"
+      - file: "RH-105_dp_v_24_50_MCUSW4_00.exe"
+        size: 76795632
+        sha256: "4ad1abd7f5d4b8ce2a8b6f2d998b9ff136699871c78e89bc6d5883c1add00dc7"
+      - file: "RH-105_dp_v_24_60_MCUSW4_00.exe"
+        size: 7205767
+        sha256: "dcd4756a5fdf15761ff6cd134aca0ec2abad9b106aeb314025b4d21ec28b0b20"
+  - build: "2bfe83cbb3c05d3394e5c81f3f674819e48d7dfc2774bec21dca7215ba2bda25"
+    version: "4.11"
+    version_source: "identity-block"
+    date: "10-11-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-105"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh105_04.110"
+        size: 2372994
+        sha256: "901b92118100f442af367ba3612a28bc4be1eec002c9a5319dcf9e063e435e4b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 379644
+        code_id: "32a05649b12ca4c30a147be9e07fb839a945f55d5c749edb7ec0454b569f6f9d"
+    packages:
+      - file: "RH-105_dp_v_25_00.exe"
+        size: 84188189
+        sha256: "bf68119ebac0c585900686354f79f8b2ce9de1411fd2a3f08692656b059bffa9"
+      - file: "RH-105_dp_v_25_10_MCUSW4_11.exe"
+        size: 77342729
+        sha256: "8bc3f785a73826cba290a5d8f58588c3f6dcb5857108bf607740f8bf25ef8fec"
+  - build: "aa2504f412521d9286c846dd2ea9bcf0a42fd2a8a51bbcf0d3ea267b6617a722"
+    version: "5.06"
+    version_source: "identity-block"
+    date: "12-01-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-105"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh105_05.060"
+        size: 2376406
+        sha256: "d28650b872f1e6679b21fac027eb0c3ab13778ef2c0ab052a3ed252b96cd1c2c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 380924
+        code_id: "a86fdc5d1ed48dcee619a92adaa4fd8f70bf34350d9d83b8a954a913e1e11241"
+    packages:
+      - file: "RH-105_dp_v_28_00_MCUSW5_06.exe"
+        size: 93719305
+        sha256: "ae432691ababa4f1a0ef3802507dc8395a4920ee22929923f79255e0ff2c07ec"
+  - build: "578968c02380aad7794725a40f6db6047832212e603f3fd6b984c5a39cd1b686"
+    version: "5.23"
+    version_source: "identity-block"
+    date: "10-03-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-105"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh105_05.230"
+        size: 2378156
+        sha256: "1ec2d33f031650086cd7d5274f22481d1c727931e026f6509b0021650bc23d3f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381180
+        code_id: "b31feb5e737a8b0e50dee73288edd9dacbcbff22b7310cea83d3c1e48e3b3a01"
+    packages:
+      - file: "RH-105_dp_v_29_10_MCUSW5_23.exe"
+        size: 97146247
+        sha256: "3ec009629bfcaaa61fd0fb56345e33fe376b0c5a3589ac4099d972f0bd4bd996"
+      - file: "RH-105_dp_v_29_40_MCUSW5_23.exe"
+        size: 80001431
+        sha256: "57c35904e321c4c10e2d5468a989f7b20c1348ed37d76bcd82569d8cac785599"
+      - file: "RH-105_dp_v_29_41_MCUSW5_23.exe"
+        size: 7483085
+        sha256: "07236af2295f186334fd608942e5d315fa76acbfe4e1d2cdb65b475caf5b336f"
+      - file: "RH-105_dp_v_29_42_MCUSW5_23.exe"
+        size: 7592102
+        sha256: "48e7975c15b0e1962b8c8b16193637c1c806b5c8ea2fb2915068a8e52166c560"
+  - build: "29e3f64d54828830aa4d60cbbafd8d4ddcdc9bce629d12bbaa292dbbd9c05174"
+    version: "5.51"
+    version_source: "identity-block"
+    date: "16-06-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-105"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh105_05.510"
+        size: 2381408
+        sha256: "c072a4ccd40320dbda46d67c58be93508c6ad55fcda828be1d54c173c1a57b17"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381692
+        code_id: "184b701e118a897fcb0a01ab9c2a802c0286e28e5534b8d2d37b85fa29b69261"
+    packages:
+      - file: "RH-105_dp_v_33_00_MCUSW5_51.exe"
+        size: 98708312
+        sha256: "bd8424892a75cf4bfe36f1e280e8eca600275cfb64afec7b3c367e9cc3f23b2e"
+  - build: "861dcafd4378e54d54aa2620668c5ada7cf08d70a118ee193fc4bda5d7965dec"
+    version: "5.53"
+    version_source: "identity-block"
+    date: "07-08-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-105"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh105_05.530"
+        size: 2382444
+        sha256: "edeccd40217d9090f3d1677eb12fc15d0fe8bed3518ad9270e51cabf92c7b067"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381692
+        code_id: "cec604b97d217ed38c2b2c03036c6d1a76964cff5c7d427f2718bf3cfdcf05a8"
+    packages:
+      - file: "RH-105_dp_v_34_00_MCUSW5_53.exe"
+        size: 99504888
+        sha256: "4dd2cbb8b2a472f16b4f192b1c8f30e7048dc31e850692d3ef8f976b3cba2658"
+  - build: "a9ef917935f4de122ed7911ec7b9b15d0b434d67ee7971bc85b74fcce8493fce"
+    version: "5.71"
+    version_source: "identity-block"
+    date: "12-09-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-105"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh105_05.710"
+        size: 2385016
+        sha256: "ee63e5ed4a57629ccb8c6b432bb1de8e613d2127d56860a10c4053400e2852a0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381948
+        code_id: "e180e7cbffc68dfde85d9924094b0454b0b0d267564abdbd177012f9948c95d7"
+    packages:
+      - file: "RH-105_dp_v_35_00_MCUSW5_71.exe"
+        size: 101581757
+        sha256: "d77dae7a6d7a7cf3917f74180c3fe1345bc03594f4ba62ce47d9e6e7a425a33a"
+      - file: "RH-105_dp_v_35_40_MCUSW5_71.exe"
+        size: 7254128
+        sha256: "49ba85a699c28dcda9eb66f695a5a5e5d91023325f51e82ce943aeb2fe8f44c1"
+  - build: "bce8dd986423af1b9b5c1e6d0b011e17c3268e804612f6471159c18ee1c1e91d"
+    version: "5.80"
+    version_source: "identity-block"
+    date: "14-11-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-105"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh105_05.800"
+        size: 2385188
+        sha256: "5d495f75c7563a4078c67cccdb5cc614cf0ffdfe351c975f1dbfd8a65d68bac5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381948
+        code_id: "f0bbe167ea66e30742bacbe7c6416af73390b5f2efcb2e347ba7afe9374b7ec0"
+    packages:
+      - file: "RH-105_dp_v_36_00_MCUSW5_80.exe"
+        size: 104710006
+        sha256: "7f3b89a4b5df2e30ad90588ae39d62f8a352e6ba13b77a1fc8264d28da48f06c"
+  - build: "55c38084c16740720ffa808c4410b2e06e8653d897ca48c89c5e24f22aa6a430"
+    version: "5.91"
+    version_source: "identity-block"
+    date: "27-03-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-105"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh105_05.910"
+        size: 2387080
+        sha256: "43c6ec2b94456d4b2b051aafbb4b795ec7bb292910f8c6e41ef52d81d419b50b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381948
+        code_id: "c7e177b75e747f5638da835742c3928dabfac46ad2f1b58e93569ca1d2789d69"
+    packages:
+      - file: "RH-105_dp_v_37_00_MCUSW5_91.exe"
+        size: 104817493
+        sha256: "47832ad850e7e3165d641273e8543e7b676e335cad828f5b2eef82273f6ab50d"
+      - file: "RH-105_dp_v_37_01_MCUSW5_91.exe"
+        size: 81862742
+        sha256: "bbf74e9145796d05621a4273680b9a0dca81992fb8ac99eb86ac97c9e11d3861"
+  - build: "652bb291423f21f880caad25892a9d03d1511827fd23d2a3d03ab6b5627f6ec7"
+    version: "6.00"
+    version_source: "identity-block"
+    date: "30-09-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-105"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh105_06.000"
+        size: 2384744
+        sha256: "520025f42a0203c82dc5f35c96679c73bb14dc799e485ab4207800dc8d9ba51f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381948
+        code_id: "cd1ce96dd56196f09bc43067f81662f90a21116dbe1ad96b056d151042f13faf"
+    packages:
+      - file: "RH-105_dp_v_39_00_MCUSW6_00.exe"
+        size: 100271249
+        sha256: "f0e1cac580e05f57372073d129e8e051d54d6377bdd5769a6986ca172fe6fc40"
+      - file: "RH-105_dp_v_39_10_MCUSW6_00_Approval.exe"
+        size: 83308220
+        sha256: "c720ce2b46455c5d2f7a0a7b9dde066109a75dba3db2cf2efa6a90b563505563"
+      - file: "RH-105_dp_v_39_10_MCUSW6_00_Care.exe"
+        size: 8359392
+        sha256: "2f172c50eea95da88d6cd252bb54b215f797ca9e54204939b3dfedbaf9216d9b"

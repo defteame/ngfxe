@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The phone's use of its camera and microphone, for a host that asks for this computer's own when the phone starts
+//! using them (the options' `ask`, `ngfxe_app_model::options::CameraChoice::Ask`). Read off the machine after every
+//! slice (the pictures its camera has taken and whether it listens to its microphone: the session's
+//! [`LiveStatus`](ngfxe_emu_session::live::LiveStatus)) and held in guest time, so only sustained demand turns a source
+//! on: the status reports it ([`PhoneStatus`]'s `camera_in_use`, `mic_in_use`) and the page then asks the host.
+//!
+//! What was measured \[C: each build's die run to its idle screen, its camera's viewfinder, a photo, the voice recorder
+//! and a call to the echo test, sampled every 1 M steps, both DSP modes\]: no picture and no microphone at power-up and
+//! idle on any phone (the camera's identity probe takes no picture; the start-up tune and key tones power the
+//! companion's codec, never its microphone); the viewfinder takes a picture every frame, about 15 a second, from its
+//! first screen; a still is one to thirteen pictures, after which the phone shows the photo and takes none; the
+//! microphone is powered from the recorder's Record to its Stop, and from a call's connection to its end.
+//!
+//! The rule (guest-time constants here):
+//! - the camera is in use once it has taken [`CAMERA_PICTURES`] pictures within [`CAMERA_WINDOW_US`], and no longer
+//!   once it has taken none for [`CAMERA_IDLE_US`] (a still and its photo hold it a while; a viewfinder opened again
+//!   soon after keeps it);
+//! - the microphone is in use once the phone has listened for [`MIC_SETTLE_US`] unbroken, and no longer once it has not
+//!   for [`MIC_IDLE_US`].
+//!
+//! This only reads the machine, as the status does. A loaded snapshot starts it afresh.
+//!
+//! [`PhoneStatus`]: ngfxe_app_proto::status::PhoneStatus
+
+use std::collections::VecDeque;
+
+/// The pictures within [`CAMERA_WINDOW_US`] that put the camera in use: a viewfinder's first fifth of a second, never
+/// a lone read.
+pub const CAMERA_PICTURES: u64 = 3;
+/// The window [`CAMERA_PICTURES`] are counted in, guest microseconds.
+pub const CAMERA_WINDOW_US: u64 = 1_000_000;
+/// How long the camera takes no picture before it is no longer in use, guest microseconds.
+pub const CAMERA_IDLE_US: u64 = 2_000_000;
+/// How long the phone listens to its microphone, unbroken, before it is in use, guest microseconds.
+pub const MIC_SETTLE_US: u64 = 500_000;
+/// How long the phone does not listen before its microphone is no longer in use, guest microseconds.
+pub const MIC_IDLE_US: u64 = 1_000_000;
+
+/// The camera's use: its pictures counted in guest time.
+#[derive(Clone, Debug, Default)]
+struct Camera {
+    on: bool,
+    /// The pictures taken by the last look.
+    reads: Option<u64>,
+    /// The looks that found new pictures within the window: (guest µs, how many).
+    recent: VecDeque<(u64, u64)>,
+    /// The last look that found a new picture.
+    last: u64,
+}
+
+impl Camera {
+    fn look(&mut self, now: u64, reads: u64) -> bool {
+        let new = self.reads.map_or(0, |r| reads.saturating_sub(r));
+        self.reads = Some(reads);
+        if new != 0 {
+            self.last = now;
+            self.recent.push_back((now, new));
+        }
+        while self
+            .recent
+            .front()
+            .is_some_and(|&(t, _)| now.saturating_sub(t) >= CAMERA_WINDOW_US)
+        {
+            self.recent.pop_front();
+        }
+        if !self.on && self.recent.iter().map(|&(_, n)| n).sum::<u64>() >= CAMERA_PICTURES {
+            self.on = true;
+        } else if self.on && now.saturating_sub(self.last) >= CAMERA_IDLE_US {
+            self.on = false;
+            self.recent.clear();
+        }
+        self.on
+    }
+}
+
+/// The microphone's use: its listening held in guest time.
+#[derive(Clone, Debug, Default)]
+struct Mic {
+    on: bool,
+    /// Since when the phone has listened, unbroken; since when it has not.
+    since: Option<u64>,
+    quiet_since: Option<u64>,
+}
+
+impl Mic {
+    fn look(&mut self, now: u64, listening: bool) -> bool {
+        if listening {
+            self.quiet_since = None;
+            let since = *self.since.get_or_insert(now);
+            if !self.on && now.saturating_sub(since) >= MIC_SETTLE_US {
+                self.on = true;
+            }
+        } else {
+            self.since = None;
+            let quiet = *self.quiet_since.get_or_insert(now);
+            if self.on && now.saturating_sub(quiet) >= MIC_IDLE_US {
+                self.on = false;
+            }
+        }
+        self.on
+    }
+}
+
+/// The phone's use of its camera and microphone.
+#[derive(Clone, Debug, Default)]
+pub struct Uses {
+    camera: Camera,
+    mic: Mic,
+    /// The guest time of the last look: a look before it (a snapshot loaded) starts afresh.
+    at: u64,
+}
+
+impl Uses {
+    /// Nothing in use, nothing seen yet.
+    #[must_use]
+    pub fn new() -> Uses {
+        Uses::default()
+    }
+
+    /// A look after a slice at guest time `now_us`, the camera having taken `camera_reads` pictures so far and the
+    /// phone listening or not: whether each is in use now, `(camera, microphone)`.
+    pub fn look(&mut self, now_us: u64, camera_reads: u64, mic_listening: bool) -> (bool, bool) {
+        if now_us < self.at {
+            self.restart();
+        }
+        self.at = now_us;
+        (
+            self.camera.look(now_us, camera_reads),
+            self.mic.look(now_us, mic_listening),
+        )
+    }
+
+    /// Starts afresh (a snapshot loaded: the machine's time and counters moved): nothing in use until the phone uses it
+    /// again.
+    pub fn restart(&mut self) {
+        *self = Uses::default();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A slice of the web's driver: 4 ms of guest time.
+    const SLICE: u64 = 4_000;
+
+    /// The camera's pictures at 15 a second from `from` to `to` (guest µs), a look every slice: whether it was in use at
+    /// each look.
+    fn viewfinder(u: &mut Uses, reads: &mut u64, from: u64, to: u64, mic: bool) -> Vec<(u64, bool)> {
+        let mut out = Vec::new();
+        let mut t = from;
+        let mut next = from;
+        while t < to {
+            if t >= next {
+                *reads += 1;
+                next += 1_000_000 / 15;
+            }
+            out.push((t, u.look(t, *reads, mic).0));
+            t += SLICE;
+        }
+        out
+    }
+
+    /// Idle from `from` to `to`: no picture, the microphone as `mic`.
+    fn idle(u: &mut Uses, reads: u64, from: u64, to: u64, mic: bool) -> Vec<(u64, bool, bool)> {
+        (from..to)
+            .step_by(SLICE as usize)
+            .map(|t| {
+                let (c, m) = u.look(t, reads, mic);
+                (t, c, m)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_viewfinder_is_the_camera_in_use_and_a_lone_picture_never() {
+        let mut u = Uses::new();
+        let mut reads = 0;
+        // power-up and idle: nothing
+        assert!(idle(&mut u, 0, 0, 20_000_000, false).iter().all(|&(_, c, m)| !c && !m));
+        // one picture, then another 1.5 s later (a still, a probe): never in use
+        reads += 1;
+        assert!(!u.look(20_000_000, reads, false).0);
+        assert!(
+            idle(&mut u, reads, 20_004_000, 21_500_000, false)
+                .iter()
+                .all(|&(_, c, _)| !c)
+        );
+        reads += 1;
+        assert!(!u.look(21_500_000, reads, false).0);
+        assert!(
+            idle(&mut u, reads, 21_504_000, 25_000_000, false)
+                .iter()
+                .all(|&(_, c, _)| !c)
+        );
+        // the viewfinder: in use from its third picture (two fifteenths of a second after its first)
+        let seen = viewfinder(&mut u, &mut reads, 25_000_000, 33_000_000, false);
+        let first = seen.iter().find(|&&(_, c)| c).map(|&(t, _)| t).unwrap();
+        assert!((25_130_000..25_200_000).contains(&first), "in use at {first}");
+        assert!(seen.iter().skip_while(|&&(_, c)| !c).all(|&(_, c)| c), "and held");
+        // the photo shown: held for two seconds, then let go
+        let after = idle(&mut u, reads, 33_000_000, 37_000_000, false);
+        let off = after.iter().find(|&&(_, c, _)| !c).map(|&(t, _, _)| t).unwrap();
+        assert!((34_900_000..35_000_000).contains(&off), "no longer at {off}");
+        // a viewfinder again within the hold keeps it: no edge
+        let mut u = Uses::new();
+        let mut reads = 0;
+        let _ = viewfinder(&mut u, &mut reads, 0, 2_000_000, false);
+        let _ = idle(&mut u, reads, 2_000_000, 3_500_000, false);
+        let again = viewfinder(&mut u, &mut reads, 3_500_000, 5_000_000, false);
+        assert!(again.iter().all(|&(_, c)| c));
+    }
+
+    #[test]
+    fn the_microphone_is_in_use_when_the_phone_listens_a_while() {
+        let mut u = Uses::new();
+        // a blip (shorter than the settle): never
+        assert!(idle(&mut u, 0, 0, 400_000, true).iter().all(|&(_, _, m)| !m));
+        assert!(idle(&mut u, 0, 400_000, 2_000_000, false).iter().all(|&(_, _, m)| !m));
+        // a call: in use half a second after it connects, held through a gap shorter than the idle time
+        let call = idle(&mut u, 0, 2_000_000, 10_000_000, true);
+        let on = call.iter().find(|&&(_, _, m)| m).map(|&(t, _, _)| t).unwrap();
+        assert!((2_500_000..2_504_000).contains(&on), "in use at {on}");
+        assert!(
+            idle(&mut u, 0, 10_000_000, 10_900_000, false)
+                .iter()
+                .all(|&(_, _, m)| m)
+        );
+        assert!(idle(&mut u, 0, 10_900_000, 11_000_000, true).iter().all(|&(_, _, m)| m));
+        // hung up: no longer, a second after
+        let end = idle(&mut u, 0, 11_000_000, 13_000_000, false);
+        let off = end.iter().find(|&&(_, _, m)| !m).map(|&(t, _, _)| t).unwrap();
+        assert_eq!(off, 12_000_000);
+        // the camera untouched throughout
+        assert!(end.iter().all(|&(_, c, _)| !c));
+    }
+
+    #[test]
+    fn a_snapshot_loaded_starts_afresh() {
+        let mut u = Uses::new();
+        let mut reads = 0;
+        let _ = viewfinder(&mut u, &mut reads, 0, 1_000_000, true);
+        assert_eq!(u.look(1_000_000, reads, true), (true, true));
+        // the machine's time went back, its counter with it: nothing in use, nothing counted from the old run
+        assert_eq!(u.look(500_000, 3, false), (false, false));
+        assert_eq!(u.look(504_000, 4, false), (false, false));
+    }
+}

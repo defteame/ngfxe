@@ -1,0 +1,127 @@
+schema: 7
+designator: "RM-149"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-149"
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "10.1.044"
+    last_version: "21.1.004.007"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CHINA GLOBAL"
+census_packages: 3
+
+builds:
+  - build: "f5aaa897d0cabbfd256dfee74eebbc57107f7e96a790de4ba1bfc2e0c39dc306"
+    version: "10.1.044"
+    version_source: "sw.txt"
+    date: "17-05-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-149"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101021105"
+      - "000C192101002003"
+      - "000C192101021105"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM149_10.1.044_prd.C00"
+        size: 50511202
+        sha256: "f5aaa897d0cabbfd256dfee74eebbc57107f7e96a790de4ba1bfc2e0c39dc306"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "e679518f6d7dae400881d74f08cd066fdd17ca9b80c32e3ee29f2461355bdb03"
+    packages:
+      - file: "N76 RM-149/RM-149_CHINA_10.1.044_v1.0.exe"
+        size: 51192697
+        sha256: "bf07f55d0a04d6f484e81120a88d1031240687d379f2147f25ff527c073396cf"
+  - build: "9399e2ee0b962bcbfb7c43d5984c45b5f3626389735b4d228bead6595bcb3080"
+    version: "10.1.048"
+    version_source: "sw.txt"
+    date: "06-06-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-149"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM149_10.1.048_prd.C00"
+        size: 50511650
+        sha256: "9399e2ee0b962bcbfb7c43d5984c45b5f3626389735b4d228bead6595bcb3080"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "e679518f6d7dae400881d74f08cd066fdd17ca9b80c32e3ee29f2461355bdb03"
+    packages:
+      - file: "N76 RM-149/RM-149_CHINA_10.1.048_v2.0.exe"
+        size: 51202022
+        sha256: "5d2b85b9e3df2efb92789dc75c0b97fa5d8f2a714eed7dafd8157eb34a3dfe75"
+  - build: "8d0beda5f6ee3b456e6548c93bf9b01259c146a9672f5409d58c0cfb03f1a24c"
+    version: "21.1.004"
+    version_source: "sw.txt"
+    date: "10-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-149"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM149_21.1.004_prd.C00"
+        size: 52259789
+        sha256: "8d0beda5f6ee3b456e6548c93bf9b01259c146a9672f5409d58c0cfb03f1a24c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "c5f32b56651f2fb7e6a5b2d2f117d6f9482836db1fccc74735fff3a384dee474"
+    packages:
+      - file: "N76 RM-149/RM-149_21.1.004.007_GLOBAL.exe"
+        size: 54462303
+        sha256: "244b077c858ad825dedf5e96fb0fe46b0ac1650ced069fbfc5e11681d6e91d1b"

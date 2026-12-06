@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-part-trace"
+description = "The firmware's trace window on a board chip select: the OSMO sink, its geometry and tick from the node's wiring"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# a trace's binary body in upper-case hex
+ngfxe-bytes = { workspace = true }
+ngfxe-emu-core = { workspace = true }
+# the state visit's interface (`Visit`, `Visitor`, `Skip`)
+ngfxe-emu-state = { workspace = true }
+ngfxe-emu-bus = { workspace = true }
+
+[dev-dependencies]
+# the device tests' bench
+ngfxe-device-bench = { workspace = true }

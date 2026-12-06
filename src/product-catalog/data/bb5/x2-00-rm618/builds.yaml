@@ -1,0 +1,138 @@
+schema: 7
+designator: "RM-618"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-618"
+    packages: 27
+    mcu_sw_versions: 6
+    first_version: "04.21"
+    last_version: "08.25"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 3
+
+builds:
+  - build: "fa3f8eb74bef7e5e551b3439d9dfb298b19cbe86db73c45453fad9ce6170a633"
+    version: "04.21"
+    version_source: "identity-block"
+    date: "21-05-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-618"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm618__04.21.mcusw"
+        size: 28025585
+        sha256: "fa3f8eb74bef7e5e551b3439d9dfb298b19cbe86db73c45453fad9ce6170a633"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm618_CareDP_1.00_NDT_04.21.exe"
+        size: 55771907
+        sha256: "f9bcb596d0d513ae1649cf06440b01f801493acfdc90218cd62ad535c99b7b8f"
+  - build: "5f967d0d7ef759b8c4a4c70cd090994f889be35d79bf8176ac3368ee2dd62eff"
+    version: "04.80"
+    version_source: "identity-block"
+    date: "03-08-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-618"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm618__04.80.mcusw"
+        size: 28031198
+        sha256: "5f967d0d7ef759b8c4a4c70cd090994f889be35d79bf8176ac3368ee2dd62eff"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm618_CareDP_6.10_OperatorDP.exe"
+        size: 296001879
+        sha256: "b8cb7a79849a29799756a6ca9e737a66d6a9ea4230a894f27fb606c034090c0e"
+  - build: "4f57dc5f6bb0566231882673cde4b82645eba81861c99e3d5718cb1ced5e2d61"
+    version: "04.90"
+    version_source: "identity-block"
+    date: "28-09-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-618"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm618__04.90.mcusw"
+        size: 28033758
+        sha256: "4f57dc5f6bb0566231882673cde4b82645eba81861c99e3d5718cb1ced5e2d61"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm618_CareDP_6.10_OperatorDP.exe"
+        size: 296001879
+        sha256: "b8cb7a79849a29799756a6ca9e737a66d6a9ea4230a894f27fb606c034090c0e"
+  - build: "124e871f9298176772a4fd30d7969b86c9d29df487f73394f2a145c463821776"
+    version: "08.17"
+    version_source: "identity-block"
+    date: "09-03-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-618"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm618__08.17.mcusw"
+        size: 28246333
+        sha256: "124e871f9298176772a4fd30d7969b86c9d29df487f73394f2a145c463821776"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm618_CareDP_6.10_OperatorDP.exe"
+        size: 296001879
+        sha256: "b8cb7a79849a29799756a6ca9e737a66d6a9ea4230a894f27fb606c034090c0e"
+  - build: "ff072f1e9cfe16e06c4728a59678c0224775e59847dce583954dad044a75637a"
+    version: "08.25"
+    version_source: "identity-block"
+    date: "19-05-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-618"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm618__08.25.mcusw"
+        size: 28275005
+        sha256: "ff072f1e9cfe16e06c4728a59678c0224775e59847dce583954dad044a75637a"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm618_CareDP_6.00_NDT_08.25.exe"
+        size: 132961800
+        sha256: "aa6ab7b06ec2b49a6db3714308948644d14af36c7f90ac92366e3f3617028ab6"
+      - file: "rm618_CareDP_6.10_OperatorDP.exe"
+        size: 296001879
+        sha256: "b8cb7a79849a29799756a6ca9e737a66d6a9ea4230a894f27fb606c034090c0e"

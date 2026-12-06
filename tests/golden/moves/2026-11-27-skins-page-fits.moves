@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-27): Home › Skins fits every window. Each list's column is the page's width at most, a card's
+# title wraps whole, its picture is a square at its top, and the page's foot is Home's status bar. A sentence-long
+# title widened the list past a phone's window.
+#
+# Held by [C:run] Skins.test.tsx and the skins scene's `PAGE_FITS` and `DIALOG_FITS`. Moves in the shot matrix: every
+# state of the skins page and its dialogs [C:run: 634 of 646 skins shots]. No machine or A/B output moves.

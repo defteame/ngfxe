@@ -1,0 +1,498 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The `adapted` setting, [`for_phone`]: what the phone gets for an upstream response.
+//!
+//! | Upstream | WAP 2.0 browser (XHTML-MP over HTTP) | WAP 1.x browser (WML over WSP) |
+//! |---|---|---|
+//! | WML (`text/vnd.wap.wml`) | passed when it fits and `Accept` names WML | compiled to WBXML when it fits |
+//! | compiled WML | a notice: it cannot be shown | passed when it fits |
+//! | XHTML-MP ([`written_for_phones`]) | passed as the first page when it fits | rebuilt |
+//! | HTML, other XHTML | rebuilt ([`crate::build`]): text, links, images, forms; paginated | the same, as WML |
+//! | plain text | paragraphs, paginated | the same |
+//! | a picture | [`crate::image::adapt`]: passed, or scaled and converted, under the cap | the same |
+//! | a type the browser's `Accept` names (a tone …), or a Java app's ([`HANDED_OFF`]) | passed up to [`OTHER_MAX`] | the same |
+//! | anything else | a notice naming the type and size | the same |
+//!
+//! An app's request (a Java app's `HttpConnection`: [`crate::is_app`], [`Profile::is_app`]) reads the body itself, so
+//! its answer is passed as the site served it, inflated, whatever its type; a redirection is rewritten as for the
+//! browser.
+//!
+//! WML or XHTML that is not passed is rebuilt like HTML. A redirection's `Location` is rewritten for the phone; a gzip
+//! or deflate body is inflated first. Pages link to their neighbours with the `ngfxe-page` parameter
+//! ([`crate::url::with_page`]), and each page is made from a new fetch of the upstream URL: nothing is kept between
+//! requests (the cookie jar is `ngfxe-ipnet`'s).
+
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use crate::boundary::{Answer, Markup, Profile, Upstream, accepts, media, notice};
+use crate::doc::{Block, Doc, Inline};
+use crate::image;
+use crate::render::{self, Nav};
+use crate::{build, charset, page, url, wml, xml};
+
+/// The largest body of another type the gateway passes (a Java app, a tone) \[S\].
+pub(crate) const OTHER_MAX: usize = 256 * 1024;
+
+/// The types a phone hands to its Java installer, passed whatever the browser's `Accept` names. \[C:run\] The 5140 and
+/// the 3220 fetch a Java app's descriptor with their pages' `Accept` (WML, XHTML, HTML, `*/*`, no Java type) and only
+/// its archive with their installer's (`text/vnd.sun.j2me.app-descriptor, application/java, application/java-archive`);
+/// RH-20 also names `application/x-java-archive`.
+pub(crate) const HANDED_OFF: [&str; 4] = [
+    "text/vnd.sun.j2me.app-descriptor",
+    "application/java-archive",
+    "application/java",
+    "application/x-java-archive",
+];
+
+/// The largest body the gateway inflates from a compressed response \[S\].
+const INFLATE_MAX: usize = 8 << 20;
+
+/// The body, inflated when compressed; `None` when that fails or the coding is unknown.
+fn inflate(up: &Upstream<'_>) -> Option<Vec<u8>> {
+    let e = up.encoding.trim().to_ascii_lowercase();
+    let b = up.body;
+    match e.as_str() {
+        "" | "identity" => Some(b.to_vec()),
+        "gzip" | "x-gzip" => {
+            // RFC 1952: header fields skipped and the trailer not checked, as browsers do
+            if b.len() < 18 || b[0] != 0x1F || b[1] != 0x8B || b[2] != 8 {
+                return None;
+            }
+            let flg = b[3];
+            let mut k = 10usize;
+            if flg & 4 != 0 {
+                let n = usize::from(u16::from_le_bytes([*b.get(k)?, *b.get(k + 1)?]));
+                k += 2 + n;
+            }
+            for bit in [8u8, 16] {
+                if flg & bit != 0 {
+                    k += b.get(k..)?.iter().position(|&c| c == 0)? + 1;
+                }
+            }
+            if flg & 2 != 0 {
+                k += 2;
+            }
+            miniz_oxide::inflate::decompress_to_vec_with_limit(b.get(k..)?, INFLATE_MAX).ok()
+        }
+        "deflate" => miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(b, INFLATE_MAX)
+            .or_else(|_| miniz_oxide::inflate::decompress_to_vec_with_limit(b, INFLATE_MAX))
+            .ok(),
+        _ => None,
+    }
+}
+
+/// Whether a page was written for a phone's browser: served as `application/vnd.wap.xhtml+xml`, or with an XHTML Mobile
+/// Profile, XHTML Basic or WAP Forum doctype. Only such a page passes unchanged; any other is rebuilt \[S: RH-20 04.08
+/// dropped its connection on a search engine's XHTML page passed unchanged, and took the rebuilt pages\].
+fn written_for_phones(media: &str, text: &str) -> bool {
+    if media == "application/vnd.wap.xhtml+xml" {
+        return true;
+    }
+    // the first 512 bytes, cut at a character boundary (fuzz finding: a character across byte 512 panicked)
+    let head = &text[..text.floor_char_boundary(512)];
+    let doctype = head
+        .find("<!DOCTYPE")
+        .or_else(|| head.find("<!doctype"))
+        .map_or("", |k| &head[k..]);
+    let doctype = &doctype[..doctype.find('>').unwrap_or(doctype.len())];
+    doctype.contains("XHTML Mobile") || doctype.contains("XHTML Basic") || doctype.contains("WAPFORUM")
+}
+
+/// Page `n` of `doc` for the phone; `at` is the upstream URL.
+fn paged(p: &Profile, doc: &Doc, at: &str, n: u16, status: u16) -> Answer {
+    let phone_url = url::for_phone(at).unwrap_or_default();
+    let pages = page::paginate(doc, p.markup, p.budget, phone_url.len() + 20);
+    let count = pages.len().min(usize::from(u16::MAX)) as u16;
+    let n = n.min(count - 1);
+    let nav = Nav {
+        prev: (n > 0).then(|| url::with_page(&phone_url, n - 1)),
+        next: (n + 1 < count).then(|| url::with_page(&phone_url, n + 1)),
+        n: n + 1,
+        of: count,
+    };
+    let (ct, body) = render::page(p.markup, &doc.title, &pages[usize::from(n)], &nav);
+    Answer::new(status, ct, body, format!("page {} of {count}", n + 1))
+}
+
+/// Plain text as a document titled with the host: a paragraph per block between blank lines, its line breaks kept.
+fn text_doc(t: &str, at: &str) -> Doc {
+    let mut d = Doc {
+        title: url::parse(at).map(|p| p.host()).unwrap_or_default(),
+        blocks: Vec::new(),
+    };
+    for para in t.split("\n\n") {
+        let mut v: Vec<Inline> = Vec::new();
+        for (i, line) in para.lines().enumerate() {
+            if i > 0 {
+                v.push(Inline::Break);
+            }
+            let line = line.trim_end();
+            if !line.is_empty() {
+                v.push(Inline::Text(String::from(line)));
+            }
+        }
+        if v.iter().any(|i| !matches!(i, Inline::Break)) {
+            d.blocks.push(Block::Para(v));
+        }
+    }
+    d
+}
+
+/// What the phone gets for `up`: page `n` (the `ngfxe-page` parameter, 0 the first) for a browser of profile `p`.
+#[must_use]
+pub fn for_phone(up: &Upstream<'_>, n: u16, p: &Profile) -> Answer {
+    // a redirection, its target rewritten for the phone
+    if (300..400).contains(&up.status) && !up.location.is_empty() {
+        let to = url::resolve(up.url, up.location).and_then(|u| url::for_phone(&u));
+        if let Some(to) = to {
+            let mut a = notice(p, up.status, "Moved", &["This page moved."], None);
+            a.headers.push((String::from("Location"), to.clone()));
+            a.what = format!("redirect to {to}");
+            return a;
+        }
+    }
+    let Some(body) = inflate(up) else {
+        return notice(
+            p,
+            502,
+            "Cannot show",
+            &["The site compressed this page in a way the gateway cannot read."],
+            Some(up.url),
+        );
+    };
+    // an app's request: its answer as served, the redirection above aside (a page made for a browser would break it)
+    if p.is_app() {
+        return Answer::new(up.status, up.content_type, body, String::from("passed"));
+    }
+    let m = media(up.content_type);
+    let cs = charset::of_content_type(up.content_type);
+    match m.as_str() {
+        "text/vnd.wap.wml" => {
+            if p.markup == Markup::Wml || (p.markup.is_xhtml() && accepts(&p.accept, "text/vnd.wap.wml")) {
+                if body.len() <= p.page_max {
+                    let text = charset::utf8_xml(&charset::decode(&body, cs.as_deref()));
+                    let ct = "text/vnd.wap.wml; charset=utf-8";
+                    return Answer::new(up.status, ct, text.into_bytes(), String::from("passed"));
+                }
+            } else if p.markup == Markup::Wmlc {
+                let text = charset::decode(&body, cs.as_deref());
+                if let Some(deck) = wml::parse(&text) {
+                    let c = xml::wbxml(&deck);
+                    if c.len() <= p.page_max {
+                        return Answer::new(up.status, "application/vnd.wap.wmlc", c, String::from("compiled"));
+                    }
+                }
+            }
+            // too large or not WML: rebuilt like HTML
+            let text = charset::decode(&body, cs.as_deref());
+            paged(p, &build::build(&text, up.url), up.url, n, up.status)
+        }
+        "application/vnd.wap.wmlc" => {
+            if p.markup == Markup::Wmlc && body.len() <= p.page_max {
+                return Answer::new(up.status, "application/vnd.wap.wmlc", body, String::from("passed"));
+            }
+            notice(
+                p,
+                415,
+                "Cannot show",
+                &["This page is compiled WML, which this browser does not read."],
+                Some(up.url),
+            )
+        }
+        "application/vnd.wap.xhtml+xml" | "application/xhtml+xml" | "text/html" => {
+            let text = charset::decode(&body, cs.as_deref());
+            if p.markup.is_xhtml() && n == 0 && body.len() <= p.page_max && written_for_phones(&m, &text) {
+                let ct = if accepts(&p.accept, &m) {
+                    m.as_str()
+                } else {
+                    p.markup.content_type()
+                };
+                let ct = format!("{ct}; charset=utf-8");
+                let body = charset::utf8_xml(&text).into_bytes();
+                return Answer::new(up.status, &ct, body, String::from("passed"));
+            }
+            paged(p, &build::build(&text, up.url), up.url, n, up.status)
+        }
+        "text/plain" => {
+            let text = charset::decode(&body, cs.as_deref());
+            paged(p, &text_doc(&text, up.url), up.url, n, up.status)
+        }
+        t if t.starts_with("image/") || image::sniff(&body).is_some() => match image::adapt(&body, &p.pictures) {
+            Some(o) => {
+                let what = if o.passed {
+                    String::from("picture passed")
+                } else {
+                    format!("picture {}x{} {}", o.w, o.h, o.format.content_type())
+                };
+                Answer::new(up.status, o.format.content_type(), o.bytes, what)
+            }
+            None => Answer::new(415, "text/plain", Vec::new(), String::from("picture refused")),
+        },
+        t => {
+            if !t.is_empty() && (accepts(&p.accept, t) || HANDED_OFF.contains(&t)) && body.len() <= OTHER_MAX {
+                return Answer::new(up.status, t, body, String::from("passed"));
+            }
+            let what = format!("{} ({} octets)", if t.is_empty() { "unknown" } else { t }, body.len());
+            notice(p, 415, "Cannot show", &["The phone cannot show this:", &what], None)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::boundary::PAGE_BUDGET;
+    use crate::image::Format;
+
+    fn up<'a>(ct: &'a str, body: &'a [u8]) -> Upstream<'a> {
+        Upstream {
+            url: "https://ex.org/a/b",
+            status: 200,
+            content_type: ct,
+            encoding: "",
+            location: "",
+            body,
+        }
+    }
+
+    const XHTML_ACCEPT: &str = "text/vnd.wap.wml, application/vnd.wap.xhtml+xml, application/xhtml+xml, \
+                                image/gif, image/jpeg, image/png, text/html, application/java-archive";
+    const WSP_ACCEPT: &str = "application/vnd.wap.wmlc, text/html, image/gif, image/jpeg, image/vnd.wap.wbmp";
+
+    #[test]
+    fn profiles_follow_the_browser() {
+        let a = Profile::of(false, XHTML_ACCEPT);
+        assert_eq!(
+            (a.markup, a.markup.content_type()),
+            (Markup::XhtmlMp, "application/vnd.wap.xhtml+xml")
+        );
+        assert!(a.pictures.formats.has(Format::Gif) && !a.pictures.formats.has(Format::Png));
+        let b = Profile::of(true, WSP_ACCEPT);
+        assert_eq!(b.markup, Markup::Wmlc);
+        assert_eq!(Profile::of(false, "text/vnd.wap.wml").markup, Markup::Wml);
+    }
+
+    /// The markup chosen from `Accept`, by `Markup::of` and `Profile::of` alike.
+    #[test]
+    fn the_markup_follows_accept() {
+        for (wsp, accept, m) in [
+            (true, WSP_ACCEPT, Markup::Wmlc),
+            (true, "", Markup::Wmlc),
+            (false, XHTML_ACCEPT, Markup::XhtmlMp),
+            (
+                false,
+                "application/vnd.wap.xhtml+xml;q=0.9, text/vnd.wap.wml",
+                Markup::XhtmlMp,
+            ),
+            (false, "", Markup::XhtmlMp),
+            (false, "text/vnd.wap.wml, image/vnd.wap.wbmp", Markup::Wml),
+            (false, "text/html, text/vnd.wap.wml", Markup::Wml),
+            (false, "application/xhtml+xml, text/vnd.wap.wml", Markup::Xhtml),
+            (false, "text/html, */*", Markup::Xhtml),
+            (false, "image/gif", Markup::Xhtml),
+        ] {
+            assert_eq!(Markup::of(wsp, accept), m, "{wsp} {accept:?}");
+            assert_eq!(Profile::of(wsp, accept).markup, m, "{wsp} {accept:?}");
+        }
+        assert_eq!(Markup::Xhtml.content_type(), "application/xhtml+xml");
+        assert!(Markup::Xhtml.is_xhtml() && !Markup::Wml.is_xhtml());
+    }
+
+    #[test]
+    fn html_is_paginated_with_links_back_through_the_gateway() {
+        let mut page = String::from("<html><head><title>Long</title></head><body>");
+        for k in 0..200 {
+            page.push_str(&format!(
+                "<p>Paragraph {k} with <a href=\"/p{k}\">a link</a> and some words to fill it.</p>"
+            ));
+        }
+        let b = Profile::of(true, WSP_ACCEPT);
+        let a0 = for_phone(&up("text/html; charset=utf-8", page.as_bytes()), 0, &b);
+        assert_eq!(a0.content_type, "application/vnd.wap.wmlc");
+        assert!(a0.body.len() <= PAGE_BUDGET, "{}", a0.body.len());
+        assert!(a0.what.starts_with("page 1 of "), "{}", a0.what);
+        let s = String::from_utf8_lossy(&a0.body);
+        assert!(s.contains("ex.org/p0") && s.contains("ex.org/a/b?ngfxe-page=1"), "{s}");
+        let a = Profile::of(false, XHTML_ACCEPT);
+        let x2 = for_phone(&up("text/html", page.as_bytes()), 2, &a);
+        let s = String::from_utf8(x2.body).unwrap();
+        assert!(
+            s.contains("<a href=\"http://ex.org/a/b?ngfxe-page=1\">&lt; Prev</a>"),
+            "{s}"
+        );
+        assert!(x2.what.starts_with("page 3 of "));
+        assert_eq!(
+            for_phone(&up("text/html", page.as_bytes()), 2, &a).body,
+            s.into_bytes(),
+            "the same octets"
+        );
+    }
+
+    #[test]
+    fn what_the_browser_reads_passes_and_wml_is_compiled() {
+        let a = Profile::of(false, XHTML_ACCEPT);
+        let b = Profile::of(true, WSP_ACCEPT);
+        let x = b"<?xml version=\"1.0\"?><html><body><p>hi</p></body></html>";
+        assert_eq!(for_phone(&up("application/vnd.wap.xhtml+xml", x), 0, &a).what, "passed");
+        // XHTML not written for phones is rebuilt; with XHTML-MP's doctype it passes
+        assert_eq!(for_phone(&up("application/xhtml+xml", x), 0, &a).what, "page 1 of 1");
+        let mp = b"<!DOCTYPE html PUBLIC \"-//WAPFORUM//DTD XHTML Mobile 1.0//EN\" \"x\"><html><body/></html>";
+        assert_eq!(for_phone(&up("application/xhtml+xml", mp), 0, &a).what, "passed");
+        // the browsers refuse a page holding an emoji: it is dropped, whether the page is passed or rebuilt
+        let e = "<html><body><p>Hi \u{1F44B} there</p></body></html>";
+        let got = for_phone(&up("application/vnd.wap.xhtml+xml", e.as_bytes()), 0, &a);
+        assert!(String::from_utf8(got.body).unwrap().contains("Hi  there"));
+        let got = for_phone(&up("text/html", e.as_bytes()), 0, &b);
+        assert!(!got.body.windows(4).any(|w| w == "\u{1F44B}".as_bytes()));
+        assert!(
+            Profile::of(false, "text/html, */*").pictures.formats.has(Format::Jpeg),
+            "06.34's Accept"
+        );
+        let w = b"<wml><card title=\"T\"><p>Hi <a href=\"/x\">x</a></p></card></wml>";
+        assert_eq!(for_phone(&up("text/vnd.wap.wml", w), 0, &a).what, "passed");
+        let c = for_phone(&up("text/vnd.wap.wml", w), 0, &b);
+        assert_eq!(
+            (c.what.as_str(), c.content_type.as_str()),
+            ("compiled", "application/vnd.wap.wmlc")
+        );
+        assert_eq!(&c.body[..6], &[0x03, 0x04, 0x6A, 0x00, 0x7F, 0xE7]);
+        let j = for_phone(&up("application/java-archive", b"PK\x03\x04"), 0, &a);
+        assert_eq!(j.what, "passed");
+        let z = for_phone(&up("application/zip", b"PK\x03\x04"), 0, &a);
+        assert_eq!(z.status, 415);
+    }
+
+    /// The 5140's and the 3220's pages' `Accept` and their installer's \[C:run\].
+    const S40_PAGES_ACCEPT: &str = "application/vnd.wap.wmlscriptc, text/vnd.wap.wml, application/vnd.wap.xhtml+xml, \
+                                    application/xhtml+xml, text/html, multipart/mixed, */*";
+    const S40_INSTALLER_ACCEPT: &str = "text/vnd.sun.j2me.app-descriptor, application/java, application/java-archive";
+
+    /// A Java app's descriptor and archive pass whatever the browser's `Accept` names: the 5140 and the 3220 ask for the
+    /// descriptor with their pages' `Accept`, which names no Java type; `*/*` passes nothing else.
+    #[test]
+    fn a_java_app_passes_with_the_pages_accept() {
+        for accept in [S40_PAGES_ACCEPT, S40_INSTALLER_ACCEPT] {
+            let p = Profile::of(false, accept);
+            for t in HANDED_OFF {
+                let a = for_phone(&up(t, b"MIDlet-Name: Hello\n"), 0, &p);
+                assert_eq!(
+                    (a.status, a.what.as_str(), a.content_type.as_str()),
+                    (200, "passed", t),
+                    "{accept}: {t}"
+                );
+            }
+        }
+        let z = for_phone(
+            &up("application/zip", b"PK\x03\x04"),
+            0,
+            &Profile::of(false, S40_PAGES_ACCEPT),
+        );
+        assert_eq!(z.status, 415);
+    }
+
+    /// Each request measured \[C:run\]: what made it, its headers as the gateway read them (one a line; an `Accept` of
+    /// many types cut to its first ones; the `Host` left out), for a method of a WSP session whether it named its own
+    /// `Accept`, and whether it is an app's. The browser's pages and pictures (the 6220's Reload too), the installer's
+    /// archive, and Java's `HttpConnection` as it asks and with an `Accept` the app set itself. Over WSP the session's
+    /// headers come first and the method's own after them (the 7250i's as the 6610i's). They are kept as data, a block
+    /// a request, in `tests/fixtures/measured-requests.txt`: the products they name are the evidence, never a branch.
+    const MEASURED: &str = include_str!("../tests/fixtures/measured-requests.txt");
+
+    /// A measured request: what made it, its headers, whether a method of a WSP session named its own `Accept`, and
+    /// whether it is an app's.
+    type Measured = (&'static str, Vec<(String, String)>, Option<bool>, bool);
+
+    /// The measured requests read from [`MEASURED`].
+    fn measured() -> Vec<Measured> {
+        let mut out: Vec<Measured> = Vec::new();
+        for l in MEASURED.lines() {
+            if l.is_empty() || l.starts_with('#') {
+                continue;
+            }
+            if let Some(what) = l.strip_prefix("== ") {
+                out.push((what, Vec::new(), None, false));
+                continue;
+            }
+            let at = out.last_mut().expect("a header before the first block");
+            if let Some(w) = l.strip_prefix("wsp-own: ") {
+                at.2 = match w {
+                    "true" => Some(true),
+                    "false" => Some(false),
+                    _ => None,
+                };
+            } else if let Some(a) = l.strip_prefix("app: ") {
+                at.3 = a == "true";
+            } else if let Some((k, v)) = l.split_once(": ") {
+                at.1.push((String::from(k), String::from(v)));
+            }
+        }
+        out
+    }
+
+    /// Every measured request is told apart as its maker is: the browser's answers converted, an app's (the
+    /// installer's too) passed as served whatever `Accept` the app set.
+    #[test]
+    fn an_apps_request_is_told_from_the_browsers_and_answered_as_served() {
+        let m = measured();
+        assert_eq!(m.len(), 18, "the measured requests read");
+        for (what, hs, wsp_own, app) in m {
+            assert_eq!(crate::is_app(&hs, wsp_own), app, "{what}");
+            // the Accept the gateway keeps for the content rules
+            let accept = if app {
+                String::from(crate::APP_ACCEPT)
+            } else {
+                let a: Vec<&str> = hs
+                    .iter()
+                    .filter(|(k, _)| k == "Accept")
+                    .map(|(_, v)| v.as_str())
+                    .collect();
+                a.join(", ")
+            };
+            let p = Profile::of(wsp_own.is_some(), &accept);
+            assert_eq!(p.is_app(), app, "{what}");
+            let a = for_phone(&up("text/plain", b"ngfxe get\n"), 0, &p);
+            if app {
+                assert_eq!(
+                    (a.status, a.content_type.as_str(), &a.body[..], a.what.as_str()),
+                    (200, "text/plain", &b"ngfxe get\n"[..], "passed"),
+                    "{what}"
+                );
+            } else {
+                assert_ne!(a.what, "passed", "{what}: converted");
+            }
+        }
+        // an app's answer passes whatever its type
+        let z = for_phone(
+            &up("application/zip", b"PK\x03\x04"),
+            0,
+            &Profile::of(false, crate::APP_ACCEPT),
+        );
+        assert_eq!((z.status, &z.body[..]), (200, &b"PK\x03\x04"[..]));
+    }
+
+    #[test]
+    fn a_redirect_and_a_compressed_body() {
+        let a = Profile::of(false, XHTML_ACCEPT);
+        let mut u = up("text/html", b"");
+        u.status = 301;
+        u.location = "https://www.ex.org/new";
+        let r = for_phone(&u, 0, &a);
+        assert_eq!(
+            r.headers,
+            [(String::from("Location"), String::from("http://www.ex.org/new"))]
+        );
+        let body = b"<p>compressed</p>";
+        // a zlib stream of one stored block (RFC 1950, 1951 §3.2.4)
+        let mut z = alloc::vec![0x78, 0x01, 1];
+        z.extend_from_slice(&(body.len() as u16).to_le_bytes());
+        z.extend_from_slice(&(!(body.len() as u16)).to_le_bytes());
+        z.extend_from_slice(body);
+        z.extend_from_slice(&ngfxe_digest::sum::adler32(body).to_be_bytes());
+        let mut u = up("text/html", &z);
+        u.encoding = "deflate";
+        let s = String::from_utf8(for_phone(&u, 0, &a).body).unwrap();
+        assert!(s.contains("<p>compressed</p>"), "{s}");
+    }
+}

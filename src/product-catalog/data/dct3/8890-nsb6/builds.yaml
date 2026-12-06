@@ -1,0 +1,96 @@
+schema: 7
+designator: "NSB-6"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSB-6"
+    packages: 5
+    mcu_sw_versions: 3
+    first_version: "12.15"
+    last_version: "12.20"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 4
+
+builds:
+  - build: "d8c0e31a1f9df8892af1df30c61e29e851690f3f61096785283b7fc52bd2a75d"
+    version: "12.15"
+    version_source: "version-block"
+    date: "21-02-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSB-6"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsb6__12.150"
+        size: 1312160
+        sha256: "23a2e21fef40329241612973aed41c8bdbf285b6fb0b41aed639071c60a5827c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00313800"
+        size: 29696
+        code_id: "e72c141a54412da900a884443de5dd53a2bd841666c3e207bc4823e2e8aa2f24"
+    packages:
+      - file: "nsb61215.exe"
+        size: 2883584
+        sha256: "bfd395796bde4d3c434d3d00e9b52e13df0a510aa0632b11ecd92d60658ddd5f"
+      - file: "nsb6_1215_M_S.exe"
+        size: 842752
+        sha256: "d31d55974782e994fac8dd638e2c171866273ee23296c4822777c2ee1617e5ed"
+  - build: "175d0461c8570d1234f5d04929fc04c7cd1c91cf9cd07d469bd795fb68f0e7f2"
+    version: "12.16"
+    version_source: "version-block"
+    date: "08-05-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSB-6"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsb6__12.160"
+        size: 1312160
+        sha256: "a212a49e29f3deb022b2a54537fa6aed6768dcb74266271799b729d7d5b0edad"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0030BA00"
+        size: 56832
+        code_id: "ef53959483e28b0dc69869520ff5f2d5e424e497d1d70304b850bec33b17ffd5"
+    packages:
+      - file: "nsb6_1216.exe"
+        size: 2887168
+        sha256: "ab4b349bd95263a35f345c066bc57d3a6bc0a477e4ccf72d578936db23b02944"
+  - build: "5c9dc3f0141663e026724b36bd318d9da7b2a6b9c33b5cb9660e84f217a83d2c"
+    version: "12.20"
+    version_source: "version-block"
+    date: "19-09-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSB-6"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsb6__12.200"
+        size: 1312160
+        sha256: "593c20c7e48e9d52e8d8e73d2d97bf81db3d51a998bc15784191a07d3802b89f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00308600"
+        size: 56832
+        code_id: "f1753f4b1ebec9991808c937d232de68ed470b14e5cc2043d8f806010395b7b6"
+    packages:
+      - file: "nsb6_1220.exe"
+        size: 2855424
+        sha256: "9b99a95ff01ddfebe595a5ac18b901d8edc8b72df17814d1985cb0f698e39af6"

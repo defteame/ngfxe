@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): a snapshot's time says its zone, "2026-09-30 14:13 UTC" (`moment`, words.ts): the
+# snapshots' names are stamped in UTC, which the time did not say.
+#
+# Fails without it [C:run]: words.test.ts's moment and Home.test.tsx's snapshot row. Moves in the shot matrix: the
+# states that show a snapshot's time or its default name (a phone instance's Snapshots, the running phone's Snapshots
+# section, the failed phone's Start from the last snapshot). Shot-matrix baselines retaken. No machine or A/B output
+# moves.

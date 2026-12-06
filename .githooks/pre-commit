@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+# The pre-commit hook: the guard, SPDX, size and citations over the staged files, Prettier over the staged web
+# files (each from its own package's folder), and fmt over the working tree (so an unformatted file refuses a commit
+# that does not stage it). Installed by `cargo xtask hooks`
+# (core.hooksPath = .githooks); never bypass it with --no-verify.
+set -eu
+runs() { [ -n "$1" ] && "$1" --version >/dev/null 2>&1; }
+cargo=""
+if [ -n "${NGFXE_CARGO:-}" ]; then
+  runs "$NGFXE_CARGO" || { echo "pre-commit: NGFXE_CARGO is set but does not run" >&2; exit 1; }
+  cargo="$NGFXE_CARGO"
+else
+  for c in "$(command -v cargo 2>/dev/null || true)" "${USERPROFILE:+$USERPROFILE/.cargo/bin/cargo.exe}" "${HOME:+$HOME/.cargo/bin/cargo}"; do
+    if runs "$c"; then cargo="$c"; break; fi
+  done
+  [ -n "$cargo" ] || { echo "pre-commit: no runnable cargo (set NGFXE_CARGO); refusing to commit" >&2; exit 1; }
+fi
+exec "$cargo" xtask pre-commit

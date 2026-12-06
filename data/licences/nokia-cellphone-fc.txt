@@ -1,0 +1,13 @@
+Nokia Cellphone FC (nokiafc22.ttf), by Zeh Fernando (fatorcaos.com.br)
+
+Its terms, as its author gives them: the font is listed as "100% Free" on dafont
+(https://www.dafont.com/nokia-cellphone.font, read 2026-11-22), which gives no
+other terms. The font file itself holds no licence text.
+
+What ngfxe carries of it: five of its glyphs, n, g, f, x and e, as their pixel
+cells and advances, drawn as the wordmark
+(src/shared/libs/ui/ngfxe-brand/src/wordmark.tsx, and a copy of the same cells
+in the access link's page, src/emulator/apps/ngfxe-app-ui/pass/index.html). No
+font file ships. The cells were read from the copy of the font in HaxeFlixel's
+repository (https://github.com/HaxeFlixel/flixel, assets/fonts/nokiafc22.ttf),
+whose MIT licence is HaxeFlixel's own and does not cover the font.

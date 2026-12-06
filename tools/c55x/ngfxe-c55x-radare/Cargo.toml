@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-c55x-radare"
+description = "The Lead3 decoder against a stock radare2 run out of process, every instruction start put in a category"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+# A development package (never shipped, native only): one binary, run by `cargo xtask dsp r2-compare` and the long
+# tier. Not a binary of ngfxe-c55x-ref: it uses the product's decoder, which the N-version reference must never reach.
+# radare2 itself (LGPL-3.0) is never vendored: NGFXE_ORACLE_R2, or PATH.
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+# a reading's bytes in upper-case hex in the report and the TSV
+ngfxe-bytes = { workspace = true }
+# the decoder compared, its spelling, and its encoder for synthetic samples
+ngfxe-isa-c55x = { workspace = true }
+# each build's reached code and linear sweep; the DSP image's facts
+ngfxe-fw-analyze = { workspace = true }
+ngfxe-fw-mcu = { workspace = true }
+# the builds the trials run on
+ngfxe-trial-builds = { workspace = true }
+# the report xtask reads back; the git-tree check `--keep` passes; a build's die (`corpus::die`)
+ngfxe-testkit = { workspace = true }
+# radare2's answers (`pdj`, `omj`)
+serde_json = { workspace = true }

@@ -1,0 +1,823 @@
+schema: 7
+
+summary:
+  designator: "NHL-9"
+  aliases: []
+  model: "6820"
+  names:
+    - "6820"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMK_EDGE"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2003-10-28"
+  released: "2004-Q1"
+  form_factor: "flip"
+  line: null
+  weight_g: 100
+  size_mm: "107 x 47 x 20"
+  volume_cc: 79
+  display_in: null
+  battery_mah: 850
+  photos: 2
+  packages: 17
+  mcu_sw_versions: 13
+  first_version: "03.19"
+  last_version: "05.90"
+  census: "joined"
+  builds: 13
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6820 was a messaging phone for mobile professionals whose cover opened onto a full keyboard, announced
+      by Nokia on 28 October 2003 together with the 6810 (RM-2). Nokia's new Enterprise Solutions group showed the two
+      that day in Nice and in Brisbane as small phones for keeping up with work and private e-mail away from the desk.
+      The 6820 carried a camera that also took video where its twin had an FM radio; both had Bluetooth, EDGE on three
+      GSM bands, a five-way joystick, an e-mail client that could be set up over the air, BlackBerry access to company
+      mail, multimedia and instant messages, and contacts that showed whether their owners were free to talk. Nokia
+      planned it for the whole world in the first quarter of 2004, in one version for Europe and Asia-Pacific and
+      another for the Americas, and said on 3 February 2004 that it was on sale.
+    evidence: "[W]"
+    source: "nokia-2003-10-28-g; nokia-2003-10-28; nokia-de-6820 (the video); nokia-2004-02-03"
+  lineup:
+    value: >-
+      Nokia used it and the 6810 to open Enterprise Solutions, the business group it introduced at its Mobile Internet
+      Conference of 2003, where the 7700 media device, the 6230 (RH-12) and the 7200 (RH-23) were shown too. Its line
+      began with the 6800 (NHL-6) of a year before: the 6810 followed that phone for Europe alone, while the 6820 went
+      worldwide, and its version for the 850, 1800 and 1900 MHz bands of the Americas, the catalog's RH-26, was sold in
+      the United States by AT&T Wireless alone from 23 March 2004, presented as the second of Nokia's messaging phones
+      whose screen turned and whose keyboard folded out. Nokia's annual report for 2003 counted it, the 6800 and the
+      6810 as the messaging devices of the Terminals unit, each reaching its full keyboard through a flip.
+    evidence: "[W] [C:fw] [D]"
+    source: "nokia-2003-10-28; nokia-2003-10-28-g; nokia-2004-03-23; nokia-20f-2003; the catalog: identity.relations, RH-26 identity.radio, RM-2 identity.relations, NHL-6 identity.announced"
+    note: "a year before: the 6800 (NHL-6) was announced on 4 November 2002, the 6820 on 28 October 2003 (the catalog: NHL-6 identity.announced)"
+  design:
+    value: >-
+      Closed, it was a bar of 107 x 47 x 20 mm, 79 cc and 100 grams with its battery, smaller than the 6800 and the
+      6810, with a number keypad, call and end keys, three selection keys and a five-way joystick under the screen, the
+      power key at its top and the camera lens in the back cover; the charger socket, the Pop-Port connector, the
+      microphone and the infrared port sat on its edges. Opened, the flip that carries the number keys swung aside to
+      leave the keyboard in two halves either side of the screen, whose picture then turned through 90 degrees, with
+      shift, space, enter and backspace keys and a key of its own for the keyboard's light. Opening the flip during a
+      call switched on the loudspeaker, and the camera worked only with the flip shut. Nokia's press pictures show it in
+      silver, with blue keys at the sides of the keypad and beside the screen.
+    evidence: "[W] [D] [C:fw]"
+    source: "nokia-de-6820 (the size, the weight, the turned picture); wikipedia-6800-series (smaller); nokia-guide-6820 (the keys, the connectors, the loudspeaker, the camera); nokia-photos-2004 (the colours); the catalog: parts.keypad"
+    note: "the colours are a reading of Nokia's press pictures; no Nokia text read names a colour"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone built round a UPP8M version 3.5 processor, a UEMK power chip for EDGE and a Helgo radio
+      chip, with 128 Mbit of NOR flash and 16 Mbit of UTRAM in one package beside the processor's own 8 Mbit of RAM;
+      from hardware id 2100 a later Helgo and a memory package of another form were fitted, and from 2101 lead-free
+      parts. The flip holds a microcontroller of its own, which scans its keys, drives its lights and reports to the
+      phone over a two-wire serial link through a three-pin connector, while a Hall switch senses whether it is open. A
+      CSR BC02 chip provides Bluetooth, an STV0900 accelerator links the CIF camera to the processor, an LM4890
+      amplifier drives the hands-free speaker, and the screen is a colour STN glass of 130 x 130 pixels. It has
+      infrared, but no FM radio, no USB function and no memory card.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.pmic, silicon.rf, memory.flash, memory.ram, memory.nand_combo, silicon.main_asic_alternatives, boards.hwid, silicon.companions, parts.keypad, parts.lights, parts.sensors, parts.bluetooth, parts.camera, parts.audio, parts.display, parts.irda, parts.fm, parts.usb, memory.card"
+  reception:
+    value: >-
+      Nokia's own reports speak well of it: in the first quarter of 2004 the sales of Enterprise Solutions grew by 95
+      per cent, mainly through the 6820, and the group lost less money than expected thanks to the way the market took
+      to the phone; in July Nokia saw rising demand for the 6800 and the 6820 in the United States as text messaging
+      spread there. Nokia Germany reported that Stiftung Warentest, comparing fourteen phones in September 2004, gave it
+      an overall mark of good (2.2), among the best of the test. Wikipedia calls it the most popular phone of the family
+      and one that shops often stocked.
+    evidence: "[W]"
+    source: "nokia-2004-04-16; nokia-2004-07-15-b; nokia-de-6820-awards; wikipedia-6800-series"
+    note: "no review of the day found: the web archive holds no English review of it at Mobile-Review's usual addresses"
+  after:
+    value: >-
+      Nokia followed it on 5 January 2005 with the 6822 (RM-69), the newest of its messaging devices with a fold-out
+      keyboard, in the same design with a VGA camera and a 65K-colour screen; by then, Nokia said, more than two million
+      people had taken up the format. Meanwhile BlackBerry e-mail had reached the 6820 in the United States: Nokia
+      offered it to US operators in the second quarter of 2004, and Nokia USA listed the phone with it as the 6820i,
+      still coming soon in September. Wikipedia says the whole family gave way in May 2006 to the E70 (RM-10), a Symbian
+      phone with the same kind of keyboard, without citing a source for it.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2005-01-05-b; nokia-2004-07-15-b; nokiausa-6820i; wikipedia-6800-series (the E70); the catalog: identity.relations"
+  notable:
+    - value: >-
+        Nokia called itself the first maker to offer phones with BlackBerry e-mail; the 6820 had it from February 2004,
+        first in Europe and Asia
+      evidence: "[W]"
+      source: "nokia-2004-09-07; nokia-2004-04-16 (Europe and Asia)"
+      note: "Nokia's release: 'Nokia was the first mobile phone manufacturer to offer BlackBerry-enabled mobile phones'"
+    - value: >-
+        Enterprise Solutions' sales grew by 95 per cent to EUR 189 million in the first quarter of 2004, mainly on the
+        6820
+      evidence: "[W]"
+      source: "nokia-2004-04-16"
+    - value: >-
+        Through Bluetooth's SIM Access Profile it could lend its SIM card to the 610 car kit phone (TFE-4), leaving the
+        network itself while the car phone was in use
+      evidence: "[W]"
+      source: "nokia-2004-02-03; nokia-guide-6820 (leaving the network)"
+    - value: >-
+        Besides its UPP8M, a microcontroller in the flip scans its keys and lights its eight LEDs, sending each key
+        press over a two-wire link
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.companions, parts.keypad, parts.lights"
+    - value: >-
+        The library holds 13 builds, each serving both of its product types: MCU software 3.19 to 5.90, dated 28
+        November 2003 to 19 May 2005
+      evidence: "[C:fw]"
+      source: "the catalog: firmware.census, firmware.versions, RH-26 firmware.census"
+
+spec:
+  form_factor:
+    value: "flip"
+    evidence: "[W] [C:fw]"
+    source: "nokia-guide-6820; nokia-20f-2003; the catalog: parts.keypad, boards.engine"
+    note: "Nokia's guide calls the part that opens onto the keyboard the flip, the annual report speaks of 'flip-access to a full QWERTY keyboard' for the 6800, 6810 and 6820, and the service manual names the flip module TF6; closed, it is a bar with a number keypad (the word chosen for the 6800 and the 6810 too); Nokia USA's 'fold-open' and AT&T Wireless's 'folding' name the same movement, and the catalog's fold is a clamshell"
+  dimensions:
+    - value: "107 x 47 x 20 mm; 79 cc"
+      evidence: "[W]"
+      source: "nokia-de-6820; gsmarena-2005; nokiausa-6820i (the size in inches)"
+      note: "closed; Nokia USA's page for the 6820i gives 4.20 x 1.85 x 0.781 inches, the same size"
+    - value: "119 x 55 x 23 mm"
+      evidence: "[W]"
+      source: "nokiausa-6820"
+      note: "Nokia USA's page for the 6820 gives 4.69 x 2.17 x 0.91 inches, the 6800's size; disagrees with Nokia Germany and with Nokia USA's own page for the 6820i; not published"
+  weight:
+    value: "100 g"
+    evidence: "[W]"
+    source: "nokia-de-6820 (with the BL-5C battery); gsmarena-2005; nokiausa-6820 (3.5 ounces)"
+  display:
+    value: "128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN); turned through 90 degrees with the flip open"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6820; gsmarena-2005 (the kind); the catalog: parts.display (a 130 x 130 glass)"
+  battery:
+    value: "BL-5C, Li-Ion, 850 mAh"
+    evidence: "[W]"
+    source: "nokia-de-6820; nokia-guide-6820 (the BL-5C); gsmarena-2005"
+  endurance:
+    - value: "talk up to 7 h; standby up to 10 days"
+      evidence: "[W]"
+      source: "nokia-de-6820; gsmarena-2005"
+      note: "GSMArena gives talk up to 7 h and standby up to 240 h, the same"
+    - value: "talk up to 3 h; standby up to 12 days"
+      evidence: "[W]"
+      source: "nokiausa-6820"
+      note: "Nokia USA's figures, given for both band versions; they disagree with Nokia Germany's for this type; not published here (the Americas type, RH-26, publishes them)"
+  camera:
+    value: "CIF, 352 x 288 pixels, JPEG, with a night mode and a self-timer; video clips (H.263, sub-QCIF) and a player; the lens on the back, usable only with the flip shut"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-6820 (the pixels); nokia-de-6820 (the night mode, the video); nokia-guide-6820 (JPEG, H.263, the self-timer, the lens, the flip); the catalog: parts.camera"
+  memory:
+    - value: "a shared memory of 3.5 MB for contacts, messages, e-mail, the gallery's pictures, tones and clips, the calendar, to-do notes and Java applications; up to 500 names in the contacts; multimedia messages up to 100 kB; no memory card"
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-6820; nokia-guide-6820 (the names, the messages); gsmarena-2005; the catalog: memory.card"
+    - value: "a phone book of 1,000 entries of 10 fields"
+      evidence: "[W]"
+      source: "gsmarena-2005"
+      note: "disagrees with the 500 names of Nokia's guide; not published"
+  connectivity:
+    value: "GSM 900/1800/1900 with EDGE, GPRS (class 10) and HSCSD; Bluetooth 1.1, with the SIM Access Profile; infrared; the Pop-Port connector, with the DKU-5 cable for a computer; no USB device"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-10-28-g; nokia-de-6820 (HSCSD, the cable); gsmarena-2005 (the GPRS class); nokia-guide-6820 (the Bluetooth version and profiles); the catalog: identity.radio, parts.bluetooth, parts.irda, parts.connector, parts.usb"
+  media:
+    value: "e-mail (POP3, IMAP4, SMTP) with settings delivered over the air; BlackBerry connectivity; multimedia messages with pictures, sound and video clips; text messages of up to 459 characters; instant messages and presence (IMPS); an XHTML browser; Java (MIDP 1.0) with five games installed; a wallet; polyphonic ringing tones (SP-MIDI, 16 voices); voice dialling, voice commands and a voice recorder; a hands-free speaker; OMA synchronisation; no radio"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-10-28-g; nokia-de-6820; nokia-guide-6820 (the voices); nokiausa-6820 (the games); the catalog: firmware.java, parts.fm"
+  colours:
+    value: "silver, with blue keys at the sides of the keypad and beside the screen"
+    evidence: "[D]"
+    source: "nokia-photos-2004 (the pictures)"
+    note: "no Nokia text read names a colour (the release, Nokia Germany's page, the user's guide, Nokia USA's pages), nor does GSMArena's capture; a reading of the press photo bank's two pictures, which show one finish"
+  price:
+    value: "EUR 299, recommended retail price without a contract, in Germany"
+    evidence: "[W]"
+    source: "nokia-de-6820-price"
+    note: "Nokia Germany's recommended price as captured in April 2005, more than a year after launch; Nokia's release gives none; AT&T Wireless sold the Americas type for USD 349.99 before rebates (RH-26)"
+  market:
+    value: "Europe and Asia-Pacific"
+    evidence: "[W]"
+    source: "nokia-2003-10-28-g; nokia-2004-02-03; nokia-2004-04-16"
+    note: "for mobile professionals and companies; Nokia planned the 6820 worldwide for the first quarter of 2004, this 900/1800/1900 MHz type for Europe and Asia-Pacific and the 850/1800/1900 MHz one (RH-26) for the Americas; Nokia said on 3 February 2004 that it was on sale, and its BlackBerry version reached Europe and Asia in the first quarter"
+  line:
+    value: null
+    evidence: "[U]"
+    note: "Nokia names no category for it: its release calls it a messaging device of its business range, and the annual report for 2003 places it with the Terminals unit of Enterprise Solutions"
+  predecessor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; AT&T Wireless's release calls it the second of Nokia's messaging phones with a turning screen and a folding keyboard, after the 6800 (NHL-6), without calling that a predecessor"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; the nearest is the 6822 (RM-69): Nokia's release of 5 January 2005 presents it as the latest of its messaging devices, in Nokia's words 'like its predecessors in Nokia's messaging portfolio', naming none; Wikipedia says it was based on the 6820's design, and the service manual adds it to the 6820's at Issue 3"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia credited it with most of Enterprise Solutions' growth in the first quarter of 2004, without units, and its release of January 2005 counts more than two million users of its keyboard messaging phones together"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the box: Nokia Germany's technical page has no list, the user's guide none, and no review of the day was found"
+
+photos:
+  - file: "dct4/6820-nhl9/lead.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "closed"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20040203060324/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=6820"
+    image_url: "https://web.archive.org/web/20041213113716id_/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/jpeg/6820_2_lowres.jpg"
+    date_read: "2026-10-09"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "414e6643fb8e4898a95592a686cb84097b0cb189a185a162657cc1c6e0ec0826"
+    bytes: 158647
+    width: 417
+    height: 670
+    file_sha256: "b4aa749efb8122e92bb1c3092593bfb57d59f06d18ed7925f5ebfc788c147c08"
+    file_bytes: 28528
+    file_width: 417
+    file_height: 670
+    note: "the view as the catalog's photo pass recorded it: angled front, closed; angled front, keyboard closed; Nokia press photo; only a low-resolution copy is archived"
+  - file: "dct4/6820-nhl9/group-silver.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20040603112050/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=6820"
+    image_url: "https://web.archive.org/web/20070228062909id_/http://nds2.photos.nokia.com:80/EUROPE_NOKIA_COM_3/r2/press/photo/phones/jpeg/6820_lowres.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "ec4f6ef028f8e1db68da9c0dc057a1403abc9d139d5af45e34f4b384354805eb"
+    bytes: 196503
+    width: 615
+    height: 670
+    file_sha256: "6e46dcd2856cc6502cd55b29a1e864fe176c73774142123e9ca3b368bba67e99"
+    file_bytes: 39544
+    file_width: 615
+    file_height: 670
+    note: "three 6820s, white ground: closed, the cover half open and the keyboard fully open with the screen turned; the press photo bank's first picture of the 6820, low resolution (its ZIP not archived; Nokia USA's pages crop it on a patterned ground)"
+
+identity:
+  designator:
+    value: "NHL-9"
+    evidence: "[C]"
+    source: "prior:manifest row 60"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4"
+    evidence: "[D]"
+    source: "Z/07-nhl9-sysmod p.21"
+    note: "UPP8M + UEMK_EDGE; the charger text speaks of supporting DCT3 chargers"
+  names:
+    - value: "6820 (NHL-9; swap-unit lines read 'N6820A'); the Issue 3 manual also covers the 6822 (RM-69)"
+      evidence: "[C:fw]"
+      source: "Z/02-nhl9-gen p.5, p.10; prior:matrix"
+    - value: "the builds' product strings: Nokia 6820"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RH-26 (6820 US variant, own Issue 1 manual, same silicon with part codes) and RM-69/RM-68 (6822: UPP8M V4.2E, UEMC, active-matrix 65k display, VGA camera) in the same zip"
+    evidence: "[C:fw]"
+    source: "zip folders; Z/02-nhl9-gen p.10; prior:matrix"
+  radio:
+    - value: "EGSM 900 / GSM 1800 / GSM 1900 triple band"
+      evidence: "[C:fw]"
+      source: "Z/02-nhl9-gen p.5, p.10"
+    - value: "EDGE is not listed among the features although the PMIC is UEMK_EDGE"
+      evidence: "[C:fw]"
+      source: "Z/02-nhl9-gen p.10; Z/07-nhl9-sysmod p.9"
+  ui_platform:
+    - value: "Series 40 (named in the display line)"
+      evidence: "[C:fw]"
+      source: "Z/02-nhl9-gen p.10"
+    - value: null
+      evidence: "[U]"
+      note: "edition"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2003-10-28"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200310/922397_5.html (http://web.archive.org/web/20031031194515/http://press.nokia.com/PR/200310/922397_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia extends mobile messaging offering with introduction of two new devices' (the 6810 and the 6820) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to ship globally during the first quarter of 2004'"
+  released:
+    value: "2004-Q1"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200404/941736_5.html (http://web.archive.org/web/20040507231945/http://press.nokia.com/PR/200404/941736_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q1 2004 report: 'Global shipments of Nokia's new messaging device, the Nokia 6820 started' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: "L3/L4 manual Issue 1 12/2003, Issue 3 03/2005; L1/L2 1.0 2003-12-19; HWID bulletins 2004-08 to 2004-12"
+    evidence: "[C:fw]"
+    source: "zip folders; Z-SB p.1 of each"
+
+silicon:
+  family:
+    value: "upp, plus a keyboard microcontroller in the flip module and a Bluetooth single-chip"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl9-sysmod p.9, p.28-29"
+  main_asic:
+    - value: "UPP8M V3.5, marking F751542I, UBGA144 C035, D400 (PWB TB6_17a); UPP8M V3.5 LF on TB6_21a"
+      evidence: "[C:fw]"
+      source: "Z/03-nhl9-parts p.13-, p.30-; prior:matrix"
+    - value: "code 4375019 from the RH-26 list of the same silicon"
+      evidence: "[D]"
+      source: "prior:matrix, RH-26 row"
+    - value: "block diagram label 'UPP8Mv3'"
+      evidence: "[C:fw]"
+      source: "Z/07-nhl9-sysmod p.9"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120 1130 1131"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "TB6_17a (HWID 1701): UPP8M V3.5 + UEMK_EDGE + HELGO73A + combo in TBGA48; TB6_21a (HWID 2100/2101): UPP8M V3.5 LF + UEMK_EDGE LF + HELGO74A + combo in FBGA44"
+    evidence: "[C:fw]"
+    source: "Z/03-nhl9-parts p.13-, p.30-; Z-SB/New HWID version 2100 p.1; prior:matrix"
+  arm_core:
+    - value: "ARM (abbreviation list); core type not stated"
+      evidence: "[C:fw]"
+      source: "Z/07-nhl9-sysmod p.5"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 26 MHz G501 (also the Bluetooth reference clock); sleep crystal 32.768 kHz B200 with RTC backup battery G300"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl9-sysmod p.9, p.14; Z-SB/New HWID version 2001 p.1; prior:matrix"
+  dsp:
+    - value: "one DSP inside UPP (type not named); 'CMT (MCU and DSP)'; abbreviation list defines MDI = 'MCU-DSP Interface'; DBUS/CBUS, PDM audio"
+      evidence: "[C:fw]"
+      source: "Z/07-nhl9-sysmod p.5-6, p.10"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 60)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "UEMK_EDGE WDENA TO25 TFBGA168, D200 (LF version from HWID 2101)"
+      evidence: "[C:fw]"
+      source: "Z/03-nhl9-parts p.13-; Z-SB/New RoHS compliant HWID 2101 p.1"
+    - value: "code 4370959 from the RH-26 list"
+      evidence: "[D]"
+      source: "prior:matrix"
+  companions:
+    value: "flip-module microcontroller (part not named; FLIPCLK/FLIPDATA 2-wire serial + supply over a 3-pin coax flip connector; scans the flip keypad, drives flip LEDs); Bluetooth BC02-ROM; camera HW accelerator STV0900V3.2 D970 4370955 (V4.0 4371103, later STV0900BE 4377033); LED step-up LM3500; hall switch TLE4917; regulators MAS9161 2.8 V (BT) and LP2985 1.8 V (camera)"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl9-sysmod p.9, p.12, p.16, p.28-30; Z-SB/Component changes p.1; Z-SB/New RoHS compliant HWID 2101 p.1; prior:matrix"
+  rf:
+    value: "HELGO73A TFBGA108 N500 (TB6_17a; code 4370949 [D] from the RH-26 list) / HELGO74A (TB6_21a); PA PF09003BN 900/1800/1900 N700; VCO G500 4350443 -> 4350431 [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "Z/03-nhl9-parts p.13-, p.30-; Z-SB/Component changes p.1; prior:matrix"
+
+memory:
+  flash:
+    - value: "128 Mbit (8M x 16) NOR in the combo, burst mode, multiplexed bus"
+      evidence: "[C:fw]"
+      source: "Z/07-nhl9-sysmod p.9, p.37"
+    - value: "by the images: the flash driver lists 12 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit UTRAM in the combo + 8 Mbit (512k x 16) PDRAM inside UPP"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl9-sysmod p.9, p.37"
+  nand_combo:
+    value: "combo 'COMBO 128M NOR+16M UTRAM' D450, TBGA48 on TB6_17a / FBGA44 on TB6_21a (no NAND); code 4347001 from the RH-26 list [D] [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "Z/03-nhl9-parts p.13-, p.30-; prior:matrix"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    - value: "NHL-9: passive-matrix colour STN 128x128, 8 bpp, 4096 colours"
+      evidence: "[C:fw]"
+      source: "Z/02-nhl9-gen p.10; Z/07-nhl9-sysmod p.30"
+    - value: "the Issue 1 parts list prints 'LCD MOD 130X130' 4850353"
+      evidence: "[C:fw]"
+      source: "Z1/04-nhl9-parts p.5"
+    - value: "by the images: the display drivers lcd_color, lcd_color_sed15g10ito"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "fold-out keyboard: engine QWERTY half + soft keys on the UPP keyboard interface; flip module TF6 with T9 (ITU-T) keys outside and QWERTY half inside, scanned by the flip MCU and sent over a 2-wire serial link; 5-way joystick"
+      evidence: "[C:fw]"
+      source: "Z/07-nhl9-sysmod p.8, p.28-29; Z/02-nhl9-gen p.10"
+    - value: "by the images: the keypad drivers kbd, kbd_flip, kbd_genio"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "CIF camera module 4858003 behind HW accelerator STV0900"
+    evidence: "[C:fw]"
+    source: "Z/02-nhl9-gen p.10; Z1/04-nhl9-parts p.5; Z/07-nhl9-sysmod p.9"
+  audio:
+    value: "earpiece 5140251; IHF speaker (in the antenna assembly) through amplifier LM4890 (0.4 W)"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl9-sysmod p.9; Z1/04-nhl9-parts p.5; prior:matrix"
+  fm:
+    value: "none"
+    evidence: "[D]"
+    note: "not in the features list or parts"
+  bluetooth:
+    value: "CSR BC02-ROM single chip (parts: BC213143A-17-RK-E4, TFBGA84, N130); UART on UPP GenIO19 (BTUARTRx) / GenIO20 (BTUARTTx) with CTS/RTS on GenIO11/21, PCM audio on GenIO15/16/17, reset GenIO8, wake-up GenIO10/12; own 2.8 V regulator; own sleep period"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl9-sysmod p.9, p.14, p.28; prior:matrix"
+  irda:
+    value: "IrDA CIM-50M5 N350; IR interface in UPP, 9600 bit/s to 1.152 Mbit/s"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl9-sysmod p.31; prior:matrix"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "Pop-Port system connector (FBUS reachable through it and the service test pattern), DC jack; 3-pin flip connector"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl9-sysmod p.8, p.10, p.16"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "Z/02-nhl9-gen p.10"
+  lights:
+    value: "white LEDs: 3 LCD + 8 engine QWERTY/soft-key through step-up LM3500 (enable from UEM DLight, QWERTY LEDs via UEM CALLED1); flip: 4 T9 + 4 QWERTY LEDs driven by the flip MCU"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl9-sysmod p.29-30"
+  sensors:
+    value: "flip position by hall switch TLE4917"
+    evidence: "[C:fw]"
+    source: "prior:matrix; Z/07-nhl9-sysmod p.16"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "three processors' worth of firmware-visible parts: UPP, flip keyboard MCU (serial protocol), Bluetooth ROM chip on UART"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "system module TB6 (PWB TB6_17 -> TB6_20 -> TB6_21), flip module TF6"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl9-sysmod p.8; Z-SB/New HWID version 2001 p.1; Z-SB/New HWID version 2100 p.1"
+  hwid:
+    value: "HWID 1701 (TB6_17) -> 2001 (TB6_20; SB-023, 26.08.04) -> 2100 (TB6_21, new Helgo version; SB-025, 14.09.04) -> 2101 (RoHS, lead-free; from a stated serial number; SB-029, 15.12.04); MCU SW in bulletins 3.19 to 5.90"
+    evidence: "[C:fw]"
+    source: "Z-SB bulletins p.1; zip listing"
+
+firmware:
+  census:
+    value: "13 builds; packages that name the type: empty 1 ok 16; images by role: mcu 13 ppm 419; versions 3.19 to 5.30; dates 28-11-03 to 19-05-05; decryption supported 13; builds shared with RH-26"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "17 packages; 13 MCU SW versions, 03.19 to 05.90"
+    evidence: "[C]"
+    source: "prior:manifest row 60"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.19, 3.21, 3.70, 3.92, 4.22, 4.25, 4.83, 5.27, 5.28, 5.30, 5.86, 5.88, 5.90"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120 1130 1131"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000, 0x03200000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:88BE 0020:88C0 0089:8808 0089:8809 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22F8 00EC:22FA 0020:88C2"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 13; bytes: dsp 589564; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "21 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "56-59 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31-32 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll, wdog; display lcd_color, lcd_color_sed15g10ito; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd, kbd_flip, kbd_genio; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "107 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk-edge"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "helgo73a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "cam-vv6450"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "bt102-bc02"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "silicon.companions"
+  - item: "bt202-bc3"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-utram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-sed15g10ito"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "kbd-flip-mcu"
+    basis: "both"
+    from:
+      - "silicon.companions"
+      - "parts.keypad"
+
+open_questions:
+  conflicts:
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "Issue 3 says 128x128, the Issue 1 parts list 'LCD MOD 130X130'; the companion is UEMK_EDGE, but the features list carries no EDGE entry"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 60
+      designator: "NHL-9"
+      family: "UPP8M v3.x"
+      model: "6820"
+      network: "GSM"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMK_EDGE"
+      packages: 17
+      mcu_sw_versions: 13
+      first_version: "03.19"
+      last_version: "05.90"
+  documents:
+    - "Z = doc:nhl9 :: L3 L4 Issue 3 2005-03 NHL-9 RM-69; Z1 = same zip :: L3 L4 Issue 1 2003-12 NHL-9; Z-SB = same zip :: Service Bulletins; also L1/L2 1.0-3.0, RH-26 manual, repair hints, schematics 1.0"
+  documents_status: "present (L1/L2, L3/L4 Issues 1 and 3, schematics, service bulletins); the Issue 3 parts list carries no part codes"
+  web:
+    - key: "nokia-2003-10-28-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia extends mobile messaging offering with introduction of two new devices"
+      date: "2003-10-28"
+      url: "http://press.nokia.com/PR/200310/922397_5.html"
+      archived: "http://web.archive.org/web/20031031194515/http://press.nokia.com/PR/200310/922397_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-10-28"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia Mobile Internet Conference 2003: Envisioning a mobile services mass market"
+      date: "2003-10-28"
+      url: "http://press.nokia.com/PR/200310/922362_5.html"
+      archived: "http://web.archive.org/web/20031029033734/http://press.nokia.com/PR/200310/922362_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-02-03"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Automotive communications made convenient"
+      date: "2004-02-03"
+      url: "http://press.nokia.com/PR/200402/932747_5.html"
+      archived: "http://web.archive.org/web/20040506203735/http://press.nokia.com/PR/200402/932747_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-03-23"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia 6820 Messaging Phone Now Available Exclusively from AT&T Wireless"
+      date: "2004-03-23"
+      url: "http://press.nokia.com/PR/200403/939155_5.html"
+      archived: "http://web.archive.org/web/20040326031023/http://press.nokia.com/PR/200403/939155_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-04-16"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia first quarter 2004 net sales decline 2% to EUR 6.6 billion with continued good profitability and reported EPS (diluted) EUR 0.17"
+      date: "2004-04-16"
+      url: "http://press.nokia.com/PR/200404/941736_5.html"
+      archived: "http://web.archive.org/web/20040507231945/http://press.nokia.com/PR/200404/941736_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-07-15-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports second-quarter net sales of EUR 6 640 million, EPS EUR 0.15"
+      date: "2004-07-15"
+      url: "http://press.nokia.com/PR/200407/952952_5.html"
+      archived: "http://web.archive.org/web/20040717044324/http://press.nokia.com/PR/200407/952952_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-09-07"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia to enable BlackBerry Connect Solution on Series 80 mobile devices"
+      date: "2004-09-07"
+      url: "http://press.nokia.com/PR/200409/959823_5.html"
+      archived: "http://web.archive.org/web/20040908113258/http://press.nokia.com/PR/200409/959823_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-01-05-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Messaging made easier with the new Nokia 6822 phone"
+      date: "2005-01-05"
+      url: "http://press.nokia.com/PR/200501/975044_5.html"
+      archived: "http://web.archive.org/web/20050107022009/http://press.nokia.com/PR/200501/975044_5.html"
+      read: "2026-10-10"
+    - key: "nokia-20f-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Form 20-F, annual report for the fiscal year ended December 31, 2003"
+      date: "2004-02-06"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000104746904003423/a2127459z20-f.htm"
+      archived: null
+      read: "2026-10-10"
+    - key: "nokia-guide-6820"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User Guide for Nokia 6820"
+      date: "2004"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_6820_UG_en.pdf"
+      archived: "http://web.archive.org/web/20040612222732/http://nds1.nokia.com:80/phones/files/guides/Nokia_6820_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-de-6820"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - 6820 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6820/funktionen/71072.html"
+      archived: "http://web.archive.org/web/20031207031410/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/6820/funktionen/71072.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6820-awards"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 6820 - Awards"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6820/awards/156720.html"
+      archived: "http://web.archive.org/web/20050405000322/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/6820/awards/156720.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6820-price"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 6820 - Preisinformation"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6820/preisinformation/140006.html"
+      archived: "http://web.archive.org/web/20050407133107/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/6820/preisinformation/140006.html"
+      read: "2026-10-12"
+    - key: "nokia-photos-2004"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia - Nokia Press Photos"
+      date: null
+      url: "http://www.nokia.com/nokia/1,8764,33325,00.html?appId=6820"
+      archived: "http://web.archive.org/web/20040203060324/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=6820"
+      read: "2026-10-12"
+    - key: "nokiausa-6820"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6820 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6820/1,2803,feat:1,00.html"
+      archived: "http://web.archive.org/web/20040703041418/http://www.nokiausa.com:80/phones/6820/1,2803,feat:1,00.html"
+      read: "2026-10-12"
+    - key: "nokiausa-6820i"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6820i Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6820i/1,2803,feat:1,00.html"
+      archived: "http://web.archive.org/web/20040903192106/http://www.nokiausa.com:80/phones/6820i/1,2803,feat:1,00.html"
+      read: "2026-10-12"
+    - key: "gsmarena-2005"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6820 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6820-565.php"
+      archived: "http://web.archive.org/web/20050124015744/http://www.gsmarena.com/nokia_6820-565.php"
+      read: "2026-10-12"
+    - key: "wikipedia-6800-series"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6800 series"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6800_series"
+      archived: null
+      read: "2026-10-12"

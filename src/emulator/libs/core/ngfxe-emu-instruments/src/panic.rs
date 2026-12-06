@@ -1,0 +1,559 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Panic-landmark interception. At the firmware's `assert_fail` or `hw_reset_generate` (landmarks resolved
+//! structurally, never by address: [`crate::landmarks`]), the arguments are captured **before** the instruction, since
+//! the sink clobbers them one instruction later. A planned reset (a mode change the firmware makes by resetting) lets
+//! the run go on; an assert or any other reset halts it and triggers the rewind. The counts and the last event are
+//! state (`panic` v1, [`Panic::visit`]); the landmarks and the halt policy are facts.
+//!
+//! # Where the node calls it (item 12)
+//!
+//! ```text
+//! if panic.at(exec_pc) {                                  // cheap: two compares
+//!     if let Some(hit) = panic.check(&regs, &peek, steps) {
+//!         print hit.lines (stdout; not under --quiet)      // the report, then the planned-reset line
+//!         if let Some(r) = hit.note_reason { reset path: note_reason(r) }
+//!         if hit.rewind_what.is_some() and a ring runs { rewind_failure(what, steps) }
+//!         if hit.halt { stop before the instruction }
+//!     }
+//! }
+//! ```
+//!
+//! The plain batch stops before a landmark pc and the sleep skip does not skip one ([`Panic::at`]). Guest strings are
+//! read with peeks (no device, no counter, no trace), so a diagnostic cannot perturb what it describes ([`GuestPeek`]).
+
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_emu_core::{Visit, Visitor};
+
+use crate::landmarks::Landmarks;
+
+/// The `panic` section's version.
+pub const STATE_VERSION: u32 = 1;
+/// The interception's section: its leaf, which the node composes the name from.
+pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("panic", STATE_VERSION);
+
+/// The power-off routine's reset into CHARGING (one of the planned resets).
+pub const HWRESET_POWER_OFF_CHARGER: u32 = 0x02;
+/// The power-off routine's reset into ALARM.
+pub const HWRESET_POWER_OFF_RTC: u32 = 0x15;
+/// The MTC's restart into a saved mode.
+pub const HWRESET_MTC_RESTART: u32 = 0x0C;
+
+/// The name of a reset code (the five FTD reasons, the undefined-instruction handler's 0x0E, the three planned
+/// resets), or `None`. The **whole** `u32` is matched.
+#[must_use]
+pub const fn ftd_reason_str(code: u32) -> Option<&'static str> {
+    match code {
+        0x04 => Some("SW_RESET"),
+        0x06 => Some("STACK_OVERFLOW"),
+        0x09 => Some("DSP_NO_RESPONSE"),
+        0x0D => Some("ASSERTION_FAILED"),
+        0x18 => Some("DSP_STARTUP_FAILED"),
+        0x0E => Some("UNDEF_ABORT (not an FTD code)"),
+        HWRESET_POWER_OFF_CHARGER => Some("POWER_OFF_CHARGER_CONNECTED"),
+        HWRESET_POWER_OFF_RTC => Some("POWER_OFF_RTC"),
+        HWRESET_MTC_RESTART => Some("PRODUCTION_RESET (the MTC's restart into a saved mode)"),
+        _ => None,
+    }
+}
+
+/// Whether the firmware plans this reset. Only the **low byte** is matched, unlike [`ftd_reason_str`]; keep both as
+/// they are.
+#[must_use]
+pub const fn reset_is_planned(reason: u32) -> bool {
+    matches!(
+        reason & 0xFF,
+        HWRESET_POWER_OFF_CHARGER | HWRESET_POWER_OFF_RTC | HWRESET_MTC_RESTART
+    )
+}
+
+/// What was intercepted (stored as a `u32`).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
+#[repr(u32)]
+pub enum PanicKind {
+    /// Nothing.
+    #[default]
+    None = 0,
+    /// `assert_fail(expr, file, line)`.
+    Assert = 1,
+    /// `hw_reset_generate(reason)`.
+    Reset = 2,
+}
+
+/// The registers at the landmark, before the instruction, as the node reads them from its core.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct PanicRegs {
+    /// The exec pc (the instruction about to run).
+    pub pc: u32,
+    /// `r0`: the expression (assert) or the reason (reset).
+    pub r0: u32,
+    /// `r1`: the file (assert).
+    pub r1: u32,
+    /// `r2`: the line (assert).
+    pub r2: u32,
+    /// `r13`.
+    pub sp: u32,
+    /// `r14`.
+    pub lr: u32,
+    /// CPSR.
+    pub cpsr: u32,
+}
+
+/// Guest memory as a debugger reads it: side-effect free, never a device, never counted.
+pub trait GuestPeek {
+    /// The byte at `addr`, or `None` when nothing backs it.
+    fn peek8(&self, addr: u32) -> Option<u8>;
+}
+
+impl<D, O> GuestPeek for ngfxe_emu_bus::Bus<'_, D, O>
+where
+    D: ngfxe_emu_bus::DeviceSet + ?Sized,
+    O: ngfxe_emu_bus::BusObserver + ?Sized,
+{
+    fn peek8(&self, addr: u32) -> Option<u8> {
+        let mut b = [0u8];
+        ngfxe_emu_bus::Bus::peek(self, addr, &mut b).then_some(b[0])
+    }
+}
+
+/// What was captured at the sink.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct PanicInfo {
+    /// The kind, as a `u32` (a snapshot may carry any value; the load checks only its width).
+    pub kind: u32,
+    /// The landmark's pc.
+    pub pc: u32,
+    /// `lr`.
+    pub lr: u32,
+    /// CPSR.
+    pub cpsr: u32,
+    /// `sp`.
+    pub sp: u32,
+    /// `r0`.
+    pub r0: u32,
+    /// `r1`.
+    pub r1: u32,
+    /// `r2`.
+    pub r2: u32,
+    /// The step count.
+    pub step: u64,
+    /// Reset: the reason (`r0`).
+    pub reason: u32,
+    /// Assert: the file, read from guest flash (a C string in a fixed buffer, NUL-padded).
+    pub file: [u8; 64],
+    /// Assert: the expression.
+    pub expr: [u8; 128],
+    /// Assert: the line (`r2`).
+    pub line: u32,
+}
+
+impl Default for PanicInfo {
+    fn default() -> Self {
+        PanicInfo {
+            kind: 0,
+            pc: 0,
+            lr: 0,
+            cpsr: 0,
+            sp: 0,
+            r0: 0,
+            r1: 0,
+            r2: 0,
+            step: 0,
+            reason: 0,
+            file: [0; 64],
+            expr: [0; 128],
+            line: 0,
+        }
+    }
+}
+
+/// A C string in a fixed buffer, up to its NUL.
+fn cstr(b: &[u8]) -> &str {
+    let n = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+    // only printable ASCII or '?' is ever stored (guest_str), so this is always UTF-8; a loaded snapshot's bytes may
+    // not be, and then print as `?`
+    core::str::from_utf8(&b[..n]).unwrap_or("?")
+}
+
+impl PanicInfo {
+    /// The kind.
+    #[must_use]
+    pub const fn kind(&self) -> PanicKind {
+        match self.kind {
+            0 => PanicKind::None,
+            1 => PanicKind::Assert,
+            _ => PanicKind::Reset,
+        }
+    }
+
+    /// The file, as the report prints it.
+    #[must_use]
+    pub fn file(&self) -> &str {
+        cstr(&self.file)
+    }
+
+    /// The expression, as the report prints it.
+    #[must_use]
+    pub fn expr(&self) -> &str {
+        cstr(&self.expr)
+    }
+}
+
+/// Reads a NUL-terminated guest string through the peek into `out`: printable ASCII kept, anything else `?`, at most
+/// `out.len() - 1` characters, NUL-padded.
+fn guest_str(peek: &dyn GuestPeek, addr: u32, out: &mut [u8]) {
+    out.fill(0);
+    if addr == 0 || out.is_empty() {
+        return;
+    }
+    let cap = out.len();
+    for (i, o) in out[..cap - 1].iter_mut().enumerate() {
+        match peek.peek8(addr.wrapping_add(i as u32)) {
+            None | Some(0) => break,
+            Some(c) => *o = if (0x20..0x7F).contains(&c) { c } else { b'?' },
+        }
+    }
+}
+
+/// An interception and what the runner does with it.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct PanicHit {
+    /// What was caught.
+    pub kind: PanicKind,
+    /// Stdout lines (not under `--quiet`): the report ([`Panic::report`]), then, for a planned reset, a line saying the
+    /// machine performs it.
+    pub lines: Vec<String>,
+    /// A reset's reason: the node hands it to the reset path.
+    pub note_reason: Option<u32>,
+    /// A reset the firmware plans: the machine performs it and the run goes on.
+    pub planned: bool,
+    /// The rewind's trigger text when the ring runs (`assert FILE:LINE`, `reset 0xRR NAME`); `None` for a planned
+    /// reset.
+    pub rewind_what: Option<String>,
+    /// The run halts here, before the instruction: an assert, or an unplanned reset.
+    pub halt: bool,
+}
+
+/// The interception.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Panic {
+    /// The assert landmark (even); 0 = unresolved, interception off for it.
+    pub assert_va: u32,
+    /// The reset landmark (even); 0 = unresolved.
+    pub reset_va: u32,
+    /// An assert halts the run (the default; no flag changes it).
+    pub halt_on_assert: bool,
+    /// An unplanned reset halts the run (the default; no flag changes it).
+    pub halt_on_reset: bool,
+    /// Asserts caught.
+    pub n_assert: u64,
+    /// Resets caught.
+    pub n_reset: u64,
+    /// The last event.
+    pub last: PanicInfo,
+}
+
+impl Default for Panic {
+    fn default() -> Self {
+        Panic::bind(0, 0)
+    }
+}
+
+impl Panic {
+    /// Binds explicitly: a Thumb landmark's bit 0 is dropped; both halt policies on.
+    #[must_use]
+    pub fn bind(assert_va: u32, reset_va: u32) -> Panic {
+        Panic {
+            assert_va: assert_va & !1,
+            reset_va: reset_va & !1,
+            halt_on_assert: true,
+            halt_on_reset: true,
+            n_assert: 0,
+            n_reset: 0,
+            last: PanicInfo::default(),
+        }
+    }
+
+    /// Binds to what the signature resolver found: `assert_fail` and `hw_reset_generate`, 0 for either that did not
+    /// resolve; unbound without landmarks.
+    #[must_use]
+    pub fn from_landmarks(l: Option<&Landmarks>) -> Panic {
+        match l {
+            None => Panic::bind(0, 0),
+            Some(l) => Panic::bind(
+                l.value("assert_fail").unwrap_or(0),
+                l.value("hw_reset_generate").unwrap_or(0),
+            ),
+        }
+    }
+
+    /// Whether [`Panic::check`] would intercept an instruction at `pc`; side-effect free.
+    #[inline]
+    #[must_use]
+    pub const fn at(&self, pc: u32) -> bool {
+        (self.assert_va != 0 && pc == self.assert_va) || (self.reset_va != 0 && pc == self.reset_va)
+    }
+
+    /// Captures the event at a landmark and returns what the runner does with it; `None` off a landmark. Strings are
+    /// read through `peek`.
+    pub fn check(&mut self, regs: &PanicRegs, peek: &dyn GuestPeek, step: u64) -> Option<PanicHit> {
+        let pc = regs.pc;
+        let kind = if self.assert_va != 0 && pc == self.assert_va {
+            PanicKind::Assert
+        } else if self.reset_va != 0 && pc == self.reset_va {
+            PanicKind::Reset
+        } else {
+            return None;
+        };
+        let mut info = PanicInfo {
+            kind: kind as u32,
+            pc,
+            step,
+            lr: regs.lr,
+            sp: regs.sp,
+            cpsr: regs.cpsr,
+            r0: regs.r0,
+            r1: regs.r1,
+            r2: regs.r2,
+            ..PanicInfo::default()
+        };
+        if kind == PanicKind::Assert {
+            self.n_assert = self.n_assert.wrapping_add(1);
+            guest_str(peek, info.r0, &mut info.expr);
+            guest_str(peek, info.r1, &mut info.file);
+            info.line = info.r2;
+        } else {
+            self.n_reset = self.n_reset.wrapping_add(1);
+            info.reason = info.r0;
+        }
+        self.last = info;
+
+        let mut lines = self.report();
+        let reset = kind == PanicKind::Reset;
+        let planned = reset && reset_is_planned(self.last.reason);
+        if planned {
+            lines.push(String::from(
+                "         a planned reset (a mode change the firmware makes by resetting): the machine performs it and \
+                 the run goes on",
+            ));
+        }
+        let rewind_what = (!planned).then(|| {
+            if kind == PanicKind::Assert {
+                format!("assert {}:{}", self.last.file(), self.last.line)
+            } else {
+                let nm = ftd_reason_str(self.last.reason);
+                format!(
+                    "reset 0x{:02X}{}{}",
+                    self.last.reason,
+                    if nm.is_some() { " " } else { "" },
+                    nm.unwrap_or("")
+                )
+            }
+        });
+        let halt = (kind == PanicKind::Assert && self.halt_on_assert) || (reset && self.halt_on_reset && !planned);
+        Some(PanicHit {
+            kind,
+            lines,
+            note_reason: reset.then_some(self.last.reason),
+            planned,
+            rewind_what,
+            halt,
+        })
+    }
+
+    /// The report, one line per element: interception disabled, nothing caught, or the last event (its headline, then
+    /// the registers).
+    #[must_use]
+    pub fn report(&self) -> Vec<String> {
+        if self.assert_va == 0 && self.reset_va == 0 {
+            return alloc::vec![String::from(
+                "panic: interception DISABLED -- neither assert_fail nor hw_reset_generate resolved from signatures"
+            )];
+        }
+        let i = &self.last;
+        if i.kind() == PanicKind::None {
+            return alloc::vec![format!(
+                "panic: none  (watching assert_fail=0x{:08X} reset=0x{:08X})",
+                self.assert_va, self.reset_va
+            )];
+        }
+        let head = if i.kind() == PanicKind::Assert {
+            let file = i.file();
+            let expr = i.expr();
+            format!(
+                "ASSERT   {}:{}: {}",
+                if file.is_empty() { "(file?)" } else { file },
+                i.line,
+                if expr.is_empty() { "(expr?)" } else { expr }
+            )
+        } else {
+            match ftd_reason_str(i.reason) {
+                Some(nm) => format!("RESET    reason 0x{:02X} {nm}", i.reason),
+                None => format!("RESET    reason 0x{:02X} (not in the FTD table)", i.reason),
+            }
+        };
+        alloc::vec![
+            head,
+            format!(
+                "         step {}  pc 0x{:08X}  lr 0x{:08X}  sp 0x{:08X}  cpsr 0x{:08X}",
+                i.step, i.pc, i.lr, i.sp, i.cpsr
+            ),
+            format!("         r0 0x{:08X}  r1 0x{:08X}  r2 0x{:08X}", i.r0, i.r1, i.r2),
+        ]
+    }
+}
+
+impl Visit for Panic {
+    /// The `panic` section, v1.
+    fn visit(&mut self, v: &mut dyn Visitor) {
+        v.field("p->assert_va");
+        v.fact(u64::from(self.assert_va), "the assert landmark (--signatures)");
+        v.field("p->reset_va");
+        v.fact(u64::from(self.reset_va), "the reset landmark (--signatures)");
+        v.field("p->halt_on_assert");
+        v.fact(u64::from(self.halt_on_assert), "whether an assert halts the run");
+        v.field("p->halt_on_reset");
+        v.fact(u64::from(self.halt_on_reset), "whether a reset halts the run");
+        v.field("p->n_assert");
+        v.u64(&mut self.n_assert);
+        v.field("p->n_reset");
+        v.u64(&mut self.n_reset);
+        let l = &mut self.last;
+        v.field("l->kind");
+        v.enum_bits(&mut l.kind, 4);
+        v.field("l->pc");
+        v.u32(&mut l.pc);
+        v.field("l->lr");
+        v.u32(&mut l.lr);
+        v.field("l->cpsr");
+        v.u32(&mut l.cpsr);
+        v.field("l->sp");
+        v.u32(&mut l.sp);
+        v.field("l->r0");
+        v.u32(&mut l.r0);
+        v.field("l->r1");
+        v.u32(&mut l.r1);
+        v.field("l->r2");
+        v.u32(&mut l.r2);
+        v.field("l->step");
+        v.u64(&mut l.step);
+        v.field("l->reason");
+        v.u32(&mut l.reason);
+        v.field("l->file");
+        v.bytes(&mut l.file);
+        v.field("l->expr");
+        v.bytes(&mut l.expr);
+        v.field("l->line");
+        v.u32(&mut l.line);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Flash with two strings at 0x0100_0000 ("x != NULL") and 0x0100_0100 ("hw\x01.c").
+    struct Flash;
+
+    impl GuestPeek for Flash {
+        fn peek8(&self, addr: u32) -> Option<u8> {
+            let s0 = b"x != NULL\0";
+            let s1 = b"hw\x01.c\0";
+            match addr {
+                0x0100_0000..=0x0100_0009 => Some(s0[(addr - 0x0100_0000) as usize]),
+                0x0100_0100..=0x0100_0105 => Some(s1[(addr - 0x0100_0100) as usize]),
+                _ => None,
+            }
+        }
+    }
+
+    #[test]
+    fn reasons_and_plans_are_the_recorded_ones() {
+        assert_eq!(ftd_reason_str(0x0D), Some("ASSERTION_FAILED"));
+        assert_eq!(ftd_reason_str(0x0E), Some("UNDEF_ABORT (not an FTD code)"));
+        assert_eq!(ftd_reason_str(0x10D), None, "the whole u32 is matched");
+        assert!(reset_is_planned(0x115), "the low byte is matched");
+        assert!(reset_is_planned(0x0C) && reset_is_planned(0x02) && !reset_is_planned(0x04));
+    }
+
+    #[test]
+    fn an_assert_is_captured_reported_and_halts() {
+        let mut p = Panic::bind(0x0135_C00F, 0x0134_CF3C);
+        assert_eq!(p.assert_va, 0x0135_C00E, "a Thumb bit is dropped");
+        assert!(p.at(0x0135_C00E) && p.at(0x0134_CF3C) && !p.at(0x0135_C010));
+        assert_eq!(
+            p.report(),
+            ["panic: none  (watching assert_fail=0x0135C00E reset=0x0134CF3C)"]
+        );
+        let regs = PanicRegs {
+            pc: 0x0135_C00E,
+            r0: 0x0100_0000,
+            r1: 0x0100_0100,
+            r2: 432,
+            sp: 0x9000,
+            lr: 0x0134_B3B5,
+            cpsr: 0x6000_0033,
+        };
+        let hit = p.check(&regs, &Flash, 1234).unwrap();
+        assert_eq!(hit.kind, PanicKind::Assert);
+        assert_eq!(
+            hit.lines,
+            [
+                "ASSERT   hw?.c:432: x != NULL",
+                "         step 1234  pc 0x0135C00E  lr 0x0134B3B5  sp 0x00009000  cpsr 0x60000033",
+                "         r0 0x01000000  r1 0x01000100  r2 0x000001B0",
+            ]
+        );
+        assert!(hit.halt && !hit.planned && hit.note_reason.is_none());
+        assert_eq!(hit.rewind_what.as_deref(), Some("assert hw?.c:432"));
+        assert_eq!(p.n_assert, 1);
+        assert_eq!(&p.last.file[..6], b"hw?.c\0", "the buffer is NUL-padded");
+        assert!(p.check(&PanicRegs { pc: 1, ..regs }, &Flash, 1).is_none());
+    }
+
+    #[test]
+    fn resets_planned_and_not() {
+        let mut p = Panic::bind(0, 0x0134_CF3C);
+        let regs = |r0| PanicRegs {
+            pc: 0x0134_CF3C,
+            r0,
+            ..PanicRegs::default()
+        };
+        let hit = p.check(&regs(0x15), &Flash, 7).unwrap();
+        assert!(hit.planned && !hit.halt);
+        assert_eq!(hit.note_reason, Some(0x15));
+        assert_eq!(hit.rewind_what, None);
+        assert_eq!(hit.lines[0], "RESET    reason 0x15 POWER_OFF_RTC");
+        assert!(hit.lines[3].starts_with("         a planned reset"));
+        let hit = p.check(&regs(0x0E), &Flash, 8).unwrap();
+        assert!(hit.halt);
+        assert_eq!(
+            hit.rewind_what.as_deref(),
+            Some("reset 0x0E UNDEF_ABORT (not an FTD code)")
+        );
+        let hit = p.check(&regs(0x77), &Flash, 9).unwrap();
+        assert_eq!(hit.lines[0], "RESET    reason 0x77 (not in the FTD table)");
+        assert_eq!(hit.rewind_what.as_deref(), Some("reset 0x77"));
+        assert_eq!(p.n_reset, 3);
+        assert_eq!(
+            Panic::bind(0, 0).report(),
+            ["panic: interception DISABLED -- neither assert_fail nor hw_reset_generate resolved from signatures"]
+        );
+    }
+
+    #[test]
+    fn landmarks_bind_it() {
+        let l = Landmarks {
+            entries: alloc::vec![crate::landmarks::Landmark {
+                name: "hw_reset_generate".into(),
+                value: Some(0x0134_CF3D),
+            }],
+        };
+        let p = Panic::from_landmarks(Some(&l));
+        assert_eq!((p.assert_va, p.reset_va), (0, 0x0134_CF3C));
+        assert_eq!(Panic::from_landmarks(None), Panic::bind(0, 0));
+    }
+}

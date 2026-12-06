@@ -1,0 +1,370 @@
+schema: 7
+designator: "RM-77"
+census: "joined"
+
+library:
+  - row: 168
+    designator: "RM-77"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "04.62"
+    last_version: "04.62"
+    source: "prior:manifest row 168"
+census_packages: 11
+
+flash_ids:
+  - "0020:8804"
+  - "0020:8826"
+  - "0020:882E"
+  - "0089:8809"
+  - "00EC:22E8"
+  - "00EC:22F8"
+
+builds:
+  - build: "e05c8796e92f0b7f9e108f6e4e275917174b105ec401ed3850d2a7c088cbaca9"
+    version: "03.34"
+    version_source: "identity-block"
+    date: "03-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-76"
+      - "RM-77"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm76__03.340"
+        size: 9018819
+        sha256: "02a73c825a2c074b711ae3d07c7c8825091cc3b4283392eea4501b63de2e060c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "0b7aca8e765f99791ecd3e7154ae667290cc1b3702891871e9d39f743d8c1310"
+    packages:
+      - file: "RM-77dp_v_1.00__mcu03.34_mcu03.35.exe"
+        size: 23935169
+        sha256: "7f84af8b9e1d57d576aad266bd4d2c8fbd73eacde9f91462070bbd9f27456fe0"
+      - file: "RM-77dp_v_1.10__mcu03.34_mcu03.35_mcu03.36.exe"
+        size: 34942388
+        sha256: "cc9c3f603d43b659538f61f2fdb47e47c3c488b8cb48983fb06270fb0bb5d5ec"
+  - build: "1389f332d32cf95b64e6f3e3db74a64be841536ef11c27da4f3196217550543f"
+    version: "03.35"
+    version_source: "identity-block"
+    date: "08-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-76"
+      - "RM-77"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm76__03.350"
+        size: 9020235
+        sha256: "2c0f1160b5bb838326d15f1169f277620e85ca1a97119f1cecb17fd7f84c507f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "5bc72b8af2bb36798c55d0befa1fa100470ffca4759a9e00d5aa4a9d83b725d3"
+    packages:
+      - file: "50498501_RM-76dp_v_1[1].00__mcu03.35.exe"
+        size: 19116593
+        sha256: "13de709b559ab6d17cbba9ae33f4de53019a53e0356c855eda883ce593ac52a2"
+      - file: "RM-77dp_v_1.00__mcu03.34_mcu03.35.exe"
+        size: 23935169
+        sha256: "7f84af8b9e1d57d576aad266bd4d2c8fbd73eacde9f91462070bbd9f27456fe0"
+      - file: "RM-77dp_v_1.10__mcu03.34_mcu03.35_mcu03.36.exe"
+        size: 34942388
+        sha256: "cc9c3f603d43b659538f61f2fdb47e47c3c488b8cb48983fb06270fb0bb5d5ec"
+  - build: "f4b0a8cabae53fcb46165ecc7013f598d50555fbda93dc0f597fd250f9d11e74"
+    version: "03.36"
+    version_source: "identity-block"
+    date: "29-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-76"
+      - "RM-77"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm76__03.360"
+        size: 9022655
+        sha256: "0452a47d4574ab344fb8765ac2f528bcfa5770690222b3bec19429871085afcc"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "f48d938a4765e0ed770124ba42cf74d0201e177a188c3b390b9fca2b67cf4ef0"
+    packages:
+      - file: "52946817_RM-76dp_v_1[1].20.exe"
+        size: 31491510
+        sha256: "a6861a3f2c9eb3dae255c0765b067464173757369347d65d42360af125398bf0"
+      - file: "RM-77dp_v_1.10__mcu03.34_mcu03.35_mcu03.36.exe"
+        size: 34942388
+        sha256: "cc9c3f603d43b659538f61f2fdb47e47c3c488b8cb48983fb06270fb0bb5d5ec"
+  - build: "c7c7acf1c2169f79f435576708131f2a1c39864c4ff965b51ae69307d7a53c7f"
+    version: "03.38"
+    version_source: "identity-block"
+    date: "25-07-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-76"
+      - "RM-77"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm76__03.380"
+        size: 9026679
+        sha256: "2cd0ac22ee1c9b5eb889e9e3ec9c2e7ab028c41f4fae59770783ef4f33e39bd9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "5e78fe55e291477f75f6cd7d469d8654ca3db55b1c6626db4ba27229aef5ce32"
+    packages:
+      - file: "52946817_RM-76dp_v_1[1].20.exe"
+        size: 31491510
+        sha256: "a6861a3f2c9eb3dae255c0765b067464173757369347d65d42360af125398bf0"
+  - build: "cbc4efaf1d83180bfcf707e9f93eb872ba3ef6814e854fda22ed143b0f2ee4cb"
+    version: "04.10"
+    version_source: "identity-block"
+    date: "07-09-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-76"
+      - "RM-77"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm76__04.100"
+        size: 9038337
+        sha256: "d1cc3313e8071d33e6c73007e612063aea5f94fdd7c9c70fdf9db45cf3355e15"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "11f2292a44b9d622c469fbb1a1c3edaa0ff96fb2367e59a5bfcd4d0e13b78a97"
+    packages:
+      - file: "RM-76dp_v_2.00__mcu04.10.exe"
+        size: 31003931
+        sha256: "26eda9ecf6a25e0ea0cec79088158908b75844ba957b2f2176f6bc9dcf6e95e4"
+  - build: "8fd8911f7e94315feedba7b0fc640f864011224ae0f598e1aaabedc021d429eb"
+    version: "04.50"
+    version_source: "identity-block"
+    date: "19-12-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-76"
+      - "RM-77"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm76__04.500"
+        size: 9054815
+        sha256: "ff2a62ed6e8b53bf55753b6631d64e1fdc6758962d96009778520d94655be8a4"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595708
+        code_id: "b42365a1d4fdc37ff47be8e5b5276aa3e2129f08d2ba86e9738dcb316f485b0c"
+    packages:
+      - file: "62497185_RM-76dp_v_3[1].00__mcu04.50.exe"
+        size: 31891702
+        sha256: "544d467cd7ab521d99c85dbcb91f20c8f3d6066eef8e557f3d4e9bf4ea4e0c50"
+  - build: "e7408a7e9b6520e85a0e932dd01f9a97d8a074d86304a37ff74634a74fe25306"
+    version: "04.62"
+    version_source: "identity-block"
+    date: "06-03-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-76"
+      - "RM-77"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm76__04.620"
+        size: 9056327
+        sha256: "8d6b5b04a05a3b4807e7d9117f3f1b81b363e37806f722a9f2b1271ed9a4525f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595708
+        code_id: "e12b40671fe3683da905ff93e19a419f7212920224aeb9b6b2845382e3db1a9a"
+    packages:
+      - file: "RM-77dp_v_3.00__mcu04.62_6101b_6102b.exe"
+        size: 12824933
+        sha256: "277a71c11fd1ceff92cfe1d9f4d459f0e5de8520a4050c573af351461cd11dbe"
+  - build: "6439b8f1fa126ab7953778e05db7c6a972e008a452fbfb7a0fbbc6d626615cf7"
+    version: "04.80"
+    version_source: "identity-block"
+    date: "23-03-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-76"
+      - "RM-77"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm76__04.800"
+        size: 9057267
+        sha256: "91ea6b7a843de84c0ee0367fc845d12db0d7442afc40c9c13e086ade772b10d9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595708
+        code_id: "ecb11a46931ff977c7992d8ad31dc1b250d8d430790e2dd49a8ac6c664863989"
+    packages:
+      - file: "63831384_RM-76dp_v_3[1].20__mcu04.50.exe"
+        size: 13919050
+        sha256: "0fd8993892ed38b293a8c7ff65048846ba34da6de9d06906e02ddb4f7255a127"
+  - build: "2de67fad1e2021444b8675595e6157fbaa55615e34e269bdb7949343b1e2a16c"
+    version: "04.90"
+    version_source: "identity-block"
+    date: "09-05-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-76"
+      - "RM-77"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm76__04.900"
+        size: 9057267
+        sha256: "ee2a71938978f49ce6aad6568cd7fb0be34ccba28e69de56766d7ac5ddf57cfa"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595708
+        code_id: "3375599d464f543382fcdd7a5a3e6d1870145866ecd6d9c9df1c993d4fed0d61"
+    packages:
+      - file: "78719455_RM-76dp_v_4[1].00_mcu04.90.exe"
+        size: 30152257
+        sha256: "512c9f23664ae7d2a5a143cb1a2491cb633bc5dab6e69918ff57933bdf5c3a05"
+      - file: "RM-77dp_v_3.40__mcu04.62.exe"
+        size: 15224799
+        sha256: "0083637f83dca60d1339f8f99b53b8813d0942ee64ecce59f35906d222c74bad"
+  - build: "bb5a2945340365b38b51ccd639ee024b3257602b16da4a8fe67553d75d07a6a2"
+    version: "05.22"
+    version_source: "identity-block"
+    date: "23-05-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-76"
+      - "RM-77"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+      - "3160"
+      - "3161"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm76__05.220"
+        size: 9062039
+        sha256: "097da16cbbfa5dd41f9feafb75f4b7de2f26512a77deb3f5a4bf6b7fdd342aeb"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595708
+        code_id: "c202cd103066db0919ade2ec4f45691206ec883c6b4d60701a7e21f27376ed78"
+    packages:
+      - file: "100766694_RM-76dp_v_6[1].00_mcu05.22.exe"
+        size: 28211337
+        sha256: "846d463ec137d2e6c41e7fe893fdf6cb63d79d64de68b6416f127a7d9113a302"

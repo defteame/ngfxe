@@ -1,0 +1,1374 @@
+// SPDX-License-Identifier: MPL-2.0
+// The phone's view on the demo core: the drawn phone, press and hold, the connectors, the menus and dialogs, the
+// picture look and its hotspots, the stage, where typing goes, the hint line and the failure view. The menu, the status
+// bar, Stop's dialog and the stage's controls have their own tests (`./menu/MenuPanel.test.tsx`,
+// `./shell/DesktopStatusBar.test.tsx`, `../home/StopDialog.test.tsx`, `./stage/StageControls.test.tsx`).
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import theme from "@ngfxe/theme-default";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+
+import { App } from "../../app/App";
+import { testState } from "../../app/page";
+import { diag } from "../../shared/lib/diag";
+import { createMockCore, type MockOptions } from "../../core/mock";
+import { outlineOf } from "../../core/mockOutlines";
+import { NO_FEEL, type Feel } from "../../core/haptics";
+import type { SkinView } from "../../core/types";
+import { routeFor } from "../../model/input/keyRoute";
+import { freeze, onTestsClock, runningOn, settled } from "../../test/clock";
+import { renderIn, running, started } from "../../test/harness";
+import { SIDE } from "../../model/lights/ambient";
+import { sideTip } from "../../model/skin/sideKeys";
+import { DITHER_AFTER_MS } from "./stage/Stage";
+import { runningPhone } from "../../test/app";
+
+const phone = (
+  key = "dies/ab12-0100/r3/final.nor",
+  feel: Feel = NO_FEEL,
+  still = false,
+  skins?: MockOptions["skins"],
+) => runningPhone(key, { mock: { tickMs: 20, still, ...(skins === undefined ? {} : { skins }) }, feel });
+
+/** A finger's down on `el` (pointer `id`): whether the page prevented it. */
+function touchDown(el: Element, id: number): { defaultPrevented: boolean } {
+  return { defaultPrevented: !fireEvent.pointerDown(el, { button: 0, pointerId: id, pointerType: "touch" }) };
+}
+
+describe("the drawn phone", () => {
+  it("draws the board's keys, each once, with its words", async () => {
+    await phone();
+    const stage = screen.getByRole("application", { name: /the phone/i });
+    const keys = within(stage).getAllByRole("button");
+    expect(keys.map((k) => k.getAttribute("data-key")).sort()).toEqual(
+      [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "*",
+        "0",
+        "#",
+        "lsk",
+        "rsk",
+        "up",
+        "down",
+        "left",
+        "right",
+        "send",
+        "end",
+        "volup",
+        "voldown",
+        "power",
+      ].sort(),
+    );
+    expect(within(stage).getByRole("button", { name: "5 jkl, Key 5" })).toHaveTextContent("5 jkl");
+    expect(within(stage).getByRole("img", { name: "The phone's screen" })).toBeInTheDocument();
+    // the connectors are the menu's (a group of Actions, the section open on a fresh profile)
+    const menu = screen.getByRole("complementary", { name: "Menu" });
+    const connectors = within(menu).getByRole("region", { name: "Connectors" });
+    expect(within(connectors).getByRole("button", { name: /^Charger ?, Unplugged$/ })).toBeInTheDocument();
+    expect(within(connectors).getByRole("button", { name: /^SIM card ?, Inserted$/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(menu).queryByRole("heading", { name: "Other keys" })).toBeNull();
+  });
+
+  it("puts a board's new keys under Other keys", async () => {
+    await phone("images/extra-keys.nor");
+    const others = screen.getByRole("region", { name: "Other keys" });
+    expect(
+      within(others)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("data-key")),
+    ).toEqual(["camera", "slide"]);
+  });
+
+  it("presses and holds a key while the pointer holds it, wherever it goes", async () => {
+    const h = await phone();
+    const press = vi.spyOn(h.core, "pressKey");
+    const five = screen.getByRole("button", { name: "5 jkl, Key 5" });
+    const k = h.store.getState().phone?.face.names.indexOf("5") ?? -1;
+    fireEvent.pointerDown(five, { button: 0, pointerId: 1 });
+    expect(press).toHaveBeenLastCalledWith(k, true);
+    expect(five).toHaveAttribute("aria-pressed", "true");
+    fireEvent.pointerLeave(five, { pointerId: 1 });
+    expect(press).toHaveBeenCalledTimes(1);
+    fireEvent.pointerUp(five, { button: 0, pointerId: 1 });
+    expect(press).toHaveBeenLastCalledWith(k, false);
+    // a click without a pointer (the keyboard, a screen reader) is a tap of machine time
+    const cmd = vi.spyOn(h.core, "command");
+    fireEvent.click(five, { detail: 0 });
+    expect(cmd).toHaveBeenLastCalledWith({ cmd: "hold", key: k, ms: 150 });
+  });
+
+  it("holds a key a pointer: two pointers hold two keys, each let go by its own release, in any order", async () => {
+    const h = await phone();
+    const press = vi.spyOn(h.core, "pressKey");
+    const names = h.store.getState().phone?.face.names ?? [];
+    const [k5, k9] = [names.indexOf("5"), names.indexOf("9")];
+    const five = screen.getByRole("button", { name: "5 jkl, Key 5" });
+    const nine = screen.getByRole("button", { name: "9 wxyz, Key 9" });
+    const bits = () => h.store.getState().phone?.status.keys_down ?? 0;
+    fireEvent.pointerDown(five, { button: 0, pointerId: 1, pointerType: "touch" });
+    fireEvent.pointerDown(nine, { button: 0, pointerId: 2, pointerType: "touch" });
+    expect(press.mock.calls).toEqual([
+      [k5, true],
+      [k9, true],
+    ]);
+    expect(five).toHaveAttribute("aria-pressed", "true");
+    expect(nine).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => {
+      expect(bits()).toBe(2 ** k5 + 2 ** k9);
+    });
+    // the first pressed lets go first; another pointer's release on its key lets go of nothing
+    fireEvent.pointerUp(five, { button: 0, pointerId: 2 });
+    expect(press).toHaveBeenCalledTimes(2);
+    fireEvent.pointerUp(five, { button: 0, pointerId: 1 });
+    expect(press).toHaveBeenLastCalledWith(k5, false);
+    expect(five).toHaveAttribute("aria-pressed", "false");
+    expect(nine).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => {
+      expect(bits()).toBe(2 ** k9);
+    });
+    // the second by its capture lost
+    fireEvent.lostPointerCapture(nine, { pointerId: 2 });
+    expect(press).toHaveBeenLastCalledWith(k9, false);
+    fireEvent.pointerUp(nine, { button: 0, pointerId: 2 });
+    expect(press).toHaveBeenCalledTimes(4);
+    await waitFor(() => {
+      expect(bits()).toBe(0);
+    });
+  });
+
+  it("holds a key two pointers are on until both let go", async () => {
+    const h = await phone();
+    const press = vi.spyOn(h.core, "pressKey");
+    const k5 = h.store.getState().phone?.face.names.indexOf("5") ?? -1;
+    const five = screen.getByRole("button", { name: "5 jkl, Key 5" });
+    fireEvent.pointerDown(five, { button: 0, pointerId: 1, pointerType: "mouse" });
+    fireEvent.pointerDown(five, { button: 0, pointerId: 3, pointerType: "touch" });
+    fireEvent.pointerUp(five, { button: 0, pointerId: 1 });
+    // one release each, named; the core counts them (the key still down for the finger)
+    expect(press.mock.calls).toEqual([
+      [k5, true],
+      [k5, true],
+      [k5, false],
+    ]);
+    expect(five).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status.keys_down).toBe(2 ** k5);
+    });
+    fireEvent.pointerCancel(five, { pointerId: 3 });
+    expect(press).toHaveBeenLastCalledWith(k5, false);
+    expect(five).toHaveAttribute("aria-pressed", "false");
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status.keys_down).toBe(0);
+    });
+  });
+
+  it("presses a key under a second finger; a second finger off the keys pinches and lets go of every key", async () => {
+    const h = await phone();
+    const press = vi.spyOn(h.core, "pressKey");
+    const names = h.store.getState().phone?.face.names ?? [];
+    const [k2, k9] = [names.indexOf("2"), names.indexOf("9")];
+    const two = screen.getByRole("button", { name: "2 abc, Key 2" });
+    const nine = screen.getByRole("button", { name: "9 wxyz, Key 9" });
+    const touch = { button: 0, pointerType: "touch" };
+    fireEvent.pointerDown(two, { ...touch, pointerId: 11 });
+    fireEvent.pointerDown(nine, { ...touch, pointerId: 12 });
+    expect(press.mock.calls).toEqual([
+      [k2, true],
+      [k9, true],
+    ]);
+    // a third finger on the stage's ground, off the keys: a pinch — both keys let go, nothing pressed
+    const ground = document.querySelector<HTMLElement>("[data-phone-scroll]");
+    if (!ground) throw new Error("no stage ground");
+    fireEvent.pointerDown(ground, { ...touch, pointerId: 13 });
+    expect(press.mock.calls.slice(2).sort()).toEqual(
+      [
+        [k2, false],
+        [k9, false],
+      ].sort(),
+    );
+    expect(two).toHaveAttribute("aria-pressed", "false");
+    // while it lasts, a finger on a key presses nothing; the fingers' own releases let go of nothing more
+    fireEvent.pointerDown(two, { ...touch, pointerId: 14 });
+    for (const id of [11, 12, 13, 14]) fireEvent.pointerUp(window, { ...touch, pointerId: id });
+    fireEvent.pointerUp(two, { ...touch, pointerId: 11 });
+    fireEvent.pointerUp(nine, { ...touch, pointerId: 12 });
+    expect(press).toHaveBeenCalledTimes(4);
+    // the pinch over, a finger on a key presses it again
+    fireEvent.pointerDown(two, { ...touch, pointerId: 15 });
+    expect(press).toHaveBeenLastCalledWith(k2, true);
+    fireEvent.pointerUp(two, { ...touch, pointerId: 15 });
+    expect(press).toHaveBeenLastCalledWith(k2, false);
+  });
+
+  it("takes a finger at the phone's box: one press, a tick, the browser's menu kept off", async () => {
+    const h = await phone(undefined, { tick: "vibrate", vibra: true });
+    const press = vi.spyOn(h.core, "pressKey");
+    const ticks = () => h.deps.haptics.calls.filter((c) => c === "tick").length;
+    const k5 = h.store.getState().phone?.face.names.indexOf("5") ?? -1;
+    const five = screen.getByRole("button", { name: "5 jkl, Key 5" });
+    const stage = screen.getByRole("application", { name: /the phone/i });
+    // Android's way: the stage's area a plain box, the finger's down prevented
+    expect(document.querySelector("[data-tap-tick]")).toBeNull();
+    expect(document.querySelector("[data-stage-area]")?.tagName).toBe("DIV");
+    const down = touchDown(five, 21);
+    // pressed once (the box's, not the key's own handler as well), and felt inside the down
+    expect(press.mock.calls).toEqual([[k5, true]]);
+    expect(ticks()).toBe(1);
+    expect(down.defaultPrevented).toBe(true);
+    expect(five).toHaveAttribute("aria-pressed", "true");
+    fireEvent.pointerUp(stage, { button: 0, pointerId: 21, pointerType: "touch" });
+    expect(press).toHaveBeenLastCalledWith(k5, false);
+    // the mouse gives no tick
+    fireEvent.pointerDown(five, { button: 0, pointerId: 22, pointerType: "mouse" });
+    fireEvent.pointerUp(five, { button: 0, pointerId: 22, pointerType: "mouse" });
+    expect(ticks()).toBe(1);
+    // turned off: none
+    act(() => {
+      h.store.getState().setHaptics(false);
+    });
+    fireEvent.pointerDown(five, { button: 0, pointerId: 23, pointerType: "touch" });
+    fireEvent.pointerUp(stage, { button: 0, pointerId: 23, pointerType: "touch" });
+    expect(ticks()).toBe(1);
+    expect(h.deps.stored.get("ngfxe.haptics")).toBe("off");
+    // a long press anywhere on the phone: the browser's own menu never comes
+    const menu = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    stage.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+    // the phone's box at its fit: no browser gesture (pan, zoom, double tap), no selection, no callout
+    expect(stage.className).toMatch(/\btouch-none\b/);
+    expect(stage.className).toMatch(/\bselect-none\b/);
+    expect(stage.className).toMatch(/touch-callout:none/);
+  });
+
+  it("ticks an iPhone's key at its tap's click: the down left to the browser, the switch for a key's tap alone", async () => {
+    const h = await phone(undefined, { tick: "tap", vibra: false });
+    const press = vi.spyOn(h.core, "pressKey");
+    const k5 = h.store.getState().phone?.face.names.indexOf("5") ?? -1;
+    const five = screen.getByRole("button", { name: "5 jkl, Key 5" });
+    const stage = screen.getByRole("application", { name: /the phone/i });
+    // the stage's area is the tap's label, its switch hidden and disabled
+    const label = document.querySelector<HTMLLabelElement>("label[data-tap-tick]");
+    const sw = document.querySelector<HTMLInputElement>("[data-tap-switch]");
+    expect(label?.matches("[data-stage-area]")).toBe(true);
+    expect(label?.contains(stage)).toBe(true);
+    expect(sw?.type).toBe("checkbox");
+    expect(sw?.hasAttribute("switch")).toBe(true);
+    expect(sw?.disabled).toBe(true);
+    let reached = 0;
+    const seen = (e: Event) => {
+      if (e.target === sw) reached++;
+    };
+    document.addEventListener("click", seen, true);
+    try {
+      // a key's tap: its down not prevented (the browser's tap gives its click), pressed once, the switch reached
+      const down = touchDown(five, 31);
+      expect(down.defaultPrevented).toBe(false);
+      expect(press.mock.calls).toEqual([[k5, true]]);
+      fireEvent.pointerUp(stage, { button: 0, pointerId: 31, pointerType: "touch" });
+      fireEvent.click(five);
+      expect(reached).toBe(1);
+      expect(sw?.disabled).toBe(true);
+      // the tap's click is no key press of its own: a press and a release, no more
+      expect(press.mock.calls).toEqual([
+        [k5, true],
+        [k5, false],
+      ]);
+      // a tap on the ground: nothing pressed, the switch not reached
+      const ground = document.querySelector<HTMLElement>("[data-phone-scroll]");
+      if (!ground) throw new Error("no ground");
+      touchDown(ground, 32);
+      fireEvent.pointerUp(ground, { button: 0, pointerId: 32, pointerType: "touch" });
+      fireEvent.click(ground);
+      expect(reached).toBe(1);
+      // a key held (no click as it lifts), then a tap on the ground: the held key's tick is not the ground's
+      touchDown(five, 33);
+      fireEvent.pointerUp(stage, { button: 0, pointerId: 33, pointerType: "touch" });
+      touchDown(ground, 34);
+      fireEvent.click(ground);
+      expect(reached).toBe(1);
+      // the tick turned off: a key's tap reaches no switch
+      act(() => {
+        h.store.getState().setHaptics(false);
+      });
+      touchDown(five, 35);
+      fireEvent.pointerUp(stage, { button: 0, pointerId: 35, pointerType: "touch" });
+      fireEvent.click(five);
+      expect(reached).toBe(1);
+    } finally {
+      document.removeEventListener("click", seen, true);
+    }
+  });
+
+  it("shows the vibra's look while its motor runs, where the person wants it", async () => {
+    const h = await phone();
+    const looking = () => document.querySelector("[data-vibra]") !== null;
+    expect(looking()).toBe(false);
+    act(() => {
+      h.store.getState().phoneCommand({ cmd: "call", from: "+15551234" });
+    });
+    await waitFor(() => {
+      expect(looking()).toBe(true);
+    });
+    act(() => {
+      h.store.getState().setVibraLook(false);
+    });
+    expect(looking()).toBe(false);
+    act(() => {
+      h.store.getState().setVibraLook(true);
+    });
+    expect(looking()).toBe(true);
+    act(() => {
+      h.store.getState().phoneCommand({ cmd: "hangup" });
+    });
+    await waitFor(() => {
+      expect(looking()).toBe(false);
+    });
+  });
+
+  it("draws the vibra's look as small boxes along the outline, stepping at the beat, shown by their strength alone", async () => {
+    // the drawn phone: its outline's anchor (its body's box, never drawn), the look's box beneath the art (the echo's
+    // strips, the marks) and its box over the art (the rim's bands), all hidden from assistive technology
+    await phone();
+    const anchor = document.querySelector<HTMLElement>(".drawnVibra");
+    const body = document.querySelector<HTMLElement>("[data-drawn-body]");
+    expect(anchor).not.toBeNull();
+    expect(anchor).toHaveAttribute("aria-hidden", "true");
+    expect(anchor?.getAttribute("style")).toBe(body?.getAttribute("style"));
+    expect(anchor?.nextElementSibling).toBe(body);
+    const echo = body?.nextElementSibling;
+    expect(echo).toHaveAttribute("data-vibra-echo");
+    expect(echo).toHaveAttribute("aria-hidden", "true");
+    expect(echo?.nextElementSibling?.querySelector("[data-drawn-fill]")).not.toBeNull();
+    expect(echo?.nextElementSibling?.nextElementSibling).toHaveAttribute("data-vibra-rim");
+    // the sheet: the anchor never drawn; the look's boxes there only while the motor or its fall runs, at their
+    // strength (a registered number handed down to what they hold: a painted transition, never the compositor's), up
+    // and down in the theme's times, hidden at 0; while the motor runs each side's strength stepping at the theme's
+    // beat (registered numbers: a repaint of the small boxes alone); no opacity, transform or will-change of any of it,
+    // and less motion stands it still (the kit's rule: no rule of its own there); the outline's alone: no sign beside
+    // the phone (the vibrate sign's arcs, their steps and their strokes are gone)
+    const sheet = readFileSync(join(import.meta.dirname, "face", "Face.module.css"), "utf8").replace(/\s+/g, " ");
+    expect(sheet).toContain(".drawnVibra, .photoVibra { position: absolute; display: none; pointer-events: none; }");
+    for (const n of ["alpha", "left", "right"])
+      expect(sheet).toContain(
+        `@property --vibra-${n} { syntax: "<number>"; inherits: true; initial-value: ${n === "alpha" ? 0 : 1}; }`,
+      );
+    expect(sheet).not.toMatch(/vibra-arc|vibra-wave|vibra-mark|vibraMarks/);
+    expect(sheet).toMatch(
+      /\.vibraEcho, \.vibraRim \{ --vibra-colour: var\(--foreground\); --vibra-alpha: 0;[^}]*position: absolute; top: 0; left: 0; width: 0; height: 0; overflow: visible; display: none; visibility: hidden; transition: --vibra-alpha var\(--vibra-fall\) ease-out, visibility var\(--vibra-fall\); pointer-events: none; \}/,
+    );
+    expect(sheet).toContain(
+      ".drawn[data-vibra-shown] > .vibraEcho, .drawn[data-vibra-shown] > .vibraRim, .photoStage[data-vibra-shown] > .vibraEcho, .photoStage[data-vibra-shown] > .photo > .vibraRim { display: block; }",
+    );
+    expect(sheet).toContain(
+      ".drawn[data-vibra] > .vibraEcho, .drawn[data-vibra] > .vibraRim, .photoStage[data-vibra] > .vibraEcho, .photoStage[data-vibra] > .photo > .vibraRim { --vibra-alpha: 1; visibility: visible; transition-duration: var(--vibra-rise); animation: vibra-buzz var(--vibra-beat) steps(1, end) infinite; }",
+    );
+    // the beat: the sides out of phase
+    expect(sheet).toContain(
+      "@keyframes vibra-buzz { 0% { --vibra-left: 1; --vibra-right: 0.3; } 25% { --vibra-left: 0.65; --vibra-right: 0.65; } 50% { --vibra-left: 0.3; --vibra-right: 1; } 75% { --vibra-left: 0.65; --vibra-right: 0.65; } }",
+    );
+    // the echo: three bands a side, out 2, 5 and 8 px, at whole, 0.55 and 0.25 — a photo's slice blackened at the
+    // look's strength (opacity() before the shadows: at 0 nothing drawn), the drawn phone's outer shadows
+    expect(sheet).toContain(
+      '.vibraSlice[data-side="left"] { filter: brightness(0) opacity(var(--vibra-alpha)) drop-shadow(-2px 0 0 var(--vibra-band1)) drop-shadow(-3px 0 0 var(--vibra-band2)) drop-shadow(-3px 0 0 var(--vibra-band3)); }',
+    );
+    expect(sheet).toContain(
+      '.vibraSide[data-side="right"] { box-shadow: 2px 0 0 var(--vibra-on1), 5px 0 0 var(--vibra-on2), 8px 0 0 var(--vibra-on3); }',
+    );
+    expect(sheet).toContain(
+      "--vibra-band2: color-mix(in oklab, var(--vibra-colour) calc(var(--vibra-side) * 55%), transparent);",
+    );
+    // its colour the theme's text: whole on a light stage, at 85 % on a dark one (the mode's as the kit's `dark:` reads
+    // it); the marks the text whole
+    const strong = "{ --vibra-colour: color-mix(in oklab, var(--foreground) 85%, transparent); }";
+    expect(sheet).toContain(`:global([data-mode="dark"]) .vibraEcho ${strong}`);
+    expect(sheet).toContain(
+      `@media (prefers-color-scheme: dark) { :global([data-mode="system"]) .vibraEcho ${strong} }`,
+    );
+    // nothing of it moved, faded by opacity, filtered on the phone or layered; the steps registered numbers alone
+    expect(sheet).not.toMatch(
+      /\.(?:vibra[A-Z]\w*|drawnVibra|photoVibra)[^{]*\{[^}]*[{;] (?:opacity|transform|translate|will-change):/,
+    );
+    for (const k of sheet.matchAll(/@keyframes vibra-\w+ \{(.*?)\} \}/g))
+      expect(k[1]?.replace(/[\d.]+% \{|\}|--vibra-\w+: [\d.]+;/g, "").trim()).toBe("");
+    expect(sheet).not.toMatch(/@keyframes shake|\[data-vibra\][^{]*\{[^}]*(?:transform|filter)/);
+    const still = sheet.slice(sheet.indexOf("@media (prefers-reduced-motion: reduce)"));
+    expect(still.slice(0, Math.max(still.indexOf("@media", 1), 0) || undefined)).not.toContain("vibra");
+  });
+
+  it("puts a photo's vibra look beneath its picture, laid as its shadow is, marked while the motor runs", async () => {
+    const h = await phone("dies/cd34-0200/r1/final.nor");
+    await screen.findByRole("img", { name: /four views/ });
+    const look = document.querySelector<HTMLElement>(".photoVibra");
+    expect(look).not.toBeNull();
+    expect(look).toHaveAttribute("aria-hidden", "true");
+    expect(look?.getAttribute("style")).toBe(document.querySelector(".photoShadow")?.getAttribute("style"));
+    // the mark on the photo's stage while the motor runs (a call's alert), where the person wants it; the layer there
+    // only while the motor or its fade runs (`data-vibra-shown`): none at rest, let go once the fall has run
+    const marked = () => look?.parentElement?.hasAttribute("data-vibra") === true;
+    const shown = () => look?.parentElement?.hasAttribute("data-vibra-shown") === true;
+    expect(marked()).toBe(false);
+    expect(shown()).toBe(false);
+    act(() => {
+      h.store.getState().phoneCommand({ cmd: "call", from: "+15551234" });
+    });
+    await waitFor(() => {
+      expect(marked()).toBe(true);
+    });
+    expect(shown()).toBe(true);
+    act(() => {
+      h.store.getState().phoneCommand({ cmd: "hangup" });
+    });
+    await waitFor(() => {
+      expect(marked()).toBe(false);
+    });
+    await waitFor(() => {
+      expect(shown()).toBe(false);
+    });
+  });
+
+  it("plugs the charger in with a click", async () => {
+    await phone();
+    const charger = screen.getByRole("button", { name: /^Charger ?, Unplugged$/ });
+    fireEvent.pointerDown(charger, { button: 0, pointerId: 2 });
+    fireEvent.pointerUp(charger, { button: 0, pointerId: 2 });
+    expect(await screen.findByRole("button", { name: /^Charger ?, Charging$/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("says on the hint line what the key under the pointer is and its PC keys", async () => {
+    await phone();
+    fireEvent.pointerEnter(screen.getByRole("button", { name: "Star key" }));
+    // the key's name, then its keys, which give way first
+    const said = () => [...document.querySelectorAll("[data-hint] [data-hint-words]")].map((e) => e.textContent);
+    expect(said()).toEqual(["Star key", "S, NumpadMultiply"]);
+    fireEvent.pointerLeave(screen.getByRole("button", { name: "Star key" }));
+    // the pointer gone: nothing (how to use the phone is Help's; its state the top bar's)
+    expect(document.querySelector("[data-hint]")?.textContent).toBe("");
+  });
+});
+
+describe("the command palette", () => {
+  it("chooses the phone's stage from the palette", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /commands/i }));
+    const palette = await screen.findByRole("dialog", { name: "Commands" });
+    await user.type(within(palette).getByRole("combobox"), "stage");
+    // the two settings of a phone without lights of its own, and no more
+    expect(
+      within(palette)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Stage: Minimal", "Stage: Screen light"]);
+    await user.click(within(palette).getByRole("option", { name: /^Stage: Screen light/ }));
+    expect(h.store.getState().stage).toBe("dynamic");
+    // kept for the phone's model
+    expect(h.deps.stored.get("ngfxe.stage.model.AB-12")).toBe("dynamic");
+  });
+
+  it("runs a menu's command from the palette, found by its words, and gives the keyboard back to the phone", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /commands/i }));
+    const palette = await screen.findByRole("dialog", { name: "Commands" });
+    await user.type(within(palette).getByRole("combobox"), "pause");
+    await user.click(within(palette).getByRole("option", { name: /^Pause/ }));
+    expect(h.store.getState().phone?.status.paused).toBe(true);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Commands" })).toBeNull();
+    });
+    expect(h.store.getState().palette).toBe(false);
+  });
+
+  it("opens a section of the menu, and hides and shows it, by their words", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    const run = async (words: string, pick: RegExp) => {
+      await user.click(screen.getByRole("button", { name: /commands/i }));
+      const palette = await screen.findByRole("dialog", { name: "Commands" });
+      await user.type(within(palette).getByRole("combobox"), words);
+      await user.click(within(palette).getByRole("option", { name: pick }));
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog", { name: "Commands" })).toBeNull();
+      });
+    };
+    await run("menu: logs", /^Menu: Logs/);
+    expect(h.store.getState().menu).toMatchObject({ panelOpen: true, section: "logs" });
+    await run("hide menu", /^Hide menu/);
+    expect(h.store.getState().menu.panelOpen).toBe(false);
+    expect(screen.getByRole("navigation", { name: "Menu sections" })).toBeInTheDocument();
+    await run("show menu", /^Show menu/);
+    expect(h.store.getState().menu).toMatchObject({ panelOpen: true, section: "logs" });
+  });
+});
+
+describe("the menus and dialogs", () => {
+  it("choose the stage from Settings › Stage: Minimal or Screen light", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    await user.click(within(screen.getByRole("banner")).getByRole("button", { name: "Settings" }));
+    const items = (await screen.findAllByRole("menuitemradio")).filter((r) =>
+      /^(Minimal|Screen light|Phone lights|Studio|Aurora)/.test(r.textContent.trim()),
+    );
+    expect(items.map((r) => r.textContent.trim())).toEqual(["Minimal", "Screen light"]);
+    // a phone without lights of its own starts on Minimal
+    expect(items[0]).toHaveAttribute("aria-checked", "true");
+    await user.click(await screen.findByRole("menuitemradio", { name: "Screen light" }));
+    expect(h.store.getState().stage).toBe("dynamic");
+    expect(h.deps.stored.get("ngfxe.stage.model.AB-12")).toBe("dynamic");
+    expect(document.documentElement.dataset.stage).toBe("dynamic");
+  });
+
+  it("run Emulator › Pause, and show it", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("menuitem", { name: "Emulator" }));
+    // what it does: Pause while the phone runs
+    const pause = await screen.findByRole("menuitem", { name: /^Pause/ });
+    expect(pause).toHaveTextContent("Alt+Shift+P");
+    await user.click(pause);
+    expect(h.store.getState().phone?.status.paused).toBe(true);
+    await waitFor(() => {
+      expect(screen.getByRole("banner").querySelector("[data-phone-state]")).toHaveTextContent(/^Paused$/);
+    });
+    // and Resume while it is paused
+    await user.click(screen.getByRole("menuitem", { name: "Emulator" }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Resume/ }));
+    expect(h.store.getState().phone?.status.paused).toBe(false);
+  });
+
+  it("choose Emulator › Speed: Realtime or Unlimited", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("menuitem", { name: "Emulator" }));
+    const realtime = await screen.findByRole("menuitemradio", { name: /^Realtime/ });
+    expect(realtime).toHaveAttribute("aria-checked", "true");
+    expect(within(screen.getByRole("menu")).getByText("Speed")).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitemradio", { name: /^Unlimited/ }));
+    expect(h.store.getState().phone?.status.fast).toBe(true);
+    await user.click(screen.getByRole("menuitem", { name: "Emulator" }));
+    expect(await screen.findByRole("menuitemradio", { name: /^Unlimited/ })).toHaveAttribute("aria-checked", "true");
+    await user.click(screen.getByRole("menuitemradio", { name: /^Realtime/ }));
+    expect(h.store.getState().phone?.status.fast).toBe(false);
+  });
+
+  it("send a text message from its dialog", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    const cmd = vi.spyOn(h.core, "command");
+    act(() => {
+      h.store.getState().runCommand("sms");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Incoming text message" });
+    await user.type(within(dialog).getByLabelText("Text"), "hello");
+    await user.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(cmd).toHaveBeenCalledWith({ cmd: "sms", from: "+15550100", text: "hello" });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  it("send the operator's settings from Phone: the internet's, the MMS settings, all", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    const cmd = vi.spyOn(h.core, "command");
+    for (const [words, what] of [
+      ["Send internet settings", "internet"],
+      ["Send multimedia settings", "mms"],
+      ["Send all settings", "all"],
+    ] as const) {
+      await user.click(screen.getByRole("menuitem", { name: "Phone" }));
+      await user.click(await screen.findByRole("menuitem", { name: words }));
+      expect(cmd).toHaveBeenLastCalledWith({ cmd: "settings", what });
+    }
+    // the mock's phone has no push-to-talk key: no push-to-talk settings
+    await user.click(screen.getByRole("menuitem", { name: "Phone" }));
+    await screen.findByRole("menuitem", { name: "Send all settings" });
+    expect(screen.queryByRole("menuitem", { name: "Send PTT settings" })).toBeNull();
+  });
+
+  it("plug the accessories in from Phone: an item for each a connector of the face takes", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    const cmd = vi.spyOn(h.core, "command");
+    const open = async (sub: string) => {
+      await user.click(screen.getByRole("menuitem", { name: "Phone" }));
+      await user.click(await screen.findByRole("menuitem", { name: new RegExp(`^${sub}`) }));
+    };
+    // in Phone › Connectors, a submenu of their own: the plugs the keys carry, each by its name, ticked by the status
+    await open("Connectors");
+    const items = (await screen.findAllByRole("menuitemcheckbox")).map((i) => [
+      i.textContent,
+      i.getAttribute("aria-checked"),
+    ]);
+    expect(items).toEqual([
+      ["Charger", "false"],
+      ["SIM card", "true"],
+    ]);
+    // a click straight on the submenu's item (jsdom has no geometry: a pointer moving there closes the submenu)
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Charger" }));
+    expect(cmd).toHaveBeenCalledWith({ cmd: "plug", connector: "charger-jack", accessory: "charger" });
+    // Phone › Pop-Port: its one choice, what is in beside its name, none and then what it takes
+    const choices = async () => {
+      await open("Pop-Port");
+      return (await screen.findAllByRole("menuitemradio")).map((i) => [i.textContent, i.getAttribute("aria-checked")]);
+    };
+    const first = await choices();
+    expect(screen.getByRole("menuitem", { name: /^Pop-Port/ })).toHaveTextContent(/^Pop-PortNone$/);
+    expect(first).toEqual([
+      ["None", "true"],
+      ["Headset", "false"],
+      ["Identified headset", "false"],
+      ["Car kit", "false"],
+    ]);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Car kit" }));
+    expect(cmd).toHaveBeenCalledWith({ cmd: "plug", connector: "pop-port", accessory: "car-kit" });
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status.attached[1]).toBe("car-kit");
+    });
+    // the headset takes the car kit's place, chosen alone; None pulls it out
+    cmd.mockClear();
+    await choices();
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Headset" }));
+    expect(cmd.mock.calls).toEqual([
+      [{ cmd: "plug", connector: "pop-port", accessory: "car-kit" }],
+      [{ cmd: "plug", connector: "pop-port", accessory: "headset" }],
+    ]);
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status.headset).toBe(true);
+    });
+    expect((await choices()).filter(([, on]) => on === "true")).toEqual([["Headset", "true"]]);
+    cmd.mockClear();
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "None" }));
+    expect(cmd.mock.calls).toEqual([[{ cmd: "plug", connector: "pop-port", accessory: "headset" }]]);
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status.headset).toBe(false);
+    });
+  });
+
+  it("offer the identified accessories on every phone whose Pop-Port takes them, whatever its options kept", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    act(() => {
+      const p = h.store.getState().phone;
+      if (p) h.store.setState({ phone: { ...p, options: { ...p.options, pop_port: "" } } });
+    });
+    await user.click(screen.getByRole("menuitem", { name: "Phone" }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Pop-Port/ }));
+    const items = (await screen.findAllByRole("menuitemradio")).map((i) => i.textContent);
+    expect(items).toContain("Car kit");
+  });
+
+  it("open the key map from Help: the menu's Keyboard section, every phone key and the window's shortcuts in it", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("menuitem", { name: "Help" }));
+    const item = await screen.findByRole("menuitem", { name: /^Keyboard map/ });
+    expect(item).toHaveTextContent("Alt+Shift+K");
+    await user.click(item);
+    expect(h.store.getState().menu).toMatchObject({ panelOpen: true, section: "keyboard" });
+    // no dialog: the section
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const section = await screen.findByRole("region", { name: "Keyboard" });
+    const glance = within(section).getByRole("region", { name: "Phone keys" });
+    expect(within(glance).getByRole("group", { name: "Left soft key: Enter, NumpadEnter, F1" })).toBeInTheDocument();
+    const shortcuts = within(section).getByRole("region", { name: "Window shortcuts" });
+    expect(
+      within(shortcuts)
+        .getByText(/Close the window/)
+        .closest('[data-slot="key-value"]'),
+    ).toHaveTextContent("Alt+Shift+X");
+  });
+
+  it("change the battery while the phone runs: On restart, taken by the restart card's Restart now", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    act(() => {
+      h.store.getState().setMenu(true, "config");
+    });
+    await user.selectOptions(await screen.findByLabelText("Battery"), "cell");
+    const pct = screen.getByLabelText("Battery charge, percent");
+    await user.clear(pct);
+    await user.type(pct, "35");
+    // the Configuration's own card at its top (the stage's copy stands back while the Configuration is in sight): the
+    // battery and its charge one change, said with its new value
+    expect(screen.queryByRole("status", { name: "Restart needed" })).toBeNull();
+    const bar = screen.getByRole("group", { name: "Restart needed" });
+    expect(bar).toHaveTextContent("Restart to apply 1 change");
+    expect(bar).toHaveTextContent("Battery: charged to 35 %");
+    expect(screen.getByRole("combobox", { name: "Battery" })).toHaveAccessibleDescription("Waiting for restart");
+    expect(h.store.getState().phone?.status.battery_cell).toBe(false);
+    await user.click(within(bar).getByRole("button", { name: /Restart now/ }));
+    // its own short confirmation
+    const sure = await screen.findByRole("alertdialog", { name: "Restart the phone now?" });
+    expect(sure).toHaveTextContent("Anything open on its screen is lost; what it saved stays.");
+    await user.click(within(sure).getByRole("button", { name: "Restart now" }));
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status).toMatchObject({ battery_cell: true, battery_permille: 350 });
+    });
+    expect(screen.queryByRole("group", { name: "Restart needed" })).toBeNull();
+  });
+
+  it("change the screen's size while the phone runs: Live, at once, no restart", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    act(() => {
+      h.store.getState().setMenu(true, "config");
+    });
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Screen size" }), "2");
+    expect(h.store.getState().phone?.options.scale).toBe(2);
+    expect(h.store.getState().phone?.scale).toBe(2);
+    expect(screen.queryByRole("group", { name: "Restart needed" })).toBeNull();
+    // a change and its undoing: nothing waits
+    await user.click(screen.getByRole("checkbox", { name: "Enable phone sound" }));
+    expect(screen.getByRole("group", { name: "Restart needed" })).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Enable phone sound" }));
+    expect(screen.queryByRole("group", { name: "Restart needed" })).toBeNull();
+  });
+
+  it("type a snapshot's name at once after Emulator › Snapshots: the menu's close leaves the field its keys", async () => {
+    await phone("phone:everyday");
+    // no wait between a person's moves: the field reached and typed into before the menu's close has run its course
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole("menuitem", { name: "Emulator" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Snapshots" }));
+    const name = screen.getByRole("textbox", { name: "Snapshot name" });
+    await user.click(name);
+    await user.keyboard("First-run moment");
+    // the close's late focus, past
+    await act(async () => {
+      await new Promise((ok) => setTimeout(ok, 50));
+    });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(name);
+    expect(name).toHaveValue("First-run moment");
+  });
+
+  it("save a snapshot with its name, and restore it (the Snapshots section)", async () => {
+    const h = await phone("phone:everyday");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("menuitem", { name: "Emulator" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Snapshots" }));
+    const name = await screen.findByRole("textbox", { name: "Snapshot name" });
+    await user.type(name, "Before the call{Enter}");
+    const list = await screen.findByRole("list", { name: "Snapshots" });
+    await waitFor(() => {
+      expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    });
+    const saved = within(list).getByRole("listitem", { name: "Before the call" });
+    const file = saved.getAttribute("data-snapshot") ?? "";
+    await user.click(within(saved).getByRole("button", { name: /Restore/ }));
+    // the phone started again from it (on the die its session started from: the core finds it)
+    await waitFor(() => {
+      expect(h.store.getState().notice?.text ?? "").toBe(`Started from the snapshot ${file.split("/").pop() ?? ""}`);
+    });
+    await running(h);
+    // the phone's view anew: its Snapshots section still open, the snapshot there to rename
+    const again = await screen.findByRole("listitem", { name: "Before the call" });
+    await user.click(within(again).getByRole("button", { name: "Actions for Before the call" }));
+    await user.click(await screen.findByRole("menuitem", { name: /Rename/ }));
+    const rename = await within(again).findByLabelText("The snapshot's name");
+    await user.clear(rename);
+    await user.type(rename, "At the call{Enter}");
+    expect(await screen.findByRole("listitem", { name: "At the call" })).toBeInTheDocument();
+  });
+
+  it("edit the key map: checked as typed, refused with its errors, saved", async () => {
+    // the machine held still once it runs: the dialog's checks are the page's and the core's, and a phone ticking
+    // every 20 ms would only crowd them out on a busy host
+    const h = await phone(undefined, NO_FEEL, true);
+    const user = userEvent.setup();
+    act(() => {
+      h.store.getState().openDialog("editor");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Edit keyboard map" });
+    expect(await within(dialog).findByText(/^\d+ keys bound$/)).toBeInTheDocument();
+    // nothing changed yet: Save waits and says why, the dismiss closes
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(within(dialog).getByText("No changes")).toBeInTheDocument();
+    const foot = dialog.querySelector<HTMLElement>("[data-slot=dialog-footer]");
+    if (!foot) throw new Error("no foot");
+    expect(within(foot).getByRole("button", { name: "Close" })).toBeInTheDocument();
+    const text = within(dialog).getByLabelText("Map text");
+    await user.clear(text);
+    await user.type(text, "[[keys]{enter}Q = nokey{enter}");
+    expect(await within(dialog).findByText(/'nokey' is not a key of this phone/)).toBeInTheDocument();
+    // unsaved: said on the verdict's line, its dismiss a Cancel
+    expect(within(dialog).getByText("Not saved")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(h.store.getState().keymap?.errors).toHaveLength(1);
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Built-in map" }));
+    expect(await within(dialog).findByText(/^\d+ keys bound$/)).toBeInTheDocument();
+  });
+
+  it("say about the phone, with the photo's credit", async () => {
+    const h = await phone("dies/cd34-0200/r1/final.nor");
+    act(() => {
+      h.store.getState().openDialog("about");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "About this phone" });
+    expect(dialog).toHaveTextContent("Demo phone V 02.00");
+    // the version never split from its V, a size with its sign
+    expect(dialog.textContent).toContain("V\u00a002.00");
+    expect(dialog).toHaveTextContent("128 \u00d7 128");
+    expect(dialog).not.toHaveTextContent("128 x 128");
+    // the demo's pictures are drawings (SVG files), and say so
+    expect(dialog).toHaveTextContent("Drawing: the demo core, 2026");
+    expect(dialog).toHaveTextContent("In this browser: phones/cd34-0200 (demo, with a photo)");
+    // the folder a value as its peers are, not a muted note: its path in the code face
+    expect(dialog.querySelector('[data-slot="path-line"]')).toBeNull();
+    expect(dialog.querySelector("[data-folder]")).toHaveClass("font-mono");
+  });
+});
+
+describe("the photo", () => {
+  it("shows the photo with the screen on its display and the keys it shows as hotspots", async () => {
+    const h = await phone("dies/cd34-0200/r1/final.nor");
+    const img = await screen.findByRole("img", { name: /four views/ });
+    expect(img.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
+    const hot = screen.getByRole("group", { name: "The phone's keys on its picture" });
+    expect(within(hot).getAllByRole("button")).toHaveLength(20);
+    // the keys it does not show are the menu's (Actions › Other keys)
+    const others = screen.getByRole("region", { name: "Other keys" });
+    expect(
+      within(others)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("data-key")),
+    ).toEqual(["volup", "voldown", "power"]);
+    const press = vi.spyOn(h.core, "pressKey");
+    const lsk = within(hot).getByRole("button", { name: "Left soft key" });
+    fireEvent.pointerDown(lsk, { button: 0, pointerId: 3 });
+    fireEvent.pointerUp(lsk, { button: 0, pointerId: 3 });
+    const k = h.store.getState().phone?.face.names.indexOf("lsk");
+    expect(press.mock.calls).toEqual([
+      [k, true],
+      [k, false],
+    ]);
+  });
+
+  it("puts the side keys a skin outlines on the photo, named with their shortcuts, and not in the menu", async () => {
+    const h = await phone("dies/cd34-0200/r1/final.nor");
+    // the demo's picture with its side keys outlined, as the built-in photos have them
+    act(() => {
+      const p = h.store.getState().phone;
+      if (!p) throw new Error("no phone");
+      const at = (n: string) => p.face.names.indexOf(n);
+      const skin = p.face.skins[0];
+      const view = skin?.views[0];
+      if (!skin || !view) throw new Error("no photo");
+      const sides: SkinView["keys"] = [
+        { key: at("volup"), outline: outlineOf({ rect: [44, 300, 24, 90] }) },
+        { key: at("voldown"), outline: outlineOf({ rect: [44, 392, 24, 90] }) },
+        { key: at("power"), outline: outlineOf({ rect: [380, 62, 80, 20] }) },
+      ];
+      h.store.setState({
+        phone: {
+          ...p,
+          face: {
+            ...p.face,
+            skins: [{ ...skin, views: [{ ...view, keys: [...view.keys, ...sides] }] }, ...p.face.skins.slice(1)],
+          },
+        },
+      });
+    });
+    const hot = await screen.findByRole("group", { name: "The phone's keys on its picture" });
+    await waitFor(() => {
+      expect(within(hot).getAllByRole("button")).toHaveLength(23);
+    });
+    const side = [...hot.querySelectorAll("[data-side]")].map((g) => g.getAttribute("data-key"));
+    expect(side).toEqual(["volup", "voldown", "power"]);
+    // the menu's Actions keeps the connectors only: every key is on the photo
+    expect(screen.getByRole("region", { name: "Connectors" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Other keys" })).toBeNull();
+    const press = vi.spyOn(h.core, "pressKey");
+    const power = within(hot).getByRole("button", { name: "Power key" });
+    fireEvent.pointerDown(power, { button: 0, pointerId: 5 });
+    fireEvent.pointerUp(power, { button: 0, pointerId: 5 });
+    const k = h.store.getState().phone?.face.names.indexOf("power");
+    expect(press.mock.calls).toEqual([
+      [k, true],
+      [k, false],
+    ]);
+    // each a tooltip naming it and its keyboard shortcut
+    expect(sideTip("volup", ["PageUp"])).toBe("Volume up (PageUp)");
+    expect(sideTip("power", ["P", "F12"])).toBe("Power key (P, F12)");
+    expect(sideTip("voldown", [])).toBe("Volume down");
+  });
+
+  it("stands the phone on its stage; on Screen light the stage's light follows the screen", async () => {
+    // the screen as the page reads it back: its top half red, its bottom half black (the stage's sample, `ambient.ts`)
+    vi.stubGlobal("OffscreenCanvas", undefined);
+    const picture = new Uint8ClampedArray(SIDE * SIDE * 4).map((_, i) =>
+      i % 4 === 3 ? 255 : i % 4 === 0 && i < (SIDE * SIDE * 4) / 2 ? 255 : 0,
+    );
+    const set: Record<string | symbol, unknown> = {};
+    const ctx = new Proxy(set, {
+      get: (t, k) => (k === "getImageData" ? () => ({ data: picture }) : k in t ? t[k] : () => undefined),
+      set: (t, k, v) => {
+        t[k] = v;
+        return true;
+      },
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
+    try {
+      const h = await phone("dies/cd34-0200/r1/final.nor");
+      const stage = screen.getByRole("application", { name: /the phone/i });
+      const lights = stage.querySelector<HTMLElement>("[data-stage-lights]");
+      expect(lights).not.toBeNull();
+      expect(lights).toHaveAttribute("aria-hidden", "true");
+      // anchored to the phone's box: its size and the screen's centre in it
+      expect(lights?.style.getPropertyValue("--pw")).toMatch(/^\d+(\.\d)?px$/);
+      expect(lights?.style.getPropertyValue("--sx")).toMatch(/^\d+(\.\d)?px$/);
+      // Screen light, chosen — a phone without lights of its own starts on Minimal —: it starts dark — no
+      // colour before the first sample — and comes up to the picture's light: the red top lights the top red, the black
+      // bottom nothing
+      expect(h.store.getState().stage).toBe("minimal");
+      act(() => {
+        h.store.getState().setStage("dynamic");
+      });
+      expect(h.store.getState().stage).toBe("dynamic");
+      const layer = lights?.querySelector<HTMLElement>("[data-stage-light]");
+      // one halo, not a glow a zone: the zones' colours are its variables
+      const halo = lights?.querySelector<HTMLElement>("[data-stage-light] > .stage-halo");
+      expect(layer?.children).toHaveLength(1);
+      expect(halo).toHaveAttribute("data-stage-halo");
+      expect(lights?.querySelector(".stage-glow, [data-zone]")).toBeNull();
+      const zone = (z: string, what: "c" | "k") => halo?.style.getPropertyValue(`--${what}-${z}`);
+      // the dither: one layer under the light, a device pixel a pixel of its tile — and no grain over it
+      const dither = lights?.querySelector<HTMLElement>("[data-stage-dither]");
+      expect(dither).not.toBeNull();
+      expect(dither?.nextElementSibling).toBe(layer);
+      expect(lights?.style.getPropertyValue("--dppx")).toBe(String(window.devicePixelRatio));
+      expect(lights?.querySelector(".stage-grain")).toBeNull();
+      // not at the phone's first moments: the sheet shows it once the stage is marked for it, a few seconds on
+      const sheet = readFileSync(join(import.meta.dirname, "..", "..", "styles", "globals.css"), "utf8").replace(
+        /\s+/g,
+        " ",
+      );
+      expect(sheet).toContain(
+        '.stage:not([data-dithered]) .stage-dither, :root[data-dither="off"] .stage-dither { display: none; }',
+      );
+      await waitFor(
+        () => {
+          expect(layer?.style.opacity).toBe("1");
+        },
+        { timeout: 8000 },
+      );
+      expect(lights).toHaveAttribute("data-lit");
+      expect(zone("top", "c")).toBe("rgb(255 0 0 / 1)");
+      expect(zone("top", "k")).toBe("2");
+      expect(zone("bottom", "c")).toBe("rgb(0 0 0 / 0)");
+      expect(zone("left", "c")).toMatch(/^rgb\(255 0 0 \/ 0\.\d+\)$/);
+      expect(zone("centre", "c")).toMatch(/^rgb\(255 0 0 \/ 0\.\d+\)$/);
+      // the sheet's halo: one conic gradient through the four sides' lights, each leaning to the whole picture's,
+      // eased between neighbours, under one radial mask; no blur, no animation, no transition
+      const rule = /\.stage-halo \{([^}]*)\}/.exec(sheet)?.[1] ?? "";
+      expect(rule).toContain("background: conic-gradient( from 0deg at 50% 50% in oklab, var(--t) 0deg,");
+      expect(rule).toContain("var(--r) 90deg,");
+      expect(rule).toContain("var(--b) 180deg,");
+      expect(rule).toContain("var(--l) 270deg,");
+      expect(rule).toContain("var(--t) 360deg );");
+      expect(rule.match(/deg[,)]| deg /g)?.length ?? 0).toBeGreaterThanOrEqual(16);
+      expect(rule).toContain("--t: color-mix(in oklab, var(--l-centre) var(--halo-lean), var(--l-top));");
+      expect(rule).toContain("mask-image: radial-gradient( closest-side, #000 0%,");
+      expect(rule).toMatch(/transparent 100% \);/);
+      expect(rule).not.toMatch(/blur|animation|transition/);
+      // the dither under it: whole over all of the halo's ellipse (its box the halo's, ten sevenths larger)
+      const under = /\.stage\[data-lit\]:not\(\[data-light-off\]\) \.stage-dither \{([^}]*)\}/.exec(sheet)?.[1] ?? "";
+      expect(under).toContain("--w: calc((var(--pw) + 2 * var(--halo-reach)) / 0.7);");
+      expect(under).toContain("--h: calc((var(--ph) + 2 * var(--halo-reach)) / 0.7);");
+      // the halo round the anchor item (with one view shown, the phone's box), the dither under it round the scene's
+      // box
+      expect(rule).toContain("--w: calc(var(--aw) + 2 * var(--halo-reach));");
+      expect(rule).toContain("--h: calc(var(--ah) + 2 * var(--halo-reach));");
+      expect(
+        /\.stage-dither \{[^}]*mask-image: radial-gradient\(closest-side, #000 70%, transparent\);/.test(sheet),
+      ).toBe(true);
+      // quieter than five glows: a white light's opacity where it is whole (the theme's, light and dark)
+      const ambient = [theme.light["stage-ambient"], theme.dark["stage-ambient"]].map(Number);
+      expect(ambient).toEqual([0.3, 0.22]);
+      // Minimal: the light gone at once, nothing sampled, nothing lit — the dither still there (under the floor's
+      // shadow: both settings have it)
+      act(() => {
+        h.store.getState().setStage("minimal");
+      });
+      expect(document.documentElement.dataset.stage).toBe("minimal");
+      expect(lights?.querySelector("[data-stage-dither]")).toBe(dither);
+      expect(lights).not.toHaveAttribute("data-lit");
+      expect(layer?.style.opacity).toBe("");
+      expect(zone("top", "c")).toBe("");
+      expect(zone("top", "k")).toBe("");
+      await new Promise((ok) => setTimeout(ok, 300));
+      expect(lights).not.toHaveAttribute("data-lit");
+      expect(layer?.style.opacity).toBe("");
+      // and Screen light again: it comes up again, from nothing
+      // (read at each write as it rises, never once: a turn late on a busy host steps far at once, never all the way)
+      const rising: number[] = [];
+      const writes = new MutationObserver(() => {
+        if (layer?.style.opacity) rising.push(Number(layer.style.opacity));
+      });
+      if (layer) writes.observe(layer, { attributeFilter: ["style"] });
+      act(() => {
+        h.store.getState().setStage("dynamic");
+      });
+      await waitFor(
+        () => {
+          expect(lights).toHaveAttribute("data-lit");
+          expect(layer?.style.opacity).toBe("1");
+        },
+        { timeout: 8000 },
+      );
+      writes.disconnect();
+      // lit first below its full level, rising to it, never falling on the way
+      expect(rising[0]).toBeLessThan(1);
+      expect(rising.at(-1)).toBe(1);
+      expect(rising.every((v, i) => i === 0 || v >= (rising[i - 1] ?? 0))).toBe(true);
+      // the dither's time has come meanwhile, or comes now
+      expect(DITHER_AFTER_MS).toBe(3000);
+      await waitFor(
+        () => {
+          expect(lights).toHaveAttribute("data-dithered");
+        },
+        { timeout: DITHER_AFTER_MS + 2000 },
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("on Phone lights lights the stage from the phone's own lights, red taken down", async () => {
+    // the demo board with grips that strobe red, ten flashes a second (`../../core/mockLights.ts`), under a theme that
+    // gives its model Phone lights by default
+    const h = await started({ tickMs: 20, lights: "strobe" }, undefined, {
+      stage: { default: "minimal", lights: ["CD-34"] },
+    });
+    renderIn(h, <App />);
+    await act(async () => {
+      await h.store.getState().powerOn("dies/cd34-0200/r1/final.nor");
+    });
+    await act(async () => {
+      await running(h);
+    });
+    // a phone with lights that signal starts on their setting
+    expect(h.store.getState().stage).toBe("lights");
+    expect(document.documentElement.dataset.stage).toBe("lights");
+    const stage = screen.getByRole("application", { name: /the phone/i });
+    const lights = stage.querySelector<HTMLElement>("[data-stage-lights]");
+    const layer = lights?.querySelector<HTMLElement>("[data-stage-light]");
+    const halo = lights?.querySelector<HTMLElement>("[data-stage-halo]");
+    await waitFor(
+      () => {
+        expect(lights).toHaveAttribute("data-lit");
+      },
+      { timeout: 5000 },
+    );
+    // the glow follows the strobe, up at each flash and falling between them (far, when a turn comes late after a dark
+    // window): it is read in a lit phase, never once at whatever moment `data-lit` was seen
+    await waitFor(
+      () => {
+        expect(Number(layer?.style.opacity)).toBeGreaterThan(0.5);
+      },
+      { timeout: 2000 },
+    );
+    // the grips are on the phone's sides: the left and right zones lit, in a red taken towards amber — never saturated
+    for (const z of ["left", "right"]) {
+      const c = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(halo?.style.getPropertyValue(`--c-${z}`) ?? "");
+      expect(c?.slice(1, 4).map(Number)).toEqual([255, expect.any(Number), 0]);
+      expect(Number(c?.[2])).toBeGreaterThan(0);
+      expect(Number(c?.[4])).toBeGreaterThan(0);
+    }
+    expect(halo?.style.getPropertyValue("--c-top")).toBe("rgb(0 0 0 / 0)");
+    // Minimal: the light gone at once
+    act(() => {
+      h.store.getState().setStage("minimal");
+    });
+    expect(lights).not.toHaveAttribute("data-lit");
+    expect(layer?.style.opacity).toBe("");
+  });
+
+  it("falls back to the drawn phone when the photo cannot be loaded, the page's diagnosis saying so", async () => {
+    const h = await started();
+    diag.photo.clear();
+    vi.spyOn(h.core, "skinUrl").mockResolvedValue(null);
+    renderIn(h, <App />);
+    await act(async () => {
+      await h.store.getState().powerOn("dies/cd34-0200/r1/final.nor");
+    });
+    await waitFor(() => {
+      expect(h.store.getState().phone?.photo).toBe(false);
+    });
+    expect(screen.getByRole("button", { name: "Volume up" })).toBeInTheDocument();
+    expect(diag.photo.list().map((e) => e.event)).toContain("gave up");
+    // the test drivers' hook carries it, with the page's clock
+    const d = (testState(h.store.getState(), h.core) as { diag: { now: number; photo: { event: string }[] } }).diag;
+    expect(d.photo.map((e) => e.event)).toContain("gave up");
+    expect(typeof d.now).toBe("number");
+  });
+});
+
+describe("a failure", () => {
+  it("shows what happened, the log's end, and the recovery on offer", async () => {
+    // the demo's crash image runs, then stops on purpose 1.2 s after it started: every state the phone goes through is
+    // kept as the store sets it — a wait that polls for "running" may come only after the stop on a loaded host, and
+    // wait for a run already gone (it waited a minute for it so) —, and each wait is on what the test means: the
+    // phone run, then failed, the dialog then shown
+    const h = await started({ tickMs: 20 }, createMockCore({ tickMs: 20 }));
+    const went: string[] = [];
+    const off = h.store.subscribe((s) => {
+      const st = s.phone?.state;
+      const name = st === undefined ? null : typeof st === "string" ? st : (Object.keys(st)[0] ?? null);
+      if (name !== null && went.at(-1) !== name) went.push(name);
+    });
+    onTestFinished(off);
+    const runsThenFails = (n: number) =>
+      waitFor(
+        () => {
+          expect(went.filter((s) => s === "running")).toHaveLength(n);
+          expect(went.filter((s) => s === "panicked")).toHaveLength(n);
+        },
+        { timeout: 60_000 },
+      );
+    renderIn(h, <App />);
+    await act(async () => {
+      await h.store.getState().powerOn("images/crash.nor");
+    });
+    await runsThenFails(1);
+    const dialog = await screen.findByRole("dialog", { name: "The emulator failed" }, { timeout: 60_000 });
+    expect(dialog).toHaveTextContent("demo: the machine stopped on purpose");
+    expect(dialog).toHaveTextContent("demo: a rewind capture was written");
+    const restart = vi.spyOn(h.store.getState(), "restart");
+    // the keyboard on its primary as it opens: Start again, from the kept state
+    await waitFor(() => {
+      expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Start again" }));
+    });
+    expect(within(dialog).getByRole("button", { name: "Start from the rewind capture" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Start from the last snapshot" })).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(within(dialog).getByRole("button", { name: "Start again" }));
+    // started again: it runs, then fails as before, and the dialog says so again
+    await runsThenFails(2);
+    restart.mockRestore();
+    const again = await screen.findByRole("dialog", { name: "The emulator failed" }, { timeout: 60_000 });
+    await user.click(within(again).getByRole("button", { name: "Back to Home" }));
+    expect(await screen.findByRole("list", { name: "Phone instances" })).toBeInTheDocument();
+  });
+
+  it("goes Home by Back to Home, from a phone started on a model's page too", async () => {
+    const h = await started();
+    renderIn(h, <App />);
+    act(() => {
+      h.store.getState().openModel("AB-12");
+    });
+    await screen.findByRole("heading", { level: 2, name: "Demo Phone" });
+    await act(async () => {
+      await h.store.getState().powerOn("images/crash.nor");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "The emulator failed" }, { timeout: 3000 });
+    expect(h.store.getState().route).toBe("model");
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Back to Home" }));
+    expect(await screen.findByRole("list", { name: "Phone instances" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Start new" })).toBeInTheDocument();
+    expect(h.store.getState()).toMatchObject({ route: "home", phone: null, ask: null });
+  });
+});
+
+describe("where typing goes (a glow round the phone, not a border)", () => {
+  it("marks the stage while a key pressed would go to the phone, and not while the menu or a dialog has the keyboard", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    const stage = screen.getByRole("application", { name: /the phone/i });
+    // the view gives the phone the keyboard when it opens
+    await waitFor(() => {
+      expect(stage).toHaveAttribute("data-typing");
+    });
+    expect(document.activeElement).toBe(stage);
+    expect(routeFor(document.activeElement)).toBe("phone");
+    // no frame: the stage has no outline of its own (a number's or the ring's tokens'), and nothing of it changes the
+    // layout
+    expect(stage.className).not.toMatch(/outline-(2|ring|solid|offset|\()/);
+    expect(stage.className).toContain("outline-hidden");
+    expect(stage.className).toContain("stageFocus");
+    // a header of the menu takes the keyboard: the mark goes
+    const header = screen.getByRole("button", { name: "Status" });
+    act(() => {
+      header.focus();
+    });
+    await waitFor(() => {
+      expect(stage).not.toHaveAttribute("data-typing");
+    });
+    expect(routeFor(document.activeElement)).toBe("shortcuts");
+    // nothing has it (the page's body): keys go to the phone, and the mark says so
+    act(() => {
+      header.blur();
+    });
+    await waitFor(() => {
+      expect(stage).toHaveAttribute("data-typing");
+    });
+    expect(routeFor(document.activeElement)).toBe("phone");
+    // a dialog: its field has the keyboard
+    act(() => {
+      h.store.getState().runCommand("sms");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Incoming text message" });
+    await waitFor(() => {
+      expect(stage).not.toHaveAttribute("data-typing");
+    });
+    // closed, the keyboard is the phone's again
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(stage).toHaveAttribute("data-typing");
+    });
+    // the palette: off while it is open
+    await user.click(screen.getByRole("button", { name: /commands/i }));
+    await screen.findByRole("dialog", { name: "Commands" });
+    await waitFor(() => {
+      expect(stage).not.toHaveAttribute("data-typing");
+    });
+  });
+
+  it("is given back by a press on the phone", async () => {
+    await phone();
+    const stage = screen.getByRole("application", { name: /the phone/i });
+    const header = screen.getByRole("button", { name: "Logs" });
+    act(() => {
+      header.focus();
+    });
+    await waitFor(() => {
+      expect(stage).not.toHaveAttribute("data-typing");
+    });
+    fireEvent.pointerDown(stage, { button: 0, pointerId: 7 });
+    await waitFor(() => {
+      expect(stage).toHaveAttribute("data-typing");
+    });
+    expect(document.activeElement).toBe(stage);
+  });
+
+  it("goes when the window loses the keyboard", async () => {
+    await phone();
+    const stage = screen.getByRole("application", { name: /the phone/i });
+    await waitFor(() => {
+      expect(stage).toHaveAttribute("data-typing");
+    });
+    const focused = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    fireEvent.blur(window);
+    await waitFor(() => {
+      expect(stage).not.toHaveAttribute("data-typing");
+    });
+    focused.mockReturnValue(true);
+    fireEvent.focus(window);
+    await waitFor(() => {
+      expect(stage).toHaveAttribute("data-typing");
+    });
+  });
+
+  it("is shown by the face: the photo's silhouette as a glow, the drawn phone's body; an outline where colours are forced", async () => {
+    await phone("dies/cd34-0200/r1/final.nor");
+    await screen.findByRole("img", { name: /four views/ });
+    const stage = screen.getByRole("application", { name: /the phone/i });
+    // the photo's glow: its picture once more, beneath it, after its shadow
+    const glow = stage.querySelector<HTMLElement>(".photoGlow");
+    expect(glow).not.toBeNull();
+    expect(glow).toHaveAttribute("aria-hidden", "true");
+    // laid as the shadow is: the same picture, the same place; the layers beneath the picture its shadow, the vibra's
+    // look's anchor, the glow, then (its lights' blooms, where the picture has lights, and) the look's box beneath the
+    // picture
+    const shadow = stage.querySelector<HTMLElement>(".photoShadow");
+    expect(glow?.getAttribute("style")).toBe(shadow?.getAttribute("style"));
+    expect(glow?.getAttribute("style")).toContain("width:");
+    expect(shadow?.nextElementSibling?.className).toBe("photoVibra");
+    expect(glow?.previousElementSibling?.className).toBe("photoVibra");
+    expect(glow?.nextElementSibling?.className).toBe("vibraEcho");
+    expect(glow?.nextElementSibling?.nextElementSibling?.className).toBe("photo");
+    // the look's box over the casing inside the picture's box, after the picture and before the screen: it paints with
+    // the picture, never a layer over it
+    const rimBox = stage.querySelector(".photo > .vibraRim");
+    expect(rimBox?.previousElementSibling?.tagName).toBe("IMG");
+    expect(rimBox?.nextElementSibling).toHaveAttribute("data-lcd");
+    // the sheet: the glow's strength is the stage's mark's; reduced motion has no fade; forced colours get a real
+    // outline in the system's Highlight (filters and shadows are dropped there)
+    const sheet = readFileSync(join(import.meta.dirname, "face", "Face.module.css"), "utf8").replace(/\s+/g, " ");
+    expect(sheet).toContain(".stageFocus[data-typing] { --focus-level: var(--focus-glow-level); }");
+    expect(sheet).toContain(".stageFocus[data-typing]:focus-visible { --focus-level: var(--focus-glow-level-keys); }");
+    expect(sheet).toMatch(/\.photoGlow \{[^}]*opacity: var\(--focus-level\);/);
+    // a thin light at the outline and a small halo, no bright rim (just enough to tell it apart): the
+    // photo's two shadows of 1.5 and 5 px; the drawn phone's body a ring of the accent with the keyboard's focus alone
+    expect(sheet).toMatch(
+      /\.photoGlow \{[^}]*filter: brightness\(0\) drop-shadow\(0 0 1\.5px var\(--focus-glow\)\) drop-shadow\(0 0 5px var\(--focus-glow\)\);/,
+    );
+    expect(sheet).toMatch(/\.drawnShadow \{[^}]*outline: calc\(2 \* var\(--drawn-line-width\)\) solid transparent;/);
+    expect(sheet).toContain(
+      ".stageFocus[data-typing] .drawn[data-keyboard-focus] > .drawnShadow { outline-color: var(--drawn-focus); }",
+    );
+    expect(sheet).not.toMatch(/\.drawnShadow \{[^}]*(box-shadow|--focus-level)/);
+    // how much of it shows: under a third for a pointer's focus, a step more — under a half — for the keyboard's
+    const levels = (name: "focus-glow-level" | "focus-glow-level-keys") =>
+      [theme.light[name], theme.dark[name]].map(Number);
+    // the theme's, light and dark (the system's dark is the dark's)
+    expect(levels("focus-glow-level")).toEqual([0.3, 0.24]);
+    expect(levels("focus-glow-level-keys")).toEqual([0.46, 0.38]);
+    expect(sheet).toMatch(
+      /@media \(forced-colors: active\) \{ \.stageFocus\[data-typing\] \{[^}]*outline: 2px solid Highlight;[^}]*\} \}/,
+    );
+    expect(sheet).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{ \.drawnShadow, \.photoGlow,[^{]*\{ transition: none; \}/,
+    );
+    // no pulse, no animation of the glow
+    expect(sheet).not.toMatch(/\.photoGlow \{[^}]*animation/);
+  });
+});
+
+describe("a phone of two poses", () => {
+  // its run and its picture's keys on the tests' clock (`../../test/clock.ts`), never the host's speed
+  onTestsClock();
+
+  it("is shown in its first pose, a move on its picture takes the other, and the View menu's Pose does too", async () => {
+    const h = await started({ tickMs: 20 }, createMockCore({ tickMs: 20, skins: "poses" }), { feel: NO_FEEL });
+    renderIn(h, <App />);
+    freeze();
+    await settled(() => h.store.getState().powerOn("dies/ef56-0100/r1/final.nor"));
+    await runningOn(h);
+    const pose = () => (testState(h.store.getState(), h.core) as { phone: { pose: string | null } }).phone.pose;
+    // closed: the lid's outside, its sub display and its volume keys; its lip a move to open
+    const hot = await screen.findByRole("group", { name: "The phone's keys on its picture" });
+    expect(pose()).toBe("closed");
+    expect(
+      within(hot)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Show it open", "Volume up", "Volume down"]);
+    await act(async () => {
+      fireEvent.click(within(hot).getByRole("button", { name: "Show it open" }));
+      await Promise.resolve();
+    });
+    expect(pose()).toBe("open");
+    // open: the keypad, and the hinge a move to close
+    const open = screen.getByRole("group", { name: "The phone's keys on its picture" });
+    expect(within(open).getByRole("button", { name: "Show it closed" })).toBeInTheDocument();
+    expect(within(open).getByRole("button", { name: "Key 5" })).toBeInTheDocument();
+    expect(h.store.getState().notice?.text).toBe("Showing it open");
+    act(() => {
+      h.store.getState().setPose(0);
+    });
+    expect(pose()).toBe("closed");
+  });
+});

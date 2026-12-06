@@ -1,0 +1,87 @@
+schema: 7
+designator: "RM-586"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-586"
+    packages: 27
+    mcu_sw_versions: 6
+    first_version: "06.13"
+    last_version: "09.69"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP PTT"
+census_packages: 3
+
+builds:
+  - build: "f081fd59730bf008dd37614fce324cc79e685ee82e6df5e94c41d54c9e619518"
+    version: "06.13"
+    version_source: "identity-block"
+    date: "09-04-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-586"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm586__06.13.mcusw"
+        size: 25695596
+        sha256: "f081fd59730bf008dd37614fce324cc79e685ee82e6df5e94c41d54c9e619518"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm586_CareDP_12.0_NDT_06.13.exe"
+        size: 123030160
+        sha256: "f0bc7c8e2f08946e104b4188dfce4a01bf9586d9a7913b149173c375dbcf6182"
+  - build: "3f545e4a0d85bc2587a84a812e3544c85e4342b559b40d7baccb2250c980e22d"
+    version: "06.22"
+    version_source: "identity-block"
+    date: "25-05-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-586"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm586__06.22.mcusw"
+        size: 25692524
+        sha256: "3f545e4a0d85bc2587a84a812e3544c85e4342b559b40d7baccb2250c980e22d"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm586_CareDP_14.00_NDT_06.22.exe"
+        size: 128457304
+        sha256: "9f5014b87bd0a6e93cb6d58648720f74c15c49665eaf7ad2ed88da5fb3314469"
+  - build: "cad73201ea5f14a9b9d0f5258b1ec06c92adbeb4ac9280cd9c36e5936b8369af"
+    version: "09.68"
+    version_source: "identity-block"
+    date: "22-02-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-586"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm586__09.68.mcusw"
+        size: 25849765
+        sha256: "cad73201ea5f14a9b9d0f5258b1ec06c92adbeb4ac9280cd9c36e5936b8369af"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm586_CareDP_999.00_NDT_09.68.exe"
+        size: 103271062
+        sha256: "6c0002a12770257c2ab0d58931218d81638bd54f04abc2dad942b4d804957f9b"

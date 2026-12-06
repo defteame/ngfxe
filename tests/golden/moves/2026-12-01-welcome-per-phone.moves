@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the operator's welcome is every settings the phone takes, in its form. MACHINE_BEHAVIOUR
+# 25 -> 26; no section's layout changes; the dies are the goldens' dies. With the network's internet option on, the
+# welcome after the first registration is `--settings-in`'s `all` in the form the phone takes (the session's
+# `Handset`, from the build's descriptor). The 6220, 3220 and 5140 get one client-provisioning document authenticated
+# by the network PIN (the browser's application, the MMS client's on a GPRS cell, the push-to-talk client's on the 5140
+# with the service); the 6610i and 7250i get the OTA settings format's internet settings, then on a GPRS cell its MMS
+# settings in a message of their own. A phone of no known form gets the network's own internet settings. Without it
+# the 6220, 3220 and 5140 let the welcome pass unannounced, and no phone got MMS settings (an MMS on the 5140 ended in
+# "Check multimedia settings" [C:run]).
+#
+# Fails without it: ngfxe-vnet's `settings::test_the_welcome_is_what_the_phone_takes`.
+#
+# [C:run, on the dies at 26] Every session with the internet option on moves in its welcome's lines and the steps after
+# them. The scenarios that sent the same settings by `--settings-in` take the welcome instead, and the scripts answer it
+# (each menu set's `welcome` macro):
+# - settings-in on the 6220 (both builds), the 3220 and the 5140 runs and is pinned (the note, its Options, Save; the
+#   3220's Show and details), its log line the client provisioning's three messages;
+# - settings-oma-refused saves the welcome first: received, options, options-save, idle-saved new on both RH-20 builds;
+# - browser-home, browser-gateway and internet-* on RH-20 save the welcome instead of typing the access point and
+#   proxy: received, options, options-save, idle-saved new; svc-settings, conn-settings, sets, conn-edit, set1,
+#   set1-proxy, idle-set and the menus' second walk (menu-again, services-item-again, services-again,
+#   services-settings) gone;
+# - the same on RM-37 and the 7250i save the MMS settings' note too: mms-settings, mms-options, mms-details new;
+#   mms-in's and mms-out's idle-mms gone;
+# - the 3220's welcome details name Web and Multimedia messaging: settings-cp's, browser-home's and browser-gateway's
+#   details moved;
+# - mms-out on the 7250i writes its message 1.5 G steps after the welcome is saved (sooner, the phone opens a context
+#   and sends nothing); on the stand-in the 6220 04.08 takes the echo's notification and fetches nothing (on its own
+#   DSP code it fetches and shows it), so it fails there, as its scenario says.
+
+expect boot/nhl4jx-v0541/*.snap#machine
+expect boot/npl5-v0317/*.snap#machine
+expect boot/rh37-v0622/*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine
+expect scenarios/starts/npl5-v0317/**/*.snap#machine
+expect scenarios/starts/rh37-v0622/**/*.snap#machine
+expect scenarios/settings-cp/**
+expect scenarios/settings-oma-refused/**
+allow scenarios/settings-in/**
+allow scenarios/browser-home/**
+allow scenarios/browser-gateway/**
+allow scenarios/internet-*/**
+allow scenarios/mms-in/**
+allow scenarios/mms-out/**
+allow scenarios/ota-gps/**
+allow scenarios/ptt-*/**
+allow checkpoint:settings-cp/rh37-v0622:details
+allow checkpoint:browser-home/rh37-v0622:details
+allow checkpoint:browser-gateway/rh37-v0622:details

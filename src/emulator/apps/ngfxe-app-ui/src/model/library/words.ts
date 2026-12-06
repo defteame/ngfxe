@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: MPL-2.0
+// Home's words: when a phone last started, a snapshot's time and name, a flash image's size and source.
+
+import type { ImageRefusal, ImageSource, SnapshotInfo } from "../../core/types";
+
+/** Where the person's things are: *this computer* where the host keeps them in its own files (the desktop app), else
+ *  *this browser*; never "this machine", which names the emulated machine. */
+export interface Where {
+  here: string;
+  onHere: string;
+}
+
+/** The words for where things are (`files`: the host keeps them in its own files, `host_files`). */
+export function where(files: boolean): Where {
+  return files
+    ? { here: "this computer", onHere: "on this computer" }
+    : { here: "this browser", onHere: "in this browser" };
+}
+
+/** A time's day in this computer's time zone: its date, and a day count for differences. */
+function localDay(unix: number): { date: string; n: number } {
+  const t = new Date(unix * 1000);
+  const [y, m, d] = [t.getFullYear(), t.getMonth(), t.getDate()];
+  return {
+    date: `${String(y).padStart(4, "0")}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`,
+    n: Math.round(Date.UTC(y, m, d) / 86_400_000),
+  };
+}
+
+/** When something happened, by this computer's calendar: *today*, *yesterday*, *3 days ago*, a date beyond a week;
+ *  *never* for 0. */
+export function ago(unix: number, now: number = Date.now() / 1000): string {
+  if (unix <= 0) return "never";
+  const then = localDay(unix);
+  const d = localDay(now).n - then.n;
+  if (d <= 0) return "today";
+  if (d === 1) return "yesterday";
+  if (d < 7) return `${d} days ago`;
+  return then.date;
+}
+
+/** A moment: `2026-09-30 14:13 UTC` (snapshot names are stamped in UTC). */
+export function moment(unix: number): string {
+  if (unix <= 0) return "an unknown time";
+  return `${new Date(unix * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
+/** A snapshot's name: its own, else its time. */
+export function snapshotName(s: SnapshotInfo): string {
+  if (s.rewind) return "Before the failure";
+  return s.name !== "" ? s.name : `Snapshot of ${moment(s.taken)}`;
+}
+
+/** Where a flash image came from: the registry, a build from firmware files, or imported (a file); none for a die read
+ *  where it lies (the factory's own, or a folder the person gave the app), which was never imported. */
+export function sourceWords(source: ImageSource): string | null {
+  switch (source) {
+    case "ready_made":
+      return "Registry";
+    case "built":
+      return "Built from firmware";
+    case "file":
+      return "Imported";
+    case "cache":
+      return null;
+  }
+}
+
+/** Why no phone can run an image: its refusal's kind in the page's words, else the core's `why`. */
+export function refusalWords(why: string, refusal: ImageRefusal | null | undefined): string {
+  switch (refusal) {
+    case "not_an_image":
+      return "Not a flash image";
+    case "no_identity":
+      return "Not a flash image ngfxe runs";
+    case "unreadable":
+      return "Unreadable";
+    default:
+      return `No phone can run it: ${why}`;
+  }
+}
+
+/** "1 snapshot", "3 snapshots". */
+export function count(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}

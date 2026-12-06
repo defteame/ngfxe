@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-09-30): the late downlink, an answer that comes after the phone has left the packet channel,
+# reaches it. HLE mode's layer 1 drops the configurations waiting for their starting time when one is applied at once
+# (the DSP's rule, LLE mode), so the packet idle SI 13 read no longer takes the phone off its paging block or off a
+# downlink TBF it has just configured. On a cell with GPRS the network assigns a downlink TBF on a PACCH only after the
+# uplink TBF's contention resolution, keeps a downlink TBF open for its delayed release (LLC UI Dummy commands, 2 s),
+# ends and reassigns a downlink TBF the MS leaves unanswered, answers a channel request after the BSC's reaction time,
+# and uses the handset's local TLLI after its ATTACH COMPLETE. net.ip version 3. MACHINE_BEHAVIOUR 7 -> 8.
+#
+# Every change is reached only on a cell with GPRS, which no default leg has: the default legs hold.
+
+# The long tier's GPRS scenarios (`--long-scenarios` only, so allowed): the operator's answers come on other blocks and
+# TBFs, and the phone's timing with them.
+#   browser-home: the same pages, other steps.
+#   browser-gateway: the same pages; its form is walked 800 M steps after the story (at 600 M a press fell on RM-37
+#     03.10's and 04.10's entry to deep sleep).
+#   internet-page: RH-20 04.08's `news` checkpoint shows the news page (the base pinned the first page, its fetch
+#     stalled).
+#   internet-late, internet-late-short: new.
+allow scenarios/browser-home/**
+allow scenarios/browser-gateway/**
+allow scenarios/internet-page/**
+allow scenarios/internet-late/**
+allow scenarios/internet-late-short/**

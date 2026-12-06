@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): a toast's words are measured free of where its list anchors it. A measuring copy in a
+# list at the bottom (a lane rising from a bar's foot) was stretched to the bottom and measured as the window's share,
+# so the lane found from it was far too tall; with a modal open (the command palette) over a long notice in the
+# status bar's band at 820, the lane flipped between the bottom's and the top's on every render and the page hung.
+#
+# Fails without it: notices.test.tsx (the measuring copy lets both ends go).
+#
+# Expected to move in the shot matrix: phone-notices-recent at 820 under a mouse and a finger, shot again (it was
+# never reached); phone-toast-long and phone-toast on a phone's window, where the lane just above the bar now holds
+# what it measures (its height the words', no longer the window's share). No machine or A/B output moves.

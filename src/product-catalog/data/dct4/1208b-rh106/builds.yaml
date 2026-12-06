@@ -1,0 +1,110 @@
+schema: 7
+designator: "RH-106"
+census: "joined"
+
+library:
+  - row: 142
+    designator: "RH-106"
+    packages: 4
+    mcu_sw_versions: 3
+    first_version: "05.06"
+    last_version: "05.32"
+    source: "prior:manifest row 142"
+census_packages: 4
+
+flash_ids:
+  - "0020:8828"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "00EC:2227"
+  - "00EC:2268"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "d3016c9718dbf5d5a3c9a3d5b29d8b37192ae17b6ec0fa4cc4b59b2223697a3a"
+    version: "5.06"
+    version_source: "identity-block"
+    date: "01-12-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-106"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh106_05.060"
+        size: 2165266
+        sha256: "ee39ca7be20613b2b16ee9aeb3dce0ef7b8229e09a469905688340f0a2e7bf63"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 380924
+        code_id: "572e7ca03dea9e1cf49bc34c50e4df852989c0a96a30d130dfef61ef714b68d1"
+    packages:
+      - file: "RH-106_dp_v_28_00_MCUSW5_06.exe"
+        size: 7551151
+        sha256: "9456333c378bce484c81a53878050d758766eda8c03910510379bfcd88652751"
+  - build: "82d9a78757befce2ad737f9267912e61d55d7dedaff1db650e5b3f0f1fa11e83"
+    version: "5.23"
+    version_source: "identity-block"
+    date: "03-10-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-106"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh106_05.230"
+        size: 2167202
+        sha256: "dfb03a1a70beebbab94fda8fd17335be738d742b04bd1582dcf5b0e015732a25"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381180
+        code_id: "be5b7d7b4c6819fdcaff999e65375e1dc72c67f29a086b8b3f6a3c7c01ca0535"
+    packages:
+      - file: "RH-106_dp_v_29_10_MCUSW5_23.exe"
+        size: 6323788
+        sha256: "b0dd9b5e94c34900db8d88a65d33720aa6756d3ec391a1253ce7d46a4a1c20dd"
+  - build: "da3e42c7f62c5975850d602fa87c386a6027c398d3da53198d76d7c53b2eed4e"
+    version: "5.32"
+    version_source: "identity-block"
+    date: "05-18-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-106"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh106_05.320"
+        size: 2168834
+        sha256: "410f091bc4e3b42e0e1562ca2992c7013714b303bd56f1d8f09b176f2534067b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381948
+        code_id: "6b616b23877d4ccad1120ee0adbd8260b9336d78a5cf5d6cbbe06dbe624b25f3"
+    packages:
+      - file: "RH-106_dp_v_32_00_MCUSW5_32.exe"
+        size: 8619130
+        sha256: "aaa27fb56699507fec8fb3a00875a78a34de1ca562da47689d85a1b7386529fd"
+      - file: "RH-106_dp_v_32_20_MCUSW5_32.exe"
+        size: 7172459
+        sha256: "64896805207ae254fbbd21df61c0baa1ee8c01ae5a6c67b11662f34e394677aa"

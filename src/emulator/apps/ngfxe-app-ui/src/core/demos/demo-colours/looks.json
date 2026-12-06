@@ -1,0 +1,22 @@
+{
+  "looks": [
+    {
+      "id": "graphite",
+      "title": "Graphite",
+      "swatch": "#3e434d",
+      "file": "front.svg"
+    },
+    {
+      "id": "blue",
+      "title": "Blue",
+      "swatch": "#2f62c0",
+      "file": "front-blue.svg"
+    },
+    {
+      "id": "red",
+      "title": "Red",
+      "swatch": "#b83a3a",
+      "file": "front-red.svg"
+    }
+  ]
+}

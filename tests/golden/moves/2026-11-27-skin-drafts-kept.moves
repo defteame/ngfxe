@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-27): the core keeps the skin editor's drafts and reads them back: `skin_draft`'s `keep` and
+# `read` (`skin_draft_kept`, `skin_draft_read`, `skin-drafts/<id>/`), and `skin_doc`'s `builtin` names a package's
+# built-in pictures by their bytes.
+#
+# Fails without it [C:run]: client.test.ts's "keeps a skin draft, its new pictures beside, then reads it back",
+# skinOpen.test.ts and session.test.ts; [D] the Rust draft tests. No shot moves. No machine or A/B output moves.

@@ -1,0 +1,26 @@
+error[E0277]: `Opaque` has no state visit
+ --> tests/ui/state_needs_visit.rs:8:5
+  |
+6 |   #[derive(ngfxe_emu_state::Visit)]
+  |            ---------------------- required by a bound introduced by this call
+7 |   struct Holder {
+8 | /     #[state]
+9 | |     o: Opaque,
+  | |_____^ `Opaque` does not implement `Visit`
+  |
+help: the trait `Visit` is not implemented for `Opaque`
+ --> tests/ui/state_needs_visit.rs:4:1
+  |
+4 | struct Opaque;
+  | ^^^^^^^^^^^^^
+  = note: derive it (`#[derive(Visit)]`), write its compat codec by hand, or store it in a wire encoding with `#[state] #[wire(...)]`
+  = help: the following other types implement trait `Visit`:
+            Box<T>
+            Holder
+            [T; N]
+            [T]
+            bool
+            i16
+            i32
+            i64
+          and $N others

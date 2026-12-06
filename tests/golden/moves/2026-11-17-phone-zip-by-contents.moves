@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-17): both hosts' imports know *Export phone*'s zip by what it holds, whatever its name
+# (`ngfxe-app-driver`'s `exported`).
+#
+# Fails without it [C:run]: `ngfxe-app-driver`'s `exported` tests and `tests/native_import.rs`. No machine or A/B output
+# moves.

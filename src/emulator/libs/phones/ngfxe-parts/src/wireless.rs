@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The radios beside the cellular one (L6): Bluetooth chips. A chip's host interface (a UART, a PCM link) and its wake
+//! and reset lines are the board's.
+
+use ngfxe_desc::{BluetoothPart, Fact};
+
+/// CSR's BC213143A (BlueCore2), on the TIKU EDGE boards up to HWID 0700: a UART and a PCM link.
+pub static BC213143A_4370975: BluetoothPart = BluetoothPart {
+    name: "CSR BC213143A (BlueCore2)",
+    nokia_code: Fact::c(
+        4_370_975,
+        "survey:tiku-wd2: CSR BC213143A (BlueCore2) 4370975 up to HWID 0700", // not-a-model-name: the part's own range
+    ),
+    model: Fact::Unknown("no Bluetooth model exists yet"),
+};
+
+/// ST's TJA4, on the TIKU EDGE boards from HWID 0720 with its peripheral parts: a UART and a PCM link.
+pub static TJA4_4376355: BluetoothPart = BluetoothPart {
+    name: "ST TJA4",
+    nokia_code: Fact::c(4_376_355, "survey:tiku-wd2: ST TJA4 4376355 from HWID 0720"), // not-a-model-name: its own range
+    model: Fact::Unknown("no Bluetooth model exists yet"),
+};

@@ -1,0 +1,49 @@
+schema: 7
+designator: "RM-431"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-431"
+    packages: 36
+    mcu_sw_versions: 4
+    first_version: "011.020"
+    last_version: "013.009"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EUROPE MEA SEAP SWAP"
+census_packages: 1
+
+builds:
+  - build: "be8dd1d883480c56e4d78f05c1ba38b9fa2827aa563229becdf2b5a072ad5328"
+    version: "012.008"
+    version_source: "sw.txt"
+    date: "22-Jun-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-431"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm431_012.008_prd.core.fpsx"
+        size: 81062916
+        sha256: "be8dd1d883480c56e4d78f05c1ba38b9fa2827aa563229becdf2b5a072ad5328"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1805112
+        code_id: "03802d17ce69d49dfe4683709781e699d6499eaef1a70dd41cd9fc7b0eefa2f6"
+    packages:
+      - file: "RM-431_EUROPE_012.008_v2.01.exe"
+        size: 233850307
+        sha256: "708517773231d3f017010c0b6f7efdae5439d64a4b1000882abcc2f46e4d5f96"

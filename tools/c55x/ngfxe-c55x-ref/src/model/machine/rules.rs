@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The packet's rules: the qualifier rules (`mmap()`, `readport()` and `writeport()`, `linear()` and
+//! `circular()`), an MMR through a soft-dual's operand (`L3-SD-UNDECIDED`), the writers of SP and SSP
+//! (§2.2's pairing rule), a decode's stop; a packet's members, a qualifier row's qualifier, a field.
+
+use super::*;
+
+impl Reference {
+    /// The qualifier rules (SPRU375G pp. 5-87, 5-175, 5-213, 5-328): `mmap()` qualifies an Smem or Lmem operand,
+    /// not a byte load or store; `readport()`/`writeport()` a word Smem or a dual operand, not `delay()` and not an
+    /// instruction with an addressing extension ("because of the extension ... cannot be executed with these operand
+    /// qualifiers"); `linear()`/`circular()` an indirect operand (checked again when the operands resolve).
+    pub(super) fn qualifier_legal(&self, a: &RawInsn, q: u16, pc: u32) -> Result<(), Stop> {
+        let row = a.row.0;
+        let plan = sem::plan(row);
+        let illegal = |what: &'static str| Err(Stop::Illegal { pc, what });
+        match q {
+            220 if plan.smem.is_none() => illegal("mmap() on an instruction with no Smem or Lmem operand"),
+            220 if matches!(row, 292 | 293 | 300 | 301 | 313 | 314) => illegal("mmap() on a byte load or store"),
+            221 | 222 if plan.smem.is_none() && plan.dual.is_none() => {
+                illegal("readport()/writeport() on an instruction with no Smem, Xmem or Ymem operand")
+            }
+            221 | 222 if matches!(row, 233 | 239) => illegal("readport()/writeport() on delay()"),
+            221 | 222 if a.len > self.dec.layout(row).len => {
+                illegal("readport()/writeport() on an instruction with an addressing extension")
+            }
+            223 | 224 if plan.smem.is_none() && plan.dual.is_none() && plan.cmem.is_none() => {
+                illegal("linear() or circular() on an instruction with no memory operand")
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+/// `L3-SD-UNDECIDED` (8): an MMR reached through a soft-dual packet's Xmem or Ymem (a memory second's packet) stops
+/// \[U\]. Which buses a Lead3 soft-dual's operands take is open -- the register reads US 6,658,578 §5.7 and Table 47 as
+/// assigning them by the pair's classes, not as revision 2's dual instructions \[R\] -- and revision 2's buses that
+/// carry a dual read's Ymem and a dual write's Xmem cannot reach the MMRs (SPRU371F Table 6-20 \[C\]). An operand
+/// reaches a word when its member accesses it: a word or long-word operand, when the member's execute stage runs;
+/// `mar(Smem)`'s address alone reaches nothing \[S\]. A MAR second's first reads its operand as the row alone does,
+/// MMRs included (`L3-SD-MAR`).
+pub(super) fn soft_mmr(cfg: &Config, m: &Member, ops: &Ops, pc: u32) -> Result<(), Stop> {
+    if m.soft.is_none() || !matches!(sem::plan(m.insn.row.0).smem, Some(Access::Word | Access::Long)) {
+        return Ok(());
+    }
+    // a long word's two words are both MMRs or neither: the block's bounds (00h, 60h) are even
+    match ops.smem.map(|o| o.target) {
+        Some(Target::Data(a)) if crate::model::ctx::mmr_offset(cfg, a).is_some() => Err(Stop::Unspecified {
+            pc,
+            what: "an MMR reached through a soft-dual packet's Xmem or Ymem: which buses its operands take is open \
+                   (L3-SD-UNDECIDED (8))",
+        }),
+        _ => Ok(()),
+    }
+}
+
+pub(super) fn member(i: RawInsn, soft: Option<(u8, u8)>) -> Member {
+    Member {
+        insn: i,
+        soft,
+        ad: true,
+        x: true,
+    }
+}
+
+pub(super) fn vec_of(i: RawInsn, soft: Option<(u8, u8)>) -> Vec<Member> {
+    alloc::vec![member(i, soft)]
+}
+
+/// The qualifier a qualifier row sets.
+pub(super) fn qualifier(row: u16) -> Qual {
+    let mut q = Qual::default();
+    match row {
+        220 => q.mmap = true,
+        221 => q.port = true,
+        222 => {
+            q.port = true;
+            q.port_write = true;
+        }
+        223 => q.linear = true,
+        _ => q.circular = true,
+    }
+    q
+}
+
+/// A field's value (0 when absent).
+pub(super) fn field(i: &RawInsn, s: Sym) -> u32 {
+    i.fields.as_slice().iter().find(|(x, _)| *x == s).map_or(0, |(_, v)| *v)
+}
+
+/// Does `i` write SP or SSP (the pairing rule of §2.2)? The rows that name SP or SSP, and the extended-register rows
+/// whose xdst field (XDDD) names XSP or XSSP -- `xdst = popboth()`, `xdst = xsrc`, `XAdst = mar(Smem)`, `XAdst =
+/// dbl(Lmem)`: XSP is SPH:SP and XSSP SPH:SSP (SPRU371F Table 2-8), so their load modifies SP or SSP (the pair
+/// differential at scale 2 pairs `xdst = xsrc` into XSP with a pop).
+pub(super) fn writes_sp(i: &RawInsn) -> bool {
+    matches!(i.row.0, 99 | 109 | 110 | 152 | 159 | 267 | 268)
+        || (matches!(i.row.0, 106 | 212 | 354 | 363)
+            && matches!(regs::xcode(field(i, Sym::Xddd)), regs::XReg::Xsp | regs::XReg::Xssp))
+}
+
+pub(super) fn decode_stop(pc: u32, d: RawDecode) -> Stop {
+    match d {
+        RawDecode::Unknown { head, first16 } => Stop::Unknown { pc, head, first16 },
+        RawDecode::Ambiguous { rows } => Stop::Ambiguous { pc, rows },
+        RawDecode::Delta { row } => Stop::Delta { pc, row },
+        RawDecode::Truncated | RawDecode::Insn(_) | RawDecode::SoftDual { .. } => Stop::Unspecified {
+            pc,
+            what: "a packet that does not decode",
+        },
+    }
+}

@@ -1,0 +1,7 @@
+{
+  // the page (tsconfig.page.json) and what Node runs of the browser's tests and tools (tsconfig.node.json); the server
+  // has its own (server/tsconfig.json). Each is type-checked apart (`npm run typecheck`); this file lets the editor and
+  // the lint find a file's own
+  "files": [],
+  "references": [{ "path": "./tsconfig.page.json" }, { "path": "./tsconfig.node.json" }]
+}

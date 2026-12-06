@@ -1,0 +1,495 @@
+schema: 7
+
+summary:
+  designator: "RM-323"
+  aliases: []
+  model: "6301"
+  names:
+    - "6301"
+    - "6301b"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPGSM v1.1"
+  pmic:
+    - "Retu"
+    - "Tahvo"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40"
+  announced: "2007-09-20"
+  released: "2008-03"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 2
+  mcu_sw_versions: 2
+  first_version: "05.88"
+  last_version: "05.93"
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    - value: "RM-323"
+      evidence: "[C:fw]"
+      source: "census:bb5 product types; the listing of the full library"
+      note: "the library's product type: its packages' names and its images name it"
+    - value: "the builds' identity field spells the type `RM-323`, `RM-322`"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    value: "BB5 ('based on BB5.0 with a RAPGSM main processor and Retu/Tahvo energy management')"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm322/L3L4 p. 133, p. 137"
+    note: "[C] prior:matrix row 6301 / 6301b RM-323"
+  names:
+    - value: "Nokia 6301 (6301b) (RM-323); the L1/L2 manual calls RM-322 the 6301 and RM-323 the 6301b"
+      evidence: "[C:fw]"
+      source: "doc:rm322/L3L4 p. 1, p. 17; doc:rm322/L1L2 p. 1; prior:matrix row 6301 / 6301b RM-323"
+    - value: "the builds' product strings: Nokia 6301"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "6301 RM-322: the same board and manual; only the bands differ (RM-323 = 850 / 1800 / 1900, RM-322 = 900 / 1800 / 1900), with an antenna module assembly per variant"
+      evidence: "[C:fw]"
+      source: "doc:rm322/L3L4 p. 17, p. 133"
+    - value: "6300i RM-337: the third type of the same L1/L2 manual (900 / 1800 / 1900, WLAN)"
+      evidence: "[C:fw]"
+      source: "doc:rm322/L1L2 p. 1"
+    - value: "6300 RM-217 / RM-222: the same RAPGSM engine without WLAN, half the memory, CSR Bluetooth and a TEA5760 FM chip"
+      evidence: "[D]"
+      note: "from the rm217 cells"
+  radio:
+    value: "GSM 850 / 1800 / 1900 (2 W); EGPRS and GPRS multislot class 10; no WCDMA; WLAN 802.11 b/g 2.4 GHz"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L1L2 p. 1; doc:rm322/L3L4 p. 17, p. 19"
+  ui_platform:
+    - value: "'ISA OS 8.0s Platform', Series 40 UI, Java MIDP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm322/L3L4 p. 17-18"
+    - value: "edition not stated in the documents; 'a later Series 40 revision' than the 6300's 3rd Edition FP2"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6300, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    value: "2007-09-20"
+    evidence: "[D]"
+    source: "the catalog: RM-322"
+    note: "inherited from RM-322 (the 6301): no announcement of this type's own found; Release from GSMArena only (Released 2008, March), later than Nokia's Q4 2007 expectation; Nokia's reports name the 6301 only as announced (Q3 2007). RM-323 is the 6301b (North America, per Wikipedia 'The 6301b was sold in North America'): no dated launch found; it inherits."
+  released:
+    value: "2008-03"
+    evidence: "[D]"
+    source: "the catalog: RM-322"
+    note: "inherited from RM-322 (the 6301): no release of this type's own found; Release from GSMArena only (Released 2008, March), later than Nokia's Q4 2007 expectation; Nokia's reports name the 6301 only as announced (Q3 2007). RM-323 is the 6301b (North America, per Wikipedia 'The 6301b was sold in North America'): no dated launch found; it inherits."
+  dates:
+    value: "L3/L4 Issue 1 11/2007; L1/L2 1.0 2007-10-12, 2.0 2008-03-26; schematics undated"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L3L4 p. 2; doc:rm322/L1L2 p. 3"
+
+silicon:
+  family:
+    - value: "one node: RAPGSM runs the modem and Series 40 and hosts the WLAN module over SPI; it owns the display (parallel interface), keys, microSD, USB, Bluetooth/FM and the camera through the hardware accelerator"
+      evidence: "[C:fw]"
+      source: "doc:rm322/L3L4 p. 133-144; doc:rm322/Sch p. 23, p. 27"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "RAPGSM, D2800, lettered RAPGSM_V1.1PA on the schematic"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm322/L3L4 p. 133, p. 137; doc:rm322/Sch p. 23"
+      note: "[C] prior:matrix row 6301 / 6301b RM-323"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101001101 010C192101001101"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in the documents"
+    - value: "'235 MHz, ARM9' for the 6300 it derives from"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6300, read 2026-10-09"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz VCTCXO on the Ahne page; the 38.4 MHz reference is shared with Bluetooth and WLAN through a two-enable clock buffer D6000 (CB-01S1), the WLAN module asking for it with a clock-request line; USB full speed 12 Mbit/s"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L3L4 p. 143, p. 145; doc:rm322/Sch p. 9, p. 11, p. 28"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    value: "D2200 Retu (RETU_3.02 on the schematic: audio, SIM, VIO 1.8 V) + N2300 Tahvo (TAHVO_V5.2_V5.3_LF on the schematic: energy management control, charge control, digital core supply, LED current control)"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm322/L3L4 p. 133, p. 137-138; doc:rm322/Sch p. 20-21"
+    note: "[C] prior:matrix row 6301 / 6301b RM-323"
+  companions:
+    - value: "camera hardware accelerator STV0984N (D3300); WLAN module N6300 (see unusual); Broadcom BCM2048 Bluetooth + FM chip; microSD level shifter N3200 (LP3928); camera regulator LP3985; headphone amplifier LM4920; LED driver TPS61061 (N2301)"
+      evidence: "[C:fw]"
+      source: "doc:rm322/L3L4 p. 133, p. 139; doc:rm322/Sch p. 6, p. 10-11, p. 16-17"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RAPGSM RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "N7505 AHNE401A transceiver ('Ahne'), N7520 front-end module RF9282E6.5 (PA + antenna switch), VCO, 38.4 MHz VCTCXO, SAW filters; RFBus"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm322/L3L4 p. 133, p. 137; doc:rm322/Sch p. 28"
+    note: "[C] prior:matrix row 6301 / 6301b RM-323"
+
+memory:
+  flash:
+    - value: "512 Mbit NOR (32M x 16) inside the combo D3000 (64 MB by the feature list)"
+      evidence: "[C:fw]"
+      source: "doc:rm322/L3L4 p. 18, p. 133; doc:rm322/Sch p. 24"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "256 Mbit DDR (16M x 16) inside the combo D3000: 'SDRAM' in the key-components table, 'DDR DRAM' on the schematic (32 MB by the feature list)"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L3L4 p. 18, p. 133; doc:rm322/Sch p. 24"
+  nand_combo:
+    value: "one combo D3000, Spansion S72NS512PE0AJGLG (Nokia code 4347652): 512 Mbit NOR (32M x 16) + 256 Mbit DDR (16M x 16) - twice the 6300's; no NAND fitted (a bus named NAND(15:0) runs on the memory sheets, the symbol shows NOR + DDR only)"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm322/Sch p. 22, p. 24; doc:rm322/L3L4 p. 133"
+    note: "[C] prior:matrix row 6301 / 6301b RM-323"
+  card:
+    value: "microSD, hot swap, to 2 GB; on RAPGSM through level shifter N3200 (VMMC 2.85 V) and an ESD filter; push-detect switch"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L3L4 p. 18, p. 140; doc:rm322/Sch p. 16"
+  user_drive:
+    value: "about 30 MB of user memory in the NOR + microSD"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L3L4 p. 18"
+
+parts:
+  display:
+    value: "one: active TFT QVGA 240 x 320, 16.7 million colours, 2.0 in; parallel interface; 4 backlight LEDs"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm322/L1L2 p. 1; doc:rm322/L3L4 p. 17-18, p. 140-141"
+    note: "[C] prior:matrix row 6301 / 6301b RM-323"
+  keypad:
+    value: "numeric keys, navigation key, soft keys, send / end, power switch, volume keys on the main PWB; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L3L4 p. 140-141"
+  camera:
+    value: "one: 2 Mpix SMIA85 module, 8x digital zoom, behind the STV0984N hardware accelerator (D3300); no front camera"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L1L2 p. 1; doc:rm322/L3L4 p. 17, p. 133, p. 139; doc:rm322/Sch p. 17"
+  audio:
+    value: "RAPGSM + Retu codec; earpiece, one IHF speaker, one microphone; 2.5 mm AV connector with an LM4920 headphone amplifier"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L3L4 p. 141-142; doc:rm322/Sch p. 6"
+  fm:
+    value: "FM stereo receiver inside the Broadcom BCM2048 (the 'BTHFMRDS2.0D' block of the schematic), not a separate TEA chip as on the 6300"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L3L4 p. 133; doc:rm322/Sch p. 9-10"
+  bluetooth:
+    value: "Bluetooth 2.0 + EDR, Broadcom BCM2048 (BCM2048KUBGT, N6000 on the schematic; the key-components table gives it item D6000, which on the schematic is the clock buffer CB-01S1) on RAPGSM GENIO pins, with coexistence lines and a shared 2.4 GHz antenna path to the WLAN module"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L1L2 p. 1; doc:rm322/L3L4 p. 17, p. 133, p. 143-144; doc:rm322/Sch p. 9-11"
+  irda:
+    value: "none in the feature list or the system chapter"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L3L4 p. 17-19, p. 133-145"
+  usb:
+    value: "USB 2.0 full speed (12 Mbit/s) on a mini-USB connector"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L1L2 p. 1; doc:rm322/L3L4 p. 18, p. 143"
+  connector:
+    value: "mini-USB and 2.5 mm AV connector (X2030 / X2002), 2.0 mm charger plug, microSD, SIM, 3-contact battery connector"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L1L2 p. 1; doc:rm322/L3L4 p. 18, p. 133, p. 138"
+  vibra:
+    value: "vibra motor M2100 on Retu's vibra output"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L3L4 p. 133, p. 141"
+  lights:
+    value: "4 display LEDs + 4 white keypad LEDs on one driver (TPS61061); 2 coloured reminder LEDs (blue or orange)"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L3L4 p. 133, p. 141"
+  sensors:
+    value: "battery temperature NTC on the main board; nothing else named"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L3L4 p. 138"
+  battery:
+    value: "one SIM, 1.8 / 3 V, level shifting and power sequencing in Retu; BL-4C 3.7 V 860 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm322/L1L2 p. 1; doc:rm322/L3L4 p. 133, p. 138, p. 140"
+  unusual:
+    - value: "WLAN: 802.11 b/g module N6300, 'WLAN Size 4.0', Panasonic ENW4Z815 (single-chip transceiver + power-management IC + front-end module, built on TI's TNET1251), host bus SPI on RAPGSM GENIO62 / 63 / 72 / 73 (data out, data in, clock, chip select) with its interrupt on GENIO50; its software is downloaded from the engine over that SPI at switch-on; 38.4 MHz reference from the engine on request; antenna shared with Bluetooth"
+      evidence: "[C:fw]"
+      source: "doc:rm322/L3L4 p. 133, p. 143-145; doc:rm322/Sch p. 11, p. 27"
+    - value: "UMA (Unlicensed Mobile Access): calls move between WLAN and GSM automatically"
+      evidence: "[C:fw]"
+      source: "doc:rm322/L3L4 p. 17, p. 19"
+      note: "GPS: none; touch: none; TV-out: none"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    source: "doc:rm322/L3L4 p. 133-134; doc:rm322/Sch p. 1"
+    note: "monoblock, one PWB; the board code is not printed in the text of these documents"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 1 package staged from the full library (RM-323_DP20_1.10__sw-05.93.exe); packages: listed 2 ok 1; images by role: content 1 core 1 ppm 1; versions 05.93 to 09.40; dates 16-04-08 to 06-11-08; decryption none needed, plain 2; builds shared with RM-322; the Care packing lists' versions 05.93"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "2 packages named for the type in the full library's listing; 2 versions by name, 05.88 to 05.93; 1 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 2 installers in 2 members, 0.04 GiB; package styles: DP20 x2; software versions by name: 2 (05.88 .. 05.93); data-package versions: 2 (1.00 .. 1.10); variants by name: -"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-323_DP20_1.10__sw-05.93.exe (largest, 21 MB)"
+  versions:
+    value: "05.93, 09.40"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101001101 010C192101001101 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x40000; partitions written (name=size): CMT NOLO=15532 CMT UPDAPP=389120 CMT DSP0=1171898 CMT MCUSW=17168188 CMT SWBL=524288 CMT SUSD=4096 CMT NOR_DATA_CF=1156 CMT PPM=6815744; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 1170914-1170922 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "25 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_BT_WLAN_COEXISTENCE_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_WLAN_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "57 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rapgsm-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "wlan-module"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ahne"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl4c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 2 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2007; S40 (edition not in the documents; after 3rd FP2); RAPGSM v1.1; none; Retu + Tahvo; oddities: UMA over WLAN: TI TNET1251-based module on SPI; BCM2048 BT+FM; STV0984N; band variant of RM-322; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm322/L3L4 = L3/L4 Issue 1 2007-11 (156 p., RM-322 / RM-323: general p. 17-19, system module p. 133-147; it has no parts list); doc:rm322/Sch = schematics (30 p., text layer, undated); doc:rm322/L1L2 = L1/L2 2.0 2008-03-26 (p. 1-6). Missing: a parts list, the board code, RAPGSM's core and DSP"
+  documents_status: null
+  web: []

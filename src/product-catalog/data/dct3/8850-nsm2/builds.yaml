@@ -1,0 +1,151 @@
+schema: 7
+designator: "NSM-2"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSM-2"
+    packages: 7
+    mcu_sw_versions: 5
+    first_version: "5.27"
+    last_version: "5.31"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 7
+
+builds:
+  - build: "38014dc555b9928de3a53a478e9890b053a451acf2731f4281c7b545ab46e2d1"
+    version: "5.27"
+    version_source: "version-block"
+    date: "16-02-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm2_5.270"
+        size: 1311136
+        sha256: "2e2ccec3532ebf9cd43c15033875b05a3ee7d790fdebbb699b35e8aa8894d80c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0030E000"
+        size: 57344
+        code_id: "8d2eac395ac32c130bb5aefe15af347d0833afdf079504c0e5c493cf67dc29e5"
+    packages:
+      - file: "nsm2_527.zip"
+        size: 9314637
+        sha256: "14adb325483e5f7f0b53086cd13cc2ff5456dfed0abcaee95ad20d5bf98a9627"
+  - build: "b7aad4662a43398a362c4cfe22d9097d303f205523faa9315c36ef4c5d218590"
+    version: "5.28"
+    version_source: "version-block"
+    date: "24-05-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm2_5.280"
+        size: 1310624
+        sha256: "a7cbe69a3b902821ae4b8e352f86b69dce1034b701fa9fb09287f19e4d0da904"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0030DE00"
+        size: 57344
+        code_id: "4044fe9efbe3fde721634a45b01f54a91b1d44a3b034589c5179293bc51b7d74"
+    packages:
+      - file: "nsm2_528.exe"
+        size: 4588027
+        sha256: "83fca7b1418e6b711699ebf650c4aa0c0a68f7df84e148586a4ef2cc76bb1e43"
+      - file: "nsm2_528.zip"
+        size: 9363300
+        sha256: "7484e5d75ed7ced7c0568d26158664e06bdb231a4a3f08c3df2bd33596ac3a5f"
+      - file: "nsm2_528_M_S.exe"
+        size: 846822
+        sha256: "7fc6b836ff0530c8bd56c398bcd91eb0bc3af7186c2684b56216e1d9f357e991"
+  - build: "2f3cfe170ad3ec1320e6a612601f1b3adcfe3e81f4ba8c933bc7776e53fc4d31"
+    version: "5.29"
+    version_source: "version-block"
+    date: "18-09-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm2_5.290"
+        size: 1310880
+        sha256: "7c4b3a932ca43c5377ea6e84cac0d5c34e1f91e9916bc4475a0aa6a4de2eedaf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0030DE00"
+        size: 57856
+        code_id: "3b442c6dda67311db3a63d391d63bf366f8d6146103b6c8728915fce7466845c"
+    packages:
+      - file: "nsm2_529.exe"
+        size: 4591087
+        sha256: "655475cb839259399c66efcf9472584c8a27ed6d2764f20f4bfec8b3a49ea0b4"
+  - build: "1132d8fbc38d9ce952c2527a530c5e996c92ff2143d8cf0051be2c57baad5c6e"
+    version: "5.30"
+    version_source: "version-block"
+    date: "25-01-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm2_5.300"
+        size: 1310880
+        sha256: "8edbbe59f83041417718620d9ebe383a32ef06131ab786e99f8c607a9751619b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0030DE00"
+        size: 57856
+        code_id: "ede9b7d7639306729762757fd3045d96c1aba0c23000e654147acc127d9cc265"
+    packages:
+      - file: "nsm2_530.exe"
+        size: 4598659
+        sha256: "5a4e19d44be79ab8fad797816bd0fa6563c5d51518a719c9a8993cd397601862"
+  - build: "7bc6d50b6505ba950d108faac9e286932c765ccc30a3b7bbb9e8fbd2a888f04b"
+    version: "5.31"
+    version_source: "version-block"
+    date: "08-03-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm2_5.310"
+        size: 1311648
+        sha256: "28585b4d0f6f2b634380594bd3c49c2aff775b62676a5b8c554304996a6b8754"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0030E200"
+        size: 57344
+        code_id: "8532abf540c63903dab89fa5333be6d5a8b3b992b1d6dcefc65e64f10032cb46"
+    packages:
+      - file: "nsm2_531.exe"
+        size: 4598895
+        sha256: "9cef3fdd0f27cab2628aff63876b5c7a819e3a78b5cd2ece8dc356ee73feef24"

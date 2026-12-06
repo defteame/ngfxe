@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): a skin package of `ngfxe.skin/1` (a `skin.toml`) is refused in the words of any schema
+# ngfxe does not read (`manifest::not_read`). No manifest of the tree is older than /4, and 0.2.0 read /4 alone [C: the
+# assets' skin.json files and the tests' drawn package; CHANGELOG 0.2.0].
+#
+# Fails without it [C:run]: `ngfxe-app-driver`'s `tests/native_import.rs`. No A/B output moves.

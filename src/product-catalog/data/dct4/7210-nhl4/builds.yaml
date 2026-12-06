@@ -1,0 +1,230 @@
+schema: 7
+designator: "NHL-4"
+census: "joined"
+
+library:
+  - row: 38
+    designator: "NHL-4"
+    packages: 16
+    mcu_sw_versions: 6
+    first_version: "04.72"
+    last_version: "05.65"
+    source: "prior:manifest row 38"
+census_packages: 14
+
+flash_ids:
+  - "0001:277E"
+  - "0020:8826"
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0089:8808"
+  - "0089:8809"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "230c701e33fdb92b852d49ef16761bf381a332148e11f35c83ebba8f00579cb1"
+    version: "4.72"
+    version_source: "identity-block"
+    date: "28-03-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4"
+      - "NHL-4U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4__04.720"
+        size: 5597609
+        sha256: "45aa8c2cb7a55a8f000c747012084b9d8f991e09eecad620a76101ef5efe0809"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "f79126edcf15f9044fe65b52b663668757cccd56e2fc6807cd69b980f755afc6"
+    packages:
+      - file: "nhl-4u_v4.72.exe"
+        size: 18771968
+        sha256: "10efde5e8fa4c37161a8dd1769ac8dbcfeaadae4eb4ff5badabdc5f6c1e48d2e"
+  - build: "ad10a130bb99eb9e9672e282b12bef4bd6c265d576453898b56fd7974c9798f5"
+    version: "4.74"
+    version_source: "identity-block"
+    date: "14-04-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4"
+      - "NHL-4U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4__04.740"
+        size: 5597941
+        sha256: "bd743c6c12dbf14609cbf2052099daa9952c53dfe6d882492177ccb39f053324"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "4442a55956ae43411c34e5dbd5172d85ffac55fbb594b0ec58f31f70cf5fdf87"
+    packages:
+      - file: "NHL-4U_dp_v_5.0_MCUSW4_74.exe"
+        size: 27857166
+        sha256: "2b82a8fa871031487f65e7fde2e069be1f873e39502084bcc9114c9bf6216597"
+      - file: "NHL-4U_dp_v_6.0_MCUSW4_74-Jul05-131518.exe"
+        size: 27740300
+        sha256: "5adbb1714418a796fc5c8ea1f9c4a00aebb1efface59c6a7e82484b317ff892f"
+      - file: "NHL-4_dp_v_11.0_MCUSW4_74.exe"
+        size: 26851564
+        sha256: "fc0507c1c6fbcdd3bb33218c051c0ca5fc5aa9abc42156e0038e9cda33e5a90c"
+      - file: "NHL-4_dp_v_12.0_MCUSW4_74-Jul05-132906.exe"
+        size: 26687549
+        sha256: "fee83d2e67823b1f1e296bdd1d0718eac3a355342569704389c848e2ee56c16d"
+      - file: "nhl4_474.exe"
+        size: 26863467
+        sha256: "f4608dce419dcaf31b932b88411aba277eda3dd2d87995c1615592c94a088cfe"
+      - file: "nhl4u_474.exe"
+        size: 27868464
+        sha256: "ae9aadcabd0fb767f5f39e804e34bc0c1766beaa23572a3adcfcf07a2e0c35e7"
+  - build: "8e44f8f88b7e8931fa5d37a81e2084c92febd6dfbf0af0e0c7189f345bbeefec"
+    version: "5.52"
+    version_source: "identity-block"
+    date: "19-09-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4"
+      - "NHL-4U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4__05.520"
+        size: 5322747
+        sha256: "71e2c96e1e241f4d8121471f1a843f15274fe4c40c189c6daea3dfb70bc3e301"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "2ce072e5eb291c2246c370cde7fdc6410312805565b129119ec16c7e56c61757"
+    packages:
+      - file: "NHL-4U_dp_v_7_0_MCUSW5_52.exe"
+        size: 26884503
+        sha256: "cb15b4b37d589da5bf5bd1d1c8919a3561b6f8a17fa10a7553a0a18d494a06df"
+      - file: "NHL-4U_dp_v_8_0_MCUSW5_52-Nov06-071510.exe"
+        size: 26879919
+        sha256: "e04333a97b3acb8dcd21f4178df675d1c750e618587a45f53d4a73b3882bcd94"
+      - file: "NHL-4_dp_v_14_0_MCUSW5_52.exe"
+        size: 25706803
+        sha256: "6a74010f7c1d923b378ddfe489cd2bdf951ee3a00fb098d107e6d31a90f28daf"
+      - file: "nhl4_552.exe"
+        size: 25633315
+        sha256: "43192045d907e3a5b2b6e61cbed287c7e22cb1dd6a30bba4825673d0616e00d4"
+  - build: "c7ca3a2d2d7beace4d7dd30afa9d8f0a95ecbe5c65c8a54b875894f88f949003"
+    version: "5.62"
+    version_source: "identity-block"
+    date: "02-Apr-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4"
+      - "NHL-4U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4__05.620"
+        size: 5326771
+        sha256: "f8e1dab1369bdb14be6d057dddbdb391f75446e470de1d19d1bd4303ede95acc"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "2c60b34bf4f224b8641788b11e5a3b42c9a98083686c3aec049357fb74a2c992"
+    packages:
+      - file: "nhl4u_563.exe"
+        size: 50399354
+        sha256: "0813c91ee86539949330d94088f68fcbe842db0045d7a00cf638bb218e15c7ab"
+  - build: "e156e989456c1d528a7e96190f362493992bb780a1a8b9e8660b5795e036db5c"
+    version: "5.63"
+    version_source: "identity-block"
+    date: "11-Jun-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4"
+      - "NHL-4U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4__05.630"
+        size: 5344221
+        sha256: "cd0a09d7ef08542123500accb48723701447547835c9c8fc2f0fa01b24dea506"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "da1b78b0400d0e9f85f9a78987feef3a4ab26d9d692a8c089de6c6008029fe59"
+    packages:
+      - file: "NHL-4_dp_v_17_0_MCUSW5_63-Jul05-151133.exe"
+        size: 25012128
+        sha256: "231237e97e0e61f77b147e44da3e468da145e842289a4e1be3affbd48d9fc887"
+      - file: "nhl4u_563.exe"
+        size: 50399354
+        sha256: "0813c91ee86539949330d94088f68fcbe842db0045d7a00cf638bb218e15c7ab"
+  - build: "126d60cfffdd183e746910e7a6e9ca5bdffa36219c7e26d4af9d871b40a28ac8"
+    version: "5.65"
+    version_source: "identity-block"
+    date: "19-Nov-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4"
+      - "NHL-4U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4__05.650"
+        size: 5344353
+        sha256: "d681b371a1e603c52f780265f33b8126fc1c7ac2f0c73c5c4b531e10858af6a1"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "3d0fb27b15f516dcbcf7f5e8d5ef55f6e56dd27dfdd34c02bfee715587780dda"
+    packages:
+      - file: "NHL-4U_13_0_mcusw_05_65-Dec31-083658.exe"
+        size: 26345015
+        sha256: "4703e7001189a2f3c63439d016fe453f64aa8d18ffe788d089eba3497b8aaeec"

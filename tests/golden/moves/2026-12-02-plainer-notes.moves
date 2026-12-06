@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): plainer notes and labels. The page-conversion choice loses the note that repeated it;
+# the SIM card's empty choice reads None; the LLE notes, the registry banner, the privacy notice, the take-over ask,
+# Captured sounds' description and empty list, and the View menu's missing photo say the same in fewer words.
+#
+# Fails without it: Home.test.tsx, ConfigForm.test.tsx, notice.test.ts, imageUsers.test.ts, premade.test.tsx and
+# CreditsDialog.test.tsx, which hold the words. Moves in the shot matrix: the configure and new-phone shots of the
+# Network and DSP rows, the model page's registry banner, Home's privacy notice, the held phone's ask and the Captured
+# sounds dialog. No machine or A/B output moves.

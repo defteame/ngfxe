@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): a built-in skin exports as it ships, without a copy saved first. Its card on the Skins
+# page shows Export beside Duplicate…; the editor's ⋯ menu has Export… on, without "Save a copy first to export a
+# built-in skin." under it.
+#
+# Fails without it: SkinEditor.test.tsx (a built-in skin's Export), Skins.test.tsx (a built-in card's Export),
+# skinedit.rs (every built-in package exports) and native_skins.rs (the desktop's export of a built-in package). Moves
+# in the shot matrix: every Skins page state that shows a built-in card (skins, skins-*, at the widths where the card is
+# in sight) and skin-editor-menu at the editor's widths. No machine or A/B output moves.

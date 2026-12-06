@@ -1,0 +1,128 @@
+schema: 7
+designator: "RM-553"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-553"
+    packages: 11
+    mcu_sw_versions: 4
+    first_version: "11.2.045"
+    last_version: "12.2.121"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NAM"
+census_packages: 3
+
+builds:
+  - build: "4ce05c8264714b9a8c4d4c06b882a2260d2f1a88fcf4e56ca62cdd755e3f7425"
+    version: "12.2.110"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-553_12.2.110_prd.core.C00"
+        size: 111097419
+        sha256: "4ce05c8264714b9a8c4d4c06b882a2260d2f1a88fcf4e56ca62cdd755e3f7425"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819696
+        code_id: "29f37df8a2e283a1eb016fb067e723c816b74bca99a42511956cc739ddf69a42"
+    packages:
+      - file: "RM-553_NAM_12.2.110_v4.0.exe"
+        size: 164858305
+        sha256: "0984e486a6a9d524c1840f18ef5c2069ada30d428fed6a65f1909c8191638cfc"
+  - build: "8095556db3a564fb69268486e3622c31b3bc24f4544ab8cab323bd501061b246"
+    version: "12.2.121"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-553_12.2.121_prd.core.C00"
+        size: 111099467
+        sha256: "8095556db3a564fb69268486e3622c31b3bc24f4544ab8cab323bd501061b246"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819696
+        code_id: "29f37df8a2e283a1eb016fb067e723c816b74bca99a42511956cc739ddf69a42"
+    packages:
+      - file: "RM-553_NAM_12.2.121_v5.02.exe"
+        size: 143159961
+        sha256: "9c319f36d82fa2282674416dff580d36f984f52cadb65cc7728fe2a71bb15572"
+  - build: "89e8561e48e4324f4293ae083948f4c1188c032c11ba97d2f3e5f9c4b136babe"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm555ENOA09w24v0.050.fpsx"
+        size: 2839292
+        sha256: "89e8561e48e4324f4293ae083948f4c1188c032c11ba97d2f3e5f9c4b136babe"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-553_NAM_12.2.110_v4.0.exe"
+        size: 164858305
+        sha256: "0984e486a6a9d524c1840f18ef5c2069ada30d428fed6a65f1909c8191638cfc"
+      - file: "RM-553_NAM_12.2.121_v5.02.exe"
+        size: 143159961
+        sha256: "9c319f36d82fa2282674416dff580d36f984f52cadb65cc7728fe2a71bb15572"
+      - file: "RM-555_EMEA_12.0.110_v4.0.exe"
+        size: 308859478
+        sha256: "adc35cede3190ff8702b007109f97bde2b5ad07091546ec1bcecbf6bb52f9b66"

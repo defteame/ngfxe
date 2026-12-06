@@ -1,0 +1,93 @@
+schema: 7
+designator: "NHM-3"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NHM-3"
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "05.00"
+    last_version: "05.03"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 3
+
+builds:
+  - build: "5fb719a2c610e6c7296a4d91911c13a66a540351b23af1aba410f4c5bcccdd9e"
+    version: "05.00"
+    version_source: "version-block"
+    date: "16-06-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm3nx65.000"
+        size: 3322950
+        sha256: "07ecdf308e2e69a4a95f64e0c1f12e5a6b018870136ca5dd7cf4372a3341b73c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00217800"
+        size: 29184
+        code_id: "1558e03749357ddc27ef250b695b00b7762c7b6fed65c22a1d82821305be8887"
+    packages:
+      - file: "Nhm3_500.exe"
+        size: 6282770
+        sha256: "c5c4a65f5c250d8cd7d6ecc2614b445f4032218b2384d6a0ff7f2a48d37e25e7"
+  - build: "813ea8d6217cbc294f6913d72189c6792bcacb39d04e2b62a74f0a86494b9d23"
+    version: "05.02"
+    version_source: "version-block"
+    date: "18-09-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm3nx65.020"
+        size: 3323974
+        sha256: "462520cfb3b934d7700547f5b2d1177deeb303b2c080518165711e2e20462b55"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00217800"
+        size: 29184
+        code_id: "3db5e0a7d61be69ef0bd885c17f37c5e83896744fd922089ce844ea918ad604c"
+    packages:
+      - file: "Nhm3_502.exe"
+        size: 6578177
+        sha256: "07cfdc144f9a805faf0ed4708eb70a88709d2297a809192083bcf0d7f5c55f50"
+  - build: "17fc5c4225d57abbe5865d041d29deece9bbccf3c69bdaf48c86260455c90aea"
+    version: "05.03"
+    version_source: "version-block"
+    date: "06-12-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm3nx65.030"
+        size: 3323462
+        sha256: "12cd00285071530ef2ea60124666cb7adf41cb5e6f3e2fd0248c2bf9c034e138"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00217800"
+        size: 28672
+        code_id: "932d77d5cbf32aecc75a25b0375af6fe320fb071c8ba6f026627215589dfc34f"
+    packages:
+      - file: "nhm3_503.exe"
+        size: 6580177
+        sha256: "316d940d8342c140fd2d3b847ce980b040f1838addecc946348401decd211f48"

@@ -1,0 +1,92 @@
+schema: 7
+designator: "RM-328"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-328"
+    packages: 63
+    mcu_sw_versions: 5
+    first_version: "03.06"
+    last_version: "05.15"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA ENO"
+census_packages: 1
+
+builds:
+  - build: "8d89b7788bda306c893fdfa309cf69cd0044f94aa4e1fb72a1b18f50ac928893"
+    version: "06.101"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm328_ENO_A_2008wk50v0.021.fspx"
+        size: 2209477
+        sha256: "8d89b7788bda306c893fdfa309cf69cd0044f94aa4e1fb72a1b18f50ac928893"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm328_CareDP_6.0_EMEA.exe"
+        size: 106911204
+        sha256: "aef25c0a08b659d488c4a4aa7404ca4205eb72d362eab8e11507b9f725254455"
+  - build: "5114820c90bf695aab492ad5b7978115ba3aa9f50de6f4f35a4a5ff9f1e2f0a4"
+    version: "06.101"
+    version_source: "sw.txt"
+    date: "14-Sep-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-328"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm328_06.101_prd_core.fpsx"
+        size: 81182974
+        sha256: "5114820c90bf695aab492ad5b7978115ba3aa9f50de6f4f35a4a5ff9f1e2f0a4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1817744
+        code_id: "520287a0826d16f5d2af57c9584b24ba4d5752e065ade9b107d45fb3a49ca403"
+    packages:
+      - file: "rm328_CareDP_6.0_EMEA.exe"
+        size: 106911204
+        sha256: "aef25c0a08b659d488c4a4aa7404ca4205eb72d362eab8e11507b9f725254455"

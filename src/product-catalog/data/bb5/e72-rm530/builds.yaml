@@ -1,0 +1,185 @@
+schema: 7
+designator: "RM-530"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-530"
+    packages: 177
+    mcu_sw_versions: 11
+    first_version: "021.024"
+    last_version: "071.004"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EURASIA EUROPE FT LTA MEA SEAP"
+census_packages: 3
+
+builds:
+  - build: "b9fccd818e9668d54a7189be35b42346cce5db38b9149cb03d88a5322cc25692"
+    version: "051.018"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM530_APE_ONLY_ENO_09wk35_v0.029.fpsx"
+        size: 2680572
+        sha256: "b9fccd818e9668d54a7189be35b42346cce5db38b9149cb03d88a5322cc25692"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm530_CareDP_999.0_FT_051.018.exe"
+        size: 125766880
+        sha256: "925110c532aecec516748c40c5f702eb4a452b78bb9163af8ebdf3bebbfec5e4"
+  - build: "df04dd2aba5ebef750c259e8ece8b11252f30e9d7315eeb9320263a561c40335"
+    version: "051.018"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192102001104"
+      - "000C192102001104"
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm530_ICPR82_10w22.10.1.cmt"
+        size: 4236904
+        sha256: "df04dd2aba5ebef750c259e8ece8b11252f30e9d7315eeb9320263a561c40335"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875204
+        code_id: "2743d58f5c68d6ddda759729053dbacaade9cf2f8246895c63af7fbb720eb64d"
+    packages:
+      - file: "rm530_CareDP_999.0_FT_051.018.exe"
+        size: 125766880
+        sha256: "925110c532aecec516748c40c5f702eb4a452b78bb9163af8ebdf3bebbfec5e4"
+  - build: "d64a88d6a43bc4933f2087cd5564bcbcb69a8aef05d45840e30d59739bf5ef4a"
+    version: "051.018"
+    version_source: "sw.txt"
+    date: "05-Aug-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-530"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm530_051.018_prd.core.fpsx"
+        size: 108143958
+        sha256: "d64a88d6a43bc4933f2087cd5564bcbcb69a8aef05d45840e30d59739bf5ef4a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875204
+        code_id: "64567558ee512b4bc27a38fd2a4edd7106cc1487a433756330abd80764d471ca"
+    packages:
+      - file: "rm530_CareDP_999.0_FT_051.018.exe"
+        size: 125766880
+        sha256: "925110c532aecec516748c40c5f702eb4a452b78bb9163af8ebdf3bebbfec5e4"
+  - build: "beb424cd28e98856002f3f0b4cadbfe232f53abb6cc30315dde2a197929460d1"
+    version: "071.004"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM530_ENO_APE_ONLY_09wk35_v0.038.fpsx"
+        size: 2710268
+        sha256: "beb424cd28e98856002f3f0b4cadbfe232f53abb6cc30315dde2a197929460d1"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-529_LTA_071.004_v12.03.exe"
+        size: 304815335
+        sha256: "29f8b2238f0617990f7ca181dbad771c932080a581343cedd4070c6281e71a96"
+      - file: "RM-530_EURASIA_071.004_v12.0.exe"
+        size: 599782124
+        sha256: "558c53f5fdce7c501f634a4cbad531d846c2bc0a4e857ad8b9d0a10b624920a8"
+  - build: "3dcde1edef7ac386d8349c8ce8fa64b16fe428d4fd2b3f8bb11d3e9a1b5ccfc0"
+    version: "071.004"
+    version_source: "sw.txt"
+    date: "09-Jun-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-530"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm530_071.004_prd.core.fpsx"
+        size: 112794815
+        sha256: "3dcde1edef7ac386d8349c8ce8fa64b16fe428d4fd2b3f8bb11d3e9a1b5ccfc0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "144c6f90a789ed96145dbc0332eef287a333a12197927ac5ddbc26cd1c61791a"
+    packages:
+      - file: "RM-530_EURASIA_071.004_v12.0.exe"
+        size: 599782124
+        sha256: "558c53f5fdce7c501f634a4cbad531d846c2bc0a4e857ad8b9d0a10b624920a8"

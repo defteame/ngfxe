@@ -1,0 +1,14 @@
+schema: 7
+designator: "RH-13"
+census: "none"
+
+library:
+  - row: 5
+    designator: "RH-13"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 5"
+
+builds: []

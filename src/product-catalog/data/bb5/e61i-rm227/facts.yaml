@@ -1,0 +1,524 @@
+schema: 7
+
+summary:
+  designator: "RM-227"
+  aliases: []
+  model: "E61i"
+  names:
+    - "E61i"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+    - "omap1"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAP3GS v2.0E"
+    - "HELEN3 PS2.0"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in DSP0, MDI + HELEN3's C55x (APE)"
+  ui: "S60 3rd"
+  announced: "2007-02-12"
+  released: "2007"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 30
+  mcu_sw_versions: 7
+  first_version: "1.0633.22.05"
+  last_version: "3.0633.69.00"
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-227"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 (RAP3GS + two EM ASICs)"
+      evidence: "[C:fw]"
+      source: "doc:rm227/L3L4 p. 259-263"
+    - value: "prior:matrix row: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row E61i RM-227"
+  names:
+    value: "Nokia E61i"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 1; prior:matrix row E61i RM-227"
+  relations:
+    value: "E61 RM-89: the predecessor (VILMA, STLC4370, miniSD, joystick, no camera); the E61i adds a 2 Mpix camera with an STV0984N accelerator, AVILMA, STLC4550, microSD and a Navi key"
+    evidence: "[D]"
+    note: "from the E61 cells and doc:rm227/L3L4 p. 16-17, p. 39-43"
+  radio:
+    value: "WCDMA 2100 (R99, 384 / 384 kbit/s) + GSM 850 / 900 / 1800 / 1900, EGPRS class B multislot class 32; no HSDPA"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 15-16"
+  ui_platform:
+    - value: "Symbian 9.1a, 'Series 60 Platform 3rd Edition'"
+      evidence: "[C:fw]"
+      source: "doc:rm227/L3L4 p. 15-16"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2007-02-12"
+      evidence: "[W]"
+      source: "http://www.nokia.com/press/press-releases/showpressrelease?newsid=1104232 (http://web.archive.org/web/20090802071421/http://www.nokia.com/press/press-releases/showpressrelease?newsid=1104232), read 2026-10-10"
+      note: "Nokia's release: 'Nokia unleashes second wave of Nokia Eseries business devices', February 12, 2007 (3GSM); expected at the announcement: 'Nokia E61i will become available during the second quarter of 2007'"
+    - value: "2007-02"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_e61i-1858.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's listing field 'Feb 2007' (its spec page not read)"
+  released:
+    value: "2007"
+    evidence: "[W]"
+    source: "https://www.sec.gov/Archives/edgar/data/924613/000110465908004275/a08-3602_16k.htm, read 2026-10-10"
+    note: "Nokia's report: Nokia's results release of 2008-01-24 (as enclosed in its Form 6-K, SEC EDGAR): 2007 highlights: 'Four new Nokia Eseries business devices were announced and started shipping: Nokia E90 Communicator, Nokia E61i, Nokia E65 and Nokia E51'"
+  dates:
+    value: "L3/L4 Issue 1 2007-03; L1/L2 1.0 2007-02-23; schematics 1.0 2007-02-26"
+    evidence: "[C:fw]"
+    source: "archive file names"
+
+silicon:
+  family:
+    - value: "two nodes: ISA modem in RAP3GS (POP2 NOR + DDR) and Symbian on Helen3 = OMAP1710 (DDR/NAND combo); 19.2 MHz SysClk from RAP; the APE owns display (MeSSi-8), the QWERTY key matrix, microSD (MMC2), USB (usb0 pins), the e-mail LED; the modem owns RF, SIM, EM ASICs, audio, Bluetooth PCM"
+      evidence: "[C:fw]"
+      source: "doc:rm227/L3L4 p. 130, p. 259, p. 267, p. 271, p. 273, p. 282"
+    - value: "by the images: a cellular engine on NOR beside an application engine on NAND whose flash algorithm is 'OMAP1710 UNISTORE-II-1.2.1 ALG'"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "CMT: D2800 RAP3GS V2.0E-PA (VFBGA343); APE: D4800 HELEN3 PS2.0 N3 = OMAP1710"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm227/L3L4 p. 39, p. 259; doc:rm227/Sch p. 2"
+      note: "[C] prior:matrix row E61i RM-227"
+    - value: "by the images: the containers accept the ASIC-id entries 0003000000000000 0003192101002000 0003192101002100 0003192101002200 000C192101002000 000C192101002100 000C192101002200 0103192101003000 010C192101003000 010C192101013000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "by the images: the application engine's flash algorithm is 'OMAP1710 UNISTORE-II-1.2.1 ALG', its containers accept the hardware ids 17100700 17100701 17100702 17100708"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement, SoC"
+      note: "the algorithm's name is the processor's by its token only [D]"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not printed; looked in: doc:rm227/L3L4 p. 259-275"
+    - value: "same CPU as the E61, '220 MHz ARM-9 TI OMAP 1710'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E61, read 2026-10-09"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "38.4 MHz VCTCXO G7500; 19.2 MHz SysClk from RAP3GS to Helen3; BT/WLAN TCXO 38.4 MHz G6030; microSD clock max 25 MHz"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm227/L3L4 p. 259, p. 282"
+      note: "[C] prior:matrix row E61i RM-227"
+    - value: null
+      evidence: "[U]"
+      note: "the clocking paragraph itself was not read"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    value: "N2200 = AVILMA 1.05C (TFBGA105) + N2300 = BETTY V2.1 / V2.2 LFA (TFBGA64) by the parts list and the schematic; the system chapter still says 'VILMA' throughout (text carried over from the E61); Helen VCORE SMPS (LM3661 / LM3677 on the schematic)"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm227/L3L4 p. 42, p. 260, p. 263, p. 275; doc:rm227/Sch p. 2"
+    note: "[C] prior:matrix row E61i RM-227"
+  companions:
+    - value: "camera hardware accelerator D1550 STV0984N (TFBGA84); LP3928 level shifters for microSD; EL driver; LP3985 regulator; external LED SMPS on BETTY PWM300"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm227/L3L4 p. 39, p. 43, p. 263, p. 265; doc:rm227/Sch p. 2"
+      note: "[C] prior:matrix row E61i RM-227"
+    - value: "by the images: the chip names the software spells: BETTY OMAP1610 OMAP1710 RAP3 RAP3G RETU TAHVO UEM UEMC UEMCLITE UEMCR UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "RF system module N7500 PIHI N2.0 (TFBGA188), GSM/EDGE PA RF9282E6.5 (N7520), WCDMA PA module RF9372E5.2 (N7540), VCTCXO 38.4 MHz G7500; BETTY holds the power-control and AFC DACs"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm227/L3L4 p. 43, p. 263, p. 288-290"
+    note: "[C] prior:matrix row E61i RM-227"
+
+memory:
+  flash:
+    - value: "CMT: 128 Mbit NOR; APE: 1024 Mbit NAND"
+      evidence: "[C:fw]"
+      source: "doc:rm227/L3L4 p. 259, p. 275"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "CMT: 128 Mbit DDR; APE: 512 Mbit DDR"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 259, p. 275"
+  nand_combo:
+    - value: "D2801 = 128M NOR + 128M DDR (FBGA128, POP2 on RAP3GS); 512 DDR + 1G NAND combo (FBGA133) on HELEN3"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm227/L3L4 p. 39-40, p. 275"
+      note: "[C] prior:matrix row E61i RM-227"
+    - value: "by the images: the builds write the application engine's NAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD, hot swap, on HELEN3's MMC2 port through two LP3928 level shifters, 3.0 V supply, enable on GPIO41, battery-cover switch"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 16, p. 265-267, p. 282-283"
+  user_drive:
+    - value: "'128 MB of fixed user data memory' in the feature list"
+      evidence: "[C:fw]"
+      source: "doc:rm227/L3L4 p. 16"
+    - value: "the web page gives the E61's 64 MB"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E61, read 2026-10-09"
+
+parts:
+  display:
+    value: "one: landscape a-Si TFT 320 x 240, 2.8 in, 16.7M colours, frame memory in the module (320 x 240 x 24 bit), partial mode; MeSSi-8 from Helen3"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm227/L3L4 p. 15, p. 271"
+    note: "[C] prior:matrix row E61i RM-227"
+  keypad:
+    value: "full QWERTY ('full messaging keyboard', 21 variants) in a matrix of seven rows by eight columns on the APE, with voice key, volume keys and the 4-way Navi key in the same matrix; EL backlight; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 16, p. 271-272"
+  camera:
+    value: "2 Mpix (1600 x 1200 sensor) behind the hardware accelerator STV0984N (D1550); no front camera"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm227/L3L4 p. 17, p. 39, p. 241"
+    note: "[C] prior:matrix row E61i RM-227"
+  audio:
+    value: "RAP3GS + the EM ASIC: 7x11 mm earpiece, IHF speaker, electret microphone; Pop-Port"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 275-280"
+  fm:
+    value: "none in the feature list"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 15-18"
+  bluetooth:
+    value: "TI BRF6150, Bluetooth 1.2; PCM audio to RAP3GS; ('BC3' / 'BC02' leftovers in the text)"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 16, p. 43, p. 264, p. 268-270, p. 276"
+  irda:
+    value: "infrared 115 kbps in the feature list; parts list: IrDA 1.152 Mbit/s module; CIM-138M7-T on the schematic; host not read [U] [C:fw]"
+    evidence: "[U] [C:fw]"
+    source: "doc:rm227/L3L4 p. 16, p. 47; doc:rm227/Sch p. 2"
+  usb:
+    value: "USB 2.0 full speed through the Pop-Port; test point 'Helen usb0_txen' - on the application processor; BETTY VOUT"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 16, p. 130, p. 263, p. 265"
+  connector:
+    value: "Pop-Port; charger; microSD; SIM; battery"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 16, p. 281-283"
+  vibra:
+    value: "present, on the EM ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 16, p. 279"
+  lights:
+    value: "external LED SMPS on BETTY PWM300 for six display LEDs; EL keyboard backlight (driver switched by BETTY GenOut1); e-mail LED on a Helen3 GPIO"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 263, p. 271-273"
+  sensors:
+    value: "ambient light sensor (phototransistor; SFH3710 on the schematic)"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 16, p. 46; doc:rm227/Sch p. 2"
+  battery:
+    value: "one SIM, 1.8 / 3 V on the EM ASIC's VSIM1; BP-4L 1500 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 17, p. 20, p. 263, p. 265"
+  unusual:
+    value: "WLAN: STLC4550 module (N6300) + RF5924 front end by the parts list; the system chapter still describes the E61's STLC4370; host bus not printed (SPI from the APE on the E65's schematic [D]); QWERTY on the APE matrix; GPS: none; TV-out: none [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm227/L3L4 p. 16, p. 43, p. 270"
+
+boards:
+  engine:
+    value: "System/RF module 1ZH (schematic label 1zh_08)"
+    evidence: "[C:fw]"
+    source: "doc:rm227/L3L4 p. 18; doc:rm227/Sch p. 2"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID table not looked for"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 2 packages staged from the full library (RM-227_emea_2.0633.65.01_v7.10.exe, RM-227_emea_3.0633.69.00_v7.0.exe); packages: listed 30 ok 2; images by role: core 2 user-area 1 variant 25; versions 2.0633.65.01 to 3.0633.69.00; dates 03-10-07 to 06-02-08; decryption none needed, plain 2; the Care packing lists' versions 2.0633.65.01 3.0633.69.00 (groups emea)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "30 packages named for the type in the full library's listing; 7 versions by name, 1.0633.22.05 to 3.0633.69.00; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 30 installers in 30 members, 2.64 GiB; package styles: region_sw_v x30; software versions by name: 7 (1.0633.22.05 .. 3.0633.69.00); data-package versions: 21 (1.0 .. 7.10); variants by name: EMEA x22; LTA x5; APAC x2; US x1"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-227_emea_3.0633.69.00_v7.0.exe (largest, 201 MB); RM-227_emea_2.0633.65.01_v7.10.exe (latest, 42 MB)"
+  versions:
+    value: "2.0633.65.01, 3.0633.69.00; the cellular engine's own identity blocks: 2.0615.11, 3.0615.3"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003000000000000 0003192101002000 0003192101002100 0003192101002200 000C192101002000 000C192101002100 000C192101002200 0103192101003000 010C192101003000 010C192101013000 (the middle digits 000000, 192101); the application engine's flash algorithm 'OMAP1710 UNISTORE-II-1.2.1 ALG' accepts the hardware ids 17100700 17100701 17100702 17100708"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR APE NAND; the table of contents at CMT 0x400; partitions written (name=size): CMT NOLO=10128 CMT DSP0=1396012 CMT MCUSW=3307672 CMT ADL=43516 APE X-LOADER=8704 APE SOS+LOADER=14336 APE ADL=92672 APE SOS+XZIP=35328 APE SOS*CORE=37745152 CMT RAP3=0 CMT VECTORS=1908 APE SOS+ROFS=27133440 APE SOS+ROFX=512; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat rofs rofx rom.eka2; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): APE:ADL=arm9/v4t APE:SOS+LOADER=arm9/v5t APE:SOS+ROFX=none/v4 APE:SOS+XZIP=none/v4t APE:X-LOADER=none/v5t CMT:ADL=arm9/v4t CMT:NOLO=none/v4t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 1395036 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "15 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CMT_APE_WAKEUP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "43 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "22 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; clock wdog; dsp-interface mdi_rap3g; flash flash; indicators light; the files: hw_aci.c hw_ad.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_irq_1.c hw_kasumi.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_reg.c hw_retu.c hw_tahvo.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0; device drivers in the ROM's listing: bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd custom.ldd d_display.ldd dataport.csy ebridgeutil.ldd ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy ehwa.ldd ehwaomap.pdd elocal.fsy elocd.ldd erofs.fsy euart.pdd eusbc.ldd ircomm.csy iscdriver.ldd iscdriverextension.ldd iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd mednand.pdd mednand1.pdd medsd.pdd mobilecrashdriver.ldd msfs.fsy phonetsy.tsy secldd.ldd sim.tsy sosadlserver.ldd ssi.pdd stildd.ldd test.ldd usbisa.ldd wlanldd.ldd wlanpdd.pdd wlanpddumac.pdd xbus.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rap3gs-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "helen3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "helen3-c55x"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "bt202-bc3"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "brf6150"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "stlc4370"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "stlc45x0"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "pihi"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "nand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-320x240"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 30 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2007; S60 3rd (Symbian 9.1); RAP3GS v2.0E; HELEN3 PS2.0 (OMAP1710); AVILMA + BETTY; oddities: QWERTY on the APE matrix; WLAN STLC4550; STV0984N camera accelerator; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm227/L3L4 = L3_L4 Issue 1 2007-03 (308 p.: general p. 15-18, parts list p. 39-47 searched, camera p. 241, system module p. 259-290 by keyword); doc:rm227/Sch = Schematics 1.0 2007-02-26 (service schematics, block labels). Not read: L1/L2 1.0, the clocking and ASIC paragraphs in full. Missing: HWID"
+  documents_status: null
+  web: []

@@ -1,0 +1,1389 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# THE SPEED CLASSES, for `cargo xtask bench`: each drives a die into a state and holds it
+# there while both sides of an A/B -- a base commit and its head, the same binary twice (A/A), the machine natively and
+# in wasm or the browser -- run the same stretch from the same snapshot, alternately (interleaved A/B), CPU time
+# compared.
+#
+# [held.NAME] -- a state, reached once by `ngfxe run --no-landmarks` and kept as a snapshot in the cache (never in git):
+#   build    the die (a build's name in the dies' cache)
+#   args     machine options, the same for every run that restores it (its snapshot identity carries them)
+#   prep     options only the run that reaches it needs (--call-in: the call is in the snapshot after)
+#   script   `ngfxe run`'s --scenario language (tests/scenarios/scenarios.toml's scripts with the runner's
+#            conveniences expanded); `mark hold` names the state, and the script runs on past it
+#            (`wait 1M`, `end`). `ngfxe run` runs it, its key presses become --keys at the same steps, a second run
+#            with those keys and no scenario writes the snapshot at the mark's step (a snapshot taken under a
+#            scenario carries its section, which a run without one refuses), and a third, the scenario again with
+#            --snapshot-at the mark's step, must equal it section for section but for the scenario's own.
+#   {scene}  in args: a still picture the bench writes (colour bars over a grey ramp, as the scenario runner's), so
+#            the camera's viewfinder is a still screen; the path is the options identity's spelling on both sides.
+#
+# [class.NAME] -- what is measured:
+#   build, held    the die and the state it starts from (none: power-on)
+#   args           machine options, both sides (a held state's args are added)
+#   steps          the stretch, in steps (26 M a guest second)
+#   keys           --keys during the stretch, steps relative to its start ("+10M:lsk"; "+2G:5:39M" holds the key 39 M
+#                  steps, else the default 3 M; at most 127 presses a stretch, --keys' bound)
+#   repeat         a key pressed `times` times, `every` steps apart from `first`
+#   sleeping       a class the sleep skip dominates: CPU seconds are few, so its stretch is long (the process clock
+#                  ticks at 15.6 ms on Windows)
+#
+# LLE MODE: the classes whose options -- their own or their held state's -- carry `--dsp lle` run the same machine
+# with the Lead3 running the die's DSP code as agent 1, from held states `ngfxe run --dsp lle` makes (D4SN version 3).
+# They are reported against LLE mode's floors, not the HLE classes': a busy class against real time (26 M steps/s; the
+# floor is the call's, the others are reported against it), a sleeping one against ten times real time (260 M
+# steps/s). `lle-call` is the floor's call class: the call's signalling and its speech through the DSP's own codec, at
+# the full rate the network assigns by default. `lle-call-efr` and `lle-call-amr` are the same call at
+# the enhanced full rate and AMR 12.2 (`--net codec=`; the AMR call is the heaviest). The wasm bench's module has LLE
+# mode as the web's LLE module has it (`--wasm` runs these classes in Node); `--browser` runs them in the web's LLE
+# module.
+#
+# The classes; the camera holds the viewfinder on a still scene (a still 352 x 288 PPM); the Java game is held in
+# play (its menu is at rest: the MCU sleeps there, measured); `gprs` is the idle screen on a cell with GPRS
+# (--net gprs=1).
+
+[held.idle]
+build = "rh20-0408"
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+mark hold
+wait 1M
+end
+"""
+
+[held.idle-0634]
+build = "rh20-0634"
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+mark hold
+wait 1M
+end
+"""
+
+[held.idle-rm37]
+build = "rm37-0310"
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+mark hold
+wait 1M
+end
+"""
+
+[held.idle-netoff]
+build = "rh20-0408"
+args = ["--net", "off"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+mark hold
+wait 1M
+end
+"""
+
+[held.gprs]
+build = "rh20-0408"
+args = ["--net", "gprs=1"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+mark hold
+wait 1M
+end
+"""
+
+[held.call]
+build = "rh20-0408"
+prep = ["--call-in", "800M:+15551234"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+mark hold
+wait 1M
+end
+"""
+
+[held.java]
+build = "rh20-0408"
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key lsk
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list new
+key down
+screen game-list-wr new
+key lsk
+screen game-options new
+key lsk
+screen game-splash new timeout=1500M
+screen game-menu new timeout=1500M
+key lsk
+wait 300M
+mark hold
+wait 1M
+end
+"""
+
+[held.camera]
+build = "rh20-0408"
+args = ["--camera", "{scene}"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key lsk
+screen menu new
+key down
+key down
+key down
+key down
+key down
+screen media-item new
+key lsk
+screen media new
+key lsk
+screen camera-modes new
+key lsk
+screen viewfinder new timeout=1500M
+mark hold
+wait 1M
+end
+"""
+
+[class.boot]
+title = "the boot: 04.08 from power-on, the first 13 guest seconds"
+build = "rh20-0408"
+steps = "338M"
+
+[class.idle]
+title = "idle: 04.08 at its idle screen, 160 guest seconds"
+build = "rh20-0408"
+held = "idle"
+steps = "4160M"
+sleeping = true
+
+[class.idle-0634]
+title = "idle: 06.34 at its idle screen, 160 guest seconds"
+build = "rh20-0634"
+held = "idle-0634"
+steps = "4160M"
+sleeping = true
+
+[class.idle-rm37]
+title = "idle: RM-37 3.10 at its idle screen, 160 guest seconds"
+build = "rm37-0310"
+held = "idle-rm37"
+steps = "4160M"
+sleeping = true
+
+[class.idle-netoff]
+title = "idle: 04.08 with no network, 160 guest seconds"
+build = "rh20-0408"
+held = "idle-netoff"
+steps = "4160M"
+sleeping = true
+
+[class.menu]
+title = "menu: 04.08 from the idle screen, lsk then 40 x down 30 M steps apart"
+build = "rh20-0408"
+held = "idle"
+steps = "1240M"
+keys = ["+10M:lsk"]
+repeat = { key = "down", first = "+40M", every = "30M", times = 40 }
+
+[class.call]
+title = "call: 04.08 in a call answered with send, 120 guest seconds"
+build = "rh20-0408"
+held = "call"
+steps = "3120M"
+sleeping = true
+
+[class.gprs]
+title = "gprs: 04.08 at its idle screen on a cell with GPRS, 160 guest seconds"
+build = "rh20-0408"
+held = "gprs"
+steps = "4160M"
+sleeping = true
+
+[class.java]
+title = "java: 04.08 playing Water Rapids, 20 guest seconds"
+build = "rh20-0408"
+held = "java"
+steps = "520M"
+
+[class.camera]
+title = "camera: 04.08's viewfinder on a still scene, 20 guest seconds"
+build = "rh20-0408"
+held = "camera"
+steps = "520M"
+
+# --- LLE mode -----------------------------------------------------------------------------------------------
+
+[held.lle-idle]
+build = "rh20-0408"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+mark hold
+wait 1M
+end
+"""
+
+[held.lle-idle-rm37]
+build = "rm37-0310"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+mark hold
+wait 1M
+end
+"""
+
+[held.lle-search]
+build = "rh20-0408"
+args = ["--dsp", "lle"]
+script = """
+wait 14M
+mark hold
+wait 1M
+end
+"""
+
+[held.lle-tune]
+build = "rm37-0440"
+args = ["--dsp", "lle", "--net", "off"]
+script = """
+wait 73M
+mark hold
+wait 1M
+end
+"""
+
+[held.lle-call]
+build = "rh20-0408"
+args = ["--dsp", "lle"]
+prep = ["--call-in", "800M:+15551234"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+mark hold
+wait 1M
+end
+"""
+
+# the call's two heavier codecs: the same call, the network assigning the enhanced full rate or AMR 12.2
+# (`--net codec=`), the speech through the DSP's own codec
+[held.lle-call-efr]
+build = "rh20-0408"
+args = ["--dsp", "lle", "--net", "codec=efr"]
+prep = ["--call-in", "800M:+15551234"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+mark hold
+wait 1M
+end
+"""
+
+[held.lle-call-amr]
+build = "rh20-0408"
+args = ["--dsp", "lle", "--net", "codec=amr12.2"]
+prep = ["--call-in", "800M:+15551234"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+mark hold
+wait 1M
+end
+"""
+
+# family B's call, so the classes cover both families: RM-37 03.10 answering the same call at the full rate (family B's
+# bearer offers no AMR on the TCH/F: `tests/tests/lle_codecs.rs`)
+[held.lle-call-rm37]
+build = "rm37-0310"
+args = ["--dsp", "lle"]
+prep = ["--call-in", "800M:+15551234"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+mark hold
+wait 1M
+end
+"""
+
+[class.lle-boot]
+title = "LLE boot: 04.08 from power-on with the phone's own DSP code, the first 13 guest seconds"
+build = "rh20-0408"
+args = ["--dsp", "lle"]
+steps = "338M"
+
+[class.lle-boot-rm37]
+title = "LLE boot: RM-37 3.10 from power-on with the phone's own DSP code, the first 13 guest seconds"
+build = "rm37-0310"
+args = ["--dsp", "lle"]
+steps = "338M"
+
+[class.lle-search]
+title = "LLE search: 04.08's DSP searching for the cell and camping, both processors awake, 2 guest seconds"
+build = "rh20-0408"
+held = "lle-search"
+steps = "52M"
+
+[class.lle-tune]
+title = "LLE tune: RM-37 04.40's DSP synthesising the start-up tune, no network, 4.65 guest seconds"
+build = "rm37-0440"
+held = "lle-tune"
+steps = "121M"
+
+[class.lle-idle]
+title = "LLE idle: 04.08 at its idle screen with the phone's own DSP code, 160 guest seconds"
+build = "rh20-0408"
+held = "lle-idle"
+steps = "4160M"
+sleeping = true
+
+[class.lle-idle-rm37]
+title = "LLE idle: RM-37 3.10 at its idle screen with the phone's own DSP code, 160 guest seconds"
+build = "rm37-0310"
+held = "lle-idle-rm37"
+steps = "4160M"
+sleeping = true
+
+[class.lle-call]
+title = "LLE call: 04.08 in a call answered with send, the phone's own DSP code, 20 guest seconds"
+build = "rh20-0408"
+held = "lle-call"
+steps = "520M"
+
+[class.lle-call-efr]
+title = "LLE EFR call: 04.08 in a call at the enhanced full rate, the phone's own DSP code, 20 guest seconds"
+build = "rh20-0408"
+held = "lle-call-efr"
+steps = "520M"
+
+[class.lle-call-amr]
+title = "LLE AMR call: 04.08 in a call at AMR 12.2, the phone's own DSP code, 20 guest seconds"
+build = "rh20-0408"
+held = "lle-call-amr"
+steps = "520M"
+
+[class.lle-call-rm37]
+title = "LLE call: RM-37 3.10 in a call answered with send, the phone's own DSP code, 20 guest seconds"
+build = "rm37-0310"
+held = "lle-call-rm37"
+steps = "520M"
+
+# --- the later DSP generation: the 3220 --------------------------------------------------------------- RH-37 06.22
+# runs the DSP's own code alone (its program is not admitted to the stand-in), so it has LLE mode's classes only: its
+# boot, its idle and the three calls, as 04.08's. The later generation's call path is a speed target (19.0, 166.1,
+# 31.9 / 22.9 / 21.6 M steps/s; its EFR and AMR calls below real time).
+
+[held.lle-idle-rh37]
+build = "rh37-v0622"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+mark hold
+wait 1M
+end
+"""
+
+[held.lle-call-rh37]
+build = "rh37-v0622"
+args = ["--dsp", "lle"]
+prep = ["--call-in", "800M:+15551234"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+mark hold
+wait 1M
+end
+"""
+
+[held.lle-call-efr-rh37]
+build = "rh37-v0622"
+args = ["--dsp", "lle", "--net", "codec=efr"]
+prep = ["--call-in", "800M:+15551234"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+mark hold
+wait 1M
+end
+"""
+
+[held.lle-call-amr-rh37]
+build = "rh37-v0622"
+args = ["--dsp", "lle", "--net", "codec=amr12.2"]
+prep = ["--call-in", "800M:+15551234"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+mark hold
+wait 1M
+end
+"""
+
+[class.lle-boot-rh37]
+title = "LLE boot: the 3220's 06.22 from power-on with the phone's own DSP code, the first 13 guest seconds"
+build = "rh37-v0622"
+args = ["--dsp", "lle"]
+steps = "338M"
+
+[class.lle-idle-rh37]
+title = "LLE idle: the 3220's 06.22 at its idle screen with the phone's own DSP code, 160 guest seconds"
+build = "rh37-v0622"
+held = "lle-idle-rh37"
+steps = "4160M"
+sleeping = true
+
+[class.lle-call-rh37]
+title = "LLE call: the 3220's 06.22 in a call answered with send, the phone's own DSP code, 20 guest seconds"
+build = "rh37-v0622"
+held = "lle-call-rh37"
+steps = "520M"
+
+[class.lle-call-efr-rh37]
+title = "LLE EFR call: the 3220's 06.22 in a call at the enhanced full rate, the phone's own DSP code, 20 guest seconds"
+build = "rh37-v0622"
+held = "lle-call-efr-rh37"
+steps = "520M"
+
+[class.lle-call-amr-rh37]
+title = "LLE AMR call: the 3220's 06.22 in a call at AMR 12.2, the phone's own DSP code, 20 guest seconds"
+build = "rh37-v0622"
+held = "lle-call-amr-rh37"
+steps = "520M"
+
+# --- the 3220's Java games ---------------------------------------------------------- The five games 06.22 ships (its
+# factory suites in java/games, Applications > Games > Select game, named as the list shows them), each held in play
+# past its menu (New game, the game's own screen) in LLE mode, and one class from the game list into the first (the
+# cold path: the suite's load, its splash and menu, its first seconds of play). Each held state starts at power-on:
+# Menu, Applications, Games, Select game. The clock is never set, so the phone asks for it at the first game (the time,
+# the zone and the date, each taken as offered with the middle key) and lists the games again. A class presses keys
+# where the game needs a person to go on, and says what they do; the classes play 20 guest seconds and more.
+
+# Water Rapids: New game, the raft on the river 5 guest seconds in (it needs no key to go on)
+[held.lle-java1-rh37]
+build = "rh37-v0622"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key select
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen applications-item new
+key select
+screen applications new
+key select
+screen games new
+key select
+screen game-list new
+key select
+screen clock-time new timeout=1500M
+key select
+screen clock-zone new timeout=1500M
+key select
+screen clock-date new timeout=1500M
+key select
+screen game-list-again new timeout=1500M
+key select
+wait 468M
+screen game-menu settle=26M timeout=1500M
+key select
+wait 130M
+mark hold
+wait 1M
+end
+"""
+
+# Dance DeLight: New game, the first dancer chosen, the opponent picked by the phone; held as the first sequence is shown
+[held.lle-java2-rh37]
+build = "rh37-v0622"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key select
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen applications-item new
+key select
+screen applications new
+key select
+screen games new
+key select
+screen game-list new
+key select
+screen clock-time new timeout=1500M
+key select
+screen clock-zone new timeout=1500M
+key select
+screen clock-date new timeout=1500M
+key select
+screen game-list-again new timeout=1500M
+key down
+screen game-list-2 new
+key select
+wait 468M
+screen game-menu settle=26M timeout=1500M
+key select
+wait 78M
+key select
+wait 91M
+mark hold
+wait 1M
+end
+"""
+
+# Phantom Spider: New game, the story passed, the fight with the spider 5 guest seconds in
+[held.lle-java3-rh37]
+build = "rh37-v0622"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key select
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen applications-item new
+key select
+screen applications new
+key select
+screen games new
+key select
+screen game-list new
+key select
+screen clock-time new timeout=1500M
+key select
+screen clock-zone new timeout=1500M
+key select
+screen clock-date new timeout=1500M
+key select
+screen game-list-again new timeout=1500M
+key down
+screen game-list-2 new
+key down
+screen game-list-3 new
+key select
+wait 468M
+screen game-menu settle=26M timeout=1500M
+key select
+wait 52M
+key select
+wait 208M
+key select
+wait 130M
+mark hold
+wait 1M
+end
+"""
+
+# Adventure Race: New game, the first day's event (mountain biking) begun, the pedal meter about to sweep
+[held.lle-java4-rh37]
+build = "rh37-v0622"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key select
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen applications-item new
+key select
+screen applications new
+key select
+screen games new
+key select
+screen game-list new
+key select
+screen clock-time new timeout=1500M
+key select
+screen clock-zone new timeout=1500M
+key select
+screen clock-date new timeout=1500M
+key select
+screen game-list-again new timeout=1500M
+key down
+screen game-list-2 new
+key down
+screen game-list-3 new
+key down
+screen game-list-4 new
+key select
+wait 468M
+screen game-menu settle=26M timeout=1500M
+key select
+wait 52M
+key select
+wait 468M
+key select
+wait 57M
+mark hold
+wait 1M
+end
+"""
+
+# Club Pinball: New game, the first ball shot with 5 (held 1.5 guest seconds)
+[held.lle-java5-rh37]
+build = "rh37-v0622"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key select
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen applications-item new
+key select
+screen applications new
+key select
+screen games new
+key select
+screen game-list new
+key select
+screen clock-time new timeout=1500M
+key select
+screen clock-zone new timeout=1500M
+key select
+screen clock-date new timeout=1500M
+key select
+screen game-list-again new timeout=1500M
+key down
+screen game-list-2 new
+key down
+screen game-list-3 new
+key down
+screen game-list-4 new
+key down
+screen game-list-5 new
+key select
+wait 468M
+screen game-menu settle=26M timeout=1500M
+key select
+wait 52M
+key 5 hold=39M
+wait 26M
+mark hold
+wait 1M
+end
+"""
+
+# the game list (Applications > Games > Select game, the clock set first): the cold path's start
+[held.lle-games-rh37]
+build = "rh37-v0622"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key select
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen applications-item new
+key select
+screen applications new
+key select
+screen games new
+key select
+screen game-list new
+key select
+screen clock-time new timeout=1500M
+key select
+screen clock-zone new timeout=1500M
+key select
+screen clock-date new timeout=1500M
+key select
+screen game-list-again new timeout=1500M
+mark hold
+wait 1M
+end
+"""
+
+# the river carries the raft: no key is needed to go on (in play after 90 guest seconds untouched)
+[class.lle-java1-rh37]
+title = "LLE Java: the 3220's 06.22 playing Water Rapids, the phone's own DSP code, 20 guest seconds"
+build = "rh37-v0622"
+held = "lle-java1-rh37"
+steps = "520M"
+
+# the first round's sequence answered as it was shown (ball 3, then its colour, orange: 0) -- an unanswered round ends
+# the game -- and the second round's shown
+[class.lle-java2-rh37]
+title = "LLE Java: the 3220's 06.22 playing Dance DeLight, the phone's own DSP code, 20 guest seconds"
+build = "rh37-v0622"
+held = "lle-java2-rh37"
+steps = "520M"
+keys = ["+156M:3", "+182M:0"]
+
+# the fight goes on without a key (in play after 60 guest seconds untouched; a ship moved and firing was lost sooner)
+[class.lle-java3-rh37]
+title = "LLE Java: the 3220's 06.22 playing Phantom Spider, the phone's own DSP code, 20 guest seconds"
+build = "rh37-v0622"
+held = "lle-java3-rh37"
+steps = "520M"
+
+# a person pedalling: 6 and 4 in turn every 18 M steps (0.7 s) against the pedal meter, the race clock running
+[class.lle-java4-rh37]
+title = "LLE Java: the 3220's 06.22 playing Adventure Race, the phone's own DSP code, 20 guest seconds"
+build = "rh37-v0622"
+held = "lle-java4-rh37"
+steps = "520M"
+keys = [
+  "+0M:6:2M",
+  "+18M:4:2M",
+  "+36M:6:2M",
+  "+54M:4:2M",
+  "+72M:6:2M",
+  "+90M:4:2M",
+  "+108M:6:2M",
+  "+126M:4:2M",
+  "+144M:6:2M",
+  "+162M:4:2M",
+  "+180M:6:2M",
+  "+198M:4:2M",
+  "+216M:6:2M",
+  "+234M:4:2M",
+  "+252M:6:2M",
+  "+270M:4:2M",
+  "+288M:6:2M",
+  "+306M:4:2M",
+  "+324M:6:2M",
+  "+342M:4:2M",
+  "+360M:6:2M",
+  "+378M:4:2M",
+  "+396M:6:2M",
+  "+414M:4:2M",
+  "+432M:6:2M",
+  "+450M:4:2M",
+  "+468M:6:2M",
+  "+486M:4:2M",
+  "+504M:6:2M",
+]
+
+# a person's 3-second round: the plunger (5, held 30 M steps; no flipper pressed while it is held, which keeps it from
+# firing) -- a lost ball shot again --, then both flippers (1 and 3) twice
+[class.lle-java5-rh37]
+title = "LLE Java: the 3220's 06.22 playing Club Pinball, the phone's own DSP code, 20 guest seconds"
+build = "rh37-v0622"
+held = "lle-java5-rh37"
+steps = "520M"
+keys = [
+  "+13M:5:30M",
+  "+47M:1:6M",
+  "+47M:3:6M",
+  "+65M:1:6M",
+  "+65M:3:6M",
+  "+91M:5:30M",
+  "+125M:1:6M",
+  "+125M:3:6M",
+  "+143M:1:6M",
+  "+143M:3:6M",
+  "+169M:5:30M",
+  "+203M:1:6M",
+  "+203M:3:6M",
+  "+221M:1:6M",
+  "+221M:3:6M",
+  "+247M:5:30M",
+  "+281M:1:6M",
+  "+281M:3:6M",
+  "+299M:1:6M",
+  "+299M:3:6M",
+  "+325M:5:30M",
+  "+359M:1:6M",
+  "+359M:3:6M",
+  "+377M:1:6M",
+  "+377M:3:6M",
+  "+403M:5:30M",
+  "+437M:1:6M",
+  "+437M:3:6M",
+  "+455M:1:6M",
+  "+455M:3:6M",
+  "+481M:5:30M",
+  "+515M:1:6M",
+  "+515M:3:6M",
+]
+
+# the cold path: the game list held, Open on the first game (its suite loaded, its splash, its menu), New game at 500 M
+# steps, and its first 21 guest seconds of play
+[class.lle-java-cold-rh37]
+title = "LLE Java, the cold path: the 3220's 06.22 from its game list into Water Rapids, its own DSP code, 40 guest seconds"
+build = "rh37-v0622"
+held = "lle-games-rh37"
+steps = "1040M"
+keys = ["+10M:select", "+500M:select"]
+
+# --- every release build's Java games ------------------------------------------------ The bar is every release phone's
+# games, not the 3220's alone: each build's factory games, as its list shows them (two each),
+# held in play past their menus in LLE mode as the 3220's are. Their paths are the scenarios'
+# (tests/scenarios/menus/rh20.toml, rm37.toml): the 6220's Games is the menu's eighth item, its list reached by Games >
+# Select game (06.34 asks for its clock there: the time and the zone as offered, the date typed); the 6610i's and the
+# 7250i's the tenth; then the game's place in the list, Options > Open, its splash and its menu, and its menu's first
+# item.
+
+# Backgammon: its menu's 1 player, then New game; held at the board, the computer's first turn played
+[held.lle-java1-0408]
+build = "rh20-0408"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key lsk
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list new
+key lsk
+screen game-options new
+key lsk
+screen game-splash new timeout=1500M
+screen game-menu new timeout=1500M
+key lsk
+wait 52M
+key lsk
+wait 78M
+mark hold
+wait 1M
+end
+"""
+
+# Water Rapids: New game, the raft on the river 5 guest seconds in (no key needed to go on)
+[held.lle-java2-0408]
+build = "rh20-0408"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key lsk
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list new
+key down
+screen game-list-2 new
+key lsk
+screen game-options new
+key lsk
+screen game-splash new timeout=1500M
+screen game-menu new timeout=1500M
+key lsk
+key lsk
+wait 130M
+mark hold
+wait 1M
+end
+"""
+
+# Water Rapids: New game, the raft on the river 5 guest seconds in (no key needed to go on)
+[held.lle-java1-0634]
+build = "rh20-0634"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key lsk
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen need-time new
+key lsk
+screen time-zone new
+key lsk
+screen date new
+key 2
+key 3
+key 0
+key 9
+key 2
+key 0
+key 2
+key 6
+screen date-typed new
+key lsk
+screen game-list new
+key lsk
+screen game-options new
+key lsk
+screen game-splash new timeout=1500M
+screen game-menu new timeout=1500M
+key lsk
+key lsk
+wait 130M
+mark hold
+wait 1M
+end
+"""
+
+# Backgammon: its menu's 1 player, then New game; held at the board, the computer's first turn played
+[held.lle-java2-0634]
+build = "rh20-0634"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key lsk
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen need-time new
+key lsk
+screen time-zone new
+key lsk
+screen date new
+key 2
+key 3
+key 0
+key 9
+key 2
+key 0
+key 2
+key 6
+screen date-typed new
+key lsk
+screen game-list new
+key down
+screen game-list-2 new
+key lsk
+screen game-options new
+key lsk
+screen game-splash new timeout=1500M
+screen game-menu new timeout=1500M
+key lsk
+wait 52M
+key lsk
+wait 78M
+mark hold
+wait 1M
+end
+"""
+
+# Bounce: New game, level 1 (the ball waits for a key)
+[held.lle-java1-0440]
+build = "rm37-0440"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key lsk
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list new
+key lsk
+screen game-options new
+key lsk
+screen game-splash new timeout=1500M
+screen game-menu new timeout=1500M
+key lsk
+wait 52M
+mark hold
+wait 1M
+end
+"""
+
+# Chess Puzzle: New game, the puzzle's banner, then the board, its clock running (no key needed: the puzzle's clock)
+[held.lle-java2-0440]
+build = "rm37-0440"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key lsk
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list new
+key down
+screen game-list-2 new
+key lsk
+screen game-options new
+key lsk
+screen game-splash new timeout=1500M
+screen game-menu new timeout=1500M
+key lsk
+wait 130M
+mark hold
+wait 1M
+end
+"""
+
+# Triple Pop: its menu's title scrolls (never settled: waited for), New game, the balls in play (no key needed)
+[held.lle-java1-7250i]
+build = "nhl4jx-v0541"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key lsk
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list new
+key lsk
+screen game-options new
+key lsk
+screen game-splash new timeout=1500M
+wait 260M
+key lsk
+wait 130M
+mark hold
+wait 1M
+end
+"""
+
+# Bounce: New game, level 1 (the ball waits for a key)
+[held.lle-java2-7250i]
+build = "nhl4jx-v0541"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+key lsk
+screen menu new
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+screen games-item new
+key lsk
+screen games new
+key lsk
+screen game-list new
+key down
+screen game-list-2 new
+key lsk
+screen game-options new
+key lsk
+screen game-splash new timeout=1500M
+screen game-menu new timeout=1500M
+key lsk
+wait 52M
+mark hold
+wait 1M
+end
+"""
+
+# a person at the board: 5 (pick and drop) every 2 gs
+[class.lle-java1-0408]
+title = "LLE Java: the 6220's 04.08 playing Backgammon, the phone's own DSP code, 20 guest seconds"
+build = "rh20-0408"
+held = "lle-java1-0408"
+steps = "520M"
+keys = [
+  "+0M:5",
+  "+52M:5",
+  "+104M:5",
+  "+156M:5",
+  "+208M:5",
+  "+260M:5",
+  "+312M:5",
+  "+364M:5",
+  "+416M:5",
+  "+468M:5",
+]
+
+# no key is needed to go on
+[class.lle-java2-0408]
+title = "LLE Java: the 6220's 04.08 playing Water Rapids, the phone's own DSP code, 20 guest seconds"
+build = "rh20-0408"
+held = "lle-java2-0408"
+steps = "520M"
+
+# no key is needed to go on
+[class.lle-java1-0634]
+title = "LLE Java: the 6220's 06.34 playing Water Rapids, the phone's own DSP code, 20 guest seconds"
+build = "rh20-0634"
+held = "lle-java1-0634"
+steps = "520M"
+
+# a person at the board: 5 (pick and drop) every 2 gs
+[class.lle-java2-0634]
+title = "LLE Java: the 6220's 06.34 playing Backgammon, the phone's own DSP code, 20 guest seconds"
+build = "rh20-0634"
+held = "lle-java2-0634"
+steps = "520M"
+keys = [
+  "+0M:5",
+  "+52M:5",
+  "+104M:5",
+  "+156M:5",
+  "+208M:5",
+  "+260M:5",
+  "+312M:5",
+  "+364M:5",
+  "+416M:5",
+  "+468M:5",
+]
+
+# a person rolling the ball right (the key held 1.5 s) and jumping after it, every 2.3 s
+[class.lle-java1-0440]
+title = "LLE Java: the 6610i's 4.40 playing Bounce, the phone's own DSP code, 20 guest seconds"
+build = "rm37-0440"
+held = "lle-java1-0440"
+steps = "520M"
+keys = [
+  "+0M:right:39M",
+  "+42M:up",
+  "+61M:right:39M",
+  "+103M:up",
+  "+122M:right:39M",
+  "+164M:up",
+  "+183M:right:39M",
+  "+225M:up",
+  "+244M:right:39M",
+  "+286M:up",
+  "+305M:right:39M",
+  "+347M:up",
+  "+366M:right:39M",
+  "+408M:up",
+  "+427M:right:39M",
+  "+469M:up",
+  "+488M:right:39M",
+]
+
+# no key is needed to go on
+[class.lle-java2-0440]
+title = "LLE Java: the 6610i's 4.40 playing Chess Puzzle, the phone's own DSP code, 20 guest seconds"
+build = "rm37-0440"
+held = "lle-java2-0440"
+steps = "520M"
+
+# no key is needed to go on
+[class.lle-java1-7250i]
+title = "LLE Java: the 7250i's 5.41 playing Triple Pop, the phone's own DSP code, 20 guest seconds"
+build = "nhl4jx-v0541"
+held = "lle-java1-7250i"
+steps = "520M"
+
+# a person rolling the ball right (the key held 1.5 s) and jumping after it, every 2.3 s
+# (the 7250i's ball is lost and level 1 begins again: in play, played badly)
+[class.lle-java2-7250i]
+title = "LLE Java: the 7250i's 5.41 playing Bounce, the phone's own DSP code, 20 guest seconds"
+build = "nhl4jx-v0541"
+held = "lle-java2-7250i"
+steps = "520M"
+keys = [
+  "+0M:right:39M",
+  "+42M:up",
+  "+61M:right:39M",
+  "+103M:up",
+  "+122M:right:39M",
+  "+164M:up",
+  "+183M:right:39M",
+  "+225M:up",
+  "+244M:right:39M",
+  "+286M:up",
+  "+305M:right:39M",
+  "+347M:up",
+  "+366M:right:39M",
+  "+408M:up",
+  "+427M:right:39M",
+  "+469M:up",
+  "+488M:right:39M",
+]
+
+# --- the 5140 --------------------------------------------------------------------------------------- NPL-5 3.17 runs
+# the later DSP generation's program on the 3220's engine, the DSP's own code alone, so LLE mode's
+# classes only, as the 3220's: its boot, its idle and the three calls (the call-in scenario's screens: the 5140 shows
+# them where the 3220 does).
+
+[held.lle-idle-npl5]
+build = "npl5-v0317"
+args = ["--dsp", "lle"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+mark hold
+wait 1M
+end
+"""
+
+[held.lle-call-npl5]
+build = "npl5-v0317"
+args = ["--dsp", "lle"]
+prep = ["--call-in", "800M:+15551234"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+mark hold
+wait 1M
+end
+"""
+
+[held.lle-call-efr-npl5]
+build = "npl5-v0317"
+args = ["--dsp", "lle", "--net", "codec=efr"]
+prep = ["--call-in", "800M:+15551234"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+mark hold
+wait 1M
+end
+"""
+
+[held.lle-call-amr-npl5]
+build = "npl5-v0317"
+args = ["--dsp", "lle", "--net", "codec=amr12.2"]
+prep = ["--call-in", "800M:+15551234"]
+script = """
+screen idle region=0,112,128,16 settle=100M timeout=1500M
+screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+mark hold
+wait 1M
+end
+"""
+
+[class.lle-boot-npl5]
+title = "LLE boot: the 5140's 3.17 from power-on with the phone's own DSP code, the first 13 guest seconds"
+build = "npl5-v0317"
+args = ["--dsp", "lle"]
+steps = "338M"
+
+[class.lle-idle-npl5]
+title = "LLE idle: the 5140's 3.17 at its idle screen with the phone's own DSP code, 160 guest seconds"
+build = "npl5-v0317"
+held = "lle-idle-npl5"
+steps = "4160M"
+sleeping = true
+
+[class.lle-call-npl5]
+title = "LLE call: the 5140's 3.17 in a call answered with send, the phone's own DSP code, 20 guest seconds"
+build = "npl5-v0317"
+held = "lle-call-npl5"
+steps = "520M"
+
+[class.lle-call-efr-npl5]
+title = "LLE EFR call: the 5140's 3.17 in a call at the enhanced full rate, the phone's own DSP code, 20 guest seconds"
+build = "npl5-v0317"
+held = "lle-call-efr-npl5"
+steps = "520M"
+
+[class.lle-call-amr-npl5]
+title = "LLE AMR call: the 5140's 3.17 in a call at AMR 12.2, the phone's own DSP code, 20 guest seconds"
+build = "npl5-v0317"
+held = "lle-call-amr-npl5"
+steps = "520M"

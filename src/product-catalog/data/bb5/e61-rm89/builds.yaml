@@ -1,0 +1,102 @@
+schema: 7
+designator: "RM-89"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-89"
+    packages: 22
+    mcu_sw_versions: 22
+    first_version: "01.0"
+    last_version: "18.06.05"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS APAC EMEA LTA"
+census_packages: 2
+
+builds:
+  - build: "8be3af37845e96297579f044efbb28143d6449e56699e9cc173e636259dd7fa2"
+    version: "2.0618.06.05"
+    version_source: "sw.txt"
+    date: "14-07-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-89"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm89_m128_h20_ks_prod_206180605_c00_combined.bin"
+        size: 33396963
+        sha256: "8be3af37845e96297579f044efbb28143d6449e56699e9cc173e636259dd7fa2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1275912
+        code_id: "cf75b1247d4c853a9fe031608aa14bf88434c549d1b9e0d30749c0124173d399"
+    packages:
+      - file: "RM-89_3.6_EMEA.exe"
+        size: 554628309
+        sha256: "91c32aaa1a0a0474ffedfc4d1629f476733c3b3e3130ebd802974a37f96a57c1"
+      - file: "RM-89_Americas_18.06.05_1.0.exe"
+        size: 55311183
+        sha256: "a79bd46b8496f943ddb868bba664dec5474c437aea9cda4dd6202f08446ac966"
+  - build: "ecca5bbe4129cf70e0c7881c8fce001e62033ff221179dd8b363a522aa368bcc"
+    version: "2.0618.06.10"
+    version_source: "sw.txt"
+    date: "22-08-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-89"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm89_m128_h20_ks_prod_206180610_c00_combined.bin"
+        size: 33396963
+        sha256: "ecca5bbe4129cf70e0c7881c8fce001e62033ff221179dd8b363a522aa368bcc"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1275912
+        code_id: "cf75b1247d4c853a9fe031608aa14bf88434c549d1b9e0d30749c0124173d399"
+    packages:
+      - file: "RM-89_3.6_EMEA.exe"
+        size: 554628309
+        sha256: "91c32aaa1a0a0474ffedfc4d1629f476733c3b3e3130ebd802974a37f96a57c1"
+  - build: "27a8be8f553bc349eaecfe3cd8ed20baba24a321a69df1de6a2e12ae6fc4c27b"
+    version: "3.0633.09.04"
+    version_source: "sw.txt"
+    date: "20-11-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-89"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm89_m128_h20_ks_prod_306330904_c00_combined.bin"
+        size: 33647912
+        sha256: "27a8be8f553bc349eaecfe3cd8ed20baba24a321a69df1de6a2e12ae6fc4c27b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1275912
+        code_id: "faa18421bb6f1583c52f8829544407a2688bcc4ea8ac86c83da8896eec13935e"
+    packages:
+      - file: "RM-89_3.6_EMEA.exe"
+        size: 554628309
+        sha256: "91c32aaa1a0a0474ffedfc4d1629f476733c3b3e3130ebd802974a37f96a57c1"

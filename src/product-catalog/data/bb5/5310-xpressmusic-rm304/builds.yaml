@@ -1,0 +1,72 @@
+schema: 7
+designator: "RM-304"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-304"
+    packages: 8
+    mcu_sw_versions: 3
+    first_version: "05.91"
+    last_version: "08.32"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 2
+
+builds:
+  - build: "ec750a86241cd2a00140bdc268524ebc2faef552556ed36065d24ae48113a5f8"
+    version: "03.63"
+    version_source: "identity-block"
+    date: "24-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-303"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm303__03.63.mcusw"
+        size: 17502479
+        sha256: "ec750a86241cd2a00140bdc268524ebc2faef552556ed36065d24ae48113a5f8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x010E0000"
+        size: 1178672
+        code_id: "cd751d05492a79d61628c0741318dc52415dff3df73813a1a417c458f9aba966"
+    packages:
+      - file: "RM-304_DP20_3.10__sw-05.91.exe"
+        size: 38849713
+        sha256: "91ddb1e69ba2534cd1fe6346810903f3ef0074f90cc00e9dfe32b8ae0793c5f6"
+  - build: "614f46033ea9f7fa634fc8369f3369c73bddf24112b4ae47f08fa92f604b5c95"
+    version: "08.32"
+    version_source: "identity-block"
+    date: "23-07-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-303"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm303__08.32.mcusw"
+        size: 17878567
+        sha256: "614f46033ea9f7fa634fc8369f3369c73bddf24112b4ae47f08fa92f604b5c95"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x010E0000"
+        size: 1178668
+        code_id: "52644d3be8d15718337aedb49b558a76eb1e743c7274bdae68abf99c4153fd16"
+    packages:
+      - file: "RM-304_DP20_5.00__sw-08.32.exe"
+        size: 23031216
+        sha256: "b4939c0b06e9fc81173a8035c1c3b4e7cd47baedd73bff14370ca0d72a1776a8"

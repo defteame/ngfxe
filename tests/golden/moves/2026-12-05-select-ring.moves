@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): a select the pointer focused shows no ring until a key is used (`docs/architecture/ui.md`'s
+# Focus: every control but a text field under the keyboard alone), where the browser drew it on a click too; a text
+# field keeps its ring on a click.
+#
+# Fails without it [C:run]: open-focus.test.tsx's select the pointer focused. Moves in the shot matrix: a select pressed
+# or picked with a mouse (the kit-states strips' pointer-focus cell of the native select, the install queue's card after
+# a choice, configure* and new-phone* where a select was pressed); its keyboard focus is unchanged. No machine or A/B
+# output moves.

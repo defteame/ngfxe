@@ -1,0 +1,52 @@
+{
+  "name": "@ngfxe/catalog-browser",
+  "version": "0.3.1",
+  "private": true,
+  "description": "The product catalog's browser: a local web app over the catalog's facts and pictures, with filters, sorting, grouping and compare",
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "vite build --logLevel warn && node server/main.ts",
+    "serve": "node server/main.ts",
+    "dev": "node server/main.ts --dev",
+    "typecheck": "tsc -p tsconfig.page.json && tsc -p tsconfig.node.json && tsc -p server/tsconfig.json",
+    "lint": "eslint --max-warnings 0 .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node ../../../../vitest-run.mjs run",
+    "e2e": "vite build && node test/e2e.mjs",
+    "shots": "node test/shots.mjs",
+    "boundary": "node scripts/boundary.mjs",
+    "kit": "node scripts/kit-rules.mjs",
+    "size": "node scripts/size.mjs",
+    "static": "npm run lint && npm run format:check && npm run kit && npm run boundary",
+    "check": "npm run typecheck && npm run static && npm run test && npm run size"
+  },
+  "dependencies": {
+    "@ngfxe/brand": "0.3.1",
+    "@ngfxe/host-web": "0.3.1",
+    "@ngfxe/theme-default": "0.3.1",
+    "@ngfxe/ui-kit": "0.3.1",
+    "@ngfxe/ui-tokens": "0.3.1",
+    "lucide-react": "1.48.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "tailwindcss": "4.3.3",
+    "zustand": "5.0.15"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.3",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.7",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.1",
+    "happy-dom": "20.14.5",
+    "prettier-plugin-tailwindcss": "0.8.1",
+    "typescript": "6.0.3",
+    "vite": "8.3.1",
+    "vitest": "5.0.2"
+  }
+}

@@ -1,0 +1,14 @@
+schema: 7
+designator: "RH-118"
+census: "none"
+
+library:
+  - row: 118
+    designator: "RH-118"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 118"
+
+builds: []

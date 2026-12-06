@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-03): a look with nothing to place (a generic look, a model's) says why once, on the canvas; the
+# structure's view part says only "Nothing to place on this look." It repeated the canvas's words beside them.
+#
+# Fails without it: Structure.test.tsx (a generic look added). Moves in the shot matrix: the skin editor's states that
+# show a generic look (the view part's line). No machine or A/B output moves.

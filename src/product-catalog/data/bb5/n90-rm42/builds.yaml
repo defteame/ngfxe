@@ -1,0 +1,190 @@
+schema: 7
+designator: "RM-42"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-42"
+    packages: 23
+    mcu_sw_versions: 5
+    first_version: "2.0527.2.3"
+    last_version: "5.0607.7.3"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS APAC EMEA EURO"
+census_packages: 10
+
+builds:
+  - build: "5da1eb963f50388a011231a5bc1bd587a55b1704378f433d126ef850c36165e6"
+    version: "2.0527.2.3"
+    version_source: "sw.txt"
+    date: "06-07-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-42"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "2052723_RM42.C0"
+        size: 32799991
+        sha256: "5da1eb963f50388a011231a5bc1bd587a55b1704378f433d126ef850c36165e6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "0d0070b6051662de8b0de40a8a01d91f3fae0b666f3ccfc20400a181f3807306"
+    packages:
+      - file: "N90 RM-42/RM-42_dp_v_1.0_SW2.0527.2.3_EURO.exe"
+        size: 45895560
+        sha256: "4a5f09a88a70e93f4780b170984306d1e15f69cdc64098fc25601831e51e56eb"
+  - build: "0a50e746f35be494421f280b4a5e4074b75fe89b6a16bd6db68a668625420f08"
+    version: "2.0530.3.5"
+    version_source: "sw.txt"
+    date: "29-07-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-42"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "2053035_RM42.C0"
+        size: 32842525
+        sha256: "0a50e746f35be494421f280b4a5e4074b75fe89b6a16bd6db68a668625420f08"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "0d0070b6051662de8b0de40a8a01d91f3fae0b666f3ccfc20400a181f3807306"
+    packages:
+      - file: "N90 RM-42/RM-42_dp_v_1.0_SW2.0530.3.5_Americas.exe"
+        size: 32306115
+        sha256: "67f19111f5c9c36aeec53262ae89391b2cfb32fe0d500b8b5851ff0ef32653ff"
+      - file: "N90 RM-42/RM-42_dp_v_2.0_SW2.0530.3.5_EURO.exe"
+        size: 48565405
+        sha256: "2140db4198e36679d362403a0cfeb199e7fd7748629e4876eecef9f4b66e4deb"
+      - file: "N90 RM-42/RM-42_dp_v_2.0_SW_2.0530.3.5_APAC.exe"
+        size: 69098855
+        sha256: "61a7bcab5915fccdaf54893dd8b3b07456ec1460090b94d669d65a814fe4dcc0"
+  - build: "1299e7a3719dcb73fd5a18a1028463a78ccb2133973c57676f3b211b56dd64bf"
+    version: "3.0535.4.3"
+    version_source: "sw.txt"
+    date: "01-09-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-42"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "3053543_RM42.C0"
+        size: 33036412
+        sha256: "1299e7a3719dcb73fd5a18a1028463a78ccb2133973c57676f3b211b56dd64bf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "2ada4c08725dbd9a381ac7334cda397660e7bc7c86330a3b7a6843bd0ddb29cc"
+    packages:
+      - file: "N90 RM-42/RM-42_dp_v_3.0_SW3.0535.4.3_EURO.exe"
+        size: 46412002
+        sha256: "b9127ed80188b0c6874872da63a4f7375936b3e9d3680b61aa059def0319966b"
+      - file: "N90 RM-42/RM-42_dp_v_3.0_SW_3.0535.4.3_APAC.exe"
+        size: 38424063
+        sha256: "cfad634334013326ef2d66c765debc06b368bd100e2054b004b4c55741e4f82f"
+  - build: "5c20cba7a3eeef5a34275d897f888adbe11ac97a49d4d99d1f0b6f62fcfa3832"
+    version: "3.0545.5.1"
+    version_source: "sw.txt"
+    date: "07-11-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-42"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "3054551_RM42.C0"
+        size: 32810302
+        sha256: "5c20cba7a3eeef5a34275d897f888adbe11ac97a49d4d99d1f0b6f62fcfa3832"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "866f1ee1a8e47d49ad2ef1e5b399d144b76b4e5e7f4d6682b681a462e3f404e3"
+    packages:
+      - file: "N90 RM-42/RM-42_dp_v_4.0_SW3.0545.5.1_EURO.exe"
+        size: 47980941
+        sha256: "9f4512b6324be81dc615905180e3e50e64726df5bd329169388f222e16c4c16a"
+      - file: "N90 RM-42/RM-42_dp_v_4.0_SW_3.0545.5.1_APAC.exe"
+        size: 38289846
+        sha256: "5d35a5fbd27705b1f1e8dcdc5c5da9e5bba83a97e43f2c1ee1f58ca3d478d1e9"
+  - build: "09d391c5d4cc2361d7ff5d6c5939ef9e988b2ac9c878ed13e590c2feee9696a9"
+    version: "5.0607.7.3"
+    version_source: "sw.txt"
+    date: "16-02-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-42"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "5060773_RM42.C0"
+        size: 32875820
+        sha256: "09d391c5d4cc2361d7ff5d6c5939ef9e988b2ac9c878ed13e590c2feee9696a9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "a9daabe4da2a23d1cd043012b203acf3a9a5ca88dbd197291d1ba31de7a76b96"
+    packages:
+      - file: "N90 RM-42/RM-42_dp_v_5.0_SW5.0607.7.3_EURO.exe"
+        size: 46475210
+        sha256: "f079baedd3a67a335edee4d4792228cb73b7fbdeef77df643a74a5ace42e564d"
+      - file: "N90 RM-42/RM-42_dp_v_5.0_SW_5.0607.7.3_APAC.exe"
+        size: 37508795
+        sha256: "59a0612deab9a94fef0d155bbf6080ccb1d412bf0eb5cb456c6e4875c261a69e"

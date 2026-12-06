@@ -1,0 +1,353 @@
+schema: 7
+designator: "RM-223"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-223"
+    packages: 51
+    mcu_sw_versions: 8
+    first_version: "10.0.032"
+    last_version: "24.0.002"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS11 EURO10 EURO11 MEA10 MEA11"
+census_packages: 22
+
+builds:
+  - build: "613e84eaf689b59bb5ece95f481017584ef801b875e57576bb06347c14e0aa7e"
+    version: "10.0.032"
+    version_source: "sw.txt"
+    date: "20-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-223"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM223_10.0.032_prd.C00"
+        size: 48082727
+        sha256: "613e84eaf689b59bb5ece95f481017584ef801b875e57576bb06347c14e0aa7e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "94c198ac7730099432ef5479ec054580ee9530bfe4d6f09275eacb7022dbafb4"
+    packages:
+      - file: "N81-3 RM-223/RM-223_EURO10_10.0.032_v1.0.exe"
+        size: 157778388
+        sha256: "fcb19607e153f71493b6b5aea53a17da806aeeebf35ede0e4c6213e7a1dce5ab"
+      - file: "N81-3 RM-223/RM-223_MEA10_10.0.032_v1.0.exe"
+        size: 92842327
+        sha256: "62440ceb135b00f0c826e2f2f712324591ea7f01ce9279142a4065c3b72469d4"
+  - build: "df321ef5cdb0b8b277cd5732b9b198106bd917333947e59c0293296720bd87a9"
+    version: "10.0.035"
+    version_source: "sw.txt"
+    date: "15-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-223"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM223_10.0.035_prd.C00"
+        size: 48150311
+        sha256: "df321ef5cdb0b8b277cd5732b9b198106bd917333947e59c0293296720bd87a9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "94c198ac7730099432ef5479ec054580ee9530bfe4d6f09275eacb7022dbafb4"
+    packages:
+      - file: "N81-3 RM-223/RM-223_EURO105_10.0.035_v2.0.exe"
+        size: 158066418
+        sha256: "fb53e7b75e6cce7cf6bd7031a3ddb93c33ed11984c22325fea5fb734da225650"
+      - file: "N81-3 RM-223/RM-223_MEA105_10.0.035_v2.0.exe"
+        size: 92999440
+        sha256: "990cf5eb07890e07291b86aa742360f3ffdb95d5b02da32d3cab6d331ac270ea"
+  - build: "75e2a7c775ad2ddbbfa6dc947959ca0335692c01fee5cb3132a4fa0d2cd62e6b"
+    version: "11.0.045"
+    version_source: "sw.txt"
+    date: "29-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-223"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM223_11.0.045_prd.C00"
+        size: 48195898
+        sha256: "75e2a7c775ad2ddbbfa6dc947959ca0335692c01fee5cb3132a4fa0d2cd62e6b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "70a3f09b4a287c8f3ba4ed37964def7c57d3b856ca2e802d35eeef35e6b68797"
+    packages:
+      - file: "N81-3 RM-223/RM-223_AMERICAS110_11.0.045_v3.0.exe"
+        size: 53685860
+        sha256: "fb55f280eaa0b35a84deba77a2106a3f2946ed8123969f2ec688ddaa8ff538d1"
+      - file: "N81-3 RM-223/RM-223_APAC110_11.0.045_v4.0.exe"
+        size: 109821373
+        sha256: "16cc70c072e30c488158d96a40d1a34afaa638f37d2aec5ccbdc847bfa8bce2a"
+      - file: "N81-3 RM-223/RM-223_EURO110_11.0.045_v3.0.exe"
+        size: 157960728
+        sha256: "720767c1582b96c417df383a6cce71863a000b6cd2dd6542bbd353bbb05af287"
+      - file: "N81-3 RM-223/RM-223_MEA110_11.0.045_v3.0 (2).exe"
+        size: 93470009
+        sha256: "955f40809d0858686048e16d74aee96164f0e95ce52fa0c832a2651531f0cb2a"
+      - file: "N81-3 RM-223/RM-223_MEA110_11.0.045_v3.0.exe"
+        size: 92961474
+        sha256: "99d09330bb643f2adb546825c75d7136e17e07c491ebb9f223e176f533bbbea1"
+      - file: "N81-3 RM-223/RM-223_SWAP110_11.0.045_v2.0.exe"
+        size: 41946343
+        sha256: "bff0f012451c44848fb6c2ee5a4d39eae9d73922c5e2cc12534915ba9cf8bdef"
+      - file: "N81-3 RM-223/RM-223_SWAP110_11.0.045_v4.0.exe"
+        size: 99155473
+        sha256: "abe92783ddd7d3e7375362b4be8459ac8987e6cfe17fe5dca97f39f5c29f7b07"
+  - build: "4fef76813065073bf79333a67b526e191b86b3de98f7511685f25b9abb931700"
+    version: "20.0.056"
+    version_source: "sw.txt"
+    date: "15-05-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-223"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM223_20.0.056_prd.C00"
+        size: 48922841
+        sha256: "4fef76813065073bf79333a67b526e191b86b3de98f7511685f25b9abb931700"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406660
+        code_id: "1eed27c4ce0274fcb6a84131514049c414b23bca2a9fb28ba4d9cf3b7fce9fe3"
+    packages:
+      - file: "N81-3 RM-223/RM-223_APAC200_20.0.056_v5.0.exe"
+        size: 83797781
+        sha256: "3cc5f78ec8e23067d8956ad08a57b40dd6c9a45bda6ad719a71a8dd35ea136fd"
+      - file: "N81-3 RM-223/RM-223_EURO200_20.0.056_v4.0.exe"
+        size: 168372268
+        sha256: "3cfa5723ce468e0eb01ca321e54c3e9712474a2da8d2d44350e8103c90585cd2"
+      - file: "N81-3 RM-223/RM-223_MEA200_20.0.056_v5.0.exe"
+        size: 98738494
+        sha256: "089c01dab8f68dca7563c9cecf6067014df70b2806acb08f8a0fd7bde10e80a1"
+  - build: "9685525d77d7ba45c8ff3250217220b3d1cb0f7413087b8273fd0660568ae100"
+    version: "20.0.057"
+    version_source: "sw.txt"
+    date: "04-06-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-223"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM223_20.0.057_prd.C00"
+        size: 48922841
+        sha256: "9685525d77d7ba45c8ff3250217220b3d1cb0f7413087b8273fd0660568ae100"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406660
+        code_id: "1eed27c4ce0274fcb6a84131514049c414b23bca2a9fb28ba4d9cf3b7fce9fe3"
+    packages:
+      - file: "N81-3 RM-223/RM-223_APAC200_20.0.057_v6.0.exe"
+        size: 74595574
+        sha256: "546afaa011c0b2006be1bbdfdd43746dc7ad49c7c67e398af2bd79532b1885dc"
+  - build: "5fed681869fa2033882da0208fb4a6db396e571d1fe06fc2ab4ed5007acd5598"
+    version: "21.0.010"
+    version_source: "sw.txt"
+    date: "07-01-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-223"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM223_21.0.010_prd.C00"
+        size: 49182034
+        sha256: "5fed681869fa2033882da0208fb4a6db396e571d1fe06fc2ab4ed5007acd5598"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406688
+        code_id: "65e397233ebbce2b8e382f53a7999a5ac2185a97be95e9f03de6d9c20f9292a5"
+    packages:
+      - file: "N81-3 RM-223/RM-223_APAC210_21.0.010_v9.0.exe"
+        size: 117570500
+        sha256: "1980a4957c9bcc9a7eb10661cae27b4ea34046e15b5e572c760625d6d8e9cad4"
+      - file: "N81-3 RM-223/RM-223_EURO210_21.0.010_v6.0.exe"
+        size: 170905089
+        sha256: "d089c02076f093b9f2e3c79e4a226d36f8b172411e716c51fae7143d4151ac84"
+      - file: "N81-3 RM-223/RM-223_MEA210_21.0.010_v7.0.exe"
+        size: 100063979
+        sha256: "bbb2460c368c5c59ef217bfa599d00759632eaaa60a6bbfa639cdcdf2b19b7aa"
+  - build: "faec55f26441609b31ab00327f2ae1d759691430a4941341cc4917ee7713d681"
+    version: "22.0.002"
+    version_source: "sw.txt"
+    date: "05-06-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-223"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM223_22.0.002_prd.C00"
+        size: 49182034
+        sha256: "faec55f26441609b31ab00327f2ae1d759691430a4941341cc4917ee7713d681"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406688
+        code_id: "65e397233ebbce2b8e382f53a7999a5ac2185a97be95e9f03de6d9c20f9292a5"
+    packages:
+      - file: "N81-3 RM-223/RM-223_APAC220_22.0.002_v10.0.exe"
+        size: 117557552
+        sha256: "70c806e70f49e1f4ab3213d9dfda091a32c45422be0623eeb7edf41ffb23a518"
+      - file: "N81-3 RM-223/RM-223_EURO220_22.0.002_v7.0.exe"
+        size: 170892459
+        sha256: "edbc33bc3d45f0cd2a0156b874d3747b246f2bf0b0c7b56379147f3fc61ceded"
+      - file: "N81-3 RM-223/RM-223_MEA220_22.0.002_v8.0.exe"
+        size: 100069085
+        sha256: "91e435d0e3febd85052891a65308fa90a7dd7c37ab6ac07e8b2861a0a7b2e38a"
+  - build: "fec04b22515780bdfb3592a6da362459d888df822d8b06b9bb285642abf894b5"
+    version: "24.0.002"
+    version_source: "sw.txt"
+    date: "03-11-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-223"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM223_24.0.002_prd.C00"
+        size: 49181522
+        sha256: "fec04b22515780bdfb3592a6da362459d888df822d8b06b9bb285642abf894b5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406688
+        code_id: "4892ed8eb942ce754fb060758869c4e76b664ebd4d020a0e0e8ea5e8762f3dad"
+    packages:
+      - file: "N81-3 RM-223/RM-223_MEA240_24.0.002_v9.0 (2).exe"
+        size: 100061388
+        sha256: "8d272e1590864020c9f1d4a2d30057bb9e15b9704cbb4cc362d508be1031c9fd"

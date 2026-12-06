@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-10-23): the microphone's sound starts when its path comes on. The codec interface's `--mic` sound
+# is heard from the moment the companion's microphone path (AudioCtrlR bit 13; a UEMEK's device 2 0x15 bit 7) comes
+# on, with the interface's start or while it runs, and again from each end of the phone's own sound with the path
+# powered; a restart of the interface with the path on does not start it again (`ngfxe-ip-upp::uif::codec`).
+# MACHINE_BEHAVIOUR 12 -> 13; no section's layout changes.
+#
+# [C:run, lle_codecs' echo rig]: on every family the ring starts the interface with the sound's path alone and the
+# answer powers the microphone's. The six (RH-20, RM-37) restart the interface at the answer; the later generation
+# (the 3220, 7250i and 5140) runs on from the ring, so a call's sound was heard from the ring's start (on 06.22 28,817
+# samples, 3.6 s, its first 3.44 s into an unpowered ADC). Fails without it: `ngfxe-ip-upp`'s uif_codec
+# `the_microphone_starts_when_its_path_comes_on_and_runs_on_through_a_restart`, and lle_codecs' `echo rh37-v0622`
+# (28,817 against 1,600 frames; the echo 0.523 under the floor).
+#
+# Moves: the codec interface's `n_mic_starts` and `mic_from`, so the line "the microphone's sound started again N
+# time(s)" in the later generation's call scenarios (every screen, sound and checkpoint holds); the CLI's six
+# scenario-answered calls' end states, by 1 byte (RH-20, RM-37) or 3 (the 3220); the bump in the snapshots' `machine`
+# section on the 7250i, 3220 and 5140. No golden pins the count, the position or the line.
+
+expect scenarios/call-far-end/nhl4jx-v0541/phase1/run.out
+expect scenarios/call-in/nhl4jx-v0541/phase1/run.out
+expect scenarios/call-out/nhl4jx-v0541/phase1/run.out
+expect scenarios/call-far-end/npl5-v0317/phase1/run.out
+expect scenarios/call-in/npl5-v0317/phase1/run.out
+expect scenarios/call-out/npl5-v0317/phase1/run.out
+expect scenarios/call-far-end/rh37-v0622/phase1/run.out
+expect scenarios/call-in/rh37-v0622/phase1/run.out
+expect scenarios/call-out/rh37-v0622/phase1/run.out
+expect boot/nhl4jx-v0541/s*.snap#machine
+expect boot/npl5-v0317/s*.snap#machine
+expect boot/rh37-v0622/s*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine
+expect scenarios/starts/npl5-v0317/**/*.snap#machine
+expect scenarios/starts/rh37-v0622/**/*.snap#machine

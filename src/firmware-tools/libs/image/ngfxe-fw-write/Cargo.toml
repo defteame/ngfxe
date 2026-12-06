@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fw-write"
+description = "Writers: the die layout, the laid die with its recorded lines and refusals, the PMM writer, the static die builder"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-digest = { workspace = true }
+# the foundation's `Verdict`; never the knowledge base (repo-policy.toml's [layers.forbidden])
+ngfxe-fw-core = { workspace = true }
+ngfxe-fw-mcu = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+ngfxe-testkit = { workspace = true }
+
+[[test]]
+name = "corpus"
+harness = false # loud-skip trials over the inputs of the laid dies' golden builds

@@ -1,0 +1,364 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The parts' facts: memory on the external bus, battery pack, lights, panels, camera, infrared, compass, radio and FM
+//! tuner.
+
+use super::*;
+
+use ngfxe_ip_upp::pup::BANK_PINS;
+
+/// The NOR die on chip select 0 and the RAM die on the RAM chip select, from the package fitted at each (on the first
+/// boards one combo package sits at both).
+pub(super) fn memory(node: &Node) -> Result<Memory, Missing> {
+    const NOR: &str = "the NOR die on chip select 0";
+    const RAM: &str = "the RAM die on the RAM chip select";
+
+    let (nor_part, ()) = at(node, NOR, |p| matches!(p, UppPoint::FlashCs0).then_some(()))?
+        .ok_or_else(|| missing(NOR, "no part attaches at chip select 0"))?;
+    let (nor, nor_package): (&'static NorDie, &'static MemPackage) = match fitted(nor_part, NOR)? {
+        Some(PartRef::Mem(pkg)) => (
+            pkg.nor
+                .ok_or_else(|| missing(NOR, "the package fitted there carries no NOR die"))?,
+            pkg,
+        ),
+        Some(_) => return Err(missing(NOR, "the part fitted there is not a memory package")),
+        None => return Err(missing(NOR, "nothing is fitted at chip select 0")),
+    };
+    let g = nor.geometry;
+    let regions = need(&g.regions, "the NOR die's sector map")?;
+    if regions.len() > NOR_MAX_REGIONS {
+        return Err(missing(
+            "the NOR die's sector map",
+            format!("{} regions, and the NOR model holds {NOR_MAX_REGIONS}", regions.len()),
+        ));
+    }
+    let mut table = [NorRegion::default(); NOR_MAX_REGIONS];
+    for (slot, r) in table.iter_mut().zip(regions) {
+        *slot = NorRegion {
+            first_off: r.first_off,
+            sector_bytes: r.sector_bytes,
+            count: r.count,
+        };
+    }
+    let flash_bytes = need(&g.total_bytes, "the NOR die's size")?;
+    let bank_bytes = need(&g.bank_bytes, "the NOR die's bank size")?;
+    let nor_geometry = NorGeometry::new(g.title, &table[..regions.len()], flash_bytes, bank_bytes);
+    let jedec = need(&nor.jedec, "the NOR die's JEDEC id")?;
+    let t = nor.timing;
+    let nor_timing = NorTiming {
+        basis: nor.title,
+        program_ns: need(&t.program_ns, "the NOR die's word program time")?,
+        erase_us: need(&t.erase_us, "the NOR die's sector erase time")?,
+        erase_small_us: need(&t.erase_small_us, "the NOR die's parameter-sector erase time")?,
+        suspend_ns: need(&t.suspend_ns, "the NOR die's erase-suspend latency")?,
+    };
+
+    let (part, (base, window)) = at(node, RAM, |p| match p {
+        UppPoint::ExtRam { base, window } => Some((*base, *window)),
+        _ => None,
+    })?
+    .ok_or_else(|| missing(RAM, "no part attaches at the RAM chip select"))?;
+    let ram = match fitted(part, RAM)? {
+        Some(PartRef::Mem(pkg)) => pkg
+            .ram
+            .ok_or_else(|| missing(RAM, "the package fitted there carries no RAM die"))?,
+        Some(_) => return Err(missing(RAM, "the part fitted there is not a memory package")),
+        None => return Err(missing(RAM, "nothing is fitted at the RAM chip select")),
+    };
+    let sram = MemWin {
+        base: need(&base, "the RAM chip select's base")?,
+        bytes: need(&window, "the RAM window the machine backs")?,
+    };
+    let sram_device_bytes = need(&ram.bytes, "the RAM die's size")?;
+    let sram_kind = match need(&ram.kind, "the RAM die's kind")? {
+        RamKind::Sram => RAM_SRAM,
+        RamKind::UtRam => RAM_UTRAM,
+        RamKind::Sdram | RamKind::Ddr => {
+            return Err(missing(
+                "the RAM die's kind",
+                "SDRAM and DDR sit behind a controller the UPP node does not model (the board model knows SRAM and \
+                 UtRAM)",
+            ));
+        }
+    };
+
+    Ok(Memory {
+        sram,
+        sram_device_bytes,
+        sram_kind,
+        flash_bytes,
+        nor_geometry,
+        nor_jedec: NorJedec {
+            mfr: jedec.mfr,
+            dev: jedec.dev,
+            ext: jedec.ext,
+        },
+        nor_timing,
+        // one part at both chip selects: the package the `memory` line names (as the catalogue's `--board list` does)
+        package: core::ptr::eq(nor_part, part).then(|| MemoryPackage {
+            refdes: nor_part.refdes.value().unwrap_or(""),
+            code: nor_package.nokia_code.value().unwrap_or(0),
+            desc: nor_package.desc.value().unwrap_or(""),
+            die: nor_package.vendor_die.value(),
+        }),
+    })
+}
+
+/// The battery pack's facts.
+pub(super) fn pack(b: &BatteryPack) -> Result<PackFacts, Missing> {
+    Ok(PackFacts {
+        name: b.name,
+        capacity_mah: need(&b.capacity_mah, "the battery's capacity")?,
+        r_int_mohm: need(&b.r_int_mohm, "the battery's internal resistance")?,
+    })
+}
+
+/// The number of a light output: 0 DLIGHT, 1 KLIGHT, 2 CALLED2.
+pub(super) const fn light(output: LightOutput) -> u8 {
+    match output {
+        LightOutput::Dlight => LIGHT_DLIGHT,
+        LightOutput::Klight => LIGHT_KLIGHT,
+        LightOutput::Called2 => LIGHT_CALLED2,
+    }
+}
+
+/// The node's list of lights for the outputs binding: each light's GenIO pin number and output number ([`light`]);
+/// `None` for a node with no list. A pin past the PUP's GenIO pins, and CALLED2 (the UEMEK's third output) on a power
+/// chip without it, are refused. Never inlined: the node's build is one deep frame already
+/// (`clippy::large_stack_frames`).
+#[inline(never)]
+pub(super) fn lights(node: &Node, backend: Backend) -> Result<Option<Box<[LightRow]>>, Missing> {
+    if node.lights.is_empty() {
+        return Ok(None);
+    }
+    let mut rows = Vec::with_capacity(node.lights.len());
+    for l in node.lights {
+        let pin = match l.source.pin() {
+            Some(p) => match u8::try_from(u32::from(p.bank) * BANK_PINS + u32::from(p.line)) {
+                Ok(n) if u32::from(p.line) < BANK_PINS && usize::from(n) < ngfxe_ip_upp::pup::PINS => Some(n),
+                _ => {
+                    return Err(missing(
+                        "the lights",
+                        format!(
+                            "light '{}' is on a pin of the die (bank {}, line {}) past the PUP's {} GenIO pins",
+                            l.id,
+                            p.bank,
+                            p.line,
+                            ngfxe_ip_upp::pup::PINS
+                        ),
+                    ));
+                }
+            },
+            None => None,
+        };
+        let output = match l.source.output() {
+            Some(PmicLight::Uem(LightOutput::Called2)) if backend.second_device().is_none() => {
+                return Err(missing(
+                    "the lights",
+                    format!("light '{}' is on CALLED2, which the board's power chip lacks", l.id),
+                ));
+            }
+            Some(PmicLight::Uem(o)) => Some(light(o)),
+            Some(_) => {
+                return Err(missing(
+                    "the lights",
+                    format!("light '{}' is on an output of another power chip's lineage", l.id),
+                ));
+            }
+            None => None,
+        };
+        rows.push(LightRow {
+            id: l.id,
+            kind: l.kind,
+            rgb: l.rgb,
+            pin,
+            output,
+        });
+    }
+    Ok(Some(rows.into_boxed_slice()))
+}
+
+/// The panels at the UIF LCD link, the default first and the rest in listed order, with the link's reset line and view.
+pub(super) fn panels(node: &Node) -> Result<(Vec<&'static str>, u8, LcdView), Missing> {
+    const LCD: &str = "the panels on the UIF LCD link";
+    let (part, (reset, view)) = at(node, LCD, |p| match p {
+        UppPoint::Lcd { reset_genio, view } => Some((*reset_genio, *view)),
+        _ => None,
+    })?
+    .ok_or_else(|| missing(LCD, "no part attaches at the UIF LCD link"))?;
+    let id = |r: &PartRef| match r {
+        PartRef::Panel(p) => Ok(p.id),
+        _ => Err(missing(LCD, "a part fitted there is not a display module")),
+    };
+    let mut ids = Vec::new();
+    match part.fit {
+        Fitment::One(r) => ids.push(id(&r)?),
+        Fitment::Alternatives { parts, default, .. } => {
+            let first = parts
+                .get(default)
+                .ok_or_else(|| missing(LCD, "the fitment's default names none of its alternatives"))?;
+            ids.push(id(first)?);
+            for (i, r) in parts.iter().enumerate() {
+                if i != default {
+                    ids.push(id(r)?);
+                }
+            }
+        }
+        Fitment::NotFitted => {}
+    }
+    let v = need(&view, "the controller cells the glass shows")?;
+    Ok((
+        ids,
+        need(&reset, "the GenIO line on the panel's reset")?,
+        LcdView {
+            org_row: v.org_row,
+            org_col: v.org_col,
+            rows: v.rows,
+            cols: v.cols,
+        },
+    ))
+}
+
+/// The accelerator on the UIF camera port and the module behind it; `None` when none is fitted.
+pub(super) fn camera(node: &Node) -> Result<Option<CameraFacts>, Missing> {
+    const HWA: &str = "the camera accelerator";
+    const MODULE: &str = "the camera module";
+    let Some((part, ce)) = at(node, HWA, |p| match p {
+        UppPoint::Camera { ce_genio } => Some(*ce_genio),
+        _ => None,
+    })?
+    else {
+        return Ok(None);
+    };
+    let h = match fitted(part, HWA)? {
+        None => return Ok(None),
+        Some(PartRef::CameraHwa(h)) => h,
+        Some(_) => {
+            return Err(missing(
+                HWA,
+                "the part at the UIF camera port is not a camera accelerator",
+            ));
+        }
+    };
+    let (sensor, ()) = at(node, MODULE, |p| matches!(p, UppPoint::CameraSensor).then_some(()))?.ok_or_else(|| {
+        missing(
+            MODULE,
+            "an accelerator is fitted and no part attaches at its sensor port",
+        )
+    })?;
+    let m = match fitted(sensor, MODULE)? {
+        Some(PartRef::CameraModule(m)) => m,
+        Some(_) => return Err(missing(MODULE, "the part at the sensor port is not a camera module")),
+        None => return Err(missing(MODULE, "an accelerator is fitted and its sensor port is empty")),
+    };
+    let size = need(&m.size, "the camera sensor's size")?;
+    Ok(Some(CameraFacts {
+        hwa: need(&h.model, "the camera accelerator's model")?.0,
+        sensor_w: size.w,
+        sensor_h: size.h,
+        ce_genio: need(&ce, "the GenIO line on the camera's CE")?,
+    }))
+}
+
+/// The IrDA transceiver; `None` when none is fitted.
+pub(super) fn ir(node: &Node) -> Result<Option<IrFacts>, Missing> {
+    const IR: &str = "the IrDA transceiver";
+    let Some((part, (sd, high))) = at(node, IR, |p| match p {
+        UppPoint::Ir {
+            sd_genio,
+            sd_active_high,
+        } => Some((*sd_genio, *sd_active_high)),
+        _ => None,
+    })?
+    else {
+        return Ok(None);
+    };
+    match fitted(part, IR)? {
+        None => Ok(None),
+        Some(PartRef::Ir(i)) => Ok(Some(IrFacts {
+            part: i.name,
+            sd_genio: need(&sd, "the GenIO line on the IrDA transceiver's SD")?,
+            sd_active_high: need(&high, "the IrDA transceiver's SD polarity")?,
+        })),
+        Some(_) => Err(missing(IR, "the part on the IR lines is not an IrDA transceiver")),
+    }
+}
+
+/// The compass's converter on the CBUS; `None` when none is fitted.
+pub(super) fn compass(node: &Node) -> Result<Option<CompassFacts>, Missing> {
+    const COMPASS: &str = "the compass";
+    let Some((part, device)) = at(node, COMPASS, |p| match p {
+        UppPoint::Cbus { device } => Some(*device),
+        _ => None,
+    })?
+    else {
+        return Ok(None);
+    };
+    match fitted(part, COMPASS)? {
+        None => Ok(None),
+        Some(PartRef::Compass(c)) => Ok(Some(CompassFacts {
+            part: c.name,
+            model: need(&c.model, "the compass's model")?.0,
+            device: need(&device, "the compass's CBUS device")?,
+            id: need(&c.id, "the compass's identity register")?,
+            counts_per_mgauss: need(&c.counts_per_mgauss, "the compass's counts per milligauss")?,
+        })),
+        Some(_) => Err(missing(COMPASS, "the part on the CBUS is not a compass")),
+    }
+}
+
+/// The RF die on the SCU's bus; `None` when none is fitted.
+pub(super) fn rf(node: &Node) -> Result<Option<RfFacts>, Missing> {
+    const RF: &str = "the RF die";
+    let Some((part, (reset, high))) = at(node, RF, |p| match p {
+        UppPoint::RfBus {
+            reset_genio,
+            reset_active_high,
+        } => Some((*reset_genio, *reset_active_high)),
+        _ => None,
+    })?
+    else {
+        return Ok(None);
+    };
+    match fitted(part, RF)? {
+        None => Ok(None),
+        Some(PartRef::Rf(r)) => Ok(Some(RfFacts {
+            part: r.name,
+            model: need(&r.model, "the RF die's model")?.0,
+            version: need(&r.version, "the RF die's version field")?,
+            reset_genio: need(&reset, "the GenIO line on the RF die's reset")?,
+            reset_active_high: need(&high, "the RF die's reset polarity")?,
+            tx_lead: r
+                .tx_lead
+                .map(|lead| need(&lead, "the RF die's transmit lead"))
+                .transpose()?,
+        })),
+        Some(_) => Err(missing(RF, "the part on the RF bus is not an RF die")),
+    }
+}
+
+/// The FM tuner on three GenIO lines; `None` when none is fitted.
+pub(super) fn fm(node: &Node) -> Result<Option<FmFacts>, Missing> {
+    const FM: &str = "the FM receiver";
+    let Some((part, (wr, clk, data))) = at(node, FM, |p| match p {
+        UppPoint::Genio3Wire { wr, clk, data } => Some((*wr, *clk, *data)),
+        _ => None,
+    })?
+    else {
+        return Ok(None);
+    };
+    match fitted(part, FM)? {
+        None => Ok(None),
+        Some(PartRef::Fm(f)) => {
+            let status = need(&f.status, "the FM receiver's read-frame status bytes")?;
+            Ok(Some(FmFacts {
+                wr: need(&wr, "the FM receiver's W/R line")?,
+                clk: need(&clk, "the FM receiver's clock line")?,
+                data: need(&data, "the FM receiver's data line")?,
+                write_level: need(&f.write_level, "the FM receiver's write level")? != 0,
+                status,
+            }))
+        }
+        Some(_) => Err(missing(FM, "the part on the three GenIO lines is not an FM receiver")),
+    }
+}

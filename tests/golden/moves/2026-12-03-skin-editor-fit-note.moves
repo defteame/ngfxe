@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-03): the skin check's note on the keys a look leaves out, in plain words. It read "the look
+# grey places none of the AB-12's keys hook, charger, headset, simout: the menu offers them"; it now reads "the look grey
+# has no place for the AB-12's hook, charger, headset or simout keys; the phone's menu still offers them", each key named
+# as the structure names it.
+#
+# Moved again the same day: every note of the fit carries what it is about (the keys, the display, the light or the
+# pose, by id; a 3D model) and the editor says it in its own words, the look by its title and the keys by their names
+# for people: "Grey has no place for Headset button, Charger, Headset or SIM card. The phone's menu still offers them."
+# The core's own text, for the command line, is plain too: "Grey has no place for the keys hook, charger, headset and
+# simout. The phone's menu still offers them."
+#
+# Moves in the shot matrix: skin-editor-findings at 820, 1024, 1180, 1440 and 1920, both modes, both pointers.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

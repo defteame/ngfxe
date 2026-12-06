@@ -1,0 +1,820 @@
+schema: 7
+
+summary:
+  designator: "RH-23"
+  aliases: []
+  model: "7200"
+  names:
+    - "7200"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMK v4.4"
+    - "UEMK_EDGE"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2003-10-28"
+  released: "2004-Q1"
+  form_factor: "fold"
+  line: "fashion"
+  weight_g: 115
+  size_mm: "86 x 50 x 26"
+  volume_cc: 91
+  display_in: "1.5"
+  battery_mah: 760
+  photos: 4
+  packages: 8
+  mcu_sw_versions: 4
+  first_version: "03.11"
+  last_version: "04.30"
+  census: "joined"
+  builds: 4
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 7200 was the first fold phone of Nokia's fashion category, unveiled by Nokia on 28 October 2003 and
+      dressed in Xpress-on covers of textile. Nokia sold it on its looks as much as on its features: the covers, in
+      ornamented fabrics of several patterns, came in a Style Pack with a matching wrist strap and pouch, and wallpapers
+      to suit could be downloaded. Inside the fold it had a colour screen of 65,536 colours, with a small monochrome
+      display outside, and it carried a VGA camera that also recorded video, multimedia messages with sound and video
+      clips, a stereo FM radio, polyphonic ringing tones, presence-enhanced contacts and chat, an XHTML browser, Java
+      games and EDGE data on the 900 and 1800 MHz bands. Shipments began in the first quarter of 2004.
+    evidence: "[W]"
+    source: "nokia-2003-10-28-h; nokia-2004-04-16; nokia-de-7200 (the Style Pack)"
+  lineup:
+    value: >-
+      Nokia unveiled it at its Mobile Internet Conference in Nice, France, and at an event of its own in Brisbane,
+      Australia, on the day it also showed the 6230 (RH-12), the 6810 (RM-2), the 6820 (NHL-9) and the 7700 media
+      device, and it expected shipments to Europe, Africa and Asia-Pacific in the first half of 2004. Its annual report
+      for 2003, filed in February 2004, named it as a coming fashion phone of the Focused Appeal business line, whose
+      premium phone was the 8910i (NHM-4NX); shipping began in the first quarter of 2004, with the 6230. Two special
+      editions followed: one with the New York designer Zac Posen, announced in February 2004, and a Limited Edition in
+      white leather in April. Nokia's report on the second quarter said the fashion-category 7200, like the 6230 and the
+      6610i (RM-37), sold better than it had expected.
+    evidence: "[W]"
+    source: "nokia-2003-10-28-h; nokia-2003-10-28; nokia-20f-2003; nokia-2004-04-16; nokia-2004-02-12-b; nokia-2004-04-02; nokia-2004-07-15-b"
+  design:
+    value: >-
+      A fold of 86 x 50 x 26 mm and 115 grams with its battery, square in outline and with no aerial showing. Closed, it
+      shows a small monochrome display of 96 x 36 pixels and the lens of the camera on its outer face, with the power
+      key and the infrared port on the right side, the volume keys on the left and the Pop-Port and charger connectors
+      at the bottom. Opened, the fold springs to about 150 degrees and can be pushed to about 180, uncovering the main
+      screen, three selection keys around a four-way scroll key, and a keypad lit in several colours. Two Xpress-on
+      textile covers dress the lid and the back; Nokia Germany sold them in brown, grey and black, two designs of each.
+      Mobile-Review found the cloth pleasant to touch but soiled within six to eight weeks and worn through at the
+      edges, and noted spare covers in the box.
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-7200 (the size, the weight); mobile-review-2004-05-20 (the outline, the aerial, the keys' places, the light, the cloth); nokia-guide-7200 (the outer face, the opening, the keys); nokia-de-7200-covers; the catalog: parts.keypad, parts.display"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone documented with two chipsets: its parts list and schematics of 2004 give a UPP8M
+      version 2.2 processor and a UEMK power chip, a service bulletin of January 2005 a UPP8M version 3.5 with a UEMK
+      EDGE, and no document says which boards carry which. A Helgo radio chip and an EDGE power amplifier serve the two
+      bands. One package holds 128 Mbit of NOR flash and 8 Mbit of SRAM, replaced from hardware id 0904 by one with 16
+      Mbit of UTRAM. The main screen, the outer display and the camera's STV0900 accelerator share one serial bus from
+      the processor; a TEA5767 receives the FM radio, an LM4855 amplifier drives the hands-free speaker, and a Hall
+      switch senses a magnet in the lid to tell whether the fold is open. The SIM card sits in the lid.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.pmic, silicon.rf, memory.flash, memory.ram, boards.hwid, parts.display, silicon.companions, parts.camera, parts.fm, parts.audio, parts.sensors, parts.unusual"
+  reception:
+    value: >-
+      Mobile-Review's review of May 2004 saw Nokia's first clamshell as a late answer to Samsung's success in Europe and
+      judged it a phone bought for its looks. It liked the square design, the hidden aerial, the size, the multicoloured
+      keypad light and a main screen it ranked the best Nokia had yet fitted, though less vivid than its rivals', and
+      found the textile covers pleasant but quick to soil and to fray. The polyphonic tones were quieter than most, and
+      the battery lasted about three days in its use. It put the buyers at seven in ten women of 24 to 35 and called the
+      phone overpriced at 450 dollars but balanced at 300 to 350. Nokia's report on the second quarter of 2004 said the
+      7200's sales beat its expectations.
+    evidence: "[W] [D]"
+    source: "mobile-review-2004-05-20; nokia-2004-07-15-b"
+    note: "the review prints 20 May 2003, a slip of the year: the phone was announced on 28 October 2003, the review compares it with the Sony Ericsson K700 and the Motorola V80 of 2004, and the archive's first capture is of 18 June 2004"
+  after:
+    value: >-
+      No source read names a successor. In September 2004 Nokia launched a new fashion collection in Shanghai, the 7260
+      (RM-17), the 7270 (RM-8) and the 7280 (RM-14), of which the 7270 was again a fold, in an etched stainless steel
+      case with a matching textile wrap. The catalog's four builds for the 7200, versions 3.110 to 4.30, are dated from
+      18 March 2004 to 2 February 2005, and 4.30 is the last version on Nokia's list of latest software; Nokia Germany
+      still sold it in March 2005, for 449 euros without a contract.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2004-09-09-b; the catalog: firmware.census, boards.engine; nokia-de-7200-price"
+  notable:
+    - value: >-
+        Nokia's first fold model in its fashion category, and in Mobile-Review's account the first clamshell Nokia made
+      evidence: "[W]"
+      source: "nokia-2004-04-16; mobile-review-2004-05-20"
+      note: "Nokia's report: 'including our first fashion-category fold model, the Nokia 7200'"
+    - value: >-
+        Covers of textile, a first for Nokia, whose ornaments its chief designer said drew on exotic cultures and modern
+        science
+      evidence: "[W]"
+      source: "nokia-2003-10-28-h"
+      note: "Nokia's release: 'The use of elegant textiles - a first for Nokia'"
+    - value: >-
+        Nokia planned only 7,200 units of the Limited Edition in white leather covers, to be sold from May 2004 in
+        fashion boutiques and its concept stores
+      evidence: "[W]"
+      source: "nokia-2004-04-02"
+    - value: >-
+        Under a deal with the designer Zac Posen, announced in February 2004, an exclusive edition was to carry elements
+        of his Blixen collection for autumn 2004
+      evidence: "[W]"
+      source: "nokia-2004-02-12-b"
+    - value: >-
+        Nokia named Duncan Burns, one of its senior designers, as the leader of the team that designed it
+      evidence: "[W]"
+      source: "nokia-2004-02-12-b"
+    - value: >-
+        Two chipsets documented for one product type, a UPP8M v2.2 with a UEMK and a UPP8M v3.5 with a UEMK EDGE; its
+        four builds accept four processor ids
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.main_asic, silicon.pmic, firmware.asic_ids, firmware.census"
+
+spec:
+  form_factor:
+    value: "fold"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2004-04-16; nokia-2004-07-15-b; nokia-guide-7200; the catalog: parts.keypad"
+    note: "Nokia's reports call it a fold model and a clamshell phone; the guide speaks of the fold"
+  dimensions:
+    value: "86 x 50 x 26 mm; 91 cc"
+    evidence: "[W]"
+    source: "nokia-de-7200; mobile-review-2004-05-20 (the size); gsmarena-2005"
+    note: "closed"
+  weight:
+    value: "115 g"
+    evidence: "[W]"
+    source: "nokia-de-7200 (with the BL-4C battery); mobile-review-2004-05-20; gsmarena-2005"
+  display:
+    value: "1.5 in, 128 x 128 pixels, 65,536 colours, active-matrix colour (TFT); an outer monochrome display of 96 x 36 pixels"
+    evidence: "[W] [D] [C:fw]"
+    source: "nokia-2003-10-28-h; nokia-de-7200 (the pixels, the outer display); the catalog: parts.display"
+    note: "the inches derived from Nokia Germany's active area of 27.3 x 27.3 mm: a diagonal of 38.6 mm, 1.52 in; Nokia Germany: five lines of text; the catalog's two Nokia documents differ, 12 bits a pixel in one and 65,536 colours in the other"
+  battery:
+    value: "BL-4C, Li-Ion, 760 mAh"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-7200; mobile-review-2004-05-20; gsmarena-2005; nokia-guide-7200 (the BL-4C); the catalog: parts.connector (the BL-4C)"
+  endurance:
+    value: "talk 2 to 5 h; standby 150 to 300 h"
+    evidence: "[W]"
+    source: "nokia-de-7200; gsmarena-2005 (the upper ends)"
+    note: "Mobile-Review gives the maker's figures as up to 150 h and up to 2 h, the lower ends of Nokia Germany's ranges; its sample lasted about three days in its use"
+  camera:
+    value: "VGA, 640 x 480 pixels, JPEG in three qualities; standard, portrait and night modes; a self-timer; video clips in 3GP at 128 x 96 pixels with sound; the lens on the outside of the fold"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-7200; mobile-review-2004-05-20 (JPEG, the clips' pixels); nokia-guide-7200 (the lens); the catalog: parts.camera"
+  memory:
+    value: "4 MB shared for contacts (up to 500 names), messages and e-mail, the gallery, the calendar (up to 250 notes), notes and Java applications (up to 64 kB each); a multimedia message up to 100 kB; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-7200; mobile-review-2004-05-20; the catalog: memory.card"
+  connectivity:
+    - value: "GSM 900/1800 with EDGE (up to 177.6 kbit/s), GPRS (class 10, 4+1 and 3+2 slots) and HSCSD; infrared; the Pop-Port connector; no Bluetooth, no USB device"
+      evidence: "[W] [C:fw]"
+      source: "nokia-2003-10-28-h; nokia-de-7200; gsmarena-2005 (the class); the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb"
+    - value: "EDGE up to 236.8 kbit/s, class 10"
+      evidence: "[W]"
+      source: "mobile-review-2004-05-20"
+      note: "disagrees with Nokia's 177.6 kbit/s; not published"
+  media:
+    value: "stereo FM radio; polyphonic ringing tones (SP-MIDI, 16 voices; 20 polyphonic and 10 monophonic installed); multimedia messages with sound and video clips; video recording and playback; Java (MIDP 1.0) with Backgammon, Bowling and Disco installed; an XHTML browser (WAP 2.0); presence-enhanced contacts and chat; e-mail; a voice recorder; a hands-free speaker; SyncML"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-10-28-h; nokia-de-7200; nokia-guide-7200 (SP-MIDI); the catalog: firmware.java, parts.fm, parts.audio"
+  colours:
+    value: "Xpress-on textile covers in brown (CC-182D, CC-184D), grey (CC-183D, CC-181D) and black (CC-179D, CC-180D), two designs of each; a Limited Edition in white leather covers"
+    evidence: "[W]"
+    source: "nokia-de-7200-covers; nokia-2004-04-02"
+    note: "Nokia Germany's names: Braun I and II, Grau I and II, Schwarz I and II; Nokia's release names no colours; GSMArena lists grey blue, black and brown, and white for the limited edition"
+  side_keys:
+    value: "power right"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "EUR 449, recommended retail price without a contract, in Germany"
+      evidence: "[W]"
+      source: "nokia-de-7200-price"
+      note: "Nokia Germany's price page as captured on 5 March 2005, a year after the first shipments; Nokia's release gives no price"
+    - value: "USD 450, retail price"
+      evidence: "[W]"
+      source: "mobile-review-2004-05-20"
+      note: "the review's figure in May 2004, for no market named, with a fall of at most 100 dollars expected over five to six months; another currency and time than Nokia Germany's; not published"
+  market:
+    value: "Europe, Africa and Asia-Pacific"
+    evidence: "[W]"
+    source: "nokia-2003-10-28-h; nokia-de-7200"
+    note: "for style-conscious buyers; shipments expected in the first half of 2004 and begun in its first quarter; Mobile-Review put seven in ten buyers among women of 24 to 35"
+  line:
+    value: "fashion"
+    evidence: "[W]"
+    source: "nokia-20f-2003; nokia-2004-04-16; nokia-2004-07-15-b"
+    note: "Nokia's annual report for 2003: 'the Nokia 7200 fashion phone featuring innovative textile covers'"
+  predecessor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one: Nokia calls it its first fold model in the fashion category; looked in Nokia's releases and reports, Nokia Germany's page, Mobile-Review's review and GSMArena's page"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; the fashion collection of September 2004 had a fold of its own, the 7270 (RM-8), which no source calls the 7200's successor"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's report on the second quarter of 2004 says its sales beat expectations, without units"
+  sales_package:
+    value: "the phone with a Style Pack: textile covers for the front and the back, a wrist strap and a pouch; Mobile-Review found a second set of covers in the box"
+    evidence: "[W]"
+    source: "nokia-2003-10-28-h; nokia-de-7200; mobile-review-2004-05-20"
+
+photos:
+  - file: "dct4/7200-rh23/lead.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20031205103539/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/7200_lowres_2.jpg"
+    image_url: "https://web.archive.org/web/20031205103539id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/7200_lowres_2.jpg"
+    date_read: "2026-10-09"
+    sha256: "dafbaf536b462dddd753ac7b28c8a7a96e9b7492a55c62c90e2966d318e26501"
+    bytes: 136223
+    width: 500
+    height: 763
+    file_sha256: "db7f525f80b8a3d109e8b2e03f83973f421ec10a275bd24014b87907ef7e517d"
+    file_bytes: 23478
+    file_width: 500
+    file_height: 763
+    note: "the view as the catalog's photo pass recorded it: angle, two phones (one closed from the back, one open); two phones at an angle, one closed seen from the back, one open; Nokia press photo; only a low-resolution copy is archived"
+  - file: "dct4/7200-rh23/front-closed-grey.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "grey"
+    cover: "a textile Xpress-on cover"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20031031192720/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=7200"
+    image_url: "https://web.archive.org/web/20031204075115id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/7200_lowres.jpg"
+    date_read: "2026-10-09"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "d672ba17c5402bf2a8da1e45e1f33b3f3ebf3486d169f7bdb1b47469732c2383"
+    bytes: 47633
+    width: 500
+    height: 333
+    file_sha256: "df083af55de90ebe222930468d10ede1723667b920c71ff3a08bafe0a070d543"
+    file_bytes: 9626
+    file_width: 500
+    file_height: 333
+    note: "closed, standing on a matching textile pad with the headset round it, white ground, in the grey-blue cover (grey blue in Nokia Asia's Flash); the press photo bank's low-resolution picture 7200_lowres (Nokia Switzerland's pool has the same file; Nokia Asia's Flash a smaller cut-out)"
+  - file: "dct4/7200-rh23/front-closed-black.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "black"
+    cover: "a textile Xpress-on cover"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20120222130421/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/7200.swf"
+    image_url: "https://web.archive.org/web/20120222130421id_/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/7200.swf"
+    date_read: "2026-10-12"
+    sha256: "909b2c3153c3bf8c89e895dda97f9740655ee097ac41af3e7210def24e775bfd"
+    bytes: 11778
+    width: 448
+    height: 274
+    file_sha256: "e07b1ec9d308dc0dc20492fe584e96df610d76de404c2e7fc7fe48357b988af8"
+    file_bytes: 6502
+    file_width: 448
+    file_height: 274
+    note: "closed, standing on a matching textile pad with the headset round it, black ground, in the black cover (the presentation's own colour name); a picture of Nokia Asia's Flash presentation of the 7200, taken out unchanged without its transparency mask; the only black 7200 found beside the lead"
+  - file: "dct4/7200-rh23/front-closed-brown.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "brown"
+    cover: "a textile Xpress-on cover"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20120222130421/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/7200.swf"
+    image_url: "https://web.archive.org/web/20120222130421id_/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/7200.swf"
+    date_read: "2026-10-12"
+    sha256: "08c0d3aab2cdd2825bd22aecff6ae1c07c8be1e0fd3c2595848962e5b4a4ed39"
+    bytes: 12199
+    width: 448
+    height: 274
+    file_sha256: "9c2d6d016021f44031a41ca3cad68d2848b78cec2a0bd60d96ca589595e97034"
+    file_bytes: 6368
+    file_width: 448
+    file_height: 274
+    note: "closed, standing on a matching textile pad with the headset round it, black ground, in the light brown cover (brown in the presentation); a picture of Nokia Asia's Flash presentation of the 7200, taken out unchanged without its transparency mask; the only brown 7200 found"
+
+identity:
+  designator:
+    value: "RH-23"
+    evidence: "[C]"
+    source: "prior:manifest row 37"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (UPP/UEM engine; 'DCT4' in the abbreviations and RF-BB tables)"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 3, p. 13"
+  names:
+    value: "Nokia 7200"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/01-rh23-genl p. 3; zip name"
+  relations:
+    value: "none in the manual; a 'Limited Edition' bulletin exists"
+    evidence: "[C:fw]"
+    source: "doc:rh23/Service Bulletins/Nokia 7200 Limited Edition information — title only"
+  radio:
+    value: "EGSM 900 / GSM 1800 dual band; GPRS, EGPRS (EDGE power class E2), HSCSD"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/01-rh23-genl p. 3, p. 8"
+  ui_platform:
+    - value: "'Series 40 UI style', three soft keys, four-way scroll"
+      evidence: "[C:fw]"
+      source: "doc:rh23/L3 L4 Issue 1 2004-03/01-rh23-genl p. 8"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2003-10-28"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200310/922403_5.html (http://web.archive.org/web/20040215113502/http://press.nokia.com/PR/200310/922403_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'Nokia 7200: Hold it. Feel it. Unfold it.' (Nokia Mobile Internet Conference) [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: "2004-Q1"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200404/941736_5.html (http://web.archive.org/web/20040507231945/http://press.nokia.com/PR/200404/941736_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q1 2004 report: 'In the first quarter, Mobile Phones started shipping … the Nokia 7200, a fashion-inspired fold-model' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: "manual Issue 1 02-03/2004"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/01-rh23-genl p. 3"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 5"
+  main_asic:
+    - value: "two sets are documented and no document says which HWID carries which: (a) UPP8M V2.2 F751986B C035 UBGA144, D400, 4370873 — the L3/L4 parts list and the symbol 'UPP8M_V2.2_UBGA144' on the 2004 schematics (board 1aq_09e); (b) UPP8M V3.5 F751542I UBGA144 C035, 4375019 — bulletin SB-025 of 13.01.2005 lists it among the RH-23 CSP parts, and the baseband block diagram prints 'UPP8mv3'"
+      evidence: "[C:fw]"
+      source: "doc:rh23/L3 L4 Issue 1 2004-03/02-rh23-parts p. 12; doc:rh23/Schematics 1.0 2004-03-01/7200_rh-23_schematics_1_0 p. 4; doc:rh23/Service Bulletins/Special component handling for RH-23 p. 2; doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 6"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120 1130 1131"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM7 (clock diagram: MCUClk PLL -> ARM7)"
+      evidence: "[C:fw]"
+      source: "doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 10"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCTCXO (G501) -> UPP clock slicer; MCU and DSP PLLs; LCD serial clock 6.5 MHz (primary) / 3.25 MHz (secondary); 32 kHz from the UEM; UPP core 1.57 V"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 5, p. 10, p. 26"
+  dsp:
+    - value: "one Lead3 DSP inside the UPP (clock diagram), DBUS to the UEM"
+      evidence: "[C:fw]"
+      source: "doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 5, p. 10"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 37)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "two sets, as for the UPP: (a) UEMK 4.4 W-DOG ENA TO21 TFBGA168, D200, 4370825 — parts list and schematics symbol 'UEMK_V4.4_WDOGS_ENABLED'; (b) UEMK_EDGE WDENA TO25 TFBGA168, 4370959 — bulletin SB-025; block diagram 'UEMKEdge'"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/02-rh23-parts p. 12; doc:rh23/Schematics 1.0 2004-03-01/7200_rh-23_schematics_1_0 p. 3; doc:rh23/Service Bulletins/Special component handling for RH-23 p. 2; doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 6"
+  companions:
+    value: "camera hardware accelerator STV0900 V4.0 6x6 BGA (D304, 4371103) on the UPP UIF serial bus (shared with both LCDs, separate CSX) and CCP from the camera; FM receiver; two white LED drivers LM2795 (D300, D305)"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/02-rh23-parts p. 12; 07-rh23-sysmod p. 22, p. 25-26, p. 28"
+  rf:
+    value: "HELGO73A TFBGA108 (N500, 4370949); PA 824-1910 MHz 2 W EDGE (N700, printed 435B110; SB-025 lists 4355631 'RF9250 Micro GSM/EDGE'); VCO 3296-3980 MHz (G500); VCTCXO 26 MHz (G501, 4510417); RF control from UPP GenIO5 (TXP), GenIO7 (TXA), GenIO9 (MODE), GENIO6 (RESET)"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/02-rh23-parts p. 12-13; 07-rh23-sysmod p. 13; doc:rh23/Service Bulletins/Special component handling for RH-23 p. 2"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR in the combo D450 'COMBO NMP DCT4 128M NOR + 8M SRAM 8MX16/512kX16' 4341409 (parts list); HWID 0903 lists combo 4341501, HWID 0904 changes to 4347029"
+      evidence: "[C:fw]"
+      source: "doc:rh23/L3 L4 Issue 1 2004-03/02-rh23-parts p. 12; doc:rh23/Service Bulletins/New HWID version 0904 p. 1"
+    - value: "by the images: the flash driver lists 8 parts of 5 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "8 Mbit SRAM in the combo (HWID 0903); 4347029 from HWID 0904 is 'COMBO 128M NOR + 16M UTRAM FBGA44' (SB-025; SB-018 prints '1M UTRAM')"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 6, p. 10; doc:rh23/Service Bulletins/Special component handling for RH-23 p. 2; New HWID version 0904 p. 1"
+  nand_combo:
+    value: "combo NOR 128 Mbit + SRAM 8 Mbit, later + UtRAM 16 Mbit; no NAND"
+    evidence: "[C:fw]"
+    source: "as flash/ram"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/01-rh23-genl p. 8"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described"
+
+parts:
+  display:
+    - value: "two displays on the UPP UIF serial bus: primary 128x128 active matrix colour, 12 bpp per the system module (TFT with up to 65,536 colours in the general chapter), LCD COLOUR 4850347; secondary 96x36 FSTN B&W, 4850361"
+      evidence: "[C:fw]"
+      source: "doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 26; 01-rh23-genl p. 8; 02-rh23-parts p. 5"
+    - value: "by the images: the display drivers lcd_color, lcd_color_siriustwin, lcd_twin_s6b0727x"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "fold; 'Douglas 4 style' keyboard on the UI PWB 1BF, 6x5 matrix to the UPP; three soft keys, four-way scroll; power key on the UEM"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 17, p. 30; 01-rh23-genl p. 8"
+  camera:
+    value: "VGA camera module (4858023) in the upper block, through the STV0900 accelerator (CCP data, CCI control, EXTCLK)"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 22, p. 25; 02-rh23-parts p. 5"
+  audio:
+    value: "IHF speaker (5140253) on the stereo amplifier LM4855 (N150, 4341417) controlled by the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 38; 02-rh23-parts p. 5, p. 13"
+  fm:
+    value: "stereo FM receiver TEA5767HN (N356, 4341427); FMClk GenIO(24), FMWrEn GenIO(8), FMCtrlDa GenIO(12), FMCtrlClk GenIO(11)"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/02-rh23-parts p. 13; 07-rh23-sysmod p. 20-21"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/01-rh23-genl p. 8"
+  irda:
+    value: "IrDA RPM960-H7 1.152 Mbit/s (N350, 4860121)"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/02-rh23-parts p. 13"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 33"
+  connector:
+    value: "Pop-Port 14-pole system connector (X101, 5460061) with ACI and FBUS; DC jack 3.5 mm (X102); battery BL-4C; 40-pin hinge flex to the upper block"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/02-rh23-parts p. 14; 07-rh23-sysmod p. 4, p. 6, p. 33"
+  vibra:
+    value: "internal vibra motor (6800043), UEM PWM"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/02-rh23-parts p. 6; 07-rh23-sysmod p. 30"
+  lights:
+    value: "white LEDs: 3 primary LCD + 1 secondary LCD + 4 keyboard; LM2795 for the keyboard enabled by UEM KLIGHT; second LM2795 for the LCDs enabled by GENIO(20), LCD1 sinks to KLIGHT, LCD2 to DLIGHT, GENIO(21) on the brightness pin"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/07-rh23-sysmod p. 28"
+  sensors:
+    value: "fold detection: hall switch TLE4917 (N300, 4341087) with the magnet in the upper block, output on the UEM KEYB1 A/D"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/02-rh23-parts p. 13; 07-rh23-sysmod p. 18"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "textile covers; SIM reader in the upper block; two displays and a camera share one serial bus"
+    evidence: "[C:fw]"
+    source: "doc:rh23/L3 L4 Issue 1 2004-03/01-rh23-genl p. 8; 07-rh23-sysmod p. 26, p. 31"
+
+boards:
+  engine:
+    - value: "system module 1AQ (schematics board '1aq_09e'; radio module code 0202075 per the general chapter's table), UI/keyboard PWB 1BF, upper-block flex 1BG"
+      evidence: "[C:fw]"
+      source: "doc:rh23/L3 L4 Issue 1 2004-03/01-rh23-genl p. 3; 07-rh23-sysmod p. 4; doc:rh23/Schematics 1.0 2004-03-01/7200_rh-23_schematics_1_0 p. 1-4"
+    - value: "latest MCU SW 04.30 (data package 20.0) in Nokia's list of mid-2007"
+      evidence: "[C:fw]"
+      source: "doc:service-bulletins/latest_softwares (2).xls sheet 'latest software' r. 114"
+  hwid:
+    value: "HWID 0903 -> 0904: combo memory and two LCD2 LED resistors changed"
+    evidence: "[C:fw]"
+    source: "doc:rh23/Service Bulletins/New HWID version 0904 p. 1"
+
+firmware:
+  census:
+    value: "4 builds; packages that name the type: ok 7; more on its shelf that name no type: ok 4; images by role: mcu 4 ppm 161; versions 3.110 to 4.30; dates 18-03-04 to 02-02-05; decryption supported 4"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "8 packages; 4 MCU SW versions, 03.11 to 04.30"
+    evidence: "[C]"
+    source: "prior:manifest row 37"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.110, 4.24, 4.26, 4.30"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120 1130 1131"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000, 0x03100000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0004:227E 0020:88DC 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22F8"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 589564; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "19 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "53 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "32 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll; display lcd_color, lcd_color_siriustwin, lcd_twin_s6b0727x; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "166 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "uemk-edge"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "helgo73a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-rpm960"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-sram8"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-siriustwin"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-twin-s6b0727x"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M v2.2 / UEMK v4.4 (prior:manifest row 37)"
+      finding: "two sets: that one (parts list, 2004 schematics) and UPP8M V3.5 F751542I (4375019) + UEMK_EDGE (4370959) (bulletin SB-025 of 2005; the block diagram's 'UPP8mv3' / 'UEMKEdge'); which hardware id carries which is not stated"
+      source: "reading:dct4: parts list p. 12; SB-025"
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "12 bpp (system module) against 65,536 colours (general chapter); the combo 4347029 is printed '16M UTRAM' in SB-025 and '1M UTRAM' in SB-018"
+      source: "reading:dct4"
+  questions:
+    - question: "two UPP generations under one product type: which builds accept which die (MCU SW floors 5.29 / 5.31 on the 3200)"
+      closes_by: "answered"
+      source: "reading:dct4"
+      answer: "answered [C:fw]: the accepted ASIC ids by build -- 3.110 to 4.30: 0120 1120 1130 1131 (census:dct4 for the catalog, item 3)"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 37
+      designator: "RH-23"
+      family: "UPP8M v2.x"
+      model: "7200"
+      network: "GSM"
+      main_asic: "UPP8M v2.2"
+      companion: "UEMK v4.4"
+      packages: 8
+      mcu_sw_versions: 4
+      first_version: "03.11"
+      last_version: "04.30"
+  documents:
+    - "doc:rh23: L1/L2 1.0, L3/L4 Issue 1 2004-03 (9 chapters), repair hints, schematics 1.0 (text layer), 33 service bulletins. Read: genl p. 3, 8-9, sysmod p. 4-6, 10, 13, 20-21, 26-28, 30, parts p. 5-6, 9, 12-14, schematics p. 1-8 (part names), bulletins SB-018, SB-025."
+  documents_status: null
+  web:
+    - key: "nokia-2003-10-28-h"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 7200: Hold it. Feel it. Unfold it."
+      date: "2003-10-28"
+      url: "http://press.nokia.com/PR/200310/922403_5.html"
+      archived: "http://web.archive.org/web/20040215113502/http://press.nokia.com/PR/200310/922403_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-10-28"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia Mobile Internet Conference 2003: Envisioning a mobile services mass market"
+      date: "2003-10-28"
+      url: "http://press.nokia.com/PR/200310/922362_5.html"
+      archived: "http://web.archive.org/web/20031029033734/http://press.nokia.com/PR/200310/922362_5.html"
+      read: "2026-10-10"
+    - key: "nokia-20f-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Form 20-F, annual report for the fiscal year ended December 31, 2003"
+      date: "2004-02-06"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000104746904003423/a2127459z20-f.htm"
+      archived: null
+      read: "2026-10-12"
+    - key: "nokia-2004-02-12-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia and designer Zac Posen combine efforts to connect people to fashion"
+      date: "2004-02-12"
+      url: "http://press.nokia.com/PR/200402/934207_5.html"
+      archived: "http://web.archive.org/web/20040213064326/http://press.nokia.com/PR/200402/934207_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-04-02"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Bold, beautiful and pure white. Nokia 7200 Limited Edition encased by luxurious white leather covers"
+      date: "2004-04-02"
+      url: "http://press.nokia.com/PR/200404/940443_5.html"
+      archived: "http://web.archive.org/web/20040404010854/http://press.nokia.com/PR/200404/940443_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-04-16"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia first quarter 2004 net sales decline 2% to EUR 6.6 billion with continued good profitability and reported EPS (diluted) EUR 0.17"
+      date: "2004-04-16"
+      url: "http://press.nokia.com/PR/200404/941736_5.html"
+      archived: "http://web.archive.org/web/20040507231945/http://press.nokia.com/PR/200404/941736_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-07-15-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports second-quarter net sales of EUR 6 640 million, EPS EUR 0.15"
+      date: "2004-07-15"
+      url: "http://press.nokia.com/PR/200407/952952_5.html"
+      archived: "http://web.archive.org/web/20040717044324/http://press.nokia.com/PR/200407/952952_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-09-09-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "RED. BLACK. WHITE. DISTINCTLY BOLD"
+      date: "2004-09-09"
+      url: "http://press.nokia.com/PR/200409/960194_5.html"
+      archived: "http://web.archive.org/web/20040909232350/http://press.nokia.com/PR/200409/960194_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-7200"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 7200 User's Guide"
+      date: "2004"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_7200_UG_en.pdf"
+      archived: "http://web.archive.org/web/20040719174931/http://nds1.nokia.com:80/phones/files/guides/Nokia_7200_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-de-7200"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - 7200 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/7200/funktionen/71084.html"
+      archived: "http://web.archive.org/web/20040205094314/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/7200/funktionen/71084.html"
+      read: "2026-10-12"
+    - key: "nokia-de-7200-covers"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 7200 - Zubehör - Cover"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/7200/zubehoer/68408.html"
+      archived: "http://web.archive.org/web/20031123095108/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/7200/zubehoer/68408.html"
+      read: "2026-10-12"
+    - key: "nokia-de-7200-price"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 7200 - Preisinformation"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/7200/preisinformation/140010.html"
+      archived: "http://web.archive.org/web/20050305113942/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/7200/preisinformation/140010.html"
+      read: "2026-10-12"
+    - key: "mobile-review-2004-05-20"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 7200"
+      date: "2004-05-20"
+      url: "http://www.mobile-review.com/review/nokia-7200-en.shtml"
+      archived: "http://web.archive.org/web/20040618002940/http://www.mobile-review.com:80/review/nokia-7200-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2005"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 7200 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_7200-567.php"
+      archived: "http://web.archive.org/web/20050112033436/http://www1.gsmarena.com/nokia_7200-567.php"
+      read: "2026-10-12"

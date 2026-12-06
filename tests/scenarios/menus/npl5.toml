@@ -1,0 +1,942 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# SCRIPTS FOR THE MENU SET `npl5` (the 5140's builds; builds.toml's `menus`): the scenarios' scripts, options and
+# logs for these builds (or for one build, where it differs) and the macros' variants. The scenarios are defined in
+# scenarios.toml; the runner merges this file into its [scenario.X] and [macros] tables and refuses a key both files
+# hold.
+#
+# The 5140's menus walk as the 3220's (menus/rh37.toml): `select`, the five-way key's centre, is the middle soft key
+# (the idle's "Menu", a list's "Select", a dialogue's "OK"); the left soft key is the idle's "Go to" and a screen's
+# "Options"; the right one "Names", "Back" or "Exit". The main menu: 1 Messages, 2 Contacts, 3 Call register,
+# 4 Settings, 5 Gallery, 6 Media, 7 Push to talk, 8 Organiser, 9 Applications, 10 Services, 11 Net monitor. Where the
+# 3220's lists differ, the 5140's are the 6220's: Messages > Text messages > Create message, Media > Camera > its
+# modes, Gallery's folders (Images, Video clips, Graphics, Tones, Recordings), and a tone opened waits for Play.
+
+[scenario.menu-scroll]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu-1 new
+key down
+screen menu-2 new
+key down
+screen menu-3 new
+key up
+screen menu-2 new
+key rsk
+screen idle-again region={softkeys} new
+end
+"""
+
+[scenario.power-off]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key power
+screen profiles new
+key select
+off timeout=1000M
+"""
+
+[scenario.sms-in]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received new timeout=1500M
+key select
+screen message new timeout=1500M
+end
+"""
+
+[scenario.sms-out]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key select
+screen messages new
+key select
+screen create-message new
+key select
+screen editor region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+key 4
+key 6*3
+screen typed region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+mark typed-view
+key select
+screen number region=0,0,128,40 still=0,0,128,40 timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+mark number-view
+key select
+screen typed region=0,0,128,12 still=0,0,128,12 settle=200M timeout=2000M new
+end
+"""
+
+[scenario.pin-at-boot]
+script-npl5 = """
+screen pin-prompt settle=100M timeout=1500M
+type 0000
+screen pin-typed region={softkeys} still={softkeys} new
+key select
+wait 30M
+mark code-error
+wait 120M
+screen pin-prompt new
+type 1234
+screen pin-typed region={softkeys} still={softkeys} new
+key select
+screen idle region={softkeys} settle=100M timeout=2000M new
+end
+"""
+
+[scenario.menu-tour]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen m01-first new
+key select
+screen m01-open new
+key rsk
+screen m01 new
+key down
+screen m02 new
+key select
+screen m02-open new
+key rsk
+screen m02 new
+key down
+screen m03 new
+key select
+screen m03-open new
+key rsk
+screen m03 new
+key down
+screen m04 new
+key select
+screen m04-open new
+key rsk
+screen m04 new
+key down
+screen m05 new
+key select
+screen m05-open new
+key rsk
+screen m05 new
+key down
+screen m06 new
+key select
+screen m06-open new
+key rsk
+screen m06 new
+key down
+screen m07 new
+key select
+screen m07-open new
+key rsk
+screen m07 new
+key down
+screen m08 new
+key select
+screen m08-open new
+key rsk
+screen m08 new
+key down
+screen m09 new
+key down
+screen m10 new
+key select
+screen m10-open new
+key rsk
+screen m10 new
+key down
+screen m11 new
+key down
+screen m01-wrap new
+key rsk
+screen idle-again region={softkeys} new
+end
+"""
+
+[scenario.soak]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu-1 new
+key down
+screen menu-2 new
+key rsk
+screen idle-again region={softkeys} new
+repeat 29
+wait 1400M
+key select
+screen _menu new
+key down
+screen menu-2 new
+key rsk
+screen idle-again region={softkeys} new
+endrepeat
+end
+"""
+
+[scenario.gallery-picture]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*4
+screen gallery-item new
+key select
+screen folders new
+key down*2
+screen folders-graphics new
+key select
+screen graphics region=0,0,128,12 still=0,0,128,12 new timeout=1500M
+key select
+screen clip-arts region=0,0,128,12 still=0,0,128,12 new timeout=1500M
+key select
+screen picture new timeout=1500M
+key rsk
+screen clip-arts region=0,0,128,12 still=0,0,128,12 new timeout=1500M
+end
+"""
+
+[scenario.java-game]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key select
+screen menu new
+key down*8
+screen applications-item new
+key select
+screen applications new
+key select
+screen games new
+key select
+screen game-splash new timeout=1500M
+screen game-menu new timeout=1500M
+key select
+screen race-length new
+key select
+wait 300M
+mark level-1
+key right hold=26M
+mark rolled
+end
+"""
+
+[scenario.alarm]
+# The alarm powers the phone on by its clock. Its note blinks, so it is marked a fixed time after the dark screen (the
+# clock's power-up is deterministic). Stop asks "Switch the phone on?"; No switches it off again.
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+use set-clock
+key select
+screen menu new
+key down*7
+screen organiser-item new
+key select
+screen organiser new
+key select
+screen alarm-clock new
+key select
+screen alarm-time new
+type 1001
+screen alarm-typed new
+key select
+screen alarm-on new
+screen alarm-list new timeout=900M
+key rsk
+screen alarm-back-1 new
+key rsk
+screen alarm-back-2 new
+key rsk
+screen alarm-back-3 new
+key rsk
+screen idle-alarm-set region=0,0,128,12 new
+key power hold=40M
+off timeout=1000M
+screen dark new
+wait 300M
+mark alarm-view
+key lsk
+screen switch-on new
+key rsk
+off timeout=1000M
+"""
+
+# The 5140 takes the operator's settings as OMA client provisioning, as the 3220 does; the note's Options are View,
+# Save and Discard. The scripts walk Options > Save, then item 10 > Home.
+[scenario.settings-in]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key lsk
+screen options new
+key down
+screen options-save new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+end
+"""
+
+[scenario.browser-home]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key lsk
+screen options new
+key down
+screen options-save new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+use set-clock
+key select
+screen menu new
+key down*9
+screen web-item new
+key select
+screen web new
+key select
+screen page region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+end
+"""
+
+[scenario.browser-gateway]
+# The home page (its one link focused by a press down), About this network (Sample of the web focused), the sample
+# (its top story focused), the story (its Name field focused); a press each to Comment, the choice and Post, sent
+# with the middle key.
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key lsk
+screen options new
+key down
+screen options-save new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+use set-clock
+key select
+screen menu new
+key down*9
+screen web-item new
+key select
+screen web new
+key select
+screen page region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+wait 600M
+key down
+wait 100M
+screen home-link new
+key select
+wait 200M
+screen about region=0,12,128,100 still=0,12,128,100 settle=100M timeout=8000M new
+wait 600M
+key select
+wait 200M
+screen sample region=0,12,128,100 still=0,12,128,100 settle=200M timeout=8000M new
+wait 600M
+key select
+wait 200M
+screen story region=0,12,128,100 still=0,12,128,100 settle=100M timeout=8000M new
+wait 800M
+key down
+wait 60M
+screen story-comment region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+key down
+wait 60M
+screen story-choice region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+key down
+wait 60M
+screen story-post region=0,12,128,100 still=0,12,128,100 settle=60M timeout=2000M new
+key select
+wait 200M
+screen thanks region=0,12,128,100 still=0,12,128,100 settle=100M timeout=8000M new
+wait 600M
+end
+"""
+
+[scenario.settings-cp]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key lsk
+screen options new
+key down
+screen options-save new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+use set-clock
+key select
+screen menu new
+key down*9
+screen web-item new
+key select
+screen web new
+key select
+screen page region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+end
+"""
+
+[scenario.camera]
+# Media > Camera lists its modes (Standard photo first, as on the 6220); the photo is saved to Gallery > Images and
+# shown; Back to the main menu, then Gallery > Images > the photo opened.
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*5
+screen media-item new
+key select
+screen media new
+key select
+screen camera-modes new
+key select
+screen viewfinder new timeout=1500M
+key select
+screen photo new timeout=1500M
+key rsk
+screen viewfinder-after new timeout=1500M
+key rsk
+screen camera-modes new
+key rsk
+screen media new
+key rsk
+screen media-item new
+key up
+screen gallery-item new
+key select
+screen folders new
+key select
+screen images new
+key select
+screen photo-open new timeout=1500M
+end
+"""
+
+# As the 3220's recorder (menus/rh37.toml), Voice recorder being Media's third item here. voice-recorder does not
+# list npl5-v0317.
+[scenario.voice-recorder]
+args-npl5 = ["--mic", "{word}"]
+log-npl5 = []
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*5
+screen media-item new
+key select
+screen media new
+key down*2
+screen media-recorder new
+key select
+screen recorder new
+key select
+screen recording region=0,0,128,60 still=0,0,128,60 timeout=300M new
+wait 130M
+key rsk
+screen stopped settle=100M timeout=600M new
+key down*2
+screen replay-item new
+key select
+screen replaying region={softkeys} still={softkeys} timeout=300M new
+screen replayed region={softkeys} still={softkeys} timeout=600M new
+screen replay-end timeout=300M
+end
+"""
+
+# Media > Camera lists its modes; Video, the fourth, opens the video viewfinder; Record, Stop: the clip is saved and
+# shown; Play plays it to its end. args-npl5 and log-npl5 are the 3220's (menus/rh37.toml). camera-video does not
+# list npl5-v0317.
+[scenario.camera-video]
+args-npl5 = ["--camera", "{scene}", "--mic", "{word}"]
+log-npl5 = ['^camera .*\(register writes \d+, unknown 123 -- see last_unknown,',
+            '^camera    last unknown command 0x08$']
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*5
+screen media-item new
+key select
+screen media new
+key select
+screen camera-modes new
+key down*3
+screen camera-video new
+key select
+screen video-view timeout=600M new
+key select
+screen recording region=0,12,128,116 still=0,12,128,116 timeout=300M new
+wait 130M
+key rsk
+screen clip settle=50M timeout=900M new
+key select
+screen clip-playing region={softkeys} still={softkeys} timeout=300M new
+screen clip-played region={softkeys} still={softkeys} timeout=900M new
+screen clip-end timeout=300M
+end
+"""
+
+[scenario.gallery-tones-stop]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*4
+screen gallery-item new
+key select
+screen folders new
+key down*3
+screen folders-tones new
+key select
+screen tones new
+key select
+screen player region={softkeys} still={softkeys} timeout=600M new
+key select
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 26755554
+key rsk
+screen stopped timeout=600M new
+key rsk
+screen tones new
+wait 400M
+end
+"""
+
+[scenario.gallery-tones]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*4
+screen gallery-item new
+key select
+screen folders new
+key down*3
+screen folders-tones new
+use three-tones
+end
+"""
+
+
+[scenario.radio-search]
+# The 5140 says "Radio on" in a note before its tuner shows (unpinned).
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+press headset
+screen idle-headset timeout=1500M new
+key select
+screen menu new
+key down*5
+screen media-item new
+key select
+screen media new
+key down
+screen media-radio new
+key select
+screen _radio-on timeout=1500M new
+screen radio settle=100M timeout=1500M new
+key up hold=40M
+screen radio-91 new settle=100M timeout=1500M
+wait 200M
+end
+"""
+
+[macros]
+# three-tones as in scenarios.toml, but the 5140's player waits for Play.
+three-tones-npl5 = """
+key select
+screen tones new
+key select
+screen player region={softkeys} still={softkeys} timeout=600M new
+key select
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 26M
+key rsk
+screen stopped timeout=600M new
+key rsk
+screen tones new
+key down
+screen tones-2 new
+key select
+screen player region={softkeys} still={softkeys} timeout=600M new
+key select
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 26M
+key rsk
+screen stopped-2 timeout=600M new
+key rsk
+screen tones-2 new
+key down
+screen tones-3 new
+key select
+screen player region={softkeys} still={softkeys} timeout=600M new
+key select
+screen _playing region=64,0,64,12 still=64,0,64,12 settle=5M timeout=300M new
+screen playing region={softkeys} still={softkeys} timeout=300M
+wait 26M
+key rsk
+screen stopped-3 timeout=600M new
+key rsk
+screen tones-3 new
+"""
+# set-clock: Settings > Time and date settings, the clock to 10:00 (time zone GMT, the first offered) and the date to
+# 23-09-2026. The Time and date list shows the seconds ticking (a checkpoint there would wait until the help text
+# covers it), so its first view pins only the title bar and its second nothing.
+set-clock-npl5 = """
+key select
+screen _clk-menu timeout=900M
+key down*3
+key select
+screen clk-settings new
+key down*3
+key select
+screen clk-timedate region=0,0,128,12 new
+key select
+screen clk-clock new
+key down
+key select
+screen clk-time new
+type 1000
+screen clk-time-typed new
+key select
+screen clk-zone new
+key select
+wait 60M
+key down
+key select
+screen clk-date-menu new
+key down
+key select
+screen clk-date new
+type 23092026
+screen clk-date-typed new
+key select
+wait 130M
+key end
+screen clk-idle region={softkeys} new
+"""
+# As set-clock, with the date 23-09-2005: a suite signed by Nokia in 2004 installs only within its certificate's years
+# (2004 to 2015).
+set-clock-2005-npl5 = """
+key select
+screen _clk-menu timeout=900M
+key down*3
+key select
+screen clk-settings new
+key down*3
+key select
+screen clk-timedate region=0,0,128,12 new
+key select
+screen clk-clock new
+key down
+key select
+screen clk-time new
+type 1000
+screen clk-time-typed new
+key select
+screen clk-zone new
+key select
+wait 60M
+key down
+key select
+screen clk-date-menu new
+key down
+key select
+screen clk-date new
+type 23092005
+screen clk-date-typed new
+key select
+wait 130M
+key end
+screen clk-idle region={softkeys} new
+"""
+# Settings > Connectivity > Infrared, RH-20's path with `select`
+infrared-on-npl5 = """
+key select
+screen menu new
+key down*3
+screen settings-item new
+key select
+screen settings new
+key down*5
+screen connectivity-item new
+key select
+screen connectivity new
+key select
+"""
+# welcome: the operator's settings saved (as in browser-home)
+welcome-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key lsk
+screen options new
+key down
+screen options-save new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+"""
+# inet-goto: Web > Go to address (the sixth item), the address editor after "http://"; its cursor blinks, so the
+# checkpoint pins its prompt alone
+inet-goto-npl5 = """
+use welcome
+use set-clock
+key select
+screen menu new
+key down*9
+screen web-item new
+key select
+screen web new
+key down*5
+screen web-goto new
+key select
+screen editor region=0,12,128,18 still=0,12,128,18 new timeout=600M
+"""
+inet-deck-npl5 = """
+use inet-goto
+use type-mix
+wait 40M
+key select
+screen deck region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+end
+"""
+ota-hello-npl5 = """
+use welcome
+use set-clock
+key select
+screen menu new
+key down*9
+screen web-item new
+key select
+screen web new
+key select
+screen home region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+use ota-link
+screen at-hello region=0,12,128,100 still=0,12,128,100 settle=30M timeout=600M
+use ota-install
+screen hello region=0,12,128,100 still=0,12,128,100 settle=100M timeout=3000M new
+end
+"""
+ota-install-npl5 = """
+key select
+screen unknown-source settle=30M timeout=2000M new
+key lsk
+screen download settle=30M timeout=2000M new
+key select
+screen saved settle=30M timeout=8000M new
+key lsk
+"""
+app-hello-npl5 = """
+use inet-goto
+use type-ota
+wait 40M
+key select
+screen apps region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+use ota-install
+screen hello region=0,12,128,100 still=0,12,128,100 settle=100M timeout=3000M new
+end
+"""
+app-jnet-npl5 = """
+use inet-goto
+use type-jnet
+wait 40M
+key select
+screen apps region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+# the link a pause later: at the deck's own phase a new data connection can fail until the phone finds the cell again
+# (the known failure internet-reaccess)
+wait 130M
+use ota-install
+screen allow settle=100M timeout=3000M new
+key lsk
+screen results region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+end
+"""
+
+# jnet.test typed after "http://", the deck, and its link at the deck's own phase.
+[scenario.internet-reaccess]
+script-npl5 = """
+use inet-goto
+key 5
+key 6
+key 6
+key 3
+key 3
+key 8
+key 1
+key 8
+key 3
+key 3
+key 7
+key 7
+key 7
+key 7
+key 8
+wait 40M
+key select
+screen apps region=0,12,128,100 still=0,12,128,100 settle=300M timeout=4000M new
+key select
+screen unknown-source settle=30M timeout=400M new
+end
+"""
+
+# The settings saved (Options > Save), then the message's note (Show: the centre key) and the message, once its slide
+# has played.
+[scenario.mms-in]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key lsk
+screen options new
+key down
+screen options-save new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+screen mms-received region=16,48,90,24 settle=30M timeout=4000M new
+key select
+screen mms-shown region=0,12,128,100 still=0,12,128,100 settle=300M timeout=2000M new
+end
+"""
+
+# Messages > Multimedia msgs. > Create message; a text; Options > Insert > Image > Graphics, its second item (the first
+# is a folder), Options > Insert; Send (the centre key), 5550100, OK. End at once; the echo's note a minute later,
+# Show.
+[scenario.mms-out]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key lsk
+screen options new
+key down
+screen options-save new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key select
+screen messages new
+key down
+screen messages-mms new
+key select
+screen mms-menu new
+key select
+screen editor region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+type 46
+screen typed region=0,0,128,12 still=0,0,128,12 timeout=1500M new
+key lsk
+screen editor-options new
+key down*2
+screen editor-insert new
+key select
+screen insert new
+key select
+screen gallery timeout=1500M new
+key down*2
+screen gallery-graphics new
+key select
+screen graphics timeout=1500M new
+key down
+screen graphics-picture new
+key lsk
+screen picture-options timeout=1500M new
+key select
+wait 500M
+screen with-picture region=0,0,128,12 still=0,0,128,12 timeout=1500M
+key select
+wait 300M
+type 5550100
+wait 100M
+screen number region={softkeys} still={softkeys} timeout=1500M new
+key select
+wait 300M
+key end
+wait 500M
+screen _idle-again region=16,48,90,24 settle=100M timeout=1500M
+screen echo-received region=16,48,90,24 settle=30M timeout=4000M new
+key select
+screen echo-shown region=0,12,128,100 still=0,12,128,100 settle=300M timeout=2000M new
+end
+"""
+
+# The settings saved, the clock to 2005 (set-clock-2005), then Web > Home: the home page and its link to GPS 1.0.28
+# (the fourth press down passes it, one up comes back), the installer's Download screen, Accept; the archive fetched
+# and saved (about 10 G steps), "Open now?", Yes: GPS's splash (under 120 M steps, so the settle passes it) and its
+# note that the cover is disconnected, pinned without its blinking warning sign.
+[scenario.ota-gps]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received settle=30M timeout=2500M new
+key lsk
+screen options new
+key down
+screen options-save new
+key select
+screen _saved new
+screen idle-saved region={softkeys} settle=100M timeout=1500M
+use set-clock-2005
+key select
+screen menu new
+key down*9
+screen web-item new
+key select
+screen web new
+key select
+screen home region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+wait 300M
+key down
+wait 60M
+key down
+wait 60M
+key down
+wait 60M
+key down
+wait 60M
+key up
+screen at-link settle=30M timeout=600M
+key select
+screen download settle=30M timeout=2000M new
+key select
+screen saved settle=30M timeout=14000M new
+key lsk
+screen gps-disconnected region=0,12,100,116 still=0,12,100,116 settle=200M timeout=3000M new
+end
+"""
+
+[scenario.internet-deck]
+script-npl5 = """
+use inet-deck
+"""
+
+[scenario.internet-deck-served]
+script-npl5 = """
+use inet-deck
+"""
+
+[scenario.internet-ota]
+script-npl5 = """
+use ota-hello
+"""
+
+[scenario.internet-app]
+script-npl5 = """
+use app-hello
+"""
+
+[scenario.internet-app-served]
+script-npl5 = """
+use app-hello
+"""
+
+[scenario.internet-jnet]
+script-npl5 = """
+use app-jnet
+"""

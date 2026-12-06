@@ -1,0 +1,581 @@
+schema: 7
+
+summary:
+  designator: "RM-132"
+  aliases: []
+  model: "N73"
+  names:
+    - "N73"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+    - "omap1"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPS V3.01E"
+    - "HELEN3 PS2.0"
+  pmic:
+    - "AVILMA 1.05C"
+    - "BETTY V2.1"
+  dsp: "RAP DSP, its program in DSP0, MDI + HELEN3's C55x (APE)"
+  ui: "S60 3rd"
+  announced: "2006-04-25"
+  released: "2006-07-24"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 30
+  mcu_sw_versions: 15
+  first_version: "2.02"
+  last_version: "5.01"
+  census: "joined"
+  builds: 15
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-132"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  names:
+    - value: "Nokia N73 (manual titled 'RM-132; RM-133 (Nokia N73)')"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 p. 1"
+    - value: "N73-5 = RM-132 by the Level 1&2 manual's file name ('N73-5 RM-132'); the same manual's page footer prints 'N73-5 RM-133'"
+      evidence: "[C:fw]"
+      source: "doc:rm132/L1L2-3.0 p. 2"
+  relations:
+    - value: "RM-133 (N73-1): the WCDMA 2100 + quad-band GSM version in the same manual"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 p. 15"
+    - value: "RM-132 has RAPS V3.01E-PA at D2800, PWB 1TR_11, and lacks N7540, N7541, Z7540, T7500, L7540, L7541, L7599, C7512, C7529-C7533, C7598, R7514, R7518, R7520-R7522; it alone has R7541"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 pp. 48, 55, 59 against pp. 37, 41, 46, 48"
+  radio:
+    - value: "quad-band EDGE GSM 850/900/1800/1900 without the WCDMA radio interface"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 p. 15; doc:rm132/L1L2-3.0 p. 1"
+    - value: "GSM figures as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: ": EGPRS multislot class 11, DTM multislot class 9; GSM850/900 +5...+33 dBm, GSM1800/1900 0...+30 dBm"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 pp. 15, 20"
+  ui_platform:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    value: "2006-04-25"
+    evidence: "[D]"
+    source: "the catalog: RM-133"
+    note: "inherited from RM-133 (the N73): no announcement of this type's own found; N73 (quadband GSM/EDGE variant): Announced with the 3G model: the announcement of 2006-04-25 says 'Available in 3G or quadband EDGE/GSM networks'. No separate release date found; inherits."
+  released:
+    value: "2006-07-24"
+    evidence: "[D]"
+    source: "the catalog: RM-133"
+    note: "inherited from RM-133 (the N73): no release of this type's own found; N73 (quadband GSM/EDGE variant): Announced with the 3G model: the announcement of 2006-04-25 says 'Available in 3G or quadband EDGE/GSM networks'. No separate release date found; inherits."
+  dates:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "no bulletin read is titled for RM-132"
+      evidence: "[C:fw]"
+      source: "the archive's listing (rm132)"
+
+silicon:
+  family:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "the CMT chip is RAPS V3.01E-PA"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 p. 55"
+    - value: "the service schematics are drawn for board 1SU_11 (RM-133) only and mark the WCDMA RF part as RM-133 only"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Sch1.0 pp. 1, 8"
+    - value: "so the same CMT-APE link is taken for RM-132"
+      evidence: "[S]"
+    - value: "by the images: a cellular engine on NOR beside an application engine on NAND whose flash algorithm is 'OMAP1710 UNISTORE-II-1.2.1 ALG'"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "CMT: D2800 'RAPS V3.01E-PA', footprint VFBGA343, grid H9 (the name is not expanded anywhere in the documents)"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 p. 55"
+    - value: "APE: N4800 'HELEN3 PS2.0 N3 F761909 C27 UBGA289'; camera accelerator D6500 'OMAP DM290 GOLDENEYE NFBGA'"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 pp. 55, 59"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200 0103192101003000 0103192101013000 010C192101003000 010C192101013000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "by the images: the application engine's flash algorithm is 'OMAP1710 UNISTORE-II-1.2.1 ALG', its containers accept the hardware ids 17100700 17100701 17100702 17100708"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement, SoC"
+      note: "the algorithm's name is the processor's by its token only [D]"
+  arm_core:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "nothing is said about the core of RAPS V3.01E-PA; looked in: doc:rm132/Iss1/L3L4, doc:rm132/Sch1.0"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "G7500 VCTCXO 38.4 MHz and G7501 VCO are in the RM-132 list too"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 pp. 55-56"
+  dsp:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 6 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "N2200 AVILMA 1.05C and N2300 BETTY V2.1 LF are in the RM-132 list"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 p. 58"
+  companions:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "without N7541 (LM3202, the WCDMA PA converter)"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 p. 59"
+    - value: "by the images: the chip names the software spells: BETTY OMAP1610 OMAP1710 RAP3 RAP3G RAPGSM RAPIDO RETU TAHVO UEM UEMC UEMCLITE UEMCR UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N7500 'RF SYSTEM MODULE PIHI2.22' and N7520 'PA RF9282E6.3 GSM/EDGE 850/900/1800/1900' as on RM-133"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 p. 59"
+    - value: "absent: WCDMA PA N7540, its DC/DC N7541, duplexer Z7540, balun T7500 and their passives; the RF block diagram is the RM-133 one with all WCDMA parts removed, and the antenna switch's WCDMA output ends in a matched load"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 pp. 59, 332-333"
+    - value: "the schematics mark the block 'WCDMA part only available in RM-133'"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Sch1.0 p. 8"
+    - value: "the rest as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+
+memory:
+  flash:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "D6502 and D5000 are listed with the same descriptions"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 p. 55"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "D6502, D5000 and D6501 are listed with the same descriptions"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 p. 55"
+  nand_combo:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "D6502 and D2800 (RAPS) share grid H9 and one outline in the RM-132 layout"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 pp. 55, 70"
+    - value: "by the images: the builds write the application engine's NAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  user_drive:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+
+parts:
+  display:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  keypad:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  camera:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "the front camera (item I012) is in the common mechanical list although the manual ties video calls to RM-133"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 pp. 15, 28"
+  audio:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  fm:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  bluetooth:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  irda:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  usb:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  connector:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  vibra:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  lights:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  sensors:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  battery:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  unusual:
+    - value: "as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+
+boards:
+  engine:
+    - value: "engine PWB code 1TR_11 (parts list 'Table 11', component layouts)"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 pp. 48, 69-70"
+    - value: "module arrangement as RM-133"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "the RM-132 list still has the shields A7002 and A7003 ('SHIELD WCDMA ASSY'); the mechanical list names both 'LID WCDMA' (I019) and 'LID GSM' (I020)"
+      evidence: "[C:fw]"
+      source: "doc:rm132/Iss1/L3L4 pp. 28, 48"
+    - value: null
+      evidence: "[U]"
+      note: "whether the PWB-version-14 capacitor change (stated for RM-133) applies to the 1TR board: not stated"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID values: none printed"
+
+firmware:
+  census:
+    value: "15 builds; depth full: every package of the subset was read; packages: listed 30 ok 31; images by role: core 15 user-area 28 variant 50; versions 2.0628.0.0.3_rm132 to 4.0850.43.1.1; dates 03-08-2006 to 11-12-2008; decryption none needed, plain 15; the Care packing lists' versions 2.0628.0.0.3 2.0628.0.0.3rm132 3.0628.0.0.6 3.0638.0.0.1 3.0638.0.0.2 3.0638.0.0.44 3.0649.0.0.1 3.0713.1.1.2 3.0713.1.1.2rm132 3.0717.1.4.1 4.0726.2.1.1 4.0734.2.1.2 4.0738.3.1.1 4.0839.42.1.1 4.0850.43.1.1 (groups AMERICAS APAC CHINA_APAC IE_APAC IE_CHINA_APAC INDIA_EGDE)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "30 packages named for the type in the full library's listing; 15 versions by name, 2.02 to 5.01; 30 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "library: `N73 RM-132.zip`, 1.09 GB"
+      evidence: "[C]"
+      source: "census:bb5 listing of the BB5 subset (2026-10-09, 60 entries)"
+      note: "contents (versions, variants, image roles, partitions): the census"
+  versions:
+    value: "2.0628.0.0.3_rm132, 3.0628.0.0.6, 3.0638.0.0.1, 3.0638.0.0.2, 3.0638.0.0.44, 3.0649.0.0.1_rm132, 3.0713.1.1.2, 3.0717.1.4.1, 4.0726.2.1.1, 4.0734.2.1.2, 4.0738.3.1.1, 4.0839.42.1.1, 4.0850.43.1.1; the cellular engine's own identity blocks: 05wk47v28.3, 05wk47v31.1, 05wk47v34.1, 05wk47v38.2, 05wk47v38.4, 05wk47v50.3, 05wk47v51.4, 05wk47v61.3"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200 0103192101003000 0103192101013000 010C192101003000 010C192101013000 (the middle digits 192101); the application engine's flash algorithm 'OMAP1710 UNISTORE-II-1.2.1 ALG' accepts the hardware ids 17100700 17100701 17100702 17100708"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR APE NAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT NOLO=10788 CMT UPDAPP=262144 CMT ADL=43516 CMT DSP0=1279124 CMT MCUSW=3621112 APE X-LOADER=8704 APE SOS+LOADER=15872 APE SOS*UPDAPP=816128 APE SOS+UZIP=35328 APE ADL=92672 APE SOS+XZIP=35328 APE SOS*CORE=41208832 APE SOS+ROFS=30447104 APE SOS+ROFX=10752 CMT SWBL=655360 CMT SUSD=131072 CMT VECTORS=1920 CMT UPDPACK=6684672; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: fat rofs rofx rom.eka2; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): APE:ADL=arm9/v4t APE:SOS+LOADER=arm9/v5t APE:SOS+ROFX=none/v4 APE:SOS+UZIP=none/v4t APE:SOS+XZIP=none/v4t APE:X-LOADER=none/v5t CMT:ADL=arm9/v4t CMT:NOLO=none/v4t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 6 distinct programs by CodeId, 1278098-1278148 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "17 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CMT_APE_WAKEUP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_VIBRA_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "39-41 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "27 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; clock wdog; dsp-interface mdi_rap3g; flash flash; indicators light; the files: hw_aci.c hw_ad.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_kasumi.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_version.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0; device drivers in the ROM's listing: bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd camparifpdd.pdd campdd.pdd custom.ldd d_display.ldd dataport.csy ebridgeutil.ldd ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy ehwa.ldd ehwaomap.pdd elocal.fsy elocd.ldd erawfs.fsy erofs.fsy euart.pdd eusbc.ldd intauthldd.ldd ircomm.csy iscdriver.ldd iscdriverextension.ldd iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd mednand.pdd mednand1.pdd medsd.pdd msfs.fsy phonetsy.tsy rebootdriver.ldd secldd.ldd sim.tsy sosadlserver.ldd ssi.pdd stildd.ldd test.ldd usbisa.ldd xbus.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "raps-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "helen3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "helen3-c55x"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "pihi"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "nand"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "the RM-133 document set (one shared L3/L4 manual, schematics, Level 1&2 manuals); of its own: the RM-132 parts list 'Table 11 (1TR_11)' and layouts, Iss1/L3L4 pp. 48-70, and the RM-132 RF block diagram p. 333; missing: schematics for board 1TR (the service schematics are for 1SU_11), any bulletin for RM-132, HWID data, a description of the RAPS chip; [C:fw] (source: the archive's listing (rm132); doc:rm132/Sch1.0 p. 1)"
+  documents_status: "doc:rm132; N73-5"
+  web: []

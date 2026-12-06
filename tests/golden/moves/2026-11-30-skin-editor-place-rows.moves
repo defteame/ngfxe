@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor places every row the view leaves out (a display with the screen tool),
+# and lists the moves by the pose they lead to.
+#
+# Fails without it [C:run]: shapes.test.ts and SkinEditor.test.tsx's "offers Place on a display the view leaves out
+# ...". Moves in the shot matrix: the states with a row left out, and the two-pose demo's. Shot-matrix baselines
+# retaken. No machine or A/B output moves.

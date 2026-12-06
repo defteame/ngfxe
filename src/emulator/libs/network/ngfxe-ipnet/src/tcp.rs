@@ -1,0 +1,632 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The operator's side of TCP (RFC 9293), passive opens only. Connection state is plain data in the `net.ip` section,
+//! so a snapshot taken mid-transfer resumes exactly (`smoltcp`'s socket state cannot be saved or restored).
+//!
+//! **Behaviour** (\[S\] where RFC 9293 leaves it to the implementation):
+//!
+//! - A SYN to a listening port opens a connection. A SYN to any other port, or a segment with no connection, gets a
+//!   reset.
+//! - Data is taken in order only: an out-of-order segment is acknowledged and dropped.
+//! - The sender keeps at most [`FLIGHT`] segments in flight within the handset's window (GPRS is slow, and data queued
+//!   in SNDCP counts against the timeout). The timeout follows RFC 6298's estimator with Karn's rule, its first
+//!   sample the handshake's (the SYN-ACK to the handset's ACK of it); when it runs out, the sender goes back to the
+//!   first unacknowledged octet (go-back-N) and doubles it, and nothing sent again is timed.
+//! - Initial sequence numbers come from a counter (determinism). No urgent data, window scaling, timestamps or SACK.
+//!
+//! **Sequence space**: `[snd_una, snd_una + send.len())` is unacknowledged application data; a FIN queued by
+//! [`Conn::close`] takes the next number. `snd_nxt` is how far data has been sent.
+
+use alloc::vec::Vec;
+
+use crate::wire::{self, Ends, Ipv4, Tcp, flag};
+
+/// Connections at once \[S\].
+pub const CONNS: usize = 8;
+/// The MSS this side announces \[S\]: Ethernet-sized; SNDCP segments it.
+pub const MSS_IN: u16 = 1460;
+/// The largest segment this side sends \[S\].
+pub const SEG_MAX: usize = 1400;
+/// Segments in flight at most \[S\].
+pub const FLIGHT: usize = 2;
+/// The window this side announces \[S\].
+pub const WINDOW: u16 = 8192;
+/// Most a connection holds unread \[S\]: a request head plus the largest body the gateway takes
+/// ([`crate::http::BODY_MAX`]), such as a multimedia message sent through the proxy (6220: 8.6 KB, 3220: 30.6 KB
+/// \[C:run\]). The announced window stays [`WINDOW`].
+pub const RECV_MAX: usize = 300 * 1024;
+const _: () = assert!(crate::mms::MESSAGE_MAX <= RECV_MAX);
+/// Most an application may have written but not had acknowledged \[S\]: the largest page sent to a phone
+/// ([`crate::inet::PAGE_MAX`]) plus its head.
+pub const SEND_MAX: usize = crate::inet::PAGE_MAX + 16 * 1024;
+/// Initial retransmission timeout \[S\]; RFC 6298 §2.1 says 1 s, but a queued GPRS round trip is longer: the 6220
+/// 04.08 in LLE mode acknowledges a page's first segment 3.06 to 3.29 s after it went, its handshakes coming back in
+/// 0.5 to 1.0 s \[C:run\]. Kept only while no round trip has been timed: the handshake's sets it (§2.2).
+pub const RTO_INIT_MS: u64 = 4_000;
+/// Minimum retransmission timeout \[S\]: the initial one, so that a round trip timed short (a handshake's few octets)
+/// never sets a timeout below a page's first ACK (RFC 6298 §2.4 asks 1 s at least).
+pub const RTO_MIN_MS: u64 = RTO_INIT_MS;
+/// Maximum retransmission timeout (RFC 6298 §2.5 allows 60 s).
+pub const RTO_MAX_MS: u64 = 60_000;
+/// Timeouts in a row before the connection is reset \[S\].
+pub const RETRIES: u8 = 8;
+/// TIME-WAIT's length: 2 MSL with a short MSL, as nothing else lives in this network \[S\].
+pub const TIME_WAIT_MS: u64 = 2_000;
+
+/// A connection's state (RFC 9293 §3.3.2; LISTEN is the port table, CLOSED a free slot).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
+#[repr(u8)]
+pub enum State {
+    /// A free slot.
+    #[default]
+    Closed = 0,
+    /// SYN-RECEIVED: the SYN-ACK sent.
+    SynRcvd = 1,
+    /// ESTABLISHED.
+    Established = 2,
+    /// CLOSE-WAIT: the handset closed; this side still sends.
+    CloseWait = 3,
+    /// LAST-ACK: both closed, this side's FIN unacknowledged.
+    LastAck = 4,
+    /// FIN-WAIT-1: this side closed first, its FIN unacknowledged.
+    FinWait1 = 5,
+    /// FIN-WAIT-2: its FIN acknowledged, the handset's to come.
+    FinWait2 = 6,
+    /// CLOSING: both FINs crossed.
+    Closing = 7,
+    /// TIME-WAIT.
+    TimeWait = 8,
+}
+
+impl State {
+    /// The state a saved value names.
+    #[must_use]
+    pub const fn from_u8(v: u8) -> Option<State> {
+        Some(match v {
+            0 => State::Closed,
+            1 => State::SynRcvd,
+            2 => State::Established,
+            3 => State::CloseWait,
+            4 => State::LastAck,
+            5 => State::FinWait1,
+            6 => State::FinWait2,
+            7 => State::Closing,
+            8 => State::TimeWait,
+            _ => return None,
+        })
+    }
+
+    /// Whether data from the handset is still taken.
+    const fn receives(self) -> bool {
+        matches!(self, State::Established | State::FinWait1 | State::FinWait2)
+    }
+}
+
+/// One connection.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Conn {
+    /// Its state.
+    pub state: State,
+    /// This side's address.
+    pub local: [u8; 4],
+    /// This side's port.
+    pub lport: u16,
+    /// The handset's address.
+    pub remote: [u8; 4],
+    /// The handset's port.
+    pub rport: u16,
+    /// This side's initial sequence number.
+    pub iss: u32,
+    /// The first unacknowledged sequence number.
+    pub snd_una: u32,
+    /// The next sequence number to send.
+    pub snd_nxt: u32,
+    /// The handset's window.
+    pub snd_wnd: u16,
+    /// The handset's MSS (536 if it sent none, RFC 9293 §3.7.1).
+    pub mss: u16,
+    /// The next sequence number expected from the handset.
+    pub rcv_nxt: u32,
+    /// Data from `snd_una` on, unacknowledged or unsent.
+    pub send: Vec<u8>,
+    /// The application closed: a FIN follows `send`.
+    pub fin_queued: bool,
+    /// An acknowledgement is owed.
+    pub ack_due: bool,
+    /// The retransmission timer's expiry, ticks (0: stopped).
+    pub rto_at: u64,
+    /// The retransmission timeout, ticks.
+    pub rto: u64,
+    /// Timeouts in a row.
+    pub retries: u8,
+    /// The sequence number whose acknowledgement ends the round trip being timed …
+    pub rtt_seq: u32,
+    /// … sent at this tick (0: none timed; `rtt_seq` is then where timing may start again, past all sent before a
+    /// timeout).
+    pub rtt_at: u64,
+    /// The smoothed round-trip time, ticks (0: no sample).
+    pub srtt: u64,
+    /// Its variation, ticks.
+    pub rttvar: u64,
+    /// Data from the handset the application has not read.
+    pub recv: Vec<u8>,
+    /// The handset closed its side.
+    pub peer_fin: bool,
+    /// When TIME-WAIT ends, ticks.
+    pub until: u64,
+}
+
+impl Conn {
+    /// Queues this side's FIN after what the application wrote.
+    pub fn close(&mut self) {
+        self.fin_queued = true;
+    }
+
+    /// Whether the application can still write.
+    #[must_use]
+    pub fn writable(&self) -> bool {
+        !self.fin_queued && matches!(self.state, State::Established | State::CloseWait)
+    }
+
+    fn ends(&self) -> Ends {
+        Ends {
+            src: self.local,
+            dst: self.remote,
+            src_port: self.lport,
+            dst_port: self.rport,
+        }
+    }
+
+    /// The FIN's sequence number.
+    fn fin_seq(&self) -> u32 {
+        self.snd_una.wrapping_add(self.send.len() as u32)
+    }
+
+    /// Data octets sent and not acknowledged.
+    fn in_flight(&self) -> usize {
+        (self.snd_nxt.wrapping_sub(self.snd_una) as usize).min(self.send.len())
+    }
+
+    /// Whether the FIN has been sent (and not rewound by a timeout).
+    fn fin_sent(&self) -> bool {
+        self.fin_queued && self.snd_nxt == self.fin_seq().wrapping_add(1)
+    }
+
+    /// Goes back to the first unacknowledged octet to send it again. Nothing sent so far is timed again (Karn's rule,
+    /// RFC 6298 §3): timing starts again past the furthest sequence number sent.
+    fn rewind(&mut self) {
+        if self.snd_nxt.wrapping_sub(self.rtt_seq) < 0x8000_0000 {
+            self.rtt_seq = self.snd_nxt;
+        }
+        self.rtt_at = 0;
+        self.snd_nxt = self.snd_una;
+        self.rto_at = 0;
+    }
+
+    /// Times the segment about to go from `snd_nxt` up to `end`, if no round trip is being timed and it was never sent
+    /// before.
+    fn time(&mut self, end: u32, now: u64) {
+        if self.rtt_at == 0 && self.snd_nxt.wrapping_sub(self.rtt_seq) < 0x8000_0000 {
+            self.rtt_seq = end;
+            self.rtt_at = now;
+        }
+    }
+
+    /// A segment header without options, at `snd_nxt`, acknowledging `rcv_nxt`.
+    fn seg(&self, flags: u8, window: u16) -> wire::SegHead {
+        wire::SegHead {
+            seq: self.snd_nxt,
+            ack: self.rcv_nxt,
+            flags,
+            window,
+            mss: None,
+        }
+    }
+
+    /// The reset that ends the connection (RST with ACK, window 0) as packet `id`.
+    fn rst(&self, id: u16) -> Vec<u8> {
+        wire::tcp_packet(&self.ends(), id, self.seg(flag::RST | flag::ACK, 0), &[])
+    }
+
+    /// A bare ACK of what has come, as packet `id`.
+    fn ack(&self, id: u16) -> Vec<u8> {
+        wire::tcp_packet(&self.ends(), id, self.seg(flag::ACK, WINDOW), &[])
+    }
+}
+
+/// The network's TCP side.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Tcp4 {
+    /// The connections.
+    pub conns: [Conn; CONNS],
+    /// The next initial sequence number.
+    pub iss_next: u32,
+    /// The machine's ticks per millisecond (a build fact).
+    pub ticks_ms: u64,
+    /// Segments received.
+    pub n_in: u32,
+    /// Segments sent.
+    pub n_out: u32,
+    /// Resets sent.
+    pub n_rst: u32,
+    /// Retransmission timeouts.
+    pub n_rto: u32,
+    /// Connections opened.
+    pub n_open: u32,
+}
+
+impl Tcp4 {
+    /// A TCP side for a machine of `hz`.
+    #[must_use]
+    pub fn new(hz: u64) -> Tcp4 {
+        Tcp4 {
+            conns: Default::default(),
+            iss_next: 0x0001_0000,
+            ticks_ms: (hz / 1000).max(1),
+            n_in: 0,
+            n_out: 0,
+            n_rst: 0,
+            n_rto: 0,
+            n_open: 0,
+        }
+    }
+
+    const fn ms(&self, ms: u64) -> u64 {
+        ms * self.ticks_ms
+    }
+
+    /// The connection matching a segment's addresses and ports.
+    fn find(&self, ip: &Ipv4<'_>, t: &Tcp<'_>) -> Option<usize> {
+        self.conns.iter().position(|c| {
+            c.state != State::Closed
+                && c.remote == ip.src
+                && c.rport == t.src_port
+                && c.local == ip.dst
+                && c.lport == t.dst_port
+        })
+    }
+
+    /// Sends a reset for the handset's segment `t` when no connection takes it (RFC 9293 §3.10.7.1); none for a RST.
+    pub(crate) fn reset(&mut self, ip: &Ipv4<'_>, t: &Tcp<'_>, id: &mut u16, out: &mut Vec<Vec<u8>>) {
+        if t.flags & flag::RST != 0 {
+            return;
+        }
+        let e = Ends {
+            src: ip.dst,
+            dst: ip.src,
+            src_port: t.dst_port,
+            dst_port: t.src_port,
+        };
+        *id = id.wrapping_add(1);
+        let p = if t.flags & flag::ACK != 0 {
+            wire::tcp_packet(
+                &e,
+                *id,
+                wire::SegHead {
+                    seq: t.ack,
+                    ack: 0,
+                    flags: flag::RST,
+                    window: 0,
+                    mss: None,
+                },
+                &[],
+            )
+        } else {
+            let len = t.data.len() as u32 + u32::from(t.flags & flag::SYN != 0) + u32::from(t.flags & flag::FIN != 0);
+            wire::tcp_packet(
+                &e,
+                *id,
+                wire::SegHead {
+                    seq: 0,
+                    ack: t.seq.wrapping_add(len),
+                    flags: flag::RST | flag::ACK,
+                    window: 0,
+                    mss: None,
+                },
+                &[],
+            )
+        };
+        self.n_rst = self.n_rst.wrapping_add(1);
+        out.push(p);
+    }
+
+    /// Aborts connection `i` (the relay's far end failed, or a limit was hit): RST with ACK at the next sequence
+    /// number, and the slot freed.
+    pub fn abort(&mut self, i: usize, id: &mut u16, out: &mut Vec<Vec<u8>>) {
+        let Some(c) = self.conns.get_mut(i) else {
+            return;
+        };
+        if c.state == State::Closed {
+            return;
+        }
+        if c.state != State::TimeWait {
+            *id = id.wrapping_add(1);
+            out.push(c.rst(*id));
+            self.n_rst = self.n_rst.wrapping_add(1);
+        }
+        *c = Conn::default();
+    }
+
+    /// Takes a segment from the handset (`listening(port)`: whether the operator serves the port). Returns its
+    /// connection if it still exists, a new one included, so the network can attach its service.
+    pub fn input(
+        &mut self,
+        now: u64,
+        ip: &Ipv4<'_>,
+        t: &Tcp<'_>,
+        listening: impl Fn(u16) -> bool,
+        id: &mut u16,
+        out: &mut Vec<Vec<u8>>,
+    ) -> Option<usize> {
+        self.n_in = self.n_in.wrapping_add(1);
+        let mut found = self.find(ip, t);
+        if let Some(i) = found
+            && self.conns[i].state == State::TimeWait
+            && t.flags & (flag::SYN | flag::ACK) == flag::SYN
+        {
+            // a new SYN on the same ports in TIME-WAIT (RFC 9293 §3.10.7.4 allows it)
+            self.conns[i] = Conn::default();
+            found = None;
+        }
+        let Some(i) = found else {
+            if t.flags & (flag::SYN | flag::ACK | flag::RST) == flag::SYN && listening(t.dst_port) {
+                return self.open(ip, t, id, out);
+            }
+            self.reset(ip, t, id, out);
+            return None;
+        };
+        let (rto_min, rto_max, tw) = (self.ms(RTO_MIN_MS), self.ms(RTO_MAX_MS), self.ms(TIME_WAIT_MS));
+        let c = &mut self.conns[i];
+        if t.flags & flag::RST != 0 {
+            *c = Conn::default();
+            return None;
+        }
+        if t.flags & flag::SYN != 0 {
+            // the handset's SYN again: the SYN-ACK was lost
+            if c.state == State::SynRcvd {
+                c.rewind();
+            } else {
+                c.ack_due = true;
+            }
+            return Some(i);
+        }
+        if t.flags & flag::ACK != 0 {
+            let acked = t.ack.wrapping_sub(c.snd_una);
+            let sent = c.snd_nxt.wrapping_sub(c.snd_una);
+            if acked != 0 && acked <= sent {
+                if c.state == State::SynRcvd {
+                    c.state = State::Established;
+                    c.snd_una = c.snd_una.wrapping_add(1);
+                } else {
+                    let fin_acked = c.fin_sent() && t.ack == c.snd_nxt;
+                    let data = (acked as usize).min(c.send.len());
+                    c.send.drain(..data);
+                    c.snd_una = c.snd_una.wrapping_add(data as u32);
+                    if fin_acked {
+                        c.snd_una = c.snd_nxt;
+                        c.fin_queued = false; // nothing more to send
+                        c.state = match c.state {
+                            State::FinWait1 => State::FinWait2,
+                            State::Closing => {
+                                c.until = now + tw;
+                                State::TimeWait
+                            }
+                            State::LastAck => State::Closed,
+                            s => s,
+                        };
+                    }
+                }
+                // a round-trip sample, the first the handshake's (RFC 6298 §2.2, then §2.3; never of a segment sent
+                // again, §3)
+                if c.rtt_at != 0 && t.ack.wrapping_sub(c.rtt_seq) < 0x8000_0000 {
+                    let r = now.saturating_sub(c.rtt_at).max(1);
+                    if c.srtt == 0 {
+                        c.srtt = r;
+                        c.rttvar = r / 2;
+                    } else {
+                        let d = c.srtt.abs_diff(r);
+                        c.rttvar = (3 * c.rttvar + d) / 4;
+                        c.srtt = (7 * c.srtt + r) / 8;
+                    }
+                    c.rto = (c.srtt + 4 * c.rttvar).clamp(rto_min, rto_max);
+                    c.rtt_at = 0;
+                }
+                c.retries = 0;
+                // all acknowledged, the timer stops (RFC 6298 §5.2); else it starts again at the timeout (§5.3)
+                c.rto_at = if c.snd_nxt == c.snd_una { 0 } else { now + c.rto };
+                if c.state == State::Closed {
+                    *c = Conn::default();
+                    return None;
+                }
+            }
+            c.snd_wnd = t.window;
+        }
+        if c.state.receives() && (!t.data.is_empty() || t.flags & flag::FIN != 0) {
+            if t.seq == c.rcv_nxt {
+                let room = RECV_MAX.saturating_sub(c.recv.len());
+                let take = t.data.len().min(room);
+                c.recv.extend_from_slice(&t.data[..take]);
+                c.rcv_nxt = c.rcv_nxt.wrapping_add(take as u32);
+                if take == t.data.len() && t.flags & flag::FIN != 0 {
+                    c.rcv_nxt = c.rcv_nxt.wrapping_add(1);
+                    c.peer_fin = true;
+                    c.state = match c.state {
+                        State::Established => State::CloseWait,
+                        State::FinWait1 => State::Closing,
+                        State::FinWait2 => {
+                            c.until = now + tw;
+                            State::TimeWait
+                        }
+                        s => s,
+                    };
+                }
+            }
+            c.ack_due = true;
+        } else if t.flags & flag::FIN != 0 {
+            c.ack_due = true; // a repeated FIN: our ACK was lost
+        }
+        Some(i)
+    }
+
+    fn open(&mut self, ip: &Ipv4<'_>, t: &Tcp<'_>, id: &mut u16, out: &mut Vec<Vec<u8>>) -> Option<usize> {
+        let Some(i) = self.conns.iter().position(|c| c.state == State::Closed) else {
+            self.reset(ip, t, id, out);
+            return None;
+        };
+        let iss = self.iss_next;
+        self.iss_next = self.iss_next.wrapping_add(0x0001_0000);
+        self.conns[i] = Conn {
+            state: State::SynRcvd,
+            local: ip.dst,
+            lport: t.dst_port,
+            remote: ip.src,
+            rport: t.src_port,
+            iss,
+            snd_una: iss,
+            snd_nxt: iss,
+            snd_wnd: t.window,
+            mss: t.mss.unwrap_or(536).max(64),
+            rcv_nxt: t.seq.wrapping_add(1),
+            rto: self.ms(RTO_INIT_MS),
+            rtt_seq: iss,
+            ..Conn::default()
+        };
+        self.n_open = self.n_open.wrapping_add(1);
+        Some(i)
+    }
+
+    /// Runs the timers at `now` and sends what each connection may.
+    pub fn poll(&mut self, now: u64, id: &mut u16, out: &mut Vec<Vec<u8>>) {
+        let rto_max = self.ms(RTO_MAX_MS);
+        for i in 0..CONNS {
+            let c = &mut self.conns[i];
+            match c.state {
+                State::Closed => continue,
+                State::TimeWait if now >= c.until => {
+                    *c = Conn::default();
+                    continue;
+                }
+                _ => {}
+            }
+            if c.rto_at != 0 && now >= c.rto_at {
+                c.retries = c.retries.saturating_add(1);
+                self.n_rto = self.n_rto.wrapping_add(1);
+                if c.retries > RETRIES {
+                    *id = id.wrapping_add(1);
+                    out.push(c.rst(*id));
+                    *c = Conn::default();
+                    self.n_rst = self.n_rst.wrapping_add(1);
+                    continue;
+                }
+                c.rewind(); // go back
+                c.rto = (c.rto * 2).min(rto_max);
+            }
+            let n = Self::send_conn(c, now, id, out);
+            self.n_out = self.n_out.wrapping_add(n);
+        }
+    }
+
+    /// Sends what one connection may now (SYN-ACK, data within the windows, FIN, or an owed ACK); returns the count.
+    fn send_conn(c: &mut Conn, now: u64, id: &mut u16, out: &mut Vec<Vec<u8>>) -> u32 {
+        let e = c.ends();
+        let mut n = 0u32;
+        let mut push = |id: &mut u16, p: Vec<u8>| {
+            *id = id.wrapping_add(1);
+            out.push(p);
+            n += 1;
+        };
+        if c.state == State::SynRcvd {
+            if c.snd_nxt == c.snd_una {
+                let p = wire::tcp_packet(
+                    &e,
+                    id.wrapping_add(1),
+                    wire::SegHead {
+                        seq: c.iss,
+                        ack: c.rcv_nxt,
+                        flags: flag::SYN | flag::ACK,
+                        window: WINDOW,
+                        mss: Some(MSS_IN),
+                    },
+                    &[],
+                );
+                push(id, p);
+                c.time(c.iss.wrapping_add(1), now);
+                c.snd_nxt = c.iss.wrapping_add(1);
+                c.rto_at = now + c.rto;
+            }
+            c.ack_due = false;
+            return n;
+        }
+        if c.state == State::TimeWait {
+            if c.ack_due {
+                let p = c.ack(id.wrapping_add(1));
+                push(id, p);
+                c.ack_due = false;
+            }
+            return n;
+        }
+        let seg = usize::from(c.mss).clamp(1, SEG_MAX);
+        let fin_seq = c.fin_seq();
+        loop {
+            let flight = c.in_flight();
+            let unsent = c.send.len() - flight;
+            let wnd = usize::from(c.snd_wnd).saturating_sub(flight);
+            let fin_now = c.fin_queued && c.snd_nxt == fin_seq;
+            let blocked = unsent == 0 || wnd == 0 || flight.div_ceil(seg) >= FLIGHT;
+            if blocked && !fin_now {
+                break;
+            }
+            let len = if blocked {
+                0 // the FIN alone
+            } else {
+                unsent.min(seg).min(wnd)
+            };
+            let fin = c.fin_queued && c.snd_nxt.wrapping_add(len as u32) == fin_seq;
+            let mut fl = flag::ACK;
+            if len != 0 && flight + len == c.send.len() {
+                fl |= flag::PSH;
+            }
+            if fin {
+                fl |= flag::FIN;
+            }
+            let data = &c.send[flight..flight + len];
+            let p = wire::tcp_packet(&e, id.wrapping_add(1), c.seg(fl, WINDOW), data);
+            push(id, p);
+            c.time(c.snd_nxt.wrapping_add(len as u32 + u32::from(fin)), now);
+            c.snd_nxt = c.snd_nxt.wrapping_add(len as u32 + u32::from(fin));
+            if fin {
+                c.state = match c.state {
+                    State::Established => State::FinWait1,
+                    State::CloseWait => State::LastAck,
+                    s => s,
+                };
+            }
+            if c.rto_at == 0 {
+                c.rto_at = now + c.rto;
+            }
+            c.ack_due = false;
+            if fin {
+                break;
+            }
+        }
+        if c.ack_due {
+            let p = c.ack(id.wrapping_add(1));
+            push(id, p);
+            c.ack_due = false;
+        }
+        n
+    }
+
+    /// The earliest tick a timer runs out (`None`: none runs).
+    #[must_use]
+    pub fn next_due(&self) -> Option<u64> {
+        self.conns
+            .iter()
+            .filter_map(|c| match c.state {
+                State::Closed => None,
+                State::TimeWait => Some(c.until),
+                _ => (c.rto_at != 0).then_some(c.rto_at),
+            })
+            .min()
+    }
+}

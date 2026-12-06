@@ -1,0 +1,506 @@
+schema: 7
+
+summary:
+  designator: "RM-518"
+  aliases: []
+  model: "3720 classic"
+  names:
+    - "3720 classic"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPS v3.03"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 6th Ed."
+  announced: "2009-07-09"
+  released: "2009-Q3"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 18
+  mcu_sw_versions: 3
+  first_version: "08.90"
+  last_version: "10.16"
+  census: "joined"
+  builds: 3
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-518"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 (BB5 flash concepts; 'USB flashing does not work for a dead BB5 phone')"
+      evidence: "[C:fw]"
+      source: "doc:rm518/L3L4 p. 36, p. 93"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 3720 classic RM-518"
+    - value: "list of Nokia products: 'Nokia RAPGSM, BB5.0'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/List_of_Nokia_products, read 2026-10-09"
+  names:
+    - value: "Nokia 3720 classic, RM-518"
+      evidence: "[C:fw]"
+      source: "doc:rm518/L3L4 p. 17"
+    - value: "the builds' product strings: Nokia 3720c"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    value: "the only type in its archive; same RAPS v3.03 + AVILMA + BETTY family as the 2690/2700 classic/5130; ruggedised body with a sealed connector PWB"
+    evidence: "[D]"
+    note: "from the cells of this group"
+  radio:
+    value: "EGSM 900/1800/1900 tri-band (no 850; the FEM itself is quad band), GPRS/EGPRS MSC 11, DTM class A; no WCDMA"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 17, p. 117"
+  ui_platform:
+    - value: "'3rd generation S40 UI', 'Nokia Series 40, 3rd edition' in the manual"
+      evidence: "[C:fw]"
+      source: "doc:rm518/L3L4 p. 17-18"
+    - value: "'Series 40 6th Edition'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3720_classic, read 2026-10-09"
+    - value: "CONFLICT; the manual's '3rd' reads as a UI generation, not the S40 edition"
+      evidence: "[D]"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2009-07-09"
+      evidence: "[W]"
+      source: "http://www.nokia.com/press/press-releases/showpressrelease?newsid=1327980 (http://web.archive.org/web/20090712063151/http://www.nokia.com/press/press-releases/showpressrelease?newsid=1327980), read 2026-10-10"
+      note: "Nokia's release: dated 'July 09, 2009': 'Nokia today introduced the new Nokia 3720 classic'; expected at the announcement: 'expected to begin shipping this summer'"
+    - value: "2009-07"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3720_classic-2867.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2009, July"
+  released:
+    - value: "2009-Q3"
+      evidence: "[W]"
+      source: "http://www.nokia.com/press/press-releases/showpressrelease?newsid=1347757 (http://web.archive.org/web/20091017221324/http://www.nokia.com/press/press-releases/showpressrelease?newsid=1347757), read 2026-10-10"
+      note: "Nokia's report: Q3 2009 results, 15 Oct 2009: 'Nokia announced and commenced shipments of the Nokia 3720 classic'"
+    - value: "2009-09"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3720_classic-2867.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Released 2009, September"
+  dates:
+    value: "L3/L4 Issue 1 2009-07; L1/L2 1.0 2009-06-25; schematics 1.0 2009-06-10"
+    evidence: "[C:fw]"
+    source: "archive file names; doc:rm518/Sch p. 1"
+
+silicon:
+  family:
+    - value: "one node: RAPS owns display (8-bit parallel), keys, camera (no HWA), card, USB and the digital mic; AVILMA audio, SIM, power/end key; BETTY charging"
+      evidence: "[C:fw]"
+      source: "doc:rm518/L3L4 p. 117, p. 123-132"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "RAPS V3.03 (D2800; schematic RAPS_V3.03, sheet 'RAPStack')"
+      evidence: "[C:fw]"
+      source: "doc:rm518/L3L4 p. 117; doc:rm518/Sch p. 4"
+    - value: "prior:matrix: RAPS V3.03"
+      evidence: "[C]"
+      source: "prior:matrix row 3720 classic RM-518"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101003000 010C192101013000 030C192101033000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not printed"
+    - value: "same chip as the 2700 classic / 5130 (web 203 / 234 MHz)"
+      evidence: "[D]"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz crystal B7501 on the RF IC (XT/XO), differential RFCLK to RAPS; 32.768 kHz at AVILMA; camera CCP limited to 160 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rm518/Sch p. 2, p. 6; doc:rm518/L3L4 p. 127"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "AVILMA N2200 (AVILMAS_1) + BETTY N2300 (BETTY_V2); BETTY controls charging from the 2 mm Dynamo plug and micro USB"
+      evidence: "[C:fw]"
+      source: "doc:rm518/L3L4 p. 117, p. 122, p. 125; doc:rm518/Sch p. 2"
+    - value: "prior:matrix: AVILMA + BETTY"
+      evidence: "[C]"
+      source: "prior:matrix row 3720 classic RM-518"
+  companions:
+    - value: "AV power amplifier TPA6130 (N2000, I2C volume); camera flash LED driver N1450 with flash LED V1002 on a flash PWB; LP5521 programmable LED driver on the UI sheet; microSD level shifter + 3 V LDO LP3929 (N3200); analogue switch for ECI on the mic path (GenIO43)"
+      evidence: "[C:fw]"
+      source: "doc:rm518/L3L4 p. 128-129, p. 134, p. 136; doc:rm518/Sch p. 3, p. 7"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "RF IC N7501 lettered PMB3280_A2 with crystal B7501 38.4 MHz; FEM N7502 lettered SKY77527-17 (quad band)"
+      evidence: "[C:fw]"
+      source: "doc:rm518/Sch p. 6"
+    - value: "prior:matrix: 'RF IC (N7501) - not named further'"
+      evidence: "[C]"
+      source: "prior:matrix row 3720 classic RM-518"
+
+memory:
+  flash:
+    - value: "512 Mbit NOR die in the POP2 combo D3000 stacked on RAPS; RAPS takes up to 2x512 Mbit NOR"
+      evidence: "[C:fw]"
+      source: "doc:rm518/L3L4 p. 131"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "256 Mbit DDR SDRAM die stacked on the NOR die; RAPS takes up to 512 Mbit DDR; schematic 'COMBO 32Mx16 NOR / 16Mx16 DDR DRAM'"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 131; doc:rm518/Sch p. 4"
+  nand_combo:
+    value: "NOR + DDR POP2 combo; no NAND; RAPS could take 'mass memory densities of several gigabits' (unused)"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 131"
+  card:
+    value: "microSD up to 8 GB through an integrated level shifter (1.8 V RAPS to 3 V) with a 3 V LDO and ESD; push detect"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 18, p. 124"
+  user_drive:
+    - value: "'96 MB memory (NAND and SDRAM) with a total of 20 MB for user storage'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3720_classic, read 2026-10-09"
+    - value: "the web says NAND where the manual has NOR"
+      evidence: "[D]"
+
+parts:
+  display:
+    - value: "2.2in 240x320 TFT, '16 million colors' (p. 17-18) or '26M colors' (p. 129) - CONFLICT inside the manual; 24-pin B2B, bi-directional 8-bit parallel; 4 white LEDs"
+      evidence: "[C:fw]"
+      source: "doc:rm518/L3L4 p. 17-18, p. 129-130"
+    - value: "web: '2 inch QVGA LCD (16.7 million colors)'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3720_classic, read 2026-10-09"
+  keypad:
+    - value: null
+      evidence: "[U]"
+      note: "keypad matrix (figure not read)"
+    - value: "combined power/end key on AVILMA PWRONX (short press = end, long = power); top-lit by 4 LEDs; touch: none"
+      evidence: "[C:fw]"
+      source: "doc:rm518/L3L4 p. 123, p. 130"
+  camera:
+    value: "SMIA65 2 Mpix module straight to RAPS, no hardware accelerator, NIPS processing in the phone processor; CCI (I2C) + CCP (module class 2, used at class 0 limited to 160 MHz); single LED flash"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 17, p. 127-129"
+  audio:
+    value: "digital internal mic B2150 straight to RAPS (supplied from VSIM2); earpiece and IHF driven directly by AVILMA with no extra amplifier; TPA6130 for the 2.5 mm AV jack"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 132-137"
+  fm:
+    value: "FM stereo 87-108 MHz with RDS in the BT/FM module N6000, I2C control, headset as antenna"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 18, p. 126-127"
+  bluetooth:
+    value: "'BTHFMRDS 2.2' module N6000 (schematic BCM2048_B0); BT 2.1 with stereo profiles (the interface text says 2.0 + EDR), HCI UART + PCM"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 17, p. 117, p. 126; doc:rm518/Sch p. 5"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 18"
+  usb:
+    value: "micro USB, USB 2.0 full speed 12 Mbps, on the connector PWB; charging through USB supported"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 18, p. 122-124"
+  connector:
+    value: "AV 2.5 mm, DC 2 mm Dynamo and micro USB on an extra connector PWB X1003 sealed against the B-cover for IP-54 (not changed in repair); Tabby battery connector X2070"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 117, p. 125, p. 133-135"
+  vibra:
+    value: "SMD vibra M2101 from AVILMA"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 137"
+  lights:
+    value: "4 display LEDs, 4 keypad LEDs, flash LED"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 128, p. 130"
+  sensors:
+    value: "battery NTC on BTEMP on the main PWB; nothing else named"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 121"
+  battery:
+    value: "one SIM, 1.8/3.0 V via AVILMA; BL-5CT 1050 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm518/L3L4 p. 121, p. 124"
+  unusual:
+    - value: "WLAN: none; GPS: none (Nokia Maps 1.2 with the external GPS module MU-28 in the enhancements); touch: none; TV-out: none; rugged: IP-54 sealed connector PWB"
+      evidence: "[C:fw]"
+      source: "doc:rm518/L3L4 p. 18, p. 21, p. 133"
+    - value: "'IEC 60529/Level IP54'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3720_classic, read 2026-10-09"
+
+boards:
+  engine:
+    - value: "key-components table: main board 2LWA, UI flex 2LXA, B2B 2LZA"
+      evidence: "[C:fw]"
+      source: "doc:rm518/L3L4 p. 117"
+    - value: "product list: System/RF module 2XFA, connector PWB 2ZTA-10"
+      evidence: "[C:fw]"
+      source: "doc:rm518/L3L4 p. 19"
+    - value: "schematic 'Board version: 2xfa_30'"
+      evidence: "[C:fw]"
+      source: "doc:rm518/Sch p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "CONFLICT 2LWA vs 2XFA inside the documents; HWID not looked for"
+
+firmware:
+  census:
+    value: "3 builds; depth sampled: read from 2 packages staged from the full library (rm518_CareDP_3.00_NDT_10.16.exe, rm518_CareDP_3.7_OperatorDP.exe); packages: listed 18 ok 2; images by role: content 140 core 3 ppm 23; versions 08.90 to 10.16; dates 30-06-09 to 07-12-09; decryption none needed, plain 3; the Care packing lists' versions 08.90 09.10 10.16 (groups EURO)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "18 packages named for the type in the full library's listing; 3 versions by name, 08.90 to 10.16; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 18 installers in 18 members, 0.75 GiB; package styles: CareDP x15; DP20 x3; software versions by name: 3 (08.90 .. 10.16); data-package versions: 18 (1.00 .. 3.13); variants by name: OPERATORDP x12; NDT x3"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm518_CareDP_3.7_OperatorDP.exe (largest, 120 MB); rm518_CareDP_3.00_NDT_10.16.exe (latest, 39 MB)"
+  versions:
+    value: "08.90, 09.10, 10.16"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101003000 010C192101013000 030C192101033000 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x80000; partitions written (name=size): CMT NOLO=16476 CMT UPDAPP=786432 CMT DSP0=1625642 CMT MCUSW=19038208 CMT ISA+DYNSW=2723840 CMT SWBL=917504 CMT SUSD=262144 CMT NOR_DATA_CF=1156 CMT PPM=10223616; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 1624486-1624666 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "21-22 self-tests named in a build: ST_BACKLIGHT_TEST ST_BTEMP_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LED_CONTROLLER_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_RADIO_TEST ST_SEC_LCD_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "57-59 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "raps-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tpa6130"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-i2c"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "hugin-pm"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 18 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2009; S40 6th Ed. (manual: '3rd edition'); RAPS v3.03; none; AVILMA + BETTY; oddities: IP54 rugged, sealed connector PWB; PMB3280 RF IC; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read doc:rm518/L3L4 (Issue 1 2009-07, 148 p.: p. 17-19, p. 117-139), doc:rm518/Sch (1.0 2009-06-10, 8 p. text layer; p. 6 rendered). Not read: L1/L2. Missing: keypad matrix, HWID"
+  documents_status: null
+  web: []

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): live media are never kept by an app session. The option "Save live camera and microphone
+# with recordings" is gone: a phone's replay log never keeps what this computer's camera and microphone gave it, so a
+# log of a session with a live source does not replay, and the replay says so plainly (an app's session never keeps
+# them; `ngfxe run --log` does). A phone kept with the old option, its snapshots and exports open and import as before:
+# the old key is read past, and a `live/` folder beside an old replay log is left alone. Only a log-taking tool keeps
+# live inputs (the CLI's log, the web core's test entry the live trial uses).
+#
+# With it, captured sounds can be turned off: Sound and media › Keep captured sounds (`keep_sounds`, Live), above
+# Captured sounds kept. Where the phone does not say (a phone kept before the choice included), a browser keeps them
+# and the desktop app keeps none until it is turned on. Off, the phone takes none and its folder holds none: those kept
+# are let go as it opens, unasked, and a running phone that keeps some asks first ("Turn off and delete the N captured
+# sounds?", Delete or Cancel; Cancel leaves it on). While off the count's row is hidden and Status's list says none are
+# kept and where to turn it on. The count keeps its range, 5 to 100; the phone's driver is told none as 0.
+#
+# Fails without it: the app model's options test (an older file with the key opens; an older file keeps captured
+# sounds as its host does) and config test (every option in the table), the protocol's tests (the hello's test entry;
+# none kept as 0), the driver's takes test and native phones test (the desktop keeps none at power on), the web
+# protocol's generated file (gen ts --check), the app's live tests (no such option), and its sounds tests (the model's
+# host defaults, the store turned off, the form's question, the list's words, the summary's line).
+#
+# Expected to move in the shot matrix: the configuration's Sound and media section wherever it is open, its live media
+# row gone and Keep captured sounds added: configure, configure-feel, phone-config-media and new-phone. New states
+# `sounds-off-ask` and `sounds-off`. No machine or A/B output moves.

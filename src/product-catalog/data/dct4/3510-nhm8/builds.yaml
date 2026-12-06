@@ -1,0 +1,119 @@
+schema: 7
+designator: "NHM-8"
+census: "joined"
+
+library:
+  - row: 160
+    designator: "NHM-8"
+    packages: 4
+    mcu_sw_versions: 3
+    first_version: "04.24"
+    last_version: "05.02"
+    source: "prior:manifest row 160"
+  - row: 1
+    designator: "NHM-8NX"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 1"
+census_packages: 4
+
+flash_ids:
+  - "0001:227E"
+  - "0004:227E"
+  - "0020:88DC"
+  - "0089:8874"
+  - "00EC:22F2"
+
+builds:
+  - build: "872e74eed93a1023f8cf160b2c7b2d4588979999a5796290e6da7606cad245bb"
+    version: "4.24"
+    version_source: "identity-block"
+    date: "19-12-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-8"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm8nxp4.240"
+        size: 5473924
+        sha256: "d27144f4295c96a1c32093e2cfffbce7c2a6af27f8aacdfa36aff9b8221a5163"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "12a22e350e05a733e474cfa4f0fd9e662ef8d1774b28602bc97d7df684432b30"
+    packages:
+      - file: "nhm8_424.exe"
+        size: 23074957
+        sha256: "66a30e886b65ffc583011f3b7a9fdbe61ccdcff0e6e3a1601b83287eda7fb575"
+  - build: "2adfebcd5c6253fec8e2f78988f29eeefacdd2f62e4a3e0a1fc23afd10bf2fbd"
+    version: "5.00"
+    version_source: "identity-block"
+    date: "17-02-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-8"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm8nxp5.000"
+        size: 5474012
+        sha256: "38557586545092f659795426b2c55a16a179bf6c5df5e4f6670c64786e76d0d6"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "c8a15b7bb1ba41c41c72e6b57c342988eec49b1a42ce8fd205df98ecf4e9bf48"
+    packages:
+      - file: "nhm-8_v5.00.exe"
+        size: 23519757
+        sha256: "1c06c8c574270b3edc045b6c72e64d4d8fc04b018aff58230bafcf74a0de2ecb"
+      - file: "nhm8_500.exe"
+        size: 23475115
+        sha256: "b4a6265e4efdbe0b04364128e56b2ea8b3a0b2848aedb1d6eb9020e68f30379b"
+  - build: "27d97443f2b077a21704dbb440bc477cdb5fdb5cfcfc3c1020675ea8bef609ad"
+    version: "5.02"
+    version_source: "identity-block"
+    date: "26-05-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-8"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm8nxp5.020"
+        size: 5474096
+        sha256: "0597606c21b21c7c6d1be37a7138f21aaca4ab8bb579c9a496826f989ea5e7be"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "4b6607aa63a77a2d5d77e3cd2a59a7e381c0c332fc7dd3aabd1564fbb73b1959"
+    packages:
+      - file: "nhm-8_v5.02.exe"
+        size: 23540118
+        sha256: "49c9e1ad3ef0b132ccb407056675b5df78448f1304a960d24a92617dd7a157d8"

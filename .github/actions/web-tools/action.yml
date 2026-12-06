@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MPL-2.0
+# web-tools: what `cargo xtask web build` needs on a hosted Linux runner besides Rust (rust-toolchain.toml brings it
+# with the wasm target): Node at `.node-version` (the web workspace's engines need 22.18 or later), and binaryen's
+# wasm-opt at the release the modules' size budgets were measured with (deploy/tools.toml's `[binaryen]` version and
+# SHA-256, which xtask's tests hold this file to), named by NGFXE_WASM_OPT. Without wasm-opt the modules exceed their
+# budgets and the build fails.
+name: web-tools
+description: Node and binaryen's wasm-opt for the web build
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: .node-version
+    - name: binaryen's wasm-opt (deploy/tools.toml's release, by its SHA-256)
+      shell: bash
+      env:
+        BINARYEN: version_133
+        SUM: 2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489
+      run: |
+        curl -fsSL -o "$RUNNER_TEMP/binaryen.tgz" \
+          "https://github.com/WebAssembly/binaryen/releases/download/${BINARYEN}/binaryen-${BINARYEN}-x86_64-linux.tar.gz"
+        echo "${SUM}  $RUNNER_TEMP/binaryen.tgz" | sha256sum -c -
+        tar -xzf "$RUNNER_TEMP/binaryen.tgz" -C "$RUNNER_TEMP"
+        rm "$RUNNER_TEMP/binaryen.tgz"
+        echo "NGFXE_WASM_OPT=$RUNNER_TEMP/binaryen-${BINARYEN}/bin/wasm-opt" >> "$GITHUB_ENV"

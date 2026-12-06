@@ -1,0 +1,441 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The dispatcher's tests over the front end's code images (`crate::front::tests`), on the safe executor and the
+//! desktop one (whose blocks follow links): the hot count, runs within a budget, static and computed exits linked and
+//! looked up, stops never run into, code written, makings away with their rounds.
+
+extern crate std;
+
+use alloc::vec;
+use alloc::vec::Vec;
+
+use ngfxe_xlat::build::ExitKind;
+use ngfxe_xlat::exec::{Executor, Safe};
+use ngfxe_xlat::frame::STEPS;
+use ngfxe_xlat_native::{Native, NativeOptions};
+
+use super::{DispatchOptions, Dispatcher, key};
+use crate::copies::Copier;
+use crate::front::tests::{Code, thumb_code};
+use crate::guest::{ARENA, Arm7};
+
+fn native() -> Native<Arm7> {
+    Native::new(NativeOptions {
+        threads: 1,
+        ..NativeOptions::default()
+    })
+    .expect("the desktop executor")
+}
+
+/// A dispatcher whose blocks are made at their `hot`-th meeting.
+fn dispatcher<E: Executor<Arm7>>(e: E, hot: u32) -> Dispatcher<E> {
+    Dispatcher::new(
+        e,
+        DispatchOptions {
+            hot,
+            ..DispatchOptions::default()
+        },
+    )
+}
+
+/// Plays the machine's part: runs from `pc` in Thumb for `budget` steps, each run from where the last left, until the
+/// budget is spent or no block is there. Returns the steps run and where they left.
+fn drive<E: Executor<Arm7>>(d: &mut Dispatcher<E>, c: &dyn Copier, mut pc: u32, budget: u64) -> (u64, u32) {
+    let mut mem = vec![0u8; ARENA];
+    let mut left = budget;
+    while left != 0 {
+        let Some(r) = d.find(pc, true, c) else { break };
+        d.regs.pc = pc;
+        d.regs.thumb = true;
+        let ran = d.run(r, &mut mem, left);
+        if ran.counters[STEPS] == 0 {
+            break;
+        }
+        left -= ran.counters[STEPS];
+        pc = ran.pc;
+    }
+    (budget - left, pc)
+}
+
+/// A counting loop in Thumb at 0x2000: `SUBS r0, #1; BNE 0x2000; BX lr` — the loop one block, its back edge a chain
+/// point to itself.
+fn count_loop() -> Code {
+    thumb_code(0x2000, &[0x3801, 0xD1FD, 0x4770])
+}
+
+/// The hot count: no block before the key's `hot`-th meeting, made at it (here: the safe executor makes none away).
+#[test]
+fn a_block_is_made_at_the_hot_count() {
+    let c = count_loop();
+    let mut d = dispatcher(Safe::new(), 3);
+    assert!(d.find(0x2000, true, &c).is_none());
+    assert!(d.find(0x2000, true, &c).is_none());
+    let r = d.find(0x2000, true, &c).expect("made at the third meeting");
+    assert_eq!((d.len(), d.stats.made), (1, 1));
+    assert_eq!(d.find(0x2000, true, &c), Some(r), "found again, from the jump cache");
+    assert!(d.find(0x2000, false, &c).is_none(), "the other state is another key");
+}
+
+/// A run within a budget on the desktop executor: the loop's back edge followed in the code (hops), the run ending at
+/// the budget's check with exactly the steps it allowed; run out, the loop leaves through `BX lr`'s computed exit.
+#[test]
+fn a_loop_runs_linked_to_itself_within_the_budget() {
+    let c = count_loop();
+    let mut d = dispatcher(native(), 1);
+    let r = d.find(0x2000, true, &c).expect("made");
+    let mut mem = vec![0u8; ARENA];
+    d.regs.r[0] = 100;
+    // the first run links the back edge; the second follows it
+    let first = d.run(r, &mut mem, 1000);
+    assert_eq!(
+        (first.counters[STEPS], first.pc, first.kind),
+        (2, 0x2000, ExitKind::End)
+    );
+    let ran = d.run(r, &mut mem, 51);
+    assert_eq!(
+        (ran.counters[STEPS], ran.pc, ran.kind),
+        (51, 0x2002, ExitKind::Recheck),
+        "stopped before the BNE"
+    );
+    assert_eq!(d.regs.r[0], 100 - 1 - 26);
+    assert!(d.stats.hops >= 25 && d.stats.links >= 1);
+    // the BNE pending, then 73 passes (the last falls through), then BX lr: 1 + 2 * 73 + 1 steps
+    d.regs.r[14] = 0x3001;
+    let (steps, pc) = drive(&mut d, &c, 0x2002, 1 + 2 * 73 + 1);
+    assert_eq!((d.regs.r[0], pc, steps), (0, 0x3000, 148));
+    assert!(d.regs.thumb);
+}
+
+/// A stop is never run into: the back edge to a stop is no link, and a run ends there whatever its budget.
+#[test]
+fn a_stop_is_never_run_into() {
+    let c = count_loop();
+    let mut d = dispatcher(native(), 1);
+    let r = d.find(0x2000, true, &c).expect("made");
+    d.set_stops(&[key(0x2000, true)]);
+    let mut mem = vec![0u8; ARENA];
+    d.regs.r[0] = 100;
+    for _ in 0..3 {
+        let ran = d.run(r, &mut mem, 1_000);
+        assert_eq!(
+            (ran.counters[STEPS], ran.pc),
+            (2, 0x2000),
+            "one pass a run: the head is the interpreter's"
+        );
+    }
+    assert_eq!(d.regs.r[0], 97);
+    d.set_stops(&[]);
+    let _ = d.run(r, &mut mem, 1_000);
+    let ran = d.run(r, &mut mem, 1_000);
+    assert!(ran.counters[STEPS] > 2, "no stop: linked again");
+}
+
+/// A loop calling a routine that returns with `BX lr`: the return a computed exit linked with its checks, the whole
+/// budget spent in the blocks' code.
+#[test]
+fn computed_exits_are_linked_with_checks() {
+    // 0x2000: BL 0x2100 (the pair) / 0x2004: B 0x2000 / 0x2100: ADDS r0, #1; BX lr
+    let mut c = thumb_code(0x2000, &[0xF000, 0xF87E, 0xE7FC]);
+    c.lay(0x2100, &[0x30, 0x01, 0x47, 0x70]);
+    let mut d = dispatcher(native(), 1);
+    d.regs.r[0] = 0;
+    // warm: the blocks made and their exits linked
+    let _ = drive(&mut d, &c, 0x2000, 200);
+    let hops = d.stats.hops;
+    let runs = d.stats.runs;
+    let (steps, _) = drive(&mut d, &c, 0x2004, 1_000);
+    assert_eq!(steps, 1_000);
+    assert_eq!(d.stats.runs - runs, 1, "one run: the return followed in the code");
+    assert!(d.stats.hops - hops > 150);
+    assert_eq!(d.regs.r[0], (200 + 1_000) / 5);
+}
+
+/// Code written: the blocks over it dropped, the links into them dead; the next meetings make them again.
+#[test]
+fn written_code_drops_its_blocks() {
+    let c = count_loop();
+    let mut d = dispatcher(Safe::new(), 1);
+    let r = d.find(0x2000, true, &c).expect("made");
+    assert_eq!(d.spans(r), &[(0x2000, 0x2006)]);
+    d.invalidate(0x3000, 0x3004);
+    assert_eq!(d.len(), 1, "another page: kept");
+    d.invalidate(0x2004, 0x2006);
+    assert_eq!((d.len(), d.stats.dropped), (0, 1));
+    assert!(d.find(0x2000, true, &c).is_some(), "made again");
+    d.flush();
+    assert_eq!((d.len(), d.stats.flushes), (0, 1));
+}
+
+/// A new stop inside a block made before it: the block is dropped and made again ending there; a stop at a block's own
+/// start keeps it (no run enters it anyway).
+#[test]
+fn a_new_stop_inside_a_block_drops_it() {
+    let mut c = count_loop();
+    let mut d = dispatcher(Safe::new(), 1);
+    assert!(d.find(0x2000, true, &c).is_some(), "made");
+    d.set_stops(&[key(0x2000, true)]);
+    assert_eq!((d.len(), d.stats.through_stop), (1, 0), "a stop at its start: kept");
+    d.set_stops(&[key(0x2000, true), key(0x2002, true)]);
+    assert_eq!((d.len(), d.stats.through_stop), (0, 1), "the BNE a stop: dropped");
+    // the source's stops as the machine's are the dispatcher's (`NodeSrc` reads the wait detector's)
+    d.set_stops(&[key(0x2002, true)]);
+    c.stops.push((0x2002, true));
+    let r = d.find(0x2000, true, &c).expect("made again");
+    assert_eq!(d.spans(r), &[(0x2000, 0x2002)], "ending before the stop");
+}
+
+/// Makings away on the desktop executor's compiler thread: the block comes back from its copies; one whose code runs
+/// into a page the copies lack takes a further round; one whose code was written meanwhile comes back stale.
+#[test]
+#[allow(clippy::disallowed_methods)] // a test's own compiler thread and its waits for it: the host's, in a test only
+fn blocks_are_made_away_from_their_copies() {
+    let spawn = |job: alloc::boxed::Box<dyn FnOnce() + Send>| {
+        std::thread::spawn(job);
+    };
+    let e = Native::background(
+        NativeOptions {
+            threads: 1,
+            ..NativeOptions::default()
+        },
+        None,
+        &spawn,
+    )
+    .expect("a compiler thread");
+    let mut d = Dispatcher::new(
+        e,
+        DispatchOptions {
+            hot: 1,
+            rounds: true,
+            ..DispatchOptions::default()
+        },
+    );
+    // MOVS r0, #1; BL 0x5000 (a page the first copies lack) / 0x5000: MOVS r1, #2; BX lr
+    let mut c = thumb_code(0x2F00, &[0x2001, 0xF002, 0xF87D]);
+    c.windows[0].base = 0;
+    c.windows[0].end = 0x1_0000;
+    c.lay(0x5000, &[0x21, 0x02, 0x47, 0x70]);
+    assert!(d.find(0x2F00, true, &c).is_none(), "handed away");
+    let mut got = None;
+    for _ in 0..5_000 {
+        d.collect(&c);
+        if let Some(r) = d.find(0x2F00, true, &c) {
+            got = Some(r);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    let r = got.expect("the block back");
+    assert!(
+        d.stats.rounds >= 1,
+        "a further round for the page the first copies lack"
+    );
+    assert_eq!(d.stats.made_away, 1);
+    let spans: Vec<(u32, u32)> = d.spans(r).to_vec();
+    assert_eq!(spans, [(0x2F00, 0x2F06), (0x5000, 0x5004)]);
+    // a making whose code is written before it comes back: stale
+    let c2 = count_loop();
+    assert!(d.find(0x2000, true, &c2).is_none());
+    let mut c3 = c2.clone();
+    c3.lay(0x2000, &[0x38, 0x02]);
+    d.invalidate(0x2000, 0x2002);
+    for _ in 0..5_000 {
+        d.collect(&c3);
+        if d.stats.stale != 0 || d.len() == 2 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert_eq!((d.stats.stale, d.len()), (1, 1), "the stale block dropped");
+    // with no further rounds (as built): the first making's block kept, its branch into the page its copies lacked a
+    // chain point there, not followed
+    let e = Native::background(
+        NativeOptions {
+            threads: 1,
+            ..NativeOptions::default()
+        },
+        None,
+        &spawn,
+    )
+    .expect("a compiler thread");
+    let mut d = Dispatcher::new(
+        e,
+        DispatchOptions {
+            hot: 1,
+            rounds: false,
+            ..DispatchOptions::default()
+        },
+    );
+    assert!(d.find(0x2F00, true, &c).is_none(), "handed away");
+    let mut got = None;
+    for _ in 0..5_000 {
+        d.collect(&c);
+        if let Some(r) = d.find(0x2F00, true, &c) {
+            got = Some(r);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    let r = got.expect("the block back");
+    assert_eq!((d.stats.rounds, d.stats.made_away), (0, 1));
+    assert_eq!(d.spans(r), [(0x2F00, 0x2F06)], "the branch not followed");
+}
+
+/// Resume points: with them on, a key inside a live block's code is entered there with no block of its
+/// own, and the run equals that of a block made from the key (registers, counters, where it leaves), counting only its
+/// own steps; a block made at the key later is entered at its own start; a link into a resume point follows it.
+#[test]
+fn a_key_inside_a_block_is_entered_at_its_resume_point() {
+    // MOVS r0, #1; ADDS r0, #2; ADDS r0, #3; ADDS r0, #4; LSLS r1, r0, #1; BX lr
+    let c = thumb_code(0x2000, &[0x2001, 0x3002, 0x3003, 0x3004, 0x0041, 0x4770]);
+    let mut d = Dispatcher::new(
+        native(),
+        DispatchOptions {
+            hot: 1,
+            resumes: true,
+            ..DispatchOptions::default()
+        },
+    );
+    let a = d.find(0x2000, true, &c).expect("made");
+    let (r, e) = d.probe(0x2004, true).ready().expect("entered inside the block");
+    assert_eq!(r, a);
+    assert!(e > 0, "at a resume point");
+    let mut mem = vec![0u8; ARENA];
+    d.regs.r[0] = 100;
+    d.regs.r[14] = 0x2101;
+    let ran = d.run_at(r, e, &mut mem, 1_000);
+    let got = (d.regs.r[0], d.regs.r[1], ran.counters, ran.pc, ran.kind);
+    // the same run from a block made at that key, by a dispatcher with no resume points
+    let mut b = dispatcher(native(), 1);
+    let s = b.find(0x2004, true, &c).expect("made");
+    let mut mem2 = vec![0u8; ARENA];
+    b.regs.r[0] = 100;
+    b.regs.r[14] = 0x2101;
+    let want = b.run(s, &mut mem2, 1_000);
+    assert_eq!(got, (b.regs.r[0], b.regs.r[1], want.counters, want.pc, want.kind));
+    assert_eq!((got.0, got.2[STEPS]), (107, 4), "ADDS #3, ADDS #4, LSLS, BX lr");
+    assert_eq!(
+        (d.len(), d.stats.made, d.stats.resumed),
+        (1, 1, 1),
+        "no block of its own"
+    );
+    // within a budget too: the point's steps counted from it
+    d.regs.r[0] = 100;
+    let short = d.run_at(r, e, &mut mem, 2);
+    assert_eq!(
+        (short.counters[STEPS], short.pc, short.kind),
+        (2, 0x2008, ExitKind::Recheck)
+    );
+    assert_eq!(d.regs.r[0], 107);
+}
+
+/// A run entered at a resume point counts alike on every executor: the safe executor's counters start at 0 in the
+/// prologue, the desktop one keeps them in the frame; the run from the point, whole and within a budget, leaves the
+/// same registers, counters and pc on both, and its hops' records count from the block's start (`Ran::owed` the
+/// point's part). The browser's executor runs a waiting block on the safe one, so this covers it too.
+#[test]
+fn a_run_from_a_resume_point_counts_alike_on_every_executor() {
+    // MOVS r0, #1; ADDS r0, #2; ADDS r0, #3; ADDS r0, #4; LSLS r1, r0, #1; BX lr
+    let c = thumb_code(0x2000, &[0x2001, 0x3002, 0x3003, 0x3004, 0x0041, 0x4770]);
+    fn runs<E: Executor<Arm7>>(e: E, c: &Code) -> Vec<(u32, u32, [u64; ngfxe_xlat::frame::NCTR], u32, ExitKind, u64)> {
+        let mut d = Dispatcher::new(
+            e,
+            DispatchOptions {
+                hot: 1,
+                resumes: true,
+                ..DispatchOptions::default()
+            },
+        );
+        let a = d.find(0x2000, true, c).expect("made");
+        let (r, e) = d.probe(0x2004, true).ready().expect("entered inside the block");
+        assert_eq!(r, a);
+        let mut mem = vec![0u8; ARENA];
+        let mut out = Vec::new();
+        for budget in [1_000, 2, 1] {
+            d.regs.r[0] = 100;
+            d.regs.r[1] = 0;
+            d.regs.r[14] = 0x2101;
+            let ran = d.run_at(r, e, &mut mem, budget);
+            out.push((d.regs.r[0], d.regs.r[1], ran.counters, ran.pc, ran.kind, ran.owed));
+        }
+        out
+    }
+    let safe = runs(Safe::new(), &c);
+    assert_eq!(safe, runs(native(), &c));
+    assert_eq!(
+        (safe[0].2[STEPS], safe[0].5),
+        (4, 2),
+        "ADDS #3, ADDS #4, LSLS, BX lr; MOVS, ADDS #2 before it"
+    );
+    assert_eq!((safe[1].2[STEPS], safe[1].3), (2, 0x2008));
+    assert_eq!((safe[2].2[STEPS], safe[2].3, safe[2].0), (1, 0x2006, 103));
+}
+
+/// The meetings a declined key at `pc` (Thumb) waits, counted down to its try.
+fn waits<E: Executor<Arm7>>(d: &mut Dispatcher<E>, pc: u32) -> usize {
+    let mut n = 0;
+    while d.declined(pc, true) {
+        n += 1;
+    }
+    n
+}
+
+/// A key whose runs are short is declined for a while: eight runs under the bar on average decline it for its
+/// wait, whose last meeting is a try; then it is on probation (two runs weighed), and declined again its wait doubles,
+/// while runs that pay their way reset its weighing and waits. Another key, a dispatcher with no bar and a flush
+/// decline nothing.
+#[test]
+fn a_key_whose_runs_are_short_is_declined_for_a_while() {
+    let mut d = Dispatcher::new(
+        Safe::new(),
+        DispatchOptions {
+            decline: 4,
+            ..DispatchOptions::default()
+        },
+    );
+    for _ in 0..7 {
+        d.ran_from(0x2000, true, 3);
+    }
+    assert_eq!(waits(&mut d, 0x2000), 0, "seven runs: not weighed yet");
+    d.ran_from(0x2000, true, 0);
+    assert_eq!(d.stats.declined, 1, "21 steps in eight runs: under 4 each");
+    assert_eq!(waits(&mut d, 0x2000), 255, "its wait's meetings, the 256th a try");
+    assert_eq!(waits(&mut d, 0x2000), 0, "tried: not declined until weighed again");
+    d.ran_from(0x2000, true, 0);
+    assert_eq!(waits(&mut d, 0x2000), 0, "on probation: one run is not weighed");
+    d.ran_from(0x2000, true, 0);
+    assert_eq!(
+        waits(&mut d, 0x2000),
+        511,
+        "two short runs on probation: declined again, the wait doubled"
+    );
+    d.ran_from(0x2000, true, 4);
+    d.ran_from(0x2000, true, 4);
+    assert_eq!(waits(&mut d, 0x2000), 0, "four steps a run pay their way");
+    for _ in 0..7 {
+        d.ran_from(0x2000, true, 1);
+    }
+    assert_eq!(
+        waits(&mut d, 0x2000),
+        0,
+        "off probation: weighed eight runs at a time again"
+    );
+    d.ran_from(0x2000, true, 1);
+    assert_eq!(waits(&mut d, 0x2000), 255, "the waits from the first again");
+    assert_eq!(d.stats.declined, 3);
+    assert_eq!(waits(&mut d, 0x3000), 0, "a key never weighed");
+    for _ in 0..8 {
+        d.ran_from(0x2000, true, 0);
+    }
+    assert!(!d.declined(0x2000, false), "the other state is another key");
+    d.flush();
+    assert_eq!(waits(&mut d, 0x2000), 0, "a flush forgets the declines");
+    let mut none = Dispatcher::new(Safe::new(), DispatchOptions::default());
+    for _ in 0..64 {
+        none.ran_from(0x2000, true, 0);
+    }
+    assert_eq!(
+        (waits(&mut none, 0x2000), none.stats.declined),
+        (0, 0),
+        "no bar, no decline"
+    );
+}

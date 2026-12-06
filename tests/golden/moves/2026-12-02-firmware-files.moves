@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): the build's drop row says "Drop the firmware files here, or", and the drop overlay's
+# line "Firmware files (.exe, .pm): to the build", where both said firmware package, to match the tab *New from
+# firmware files*.
+#
+# Fails without it: Build.test.tsx and NewPhone.test.tsx, and the desktop scene that drags a firmware file over the
+# window. Moves in the shot matrix: the model page's shots of *New from firmware files* and any drop overlay shot. No
+# machine or A/B output moves.

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-09-25): the DSP reports the end of a song the MIDI player stopped (E9/14 after the answer
+# E9/09), so the player closes the synthesiser (E9/12) and takes the next tune. Without it the player stays in its
+# state 32 and refuses every later tune. MACHINE_BEHAVIOUR 1 -> 2.
+
+# New scenario: three melodies in a row. The base refuses the second ("Unable to open file").
+expect scenarios/gallery-tones/**
+
+# A call answered with Send stops the ringing tune (E9/08): the DSP's report lines move (one end and one close more,
+# the audio server's set-ups F3/01 and F3/13 on their own schedule). On five builds call-in's idle-after is met one
+# poll (262,144 steps) away, on the same screen. Stdout only.
+expect scenarios/call-in/*/phase1/run.out
+expect scenarios/call-far-end/*/phase1/run.out

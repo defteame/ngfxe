@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): one outline system across the UI, from the kit (`docs/architecture/ui.md#outlines`).
+# Fields are outlined alone at 3:1 on their surface's ground; buttons (secondary and `outline`, a cluster or a toolbar
+# group in a row, the palette's hint) take the quiet tint (`--tint`, new: the words' colour, a little of it) and no
+# line; containers keep one quieter hairline (`--border`, which `--control-edge` now names too); a clickable card (a
+# choice row, a tile, a radio card, a page's card) is the hairline on the card's fill; a line in the hue carries a state
+# only (on, chosen, current, recommended). What floats takes the floating edge and the menu's shadow, or the overlay's
+# where it is modal; the chrome's lines are the hairline. A segmented control's track and a tab list are the tint, the
+# chosen one a thumb with a soft shadow and no line. An empty list's row and a drop zone at rest are one quiet box with
+# no dashes; a whole page's empty state has no box; the page's drop target is a modal surface. A section's head holds
+# its actions as ghost buttons, the last on the edge of what the section holds, and a page's section stands 8 px over
+# it. The running phone's Keyboard map is a row that goes there. The slider is drawn the same under every pointer.
+# Controls a field's height or less take the 4 px corner, cards and menus 6 px. Sheets, the bottom sheet too, are one
+# recipe; a bar's or a rail's line is an inset hairline; a page's own rows (a variant list, sounds, an install's and a
+# build's files, the loading phones) are one list with lines between them, not a card each, and its parts part on a
+# separator. New phone's variants are radio cards under the kit's search field, a download's progress a line on the
+# row's foot; colours are one swatch; a row's picture takes 4 px. The catalog's timeline tick is the kit's check box
+# and its completions a menu; the studio's tags are edged badges, a view's section a disclosure, its tree rows the
+# skin editor's look; hand-made focus rings are the kit's.
+#
+# Fails without it [C:run]: parts.test.tsx's segmented track and toast action, lists.test.tsx's empty row and page,
+# fields.test.tsx's choice row, bars.test.tsx's palette hint, toolbar.test.tsx's split group, kit-rules.test.mjs's
+# restyle behind a variant, Developer.test.tsx's dither Reset, DesktopStatusBar.test.tsx's and MenuPanel.test.tsx's
+# chrome lines. Moves in the shot matrix: every state at every width, in both modes and under both pointers, since the
+# hairlines, the buttons and the fields are on every screen; most visibly home*, model-*, new-phone*, configure*,
+# config-sensors*, instance-*, phone-*, dialog-*, palette-*, skins*, skin-editor*, skin-structure-* and kit. The visual
+# detectors' boundary rule reads a radio card by its radio, the palette's search by its place, and asks a segmented
+# track for no edge. No machine or A/B output moves.

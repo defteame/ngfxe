@@ -1,0 +1,500 @@
+schema: 7
+
+summary:
+  designator: "RV-1"
+  aliases: []
+  model: "616"
+  names:
+    - "616"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "car-phone"
+  main_asic:
+    - "UPP8M v1.1"
+    - "UPP8M v1.4"
+    - "UPP8M v2.6/2.10"
+  pmic:
+    - "UEM v4.4"
+    - "UEME"
+    - "UEMK"
+  dsp: "Lead3, API (v1.x) [C]"
+  ui: "car handset"
+  announced: "2005-06-13"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 4
+  mcu_sw_versions: 4
+  first_version: "03.17"
+  last_version: "04.57"
+  census: "joined"
+  builds: 4
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/616-rv1/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051028142308/http://nds2.photos.nokia.com/press/photo/accessories/zip/616_01.zip"
+    image_url: "https://web.archive.org/web/20051028142308id_/http://nds2.photos.nokia.com/press/photo/accessories/zip/616_01.zip"
+    date_read: "2026-10-09"
+    sha256: "941e2bf62d2288b73c9a9128afa190a12624c754ab688d0f1ec6d76318420ef8"
+    bytes: 2920588
+    width: 3425
+    height: 2480
+    file_sha256: "d16602db8280af683c5519b2af7cff961056bf4e7e71dfc7bac1eb44e656bd42"
+    file_bytes: 44894
+    file_width: 1200
+    file_height: 869
+    note: "the view as the catalog's photo pass recorded it: front (display unit SU-21 and the input device); the car phone's display unit and input device, front; Nokia press photo, from a high-resolution press ZIP; the RV-1 radio unit is not shown"
+
+identity:
+  designator:
+    value: "RV-1"
+    evidence: "[C]"
+    source: "prior:manifest row 11"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 & BT ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (DCT-4 baseband chipset; the engine board is described as a copy of the NPL-1 engine, i.e. the 6310i)"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 209"
+  names:
+    value: "Nokia 616 car phone (radio unit RV-1); Nokia 610 = radio unit TFE-4 in the same manual"
+    evidence: "[C:fw]"
+    source: "doc:rv1/L3 L4 Issue 2 2005-03 TFE-4 RV-1/00-tfe4-foreword p. 11-13"
+  relations:
+    value: "TFE-4 (610), RV-1 (616, display unit SU-21 instead of SU-11), TFE-4R (810, adds RS232 and display unit XDW-1R)"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 13, 210; L1 L2 L3 3.0 2005-03-03 manual p. 1"
+  radio:
+    value: "GSM dual band E-GSM 900 / DCS 1800; CSD/HSCSD/GPRS offered over the Bluetooth interface"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 12, 14"
+  ui_platform:
+    - value: "car-phone UI on an external display unit and input device; Series label not stated"
+      evidence: "[C:fw]"
+      source: "doc:rv1/00-tfe4-foreword p. 12"
+    - value: "car handset"
+      evidence: "[D]"
+      source: "prior:manifest row 11"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2005-06-13"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200506/998185_5.html (http://web.archive.org/web/20060521002828/http://press.nokia.com/PR/200506/998185_5.html), read 2026-10-10"
+    note: "Nokia's release: 'the Nokia 616 car kit … also introduced today' (Nokia Connection 2005) [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "L3/L4 manual Issue 2.0 03/2005"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 11"
+  category:
+    value: "car-phone"
+    evidence: "[D]"
+    source: "the catalog: identity.names"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 210, 219"
+  main_asic:
+    - value: "three statements: parts list of the TF4 engine board: UPP8M v1.1, marking F741987A C05, uBGA144, D400, and schematic label \"UPP8M_V1.1_UBGA144\""
+      evidence: "[C:fw]"
+      source: "doc:rv1/00-tfe4-foreword p. 24; doc:tfe4/Schematics 2.0 2005-01-18/610_616_TFE-4_RV-1_schematics_V2.0 p. 5"
+    - value: "technical text: UPP8Mv1.4, with a change to UPP8Mv2.x expected"
+      evidence: "[C:fw]"
+      source: "doc:rv1/p. 219"
+    - value: "616 spare-parts bulletin: UPP8M v2.6/2.10 lead-free F751986"
+      evidence: "[C:fw]"
+      source: "prior:matrix: Spare Parts/616_Spare_parts_and_SWAP_packages_L3L4.doc"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1120 2140 2141 2142"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "MCU is \"a 16/32-bit RISC core (ARM7)\" with a boot ROM of 768 x 32 bits"
+      evidence: "[C:fw]"
+      source: "doc:rv1/00-tfe4-foreword p. 220"
+    - value: "by the images: every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz from the RF ASIC Mjoelner (crystal B601) sliced down to 13 MHz in UPP and multiplied inside, 145 MHz for the DSP core; 32.768 kHz sleep clock from UEM (B200); CBUS max 1 MHz, DBUS max 13 MHz; the Bluetooth module takes the 26 MHz system clock"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 20, 210-211, 219, 221"
+  dsp:
+    - value: "one DSP: TI Lead3 16-bit core with DMA controller, 32-bit program fetch, 145 MHz in this (\"Triton\") baseband; three RAM banks; an ARM port interface for MCU/DSP message transfer (API); MCU and DSP share the 8 Mbit PDRAM (4 x 64 KB banks for DSP and MCU, 4 x 64 KB MCU only, 2 x 4 KB shared)"
+      evidence: "[C:fw]"
+      source: "doc:rv1/00-tfe4-foreword p. 219-220"
+    - value: "Lead3, API (v1.x) [C]"
+      evidence: "[D] [C]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 11)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "UEM v4.4 (W-DOG ENA, TO09H, uBGA168), D200, schematic label \"UEM_V4.4_WDOGS_ENABLED\" on a sheet titled \"UEME, SIM\"; charging control (CHACON) not used on this board"
+      evidence: "[C:fw]"
+      source: "doc:rv1/00-tfe4-foreword p. 24, 217, 274; doc:tfe4/Schematics 2.0 2005-01-18/610_616_TFE-4_RV-1_schematics_V2.0 p. 4"
+    - value: "616 bulletin: UEMK lead-free TO21"
+      evidence: "[C:fw]"
+      source: "prior:matrix"
+  companions:
+    value: "Bluetooth module BT102 (multi-chip module with its own flash, programmed over CBUS interleaved with the main flash; USART + LPRF interrupt/sync lines to UPP); junction board TF5 with car supply regulators and audio stages"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 220-221, 33"
+  rf:
+    value: "Mjoelner RF ASIC S2006 LFBGA80 (N601); PA PF08125B GSM900/1800 (N801); VCO 3420-3980 MHz G701; external antenna connector"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 12, 24-25"
+
+memory:
+  flash:
+    - value: "64 Mbit NOR: D450 FLASH 4MX16 1V8/1V8 (AMD and Intel 64 Mbit devices tabulated)"
+      evidence: "[C:fw]"
+      source: "doc:rv1/00-tfe4-foreword p. 24, 206, 208"
+    - value: "by the images: the flash driver lists 10 parts of 5 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "8 Mbit PDRAM inside UPP8M (the text writes \"8 Mbytes internal RAM\"); no external RAM in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 219-220, 24"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 24"
+  card:
+    value: "none; internal SIM reader, or a remote SIM over Bluetooth SIM Access Profile"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 11-12"
+  user_drive:
+    value: "none listed; voice memos (up to 10) and two user profiles are stored in the unit"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 12"
+
+parts:
+  display:
+    value: "external display unit SU-11 (610) / SU-21 (616): monochrome 84 x 24 pixels plus a row of fixed icons, active area 54.7 x 18.7 mm, driven over FBUS"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 12, 177"
+  keypad:
+    value: "external input device CUW-3: 4 function keys and a turn/push wheel, read by the display unit over two signal lines; optional handset HSU-4"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 12, 177"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 12"
+  audio:
+    value: "hands-free loudspeaker SP-2 on a 32 W bridge amplifier TDA7391PD (N201) and microphone HFM-8 on the junction board; LM4864 amplifier (N202); car radio mute output; voice dialling and voice memo recording"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 12-13, 33"
+  fm:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 12"
+  bluetooth:
+    value: "BT102 module, 2.4 GHz, SIM Access Profile and Handsfree Profile"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 12, 220"
+  irda:
+    value: "none fitted (the regulator text names IrDA on VFLASH1, carried over from NPL-1)"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 217"
+  usb:
+    value: "none; RS232 only on the 810"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 210"
+  connector:
+    value: "car connector (12 V, ignition sense, radio mute), speaker 3.5 mm jack, microphone 2.5 mm jack, RJ-45-type connectors for input device/handset/headset, external antenna; board-to-board system and power connectors between TF4 and TF5"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 12, 16, 209-210"
+  vibra:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 12"
+  lights:
+    value: "user-adjustable background lighting in the display unit"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 12"
+  sensors:
+    value: "ignition sense input"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 12"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "a 6310i engine without UI, acoustics and antenna, powered from the car through a junction board; the UI is a separate unit talking FBUS; battery charging block unused"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 177, 209, 217"
+
+boards:
+  engine:
+    value: "engine board TF4 (code 0201914), junction board TF5 (code 0201916); schematics for TF4_05 and TF5_06; 8-layer PWB"
+    evidence: "[C:fw]"
+    source: "doc:rv1/00-tfe4-foreword p. 13, 180, 271"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents read"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+
+firmware:
+  census:
+    value: "4 builds; packages that name the type: ok 4; images by role: data-file 4 loader 55 mcu 4; versions 3.17 to 4.57; dates 17-03-05 to 12-06-06; decryption supported 4"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "4 packages; 4 MCU SW versions, 03.17 to 04.57"
+    evidence: "[C]"
+    source: "prior:manifest row 11"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.17, 4.27, 4.47, 4.57"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1120 2140 2141 2142; by build: 3.17 to 4.47: 0120 0121 1120; 4.57: 0120 0121 1120 2140 2141 2142"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0001:22D1 0001:277E 0004:227E 0020:88DA 0020:88DC 0089:8872 0089:8874 0089:8876 00EC:22F2"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 335612; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "14-15 self-tests named in a build: ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_PWRONX_PULSE_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "49 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "8 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v1"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "ueme"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "bt102-bc02"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "silicon.companions"
+  - item: "display-mono-84x24"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "upp-core-with-mmu-setup"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M v1.1 with 'UEME; UEM' (prior:manifest row 11); UPP8M v2.6/2.10 LF + UEMK (the matrix, from the 616 spare-parts bulletin)"
+      finding: "the L3/L4 parts list of the TF4 board: UPP8M v1.1 + UEM v4.4; the technical text: UPP8Mv1.4 with v2.x expected; the schematics label the parts UPP8M_V1.1_UBGA144 and UEM_V4.4_WDOGS_ENABLED on a sheet titled 'UEME, SIM' -- the only place a 'UEME' appears"
+      source: "reading:dct4: L3/L4 p. 24, p. 219; schematics"
+    - about: "silicon.arm_core"
+      kind: "firmware"
+      record: "ARM7TDMI, big-endian, for every UPP die (prior:work the families)"
+      finding: "every build of this product type sets up an MMU through coprocessor 15 -- the main id and cache-type registers read, the control register, the translation-table base, the domain register and a c15 register written; its builds carry no linker region table. What core runs that code, and whether it is reached, is not read [U]"
+      source: "census:dct4 core, against prior work"
+    - about: "silicon.dsp"
+      kind: "firmware"
+      record: "the MCU-DSP interface of this die class is the API (v1.x) (prior:work the families)"
+      finding: "the builds name MDI tasks and drivers, and their DSP program has the head of the other UPP builds (count 0x00FE)"
+      source: "census:dct4 DSP programs"
+  questions:
+    - question: "what core runs the MMU set-up of these builds, and is the code reached: an ARM7TDMI has no system-control coprocessor"
+      closes_by: "hardware"
+      source: "census:dct4 core"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 11
+      designator: "RV-1"
+      family: "UPP8M v1.x"
+      model: "Nokia 610 / 616 (car phone)"
+      network: "GSM"
+      main_asic: "UPP8M v1.1"
+      companion: "UEME; UEM"
+      packages: 4
+      mcu_sw_versions: 4
+      first_version: "03.17"
+      last_version: "04.57"
+  documents:
+    - "doc:rv1: L3 L4 Issue 2 2005-03 TFE-4 RV-1 (one 284-page PDF named 00-tfe4-foreword), L1 L2 L3 3.0; doc:tfe4: Schematics 2.0"
+  documents_status: null
+  web: []

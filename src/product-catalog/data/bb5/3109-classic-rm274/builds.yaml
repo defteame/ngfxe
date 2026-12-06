@@ -1,0 +1,71 @@
+schema: 7
+designator: "RM-274"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-274"
+    packages: 13
+    mcu_sw_versions: 5
+    first_version: "05.30"
+    last_version: "07.21"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 2
+
+builds:
+  - build: "29d2581c3adc07624cc4edff782f30b571eef533d2dac041d3fd06d691a3f5e5"
+    version: "06.01"
+    version_source: "identity-block"
+    date: "16-01-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-274"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm274__06.01.mcusw"
+        size: 14702132
+        sha256: "29d2581c3adc07624cc4edff782f30b571eef533d2dac041d3fd06d691a3f5e5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "a5db5c78efefa32b7916da0ed19cb8e7039fe5e1fc07caebff8917fb0b22f167"
+    packages:
+      - file: "RM-274_DP20_3.00__sw-06.01.exe"
+        size: 24011167
+        sha256: "be6d01cd11300a2cb5a3ac5b2be596d6c9ba587cba8142e3045a96d85af775ab"
+  - build: "ce06cd1d4c67adf5a5b323d4688a3e3b4dd15b9f9219123bcfa68af1702b95ad"
+    version: "07.00"
+    version_source: "identity-block"
+    date: "19-08-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-274"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm274__07.00.mcusw"
+        size: 14715354
+        sha256: "ce06cd1d4c67adf5a5b323d4688a3e3b4dd15b9f9219123bcfa68af1702b95ad"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "27dacfa892361cdad1eba9d693c852d5a1f2669777d984a0d73a97f4126c38e4"
+    packages:
+      - file: "RM-274_DP20_7.30__sw-07.21.exe"
+        size: 15312112
+        sha256: "2a8916c2c5b0c4922743862f9480d51fe06b2d2445601be2611a05c2fb725950"

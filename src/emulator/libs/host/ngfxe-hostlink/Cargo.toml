@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-hostlink"
+description = "The phone's cable and air to host tools: TCP and WebSocket endpoints, the bridge, link logs, the virtual PC, a frontend loop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# The virtual PC (`virtual_pc`): `ngfxe-pc`'s engines and jobs as a far end in process, for native frontends (the CLI,
+# the desktop, the trials). The web's machine module leaves it out; the browser's virtual PC is a module of its own
+# (docs/architecture/apps.md#content-install). Its tests: `cargo test -p ngfxe-hostlink --features virtual-pc`.
+[features]
+virtual-pc = ["dep:ngfxe-pc"]
+# A built-in sound decoded from the sounds folder as the session's answer (`frontend::inputs::sound_answer`), with its
+# Opus decoder. The CLI and the desktop app's core turn it on; xtask builds without it.
+sounds = ["ngfxe-host/sounds"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# a link's listen address percent-encoded in its URL and read from the bridge's query
+ngfxe-bytes = { workspace = true }
+# the link log's SIR frame check sequence (CRC-16/X.25)
+ngfxe-digest = { workspace = true }
+# the link log's FBUS frames (already in the session's graph)
+ngfxe-phonet = { workspace = true }
+# the Pacer contract
+ngfxe-host = { workspace = true }
+# the session the links, far ends, frontend and virtual PC drive, and its listen address parser (`spec::parse_listen`),
+# shared by the session's refusal and the endpoint
+ngfxe-emu-session = { workspace = true }
+# commands, events, link ids and options
+ngfxe-emu-proto = { workspace = true }
+# the virtual PC's sans-IO engines (`virtual-pc`)
+ngfxe-pc = { workspace = true, optional = true }
+
+# `ngfxe bridge`: the WebSocket protocol and its blocking reader
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ngfxe-ws = { workspace = true }
+# the site's header policy, which the bridge's refusals carry
+ngfxe-site-policy = { workspace = true }
+
+# the machine worker's endpoint: a WebSocket to `ngfxe bridge`
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+js-sys = { workspace = true }
+web-sys = { workspace = true, features = ["BinaryType", "CloseEvent", "MessageEvent", "WebSocket"] }
+
+# the virtual PC's far end over a real loopback socket
+[[test]]
+name = "virtual_pc"
+required-features = ["virtual-pc"]

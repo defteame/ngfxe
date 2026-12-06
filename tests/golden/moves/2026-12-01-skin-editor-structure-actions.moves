@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the skin editor's structure does what its menus say: each look, view and outline action
+# is one undo step, refused in words where the format does not take it.
+#
+# Fails without it [C:run]: Structure.test.tsx's look and view actions (a generic look added, renamed in place, moved;
+# a view duplicated). Moves in the shot matrix: the view's properties and the dialogs. Shot-matrix baselines retaken.
+# No machine or A/B output moves.

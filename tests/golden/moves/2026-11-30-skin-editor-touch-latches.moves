@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): under a finger the skin editor offers No snap and Constrain latches for Ctrl and Shift
+# (`latches.ts`), and Previous point and Next point steps.
+#
+# Fails without it [C:run]: Canvas.test.tsx and SkinEditor.test.tsx's "offers a finger the latches for the keys it
+# cannot hold ...". Moves in the shot matrix: every finger state from 820 px. Shot-matrix baselines retaken. No machine
+# or A/B output moves.

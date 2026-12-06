@@ -1,0 +1,434 @@
+schema: 7
+
+summary:
+  designator: "RM-19"
+  aliases: []
+  model: "6255"
+  names:
+    - "6255"
+    - "6255i"
+    - "6256"
+    - "6256i"
+  generation: "dct4"
+  family: "tiku"
+  nodes:
+    - "tiku"
+  radio:
+    - "cdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "TIKUEDGE v1.1"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "C-DSP + A-DSP (Lead3) + DCT/ME; CDMA L1"
+  ui: "S40 2nd"
+  announced: "2004-03-22"
+  released: "2004-12"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 21
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/6255-rm19/lead.webp"
+    original_format: "tif"
+    view: "angled"
+    pose: "open"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://www.nokia.com.au/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/"
+    image_url: "https://web.archive.org/web/20070915232147id_/http://www.nokia.com.au/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/n6255_open_high_res.zip"
+    date_read: "2026-10-09"
+    sha256: "f0d47a357d43d881855657aedf46e37377a1f338873eb52b68b83f8b8433b867"
+    bytes: 4049752
+    width: 1946
+    height: 2918
+    file_sha256: "c86a7455093776051d81df7d33604661cdbe3fc1ca8fd2cbb48adaf6a56f0697"
+    file_bytes: 48606
+    file_width: 800
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: open, angled; blue and silver, fold open, angled; Nokia press photo, from the Asia-Pacific press site's high-resolution download; the source is a folder: Nokia Asia-Pacific press downloads folder; no listing page captured"
+
+identity:
+  designator:
+    value: "RM-19"
+    evidence: "[C]"
+    source: "prior:manifest row 201"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT4.5"
+    evidence: "[C:fw]"
+    source: "doc:rm19/09rm19bb p.5"
+  names:
+    value: "Nokia 6255 / 6255i / 6256 / 6256i"
+    evidence: "[C:fw]"
+    source: "doc:rm19/02rm19gen p.3"
+  relations:
+    value: "i models add GPS"
+    evidence: "[C:fw]"
+    source: "doc:rm19/02rm19gen p.3"
+  radio:
+    value: "CDMA 800/1900 + AMPS; GPS on 6255i/6256i"
+    evidence: "[C:fw]"
+    source: "doc:rm19/02rm19gen p.3"
+  ui_platform:
+    - value: "S40-class CDMA UI; BREW and Java optional"
+      evidence: "[C:fw]"
+      source: "doc:rm19/02rm19gen p.3"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2004-03-22"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200403/939038_5.html (http://web.archive.org/web/20040326021218/http://press.nokia.com/PR/200403/939038_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia unveils new fully featured, fold-style CDMA2000 1X camera phone' (CTIA 2004) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to be available during the fourth quarter of 2004'"
+  released:
+    value: "2004-12"
+    evidence: "[W]"
+    source: "https://www.sec.gov/Archives/edgar/data/924613/000110465905003072/a05-2458_16k.htm, read 2026-10-10"
+    note: "Nokia's report: Nokia's report for 2004, as enclosed in its Form 6-K: 'the Nokia 6255 … began shipping in December' [SEC EDGAR, Nokia's Form 6-K]"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "tiku"
+    evidence: "[C:fw]"
+  main_asic:
+    value: "TIKUEDGE1.1 F751728A C035 288UBGA (D2800) 4375107 — the 6230's die and code"
+    evidence: "[C:fw]"
+    source: "doc:rm19/03rm19parts p.14"
+  arm_core:
+    value: "MCU ARM925"
+    evidence: "[C:fw]"
+    source: "doc:rm19/09rm19bb p.6"
+  clocks:
+    value: "19.2 MHz VCTCXO (G7200) 4520005; 32 kHz"
+    evidence: "[C:fw]"
+    source: "doc:rm19/03rm19parts p.14; 09rm19bb p.6"
+  dsp:
+    - value: "C-DSP Lead3 + A-DSP Lead3 + PDRAM + 2G system logic"
+      evidence: "[C:fw]"
+      source: "doc:rm19/09rm19bb p.6"
+    - value: "C-DSP + A-DSP (Lead3) + DCT/ME; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 201)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMEK2v0 LF WDENA TFBGA244 (D2200) 4376371 (the bb text says 'UEME IC')"
+    evidence: "[C:fw]"
+    source: "doc:rm19/03rm19parts p.14; 09rm19bb p.5"
+  companions:
+    value: "Zocus 'CURRNT SENS LM3820' 4341705"
+    evidence: "[C:fw]"
+    source: "doc:rm19/03rm19parts p.16; 09rm19bb p.6"
+  rf:
+    value: "BATMAN STB7102FTR (N7100) 4380033; JUPITER D4 PMB3365G (N7000) 4380021; ALFRED (N7160) 4375161; LMX2310U (N7200); PA SKY77402 (800), RF3448 (1900)"
+    evidence: "[C:fw]"
+    source: "prior:matrix; doc:rm19/03rm19parts p.16-17"
+
+memory:
+  flash:
+    value: "FLASH 8Mx16 128 Mbit FBGA44 (D3001) 4347041; schematic K8S2815ETA-DI7B"
+    evidence: "[C:fw]"
+    source: "doc:rm19/03rm19parts p.14; 11rm19schematics p.6"
+  ram:
+    value: "SDRAM 4Mx16 64 Mbit WBGA60 (D3000) 4347215"
+    evidence: "[C:fw]"
+    source: "doc:rm19/03rm19parts p.14"
+  nand_combo:
+    value: "'COMBO ADAPTER + 64M NAND TBGA44' (D3002) 4347157 — the 6230's D451"
+    evidence: "[C:fw]"
+    source: "doc:rm19/03rm19parts p.14; 11rm19schematics p.6"
+  card:
+    value: "MMC (SM MMC CONN 6POL; ASIP MMC filter)"
+    evidence: "[C:fw]"
+    source: "doc:rm19/02rm19gen p.3; 03rm19parts p.19, p.21"
+  user_drive:
+    value: "NAND 'user' flash + MMC"
+    evidence: "[C:fw]"
+    source: "doc:rm19/09rm19bb p.6"
+
+parts:
+  display:
+    value: "primary 128x160 colour (parallel); secondary 96x65 (serial)"
+    evidence: "[C:fw]"
+    source: "doc:rm19/02rm19gen p.3; 09rm19bb p.6"
+  keypad:
+    value: "fold; 5-way scroll; side volume keys"
+    evidence: "[C:fw]"
+    source: "doc:rm19/02rm19gen p.3"
+  camera:
+    value: "VGA camera module 4858023 with flash"
+    evidence: "[C:fw]"
+    source: "doc:rm19/02rm19gen p.3; 03rm19parts p.4"
+  audio:
+    value: "UEMEK codec; LM4890/NCP2890 0.4 W"
+    evidence: "[C:fw]"
+    source: "doc:rm19/03rm19parts p.16"
+  fm:
+    value: "TEA5767HN LQFP40 (N6100) 4341427"
+    evidence: "[C:fw]"
+    source: "prior:matrix; doc:rm19/03rm19parts p.16"
+  bluetooth:
+    value: "ST TJA4 (N6000) 4376355"
+    evidence: "[C:fw]"
+    source: "prior:matrix; doc:rm19/03rm19parts p.16"
+  irda:
+    value: "IrDA 1.15 Mbps module"
+    evidence: "[C:fw]"
+    source: "doc:rm19/03rm19parts p.16"
+  usb:
+    value: "NUT/CP2137 4370961"
+    evidence: "[C:fw]"
+    source: "doc:rm19/03rm19parts p.16"
+  connector:
+    value: "Pop-Port ('Tomahawk')"
+    evidence: "[C:fw]"
+    source: "doc:rm19/09rm19bb p.6"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:rm19/02rm19gen p.3"
+  lights:
+    value: "EL driver D381A; camera flash PWM"
+    evidence: "[C:fw]"
+    source: "doc:rm19/03rm19parts p.16; 09rm19bb p.6"
+  sensors:
+    value: "GPS module on the i models"
+    evidence: "[C:fw]"
+    source: "doc:rm19/09rm19bb p.3"
+  battery:
+    value: "BL-6C 1070 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm19/09rm19bb p.5"
+  unusual:
+    value: "DC/DC buck NCP1510"
+    evidence: "[C:fw]"
+    source: "doc:rm19/03rm19parts p.16"
+
+boards:
+  engine:
+    value: "parts list 'Build 011', Engine Code 0202264; 0202441 = 'Version A (6255i/6256i)'"
+    evidence: "[C:fw]"
+    source: "doc:rm19/03rm19parts p.2; 02rm19gen p.4"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (6255.zip, 21 packages); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 1 package byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "21 packages; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 201"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its TIKU image is enciphered as the GSM TIKU images are"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own; census:dct4 decrypted the images of the GSM and WCDMA product types"
+  sw_named:
+    value: null
+    evidence: "[U]"
+  self_tests:
+    value: null
+    evidence: "[U]"
+
+hardware:
+  - item: "tikuedge-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "zocus"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "nand"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.user_drive"
+  - item: "mmc"
+    basis: "documents"
+    from:
+      - "memory.card"
+      - "memory.user_drive"
+  - item: "tja4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "usb-nut"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "battery-bl6c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 201
+      designator: "RM-19"
+      family: "TIKU"
+      model: "6255 / 6255i / 6256 / 6256i"
+      network: "CDMA"
+      main_asic: "TIKUEDGE"
+      companion: "UEMEK v2.0"
+      packages: 21
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rm19: L3/L4 Issue 2 2005-05"
+  documents_status: null
+  web: []

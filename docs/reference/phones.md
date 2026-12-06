@@ -1,0 +1,247 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# The phones
+
+What ngfxe supports on each phone it runs, feature by feature, one section a phone; a new phone is added as a new
+section of this page. [What runs today](../../README.md#what-runs-today) is the short version.
+[The known limitations](known-limitations.md) say how each feature is simplified; the notes here link to their rows
+rather than repeat them.
+
+Tested means the gate runs it (`cargo xtask validate`, its default and long tiers) on the firmware builds named in the
+phone's section: a scripted user pressing the phone's keys (`tests/scenarios/scenarios.toml`) and the trials in
+`tests/tests/`. Other builds of these phones may run too, untested. Each feature is one of:
+
+- works: tested, and it passes;
+- partial: tested, with the gap the note names;
+- not on this phone: the phone has no such part, or its firmware no such function;
+- does not work: the phone offers it, but it fails in ngfxe; the note links why;
+- untested: the gate does not run it on this phone; it may still work.
+
+What differs between the web app and the desktop app is the same on every phone, and is in
+[the web app and the desktop app](known-limitations.md#the-web-app-and-the-desktop-app). In short: in the web app,
+pages from the web and a Java app's own connections go through the site's gateway, and on ngfxe.com a Java app's
+`http://` and `socket://` go through but its `datagram://` does not; the cable and infrared work only through
+`ngfxe bridge` (built from source), and are off on ngfxe.com; and the DSP's own code is fast only on a cross-origin
+isolated page. The desktop app uses your computer's own connection, camera and microphone. Each phone's section says
+what is its own.
+
+None of these phones has Bluetooth or a memory card.
+
+## Nokia 6220 (RH-20)
+
+- Builds tested: 04.08 and 06.34.
+- The DSP: its own code in full (LLE), the default, or the faster stand-in (HLE). The stand-in has no speech codec:
+  ngfxe plays a call's far end to the earpiece itself, your microphone is heard only as the echo test's echo, and the
+  voice recorder records silence. On 04.08 a multimedia message may wait for the phone's own retry. GPRS gets one
+  packet-data timeslot, and the network is reached message by message, with no measurement reports and no
+  burst-timed battery sample ([Speech in a call](known-limitations.md#by-feature),
+  [Voice recorder](known-limitations.md#by-feature), [Multimedia messages](known-limitations.md#by-feature),
+  [Data](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature),
+  [Battery](known-limitations.md#by-feature)).
+- Most rows below are tested with the stand-in. The DSP's own code is tested on start-up, tones and melodies, speech
+  and the speech server, GPRS, and the browser and Java over the air on both builds.
+- Java: MIDP 1.0 and CLDC 1.0, as the firmware's User-Agent names them.
+- The two apps: in the web app the stand-in is a second module, so switching to or from it restarts the phone. Under
+  LLE, a page from a live site takes about 8 s in the web app.
+
+| Feature | On the 6220 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched off and on, a setting kept, an alarm that switches the phone on; the items of most main menus opened one by one; contacts, calendar, to-do list, notes, calculator, stopwatch, countdown and wallet used |
+| Lights | works | the display's and the keypad's |
+| Vibra | untested | |
+| Tones and ringtones | works | the phone's own synthesiser and sound bank; melodies played and stopped |
+| Calls with voice | works | in, out and missed; the call register; voice tags ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
+| Text messages | works | received, read, written, replied to and deleted; templates; a business card sent |
+| Multimedia messages | works | a picture message received and sent ([Multimedia messages](known-limitations.md#by-feature)) |
+| The browser and GPRS | works | the operator's pages and pages from the web, with page conversion on and off, in both DSP modes; pages answered late (04.08). Under LLE the operator's home page takes about 6.5 s of the phone's time, a page from the web about 7 s. The operator's settings arrive over the air. No EDGE ([Data](known-limitations.md#by-feature)) |
+| Java apps | works | the built-in games and apps; apps installed over the cable and by infrared; and over the air, from the operator and from a site with page conversion on and off, in both DSP modes |
+| Camera | works | photos and portrait stills; video clips on 04.08. On 06.34 a clip records too, but the gate stops its run at a CPU check the clip does not depend on ([Camera](known-limitations.md#by-feature)) |
+| FM radio | works | the tuner, a station found by search, heard with a headset plugged in ([FM radio](known-limitations.md#by-feature)) |
+| Infrared | works | a picture sent from Gallery; a card and a picture received; content installed ([Infrared](known-limitations.md#by-feature)) |
+| The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages; content installed ([FBUS cable](known-limitations.md#by-feature)) |
+| SIM | works | the built-in test SIM, its PIN asked at power-on; contacts in SIM memory ([SIM](known-limitations.md#by-feature)) |
+| Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
+| Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |
+| Snapshots | works | restored exactly in a new process, mid-call and mid-erase too; only in the DSP mode they were taken in ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | works | the capture after a failure reaches the same failure again ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| The phone's own extras | not on this phone | |
+
+<!-- java-connections begin: Nokia 6220 -->
+
+| Java's own connection | On the 6220 | Notes |
+|---|---|---|
+| `http://` | works | GET and POST, through the operator's HTTP proxy ([Java apps on the web](known-limitations.md#by-feature)) |
+| `socket://` | works | |
+| `datagram://` | not on this phone | the firmware refuses it |
+| `https://` | not on this phone | |
+
+<!-- java-connections end: Nokia 6220 -->
+
+## Nokia 6610i (RM-37)
+
+- Builds tested: 03.10, 04.10, 04.20 and 04.40.
+- The DSP: its own code in full (LLE), the default, or the faster stand-in (HLE). The stand-in has no speech codec:
+  ngfxe plays a call's far end to the earpiece itself, and your microphone is heard only as the echo test's echo. GPRS
+  gets one packet-data timeslot, and the network is reached message by message, with no measurement reports and no
+  burst-timed battery sample ([Speech in a call](known-limitations.md#by-feature),
+  [Data](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature),
+  [Battery](known-limitations.md#by-feature)).
+- Most rows below are tested with the stand-in. The DSP's own code is tested on start-up, tones and melodies, speech,
+  GPRS, and the browser and Java over the air on every build.
+- Java: MIDP 1.0 and CLDC 1.0, as the firmware's User-Agent names them.
+- The two apps: in the web app the stand-in is a second module, so switching to or from it restarts the phone.
+- The phone has no voice recorder, voice tags or video recording.
+
+| Feature | On the 6610i | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched off and on, a setting kept, an alarm that switches the phone on; on 03.10 the items of most main menus opened one by one, and the built-in apps used |
+| Lights | works | the display's and the keypad's |
+| Vibra | works | the start-up tune's two runs followed in the web app (04.40); the other builds untested |
+| Tones and ringtones | works | the phone's own synthesiser and sound bank; melodies played and stopped |
+| Calls with voice | works | in and out; the call register and missed calls (03.10) ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
+| Text messages | works | received, read and written; on 03.10 also replied to, deleted, templates and a business card |
+| Multimedia messages | works | a picture message received and sent (04.40); the other builds untested |
+| The browser and GPRS | works | the operator's pages and pages from the web, with page conversion on and off, in both DSP modes; pages answered late (04.40). Under LLE the operator's home page takes about 3.8 s of the phone's time. The operator's settings arrive over the air. The phone has no EDGE |
+| Java apps | works | the built-in games and apps; apps installed over the cable and by infrared; and over the air, from the operator and from a site with page conversion on and off, in both DSP modes |
+| Camera | works | photos ([Camera](known-limitations.md#by-feature)) |
+| FM radio | works | the tuner and a station found by search (03.10); heard with a headset plugged in on every build ([FM radio](known-limitations.md#by-feature)) |
+| Infrared | works | a card and a picture received (the picture into a Gallery folder, as PC Suite sends one); content installed. Sending is untested: Gallery's *Send* makes a multimedia message on this phone ([Infrared](known-limitations.md#by-feature)) |
+| The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages; content installed ([FBUS cable](known-limitations.md#by-feature)) |
+| SIM | works | the built-in test SIM, its PIN asked at power-on; contacts in SIM memory (03.10) ([SIM](known-limitations.md#by-feature)) |
+| Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
+| Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |
+| Snapshots | works | restored exactly in a new process, mid-call and mid-erase too; only in the DSP mode they were taken in ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | works | the capture after a failure reaches the same failure again (03.10) ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| The phone's own extras | not on this phone | |
+
+<!-- java-connections begin: Nokia 6610i -->
+
+| Java's own connection | On the 6610i | Notes |
+|---|---|---|
+| `http://` | works | by WSP, through the operator's gateway |
+| `socket://` | works | |
+| `datagram://` | not on this phone | |
+| `https://` | not on this phone | |
+
+<!-- java-connections end: Nokia 6610i -->
+
+## Nokia 3220 (RH-37)
+
+- Build tested: 06.22. ngfxe also knows builds 03.30 and 04.94, untested.
+- The DSP: its own code in full (LLE), the only mode. The stand-in does not run this phone's DSP program.
+- Java: MIDP 2.0 and CLDC 1.1, as the firmware's User-Agent names them.
+- The two apps: a Java app's socket works in the web app too, through the site's gateway.
+
+| Feature | On the 3220 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched off and on, a setting kept, an alarm that switches the phone on; the main menus and their lists; the Left and Right keys on the sides |
+| Lights | works | the display's, the keypad's and the ten grip lights, which flash for calls and messages and to a ringing tone's beat |
+| Vibra | untested | |
+| Tones and ringtones | works | the phone's own synthesiser and sound bank; a melody played and stopped |
+| Calls with voice | works | in and out ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
+| Text messages | works | received, read and written |
+| Multimedia messages | works | a picture message received and sent |
+| The browser and GPRS | works | the operator's pages and pages from the web, with page conversion on and off. The operator's home page takes about 4.5 s of the phone's time. The operator's settings arrive over the air. No EDGE ([Data](known-limitations.md#by-feature)) |
+| Java apps | works | the built-in games; apps installed over the cable; and over the air, from the operator and from a site with page conversion on and off; the Fun Shell's app installed from the cover |
+| Camera | works | photos, and video clips recorded and played back ([Camera](known-limitations.md#by-feature)) |
+| FM radio | not on this phone | |
+| Infrared | not on this phone | |
+| The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages; content installed ([FBUS cable](known-limitations.md#by-feature)) |
+| SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
+| Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
+| Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |
+| Snapshots | works | taken and restored, also while the phone reads its cover ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | untested | |
+| The phone's own extras | partial | the Fun Shell cover: found, powered, read and linked, and its Java app installed; not its own software, its lights or its motion sensor ([Functional covers](known-limitations.md#by-feature)) |
+
+<!-- java-connections begin: Nokia 3220 -->
+
+| Java's own connection | On the 3220 | Notes |
+|---|---|---|
+| `http://` | works | straight to the site, not through the operator's proxy ([Java apps on the web](known-limitations.md#by-feature)) |
+| `socket://` | works | |
+| `datagram://` | works | not in the web app on ngfxe.com |
+| `https://` | does not work | its own secure connection is older than today's servers accept ([Java's `https://`](known-limitations.md#by-feature)) |
+
+<!-- java-connections end: Nokia 3220 -->
+
+## Nokia 5140 (NPL-5)
+
+- Build tested: 03.17.
+- The DSP: its own code in full (LLE), the only mode. The stand-in does not run this phone's DSP program.
+- Java: MIDP 2.0 and CLDC 1.1, as the firmware's User-Agent names them.
+- The two apps: the compass's heading and the thermometer's temperature are set in the phone's configuration, under
+  *Sensors*. Two push-to-talk phones are linked only from the command line (`ngfxe run --poc-link`).
+
+| Feature | On the 5140 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched off and on, a setting kept, an alarm that switches the phone on; the main menus and their lists |
+| Lights | works | the display's and the keypad's, and the torch |
+| Vibra | untested | |
+| Tones and ringtones | works | the phone's own synthesiser and sound bank; a melody played and stopped |
+| Calls with voice | works | in and out. The speech is the phone's own DSP code, not checked bit for bit against the standard's test sequences as on the 6220, 6610i and 3220 ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
+| Text messages | works | received, read and written |
+| Multimedia messages | works | a picture message received and sent |
+| The browser and GPRS | works | the operator's pages and pages from the web, with page conversion on and off. The operator's home page takes about 4.2 s of the phone's time. The operator's settings arrive over the air. No EDGE ([Data](known-limitations.md#by-feature), [Data connections](known-limitations.md#by-feature)) |
+| Java apps | works | the built-in games; apps installed over the cable and by infrared; and over the air, from the operator and from a site with page conversion on and off |
+| Camera | works | photos; video clips untested ([Camera](known-limitations.md#by-feature)) |
+| FM radio | works | a station found by search, heard with a headset plugged in ([FM radio](known-limitations.md#by-feature)) |
+| Infrared | works | a picture sent from Gallery; a card and a picture received; content installed ([Infrared](known-limitations.md#by-feature)) |
+| The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages; content installed ([FBUS cable](known-limitations.md#by-feature)) |
+| SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
+| Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
+| Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |
+| Snapshots | works | taken and restored ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | untested | |
+| The phone's own extras | partial | the torch, the compass and the thermometer work; push-to-talk works with the emulated operator's service ([Push-to-talk](known-limitations.md#by-feature)); the GPS shell is linked, and its app installs over the air, but it gives no GPS answers ([Functional covers](known-limitations.md#by-feature)) |
+
+<!-- java-connections begin: Nokia 5140 -->
+
+| Java's own connection | On the 5140 | Notes |
+|---|---|---|
+| `http://` | works | GET and POST, through the operator's HTTP proxy ([Java apps on the web](known-limitations.md#by-feature)) |
+| `socket://` | works | |
+| `datagram://` | works | not in the web app on ngfxe.com |
+| `https://` | does not work | the operator's proxy offers no tunnel ([Java's `https://`](known-limitations.md#by-feature)) |
+
+<!-- java-connections end: Nokia 5140 -->
+
+## Nokia 7250i (NHL-4JX)
+
+- Build tested: 05.41.
+- The DSP: its own code in full (LLE), the only mode. The stand-in does not run this phone's DSP program.
+- Java: MIDP 1.0 and CLDC 1.0, as the firmware's User-Agent names them.
+- The two apps: nothing of its own beyond what every phone has.
+
+| Feature | On the 7250i | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched off and on, a setting kept, an alarm that switches the phone on; the main menus and their lists |
+| Lights | works | the display's and the keypad's |
+| Vibra | untested | |
+| Tones and ringtones | works | the phone's own synthesiser and sound bank; a melody played and stopped |
+| Calls with voice | works | in and out. The speech is the phone's own DSP code, not checked bit for bit against the standard's test sequences as on the 6220, 6610i and 3220 ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
+| Text messages | works | received, read and written |
+| Multimedia messages | works | a picture message received and sent |
+| The browser and GPRS | works | the operator's pages and pages from the web, with page conversion on and off. The operator's home page takes about 3.8 s of the phone's time. The operator's settings arrive over the air. The phone has no EDGE |
+| Java apps | works | the built-in games; apps installed over the air, from the operator and from a site with page conversion on and off. Installing over the cable or by infrared is untested |
+| Camera | works | photos; video clips untested ([Camera](known-limitations.md#by-feature)) |
+| FM radio | works | a station found by search, heard with a headset plugged in ([FM radio](known-limitations.md#by-feature)) |
+| Infrared | works | a card and a picture received; sending untested ([Infrared](known-limitations.md#by-feature)) |
+| The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages ([FBUS cable](known-limitations.md#by-feature)) |
+| SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
+| Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
+| Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |
+| Snapshots | works | taken and restored ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | untested | |
+| The phone's own extras | not on this phone | |
+
+<!-- java-connections begin: Nokia 7250i -->
+
+| Java's own connection | On the 7250i | Notes |
+|---|---|---|
+| `http://` | works | by WSP, through the operator's gateway |
+| `socket://` | works | |
+| `datagram://` | not on this phone | |
+| `https://` | not on this phone | |
+
+<!-- java-connections end: Nokia 7250i -->

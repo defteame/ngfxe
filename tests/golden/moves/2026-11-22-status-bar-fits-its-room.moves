@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-22): the running phone's status bar fits its room. Where `barShape`'s items do not fit, the
+# next item in the table's order is dropped and the bar measured again before the frame is drawn. With the relay down
+# at 1024 under a finger Running drew over the DSP's HLE chip; the cell's name now gives way [C:run].
+#
+# Fails without it [C:run]: room.test.tsx, useBarFit.test.tsx and DesktopStatusBar.test.tsx. Moves in the shot matrix:
+# phone-relay__1024__finger, dark and light, in the bar's row alone. No machine or A/B output moves.

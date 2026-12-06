@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: MPL-2.0
+// The menu's Configuration section: the running phone's options, applied at once or waiting in the restart card at its
+// top.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { useApp, useAppStore } from "../../../store/context";
+import { cardOf, phoneFirmware } from "../../../store/phones";
+import { type PhoneSession } from "../../../store/store";
+import { ConfigForm } from "../../configuration";
+import { DeveloperSwitch } from "../../developer";
+import { RestartBar } from "../panels/RestartBar";
+import { StageControls } from "../stage/StageControls";
+
+/** The running phone's configuration, the identity read-only. With it this browser's own settings: the stage and its
+ *  light in *Look and feel* (`../stage/StageControls.tsx`), and at the end *Show developer options*
+ *  (`../../developer/DeveloperSwitch.tsx`). */
+export function ConfigTab({ phone }: { phone: PhoneSession }) {
+  const store = useAppStore();
+  const pending = useApp((s) => s.pending);
+  const dsp = useApp((s) => s.dsp);
+  const card = useApp((s) => cardOf(s, phone.key));
+  const firmware = useApp((s) => (card ? phoneFirmware(s, card) : ""));
+  const value = { ...phone.options, ...pending.options };
+  const waiting = new Set<string>(Object.keys(pending.options));
+  if (pending.dsp !== null) waiting.add("dsp");
+  const [name, setName] = useState(card?.name ?? "");
+  const act = store.getState;
+  // the name is kept once typing pauses (and when the tab closes), not per key: each keeping writes the record
+  const typed = useRef<{ name: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const keepName = useCallback(() => {
+    const t = typed.current;
+    if (!t) return;
+    clearTimeout(t.timer);
+    typed.current = null;
+    if (t.name.trim() !== "") store.getState().renamePhone(phone.key, t.name);
+  }, [store, phone.key]);
+  useEffect(() => keepName, [keepName]);
+  return (
+    <div className="flex flex-col gap-4">
+      <RestartBar inline />
+      <ConfigForm
+        mode="running"
+        value={value}
+        onChange={(p) => {
+          act().changeRunning(p);
+        }}
+        dsp={pending.dsp ?? dsp}
+        onDsp={(d) => {
+          act().changeRunning({}, d);
+        }}
+        face={phone.face}
+        status={phone.status}
+        waiting={waiting}
+        name={
+          card
+            ? {
+                value: name,
+                onChange: (n) => {
+                  setName(n);
+                  if (typed.current) clearTimeout(typed.current.timer);
+                  typed.current = { name: n, timer: setTimeout(keepName, 700) };
+                },
+              }
+            : undefined
+        }
+        fixed={card ? { model: card.model, revision: card.revision, firmware } : null}
+        image={card?.image ?? null}
+        looks={<StageControls />}
+      />
+      <DeveloperSwitch />
+    </div>
+  );
+}

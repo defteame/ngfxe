@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: MPL-2.0
+// The installable page's offline copy: which files the worker keeps and when, the version a change of any of them
+// moves, and the description as the worker reads it back.
+
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { BUILD_PLACEHOLDER, describeBuild, kindOf, PAGE, readBuild, type BuildFile } from "./build";
+import { THEME_COLOURS } from "./offer";
+
+const sha = (parts: (string | Uint8Array)[]) => {
+  const h = createHash("sha256");
+  for (const p of parts) h.update(p);
+  return h.digest("hex");
+};
+
+/** A build as Vite's bundle and the page's static files give it. */
+const FILES: BuildFile[] = [
+  { name: "index.html", bytes: '<script src="./assets/main-AAAA.js"></script>' },
+  { name: "assets/main-AAAA.js", bytes: "main" },
+  { name: "assets/main-BBBB.css", bytes: "css" },
+  { name: "assets/geist-latin-wght-normal-CCCC.woff2", bytes: new Uint8Array([1, 2]) },
+  { name: "assets/ngfxe_web_core_bg-DDDD.wasm", bytes: new Uint8Array([0, 97, 115, 109]) },
+  { name: "assets/ngfxe_web_core_lle_bg-EEEE.wasm", bytes: new Uint8Array([0, 97, 115, 109, 1]) },
+  { name: "assets/ngfxe_web_factory_bg-FFFF.wasm", bytes: new Uint8Array([3]) },
+  { name: "assets/ngfxe_web_factory_lle_bg-GGGG.wasm", bytes: new Uint8Array([4]) },
+  { name: "pass/index.html", bytes: "pass" },
+  { name: "pass/pass.js", bytes: "pass" },
+  { name: "pass/code.js", bytes: "code" },
+  { name: "try/rh-20/index.html", bytes: "try" },
+  { name: ".vite/manifest.json", bytes: "{}" },
+  { name: "sw.js", bytes: BUILD_PLACEHOLDER },
+  { name: "manifest.webmanifest", bytes: "{}" },
+  { name: "icon-192.png", bytes: new Uint8Array([5]) },
+];
+
+describe("the installable page's offline copy", () => {
+  it("keeps the page, its scripts, the core's modules and the app's code at install, the factory's on use", () => {
+    const b = describeBuild(FILES, sha);
+    expect(b.shell).toEqual([
+      PAGE,
+      "assets/geist-latin-wght-normal-CCCC.woff2",
+      "assets/main-AAAA.js",
+      "assets/main-BBBB.css",
+      "assets/ngfxe_web_core_bg-DDDD.wasm",
+      "assets/ngfxe_web_core_lle_bg-EEEE.wasm",
+      "icon-192.png",
+      "manifest.webmanifest",
+      "pass/code.js",
+    ]);
+    expect(b.later).toEqual(["assets/ngfxe_web_factory_bg-FFFF.wasm", "assets/ngfxe_web_factory_lle_bg-GGGG.wasm"]);
+    // never: the worker, the build's records, the access link's page, Try it's pages, the licence and the notices
+    for (const never of [
+      "sw.js",
+      ".vite/manifest.json",
+      "pass/index.html",
+      "pass/pass.js",
+      "try/rh-20/index.html",
+      "LICENSE.txt",
+      "NOTICE.txt",
+      "THIRD-PARTY-NOTICES.txt",
+    ])
+      expect(kindOf(never)).toBeNull();
+  });
+
+  it("moves its version with any kept file's bytes or name, and only then", () => {
+    const v = describeBuild(FILES, sha).version;
+    expect(v).toMatch(/^[0-9a-f]{16}$/);
+    expect(describeBuild([...FILES].reverse(), sha).version).toBe(v);
+    const changed = (i: number, bytes: string) => FILES.map((f, k) => (k === i ? { ...f, bytes } : f));
+    expect(describeBuild(changed(1, "main, changed"), sha).version).not.toBe(v);
+    expect(describeBuild(changed(0, "a new page"), sha).version).not.toBe(v);
+    // a file never kept moves nothing
+    expect(describeBuild(changed(8, "another pass page"), sha).version).toBe(v);
+    const renamed = FILES.map((f, k) => (k === 2 ? { ...f, name: "assets/main-ZZZZ.css" } : f));
+    expect(describeBuild(renamed, sha).version).not.toBe(v);
+  });
+
+  it("is read back by the worker as written, and refused when it is not a build's", () => {
+    const b = describeBuild(FILES, sha);
+    expect(readBuild(JSON.stringify(b))).toEqual(b);
+    expect(() => readBuild(BUILD_PLACEHOLDER)).toThrow();
+    expect(() => readBuild(JSON.stringify({ ...b, version: "x" }))).toThrow(/version/);
+    expect(() => readBuild(JSON.stringify({ ...b, shell: [1] }))).toThrow(/lists/);
+  });
+
+  it("is the page's manifest: the app at its folder, full screen first, the palette's colours, its icons", () => {
+    const app = join(import.meta.dirname, "..", "..", "..");
+    const m = JSON.parse(readFileSync(join(app, "public", "manifest.webmanifest"), "utf8")) as Record<string, unknown>;
+    expect([m.id, m.start_url, m.scope]).toEqual(["./", "./", "./"]);
+    expect([m.display, m.display_override, m.orientation]).toEqual(["standalone", ["fullscreen", "standalone"], "any"]);
+    expect([m.theme_color, m.background_color]).toEqual([THEME_COLOURS.dark, THEME_COLOURS.dark]);
+    const icons = m.icons as { src: string; sizes: string; purpose: string }[];
+    expect(icons.map((i) => `${i.src} ${i.sizes} ${i.purpose}`)).toEqual([
+      "icon-192.png 192x192 any",
+      "icon-512.png 512x512 any",
+      "icon-maskable-512.png 512x512 maskable",
+    ]);
+    // the page links it with the site's cookies (a gated site's edge asks every path for its code)
+    const page = readFileSync(join(app, "index.html"), "utf8");
+    expect(page).toContain('<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />');
+    expect(page).toContain(`<meta name="theme-color" content="${THEME_COLOURS.dark}" />`);
+  });
+});

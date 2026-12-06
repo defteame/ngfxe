@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# The registry's listings (`ngfxe.listings/1`): what each hosted environment's offer lists, and each image's notes. A
+# reviewed file in git, its history the listings' audit log. One table per build, by its image id:
+#
+#   dev    dev's offer lists its image
+#   prod   prod's offer lists it — only where dev's does (an image reaches prod after dev has shown it)
+#   notes  shown beside the image on its model's page: one line, at most 500 characters; left out, none
+#
+# A build named nowhere here is listed nowhere. The deploy makes each environment's offer from the images' index and
+# this file; `cargo xtask check-listings` holds the file to its reader (xtask's checks/listings.rs) and every build to
+# a die the factory makes. Nothing here is secret: the images themselves are never in git.
+#
+# Every build the factory publishes is listed, in dev and in prod alike.
+
+schema = "ngfxe.listings/1"
+
+# the 6220 (RH-20)
+[builds.rh20-0408]
+dev = true
+prod = true
+
+[builds.rh20-0634]
+dev = true
+prod = true
+
+# the 6610i (RM-37)
+[builds.rm37-0310]
+dev = true
+prod = true
+
+[builds.rm37-0410]
+dev = true
+prod = true
+
+[builds.rm37-0420]
+dev = true
+prod = true
+
+[builds.rm37-0440]
+dev = true
+prod = true
+
+# the 7250i (NHL-4JX)
+[builds.nhl4jx-v0541]
+dev = true
+prod = true
+
+# the 3220 (RH-37)
+[builds.rh37-v0622]
+dev = true
+prod = true
+
+# the 5140 (NPL-5)
+[builds.npl5-v0317]
+dev = true
+prod = true

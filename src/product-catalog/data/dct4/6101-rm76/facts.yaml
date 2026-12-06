@@ -1,0 +1,1047 @@
+schema: 7
+
+summary:
+  designator: "RM-76"
+  aliases: []
+  model: "6101"
+  names:
+    - "6101"
+    - "6102"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.2E"
+    - "UPP8M v4.3"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2005-02-14"
+  released: null
+  form_factor: "fold"
+  line: null
+  weight_g: 97
+  size_mm: "85 x 45 x 24"
+  volume_cc: null
+  display_in: "1.8"
+  battery_mah: 760
+  photos: 14
+  packages: 18
+  mcu_sw_versions: 10
+  first_version: "03.34"
+  last_version: "05.22"
+  census: "joined"
+  builds: 10
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6101 was a compact tri-band fold phone with a VGA camera and two colour screens, unveiled by Nokia on 14
+      February 2005 at the 3GSM World Congress in Cannes. It was the first Nokia phone that operators could order in
+      exclusive designs of their own, on top of software customisation such as their own menus, icons, wallpapers and
+      start-up graphics. Buyers got a camera with a key of its own for photos and video clips, an outer colour display
+      for callers, the time and the date, EDGE data, an FM radio, push to talk, and Nokia Xpress audio messaging, new
+      with this phone, which records a spoken message and sends it over GPRS. Nokia expected shipments to begin in the
+      second quarter of 2005 at an estimated retail price below 250 euros before taxes and subsidies, in a version for
+      900, 1800 and 1900 MHz and one for 850, 1800 and 1900 MHz, the 6101b (RM-77).
+    evidence: "[W]"
+    source: "nokia-2005-02-14-g; nokia-2005-02-14-h (the exclusive designs); nokia-guide-6101 (EDGE)"
+  lineup:
+    value: >-
+      It joined Nokia's folding phones on the day Nokia set out a renewed strategy of customisation for operators: China
+      Mobile was to offer the first exclusive design, the 6102 for China, with its own colours, covers, key mat and
+      aerial and China Mobile's menus and services. Nokia showed the 6101 again at CeBIT in March 2005, and its report
+      for the first quarter expected shipments of it, the 6230i (RM-72) and the 6021 (RM-94) to begin in the second. The
+      version for 900, 1800 and 1900 MHz was meant mainly for Europe, the Middle East, Africa and Asia. Mobile-Review
+      read it as the 6170 (RM-47) in another case. In the United States T-Mobile introduced the 6101 on 22 September
+      2005 and Cingular sold the model as the 6102, both in the version for the Americas, the 6101b (RM-77). The service
+      manual calls the 6102 a refreshed European version of the 6101.
+    evidence: "[W] [D] [C:fw]"
+    source: "nokia-2005-02-14-h; nokia-2005-03-09-h; nokia-2005-04-21; nokia-2005-02-14-g; mobile-review-2005-09-27; nokia-2005-09-22-c; nokiausa-6102 (Cingular); wikipedia-6101 (the 6102 at Cingular); nokiausa-6101-features (850, 1800 and 1900 MHz); the catalog: identity.names, RM-77 identity.names, RM-77 identity.radio"
+    note: "the version for the Americas: Nokia USA gives the 6101 sold with T-Mobile the bands 850, 1800 and 1900 MHz, which the catalog's RM-77 holds; the 6102 sold with Cingular is read as the same type from its American operators and the catalog's names of RM-77; the release does not name the type"
+  design:
+    value: >-
+      A rounded clamshell of 85 x 45 x 24 mm and 97 grams, with a short aerial standing out from its top. Nokia called
+      the design classic and sophisticated; reviewers found it far from Nokia's earlier angular folds and closer to the
+      rounded clamshells of Asian makers. Glossy black and matt silver plastic with chromed trim make up the case, and
+      the lid carries a square camera window and the outer display of 96 x 65 pixels. The fold opens to about 155
+      degrees onto a 128 x 160 screen, two soft keys and the call and end keys framing a four-way key with a select key
+      at its centre, and a keypad lit in blue. The volume key is on the left side, the push-to-talk key, which also
+      takes pictures, and the infrared port on the right, and the Pop-Port and a new, smaller charger socket at the
+      base. The strap fixes behind the back cover.
+    evidence: "[W] [C:fw]"
+    source: "mobile-review-2005-09-27 (the size, the weight, the keys, the sides); nokiausa-6101-features (the size, the weight); gsmarena-review-2005-06-19 (the materials, the rounded design, the charger socket); nokia-2005-03-09-h (classic and sophisticated); nokia-guide-6101 (the fold, the keys, the aerial); the catalog: parts.lights, parts.display"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone that its manual places in the DCT4.5 segment: a UPP8M version 4 processor, 4.2E in the
+      parts list and 4.3 in the key-component table, with an ARM7 core of up to 50 MHz, a Lead3 signal processor of up
+      to 200 MHz and 8 Mbit of RAM, a lead-free UEMEK version 2.0 power chip that also drives the hands-free speaker,
+      and a Helgo radio chip. One package holds 128 Mbit of NOR flash and 16 Mbit of pseudo-static RAM. The engine
+      board, 1LG, is joined to a board in the lid, 1LH, which carries both displays on one serial bus, a 128 x 160
+      active-matrix glass of 65,536 colours and a 98 x 67 passive one of 4,096, and the STV0900 accelerator of the VGA
+      camera. A TEA5761 FM receiver sits on the control bus and plays while the phone sleeps; a Hall sensor reads the
+      fold and an RPM960 module the infrared link. There is no Bluetooth and no USB.
+    evidence: "[C:fw]"
+    source: "the catalog: identity.label, silicon.main_asic, silicon.arm_core, silicon.pmic, silicon.rf, memory.flash, memory.ram, boards.engine, parts.display, silicon.companions, parts.camera, parts.fm, parts.sensors, parts.irda, parts.bluetooth, parts.usb"
+  reception:
+    value: >-
+      GSMArena, publishing MobilMania's review on 19 June 2005, praised the keypad, the radio and an inner screen of
+      rare quality, faulted the jutting aerial, the thin sound of MP3 tones, the small memory and the lack of Bluetooth,
+      and expected the plain rounded case to sell better than Nokia's bolder folds. Mobile-Review, on 27 September 2005,
+      found the build solid and the keys easy to use but both screens only average, the outer one unreadable in
+      sunshine, the e-mail client poor and the battery good for about two days in Moscow; at about 280 dollars it saw
+      little beyond EDGE to set it apart. Nokia called the 6101 and 6102 extremely successful when it announced their
+      Bluetooth versions in January 2006; its report for the last quarter of 2005 named the 6101 clamshell family among
+      the phones that did well in North America, and its next report among its mid-range phones doing well.
+    evidence: "[W]"
+    source: "gsmarena-review-2005-06-19; mobile-review-2005-09-27; nokia-2006-01-05; nokia-2006-01-26; nokia-2006-04-20-b"
+  after:
+    value: >-
+      On 5 January 2006 Nokia announced two versions with Bluetooth: the 6103 (RM-161), with a new look, and the 6102i
+      (RM-162), which kept the 6102's design, both planned for the first quarter of 2006. Builds for the 6101 kept
+      coming after that: the library holds ten, MCU software 03.34 to 05.22, dated from 3 June 2005 to 23 May 2007, each
+      of them serving the 6101b (RM-77) as well. Wikipedia's infobox names the 6103 as its successor; its text gives the
+      6131 (RM-115) and the 6125 (RM-178), which added a microSD card slot and USB, without a reference.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2006-01-05; wikipedia-6101; the catalog: firmware.census, firmware.versions"
+    note: "no Nokia source read names a successor"
+  notable:
+    - value: >-
+        Nokia's first phone that operators could order in exclusive designs, with their own colours, logos, changes to
+        the case and product numbers; China Mobile's 6102 was the first such design
+      evidence: "[W]"
+      source: "nokia-2005-02-14-d; nokia-2005-02-14-h; nokia-2005-04-21"
+      note: "Nokia's release: 'the company's first mobile phone to offer hardware design customization for key operators'"
+    - value: >-
+        It introduced Nokia Xpress audio messaging: a voice message recorded on the phone and sent over GPRS, which the
+        receiver can keep and play back
+      evidence: "[W]"
+      source: "nokia-2005-02-14-g"
+      note: "Nokia's release: 'The Nokia 6101 camera phone also introduces a new feature, Nokia Xpress audio messaging'"
+    - value: >-
+        Nokia made a car holder to its contours, the CR-34, in which the phone could be used folded or open
+      evidence: "[W]"
+      source: "nokia-2005-03-01-b"
+    - value: >-
+        Its FM receiver, a TEA5761 on the control bus, keeps playing while the phone sleeps, with the headset's lead as
+        its aerial, and a radio station can serve as the alarm tone
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-6101; the catalog: parts.fm"
+    - value: >-
+        The lid falls shut by itself from about 60 degrees, so a shake of the hand closes it, GSMArena's review found
+      evidence: "[W]"
+      source: "gsmarena-review-2005-06-19"
+    - value: >-
+        Wikipedia counts it among the last Nokia phones with an aerial outside the case; GSMArena's review of the 6101
+        and Mobile-Review's of the 6103 both wondered why Nokia had kept it
+      evidence: "[W]"
+      source: "wikipedia-6101; gsmarena-review-2005-06-19; mobile-review-2006-05-05; nokia-guide-6101 (an external antenna)"
+
+spec:
+  form_factor:
+    value: "fold"
+    evidence: "[W]"
+    source: "nokia-2005-02-14-g; nokia-guide-6101 (the fold)"
+    note: "Nokia's release: 'Intriguing fold camera phone'; Wikipedia's infobox: clamshell"
+  dimensions:
+    value: "85 x 45 x 24 mm"
+    evidence: "[W]"
+    source: "mobile-review-2005-09-27; gsmarena-2005; gsmarena-review-2005-06-19; nokiausa-6101-features"
+    note: "Nokia USA's 3.35 x 1.77 x 0.95 inches, for the version for the Americas, is 85.1 x 45.0 x 24.1 mm; no source read gives a volume"
+  weight:
+    - value: "97 g"
+      evidence: "[W]"
+      source: "nokia-forum-6101; nokiausa-6101-features (3.42 ounces); mobile-review-2005-09-27; gsmarena-2005; gsmarena-review-2005-06-19"
+      note: "Nokia USA's 3.42 ounces is 97.0 g"
+    - value: "95 g"
+      evidence: "[W]"
+      source: "mobile-review-2006-05-05"
+      note: "the review of the 6103 gives the 6101 95 g and the 6103 97 g; disagrees with Nokia's figures and with the same site's review of the 6101; not published"
+    - value: "142 g"
+      evidence: "[W]"
+      source: "wikipedia-6101"
+      note: "Wikipedia's 5 ounces, converted; disagrees with Nokia's figures; not published"
+  display:
+    value: "1.8 in, 128 x 160 pixels, 65,536 colours, active matrix (TFT); an outer display of 96 x 65 pixels in 4,096 colours, passive matrix (CSTN)"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-6101-features (the inches of the active area, the pixels, the colours); nokia-2005-09-22-c (1.8 inches); nokia-forum-6101; mobile-review-2005-09-27 (TFT, CSTN); the catalog: parts.display"
+    note: "the inches are Nokia USA's active area; Mobile-Review gives the inner screen 28 x 35 mm and the outer 26 x 19 mm; the service manual's glasses are 132 x 162 (128 x 160 in its parts list) and 98 x 67"
+  battery:
+    - value: "BL-4C, Li-Ion, 760 mAh"
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-6101 (the BL-4C); the catalog: parts.battery (760 mAh by the L1/L2 manual); mobile-review-2005-09-27; gsmarena-review-2005-06-19"
+      note: "the guide: a BL-4C charges in about 2 hours 12 minutes with the AC-3 charger; Mobile-Review: about 1.5 hours for a full charge"
+    - value: "Li-Ion, 720 mAh"
+      evidence: "[W]"
+      source: "nokiausa-6101-features"
+      note: "Nokia USA's page for the version for the Americas; disagrees with the service manual's 760 mAh; not published"
+    - value: "BL-4C, Li-Ion, 860 mAh"
+      evidence: "[W]"
+      source: "wikipedia-6101"
+      note: "Wikipedia's infobox; disagrees with the service manual's 760 mAh; not published"
+  endurance:
+    - value: "talk up to 4 h; standby up to 14 days"
+      evidence: "[W]"
+      source: "nokiausa-6101-features"
+      note: "Nokia USA's figures, for the version for the Americas; no European Nokia page was read; Mobile-Review's sample lasted about two days in Moscow"
+    - value: "talk up to 4 h; standby up to 350 h"
+      evidence: "[W]"
+      source: "mobile-review-2005-09-27; gsmarena-review-2005-06-19"
+      note: "given by both reviews as the maker's figures; the standby time disagrees with Nokia USA's 14 days (336 h); not published"
+  camera:
+    value: "VGA, 640 x 480 pixels, JPEG, in standard, portrait (80 x 96 pixels) and night modes with three quality settings; video clips in 3GP, 128 x 96 pixels, H.263 with AMR sound; a key of its own; the outer display as the viewfinder for self-portraits"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-6101-features; nokia-guide-6101 (JPEG, 3GP, the self-portraits); mobile-review-2005-09-27 (the portrait and video sizes); the catalog: parts.camera"
+  memory:
+    - value: "3.5 MB shared by contacts, messages, ringing tones, pictures, video clips, the calendar and Java applications; up to 500 contacts; a multimedia message up to 100 kB; no memory card"
+      evidence: "[C:fw] [W]"
+      source: "the catalog: RM-77 memory.nand_combo, memory.card; nokiausa-6101-features (what shares it, the multimedia message); mobile-review-2005-09-27 (the contacts)"
+      note: "the 3.5 MB is the L1/L2 service manual's feature list for RM-76 and RM-77; Forum Nokia gives a heap of 500 KB and Java archives up to 166 KB, Mobile-Review applications up to 125 KB"
+    - value: "3 MB shared memory for storage"
+      evidence: "[W]"
+      source: "nokia-forum-6101; mobile-review-2005-09-27 (about 3 MB)"
+      note: "Forum Nokia's figure for the model, and Mobile-Review's sample; disagrees with the service manual's 3.5 MB; not published"
+    - value: "4.4 MB shared memory for user data"
+      evidence: "[W]"
+      source: "nokiausa-6101-features; gsmarena-2005"
+      note: "Nokia USA's figure, for the version for the Americas; disagrees with the service manual's 3.5 MB; not published"
+  connectivity:
+    value: "GSM 900/1800/1900 with EDGE (class 6, up to 177.6 kbit/s), GPRS (class 10) and HSCSD (up to 43.2 kbit/s); infrared; the Pop-Port connector, with the CA-42 data cable for a computer; PC Suite and SyncML; no Bluetooth, no USB device"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2005-02-14-g; nokiausa-6101-features (the speeds); nokia-guide-6101 (infrared, the CA-42); the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb"
+    note: "Nokia USA lists USB with the Pop-Port: a USB data cable; the service manual says the Pop-Port carries no USB"
+  media:
+    value: "FM stereo radio, the headset's lead as aerial; ringing tones in 24-voice MIDI, True Tones and MP3; Nokia Xpress audio messages; push to talk; multimedia messages, e-mail (POP3, IMAP4, SMTP) and instant messages with presence; an XHTML browser (WAP 2.0); Java (MIDP 2.0, CLDC 1.1) with Canal Control, Golf Tour and Solitaire installed; a voice recorder of up to 5 minutes; voice dialling and voice commands; a video player; a hands-free speaker; downloadable themes"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2005-02-14-g; nokiausa-6101-features; nokia-forum-6101 (24 voices, Java); nokia-guide-6101 (the radio, the recorder); mobile-review-2005-09-27 (the games); the catalog: firmware.java, parts.fm, parts.audio"
+    note: "Mobile-Review heard 40-voice polyphony, against Nokia's 24 voices and the service manual's 24 MIDI tones"
+  colours:
+    value: "black and silver, with chromed trim; a version with white in place of the black"
+    evidence: "[W]"
+    source: "nokia-2005-09-22-c (black and silver); mobile-review-2005-09-27; gsmarena-review-2005-06-19 (the trim, the white version); gsmarena-2005 (black)"
+    note: "Nokia's release for T-Mobile USA names a black and silver case; GSMArena's review expected a white version, and the catalog's lead picture, from Nokia's Swiss press archive, shows a white phone; the 6102 for China Mobile had a colour scheme of its own; no Nokia source read names the colours of the European 6101"
+  side_keys:
+    value: "volume left"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "EUR 250, estimated retail price as an upper bound, before taxes and subsidies"
+      evidence: "[W]"
+      source: "nokia-2005-02-14-g"
+      note: "Nokia's release: 'an estimated retail price of less than 250 EUR, excluding taxes and subsidies'"
+    - value: "USD 280, average retail price in September 2005"
+      evidence: "[W]"
+      source: "mobile-review-2005-09-27"
+      note: "the review's figure at its publication, not Nokia's; a later price, not a disagreement"
+  market:
+    value: "Europe, the Middle East, Africa and Asia-Pacific"
+    evidence: "[W]"
+    source: "nokia-2005-02-14-g; nokia-2005-02-14-h"
+    note: "Nokia's release: the GSM 900/1800/1900 version 'primarily for Europe, Middle-East, Africa and Asian markets', the 6101b (RM-77) for the Americas; shipments expected from the second quarter of 2005; the 6102 an exclusive design for China Mobile in China; Forum Nokia lists Africa, the Americas, Asia-Pacific and Europe for the model"
+  line:
+    value: null
+    evidence: "[U]"
+    note: "no Nokia category word read: Nokia's reports call the 6101 family mid-range clamshells, and its releases speak of a classic design; neither is a line of the 2003 annual report's kind"
+  predecessor:
+    value: "the 6060 (RH-73)"
+    evidence: "[W]"
+    source: "wikipedia-6101"
+    note: "Wikipedia's infobox alone, without a reference; the catalog dates the 6060's announcement to 13 June 2005, four months after the 6101's; no Nokia source read names one"
+  successor:
+    - value: "the 6103 (RM-161)"
+      evidence: "[W]"
+      source: "wikipedia-6101; mobile-review-2006-05-05; nokia-2006-01-05"
+      note: "Wikipedia's infobox, without a reference; Mobile-Review calls the 6103 the updated 6101, and Nokia's release builds the 6103 on the 6101's success"
+    - value: "the 6131 (RM-115) and the 6125 (RM-178)"
+      evidence: "[W]"
+      source: "wikipedia-6101"
+      note: "Wikipedia's text, without a reference; disagrees with its own infobox; not published"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's reports for the fourth quarter of 2005 and the first quarter of 2006 say the 6101 family did well, without units"
+  sales_package:
+    value: "the phone, a battery, a charger, the CA-44 adapter for older chargers, a stereo headset and the user's guide"
+    evidence: "[W]"
+    source: "mobile-review-2005-09-27; nokia-guide-6101 (the CA-44 delivered with the phone)"
+    note: "the review's sample, in Russia; Nokia USA sold the headset for the radio separately"
+
+photos:
+  - file: "dct4/6101-rm76/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "open"
+    colour: "white"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051104102128/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/6101_4_highres.zip"
+    image_url: "https://web.archive.org/web/20051104102128id_/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/6101_4_highres.zip"
+    date_read: "2026-10-09"
+    sha256: "463e212b3a168604d1f306abf16ca72c3f5b1f7396b00658de8ba2b4463566b0"
+    bytes: 543067
+    width: 1670
+    height: 3381
+    file_sha256: "41a4a20d2d868c1a147e95a2ff00991b2d0e4fc159289715b3a0d69d548d17d2"
+    file_bytes: 26622
+    file_width: 593
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: open (front); white, fold open, front; Nokia press photo, from the Swiss press archive's high-resolution ZIP"
+  - file: "dct4/6101-rm76/group-black.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20051227165717id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6101/PhoneDemo/_Content/_Static_Files/n6101_main.swf"
+    date_read: "2026-10-12"
+    sha256: "d098fe76461cfb01e2812b43283306671113e31dc716f7c20368c0bfb0ef282b"
+    bytes: 14474
+    width: 253
+    height: 224
+    file_sha256: "97653d373141e5310e0ce3d610b9cd7624f030a372b469e0f027c7140f28e486"
+    file_bytes: 10104
+    file_width: 253
+    file_height: 224
+    note: "three black-and-silver phones side by side, one closed and turned to show its outer display, one half open at an angle, one open front on; a JPEG stream taken unchanged out of Nokia UK's 6101 phone demo Flash (PhoneDemo n6101_main.swf; Nokia Asia's n6101_demo.swf holds the same pictures), its transparency mask left out, so the ground is black; the only copy found"
+  - file: "dct4/6101-rm76/group-white.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20051227165717id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6101/PhoneDemo/_Content/_Static_Files/n6101_main.swf"
+    date_read: "2026-10-12"
+    sha256: "e5036dd027bc9384f2ac4973b4fc4e12601abcc35474b4886ad8ecd76bc886d3"
+    bytes: 13469
+    width: 253
+    height: 224
+    file_sha256: "d769a66b1c6e1e0ec120f81a12d0053dc43cefe07e9bb4c24daa3f9f146d5008"
+    file_bytes: 8954
+    file_width: 253
+    file_height: 224
+    note: "the same three poses in the white-and-silver colour (closed, half open, open front on); a JPEG stream taken unchanged out of Nokia UK's 6101 phone demo Flash (n6101_main.swf), its transparency mask left out, so the ground is black; the only copy found"
+  - file: "dct4/6101-rm76/angled-open-black.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20051227165717id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6101/PhoneDemo/_Content/_Static_Files/n6101_main.swf"
+    date_read: "2026-10-12"
+    sha256: "331cf055e1dd1f1a7a77b1796881764be4d0bd7a390882baa27ada937837a283"
+    bytes: 9360
+    width: 126
+    height: 292
+    file_sha256: "fb245e0514551e9b15f9ce367c871de094645bf421f33cf57480d44ef7de88e1"
+    file_bytes: 6692
+    file_width: 126
+    file_height: 292
+    note: "the black-and-silver phone open at an angle, display and keypad turned to the left; a JPEG stream taken unchanged out of Nokia UK's 6101 phone demo Flash (n6101_main.swf), its transparency mask left out, so the ground is black; the only copy found"
+  - file: "dct4/6101-rm76/back-open-black.webp"
+    original_format: "jpg"
+    view: "back"
+    pose: "open"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20051227165717id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6101/PhoneDemo/_Content/_Static_Files/n6101_main.swf"
+    date_read: "2026-10-12"
+    sha256: "fc3fc2cca189442de79aa7b3f01e5a0ff08b9625a45d793c29afecd6e50b3c8f"
+    bytes: 6273
+    width: 94
+    height: 292
+    file_sha256: "45f83268ce70298b1e76ea44bb142b0bd753bc622c75adfd31f2cafb6388c491"
+    file_bytes: 4002
+    file_width: 94
+    file_height: 292
+    note: "the phone open seen from behind and a little from the side, the silver back of the body below and the lid's outer display above; a JPEG stream taken unchanged out of Nokia UK's 6101 phone demo Flash (n6101_main.swf), its transparency mask left out, so the ground is black; narrow (94 px wide), the only back view found"
+  - file: "dct4/6101-rm76/detail-black.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20051227165717id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6101/PhoneDemo/_Content/_Static_Files/n6101_main.swf"
+    date_read: "2026-10-12"
+    sha256: "dceaf417bec2a75fcc53af465a0a5e0982b297c6a4697afcbe884f077350d803"
+    bytes: 25441
+    width: 399
+    height: 297
+    file_sha256: "a8bbfe3205e8de24df114454dd12b79e7ba0380476fa49dc19b30ce420c3f95d"
+    file_bytes: 16440
+    file_width: 399
+    file_height: 297
+    note: "close-up of the navigation key, the call keys and the top row of the keypad, silver keys in the black surround; a JPEG stream taken unchanged out of Nokia UK's 6101 phone demo Flash (n6101_main.swf); the only copy found"
+  - file: "dct4/6101-rm76/detail-black-2.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20051227165717id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6101/PhoneDemo/_Content/_Static_Files/n6101_main.swf"
+    date_read: "2026-10-12"
+    sha256: "9d1771a4fdeae183b13435fff4df35609faebcd00264651931dd7acc064adb99"
+    bytes: 20597
+    width: 402
+    height: 258
+    file_sha256: "f25c6925b58fa46f0eb3bd9e6a2c6a4287f271360c73fa13ff9b79ad642338eb"
+    file_bytes: 13126
+    file_width: 402
+    file_height: 258
+    note: "close-up of the keypad's lower rows and the bottom edge, seen at a slant; a JPEG stream taken unchanged out of Nokia UK's 6101 phone demo Flash (n6101_main.swf), black ground; the only copy found"
+  - file: "dct4/6101-rm76/detail-black-3.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/*"
+    image_url: "https://web.archive.org/web/20051227165717id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6101/PhoneDemo/_Content/_Static_Files/n6101_main.swf"
+    date_read: "2026-10-12"
+    sha256: "649d294458e0c084f768a7b80bfd884e8337c5f5e072b54784b88fb6be23c1b1"
+    bytes: 12400
+    width: 316
+    height: 297
+    file_sha256: "756d65e3be9019d181c76e464b4b6dd4485f6f12b941fe3a0226175f437f3f17"
+    file_bytes: 7142
+    file_width: 316
+    file_height: 297
+    note: "close-up of the closed lid's top with the camera lens and the antenna stub; a JPEG stream taken unchanged out of Nokia UK's 6101 phone demo Flash (n6101_main.swf), black ground; the only copy found"
+  - file: "dct4/6101-rm76/front-open-black.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "open"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/NOKIA_USA_64/*"
+    image_url: "https://web.archive.org/web/20071011143256id_/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/6101/6101_main.jpg"
+    date_read: "2026-10-12"
+    sha256: "eae2c4c8feef2ed651f26ff029ab592d4474e4242c3174fb1f6e2d43befdaa98"
+    bytes: 12254
+    width: 312
+    height: 312
+    file_sha256: "8158f0e655d24d185d7708ab0576e22799dc6f79cd211858f608238b16127e44"
+    file_bytes: 5812
+    file_width: 312
+    file_height: 312
+    note: "the American 6101 (the GSM 850/1800/1900 type sold with T-Mobile, the 6101b's: its pictures go to this folder): open front on, black and silver, a beach picture on the display, white ground; Nokia USA's catalogue picture 6101_main, the largest copy found (the 194 x 320 product picture ph_6101_phd is the same photograph, cropped)"
+  - file: "dct4/6101-rm76/angled-open-black-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051013062520/http://www.nokiausa.com/phones/6101"
+    image_url: "https://web.archive.org/web/20051212091924id_/http://www.nokiausa.com:80/images/phn/6101-center-top.jpg"
+    date_read: "2026-10-12"
+    sha256: "dab7fbf5f4b15d51a3cac99d833dd651bdb1ac6d8083146a2ea297f08858bfe4"
+    bytes: 13408
+    width: 206
+    height: 284
+    file_sha256: "365649502ea947e6673dd7b4b052c07777362b4514c50ddba1646aace049052d"
+    file_bytes: 8992
+    file_width: 206
+    file_height: 284
+    note: "the American 6101 (the 6101b's type, its pictures go to this folder): open and tilted, the lid leaning back, close up and cut off at the bottom, a second phone's edge at the left, over a lilac ground with blossoms and dots; the picture of Nokia USA's 6101 page; the copy with the zoom icon left out"
+  - file: "dct4/6101-rm76/front-closed-black.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com/press/public/global/phone/6102/*"
+    image_url: "https://web.archive.org/web/20050426051622id_/http://www.nokia.com/press/public/global/phone/6102/6102_1_lowres.jpg"
+    date_read: "2026-10-12"
+    sha256: "74ee352e07077554384c9081ef7d52d6b15e370bfe91e364895481eac743c610"
+    bytes: 91391
+    width: 291
+    height: 550
+    file_sha256: "1ecde92ff90415a1dbf6f7ff43c13a5f3d2266bb16a3aa3c9ad7ddcb1bd0a302"
+    file_bytes: 11880
+    file_width: 291
+    file_height: 550
+    note: "the 6102, China Mobile's exclusive version (its pictures go to this folder): closed front on, black lid with a red outer display showing China Mobile's greeting and logo, white ground; the press photo bank's low-resolution JPEG 6102_1, the largest copy archived (its ZIP 6102_1_highres is not archived)"
+  - file: "dct4/6101-rm76/front-closed-black-2.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/*"
+    image_url: "https://web.archive.org/web/20051212090818id_/http://www.nokiausa.com:80/images/phn/6102_content.swf"
+    date_read: "2026-10-12"
+    sha256: "f029fb7bc04554a320de0e230f669ee62ae60240e423a9dfef7e8140402197a3"
+    bytes: 11657
+    width: 139
+    height: 321
+    file_sha256: "6e44f4789e5f622e3d47210efd7e0ec11e3467a32b812edcca4d32c4e6660ff7"
+    file_bytes: 4830
+    file_width: 139
+    file_height: 321
+    note: "the American 6102 (its pictures go to this folder): closed front on, black lid with camera and outer display in a silver frame, a faint reflection below; a JPEG stream taken unchanged out of Nokia USA's 6102 Flash presentation (6102_content.swf), black ground; the largest copy found (the landing Flash file's and the page's copies are smaller or carry drawn lines)"
+  - file: "dct4/6101-rm76/angled-open-black-3.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/*"
+    image_url: "https://web.archive.org/web/20051212090818id_/http://www.nokiausa.com:80/images/phn/6102_content.swf"
+    date_read: "2026-10-12"
+    sha256: "60a4397b3f4501ab8599167c7700f4cad99623263662d57a75a1fd724715613a"
+    bytes: 13899
+    width: 223
+    height: 257
+    file_sha256: "08458892eef2f06af5bc52a9438c2a4bb769b284b67b94506893742edcff17a1"
+    file_bytes: 6120
+    file_width: 223
+    file_height: 257
+    note: "the American 6102 (its pictures go to this folder): open at an angle on a white floor against a black backdrop; a JPEG stream taken unchanged out of Nokia USA's 6102 Flash presentation (6102_content.swf); the only copy found"
+  - file: "dct4/6101-rm76/detail-open-black.webp"
+    original_format: "jpg"
+    view: "detail"
+    pose: "open"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/*"
+    image_url: "https://web.archive.org/web/20051212090818id_/http://www.nokiausa.com:80/images/phn/6102_content.swf"
+    date_read: "2026-10-12"
+    sha256: "ff230a8e8ea6908ef5a956e1c5408eb2e30dea5eb6206ddc7fd109b4ae013834"
+    bytes: 13745
+    width: 503
+    height: 324
+    file_sha256: "6758fa4baa7d4b4298cbb8557adfd5c9d33b4d1176ddcb39939e00c584d713ad"
+    file_bytes: 12016
+    file_width: 503
+    file_height: 324
+    note: "the American 6102 (its pictures go to this folder): close-up of the open phone's keypad and navigation key at a slant, a soft shadow on a white ground; a JPEG stream taken unchanged out of Nokia USA's 6102 Flash presentation (6102_content.swf); the only copy found"
+
+identity:
+  designator:
+    value: "RM-76"
+    evidence: "[C]"
+    source: "prior:manifest row 74"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "the manual calls it \"a DCT4.5 segment phone\" on a \"DCT4/4.5 engine\": UEMEK (IHF amplifier \"from DCT4.5\") + UPP (\"MCU, DSP and RAM from DCT4\"); schematic sheet title \"DCT-4 common baseband\""
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287, 332"
+  names:
+    - value: "6101 (EU standard) and 6102 (EU \"refresh\")"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 17"
+    - value: "the builds' product strings: Nokia 6101; Nokia 6102"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RM-77 = 850 MHz (US) version of RM-76; RM-161 = 6103 (adds Bluetooth, engine PWB 1UF); RM-162 = 850 MHz version of RM-161; the flap PWB 1LH is common"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 17-18, 21, 361"
+  radio:
+    value: "tri-band GSM 900 / 1800 / 1900; GPRS class 10, EGPRS (EDGE) class 6, HSCSD; AMR"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 17, 20, 287"
+  ui_platform:
+    - value: "not named in the manual (Series 40 class: 128x160 main display, fold); 24 MIDI tones"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-02-14"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200502/980510_5.html (http://web.archive.org/web/20050216012511/http://press.nokia.com/PR/200502/980510_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia 6101: Intriguing fold camera phone offers new options to operators' (3GSM 2005) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to start shipping in the second quarter of 2005'; the Q1 2005 report repeats it"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports; the Q1 2005 report says that during the first quarter the 6101 'became Nokia's first GSM mobile phone available in an exclusive operator design' — not read as a first sale. RM-76 is also sold as the 6102 (China Mobile's design)"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP8M v4.x) with UEMEK"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 39, 292"
+  main_asic:
+    - value: "UPP8M V4.2E C027 10x10 173UBGA (D2800) in the parts list; \"UPP8Mv4.3\" in the key-component table"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 39, 292"
+    - value: "by the images: the containers accept the ASIC ids 1130 1131 2140 2141 2142 2143 3160 3161"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "v4.2E (parts list) / v4.3 (key components) - two die versions named in one manual"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 39, 292"
+  arm_core:
+    - value: "DSP: LEAD3 16-bit core, 32-bit interface, max 200 MHz; MCU: ARM7 RISC core, max 50 MHz; internal 8 Mbit SRAM (PDRAM); core voltage 1.35 V programmable"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 288, 293"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz from the RF ASIC (VCTCXO G7501) to UPP, PLLs in DSP and MCU; frequency list: 32 kHz sleep, 1 MHz CBUS, RFConvClk up to 1 MHz, 6.5 MHz display IF, 3.25 MHz SIM, 13 MHz DBUS/RFBUSClk, 26 MHz RF clock, 52 MHz memory clock"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 288-289"
+  dsp:
+    - value: "one DSP inside UPP8M; UEMEK over CBUS (1 MHz) and DBUS (13 MHz)"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 288"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 74)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMEK2V0 LF WDENA TFBGA244 (D2200) (\"UEMEKv2.0\"): 7 BB + 7 RF regulators, integrated IHF audio power amplifier, 2 LED drivers"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 39, 288, 292-293, 299"
+  companions:
+    value: "FM radio TEA5761 controlled over CBUS - a second CBUS device beside UEMEK; camera HW accelerator STV0900BE (D1470, on the flap PWB) with a CCI (I2C-type) master towards the camera; DC/DC LED driver; HAC (hearing-aid coil) circuit on RM-76"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 69, 287, 301, 313-314"
+  rf:
+    value: "HELGO86G LB TFBGA88 (N7500); PA PF09015B GSM/EDGE (N7700) (an RF9204 PA variant is named for the BOM split; user bulletin on PA versions)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 42, 327; doc:rm76/Service Bulletins/User Power Amplifier versions in RM-76 p. 1"
+
+memory:
+  flash:
+    - value: "combo 128M NOR + 16M PSRAM TFBGA44 (8Mx16 / 1Mx16) (D3000): muxed burst multi-bank flash + muxed PSRAM, 44-ball FBGA"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 39, 292, 294"
+    - value: "by the images: the flash driver lists 6 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit PSRAM in the combo + UPP internal 8 Mbit"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 293-294"
+  nand_combo:
+    value: "NOR + PSRAM combo; later data packages add \"new combo memory support\" (MCU SW 4.50, 4.90)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Service Bulletins/New major data package v 3.00 (MCU SW 4.50) p. 1; doc:rm76/Service Bulletins/New major data package v 4.00 (MCU SW 4.90) p. 2"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    value: "two displays on the flap PWB sharing bus signals over the board-to-board cable, serial 9-bit transfer: main \"Suez\" active matrix, 64k colours, 132x162 (parts list: 128 x 160; interface LoSSI / MeSSI-8, 3 white LEDs); secondary \"Malta2\" passive matrix, 4k colours, 98x67 (parts list: 67 x 98)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 29-30, 287-288, 302, 305"
+  keypad:
+    value: "fold phone; 5x4 key matrix on KEYB(10:0) with COL5 on GENIO0, 5-way navigation key with select, power key on PWRONX, a function key"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287, 309"
+  camera:
+    value: "VGA camera module 480x640, CCP video data + CCI command interface, 13 MHz clocks, through the STV0900BE HW accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 300-302"
+  audio:
+    value: "IHF speaker in the A-cover driven by the UEMEK integrated amplifier; stereo headset through Pop-Port; 24 MIDI tones"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287, 299"
+  fm:
+    value: "TEA5761 (parts list: TEA5761UK, N6156), stereo, controlled over CBUS, reference = the UPP 32 kHz sleep clock; works while the phone sleeps"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 42, 313-314"
+  bluetooth:
+    value: "none on RM-76 (RM-161/162 only: single-chip BC04 ROM, N6030)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 21, 292, 310"
+  irda:
+    value: "IrDA module RPM960 (N2600), supplied from VBAT"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 42, 289"
+  usb:
+    value: "not supported (Pop-Port without USB; MBUS not supported either); FBUS via DKU-5 / CA-42"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 315, 317"
+  connector:
+    value: "Pop-Port system connector (ACI, Vout, stereo audio, FBUS) + 2 mm mini DC jack"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287, 315-316"
+  vibra:
+    value: "SMD vibra, UEMEK PWM"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 302"
+  lights:
+    value: "white LEDs: 3 main-display + 3 secondary-display backlight from one step-up DC/DC, three transistors switching between the two; keypad LEDs blue on RM-76 (white on RM-161), supplied separately on the engine board"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 311"
+  sensors:
+    value: "Hall sensor + magnet for the flap position (open-collector output, on the engine board)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287, 314"
+  battery:
+    value: "BL-4C (760 mAh per the L1/L2 manual)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 20, 287"
+  unusual:
+    value: "FM radio as a CBUS device; two displays on one serial bus; the RTC cell capacitor G2400 has its own rework bulletin"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 314; doc:rm76/Service Bulletins/Rework instructions for RTC Cell Capacitor p. 1"
+
+boards:
+  engine:
+    value: "engine PWB 1LG (1lga_50a) + flap PWB 1LH (1lha_50a); RM-161: engine PWB 1UF (1ufa_30a)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 17-18, 201-203"
+  hwid:
+    value: "no HWID bulletin; data packages v3.00 (MCU SW 4.50) and v4.00 (MCU SW 4.90) add combo memory support"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Service Bulletins/Content page of RM-76 Service Bulletins p. 1"
+
+firmware:
+  census:
+    value: "10 builds; packages that name the type: ok 14; more on its shelf that name no type: ok 13; images by role: content 661 mcu 8 ppm 141; versions 03.34 to 05.22; dates 03-06-05 to 23-05-07; decryption supported 10; builds shared with RM-77"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "18 packages; 10 MCU SW versions, 03.34 to 05.22"
+    evidence: "[C]"
+    source: "prior:manifest row 74"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.34, 03.35, 03.36, 03.38, 04.10, 04.50, 04.62, 04.80, 04.90, 05.22"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2140 2141 2142 2143 3160 3161; by build: 03.34 to 04.90: 1130 1131 2140 2141 2142 2143; 05.22: 1130 1131 2140 2141 2142 2143 3160 3161"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:882E 0089:8809 00EC:22E8 00EC:22F8 0020:8804"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 10; bytes: dsp 595452-595708; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "55 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "373 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "ir-rpm960"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "battery-bl4c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "documents"
+      record: null
+      finding: "parts list 'UPP8M V4.2E', key-component table 'UPP8Mv4.3'"
+      source: "reading:dct4"
+  questions: []
+  remarks:
+    value: "UPP: V4.2E (parts list p. 39) vs v4.3 (key components p. 292) - prior:work follows the parts list; main display 132x162 (system) vs 128x160 (parts list, L1/L2); the system chapter says DBUS \"is controlled by the MCU\" where the other manuals give it to the DSP"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 39, 288, 292"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 74
+      designator: "RM-76"
+      family: "UPP8M v4.x"
+      model: "6101"
+      network: "GSM"
+      main_asic: "UPP8M v4.2E"
+      companion: "UEMEK v2.0"
+      packages: 18
+      mcu_sw_versions: 10
+      first_version: "03.34"
+      last_version: "05.22"
+  documents:
+    - "L3/L4 Issue 1 (2005-05, RM-76) and Issue 2 (2006-02, RM-76 + RM-161, with an appendix for RM-77/162); L1/L2 1.0-3.0; schematics for RM-76 and RM-161/162; 26 bulletins (doc:rm76)"
+  documents_status: null
+  web:
+    - key: "nokia-2005-02-14-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6101: Intriguing fold camera phone offers new options to operators"
+      date: "2005-02-14"
+      url: "http://press.nokia.com/PR/200502/980510_5.html"
+      archived: "http://web.archive.org/web/20050216012511/http://press.nokia.com/PR/200502/980510_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-02-14-h"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia unveils renewed operator customization strategy, introduces first exclusive mobile phone for operators"
+      date: "2005-02-14"
+      url: "http://press.nokia.com/PR/200502/980513_5.html"
+      archived: "http://web.archive.org/web/20050218020309/http://press.nokia.com/PR/200502/980513_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-02-14-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia projects total 3G/WCDMA subscribers to rocket to 70 million by end 2005"
+      date: "2005-02-14"
+      url: "http://press.nokia.com/PR/200502/980488_5.html"
+      archived: "http://web.archive.org/web/20050218020317/http://press.nokia.com/PR/200502/980488_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-03-01-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Three is the magic number: Nokia presents a trio of new mobile holders for UMTS phones, folding phones and universal use"
+      date: "2005-03-01"
+      url: "http://press.nokia.com/PR/200503/982679_5.html"
+      archived: "http://web.archive.org/web/20050303072722/http://press.nokia.com/PR/200503/982679_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-03-09-h"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The future of mobility: Nokia showcases latest 3G, multimedia and enterprise innovations at CeBIT 2005"
+      date: "2005-03-09"
+      url: "http://press.nokia.com/PR/200503/983890_5.html"
+      archived: "http://web.archive.org/web/20050311033002/http://press.nokia.com/PR/200503/983890_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-04-21"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports Q1 2005 net sales of EUR 7.4 billion and EPS EUR 0.19"
+      date: "2005-04-21"
+      url: "http://press.nokia.com/PR/200504/990321_5.html"
+      archived: "http://web.archive.org/web/20050421171228/http://press.nokia.com/PR/200504/990321_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-09-22-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia and T-Mobile Combine Form and Function in Latest Flip Phone"
+      date: "2005-09-22"
+      url: "http://press.nokia.com/PR/200509/1012887_5.html"
+      archived: "http://web.archive.org/web/20051102063417/http://press.nokia.com/PR/200509/1012887_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2006-01-05"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia makes two of its most popular phones even better with Bluetooth technology"
+      date: "2006-01-05"
+      url: "http://press.nokia.com/PR/200601/1028868_5.html"
+      archived: "http://web.archive.org/web/20060110110225/http://press.nokia.com/PR/200601/1028868_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2006-01-26"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports fourth quarter 2005 net sales of EUR 10.3 billion, EPS of EUR 0.25 and Nokia reports 2005 net sales of EUR 34.2 billion, EPS of EUR 0.83"
+      date: "2006-01-26"
+      url: "http://press.nokia.com/PR/200601/1031482_5.html"
+      archived: "http://web.archive.org/web/20060209120321/http://press.nokia.com/PR/200601/1031482_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2006-04-20-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports Q1 2006 net sales of EUR 9.5 billion and EPS of EUR 0.25"
+      date: "2006-04-20"
+      url: "http://press.nokia.com/PR/200604/1045813_5.html"
+      archived: "http://web.archive.org/web/20060421235205/http://press.nokia.com/PR/200604/1045813_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-6101"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6101 User guide, 9238109 Issue 2"
+      date: "2005"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_6101_UG_en.pdf"
+      archived: "http://web.archive.org/web/20051210093841/http://nds1.nokia.com:80/phones/files/guides/Nokia_6101_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokiausa-6101-features"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6101 Phone Features"
+      date: null
+      url: "http://www.nokiausa.com/phones/6101/0,7747,feat:1,00.html"
+      archived: "http://web.archive.org/web/20051013063225/http://www.nokiausa.com:80/phones/6101/0,7747,feat:1,00.html"
+      read: "2026-10-12"
+    - key: "nokiausa-6102"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6102 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6102"
+      archived: "http://web.archive.org/web/20051013063314/http://www.nokiausa.com:80/phones/6102"
+      read: "2026-10-12"
+    - key: "nokia-forum-6101"
+      kind: "nokia"
+      publisher: "Forum Nokia"
+      title: "Device Details -- Nokia 6101"
+      date: null
+      url: "http://www.forum.nokia.com/devices/6101"
+      archived: "http://web.archive.org/web/20060827200600/http://www.forum.nokia.com:80/devices/6101"
+      read: "2026-10-12"
+    - key: "mobile-review-2005-09-27"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review GSM phone Nokia 6101"
+      date: "2005-09-27"
+      url: "http://www.mobile-review.com/review/nokia-6101-en.shtml"
+      archived: "http://web.archive.org/web/20051013063751/http://www.mobile-review.com:80/review/nokia-6101-en.shtml"
+      read: "2026-10-12"
+    - key: "mobile-review-2006-05-05"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review of GSM handset Nokia 6103"
+      date: "2006-05-05"
+      url: "http://www.mobile-review.com/review/nokia-6103-en.shtml"
+      archived: "http://web.archive.org/web/20060516170156/http://www.mobile-review.com:80/review/nokia-6103-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-review-2005-06-19"
+      kind: "review"
+      publisher: "GSMArena"
+      title: "Nokia 6101 review: The Asian way"
+      date: "2005-06-19"
+      url: "https://www.gsmarena.com/nokia_6101-review-40.php"
+      archived: "http://web.archive.org/web/20050620235910/http://www.gsmarena.com:80/nokia_6101-review-40.php"
+      read: "2026-10-12"
+    - key: "gsmarena-2005"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6101 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6101-1044.php"
+      archived: "http://web.archive.org/web/20051013065701/http://www.gsmarena.com:80/nokia_6101-1044.php"
+      read: "2026-10-12"
+    - key: "wikipedia-6101"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6101"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6101"
+      archived: null
+      read: "2026-10-12"

@@ -1,0 +1,299 @@
+schema: 7
+designator: "RM-4"
+census: "joined"
+
+library:
+  - row: 137
+    designator: "RM-4"
+    packages: 12
+    mcu_sw_versions: 9
+    first_version: "03.42"
+    last_version: "08.11"
+    source: "prior:manifest row 137"
+census_packages: 10
+
+flash_ids:
+  - "0001:22D1"
+  - "0020:8823"
+  - "0020:8828"
+  - "0020:88DA"
+  - "0020:88DE"
+  - "00EC:2227"
+
+builds:
+  - build: "9a4370848fa6beadf970c135551e82bddba46c28e77c77ee822062e2e5355f3a"
+    version: "5.60"
+    version_source: "identity-block"
+    date: "14-07-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-4"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm4_05.600"
+        size: 1536094
+        sha256: "ca2391b0d39932ef3840f73c3854fc00ae1e1923e021238167a3d1f8b9e3fbc5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 315644
+        code_id: "39a2f36c4e78e5bc4f73735f355aa6887cd2f7102f4006f9618c65b2a283d694"
+    packages:
+      - file: "RM-4_dp_v_16_1_MCUSW5_60-Aug27-114905.exe"
+        size: 14129301
+        sha256: "fd8208c89434bda0750b20534bd9795f3f597c4eca4fffebb5abbb0747a2444e"
+  - build: "7e33b683de3969e9e8ea0c1af81c8d1e0c66ec59f1505ef3343e6339c10782e2"
+    version: "5.61"
+    version_source: "identity-block"
+    date: "10-08-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-4"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm4_05.610"
+        size: 1536110
+        sha256: "a9d026f2cddd4ef8a4987f8a4b8ee21050aa9e04ee502b7f637306c2f803ee13"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 315644
+        code_id: "30297f0e5aae4eb38557937bf030e3548ca10722feef7cc34e2476a4ce19ab56"
+    packages:
+      - file: "RM-4_dp_v17_0_MCUSW5_61.exe"
+        size: 14376519
+        sha256: "1c1042d505dead70a1af2139ed5decb48e80ca8345071e7f4da4d3a592e4fb29"
+  - build: "ebe16026d0bb3b87b32cccd5fb0c9da078847e4078845087c67c1e517b96163c"
+    version: "5.62"
+    version_source: "identity-block"
+    date: "25-10-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-4"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm4_05.620"
+        size: 1536302
+        sha256: "b8f2359404657e95b20fd974c4643634b4731f8f94549376d2524580de88b28b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 315644
+        code_id: "83f6095d60df2294e4be30d43ad1e4b39092ec0443170ddbefff65a47730bcb0"
+    packages:
+      - file: "RM-4_dp_v20_0_MCUSW5_62.exe"
+        size: 14390098
+        sha256: "96fea80f0dd7332362784de189108db31087ad696257da0cc3b80044a7ec12c1"
+  - build: "80d95499ae8a8d8b421456afc535621ba0fcafe88668c0e55890cceb8061fa26"
+    version: "6.64"
+    version_source: "identity-block"
+    date: "08-04-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-4"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm4_06.640"
+        size: 1545684
+        sha256: "b2183b1c556a7108b0339e76e1109ca411fb486e759fe62fe8e373b9b1ff17b8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 315644
+        code_id: "6d988c6e888e58122f52613926bb9906d3c303351cfdc6704577c72013310f27"
+    packages:
+      - file: "48261635_RM-4_dp_v_21_20_MCUSW6_64.exe"
+        size: 15268699
+        sha256: "766af5e96e5463fd7227b03603725df7c5343842146f4bdf39a8cc27d3bcaef7"
+      - file: "RM-4_dp_v_21_10_MCUSW6_64.exe"
+        size: 14884889
+        sha256: "a21736727a7250bd9f85d843e487915c3d6b4e71171aa39f0edf7b12c0a256b2"
+  - build: "69ce93e09b5b00f05e9457a01b855ab569cbe8f395ac861c50ff4e4e2cd502dd"
+    version: "7.36"
+    version_source: "identity-block"
+    date: "21-11-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-4"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm4_07.360"
+        size: 1554500
+        sha256: "34cfe79d64453f73a81fb59ebbb2ea4a5c6e9baf656fa4a3853f0353d2c6a629"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 315644
+        code_id: "a2a1f79e4424061383c05db368b2ddd71a83dbff9543e505df189c46128ed817"
+    packages:
+      - file: "RM-4_dp_v_25_00_MCUSW7_36.exe"
+        size: 16013620
+        sha256: "2498191fbc9d154c51bb62e6e710920dd3850801abb26efaa4a1f7ea59701b84"
+  - build: "288580a4198168865989afaa6d08ceefde5f090016266bf3b0bf5f2b5a875f51"
+    version: "8.11"
+    version_source: "identity-block"
+    date: "19-06-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-4"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm4_08.110"
+        size: 1556016
+        sha256: "02bf3b18dc5f0bee6c6862bde589902d0f16f950e43d0b91821f1679d79fac63"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 315644
+        code_id: "00d1add9b02f41f236e33393105a3251dd0af279e1e05060a9d269c4a981e0e3"
+    packages:
+      - file: "72441760_RM-4_dp_v_35_00_MCUSW8_11.exe"
+        size: 16088018
+        sha256: "26d2f31e9745fefa0cc025ddc307d82011992ba2d9ba87fb1a5156edd7e2bf75"
+  - build: "5b71a8830dbb8e894d9a8415c67b10b2af8980be6f623eb87d59286f9557be60"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm4_03.550"
+        size: 1562994
+        sha256: "5b71a8830dbb8e894d9a8415c67b10b2af8980be6f623eb87d59286f9557be60"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "RM-4_dp_v_10_00_MCUSW3_55-Mar08-125024.exe"
+        size: 14439143
+        sha256: "6398bdf9cb5628e7861b441342d1fe52ca52c1afa2da24e7f005cdf8b347aa8b"
+  - build: "beb20289d52fa96794ac87f180c06ab8c7908811b4bea7e664fd8315a815dcdf"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm4_03.420"
+        size: 1561314
+        sha256: "beb20289d52fa96794ac87f180c06ab8c7908811b4bea7e664fd8315a815dcdf"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "rm-4_dp_v_9_00_mcusw3_42.exe"
+        size: 14384861
+        sha256: "bcfdebdc42aebaf436554464df56e9e87fc22a49db8ea51d204a358469640fec"
+  - build: "c7432008edbae39ac7042970da2945db59f8b8eef55deab0fed1a99f82ab0193"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm4_03.600"
+        size: 1562558
+        sha256: "c7432008edbae39ac7042970da2945db59f8b8eef55deab0fed1a99f82ab0193"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "RM-4_dp_v_13_00_MCUSW3_60-Jul01-173322.exe"
+        size: 14427922
+        sha256: "39fa7d8dd23a218c25b8ee0d33ca2cc1ce493456070c04d3163ce7c49fa2e064"

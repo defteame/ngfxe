@@ -1,0 +1,983 @@
+schema: 7
+
+summary:
+  designator: "NPL-2"
+  aliases: []
+  model: "6100"
+  names:
+    - "6100"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+    - "UPP8M v2.6"
+  pmic:
+    - "UEMK v4.4"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2002-11-04"
+  released: null
+  form_factor: "bar"
+  line: "classic"
+  weight_g: 76
+  size_mm: "102 x 44 x 13.5"
+  volume_cc: 60
+  display_in: "1.5"
+  battery_mah: 720
+  photos: 11
+  packages: 23
+  mcu_sw_versions: 7
+  first_version: "04.70"
+  last_version: "06.31"
+  census: "joined"
+  builds: 7
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6100 was a small tri-band phone with a colour screen for mobile professionals, launched by Nokia on 4
+      November 2002 as the newest member of its classic category. Nokia called it the smallest phone it had made public
+      so far, 76 grams and 60 cc, and still gave it a screen of 128 x 128 pixels in 4,096 colours, picture messaging by
+      MMS, Java applications its owner could delete and replace, GPRS and HSCSD data, a wallet for paying through WAP
+      with a security module that signs transactions, polyphonic ringing tones and a loudspeaker for hands-free calls.
+      It had no camera of its own: the Camera Headset unveiled the same day plugged into its Pop-Port connector and took
+      pictures for its messages. Nokia planned the first shipments for Europe, Africa and Asia-Pacific before 2002 was
+      out, and for the Americas in the first months of 2003.
+    evidence: "[W]"
+    source: "nokia-2002-11-04-k; nokia-2002-11-04-o (the Camera Headset); nokia-de-6100 (the pixels, the colours, HSCSD)"
+  lineup:
+    value: >-
+      Nokia unveiled it at its Mobile Internet Conference in Munich with the 7250 (NHL-4J) of its fashion category, the
+      5100 (NPM-6) for active lifestyles, the premium 8910i (NHM-4NX), the 6800 (NHL-6) messaging device and the
+      entry-level 2100 (NAM-2); the 6100 was the classic phone of the day. Mobile-Review read it as the 6610 (NHL-4U)
+      and 7210 (NHL-4) of a few months before in a smaller case and without their FM radio. A fortnight later Nokia
+      brought it to the Americas at COMDEX in Las Vegas, and in March 2003 it was among twelve phones Nokia presented in
+      Brazil at Telexpo, most of them for the shops by the end of June, while Nokia's American site still listed it as
+      coming soon in April; by May it was among the multimedia messaging phones that Nokia counted as sold in Russia.
+      Wikipedia names the 3100 (RH-19) and the 6610 as its relatives.
+    evidence: "[W] [D]"
+    source: "nokia-2002-11-04-g; nokia-2002-11-04-k; mobile-review-2003-01-13; nokia-2002-11-18-j; nokia-2003-03-26; nokiausa-6100; nokia-2003-05-12; wikipedia-6100 (the relatives); the catalog: NHL-4 identity.announced, NHL-4U identity.announced"
+    note: "a few months before: the 7210 (NHL-4) was announced on 12 March 2002 and the 6610 (NHL-4U) on 17 June 2002; a fortnight: from 4 November to 18 November 2002"
+  design:
+    value: >-
+      A slim bar of 102 x 44 x 13.5 mm, 60 cc and 76 grams with its battery; Mobile-Review found it 4 mm thinner than
+      the 6610, thanks to a new battery, the BL-4C, still a lithium-ion one. Under the screen are two selection keys, a
+      four-way scroll key and the keys to call and to end, above a keypad whose keys differ in shape and size from the
+      6610's, its outer columns set lower than the middle one; the volume keys are on the left side, the infrared port
+      and the loudspeaker's opening on the right, and the charger socket and the Pop-Port connector at the bottom.
+      Xpress-on front covers, fitted together with the key mat, changed its colour: Nokia Germany sold two-tone covers
+      in grey and dark blue, burgundy and green, and black and white, and GSMArena lists the phone in dark blue, light
+      blue and yellowish beige.
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6100 (the size, the volume, the weight); mobile-review-2003-01-13 (the depth, the battery, the keypad, the sides); nokia-guide-6100 (the keys, the connectors, the covers); nokiausa-6100 (front covers); nokia-de-6100-covers; gsmarena-2004 (the colours); the catalog: parts.keypad"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone on a single board, the MX4 system module, with a UPP8M version 2.2 processor, later an
+      interchangeable version 2.6, a UEMK power chip and a Mjoelner radio chip, where the 7210 (NHL-4) and 6610 (NHL-4U)
+      carry a Helga. One combo package holds 64 Mbit of NOR flash and 4 Mbit of SRAM beside the processor's own 8 Mbit;
+      a later package with 16 Mbit of PSRAM replaced it, and one of the packages needs MCU software 5.51 or later. The
+      screen is a 130 x 130 colour glass of 4,096 colours lit by two white LEDs, eight blue LEDs light the keys, an
+      LM4890 amplifier drives the hands-free speaker and an RPM960 module the infrared link; the board has no FM
+      receiver, no camera, no Bluetooth and no USB.
+    evidence: "[C:fw]"
+    source: "the catalog: boards.engine, silicon.main_asic, silicon.pmic, silicon.rf, memory.flash, memory.ram, memory.nand_combo, boards.hwid, parts.display, parts.lights, parts.audio, parts.irda, parts.fm, parts.camera, parts.bluetooth, parts.usb; the catalog: NHL-4 silicon.rf, NHL-4U silicon.rf"
+  reception:
+    value: >-
+      Mobile-Review's review of 13 January 2003, written when the phone was already on sale in a few countries, found it
+      handier and lighter than the 6610 with the same battery life, about four days in its test, and louder when it
+      rang; it rated the screen close to the 6610's, but found the keypad awkward for writing, the thin labels on the
+      keys hard to read in dim light and the covers quick to scratch. It expected about 350 dollars in Moscow in March
+      and, once early demand had eased, a price 30 to 50 dollars below the 6610's, and saw its buyers in Nokia's
+      followers who did not need a radio. In May 2003 Mobile-Review's review of the 6220 (RH-20) found that phone's
+      ringing tones louder than the 6100's. Wikipedia says, without a source, that the first screens were blurrier and
+      yellower than those of the 7210 and 6610 and that later ones were better.
+    evidence: "[W]"
+    source: "mobile-review-2003-01-13; mobile-review-2003-05-26; wikipedia-6100 (the screens)"
+  after:
+    value: >-
+      Nokia's annual report for 2003, filed in February 2004, named the 6220 (RH-20) as its current classic phone and
+      the 6230 (RH-12) as the classic phone planned for 2004, and did not mention the 6100. Nokia's car kits of 2004
+      still served it: the CK-7W, announced in March for Europe, Africa, Asia-Pacific and the Americas, and the HF-3
+      plug-in handsfree in June. The last of its builds in the library is dated 25 November 2005, and Wikipedia gives
+      2005 as the year it was discontinued. Wikipedia's infobox names the 6300 (RM-217) as its successor, without a
+      reference; no Nokia source read names one.
+    evidence: "[W] [C:fw]"
+    source: "nokia-20f-2003; nokia-2004-03-17-d; nokia-2004-06-02; wikipedia-6100; the catalog: firmware.census"
+  notable:
+    - value: >-
+        Nokia called it the smallest phone it had launched so far and, in its round-up of the day, the smallest and
+        lightest phone in the world with GPRS, MMS and a colour screen
+      evidence: "[W]"
+      source: "nokia-2002-11-04-k; nokia-2002-11-04-g"
+      note: "Nokia's round-up: 'the world's smallest and lightest GPRS, MMS phone with color display'"
+    - value: >-
+        It had no radio, yet Nokia's FM Radio Headset, a digital tuner with stereo earpieces announced in March 2003,
+        was to work first with the 6100
+      evidence: "[W] [C:fw]"
+      source: "nokia-2003-03-17-g; the catalog: parts.fm"
+      note: "Nokia's CTIA release: 'will initially be compatible with the Nokia 6100 phone'"
+    - value: >-
+        Mobile-Review took it for the 6610 and 7210 in a new case, but Nokia's documents give it a board of its own, the
+        MX4, with a Mjoelner radio chip and half their flash, the pairing the later 3100 (RH-19) also has
+      evidence: "[W] [C:fw] [D]"
+      source: "mobile-review-2003-01-13; the catalog: boards.engine, silicon.rf, memory.flash; the catalog: NHL-4 silicon.rf, NHL-4 memory.flash, NHL-4U boards.engine, RH-19 boards.engine, RH-19 silicon.rf, RH-19 memory.nand_combo"
+      note: "a reading of the catalog's cells: the 7210 and 6610 share the TB4 module with a Helga and 128 Mbit of flash; the 3100's MX5 module pairs a Mjoelner with a 64 Mbit combo"
+    - value: >-
+        The library holds seven of its builds, MCU software 4.70 to 6.31, dated from 23 April 2003 to 25 November 2005
+      evidence: "[C:fw]"
+      source: "the catalog: firmware.census, firmware.versions"
+    - value: >-
+        Its screen came in more than one version: its builds carry drivers for three colour displays, and Wikipedia
+        names two controllers, Epson's S1D15G00 and Philips's PCF8833
+      evidence: "[W] [C:fw] [D]"
+      source: "wikipedia-6100; the catalog: firmware.drivers"
+      note: "the builds' drivers are named lcd color lds172, sed15g10 and x4; which panel each drives is not in the catalog"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-6100; nokia-2002-11-04-k (a slim shape)"
+    note: "Wikipedia's infobox; Nokia's release calls its shape slim and streamlined, and the catalog's lead picture, from Nokia USA's press kit, shows a one-piece body with the keypad below the screen"
+  dimensions:
+    - value: "102 x 44 x 13.5 mm; 60 cc"
+      evidence: "[W]"
+      source: "nokia-de-6100; nokia-2002-11-04-k (the volume); mobile-review-2003-01-13 (the size); gsmarena-2004"
+    - value: "102 x 44 x 17.3 mm"
+      evidence: "[W]"
+      source: "nokiausa-6100"
+      note: "Nokia USA's 4.02 x 1.73 x 0.68 inches, converted; the depth disagrees with Nokia Germany's 13.5 mm; not published"
+  weight:
+    value: "76 g"
+    evidence: "[W]"
+    source: "nokia-2002-11-04-k; nokia-de-6100 (with the BL-4C battery); mobile-review-2003-01-13; gsmarena-2004; nokia-2002-11-18-j (2.7 ounces); nokiausa-6100 (2.75 ounces)"
+    note: "Nokia's COMDEX release gives 2.7 ounces and Nokia USA 2.75 ounces, about 77 and 78 g"
+  display:
+    value: "1.5 in, 128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN)"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6100 (the pixels, the colours, the passive matrix); gsmarena-2004 (the kind); wikipedia-6100 (the inches); the catalog: parts.display (a 130 x 130 glass)"
+    note: "the inches are Wikipedia's alone; Nokia Germany: up to eight lines of text when reading a message"
+  battery:
+    - value: "BL-4C, Li-Ion, 720 mAh"
+      evidence: "[W]"
+      source: "nokia-de-6100-power; nokiausa-6100 (720 mAh); nokia-guide-6100 (the BL-4C); mobile-review-2003-01-13 (the BL-4C, lithium-ion)"
+      note: "the guide: the ACP-12 charger fills a BL-4C in up to one and a half hours; the catalog's service documents do not give the battery (parts.battery is unknown)"
+    - value: "BL-4C, Li-Ion, 760 mAh"
+      evidence: "[W]"
+      source: "wikipedia-6100"
+      note: "disagrees with Nokia's 720 mAh; not published"
+  endurance:
+    - value: "talk up to 6 h; standby up to 320 h"
+      evidence: "[W]"
+      source: "nokia-2002-11-04-k; gsmarena-2004; mobile-review-2003-01-13"
+      note: "GSMArena gives talk 2-6 h and standby 150-320 h, the same upper ends; Mobile-Review's sample lasted about four days in its test"
+    - value: "talk up to 5 h; standby up to 10 days"
+      evidence: "[W]"
+      source: "nokiausa-6100"
+      note: "Nokia USA's figures; they disagree with the release's; not published"
+  camera:
+    value: "none built in; the Camera Headset HS-1C, a VGA camera and a headset in one, plugged into the Pop-Port connector"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-k; nokia-2002-11-04-o (VGA); the catalog: parts.camera"
+  memory:
+    - value: "a shared pool of 669 kB for multimedia messages (up to 45 kB each), the gallery's tones and pictures and Java applications (up to six of 64 kB each); a phone book of up to 300 names; no memory card"
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-6100; nokia-guide-6100 (the multimedia messages); the catalog: memory.card"
+    - value: "a shared pool of 725 kB; multimedia messages up to 30 kB each"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "disagrees with Nokia Germany's 669 kB and 45 kB; not published"
+  connectivity:
+    value: "GSM 900/1800/1900 with GPRS (class 4, 3+1 slots) and HSCSD (up to 43.2 kbit/s); infrared; the Pop-Port connector, without stereo; no Bluetooth, no USB device"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-k; gsmarena-2004 (the GPRS class); nokia-de-6100 (HSCSD, the Pop-Port without stereo); nokia-de-6100-highlights (the HSCSD speed); nokia-guide-6100 (infrared, the Pop-Port); the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb"
+  media:
+    value: "polyphonic ringing tones (SP-MIDI, four instruments at once from over 40; 21 polyphonic and 10 monophonic installed); multimedia messages; Java (MIDP 1.0) with Converter II, World Clock II and Puzzle Chess installed; a WAP 1.2.1 browser; a wallet with a WIM security module; a hands-free speaker; no FM radio"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-k; nokia-guide-6100 (SP-MIDI, the instruments); nokia-de-6100 (the tones, the applications, the browser); the catalog: firmware.java, parts.fm"
+  colours:
+    value: "Xpress-on front covers in grey and dark blue (SKR-304), burgundy and green (SKR-305) and black and white (SKR-306); the phone in dark blue, light blue and yellowish beige"
+    evidence: "[W]"
+    source: "nokia-de-6100-covers (the covers); gsmarena-2004 (the phone's colours)"
+    note: "Nokia's release, guide and press photo bank name no colour of the phone; Nokia Germany names its covers Grey - Dark Blue, Burgundy - Green and Black - White; the catalog's lead picture, from Nokia USA's press kit, shows a yellowish beige front"
+  side_keys:
+    value: "volume left"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    value: "USD 350, expected retail price"
+    evidence: "[W]"
+    source: "mobile-review-2003-01-13"
+    note: "the review's expectation for Moscow in March 2003, with a later fall to 30 to 50 dollars below the 6610; Nokia's release gives no price"
+  market:
+    value: "Europe, Africa, Asia-Pacific and the Americas"
+    evidence: "[W]"
+    source: "nokia-2002-11-04-k"
+    note: "made for mobile professionals; shipping planned for Europe, Africa and Asia-Pacific before 2002 ended and for the Americas in the first quarter of 2003"
+  line:
+    value: "classic"
+    evidence: "[W]"
+    source: "nokia-2002-11-04-k; nokia-2002-11-04-g"
+    note: "Nokia's release: 'the latest addition to the classic phone category'"
+  predecessor:
+    value: "the 6510 (NPM-9)"
+    evidence: "[W]"
+    source: "wikipedia-6510"
+    note: "Wikipedia's infobox alone, on the 6510's page, which names the 6100 as the 6510's successor, without a reference; the 6100's own article names no predecessor and sees it as the heir of the 8210 (NSM-3) and 8250 (NSM-3D) in design and size; no Nokia source read names one"
+  successor:
+    value: "the 6300 (RM-217)"
+    evidence: "[W]"
+    source: "wikipedia-6100"
+    note: "Wikipedia's infobox alone, without a reference; no Nokia source read names one"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's quarterly reports of 2002 and 2003 do not name it"
+  sales_package:
+    value: "the phone, the user's guide and a CD of software; no headset"
+    evidence: "[W]"
+    source: "mobile-review-2003-01-13"
+    note: "the review's sample; it lists no charger, and explains the missing headset by the missing radio"
+
+photos:
+  - file: "dct4/6100-npl2/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "yellowish beige"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103183901id_/http://www.nokiausa.com:80/images/about/Nokia_6100_hi-res1.zip"
+    date_read: "2026-10-09"
+    sha256: "ce40a7c128afa414f6809b9ca1243c3914af1f503b814feedfc3e91b104c327b"
+    bytes: 2165809
+    width: 860
+    height: 2000
+    file_sha256: "f91c0211753a8ee1656f39d3bc2dfe987b9c156fc3d1fe7687750b683517409c"
+    file_bytes: 102106
+    file_width: 516
+    file_height: 1200
+    note: "gold cover, front on, white ground; Nokia USA press kit photo, a CMYK JPEG converted assuming US Web Coated SWOP; the source is a folder: archive listing of the Nokia USA press-kit folder; no linking page read"
+  - file: "dct4/6100-npl2/front-dark-blue.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "dark blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.de/de/78/29974.data/*"
+    image_url: "https://web.archive.org/web/20031121111357id_/http://www.nokia.de:80/de/78/29974.data/pa_6100_01_tif.tif"
+    date_read: "2026-10-12"
+    sha256: "2e419b2b39fb77a150b779cc91363a9c432fdc7325bb2ac3eda4e0e595762312"
+    bytes: 2816836
+    width: 590
+    height: 1181
+    file_sha256: "eb63f455944b4f14ea2070f9ca5864d15abb7959079bd51858706263046c6b87"
+    file_bytes: 32104
+    file_width: 400
+    file_height: 800
+    note: "front on in dark blue, white ground; a 300 dpi CMYK TIFF from Nokia Germany's press archive, the largest dark blue front found (the press photo bank's 6100_1, Forum Nokia's and Nokia USA's fronts are smaller copies)"
+  - file: "dct4/6100-npl2/front-light-blue.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "light blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20030624193136id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/6100_3.jpg"
+    date_read: "2026-10-12"
+    sha256: "51a88f88dcbcf6fc8cb478b68168669381e4cbb3197ecfd6838790bd2f97dd81"
+    bytes: 363633
+    width: 510
+    height: 1020
+    file_sha256: "f3b5a915df4a525a00e076f0e82e04a95d298602838bb7313a8d57e0dd4d46c8"
+    file_bytes: 31794
+    file_width: 400
+    file_height: 800
+    note: "front on in light blue, white ground; the press photo bank's low-resolution picture 6100_3, the only light blue front found"
+  - file: "dct4/6100-npl2/angled-light-blue.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "light blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20030708001641id_/http://www.nokia.com:80/press/photo/phones/jpeg/6100_4.jpg"
+    date_read: "2026-10-12"
+    sha256: "a42246b98de734a9f4ca3b4dcdba47d6bb53d766cc1e86fced935fdd4833c1d8"
+    bytes: 300692
+    width: 515
+    height: 846
+    file_sha256: "b082acdbcc226f2d98b27c31692c089fecc4171c3036a4a95018a696cee59937"
+    file_bytes: 37734
+    file_width: 487
+    file_height: 800
+    note: "the front at an angle, seen from above, its left side toward the camera, white ground; the press photo bank's picture 6100_4 (the main picture of Nokia's 6100 page is a smaller copy on a tiled corner)"
+  - file: "dct4/6100-npl2/angled-light-blue-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "light blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/6100/*"
+    image_url: "https://web.archive.org/web/20040215230018id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/6100/6100-01-a-500x773.jpg"
+    date_read: "2026-10-12"
+    sha256: "954184cfa68f59c13c2392c06e8a4c3ff4aa094614d9e1ee96c8b5978cf1c69c"
+    bytes: 45001
+    width: 500
+    height: 773
+    file_sha256: "29a37f1c48f9c6d0f52aafce510cf754cff35b6642a5c4c5f3d551c16e4b2439"
+    file_bytes: 32328
+    file_width: 500
+    file_height: 773
+    note: "the front at an angle, more upright than the bank's angled view and a photograph of its own, white ground; Forum Nokia's device picture (a smaller square copy beside it)"
+  - file: "dct4/6100-npl2/angled-dark-blue.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "dark blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/*"
+    image_url: "https://web.archive.org/web/20060623093749id_/http://www.nokiausa.com:80/images/phn/6100-center-top.jpg"
+    date_read: "2026-10-12"
+    sha256: "0d26d6a02e8a2cd1d103f4cf812acbb94a7e94d5dc9fbbc599fdca70473e2be3"
+    bytes: 14927
+    width: 206
+    height: 284
+    file_sha256: "46606a33823dd19c78f629e31482d4e9c7abce655cde424c6ae6f70c81ff1e01"
+    file_bytes: 10330
+    file_width: 206
+    file_height: 284
+    note: "the front at an angle, close up and cut off at the bottom, over a beige ground with a ring pattern; the picture of Nokia USA's 6100 page; the only angled view of the dark blue phone on a plain ground"
+  - file: "dct4/6100-npl2/angled-dark-blue-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "dark blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20021121135449id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/6100_5.jpg"
+    date_read: "2026-10-12"
+    sha256: "f818bd24d503db464667c73a72b07af044118f7502280ae7e593dc0caead201f"
+    bytes: 456777
+    width: 747
+    height: 776
+    file_sha256: "534ed8d10ea5be9ad73dc8f45d55c7cb87e4694c52b0582052dc66a30842b88d"
+    file_bytes: 39386
+    file_width: 747
+    file_height: 776
+    note: "the phone lying on an office desk beside a laptop, a pen and a ruler, its bottom connector toward the camera; a still life without people, the press photo bank's picture 6100_5"
+  - file: "dct4/6100-npl2/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nokia.com/press/photo/hot/jpeg/*"
+    image_url: "https://web.archive.org/web/20030131180230id_/http://nokia.com:80/press/photo/hot/jpeg/6100_hottopics_low.jpg"
+    date_read: "2026-10-12"
+    sha256: "7d02f480dabe0f28c4c257f3bfa0d0eaf8acd5f1ab702316f82b38c12120f204"
+    bytes: 322831
+    width: 606
+    height: 638
+    file_sha256: "55b121896cb6860064bd0a1001a1f44a7043a9b26045f3f6a821208e5a76f31a"
+    file_bytes: 43844
+    file_width: 606
+    file_height: 638
+    note: "three fronts fanned out at angles, light blue, dark blue and yellowish beige, white ground; the press photo bank's hot-topics picture (Forum Nokia has two smaller copies)"
+  - file: "dct4/6100-npl2/group-grey-and-dark-blue.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "grey and dark blue"
+    cover: "a pair of Xpress-on covers, SKR-304"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030103084430id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_304_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "a960ad57d0fd3fb7da46159784dcb022892ea8dbbafbb7b3041c9613eacb1bc2"
+    bytes: 28625
+    width: 350
+    height: 303
+    file_sha256: "4f900bb093b34b95da8bd7186e06cd07ec9d2f80626dfc5994a7a15e67653ed4"
+    file_bytes: 18004
+    file_width: 350
+    file_height: 303
+    note: "two fronts at an angle side by side, one in each cover of the pair, white ground; the pair's picture on Nokia's accessory pages (2003)"
+  - file: "dct4/6100-npl2/group-burgundy-and-green.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "burgundy and green"
+    cover: "a pair of Xpress-on covers, SKR-305"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030906193657id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_305_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "add62441d5e107cc03aeab5853fc878236b901c4c6637144b7c5adbf3afc0d2e"
+    bytes: 28819
+    width: 350
+    height: 303
+    file_sha256: "c953ed6b3a41226b732ba9888f6555d8c0124a6f6d618fd48f8f941f73e9ab73"
+    file_bytes: 18202
+    file_width: 350
+    file_height: 303
+    note: "two fronts at an angle side by side, one in each cover of the pair (an olive green and a burgundy), white ground; the pair's picture on Nokia's accessory pages (2003)"
+  - file: "dct4/6100-npl2/group-black-and-white.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "black and white"
+    cover: "a pair of Xpress-on covers, SKR-306"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.co.uk/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030905212836id_/http://www.nokia.co.uk:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_306_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "95e2c9e5d059812ed9dc60639622640f0b0a820a74abc78d21c1ada160f238ee"
+    bytes: 26982
+    width: 350
+    height: 303
+    file_sha256: "a605ad4bdbff8c9330eb6310038981c304bce5e2c307ca44f7142f2afe53448f"
+    file_bytes: 17224
+    file_width: 350
+    file_height: 303
+    note: "two fronts at an angle side by side, one in each cover of the pair, white ground; the pair's picture on Nokia UK's accessory pages (2003)"
+
+identity:
+  designator:
+    value: "NPL-2"
+    evidence: "[C]"
+    source: "prior:manifest row 28"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/06-npl-2-bb-troublesht p. 5"
+  names:
+    - value: "Nokia 6100"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L1L2 1.0 2002-12-02/sm_6100_npl2_level12_v1 p. 4"
+    - value: "the builds' product strings: Nokia 6100"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+  radio:
+    value: "E-GSM 900 / GSM 1800 / GSM 1900 triple band; GPRS"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/01-npl-2-general p. 3-4"
+  ui_platform:
+    - value: "\"Jack style UI with two soft keys\"; polyphonic (MIDI) ringing tones"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L3L4 Iss1 2002-12/01-npl-2-general p. 3; 06-npl-2-bb-troublesht p. 6"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2002-11-04"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200211/880067_5.html (http://web.archive.org/web/20021106125041/http://press.nokia.com/PR/200211/880067_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today launched the Nokia 6100 phone, the latest addition to the classic phone category' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to start shipping before the end of 2002 in Europe, Africa and Asia Pacific and in the first quarter 2003 in the Americas'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports || on sale by 2003-04-14 (https://www.teltarif.de/arch/2003/kw16/s10370.html: teltarif.de, 2003-04-14: mobilcom offers 'das neue Nokia 6100 zu einem Preis von 79 Euro') — an upper bound, not the first sale, so not published"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "UPP8M V2.2 F751986B, UBGA144, D400, code 4370873"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L3L4 Iss1 2002-12/02-npl-2-partslist p. 13"
+    - value: "later UPP8M V2.6 F751986E C035, code 4370931, interchangeable"
+      evidence: "[C:fw]"
+      source: "doc:npl2/Service Bulletins/UPP (D400) changed p. 1"
+    - value: "UPP8M v2.x with 8 Mbit internal SRAM stated"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L3L4 Iss1 2002-12/06-npl-2-bb-troublesht p. 6"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "26 MHz from the RF IC Mjoelner, divided to 13 MHz in UPP, multiplied e.g. to 145 MHz for the DSP core"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L3L4 Iss1 2002-12/06-npl-2-bb-troublesht p. 8"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "crystal 26.0 MHz B601 4510337, 32.768 kHz B200 4510219"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/02-npl-2-partslist p. 5"
+  dsp:
+    - value: "one DSP inside UPP: TI LEAD3 PH2+ Megacell 16-bit core, 32-bit interface"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L3L4 Iss1 2002-12/06-npl-2-bb-troublesht p. 8"
+    - value: "DBUS clock 13 MHz from UPP (DSP) to UEM"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L3L4 Iss1 2002-12/06-npl-2-bb-troublesht p. 44"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 28)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK 4.4 W-DOG ENA, uBGA168, D200, code 4370825"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/02-npl-2-partslist p. 12"
+  companions:
+    value: "DC/DC converter 350 mA N300 4341309 (LED supply)"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/02-npl-2-partslist p. 15"
+  rf:
+    - value: "MJOELNER RF ASIC, LFBGA80, N601, code 4370867; PA QCPM-8893 N801 4350369; VCO 3420-3980 MHz G701 4350315"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L3L4 Iss1 2002-12/02-npl-2-partslist p. 13, 15"
+    - value: "Mjoelner F3 replaced by F7, code 4380061"
+      evidence: "[C:fw]"
+      source: "doc:npl2/Service Bulletins/New Mjolner version F7(version 2) p. 1"
+
+memory:
+  flash:
+    - value: "64 Mbit (4Mx16) muxed burst multi-bank NOR flash, one die of the combo D450"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L3L4 Iss1 2002-12/06-npl-2-bb-troublesht p. 9"
+    - value: "by the images: the flash driver lists 9 parts of 4 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "UPP-internal 8 Mbit SRAM (PDRAM) plus 4 Mbit external SRAM in the combo"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/06-npl-2-bb-troublesht p. 6, 8-9"
+  nand_combo:
+    - value: "COMBO 64M NOR + 4M SRAM, 4Mx16, D450, code 4341441"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L3L4 Iss1 2002-12/02-npl-2-partslist p. 13"
+    - value: "codes 4341441 / 4341531 / 4347037 (FBGA44) replaced by 4347095 (64M NOR + 16M PSRAM, TFBGA44)"
+      evidence: "[C:fw]"
+      source: "doc:npl2/Service Bulletins/Combo memory (D450) changed version 3 p. 1"
+      note: "no NAND"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "130 x 130 colour LCD, 4096 colours, illumination inside the LCD module, 10-pin board-to-board connector"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L3L4 Iss1 2002-12/06-npl-2-bb-troublesht p. 6, 22"
+    - value: "LCD module code 4850275"
+      evidence: "[C:fw]"
+      source: "doc:npl2/L1L2 1.0 2002-12-02/sm_6100_npl2_level12_v1 p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "controller"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10, lcd_color_x4"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "standard keypad, 4-way navigation key, two soft keys, two side keys; 5x4 matrix on KEYB(10:0)"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/06-npl-2-bb-troublesht p. 6, 27"
+  camera:
+    value: "none on board (camera headset accessory only)"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/01-npl-2-general p. 5"
+  audio:
+    value: "integrated hands-free; AF amplifier LM4890 0.4 W N150 4341221; IHF speaker 8 ohm and earpiece 32 ohm"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/02-npl-2-partslist p. 14; doc:npl2/L1L2 1.0 2002-12-02/sm_6100_npl2_level12_v1 p. 5"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "integrated IrDA module RPM960-H7, N350, code 4860121"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/02-npl-2-partslist p. 15; 06-npl-2-bb-troublesht p. 6-7"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: "Pop-Port (\"Tomahawk\") system connector X101 5460061, ACI; 3.5 mm DC jack"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/02-npl-2-partslist p. 19; 06-npl-2-bb-troublesht p. 5; doc:npl2/L1L2 1.0 2002-12-02/sm_6100_npl2_level12_v1 p. 5"
+  vibra:
+    value: "internal vibra motor"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/06-npl-2-bb-troublesht p. 6"
+  lights:
+    value: "display 2 white LEDs; keypad 8 blue LEDs V310-V319 (CL191PSB68)"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/06-npl-2-bb-troublesht p. 6; 02-npl-2-partslist p. 18-19"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "none"
+    evidence: "[D]"
+
+boards:
+  engine:
+    value: "system module MX4 (codes 0201874; top 0201967, bottom 0201971), single PWB"
+    evidence: "[C:fw]"
+    source: "doc:npl2/L3L4 Iss1 2002-12/01-npl-2-general p. 3; 06-npl-2-bb-troublesht p. 6-7"
+  hwid:
+    value: "MCU SW 5.51 or later required with combo 4347037"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- Service Bulletins/Combo memory (D450) changed version 3 p. 1"
+
+firmware:
+  census:
+    value: "7 builds; packages that name the type: ok 18; more on its shelf that name no type: empty 1 ok 1; images by role: loader 125 mcu 7 ppm 375; versions 04.70 to 06.31; dates 23-04-03 to 25-11-05; decryption supported 7"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "23 packages; 7 MCU SW versions, 04.70 to 06.31"
+    evidence: "[C]"
+    source: "prior:manifest row 28"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "04.70, 05.16, 05.51, 05.80, 06.01, 06.20, 06.31"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:88BE 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22FA 0001:277E 0020:88C0 0089:8808"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 7; bytes: dsp 372476-392956; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "16 self-tests named in a build: ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "49 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "29-31 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10, lcd_color_x4; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "269 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ir-rpm960"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor64-sram4"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-x4"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 28
+      designator: "NPL-2"
+      family: "UPP8M v2.x"
+      model: "6100"
+      network: "GSM"
+      main_asic: "UPP8M v2.2"
+      companion: "UEMK v4.4"
+      packages: 23
+      mcu_sw_versions: 7
+      first_version: "04.70"
+      last_version: "06.31"
+  documents:
+    - "doc:npl2: L3/L4 Issue 1 2002-12 (11 chapters; shifted-font text, decoded to be read), L1/L2 1.0, Schematics 2.0 and 3.0, Repair Hints 3.0, bulletins; also a second copy; complete (archive listing read 2026-10-08)"
+  documents_status: null
+  web:
+    - key: "nokia-2002-11-04-k"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia introduces classic form and function in a compact shape"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880067_5.html"
+      archived: "http://web.archive.org/web/20021106125041/http://press.nokia.com/PR/200211/880067_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-04-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia launches 9 new products at Nokia Mobile Internet Conference in Munich"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880058_5.html"
+      archived: "http://web.archive.org/web/20021106125109/http://press.nokia.com/PR/200211/880058_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-04-o"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The stylish Nokia Camera Headset enriches multimedia messaging with compatible Nokia phone models"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880073_5.html"
+      archived: "http://web.archive.org/web/20021106125057/http://press.nokia.com/PR/200211/880073_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-18-j"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia demonstrates leadership in mobility at COMDEX Fall 2002"
+      date: "2002-11-18"
+      url: "http://press.nokia.com/PR/200211/882037_5.html"
+      archived: "http://web.archive.org/web/20021120141735/http://press.nokia.com/PR/200211/882037_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-03-17-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia parades end-to-end wireless expertise and innovation at CTIA Wireless 2003"
+      date: "2003-03-17"
+      url: "http://press.nokia.com/PR/200303/895759_5.html"
+      archived: "http://web.archive.org/web/20030322012824/http://press.nokia.com/PR/200303/895759_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-03-26"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia launches mobile phones for all technologies used in Brazil at Telexpo 2003"
+      date: "2003-03-26"
+      url: "http://press.nokia.com/PR/200303/896918_5.html"
+      archived: "http://web.archive.org/web/20030407092401/http://press.nokia.com/PR/200303/896918_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-05-12"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia brings mobile multimedia messaging to Russia's regions with MTS"
+      date: "2003-05-12"
+      url: "http://press.nokia.com/PR/200305/903256_5.html"
+      archived: "http://web.archive.org/web/20030819021603/http://press.nokia.com/PR/200305/903256_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-03-17-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia Advanced Car Kit offers compatibility with a variety of mobile phones"
+      date: "2004-03-17"
+      url: "http://press.nokia.com/PR/200403/938361_5.html"
+      archived: "http://web.archive.org/web/20040411100324/http://press.nokia.com/PR/200403/938361_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-06-02"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia Plug-In Car Handsfree easy to install and compatible with a wide variety of mobile phones"
+      date: "2004-06-02"
+      url: "http://press.nokia.com/PR/200406/947825_5.html"
+      archived: "http://web.archive.org/web/20040603194920/http://press.nokia.com/PR/200406/947825_5.html"
+      read: "2026-10-10"
+    - key: "nokia-20f-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Form 20-F, annual report for the fiscal year ended December 31, 2003"
+      date: "2004-02-06"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000104746904003423/a2127459z20-f.htm"
+      archived: null
+      read: "2026-10-10"
+    - key: "nokia-guide-6100"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User's Guide for Nokia 6100, Issue 1"
+      date: "2002"
+      url: "http://nds1.nokia.com/phones/files/guides/6100_en1.pdf"
+      archived: "http://web.archive.org/web/20030806185410/http://nds1.nokia.com:80/phones/files/guides/6100_en1.pdf"
+      read: "2026-10-12"
+    - key: "nokia-de-6100"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 6100 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6100/funktionen/674.html"
+      archived: "http://web.archive.org/web/20030805222234/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/6100/funktionen/674.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6100-highlights"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 6100 - Highlights"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6100/highlights/9078.html"
+      archived: "http://web.archive.org/web/20030807091959/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/6100/highlights/9078.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6100-covers"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 6100 - Zubehör - Cover"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6100/zubehoer/2528.html"
+      archived: "http://web.archive.org/web/20030628120356/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/6100/zubehoer/2528.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6100-power"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 6100 - Zubehör - Stromversorgung"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6100/zubehoer/8996.html"
+      archived: "http://web.archive.org/web/20030628122534/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/6100/zubehoer/8996.html"
+      read: "2026-10-12"
+    - key: "nokiausa-6100"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6100 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6100"
+      archived: "http://web.archive.org/web/20030416232601/http://www.nokiausa.com:80/phones/6100"
+      read: "2026-10-12"
+    - key: "mobile-review-2003-01-13"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 6100"
+      date: "2003-01-13"
+      url: "http://www.mobile-review.com/review/nokia-6100-en.shtml"
+      archived: "http://web.archive.org/web/20030419101147/http://www.mobile-review.com:80/review/nokia-6100-en.shtml"
+      read: "2026-10-12"
+    - key: "mobile-review-2003-05-26"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Review Nokia 6220"
+      date: "2003-05-26"
+      url: "http://www.mobile-review.com/review/nokia-6220-en.shtml"
+      archived: "http://web.archive.org/web/20031217231728/http://www.mobile-review.com:80/review/nokia-6220-en.shtml"
+      read: "2026-10-11"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6100 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6100-368.php"
+      archived: "http://web.archive.org/web/20040508231402/http://www.gsmarena.com:80/nokia_6100-368.php"
+      read: "2026-10-12"
+    - key: "wikipedia-6100"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6100"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6100"
+      archived: null
+      read: "2026-10-12"
+    - key: "wikipedia-6510"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6510"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6500_(original)"
+      archived: null
+      read: "2026-10-12"

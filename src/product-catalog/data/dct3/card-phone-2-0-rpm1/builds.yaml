@@ -1,0 +1,41 @@
+schema: 7
+designator: "RPM-1"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RPM-1"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "6.11"
+    last_version: "6.11"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 1
+
+builds:
+  - build: "d7c133cdfe9744f362177fdc8fcd61d42d231935aa2bdf88fe989d49d9856e34"
+    version: "6.11"
+    version_source: "version-block"
+    date: "27-06-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RPM-1"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rpm13006.115"
+        size: 1206580
+        sha256: "76d26704e81317e26459ebf950290ce9984451fd8a5bedade8d403cfdceed976"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002F1000"
+        size: 53248
+        code_id: "e8d8db15278bcbf7a3c4ecbf4ffcbad2dccd94f7b4f6c9cbaa52232d729b7e0c"
+    packages:
+      - file: "RPM-1_cp2_6115.exe"
+        size: 766115
+        sha256: "efab371996de4b80e3ad1ea6c62086706ffd5eda032268d8b28b2d2baa704958"

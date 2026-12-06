@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): a menu's or the palette's row the pointer moved to shows its highlight alone, the ring
+# the keyboard's (`docs/architecture/ui.md`'s Focus): a mouse's or pen's move marks the page's root `data-input=pointer`
+# (`open-focus.ts`), and the rows of the dropdown, the menu bar's menus, the action sheet and the palette lay the ring
+# off under it; a key brings it back.
+#
+# Fails without it [C:run]: open-focus.test.tsx's row the pointer moved to. Moves in the shot matrix: the hovered menu
+# and palette rows (the walks' hover sheets, kit-open-*-menu and -palette under a mouse, the catalog's and the app's
+# menus hovered), each without its ring. No machine or A/B output moves.

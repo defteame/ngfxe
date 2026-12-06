@@ -1,0 +1,700 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ngfxe.com/schemas/ngfxe.skin-5.schema.json",
+  "title": "ngfxe skin package, version 5",
+  "description": "A skin package's manifest, skin.json (ngfxe.skin/5): the package, the phones it fits, its looks, and each picture look's views with the screens, keys, caps, lights and moves each places. Described in docs/formats/skin.md. This schema states what ngfxe-skin's reader accepts; `ngfxe skin check` holds a package to further rules, listed there. The reader also refuses what a schema cannot state: a manifest over 1 MiB; a whole number written with a fraction (`1.0`); an outline number or `scale` that rounds (to hundredths, as it is read) to 65536 or more, and a `scale` that rounds to 0 (a radius that rounds to 0 is no rounding). Older schemas (ngfxe.skin/4 to /1) are not read. Unknown fields are refused everywhere.",
+  "$ref": "#/$defs/package",
+  "$defs": {
+    "package": {
+      "type": "object",
+      "description": "A skin package's manifest: the package, the phones it fits and its looks.",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "ngfxe.skin/5",
+          "description": "The format and its version."
+        },
+        "id": {
+          "type": "string",
+          "description": "The package's id: its folder's name and its zip's stem; lower-case letters and digits in hyphen-separated words, at most 64 characters."
+        },
+        "title": {
+          "type": "string",
+          "description": "What the package holds, one line of at most 120 characters (`Nokia 6220`)."
+        },
+        "version": {
+          "$ref": "#/$defs/u32",
+          "description": "Its revision, a whole number from 1."
+        },
+        "author": {
+          "type": "string",
+          "description": "Who made it."
+        },
+        "description": {
+          "type": "string",
+          "description": "A free-text note: what the package is, and anything people should know about it and its pictures."
+        },
+        "fits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The phones it fits: 1 to 16 type designators (`RH-20`); or `[\"*\"]`, every phone, when every look is generic."
+        },
+        "looks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/look"
+          },
+          "description": "Its looks, 1 to 16, in the order a chooser lists them."
+        }
+      },
+      "required": ["schema", "id", "title", "version", "author", "fits", "looks"]
+    },
+    "look": {
+      "description": "One way to show the phone: a picture of each side, the drawn phone in its colours, or a 3D model.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/pictureLook"
+        },
+        {
+          "$ref": "#/$defs/genericLook"
+        },
+        {
+          "$ref": "#/$defs/modelLook"
+        }
+      ]
+    },
+    "pictureLook": {
+      "type": "object",
+      "description": "A look of pictures: one view a side (and pose).",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "picture",
+          "description": "A picture of the phone from each side."
+        },
+        "id": {
+          "type": "string",
+          "description": "Its id, unique in the package: lower-case letters and digits in hyphen-separated words, at most 32 characters; not `generic`."
+        },
+        "title": {
+          "type": "string",
+          "description": "Its name in a chooser, at most 40 characters (`Dark grey`)."
+        },
+        "swatch": {
+          "$ref": "#/$defs/rgb",
+          "description": "The chooser's dot."
+        },
+        "wears": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The face's parts it shows worn."
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/view"
+          },
+          "description": "Its views, 1 to 32, at most one per side and pose, a `front` among them."
+        }
+      },
+      "required": ["kind", "id", "title", "views"]
+    },
+    "genericLook": {
+      "type": "object",
+      "description": "A look of colours: the phone drawn from its face.",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "generic",
+          "description": "The phone drawn from its face in these colours."
+        },
+        "id": {
+          "type": "string",
+          "description": "Its id, unique in the package: lower-case letters and digits in hyphen-separated words, at most 32 characters; not `generic`."
+        },
+        "title": {
+          "type": "string",
+          "description": "Its name in a chooser, at most 40 characters (`Dark grey`)."
+        },
+        "swatch": {
+          "$ref": "#/$defs/rgb",
+          "description": "The chooser's dot."
+        },
+        "colours": {
+          "$ref": "#/$defs/colours"
+        }
+      },
+      "required": ["kind", "id", "title", "colours"]
+    },
+    "modelLook": {
+      "type": "object",
+      "description": "A look of a 3D model.",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "model",
+          "description": "A 3D model; an app that cannot draw one skips the look and names it."
+        },
+        "id": {
+          "type": "string",
+          "description": "Its id, unique in the package: lower-case letters and digits in hyphen-separated words, at most 32 characters; not `generic`."
+        },
+        "title": {
+          "type": "string",
+          "description": "Its name in a chooser, at most 40 characters (`Dark grey`)."
+        },
+        "swatch": {
+          "$ref": "#/$defs/rgb",
+          "description": "The chooser's dot."
+        },
+        "wears": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The face's parts it shows worn."
+        },
+        "model": {
+          "$ref": "#/$defs/credited",
+          "description": "The model, a GLB file whose nodes carry the face's names, with its rights."
+        }
+      },
+      "required": ["kind", "id", "title", "model"]
+    },
+    "view": {
+      "type": "object",
+      "description": "One picture of one side of the phone, in the poses it names, and what it places of the phone's face.",
+      "additionalProperties": false,
+      "properties": {
+        "side": {
+          "enum": ["front", "back", "left", "right", "top", "bottom", "angle"],
+          "description": "The side it shows; with `pose`, it names the view."
+        },
+        "pose": {
+          "description": "The pose it shows the phone in, by the face's pose name, or a list of them; every view gives it on a phone of several poses, none on a phone of one.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "picture": {
+          "$ref": "#/$defs/picture"
+        },
+        "frame": {
+          "$ref": "#/$defs/box",
+          "description": "The part of the picture a window shows."
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 65536,
+          "description": "Picture pixels per millimetre of the phone (`8.73`), read in hundredths; required on every view of a phone of several poses."
+        },
+        "screens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/screen"
+          },
+          "description": "Where it draws the face's displays."
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/key"
+          },
+          "description": "Where its keys are tapped, lit and shaded."
+        },
+        "caps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cap"
+          },
+          "description": "Pieces carrying two or more keys."
+        },
+        "lights": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/light"
+          },
+          "description": "Where it shows the face's lights."
+        },
+        "moves": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/move"
+          },
+          "description": "Places that, grabbed, change the phone's pose."
+        }
+      },
+      "required": ["side", "picture", "frame"]
+    },
+    "picture": {
+      "type": "object",
+      "description": "The picture a view draws, with its rights; a raster picture may give the original it was cut from and how.",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Its file in the package: a WebP, PNG or JPEG picture, or an SVG drawing; ASCII letters, digits, `.`, `_` and `-`, no leading dot, at most 64 characters."
+        },
+        "credit": {
+          "type": "string",
+          "description": "Whose it is, as a credit line names it, with its year where known (`Nokia press image, 2003`)."
+        },
+        "terms": {
+          "type": "string",
+          "description": "The publisher's terms, word for word: given with no licence, the picture is a press picture, which ships in a built-in package alone."
+        },
+        "licence": {
+          "type": "string",
+          "description": "Its licence, an SPDX identifier (`CC-BY-4.0`)."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          },
+          "description": "Where it was published, best first."
+        },
+        "original": {
+          "$ref": "#/$defs/original"
+        },
+        "cutout": {
+          "$ref": "#/$defs/cutout"
+        }
+      },
+      "required": ["file", "credit"]
+    },
+    "credited": {
+      "type": "object",
+      "description": "A file with what the licence rule needs.",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Its file in the package."
+        },
+        "credit": {
+          "type": "string",
+          "description": "Whose it is, as a credit line names it, with its year where known (`Nokia press image, 2003`)."
+        },
+        "terms": {
+          "type": "string",
+          "description": "The publisher's terms, word for word: given with no licence, the picture is a press picture, which ships in a built-in package alone."
+        },
+        "licence": {
+          "type": "string",
+          "description": "Its licence, an SPDX identifier (`CC-BY-4.0`)."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          },
+          "description": "Where it was published, best first."
+        }
+      },
+      "required": ["file", "credit"]
+    },
+    "source": {
+      "type": "object",
+      "description": "Where a file was published.",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Its address, http:// or https://."
+        },
+        "archive": {
+          "type": "string",
+          "description": "A saved copy of that address."
+        }
+      },
+      "required": ["url"]
+    },
+    "original": {
+      "type": "object",
+      "description": "A raster picture as published or taken (raster pictures only). One not in the package gives its `sha256` and `size`.",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Its file: in the package, or its name where it is kept."
+        },
+        "sha256": {
+          "type": "string",
+          "description": "Its SHA-256, 64 lower-case hex digits."
+        },
+        "size": {
+          "$ref": "#/$defs/pair",
+          "description": "Its pixel size, `[width, height]`."
+        }
+      },
+      "required": ["file"]
+    },
+    "cutout": {
+      "type": "object",
+      "description": "How `ngfxe skin cutout` makes the picture from its original (raster pictures only); `{}` takes every default.",
+      "additionalProperties": false,
+      "properties": {
+        "reduce": {
+          "$ref": "#/$defs/pair",
+          "description": "The original reduced to this size, `[width, height]`, first."
+        },
+        "ground": {
+          "$ref": "#/$defs/rgb",
+          "description": "The ground's colour (`#ffffff`)."
+        },
+        "tolerance": {
+          "$ref": "#/$defs/u8",
+          "description": "How far a pixel of the ground may be from it, 0 to 255 (8)."
+        },
+        "band": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16,
+          "description": "The edge's width in pixels, 1 to 16 (3)."
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/outline"
+          },
+          "description": "Outlines cut through; the view's screens are always cut through."
+        }
+      }
+    },
+    "screen": {
+      "type": "object",
+      "description": "Where a view draws a display of the face.",
+      "additionalProperties": false,
+      "properties": {
+        "display": {
+          "type": "string",
+          "description": "The display's name in the face (`main`)."
+        },
+        "rect": {
+          "$ref": "#/$defs/box",
+          "description": "Where it is drawn: a whole-pixel box in the display's proportions within 2 %."
+        },
+        "rotate": {
+          "enum": [0, 90, 180, 270],
+          "description": "How far the display's picture is turned clockwise in this view, in degrees (0); at 90 and 270 the box's width and height match the display's height and width."
+        }
+      },
+      "required": ["display", "rect"]
+    },
+    "key": {
+      "type": "object",
+      "description": "Where a key is tapped, lit and shaded.",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The face's name of the key (`5`, `lsk`)."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Set by hand (false where left out): the fit never moves it or ties a partner to it, and the mirror frame finder leaves it out."
+        },
+        "outline": {
+          "$ref": "#/$defs/outline"
+        }
+      },
+      "required": ["key", "outline"]
+    },
+    "cap": {
+      "type": "object",
+      "description": "One piece carrying two or more keys: a held key of it is shaded along the cap's outline.",
+      "additionalProperties": false,
+      "properties": {
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Its keys, by the face's names, in order; each also has its own entry in `keys`."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Set by hand (false where left out): the fit never moves it or ties a partner to it, and cuts its keys from it as it is; the mirror frame finder still counts it."
+        },
+        "outline": {
+          "$ref": "#/$defs/outline"
+        },
+        "hole": {
+          "$ref": "#/$defs/outline",
+          "description": "Where another key sits inside it."
+        }
+      },
+      "required": ["keys", "outline"]
+    },
+    "light": {
+      "type": "object",
+      "description": "A light of the face on the picture; one light may be placed more than once.",
+      "additionalProperties": false,
+      "properties": {
+        "light": {
+          "type": "string",
+          "description": "The face's id of the light or of its group (`keypad`)."
+        },
+        "glow": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64,
+          "description": "How far it spreads, 0 to 64 picture pixels (8)."
+        },
+        "outline": {
+          "$ref": "#/$defs/outline"
+        }
+      },
+      "required": ["light", "outline"]
+    },
+    "move": {
+      "type": "object",
+      "description": "A place on the picture that, grabbed, changes the phone's pose.",
+      "additionalProperties": false,
+      "properties": {
+        "to": {
+          "type": "string",
+          "description": "The pose it leads to, one the view does not show."
+        },
+        "outline": {
+          "$ref": "#/$defs/outline"
+        }
+      },
+      "required": ["to", "outline"]
+    },
+    "colours": {
+      "type": "object",
+      "description": "A generic look's colours: each left out is the app's own.",
+      "additionalProperties": false,
+      "properties": {
+        "body_top": {
+          "$ref": "#/$defs/rgb",
+          "description": "The body, its top."
+        },
+        "body_edge": {
+          "$ref": "#/$defs/rgb",
+          "description": "The body's edge."
+        },
+        "bezel": {
+          "$ref": "#/$defs/rgb",
+          "description": "Around the screen."
+        },
+        "key": {
+          "$ref": "#/$defs/rgb",
+          "description": "A key."
+        },
+        "key_down": {
+          "$ref": "#/$defs/rgb",
+          "description": "A key held."
+        },
+        "key_edge": {
+          "$ref": "#/$defs/rgb",
+          "description": "A key's edge."
+        },
+        "label": {
+          "$ref": "#/$defs/rgb",
+          "description": "A key's label."
+        },
+        "label_lit": {
+          "$ref": "#/$defs/rgb",
+          "description": "A label under the keypad's light."
+        },
+        "sub": {
+          "$ref": "#/$defs/rgb",
+          "description": "A digit key's letters."
+        },
+        "send": {
+          "$ref": "#/$defs/rgb",
+          "description": "The call key."
+        },
+        "send_down": {
+          "$ref": "#/$defs/rgb",
+          "description": "The call key held."
+        },
+        "end": {
+          "$ref": "#/$defs/rgb",
+          "description": "The end key."
+        },
+        "end_down": {
+          "$ref": "#/$defs/rgb",
+          "description": "The end key held."
+        }
+      }
+    },
+    "outline": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/point"
+      },
+      "minItems": 3,
+      "maxItems": 256,
+      "description": "One closed outline in the picture's pixels: 3 to 256 points in order round the shape, the last joined to the first."
+    },
+    "point": {
+      "description": "A point of an outline: `[x, y]` a corner, `[x, y, r]` a corner rounded to radius `r`, or a curve point.",
+      "oneOf": [
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/px"
+            },
+            {
+              "$ref": "#/$defs/px"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "A corner."
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/px"
+            },
+            {
+              "$ref": "#/$defs/px"
+            },
+            {
+              "$ref": "#/$defs/radius"
+            }
+          ],
+          "items": false,
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "A corner rounded to radius `r`; both of its sides straight."
+        },
+        {
+          "$ref": "#/$defs/curvePoint"
+        }
+      ]
+    },
+    "curvePoint": {
+      "type": "object",
+      "description": "A curve point: its handles are offsets from `at`; a side is a cubic Bézier when the point it leaves has `out` or the point it reaches has `in`.",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/xy",
+          "description": "Its position."
+        },
+        "in": {
+          "$ref": "#/$defs/xy",
+          "description": "The handle of the side that arrives at it, an offset from `at`."
+        },
+        "out": {
+          "$ref": "#/$defs/xy",
+          "description": "The handle of the side that leaves it, an offset from `at`."
+        },
+        "smooth": {
+          "type": "boolean",
+          "description": "Asks an editor to keep its two handles in line; it never changes the drawing."
+        }
+      },
+      "required": ["at"]
+    },
+    "xy": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/px"
+        },
+        {
+          "$ref": "#/$defs/px"
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "A position or a handle, `[x, y]`, in pixels."
+    },
+    "px": {
+      "type": "number",
+      "exclusiveMinimum": -65536,
+      "exclusiveMaximum": 65536,
+      "description": "A number of an outline, in pixels: read in hundredths."
+    },
+    "radius": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 65536,
+      "description": "A rounded corner's radius, in pixels: read in hundredths."
+    },
+    "box": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/u16"
+        },
+        {
+          "$ref": "#/$defs/u16"
+        },
+        {
+          "$ref": "#/$defs/u16"
+        },
+        {
+          "$ref": "#/$defs/u16"
+        }
+      ],
+      "items": false,
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "A box of the picture, `[x, y, width, height]`, in whole pixels."
+    },
+    "pair": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/u16"
+        },
+        {
+          "$ref": "#/$defs/u16"
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Two whole numbers, 0 to 65535."
+    },
+    "rgb": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "A colour, `#rrggbb`."
+    },
+    "u8": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255,
+      "description": "A whole number, 0 to 255."
+    },
+    "u16": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535,
+      "description": "A whole number, 0 to 65535."
+    },
+    "u32": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "A whole number, 0 to 4294967295."
+    }
+  }
+}

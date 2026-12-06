@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.1//EN" "http://www.wapforum.org/DTD/wml_1.1.xml">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- A canned internet's site of Java apps (a test site only): its first link the app Hello's descriptor. The internet
+     row (tests/tests/internet_row.rs) puts Hello's hello.jad and hello.jar from `cargo xtask midlets` beside it, in a
+     copy of this folder; what the scenarios internet-app and internet-app-served open. -->
+<wml>
+  <card id="apps" title="Java apps">
+    <p><a href="hello.jad">Hello 1.0</a></p>
+    <p>An app for any phone with Java.</p>
+  </card>
+</wml>

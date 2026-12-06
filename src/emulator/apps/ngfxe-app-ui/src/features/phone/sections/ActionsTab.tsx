@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: MPL-2.0
+// The menu's Actions section: the emulator's commands, power, the connectors (the Pop-Port one choice:
+// `../../configuration/PopPortChoice.tsx`) and the keys the face has no place for, the files, the network's commands,
+// what the phone can reach on the network (`./ServicesGroup.tsx`) and installing.
+
+import {
+  BatteryChargingIcon,
+  CameraIcon,
+  CardSimIcon,
+  ChevronRightIcon,
+  CloudDownloadIcon,
+  DownloadIcon,
+  FolderSearchIcon,
+  HeadphonesIcon,
+  HeadsetIcon,
+  HistoryIcon,
+  ImageIcon,
+  LayersIcon,
+  ListIcon,
+  MessageSquareIcon,
+  PackagePlusIcon,
+  PauseIcon,
+  PhoneIcon,
+  PhoneOffIcon,
+  PlayIcon,
+  PowerIcon,
+  RadioIcon,
+  SendIcon,
+  WifiIcon,
+} from "lucide-react";
+import { useEffect, useRef, type ComponentType } from "react";
+
+import { FormRow, RowHelp } from "@ngfxe/ui-kit/components/form-row";
+import { RowButton, Rows } from "@ngfxe/ui-kit/components/list";
+import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
+import { StatusDot } from "@ngfxe/ui-kit/components/status";
+import type { Face, PhoneStatus, WindowCommand } from "../../../core/types";
+import { SEND as SEND_SETTINGS, settingsOffered } from "../../../model/options/internet";
+import { hostCan } from "../../../store/can";
+import { useApp, useAppStore, useCan, useCore } from "../../../store/context";
+import { CONTENT_INSTALLABLE } from "../../../store/content";
+import { type PhoneSession } from "../../../store/store";
+import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
+import { OTA_OFFER } from "../../../model/messages/ota";
+import { keyTitle } from "../../../model/skin/keys";
+import { drawnKeys, type PanelKey } from "../../../model/skin/layout";
+import { placedKeys, reachedKeys } from "../../../model/skin/presenter";
+import { presenterFor } from "../../../model/skin/shown";
+import { shownPose, shownViews } from "../../../model/skin/views";
+import { holdHandlers, usePhoneUi } from "../PhoneUi";
+import { keyDown, plugState } from "../../../model/status/status";
+import { identifiedHeadsetOn } from "../../../model/options/plugs";
+import { PopPortChoice } from "../../configuration";
+import { SPEED, SPEED_NOTE } from "../../../model/status/meterWords";
+import { Group } from "./Group";
+import { ActionButton } from "./ActionButton";
+import { ServicesGroup } from "./ServicesGroup";
+
+/** The connectors' icons by key name (a key the face has no place for has none: a dot of its state). */
+const PLUG_ICONS: Readonly<Record<string, ComponentType>> = {
+  charger: BatteryChargingIcon,
+  headset: HeadphonesIcon,
+  hook: HeadsetIcon,
+  simout: CardSimIcon,
+};
+
+/** A connector, or a key the face has no place for, as a row: the connector's icon and at the row's end its state as a
+ *  dot and word (the live colour when in, a ring when out). A click plugs in or out (a key: pressed and held, with the
+ *  row's pressed fill). A finger may be scrolling the menu, so the key's handlers follow the kit's rule
+ *  (`holdHandlers`). Under the pointer it names its key in the status bar, and no longer once it goes with the pointer
+ *  still on it (the section changed). */
+function PanelButton({ face, status, k }: { face: Face; status: PhoneStatus; k: PanelKey }) {
+  const core = useCore();
+  const ui = usePhoneUi();
+  const handlers = holdHandlers(core, ui, k.key, k.plug);
+  // the hover's setter is the view's own, kept across its renders (the ui's other fields change as keys are held)
+  const { hover } = ui;
+  const under = useRef(false);
+  useEffect(
+    () => () => {
+      if (under.current) hover(null);
+    },
+    [hover],
+  );
+  const name = face.names[k.key] ?? "";
+  const down = keyDown(status, k.key) || ui.held.has(k.key);
+  const plug = plugState(status, name, identifiedHeadsetOn(face, status));
+  const on = plug ? plug.on : down;
+  const words = plug ? plug.words : down ? "Held" : "";
+  const Icon = PLUG_ICONS[name];
+  const dot = <StatusDot tone={on ? "live" : "quiet"} hollow={!on} />;
+  // the headset's button, the hook key, which the basic headset alone carries: greyed without it, as the menus' item
+  const off = name === "hook" && !status.headset;
+  return (
+    <RowButton
+      className="[-webkit-touch-callout:none]"
+      disabled={off}
+      aria-pressed={on}
+      data-key={name}
+      data-down={down ? "" : undefined}
+      icon={
+        Icon ? (
+          <Icon aria-hidden="true" />
+        ) : (
+          <span className="flex size-icon-sm items-center justify-center" aria-hidden="true">
+            {dot}
+          </span>
+        )
+      }
+      aside={
+        words === "" ? undefined : (
+          <>
+            {Icon ? dot : null}
+            {words}
+          </>
+        )
+      }
+      // greyed, it takes no press (a disabled button still sees a pointer's events)
+      {...(off ? {} : handlers)}
+      onPointerEnter={() => {
+        under.current = true;
+        handlers.onPointerEnter();
+      }}
+      onPointerLeave={() => {
+        under.current = false;
+        handlers.onPointerLeave();
+      }}
+    >
+      {/* the name says it all: "Charger, out" (the lamp's state is aria-pressed's) */}
+      <span className="block truncate">
+        {keyTitle(name)}
+        {words === "" ? null : <span className="sr-only">,</span>}
+      </span>
+    </RowButton>
+  );
+}
+
+/** The speed, a field under its muted label: Realtime (the default) or Unlimited, as fast as this computer runs it (its
+ *  cost said while chosen); the store's command, as the menus and palette give it. */
+function SpeedChoice({ fast }: { fast: boolean }) {
+  const store = useAppStore();
+  return (
+    <FormRow label={SPEED.title} data-speed-choice="">
+      {({ labelId }) => (
+        <>
+          <Segmented
+            aria-labelledby={labelId}
+            size="field"
+            width="full"
+            value={fast ? "unlimited" : "realtime"}
+            onValueChange={(v) => {
+              const on = v === "unlimited";
+              if (on !== store.getState().phone?.status.fast) store.getState().phoneCommand({ cmd: "full_speed", on });
+            }}
+          >
+            <SegmentedItem value="realtime">{SPEED.realtime}</SegmentedItem>
+            <SegmentedItem value="unlimited">{SPEED.unlimited}</SegmentedItem>
+          </Segmented>
+          {fast ? <RowHelp data-speed-note="">{SPEED_NOTE}</RowHelp> : null}
+        </>
+      )}
+    </FormRow>
+  );
+}
+
+/** The phone's connectors (every plug, whatever is shown) and the keys the pose reaches that no view shown places (a
+ *  board's new keys on the drawn phone; with a picture, the keys its shown views do not place). */
+function panelKeys(phone: PhoneSession): { connectors: PanelKey[]; others: PanelKey[]; popPort: boolean } {
+  const { face } = phone;
+  const { connectors } = drawnKeys(face.names, face.kinds);
+  const presenter = presenterFor(face, phone.photo ? "photo" : "drawn", phone.options.skin);
+  const pose = shownPose(phone);
+  const placed = placedKeys(presenter, pose, shownViews(presenter, pose, phone.options.views, phone.lostViews ?? []));
+  const reached = reachedKeys(face, pose);
+  const plugs = new Set(connectors.map((c) => c.key));
+  const others = face.names
+    .map((_, key) => ({ key, plug: face.kinds[key] === "plug" }))
+    .filter((k) => reached.has(k.key) && !placed.has(k.key) && !plugs.has(k.key));
+  // the basic headset is one of the Pop-Port's choices, not a row of its own
+  const port = face.connectors.find((c) => c.kind === "pop-port");
+  const inPort = new Set(port?.options.flatMap((a) => (a.key === null || a.key === undefined ? [] : [a.key])) ?? []);
+  const popPort = port !== undefined && port.options.length > 0;
+  return { connectors: connectors.filter((c) => !inPort.has(c.key)), others, popPort };
+}
+
+export function ActionsTab({ phone }: { phone: PhoneSession }) {
+  const store = useAppStore();
+  const installs = useApp((s) => s.content.available);
+  const exports = useCan("export");
+  const hostFiles = useApp((s) => hostCan(s, "host_files"));
+  const mms = useApp((s) => s.mmsSent.length);
+  const act = store.getState;
+  const run = (c: WindowCommand) => () => {
+    act().runCommand(c);
+  };
+  const s = phone.status;
+  const keys = panelKeys(phone);
+  return (
+    <div className="flex flex-col gap-5">
+      <Group title="Emulator" name="emulator">
+        <div className="flex flex-col gap-2">
+          <Rows>
+            {/* Pause while it runs, Resume while it is paused */}
+            <ActionButton
+              icon={s.paused ? <PlayIcon /> : <PauseIcon />}
+              aside={s.paused ? "Paused" : undefined}
+              onClick={run("pause")}
+              data-pause={s.paused ? "resume" : "pause"}
+            >
+              {s.paused ? "Resume" : "Pause"}
+            </ActionButton>
+          </Rows>
+          <SpeedChoice fast={s.fast} />
+        </div>
+      </Group>
+      {phone.face.names.includes("power") ? (
+        <Group title="Power" name="power">
+          <Rows>
+            <ActionButton icon={<PowerIcon />} onClick={run("power")}>
+              Switch on or off
+            </ActionButton>
+            <ActionButton icon={<PowerIcon />} onClick={() => act().phoneCommand({ cmd: "power_tap" })}>
+              Tap the power key (Profiles)
+            </ActionButton>
+          </Rows>
+        </Group>
+      ) : null}
+      {/* after Power: what one does to the phone's body, before the emulator's and the network's commands */}
+      {keys.connectors.length === 0 && !keys.popPort ? null : (
+        <Group title="Connectors" name="connectors">
+          <div className="flex flex-col gap-2">
+            {keys.connectors.length === 0 ? null : (
+              <Rows>
+                {keys.connectors.map((k) => (
+                  <PanelButton key={k.key} face={phone.face} status={s} k={k} />
+                ))}
+              </Rows>
+            )}
+            {/* what is in the Pop-Port, and the same one choice as the configuration's */}
+            {keys.popPort ? (
+              <FormRow label="Pop-Port" htmlFor="ngfxe-actions-pop-port" data-pop-port-row="">
+                <PopPortChoice
+                  id="ngfxe-actions-pop-port"
+                  name="actions_pop_port"
+                  face={phone.face}
+                  options={phone.options}
+                  now={s}
+                />
+              </FormRow>
+            ) : null}
+          </div>
+        </Group>
+      )}
+      {keys.others.length === 0 ? null : (
+        <Group title="Other keys" name="others">
+          <Rows>
+            {keys.others.map((k) => (
+              <PanelButton key={k.key} face={phone.face} status={s} k={k} />
+            ))}
+          </Rows>
+        </Group>
+      )}
+      <Group title="Files" name="files">
+        <Rows>
+          <ActionButton icon={<CameraIcon />} onClick={run("screenshot")}>
+            Screenshot
+          </ActionButton>
+          {/* it goes to another section: a chevron at its end says so */}
+          <ActionButton
+            icon={<HistoryIcon />}
+            aside={<ChevronRightIcon aria-hidden="true" className="size-icon-xs" />}
+            onClick={() => {
+              act().setMenu(true, "snapshots");
+            }}
+            data-goes="snapshots"
+          >
+            Snapshots
+          </ActionButton>
+          {exports ? (
+            <ActionButton icon={<DownloadIcon />} onClick={() => void act().exportPhone("")}>
+              {hostFiles ? "Export phone instance…" : "Export phone instance"}
+            </ActionButton>
+          ) : null}
+          {hostFiles ? (
+            <ActionButton
+              icon={<FolderSearchIcon />}
+              title={phone.folder === "" ? undefined : phone.folder}
+              onClick={() => {
+                act().openFolder("");
+              }}
+            >
+              Open folder
+            </ActionButton>
+          ) : null}
+        </Rows>
+      </Group>
+      <Group title="Network" name="network">
+        <Rows>
+          <ActionButton icon={<MessageSquareIcon />} onClick={run("sms")}>
+            Incoming text message…
+          </ActionButton>
+          <ActionButton icon={<ImageIcon />} onClick={() => act().openDialog("mms")}>
+            {MMS_IN}
+          </ActionButton>
+          {/* off until one is sent, why at its end */}
+          <ActionButton
+            icon={<SendIcon />}
+            disabled={mms === 0}
+            aside={mms === 0 ? MMS_NONE : undefined}
+            onClick={() => act().openDialog("mms-sent")}
+          >
+            {/* its name says why too: "Sent multimedia messages, None sent yet" */}
+            {sentWords(mms)}
+            {mms === 0 ? <span className="sr-only">,</span> : null}
+          </ActionButton>
+          <ActionButton icon={<CloudDownloadIcon />} onClick={() => act().openDialog("ota")}>
+            {OTA_OFFER}
+          </ActionButton>
+          <ActionButton icon={<PhoneIcon />} onClick={run("call")}>
+            Incoming call…
+          </ActionButton>
+          <ActionButton icon={<PhoneOffIcon />} onClick={run("hangup")}>
+            The caller hangs up
+          </ActionButton>
+          {settingsOffered(phone.face.names, phone.options).map((what) => (
+            <ActionButton
+              key={what}
+              icon={{ internet: <WifiIcon />, mms: <ImageIcon />, ptt: <RadioIcon />, all: <LayersIcon /> }[what]}
+              onClick={() => act().phoneCommand({ cmd: "settings", what })}
+            >
+              {SEND_SETTINGS[what]}
+            </ActionButton>
+          ))}
+        </Rows>
+      </Group>
+      {/* beside the network's commands: what the phone itself can call and message, and what answers */}
+      <ServicesGroup phone={phone} />
+      {installs ? (
+        <Group title="Install" name="install">
+          <div className="flex flex-col gap-2">
+            <p className="text-note text-muted-foreground" data-installable="">
+              {CONTENT_INSTALLABLE}. Drop them on the page or choose them here.
+            </p>
+            <Rows>
+              <ActionButton icon={<PackagePlusIcon />} onClick={() => act().pick("content")}>
+                Install content…
+              </ActionButton>
+              <ActionButton icon={<ListIcon />} onClick={() => act().showContent(true)}>
+                Install queue
+              </ActionButton>
+            </Rows>
+          </div>
+        </Group>
+      ) : null}
+    </div>
+  );
+}

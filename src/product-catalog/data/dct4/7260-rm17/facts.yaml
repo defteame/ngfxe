@@ -1,0 +1,808 @@
+schema: 7
+
+summary:
+  designator: "RM-17"
+  aliases: []
+  model: "7260"
+  names:
+    - "7260"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2004-09-09"
+  released: "2004-Q4"
+  form_factor: "bar"
+  line: "fashion"
+  weight_g: 92
+  size_mm: "105 x 45 x 18"
+  volume_cc: 72
+  display_in: "1.5"
+  battery_mah: 760
+  photos: 5
+  packages: 15
+  mcu_sw_versions: 8
+  first_version: "03.31"
+  last_version: "05.90"
+  census: "joined"
+  builds: 7
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 7260 was a fashion bar phone in black or white with chrome and steel accents, launched by Nokia on 9
+      September 2004 in Shanghai as one of the three phones of its first Fashion Collection. The collection took its cue
+      from the art deco of the 1920s, and the 7260 stood out by its materials, graphics and colours, with a rounded body
+      and a keypad lit in red. In 92 grams it carried a 65,536-colour screen of 128 x 128 pixels, a VGA camera that also
+      recorded video, a stereo FM radio, polyphonic ringing tones, multimedia messages, e-mail, presence-enhanced
+      contacts and instant messages, Java games, and EGPRS and HSCSD data on three GSM bands. Nokia began shipping it in
+      the last quarter of 2004.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2004-09-09-b; nokia-2005-03-31-c (the materials, graphics and colours); nokia-de-7260; mobile-review-2004-09-28 (the body, the red light); nokia-2005-01-27; the catalog: parts.fm (stereo)"
+  lineup:
+    value: >-
+      Nokia presented it at the Totally Fashion event in Shanghai with the 7270 (RM-8), a fold in etched stainless
+      steel, and the 7280 (RM-14), a slide with no keypad; it called the three its first Fashion Collection, which
+      widened its high-end range, and counted the 7260 among the fashion-category phones it introduced in the third
+      quarter of 2004. Shipping began in the fourth quarter. Mobile-Review read the 7260 as the youth phone 3220 (RH-37)
+      in a new body with an FM radio added, and in the catalog the two share their processor and power chip, and the
+      3220's service documents share repair hints with it and the 6020 (RM-30). By March 2005 Nokia called the
+      collection available in major markets around the world, and made styled content for it with Wallpaper magazine.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2004-09-09-b; nokia-2004-10-14-b; nokia-2005-01-27; mobile-review-2004-09-28 (the 3220); nokia-2005-03-22-b; the catalog: silicon.main_asic, silicon.pmic, RH-37 silicon.main_asic, RH-37 silicon.pmic, RH-37 identity.relations"
+  design:
+    value: >-
+      A bar of 105 x 45 x 18 mm and 92 grams, black or white with silver art deco accents, made for the fashion-minded.
+      The number keys are chrome-plated plastic lit in red; the selection keys sit in a black rocker, with a five-way
+      joystick that also selects, and the call and end keys are silver. The power key is on top, the volume keys on the
+      side, the infrared port and the loudspeaker on the right, the charger and Pop-Port connectors at the bottom, and
+      the camera's lens on the back beside a silver insert that serves as a mirror; a wrist strap fits at the top or on
+      the side. Mobile-Review found the keypad's comfort only average and the soft keys easy to miss, but the screen
+      readable in sunlight.
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-7260 (the size, the weight, the silver accents); mobile-review-2004-09-28 (the colours, the keys, the mirror); nokia-guide-7260 (the keys' places, the strap); wikipedia-7260 (black or white); the catalog: parts.keypad"
+  inside:
+    value: >-
+      Its manual calls it a DCT-4.5 phone: the processor, a UPP8M version 3.5 in a 173-ball package, comes from DCT-4
+      and the UEMEK power chip from DCT-4.5. The UEMEK also drives the hands-free speaker and the lights, so no separate
+      amplifier is fitted. A Helgo radio chip and an EDGE power amplifier serve three GSM bands. One package holds 128
+      Mbit of NOR flash and 16 Mbit of pseudo-static RAM, beside 8 Mbit inside the processor. The VGA camera reaches the
+      processor through an STV0900 accelerator, a TEA5761 receiver on the power chip's control bus gives the FM radio,
+      and the colour screen is an active-matrix glass that one chapter of the manual gives as 130 x 130 pixels and
+      another as 128 x 128. Everything sits on one board of eight layers.
+    evidence: "[C:fw]"
+    source: "the catalog: identity.label, identity.radio, silicon.main_asic, silicon.pmic, parts.audio, parts.lights, silicon.rf, memory.flash, memory.ram, silicon.companions, parts.camera, parts.fm, parts.display, parts.unusual"
+  reception:
+    value: >-
+      Mobile-Review's review of 28 September 2004, written before sale, found it a phone for a small fashion-minded
+      niche rather than the mass market. It liked the bold contrast of black gloss, silver and red light, a screen as
+      good as that of the 6230 (RH-12), a loud ringer, battery life of about five days in its use and Java that ran
+      faster than on any rival of its class, but found the keypad only average, the callers' photos too small and the
+      menus slower to work through. It expected sales from mid-October at 260 to 275 dollars, dear for what the phone
+      did but fair for its design. The German magazine connect rated it good in its issue 3 of 2005, praising its
+      design, value, ease of use and battery at just under 300 euros, and in March 2005 the collection won an iF product
+      design award.
+    evidence: "[W]"
+    source: "mobile-review-2004-09-28; nokia-de-7260-awards; nokia-2005-03-31-c"
+  after:
+    value: >-
+      No source read names a successor. In June 2006 Nokia went to court in Beijing against two Chinese makers and their
+      distributors over phones that copied the 7260's protected industrial designs. The catalog's seven builds for it,
+      versions 3.36 to 5.90, are dated from 27 August 2004 to 9 May 2006, and 5.90 is the last version on Nokia's list
+      of latest software. Wikipedia's article on the 7250 (NHL-4J) names the 7260 as that phone's successor, without a
+      reference for it; no Nokia source read draws that line.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2006-06-28; the catalog: firmware.census, boards.hwid; wikipedia-7250"
+  notable:
+    - value: >-
+        The only phone of Nokia's first Fashion Collection built on the DCT-4 processor UPP8M; the 7270 (RM-8) and the
+        7280 (RM-14) used a TikuEDGE
+      evidence: "[C:fw] [W]"
+      source: "the catalog: silicon.main_asic, RM-8 silicon.main_asic, RM-14 silicon.main_asic; nokia-2004-09-09-b (the collection)"
+    - value: >-
+        In June 2006 Nokia sued two makers in Shenzhen and two Beijing distributors over phones that copied the 7260's
+        protected industrial designs
+      evidence: "[W]"
+      source: "nokia-2006-06-28"
+      note: "Nokia's release: 'copy the proprietary and legally protected industrial designs of the Nokia 7260'"
+    - value: >-
+        Its collection won an iF product design award in 2005, the jury praising the 7260 for how it used materials,
+        graphics and colour
+      evidence: "[W]"
+      source: "nokia-2005-03-31-c"
+    - value: >-
+        Mobile-Review measured a JBenchmark 2.0 score of 251, a little below that of the 6230 (RH-12) and well above its
+        rivals of the same class
+      evidence: "[W]"
+      source: "mobile-review-2004-09-28"
+    - value: >-
+        Its FM receiver sits on the power chip's control bus and keeps working while the phone sleeps, clocked by the 32
+        kHz sleep clock
+      evidence: "[C:fw]"
+      source: "the catalog: parts.fm, silicon.companions"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: parts.keypad; nokia-de-7260-awards"
+    note: "the service manual: a bar in a fashion form; connect, quoted by Nokia Germany, speaks of the classic bar design"
+  dimensions:
+    value: "105 x 45 x 18 mm; 72 cc"
+    evidence: "[W]"
+    source: "nokia-de-7260; mobile-review-2004-09-28 (the size); gsmarena-2005"
+  weight:
+    value: "92 g"
+    evidence: "[W]"
+    source: "nokia-de-7260; mobile-review-2004-09-28; gsmarena-2005"
+  display:
+    value: "1.5 in, 128 x 128 pixels, 65,536 colours, active-matrix colour (TFT)"
+    evidence: "[W] [D] [C:fw]"
+    source: "nokia-de-7260; gsmarena-2005 (the kind); the catalog: parts.display"
+    note: "the inches derived from Mobile-Review's area of 27.5 x 27.5 mm: a diagonal of 38.9 mm, 1.53 in; the catalog's system module gives a 130 x 130 glass, its general chapter 128 x 128"
+  battery:
+    value: "BL-5B, Li-Ion, 760 mAh"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-7260; mobile-review-2004-09-28; gsmarena-2005; the catalog: parts.connector (the BL-5B)"
+  endurance:
+    value: "talk up to 3 h; standby up to 350 h"
+    evidence: "[W]"
+    source: "nokia-de-7260; mobile-review-2004-09-28; gsmarena-2005"
+    note: "Mobile-Review's sample lasted about five days in its use"
+  camera:
+    value: "VGA, 640 x 480 pixels, JPEG in three qualities; a night mode; a portrait mode of 80 x 96 pixels; video clips in 3GP at 128 x 96 pixels with sound; the lens on the back"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-7260; gsmarena-2005 (the pixels); mobile-review-2004-09-28 (the qualities, the portrait mode, the clips); nokia-guide-7260 (the lens); the catalog: parts.camera"
+  memory:
+    - value: "shared memory for contacts (up to 1,000 names with few fields each), messages, the gallery and Java applications (up to 128 kB each); a multimedia message up to 100 kB; no memory card"
+      evidence: "[W] [C:fw]"
+      source: "mobile-review-2004-09-28; the catalog: memory.card"
+      note: "Mobile-Review: about 300 names with six or seven fields each"
+    - value: "a phone book of 500 names with 10 fields each"
+      evidence: "[W]"
+      source: "gsmarena-2005"
+      note: "disagrees with Mobile-Review's count; not published"
+  connectivity:
+    - value: "GSM 900/1800/1900 with EGPRS (class 6), GPRS (class 10) and HSCSD; infrared; the Pop-Port connector; no Bluetooth, no USB device"
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-7260; nokia-guide-7260 (EDGE); the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb"
+    - value: "GSM 900/1800/1900 with GPRS and HSCSD (43.2 kbit/s); no EDGE"
+      evidence: "[W]"
+      source: "gsmarena-2005"
+      note: "disagrees with Nokia's guide and Nokia Germany, which name EDGE (EGPRS); not published"
+  media:
+    value: "stereo FM radio, the headset its aerial; polyphonic ringing tones (SP-MIDI, 16 voices); multimedia messages with AMR sound and SMIL; a video recorder and player; Java with Glamour Pinball and Backgammon and converters for clothes and shoe sizes installed; an XHTML browser (WAP 2.0); e-mail; presence-enhanced contacts and instant messages; a voice recorder; voice dialling and commands; a hands-free speaker; a wallet"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-7260; nokia-guide-7260 (SP-MIDI); mobile-review-2004-09-28 (the aerial, WAP 2.0); the catalog: parts.fm, parts.audio"
+  colours:
+    value: "black and white, with silver accents of chrome and steel"
+    evidence: "[W]"
+    source: "mobile-review-2004-09-28; wikipedia-7260; nokia-2004-09-09-b (the chrome and steel); nokia-de-7260 (the silver)"
+    note: "Nokia names no colour of the 7260; its launch release's title, Red. Black. White., gives the collection's palette; Mobile-Review: black gloss and silver plastic with a red keypad light; Wikipedia: black and silver or white and silver; the catalog's lead picture shows the white one"
+  side_keys:
+    value: "power top"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "EUR 299, recommended retail price without a contract, in Germany"
+      evidence: "[W]"
+      source: "nokia-de-7260-price"
+      note: "Nokia Germany's price page as captured on 8 March 2005; Nokia's release gives no price"
+    - value: "USD 260 to 275, expected retail price"
+      evidence: "[W]"
+      source: "mobile-review-2004-09-28"
+      note: "the review's expectation in September 2004, before sale, for no market named; another currency and time than Nokia Germany's; not published"
+  market:
+    value: "worldwide"
+    evidence: "[W]"
+    source: "nokia-2005-03-22-b; nokia-2004-09-09-b"
+    note: "the fashion-minded; launched in Shanghai, with no region named in the release; by March 2005 Nokia said the collection was on sale in the main markets around the world"
+  line:
+    value: "fashion"
+    evidence: "[W]"
+    source: "nokia-2004-10-14-b; nokia-2004-09-09-b"
+    note: "Nokia's report: 'a trio of fashion-category phones, the Nokia 7260, Nokia 7270 and Nokia 7280'"
+  predecessor:
+    value: "the 7250 (NHL-4J)"
+    evidence: "[W]"
+    source: "wikipedia-7250"
+    note: "Wikipedia's infobox of the 7250 alone, which names the 7260 as its successor without a reference; no Nokia source read names one"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; looked in Nokia's releases and reports of 2004 to 2006, Nokia Germany's pages, Mobile-Review's review, GSMArena's page and Wikipedia's article"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's reports name the collection among the models it began shipping, without units"
+  sales_package:
+    value: "the phone, a charger, a headset and the user's guide"
+    evidence: "[W]"
+    source: "mobile-review-2004-09-28"
+    note: "the review's sample, before sale; Nokia's release offers straps and pouches to match as accessories"
+
+photos:
+  - file: "dct4/7260-rm17/lead.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "white"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051103225948/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/7260_5.zip"
+    image_url: "https://web.archive.org/web/20051103225948id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/7260_5.zip"
+    date_read: "2026-10-09"
+    sha256: "8f5cb59b1080a06a7327b6aca671ae69bb2806fc98cc26405236528793312145"
+    bytes: 4517102
+    width: 2480
+    height: 3508
+    file_sha256: "bcf44a9fcbbbe5c1cbd6b98fb8eed6665e99843445702fab8268ab40e36703a2"
+    file_bytes: 28032
+    file_width: 848
+    file_height: 1200
+    note: "white, front; Nokia press photo, from the Swiss press archive's high-resolution ZIP"
+  - file: "dct4/7260-rm17/group-black.webp"
+    original_format: "tif"
+    view: "group"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20051103223930id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/7260_1.zip"
+    date_read: "2026-10-12"
+    sha256: "021c9b96ce6a0d6f2b2425afdf4c191e6dacc1d20be707229156596fde2d9be4"
+    bytes: 3482428
+    width: 2480
+    height: 2678
+    file_sha256: "93d4c9d9f2b4f10e1096e745b8412f44f958225b358fa3238c37a792a92339f2"
+    file_bytes: 22414
+    file_width: 741
+    file_height: 800
+    note: "two black phones, white ground: one front on, the other leaning on it to show a side with its red stripe; the TIFF of Nokia Switzerland's high-resolution ZIP of the press photo bank's picture 1_7260 (the bank's own ZIP not archived)"
+  - file: "dct4/7260-rm17/angled-black.webp"
+    original_format: "tif"
+    view: "angled"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20051103224412id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/7260_2.zip"
+    date_read: "2026-10-12"
+    sha256: "b22aa549d7332622abaac0f8b32cc9a5842cf222e063b614fef25df097a629f5"
+    bytes: 5157912
+    width: 2480
+    height: 3508
+    file_sha256: "e913210c23033e2370d3d93f821bd3bb66f4c11bb4de7409c8dd354d7072bba1"
+    file_bytes: 26924
+    file_width: 566
+    file_height: 800
+    note: "the front at an angle, its red side showing, white ground; the TIFF of Nokia Switzerland's high-resolution ZIP of the bank's picture 2_7260"
+  - file: "dct4/7260-rm17/back-black.webp"
+    original_format: "tif"
+    view: "back"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20051103224739id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/7260_3.zip"
+    date_read: "2026-10-12"
+    sha256: "2144bef52621f01ecda368eb7ecb244ebf6763a6c26dd69a3c9e835915495609"
+    bytes: 4272004
+    width: 2480
+    height: 3508
+    file_sha256: "4a81e915c63b311ec18174a23b528f02ec148e1e8428413439fe306c1d9dc57d"
+    file_bytes: 5540
+    file_width: 566
+    file_height: 800
+    note: "the back square on, the camera's lens in a silver band, white ground; the TIFF of Nokia Switzerland's high-resolution ZIP of the bank's picture 3_7260"
+  - file: "dct4/7260-rm17/back-white.webp"
+    original_format: "tif"
+    view: "back"
+    colour: "white"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20051103225030id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/7260_4.zip"
+    date_read: "2026-10-12"
+    sha256: "98d52af1ac5607c78f45952c9e9620c47f1ef2c1780e2a7adf104068896eaf7a"
+    bytes: 3980146
+    width: 2480
+    height: 3508
+    file_sha256: "246b8bf1999b2e601ad8ef7f44d40ebaf23f896fd7d27e6a1ce9c8ab6844ee8e"
+    file_bytes: 4040
+    file_width: 566
+    file_height: 800
+    note: "the back square on, the camera's lens in a silver band, white ground; the back of the lead's white phone; the TIFF of Nokia Switzerland's high-resolution ZIP of the bank's picture 4_7260"
+
+identity:
+  designator:
+    value: "RM-17"
+    evidence: "[C]"
+    source: "prior:manifest row 62"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4.5 as the manual names it (a 'DCT4.5' fashion-segment phone on the 'DCT4/4.5 engine': UEMEK from DCT4.5, UPP from DCT4)"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 10"
+  names:
+    - value: "Nokia 7260"
+      evidence: "[C:fw]"
+      source: "zip name; doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 10"
+    - value: "the builds' product strings: Nokia 7260"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "none; two LCD module codes by region (EMEA 4850829, APAC 4850827)"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/02-rm17-parts p. 6"
+  radio:
+    value: "EGSM 900 / GSM 1800 / GSM 1900 triple band; GPRS class 10, EGPRS class 6, HSCSD/CSD"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 10; 01-rm17-general p. 7"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "platform not named anywhere in the zip's documents (text search)"
+    - value: "5-way navigation key with select, 64k-colour display"
+      evidence: "[C:fw]"
+      source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 10"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2004-09-09"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200409/960194_5.html (http://web.archive.org/web/20051226004933/http://press.nokia.com/PR/200409/960194_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'RED. BLACK. WHITE. DISTINCTLY BOLD': 'a new fashion collection of three mobile phones, launched today at the Totally Fashion event in Shanghai' (the 7280, 7270 and 7260)"
+  released:
+    value: "2004-Q4"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200501/977727_5.html (http://web.archive.org/web/20050204123518/http://press.nokia.com/PR/200501/977727_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q4 2004 report: 'In the fourth quarter, Nokia began shipping nine new models … the Nokia 7260, Nokia 7270 and Nokia 7280' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: "manual Issue 1 09/2004"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 10"
+
+silicon:
+  family:
+    value: "upp (UPP8M with the newer UEMEK companion)"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 10"
+  main_asic:
+    - value: "UPP8M V3.5 LF C035, PBGA_N173 package, D2800, 4371105"
+      evidence: "[C:fw]"
+      source: "doc:rm17/L3 L4 Issue 1 2004-09/02-rm17-parts p. 17; 07-rm17-sysmod p. 15"
+    - value: "by the images: the containers accept the ASIC ids 1130 1131 2140 2141 2142 2143"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM7 RISC MCU core, max 50 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 16"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCTCXO (G7501, 4510447); baseband frequency table lists 32 kHz, 1 MHz (CBUS), 3.25 / 6.5 MHz, 13 MHz, 26 MHz and 52 MHz; camera/accelerator clocks 19.44 / 19.2 / 16.8 / 13 MHz; UPP core 1.0/1.3/1.5 V"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 11, p. 14, p. 26; 02-rm17-parts p. 17"
+  dsp:
+    - value: "one LEAD3 16-bit DSP core (32-bit interface), max 200 MHz, inside the UPP"
+      evidence: "[C:fw]"
+      source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 16"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 62)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMEK v2.0 LF WDENA TFBGA244, D2200, 4376371: adds the IHF audio power amplifier, two LED drivers, ACI support"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/02-rm17-parts p. 17; 07-rm17-sysmod p. 10, p. 15-16, p. 23"
+  companions:
+    value: "camera hardware accelerator STV0900BE TFBGA, uBGA56 (D1470, 4377033); FM receiver TEA5761 controlled over CBUS (a third CBUS device beside the UEMEK); camera regulator LP3999 1.8 V (N1470)"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/02-rm17-parts p. 17, p. 19; 07-rm17-sysmod p. 15, p. 25, p. 31-32"
+  rf:
+    value: "HELGO85 PBFREE TFBGA88 (N7500, 4371005); PA RF9250E4.1 (N7700, 4355641); VCO 3296-3980 MHz (G7500, 4350459)"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/02-rm17-parts p. 17, p. 19"
+
+memory:
+  flash:
+    - value: "128 Mbit (8M x16) multiplexed burst multibank NOR in the combo D3000, 4347043"
+      evidence: "[C:fw]"
+      source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 15-16; 02-rm17-parts p. 17"
+    - value: "by the images: the flash driver lists 7 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit multiplexed PSRAM (UtRAM) in the combo + 8 Mbit SRAM (PDRAM) inside the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 15-16"
+  nand_combo:
+    value: "combo NOR 128 Mbit + UtRAM 16 Mbit; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 15"
+  card:
+    value: "none; the one SIM connector X2700 is described as 'SM WIM CONNECTOR' in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/02-rm17-parts p. 24"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described"
+
+parts:
+  display:
+    - value: "130x130 active matrix colour, 16 bpp (65k, 5-6-5), 'Amazon' active display per the system module; 64k colours and 128x128 active matrix, 27.5 x 27.5 mm per the general chapter"
+      evidence: "[C:fw]"
+      source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 10, p. 26; 01-rm17-general p. 7"
+    - value: "by the images: the display drivers lcd_color, lcd_color_amazon"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "bar (fashion form), 5-way joystick/navigation key with select; 5x4 matrix (ROW0-4 x COL1-4) on KEYB(10:0), COL5 on GENIO0"
+      evidence: "[C:fw]"
+      source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 10, p. 29; 01-rm17-general p. 7"
+    - value: "by the images: the keypad driver kbd_genio"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "VGA camera module (I012, 4858023; socket X1470) through the hardware accelerator (CCP/CCI)"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/02-rm17-parts p. 6, p. 24; 07-rm17-sysmod p. 23-26"
+  audio:
+    value: "IHF speaker driven by the audio power amplifier inside the UEMEK (no external amplifier); polyphonic tones; 'AMR and 16 MIDI tones'"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 10, p. 23"
+  fm:
+    value: "stereo FM receiver TEA5761 (N6156, WFBGA34, 4349947), on CBUS, 32 kHz sleep clock as reference, works in sleep mode"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 31-32; 02-rm17-parts p. 19"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 10"
+  irda:
+    value: "IR module CIM-51M5-T (N2600, 4860131); IRRx/SD on GENIO(10)"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/02-rm17-parts p. 19; 07-rm17-sysmod p. 10"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 34"
+  connector:
+    value: "Pop-Port system connector (X2002, 5460061) with ACI, VOUT, FBUS; 3 mm DC plug; battery BL-5B"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 10, p. 34-36, p. 40; 02-rm17-parts p. 24"
+  vibra:
+    value: "vibra, UEMEK PWM (64/129/258/520 Hz)"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 10, p. 26"
+  lights:
+    value: "keyboard and display backlight on the two UEMEK LED drivers with a step-up DC/DC (LM3500, N2400)"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 16, p. 30; 02-rm17-parts p. 19"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "none named"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "first row of this batch with four-digit designators (D2800/D2200/N7500) and the 173-ball UPP8M package; FM receiver on CBUS; 8-layer single PWB"
+    evidence: "[C:fw]"
+    source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 14-15, p. 32"
+
+boards:
+  engine:
+    - value: "key components by code: D1470 4377033, D2800 4371105, D2200 4376371, D3000 4347043"
+      evidence: "[C:fw]"
+      source: "doc:rm17/L3 L4 Issue 1 2004-09/07-rm17-sysmod p. 15"
+    - value: "schematics board '1dxa_55a' with symbols UPP8M_V3.5_173GPH, UEMEK_V2.0_LF_WDENA, HELGO85G_PBFREE, TEA5761UK_V2C, STV0900BE"
+      evidence: "[C:fw]"
+      source: "doc:rm17/Schematics 1.0 2004-09-14/Schematics 7260 RM-17 p. 1-8"
+  hwid:
+    value: "latest MCU SW 5.90 (data package 7.0) in Nokia's list of mid-2007"
+    evidence: "[C:fw]"
+    source: "doc:service-bulletins/latest_softwares (2).xls sheet 'latest software' r. 118"
+    note: "no HWID bulletin in the zip"
+
+firmware:
+  census:
+    value: "7 builds; packages that name the type: ok 10; more on its shelf that name no type: empty 1 ok 7; images by role: content 313 mcu 7 pmm 26 ppm 116; versions 03.36 to 05.90; dates 27-08-04 to 09-05-06; decryption supported 7"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "15 packages; 8 MCU SW versions, 03.31 to 05.90"
+    evidence: "[C]"
+    source: "prior:manifest row 62"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.36, 04.31, 04.81, 04.91, 05.10, 05.50, 05.90"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2140 2141 2142 2143"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x03200000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:88C2 0089:8809 00EC:22F8 0020:882E 00EC:22E8 0020:8804"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 7; bytes: dsp 594172-596476; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "53-54 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "34-35 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll, wdog; display lcd_color, lcd_color_amazon; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd_genio; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "160 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-amazon"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "130x130 or 128x160 in the system module against 128x128 in the general chapter"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 62
+      designator: "RM-17"
+      family: "UPP8M v3.x"
+      model: "7260"
+      network: "GSM"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMEK v2.0"
+      packages: 15
+      mcu_sw_versions: 8
+      first_version: "03.31"
+      last_version: "05.90"
+  documents:
+    - "doc:rm17: L1/L2 1.0, L3/L4 Issue 1 2004-09 (9 chapters), two repair-hint files, schematics 1.0, 13 service bulletins. Read: general p. 6-7, sysmod p. 10-16, 23-32, parts p. 6, 9, 17, 19, 24."
+  documents_status: null
+  web:
+    - key: "nokia-2004-09-09-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "RED. BLACK. WHITE. DISTINCTLY BOLD"
+      date: "2004-09-09"
+      url: "http://press.nokia.com/PR/200409/960194_5.html"
+      archived: "http://web.archive.org/web/20040909232350/http://press.nokia.com/PR/200409/960194_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-10-14-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports third-quarter 2004 net sales of EUR 6 939 million, EPS EUR 0.14"
+      date: "2004-10-14"
+      url: "http://press.nokia.com/PR/200410/964184_5.html"
+      archived: "http://web.archive.org/web/20041016014138/http://press.nokia.com/PR/200410/964184_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-01-27"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports fourth-quarter 2004 net sales of EUR 9.1 billion, EPS EUR 0.23, and Nokia reports 2004 net sales of EUR 29.3 billion, EPS EUR 0.70"
+      date: "2005-01-27"
+      url: "http://press.nokia.com/PR/200501/977727_5.html"
+      archived: "http://web.archive.org/web/20050204123518/http://press.nokia.com/PR/200501/977727_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-03-22-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia and Wallpaper* Collaborate to Create Style-Centric Mobile Site"
+      date: "2005-03-22"
+      url: "http://press.nokia.com/PR/200503/986156_5.html"
+      archived: "http://web.archive.org/web/20050324065729/http://press.nokia.com/PR/200503/986156_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-03-31-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia wins iF product design awards 2005"
+      date: "2005-03-31"
+      url: "http://press.nokia.com/PR/200503/987106_5.html"
+      archived: "http://web.archive.org/web/20050406034310/http://press.nokia.com/PR/200503/987106_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2006-06-28"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia initiates product design lawsuit"
+      date: "2006-06-28"
+      url: "http://press.nokia.com/PR/200606/1060380_5.html"
+      archived: "http://web.archive.org/web/20060814015134/http://press.nokia.com/PR/200606/1060380_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-7260"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 7260 User's Guide"
+      date: "2004"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_7260_UG_en.pdf"
+      archived: "http://web.archive.org/web/20040926004155/http://nds1.nokia.com:80/phones/files/guides/Nokia_7260_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-de-7260"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - 7260 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/7260/funktionen/125478.html"
+      archived: "http://web.archive.org/web/20040924011444/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/7260/funktionen/125478.html"
+      read: "2026-10-12"
+    - key: "nokia-de-7260-price"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 7260 - Preisinformation"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/7260/preisinformation/140018.html"
+      archived: "http://web.archive.org/web/20050308165154/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/7260/preisinformation/140018.html"
+      read: "2026-10-12"
+    - key: "nokia-de-7260-awards"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 7260 - Awards"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/7260/awards/152226.html"
+      archived: "http://web.archive.org/web/20050228063527/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/7260/awards/152226.html"
+      read: "2026-10-12"
+    - key: "mobile-review-2004-09-28"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 7260"
+      date: "2004-09-28"
+      url: "http://www.mobile-review.com/review/nokia-7260-en.shtml"
+      archived: "http://web.archive.org/web/20041001021851/http://www.mobile-review.com:80/review/nokia-7260-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2005"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 7260 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_7260-882.php"
+      archived: "http://web.archive.org/web/20051229025544/http://www.gsmarena.com/nokia_7260-882.php"
+      read: "2026-10-12"
+    - key: "wikipedia-7260"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 7260"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_7260"
+      archived: null
+      read: "2026-10-12"
+    - key: "wikipedia-7250"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 7250"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_7250"
+      archived: null
+      read: "2026-10-11"

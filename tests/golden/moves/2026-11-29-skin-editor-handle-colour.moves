@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-29): the skin editor's curve handles have a colour of their own, apart from the anchors'
+# ring.
+#
+# Fails without it [C:run]: Canvas.test.tsx's "draws a curve's handles and their lines in a colour of their own ...".
+# Moves in the shot matrix: skin-editor-curve and skin-editor-anchors. Shot-matrix baselines retaken. No machine or A/B
+# output moves.

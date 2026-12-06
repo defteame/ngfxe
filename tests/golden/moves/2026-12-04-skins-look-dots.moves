@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): every look on the Skins page shows a dot. A look that names no swatch (a person's own
+# may not) shows one of the same size and edge in a neutral fill, and a skin of one look shows it in the chip a skin of
+# many shows its looks in, chosen, where it showed its name as words beside its dot.
+#
+# Fails without it: Skins.test.tsx's built-in package test, and LookSwatch.test.tsx. Moves in the shot matrix: every
+# skins state, each showing a card of one look (the demo's built-in Demo Phone, a person's copy of it), under any dialog
+# over it too (skins, skins-mine, skins-menu, skins-rename, skins-delete, skins-duplicate and its refusals, skins-draft,
+# skins-long and its dialogs, skins-library and its states), and the Preview of one (skins-preview,
+# skins-long-preview), its Looks row the chip. No machine or A/B output moves.
+#
+# Then a card's Edit and a draft's Resume, the editor's doors, take the common edit sign (a pen on a square) where they
+# had the pen tool's, apart from the pencil a card's menu gives Rename…. Fails without it: Skins.test.tsx's tests of
+# Edit and Resume. Moves in the shot matrix: the states with the editor's doors in sight (skins-library-editor,
+# skins-long-editor). No machine or A/B output moves.

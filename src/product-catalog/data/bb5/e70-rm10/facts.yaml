@@ -1,0 +1,551 @@
+schema: 7
+
+summary:
+  designator: "RM-10"
+  aliases: []
+  model: "E70"
+  names:
+    - "E70"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+    - "omap1"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAP3G v2.20E"
+    - "HELEN3 PS2.0"
+  pmic:
+    - "Retu"
+    - "Tahvo"
+  dsp: "RAP DSP, its program in DSP0, MDI + HELEN3's C55x (APE)"
+  ui: "S60 3rd"
+  announced: "2005-10-12"
+  released: "2006-Q2"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 14
+  mcu_sw_versions: 12
+  first_version: "1.06100507"
+  last_version: "4.6"
+  census: "joined"
+  builds: 3
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-10"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 (RAP + Retu/Tahvo)"
+      evidence: "[C:fw]"
+      source: "doc:rm10/L3L4 p. 271-276"
+    - value: "prior:matrix row: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row E70 RM-10"
+  names:
+    - value: "Nokia E70 (E70-1)"
+      evidence: "[C:fw]"
+      source: "doc:rm10/L3L4 p. 1; prior:matrix row E70 RM-10"
+    - value: "E70-1 = RM-10"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E70, read 2026-10-09"
+  relations:
+    - value: "RM-24 (E70-2) shares the manual: its own component list (1em-25b against 1em-25a), figures of its component-placement differences and its own antenna; the manual gives no band difference; the web gives it GSM 850 / 1800 / 1900 for the Americas"
+      evidence: "[C:fw] [W]"
+      source: "doc:rm10/L3L4 p. 73-75, p. 200, p. 213"
+      note: "[W] https://en.wikipedia.org/wiki/Nokia_E70, read 2026-10-09"
+    - value: "E60 RM-49: the same silicon set in a monoblock"
+      evidence: "[D]"
+      note: "from the E60 cells"
+  radio:
+    value: "WCDMA (3GPP R4; printed 'WCDMA2000', 384 down / 128 up) + EGSM 900 / 1800 / 1900, EGPRS class B multislot class 10; no HSDPA"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 15-16"
+  ui_platform:
+    - value: "'Nokia Series 60 3.0' (S60 3rd Edition); the product-selection paragraph prints 'Symbian 8.0a', which contradicts it"
+      evidence: "[C:fw]"
+      source: "doc:rm10/L3L4 p. 15-16"
+    - value: "Symbian OS 9.1, S60 3rd Edition"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E70, read 2026-10-09"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2005-10-12"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200510/1015195_5.html (http://web.archive.org/web/20070120234142/http://press.nokia.com/PR/200510/1015195_5.html), read 2026-10-10"
+      note: "Nokia's release: 'New Nokia Family of Devices Targeted at the Business World', October 12, 2005; expected at the announcement: 'will be available in the first quarter of 2006 worldwide'; Reuters, 3 May 2006: 'expected to start shipping later in May'"
+    - value: "2005-10"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_e70-1323.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's listing field 'Oct 2005' (its spec page not read)"
+  released:
+    - value: "2006-Q2"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1064849 (http://web.archive.org/web/20060831132614/http://www.nokia.com/A4136001?newsid=1064849), read 2026-10-10"
+      note: "Nokia's report: Nokia's results release of 2006-07-20: 'Strong ramp up of the Nokia Eseries devices - E60, E61, and E70 - in Europe and Asia'"
+    - value: "2006-05"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E70, read 2026-10-10"
+      note: "Wikipedia: article text 'released in May 2006' / infobox 'May 2006' (no reference)"
+  dates:
+    value: "L3/L4 Issue 1 2006-05; L1/L2 3.0 2006-05-02; schematics 1.0 2006-05-04"
+    evidence: "[C:fw]"
+    source: "archive file names"
+
+silicon:
+  family:
+    - value: "two nodes: ISA modem in RAP (NOR + SDRAM) and Symbian on the application processor (OMAP3.3-based: ARM926EJ MPU + TMS320C55x DSP); 19.2 MHz SysClk from RAP; the APE owns display (MESSI_VIDEO), both keyboards, miniSD (MMC2), camera (CAM_CTRL_APE), WLAN (SPI), USB (usb0 pins); the modem owns RF, SIM, Retu/Tahvo, audio; the node link is the net group MESSI_CMT"
+      evidence: "[C:fw]"
+      source: "doc:rm10/L3L4 p. 271-273, p. 280-282; doc:rm10/Sch p. 5-8"
+    - value: "by the images: a cellular engine on NOR beside an application engine on NAND whose flash algorithm is 'OMAP1710 UNISTORE-II-1.2.1 ALG'"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "CMT: D2800 RAP3G V2.20E-PA (marking UMC8D F761800F); APE: D4800 HELEN3 PS2.0 N3"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm10/Sch p. 5-6"
+      note: "[C] prior:matrix row E70 RM-10"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 000C192101002000 000C192101002100 000C192101002200"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "by the images: the application engine's flash algorithm is 'OMAP1710 UNISTORE-II-1.2.1 ALG', its containers accept the hardware ids 17100700 17100701 17100702 17100708"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement, SoC"
+      note: "the algorithm's name is the processor's by its token only [D]"
+  arm_core:
+    - value: "application processor: ARM926EJ (MPU subsystem); RAP's core not printed [U] [C:fw]"
+      evidence: "[U] [C:fw]"
+      source: "doc:rm10/L3L4 p. 272"
+    - value: "'ARM9, 220 MHz'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_E70, read 2026-10-09"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz VCTCXO G7501; 19.2 MHz to the application processor from RAP; BT/WLAN TCXO 38.4 MHz G6030; miniSD clock max 25 MHz"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm10/L3L4 p. 271-272, p. 280"
+    note: "[C] prior:matrix row E70 RM-10"
+  dsp:
+    - value: "application processor: TMS320C55x DSP subsystem; modem: 'CDSP' code in the NOR"
+      evidence: "[C:fw]"
+      source: "doc:rm10/L3L4 p. 272-273, p. 288"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 3 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    value: "N2200 = RETU 3.02 (TFBGA108) + N2300 = TAHVO V5.2 LF (TFBGA84); the IHF amplifier is Retu's DPMA; Tahvo's LED driver unused (external SMPS); VSIM2 feeds the 1.8 V card supply; APE core SMPS LM3661"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm10/L3L4 p. 43, p. 275-276, p. 291; doc:rm10/Sch p. 3-4"
+    note: "[C] prior:matrix row E70 RM-10"
+  companions:
+    - value: "LCD controller D4400 Epson S1D13743 (800x480 single-buffered or 352x416 double-buffered, hardware rotation); flip keyboard microcontroller COP8 (in the flip, on I2C); Hall IC TLE4917; level shifter for miniSD (N5200); WLAN front end RF5924"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm10/L3L4 p. 40, p. 43-44, p. 282, p. 298; doc:rm10/Sch p. 7"
+      note: "[C] prior:matrix row E70 RM-10"
+    - value: "by the images: the chip names the software spells: BETTY OMAP1610 OMAP1710 RAP3 RAP3G RAPGSM RAPIDO RETU TAHVO UEM UEMC UEMCLITE UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "two RF ASICs: N7500 HINKU310A (RX) + N7501 VINKU314A (TX); quad-band PA RF9292E9.2 (N7502), WCDMA PA RF9252E8.2 (N7503); VCTCXO 38.4 MHz G7501, VCOs G7500 / G7502"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm10/L3L4 p. 275, p. 299-301; doc:rm10/Sch p. 9"
+    note: "[C] prior:matrix row E70 RM-10"
+
+memory:
+  flash:
+    - value: "CMT: 64 Mbit NOR (D3000); APE: NAND in the combo D5000 - 1024 Mbit by the memories paragraph, the parts list and the part number, 512 Mbit by the functional description"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm10/L3L4 p. 271-272, p. 288; doc:rm10/Sch p. 6"
+      note: "[C] prior:matrix row E70 RM-10"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "CMT: 64 Mbit SDRAM (D3001); APE: 512 Mbit DDR in D5000"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 271-272, p. 288"
+  nand_combo:
+    - value: "no combo on the modem (separate 4Mx16 NOR and 4Mx16 SDRAM); APE: D5000 = K5E1G12ACM-S075 (1G NAND + 512M DDR, FBGA133)"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm10/Sch p. 6; doc:rm10/L3L4 p. 288"
+      note: "[C] prior:matrix row E70 RM-10"
+    - value: "by the images: the builds write the application engine's NAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "miniSD on the application processor's MMC2 port through a level shifter, regulator enable on GPIO41"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 15, p. 279-281"
+  user_drive:
+    value: "'64 MB on-board user memory' + miniSD"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 15"
+
+parts:
+  display:
+    value: "one: 352 x 416 active TFT, 16M colours (262K on the web page), behind the LCD controller S1D13743"
+    evidence: "[C:fw] [W]"
+    source: "doc:rm10/L3L4 p. 15, p. 40, p. 297-298; doc:rm10/Sch p. 7"
+    note: "[W] https://en.wikipedia.org/wiki/Nokia_E70, read 2026-10-09"
+  keypad:
+    value: "fold-out QWERTY in two halves: the engine-side half is a matrix of 6 rows by 7 columns directly on the application processor's pins; the flip side (the ITU keypad and the other QWERTY half) is scanned by a COP8 microcontroller in the flip and reaches the APE over I2C through three coaxial cables (supply, data, clock); joystick with one dome and four springs; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 282-286; doc:rm10/Sch p. 7"
+  camera:
+    value: "2.0 Mpix (UXGA 1600 x 1200) on the application processor (net group CAM_CTRL_APE, CAM_STROBE); no accelerator IC on the schematic; no front camera"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 15, p. 251; doc:rm10/Sch p. 6"
+  audio:
+    value: "RAP + Retu: 8 mm earpiece, 16 mm speaker on N2200 HFSpP/HFSpN (DPMA), microphone; Pop-Port stereo"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 288-292"
+  fm:
+    value: "none in the feature list"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 15-16"
+  bluetooth:
+    value: "TI BRF6150 ROM, Bluetooth 1.2 class 2, WLAN coexistence interface"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 15, p. 276, p. 283-285"
+  irda:
+    value: "IrDA 115 kbps in the feature list, a 1.152 Mbit/s module in the parts list (N4401; CIM-138M7-T on the schematic's UI sheet); host not read [U] [C:fw]"
+    evidence: "[U] [C:fw]"
+    source: "doc:rm10/L3L4 p. 16, p. 43, p. 277-278; doc:rm10/Sch p. 7"
+  usb:
+    value: "USB 2.0 full speed (PictBridge) through the Pop-Port; usb0 pins of HELEN3 on the schematic, INTUSB between Tahvo and the processors"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 15-16, p. 276; doc:rm10/Sch p. 4-6"
+  connector:
+    value: "Pop-Port with ACI; charger; miniSD; SIM; battery; flip connection X4402 with three coaxial cables"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 16, p. 285, p. 292-296"
+  vibra:
+    value: "on N2200 VibraP/VibraN"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 292"
+  lights:
+    value: "one LED SMPS for 4 display LEDs and 2 soft-key LEDs in series; separate enables for the engine QWERTY LEDs and soft-key LEDs on the schematic"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 286; doc:rm10/Sch p. 7"
+  sensors:
+    value: "ambient light: phototransistor + NTC read by N2200; Hall switch TLE4917 (a flip-switch net is on the same UI sheet)"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 43, p. 286; doc:rm10/Sch p. 7"
+  battery:
+    value: "one SIM, 1.8 / 3 V on N2200 VSIM1; BL-6C"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 16, p. 276, p. 278, p. 281"
+  unusual:
+    value: "QWERTY fold: half the keyboard behind a COP8 on I2C, half on the APE's own matrix; WLAN: STLC4370 + RF5924, 6-line host interface = SPI from the APE (WLAN_SPI nets), 802.11b/g; display controller S1D13743; GPS: none; TV-out: none"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 16, p. 276-277, p. 282; doc:rm10/Sch p. 6-8"
+
+boards:
+  engine:
+    value: "transceiver board 1EM (schematic label 1EM_25; component lists 1em-25a and 1em-25b) + flip module 1ff, joined through the hinge by coaxial cables"
+    evidence: "[C:fw]"
+    source: "doc:rm10/L3L4 p. 17, p. 73-75, p. 271, p. 285; doc:rm10/Sch"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "3 builds; depth sampled: read from 1 package staged from the full library (RM-10_EMEA_4.6.exe); packages: listed 14 ok 1; images by role: core 3 variant 29; versions 1.0533.47.15 to 3.0633.09.04; dates 24-04-06 to 20-11-06; decryption none needed, plain 3"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "14 packages named for the type in the full library's listing; 12 versions by name, 1.06100507 to 4.6; 1 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 14 installers in 14 members, 1.67 GiB; package styles: region_sw x13; dp_v x1; software versions by name: 11 (2.0 .. 4.6); data-package versions: 1 (2.0.1.06100507 .. 2.0.1.06100507); variants by name: EMEA x11; APAC x3"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-10_EMEA_4.6.exe (largest, 285 MB)"
+  versions:
+    value: "1.0533.47.15, 2.0618.07.10, 3.0633.09.04; the cellular engine's own identity blocks: 2.0533.47.6, 3.0533.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block, sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 000C192101002000 000C192101002100 000C192101002200 (the middle digits 192101); the application engine's flash algorithm 'OMAP1710 UNISTORE-II-1.2.1 ALG' accepts the hardware ids 17100700 17100701 17100702 17100708"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR APE NAND; the table of contents at CMT 0x400; partitions written (name=size): CMT NOLO=9680 CMT DSP0=1276476 CMT MCUSW=3334936 CMT ADL=43452 APE X-LOADER=8704 APE SOS+LOADER=13312 APE ADL=92672 APE SOS+XZIP=35328 APE SOS*CORE=29365808 CMT RAP3=0 CMT VECTORS=1848; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: rofs rofx rom.eka2; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): APE:ADL=arm9/v4t APE:SOS+LOADER=arm9/v5t APE:SOS+XZIP=none/v4t APE:X-LOADER=none/v5t CMT:ADL=arm9/v4t CMT:NOLO=none/v4t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 3 distinct programs by CodeId, 1273916-1275500 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "15 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CMT_APE_WAKEUP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_ZEUS_CAMERA_FLASHLIGHT_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "39 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "25 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; clock timers, wdog; dsp-interface mdi_rap3g; flash flash; indicators light; the files: hw_aci.c hw_ad.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_kasumi.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_reg.c hw_retu.c hw_tahvo.c hw_timers.c hw_version.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0; device drivers in the ROM's listing: bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd custom.ldd dataport.csy ebridgeutil.ldd ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy ehwa.ldd ehwaomap.pdd elocal.fsy elocd.ldd erofs.fsy euart.pdd eusbc.ldd genericlcd_lcd.ldd ircomm.csy iscdriver.ldd iscdriverextension.ldd iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd mednand.pdd medsd.pdd mobilecrashdriver.ldd msfs.fsy phonetsy.tsy secldd.ldd sim.tsy sosadlserver.ldd ssi.pdd stildd.ldd test.ldd usbisa.ldd wlanldd.ldd wlanpdd.pdd wlanpddumac.pdd xbus.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+  product_codes:
+    value: "53 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:bb5 Care manifests"
+
+hardware:
+  - item: "rap3g-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "helen3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "helen3-c55x"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "link-cmt-ape"
+    basis: "documents"
+    from:
+      - "silicon.family"
+  - item: "brf6150"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "stlc4370"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "kbd-cop8"
+    basis: "documents"
+    from:
+      - "parts.keypad"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "s1d1374x"
+    basis: "documents"
+    from:
+      - "parts.display"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "hinku-vinku"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "nand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-352x416"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl6c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 1 of the 14 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2005; S60 3rd (Symbian 9.1); RAP3G v2.20E; HELEN3 PS2.0 (OMAP1710); Retu + Tahvo; oddities: fold-out QWERTY (APE matrix + COP8 on I2C); S1D13743; WLAN STLC4370; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm10/L3L4 = L3_L4 Issue 1 2006-05 (326 p., RM-10 and RM-24: general p. 15-17, system module p. 271-301 by keyword, parts lists p. 40-44, p. 63-67 searched, camera p. 251); doc:rm10/Sch = Schematics 1.0 2006-05-04 (11 sheets, text layer: IC labels and net names). Not read: L1/L2 3.0; the flip module's schematic is not in the set. Missing: HWID, the RM-24 band and part differences, IrDA host"
+  documents_status: null
+  web: []

@@ -1,0 +1,254 @@
+# SPDX-License-Identifier: MPL-2.0
+# The repository map's words that no manifest holds: what each crate group, folder and file is for. `cargo xtask gen
+# crates` writes docs/architecture/repo-layout.md's tables from them (edit them here, never in the map); its `--check`
+# holds them to the tree:
+# - [groups]: a text for every group that holds a crate, none for one that holds none;
+# - [folders.<path>]: a text for every tracked folder (its name ends in "/") and file in that folder, none for one that
+#   is gone. A table's block in the map is named by its path with "-" for "/" ("top" for "."); a new folder needs its
+#   table here and its two markers in the map;
+# - a text is one line of Markdown, continued over lines ending in " \";
+# - a crate named in a text (`ngfxe-...` in backticks) is a crate or program of the workspace;
+# - {toolchain} is the pinned toolchain's version; a text has no other brace.
+#
+# A crate's purpose is its manifest's `description`; its layer is repo-policy.toml's.
+
+# What each group holds (its layers come from repo-policy.toml).
+[groups]
+"src/emulator/apps" = """
+The emulator's programs: the command line (`ngfxe`), the desktop app, the browser's modules for the virtual PC, the \
+firmware builds and the sounds; beside them the web app (`ngfxe-app-ui/`, npm `@ngfxe/app-ui`)."""
+"src/emulator/libs/app" = """
+The apps' libraries: the protocol, the host-free model, the shell, the session driver, the factory's answers, the \
+skins and the install plans; beside them the core's TypeScript side (`ngfxe-core/`, npm `@ngfxe/core`)."""
+"src/emulator/libs/core" = "The emulation framework (time, the bus, state, the node and processor traits), the machine and the instruments."
+"src/emulator/libs/cpu" = "The instruction-set cores: the ARM cores (mGBA's ARM7TDMI, the ARMv4T core of the TI925T) and the Lead3."
+"src/emulator/libs/dsp" = "The DSP behind the MCU↔DSP mailbox: the MDI boundary, the mailbox's codec, the HLE stand-in."
+"src/emulator/libs/hardware" = """
+Hardware models: the UPP's IP blocks, the Lead3 megacell's peripherals, the PDA generation's and TIKU's blocks, the \
+UEM power chip and the board's parts."""
+"src/emulator/libs/host" = """
+Host adapters: options as arguments, host links, the PC on a socket, the registry's images, the internet port's \
+fetches, the scenario runner."""
+"src/emulator/libs/network" = "The network a phone camps on: GSM's codecs, the radio boundary (Um), the virtual operator and its IP network, and the network's words its hosts keep too."
+"src/emulator/libs/nodes" = """
+The SoC compositions (one node crate per SoC), the Lead3 DSP subsystem they compose and the assembly that turns a \
+board into a machine."""
+"src/emulator/libs/phones" = """
+The phones as data: the descriptor vocabulary, the parts, the `upp` and `tiku` families' products (`tiku` behind its \
+feature), the sketches, the catalogue and the resolver."""
+"src/emulator/libs/runtime" = "The runtime: the session protocol, options, scripts, the session and the factory."
+"src/emulator/libs/sound" = "The built-in sounds: their identities, the Ogg Opus reader, the decoder."
+"src/emulator/libs/translator" = """
+The code translator: the engine, generic over its guests, its two executors (Cranelift native, wasm in the browser) \
+and a front end per instruction set."""
+"src/emulator/libs/wire" = "The wire, sans-IO: Phonet's framing and the PC at the far end of the cable and the air (FBUS, IrDA/IrOBEX)."
+"src/firmware-tools/apps" = """
+The firmware tools' programs: the command line (`ngfxe-fw`) and the studio; beside them the studio's page \
+(`ngfxe-fw-studio-ui/`, npm `@ngfxe/fw-studio-ui`)."""
+"src/firmware-tools/libs/facade" = """
+The tools' facade, the sessions over firmware inputs (the VFS), the studio's protocol and the tools' host services; \
+beside them the studio's client (`ngfxe-fw-studio-client/`, npm `@ngfxe/fw-studio-client`)."""
+"src/firmware-tools/libs/formats" = "The firmware's container formats, one crate per format family, independent of each other."
+"src/firmware-tools/libs/foundation" = "The tools' vocabulary, codecs, knowledge base and crypto."
+"src/firmware-tools/libs/image" = "An image's facts and writers, their analysis and the library census."
+"src/hosting/apps" = "The gateway (`ngfxe-gateway`), the relay the web phone's internet goes through."
+"src/product-catalog/libs/facts" = "The product catalog's library: its facts read, held to their schema and written back, with the pages' tables."
+"src/shared/libs/base" = """
+Leaf libraries every product uses: bytes, digests, signatures, ZIP archives and the JPEG encoders' tables (layer \
+`base`, which every layer may reach)."""
+"src/shared/libs/host" = """
+Host services for both tracks (layer `host-services`), the WebSocket protocol, the HTTPS clients' common setup and \
+the desktop programs' own updates; beside them what both desktop programs' pages share (`ngfxe-host-web/`, npm \
+`@ngfxe/host-web`)."""
+"src/shared/libs/isa" = """
+The instruction sets' decoders (the ARM's with its disassembler, the C55x's with its encoder and disassembler) and the \
+Lead3's delta register, for the cores and the tools."""
+"src/shared/libs/soc" = "The SoCs' register maps both tracks read (layer `soc-leaf`): the UPP8M's MMIO blocks, for its node and the tools."
+"tools/c55x" = "The Lead3 reference written from the manuals alone, its radare2 comparator, the core under its drivers."
+"tools/fuzz" = "The fuzz harnesses; beside them the cargo-fuzz targets, a workspace of their own (`cargo xtask fuzz`)."
+"tools/lab" = "The instruments run by hand, the translator's recorded worlds and their browser harness."
+"tools/measure" = "The A/B, the bench, the metric checker."
+"tools/testkits" = """
+Test support: `ngfxe-testkit` for both tracks, `ngfxe-emu-testkit` for the emulator's tests alone (the tools-track rule), \
+`ngfxe-device-bench` for the models' device tests, `ngfxe-xlat-testkit` for the translator's, `ngfxe-trial-builds` the \
+trials' build table, which the A/B, the bench and the radare2 comparator share."""
+
+# The top level: every folder and file the repository tracks there.
+[folders."."]
+".cargo/" = "Cargo's configuration: the `cargo xtask` alias alone"
+".config/" = "nextest's profiles (`nextest.toml`)"
+".gitattributes" = "line endings (LF) and binaries"
+".github/" = """
+the workflows: check; dev (each build of main to dev); release (a `v*` tag to prod, with the GitHub Release); images \
+(the registry's images); bump (a submodule's push taken onto main); each action pinned by commit, every job off \
+unless `vars.NGFXE_ACTIONS == 'on'` (a publishing one also `vars.NGFXE_PUBLISH`); their composite actions and \
+scripts; `cargo xtask deploy check` holds them; the takedown request form (`ISSUE_TEMPLATE/takedown.yml`) for the \
+hosted site's registry of firmware images"""
+".githooks/" = """
+the pre-commit hook (the guard, SPDX, size and citations over the staged files, Prettier over the staged web files; \
+fmt) and the pre-push hook (the guard over the commits pushed); `cargo xtask hooks` installs them"""
+".gitignore" = "keeps firmware, device data, build outputs and secrets out of `git status` (the guard is the real defence)"
+".gitmodules" = "the assets' submodule, under `modules/`"
+".node-version" = "Node's pin: the workflows' setup reads it, and the local stack's image is held to it"
+".npmrc" = "npm's settings for the npm workspace"
+".prettierignore" = "what Prettier leaves alone"
+".prettierrc.json" = "Prettier's settings for the npm packages and the drivers"
+".taplo.toml" = "the TOML formatter's settings (`taplo fmt`)"
+"AGENTS.md" = "what a coding tool adds to the contributor's rules"
+"CHANGELOG.md" = "the release notes"
+"CONTRIBUTING.md" = "how to contribute: the workflow, the gate, the rules"
+"Cargo.lock" = "the workspace's resolved dependencies (`--locked` everywhere)"
+"Cargo.toml" = "the Rust workspace: its members, shared dependencies and lints"
+"LICENSE" = "the Mozilla Public License 2.0"
+"LICENSING.md" = "the licence (MPL-2.0), the SPDX rule, and how third-party sources are used"
+"NOTICE" = "the copyright and licence notice"
+"SECURITY.md" = "how to report a vulnerability, and how a rights holder asks for a file's removal"
+"README.md" = "the front page: what ngfxe is, how to build, run and validate it"
+"clippy.toml" = "clippy's workspace settings (copies for the host-touching crates: `cargo xtask clippy-conf`)"
+"data/" = "the standard licence texts the third-party notices quote (below)"
+"deny.toml" = "`cargo deny`'s third-party rules: licences, bans of outside crates, advisories, sources"
+"deploy/" = "the ways to run ngfxe (the gateway's chart, the local stack, the app's environments) and ngfxe's own hosting and its workflows' steps (below)"
+"docs/" = "the documentation (below)"
+"eslint.config.js" = "the npm workspace's lint rules (`cargo xtask web-app static`)"
+"modules/" = "the assets' submodule (below)"
+"package-lock.json" = "the npm workspace's resolved packages (licences checked by `cargo xtask npm licences`)"
+"package.json" = """
+the npm workspace: the web app, the core's TypeScript side, the desktop pages' shared side, the studio's page and \
+client, the UI kit with its tokens, themes and brand, the landing site, the catalog browser"""
+"preview.config.mjs" = """
+`npm run preview`: `cargo xtask web`'s output on http://127.0.0.1:8431 as the hosted site serves it (`/app/`, \
+`/studio/`, `/core/`, `/site/`, a published images folder at `/images/`)"""
+"repo-policy.toml" = "the data behind the repository's own checks: layers, size zones, SPDX, product names, unsafe, the guard"
+"rust-toolchain.toml" = "the pinned toolchain (Rust {toolchain} and its targets)"
+"rustfmt.toml" = "rustfmt's settings (`cargo xtask fmt`)"
+"schemas/" = """
+the JSON Schemas of what ngfxe publishes for others to read: a registry's index (`ngfxe.registry/1`), with an \
+example, and a skin package's manifest (`ngfxe.skin/5`)"""
+"src/" = "the source code by product (below)"
+"tests/" = "`ngfxe-tests`: the trials across crates or with firmware, the goldens, the scenarios (below)"
+"tools/" = "the developer kits, never shipped, and `cargo xtask` (below)"
+"typos.toml" = "the spelling checker's allow-list"
+"vitest-run.mjs" = "each npm workspace's `npm run test`: Vitest started so a lower-case drive letter loads no second copy"
+
+[folders.docs]
+"README.md" = "the documentation's index"
+"architecture/" = "the architecture: the overview, the deep pages, this map"
+"decisions.md" = "the decisions in force, with the rules the checks name"
+"formats/" = "the file formats others read or write"
+"guide/" = "running ngfxe, hosting it, adding a phone, a processor or a skin, releasing it"
+"images/" = "the pictures the pages show"
+"reference/" = "the phones, the known limitations, the generated flag references and the gate's environment"
+
+# tests/ (the `ngfxe-tests` package)
+[folders.tests]
+"Cargo.toml" = "the trials' package and its test targets"
+"README.md" = "the trials' guide: their builds and machine, what they share, the loud skips, the trials and their tiers"
+"clippy.toml" = "the trials' clippy copy (host access allowed)"
+"golden/" = "the goldens: hashes and verdicts only; the scenario goldens' shards; the golden moves' files (`moves/`)"
+"midlets/" = """
+the project's test MIDlet suites (`suite.toml` and Java sources each, built by `cargo xtask midlets`) and `stubs/`, \
+CLDC 1.1 and MIDP 2.0 declarations from the published specifications, never packaged"""
+"scenarios/" = "the scenario tiers (`scenarios.toml`, `menus/`), the builds they walk (`builds.toml`), the internet's canned pages"
+"src/" = "the trials' shared library (`ngfxe_tests`): the build table re-exported (`ngfxe-trial-builds`), a build's die, the loud skips, the shared support"
+"tests/" = "the trial binaries, one a file, a trial's modules in its folder"
+
+# src/: the products
+[folders.src]
+"emulator/" = "the emulator: programs (`apps/`), libraries by domain (`libs/`) and its data (`data/`: which crate implements each part of the catalog's hardware, and the crates designed)"
+"firmware-tools/" = "the firmware tools: the command line, the studio and its page (`apps/`), libraries (`libs/`)"
+"hosting/" = "the gateway (`apps/ngfxe-gateway/`)"
+"product-catalog/" = "the product catalog: the facts of every product type of three generations (`data/`), their library (`libs/facts/`) and their browser (`apps/ngfxe-catalog-browser/`, npm `@ngfxe/catalog-browser`)"
+"site/" = "the landing site (`apps/ngfxe-site/`): one static page per environment"
+"shared/" = """
+the layers both tracks use -- the leaf libraries (`base`), the instruction-set decoders (`isa`), the SoCs' register \
+maps (`soc-leaf`), the host services (`host-services`) -- and the UI kit with its tokens, themes and brand; a \
+library of one product that another \
+reuses stays in that product's folder (the gateway reuses the emulator's `ngfxe-emu-proto` and `ngfxe-host-fetch`, \
+the emulator's runtime and app libraries the tools' crates)"""
+
+# modules/: the submodule, its folder named after its repository
+[folders.modules]
+"ngfxe-assets/" = """
+the assets (ngfxe-assets): the built-in skins, the built-in sounds (the set in Ogg Opus, its manifest -- whose bytes \
+are the set's identity -- and its credits), the device content as archived, the product catalog's pictures \
+(`product-catalog/`), each file not the project's own with a row of its ATTRIBUTION.tsv"""
+
+# tools/: the developer kits
+[folders.tools]
+"browser/" = "the browser drivers the web tiers and the bench use (Chrome over CDP, Firefox over WebDriver BiDi)"
+"c55x/" = "the Lead3 reference, its radare2 comparator, the core under the reference's drivers"
+"diag/" = "a development build's diagnostics reviewed by hand: the gateway's lines read from the cluster's Loki (a read-only token from the environment) and summed up -- sessions, unexpected ends, errors"
+"fuzz/" = "the fuzz harnesses and the cargo-fuzz targets"
+"lab/" = "the instruments run by hand, the translator's recorded worlds, the built-in sounds' tool"
+"measure/" = "the A/B, the bench, the metric checker"
+"public-registry-trial.sh" = "a build of one's own against ngfxe's live public registry, by hand: a clean clone built, an image listed, fetched, checked and run"
+"testkits/" = "the test support crates"
+"xtask/" = "`cargo xtask`: the gate (`validate`), the checks, the generators, the builds"
+
+# tools/xtask/src/: xtask's code, a folder per section of its usage; a module of one command at the top level
+[folders."tools/xtask/src"]
+"assets/" = "`assets attribution`: the attribution files written from the records; `skins take`: a corrected skin package written over its built-in"
+"assets.rs" = "the high-resolution sources: `assets check`, the originals held outside the repository against their records"
+"catalog.rs" = "the product catalog's commands: `catalog gen`, `catalog check`, `catalog withdraw`, `catalog originals`"
+"bench.rs" = "the speed classes: `bench`, ngfxe-bench's command line with the builds it needs"
+"checks/" = "the checks: a module per `check-*` command (`model_names/`: `check-no-model-names` and its vocabulary), `guard`, `skins/`, `sounds`, `clippy_conf`, `derived_allow/`"
+"checks.rs" = "the checks' modules declared"
+"commands.rs" = "the command table: every command's row -- how it runs, its entries in the usage; the dispatch, the help and the options refused"
+"corpus.rs" = "the corpus's manifests: `corpus manifest`, `corpus verify`"
+"dsp.rs" = "the Lead3 DSP: `dsp r2-compare`, ngfxe-c55x-radare's command line"
+"gate/" = "the gate: `validate/` (its table of steps, its runner, its record), the `slot` command, `fmt`, `prettier`, `check-scopes`"
+"gate.rs" = "the gate's modules declared"
+"gen/" = "the generators: the crates' pairs of tests (`pairs`), `gen crates`, `gen products`, `gen env`, and `gen emulation` with the tables written from the product catalog's facts (`emulation/`)"
+"gen.rs" = "the generators' modules declared"
+"linux/" = "Linux and fuzzing: the Linux leg (`docker`), the Docker engine as xtask drives it (`engine`), `fuzz`"
+"linux.rs" = "Linux and fuzzing's modules declared"
+"main.rs" = "the program's entry: the submodules' check, then the command table"
+"metrics.rs" = "`metrics`: ngfxe-metrics' command line, and its rows of the gate"
+"midlets.rs" = "our test MIDlets: `midlets`, compiled against the stubs and preverified"
+"new_product/" = "`new-product`'s parts: the catalog folder read, the skeleton and the builds written"
+"new_product.rs" = "adding a phone: `new-product`"
+"parity/" = "Rust against Rust: `parity ab` and its cache of bases, `parity-path`, `gui-path`, the ranges and worktrees they judge"
+"parity.rs" = "parity's modules declared"
+"phonetools.rs" = "the real phone tools: `phonetools`, gnokii and Gammu against the emulator"
+"reports/" = "the reports by hand: `unused-pub`, `code-diff`"
+"reports.rs" = "the reports' modules declared"
+"ship/" = "the web build and what ships: `web/`, `web-app`, `desktop`, `npm`, `notices`, `gateway`, `app`, `deploy/`, `release`, `affected`, `images`, `registry`, `xlat-web`, the HTTP trials"
+"ship.rs" = "what ships' modules declared"
+"util/" = "what every section reads: the arguments, the reports, the tree, the roots, the processes, the environment's table, the slot, the policy, the workspace"
+"util.rs" = "util's modules declared"
+
+# data/: what the products ship that is not code
+[folders.data]
+"licences/" = "the standard licence texts the third-party notices quote, as their authors wrote them: xtask's notices (the programs' Rust half) and every page's build (`@ngfxe/ui-kit`'s)"
+
+# deploy/: the ways to run ngfxe and ngfxe's own hosting; the cluster the gateway runs in is set up in another
+# repository
+[folders.deploy]
+"README.md" = "the folder's index"
+"argocd/" = "the wait on the gateway's deployment (`wait.mjs`): asks Argo CD until the run's version is synced and healthy, ten minutes at most"
+"bump/" = "the bump's commit (`commit.mjs`): a submodule's pointer moved onto main, fast-forward, nothing else touched"
+"charts/" = """
+the gateway's Helm chart (`ngfxe-gateway`), published to GHCR as an OCI chart, its image by digest and the hosted \
+environments' values beside it; `ci/` its check's values"""
+"publish/" = """
+the publish step: its guard (`guard.mjs`: a release only from its own tag's run, a build of main only from main's), \
+the gateway's push (`gateway.sh`) and the pinned tools it runs (`tool.sh`, from `tools.toml`)"""
+"release/" = """
+the release's app guard (`dev-build.mjs`): the run of dev's that built and deployed this commit's app, its build still \
+kept, or the release stops at its plan and says the way through; its tests over fixtures in the API's shape"""
+"workers/" = """
+the Cloudflare Workers that serve the app and the site: the pinned deploy tool (`wrangler`), each Worker's \
+configuration (`app/`, `site/`), the app's script (`app/worker.mjs`: the registry's images at `/images/`, reached as \
+the page is -- behind a gated environment's access code -- unless `env.json` names their own host) and the site's \
+headers"""
+"tools.toml" = """
+the tools `cargo xtask deploy check` runs (helm, kubeconform, actionlint, shellcheck) by SHA-256, each at least 7 days old; below \
+them, the pins other files spell out (`[binaryen]`, the web build's; `[gate]`, the gate's own tools), each file held \
+to its row by xtask's tests"""
+"env/" = """
+the app's environments (`local.json`, `dev.json`, `prod.json`; `ngfxe.env/1`): the relay, the host links, the access \
+code, the registry's server; `cargo xtask app render` writes the served files from them"""
+"images/" = """
+the registry's images' listings (`listings.toml`, held by `cargo xtask check-listings`) and their build server \
+(`build-server.sh`, `server.sh`)"""
+"local/" = "the local stack: the site on nginx and the gateway's image with Docker Compose (`compose.yaml`, `.env.example`)"

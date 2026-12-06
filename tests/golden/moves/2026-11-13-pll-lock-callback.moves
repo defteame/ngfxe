@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move of the saved format (2026-11-13): the PLLs' sections drop the lock callback's two facts.
+# `upp.pll.<NAME>` (DSPPLL, MCUPLL, ACCPLL) version 1 -> 2, 96 -> 80 bytes each. `ngfxe-ip-upp`'s PLL could post its
+# settle as a scheduler event when its holder bound a callback id (`PllConfig::lock_cb`, `sched_ctx_id`), and saved
+# both as facts. No holder bound one: the device phase locks each PLL at its own due time (`Pll::tick`), and every
+# snapshot saved 0 and the instance's index. The path, the two fields and the two facts are gone; the device tests tick
+# the PLLs as the nodes do. The section's other bytes keep their values and order.
+#
+# MACHINE_BEHAVIOUR stays 22: every lock, every read of PLLCR and the DSP clock's rate fall where they fell. An older
+# snapshot is refused at its PLL sections' version. No die moves.
+#
+# Goldens moved with it [C:run]:
+# - `tests/golden/schema/shapes.tsv`: the six PLL lines (`upp.pll.<NAME>` and the two-node proof's `cmt.pll.<NAME>`):
+#   version 1 -> 2, rows 16 -> 14, shape 7b3c7c754345287c -> 8468f46dbb0475c6;
+# - `tests/golden/schema/boot-layout.tsv`: six rows fewer at every point of the seven builds (each line's row count and
+#   layout hash);
+# - `ngfxe-ip-upp`'s `tests/hle_pins.rs`: `behaviour pll` 0x4C6A_3123_27A9_C4CB -> 0xC6A1_EEE4_96E1_D67C, by the
+#   script's section lines alone; `table pll` and every other pin hold;
+# - `tests/tests/synthetic_trial.rs`, by the three PLL sections and the header's payload length alone: 66acc701.. ->
+#   26ae3611.., 7bbd2416.. -> c3136947.., 46fac6a6.. -> 8b980d6e..; its DR4T trace and LST1 window hold.
+#
+# In the A/B every snapshot moves in its three PLL sections and the header's payload length; nothing printed moves.
+
+expect boot/*/*.snap#upp.pll.DSPPLL,upp.pll.MCUPLL,upp.pll.ACCPLL,header
+expect scenarios/starts/**/*.snap#upp.pll.DSPPLL,upp.pll.MCUPLL,upp.pll.ACCPLL,header
+
+# the snapshot plans (`--long` only, so allowed)
+allow plans/**/*.snap#upp.pll.DSPPLL,upp.pll.MCUPLL,upp.pll.ACCPLL,header

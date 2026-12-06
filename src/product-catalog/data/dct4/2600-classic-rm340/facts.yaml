@@ -1,0 +1,493 @@
+schema: 7
+
+summary:
+  designator: "RM-340"
+  aliases: []
+  model: "2600 classic"
+  names:
+    - "2600 classic"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.11"
+  pmic:
+    - "UEMCLite v3.0"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th/6th"
+  announced: "2008-01-22"
+  released: "2008-01-22"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 16
+  mcu_sw_versions: 5
+  first_version: "05.21"
+  last_version: "07.60"
+  census: "joined"
+  builds: 5
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/2600-classic-rm340/lead.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2009*/http://www.nokia.com/press/media_resources/photos/devices/showphotos?category=2600c"
+    image_url: "https://arquivo.pt/wayback/20080222184733id_/http://nds3.nokia.com/pressphotos/public/global/devices/2600c/04_Nokia2600classic_lowres.jpg"
+    date_read: "2026-10-09"
+    sha256: "5e8f5376b3a6a7a4f8890117aed3690534c1a172ebbc8b00749cd3ca11c8892a"
+    bytes: 39036
+    width: 443
+    height: 550
+    file_sha256: "222d220748dff9920eafcb2c4bdd6b938228d6e320aaf7c70771d9b5455eaf9f"
+    file_bytes: 18588
+    file_width: 443
+    file_height: 550
+    note: "the view as the catalog's photo pass recorded it: angle (three-quarter front); orange, three-quarter front; Nokia press photo; only a low-resolution copy is archived"
+
+identity:
+  designator:
+    value: "RM-340"
+    evidence: "[C]"
+    source: "prior:manifest row 85"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the manual describes UPP as the digital ASIC of the 'DCT4 generation' baseband)"
+    evidence: "[C:fw]"
+    source: "Z p.150"
+  names:
+    - value: "2600 classic (RM-340, EU version); RM-341 is the US version"
+      evidence: "[C:fw]"
+      source: "Z p.17"
+    - value: "the builds' product strings: Nokia 2600c"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RM-341 (GSM 850/1900); same BT+FM module sheet (BTHFMRDS 2.0D), camera processor and RF block (HUGIN_PLUS) as the 2330c/2760 schematics"
+    evidence: "[C:fw]"
+    source: "Z p.17; Z-S p.1, p.3, p.7"
+  radio:
+    value: "EGSM 900/1800 dual band (RM-340); GPRS class 6; codecs HR/FR/EFR/AMR"
+    evidence: "[C:fw]"
+    source: "Z p.17"
+  ui_platform:
+    - value: "Series 40 ('OS: ISA', 'UI Style: S40', UI style 'Douglas V', 3 soft keys); MIDP 2.0 Java, XHTML browser, MMS 1.2, video H.263/MPEG4, MP3 + 40-voice polyphonic ringing tones"
+      evidence: "[C:fw]"
+      source: "Z p.18"
+    - value: null
+      evidence: "[U]"
+      note: "edition"
+    - value: "S40 5th/6th"
+      evidence: "[D]"
+      source: "prior:manifest row 85"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2008-01-22"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1183854 (http://web.archive.org/web/20080124022543/http://www.nokia.com/A4136001?newsid=1183854), read 2026-10-10"
+    note: "Nokia's release: 'Today, Nokia unveiled the Nokia 2600 classic and the Nokia 1209'"
+  released:
+    value: "2008-01-22"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1183854 (http://web.archive.org/web/20080124022543/http://www.nokia.com/A4136001?newsid=1183854), read 2026-10-10"
+    note: "Nokia's release: the announcement itself: the Nokia 2600 classic 'has begun shipping, ramping up in all key markets during the first quarter of 2008'"
+  dates:
+    value: "L3/L4 manual Issue 1 dated 12/2007; L1/L2 1.0 2008-01-03"
+    evidence: "[C:fw]"
+    source: "zip folders"
+
+silicon:
+  family:
+    value: "upp, plus a Bluetooth+FM combo chip"
+    evidence: "[C:fw]"
+    source: "Z p.150; Z-S p.1"
+  main_asic:
+    - value: "UPP8M: text 'UPP8Mv6.11', schematic label D2800 'UPP8M_V6.11_PROD'"
+      evidence: "[C:fw]"
+      source: "Z p.150; Z-S p.2"
+    - value: "no parts list, no part code; troubleshooting text also writes 'UPP4M' once"
+      evidence: "[C:fw]"
+      source: "Z p.48"
+    - value: "by the images: the containers accept the ASIC ids 3160 3161 3162 3164 3166"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "none documented"
+    evidence: "[D]"
+    source: "the parts lists, schematics and bulletins cited in main_asic; none of them names an alternative"
+  arm_core:
+    - value: "ARM7TDMI rev4 16/32-bit RISC MCU core"
+      evidence: "[C:fw]"
+      source: "Z p.150"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz crystal B7600 at the RF IC (table label '13/26 MHz'); 32.768 kHz crystal B2200; Bluetooth reference 26 MHz"
+    evidence: "[C:fw]"
+    source: "Z p.158; Z-S p.2, p.9"
+  dsp:
+    - value: "one DSP inside UPP: TI Lead3 16-bit DSP core, 'phase2+', with DMA controller"
+      evidence: "[C:fw]"
+      source: "Z p.150"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 85)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMCLite (low-cost energy management ASIC): schematic label D2200 'UEMCLITE_V3.0_WD_ENA'; 2 x 2.78 V LDOs + 1.8 V + programmable core regulator for BB"
+    evidence: "[C:fw]"
+    source: "Z p.150; Z-S p.2"
+  companions:
+    value: "camera processor N3303 STV0975N (CCP to the sensor; LCDCamClk/LCDCamTxDa lines shared with the LCD bus); audio amplifier N2150 TPA2010D1; white-LED driver N2400 TK65600B-G; BT+FM chip (below)"
+    evidence: "[C:fw]"
+    source: "Z-S p.2, p.7"
+  rf:
+    value: "PMB3258_V1.1 N7600 ('HUGIN_PLUS'); FEM N7700 RF3283E5.2; 26 MHz crystal B7600"
+    evidence: "[C:fw]"
+    source: "Z-S p.3, p.9-10"
+
+memory:
+  flash:
+    - value: "text: 128 Mbit NOR in the combo"
+      evidence: "[C:fw]"
+      source: "Z p.150"
+    - value: "schematic D3000: 'COMBO 256M NOR'"
+      evidence: "[C:fw]"
+      source: "Z-S p.2"
+      note: "text and schematic disagree"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "text: 16 Mbit PsRAM (the same paragraph also says 'SDRAM' and 'SRAM')"
+      evidence: "[C:fw]"
+      source: "Z p.150"
+    - value: "schematic: '32M PSRAM'"
+      evidence: "[C:fw]"
+      source: "Z-S p.2"
+    - value: "UPP8M internal RAM stated as '4.5 MBit'"
+      evidence: "[C:fw]"
+      source: "Z p.150"
+  nand_combo:
+    value: "combo D3000, schematic label 'K5N5633ATM', 'COMBO 256M NOR / 32M PSRAM' (no NAND)"
+    evidence: "[C:fw]"
+    source: "Z-S p.2"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    value: "TFT colour 128 x 160, 65536 colours, serial LCDUI(2:0) bus through EMIF10-LCD02F3"
+    evidence: "[C:fw]"
+    source: "Z p.17, p.150; Z-S p.2, p.7"
+  keypad:
+    value: "ITU-T + 4-way navigation with centre select, 3 soft keys; function keymat on the UI module 2CQ"
+    evidence: "[C:fw]"
+    source: "Z p.18, p.149-150"
+  camera:
+    value: "VGA camera with camera processor STV0975N (HWA shield)"
+    evidence: "[C:fw]"
+    source: "Z p.17; Z-S p.7"
+  audio:
+    value: "16 mm 'Slim Malt' IHF speaker on amplifier TPA2010D1 N2150, earpiece, one microphone; HS jack"
+    evidence: "[C:fw]"
+    source: "Z p.17, p.150; Z-S p.2, p.7"
+  fm:
+    value: "in the BT+FM combo chip BCM2048 (FM_SCL/FM_SDA/FM_INTx, analogue FM audio)"
+    evidence: "[C:fw]"
+    source: "Z p.17; Z-S p.1, p.5"
+  bluetooth:
+    value: "Broadcom BCM2048KUBGT N6000, code 4373511 (sheet 'BTHFMRDS_2.0D', 'Bluetooth & FM radio discrete')"
+    evidence: "[C:fw]"
+    source: "Z-S p.1"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none for data"
+    evidence: "[D]"
+  connector:
+    value: "'Easy flash II' system connector; DC jack + HS jack on the schematic"
+    evidence: "[C:fw]"
+    source: "Z p.17; Z-S p.2"
+  vibra:
+    value: "built-in vibra"
+    evidence: "[C:fw]"
+    source: "Z p.17; Z-S p.2"
+  lights:
+    value: "white-LED driver via DC/DC converter TK65600 controlled from the PMIC DLIGHT; 'pulsating light' feature"
+    evidence: "[C:fw]"
+    source: "Z p.18; Z-S p.7; prior:matrix"
+  sensors:
+    value: "BTEMP/BSI"
+    evidence: "[C:fw]"
+    source: "Z-S p.2"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "system-module text (128/16 Mbit) and schematic (256M NOR / 32M PSRAM, K5N5633ATM) disagree on the memory size"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "engine module 2CP, UI module 2CQ"
+    evidence: "[C:fw]"
+    source: "Z p.149"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents"
+
+firmware:
+  census:
+    - value: "5 builds; packages that name the type: ok 17; images by role: content 848 mcu 5 ppm 241; versions 05.21 to 07.60; dates 18-12-07 to 10-04-09; decryption supported 5; builds shared with RM-341"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type; the census of 2026-10-08"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+    - value: "the full BB5 library (staged) holds 1 package byte-identical to the DCT-4 library's; the census read 1 build there (depth sampled), every one already listed here"
+      evidence: "[C:run]"
+      source: "census:bb5 image platform, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "16 packages; 5 MCU SW versions, 05.21 to 07.60"
+    evidence: "[C]"
+    source: "prior:manifest row 85"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "05.21, 05.22, 05.61, 06.82, 07.60"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3160 3161 3162 3164 3166"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:881C 0020:882C 0020:883C 0089:8981"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 5; bytes: dsp 524028; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "50 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0975"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor256-psram32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "memory.nand_combo"
+      kind: "documents"
+      record: null
+      finding: "system-module text: 128 Mbit NOR + 16 Mbit PsRAM (one paragraph in the three manuals); schematics: 'COMBO 256M NOR / 32M PSRAM' (K5N5633ATM); the matrix flags the 2760 and its 2600 classic row carries the text value"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 85
+      designator: "RM-340"
+      family: "UPP8M v6.x"
+      model: "2600 classic"
+      network: "GSM"
+      main_asic: "UPP8M v6.11"
+      companion: "UEMCLite"
+      packages: 16
+      mcu_sw_versions: 5
+      first_version: "05.21"
+      last_version: "07.60"
+  documents:
+    - "Z = doc:rm340 :: L3 L4 Issue 1 2007-12 (one PDF, 176 pages; PDF page numbers); Z-S = same zip :: Schematics v1.0 (text layer); also L1/L2 1.0-3.0, spare-part bulletin (xls)"
+  documents_status: "present (L1/L2, L3/L4 Issue 1, schematics); no parts list in the manual"
+  web: []

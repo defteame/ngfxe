@@ -1,0 +1,171 @@
+schema: 7
+designator: "NSK-1"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSK-1"
+    packages: 3
+    mcu_sw_versions: 6
+    first_version: "5.00"
+    last_version: "5.61"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 2
+
+builds:
+  - build: "9b5dbe0af172ca95184b2d4bfbd934c11d31389e0d560a1e9c563fb2c620db84"
+    version: "5.00"
+    version_source: "version-block"
+    date: "01-09-98"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSK-1"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsk12915.000"
+        size: 712719
+        sha256: "ccffe0fbe1014d8d6b33ffdb71ad00d2d06463b5aef138a72f6f774412c50b96"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00296200"
+        size: 24576
+        code_id: "3ccf8e67ae1f6c0ad1047529cdf15e7a3c049b2629e9745d8b920695921365a2"
+    packages:
+      - file: "NSK-1_v5.30.exe"
+        size: 3681128
+        sha256: "439d44b2410d756a40bd22c40d49316e0c99c26c75a0ff1bc4a007a406d11488"
+  - build: "ff9bd71c98175af836d4ee491d99602461849492a6c7edf9b76c797366cbf396"
+    version: "05.01"
+    version_source: "version-block"
+    date: "24-09-98"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSK-1"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsk1__05.010"
+        size: 709647
+        sha256: "9a91d5732d4aa3880d827b04d87286d6b650c23745d611abfd443992031714e8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00296400"
+        size: 20992
+        code_id: "305cbe69ddf8d4344bb81e817173a5a96c8636efd04878e721ccfac7b40ce2cc"
+    packages:
+      - file: "NSK-1_v5.30.exe"
+        size: 3681128
+        sha256: "439d44b2410d756a40bd22c40d49316e0c99c26c75a0ff1bc4a007a406d11488"
+  - build: "a678ccdba1f2ade214c518167f3f35c30445c8eeb93da47343432edfeee666a9"
+    version: "05.30"
+    version_source: "version-block"
+    date: "23-04-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSK-1"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsk1__05.300"
+        size: 711951
+        sha256: "6f53f4f329ffc83f2f5003d164e07cb7c53f5f1c1b9fe90ee39075118532ffda"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00296C00"
+        size: 21504
+        code_id: "8f646471b1855778c82225906ee088160d1ff59e158861e1e36817ac9653d9b8"
+    packages:
+      - file: "NSK-1_v5.30.exe"
+        size: 3681128
+        sha256: "439d44b2410d756a40bd22c40d49316e0c99c26c75a0ff1bc4a007a406d11488"
+  - build: "32cfc26ed9f25a57db2adef63821f7c1cc8cb112496ae7ec585fe947740e70bb"
+    version: "5.30"
+    version_source: "version-block"
+    date: "26-04-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSK-1"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsk12915.300"
+        size: 715288
+        sha256: "01f2b974c6b72f4b5294d8d1a902dbd06c0fe6a0d035e5fef404db24bd3088f2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00296C00"
+        size: 25088
+        code_id: "4d1db1deb2382214592be03e2f67f86058e84e44edb2dd67ff4d79718bb7ba13"
+    packages:
+      - file: "NSK-1_v5.30.exe"
+        size: 3681128
+        sha256: "439d44b2410d756a40bd22c40d49316e0c99c26c75a0ff1bc4a007a406d11488"
+  - build: "017e00e679b15d027c4eb64883a85d7b6039d292c2573bf9dd0aebfe57a26a86"
+    version: "05.61"
+    version_source: "version-block"
+    date: "18-11-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSK-1"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsk1__05.610"
+        size: 713231
+        sha256: "5fcb6d671a34bb82d44b2af652b5a29866cc1c89be72607e4e0b94f601b86749"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00297200"
+        size: 21504
+        code_id: "03dca57eaeb9fe7b460cedfdcbffeaf178f4eab19b802abeafddd90a176d3b9b"
+    packages:
+      - file: "nsk1_561.zip"
+        size: 2453436
+        sha256: "2cd19ef2618cb6678274704041845301918fef0de052f1b077c8399ec38a81e6"
+  - build: "b2a5e67c833108fd59326b16d4dda411a87eb934982b99a27ce2c746f3eea031"
+    version: "5.61"
+    version_source: "version-block"
+    date: "18-11-99"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSK-1"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsk12915.610"
+        size: 716568
+        sha256: "25e34c4a750bf4450f6b16ca66197d8dbebc9e7fbe3a06d6c3c3256e386c6b01"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00297200"
+        size: 24576
+        code_id: "86b53386661d6be3f3e65ca46c55df89bffa14c385dc4c4b15e0bc8135281a50"
+    packages:
+      - file: "nsk1_561.zip"
+        size: 2453436
+        sha256: "2cd19ef2618cb6678274704041845301918fef0de052f1b077c8399ec38a81e6"

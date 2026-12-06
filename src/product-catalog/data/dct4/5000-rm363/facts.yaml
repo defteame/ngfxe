@@ -1,0 +1,413 @@
+schema: 7
+
+summary:
+  designator: "RM-363"
+  aliases: []
+  model: "5000"
+  names:
+    - "5000"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.11"
+  pmic:
+    - "UEMCLite v3.0"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th/6th"
+  announced: "2008-04-02"
+  released: "2008-06"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-363"
+    evidence: "[C]"
+    source: "prior:manifest row 98"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4"
+    evidence: "[C:fw]"
+    source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 150"
+  names:
+    value: "Nokia 5000, US version (the archive and prior:work name it 5000d-2)"
+    evidence: "[C:fw]"
+    source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 1, 17; doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet Front row 10"
+  relations:
+    value: "RM-362 = EU version (GSM900/1800), RM-363 = US version (GSM850/1900)"
+    evidence: "[C:fw]"
+    source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 17"
+  radio:
+    value: "GSM 850 / GSM 1900 dual band; GPRS class 6"
+    evidence: "[C:fw]"
+    source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 17"
+  ui_platform:
+    - value: "OS ISA, UI style S40 (Nokia Series 40), \"Douglas 8 UI style with 3 soft keys\", MIDP 2.0 Java"
+      evidence: "[C:fw]"
+      source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 18"
+    - value: "S40 5th/6th"
+      evidence: "[D]"
+      source: "prior:manifest row 98"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2008-04-02"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1205731 (http://web.archive.org/web/20080405120458/http://www.nokia.com/A4136001?newsid=1205731), read 2026-10-10"
+    note: "Nokia's release: 'Nokia unveils four new devices and local email solution …': the Nokia 5000; expected at the announcement: 'expected to begin shipping in the second quarter of 2008'"
+  released:
+    value: "2008-06"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_5000-2336.php, read 2026-10-10"
+    note: "GSMArena (a phone database): GSMArena's Announced field: '2008, April. Released 2008, June'"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "\"UPP8Mv6.11 production new security mode\", D2800, code 4377463"
+      evidence: "[C:fw]"
+      source: "doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 12"
+    - value: "\"UPP8Mv6.11\""
+      evidence: "[C:fw]"
+      source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 150"
+  arm_core:
+    value: "ARM7TDMI rev4 16/32-bit RISC MCU core; 4.5 Mbit internal RAM stated for the UPP8M"
+    evidence: "[C:fw]"
+    source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 150"
+  clocks:
+    value: "crystals 26.0 MHz B7600 and 32.768 kHz B2200"
+    evidence: "[C:fw]"
+    source: "doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 9-10"
+  dsp:
+    - value: "one DSP inside UPP: TI Lead3"
+      evidence: "[C:fw]"
+      source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 150"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 98)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMCLITE V3.0 WD ENA LEADFREE, TFBGA120, D2200, code 4376521"
+    evidence: "[C:fw]"
+    source: "doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 11"
+  companions:
+    - value: "\"HAZE CUSTOM ASIC V1\", BGA36, D2801, code 4377128 - the display is controlled by the UPP through the Haze chip"
+      evidence: "[C:fw]"
+      source: "doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 13; doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 158"
+    - value: "white-LED DC/DC converter TK65600 N2400"
+      evidence: "[C:fw]"
+      source: "doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 18"
+    - value: "camera accelerator: HWA nets and an HWA shield appear in the schematics, no accelerator IC in the component sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm362/Schematics/5000_RM-362_schematics_v1_0 p. 7"
+    - value: null
+      evidence: "[U]"
+      note: "part"
+  rf:
+    value: "\"HUGIN+ PMB3258V1.1 B9C\" N7600 4380103; PA/front-end RF3283E5.2 dual-band EU N7700 4355027 (EU sheet)"
+    evidence: "[C:fw]"
+    source: "doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 21-22"
+
+memory:
+  flash:
+    - value: "spare-part sheet: 256 Mbit NOR die of the combo"
+      evidence: "[C:fw]"
+      source: "doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 14"
+    - value: "system chapter text: 128 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 150"
+      note: "both recorded"
+  ram:
+    value: "spare-part sheet: 32 Mbit PSRAM; system chapter text: 16 Mbit; UPP-internal 4.5 Mbit"
+    evidence: "[C:fw]"
+    source: "doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 14; doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 150"
+  nand_combo:
+    value: "COMBO 256M NOR + 32M PSRAM, FBGA48 PBFREE, D3000, code 4347980"
+    evidence: "[C:fw]"
+    source: "doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 14"
+    note: "no NAND"
+  card:
+    value: "none stated"
+    evidence: "[D]"
+    note: "not in the feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "320x240 TFT colour display"
+      evidence: "[C:fw]"
+      source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 17"
+    - value: "LCD \"AM TFT a-Si 240x320 262k colours Weston\", codes 4850092 / 4850242"
+      evidence: "[C:fw]"
+      source: "doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Mechanical SPL' rows 16-17"
+    - value: "driven through the Haze ASIC"
+      evidence: "[C:fw]"
+      source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 158"
+    - value: "the system chapter text says 128 x 160, 65536 colours"
+      evidence: "[C:fw]"
+      source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 150"
+      note: "both recorded"
+  keypad:
+    value: "bar phone, 3 soft keys; camera key; side key S2430"
+    evidence: "[C:fw]"
+    source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 18; doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Mechanical SPL' row 42, sheet 'Components of Engine Module' row 27"
+  camera:
+    value: "1.3 Mpix camera module (SMIA65), codes 4858026 / 4858132, socket X3301"
+    evidence: "[C:fw]"
+    source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 17; doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Mechanical SPL' rows 28-29, sheet 'Components of Engine Module' row 41"
+  audio:
+    value: "\"Slim Malt\" 16 mm hands-free speaker through amplifier TPA2010D1 N2150 4349805; MP3/AAC and 24-voice polyphonic ringing tones"
+    evidence: "[C:fw]"
+    source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 17-18; doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 17"
+  fm:
+    value: "yes - Bluetooth combined with FM radio: BCM2048A1 (Bluetooth + FM + RDS) N6000 4373511"
+    evidence: "[C:fw]"
+    source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 17; doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 20"
+  bluetooth:
+    value: "BCM2048A1, WLBGA76, N6000, code 4373511; filter Z6000"
+    evidence: "[C:fw]"
+    source: "doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' rows 20, 46"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: "Easy Flash II system connector with 2.5 mm AV jack X2002 (5469663 / 5469029)"
+    evidence: "[C:fw]"
+    source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 17; doc:rm362/Spare Parts/5000_RM-362_Spare_Part_bulletin.xls, sheet 'Components of Engine Module' row 34"
+  vibra:
+    value: "built-in vibra"
+    evidence: "[C:fw]"
+    source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 17"
+  lights:
+    value: "white LEDs on the DC/DC driver; \"pulsating light\" indication"
+    evidence: "[C:fw]"
+    source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 18"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "QVGA 262k-colour panel on a UPP8M engine through a dedicated display ASIC (Haze) - a part with no model in the present record"
+    evidence: "[D]"
+
+boards:
+  engine:
+    - value: "schematics: board 2ld_30c"
+      evidence: "[C:fw]"
+      source: "doc:rm362/Schematics/5000_RM-362_schematics_v1_0 p. 11-12"
+    - value: "manual text: engine module 2CP (the 2630 wording)"
+      evidence: "[C:fw]"
+      source: "doc:rm362/L3L4 Iss1 2008-04/5000_RM-362_RM-363_SM_L3L4 p. 149"
+      note: "both recorded"
+  hwid:
+    value: null
+    evidence: "[U]"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 98"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "haze"
+    basis: "documents"
+    from:
+      - "parts.display"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "cam-smia"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor256-psram32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "parts.display"
+      kind: "record"
+      record: "display and memory from the shared paragraph (prior:matrix)"
+      finding: "a 240x320 262k TFT driven through a 'Haze' custom ASIC (D2801, 4377128); combo 256M + 32M (4347980); UPP8M v6.11 code 4377463"
+      source: "reading:dct4: L3/L4 p. 17, 158; spare-part sheet rows 12-14"
+    - about: "boards.engine"
+      kind: "documents"
+      record: null
+      finding: "the reused system paragraph names the engine '2CP' (and 128 Mbit + 16 Mbit, 128x160); the schematics: 2ld_30c"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 98
+      designator: "RM-363"
+      family: "UPP8M v6.x"
+      model: "5000d-2"
+      network: "GSM"
+      main_asic: "UPP8M v6.11"
+      companion: "UEMCLite"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rm362: L3/L4 Issue 1 2008-04 (no parts chapter), L1/L2 1.0, Schematics, Spare Part bulletin for RM-362 (.xls); no component sheet specific to RM-363 (archive listing read 2026-10-08)"
+  documents_status: null
+  web: []

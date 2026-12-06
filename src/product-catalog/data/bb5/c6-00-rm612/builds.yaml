@@ -1,0 +1,155 @@
+schema: 7
+designator: "RM-612"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-612"
+    packages: 71
+    mcu_sw_versions: 7
+    first_version: "10.0.021"
+    last_version: "40.0.021"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CHINA EURO MEA SEAP"
+census_packages: 2
+
+builds:
+  - build: "0634f15445faf3545b64c3e6807a44361dd781db7273f45041497016a5a95013"
+    version: "10.0.021"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-612_10.0.021_prd.core.C00"
+        size: 115435995
+        sha256: "0634f15445faf3545b64c3e6807a44361dd781db7273f45041497016a5a95013"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817680
+        code_id: "e7e4e9d2010ee74e3ee1ca7f5b87a25687b5ce8d7f7b9ff0f0bf2a8033499ba1"
+    packages:
+      - file: "RM-612_EURO_10.0.021_v1.0.exe"
+        size: 354350147
+        sha256: "d283398bd581814493615ca0480b4636ea19e04f9729d27e512f2e3e8c08f1dc"
+  - build: "e22ab92fa0204d31e66c4648cc0889b82f0af89ab401a2f5c653182b46e371c3"
+    version: "10.0.021"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM612_APE_ONLY_ENO_10w20_v0.014.fpsx"
+        size: 2812623
+        sha256: "e22ab92fa0204d31e66c4648cc0889b82f0af89ab401a2f5c653182b46e371c3"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-612_EURO_10.0.021_v1.0.exe"
+        size: 354350147
+        sha256: "d283398bd581814493615ca0480b4636ea19e04f9729d27e512f2e3e8c08f1dc"
+  - build: "25ee39973f2e12b03c02904b0da889a10b9dcf0b34599a34899a9e9de63343de"
+    version: "40.0.021"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM612_APE_ONLY_ENO_10w49_v0.018.fpsx"
+        size: 2811089
+        sha256: "25ee39973f2e12b03c02904b0da889a10b9dcf0b34599a34899a9e9de63343de"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-612_EURO_40.0.021_v7.0.exe"
+        size: 408021430
+        sha256: "ef6bfa85f07c14bd8ef5b773c2f6513b90ae4e540cfa1c39f7333e941b74097c"
+  - build: "2d58cf486d90d097a7270a1e5a54bc663a8189b1957e24c09339e8f28092a064"
+    version: "40.0.021"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-612_40.0.021_prd.core.C00"
+        size: 117352544
+        sha256: "2d58cf486d90d097a7270a1e5a54bc663a8189b1957e24c09339e8f28092a064"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817680
+        code_id: "c5b3aef2bd0b4b38fdaf7ddcc1461982a63d9b0783106ff0752d1fa99b409aac"
+    packages:
+      - file: "RM-612_EURO_40.0.021_v7.0.exe"
+        size: 408021430
+        sha256: "ef6bfa85f07c14bd8ef5b773c2f6513b90ae4e540cfa1c39f7333e941b74097c"

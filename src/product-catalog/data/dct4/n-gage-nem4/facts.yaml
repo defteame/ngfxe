@@ -1,0 +1,1605 @@
+schema: 7
+
+summary:
+  designator: "NEM-4"
+  aliases: []
+  model: "N-Gage"
+  names:
+    - "N-Gage"
+  generation: "dct4"
+  family: "wd2"
+  nodes:
+    - "wd2"
+    - "da250"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP_WD2 v2.4"
+  pmic:
+    - "UEMK v4.4"
+  dsp: "Lead3, MDI (WD2 boot) + DA250 (C55x [W]) MADI"
+  ui: "S60 1st"
+  announced: "2003-02-05"
+  released: "2003-10-07"
+  form_factor: "bar"
+  line: "mobile game deck"
+  weight_g: 137
+  size_mm: "133.7 x 69.7 x 20.2"
+  volume_cc: 139
+  display_in: "2.1"
+  battery_mah: 850
+  photos: 20
+  packages: 12
+  mcu_sw_versions: 5
+  first_version: "03.03"
+  last_version: "04.17"
+  census: "joined"
+  builds: 5
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia N-Gage was a mobile game deck, a handheld games machine built around a tri-band GSM phone, shown by
+      Nokia on 5 February 2003 and sold from 7 October 2003. Its games came on MultiMediaCard game cards, and players
+      could meet over Bluetooth at close range or over GPRS in the N-Gage Arena, Nokia's online community for the deck.
+      Beside the games it was a Series 60 smartphone on Symbian OS, with e-mail, multimedia messages, an XHTML browser
+      and Java, and it added an MP3 and AAC music player, a stereo FM radio and a USB link for loading music from a
+      computer. Nokia had promised it in November 2002 as the first product of a new category, aimed it at active and
+      dedicated gamers, signed up publishers such as Activision, Eidos, Sega, Taito and THQ, and published games of its
+      own for it.
+    evidence: "[W]"
+    source: "nokia-2003-02-05-b; nokia-2002-11-04-p (the first of the category, Series 60 and Symbian); nokia-2003-05-14 (who it was for, Nokia as publisher); nokia-2003-10-06-b (the sales start, the N-Gage Arena)"
+  lineup:
+    value: >-
+      Nokia first named the mobile game deck as a category of its own at its Mobile Internet Conference in Munich on 4
+      November 2002, where it launched the 6100 (NPL-2) and the 7250 (NHL-4J) among others, and promised the N-Gage for
+      February 2003. It showed the deck at events in London and Sydney, where T-Mobile agreed to build games services
+      for it. The 2003 annual report counted it with the 7700 media device among products of new functional categories,
+      later the charge of the Multimedia business group's games unit. Its software was the Series 60 of the 7650
+      (NHL-2NA) and 3650 (NHL-8), and Mobile-Review saw the 7650 as its starting point and the 3300 (NEM-1) music phone
+      as its near relative in layout. Sales began in more than 60 countries on 7 October 2003; in the United States
+      T-Mobile was its first operator, with Target, Electronics Boutique, GameStop and Circuit City selling it.
+    evidence: "[W]"
+    source: "nokia-2002-11-04-g; nokia-2002-11-04-p; nokia-2003-02-05-b; nokia-2003-02-05-g; nokia-20f-2003; mobile-review-2003-10-01 (the 7650, the 3300); mobile-review-2003-10-02 (Series 60); nokia-2003-10-06-b; nokia-2003-09-23-e"
+  design:
+    value: >-
+      A wide, fan-shaped slab of 133.7 x 69.7 x 20.2 mm and 137 grams, held sideways in both hands: the screen sits in
+      the middle, the rocker, five-way in menus and eight-way in games, on its left, and the keypad on its right with
+      the 5 and 7 keys shaped as game buttons. The call and end keys flank the top of the screen, and keys of their own
+      open the menu, the music player and the radio. The earpiece sits on one edge and the microphone on the other, so a
+      call meant holding the deck edgewise to the cheek unless the headset or the speaker served, and the card slot lies
+      under the battery. A mini-USB socket and the charger socket are on the left side, the power key on the right, and
+      two headset sockets share an end with the loudspeaker. Nokia offered it in silver and in grey and green in Europe
+      and Asia-Pacific, in grey alone in the United States; the front cover and the keymat could be changed.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-02-05-b (the size, the weight); nokia-2003-04-17 (fan-shaped); n-gage-com-ngage-techspex (the rocker, the keys); mobile-review-2003-10-01 (the layout, the edges, the covers); n-gage-com-ngage-covers (the colours); the catalog: parts.keypad, parts.connector, memory.card"
+  inside:
+    value: >-
+      Inside it is a phone with two processors. A UPP WD2 version 2.4, the PDA version of the DCT-4 processor, runs the
+      phone and Symbian OS 6.1 with Series 60 from three 64 Mbit burst NOR flashes and 128 Mbit of SDRAM, beside a UEMK
+      version 4.4 power chip and a Mjoelner direct-conversion radio chip for three bands. A Texas Instruments
+      TMS320DA250 audio processor with its own 16 Mbit flash and 12 MHz crystal plays MP3 and AAC through a TLV320AIC23B
+      stereo codec, owns the USB socket and shares the game card with the main processor, an LP3928 handing the card
+      from one to the other; the two talk over the power chip's infrared pins, the phone having no infrared. A TEA5767
+      receives FM radio, an LRB-2 module gives Bluetooth, and the 176 x 208 MD-TFD screen shows 4,096 colours. There is
+      no camera and no Pop-Port.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.family, silicon.main_asic, identity.label, firmware.symbian, memory.flash, memory.ram, silicon.pmic, silicon.rf, silicon.dsp, memory.card, parts.audio, parts.usb, silicon.companions, parts.irda, parts.fm, parts.bluetooth, parts.display, parts.camera, parts.connector"
+  reception:
+    value: >-
+      Nokia reported a very positive first response, with many shops sold out on the first day, and more than 600,000
+      decks shipped by the end of 2003, the uptake slower in North America than in Europe and Asia-Pacific; by April
+      2004 it called the sales disappointing. Mobile-Review's review in three parts, October 2003, liked the bright
+      screen and found the deck comfortable for 2D games, but judged calls awkward, held edgewise, the card slot under
+      the battery a nuisance and a charge spent after two to two and a half hours of play; at about 350 dollars it
+      expected modest sales. Wikipedia records the mocking nickname taco phone, American retailers offering rebates of
+      100 dollars within weeks of the launch, and Nokia's admission in November 2005 that sales had reached only a third
+      of its expectations. Mobile-Review's review of the QD in August 2004 already called the first deck a failure.
+    evidence: "[W]"
+    source: "nokia-2003-10-16-b; nokia-2004-01-22; nokia-2004-04-16; mobile-review-2003-10-01; mobile-review-2003-10-30; wikipedia-n-gage; mobile-review-2004-08-02"
+  after:
+    value: >-
+      Nokia announced the N-Gage QD (RH-29) on 14 April 2004, six months after the first sales, as the second generation
+      N-Gage and its second mobile game deck: smaller, with the card slot reachable without removing the battery and the
+      earpiece on its face, but without the radio, the music player and the USB port. Both decks took the same game
+      cards, Nokia's N-Gage site still presented the first model beside the QD at the end of 2005, and Nokia counted the
+      two together when it reported one million decks shipped in September 2004. The library holds twelve packages for
+      the N-Gage, MCU software 03.03 to 04.17, and the census dates its builds from 26 August 2003 to 12 January 2004.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2004-04-14; nokia-2004-04-16; mobile-review-2004-08-02 (what the QD gave up); n-gage-com-ngage-techspex (the site of 2005); nokia-2004-09-01-b; the catalog: firmware.library, firmware.census, firmware.versions"
+  notable:
+    - value: >-
+        The first product of the mobile game deck category, which Nokia announced in November 2002, three months before
+        it showed the deck itself
+      evidence: "[W]"
+      source: "nokia-2002-11-04-g; nokia-2002-11-04-p; nokia-2003-02-05-b"
+      note: "Nokia's release: 'the first game optimized product in the mobile game deck category'"
+    - value: >-
+        Two processors in one deck: a TMS320DA250 audio processor with its own flash and USB port runs the music player
+        and takes turns with the UPP WD2 at the game card
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.family, silicon.dsp, memory.card, parts.usb"
+    - value: >-
+        Its music half, a DA250 with a TLV320AIC23B codec and a TEA5767 radio, recurs in the 3300 (NEM-1), the music
+        phone Nokia announced five weeks later
+      evidence: "[C:fw] [D]"
+      source: "the catalog: silicon.dsp, parts.audio, parts.fm, identity.announced; the catalog: NEM-1 silicon.dsp, NEM-1 silicon.companions, NEM-1 parts.fm, NEM-1 identity.announced; mobile-review-2003-10-01 (the likeness)"
+      note: "a reading of the two types' cells: both carry the TMS320DA250 with its own flash, the TLV320AIC23B and the TEA5767; announced on 5 February and 11 March 2003"
+    - value: >-
+        Its earpiece is on its edge, so callers held it side-on to the cheek, which earned it the nickname taco phone
+      evidence: "[W]"
+      source: "mobile-review-2003-10-01; wikipedia-n-gage"
+    - value: >-
+        Its version of Tony Hawk's Pro Skater won the mobile game award at the first BAFTA Games Awards, on 25 February
+        2004
+      evidence: "[W]"
+      source: "nokia-2004-02-27"
+    - value: >-
+        Its schematics name the project Starship, the codename Wikipedia gives the original N-Gage
+      evidence: "[C:fw] [W]"
+      source: "the catalog: identity.names; wikipedia-n-gage"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "nokia-2003-04-17; mobile-review-2003-10-01"
+    note: "a one-piece deck that does not open, held sideways with keys either side of the screen; the 3300 (NEM-1), whose layout Mobile-Review likens to it, is a bar in the catalog; Nokia's report: 'This fan-shaped device'"
+  dimensions:
+    value: "133.7 x 69.7 x 20.2 mm; 139 cc"
+    evidence: "[W]"
+    source: "nokia-2003-02-05-b; n-gage-com-ngage-techspex; mobile-review-2003-10-01; gsmarena-2004"
+    note: "GSMArena rounds it to 134 x 70 x 20 mm"
+  weight:
+    value: "137 g"
+    evidence: "[W]"
+    source: "nokia-2003-02-05-b; n-gage-com-ngage-techspex; mobile-review-2003-10-01; gsmarena-2004"
+    note: "Nokia's page: with the standard battery; 4.83 ounces on its American figures"
+  display:
+    value: "2.1 in, 176 x 208 pixels, 4,096 colours, active matrix (MD-TFD), lit by four white LEDs"
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-n-gage (the inches); nokia-2003-02-05-b (the pixels, the colours); gsmarena-2004 (TFT); the catalog: parts.display"
+    note: "the inches are Wikipedia's, citing two magazines of 2003; Mobile-Review gives an area of 30 x 42 mm, about 2.0 in by its diagonal, and 176 x 220 pixels against Nokia's 176 x 208"
+  battery:
+    value: "BL-5C, Li-Ion, 850 mAh"
+    evidence: "[W] [C:fw]"
+    source: "n-gage-com-ngage-techspex (the BL-5C); the catalog: parts.battery; mobile-review-2003-10-01; gsmarena-2004"
+    note: "Nokia's page: a full charge with the ACP-12 takes 1 h 35 min"
+  endurance:
+    value: "talk up to 2-4 h; standby up to 150-200 h; games 3-6 h; music up to 8 h; radio up to 20 h"
+    evidence: "[W]"
+    source: "nokia-2003-02-05-b; n-gage-com-ngage-techspex"
+    note: "games by kind of game; GSMArena gives the upper ends, 4 h and 200 h; Mobile-Review's sample played for two to two and a half hours on a charge and lasted up to three days as a phone"
+  camera:
+    value: "none"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: parts.camera; wikipedia-n-gage"
+  memory:
+    value: "3.4 MB of internal memory shared by contacts, messages, pictures and applications; MultiMediaCard game and memory cards of 32 to 512 MB, sold separately, in a slot under the battery"
+    evidence: "[W] [C:fw]"
+    source: "n-gage-com-ngage-techspex; mobile-review-2003-10-02 (3.4 MB of 4 MB); gsmarena-2004; the catalog: memory.card"
+    note: "Nokia's page of 2005 lists cards of 32, 64, 128, 256 and 512 MB; Mobile-Review in October 2003 found only 32, 64 and 128 MB cards supported and none in the box; the service bulletins name a 16 MB card replaced by a 32 MB one"
+  connectivity:
+    value: "GSM 900/1800/1900 with GPRS (class 6, class B, up to 40.2 kbit/s) and HSCSD (up to 43.2 kbit/s); Bluetooth; USB 1.1 on a mini-USB socket, for music and files from a computer; no infrared, no Pop-Port"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-02-05-b; n-gage-com-ngage-techspex; the catalog: identity.radio, parts.bluetooth, parts.usb, parts.irda, parts.connector"
+    note: "the service manual: a USB 1.1 device port of the audio processor, on a mini-B socket; the phone's own FBUS and MBUS only on test pads"
+  media:
+    value: "games on MultiMediaCard game cards, alone or with others over Bluetooth, and the N-Gage Arena over GPRS; MP3 and AAC music player, with Nokia Audio Manager for the computer; stereo FM radio; an AAC recorder for the radio and a stereo line input; a RealOne player; MP3, AAC, MIDI and WAV ringing tones; Java (MIDP 1.0); an XHTML browser; multimedia messages and e-mail (IMAP4, POP3, SMTP); a voice recorder and voice dialling; a hands-free speaker; a screenshot application"
+    evidence: "[W] [C:fw]"
+    source: "n-gage-com-ngage-techspex; nokia-2003-02-05-b; nokia-2003-10-06-b (the N-Gage Arena); mobile-review-2003-10-02 (RealOne, the screenshots); the catalog: firmware.java, parts.fm"
+  colours:
+    value: "silver, and grey and green, in Europe and Asia-Pacific; grey alone in the United States"
+    evidence: "[W]"
+    source: "n-gage-com-ngage-covers"
+    note: "Nokia's page: 'silver and grey/green', 'only the grey game deck' in the US; its picture of the cover is named dark grey; Mobile-Review: the front covers and keymat could be changed"
+  price:
+    - value: "USD 299, suggested retail price in the United States"
+      evidence: "[W]"
+      source: "nokia-2003-09-23-e"
+      note: "T-Mobile's and Nokia's release: 'will have a suggested retail price of $299', at Target, Electronics Boutique, GameStop and Circuit City, with a T-Mobile trial; no Nokia source read gives a price in euros"
+    - value: "USD 350, about, at the start of sales"
+      evidence: "[W]"
+      source: "mobile-review-2003-10-30"
+      note: "the review's figure, not Nokia's, and for no market it names; Mobile-Review's review of the QD says the deck's price later fell from 300 to 200 dollars, Wikipedia that American retailers offered 100-dollar rebates within 17 days; not published"
+  market:
+    value: "worldwide"
+    evidence: "[W]"
+    source: "nokia-2003-10-06-b; nokia-2003-02-05-b; nokia-20f-2003"
+    note: "sales began on 7 October 2003 in more than 60 countries through some 30,000 shops; Nokia's release: 'Built for active and hardcore gamers'; the 20-F names adults who own game devices and consoles as its audience; in the United States with T-Mobile service"
+  line:
+    value: "mobile game deck"
+    evidence: "[W]"
+    source: "nokia-2002-11-04-g; nokia-2002-11-04-p; nokia-20f-2003"
+    note: "Nokia's release: 'a new mobile game deck product category'; the 2003 annual report: products in 'new functional categories', the N-Gage among them, under the Multimedia business group's games unit"
+  predecessor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; Mobile-Review calls the 7650 (NHL-2NA) its starting point and likens its layout to the 3300 (NEM-1), and Wikipedia says the 5510 (NPM-5) had used a similar layout before; looked in: Nokia's releases, Nokia's N-Gage site, Mobile-Review, GSMArena, Wikipedia"
+  successor:
+    value: "the N-Gage QD (RH-29)"
+    evidence: "[W]"
+    source: "nokia-2004-04-16; nokia-2004-04-14; wikipedia-n-gage; mobile-review-2004-08-02"
+    note: "Nokia's report: 'the second generation N-Gage, the N-Gage QD game deck'; the version for the Americas is the RH-47; Wikipedia calls the QD a redesign of the original, Mobile-Review a less costly version of it"
+  sales:
+    - value: "more than 600,000 shipped in 2003, from 7 October; one million N-Gage and N-Gage QD decks together by 1 September 2004; 1.3 million sold by the end of 2004; more than 2 million by October 2005"
+      evidence: "[W]"
+      source: "nokia-2004-01-22; nokia-2004-09-01-b; nokia-2005-01-27; nokia-2005-10-20"
+      note: "Nokia's figures; from the QD's first shipments in May 2004 they count both models, with no split given"
+    - value: "3 million in its two years, both models"
+      evidence: "[W]"
+      source: "wikipedia-n-gage"
+      note: "Wikipedia's infobox and text, citing GamePro (2007); its sales section also gives over 2 million shipped by 2007, citing The New York Times; disagrees with Nokia's cumulative figures; not published"
+  sales_package:
+    value: "the deck, a BL-5C battery, an ACP-12 charger, an HDD-2 stereo headset, a DKE-2 USB cable, an ADE-2 recording cable, an ADA-2 adapter cable, the user's guide, a CD-ROM and a games brochure"
+    evidence: "[W]"
+    source: "n-gage-com-ngage-techspex; mobile-review-2003-10-01; nokia-2003-09-23-e"
+    note: "Mobile-Review's sample came with the deck, a charger, the BL-5C, a stereo headset, a synchronisation cable, an audio cable, the user's guide and a software CD, but no game card or memory card"
+
+photos:
+  - file: "dct4/n-gage-nem4/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051028141413/http://nds2.photos.nokia.com:80/press/photo/ngage/zip/n_gage01_hires.zip"
+    image_url: "https://web.archive.org/web/20051028141413id_/http://nds2.photos.nokia.com:80/press/photo/ngage/zip/n_gage01_hires.zip"
+    date_read: "2026-10-09"
+    sha256: "82034203e9746eb99780cb980ef6ae1ec5b9c6d75445b71d87519ae14029d0d9"
+    bytes: 12546741
+    width: 4446
+    height: 2757
+    file_sha256: "3dfae7d04b6ba526f0cc9de67d4ea173e8ab7401fe734b17b58ef9d256a643f2"
+    file_bytes: 54218
+    file_width: 1200
+    file_height: 744
+    note: "front, on the launch campaign's dark ground (not white); Nokia press photo, from a high-resolution press ZIP"
+  - file: "dct4/n-gage-nem4/front-silver.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/ngage/zip/*"
+    image_url: "https://web.archive.org/web/20051028141437id_/http://nds2.photos.nokia.com:80/press/photo/ngage/zip/n_gage02_hires.zip"
+    date_read: "2026-10-13"
+    sha256: "df62b90a537527d62cafa8a091d2910fa267402bef6a43f39ec98c4c3fc25780"
+    bytes: 12234924
+    width: 4446
+    height: 2757
+    file_sha256: "4e35206486351864b3337ce278d0d01764f4db819584db57e1d34c19d9770c16"
+    file_bytes: 34636
+    file_width: 800
+    file_height: 496
+    note: "front on, a cartoon hedgehog game character on the display, black ground with a dark orange glow; the same shot as the lead with another screen, published by Nokia as a picture of its own; the press photo bank's high-resolution ZIP n_gage02_hires, the largest copy found (the Austrian press pool's n_gage02_lores is smaller)"
+  - file: "dct4/n-gage-nem4/front-silver-2.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/ngage/zip/*"
+    image_url: "https://web.archive.org/web/20051028143532id_/http://nds2.photos.nokia.com:80/press/photo/ngage/zip/n_gage04_hires.zip"
+    date_read: "2026-10-13"
+    sha256: "12e1d72c047db3ac633591de790a1f98b4edccd04c5c0e2f552f0f2f3cac2c2a"
+    bytes: 11821541
+    width: 4446
+    height: 2757
+    file_sha256: "eafe2c9b958f384a74b322706352fa8a15daca86b66b35143da52e8582eacf2a"
+    file_bytes: 35640
+    file_width: 800
+    file_height: 496
+    note: "front on, a shooting game seen from above in a red room on the display, black ground with a dark orange glow; the same shot as the lead with another screen; the press photo bank's high-resolution ZIP n_gage04_hires, the largest copy found (the Austrian pool's n_gage04_lores is smaller)"
+  - file: "dct4/n-gage-nem4/front-silver-3.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/ngage/zip/*"
+    image_url: "https://web.archive.org/web/20051028141502id_/http://nds2.photos.nokia.com:80/press/photo/ngage/zip/n_gage05_hires.zip"
+    date_read: "2026-10-13"
+    sha256: "703fa0f916b05524eec81cbb552d3fd420b428ee94edd4aacb1c62f339d662be"
+    bytes: 11832973
+    width: 4446
+    height: 2757
+    file_sha256: "e4ba740a01fecc551f4ddc5dd65a774d5a57a0545a1e4e2dcdc89968f9c11313"
+    file_bytes: 37006
+    file_width: 800
+    file_height: 496
+    note: "front on, a motorcycle racing game on the display, black ground with a dark orange glow; the same shot as the lead with another screen; the press photo bank's high-resolution ZIP n_gage05_hires, the largest copy found (the Austrian pool's n_gage05_lores is smaller)"
+  - file: "dct4/n-gage-nem4/front-silver-4.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/ngage/zip/*"
+    image_url: "https://web.archive.org/web/20051028143602id_/http://nds2.photos.nokia.com:80/press/photo/ngage/zip/n_gage06_hires.zip"
+    date_read: "2026-10-13"
+    sha256: "510a4b55f94b271e9730fed920d83f67ee78774c2df26b72e373eeb0f65b673c"
+    bytes: 11835336
+    width: 4446
+    height: 2757
+    file_sha256: "281d245b27e9bb3bc748ec3a3d175b663c2d098611d6cad594719653d7c6094d"
+    file_bytes: 36596
+    file_width: 800
+    file_height: 496
+    note: "front on, a shooting game in a blue-grey corridor on the display, black ground with a dark orange glow; the same shot as the lead with another screen; the press photo bank's high-resolution ZIP n_gage06_hires, the largest copy found (the Austrian pool's n_gage06_lores is smaller)"
+  - file: "dct4/n-gage-nem4/front-silver-5.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/ngage/zip/*"
+    image_url: "https://web.archive.org/web/20051028143831id_/http://nds2.photos.nokia.com:80/press/photo/ngage/zip/n_gage07_hires.zip"
+    date_read: "2026-10-13"
+    sha256: "73203ce8185212d64b84b614db9f99922db4c1accb0aaf91bd76f50c2a56b119"
+    bytes: 12020059
+    width: 4446
+    height: 2757
+    file_sha256: "9b9d4d4d2055dc3f59985cad4fbb9e2e98ccc7cb2d332849cbdfdca9b53ddfb3"
+    file_bytes: 34098
+    file_width: 800
+    file_height: 496
+    note: "front on, a skateboarding game with its score on the display, black ground with a dark orange glow; the same shot as the lead with another screen; the press photo bank's high-resolution ZIP n_gage07_hires, the largest copy found (the Austrian pool's n_gage07_lores is smaller)"
+  - file: "dct4/n-gage-nem4/front-silver-6.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/ngage/zip/*"
+    image_url: "https://web.archive.org/web/20051028144041id_/http://nds2.photos.nokia.com:80/press/photo/ngage/zip/n_gage08_hires.zip"
+    date_read: "2026-10-13"
+    sha256: "79c912734af6f66113b0fa7c885e2b31437d16b2d7ce70f145c673e3325f16de"
+    bytes: 11608643
+    width: 4446
+    height: 2757
+    file_sha256: "1d92eb8c0a963402a744abf61a0abc09602de1e53a1de03cbd1e0ff42099139c"
+    file_bytes: 37074
+    file_width: 800
+    file_height: 496
+    note: "front on, a platform game by a waterfall on the display, black ground with a dark orange glow; the same shot as the lead with another screen; the press photo bank's high-resolution ZIP n_gage08_hires, the largest copy found (the Austrian pool's n_gage08_lores is smaller)"
+  - file: "dct4/n-gage-nem4/front-silver-7.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/ngage/zip/*"
+    image_url: "https://web.archive.org/web/20060506103728id_/http://nds1.nokia.com:80/press/photo/ngage/zip/N-Gage_52.zip"
+    date_read: "2026-10-13"
+    sha256: "a9ea5e2e8692935c25a8ef850bf48ef5d4dbc06a0b384fcb1129d8264fac0a33"
+    bytes: 12605473
+    width: 4446
+    height: 2757
+    file_sha256: "8cdcd8685044841f28e6a1a28022f4bcf66092c85f06511fb3835be9adcbeb3b"
+    file_bytes: 30382
+    file_width: 800
+    file_height: 496
+    note: "front on, a snowboarding game on the display, black ground with a dark orange glow; the same shot as the lead with another screen; the press photo bank's high-resolution ZIP N-Gage_52, the largest copy found (the Austrian pool's N-Gage_52 JPEG and Forum Nokia's 300 px n-gage-05-f are smaller)"
+  - file: "dct4/n-gage-nem4/angled-silver.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/ngage/zip/*"
+    image_url: "https://web.archive.org/web/20051028143454id_/http://nds2.photos.nokia.com:80/press/photo/ngage/zip/n_gage03_hires.zip"
+    date_read: "2026-10-13"
+    sha256: "09178fa25baaea8ec09cb99263ccf5463350459e1cbb1ff93bf9176247748924"
+    bytes: 11767179
+    width: 4072
+    height: 3256
+    file_sha256: "f9fd2b8d6d399de01d94406f86f7dd3241b84033b010b5c6c064626399d9303f"
+    file_bytes: 31598
+    file_width: 800
+    file_height: 640
+    note: "lying at an angle seen from the lower left, the lower edge with its two jacks toward the camera, a game heroine on the display, black ground; the press photo bank's high-resolution ZIP n_gage03_hires, the largest copy found (the Austrian pool's n_gage03_lores is smaller)"
+  - file: "dct4/n-gage-nem4/angled-silver-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/ngage/zip/*"
+    image_url: "https://web.archive.org/web/20051028141714id_/http://nds2.photos.nokia.com:80/press/photo/ngage/zip/n_gage14_hires.zip"
+    date_read: "2026-10-13"
+    sha256: "c705c774618629ea2ee90a085e3370c2c21c9fdeaad4fa01da699d48a2d7f61a"
+    bytes: 10990477
+    width: 4370
+    height: 2717
+    file_sha256: "dcd56b10207bd83ef1aa731196d1c68a63dda2a9a608120a6914718d9ccf526f"
+    file_bytes: 27220
+    file_width: 800
+    file_height: 497
+    note: "lying at an angle seen from the front right, a game heroine on the display, black ground with an orange ring; the press photo bank's high-resolution ZIP n_gage14_hires, the largest copy found (the Austrian pool's n_gage14_lores is smaller)"
+  - file: "dct4/n-gage-nem4/angled-silver-3.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/ngage/zip/*"
+    image_url: "https://web.archive.org/web/20060506103835id_/http://nds1.nokia.com:80/press/photo/ngage/zip/N-Gage_15.zip"
+    date_read: "2026-10-13"
+    sha256: "7e6e8bc6d288a39e3c7a11febb38a37a2444610305570f880c9f8a9981fa987c"
+    bytes: 4176698
+    width: 4370
+    height: 2717
+    file_sha256: "1a716131f62ec93887a1bf724d1d16209126e46ee634ecc6200120ae508133ce"
+    file_bytes: 29638
+    file_width: 800
+    file_height: 497
+    note: "lying at an angle seen from the front right, a snowboarding game on the display, black ground with an orange ring; the press photo bank's high-resolution ZIP N-Gage_15, the largest copy found (the Swiss pool's N-Gage_15 JPEG and Forum Nokia's n-gage-07-a are smaller)"
+  - file: "dct4/n-gage-nem4/angled-silver-4.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com/press/photo/hot/jpeg/*"
+    image_url: "https://web.archive.org/web/20030615135931id_/http://www.nokia.com:80/press/photo/hot/jpeg/N-Gage_18.jpg"
+    date_read: "2026-10-13"
+    sha256: "4671f1e0fac6a397f801e49e9e3ca1d2ceda70f601700475389d7b19b4f0af0f"
+    bytes: 194485
+    width: 729
+    height: 453
+    file_sha256: "c1cb96b8193a1d6ed8d1b4602f2c871a33fc10ade14d1b305877977e2dd53321"
+    file_bytes: 25976
+    file_width: 729
+    file_height: 453
+    note: "lying at an angle seen from the front right, two reaching hands and the Nokia name on the display, black ground with an orange ring; the same shot as N-Gage_15 with another screen; the press bank's hot-topics picture N-Gage_18 (2003), the only copy found"
+  - file: "dct4/n-gage-nem4/angled-silver-5.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "silver"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/N-Gage/*"
+    image_url: "https://web.archive.org/web/20040612210831id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/N-Gage/n-gage-00-a-1000x800.jpg"
+    date_read: "2026-10-13"
+    sha256: "603a6e2174a71b99009414b54f79b3a58d090cc9d66bd6f742dd0c3c1ea2a2d4"
+    bytes: 68818
+    width: 1000
+    height: 800
+    file_sha256: "b12996bf27326dc2719ea45f06f0d01b27a36bbeee882cb5e0bedeaa6380381f"
+    file_bytes: 32536
+    file_width: 800
+    file_height: 640
+    note: "lying at an angle seen from the lower left, the lower edge with its two jacks toward the camera, two reaching hands and the Nokia name on the display, black ground with an orange glow; the same shot as n_gage03_hires with another screen; Forum Nokia's device picture n-gage-00-a, the largest copy found (the press bank's hot-topics n_gage_hottopics_low of December 2002 at 977 x 782 is smaller; Forum Nokia's n-gage-01-a and n_gage-02-a are the same photograph cut out on white, smaller)"
+  - file: "dct4/n-gage-nem4/front-silver-8.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "silver"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/N-Gage/*"
+    image_url: "https://web.archive.org/web/20030708055048id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/N-Gage/n-gage-04-f-500x311.jpg"
+    date_read: "2026-10-13"
+    sha256: "06ed00670d46fcce28ea695acfd691324c29184fdebdb6bac78bdc11d65e4d38"
+    bytes: 21869
+    width: 500
+    height: 311
+    file_sha256: "47278061a74640d441cb2c2f5dbeed12559b12205bb73f647504dca598d5f93c"
+    file_bytes: 16272
+    file_width: 500
+    file_height: 311
+    note: "front on, two reaching hands and the Nokia name on the display, white ground; Forum Nokia's device picture n-gage-04-f, the same shot as the lead cut out on white with another screen, the only copy found"
+  - file: "dct4/n-gage-nem4/front-grey.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "grey"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/N-Gage/*"
+    image_url: "https://web.archive.org/web/20040218110636id_/http://ncsp.forum.nokia.com:80/downloads/nokia/devices/images/N-Gage/n-gage-03-f-500x311.jpg"
+    date_read: "2026-10-13"
+    sha256: "41556e7ed318eb453b9ebd899dbd67d6af646555919c9b76fce8aa782f2a26fd"
+    bytes: 22842
+    width: 500
+    height: 311
+    file_sha256: "423f7f3b67ddd34f2af17191e64996a80d96318172a5f864d0e1666cb68b0c0b"
+    file_bytes: 17388
+    file_width: 500
+    file_height: 311
+    note: "front on in the dark grey (grey/green) colour, two reaching hands and the Nokia name on the display, white ground; Forum Nokia's device picture n-gage-03-f, the only copy found and the only front view of this colour"
+  - file: "dct4/n-gage-nem4/angled-grey.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "grey"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/ngage/zip/*"
+    image_url: "https://web.archive.org/web/20060506104322id_/http://nds1.nokia.com:80/press/photo/ngage/zip/N-Gage_36.zip"
+    date_read: "2026-10-13"
+    sha256: "5fc6c74e74ef0329974be5abc47fbf6643526a8d3bf80908591dfa131737b624"
+    bytes: 11849281
+    width: 4072
+    height: 3256
+    file_sha256: "8285abd05d450193a00db293718e62f7ace8d64957d2959cbd3e19a041414a4a"
+    file_bytes: 31148
+    file_width: 800
+    file_height: 640
+    note: "the dark grey (grey/green) game deck lying at an angle from the lower left, a green tint on its lower rim, two reaching hands and the Nokia name on the display, black ground with an orange and green ring; the press photo bank's high-resolution ZIP N-Gage_36, the largest copy found (the Swiss pool's N-Gage_36 JPEG and Forum Nokia's n-gage-06-a are smaller)"
+  - file: "dct4/n-gage-nem4/angled-grey-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "grey"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.ch/pool/pics/about_nokia/press/photo/ngage/jpeg/*"
+    image_url: "https://web.archive.org/web/20040813123953id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/ngage/jpeg/N-Gage_33.jpg"
+    date_read: "2026-10-13"
+    sha256: "5e93e59378da8e14bd63915d4d7dfeb78377db37f0f45f3eb4b89c7398ec4e72"
+    bytes: 185575
+    width: 679
+    height: 543
+    file_sha256: "efa0f17ceae9446e6d5d35bd1853cf7c1a8df42d17dd045d17674c78c34fb3ec"
+    file_bytes: 25776
+    file_width: 679
+    file_height: 543
+    note: "the dark grey (grey/green) game deck lying at an angle from the lower left, a snowboarding game on the display, black ground with an orange ring; the same shot as N-Gage_36 with another screen; the Swiss press pool's JPEG N-Gage_33, the largest copy found (the press bank's ZIP N-Gage_33 was archived damaged; Forum Nokia's n-gage-08-a is smaller)"
+  - file: "dct4/n-gage-nem4/detail-grey.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "grey"
+    kind: "Nokia press photo"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/ngage/zip/*"
+    image_url: "https://web.archive.org/web/20060506104903id_/http://nds1.nokia.com:80/press/photo/ngage/zip/N-Gage_50.zip"
+    date_read: "2026-10-13"
+    sha256: "ebb27c0784af723b4507ecdfc011a7ad2f7f53ba02edd13aec8bbaaf72bcd852"
+    bytes: 15749464
+    width: 4072
+    height: 3256
+    file_sha256: "8f1e11420d875d18a540dea1a41107ae494cb7cccbb6d86a44e04a0004495402"
+    file_bytes: 54392
+    file_width: 800
+    file_height: 640
+    note: "the number keys close up at a slant, their silver caps with the 5 and 7 keys marked in orange, on the dark grey body, the display's corner at the top; the press photo bank's high-resolution ZIP N-Gage_50, the largest copy found (the Austrian pool's N-Gage_50 JPEG is smaller); the colour read from the picture"
+  - file: "dct4/n-gage-nem4/detail-grey-2.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "grey"
+    kind: "Nokia press photo"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/ngage/zip/*"
+    image_url: "https://web.archive.org/web/20051028140747id_/http://nds2.photos.nokia.com:80/press/photo/ngage/zip/N-Gage_49.zip"
+    date_read: "2026-10-13"
+    sha256: "02ddab70449845bc701cb1e38ffb5bc39749fa3992f6e083c30137ea837818fe"
+    bytes: 11389644
+    width: 3737
+    height: 2532
+    file_sha256: "178fd1e52436bc68b28f72d16e4e6e22bfc21f9965a1bf3f1da36210c5641509"
+    file_bytes: 27550
+    file_width: 800
+    file_height: 542
+    note: "the left-hand controls close up: the round direction pad, the call key and the three keys below it on the dark grey body, black ground; the press photo bank's high-resolution ZIP N-Gage_49, the largest copy found (the Swiss pool's N-Gage_49 JPEG is smaller); the colour read from the picture"
+  - file: "dct4/n-gage-nem4/angled-grey-3.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "grey"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/194x320/*"
+    image_url: "https://web.archive.org/web/20051223152052id_/http://www.nokiausa.com:80/images/phn/194x320/ph_N-Gage_phd.jpg"
+    date_read: "2026-10-13"
+    sha256: "45d167d7a61804ceb1cf8ba318f3e1eaddcce21638dd3435ec66812f2ac43bed"
+    bytes: 13468
+    width: 194
+    height: 320
+    file_sha256: "4dab4db2094b2ca86aa629abb7bbd2d218202a031fe2517cb41795247b332b5b"
+    file_bytes: 9118
+    file_width: 194
+    file_height: 320
+    note: "the dark grey game deck stood on end at a slight angle, the keypad at the top, the red N-Gage mark on the display, white ground; Nokia USA's product picture (2005, the grey deck being the only one sold in the United States), 194 x 320, the only copy found"
+
+identity:
+  designator:
+    value: "NEM-4"
+    evidence: "[C]"
+    source: "prior:manifest row 184"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 WD2 BT2; flashing procedure STARSHIP & BT ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    - value: "baseband core UPP_WD2, described as the PDA version of the DCT4 UPP ASIC; three main chips UPP_WD2 + UEM + ADSP"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 6-7"
+    - value: "buses named CBUS, DBUS, RFBUS, FBUS, MBUS"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7; doc:nem4/Iss2/06-nem-4-troubleshooting p. 133-134"
+    - value: "engine PWB called EM4"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 10, 12"
+  names:
+    - value: "Nokia N-Gage, product type NEM-4"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/00-nem4-front p. 1; doc:nem4/Iss2/01-nem4-gen p. 3"
+    - value: "project name STARSHIP on the schematic sheets"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 2-5"
+  relations:
+    - value: null
+      evidence: "[U]"
+      note: "no sibling product type named in the NEM-4 documents; looked in: doc:nem4/Iss2/00-nem4-front, doc:nem4/Iss2/01-nem4-gen, doc:nem4/Iss2/07-nem-4-baseband, doc:nem4/L1L2/sm_n-gage_level1_2_v1"
+    - value: "swap engines differ by sales area only (codes 0050477 E&A, 0050478 France, 0050480 Turkey, 0050481 Poland, 0050482 Czech, 0050483 South Africa, 0050484 Russia, 0050485 Ukraine)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 6"
+    - value: "the later N-Gage QD (RH-29 / RH-47) keeps UPP_WD2 + UEMK 4.4 + Mjoelner + LP3928 but is a different board"
+      evidence: "[D]"
+      note: "from the rh29 and rh47 parts lists"
+  radio:
+    - value: "tri-band EGSM900 (TX 880-915 / RX 925-960 MHz), DCS1800 (1710-1785 / 1805-1880), PCS1900 (1850-1910 / 1930-1990); speech codecs HR, FR, EFR; HSCSD; GPRS multislot class 6 (2+2, 3+1), class B"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/01-nem4-gen p. 3"
+    - value: "direct-conversion triple-band transceiver"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 62"
+    - value: null
+      evidence: "[U]"
+      note: "power class / output power; looked in: doc:nem4/Iss2/01-nem4-gen, doc:nem4/Iss2/07-nem-4-baseband, doc:nem4/Iss2/06-nem-4-troubleshooting p. 55-64"
+  ui_platform:
+    - value: "Series 60 UI (application multitasking), MIDP 1.0"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/01-nem4-gen p. 3-4; doc:nem4/L1L2/sm_n-gage_level1_2_v1 p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "Symbian OS version; not printed in doc:nem4/Iss2/01-nem4-gen, doc:nem4/Iss2/07-nem-4-baseband, doc:nem4/L1L2/sm_n-gage_level1_2_v1"
+    - value: "MCU SW versions named by bulletins: 3.30 (SB-011, 10.11.03), 4.03 (SB-012, 07.01.04)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/SB/nem4-011_ppm p. 1; doc:nem4/SB/nem4-012 p. 1"
+    - value: "S60 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    - value: "2003-02-05"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200302/890630_5.html (http://web.archive.org/web/20030219040850/http://press.nokia.com/PR/200302/890630_5.html), read 2026-10-10"
+      note: "Nokia's release: 'Nokia today showcased its new mobile games, the Nokia N-Gage (TM) game deck' (London and Sydney) [the release's date as Nokia's own index of its press releases lists it]"
+    - value: "2002-11-04"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200211/880058_5.html (http://web.archive.org/web/20021106125109/http://press.nokia.com/PR/200211/880058_5.html), read 2026-10-10"
+      note: "Nokia's release: Nokia's release of 4 November 2002 names the product: 'Nokia will introduce … the Nokia N-Gage mobile game deck … in February 2003'"
+  released:
+    - value: "2003-10-07"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200310/919619_5.html (http://web.archive.org/web/20031007031244/http://press.nokia.com/PR/200310/919619_5.html), read 2026-10-10"
+      note: "Nokia's release: Nokia's release of 6 October 2003 'Let the sales begin! Nokia N-Gage game deck sales to start' (the global sales start of 7 October) [the release's date as Nokia's own index of its press releases lists it]"
+    - value: "2003-10"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200310/920829_5.html (http://web.archive.org/web/20031022115436/http://press.nokia.com/PR/200310/920829_5.html), read 2026-10-10"
+      note: "Nokia's report: Nokia's Q3 2003 report of 16 October 2003: 'The Nokia N-Gage has just gone on sale at 30,000 stores around the world'"
+  dates:
+    - value: "L3/L4 Issue 1 2003-09 (NMP part no. 0275888); Issue 2: July 2004 on the amendment sheet, 09/2004 in the page footers (NMP part no. 9234582; parts list and troubleshooting updated)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/00-nem4-front p. 1-2"
+    - value: "L1/L2 manual v1.0 2003-10-20"
+      evidence: "[C:fw]"
+      source: "file name L1_L2_1.0_2003-10-20"
+    - value: "service bulletins SB-001 24.09.03 to SB-014 27.04.04"
+      evidence: "[C:fw]"
+      source: "doc:nem4/SB/nem4-001_v2 p. 1; doc:nem4/SB/nem4-014 p. 1"
+
+silicon:
+  family:
+    - value: "one cellular + application node: UPP_WD2 D100 (MCU + DSP + digital control logic)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 6-7"
+    - value: "plus a separate audio processor ADSP (\"Amadeus\") TMS320DA250 D550 with its own flash, clock, USB and MMC access, controlled by UPP_WD2"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 4, 7, 13-15"
+    - value: "link UPP_WD2 <-> ADSP = asynchronous two-signal bus through the UEM level shifter"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7"
+    - value: ": WD2 GPIO1 (TX, test point J128) -> UEM IRTX -> UEM IRLEDC -> ADSP pin S11 / McBSP1 DR (J906); ADSP pin S13 / McBSP1 DX (J907) -> UEM IRRXN -> UEM IRRX -> WD2 GPIO0 (RX, J129); the WD2-side net is M_PLAYER(1:0) \"AMADEUS-WD2 IF\", the ADSP-side bus AMA-WD2_BUS(4:0)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 9-10; doc:nem4/Iss2/08-nem4-schematics p. 3, 6, 8"
+    - value: "ADSP reset = UEM CALLED2 (\"AMA RESET\") through buffer D552; ADSP flash reset/protect = UEM KLIGHT (\"AMA FLASH RESET\")"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 6, 8"
+    - value: "ADSP supplies switched by UPP_WD2: N264 VAUX2 (GENIO16), N265 VAUD (GENIO25), N266 VHPA (GENIO14), N268 VADSP core (GPIO3)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 5; doc:nem4/Iss2/06-nem-4-troubleshooting p. 9"
+  main_asic:
+    - value: "D100 UPP_WD2-V2.4, marking F741973F, UBGA240 (footprint CSP_240): code 4377001 in the Issue 2 parts list"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 18"
+    - value: "code 4370943 with the same name and marking in the Issue 1 parts list"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss1/02-nem4-parts p. 12"
+    - value: "code 4370943 \"UPP_WD2-V2.4 F741973E\" in SB-004 v6"
+      evidence: "[C:fw]"
+      source: "doc:nem4/SB/nem4-004_v6 p. 14"
+    - value: "schematic symbol UPP_WD2_V2.4"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 3"
+    - value: "cross-check: the RH-29 CPU sheet prints 4377001 beside a D100 labelled UPP_WD2_V3.1"
+      evidence: "[C:fw]"
+      source: "doc:rh29/Iss1/08-rh29-schem p. 3"
+      note: "see notes"
+    - value: "by the images: the containers accept the ASIC ids 0082 1081"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "looked in: doc:nem4/Iss2/01-nem4-gen, doc:nem4/Iss2/07-nem-4-baseband, doc:nem4/Iss2/06-nem-4-troubleshooting, doc:nem4/Iss2/08-nem4-schematics, doc:nem4/L1L2/sm_n-gage_level1_2_v1 - only \"MCU\" and \"DSP\" inside UPP_WD2 are named; no ARM type, cache/MMU or endianness statement"
+    - value: "by die [D]: TI925T (ARMv4T) on v2.4 — measured on the 3.47 image (no core-type test); a late unit's die is [U]"
+      evidence: "[D] [U]"
+      source: "survey:tiku-wd2"
+      note: "see main_asic"
+    - value: "by the images: the boot code loads fixed values into the control register (0x00001272 0x0000127F) and tests no id register"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    - value: "26 MHz crystal B601 (4510337) on the Mjoelner VCXO: RFClk 26 MHz to UPP_WD2, LPRFCLK 26 MHz through a buffer to Bluetooth; VCXO off in sleep"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 9; doc:nem4/Iss2/06-nem-4-troubleshooting p. 21, 62, 94; doc:nem4/Iss2/02-nem4-parts p. 8"
+    - value: "32.768 kHz crystal B190 (4510303) on UEM: sleep clock to UPP_WD2, Bluetooth, ZOCUS, and the reference of the FM receiver"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 9; doc:nem4/Iss2/06-nem-4-troubleshooting p. 21, 53; doc:nem4/Iss2/08-nem4-schematics p. 9"
+    - value: "12 MHz crystal B550 (4510407) = audio clock of ADSP (X2/CLKIN) and of the AIC codec (CODEC_CLK), on only while ADSP is powered"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 9; doc:nem4/Iss2/08-nem4-schematics p. 8; doc:nem4/Iss2/02-nem4-parts p. 8"
+    - value: "UPP_WD2: three DPLLs (MCU, DSP, accessory interfaces); MCU up to 104 MHz, DSP max 117 MHz; SDRAM clock 104 MHz; flash interface 104/3 MHz"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7, 9-10"
+    - value: "MMC 8.66 MHz"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 13"
+    - value: "SIM clock 3.25 MHz (1.083 or 3.25 MHz)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 13; doc:nem4/Iss2/06-nem-4-troubleshooting p. 29"
+    - value: null
+      evidence: "[U]"
+      note: "CBUS / DBUS / RFBus clock figures; not given for NEM-4 in doc:nem4/Iss2/07-nem-4-baseband, doc:nem4/Iss2/06-nem-4-troubleshooting p. 21"
+  dsp:
+    - value: "two DSPs. (1) cellular DSP inside UPP_WD2: max 117 MHz, held in reset while the MCU starts on 26 MHz; does the digital speech processing"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7, 9-10"
+    - value: null
+      evidence: "[U]"
+      note: "MCU<->DSP interface name and DSP memory; looked in: doc:nem4/Iss2/07-nem-4-baseband, doc:nem4/Iss2/06-nem-4-troubleshooting"
+    - value: "(2) ADSP D550 TMS320DA250GHH-144, UBGA179 (footprint PBGA_N179), code 4370991"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 18; doc:nem4/Iss2/07-nem-4-baseband p. 4"
+    - value: ": MP3/AAC decode, AAC encode, playback/record stream, equaliser for MP3/AAC and FM, ringing-tone generation, codec control, USB-MMC function"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7, 13-15"
+    - value: "DA250 pin use: EMIF (A1-A20, D0-D15, CE1#, OE#, WE#) = flash D551; McBSP0 (CLKR/DR/FSR/CLKX/DX/FSX) = BCLK_OUT / DIGITAL_AUDIO_IN / LRC_OUT / DIGITAL_AUDIO_OUT to AIC23; McBSP1 pins DR/DX = link to WD2; McBSP2 pin group = MMC2_CMD / MMC2_CLK / MMC2_DAT0; SDA/SCL = CODEC_I2C_BUS; DP/DN/PU/USBVDD = USB; GPIO6 = AMA_DIR_C (audio direction switch); GPIO7 = ADSP USB detect; core supply VADSP 1.5 V, I/O VAUX2 3.1 V"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 5, 8; doc:nem4/Iss2/07-nem-4-baseband p. 10"
+    - value: "code and data stored in D551; ADSP flashing loads a bootloader + algorithm into ADSP internal memory over USB"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 15; doc:nem4/Iss2/06-nem-4-troubleshooting p. 15"
+    - value: "self-test ST_ADSP_TEST"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 12"
+    - value: "from the firmware of the family: one Lead3 (C55x) on the UPP's MDI (API RAM at 0x0C100000), as measured on the RH-51, NHL-10 and NHL-8 images; this type's own descriptor was not among those compared"
+      evidence: "[D]"
+      source: "survey:tiku-wd2"
+    - value: "Lead3, MDI (WD2 boot) + DA250 (C55x [W]) MADI"
+      evidence: "[D] [W]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 184)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "D190 UEMK 4.4 \"W-DOG ENA TO21\", TFBGA168 (footprint uBGA168), code 4370825"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 18"
+    - value: "schematic symbol UEMK_V4.4_WDOGS_ENABLED; the text calls it UEM"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 6; doc:nem4/Iss2/07-nem-4-baseband p. 7"
+    - value: "outputs on the UEM sheet: VANA, VFLASH1, VFLASH2, VCORE, VIO, VSIM, VR1A, VR2-VR7, VREFRF01/02; charger switch with PWM control; 11-channel 10-bit ADC (battery voltage, charger voltage, charger current, BTEMP, BSI, LED temperature) + auxiliary ADC for RF; RTC with the 32 kHz oscillator and backup cell G190 (4700131), backup time 7 h; three watchdogs (first one 32 s after reset); audio codec for earpiece, microphones, HF/XEAR; RF IQ A/D-D/A; SIM, FBUS and MBUS level shifting; system reset PURX"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7, 10-12; doc:nem4/Iss2/08-nem4-schematics p. 6"
+    - value: "UEM driver outputs as wired here: BUZZO = keypad LED control, VIBRA = vibra, CALLED1 = MMC clock buffer enable, CALLED2 = ADSP reset, DLIGHT = display LED control, KLIGHT = ADSP flash reset; IR level shifter (IRTX/IRRX <-> IRLEDC/IRRXN) = ADSP link"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 6"
+  companions:
+    - value: "ZOCUS current sensor N301 \"CURRENT SENSOR LM3819\", USMD10, code 4341535 (the sheet symbol reads LM3820), on CBUS (with UEM and the Bluetooth module), DetClk = sleep clock, Zint to GPIO19 (test point J902), sense resistor = 3.3 mohm PWB track R382"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 21; doc:nem4/Iss2/08-nem4-schematics p. 16; doc:nem4/Iss2/07-nem-4-baseband p. 12; doc:nem4/Iss2/06-nem-4-troubleshooting p. 11, 133"
+    - value: "\"Lester\" N470 LP3928 (LP3928TLX-1828) level shifter + 2.85 V MMC regulator, USMD16, code 4341461"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 21; doc:nem4/Iss2/07-nem-4-baseband p. 13; doc:nem4/Iss2/08-nem4-schematics p. 14"
+    - value: "discrete supplies: N261 LM2608-1.8 DC/DC 1.8V/1.5V (4341505 / 4341521) = UPP_WD2 core VCOREA, enabled by UEMRST; N267 LM2788 DC/DC 1.8 V 100 mA (4341773) = SDRAM supply VMEMA, enabled by UEMRST; N264 / N265 / N266 LP3985-3.1 3.1 V 150 mA (4341477) = VAUX2 (ADSP I/O and ADSP flash, GENIO16) / VAUD (AIC23 and direction switch, GENIO25) / VHPA (AIC23 headphone amplifier, GENIO14); N268 1.5 V 150 mA regulator (4341771; LP2985IM5X-1.5 on the sheet) = ADSP core VADSP, enabled from GPIO3"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 20-21; doc:nem4/Iss2/08-nem4-schematics p. 5; doc:nem4/Iss2/06-nem-4-troubleshooting p. 9; doc:nem4/Iss2/07-nem-4-baseband p. 10"
+    - value: "audio codec N501 TLV320AIC23B on the ADSP I2C bus, address 0011010"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 9"
+    - value: "white-LED driver D135 LM2795TLX (4341425); buffers D470 / D552 7SZ126 (4341299); analog switch D001 74LVC2G66 (4341537)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 18"
+    - value: "AEM, touch or keyboard controller, EEPROM: none in the parts list"
+      evidence: "[D]"
+      note: "from doc:nem4/Iss2/02-nem4-parts p. 18-21"
+    - value: "by the images: the gauge driver zocus"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  rf:
+    - value: "N601 \"MJOELNER RF ASIC S2006\" LFBGA80, code 4370867"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 21"
+    - value: "SB-004 names the same code \"MJOLNER RF ASIC PMB3346\""
+      evidence: "[C:fw]"
+      source: "doc:nem4/SB/nem4-004_v6 p. 14"
+    - value: "direct conversion, integrated PLL/LNAs, integrated VCXO on external 26 MHz crystal B601, AFC over the serial bus"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 62"
+    - value: "PA N801 PF08125B GSM900/1800/1900, code 4350323; VCO G701 3420-3980 MHz 2.7 V, code 4350387; antenna switch + 3 SAW Z601 (4550177); RX SAW Z602 1842.5 MHz (4511283), Z603 1960 MHz (4511325), Z604 942.5 MHz (4511287); TX SAW Z701 897.5 MHz (4511289); baluns T701 (4550191), T702 (4550179); directional coupler L801 (4551015); EGSM pre-amplifier V802; detector diode V801"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 18, 20-21, 25-27; doc:nem4/Iss2/06-nem-4-troubleshooting p. 58"
+    - value: "control: RFBUS serial bus (RFBusClk / RFBusDA / RFBusEn1x) from UPP_WD2, Mjoelner reset on GENIO6 and TXP on GENIO5, IQ and AFC through the UEM converters (RFCONV, RFAUXCONV)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7; doc:nem4/Iss2/08-nem4-schematics p. 3, 6"
+    - value: "all RF supplies from UEM (VR1A 4.75 V, VR2-VR7 2.78 V, VIO, VREF01 1.35 V)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 64"
+
+memory:
+  flash:
+    - value: "three burst-type NOR flashes with multiplexed address/data bus, each 64 Mbit (4Mx16), 1V8/1V8, VTFBGA44: D311 = flash0 on FLCS0X (net MEMCONT7, CE test point J311); D310 = flash1 on FLCS1X (MEMCONT2, J312); D313 = flash2 on FLCS2X (MEMCONT9, J313); shared FLClk (J315), FLADVX, FLOEX, FLWEX, FLRPX, FLRDY, FLPS; address/data on MEMADDA(22:0)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 3, 10; doc:nem4/Iss2/06-nem-4-troubleshooting p. 10, 39"
+    - value: "code 4341607 in the Issue 2 parts list, 4341381 in Issue 1 and in SB-004 v6"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 18; doc:nem4/Iss1/02-nem4-parts p. 12; doc:nem4/SB/nem4-004_v6 p. 14"
+    - value: "schematic part name AM29N643GT70MVAI"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 10"
+    - value: "write-protect pins: D310 on GENIO17, D311 on GENIO18, D313 on GENIO27; VPP from the flash/test pads"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 10; doc:nem4/Iss2/07-nem-4-baseband p. 17"
+    - value: "MCU program code and user data share this NOR set; clock 104/3 MHz"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7"
+    - value: "flashing is keyed on the IDs of flash0 (D311)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 39"
+    - value: null
+      evidence: "[U]"
+      note: "which die holds which image"
+    - value: "FLCS3X is routed onto SDRAMCTRL(7) and has no load on the Memories sheet"
+      evidence: "[D]"
+      note: "from doc:nem4/Iss2/08-nem4-schematics p. 3, 10"
+    - value: "separate ADSP flash D551: 1Mx16 (16 Mbit), 100 ns, 2.7 V, \"B3\", UBGA48, asynchronous, on the DA250 EMIF; code 4347165 (Issue 2) / 4340987 (Issue 1, SB-004); schematic part M28W160BT100ZB6T"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 18; doc:nem4/Iss1/02-nem4-parts p. 12; doc:nem4/SB/nem4-004_v6 p. 14; doc:nem4/Iss2/08-nem4-schematics p. 8; doc:nem4/Iss2/07-nem-4-baseband p. 15"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "D312 SDRAM 8Mx16 = 128 Mbit (16 Mbyte), 1.8V/1.8V, WBGA60, code 4341605 (both parts-list issues)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 18; doc:nem4/Iss1/02-nem4-parts p. 12"
+    - value: "schematic part name K4M28163PD-..., symbol SDRAM 8Mx16"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 10"
+    - value: "own bus to UPP_WD2: 16 data, 14 address (12 + BA0/BA1), SDRCLK/SDRCKE/RAS/CAS/WE/DQML/DQMU, 104 MHz; chip-select pin tied to ground"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7; doc:nem4/Iss2/08-nem4-schematics p. 3, 10"
+    - value: "core from discrete regulator VMEMA, I/O from VIO 1.8 V"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7-8"
+    - value: "the baseband text prints the organisation as \"4M x 16\" beside 128 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7"
+      note: "see notes"
+    - value: "by the images: external RAM 8 MiB and 16 MiB by the boot maps' RAM rows"
+      evidence: "[C:fw]"
+      source: "census:dct4 TIKU and WD2"
+  nand_combo:
+    value: "none: no NAND, DiskOnChip, stacked/combo memory or EEPROM among the D/N rows or on the Memories and ADSP sheets"
+    evidence: "[D]"
+    note: "from doc:nem4/Iss2/02-nem4-parts p. 18-21; doc:nem4/Iss2/08-nem4-schematics p. 8, 10"
+  card:
+    - value: "MMC (MultiMediaCard), 6-pole connector X553 (5460045), card under the battery, user-changeable"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 27; doc:nem4/Iss2/07-nem-4-baseband p. 15"
+    - value: "3-line bus CLK / CMD / DAT0 at 8.66 MHz shared by two hosts: (a) UPP_WD2 MMC block, pins MMCClk, MMCDa, MMCCmd, MMCDaDir, MMCCmdDir = I_MMCIF(4:0), through \"Lester\" N470 LP3928 (level shift + 2.85 V card supply VMMC); (b) ADSP pins MMC2_CLK (through buffer D470, enabled by UEM CALLED1), MMC2_CMD and MMC2_DAT0 direct"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 13, 15; doc:nem4/Iss2/08-nem4-schematics p. 3, 8, 14"
+    - value: "ownership by N470 EN1 (WD2 GENIO12, J911) / EN2 (GENIO15, J910): 00 not in use, 01 ADSP, 10 UPP_WD2, 11 only while switching"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 11, 40; doc:nem4/Iss2/08-nem4-schematics p. 14"
+    - value: "ESD ASIP R574 EMIF04-MMC02F1"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 14"
+    - value: null
+      evidence: "[U]"
+      note: "card-detect arrangement; no detect net on doc:nem4/Iss2/08-nem4-schematics p. 14"
+    - value: "card sizes in the bulletins: 16 MB (0244884) replaced by 32 MB DTJ-1 (0750178)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/SB/nem4-005_v4 p. 1; doc:nem4/SB/nem4-004_v6 p. 1"
+  user_drive:
+    - value: "MCU program code and user data both on the NOR flash set"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7"
+    - value: null
+      evidence: "[U]"
+      note: "internal user-memory size; looked in: doc:nem4/Iss2/01-nem4-gen, doc:nem4/Iss2/07-nem-4-baseband, doc:nem4/L1L2/sm_n-gage_level1_2_v1"
+    - value: "MMC stores music (MP3/AAC), games, FM/line-in recordings and files received over USB"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 15"
+
+parts:
+  display:
+    - value: "LCD module code 4850325 (item I006), spare-part name \"LCD MODULE 176X208 TFD 4KCO DMC05208\""
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 4; doc:nem4/SB/nem4-005_v4 p. 1; doc:nem4/SB/nem4-004_v6 p. 15"
+    - value: "176x208, 4096 colours, MD-TFD active matrix, backlit by 4 white LEDs through a lightguide"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 6, 12; doc:nem4/Iss2/01-nem4-gen p. 3"
+    - value: "16-pin connector X133 (2x8, code 5469197)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 12; doc:nem4/Iss2/02-nem4-parts p. 27"
+    - value: "driven from the UPP_WD2 LCD pins LCDDa5..LCDDa0, LCDDISPClk, LCDLLClk, LCDFSP, LCDM = bus LCD(9:0), through 10-channel ASIP Z130 IP4041CX25, plus GPIO26, GPIO27 and GENIO4 (through V101, test point J912) to the same connector; LCDCSX, LCDCamClk1, LCDCamTx-Da1 not routed"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 3, 11; doc:nem4/Iss2/06-nem-4-troubleshooting p. 11"
+    - value: "the same 13 lines are labelled on the N-Gage QD UI sheet as an 8-bit parallel bus (D2-D7, A0, WRX, RDX, CSX; D0 = GPIO27, D1 = GPIO26; RSTX = GENIO4)"
+      evidence: "[D]"
+      note: "from doc:rh29/Iss1/08-rh29-schem p. 9; signal names for the NEM-4 module itself are not printed"
+    - value: null
+      evidence: "[U]"
+      note: "display controller"
+    - value: "backlight driver D135 LM2795TLX with LEDs V160-V163, controlled by UEM DLIGHT (J905)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 6, 11; doc:nem4/Iss2/06-nem-4-troubleshooting p. 48"
+    - value: "self-test ST_LCD_TEST"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 12"
+  keypad:
+    - value: "gaming keypad: 6x6 matrix on UPP_WD2 GPIO lines - ROW0-ROW5 = GPIO12, 13, 14, 15, 17, 18; COL0-COL5 = GPIO8, 9, 10, 11, 16, 30 (sheet naming; the test-point table swaps ROW0/ROW1)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 11, 13; doc:nem4/Iss2/06-nem-4-troubleshooting p. 10"
+    - value: "20 matrix keys: left soft, right soft, APPS, CLEAR, FM radio, *, #, SHIFT, 0-9, SEND, END"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 13"
+    - value: "rocker = five separate switches to ground: ROCKER1 up GENIO1, ROCKER2 right GENIO2, ROCKER3 down GENIO10, ROCKER4 left GENIO13, ROCKER5 press GENIO11; music-player key on GENIO28"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 11, 13; doc:nem4/Iss2/06-nem-4-troubleshooting p. 10-11"
+    - value: "power key S130 (side tact switch, 5209001) on UEM PWRONX"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 12; doc:nem4/Iss2/02-nem4-parts p. 5"
+    - value: "EMI/ESD ASIPs V102-V111 EMIF02-MIC02F1 (4120061) on the key lines"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 11; doc:nem4/Iss2/02-nem4-parts p. 25"
+    - value: "feature list: 5-way rocker, 9 ways in games; separate application, music and radio keys"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/01-nem4-gen p. 3-4"
+    - value: "no keyboard controller"
+      evidence: "[D]"
+    - value: "self-tests ST_KEYBOARD_STUCK_TEST, ST_KEYB_LINE_TEST"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 12"
+  camera:
+    value: "none: no camera in the feature list, parts list or schematic sheet set; the UPP_WD2 camera pins (CIFDaP/N, CIFClkP/N, LCDCamClk1, LCDCamTx-Da1) are drawn without a connection"
+    evidence: "[D]"
+    note: "from doc:nem4/Iss2/01-nem4-gen p. 3-4; doc:nem4/Iss2/02-nem4-parts p. 18-27; doc:nem4/Iss2/08-nem4-schematics p. 3"
+  audio:
+    - value: "earpiece B341 8 mm 32 ohm (5140233) on the UEM bridge output EARP/EARN; microphone B339 (5140277) on UEM MIC1 with MICB1 bias; IHF (\"MALT\") speaker B340 16 mm 8 ohm (5140253) driven by \"Boomer\" N330 LM4890 0.4 W (4341221), shutdown from WD2 GENIO8 (J004); the IHF speaker also plays ringing tones and media"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7, 13-16; doc:nem4/Iss2/02-nem4-parts p. 4, 21; doc:nem4/Iss1/02-nem4-parts p. 8; doc:nem4/Iss2/08-nem4-schematics p. 7; doc:nem4/Iss2/06-nem-4-troubleshooting p. 10"
+    - value: "separate stereo codec N501 \"AUDIO CODEC W/AF AMP\" TLV320AIC23B (\"AIC\"), code 4341513: digital audio on ADSP McBSP0 (BCLK, LRC, DIN, DOUT), control over ADSP I2C, MCLK 12 MHz; line inputs = passive mix of FM radio and line-in; MICIN = GSM downlink from UEM HF output; headphone outputs to the stereo jack; LOUT/ROUT summed to mono into the Boomer"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 13-15; doc:nem4/Iss2/08-nem4-schematics p. 7, 9; doc:nem4/Iss2/02-nem4-parts p. 21"
+    - value: "jacks: stereo 2.5 mm X001 (stereo headset / line in, cable = FM antenna) with direction switch D001 74LVC2G66 controlled by ADSP GPIO6 (AMA_DIR_C), plug detect on WD2 GPIO22; mono 2.5 mm X002 (HF, HFCM, MIC2P/N, HEADINT) on UEM; headset HDD-2"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 7, 8; doc:nem4/Iss2/07-nem-4-baseband p. 14, 16; doc:nem4/Iss1/02-nem4-parts p. 17"
+    - value: "UPP_WD2 <-> UEM digital audio EarData / MicData"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 3, 6"
+  fm:
+    - value: "N500 TEA5767HN (\"Nectar\"), HVQFN40 (description LQFP40), code 4341427"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 21; doc:nem4/Iss2/07-nem-4-baseband p. 7"
+    - value: "controlled by UPP_WD2 on three GENIO lines: GENIO24 = SDA/DATA, GENIO23 = SCL/CLOCK, GENIO9 = W/R; a fourth tap GENIO3 also enters the sheet"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 3, 9"
+    - value: "bus naming differs: \"I2C bus (SDA, SCL and W/R)\" in the text, \"3-wire bus\" in the block diagram, BUSMODE \"3-WIRE ACTIVE\" on the sheet"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 6, 7, 16; doc:nem4/Iss2/08-nem4-schematics p. 9"
+    - value: "32.768 kHz reference from the UEM sleep clock; stereo audio VAFL/VAFR into the AIC line inputs; antenna = headset cable; European, US and Japanese bands; recording and equalising by ADSP; self-test ST_RADIO_TEST"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 14, 16; doc:nem4/Iss2/08-nem4-schematics p. 9; doc:nem4/Iss2/06-nem-4-troubleshooting p. 12, 21"
+  bluetooth:
+    - value: "N430 \"BLUETOOTH LRB-2 MCM PHONE 26X13X2\" (footprint BT102_X_BLUETOOTH), code 4350289 in both parts-list issues"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 21; doc:nem4/Iss1/02-nem4-parts p. 13"
+    - value: "sheet title LPRF BT102, symbol LRB2_0630271"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 17"
+    - value: "SB-004 v6 lists the N430 spare as 0700079 \"LRB-4 BT202 D560\""
+      evidence: "[C:fw]"
+      source: "doc:nem4/SB/nem4-004_v6 p. 1"
+    - value: "interface to UPP_WD2: USART on GENIO19 (USARTRx) / GENIO20 (USARTTx), LPRFSync GENIO21, LPRFInt GENIO22, CBUS (CBusClk / CBusDa / CBusEnX on module pins 34-36), PURX, SleepX, SleepClk 32.768 kHz, VBBEN from UEMRST"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 3, 17; doc:nem4/Iss2/06-nem-4-troubleshooting p. 133-134, 137"
+    - value: "26 MHz LPRFCLK from Mjoelner through a buffer to SYSCLK pin 50"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 62, 94, 137"
+    - value: "no PCM lines on the LPRF sheet"
+      evidence: "[D]"
+      note: "from doc:nem4/Iss2/08-nem4-schematics p. 17"
+    - value: "module software is flashed with the phone (flash option \"BT ONLY\"); module has its own watchdog; separate BT antenna A430"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 135-137; doc:nem4/Iss2/07-nem-4-baseband p. 11; doc:nem4/Iss1/02-nem4-parts p. 8"
+    - value: "self-tests ST_LPRF_IF_TEST, ST_LPRF_AUDIO_LINES_TEST"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 12, 134"
+  irda:
+    - value: "none: no IR transceiver in the parts list or feature list; the UEM IR level-shifter pins (IRTX/IRRX, IRLEDC/IRRXN) and WD2 GPIO0/GPIO1 carry the ADSP link instead"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 3, 6; doc:nem4/Iss2/06-nem-4-troubleshooting p. 9-10"
+    - value: "the RH-47 CPU sheet labels these UPP_WD2 pins IrRx (GPIO0) / IrTx (GPIO1)"
+      evidence: "[D]"
+      note: "from doc:rh47/Iss1/08-rh47-schem p. 4"
+  usb:
+    - value: "slave USB 1.1 for music download from a PC"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/01-nem4-gen p. 3"
+    - value: "device controller = on-chip USB of the TMS320DA250 ADSP (pins DP, DN, PU, USBVDD; bus USB_BUS(3:0))"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 8; doc:nem4/Iss2/06-nem-4-troubleshooting p. 15, 42"
+    - value: "connector X550 USB mini-B (5400219), ASIP R565 EMIF02-USB02, test pads J568 (PU) / J569 (D+) / J575 (D-)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 27; doc:nem4/Iss2/08-nem4-schematics p. 14; doc:nem4/Iss2/06-nem-4-troubleshooting p. 11"
+    - value: "VBUS detect to both processors: \"WD2 USB detect\" into GPIO(37:0) through N551 and \"Amadeus USB detect\" on ADSP GPIO7 through N552; the card sheet taps GPIO3 and GPIO20 here"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 8, 14; doc:nem4/Iss2/06-nem-4-troubleshooting p. 42"
+    - value: "GPIO3 is the ADSP core-regulator enable on the power sheet, so the WD2 detect input is GPIO20 and GPIO3 gates the ADSP-side detect"
+      evidence: "[D]"
+      note: "from doc:nem4/Iss2/08-nem4-schematics p. 5, 14"
+    - value: "exposes: file transfer to the MMC and the ADSP flashing path (USB cable DKE-2 required during SW update)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 15; doc:nem4/Iss2/03-nem4-sersw p. 11; doc:nem4/Iss2/06-nem-4-troubleshooting p. 15"
+    - value: null
+      evidence: "[U]"
+      note: "device class / speed beyond \"1.1\""
+  connector:
+    - value: "no Pop-Port and no DCT-4 bottom connector: DC jack X383 3.5 mm (5400243), stereo 2.5 mm jack X001 (5400121), mono 2.5 mm 5-pole jack X002 (5400305), USB mini-B X550, MMC X553, SIM X470, battery connector X381"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss1/02-nem4-parts p. 17; doc:nem4/Iss2/02-nem4-parts p. 4, 27"
+    - value: "FBUS (FBusTx / FBusRx), MBUS, VPP and GND only on test pads (production test pattern PRODTP2/3/6/7), reached under B-cover and battery with flash adapter FLA-41; level-shifted by UEM (2.78 V at the pads, 1.8 V at UPP_WD2); the block diagram lists test points FBUS, MBUS, USB, FM radio"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 6, 17; doc:nem4/Iss2/06-nem-4-troubleshooting p. 134; doc:nem4/Iss2/03-nem4-sersw p. 10; doc:nem4/Iss2/08-nem4-schematics p. 6, 14"
+    - value: "flashing: MCU flash over FBUS/MBUS; ADSP flash over USB"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 13-15"
+    - value: "\"Ostrich\" trace interface X462 (STI RxD/TxD/Clk on GenTest0-2) not fitted"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 18"
+  vibra:
+    value: "vibra motor code 6800057 (item I010), M130 on spring pads X134/X135, driven by the UEM VIBRA output (UIDRV1) from VBAT; self-test ST_VIBRA_TEST"
+    evidence: "[C:fw]"
+    source: "doc:nem4/Iss2/02-nem4-parts p. 4, 27; doc:nem4/Iss2/08-nem4-schematics p. 6, 12; doc:nem4/Iss2/06-nem-4-troubleshooting p. 12, 43"
+  lights:
+    - value: "display: 4 white LEDs V160-V163 (CL-430S, code 4860501) driven by charge-pump LED driver D135 LM2795TLX, enabled from UEM DLIGHT (test point J905)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 5, 18, 26; doc:nem4/Iss2/08-nem4-schematics p. 6, 11; doc:nem4/Iss2/06-nem-4-troubleshooting p. 11, 48"
+    - value: "keypad: 10 LEDs in two groups of five (CL-191TD3 code 4864331, one green CL-270SYG code 4864427) switched by transistor pairs V165/V166 from UEM BUZZO (\"keypad LED control\")"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 5, 26; doc:nem4/Iss2/07-nem-4-baseband p. 12; doc:nem4/Iss2/08-nem4-schematics p. 6, 11"
+    - value: "no separate indicator LED"
+      evidence: "[D]"
+  sensors:
+    - value: "none found: no hall, lid, tilt or light sensor among the parts; ADC inputs BSI, BTEMP and LED temperature only"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 12; doc:nem4/Iss2/02-nem4-parts p. 18-27"
+    - value: "plug detection: stereo jack on GPIO22, HEADINT / HOOKINT on UEM"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 6, 7"
+  battery:
+    - value: "SIM: 1.8 V and 3 V cards; interface split between UPP_WD2 (SIMCLK, SIMIOCTRL, SIMIODa) and UEM (level shift, adjustable VSIM regulator, reset); clock 3.25 MHz (1.083 or 3.25 MHz); connector X470 (5409231), ASIP R496 EMIF03-SIM01; card-in detection derived from the battery BSI line"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 12-13; doc:nem4/Iss2/06-nem-4-troubleshooting p. 29; doc:nem4/Iss2/02-nem4-parts p. 27; doc:nem4/Iss2/08-nem4-schematics p. 14"
+    - value: "battery BL-5C Li-Ion 850 mAh, 3.7 V nominal, contacts VBAT / BSI / GND (X381, 5409257), BSI pull-down read by the UEM ADC, BTEMP on the UEM ADC"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/01-nem4-gen p. 5; doc:nem4/Iss2/07-nem-4-baseband p. 11; doc:nem4/Iss2/02-nem4-parts p. 27"
+    - value: "charging: 2-wire chargers ACP-8, ACP-12, LCH-8, LCH-12 on the DC jack X383; charge switch and PWM control in UEM; sense resistor R191 0R22; fuse F381 1.5 A; BTEMP NTC R404 47k"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 11; doc:nem4/Iss2/06-nem-4-troubleshooting p. 25-27; doc:nem4/Iss2/02-nem4-parts p. 5; doc:nem4/Iss2/08-nem4-schematics p. 16"
+    - value: "RTC backup cell G190"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 18"
+  unusual:
+    - value: "second processor TMS320DA250 with own flash, 12 MHz clock, USB device port and MMC access; MMC bus arbitrated between two hosts by the LP3928 enables; UEM spare driver and IR pins reused for ADSP reset, ADSP flash reset, MMC clock buffer enable and the ADSP serial link"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 7, 13; doc:nem4/Iss2/08-nem4-schematics p. 6, 8, 14"
+    - value: "self-test names: ST_AUX_DA_LOOP_TEST, ST_CURRENT_CONS_TEST, ST_EAR_DATA_LOOP_TEST, ST_KEYBOARD_STUCK_TEST, ST_MBUS_RX_TX_LOOP_TEST, ST_SIM_CLK_LOOP_TEST, ST_SIM_IO_CTRL_LOOP_TEST, ST_SLEEP_X_LOOP_TEST, ST_TX_IDP_LOOP_TEST, ST_TX_IQ_DP_LOOP_TEST, ST_UPP_REGISTER_VER_TEST, ST_BACKUP_BATT_TEST, ST_LPRF_IF_TEST, ST_EXTERNAL_RAM_TEST, ST_RF_CHIP_ID_TEST, ST_RADIO_TEST, ST_LCD_TEST, ST_LPRF_AUDIO_LINES_TEST, ST_UEM_CBUS_IF_TEST, ST_VIBRA_TEST, ST_KEYB_LINE_TEST, ST_ZOCUS_CBUS_IF_TEST, ST_ADSP_TEST"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 12"
+    - value: "production test pattern J570 for USB and FM radio (RLINEIN, LLINEIN, VBUS, D+, D-)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 14"
+    - value: "UPP_WD2 symbol also shows JTAG, GenTest0-2 (DSP_MCUTEST), AEMSleepX and CIF pins"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 3"
+    - value: "nominal currents: idle 5 mA, MP3 playback 80 mA, FM 25 mA"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/06-nem-4-troubleshooting p. 6"
+
+boards:
+  engine:
+    - value: "engine PWB named EM4 in the text"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/07-nem-4-baseband p. 10, 12"
+    - value: "schematic file path EM4_15, project STARSHIP"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/08-nem4-schematics p. 3"
+    - value: "mechanical list item I009 PWB MODULE carries no code; module ID pad X100 5409309 (TRACEABILITY_PAD)"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 4, 27"
+    - value: "swap engine codes 0050477-0050485"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 6"
+    - value: "component-code changes between the two parts-list issues: D100 4370943 -> 4377001, D310/D311/D313 4341381 -> 4341607, D551 4340987 -> 4347165; N261 lists two codes 4341505 / 4341521 in Issue 2"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss1/02-nem4-parts p. 12; doc:nem4/Iss2/02-nem4-parts p. 18, 20"
+    - value: null
+      evidence: "[U]"
+      note: "MCU software prerequisite of any hardware change; none stated"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID values; none in doc:nem4/Iss1/02-nem4-parts, doc:nem4/Iss2/02-nem4-parts, doc:nem4/Iss2/06-nem-4-troubleshooting, bulletins SB-001..SB-014"
+
+firmware:
+  census:
+    value: "5 builds; packages that name the type: ok 10; more on its shelf that name no type: empty 1 ok 1; images by role: aux-dsp 2 core 5 loader 127 variant 166; versions 3.03 to 4.17; dates 26-08-2003 to 12-01-2004; decryption partial 5"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "12 packages; 5 MCU SW versions, 03.03 to 04.17"
+    evidence: "[C]"
+    source: "prior:manifest row 184"
+  record:
+    - value: "library: 12 packages, 5 MCU versions 03.03 .. 04.17"
+      evidence: "[C]"
+      source: "prior:manifest row 184"
+    - value: "measured on 3.47: no MIDR test (a v2.x-only build), cipher window 0xA000 .. 0x2B1000, user C: device rows at 0x02600000, a permanent-memory flash row at 0x00700000"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "joined to the documents: 0x02600000 lies in chip select 1 = D310, 0x00700000 in chip select 0 = D311"
+      evidence: "[D]"
+      source: "the flash cell"
+    - value: "the audio processor's program is a separate image in its own flash D551, loaded in service over USB"
+      evidence: "[C:fw]"
+      source: "reading:dct4"
+    - value: "to check in the census: whether a later build (4.x) carries the MIDR test — the Issue 2 parts list prints code 4377001 for D100"
+      evidence: "[C:fw]"
+      source: "doc:nem4/Iss2/02-nem4-parts p. 18"
+    - value: "the Symbian ROM is plaintext; the windows of the cellular software decrypt, unproven by a stored checksum (none exists)"
+      evidence: "[C]"
+      source: "census:dct4 decryption; prior:work the library by family"
+      note: "supersedes prior work's 'enciphered' (prior:work the library by family); the census measures this product's own"
+  versions:
+    value: "3.03, 3.30, 3.47, 4.03, 4.17"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0082 1081"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "the boot code loads fixed values into the control register (0x00001272 0x0000127F) and tests no id register; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  ram:
+    value: "external RAM 8 MiB and 16 MiB by the boot maps' RAM rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0001:22D1 0089:8874 0089:8876"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 3; bytes: dsp 348464-348548; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  aux_dsp:
+    value: "auxiliary DSP images in the packages: e403a400h450.usb e330a300h405.usb e347a300h405.usb e300a300h405.usb"
+    evidence: "[C:fw]"
+    source: "census:dct4 two-node CMT images, auxiliary DSP images"
+    note: "recorded by digest and size, not opened"
+  self_tests:
+    value: "23 self-tests named in a build: ST_ADSP_TEST ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_EXTERNAL_RAM_TEST ST_KEYBOARD_STUCK_TEST ST_KEYB_LINE_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_VIBRA_TEST ST_ZOCUS_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "41 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "27-28 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio; clock pll; dsp-interface mdi; flash flash; gauge zocus; indicators light, pwm, vibra; pmic uem; sim sim_intrs"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  symbian:
+    value: "platform tokens Series60/0.9 Series60/1.2 SymbianOS/6.1; an identity block of the core's own: 3.00 3.30 3.47; device drivers in the ROM's listing: adspctrl.ldd audio.ldd btcomm.csy btldd.ldd dataport.csy ecomm.ldd ecuart.csy elocal.fsy eram.fsy euart1.pdd gd1drv.ldd helper.ldd ircomm.csy lcd.ldd lesterdrv.ldd medint.pdd medmmc.pdd nosdriver.ldd phonetsy.tsy ramdrive.pdd"
+    evidence: "[C:fw]"
+    source: "census:dct4 WD2"
+    note: "the Symbian ROM is listed, not probed"
+  product_codes:
+    value: "129 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp-wd2-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "da250"
+    basis: "both"
+    from:
+      - "firmware.aux_dsp"
+      - "firmware.symbian"
+      - "silicon.dsp"
+      - "silicon.family"
+  - item: "zocus"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.flash"
+      - "memory.ram"
+  - item: "mmc"
+    basis: "both"
+    from:
+      - "firmware.symbian"
+      - "memory.card"
+      - "memory.user_drive"
+  - item: "display-dif-parallel"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "bt102-bc02"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "bt202-bc3"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "codec-tlv320aic23"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-176x208"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm9-wd2-early"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-wd2"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "link-madi"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "v2.4, code 4377001, marking F741973F (prior:matrix)"
+      finding: "the Issue 2 list prints exactly that; Issue 1 and SB-004 give code 4370943; elsewhere 4377001 is v3.2 F751748A (the NHL-8 and NHL-10 bulletins) or 'V3.1' (the N-Gage QD's 1BQ_07 sheet); which die a late N-Gage carries is [U]"
+      source: "reading:dct4: doc:nem4/Iss2/02-nem4-parts p. 18; Iss1 p. 12; doc:nem4/SB/nem4-004_v6 p. 14"
+  questions:
+    - question: "does any 4.x build carry the core-type test? The later parts list prints code 4377001 for the die"
+      closes_by: "answered"
+      source: "reading:dct4"
+      answer: "answered [C:fw]: the core class by build -- 3.03 to 4.17: arm9 (arm9: fixed control values, no id test; arm9-by-part: the part-number test) (census:dct4 WD2)"
+    - question: "the audio processor's program: a third image (its own 16 Mbit flash, loaded over USB in service)"
+      closes_by: "answered"
+      source: "reading:dct4"
+      answer: "answered [C:fw]: the packages carry the auxiliary DSP image as a file of its own -- e403a400h450.usb e330a300h405.usb e347a300h405.usb e300a300h405.usb, 1,506,378 bytes each (census:dct4 auxiliary DSP images); what is in them is not read"
+    - question: "no service document names the MCU core of UPP_WD2 (every chapter says only \"MCU\"); the pairing v2.x = TI925T, v3.2 / v3.2E = ARM926EJ-S is survey:tiku-wd2's measurement on seven images, applied per die [D]"
+      closes_by: "hardware"
+      source: "reading:dct4"
+      answer: "narrowed [C:fw]: the boot code of this type loads fixed control values (0x1272, 0x127F) and tests no id register (census:dct4 WD2); which core the die carries is not in the images"
+    - question: "which UPP_WD2 version order code 4377001 is: 'V2.4 F741973F' (the N-Gage's Issue 2 parts list) or 'V3.1' (the N-Gage QD's 1BQ_07 sheet)"
+      closes_by: "firmware"
+      source: "reading:dct4"
+    - question: "the link to the audio processor: a UART on the IR block or bit-banged GPIO, its rate and protocol; the roles of GENIO3, GENIO7 and GPIO34; the Symbian OS version (the QD manuals say 'Pearl 6.1')"
+      closes_by: "firmware"
+      source: "reading:dct4"
+    - question: "whether the Bluetooth module changed from LRB-2 (4350289) to LRB-4 (0700079) in production, or the bulletin row is a spare-part substitution only"
+      closes_by: "documents"
+      source: "reading:dct4"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 184
+      designator: "NEM-4"
+      family: "UPP_WD2"
+      model: "N-Gage"
+      network: "GSM"
+      main_asic: "UPP_WD2 v2.4"
+      companion: "UEMK v4.4"
+      packages: 12
+      mcu_sw_versions: 5
+      first_version: "03.03"
+      last_version: "04.17"
+  documents:
+    - "read: L3/L4 Issue 2 (2004-07) 00-nem4-front, 01-nem4-gen, 02-nem4-parts, 03-nem4-sersw (grep), 06-nem-4-troubleshooting (BB, UI, FM, RF overview, Bluetooth pages), 07-nem-4-baseband (whole), 08-nem4-schematics (sheets 3, 6-14, 17, 18 rendered: the text layer holds sheet titles only); L3/L4 Issue 1 (2003-09) 02-nem4-parts (compared) and 07-nem-4-baseband (diffed, editorial changes only); L1/L2 v1.0; bulletins nem4-001_v2, 002_v2, 003_v2, 004_v6, 005_v4, 008, 011_ppm, 012, 014, and the Word files nem4-007_ppm and Nokia_N-GAGE_Nem-4_LNG (language packages only); missing: chapters 04 (service tools) and 05 (disassembly) of the L3/L4 manual, bulletins 006, 009, 010, 013, any HWID / hardware-change bulletin, repair hints, a statement of the Symbian OS version and of the MCU core (inventory of the unpacked archive)"
+  documents_status: null
+  web:
+    - key: "nokia-2002-11-04-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia launches 9 new products at Nokia Mobile Internet Conference in Munich"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880058_5.html"
+      archived: "http://web.archive.org/web/20021106125109/http://press.nokia.com/PR/200211/880058_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-04-p"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia brings mobility to the Games Industry by making Rich Games Mobile"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880085_5.html"
+      archived: "http://web.archive.org/web/20021106125101/http://press.nokia.com/PR/200211/880085_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-02-05-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia N-Gage (TM) mobile game deck - the revolutionary gaming experience"
+      date: "2003-02-05"
+      url: "http://press.nokia.com/PR/200302/890630_5.html"
+      archived: "http://web.archive.org/web/20030219040850/http://press.nokia.com/PR/200302/890630_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-02-05-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia and T-Mobile Announce Partnership On Mobile Services For N-Gage"
+      date: "2003-02-05"
+      url: "http://press.nokia.com/PR/200302/890640_5.html"
+      archived: "http://web.archive.org/web/20030219024900/http://press.nokia.com/PR/200302/890640_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-04-17"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia achieves excellent profitability in the first quarter and mobile phone volumes grow faster than market"
+      date: "2003-04-17"
+      url: "http://press.nokia.com/PR/200304/899846_5.html"
+      archived: "http://web.archive.org/web/20030604155959/http://press.nokia.com/PR/200304/899846_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-05-14"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia N-GageTM game deck expands its game portfolio with new interactive titles"
+      date: "2003-05-14"
+      url: "http://press.nokia.com/PR/200305/903666_5.html"
+      archived: "http://web.archive.org/web/20030525212040/http://press.nokia.com/PR/200305/903666_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-09-23-e"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "T-Mobile Brings Unlimited Multiplayer Gaming to US Market with First Launch of Nokia N-Gage Game Deck"
+      date: "2003-09-23"
+      url: "http://press.nokia.com/PR/200309/918410_5.html"
+      archived: "http://web.archive.org/web/20030925191326/http://press.nokia.com/PR/200309/918410_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-10-06-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Let the sales begin! Nokia N-GageTM game deck sales to start"
+      date: "2003-10-06"
+      url: "http://press.nokia.com/PR/200310/919619_5.html"
+      archived: "http://web.archive.org/web/20031007031244/http://press.nokia.com/PR/200310/919619_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-10-16-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Strong volume growth and excellent profitability in mobile phones - Nokia meets third-quarter sales and EPS targets"
+      date: "2003-10-16"
+      url: "http://press.nokia.com/PR/200310/920829_5.html"
+      archived: "http://web.archive.org/web/20031022115436/http://press.nokia.com/PR/200310/920829_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-01-22"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia closes 2003 with excellent fourth quarter"
+      date: "2004-01-22"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000110465904001557/a04-1491_16k.htm"
+      archived: null
+      read: "2026-10-13"
+    - key: "nokia-2004-02-27"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia N-Gage Software Triumphs At Bafta Games Awards 2004"
+      date: "2004-02-27"
+      url: "http://press.nokia.com/PR/200402/936165_5.html"
+      archived: "http://web.archive.org/web/20040228174713/http://press.nokia.com/PR/200402/936165_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-04-14"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia Welcomes The N-Gage QD Game Deck To The Mobile Gaming Family!"
+      date: "2004-04-14"
+      url: "http://press.nokia.com/PR/200404/941341_5.html"
+      archived: "http://web.archive.org/web/20040506230528/http://press.nokia.com/PR/200404/941341_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-04-16"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia first quarter 2004 net sales decline 2% to EUR 6.6 billion with continued good profitability and reported EPS (diluted) EUR 0.17"
+      date: "2004-04-16"
+      url: "http://press.nokia.com/PR/200404/941736_5.html"
+      archived: "http://web.archive.org/web/20040507231945/http://press.nokia.com/PR/200404/941736_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-09-01-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia ships one million N-Gage game decks"
+      date: "2004-09-01"
+      url: "http://press.nokia.com/PR/200409/959289_5.html"
+      archived: "http://web.archive.org/web/20040901234828/http://press.nokia.com/PR/200409/959289_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-01-27"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports fourth-quarter 2004 net sales of EUR 9.1 billion, EPS EUR 0.23, and Nokia reports 2004 net sales of EUR 29.3 billion, EPS EUR 0.70"
+      date: "2005-01-27"
+      url: "http://press.nokia.com/PR/200501/977727_5.html"
+      archived: "http://web.archive.org/web/20050204123518/http://press.nokia.com/PR/200501/977727_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-10-20"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports Q3 2005 net sales of EUR 8.4 billion and EPS EUR 0.20"
+      date: "2005-10-20"
+      url: "http://press.nokia.com/PR/200510/1016977_5.html"
+      archived: "http://web.archive.org/web/20051027024727/http://press.nokia.com/PR/200510/1016977_5.html"
+      read: "2026-10-10"
+    - key: "nokia-20f-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Form 20-F, annual report for the fiscal year ended December 31, 2003"
+      date: "2004-02-06"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000104746904003423/a2127459z20-f.htm"
+      archived: null
+      read: "2026-10-13"
+    - key: "n-gage-com-ngage-techspex"
+      kind: "nokia"
+      publisher: "Nokia (N-Gage.com)"
+      title: "N-Gage Game Deck | Tech Specs | N-Gage Features"
+      date: "2005"
+      url: "http://www.n-gage.com/en-R1/gamedeck/ngage/techspex/"
+      archived: "http://web.archive.org/web/20051214125956/http://n-gage.com/en-R1/gamedeck/ngage/techspex/"
+      read: "2026-10-13"
+    - key: "n-gage-com-ngage-covers"
+      kind: "nokia"
+      publisher: "Nokia (N-Gage.com)"
+      title: "N-Gage Game Deck | Phone Covers available in Europe & Asia Only"
+      date: "2005"
+      url: "http://www.n-gage.com/en-R1/gamedeck/ngage/enhancements/covers.htm"
+      archived: "http://web.archive.org/web/20051225090316/http://www.n-gage.com/en-R1/gamedeck/ngage/enhancements/covers.htm"
+      read: "2026-10-13"
+    - key: "mobile-review-2003-10-01"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia N-Gage"
+      date: "2003-10-01"
+      url: "http://www.mobile-review.com/review/nokia-ngage-en.shtml"
+      archived: "http://web.archive.org/web/20031204082935/http://www.mobile-review.com:80/review/nokia-ngage-en.shtml"
+      read: "2026-10-13"
+    - key: "mobile-review-2003-10-02"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia N-Gage. Part 2"
+      date: "2003-10-02"
+      url: "http://www.mobile-review.com/review/nokia-ngage-2-en.shtml"
+      archived: "http://web.archive.org/web/20031217233616/http://www.mobile-review.com/review/nokia-ngage-2-en.shtml"
+      read: "2026-10-13"
+    - key: "mobile-review-2003-10-30"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "N-Gage II Evolution or the last review's part"
+      date: "2003-10-30"
+      url: "http://www.mobile-review.com/review/nokia-ngage-3-en.shtml"
+      archived: "http://web.archive.org/web/20040426005035/http://www.mobile-review.com/review/nokia-ngage-3-en.shtml"
+      read: "2026-10-13"
+    - key: "mobile-review-2004-08-02"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia N-Gage QD. Part 1"
+      date: "2004-08-02"
+      url: "http://www.mobile-review.com/review/nokia-n-gage-qd-en.shtml"
+      archived: "http://web.archive.org/web/20041026034110/http://www.mobile-review.com:80/review/nokia-n-gage-qd-en.shtml"
+      read: "2026-10-13"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia N-Gage - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_n_gage-390.php"
+      archived: "http://web.archive.org/web/20041204165847/http://www.gsmarena.com/nokia_n_gage-390.php"
+      read: "2026-10-13"
+    - key: "wikipedia-n-gage"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "N-Gage"
+      date: null
+      url: "https://en.wikipedia.org/wiki/N-Gage_(device)"
+      archived: null
+      read: "2026-10-13"

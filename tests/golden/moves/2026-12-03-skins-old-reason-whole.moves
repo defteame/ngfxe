@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-03): a skin card that this version cannot use shows why in full, wrapping over two or three
+# lines, where the line was cut short ("…this version reads…") with the rest in a tooltip.
+#
+# Fails without it: Skins.test.tsx's test of a package this version cannot use. Moves in the shot matrix: the
+# skins-library states that show the old skin's card (skins-library, -delete-old, -editor, -look, -menu, -preview),
+# its card's middle row and those of the cards beside it a line taller where the reason wraps. No machine or A/B
+# output moves.

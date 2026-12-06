@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the running phone's menu is one surface system with one rhythm. The panel's body is the
+# kit's well under one hairline that runs on from the rail's toggle block; its groups sit flat on the well under section
+# heads. Under the comfortable density the rail carries a word under each icon and the panel is 28rem from 1280 px; at
+# 820 px the panel is a drawer below the top bar beside the rail, its close in its head. Actions has a Speed field and
+# the connectors' icons and states, Keyboard one list of phone keys and window shortcuts, Status Phone and Sound groups,
+# and the log fills the panel. The phone sheet's Keyboard map is a sub-page with a way back.
+#
+# Fails without it [C:run]: 40 of the 199 tests in the 16 test files it changes (the menu's frame, rail and drawer, the
+# sections' groups and words, the key map's lines, the wider panel's room, the kit sheet's inset and the row's reason,
+# the rail's token). Moves in the shot matrix: every phone-section-*, phone-keymap, phone-sheet-full,
+# phone-menu-collapsed and phone-config-* shot, and the running phone's other shots where the rail or the panel is in
+# sight or, under a finger from 1280 px, the wider panel takes the stage's room. Shot-matrix baselines retaken. No
+# machine or A/B output moves.

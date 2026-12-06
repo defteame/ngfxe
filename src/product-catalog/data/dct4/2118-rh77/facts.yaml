@@ -1,0 +1,377 @@
+schema: 7
+
+summary:
+  designator: "RH-77"
+  aliases: []
+  model: "2118"
+  names:
+    - "2118"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.2/4.3/4.31"
+  pmic:
+    - "UEMC v4.4"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S30"
+  announced: null
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RH-77"
+    evidence: "[C]"
+    source: "prior:manifest row 64"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (the general chapter calls it a DCT4 CDMA terminal)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 3; doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 3"
+  names:
+    value: "2118"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 3"
+  relations:
+    value: "same UPP8M/UEMC 4.4 baseband as RH-66 / RH-71 but Conexant Jedi/Yoda RF (like RH-57) per the matrix"
+    evidence: "[C:fw]"
+    source: "prior:matrix"
+  radio:
+    value: "CDMA 800 single band (IS-95 / IS-2000)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 3; doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 3"
+  ui_platform:
+    - value: "not named; monochrome 96x65 UI, 16-voice MIDI ring tones"
+      evidence: "[C:fw]"
+      source: "doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 3"
+    - value: "S30"
+      evidence: "[D]"
+      source: "prior:manifest row 64"
+      note: "derived from the display class and the die"
+  announced:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — no Nokia release or report read names it"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — no Nokia release or report read names it"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP8M v4.x, CDMA)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 3"
+  main_asic:
+    value: "UPP8M v4.2/v4.3/4.31 C027 12x12 UBGA144 (D400) per the parts list; \"UPP8M4.2\" in the baseband chapter"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/03rh77parts p. 10; doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 3; prior:matrix"
+  main_asic_alternatives:
+    value: "the parts-list description itself names three die versions (v4.2 / v4.3 / v4.31) for one position"
+    evidence: "[C:fw]"
+    source: "prior:matrix (doc:rh77/L3 L4 Issue 1 2005-04/03rh77parts p. 10)"
+  arm_core:
+    value: "MCU + DSP in UPP (19.2 MHz distributed to both); the general chapter gives 8 MB flash and 1 MB RAM in the UPP (= 8 Mbit internal RAM)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 3, 13; doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 3"
+  clocks:
+    value: "VCTCXO 19.2 MHz (G500) to the Yoda IF IC (N700) and UPP; 32 kHz sleep crystal"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 3, 11, 13"
+  dsp:
+    - value: "one DSP inside UPP8M; UEMC over CBus/DBus"
+      evidence: "[C:fw]"
+      source: "doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 3-4"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 64)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMC 4.4 LF W/DOG ENA VCORE1V5 (\"UEM cost effective\") (D200)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/03rh77parts p. 10; doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 3; prior:matrix"
+  companions:
+    value: "IHF amplifier LM4890/NCP2890 (N150); LED driver DC/DC TK65600 (N302) on KLIGHT; DC/DC LM3661-1.35V/1.05V (N2301)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/03rh77parts p. 12; doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 21"
+  rf:
+    value: "JEDI TX RFIC CX74050 (N601); Yoda Dig-V1 IF IC (N700); Alfred LNA/mixer/down-converter VQFN-24 (N2302); PA CX77145 CDMA800 \"ORCA\" (N803); regulator CX20504 (N800); power detector STPAC01F2 (N2304)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/03rh77parts p. 12"
+
+memory:
+  flash:
+    value: "NOR flash 64 Mbit, 4Mx16 1V8/1V8 VFBGA44 PB-free (D401)"
+    evidence: "[C:fw]"
+    source: "prior:matrix (doc:rh77/L3 L4 Issue 1 2005-04/03rh77parts p. 10); doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 3"
+  ram:
+    value: "no external RAM named; UPP internal RAM (1 MB per the general chapter)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 3"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 3"
+  card:
+    value: "none (RUIM card reader for the subscriber module)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/03rh77parts p. 4"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    value: "black-and-white 96x65; LCD assembly in the UI module"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 3; doc:rh77/L3 L4 Issue 1 2005-04/03rh77parts p. 3"
+  keypad:
+    value: "ITU-T keypad on a dome sheet; power key wired only to UEMC"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 7; doc:rh77/L3 L4 Issue 1 2005-04/03rh77parts p. 3"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 3"
+  audio:
+    value: "IHF speakerphone through LM4890; MIC1 internal, MIC2 headset, MIC3 unused; 16 MIDI polyphonic ring tones"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 3; doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 20"
+  fm:
+    value: "none on board (FM stereo headset HS-2R accessory)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 4"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 3"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 3"
+  usb:
+    value: "none on board (DKU-5 data cable accessory)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 4"
+  connector:
+    value: "Pop-Port 14-pole system connector (\"Tomahawk\" on the schematic)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/03rh77parts p. 15; doc:rh77/L3 L4 Issue 1 2005-04/10rh77schem p. 3"
+  vibra:
+    value: "vibra from VBAT, UEMC driver"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 8-9"
+  lights:
+    value: "1 LED for the LCD + 4 for the keypad via LED driver N302 on KLIGHT; flashlight LED (from VBAT, Dlight on the block diagram)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 4, 21"
+  sensors:
+    value: "none beyond battery NTC/BSI"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 18"
+  battery:
+    value: "BL-5C Li-Ion 850 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/08rh77bb p. 3"
+  unusual:
+    value: "flashlight; picture frame and changeable covers"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/02rh77gen p. 3"
+
+boards:
+  engine:
+    value: "parts list \"2118 (RH-77) Parts List - PDM Version 003\" (no board code in the text)"
+    evidence: "[C:fw]"
+    source: "doc:rh77/L3 L4 Issue 1 2005-04/03rh77parts p. 5"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none documented (no bulletins in the archive)"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 64"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemc"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts: []
+  questions: []
+  remarks:
+    value: "none with prior:work/the matrix (UPP8M v4.2, UEMC v4.4)"
+    evidence: "[C:fw]"
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 64
+      designator: "RH-77"
+      family: "UPP8M v4.x"
+      model: "2118"
+      network: "CDMA"
+      main_asic: "UPP8M v4.2"
+      companion: "UEMC v4.4"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "L3/L4 Issue 1 (2005-04) complete; no bulletins (doc:rh77)"
+  documents_status: null
+  web: []

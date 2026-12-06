@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): the Pop-Port is one choice, in the configuration and in Actions' Connectors alike.
+#
+# - The configuration's "Pop-Port" row: None, Headset (the basic one), then the identified accessories the build takes,
+#   no two with one label. Its "Headset plugged in" check and switch are gone. The options keep it as before: None is
+#   no headset and no accessory, Headset the headset alone, an identified one the accessory alone.
+# - While the phone runs, a choice takes it there: None pulls out what is in (the basic headset, an identified
+#   accessory, or both kept from earlier options); one choice for another pulls the first out. After an identified
+#   accessory is pulled out, the row says "The phone notices at its next key press." until a phone key goes down.
+# - Actions' Connectors: the Pop-Port's row with the same choice, no headset row of its own. "Headset button" works
+#   with the basic headset; with the identified headset in it says "Basic headset only" (on the 6220's 06.34 the hook
+#   key answers a call with the basic headset in, not with the identified one), else "No headset". The Phone menu's
+#   Connectors ticks one Pop-Port choice.
+# - The media summary says the one choice ("headset plugged in", "car kit plugged in").
+# - The demo core takes an identified headset as well as the car kit.
+#
+# Fails without it: plugs.test.ts, status.test.ts, summary.test.ts, ConfigForm.test.tsx, MenuPanel.test.tsx and
+# PhoneView.test.tsx. The browser tests' Pop-Port scene checks the one row and the pulled note. No machine or A/B output
+# moves.
+#
+# The shots it moves, in the shot matrix, at every window (the Sound row without its headset check, the Pop-Port row;
+# the Connectors group; the menu's ticks):
+#   new-phone-media
+#   configure-media
+#   phone-config-media
+#   phone-section-config
+#   phone-section-actions
+#   phone-menubar-connectors
+# New:
+#   phone-actions-headset
+#   config-pop-port-pulled

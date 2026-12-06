@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-22): one look, Monolith, in every build a person is given; Folio only where every theme is
+# asked for by name (`@ngfxe/ui-tokens`'s `themesShape`; dev's site `--themes default --diag`). With one look there is
+# no App style, no look switcher, and the credits name Geist and Geist Mono alone.
+#
+# Fails without it [C:run]: vite.test.ts's "the build's shape" and CreditsDialog.test.tsx's fonts test. Moves in the
+# shot matrix (139 shots): home-theme-menu, phone-theme-menu, phone-view, phone-view-look (now absent), kit and
+# dialog-credits. No machine or A/B output moves.

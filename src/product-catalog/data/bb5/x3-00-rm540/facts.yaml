@@ -1,0 +1,500 @@
+schema: 7
+
+summary:
+  designator: "RM-540"
+  aliases: []
+  model: "X3-00"
+  names:
+    - "X3-00"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPS2 v4.1"
+  pmic:
+    - "Pearl"
+    - "Gazoo"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 6th"
+  announced: "2009-09-02"
+  released: "2009-12"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 37
+  mcu_sw_versions: 6
+  first_version: "03.60"
+  last_version: "11.00"
+  census: "joined"
+  builds: 6
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-540"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5: 'In BB5.44' in the clocking text; RAP-line engine RAPS2 with Pearl/Gazoo"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 121, p. 127"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row X3 RM-540"
+  names:
+    - value: "Nokia X3-00 (the library's 'X3'), product type RM-540"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm540/L3L4 p. 17"
+      note: "[C] prior:matrix row X3 RM-540"
+    - value: "the name X3-00"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3-00, read 2026-10-09"
+  relations:
+    - value: "no sibling type in the archive"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 19"
+    - value: "the 6303i classic (RM-638) is reading:bb5's RAPS2 v4.1x phone with one Gazoo and NAND + DDR"
+      evidence: "[D]"
+      note: "from reading:bb5's class 8"
+    - value: "the X3-02 (RM-639) shares only the name - its engine is RAPUYAMA"
+      evidence: "[D]"
+      note: "from doc:rm639/L3L4 p. 131"
+  radio:
+    value: "GSM only: EGSM 850/900/1800/1900; CSD/HSCSD, GPRS/EGPRS class B multislot 32 (up to 296 kbit/s down with EGPRS); no WCDMA"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 17, p. 20"
+  ui_platform:
+    - value: "the manual writes 'Nokia Series 40, 3rd edition' and, in the product selection, 'Symbian (S40, 3rd edition)'"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 17-18"
+    - value: "Series 40 6th Edition"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3-00, read 2026-10-09"
+    - value: "conflict; the manual's line reads as carried-over text"
+      evidence: "[D]"
+      note: "a 2009 RAPS2 phone with 'BB5.44'"
+  announced:
+    - value: "2009-09-02"
+      evidence: "[W]"
+      source: "http://www.nokia.com/press/press-releases/showpressrelease?newsid=1338896 (http://web.archive.org/web/20090905062642/http://www.nokia.com/press/press-releases/showpressrelease?newsid=1338896), read 2026-10-10"
+      note: "Nokia's release: 'Nokia seizes social internet and amplifies music experience', September 02, 2009, Stuttgart: 'Today, at Nokia World' ... 'The new Nokia X3 also joins Nokia's music portfolio'; published over the second statement: Nokia's release and its blog post 'Nokia X3 revealed' are dated 2 September 2009 (Nokia World, Stuttgart); Wikipedia's 1 September has no support - 2009-09-02 is shown.; expected at the announcement: 'both devices will ship during the fourth quarter of 2009'"
+    - value: "2009-09-01"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3-00, read 2026-10-10"
+      note: "Wikipedia: article text 'announced on September 1, 2009'"
+  released:
+    - value: "2009-12"
+      evidence: "[W]"
+      source: "https://www.lesmobiles.com/actualite/4629-le-nokia-x3-est-arrive.html, read 2026-10-10"
+      note: "the press: Les Mobiles, 16 December 2009, 'Le Nokia X3 est arrivé': 'disponible dans la boutique en ligne du constructeur' (France)"
+    - value: "2009-12-02"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3-00, read 2026-10-10"
+      note: "Wikipedia: article/infobox 'released on December 2, 2009, worldwide' (no reference for the date)"
+  dates:
+    value: "L3/L4 Issue 2 2009-09; schematics 1.0 2009-10-16 and 2.0 2009-11-05; L1/L2 1.0 2009-10-09"
+    evidence: "[C:fw]"
+    source: "doc:rm540 archive file names"
+
+silicon:
+  family:
+    - value: "one node: the RAP runs GSM and Series 40 and owns the display, keys, camera (direct, no accelerator), microSD (through Pearl/Gazoo's level shifter), USB, the SIM logic and the BT/FM module on a UART"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 121, p. 127-133"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 'RAPs2 (v4.1)' in the key-components table; schematic label RAPS2_V4.1/4.11"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 121; doc:rm540/Sch2 p. 2"
+    - value: "the same manual's text also calls it RAP3GS2v4, RAPU and RAP3G"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 127, p. 128, p. 131"
+    - value: "prior:matrix: RAPs2 (v4.1), with 'RAP3GS' on p. 54"
+      evidence: "[C]"
+      source: "prior:matrix row X3 RM-540"
+    - value: "by the images: the containers accept the ASIC-id entries 0203192102034000 0203192102034100 0203192102054100 020C192102034000 020C192102034100 020C192102054100"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+    evidence: "[D]"
+    source: "census:bb5 SoC"
+  clocks:
+    - value: "38.4 MHz RF clock from the VCTCXO ('Odin crystal' B7501, 38.4 MHz); 32.768 kHz sleep clock from N2200's crystal; SMPS Clk 2.4 MHz from the RAP to N2200; CLK600 from N2200's RC oscillator at power-up"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 121, p. 127"
+    - value: "the line 'Bluetooth and WLAN have a separate 38.4MHz TCXO' is carried-over text - the X3 has no WLAN"
+      evidence: "[D]"
+      note: "from doc:rm540/L3L4 p. 17-18, p. 127"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 4 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 'PEARL/GAZOO' EM ASIC in the table, 'GAZOO' in the phone description, schematic label PEARL_V4.0E: charging, regulators, power key (PWRONX), SIM power and level shift, microSD level shifter, earpiece / IHF / vibra drivers, 32 kHz"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 121, p. 126-128, p. 132; doc:rm540/Sch2 p. 3"
+    - value: "prior:matrix: PEARL/GAZOO"
+      evidence: "[C]"
+      source: "prior:matrix row X3 RM-540"
+  companions:
+    - value: "no application processor and no camera accelerator ('no hardware accelerator is used')"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 131"
+    - value: "BTHFMRDS3.0a module N6000; MR (hall) sensor N2460"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 121"
+    - value: "by the images: the chip names the software spells: GAZOO RAP3 RAP3NAND RETU UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "RFIC 'HuginPM' N7501; quad-band front-end module N7502; 38.4 MHz crystal B7501"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 121"
+    - value: "matrix agrees"
+      evidence: "[C]"
+      source: "prior:matrix row X3 RM-540"
+
+memory:
+  flash:
+    value: "1024 Mbit M3 (NAND class) in the combo D3000; no NOR"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 121"
+  ram:
+    value: "512 Mbit DDR in the combo D3000 ('COMBO 32Mx16 DDR' on the schematic)"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 121; doc:rm540/Sch2 p. 2"
+  nand_combo:
+    - value: "yes: 'COMBO 512M DDR + 1024M M3' stacked with RAPs2 (D3000)"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 121"
+    - value: "matrix agrees"
+      evidence: "[C]"
+      source: "prior:matrix row X3 RM-540"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD up to 16 GB, hot swap (push-detect switch), 1.8 V to 3 V level shift in Pearl/Gazoo; connector X3200"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 18, p. 121, p. 128"
+  user_drive:
+    - value: null
+      evidence: "[U]"
+      note: "in the documents"
+    - value: "46 MB internal"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3-00, read 2026-10-09"
+
+parts:
+  display:
+    - value: "one: 2.2 in 240 x 320, 262k colours, transflective LTPS TFT ('Brixton') with an integrated driver and RAM"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 17-18, p. 130"
+    - value: "2.4 in"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3-00, read 2026-10-09"
+      note: "conflict"
+  keypad:
+    value: "slide phone: keyboard matrix, dedicated music keys, side volume / zoom keys; the slide is sensed by an MR (hall) sensor on RAP GenIO39; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 18, p. 130-131"
+  camera:
+    value: "3.2 Mpix EDOF, 4x digital zoom, directly on the RAP (image processing in software, NIPS), I2C control, flash-driver controls and a lid switch on RAP GENIOs"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 17-18, p. 131"
+  audio:
+    value: "Pearl/Gazoo drives the earpiece and the IHF speakers (dual IHF speakers); 5-wire digital microphone with data and clock to the RAP; 3.5 mm AV connector"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 18, p. 121, p. 132"
+  fm:
+    value: "stereo FM with RDS (76-108 MHz) in the BTHFMRDS3.0a module N6000, controlled over a UART, headset as antenna"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 121, p. 133-134"
+  bluetooth:
+    value: "Bluetooth 2.0 with A2DP / AVRCP in the BTHFMRDS3.0a module N6000 (UART; VBAT or 1.8 V)"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 17, p. 121, p. 132-133"
+  irda:
+    value: "none named"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 17-18"
+  usb:
+    value: "full-speed device (12 Mbit/s) and OTG host mode (full / low speed) on micro USB AB; USB charging"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 18, p. 128-129"
+  connector:
+    value: "micro USB (data, charging, audio; on the docking flex), 2.0 mm charger plug, 3.5 mm AV connector X2100, blade battery connector X2080 ('Tabby'), SIM X2700, microSD X3200"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 18, p. 121, p. 125"
+  vibra:
+    value: "on Pearl/Gazoo's vibra outputs"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 132"
+  lights:
+    value: null
+    evidence: "[U]"
+    source: "doc:rm540/L3L4 p. 130"
+    note: "display and backlight interface shown as a figure only; the LED driver is not named"
+  sensors:
+    value: "MR (hall) slide sensor N2460; battery NTC on BTEMP"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 121, p. 125, p. 131"
+  battery:
+    value: "one SIM (1.2 / 1.8 / 3 V; logic in the RAP, power and level shift in the EM ASIC); BL-4CT 860 mAh, 3-pole"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 19, p. 124, p. 127-128"
+  unusual:
+    value: "WLAN: none; GPS: none; touch: none; TV-out: none; slider with stereo IHF speakers; USB OTG host mode"
+    evidence: "[C:fw]"
+    source: "doc:rm540/L3L4 p. 17-18, p. 128"
+
+boards:
+  engine:
+    - value: "engine PWB 2WQA, UI flex 2WRA, docking flex (no code)"
+      evidence: "[C:fw]"
+      source: "doc:rm540/L3L4 p. 19, p. 121"
+    - value: "schematic board version 2wqa_51a"
+      evidence: "[C:fw]"
+      source: "doc:rm540/Sch2 p. 2"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "6 builds; depth sampled: read from 2 packages staged from the full library (rm540_CareDP_5.10_OperatorDP.exe, rm540_CareDP_6.00_NDT_11.00.exe); packages: listed 37 ok 2; images by role: core 6 ppm 60 user-area 364; versions 03.60 to 11.00; dates 21-10-09 to 17-03-11; decryption none needed, plain 6; the Care packing lists' versions 03.60 04.11 08.40 08.50 08.54 11.00 (groups APAC CHINA EURO LTA MEA US)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "37 packages named for the type in the full library's listing; 6 versions by name, 03.60 to 11.00; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 37 installers in 37 members, 2.12 GiB; package styles: CareDP x37; software versions by name: 6 (03.60 .. 11.00); data-package versions: 37 (1.00 .. 6.15); variants by name: OPERATORDP x27; NDT x9"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm540_CareDP_5.10_OperatorDP.exe (largest, 175 MB); rm540_CareDP_6.00_NDT_11.00.exe (latest, 100 MB)"
+  versions:
+    value: "03.60, 04.11, 08.40, 08.50, 08.54, 11.00"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0203192102034000 0203192102034100 0203192102054100 020C192102034000 020C192102034100 020C192102054100 (the middle digits 192102)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0xA0000; partitions written (name=size): CMT ADA=8460 CMT RAP3NAND=67976 CMT UPDAPP=655360 CMT DSP0=2097152 CMT MCUSW=11534336 CMT MCUSW1=14548992 CMT GENIO_INIT=7549 CMT ISA+DYNSW=3489792 CMT SWBL=917504 CMT SUSD=262144 CMT PPM=9306112 CMT ISA-USER=78643200 CMT PMM=5242880; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat; flash algorithms XSR 1.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:GENIO_INIT=none/v4 CMT:RAP3NAND=arm9/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 4 distinct programs by CodeId, 2096176 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "29-30 self-tests named in a build: ST_BACKLIGHT_TEST ST_BTEMP_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HEADSET_AMPLIFIER_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_INTERNAL_ANTENNA_TEST ST_KELVIN_AUDIO_TEST ST_KELVIN_BATVOLTAGE_TEST ST_KELVIN_CAPACITOR_TEST ST_KELVIN_CHARGING_TEST ST_KELVIN_MIC_TEST ST_KELVIN_MISC_TEST ST_KELVIN_VIBRA_TEST ST_KELVIN_XEAR_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "62 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+
+hardware:
+  - item: "raps2-v4"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "pearl"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "gazoo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "hugin-pm"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl4ct"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 37 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2009; S40 6th (manual: '3rd edition'); RAPS2 v4.1; none; Pearl/Gazoo (PEARL v4.0E); oddities: slider; stereo IHF; USB OTG host; M3 NAND + DDR combo; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm540/L3L4 (Issue 2 2009-09, 144 p.: general p. 17-21, system module p. 121-135); doc:rm540/Sch2 (2.0 2009-11-05, labels); not read: schematics 1.0, L1/L2 1.0; missing: part codes for the ICs (the spare-part bulletin lists none) [C] (source: prior:matrix row X3 RM-540)"
+  documents_status: null
+  web: []

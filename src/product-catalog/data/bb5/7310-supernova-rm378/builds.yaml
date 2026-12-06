@@ -1,0 +1,78 @@
+schema: 7
+designator: "RM-378"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-378"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "07.51"
+    last_version: "07.51"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 3
+
+builds:
+  - build: "17c0550f4bf8f2d84ee4cfce65c7c84abe4bca7ffcba943e57d9d849612a5df1"
+    version: "07.51"
+    version_source: "identity-block"
+    date: "23-05-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-379"
+      - "RM-378"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm379__07.51.mcusw"
+        size: 17879463
+        sha256: "17c0550f4bf8f2d84ee4cfce65c7c84abe4bca7ffcba943e57d9d849612a5df1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x010E0000"
+        size: 1178664
+        code_id: "f3e39f88b4eb6084898ffb7f79e8477db0803eeae6273589557c14ca192a56a9"
+    packages:
+      - file: "RM-378_DP20_1.00__sw-07.51.exe"
+        size: 24177651
+        sha256: "af0b4859a662647ba317e2c1a88ec3bb4208760c6c78e8f575a058b0bc905c6f"
+  - build: "e891d78d47a931fc01528ff7af5cb1e2aa98c028f7f2c25c9016cb6d7c0b0045"
+    version: "09.40"
+    version_source: "identity-block"
+    date: "06-11-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-379"
+      - "RM-378"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm379__09.40.mcusw"
+        size: 17917581
+        sha256: "e891d78d47a931fc01528ff7af5cb1e2aa98c028f7f2c25c9016cb6d7c0b0045"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x010E0000"
+        size: 1178668
+        code_id: "98d343752d00c218679e6744ebe53eb9542e46963854d15e75b5fa9197c9b74b"
+    packages:
+      - file: "RM-379_DP20_3.00__sw-09.40.exe"
+        size: 51474425
+        sha256: "b610f7fcda421c6169623c61a23463e6f3a22dd1b514c74aa095c1f1ba6ca59c"
+      - file: "rm379_CareDP_4.1_OperatorDP.exe"
+        size: 101985109
+        sha256: "7807b1039e16761698c8836d13a3265c5fbaaf7d26ef400bf9aa9bc21f0e2761"

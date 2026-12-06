@@ -1,0 +1,779 @@
+schema: 7
+
+summary:
+  designator: "NSB-8"
+  aliases: []
+  model: "8390"
+  names:
+    - "8390"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v1.1"
+  pmic:
+    - "UEM v4.4"
+  dsp: "Lead3, API (v1.x) [C]"
+  ui: "S30"
+  announced: "2001-06-28"
+  released: "2002-03-05"
+  form_factor: "bar"
+  line: "fashion"
+  weight_g: 83
+  size_mm: "96 x 43 x 19"
+  volume_cc: null
+  display_in: null
+  battery_mah: 750
+  photos: 7
+  packages: 2
+  mcu_sw_versions: 1
+  first_version: "07.80"
+  last_version: "07.80"
+  census: "joined"
+  builds: 1
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 8390 was Nokia's first phone with GPRS packet data for the Americas, a small single-band GSM 1900 phone
+      announced by Nokia in Irving, Texas, on 28 June 2001 and shipped to AT&T Wireless from 5 March 2002. Nokia sold it
+      as a fashion phone whose optional Xpress-on covers, front and back, mixed solid and translucent parts, and whose
+      ringing tones could be downloaded or written on a computer with a composer. For data it had a WAP 1.2.1 browser
+      over GPRS or a data call and an infrared port through which a PC could use it as a modem; it also offered voice
+      dialling, spoken commands, a recorder of up to three minutes, e-mail sent as text messages, picture messages, and
+      a phone book, calendar and to-do list kept in step with a PC. A 750 mAh lithium-ion battery gave up to four hours
+      of talk and 16 days on standby, and the phone weighed 83 grams with it.
+    evidence: "[W]"
+    source: "nokia-2001-06-28-d; nokia-2002-03-05-b; nokiausa-8390 (the modem, e-mail over SMS); nokia-guide-8390-us (the weight)"
+  lineup:
+    value: >-
+      Nokia announced it three months after the 8310 (NHM-7), its fashion phone with GPRS for Europe, Africa and
+      Asia-Pacific, and its release sent the press to the 8310's photos; where the 8310 worked on 900 and 1800 MHz and
+      had an FM radio, the 8390 worked on GSM 1900 alone and had none. Nokia first expected it by the end of 2001 and
+      still did in September, when the 8310 was reaching the shops, but began shipping it only in March 2002, as AT&T
+      Wireless rolled out its GPRS network across the country; Nokia USA then listed it in its 8300 series, on sale from
+      AT&T Wireless in selected markets. Nokia called it its first phone of the fashion category with GPRS for the
+      Americas. Phone Scoop sees it as the successor of Nokia's popular 8200 series, and Wikipedia says Rogers offered
+      it in Canada.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2001-06-28-d; nokia-2001-09-04-c; nokia-2002-03-05-b; nokiausa-8390; phonescoop-8390; wikipedia-8310 (Rogers); the catalog: NHM-7 identity.announced, NHM-7 identity.radio, NHM-7 parts.fm, NHM-7 spec.market, NHM-7 spec.line, parts.fm"
+    note: "three months: the 8310 was announced on 21 March 2001 and the 8390 on 28 June 2001"
+  design:
+    value: >-
+      A small bar of 96 x 43 x 17 to 19 mm and 83 grams with its standard battery. Nokia USA sold six Xpress-on covers
+      for it at 24.95 dollars each, named Flame, Sunrise, Eternal, Tranquil, Thermal and Dusk, and Phone Scoop counts
+      the front, the side band, the back and the keypad among the parts that change. Below the screen are two selection
+      keys, the scroll keys and the keys to call and to end a call, with nibs on one key to find the others by touch;
+      the earpiece volume keys are on one side and the infrared port on the other, the charger and headset sockets are
+      at the base, and the back cover slides off once its release button is pressed. A white light shone behind the
+      screen.
+    evidence: "[W]"
+    source: "nokia-guide-8390-us (the size, the weight, the keys, the sides); nokiausa-8390-covers (the covers, the price); phonescoop-8390 (the parts that change, the light)"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone with the chip set of the 8310 (NHM-7): a UPP8M version 1.1 processor, holding an ARM7
+      core, a LEAD3 signal processor and 8 Mbit of RAM, a UEM version 4.4 power chip and a Hagar 5 direct-conversion
+      radio chip. They sit on a radio board of its own, the eight-layer RM8, joined to a keypad board named LK5, as in
+      the 8310. An RF9303 power amplifier serves the single GSM 1900 band at power class 1, up to 1 watt. The program
+      sits in 64 Mbit of burst NOR flash, which also stands in for an EEPROM, with no RAM outside the processor. The
+      schematic leaves its FM radio block empty, so the 8310's radio is missing; a TFDU5102 module gives infrared at up
+      to 1.152 Mbit/s, four white LEDs light the screen and six the keys, a buzzer sounds the ringing tones, and there
+      is no camera, Bluetooth or USB.
+    evidence: "[C:fw] [D]"
+    source: "the catalog: identity.relations, silicon.main_asic, silicon.arm_core, silicon.dsp, silicon.pmic, silicon.rf, boards.engine, identity.radio, memory.flash, memory.ram, parts.fm, parts.irda, parts.lights, parts.audio, parts.camera, parts.bluetooth, parts.usb; the catalog: NHM-7 boards.engine, NHM-7 parts.fm"
+    note: "the shared chip set is the catalog's identity.relations, by the matrix; its camera, Bluetooth and USB cells are derived (no document names them)"
+  reception:
+    value: >-
+      No review of the day was found among the sources read. Its way to the shops was long: approved by the FCC in
+      September 2001 and announced for the end of that year, it reached AT&T Wireless only in March 2002, more than five
+      months after the 8310 had gone on sale in Europe. Phone Scoop's page sees it as a successor of the popular 8200
+      series, about as large but more aggressive in its looks, and lists AT&T Wireless as its operator, and Wikipedia
+      adds Rogers in Canada.
+    evidence: "[W] [D]"
+    source: "phonescoop-8390; nokia-2001-06-28-d; nokia-2001-09-04-c; nokia-2002-03-05-b; wikipedia-8310; the catalog: NHM-7 identity.released"
+    note: "more than five months: from 28 September 2001 (the 8310's first sales, the catalog's NHM-7 identity.released) to 5 March 2002"
+  after:
+    value: >-
+      No source read names what followed it. The library holds a single build for it, MCU software 7.80 dated 9 August
+      2002, in two packages.
+    evidence: "[C:fw] [C]"
+    source: "the catalog: firmware.census, firmware.versions, firmware.library"
+  notable:
+    - value: >-
+        Nokia's first GPRS phone for the Americas, and its first of the fashion category there
+      evidence: "[W]"
+      source: "nokia-2001-06-28-d; nokia-2002-03-05-b"
+      note: "Nokia's release: 'Nokia's first GPRS fashion category phone for the Americas market'"
+    - value: >-
+        The 8310's FM radio is missing: the 8390's schematic leaves the radio block empty, and neither Nokia USA's list
+        of features nor Phone Scoop names a radio
+      evidence: "[C:fw] [W]"
+      source: "the catalog: parts.fm; nokiausa-8390; phonescoop-8390"
+    - value: >-
+        Approved by the FCC on 20 September 2001 under the identifier LJPNSB-8
+      evidence: "[W]"
+      source: "phonescoop-8390"
+    - value: >-
+        The connector to its keypad board has a pin for detecting a flip, marked unused for this phone
+      evidence: "[C:fw]"
+      source: "the catalog: parts.sensors"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-8310"
+    note: "Wikipedia calls the 8310 a candybar and the 8390 its GSM 1900 version; Nokia's sources read name no form"
+  dimensions:
+    - value: "96 x 43 x 19 mm"
+      evidence: "[W]"
+      source: "nokia-guide-8390-us; nokia-2002-03-05-b; nokiausa-8390"
+      note: "the guide: length 96 mm, width 43 mm, depth 17 to 19 mm; Nokia's release and Nokia USA: 3.78 x 1.69 x 0.75 inches; no source read gives a volume"
+    - value: "97 x 43 x 18 mm"
+      evidence: "[W]"
+      source: "phonescoop-8390"
+      note: "Phone Scoop's 3.82 x 1.69 x 0.71 inches; disagrees with Nokia's guide; not published"
+  weight:
+    - value: "83 g"
+      evidence: "[W]"
+      source: "nokia-guide-8390-us (with the standard battery); nokia-2002-03-05-b (2.9 ounces); nokiausa-8390 (2.9 ounces)"
+      note: "Nokia's 2.9 ounces are about 82 g"
+    - value: "84 g"
+      evidence: "[W]"
+      source: "phonescoop-8390"
+      note: "Phone Scoop's 2.96 ounces; disagrees with Nokia's guide; not published"
+  display:
+    value: "84 x 48 pixels, graphic, up to 5 lines of text, white backlight"
+    evidence: "[W] [C:fw]"
+    source: "phonescoop-8390; the catalog: parts.display"
+    note: "Phone Scoop's figures; the catalog's documents call it a full graphic display on a serial interface and give no resolution; no source read gives its size in inches"
+  battery:
+    value: "BLB-2, Li-Ion, 750 mAh"
+    evidence: "[W]"
+    source: "nokia-guide-8390-us; nokia-2002-03-05-b (750 mAh, lithium-ion); nokiausa-8390 (the BLB-2)"
+    note: "the guide: about 3 h to charge with the ACP-7U and 2 h 10 min with the ACP-8U; Nokia USA calls the BLB-2 an extended battery; the catalog's parts.battery is unknown"
+  endurance:
+    - value: "talk 2 h 20 min to 4 h; standby 4 to 16 days"
+      evidence: "[W]"
+      source: "nokia-guide-8390-us; nokiausa-8390; nokia-2002-03-05-b (the upper ends)"
+    - value: "talk up to 4 h; standby up to 350 h"
+      evidence: "[W]"
+      source: "phonescoop-8390"
+      note: "Phone Scoop's maximum standby, about 14.6 days, disagrees with Nokia's 16 days; not published"
+  camera:
+    value: "none"
+    evidence: "[D]"
+    source: "the catalog: parts.camera"
+    note: "the catalog's cell, derived: the service manual names no camera; Nokia USA's features name none"
+  memory:
+    value: "a phone book of up to 500 names, with up to 5 numbers and 4 text entries each; no memory card"
+    evidence: "[W] [D]"
+    source: "nokia-guide-8390-us; nokiausa-8390; the catalog: memory.card"
+    note: "Nokia USA's figures; Phone Scoop gives 500 names with 3 numbers each; the catalog's memory.card is derived"
+  connectivity:
+    value: "GSM 1900 with GPRS; WAP 1.2.1 over GPRS or a circuit-switched data call; infrared, with the phone as a wireless modem for a PC; no Bluetooth, no USB"
+    evidence: "[W] [C:fw] [D]"
+    source: "nokiausa-8390; nokia-2001-06-28-d; nokia-guide-8390-us (GSM 1900, 1 W); the catalog: identity.radio, parts.irda, parts.bluetooth, parts.usb"
+    note: "the catalog's Bluetooth and USB cells are derived"
+  media:
+    value: "up to 5 downloadable ringing tones, and a ring tone composer in the PC Suite; voice dialling for 10 numbers, spoken commands for 5 menu functions and a recorder of up to 3 minutes; picture messages and e-mail over SMS; an XHTML (WAP 1.2.1) browser; the games Snowboarding, Snake II for two players over infrared, Bumper and Pairs II; no radio"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-8390; nokia-2002-03-05-b (the composer, the browser); the catalog: parts.fm"
+  colours:
+    value: "Xpress-on covers for the front and the back: Flame (SKR-138), Sunrise (SKR-139), Eternal (SKR-140), Tranquil (SKR-141), Thermal (SKR-142) and Dusk (SKR-143)"
+    evidence: "[W]"
+    source: "nokiausa-8390-covers"
+    note: "Nokia USA's names, each cover 24.95 dollars; the catalog's lead picture, from Nokia USA's press kit, shows it in red with a white face"
+  price:
+    value: null
+    evidence: "[U]"
+    note: "no source read gives the phone's price; Nokia's releases give none, and Nokia USA's pages of 2002 sold its covers at 24.95 dollars and its battery at 59.00 dollars but sent buyers of the phone to AT&T Wireless"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2001-06-28-d; nokia-2002-03-05-b; nokiausa-8390"
+    note: "made for the mobile trendsetter, in Nokia's words of March 2002; shipped to AT&T Wireless from 5 March 2002 and sold by it in selected markets; Wikipedia adds Rogers in Canada"
+  line:
+    value: "fashion"
+    evidence: "[W]"
+    source: "nokia-2002-03-05-b"
+    note: "Nokia's release: 'Nokia's first GPRS fashion category phone for the Americas market'"
+  predecessor:
+    value: null
+    evidence: "[U]"
+    note: "Phone Scoop calls it a successor of Nokia's popular 8200 series without naming a model; no Nokia source read names one"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; looked in Nokia's releases, Nokia USA's pages, Phone Scoop and Wikipedia"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read"
+  sales_package:
+    value: "the phone, a headset and a brochure of Nokia's accessories; the rest of the box not found"
+    evidence: "[W]"
+    source: "nokia-guide-8390-us"
+    note: "the guide: the phone comes with a headset (it describes the HDC-5) and an accessories brochure is in the sales package"
+
+photos:
+  - file: "dct4/8390-nsb8/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "flame"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103190823id_/http://www.nokiausa.com:80/images/about/Nokia_8390_hi-res1.zip"
+    date_read: "2026-10-09"
+    sha256: "7069d25bb922c065eb9130d376bc4f601a52ff6eddd75418ca08adaed50d2690"
+    bytes: 1472153
+    width: 850
+    height: 1800
+    file_sha256: "72819f1eb03f692547c62e8a61508bafd20825dfa695f92d0f6f27a75f9ccc53"
+    file_bytes: 69578
+    file_width: 567
+    file_height: 1200
+    note: "red with a white face, front on, white ground; Nokia USA press kit photo, a CMYK JPEG converted assuming US Web Coated SWOP; the source is a folder: archive listing of the Nokia USA press-kit folder; no linking page read"
+  - file: "dct4/8390-nsb8/front-black.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20020414040950/http://www.nokiausa.com/phones/8390"
+    image_url: "https://web.archive.org/web/20011213120146id_/http://nokiausa.com:80/images/phn/194x320/ph_8390_phd.jpg"
+    date_read: "2026-10-12"
+    sha256: "99b7274f88a7c6a7ed9c3652745d6e9f75eecfb96978e7179f01276a82d1cea7"
+    bytes: 15902
+    width: 194
+    height: 320
+    file_sha256: "d4d5515a4d7640eeeacde3cd4eaad8a8adca6a42939a327afa0d5b6bade32694"
+    file_bytes: 8954
+    file_width: 194
+    file_height: 320
+    note: "front on in the dark covers Nokia USA's colour picker files as black (they look navy), the white face and silver keys, white ground; Nokia USA's product picture of the 8390, the largest copy found (the picker's black picture is a smaller one)"
+  - file: "dct4/8390-nsb8/front-thermal.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "thermal"
+    cover: "Thermal (SKR-142)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/194x320/*"
+    image_url: "https://web.archive.org/web/20020328170004id_/http://nokiausa.com:80/images/phn/194x320/ph_8390_ther_phd.jpg"
+    date_read: "2026-10-12"
+    sha256: "301500d017c28af67e32639984f65cc897f6a6d02b3819340ab95ccaa85c66c6"
+    bytes: 14779
+    width: 194
+    height: 320
+    file_sha256: "37174363a2cf2e1fb86c335238de0bfa95284ec17c53360013f1944cc19c13c6"
+    file_bytes: 8074
+    file_width: 194
+    file_height: 320
+    note: "front on in the Thermal covers, dark blue above and orange below, with the white face, white ground; Nokia USA's product picture of the 8390 in its Thermal look (2002), the largest copy found (the colour picker's Thermal picture is a smaller one)"
+  - file: "dct4/8390-nsb8/front-dusk.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "dusk"
+    cover: "Dusk (SKR-143)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/rollover/*"
+    image_url: "https://web.archive.org/web/20011213120251id_/http://nokiausa.com:80/images/phn/rollover/phone_dusk8390.jpg"
+    date_read: "2026-10-12"
+    sha256: "81b454b0fdbb792b3783e0c0b494c5a56d7971392028c3a6ee346e727dbfa5f4"
+    bytes: 7346
+    width: 80
+    height: 277
+    file_sha256: "66bff30b7217e894d1881f5429f19151606d41d1db24dbbb6806109c67991ebd"
+    file_bytes: 2856
+    file_width: 80
+    file_height: 277
+    note: "front on in the Dusk covers, light blue above and dark grey below, with the white face, white ground; one of the colour picker's pictures on Nokia USA's 8390 page (2001), small (80 x 277) but the only picture found of the phone in this cover"
+  - file: "dct4/8390-nsb8/front-eternal.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "eternal"
+    cover: "Eternal (SKR-140)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/rollover/*"
+    image_url: "https://web.archive.org/web/20011213122558id_/http://nokiausa.com:80/images/phn/rollover/phone_eter8390.jpg"
+    date_read: "2026-10-12"
+    sha256: "7b3b8675ec37171560a410919ec8225576a25ce4639a02dae5b8cc4410abce7d"
+    bytes: 7703
+    width: 80
+    height: 277
+    file_sha256: "e331d218338e8d384799b178daa4c09ec2418f53a6a031925ca44ad1ca2d87c2"
+    file_bytes: 3188
+    file_width: 80
+    file_height: 277
+    note: "front on in the Eternal covers, bronze above, gold keys and lilac below, with the white face, white ground; one of the colour picker's pictures on Nokia USA's 8390 page (2001), small (80 x 277) but the only picture found of the phone in this cover"
+  - file: "dct4/8390-nsb8/front-sunrise.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "sunrise"
+    cover: "Sunrise (SKR-139)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/rollover/*"
+    image_url: "https://web.archive.org/web/20011213123511id_/http://nokiausa.com:80/images/phn/rollover/phone_sunr8390.jpg"
+    date_read: "2026-10-12"
+    sha256: "9d5c0364aae270e2872bdb78ff1e7de1242fb44b7a9bb0685d9d5651ded5412c"
+    bytes: 7644
+    width: 80
+    height: 277
+    file_sha256: "6b2df78c9ca77f81dd6b976c1d13d6e57efaf346cdb0940c1189f8b8e47f646a"
+    file_bytes: 3098
+    file_width: 80
+    file_height: 277
+    note: "front on in the Sunrise covers, pink above and yellow below, with the white face, white ground; one of the colour picker's pictures on Nokia USA's 8390 page (2001), small (80 x 277) but the only picture found of the phone in this cover"
+  - file: "dct4/8390-nsb8/front-tranquil.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "tranquil"
+    cover: "Tranquil (SKR-141)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/rollover/*"
+    image_url: "https://web.archive.org/web/20011213122429id_/http://nokiausa.com:80/images/phn/rollover/phone_tran8390.jpg"
+    date_read: "2026-10-12"
+    sha256: "9de0c2b4da9f3821fe588c24ad62d981e2338f3f79cdc76595510a1526f652c9"
+    bytes: 7290
+    width: 80
+    height: 277
+    file_sha256: "82001479f35dcaa6f7a3b1b4863cd15fde70c18f839f989f84d8a0d3a1217b7f"
+    file_bytes: 2868
+    file_width: 80
+    file_height: 277
+    note: "front on in the Tranquil covers, dark blue above and pale blue below, with the white face, white ground; one of the colour picker's pictures on Nokia USA's 8390 page (2001), small (80 x 277) but the only picture found of the phone in this cover"
+
+identity:
+  designator:
+    value: "NSB-8"
+    evidence: "[C]"
+    source: "prior:manifest row 10"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (flash part printed 'Flash NMP DCT4 64M')"
+    evidence: "[C:fw]"
+    source: "Z/4-nsb-8-parts p.9"
+  names:
+    value: "8390"
+    evidence: "[C:fw]"
+    source: "zip name; Z/2-nsb-8-general p.4 names the product NSB-8"
+  relations:
+    value: "GSM 1900 sibling of the 8310 NHM-7 class (same UPP8M V1.1 4370815 + UEM V4.4 4370805 + HAGAR 4370781 per the matrix)"
+    evidence: "[D]"
+    source: "prior:matrix"
+  radio:
+    value: "GSM 1900 single band, power class 1 (1 W); GPRS"
+    evidence: "[C:fw]"
+    source: "Z/2-nsb-8-general p.4, p.7"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named"
+    - value: "'Jack style' UI, two soft keys, full graphic display"
+      evidence: "[C:fw]"
+      source: "Z/2-nsb-8-general p.4; Z/3-nsb-8-sys p.4"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2001-06-28"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200106/826154_5.html (http://web.archive.org/web/20010630224902/http://press.nokia.com/PR/200106/826154_5.html), read 2026-10-10"
+    note: "Nokia's release: 'IRVING, TX (June 28, 2001) - Nokia … today announced that its first GPRS … phone is expected to be available in the Americas by the end of 2001': the Nokia 8390 (GSM/GPRS 1900) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to be available in the Americas by the end of 2001'"
+  released:
+    - value: "2002-03-05"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200203/850996_5.html (http://web.archive.org/web/20020307134154/http://press.nokia.com/PR/200203/850996_5.html), read 2026-10-10"
+      note: "Nokia's release: index date 2002-03-05, 'Nokia begins shipments of GPRS phones to AT&T Wireless': 'has begun shipping new Nokia 8390 phones to AT&T Wireless ... Shipments begin immediately'; market: United States (shipments to AT&T Wireless)"
+    - value: "2002-03-05"
+      evidence: "[W]"
+      source: "https://www.globenewswire.com/news-release/2002/03/05/1845803/0/en/Nokia-begins-shipments-of-GPRS-phones-to-AT-T-Wireless.html, read 2026-10-10"
+      note: "Nokia's release: the same release as distributed on GlobeNewswire, dated 2002-03-05 (search listing; not opened)"
+  dates:
+    value: "L3/L4 manual Issue 1 dated 01/2002"
+    evidence: "[C:fw]"
+    source: "Z/2-nsb-8-general p.1"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "Z/3-nsb-8-sys p.4, p.25"
+  main_asic:
+    - value: "UPP8M V1.1, marking F741987A C05, UBGA144, D400, code 4370815"
+      evidence: "[C:fw]"
+      source: "Z/4-nsb-8-parts p.9"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "none documented"
+    evidence: "[D]"
+    source: "the parts lists, schematics and bulletins cited in main_asic; none of them names an alternative"
+  arm_core:
+    - value: "ARM7 Thumb 16/32-bit RISC MCU core; 2 kbyte MCU boot ROM; 64-byte cache in the MCU memory interface"
+      evidence: "[C:fw]"
+      source: "Z/3-nsb-8-sys p.25"
+    - value: "by the images: every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 26 MHz G660 4510261 (system clock source for RF and baseband); CTSI internal clock 13 MHz in GSM; sleep clock 32.768 kHz B200 4510303; SIM clock 1.083 or 3.25 MHz; LCD serial clock max 4.0 MHz; UPP core voltage selectable 1.0/1.3/1.5/1.8 V"
+    evidence: "[C:fw]"
+    source: "Z/4-nsb-8-parts p.9; Z/3-nsb-8-sys p.6, p.8, p.16, p.23-24, p.31"
+  dsp:
+    - value: "one DSP inside UPP: LEAD3 16-bit core; DBUS (UEM-DSP), CBUS (UEM-MCU), PDM audio; block diagram shows SARAM/API, DSP PLL, MFI, RX modem, coder"
+      evidence: "[C:fw]"
+      source: "Z/3-nsb-8-sys p.7, p.8, p.25"
+    - value: null
+      evidence: "[U]"
+      note: "the MCU-DSP interface name is not given"
+    - value: "Lead3, API (v1.x) [C]"
+      evidence: "[D] [C]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 10)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEM V4.4 WD enabled TO09H TFBGA168, D200, code 4370805; 6 baseband LDOs + 7 RF regulators, RTC, SIM 1.8/3 V, 11-channel 10-bit ADC, 11-bit AFC DAC"
+    evidence: "[C:fw]"
+    source: "Z/4-nsb-8-parts p.9; Z/3-nsb-8-sys p.8, p.22, p.31"
+  companions:
+    value: "none beyond UEM"
+    evidence: "[C:fw]"
+    source: "Z/3-nsb-8-sys p.7"
+  rf:
+    value: "HAGAR 5 TZC6BEGT LFBGA80 N600 4370781 (direct conversion; RFBUS serial control from UPP SCU); PA RF9303 GSM 1900 GPRS N601 4350303; antenna switch Z500 4550203"
+    evidence: "[C:fw]"
+    source: "Z/4-nsb-8-parts p.9; Z/3-nsb-8-sys p.8, p.28-34"
+
+memory:
+  flash:
+    - value: "'Flash NMP DCT4 64M' D450 4341207; 64 Mbit (4096 k x 16), burst mode, multiplexed address/data bus, read-while-write (EEPROM emulated in flash); block diagram: uBGA40, 120/20 ns"
+      evidence: "[C:fw]"
+      source: "Z/4-nsb-8-parts p.9; Z/3-nsb-8-sys p.7, p.26"
+    - value: "by the images: the flash driver lists 6 parts of 5 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "no external RAM; 8 Mbit (512 k x 16) PDRAM inside UPP, byte addressable, shared with the DSP"
+    evidence: "[C:fw]"
+    source: "Z/3-nsb-8-sys p.25-26"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "Z/4-nsb-8-parts p.9"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "EEPROM emulated within the flash per Z/3-nsb-8-sys p.26"
+
+parts:
+  display:
+    - value: null
+      evidence: "[U]"
+      note: "resolution not stated in the documents"
+    - value: "'full graphic display'; 8-pin spring LCD connector X300 5409183 with serial interface XRES/XCS/SDA/SCLK from UPP (LCD/CAMSIO), booster output"
+      evidence: "[C:fw]"
+      source: "Z/2-nsb-8-general p.4; Z/3-nsb-8-sys p.7, p.15-16; Z/4-nsb-8-parts p.9"
+    - value: "by the images: the display drivers lcd_om4073, lcd_sed15a5"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "5x4 matrix keyboard on a separate UI PWB 'LK5' (16-pole board-to-board spring connector), two soft keys; power key on UEM"
+    evidence: "[C:fw]"
+    source: "Z/3-nsb-8-sys p.4, p.15, p.36"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "earpiece 32 ohm driven by the UEM bridge amplifier; buzzer B301 5140211 (UEM PWM); omnidirectional microphone in the bottom connector; no IHF"
+    evidence: "[C:fw]"
+    source: "Z/3-nsb-8-sys p.24, p.37; Z/4-nsb-8-parts p.9"
+  fm:
+    value: "none fitted: the schematic top sheet lists the FMRADIO block as empty"
+    evidence: "[C:fw]"
+    source: "Z/11-nsb-8-schematics p.3"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+    source: "Z/3-nsb-8-sys p.25"
+    note: "UPP AccIf block is described as serving IrDA SIR, IrDA FIR and LPRF [C:fw]"
+  irda:
+    value: "infrared module TFDU5102 9.6k-1.152M V351 4860101; IR interface in UEM, 9600 bit/s to 1.152 Mbit/s"
+    evidence: "[C:fw]"
+    source: "Z/4-nsb-8-parts p.9; Z/3-nsb-8-sys p.22"
+  usb:
+    - value: "none"
+      evidence: "[D]"
+    - value: "FBUS and MBUS reachable only through the production test pattern"
+      evidence: "[C:fw]"
+      source: "Z/3-nsb-8-sys p.8"
+  connector:
+    value: "bottom connector with DC jack and headset connector (HookInt/HeadInt accessory detection), no external antenna connector; test pattern for FBUS/MBUS"
+    evidence: "[C:fw]"
+    source: "Z/3-nsb-8-sys p.8, p.17; Z/2-nsb-8-general p.4"
+  vibra:
+    value: "internal vibra, UEM PWM"
+    evidence: "[C:fw]"
+    source: "Z/2-nsb-8-general p.4; Z/3-nsb-8-sys p.8"
+  lights:
+    value: "white LEDs: 4 for the LCD on the main PWB, 6 for the keypad on LK5; both groups on UEM KLIGHT PWM with a transistor constant-current driver"
+    evidence: "[C:fw]"
+    source: "Z/3-nsb-8-sys p.36"
+  sensors:
+    value: "BSI/BTEMP/VBAT on UEM ADC; PATEMP (RF IC temperature); flip-detect SLOWAD(2) pin present on the UI connector but marked unused for NSB-8"
+    evidence: "[C:fw]"
+    source: "Z/3-nsb-8-sys p.15, p.22"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "none noted"
+    evidence: "[D]"
+    note: "nothing beyond the cells of this row"
+
+boards:
+  engine:
+    value: "radio module PWB RM8 (PWB 9854549 'RM8 36.0x90.8x1.0'), 8-layer; UI PWB LK5"
+    evidence: "[C:fw]"
+    source: "Z/4-nsb-8-parts p.9; Z/3-nsb-8-sys p.4, p.27"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents"
+
+firmware:
+  census:
+    value: "1 build; packages that name the type: ok 2; images by role: data-file 1 loader 52 mcu 1; versions 7.80; dates 09-08-02; decryption supported 1"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "2 packages; 1 MCU SW version, 07.80"
+    evidence: "[C]"
+    source: "prior:manifest row 10"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "7.80"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0004:227E 0020:88BE 0020:88DC 0089:8874 00EC:22F2"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 1; bytes: dsp 327420; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "46 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "34 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll; display lcd_om4073, lcd_sed15a5; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim, sim_intrs"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "26 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v1"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "display-mono-84x48"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "upp-core-with-mmu-setup"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-om4073"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-sed15a5"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.arm_core"
+      kind: "firmware"
+      record: "ARM7TDMI, big-endian, for every UPP die (prior:work the families)"
+      finding: "every build of this product type sets up an MMU through coprocessor 15 -- the main id and cache-type registers read, the control register, the translation-table base, the domain register and a c15 register written; its builds carry no linker region table. What core runs that code, and whether it is reached, is not read [U]"
+      source: "census:dct4 core, against prior work"
+    - about: "silicon.dsp"
+      kind: "firmware"
+      record: "the MCU-DSP interface of this die class is the API (v1.x) (prior:work the families)"
+      finding: "the builds name MDI tasks and drivers, and their DSP program has the head of the other UPP builds (count 0x00FE)"
+      source: "census:dct4 DSP programs"
+  questions:
+    - question: "what core runs the MMU set-up of these builds, and is the code reached: an ARM7TDMI has no system-control coprocessor"
+      closes_by: "hardware"
+      source: "census:dct4 core"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 10
+      designator: "NSB-8"
+      family: "UPP8M v1.x"
+      model: "8390"
+      network: "GSM"
+      main_asic: "UPP8M v1.1"
+      companion: "UEM v4.4"
+      packages: 2
+      mcu_sw_versions: 1
+      first_version: "07.80"
+      last_version: "07.80"
+  documents:
+    - "Z = doc:nsb8 :: L3 L4 Issue 1 2002-01 (foreword, general, system module, parts, variants, SSI, service tools, disassembly, troubleshooting, accessories, schematics)"
+  documents_status: "present (L3/L4 Issue 1); no L1/L2, no service bulletins"
+  web:
+    - key: "nokia-2001-06-28-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia to deliver new GPRS phone to the Americas"
+      date: "2001-06-28"
+      url: "http://press.nokia.com/PR/200106/826154_5.html"
+      archived: "http://web.archive.org/web/20010630224902/http://press.nokia.com/PR/200106/826154_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2001-09-04-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia confirms GPRS programs are on track, addresses technology outlook"
+      date: "2001-09-04"
+      url: "http://press.nokia.com/PR/200109/833256_5.html"
+      archived: "http://web.archive.org/web/20011031021603/http://press.nokia.com/PR/200109/833256_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-03-05-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia begins shipments of GPRS phones to AT&T Wireless"
+      date: "2002-03-05"
+      url: "http://press.nokia.com/PR/200203/850996_5.html"
+      archived: "http://web.archive.org/web/20020307134154/http://press.nokia.com/PR/200203/850996_5.html"
+      read: "2026-10-10"
+    - key: "nokiausa-8390"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 8390 cellular phone: Learn about this Nokia phone."
+      date: null
+      url: "http://www.nokiausa.com/phones/8390"
+      archived: "http://web.archive.org/web/20020414040950/http://www.nokiausa.com:80/phones/8390"
+      read: "2026-10-12"
+    - key: "nokiausa-8390-covers"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 8390 Color Covers"
+      date: null
+      url: "http://www.nokiausa.com/shop/faceplates/limited_edition/show_all/1,4549,phonecode:8390%7ccategory:90%7csubcategory:28,00.html"
+      archived: "http://web.archive.org/web/20020404100503/http://www.nokiausa.com:80/shop/faceplates/limited_edition/show_all/1,4549,phonecode:8390%7ccategory:90%7csubcategory:28,00.html"
+      read: "2026-10-12"
+    - key: "nokia-guide-8390-us"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 8390 User Guide, Issue 2"
+      date: "2002-04"
+      url: "http://www.nokiausa.com/userguides/8390.PDF"
+      archived: "http://web.archive.org/web/20020611084347/http://www.nokiausa.com:80/userguides/8390.PDF"
+      read: "2026-10-12"
+    - key: "phonescoop-8390"
+      kind: "database"
+      publisher: "Phone Scoop"
+      title: "Nokia 8390 Specs, Features"
+      date: null
+      url: "https://www.phonescoop.com/phones/phone.php?p=31"
+      archived: null
+      read: "2026-10-12"
+    - key: "wikipedia-8310"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 8310"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_8310"
+      archived: null
+      read: "2026-10-12"

@@ -1,0 +1,185 @@
+schema: 7
+designator: "NHM-1"
+census: "joined"
+
+library:
+  - row: 204
+    designator: "NHM-1"
+    packages: 7
+    mcu_sw_versions: 5
+    first_version: "04.02"
+    last_version: "13.89"
+    source: "prior:manifest row 204"
+census_packages: 5
+
+flash_ids:
+  - "0001:277E"
+  - "0020:8826"
+  - "0020:88C0"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "10dab6616f146c54fe3f156c55a7c31f6dfba516daf1f243364b881f2f9e41d0"
+    version: "04.02"
+    version_source: "identity-block"
+    date: "24-10-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-1"
+    asic_ids:
+      - "10C6"
+      - "10CE"
+    block_table: "c9018e9a79e0548d877f1408a01def3e38061813af9cb9c93afc31e61de3eb1e"
+    images:
+      - role: "mcu"
+        name: "nhm1_04.020_bt"
+        size: 9481671
+        sha256: "0b7fbfc0bf163815fd68ca7829d4449c9e5604eff1ff6edccfffbcbf5f652b63"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 1048576
+        code_id: "7837a0876620d8a3d81537739d72e4ae1efed8266bf1df658052af97ba6d850f"
+      - slot: "cdsp"
+        at: "0x00B00000"
+        size: 515448
+        code_id: "ddb18bf1215b439cbe5c9c1aa9e28383a06e0e031806db43c8ef11833a81ec16"
+    packages:
+      - file: "NHM-1_dp_v_5.0-Nov31-151728.exe"
+        size: 17128891
+        sha256: "31e24d84f789161236d9f6f72f60d79f725bc513f63eba4803a93428cefa522a"
+  - build: "4a7daeb8b085745fa9644773dc9dddc7a5852f5e045abb3fc90fa9df6d974752"
+    version: "04.12"
+    version_source: "identity-block"
+    date: "05-12-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-1"
+    asic_ids:
+      - "10C6"
+      - "10CE"
+    block_table: "c9018e9a79e0548d877f1408a01def3e38061813af9cb9c93afc31e61de3eb1e"
+    images:
+      - role: "mcu"
+        name: "nhm1_04.120_bt"
+        size: 9396409
+        sha256: "c01c7e04151d2f547421ccf06718ee47e368ec0b6f14fa67db62742a99d582fa"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 1048576
+        code_id: "d6b67675db03f64eff34069b156017506d6b007a0ad621a3b0cd66586623d00c"
+      - slot: "cdsp"
+        at: "0x00B00000"
+        size: 515536
+        code_id: "8d850b33dd502e47e2bbbb1dd98b6f15ac766422b8d4b3ef69ef9a4f525ad866"
+    packages:
+      - file: "NHM-1_dp_v_6.0.exe"
+        size: 17249330
+        sha256: "bd2bfae54eaf570d6cc9bac846ecfa7541815059662e2f4e8768e3c4443bb1fa"
+  - build: "0a688ed0e68aa29f0ccc0a9f5bd9f1a59d92b4ce3e59d1c1e8cee8b23957ae48"
+    version: "04.16"
+    version_source: "identity-block"
+    date: "26-01-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-1"
+    asic_ids:
+      - "10C6"
+      - "10CE"
+    block_table: "c9018e9a79e0548d877f1408a01def3e38061813af9cb9c93afc31e61de3eb1e"
+    images:
+      - role: "mcu"
+        name: "nhm1_04.160_bt"
+        size: 9395905
+        sha256: "f3e011c13e0fd2f316260d93267015e49830752c1db1c7d9e778d977b0a7a3ad"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 1048576
+        code_id: "9b9287bf003cc956a38e3dd2e2a3769bf5defac47744b5123b6f21136d5fb4f1"
+      - slot: "cdsp"
+        at: "0x00B00000"
+        size: 515536
+        code_id: "0709a3bf01a02ac2fbed4a39566b6eb5ecd024dca993c74098e07897ae2fb563"
+    packages:
+      - file: "nhm1_416.exe"
+        size: 18350491
+        sha256: "98905ff44408aa53ee06b1821ad652ecd90184220dbcc711a721e9fc146c7c2d"
+  - build: "819c4610a8cfb065d353642f6ee31248acd527ee9099ad68908420d6ad0f86fb"
+    version: "05.40"
+    version_source: "identity-block"
+    date: "26-05-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-1"
+    asic_ids:
+      - "10C6"
+      - "10CE"
+    block_table: "c9018e9a79e0548d877f1408a01def3e38061813af9cb9c93afc31e61de3eb1e"
+    images:
+      - role: "mcu"
+        name: "nhm1_05.400_bt"
+        size: 9974279
+        sha256: "ac7b73e70e28c731965baf4847cb9b1bc49468ada6581546df1b3e25d42e8016"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 1048576
+        code_id: "930e859514c498e2cabfeb6b5eb899ed180ea9b799afda546e5ace01cdd82c75"
+      - slot: "cdsp"
+        at: "0x00B00000"
+        size: 515620
+        code_id: "da2948af5362cb3a12fefe75133f5b754fda3a812b7d02e04b2f3bcaf7fbc72c"
+    packages:
+      - file: "nhm1_540.exe"
+        size: 19109729
+        sha256: "1015f7d45d665e8307956706e920d3f859d377281944ce0e15c587d8676c1771"
+  - build: "ec76c93ae0db9059ff1fbe40f9607fc03402a7f3c3746ee5ac697a8ab8fe8ed1"
+    version: "13.89"
+    version_source: "identity-block"
+    date: "21-05-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-1"
+    asic_ids:
+      - "10C6"
+    block_table: "46782f35def7a6632242e2bd8595738d78ef800e558ae650b6521c53dab910bb"
+    images:
+      - role: "mcu"
+        name: "nhm1_12213.890_bt"
+        size: 8926329
+        sha256: "7d216f56fb987419f1886451eaca3ff8815f766131eaea7071f020bd9ae00b20"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00C00000"
+        size: 1048576
+        code_id: "fb4a2b8bca24a171be53920cf6a55bb11b71e15d60ff39528e1e9ca9bc3b97ec"
+      - slot: "cdsp"
+        at: "0x00D00000"
+        size: 517092
+        code_id: "6999445081c59349a6d790226b47fcdf90fa5887520fbee1d26ac65b6aa58ae2"
+    packages:
+      - file: "NHM-1_dp_v_3.0.exe"
+        size: 21481911
+        sha256: "4e227c508ad57192f19c3229b7e7e2caf75a113aa992c5dec3302ce5b70d2538"

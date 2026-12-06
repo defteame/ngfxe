@@ -1,0 +1,550 @@
+schema: 7
+
+summary:
+  designator: "RM-697"
+  aliases: []
+  model: "C5-03"
+  names:
+    - "C5-03"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPUYAMA v1.13"
+  pmic:
+    - "Pearl v4.0E"
+  dsp: "RAP DSP, its program in SOS*DSP0, MDI + LDSP [U]"
+  ui: "S60 5th"
+  announced: "2010-10-14"
+  released: "2010-12"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 77
+  mcu_sw_versions: 5
+  first_version: "10.0.031"
+  last_version: "20.0.026"
+  census: "joined"
+  builds: 5
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    - value: "RM-697"
+      evidence: "[C:fw]"
+      source: "census:bb5 product types; the listing of the full library"
+      note: "the library's product type: its packages' names and its images name it"
+    - value: "the builds' identity field spells the type `RM-719`, `RM-697`"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "bb5 -- 'BB5.44 / HW71nHD' in the block diagram's title; the main-PWB schematic is 'based on' the BB5.44 RAPUYAMA POP reference"
+      evidence: "[C:fw]"
+      source: "doc:rm697/Destiny Block Diagram p. 1; doc:rm697/3KTA_06 schdrw p. 1"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C5-03 RM-697"
+  names:
+    - value: "Nokia C5-03, type RM-697; project name 'Destiny' on the design documents"
+      evidence: "[C:fw]"
+      source: "doc:rm697/L1L2 3.0 p. 1; doc:rm697/Destiny Block Diagram p. 1"
+    - value: "the builds' product strings: C5-03"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    value: "RM-719 is the other WCDMA band variant (RM-697 = 900/1900/2100, RM-719 = 850/1900/2100); one manual, one schematic set"
+    evidence: "[C:fw]"
+    source: "doc:rm697/L1L2 3.0 p. 1"
+  radio:
+    - value: "GSM/EDGE 850/900/1800/1900 + WCDMA 900/1900/2100"
+      evidence: "[C:fw]"
+      source: "doc:rm697/L1L2 3.0 p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "HSDPA / HSUPA rates; no L3/L4 manual"
+  ui_platform:
+    - value: "Symbian OS v9.4"
+      evidence: "[C:fw]"
+      source: "doc:rm697/L1L2 3.0 p. 1"
+    - value: "= S60 5th edition, touch"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C5-03, read 2026-10-09"
+    - value: "by the images: the OS image installs the platform stubs Series60v5.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2010-10-14"
+      evidence: "[W]"
+      source: "https://blogs.windows.com/devices/2010/10/14/launch-nokia-c5/, read 2026-10-10"
+      note: "Nokia's release: Nokia Conversations (Nokia's official blog; archived at blogs.windows.com), 14 October 2010, 'Launch: Nokia C5' (the C5-03; dateline ESPOO): 'Launching globally at the end of this quarter'; expected at the announcement: Nokia's blog at 'Launching globally at the end of this quarter' (Q4 2010)"
+    - value: "2010-10"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_c5_03-3578.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's listing field 'Oct 2010' (its spec page not read)"
+  released:
+    - value: "2010-12"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C5-03, read 2026-10-10"
+      note: "Wikipedia: article text 'released in December 2010' (its reference is Nokia's product page, which carries no date)"
+    - value: "2010-11"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_c503_available_now_yours_for_290_us_dollars-news-2113.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena news 'Nokia C5-03 available now, yours for 290 US dollars' - its date not read; search summaries give 19 Nov or 2 Dec 2010"
+  dates:
+    value: "L1/L2 3.0 of 2011-03-23; block diagram V0.3 draft of 3 May 2010"
+    evidence: "[C:fw]"
+    source: "doc:rm697/Destiny Block Diagram p. 1"
+
+silicon:
+  family:
+    - value: "one node: Rapu v1.13 with YAMA (D2800) and the memory stacked on it; the camera connects straight to its camera interface (no imaging processor); display through the Zonda MeSSI-to-HiSSI converter; touch controller, accelerometer and magnetometer on I2C_0; WLAN on SPI; one EM ASIC on CBUS with the card interface, SIM, audio codec"
+      evidence: "[C:fw]"
+      source: "doc:rm697/Destiny Block Diagram p. 1"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "RAPUYAMA v1.13 (symbol RAPUYAMA_V1.13_PR_RITSA_TMV at D2800; 'Rapu v1.13' with a YAMA block in the block diagram; design notes distinguish RAPU 1.01 / 1.1x and 'RAPU1.11 POP')"
+      evidence: "[C:fw]"
+      source: "doc:rm697/3KTA_06 schdrw p. 6-7; doc:rm697/Destiny Block Diagram p. 1"
+    - value: "prior:matrix: Rapu / YAMA from the block-diagram labels"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C5-03 RM-697"
+    - value: "by the images: the containers accept the ASIC-id entries 600C192102031104"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: "ARM1176 with ETM inside Rapu v1.13"
+      evidence: "[C:fw]"
+      source: "doc:rm697/Destiny Block Diagram p. 1"
+    - value: "clock: 'ARM11 @ 600 MHz'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C5-03, read 2026-10-09"
+    - value: "against 'ARM11 (450 MHz)' in the product data sheet the matrix cites"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C5-03 RM-697"
+      note: "-- both recorded"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz reference; 32.768 kHz crystal oscillator in the EM ASIC; SysClk 19.2 MHz to the USB transceiver; GPS TCXO 16.368 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rm697/Destiny Block Diagram p. 1; doc:rm697/3KTA_06 schdrw p. 16, 20"
+  dsp:
+    - value: "a cellular DSP block marked 'Lead3 ph3' with its own program RAM beside the ARM1176 inside Rapu v1.13"
+      evidence: "[C:fw]"
+      source: "doc:rm697/Destiny Block Diagram p. 1"
+    - value: "by the images: one DSP program a build in its own partition (SOS*DSP0), 3 distinct; MDI named; and a partition LDSP [U]"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "one EM ASIC at N2200: the block diagram names it GAZOO/PEARL, the schematic's symbol is PEARL_V4.0E (the notes speak of 'Pearl/Gazoo' and of Gazoo 3.4)"
+      evidence: "[C:fw]"
+      source: "doc:rm697/Destiny Block Diagram p. 1; doc:rm697/3KTA_06 schdrw p. 3-4"
+    - value: "prior:matrix: GAZOO / PEARL"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C5-03 RM-697"
+  companions:
+    - value: "Zonda MeSSI-to-HiSSI display converter (UPD809400F1); touch controller TSC2004; headphone amplifier TPA6140A2; display LED driver TK65604AB; N'joy keyboard LED driver; charger ICs BQ24156 (Dynamo jack) and BQ24153 (USB) in the block diagram; no imaging processor"
+      evidence: "[C:fw]"
+      source: "doc:rm697/3KTA_06 schdrw p. 9-10, 13; doc:rm697/Destiny Block Diagram p. 1"
+    - value: "by the images: the chip names the software spells: BCM2048 GAZOO RAP3NAND RAPUYAMA UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "RF ASIC Vapaus (N7500) in the 'Ritsa 6' RF block ('Ritsa 6.8 WCDMA & GSM RF')"
+      evidence: "[C:fw]"
+      source: "doc:rm697/3KTA_06 schdrw p. 25-26; doc:rm697/Destiny Block Diagram p. 1"
+    - value: "prior:matrix: not named"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C5-03 RM-697"
+
+memory:
+  flash:
+    value: "no NOR drawn (the engine's internal diagram has a NOR interface block); the 2 Gbit M3 mass memory of the POP4 stacked combo"
+    evidence: "[C:fw]"
+    source: "doc:rm697/Destiny Block Diagram p. 1"
+  ram:
+    - value: "1 Gbit DDR SDRAM, 32-bit, in the POP4 stacked combo ('COMBO 32Mx32 DDR', part K5W2G1GACP-AL60 at D3000)"
+      evidence: "[C:fw]"
+      source: "doc:rm697/Destiny Block Diagram p. 1; doc:rm697/3KTA_06 schdrw p. 8"
+    - value: "128 MB SDRAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C5-03, read 2026-10-09"
+  nand_combo:
+    - value: "POP4 stacked combo on the engine: 2 Gbit M3 + 1 Gbit DDR (block diagram; part K5W2G1GACP-AL60) -- the same schematic sheet's title reads '1Gb NAND + 512 DDR POP4', both recorded"
+      evidence: "[C:fw]"
+      source: "doc:rm697/Destiny Block Diagram p. 1; doc:rm697/3KTA_06 schdrw p. 8"
+    - value: "256 MB NAND"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C5-03, read 2026-10-09"
+    - value: "prior:matrix: 'Combo' DDR, no size"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C5-03 RM-697"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD to 16 GB through the EM ASIC's memory-card interface, card-detect / pre-warning switch"
+    evidence: "[C:fw]"
+    source: "doc:rm697/L1L2 3.0 p. 1; doc:rm697/Destiny Block Diagram p. 1"
+  user_drive:
+    value: "no mass memory; about 40 MB user storage, an 8 GB card in the box"
+    evidence: "[W]"
+    source: "https://en.wikipedia.org/wiki/Nokia_C5-03, read 2026-10-09"
+
+parts:
+  display:
+    - value: "3.2 inch nHD 640 x 360 touch screen, 16M colours"
+      evidence: "[C:fw]"
+      source: "doc:rm697/L1L2 3.0 p. 1"
+    - value: "'Niagara 3.16 inch nHD' panel behind the Zonda converter, white-LED backlight driver"
+      evidence: "[C:fw]"
+      source: "doc:rm697/Destiny Block Diagram p. 1"
+    - value: "matrix same"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C5-03 RM-697"
+  keypad:
+    value: "resistive touch screen with TSC2004 (I2C_0, interrupt and reset on GENIOs); keys Vol+, Vol-, key lock, home, send, power / end on GENIOs"
+    evidence: "[C:fw]"
+    source: "doc:rm697/Destiny Block Diagram p. 1; doc:rm697/3KTA_06 schdrw p. 10"
+  camera:
+    value: "5.0 megapixel full-focus (EDOF) camera, SMIA65 socket, straight on the engine; no flash, no second camera"
+    evidence: "[C:fw]"
+    source: "doc:rm697/L1L2 3.0 p. 1; doc:rm697/3KTA_06 schdrw p. 17; doc:rm697/Destiny Block Diagram p. 1"
+  audio:
+    - value: "audio codec inside the EM ASIC; TPA6140 headphone amplifier; IHF speaker; digital microphone 'Knopfler'"
+      evidence: "[C:fw]"
+      source: "doc:rm697/Destiny Block Diagram p. 1; doc:rm697/3KTA_06 schdrw p. 11, 13"
+    - value: "by the images: the audio drivers audio_bb5, audio_tpa6140"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  fm:
+    value: "FM receiver with RDS in the BTHFMRDS2.3M module"
+    evidence: "[C:fw]"
+    source: "doc:rm697/L1L2 3.0 p. 1; doc:rm697/3KTA_06 schdrw p. 18-19"
+  bluetooth:
+    - value: "BTHFMRDS2.3M module, Bluetooth 2.0 + EDR"
+      evidence: "[C:fw]"
+      source: "doc:rm697/L1L2 3.0 p. 1; doc:rm697/3KTA_06 schdrw p. 19"
+    - value: "matrix same"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C5-03 RM-697"
+  irda:
+    value: "none named in the L1/L2 connection list (the engine's internal diagram has an IrDA interface block)"
+    evidence: "[C:fw]"
+    source: "doc:rm697/L1L2 3.0 p. 1; doc:rm697/Destiny Block Diagram p. 1"
+  usb:
+    value: "HS-USB-OTG transceiver ISP1707 on ULPI, micro-USB type B"
+    evidence: "[C:fw]"
+    source: "doc:rm697/3KTA_06 schdrw p. 16; doc:rm697/Destiny Block Diagram p. 1"
+  connector:
+    value: "micro-USB, 3.5 mm AV connector, DC jack ('Dynamo' charging connector), microSD slot, blade battery connector"
+    evidence: "[C:fw]"
+    source: "doc:rm697/L1L2 3.0 p. 1; doc:rm697/Destiny Block Diagram p. 1"
+  vibra:
+    value: "vibra on the EM ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rm697/Destiny Block Diagram p. 1"
+  lights:
+    value: "keyboard backlight LEDs (home, send, end) from the N'joy driver on I2C_2; display backlight from a white-LED driver"
+    evidence: "[C:fw]"
+    source: "doc:rm697/Destiny Block Diagram p. 1; doc:rm697/3KTA_06 schdrw p. 9"
+  sensors:
+    - value: null
+      evidence: "[U]"
+      note: "3-axis accelerometer (LIS302DL on the schematic) and a 3-axis magnetometer (AK8974 on the schematic) drawn on I2C_0 -- whether the magnetometer is fitted"
+    - value: "the web lists an accelerometer only"
+      evidence: "[W] [C:fw]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C5-03, read 2026-10-09"
+      note: "[C:fw] doc:rm697/3KTA_06 schdrw p. 21; doc:rm697/Destiny Block Diagram p. 1"
+  battery:
+    value: "one SIM through the EM ASIC; BL-4U"
+    evidence: "[C:fw]"
+    source: "doc:rm697/L1L2 3.0 p. 1; doc:rm697/3KTA_06 schdrw p. 23"
+  unusual:
+    value: "touch: resistive, TSC2004 on I2C; WLAN: 'Size 4.0' module (N6300) drawn in both design documents and listed by the web, absent from the L1/L2 cover's connection list; GPS: 'GPSCost 4.0' in the block diagram against the symbol GPS5350_ROM3.0 (N6200) on the schematic -- both recorded"
+    evidence: "[C:fw] [W]"
+    source: "doc:rm697/Destiny Block Diagram p. 1; doc:rm697/3KTA_06 schdrw p. 20, 27"
+    note: "[W] https://en.wikipedia.org/wiki/Nokia_C5-03, read 2026-10-09"
+
+boards:
+  engine:
+    value: "main PWB 3KTA (schematic file 3KTA_06, design path 3KTA_05)"
+    evidence: "[C:fw]"
+    source: "doc:rm697/3KTA_06 schdrw p. 1"
+    note: "L1/L2 gives no module code"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "5 builds; depth sampled: read from 3 packages staged from the full library (RM-697_EMEA_10.0.031_v2.0.exe, RM-697_EMEA_11.0.024_v5.0.exe, RM-697_EMEA_20.0.026_v21.01.exe); packages: listed 76 ok 3; more on its shelf that name no type: listed 1; images by role: core 5 rofs 26 user-area 3; versions 10.0.031 to 20.0.026; dates 04-11-10 to 10-08-2011; decryption none needed, plain 5; builds shared with RM-719; the Care packing lists' versions 10.0.031 11.0.024 20.0.026 (groups EMEA)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "77 packages named for the type in the full library's listing; 5 versions by name, 10.0.031 to 20.0.026; 3 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 75 installers in 77 members, 8.62 GiB; package styles: region_sw_v x72; region_sw x3; non-exe x2; software versions by name: 5 (10.0.031 .. 20.0.026); data-package versions: 52 (2.0 .. 21.01); variants by name: EMEA x47; CHINA x11; MENA x10; APAC x7"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-697_EMEA_11.0.024_v5.0.exe (largest, 241 MB); RM-697_EMEA_20.0.026_v21.01.exe (latest, 85 MB); RM-697_EMEA_10.0.031_v2.0.exe (earliest, 240 MB)"
+  versions:
+    value: "10.0.031, 11.0.024, 11.1.024, 20.0.026"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 600C192102031104 (the middle digits 192102)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0xA0000; partitions written (name=size): CMT ADA=9728 CMT RAP3NAND=114688 CMT SOS+PMML=51140 CMT GENIO_INIT=17312 CMT SOS*UPDAPP=906673 CMT SOS*DSP0=2490368 CMT LDSP=32768 CMT SOS*ISASW=3014656 CMT SOS+CORE=33730728 CMT SOS+ROFS1=71171128 CMT SWBL=2228224 CMT SUSD1=131072 CMT SUSD2=131072 CMT SOS*ENO=4194304 CMT SOS+ROFS2=35061760 CMT SOS+ROFS3=10485760 CMT SOS-USER=83099648 CMT SOS-PMM=3932160 CMT SOS-CRASH=262144; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat rofs rom.eka2; flash algorithms XSR 1.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:GENIO_INIT=none/v4 CMT:LDSP=none/v4 CMT:RAP3NAND=arm9/v5t CMT:SOS+PMML=none/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (SOS*DSP0): 3 distinct programs by CodeId, 1875740 bytes; the interface the software names: MDI; a second DSP-named partition LDSP (32768 bytes): what it holds is not read"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "21-22 self-tests named in a build: ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_DIGIMIC_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_KELVIN_AUDIO_TEST ST_KELVIN_BATVOLTAGE_TEST ST_KELVIN_CAPACITOR_TEST ST_KELVIN_MISC_TEST ST_KELVIN_VIBRA_TEST ST_KELVIN_XEAR_TEST ST_LED_CONTROLLER_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RAM_IF_TEST ST_SIM_CLK_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_USB_CHARGING_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "43 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "27 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory accpll, aci; audio audio_bb5, audio_tpa6140; clock timer_gpt, wdog; dsp-interface mdi_rap; the files: hw_accpll.c hw_aci.c hw_ad.c hw_audio_bb5.c hw_audio_tpa6140.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_gazoo.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_mdi_rap.c hw_misc.c hw_radio_acl_bcm2048.c hw_radio_acl_csrbc5.c hw_radio_acl_tea5761.c hw_radio_bcm2048.c hw_radio_csrbc5.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_timer_gpt.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v5.0; device drivers in the ROM's listing: 4550.ldd 4550_colorconv.ldd aamdaifdriver.ldd accelerometerldd.ldd accelerometerpdd.pdd bc02.ldd bc02_uart1.pdd btcomm.csy bufferhandler.ldd camldd.ldd campdd.pdd custom.ldd d_display.ldd dataport.csy dvfs_interface.ldd ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy elocal.fsy elocd.ldd erawfs.fsy erofs.fsy eusbc.ldd ircomm.csy isaaccessldd.ldd lightldd.ldd lightpdd.pdd magnetometerldd.ldd magnetometerpdd.pdd medint.pdd mednand.pdd medsd.pdd mobilecrashdriver.ldd msfs.fsy phonetsy.tsy pipelib.ldd pltwlanpdd.pdd rebootdriver.ldd secldd.ldd tcldd.ldd tracecoreostldd.ldd usbaudiodriver.ldd wlanldd.ldd wlanpdd.pdd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapuyama-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "pearl"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "rap-ldsp"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "wlan-module"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "usb-ulpi"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "tpa6130"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "tsc2004"
+    basis: "documents"
+    from:
+      - "parts.keypad"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "vapaus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.nand_combo"
+  - item: "nand"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-640x360"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 3 of the 77 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+    - question: "what the LDSP partition holds (5,632 bytes written in every core)"
+      closes_by: "firmware"
+      source: "census:bb5 DSP"
+  remarks:
+    value: "reading:bb5 summary: 2010; S60 5th; RAPUYAMA v1.13; none; Pearl v4.0E (Gazoo / Pearl position); oddities: resistive touch, WLAN, GPS; design documents only; confidence medium"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm697 L1/L2 3.0 cover, the 'Destiny' block diagram (text layer and renders), the main-PWB design schematic 3KTA_06 (text layer: symbol names and notes), the prior:matrix row; missing: any L3/L4 manual or service schematics; the design schematic may show parts that production boards do not carry [D]"
+  documents_status: null
+  web: []

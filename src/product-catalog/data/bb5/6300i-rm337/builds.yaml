@@ -1,0 +1,43 @@
+schema: 7
+designator: "RM-337"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-337"
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "03.41"
+    last_version: "05.60"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 1
+
+builds:
+  - build: "51585a76d8faacbefcad76fe1028e11d5435281273174ad2334035f26d3313ff"
+    version: "05.60"
+    version_source: "identity-block"
+    date: "10-12-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-337"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm337__05.60.mcusw"
+        size: 21778315
+        sha256: "51585a76d8faacbefcad76fe1028e11d5435281273174ad2334035f26d3313ff"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1498462
+        code_id: "a171a119280d95b95640ca1ed0959b7148f5334b16b6b75a3c550a7df6227448"
+    packages:
+      - file: "RM-337_DP20_3.00__sw-05.60.exe"
+        size: 31375760
+        sha256: "053411c5cdebf34efb00d0b6343a682b72b378fbad6726f82147df57f299911f"

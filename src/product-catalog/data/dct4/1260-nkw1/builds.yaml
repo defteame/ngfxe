@@ -1,0 +1,175 @@
+schema: 7
+designator: "NKW-1"
+census: "joined"
+
+library:
+  - row: 151
+    designator: "NKW-1"
+    packages: 10
+    mcu_sw_versions: 5
+    first_version: "06.00"
+    last_version: "09.06"
+    source: "prior:manifest row 151"
+census_packages: 5
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0004:227E"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0020:88DE"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+
+builds:
+  - build: "a20d13cd30da40225b49043d7d94af288aa40b1422e69751039148d16e78108a"
+    version: "6.00"
+    version_source: "identity-block"
+    date: "19-04-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NKW-1"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nkw1_p06.00f"
+        size: 1344992
+        sha256: "ffe182850b6d34662cf5ccf5e1547f33af3a192fc2356ebd4330b40a96a27bd7"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 261884
+        code_id: "d7239aaf83e4b3a5dc0ec5f50c993d3e502aed06dd99b71bb37fd9ef3e61a9a9"
+    packages:
+      - file: "NKW-1_v_11.0_MCU-v6.0_25-Apr-03.exe"
+        size: 3872758
+        sha256: "fc55401bb44fd573365244ef99e17b8be3dc4574494b2d9120704f89917b64ba"
+  - build: "7ee4cf53598c1aaa142a456cc2e748b4fb2914e7a2aec8518dbd9415adf4bad6"
+    version: "6.50"
+    version_source: "identity-block"
+    date: "03-06-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NKW-1"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nkw1_p06.50f"
+        size: 1344992
+        sha256: "270f912732e00e63b3aa754633112e020e74c38155e2f785a2aa7e7995beca7f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 261884
+        code_id: "e982b3f607a3d707d7a72e45a2d11bd816733b65570a2028ed052474d941a14c"
+    packages:
+      - file: "NKW-1_AWS_PP_v_1.0_MCU-v6.50.exe"
+        size: 3666438
+        sha256: "64132bdbf941a49aa4a373065bae7c3d2b3ff3aa2ba4ea4677bd2f25be2cd728"
+  - build: "41c70b909167e627f4083e06321d25cd2ebad54eaec4d4e95f0f2ed7b9c9dfad"
+    version: "6.62"
+    version_source: "identity-block"
+    date: "02-10-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NKW-1"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nkw1_p06.62f"
+        size: 1412288
+        sha256: "d37a4aa78751ad2ad243c09345e416413d179e0387bc32beaeac6ffafb781bbf"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 261884
+        code_id: "f28bd6b1e24eb6b6a69c02275fa29ebc7c6c9e7eff946f5e892fe0931592090e"
+    packages:
+      - file: "NKW-1_v_12.0_MCU-v6.22_18-Nov-03.exe"
+        size: 3227359
+        sha256: "43ca06cf48729a4a1f34c1ee317872d344b988bfc8f88e31bf9108c2cf70bc13"
+      - file: "NKW-1_v_13.0_mcusw_06.62_09.06.exe"
+        size: 5223052
+        sha256: "38af4e81b146d28187298bf3be551b8dd562e81aea1584a6e92d0e1286edf903"
+  - build: "72b6f020857c305102bc751d1619d60c186763f7b3ca68fa4daa1ad1838adb73"
+    version: "6.65"
+    version_source: "identity-block"
+    date: "26-03-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NKW-1"
+    asic_ids:
+      - "0010"
+      - "0011"
+      - "1010"
+      - "1015"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nkw1_p06.65f"
+        size: 1411628
+        sha256: "2848dad30ca77f3ad92de2529203ec5814cf91093c61369d37b5ffbc90afdc33"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 261884
+        code_id: "9144e2c645cdc3a3dfa488f1cc241975749e555686ee7295abb3b6e0da32dc4a"
+    packages:
+      - file: "NKW-1_v_14.0_mcusw_06.65_09.06.exe"
+        size: 5222402
+        sha256: "6044819d84d7a1d4597df6fb8ccd04d1ef893f58f48ad7a6d3210ae1f6cd09e6"
+  - build: "cac706b90fef69c81fcb9b1133894d990088bbeaad18d5105f6b4beeb4a68a58"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nkw1_p09.06f"
+        size: 1366394
+        sha256: "cac706b90fef69c81fcb9b1133894d990088bbeaad18d5105f6b4beeb4a68a58"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "NKW-1_v_13.0_mcusw_06.62_09.06.exe"
+        size: 5223052
+        sha256: "38af4e81b146d28187298bf3be551b8dd562e81aea1584a6e92d0e1286edf903"
+      - file: "NKW-1_v_14.0_mcusw_06.65_09.06.exe"
+        size: 5222402
+        sha256: "6044819d84d7a1d4597df6fb8ccd04d1ef893f58f48ad7a6d3210ae1f6cd09e6"

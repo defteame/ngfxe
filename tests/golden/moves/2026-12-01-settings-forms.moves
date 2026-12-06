@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the settings forms are one two-column row (label and caption | control, stacked under
+# 32 rem) and mark only the exception. The kinds' legend and the Live, On restart and Fixed chips go: "Can't change
+# later" marks what a new phone fixes, "On restart" what a running phone applies on its restart, "Waiting for restart"
+# a change that waits. The restart card names two changes and counts the rest. Two labels are shorter: "Other side of
+# a call", "Convert pages to be viewable on the phone".
+#
+# Fails without it [C:run]: 16 of the 69 tests in the 7 files it touches. Moves in the shot matrix: new-phone*,
+# configure*, phone-section-config*, phone-config-* and the running phone's states that showed the restart card.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

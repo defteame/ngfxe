@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fw-analyze"
+description = "The Lead3 DSP image analysed: descent, coverage, port and MMR census, call graph, jump and function tables, TIKU's programs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-fw-mcu = { workspace = true }
+ngfxe-isa-c55x = { workspace = true }
+# the UPP8M's block map the census joins the DSP's ports to (`c55x::census::block_of`)
+ngfxe-regs = { workspace = true }

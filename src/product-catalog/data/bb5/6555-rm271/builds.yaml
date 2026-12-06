@@ -1,0 +1,71 @@
+schema: 7
+designator: "RM-271"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-271"
+    packages: 13
+    mcu_sw_versions: 13
+    first_version: "03.43"
+    last_version: "7.6"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 1
+
+builds:
+  - build: "46a8b77a0d7631852c6d8d61c0f84e329039a00c178b4b0f6a2e64a72fe17df4"
+    version: "03.31"
+    version_source: "identity-block"
+    date: "31-07-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-271"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm271__03.31.mcusw"
+        size: 18531088
+        sha256: "46a8b77a0d7631852c6d8d61c0f84e329039a00c178b4b0f6a2e64a72fe17df4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1406644
+        code_id: "dc73352049e2210c504e6e3af1404ea2e906dd516dfa98c84423b8ac1840bae5"
+    packages:
+      - file: "6555_05.00_sw03.43.exe"
+        size: 113755856
+        sha256: "e307ebccf544cfcdff547336180f26954ba9ae87c1f0ef85ff9b986b1e215e13"
+  - build: "c536e7f2333159907d7f30af7e5231747e9b7fbd253fab2e53727ce8c9a84954"
+    version: "03.43"
+    version_source: "identity-block"
+    date: "04-03-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-271"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm271__03.43.mcusw"
+        size: 18229991
+        sha256: "c536e7f2333159907d7f30af7e5231747e9b7fbd253fab2e53727ce8c9a84954"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1406644
+        code_id: "bf0d8816ce15745ac5ba6e413bf1ae02eb55ebf52a369dbc736d78186815f956"
+    packages:
+      - file: "6555_05.00_sw03.43.exe"
+        size: 113755856
+        sha256: "e307ebccf544cfcdff547336180f26954ba9ae87c1f0ef85ff9b986b1e215e13"

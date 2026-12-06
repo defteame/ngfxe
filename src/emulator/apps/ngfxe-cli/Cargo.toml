@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-cli"
+description = "The ngfxe command line: run, identify, board, factory, library, images, scenario, snapshot, trace, fbus, irda, skin, bridge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "ngfxe"
+path = "src/main.rs"
+
+[features]
+# The `tiku` family, in bring-up, in no default bundle: `ngfxe factory build <build>` lays a TIKU bring-up die by name
+# and `ngfxe factory publish` refuses it. Selects crates, never behaviour.
+tiku = ["ngfxe-catalogue/tiku", "ngfxe-emu-session/tiku"]
+
+[dev-dependencies]
+# a published folder over HTTP for `images fetch`'s tests; the writer the program's streams are kept in
+ngfxe-testkit = { workspace = true }
+# a local stand-in of the hosted buckets for tests/publish_s3.rs
+ngfxe-images-publish = { workspace = true, features = ["stand-in"] }
+
+[lints]
+workspace = true
+
+[dependencies]
+# the session and its options as arguments (`ngfxe run`); through the session (apps are clients), `ngfxe snapshot`'s
+# D4SN framing and schema and `ngfxe trace`'s LST1 replay
+ngfxe-args = { workspace = true }
+ngfxe-emu-session = { workspace = true }
+# a digest printed in hex (`Hex`)
+ngfxe-digest = { workspace = true }
+# `ngfxe trace`'s files read in order (`ByteStream`)
+ngfxe-bytes = { workspace = true }
+ngfxe-emu-proto = { workspace = true }
+# files, console, clock, placement and roots; the built-in sounds decoded from this computer's files (`--sounds DIR`)
+ngfxe-host = { workspace = true, features = ["sounds"] }
+# TCP endpoints, their logs and pacing; the virtual PC in process (`--install`); a built-in sound's answer
+ngfxe-hostlink = { workspace = true, features = ["virtual-pc", "sounds"] }
+# `ngfxe bridge`'s ports
+ngfxe-site-policy = { workspace = true }
+# `--install`: the install flow and the build's content caps
+ngfxe-app-model = { workspace = true, features = ["content"] }
+# `--ota-offer` and `--cover-suite`: a JAD read as the install flow reads it
+ngfxe-content = { workspace = true }
+ngfxe-desc = { workspace = true }
+# `ngfxe board list` and `ngfxe identify`
+ngfxe-catalogue = { workspace = true, features = ["upp"] }
+# `ngfxe trace diff`: the DR4T comparison
+ngfxe-emu-instruments = { workspace = true }
+# `ngfxe factory`, in process
+ngfxe-emu-factory = { workspace = true }
+# `--nor-out`'s line once the die is written
+ngfxe-fw-write = { workspace = true }
+# `ngfxe fbus` and `ngfxe irda`: the host-link peers
+ngfxe-pc-tcp = { workspace = true }
+# `ngfxe images` and `ngfxe factory publish`: the pre-built images
+ngfxe-images = { workspace = true }
+# `ngfxe factory publish` and `presign`: a folder ready to upload, the object store
+ngfxe-images-publish = { workspace = true }
+# ngfxe's public registry address and keys (`ngfxe images --server ngfxe`)
+ngfxe-signing = { workspace = true }
+# `--net internet=host`: the network, or `--internet-from`'s canned internet
+ngfxe-host-fetch = { workspace = true }
+# `ngfxe scenario`, handed this program's die factory
+ngfxe-scenarios = { workspace = true }
+# arguments, and the JSON the commands print
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# `ngfxe skin`: the format and its making (`make`); a package read from files by the app's reader
+# (`ngfxe_app_shell::skinfile`, without the shell's `native` layer)
+ngfxe-skin = { workspace = true, features = ["make"] }
+ngfxe-app-shell = { workspace = true }

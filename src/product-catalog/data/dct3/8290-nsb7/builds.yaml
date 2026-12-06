@@ -1,0 +1,93 @@
+schema: 7
+designator: "NSB-7"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSB-7"
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "5.07"
+    last_version: "5.22"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 3
+
+builds:
+  - build: "aaadefbc06a84bdb140c509bc1b9f7f091304a1e70ebc9993fe7141398d21ab1"
+    version: "5.07"
+    version_source: "version-block"
+    date: "08-08-00"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSB-7"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsb7___5.070"
+        size: 1312160
+        sha256: "93b2a8052b336663928a6886a064a1f749aab7213d215ff47e7fe16b7d6cbdbb"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00311E00"
+        size: 28672
+        code_id: "72e39b9e0a1521ba851fa14164b930173c6d3b8864149dc370ed379e4ffe0243"
+    packages:
+      - file: "nsb7_507.exe"
+        size: 1077198
+        sha256: "9c1a7fe072b5f52098f6ed75027370103750c457ab66d65dd59a87a302896dda"
+  - build: "6738175f16e5702121febef3db943b4d39ed491466b9ea6bb045d9022c098d63"
+    version: "5.15"
+    version_source: "version-block"
+    date: "30-01-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSB-7"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsb7___5.150"
+        size: 1312160
+        sha256: "93555f56ce65cc08e003fea72f443fc91cb3693d7c559ed9a6ac8f94b6ef30c8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00312C00"
+        size: 28672
+        code_id: "fea03f430af64742f596afb7558e1c92c768b7d184495c03f922f37fda92ebae"
+    packages:
+      - file: "nsb7_5.15.exe"
+        size: 1088000
+        sha256: "46643edbe877859b153af22f709b0e768fda1592b87c6a7624140a898988f1b2"
+  - build: "00647698a3f2853f0dff2350311de03fba236520c59f9c46f48ca375c8f57b90"
+    version: "5.22"
+    version_source: "version-block"
+    date: "08-11-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSB-7"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsb7___5.220"
+        size: 1443376
+        sha256: "a71f276d563fd3fb9fcbb5f89ad9e954fdc8f647ba2394f805f6f849addd7ec3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00311400"
+        size: 56832
+        code_id: "45c4532b8c240896b93b9cbdd13d4933ecf09cb1b5353aa3190d0f6ef77b58a7"
+    packages:
+      - file: "nsb7_5.22.exe"
+        size: 1111552
+        sha256: "5c28267a14e5d3e36ed4dc166987da42e07b04a83ff88499dc38ee4485df0040"

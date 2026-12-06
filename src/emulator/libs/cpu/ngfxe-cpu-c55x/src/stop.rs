@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Stop and report: what the core does where the ISS does not know the answer, never a no-op or a guess. A stop ends
+//! the run ([`ngfxe_emu_core::RunExit::Stop`]) with the core at the instruction that stopped it;
+//! [`crate::Lead3::take_stop`] hands the report over.
+//!
+//! A stop inside an instruction leaves what the instruction did before the failing access (a pointer post-modified, a
+//! register written); nothing continues from that state.
+
+use core::fmt;
+
+use ngfxe_emu_core::AddrSpace;
+use ngfxe_isa_c55x::decode::{Insn, RowId, Unknown};
+use ngfxe_isa_c55x::{Disasm, Modes, ROWS};
+
+use crate::bus::BusFault;
+
+/// Why the core stopped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Stop {
+    /// Bytes no row decodes: an unassigned head or sub-code, a stray qualifier, a truncated instruction, or a listed
+    /// Lead3 form whose decode is unknown (`ngfxe-isa-c55x`'s [`Unknown`]).
+    Unknown(Unknown),
+    /// A row that has no semantics (no unit registers a handler for it, `unit::Table`): its index in [`ROWS`].
+    Unimplemented(RowId),
+    /// An operand form the address engine has no semantics for: what it is.
+    Operand(&'static str),
+    /// A Lead3 delta row under the revision-2 page model, whose manuals do not define it.
+    NotInModel(RowId),
+    /// An MMR address the page model's map does not declare ([`crate::mmr`]).
+    UnknownMmr {
+        /// The address.
+        addr: u8,
+        /// A write.
+        write: bool,
+    },
+    /// An access nothing decodes, or that its target refuses. A [`BusFault::Stall`] inside a bundle is undone and never
+    /// reported ([`crate::Lead3::bundle`]); at a boundary (an interrupt's context save) there is no bundle to run
+    /// again, so it stops.
+    Unmapped {
+        /// Its space.
+        space: AddrSpace,
+        /// Its address: a program byte, a data word or a port.
+        addr: u32,
+        /// A write.
+        write: bool,
+        /// What the bus said.
+        fault: BusFault,
+    },
+    /// The reset vector's bits 29–28 select the reserved stack configuration `11` (SPRU371F Table 4-2) \[C:doc\].
+    StackConfig,
+    /// A reserved condition code (SPRU374G Table 6-2's unassigned `cond` values).
+    Condition(u8),
+    /// A parallel pair the rules forbid, or the core cannot execute as one (what is wrong).
+    Pair(&'static str),
+    /// An instruction whose operands the semantics refuse (what is wrong).
+    Invalid(&'static str),
+}
+
+impl Stop {
+    /// A program fetch nothing decodes at program byte `addr`: a vector's record, a bundle's first byte.
+    #[must_use]
+    pub const fn program_fetch(addr: u32) -> Stop {
+        Stop::Unmapped {
+            space: AddrSpace::Program,
+            addr,
+            write: false,
+            fault: BusFault::Unmapped,
+        }
+    }
+}
+
+impl fmt::Display for Stop {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Stop::Unknown(u) => {
+                let why = match u {
+                    Unknown::Head(_) => "an unassigned first byte",
+                    Unknown::Code(_) => "an unassigned sub-code",
+                    Unknown::StrayQualifier(_) => "a qualifier byte where an instruction starts",
+                    Unknown::Truncated(_) => "an instruction that runs past the mapped bytes",
+                    Unknown::Listed(_, _) => "a listed Lead3 form whose decode is unknown",
+                };
+                write!(f, "unknown opcode, head {:02X}h: {why}", u.head())
+            }
+            Stop::Unimplemented(r) => write!(f, "row {r} ({}) is not implemented by any unit", syntax(r)),
+            Stop::Operand(what) => write!(f, "operand form not implemented: {what}"),
+            Stop::NotInModel(r) => write!(
+                f,
+                "row {r} ({}) is a Lead3 delta, not in the revision-2 model",
+                syntax(r)
+            ),
+            Stop::UnknownMmr { addr, write } => write!(
+                f,
+                "{} of MMR {addr:02X}h, which this page model does not declare",
+                if write { "write" } else { "read" }
+            ),
+            Stop::Unmapped {
+                space,
+                addr,
+                write,
+                fault,
+            } => {
+                let sp = match space {
+                    AddrSpace::Program => "program byte",
+                    AddrSpace::Data => "data word",
+                    AddrSpace::Io => "port",
+                };
+                let what = match fault {
+                    BusFault::Unmapped => "nothing decodes it",
+                    BusFault::Refused => "its target refuses it",
+                    // reported only where the core cannot undo the bundle (a stall is not a stop)
+                    BusFault::Stall => "its target holds it (a stall)",
+                };
+                write!(
+                    f,
+                    "{} of {sp} {addr:06X}h: {what}",
+                    if write { "write" } else { "read" }
+                )
+            }
+            Stop::StackConfig => f.write_str("the reset vector selects the reserved stack configuration 11"),
+            Stop::Condition(c) => write!(f, "reserved condition code {c:02X}h"),
+            Stop::Pair(what) => write!(f, "parallel pair: {what}"),
+            Stop::Invalid(what) => write!(f, "invalid operands: {what}"),
+        }
+    }
+}
+
+fn syntax(r: RowId) -> &'static str {
+    ROWS.get(usize::from(r)).map_or("?", |row| row.syntax)
+}
+
+/// A stop and where it happened.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StopReport {
+    /// The address of the instruction (or pair) that stopped.
+    pub pc: u32,
+    /// Why.
+    pub stop: Stop,
+    /// The instruction, when its bytes decoded (for the report's text).
+    pub insn: Option<Insn>,
+    /// Instructions retired before the stop.
+    pub instret: u64,
+}
+
+impl fmt::Display for StopReport {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "stop at {:06X}h after {} instructions: {}",
+            self.pc, self.instret, self.stop
+        )?;
+        if let Some(i) = &self.insn {
+            write!(f, " [{}]", Disasm::new(i, self.pc, Modes::default()))?;
+        }
+        Ok(())
+    }
+}

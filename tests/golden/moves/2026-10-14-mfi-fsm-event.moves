@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-10-14): LLE mode's MFI raises its RX FSM's events to the DSP. An event raises `HW_MFIRxFSMInt`
+# (CTSI IIDR6 bit 3, the Lead3's vector 7) with its id in `MFIFSMIIDR` bits 7-4, and the DSP's v7 handler acts on it:
+# at a window's end (id 2) it stops the RX FSM (`MFIFSMCR` <- 4: RH-20 04.08 `0x01D90F`, RH-37 06.22 `0x01D79C`), at id
+# 1 it reads the companion through SIO-A [C:fw]. Without it a run left waiting after its window's end waits for the
+# next strobe: on the later DSP generation the poll of `MFIFSMCR` bit 10 lost one frame in five on a PDCH, and the
+# 3220's GPRS stopped after the attach [C:run]. The TX FSM's events stay counted, not raised. MACHINE_BEHAVIOUR
+# 9 -> 10. No section's layout changed. Both sides ran on the head's dies.
+#
+# Only the builds whose DSP runs its own code by default move: the 7250i (NHL-4JX 05.41) and the 3220 (RH-37 06.22);
+# the six builds run the stand-in and hold. On those two the DSP runs v7 at every RX FSM event (three or four a
+# window), so the DSP's and radio's sections, the machine's identity, then the MCU's sections, every run's stdout
+# (`mfi.fsm`'s events now "raised") and the DSP log's record times move. The MDI dialogue's contents and order hold
+# [C:run: RH-20 04.08's LLE boot, 214 records the same, 15 shifted by at most +-27 steps]. No screen moves but the
+# 3220's settings-cp, which the base never reached and the head passes (new goldens).
+#
+# The 7250i's reference die moved, 1d4c107fe393f82f.. -> 66801ce1ff5447f3.. (the product's `die`, the shard's `_dies`,
+# the web's firmware table); its die without a product file and the other dies hold (`ngfxe factory build`: EQUAL x
+# 14). With it schema_rows' 7250i rows moved (tests/golden/schema/boot-layout.tsv, 16 rows, the `nor` section alone)
+# [C:run]. The CLI's end states move in the DSP's sections (in four cases the MCU's too) and boot-rm37's sound.wav by
+# 50 of 208,000 samples; every stdout and stderr holds.
+
+# The boot's snapshots and stdout.
+expect boot/nhl4jx-v0541/boot.out
+expect boot/nhl4jx-v0541/s*.snap
+expect boot/rh37-v0622/boot.out
+expect boot/rh37-v0622/s*.snap
+
+# --dsp-log --swi-log: the DSP's records at their moved times.
+expect dsp/nhl4jx-v0541/dsp.out
+expect dsp/rh37-v0622/dsp.out
+
+# DR4T (6 M steps): the report's `mfi.fsm` line ("event(s) raised").
+expect dr4t/nhl4jx-v0541/dr4t.out
+expect dr4t/rh37-v0622/dr4t.out
+
+# The default scenario tier: stdout and stderr with the timeline, the starts' snapshots with the machine; settings-cp
+# on the 3220 goes STOP -> PASS with new goldens.
+expect scenarios/alarm/nhl4jx-v0541/**
+expect scenarios/boot-idle/nhl4jx-v0541/**
+expect scenarios/call-far-end/nhl4jx-v0541/**
+expect scenarios/call-in/nhl4jx-v0541/**
+expect scenarios/call-out/nhl4jx-v0541/**
+expect scenarios/camera/nhl4jx-v0541/**
+expect scenarios/charger/nhl4jx-v0541/**
+expect scenarios/gallery-picture/nhl4jx-v0541/**
+expect scenarios/gallery-tones-stop/nhl4jx-v0541/**
+expect scenarios/java-game/nhl4jx-v0541/**
+expect scenarios/menu-scroll/nhl4jx-v0541/**
+expect scenarios/menu-tour/nhl4jx-v0541/**
+expect scenarios/pin-at-boot/nhl4jx-v0541/**
+expect scenarios/power-off/nhl4jx-v0541/**
+expect scenarios/power-on/nhl4jx-v0541/**
+expect scenarios/settings-in/nhl4jx-v0541/**
+expect scenarios/settings-persist/nhl4jx-v0541/**
+expect scenarios/sms-in/nhl4jx-v0541/**
+expect scenarios/sms-out/nhl4jx-v0541/**
+expect scenarios/starts/nhl4jx-v0541/**
+expect scenarios/alarm/rh37-v0622/**
+expect scenarios/boot-idle/rh37-v0622/**
+expect scenarios/call-far-end/rh37-v0622/**
+expect scenarios/call-in/rh37-v0622/**
+expect scenarios/call-out/rh37-v0622/**
+expect scenarios/charger/rh37-v0622/**
+expect scenarios/gallery-picture/rh37-v0622/**
+expect scenarios/gallery-tones-stop/rh37-v0622/**
+expect scenarios/java-game/rh37-v0622/**
+expect scenarios/menu-scroll/rh37-v0622/**
+expect scenarios/menu-tour/rh37-v0622/**
+expect scenarios/pin-at-boot/rh37-v0622/**
+expect scenarios/power-off/rh37-v0622/**
+expect scenarios/power-on/rh37-v0622/**
+expect scenarios/settings-cp/rh37-v0622/**
+expect scenarios/settings-persist/rh37-v0622/**
+expect scenarios/sms-in/rh37-v0622/**
+expect scenarios/sms-out/rh37-v0622/**
+expect scenarios/starts/rh37-v0622/**

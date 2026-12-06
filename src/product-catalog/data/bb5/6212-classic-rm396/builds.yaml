@@ -1,0 +1,73 @@
+schema: 7
+designator: "RM-396"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-396"
+    packages: 8
+    mcu_sw_versions: 3
+    first_version: "05.10"
+    last_version: "05.16"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: GLOBAL"
+census_packages: 2
+
+builds:
+  - build: "81b542c4701f49e0400684d95e328ee1011f0ffdb8541ec8e253960cbe09fed2"
+    version: "05.10"
+    version_source: "identity-block"
+    date: "19-08-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-396"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm396__06.20_05.10.mcusw"
+        size: 21423420
+        sha256: "81b542c4701f49e0400684d95e328ee1011f0ffdb8541ec8e253960cbe09fed2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1493056
+        code_id: "096931875cdcfc797686f5e1c86bd9e5d382cc36be53b346e1ccf2dcbe51f28a"
+    packages:
+      - file: "RM-396_05.10.exe"
+        size: 510540032
+        sha256: "17ec9082491cf56e73db66afbb0d082d8d89d23ddc339bf2b3f3dc9b48bd20d6"
+  - build: "3ac23656dfe407a101591ffb043dcfc526b57b1db10fd1bb195ab8125eadebc5"
+    version: "06.20"
+    version_source: "identity-block"
+    date: "11-02-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-396"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm396__06.20.mcusw"
+        size: 21923094
+        sha256: "3ac23656dfe407a101591ffb043dcfc526b57b1db10fd1bb195ab8125eadebc5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01500000"
+        size: 1493678
+        code_id: "e32a3b3f0155339f5ab1a0fdbd717ad069500f09d9223737d0da21d5da35e355"
+    packages:
+      - file: "rm396_CareDP_6.0_GLOBAL.exe"
+        size: 80701600
+        sha256: "e7c269954d21dd70cbd67c3886cb4b788256273d3e127ee95fd2ecdcf48f4f4b"

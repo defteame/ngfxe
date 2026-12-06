@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): the skin editor's fit keeps a margin of at most an eighth of its room each way. On a
+# phone's window turned on its side (844 × 390, a finger), the canvas's room is 67 pixels tall under the foot's bar: a
+# margin of 24 a side left the frame 19 pixels tall, a fit of 1:67, from which sixteen zoom steps stop short of 4:1.
+# The frame now fills three quarters of that room. A room of 192 pixels or more keeps its 24 a side.
+#
+# Fails without it [C:run]: viewport.test.ts "keeps a margin of at most an eighth of a short room"; the shot matrix's
+# skin-editor-zoom at turned under a finger, both modes ("Zoom in stopped at 3.8:1, not past 4:1"). Moves in the shot
+# matrix: the skin editor's and the structure's states at turned (a finger), both modes: the picture fitted larger.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

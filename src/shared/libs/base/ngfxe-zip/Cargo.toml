@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-zip"
+description = "ZIP archives: a reader bounded by the caller's limits, and a writer that gives the same bytes for the same files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# fixed-offset little-endian reads
+ngfxe-bytes = { workspace = true }
+# inflate with a bounded output; deflate at level 9 when smaller
+miniz_oxide = { workspace = true }
+# member CRC-32s
+ngfxe-digest = { workspace = true }

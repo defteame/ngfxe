@@ -1,0 +1,399 @@
+schema: 7
+
+summary:
+  designator: "NPM-2NX"
+  aliases: []
+  model: "6340"
+  names:
+    - "6340"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+    - "tdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP8M v1.1"
+  pmic:
+    - "UEM v6.0"
+  dsp: "Lead3, API (v1.x) [C]; TDMA L1"
+  ui: "S30"
+  announced: "2002-01-07"
+  released: "2002-07"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/6340-npm2nx/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103184929id_/http://www.nokiausa.com:80/images/about/Nokia_6340_hi-res1.zip"
+    date_read: "2026-10-09"
+    sha256: "4b6fd5975cf5fe97286058b3ac0bd97e506ea3f97b25becc74941b5bb58cf8fc"
+    bytes: 2516125
+    width: 1249
+    height: 1800
+    file_sha256: "e18fba68bba7b4020a4328b34e108e9232c1aa6ce7a343fa4e790524751d20a1"
+    file_bytes: 134462
+    file_width: 833
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: front+side; dark grey, front with a side view beside it, white ground; Nokia USA press kit photo, a CMYK JPEG converted assuming US Web Coated SWOP; the source is a folder: archive listing of the Nokia USA press-kit folder; no linking page read"
+
+identity:
+  designator:
+    value: "NPM-2NX"
+    evidence: "[C]"
+    source: "prior:manifest row 4"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (WG8 engine, UPP/UEM baseband)"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 7-8"
+  names:
+    value: "6340"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/5-npm-2nx-variants p. 3"
+  relations:
+    value: "sibling 6340i RH-13 (same UPP8M V1.1 / UEM V6.0 / SAFARI_GTE3.2 per the matrix)"
+    evidence: "[C:fw]"
+    source: "prior:matrix"
+  radio:
+    value: "GAIT multimode: AMPS + TDMA 800, TDMA 1900, GSM 1900"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 7; doc:npm2nx/L3 L4 Issue 1 2002-07/2-npm-2nx-gen p. 3, 7"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      source: "doc:npm2nx/L3 L4 Issue 1 2002-07/2-npm-2nx-gen p. 3"
+      note: "not named in the documents; monochrome 96x65 UI, number/talk/soft/power keys"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2002-01-07"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200201/844677_5.html (http://web.archive.org/web/20020111052628/http://press.nokia.com/PR/200201/844677_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Today, Nokia announced the new Nokia 6340 (GSM 1900MHz/TDMA 800/1900MHz/AMPS)' (Irving, Texas) [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: "2002-07"
+    evidence: "[W]"
+    source: "https://www.sec.gov/Archives/edgar/data/924613/000094787102001355/f6k_071802.txt, read 2026-10-10"
+    note: "Nokia's report: Nokia's Q2 2002 report, as enclosed in its Form 6-K: 'in July commenced shipments of its first GAIT (GSM/TDMA) model, the Nokia 6340 in the US' [SEC EDGAR, Nokia's Form 6-K]; market: the United States"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP8M v1.x)"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 9"
+  main_asic:
+    value: "UPP8M V1.1, marking F741987A C05, UBGA144 12x12 mm, code 4370815 (D400)"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 9; doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 12"
+  main_asic_alternatives:
+    value: null
+    evidence: "[U]"
+    note: "none documented"
+  arm_core:
+    value: "MCU ARM7 + DSP LEAD3 inside UPP8M (block diagram labels); 8 Mbit internal RAM (PDRAM)"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 7, 12"
+  clocks:
+    value: "VCTCXO 19.2 MHz (G801, 4510341) per parts list; system block diagram labels RFCLK 19.44 / 13 MHz; 32.768 kHz crystal B200 (sleep clock 32 kHz); CBUS 1.0 MHz GSM / 1.08 MHz TDMA; DBUS and RFBUS bit clock 9.72 MHz; SIM clock max 3.25 MHz GSM / 4.68 MHz TDMA"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 9; doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 8, 11, 17, 28, 31-32"
+  dsp:
+    - value: "one DSP (LEAD3) inside UPP8M; UEM reached over DBUS (DSP) and CBUS (MCU)"
+      evidence: "[C:fw]"
+      source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 7, 11"
+    - value: "Lead3, API (v1.x) [C]; TDMA L1"
+      evidence: "[D] [C]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 4)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEM V6.0 W-DOG ENA TO09L TFBGA168, code 4370841 (D200); 6 BB + 7 RF regulators, charger control (CHACON), 11-channel ADC, SIM level shifting, audio codec, IR, PWM drivers"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 9; doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 8-11"
+  companions:
+    value: "none (core baseband = UEM + UPP + flash)"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 8"
+  rf:
+    value: "SAFARI_GTE3.2 TZC5HRTT TFBGA108 4370849 (N801); upconverter MC13751 849/1910 24QFN 4341283 (N902); PA SMM5045 AMPS/GSM/TDMA 4350349 (N901); power detector module 800/1900 MHz 4350345 (N900); RF amp SOT-343 4341247 (N811); UHF VCO 2004-2126 MHz 4350321 (G802)"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 8-9"
+
+memory:
+  flash:
+    value: "NOR flash 64 Mbit, 4Mx16 85/15 ns 1.8 V UBGA44, code 4341203 (D450); burst mode from UPP (FLSCLK); Vpp 12 V accelerated programming"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 8; doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 7, 12"
+  ram:
+    value: "no external RAM; UPP8M internal 8 Mbit"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 8, 12"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 8"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 7"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    value: "monochrome \"GD51\" 96x65 full dot matrix, COG driver, serial interface from UPP (data, clock, chip select, reset); LCD module code 4850141"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 13; doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 4"
+  keypad:
+    value: "ITU-T keymat (9794050) with soft/talk keys, matrix scanned by UPP through EMI filter Z300; power key to UEM PWRONX; side volume key + volume switch"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 13-14; doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 4"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 4"
+  audio:
+    value: "earpiece/speaker 5140067 driven by UEM (EARP/EARN); microphone 5140213 on UEM MIC1P; buzzer 5140229 (UEM PWM, resonance 2700 Hz); no IHF amplifier"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 18-19; doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 4"
+  fm:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 8-9"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 8-9"
+  irda:
+    value: "IrDA module TFDU5102 4860101 (V351) on the UEM IR interface (up to 115.2 kbit/s), shutdown from UPP via level shifter V350"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 9; doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 11"
+  usb:
+    value: "none (FBUS/MBUS, DLR-3 data cable powered from Vflash2)"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 8-9"
+  connector:
+    value: "DCT-4 system connector 6AF+3DC+MIC+JACK 5469061 (X100); external RF connector X900"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 4, 9"
+  vibra:
+    value: "vibra 6800053 in the D-cover, UEM PWM (VIBRA)"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 4; doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 16"
+  lights:
+    value: "12 green LEDs CL260YGBF 4864471 (V300-V311): 6 display + 6 keyboard, UEM PWM Dlight/Klight"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 15; doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 9"
+  sensors:
+    value: "none beyond battery NTC/BSI"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 19"
+  battery:
+    value: "BLB-3 Li-Ion 1000 mAh (BLB-2 750 mAh also fits)"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 19"
+  unusual:
+    value: "GAIT: one UPP8M runs TDMA/AMPS and GSM 1900 on a Safari RF"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 7"
+
+boards:
+  engine:
+    value: "engine module WG8; parts list EDMS Issue 3.9, module code 0201686"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 8; doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 5"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none documented (no service bulletins in the archive)"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 4"
+
+hardware:
+  - item: "upp8m-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "battery-blb2"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "battery-blb3"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.clocks"
+      kind: "documents"
+      record: null
+      finding: "parts list VCTCXO 19.2 MHz, block diagram label 19.44 / 13 MHz"
+      source: "reading:dct4"
+  questions: []
+  remarks:
+    value: "clock: parts list VCTCXO 19.2 MHz vs block diagram RFCLK label 19.44 / 13 MHz (both recorded)"
+    evidence: "[C:fw]"
+    source: "doc:npm2nx/L3 L4 Issue 1 2002-07/4-npm-2nx-parts p. 9; doc:npm2nx/L3 L4 Issue 1 2002-07/3-npm-2nx-sys p. 8"
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 4
+      designator: "NPM-2NX"
+      family: "UPP8M v1.x"
+      model: "6340"
+      network: "TDMA"
+      main_asic: "UPP8M v1.1"
+      companion: "UEM v6.0"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "L3/L4 Issue 1 (2002-07) complete: general, system, parts, variants, schematics; no bulletins (doc:npm2nx)"
+  documents_status: null
+  web: []

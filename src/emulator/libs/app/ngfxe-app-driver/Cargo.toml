@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-app-driver"
+description = "The emulator app with its machine: the session driver, and the web worker's and the desktop's cores over the shell"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# The session driver and the app's two cores. On wasm32 it is the web core's module (`ngfxe_web_core_bg.wasm`,
+# `profile.wasm-machine`) that `@ngfxe/core` drives; natively the binary only says what it is, and the `native` layer is
+# the desktop app's core.
+[[bin]]
+name = "ngfxe-web-core"
+path = "src/main.rs"
+
+# No virtual PC feature: a phone's far ends lend the cable to the PC's own module (`ngfxe_hostlink::PcCable`), in the
+# browser and natively. `cargo xtask web` refuses `ngfxe-pc` in the machine module's graph.
+[features]
+# LLE mode through the session: the assembly's `dsp-lle`, its browser translator (`xlat-wasm`; the module links with a
+# growable function table, `build.rs`) and the MCU's browser translator (`mcu-xlat-wasm`, off with `?mcuxlat=off`).
+# `cargo xtask web` builds the module twice: without it, the machine module every visitor loads, and with it, the LLE
+# module (`ngfxe_web_core_lle`) loaded when the visitor picks the phone's own DSP code. Natively LLE mode is always on.
+dsp-lle = ["ngfxe-emu-session/dsp-lle", "ngfxe-emu-session/xlat-wasm", "ngfxe-emu-session/mcu-xlat-wasm"]
+# The native layer (`docs/architecture/apps.md#the-desktop-app`): the same core on the desktop thread, paced by its
+# `Pacer`, over the shell's folders, with cpal's sound and microphone. The desktop app turns it on; with it come
+# cameras, built-in sounds decoded from files, content installs, drops routed by content, the internet through this
+# computer, the factory, and a person's TIFF skin shown as a PNG.
+native = [
+  "ngfxe-app-shell/native",
+  "ngfxe-app-model/content",
+  "ngfxe-host/capture",
+  "ngfxe-host/sounds",
+  "ngfxe-hostlink/sounds",
+  "dep:cpal",
+  "dep:rtrb",
+  "dep:ngfxe-content",
+  "dep:ngfxe-host-fetch",
+  "dep:ngfxe-emu-factory",
+  "dep:ngfxe-app-factory",
+  "ngfxe-skin/picture",
+]
+[lints]
+workspace = true
+
+# The app without a machine (`ngfxe-app-shell`), its typed protocol (`ngfxe-app-proto`) and host-free model
+# (`ngfxe-app-model`); no GUI toolkit.
+[dependencies]
+ngfxe-app-shell = { workspace = true }
+ngfxe-app-proto = { workspace = true }
+ngfxe-app-model = { workspace = true }
+# skins read, checked and imported from a folder or a .ngfxe-skin
+ngfxe-skin = { workspace = true }
+# the machine, through the session alone (apps are clients): status, media, the translator's profile and report
+ngfxe-emu-session = { workspace = true }
+ngfxe-emu-proto = { workspace = true }
+# the built-in sounds' identities the browser's sounds layer is asked for
+ngfxe-sounds = { workspace = true }
+# the Pacer contract, PNG encoding and picture decoding, the backup cell's text, the rewind captures' lines
+ngfxe-host = { workspace = true }
+# host links over the web's WebSocket endpoint (`ngfxe bridge`)
+ngfxe-hostlink = { workspace = true }
+# the probe's folds: screen hash, FNV-1a, SHA-256
+ngfxe-digest = { workspace = true }
+# `native`: the internet through this computer (the web build fetches through `ngfxe-gateway`)
+ngfxe-host-fetch = { workspace = true, optional = true }
+serde_json = { workspace = true }
+# `native`: what a dropped file is
+ngfxe-content = { workspace = true, optional = true }
+# `native`: the factory's table and builds, and its answers in the protocol's types
+ngfxe-emu-factory = { workspace = true, optional = true }
+ngfxe-app-factory = { workspace = true, optional = true }
+
+# `native`: cpal's output and the microphones (an audio-device crate is the apps' and app libraries' only, the headless
+# rule) through a lock-free ring
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+cpal = { workspace = true, optional = true }
+rtrb = { workspace = true, optional = true }
+
+[dev-dependencies]
+# synthetic content (a MIDlet's JAR) for tests/native_content.rs
+ngfxe-content = { workspace = true, features = ["fixture"] }
+# the synthetic trial's program for tests/flags.rs
+ngfxe-emu-testkit = { workspace = true }
+# the die and loud skip of the tests that need one
+ngfxe-testkit = { workspace = true }
+# base64 skin files for tests/native_skins.rs, as the page sends them
+ngfxe-bytes = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = { workspace = true }
+js-sys = { workspace = true }
+web-sys = { workspace = true, features = [
+  "AbortController",
+  "AbortSignal",
+  "BinaryType",
+  "Blob",
+  "BlobPropertyBag",
+  "CloseEvent",
+  "Headers",
+  "ImageData",
+  "MessageChannel",
+  "MessageEvent",
+  "MessagePort",
+  "OffscreenCanvas",
+  "OffscreenCanvasRenderingContext2d",
+  "Performance",
+  "RequestInit",
+  "Response",
+  "WebSocket",
+  "WorkerGlobalScope",
+  "console",
+] }

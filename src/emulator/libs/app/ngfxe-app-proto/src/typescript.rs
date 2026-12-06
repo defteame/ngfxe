@@ -1,0 +1,898 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The TypeScript side of [`crate::protocol`] (feature `ts`; written by `cargo xtask gen ts`):
+//!
+//! - [`PROTOCOL_TS`]: every type the protocol carries as ts-rs declares it (doc comments as JSDoc), sorted by name,
+//!   with the protocol's constants (its version, the shortcuts' names, the web's built-in key bindings);
+//! - [`TAP_CASES`]: key edges and the tap rule's verdict on each ([`crate::protocol::verdict`]), which `@ngfxe/core`'s
+//!   `keyboard` must reproduce in its tests;
+//! - [`OPTIONS_CASES`]: options and their check's verdict ([`PhoneOptions::check`]), which the web app's `checkOptions`
+//!   must reproduce in its tests.
+//!
+//! Whatever a page needs of the Rust before the core answers is a constant of [`PROTOCOL_TS`], never a second copy in
+//! TypeScript: the options' defaults, the largest scale, the speech codecs' names, the feature flags and the address's
+//! other parameters. The flags' register for people, [`FLAGS_REGISTER`], is written from the same registry
+//! ([`ngfxe_app_model::flags::register_markdown`]).
+//!
+//! 64-bit counts are declared `number`: JSON carries them as numbers, exact below 2^53 (years of machine time in
+//! steps).
+
+use std::any::TypeId;
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::Serialize;
+use ts_rs::{Config, TS, TypeVisitor};
+
+use crate::protocol::{Command, Event, KeyBindings, KeyVerdict, PhoneCommand, verdict};
+use ngfxe_app_model::options::{
+    BatteryChoice, CameraChoice, MAX_SCALE, PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN, SimChoice,
+};
+use ngfxe_app_model::shortcuts::ShortcutCmd;
+use ngfxe_emu_proto::options::SpeechCodec;
+
+/// Where [`protocol_ts`] goes, from the repository's root.
+pub const PROTOCOL_TS: &str = "src/emulator/libs/app/ngfxe-core/src/generated/protocol.ts";
+/// Where [`tap_cases`] goes, from the repository's root.
+pub const TAP_CASES: &str = "src/emulator/libs/app/ngfxe-core/src/generated/tap-cases.json";
+/// Where [`options_cases`] goes, from the repository's root.
+pub const OPTIONS_CASES: &str = "src/emulator/libs/app/ngfxe-core/src/generated/options-cases.json";
+/// Where the feature flags' register goes, from the repository's root (`ngfxe_app_model::flags::register_markdown`).
+pub const FLAGS_REGISTER: &str = ngfxe_app_model::flags::REGISTER;
+
+/// [`AudioGap`](crate::protocol::AudioGap)'s kinds by their names in `GAP_KINDS`.
+const GAP_KINDS: [(&str, u8); 9] = {
+    use crate::protocol::AudioGap;
+    [
+        ("ran_dry", AudioGap::RAN_DRY),
+        ("trim", AudioGap::TRIM),
+        ("stalled", AudioGap::STALLED),
+        ("model_ran_dry", AudioGap::MODEL_RAN_DRY),
+        ("model_trim", AudioGap::MODEL_TRIM),
+        ("queue_wait", AudioGap::QUEUE_WAIT),
+        ("key_at_once", AudioGap::KEY_AT_ONCE),
+        ("model_queue_wait", AudioGap::MODEL_QUEUE_WAIT),
+        ("model_key_at_once", AudioGap::MODEL_KEY_AT_ONCE),
+    ]
+};
+
+/// A counters report's places ([`crate::protocol::sound_ring::report`]) by their names in `WORKLET_COUNTER`.
+const WORKLET_COUNTERS: [(&str, usize); 11] = {
+    use crate::protocol::sound_ring::report;
+    [
+        ("rate", report::RATE),
+        ("underrun_events", report::UNDERRUN_EVENTS),
+        ("underrun_samples", report::UNDERRUN_SAMPLES),
+        ("fill", report::FILL),
+        ("target", report::TARGET),
+        ("steer_ppm", report::STEER_PPM),
+        ("overflow", report::OVERFLOW),
+        ("received", report::RECEIVED),
+        ("flushed", report::FLUSHED),
+        ("trims", report::TRIMS),
+        ("trimmed", report::TRIMMED),
+    ]
+};
+
+/// A TypeScript object of numbers, a line a key (`{ a: 1, … }`, the keys as given).
+fn object(entries: &[(&str, u64)]) -> String {
+    let mut o = String::from("{\n");
+    for (k, v) in entries {
+        o.push_str(&format!("  {k}: {v},\n"));
+    }
+    o.push('}');
+    o
+}
+
+fn config() -> Config {
+    Config::new().with_large_int("number")
+}
+
+/// Every declaration reachable from the roots, by name.
+struct Collect<'a> {
+    cfg: &'a Config,
+    seen: BTreeSet<TypeId>,
+    decls: BTreeMap<String, String>,
+}
+
+impl TypeVisitor for Collect<'_> {
+    fn visit<T: TS + 'static + ?Sized>(&mut self) {
+        if T::output_path().is_none() || !self.seen.insert(TypeId::of::<T>()) {
+            return;
+        }
+        let mut d = T::docs().unwrap_or_default();
+        d.push_str("export ");
+        d.push_str(&T::decl(self.cfg));
+        self.decls.insert(T::ident(self.cfg), d);
+        T::visit_dependencies(self);
+        T::visit_generics(self);
+    }
+}
+
+/// The JSON of a value, pretty, as the generated files hold it.
+fn pretty<T: Serialize>(v: &T) -> String {
+    serde_json::to_string_pretty(v).unwrap_or_default()
+}
+
+/// The file [`PROTOCOL_TS`] names.
+#[must_use]
+pub fn protocol_ts() -> String {
+    let cfg = config();
+    let mut c = Collect {
+        cfg: &cfg,
+        seen: BTreeSet::new(),
+        decls: BTreeMap::new(),
+    };
+    c.visit::<Command>();
+    c.visit::<Event>();
+    c.visit::<PhoneCommand>();
+    c.visit::<KeyVerdict>();
+    // what the web core's handle and its worker script tell each other beside the protocol
+    c.visit::<crate::protocol::PcPhone>();
+    c.visit::<crate::protocol::SoundAsk>();
+    c.visit::<ngfxe_app_model::config::Item>();
+    // the app's environment file, which the page reads before its core starts
+    c.visit::<ngfxe_app_model::env::EnvFile>();
+    // the app's feature flags, which the page resolves before its core starts
+    c.visit::<ngfxe_app_model::flags::Flag>();
+    c.visit::<ngfxe_app_model::flags::Param>();
+    c.visit::<ngfxe_app_model::flags::Host>();
+    let mut out = String::from(
+        "// SPDX-License-Identifier: MPL-2.0\n\
+         // @generated by cargo xtask gen ts from ngfxe-app-proto (src/protocol.rs and the types it carries); do not edit.\n\
+         // The web core's protocol.\n\n",
+    );
+    out.push_str(&format!(
+        "/** The protocol's version: the page's client and the core must agree on it. */\nexport const PROTOCOL = {};\n\n",
+        crate::protocol::PROTOCOL
+    ));
+    let names: Vec<String> = ShortcutCmd::ALL.iter().map(|c| format!("\"{}\"", c.name())).collect();
+    out.push_str(&format!(
+        "/** The window's shortcuts by name (`[shortcuts.web]`'s spelling), in the order of record. */\nexport const \
+         SHORTCUT_NAMES = [{}] as const;\n\n/** A window shortcut's name. */\nexport type ShortcutName = (typeof \
+         SHORTCUT_NAMES)[number];\n\n",
+        names.join(", ")
+    ));
+    out.push_str(&format!(
+        "/** The schema of the app's environment file (`env.json`) this build reads: `ngfxe_app_model::env::SCHEMA`. \
+         */\nexport const ENV_SCHEMA = \"{}\";\n\n",
+        ngfxe_app_model::env::SCHEMA
+    ));
+    out.push_str(
+        "/** The modifier bits of a key: Shift 1, Ctrl 2, Alt 4, Meta 8. */\nexport const \
+         MODS = { shift: 1, ctrl: 2, alt: 4, meta: 8 } as const;\n\n",
+    );
+    let codes: Vec<String> = ngfxe_app_model::keycode::W3C_NAMES
+        .iter()
+        .map(|c| format!("\"{c}\""))
+        .collect();
+    out.push_str(&format!(
+        "/** The keys the key map's vocabulary names (`KeyboardEvent.code`'s W3C values; `ngfxe_app_model::keycode`): \
+         any other is left to the browser. */\nexport const KEY_CODES: readonly string[] = [\n  {},\n];\n\n",
+        codes.join(",\n  ")
+    ));
+    for decl in c.decls.values() {
+        out.push_str(decl);
+        out.push_str("\n\n");
+    }
+    out.push_str(&format!(
+        "/** The web's built-in key bindings (keymap.ini with its web sections), not macOS: what the core sends before \
+         a stored map is read, and the mock's. */\nexport const WEB_DEFAULT_KEYS: KeyBindings = {};\n\n",
+        pretty(&KeyBindings::web_default(false))
+    ));
+    out.push_str(&format!(
+        "/** What the web core's host can do (`Capability::WEB`): what its `ready` announces, and the mock's. */\nexport \
+         const WEB_CAPABILITIES: readonly Capability[] = {};\n",
+        pretty(&crate::protocol::Capability::WEB)
+    ));
+    out.push_str(&format!(
+        "\n/** What the desktop's host can do (`Capability::DESKTOP`): what its native core's `ready` announces. */\nexport \
+         const DESKTOP_CAPABILITIES: readonly Capability[] = {};\n",
+        pretty(&crate::protocol::Capability::DESKTOP)
+    ));
+    {
+        use crate::protocol::envelope::desktop::{BLOB_HEADER, BLOB_TAG, FRAME_HEADER, FRAME_TAG};
+        out.push_str(&format!(
+            "\n/** The desktop's binary messages beside its envelopes (`protocol::envelope::desktop`): a frame message's \
+             first byte and its header's length, then a blob message's (the JSON's length is its header's last four \
+             bytes). */\nexport const FRAME_TAG = 0x{FRAME_TAG:02x};\nexport const FRAME_HEADER = {FRAME_HEADER};\nexport \
+             const BLOB_TAG = 0x{BLOB_TAG:02x};\nexport const BLOB_HEADER = {BLOB_HEADER};\n"
+        ));
+    }
+    out.push_str(&format!(
+        "\n/** The first request id of the worker's own layers (`protocol::envelope::LAYER_REQS`): a page's ids, the \
+         envelope's `req`, are below it. */\nexport const LAYER_REQS = {};\n",
+        crate::protocol::envelope::LAYER_REQS
+    ));
+    {
+        use crate::protocol::sound_ring::{self, report};
+        out.push_str(&format!(
+            "\n/** The sound's ring before the speakers, every host's rules (`protocol::sound_ring`): its input's rate \
+             (Hz), the fill it aims at (ms), a sample under `quiet` (of 32,768) is silence, the silence before a loud \
+             sample that makes it an onset (16 kHz samples), and no onset this long after a key (ms). */\nexport const \
+             SOUND_RING = {} as const;\n",
+            object(&[
+                ("rate", u64::from(sound_ring::RATE)),
+                ("target_ms", u64::from(sound_ring::TARGET_MS)),
+                ("quiet", u64::from(sound_ring::QUIET)),
+                ("onset_quiet", sound_ring::ONSET_QUIET),
+                ("key_holdoff_ms", sound_ring::KEY_HOLDOFF_US / 1_000),
+            ])
+        ));
+        let queues: Vec<String> = sound_ring::QUEUES_MS.iter().map(u32::to_string).collect();
+        out.push_str(&format!(
+            "\n/** The sound's queues offered, milliseconds (`sound_ring::QUEUES_MS`): off, then the lengths. */\nexport \
+             const AUDIO_QUEUES = [{}] as const;\n",
+            queues.join(", ")
+        ));
+        out.push_str(&format!(
+            "\n/** An `AudioGap`'s kinds (`AudioGap::RAN_DRY` …): the host's output's, the driver's model of the ring's, \
+             and, no gap, the sound's queue at work. */\nexport const GAP_KINDS = {} as const;\n",
+            object(&GAP_KINDS.map(|(name, kind)| (name, u64::from(kind))))
+        ));
+        out.push_str(&format!(
+            "\n/** The audio worklet's reports on its port, by their first number (`sound_ring::report`), and a counters \
+             report's length. */\nexport const WORKLET_REPORT = {} as const;\n\n/** A counters report's numbers, by \
+             their places (`sound_ring::report`). */\nexport const WORKLET_COUNTER = {} as const;\n",
+            object(&[
+                ("counters", u64::from(report::COUNTERS)),
+                ("gaps", u64::from(report::GAPS)),
+                ("counters_len", report::LEN as u64),
+            ]),
+            object(&WORKLET_COUNTERS.map(|(name, place)| (name, place as u64)))
+        ));
+    }
+    {
+        use ngfxe_app_model::content::{FIRMWARE_EXTS, KINDS, offered};
+        let all: Vec<&str> = KINDS.iter().map(|k| k.ext).collect();
+        let picked: Vec<&str> = offered().collect();
+        out.push_str(&format!(
+            "\n/** The content kinds' names (`ngfxe_app_model::content::KINDS`: `ngfxe_content::sniff`'s kinds): what a \
+             drop is routed by on both hosts. */\nexport const CONTENT_EXTS: readonly string[] = {};\n\n/** The content \
+             kinds *Install content…*'s picker offers: all but AMR speech, which no build takes. */\nexport const \
+             CONTENT_OFFERED: readonly string[] = {};\n\n/** The names the list of phones takes whatever their bytes \
+             (`ngfxe_app_model::content::FIRMWARE_EXTS`). */\nexport const FIRMWARE_EXTS: readonly string[] = {};\n",
+            pretty(&all),
+            pretty(&picked),
+            pretty(&FIRMWARE_EXTS)
+        ));
+    }
+    {
+        use crate::protocol::DspMode;
+        let words: serde_json::Map<String, serde_json::Value> = [DspMode::Hle, DspMode::Lle]
+            .into_iter()
+            .map(|d| {
+                let name = serde_json::to_value(d).ok().and_then(|v| v.as_str().map(str::to_owned));
+                (name.unwrap_or_default(), d.running().into())
+            })
+            .collect();
+        out.push_str(&format!(
+            "\n/** How the page names the DSP that runs in each mode, the core's words (`DspMode::running`): null for the \
+             stand-in. */\nexport const DSP_RUNNING: Record<DspMode, string | null> = {};\n",
+            pretty(&words)
+        ));
+    }
+    out.push_str(&format!(
+        "\n/** A phone's configuration and its three kinds (`ngfxe_app_model::config::ITEMS`): every option \
+         the app shows, Live, On restart or Fixed, as the session's API decides it. */\nexport const CONFIG_ITEMS: \
+         readonly ConfigItem[] = {};\n",
+        pretty(&ngfxe_app_model::config::ITEMS)
+    ));
+    let keys: Vec<String> = ngfxe_app_model::flags::FLAGS
+        .iter()
+        .map(|f| format!("\"{}\"", f.key))
+        .collect();
+    out.push_str(&format!(
+        "\n/** The app's feature flags (`ngfxe_app_model::flags::FLAGS`): each decides what the app \
+         offers, never what a phone does; the page resolves them once, before its core starts. */\nexport const FLAGS: \
+         readonly Flag[] = {};\n\n/** A flag's key. */\nexport type FlagKey = {};\n\n/** The address's other \
+         parameters (`ngfxe_app_model::flags::PARAMS`): every name the address may carry is a flag's alias, \
+         `flag.<key>`, or one of these. */\nexport const PARAMS: readonly AddressParam[] = {};\n\n/** A flag's override \
+         in the address: `?flag.<key>=<value>`. */\nexport const FLAG_PREFIX = \"{}\";\n\n/** Where this browser \
+         keeps its flags' overrides (`localStorage`). */\nexport const FLAGS_STORED = \"{}\";\n",
+        pretty(&ngfxe_app_model::flags::FLAGS),
+        keys.join(" | "),
+        pretty(&ngfxe_app_model::flags::PARAMS),
+        ngfxe_app_model::flags::ADDRESS_PREFIX,
+        ngfxe_app_model::flags::STORED_KEY,
+    ));
+    out.push_str(&format!(
+        "\n/** A phone's options before anyone chose (`PhoneOptions::default`): what a page shows until the core's \
+         library has come, and what the mocks start from. */\nexport const DEFAULT_OPTIONS: PhoneOptions = {};\n",
+        pretty(&PhoneOptions::default())
+    ));
+    out.push_str(&format!(
+        "\n/** The largest scale of the screen and of a screenshot, screen pixels per phone pixel \
+         (`ngfxe_app_model::options::MAX_SCALE`). */\nexport const MAX_SCALE = {MAX_SCALE};\n"
+    ));
+    out.push_str(&format!(
+        "\n/** The fewest and the most sounds kept whole a phone keeps, its options' `sounds_kept` \
+         (`ngfxe_app_model::options::SOUNDS_KEPT_MIN`, `SOUNDS_KEPT_MAX`). */\nexport const SOUNDS_KEPT_MIN = \
+         {SOUNDS_KEPT_MIN};\nexport const SOUNDS_KEPT_MAX = {SOUNDS_KEPT_MAX};\n"
+    ));
+    out.push_str(&format!(
+        "\n/** Whether a phone keeps its captured sounds where its options do not say (`keep_sounds` unset): in a \
+         browser, and in the desktop app (`ngfxe_app_model::options::KEEP_SOUNDS_WEB`, `KEEP_SOUNDS_DESKTOP`). \
+         */\nexport const KEEP_SOUNDS_WEB = {};\nexport const KEEP_SOUNDS_DESKTOP = {};\n",
+        ngfxe_app_model::options::KEEP_SOUNDS_WEB,
+        ngfxe_app_model::options::KEEP_SOUNDS_DESKTOP
+    ));
+    out.push_str(&format!(
+        "\n/** The Pop-Port's line with nothing on it, as a phone's options keep it \
+         (`ngfxe_app_model::options::POP_PORT_LINE`). */\nexport const POP_PORT_LINE = {};\n",
+        serde_json::Value::from(ngfxe_app_model::options::POP_PORT_LINE)
+    ));
+    {
+        use ngfxe_app_model::{mms, ota};
+        out.push_str(&format!(
+            "\n/** A Java app over the air: a descriptor's and an archive's octets at most, the operator's server's \
+             (`ngfxe_app_model::ota::JAD_MAX`, `JAR_MAX`). */\nexport const OTA_JAD_MAX = {};\nexport const \
+             OTA_JAR_MAX = {};\n",
+            ota::JAD_MAX,
+            ota::JAR_MAX,
+        ));
+        out.push_str(&format!(
+            "\n/** Where an offered app appears, said before it is offered: with the way the phone's menus name to the \
+             operator's home page (the face's `browser_home`) put for `{{home}}` (`ota::APPEARS_AT`), or where that is \
+             not known (`ota::APPEARS`). */\nexport const OTA_APPEARS_AT = {};\nexport const OTA_APPEARS = {};\n",
+            serde_json::Value::from(ota::APPEARS_AT),
+            serde_json::Value::from(ota::APPEARS)
+        ));
+        out.push_str(&format!(
+            "\n/** A multimedia message to the phone: who it is from unless the person says \
+             (`ngfxe_app_model::mms::DEFAULT_FROM`), and a picture's octets at most (`mms::PICTURE_MAX`). */\nexport \
+             const MMS_DEFAULT_FROM = {};\nexport const MMS_PICTURE_MAX = {};\n",
+            serde_json::Value::from(mms::DEFAULT_FROM),
+            mms::PICTURE_MAX
+        ));
+    }
+    // the default first, then the rest in their order
+    let codecs: Vec<String> = std::iter::once(SpeechCodec::default())
+        .chain(SpeechCodec::ALL.into_iter().filter(|c| *c != SpeechCodec::default()))
+        .map(|c| format!("\"{}\"", c.name()))
+        .collect();
+    out.push_str(&format!(
+        "\n/** The speech codecs the network can assign a call, by their names in `PhoneOptions.codec` (`--net \
+         codec=`'s; `SpeechCodec::ALL`): the first is the default, which an empty `codec` means too. */\nexport const \
+         SPEECH_CODECS = [{}] as const;\n",
+        codecs.join(", ")
+    ));
+    tidy(&out)
+}
+
+/// `out` without the space ts-rs leaves at the end of a line before each field's docs.
+fn tidy(out: &str) -> String {
+    let mut tidy = String::with_capacity(out.len());
+    for line in out.lines() {
+        tidy.push_str(line.trim_end());
+        tidy.push('\n');
+    }
+    tidy
+}
+
+#[derive(Serialize)]
+struct Step {
+    code: &'static str,
+    down: bool,
+    repeat: bool,
+    text_focus: bool,
+    expect: KeyVerdict,
+}
+
+#[derive(Serialize)]
+struct Case {
+    name: &'static str,
+    macos: bool,
+    phone: bool,
+    steps: Vec<Step>,
+}
+
+#[derive(Serialize)]
+struct Cases {
+    note: &'static str,
+    bindings: BTreeMap<&'static str, KeyBindings>,
+    cases: Vec<Case>,
+}
+
+/// The file [`TAP_CASES`] names.
+#[must_use]
+pub fn tap_cases() -> String {
+    // (name, macOS, a phone shows, the edges: code, down, repeat, a text field has the keyboard)
+    type Edge = (&'static str, bool, bool, bool);
+    let plans: Vec<(&'static str, bool, bool, Vec<Edge>)> = vec![
+        (
+            "a phone key: NumpadMultiply presses *, kept from the browser",
+            false,
+            true,
+            vec![
+                ("NumpadMultiply", true, false, false),
+                ("NumpadMultiply", false, false, false),
+            ],
+        ),
+        (
+            "an OS repeat travels with its flag (the translator drops it)",
+            false,
+            true,
+            vec![
+                ("Digit5", true, false, false),
+                ("Digit5", true, true, false),
+                ("Digit5", false, false, false),
+            ],
+        ),
+        (
+            "a shortcut first (Ctrl+S saves); Control's key-up lets every key go",
+            false,
+            true,
+            vec![
+                ("ControlLeft", true, false, false),
+                ("KeyS", true, false, false),
+                ("KeyS", false, false, false),
+                ("ControlLeft", false, false, false),
+            ],
+        ),
+        (
+            "the web's pause is Alt+Shift+P ([shortcuts.web]); its repeat is no second shortcut",
+            false,
+            true,
+            vec![
+                ("AltLeft", true, false, false),
+                ("ShiftLeft", true, false, false),
+                ("KeyP", true, false, false),
+                ("KeyP", true, true, false),
+                ("KeyP", false, false, false),
+                ("ShiftLeft", false, false, false),
+                ("AltLeft", false, false, false),
+            ],
+        ),
+        (
+            "a text field has the keyboard: a press is not the phone's, its release is",
+            false,
+            true,
+            vec![("Digit5", true, false, true), ("Digit5", false, false, true)],
+        ),
+        (
+            "a control has the keyboard: a bound key's press is the control's, and so is its release, which the phone \
+             holds no press for (a page sends every key-up as the phone's; Space activates a focused button on its \
+             key-up)",
+            false,
+            true,
+            vec![("Digit5", true, false, true), ("Digit5", false, false, false)],
+        ),
+        (
+            "Space presses select while the phone has the keyboard, its press and release kept from the browser",
+            false,
+            true,
+            vec![("Space", true, false, false), ("Space", false, false, false)],
+        ),
+        (
+            "a control has the keyboard: Space's press and release are the control's (a focused button acts on its \
+             key-up)",
+            false,
+            true,
+            vec![("Space", true, false, true), ("Space", false, false, false)],
+        ),
+        (
+            "no phone shows: keys go nowhere, shortcuts still work",
+            false,
+            false,
+            vec![
+                ("Digit5", true, false, false),
+                ("Digit5", false, false, false),
+                ("ControlLeft", true, false, false),
+                ("KeyS", true, false, false),
+                ("KeyS", false, false, false),
+                ("ControlLeft", false, false, false),
+            ],
+        ),
+        (
+            "Shift alone takes the key's own line",
+            false,
+            true,
+            vec![
+                ("ShiftRight", true, false, false),
+                ("Digit5", true, false, false),
+                ("Digit5", false, false, false),
+                ("ShiftRight", false, false, false),
+            ],
+        ),
+        (
+            "keys the browser keeps and keys no one knows are left to the browser",
+            false,
+            true,
+            vec![
+                ("Escape", true, false, false),
+                ("Escape", false, false, false),
+                ("F12", true, false, false),
+                ("F12", false, false, false),
+                ("Fly", true, false, false),
+                ("Unidentified", true, false, false),
+            ],
+        ),
+        (
+            "macOS: a shortcut's Ctrl is the Command key; Control+S is the key map's",
+            true,
+            true,
+            vec![
+                ("MetaLeft", true, false, false),
+                ("KeyS", true, false, false),
+                ("KeyS", false, false, false),
+                ("MetaLeft", false, false, false),
+                ("ControlLeft", true, false, false),
+                ("KeyS", true, false, false),
+                ("KeyS", false, false, false),
+                ("ControlLeft", false, false, false),
+            ],
+        ),
+    ];
+    let default = KeyBindings::web_default(false);
+    let macos = KeyBindings::web_default(true);
+    let cases = plans
+        .into_iter()
+        .map(|(name, mac, phone, edges)| {
+            let b = if mac { &macos } else { &default };
+            let mut held = ngfxe_app_model::tap::Held::default();
+            let steps = edges
+                .into_iter()
+                .map(|(code, down, repeat, text_focus)| Step {
+                    code,
+                    down,
+                    repeat,
+                    text_focus,
+                    expect: verdict(b, &mut held, code, down, repeat, phone, text_focus),
+                })
+                .collect();
+            Case {
+                name,
+                macos: mac,
+                phone,
+                steps,
+            }
+        })
+        .collect();
+    let mut s = pretty(&Cases {
+        note: "@generated by cargo xtask gen ts from ngfxe-app-proto's tap rule (src/protocol.rs, `verdict`); \
+               do not edit. Each edge and what the page does with it.",
+        bindings: BTreeMap::from([("default", default), ("macos", macos)]),
+        cases,
+    });
+    s.push('\n');
+    s
+}
+
+#[derive(Serialize)]
+struct OptionsCase {
+    name: &'static str,
+    /// The options: the defaults with these fields over them.
+    change: serde_json::Map<String, serde_json::Value>,
+    /// What the check says is wrong with them, or nothing.
+    expect: Option<String>,
+}
+
+#[derive(Serialize)]
+struct OptionsCases {
+    note: &'static str,
+    cases: Vec<OptionsCase>,
+}
+
+/// A change made to the defaults (a case of [`options_cases`]), boxed so the table holds no option sets: each case's
+/// options are made as it is read, keeping the table under clippy's stack threshold.
+type Change = Box<dyn Fn(&mut PhoneOptions)>;
+
+/// A change, boxed.
+fn change(f: impl Fn(&mut PhoneOptions) + 'static) -> Change {
+    Box::new(f)
+}
+
+/// The fields of `o` that are not the defaults', as its JSON names them.
+fn changed(o: &PhoneOptions) -> serde_json::Map<String, serde_json::Value> {
+    let fields = |o: &PhoneOptions| match serde_json::to_value(o) {
+        Ok(serde_json::Value::Object(m)) => m,
+        _ => serde_json::Map::new(),
+    };
+    let base = fields(&PhoneOptions::default());
+    fields(o).into_iter().filter(|(k, v)| base.get(k) != Some(v)).collect()
+}
+
+/// The file [`OPTIONS_CASES`] names. Every case is checked as a page checks it, with any named file present: whether a
+/// file exists is the core's alone to know.
+#[must_use]
+pub fn options_cases() -> String {
+    let pin = |pin: &'static str| {
+        change(move |o| {
+            o.sim = SimChoice::Pin;
+            o.pin = pin.into();
+        })
+    };
+    let cell = |percent: u32| {
+        change(move |o| {
+            o.battery = BatteryChoice::Cell;
+            o.battery_percent = percent;
+        })
+    };
+    let links = |fbus: &'static str, ir: &'static str| {
+        change(move |o| {
+            o.fbus_tcp = fbus.into();
+            o.ir_tcp = ir.into();
+        })
+    };
+    let mut plans: Vec<(&'static str, Change)> = vec![
+        ("the defaults", change(|_| {})),
+        (
+            "a comma in the network's name",
+            change(move |o| o.network_name = "a,b".into()),
+        ),
+        (
+            "a comma in the name of a network that is off",
+            change(move |o| {
+                o.network = false;
+                o.network_name = "a,b".into();
+            }),
+        ),
+        ("a PIN of two digits", pin("12")),
+        ("a PIN of nine digits", pin("123456789")),
+        ("a PIN with a letter", pin("12a4")),
+        ("a PIN of eight digits", pin("12345678")),
+        (
+            "a bad PIN the test SIM does not ask for",
+            change(move |o| o.pin = "12".into()),
+        ),
+        ("a cell at 101 %", cell(101)),
+        ("a cell at 100 %", cell(100)),
+        (
+            "101 % of a battery that is pinned",
+            change(move |o| o.battery_percent = 101),
+        ),
+        (
+            "the camera's picture, none chosen",
+            change(move |o| o.camera = CameraChoice::File),
+        ),
+        (
+            "the camera's picture, one chosen",
+            change(move |o| {
+                o.camera = CameraChoice::File;
+                o.camera_file = "media/camera/cat.png".into();
+            }),
+        ),
+        (
+            "this computer's camera and microphone",
+            change(move |o| {
+                o.camera = CameraChoice::Live;
+                o.mic_file = ngfxe_emu_proto::options::LIVE.into();
+            }),
+        ),
+        (
+            "the microphone's sound, a file",
+            change(move |o| o.mic_file = "media/mic/hello.wav".into()),
+        ),
+        (
+            "a screen larger than the largest",
+            change(move |o| o.scale = MAX_SCALE + 1),
+        ),
+        ("the largest screen", change(move |o| o.scale = MAX_SCALE)),
+        ("the cable and the air at the same place", links("5555", "5555")),
+        ("the cable and the air at two places", links("5555", "*:5556")),
+        ("the air at a word, the cable well", links("5555", "x")),
+        ("not a speech codec", change(move |o| o.codec = "gsm".into())),
+        (
+            "three things wrong: the first is said",
+            change(move |o| {
+                o.network_name = "a,b".into();
+                o.sim = SimChoice::Pin;
+                o.pin = "12".into();
+                o.scale = MAX_SCALE + 1;
+            }),
+        ),
+    ];
+    for (name, place) in [
+        ("a link at a word", "x"),
+        ("a link at a port past the last", "70000"),
+        ("a link at an address of three numbers", "1.2.3:80"),
+        ("a link at a host's name", "host:5555"),
+        ("a link at an address with no port", "5555:"),
+        ("a link at an address past 255", "300.1.1.1:5"),
+        ("a link at any free port", "0"),
+        ("a link at a port", "5555"),
+        ("a link at localhost", "localhost:5555"),
+        ("a link at an address", "127.0.0.1:1"),
+        ("a link at every address", "*:5556"),
+    ] {
+        plans.push((name, links(place, "")));
+    }
+    for c in SpeechCodec::ALL {
+        plans.push(("a speech codec", change(move |o| o.codec = c.name().into())));
+    }
+    let cases = plans
+        .into_iter()
+        .map(|(name, f)| {
+            let mut o = PhoneOptions::default();
+            f(&mut o);
+            OptionsCase {
+                name,
+                change: changed(&o),
+                expect: o.check(|file| !file.is_empty()),
+            }
+        })
+        .collect();
+    let mut s = pretty(&OptionsCases {
+        note: "@generated by cargo xtask gen ts from ngfxe-app-model's options check (src/options.rs, \
+               `PhoneOptions::check`); do not edit. Options (`DEFAULT_OPTIONS` with `change` over them) and what the \
+               check finds wrong with each, every named file taken as present.",
+        cases,
+    });
+    s.push('\n');
+    s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_file_declares_the_protocol() {
+        let ts = protocol_ts();
+        for want in [
+            "export const PROTOCOL = 2;",
+            "export type Command = ",
+            "export type Event = ",
+            "export type PhoneCommand = ",
+            "export type Face = ",
+            "export type PhoneOptions = ",
+            "export type Model = ",
+            "export type KeyBindings = ",
+            "export type DriverStats = ",
+            "export const WEB_DEFAULT_KEYS: KeyBindings = ",
+            "export type PcPhone = ",
+            "export type SoundAsk = ",
+        ] {
+            assert!(ts.contains(want), "{want} missing");
+        }
+        assert!(!ts.contains("bigint"), "64-bit counts are numbers");
+        assert_eq!(ts, protocol_ts(), "the same every time");
+    }
+
+    /// What a page needs of a host before its core answers, written once in the Rust: each host's capabilities.
+    #[test]
+    fn the_page_has_each_hosts_capabilities() {
+        let ts = protocol_ts();
+        assert!(
+            ts.contains("export const DESKTOP_CAPABILITIES: readonly Capability[] = [\n  \"host_audio\","),
+            "DESKTOP_CAPABILITIES"
+        );
+        assert!(
+            ts.contains("export const WEB_CAPABILITIES: readonly Capability[] = [\n  \"page_audio\","),
+            "WEB_CAPABILITIES"
+        );
+    }
+
+    /// The desktop's binary messages as the page's transport reads them: their tags and headers, written once.
+    #[test]
+    fn the_page_has_the_desktops_framing() {
+        let ts = protocol_ts();
+        for want in [
+            "export const FRAME_TAG = 0x46;",
+            "export const FRAME_HEADER = 8;",
+            "export const BLOB_TAG = 0x42;",
+            "export const BLOB_HEADER = 8;",
+            "export const LAYER_REQS = 2147483648;",
+        ] {
+            assert!(ts.contains(want), "{want} missing");
+        }
+    }
+
+    /// The sound's ring as the worklet keeps it, the gaps' kinds and the worklet's reports' places: written once.
+    #[test]
+    fn the_page_has_the_sound_rings_rules() {
+        let ts = protocol_ts();
+        for want in [
+            "export const SOUND_RING = {",
+            "  target_ms: 50,",
+            "  quiet: 256,",
+            "  onset_quiet: 4800,",
+            "  key_holdoff_ms: 300,",
+            "export const GAP_KINDS = {",
+            "  ran_dry: 1,",
+            "  model_key_at_once: 16,",
+            "export const WORKLET_REPORT = {",
+            "export const WORKLET_COUNTER = {",
+            "export const AUDIO_QUEUES = [0, 400, 800, 1500, 2000] as const;",
+        ] {
+            assert!(ts.contains(want), "{want} missing");
+        }
+    }
+
+    /// Every kind and every place once, the places those of a counters report after its kind.
+    #[test]
+    fn the_rings_tables_are_whole() {
+        let kinds: BTreeSet<u8> = GAP_KINDS.iter().map(|&(_, k)| k).collect();
+        assert_eq!(kinds.len(), GAP_KINDS.len(), "a kind twice");
+        let places: Vec<usize> = WORKLET_COUNTERS.iter().map(|&(_, p)| p).collect();
+        assert_eq!(
+            places,
+            (1..crate::protocol::sound_ring::report::LEN).collect::<Vec<_>>(),
+            "each place once, in order"
+        );
+    }
+
+    /// The names a drop is routed by and the content picker offers: written once.
+    #[test]
+    fn the_page_has_the_extension_table() {
+        let ts = protocol_ts();
+        for want in [
+            "export const CONTENT_EXTS: readonly string[] = [",
+            "export const CONTENT_OFFERED: readonly string[] = [",
+            "export const FIRMWARE_EXTS: readonly string[] = [",
+        ] {
+            assert!(ts.contains(want), "{want} missing");
+        }
+    }
+
+    /// How the page names the DSP that runs: the core's words, written once.
+    #[test]
+    fn the_page_has_the_dsp_words() {
+        let ts = protocol_ts();
+        assert!(
+            ts.contains("export const DSP_RUNNING: Record<DspMode, string | null> = {"),
+            "DSP_RUNNING"
+        );
+    }
+
+    #[test]
+    fn the_cases_are_json() {
+        let v: serde_json::Value = serde_json::from_str(&tap_cases()).unwrap();
+        assert!(v["cases"].as_array().unwrap().len() >= 8);
+        assert_eq!(v["cases"][0]["steps"][0]["expect"]["prevent"], true);
+    }
+
+    /// The page's constants are the Rust's values, and the options' cases meet every sentence of the check a page can
+    /// meet (the one that names a missing file is the core's alone).
+    #[test]
+    fn the_page_s_constants_and_the_options_cases_are_the_rust_s() {
+        let ts = protocol_ts();
+        assert!(
+            ts.contains(&format!("export const MAX_SCALE = {MAX_SCALE};")),
+            "MAX_SCALE"
+        );
+        assert!(
+            ts.contains("export const SPEECH_CODECS = [\"fr\", \"efr\", \"amr12.2\""),
+            "SPEECH_CODECS"
+        );
+        assert!(
+            ts.contains("export const DEFAULT_OPTIONS: PhoneOptions = {\n  \"keep_state\": true,"),
+            "DEFAULT_OPTIONS"
+        );
+        let v: serde_json::Value = serde_json::from_str(&options_cases()).unwrap();
+        let cases = v["cases"].as_array().unwrap();
+        assert_eq!(cases[0]["change"], serde_json::json!({}), "the defaults change nothing");
+        assert_eq!(cases[0]["expect"], serde_json::Value::Null);
+        let said: Vec<&str> = cases.iter().filter_map(|c| c["expect"].as_str()).collect();
+        for words in [
+            "No commas in the operator name",
+            "PIN is 4 to 8 digits",
+            "charge is 0 to 100 %",
+            "Choose a picture file",
+            "Size: 1× to",
+            ": use PORT or ADDR:PORT",
+            "need different ports",
+            "is not a speech codec",
+        ] {
+            assert!(said.iter().any(|s| s.contains(words)), "no case says: {words}");
+        }
+        // the check's sentence about the screen names the largest scale as a literal, so the web core's modules stay
+        // unchanged
+        let largest = format!("Size: 1× to {MAX_SCALE}×.");
+        assert!(said.contains(&largest.as_str()), "{largest}");
+        // a case's options, read back from its change, are the options it was checked with
+        for c in cases {
+            let mut o = serde_json::to_value(PhoneOptions::default()).unwrap();
+            for (k, x) in c["change"].as_object().unwrap() {
+                o[k] = x.clone();
+            }
+            let o: PhoneOptions = serde_json::from_value(o).unwrap();
+            assert_eq!(
+                o.check(|f| !f.is_empty()).as_deref(),
+                c["expect"].as_str(),
+                "{}",
+                c["name"]
+            );
+        }
+    }
+}

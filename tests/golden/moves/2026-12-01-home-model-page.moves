@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): Home and the model page on the kit's section heads, list rows and empty rows. A phone
+# instance is a row of a thumbnail, its name and a line of facts, an outline Start and its ⋯; on a phone's window the
+# phones come before Start new. Configure and Snapshots are the kit's sheet, a snapshot a list row, Stop's choices
+# choice rows. The model page is the page's width, its tabs side by side, its rows' Start outline. Run new is Start new.
+#
+# Fails without it [C:run]: Home.test's empty list, Delete question and snapshot start; NewPhone.test's tabs and outline
+# Start; NewPhoneDialog.test's outline Start; Images.test's empty list; PhoneView.test's snapshot rename; the
+# diagnostics mark's place in a bar; every "Start new" lookup. Moves in the shot matrix: every home*, instance-*,
+# model-*, configure*, new-phone*, home-dialog-*, home-theme-menu, palette-* and dialog-stop state;
+# phone-section-snapshots; the skins-* states' status bar. Shot-matrix baselines retaken. No machine or A/B output
+# moves.

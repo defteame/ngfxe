@@ -1,0 +1,23 @@
+# The soft-dual packets on the six builds (tests/tests/dsp_soft_dual.rs; the delta register's L3-SD-FAMILY): per build,
+# the vector and the table reach with the packets decoded -- the instructions, the packets by head, class and length,
+# and a SHA-256 prefix (16 hex digits) of the packets' canonical text (address, class, member rows, dual operand codes,
+# length) -- and the linear sweep's code blocks' 0x88-0x8F heads, decoded or not. Hash-only (public): counts and
+# digests, never a firmware byte. Re-record with NGFXE_TRIAL_RECORD (a directory outside the tree).
+rh20-0408	vector-reach	insns 38351 packets 36
+rh20-0408	table-reach	insns 135912 packets 604 [8A:103 8B:100 8C:46 8D:294 8E:31 8F:30 len4:154 len5:267 len6:183 mar:85 mem:519] sha 22c4fe2f9e5d8b3d
+rh20-0408	linear-code	decoded [8A:108 8B:112 8C:78 8D:350 8E:37 8F:31] not [88:4 8A:4 8B:3 8C:2 8D:3 8E:2 8F:1]
+rh20-0634	vector-reach	insns 38392 packets 37
+rh20-0634	table-reach	insns 136033 packets 605 [8A:103 8B:100 8C:46 8D:294 8E:31 8F:31 len4:154 len5:267 len6:184 mar:85 mem:520] sha 53b3353260e4294e
+rh20-0634	linear-code	decoded [8A:107 8B:111 8C:81 8D:375 8E:38 8F:32] not [88:9 89:3 8A:2 8B:6 8C:5 8D:3 8E:5 8F:2]
+rm37-0310	vector-reach	insns 33141 packets 32
+rm37-0310	table-reach	insns 117100 packets 530 [8A:92 8B:95 8C:36 8D:255 8E:24 8F:28 len4:139 len5:252 len6:139 mar:68 mem:462] sha 5225149a29b1cdc3
+rm37-0310	linear-code	decoded [8A:92 8B:95 8C:36 8D:280 8E:28 8F:29] not [88:3 89:3 8A:3 8B:2 8C:3 8D:3 8E:2 8F:2]
+rm37-0410	vector-reach	insns 33141 packets 32
+rm37-0410	table-reach	insns 117100 packets 530 [8A:92 8B:95 8C:36 8D:255 8E:24 8F:28 len4:139 len5:252 len6:139 mar:68 mem:462] sha 5225149a29b1cdc3
+rm37-0410	linear-code	decoded [8A:93 8B:96 8C:40 8D:280 8E:27 8F:28] not [88:2 89:2 8A:3 8B:6 8D:2 8E:1]
+rm37-0420	vector-reach	insns 33141 packets 32
+rm37-0420	table-reach	insns 117100 packets 530 [8A:92 8B:95 8C:36 8D:255 8E:24 8F:28 len4:139 len5:252 len6:139 mar:68 mem:462] sha 5225149a29b1cdc3
+rm37-0420	linear-code	decoded [8A:93 8B:96 8C:37 8D:279 8E:27 8F:28] not [88:4 89:1 8A:2 8B:3 8C:1 8D:2 8E:2 8F:2]
+rm37-0440	vector-reach	insns 33141 packets 32
+rm37-0440	table-reach	insns 117100 packets 530 [8A:92 8B:95 8C:36 8D:255 8E:24 8F:28 len4:139 len5:252 len6:139 mar:68 mem:462] sha 5225149a29b1cdc3
+rm37-0440	linear-code	decoded [8A:92 8B:97 8C:36 8D:282 8E:28 8F:28] not [88:2 89:6 8A:4 8B:1 8C:5 8D:5 8F:1]

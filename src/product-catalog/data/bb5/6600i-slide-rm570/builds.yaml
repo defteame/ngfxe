@@ -1,0 +1,134 @@
+schema: 7
+designator: "RM-570"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-570"
+    packages: 18
+    mcu_sw_versions: 1
+    first_version: "36.60"
+    last_version: "36.60"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CARE EURO IRIS MEA NDT OPERATORDP"
+census_packages: 2
+
+builds:
+  - build: "36eab3bac5d6715671a48376ecb317aa5d5a58a4c5991cbf224fdd04836aedce"
+    version: "36.14"
+    version_source: "identity-block"
+    date: "12-06-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-570"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm570__36.14.mcusw"
+        size: 24401339
+        sha256: "36eab3bac5d6715671a48376ecb317aa5d5a58a4c5991cbf224fdd04836aedce"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01780000"
+        size: 1896804
+        code_id: "7e529a32fef1f0fc0d7ed8a2cc0ebf4b9da72e54980b0b3c365964f99477b835"
+    packages:
+      - file: "rm570_CareDP_11.2_OperatorDP.exe"
+        size: 120093369
+        sha256: "6a5ff12a5ecfb1f50941548436d9aea857d45e3429bfd46ef768b4e5dbe3f7c5"
+  - build: "8c4d9902f73d4e2ea7204ea12fcf797377991d17cabb7b2bc7d089fe1f093b0c"
+    version: "36.15"
+    version_source: "identity-block"
+    date: "17-07-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-570"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm570__36.15.mcusw"
+        size: 24401659
+        sha256: "8c4d9902f73d4e2ea7204ea12fcf797377991d17cabb7b2bc7d089fe1f093b0c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01780000"
+        size: 1896804
+        code_id: "7e529a32fef1f0fc0d7ed8a2cc0ebf4b9da72e54980b0b3c365964f99477b835"
+    packages:
+      - file: "rm570_CareDP_11.2_OperatorDP.exe"
+        size: 120093369
+        sha256: "6a5ff12a5ecfb1f50941548436d9aea857d45e3429bfd46ef768b4e5dbe3f7c5"
+  - build: "475cb2fa9c87d0a4243af66a96779fc8f1cf339f2e532cad991dd467ae7e438e"
+    version: "36.16"
+    version_source: "identity-block"
+    date: "27-09-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-570"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm570__36.16.mcusw"
+        size: 24403195
+        sha256: "475cb2fa9c87d0a4243af66a96779fc8f1cf339f2e532cad991dd467ae7e438e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01780000"
+        size: 1896804
+        code_id: "7e529a32fef1f0fc0d7ed8a2cc0ebf4b9da72e54980b0b3c365964f99477b835"
+    packages:
+      - file: "rm570_CareDP_11.2_OperatorDP.exe"
+        size: 120093369
+        sha256: "6a5ff12a5ecfb1f50941548436d9aea857d45e3429bfd46ef768b4e5dbe3f7c5"
+  - build: "7c29eb57814bc687fb0c89f1244d54d02a369eec2a208c3818ca1aa3f723e176"
+    version: "36.60"
+    version_source: "identity-block"
+    date: "07-12-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-570"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm570__36.60.mcusw"
+        size: 24446779
+        sha256: "7c29eb57814bc687fb0c89f1244d54d02a369eec2a208c3818ca1aa3f723e176"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01780000"
+        size: 1897482
+        code_id: "1ba10ed70c822cb22919f38b204ef70a6b41e160321e541b277fb58c9aafff16"
+    packages:
+      - file: "rm570_CareDP_11.0_NDT_36.60.exe"
+        size: 84236339
+        sha256: "2863d3a7af3ec2aa2d422f67ef0fc688c83942e7ba348f4330241945def49fb9"
+      - file: "rm570_CareDP_11.2_OperatorDP.exe"
+        size: 120093369
+        sha256: "6a5ff12a5ecfb1f50941548436d9aea857d45e3429bfd46ef768b4e5dbe3f7c5"

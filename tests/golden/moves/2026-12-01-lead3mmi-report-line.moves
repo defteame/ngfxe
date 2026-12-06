@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the lead3mmi report line in LLE mode. The end-of-run chipset report's `lead3mmi` line
+# ended "(DSP-side configuration; no DSP executes)" in both modes, which is false in LLE mode, where the DSP runs its
+# own code. LLE mode now ends it "(DSP-side configuration)"; HLE mode's line is unchanged (its digest in
+# ngfxe-ip-upp's tests/hle_pins.rs holds). MACHINE_BEHAVIOUR stays: no state, timing or snapshot changes.
+#
+# Fails without it: ngfxe-ip-upp's `lead3mmi_one_latch_two_masters` (tests/lle_sides.rs).
+#
+# [C: `Lead3Mmi::report`] Every UPP run without `--quiet` prints the line once. The A/B runs each build on the DSP its
+# goldens were recorded on: the 7250i, 3220 and 5140 (nhl4jx-v0541, rh37-v0622, npl5-v0317) on their own DSP code,
+# whose stdout moves in that line alone; the six RH-20 and RM-37 builds on the stand-in, whose line does not move.
+
+# The boot and DR4T runs' stdout.
+expect boot/nhl4jx-v0541/boot.out
+expect boot/rh37-v0622/boot.out
+expect boot/npl5-v0317/boot.out
+expect dr4t/nhl4jx-v0541/dr4t.out
+expect dr4t/rh37-v0622/dr4t.out
+expect dr4t/npl5-v0317/dr4t.out
+allow dsp/nhl4jx-v0541/dsp.out
+allow dsp/rh37-v0622/dsp.out
+allow dsp/npl5-v0317/dsp.out
+
+# Their scenario phases' stdout, and the starts' maker logs (their snapshots hold).
+expect scenarios/*/nhl4jx-v0541/phase*/run.out
+expect scenarios/*/rh37-v0622/phase*/run.out
+expect scenarios/*/npl5-v0317/phase*/run.out
+allow scenarios/starts/nhl4jx-v0541/*/maker-*.txt
+allow scenarios/starts/rh37-v0622/*/maker-*.txt
+allow scenarios/starts/npl5-v0317/*/maker-*.txt
+
+# `--long`: the plans' runs (those in HLE mode do not move).
+allow plans/*/*/*.out

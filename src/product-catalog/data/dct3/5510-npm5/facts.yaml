@@ -1,0 +1,462 @@
+schema: 7
+
+summary:
+  designator: "NPM-5"
+  aliases: []
+  model: "5510"
+  names:
+    - "5510"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+    - "mu4"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "MAD2WD1 v16 rom6"
+  pmic:
+    - "CCONT 2M"
+  dsp: "LEAD (C54x) with mask ROM, API; one uploaded run a build [C:fw]"
+  ui: null
+  announced: "2001-10-11"
+  released: "2001-Q4"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 4
+  mcu_sw_versions: 3
+  first_version: "03.45"
+  last_version: "03.53"
+  census: "joined"
+  builds: 3
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "NPM-5"
+    evidence: "[C:fw]"
+    source: "census:dct3 product types"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "dct3"
+      evidence: "[D]"
+      source: "census:dct3 image platform"
+      note: "the image platform generation of the product's packages (the folder)"
+    - value: "the DCT-3 image platform generation by the images: FIASCO flash files with a DCT-3 version block and ARM code"
+      evidence: "[C:fw]"
+      source: "census:dct3 method, the DCT-3 folder"
+  label:
+    value: "the glossary defines \"DCT3 - 3rd generation Digital Core Technology\", \"CCONT - multifunction power management IC for DCT3\", \"CHAPS - DCT3 charging control ASIC\", \"COBBA - DCT3 RF-interface and audio codec IC\", \"COBBA_GJP - serial control interface version of COBBA\""
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 6"
+  names:
+    value: "Nokia 5510 by the archive's name; the manual names the type NPM-5 [C:fw] [D]"
+    evidence: "[C:fw] [D]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/02-npm5-general.pdf p. 3"
+  relations:
+    value: "one type, NPM-5; two modules: CMT module MA4 (the phone engine) and UI module MU4 (keyboard, music engine, FM radio, display)"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 47; doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 5-6"
+  radio:
+    value: "dual band E-GSM 900 / GSM 1800; WAP; SMS with a QWERTY keyboard; music recorder/player (MP3/AAC) and stereo FM radio"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/02-npm5-general.pdf p. 3, 8"
+  ui_platform:
+    value: "QWERTY keyboard of 52 keys (45 QWERTY, 3 phone function keys, 2 hot keys, 2 volume keys); music player key"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 6, 8"
+  announced:
+    - value: "2001-10-11"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200110/836370_5.html (http://web.archive.org/web/20011012010946/http://press.nokia.com/PR/200110/836370_5.html), read 2026-10-10"
+      note: "Nokia's release: dateline '(October 11, 2001)'; 'Nokia today unveiled a new entertainment category ... with the Nokia 5510'; expected at the announcement: 'Shipments are scheduled to begin in the 4th quarter, 2001'"
+    - value: "2001-Q4"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_5510-284.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2001, Q4 (release quarter)"
+  released:
+    value: "2001-Q4"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_5510-284.php, read 2026-10-10"
+    note: "GSMArena (a phone database): Released 2001, Q4"
+  dates:
+    value: "L3/L4 manual Issue 1 dated 11/01"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 8"
+
+silicon:
+  family:
+    value: "MAD2WD1 (four baseband ASICs: CHAPS, CCONT, COBBA-GJP, MAD2WD1, all uBGA)"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 10"
+  main_asic:
+    - value: "mad2wd1 v16 rom6 F741541, code 4370687, position D300 (CMT module MA4, EDMS 4.1)"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 47, 53"
+    - value: "the MAD2WD1 ASIC \"consists of a MCU, a system ASIC and a DSP\": ARM RISC processor, TI Lead DSP core, BUSC, system logic"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 29"
+  arm_core:
+    - value: "\"ARM RISC processor\" with THUMB (16-bit) and ARM (32-bit) instruction sets; the core's model number is not printed"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 29"
+    - value: null
+      evidence: "[U]"
+      note: "endianness is not stated"
+    - value: "by the images: no MMU set-up, ARMv4T forms, big-endian: the ARM7TDMI class"
+      evidence: "[D]"
+      source: "census:dct3 MCU images"
+  clocks:
+    - value: "13 MHz system clock from a divide-by-2 in the HAGAR RF ASIC, fed by the 26 MHz VCXO; 13 MHz for the MCU and system logic; DSP clock 45.5 MHz (13 MHz x 7/2)"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 29"
+    - value: "VCTCXO 26 MHz G502 (code 4510275); crystal 32.768 kHz B200"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 49, 53"
+    - value: "UI module: 11.9952 MHz clock for the music DSP and the audio codec"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 5, 15"
+  dsp:
+    - value: "baseband DSP: \"TI Lead DSP core\" inside MAD2WD1 (\"v16 rom6\")"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 29, 53"
+    - value: "a second, separate DSP on the UI module - see silicon.second_node"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 8"
+    - value: "by the images: one run of C54x code in every MCU image (3 distinct, 29696 bytes) -- the code the MCU uploads beside the mask ROM [D]"
+      evidence: "[C:fw] [D]"
+      source: "census:dct3 DSP code"
+  pmic:
+    - value: "Ccont 2m wfd163mg64t/8, code 4370719, N201; CHAPS N200, code 4370621"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 53"
+    - value: "UI module has its own regulators (MCU 2.8 V, DSP core 1.6 V), enabled by VBB"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 7"
+  companions:
+    - value: "COBBA-GJP N100, code 4370643; serial bus to MAD2WD1 for signalling and PCM audio"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 53, 11"
+    - value: "UI switch N400 (uiswitch sttm23av20t, code 4370433): buzzer and vibra switch, LED control with two 60 mA current sinks"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 37, 53"
+    - value: "reset IC D304 ncp305sq 3.0 V, code 4340973"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 53"
+    - value: "UI module MU4 carries two more processors: (1) a TI MSP430F135 microcontroller (U301, code 4341183; alternative msp430c1351, code 4341237) - it scans the keyboard (8 row and 7 column I/Os), detects the audio connectors, routes audio, manages the module's power and speaks FBUS to the phone engine; reset by the engine's PURX, held in reset while MBUS is low (flashing)"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 7-8, 24"
+    - value: "(2) a TI TMS320DA150 DSP \"music engine\" (U101, TMS320DA150PGE-160, PQFP144, code 4341201): MP3/AAC decoding, AAC encoding, control of the FM radio and of the audio codec; booted from the NAND flash; talks to the MSP430 over a synchronous serial link"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 8, 24"
+    - value: "its peripherals: NAND flash 64 MB (K9K1208U0M) for music, a USB 1.1 device controller PDIUSBD12 (U401, code 4341199), a stereo audio codec TLV320AIC23 (U601, code 4341197), the FM radio IC TEA5757"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 5, 8, 24"
+  rf:
+    value: "hagar 5 tzc6begt, code 4370781, N500 (direct conversion; PLL in HAGAR); power amplifier 900/1800 MHz N502, code 4350259; VCO G500 3420-3840 MHz, code 4350249; VCTCXO 26 MHz G502"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 53, 33-35"
+
+memory:
+  flash:
+    - value: "parts list: flash D301 \"2mx16 70ns 2.7v\", code 4340997 - 32 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 53"
+    - value: "the prose of the same chapter says 16 Mbit (1024k x 16) - text shared with the 3310 manual; the parts list is taken as the product's [C:fw] [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 29"
+    - value: "external address space 4 MB on MCUAd0-21, 8/16-bit data bus; no base address printed"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 30"
+    - value: "by the images: the MCU image is written from 0x200000 (FIASCO blocks at their address less 0x200000)"
+      evidence: "[C:fw]"
+      source: "census:dct3 MCU images"
+  ram:
+    - value: "parts list: SRAM D302, code 4340899 (the 3330's 128k x 16 part - 2 Mbit)"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 53; doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/11-nhm-2.pdf p. 95"
+    - value: "prose: \"1024 kbits (64k x 16)\" in one sentence and \"2048k (128k x 16)\" in another"
+      evidence: "[C:fw]"
+      source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 29"
+  eeprom:
+    value: "no EEPROM part: \"EEPROM is software emulated in the flash memory\""
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 10, 29"
+  nand_combo:
+    value: "NAND flash 64 MB (K9K1208U0M) on the UI module, for music storage and the music DSP's boot - not part of the phone engine's memory"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 5, 8"
+  card:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no card slot in the documents read; the music memory is soldered NAND"
+  user_drive:
+    value: "the 64 MB music memory, reached from a PC through the USB 1.1 device controller of the UI module"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 8-9"
+
+parts:
+  display:
+    value: "LCD module GD47 (84 x 48), on the UI module; display backlight 4 LEDs"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 12-13; doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 37"
+  keypad:
+    value: "QWERTY keyboard, 52 keys, scanned by the UI module's MSP430 (8 rows x 7 columns, \"max 64 keys\") and reported to the engine over FBUS - not by MAD2WD1's keyboard interface"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 5-8"
+  camera:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  audio:
+    value: "stereo audio codec TLV320AIC23 with headphone amplifier; two 2.5 mm jacks (stereo headphones, line-in); audio multiplexer between phone audio, music and radio; buzzer and earpiece on the engine side"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 5, 8-9; doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 37, 42"
+  fm:
+    value: "FM stereo radio IC TEA5757 on the UI module (superheterodyne, IF 10.7 MHz), tuned by the music DSP over a serial interface; headphone ground wire as antenna"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 8-9"
+  bluetooth:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  irda:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no infrared section and no IrDA part in the system chapter or the parts lists read"
+  usb:
+    value: "USB 1.1 device controller PDIUSBD12 (TSSOP28, code 4341199) on the UI module, on the music DSP's bus"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 5, 8, 24"
+  connector:
+    value: "36-pin connector between the CMT module and the UI module (PURX, VBB, FBUS, MBUS, audio); system connector, two audio jacks, USB"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 5, 10"
+  vibra:
+    value: "vibra switched by the UI switch from MAD2WD1's PWM"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 37"
+  lights:
+    value: "display backlight: 4 LEDs in parallel at the bottom of the display; keyboard LEDs; both switched by one signal through the UI switch (two 60 mA current sinks)"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 37"
+  sensors:
+    value: "headset / line-in / USB plug-in detection by the UI module's microcontroller"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 5, 8"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "SIM section not read in this manual (the 3310-class engine: 3 V / 5 V through CCONT)"
+  unusual:
+    value: "a phone engine plus a self-contained music subsystem (microcontroller, DSP, NAND, USB, codec, FM radio) that the engine reaches only over FBUS and reset lines; the UI text mentions \"UPP CTSI block\" once for the radio's 75 kHz reference - a foreign term in this manual"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 7-8"
+
+boards:
+  engine:
+    value: "CMT module MA4 (code 0201794, EDMS 4.1; PWB ma4_04, code 9854575); UI module MU4"
+    evidence: "[C:fw]"
+    source: "doc:npm5/L3 L4 Issue 1 2001-11/03-npm5-techinfo.pdf p. 49, 57; doc:npm5/L3 L4 Issue 1 2001-11/04-npm5-userif.pdf p. 5"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "one parts list per module; service bulletins not read"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "no software prerequisite tied to a hardware version in the chapters read (service bulletins not read)"
+
+firmware:
+  census:
+    value: "3 builds; depth full: every file of the DCT-3 collection was read; packages: ok 4; images by role: mcu 3 ppm 41; versions 03.45 to 03.53; dates 04-12-01 to 15-04-02; every image plain: nothing is enciphered"
+    evidence: "[C:fw]"
+    source: "census:dct3 per product type; the census of 2026-10-09"
+    note: "a build is a distinct MCU image"
+  library:
+    value: "4 packages in the DCT-3 collection; 3 versions, 03.45 to 03.53"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+  versions:
+    value: "03.45, 03.50, 03.53"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images (the version block at the fixed place 0x1FC)"
+  core:
+    value: "no build sets up an MMU (no coprocessor-15 pattern); architecture level v4t by the instruction forms: the ARM7TDMI class, probed big-endian"
+    evidence: "[D]"
+    source: "census:dct3 MCU images"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "the flash mapped at 0x200000; the MCU image runs 00200000-0044A400 to 00200000-0044DA00 (by build); language packs at 0x00490000, letters A B C D E F G H I J K L M N P; the market files' erase limits 00200000-005DFFFF; the market files: markets 35 packs 15"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images, language packs"
+  dsp:
+    value: "one run of C54x code in every MCU image: 3 distinct by CodeId, 29696 bytes; it lies 0.82 to 0.82 of the way through the MCU image"
+    evidence: "[C:fw] [D]"
+    source: "census:dct3 DSP code (probe::c54x)"
+    note: "the run is found by its density of C54x opcodes [D]; that it is the code the MCU uploads into the DSP beside its mask ROM is the reading prior work supports [D]; the mask ROM itself is in no package"
+  product_codes:
+    value: "firmware ids in the version blocks: 0473FF0D, 19FF73E6, F0BBBDD7"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images"
+
+hardware:
+  - item: "mad2wd1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "c54x-mask-rom"
+    basis: "both"
+    from:
+      - "firmware.dsp"
+      - "silicon.dsp"
+  - item: "link-fbus-second"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "ccont"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cobba"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "codec-tlv320aic23"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "nor16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "display-mono-84x48"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts:
+    - about: "memory.flash"
+      kind: "documents"
+      record: null
+      finding: "the prose gives a 16 Mbit flash (text shared with the 3310); the parts list a 2M x 16 part"
+      source: "reading:dct3"
+  questions:
+    - question: "the DSP's mask ROM: in no package; what the uploaded run does beside it"
+      closes_by: "hardware"
+      source: "census:dct3 DSP code"
+
+sources:
+  readings:
+    - "reading:dct3"
+    - "census:dct3"
+  record: []
+  documents:
+    - "doc:npm5: L1 2.0, L2 1.0/2.0, L3/L4 Issue 1 (2001-11), repair hints, schematics, service bulletins. Read: general, technical information (CMT module MA4: summary, MAD2WD1, memories, parts list), user interface module MU4 (processors, memory, radio, parts list). Not read: bulletins, schematics, troubleshooting [D] (source: npm5)"
+  documents_status: null
+  web: []

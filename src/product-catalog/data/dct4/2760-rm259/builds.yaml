@@ -1,0 +1,290 @@
+schema: 7
+designator: "RM-259"
+census: "joined"
+
+library:
+  - row: 96
+    designator: "RM-259"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 96"
+census_packages: 19
+
+flash_ids:
+  - "0020:8804"
+  - "0020:881C"
+  - "0020:8826"
+  - "0020:882C"
+  - "0020:882E"
+  - "0020:883C"
+  - "0020:88C0"
+  - "0089:8874"
+  - "0089:8981"
+  - "00EC:2208"
+  - "00EC:22E8"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "1a7f63091e4237edb3e910eca44d19e80dcd0a59eb68bb41e0899a09e31dac3d"
+    version: "03.62"
+    version_source: "identity-block"
+    date: "12-07-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-258"
+      - "RM-259"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm258__03.62.mcusw"
+        size: 11214773
+        sha256: "4c7c2ea29f186745936dbd875cb39c12b9812157fdd055ec9537805ec6151ac0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "e4a9217f5038e586a2225ce528e0905b6a6cea9c4369fc5fdb36282b55db1db3"
+    packages:
+      - file: "RM-258_dp_09.00_ams_sw-03.62.exe"
+        size: 60965741
+        sha256: "26283aafa06132cecc1f8bc0e03588c230789ae3e396745acb9f03f622536852"
+      - file: "RM-258_dp_10.19__sw-03.62.exe"
+        size: 92526915
+        sha256: "958335968922aa83d2400eb2a873a1662b4016580790f9c39a7f3405371f5243"
+      - file: "RM-258_dp_10.44__sw-03.62.exe"
+        size: 99869860
+        sha256: "ab1007c5d45e64073e74feae60ea187208e5bd7827a78ac490649d3a33b864c1"
+      - file: "RM-259_dp_02.25_ams_sw-03.62.exe"
+        size: 28198528
+        sha256: "8124d307c3700b75d09e5b02ac2199af3b70585add9f8ec4272ab9cb63161c72"
+      - file: "RM-259_dp_03.01_ams_sw-03.62.exe"
+        size: 28457718
+        sha256: "a7578ef7cc0811980cfb93e0dc3dc191b9a702f4c7fe2749fe545b493d2a6420"
+  - build: "7b198fc205b740eb62a7fd19f276108932c7c23eeb590cdcccec48bc345c02e0"
+    version: "04.22"
+    version_source: "identity-block"
+    date: "31-08-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-258"
+      - "RM-259"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm258__04.22.mcusw"
+        size: 11230881
+        sha256: "b41a6fb13bbdc4b9def0b303cf78cc64f661c2009b990d2869a417ffc226a6ad"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "ded2684a29f01d4b2d67da70bef639e413b34ef1e34fbdba90ed7ceb14413c6c"
+    packages:
+      - file: "RM-258_dp_10.21__sw-04.22.exe"
+        size: 92829956
+        sha256: "d318ac02e9633ab44d0425811d670157d71e8dc150d6b568d29285713589e7cf"
+      - file: "RM-258_dp_10.34_ams_sw-04.22.exe"
+        size: 95673399
+        sha256: "ee004449604f8c8119d7fd2a69bbf61eadc3a51287cd4b39fdfc35e76daa6e3b"
+  - build: "5345be57fedcfb5b07311223d24b7de5cd533248db728953d4a8cb504d493165"
+    version: "05.20"
+    version_source: "identity-block"
+    date: "06-12-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-258"
+      - "RM-259"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm258__05.20.mcusw"
+        size: 11255859
+        sha256: "461001d66e8a06d1c29e9dba8756b1b3d8847fcbc96657b30944219d7db84e92"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "56a1d1d479aa58f3f379ccd880f84c61ec7a61dcd7aa28bd0d522e061d7d8aef"
+    packages:
+      - file: "RM-258_dp_11.06_ams_sw-05.20.exe"
+        size: 100857701
+        sha256: "c4ffce2c1b031898216539f5331e94803c662dd73ac9b0745422319d4de50dbb"
+      - file: "RM-258_dp_11.39__sw-05.20.exe"
+        size: 112754178
+        sha256: "e332aeb07653a33d206326128968084a1632edf744caa4e86e3c80b5bb497929"
+  - build: "fec77c69b282bdff03cc0bcc621ea8386726ea52f5abfa657afe6535844e6a3c"
+    version: "05.61"
+    version_source: "identity-block"
+    date: "18-04-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-258"
+      - "RM-259"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm258__05.61.mcusw"
+        size: 11262443
+        sha256: "06306e4d5a597b9d795f4c41af92b8ece8051b1fb5a2c47144e57636db7bed6d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "2d882387c5b396b8717042357903b6dfd6a3c5e1a68af39894e6106e7a5d503f"
+    packages:
+      - file: "RM-258_dp_11.31__sw-05.61.exe"
+        size: 112177031
+        sha256: "d6e3870c25a63a129364b9565a8a533b3ea4eea2ba6a6d580c098dfa2211535e"
+      - file: "RM-258_dp_11.40__sw-05.61.exe"
+        size: 114071226
+        sha256: "3ffc15000bda190cefee6567f4a183722c78e83e8163ef4c372ff68b01171169"
+  - build: "0823763c3dd565a06e194c60dbfe8d455b697bddbc1782d504facd76da837d6b"
+    version: "05.62"
+    version_source: "identity-block"
+    date: "02-07-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-258"
+      - "RM-259"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm258__05.62.mcusw"
+        size: 11262467
+        sha256: "6c5724ca2280a80bd2980e4a602f42ed29d98d693badfc0c66c7b96a933ef170"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "2d0a06472ca36224adc26c838bcfb072b8d586a2317cacbe437f65ae3c01ba4f"
+    packages:
+      - file: "RM-258_dp_11.43__sw-05.62.exe"
+        size: 114801430
+        sha256: "b2eea6ea1afac04480c7fd5de36b2674a067090a0e2f5917c834eea4e7e10850"
+      - file: "RM-258_dp_11.53__sw-05.62.exe"
+        size: 118715913
+        sha256: "7d8bbec5d942e00f42d61958c9cbb310233bbb3e4ab4ff946ca1d14ffa76624e"
+      - file: "RM-259_dp_03.13__sw-05.62.exe"
+        size: 30996288
+        sha256: "fb6cef4895c7ed79df7d4c0d5d010914af28396e1eed64956f67439d57f7a1df"
+  - build: "e97e6203cff1702a5e99774a106a1877b33b50c94e996fa8743e0bcb371ae58e"
+    version: "06.82"
+    version_source: "identity-block"
+    date: "26-09-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-258"
+      - "RM-259"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm258__06.82.mcusw"
+        size: 11270939
+        sha256: "04fa07384687d2df764f3009ac271b7393a3f09b84e48ff5c4b9c753fa503eb0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "3b423ea2b1012026d6758acff636577662f4f3448f59bb0a1ccbe557bb84cecb"
+    packages:
+      - file: "RM-258_dp_11.65__sw-06.82.exe"
+        size: 119759963
+        sha256: "5c9859bea9926fc358f68afb3c5b161817504cd8ca29fc47021d6836c3e811b3"
+      - file: "RM-258_dp_12.01_ams_sw-06.82.exe"
+        size: 120751117
+        sha256: "dfd26a6d5b7ca5174cda1f28a7e24f4915a6216a503d1ac195f5f62b089fb62c"
+      - file: "RM-259_dp_03.22__sw-06.82.exe"
+        size: 33049665
+        sha256: "0f046eeb729987c0ff8a7abd367b5afbe12aba071d8e8e0b8f1464bd2a923fee"
+  - build: "fd629028234a4e58b872ed50861f9b68fd1b982b33a913fe9e20a51ebc15cd15"
+    version: "07.60"
+    version_source: "identity-block"
+    date: "10-04-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-258"
+      - "RM-259"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm258__07.60.mcusw"
+        size: 11272367
+        sha256: "e2040e79d2e587f391448708c50f78c16d3694eec2502bc1d7df91dab8c5543d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "df5f67069f402c47d89b75ff627cc16c58b1dff51e94ea09bf68e04106669e96"
+    packages:
+      - file: "RM-258_ApprovalDP_07.60_15.0_panther.exe"
+        size: 91777092
+        sha256: "8d5ccb5a912a852b1f168dee7c0ebfcf33f470ca3b92f380f6e78554595b6814"
+      - file: "rm258_CareDP_15.10_07.60.exe"
+        size: 56682306
+        sha256: "6baf563558cc12251f52b35c483b782d0d2ad1cb557fadcf3f9f31e4d7d55c4c"

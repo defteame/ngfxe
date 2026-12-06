@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What this node crate models, as tables. The `upp` family declares the same as its `Capabilities`
+//! (`ngfxe-products-upp`), which the catalogue judges every board against; `ngfxe-assembly`'s `tests/capabilities.rs`
+//! holds the two equal. [`board::board_facts`](crate::board::board_facts) refuses a die of the line without a revision
+//! row (a UPP2M, a UPP8M v6, a UPPCosto).
+
+use alloc::vec::Vec;
+
+use ngfxe_desc::{Band, CompanionLineage, CoreKind, DspInterface, DspKind, Endian, MegacellKind, SocKind};
+use ngfxe_part_rf::helgo;
+use ngfxe_pmic_uem::Backend;
+
+/// The SoC line this crate builds.
+pub const LINE: SocKind = SocKind::Upp;
+
+/// The dies the node's blocks were built and checked against, by `SiliconRev` id. `upp8m-v3.5-pbga173` (the 3220's) is
+/// v3.5's die in its 173-ball package.
+pub const REVISIONS: &[&str] = &["upp8m-v3.01b2", "upp8m-v3.5", "upp8m-v2.2", "upp8m-v3.5-pbga173"];
+
+/// The MCU core: `ngfxe-cpu-arm`'s ARM7TDMI, big-endian.
+pub const CORES: &[(CoreKind, Endian)] = &[(CoreKind::Arm7tdmi, Endian::Be32)];
+
+/// The DSP megacell (`ngfxe-ip-lead3`).
+pub const MEGACELLS: &[MegacellKind] = &[MegacellKind::Lead3];
+
+/// The DSP core LLE mode runs: `ngfxe-cpu-c55x`'s Lead3 phase 2+.
+pub const DSPS: &[DspKind] = &[DspKind::Lead3];
+
+/// The stand-in in its DSP slot: `ngfxe-dsp-hle-mdi`, at the MDI ([`crate::slot`]).
+pub const STAND_INS: &[(SocKind, DspInterface)] = &[(SocKind::Upp, DspInterface::Mdi)];
+
+/// The companion lineage (`ngfxe-pmic-uem`).
+pub const COMPANIONS: &[CompanionLineage] = &[CompanionLineage::Uem];
+
+/// Whether this crate has a revision row for the die `id`.
+#[must_use]
+pub fn has_revision(id: &str) -> bool {
+    REVISIONS.contains(&id)
+}
+
+/// The part models its builder resolves, by key: the companion's register models, panels, camera accelerators, the RF
+/// die (Helgo, LLE mode only) and the compass (MagIC).
+#[must_use]
+pub fn model_keys() -> Vec<&'static str> {
+    let mut keys: Vec<&'static str> = Backend::ALL.iter().map(|b| b.model_key()).collect();
+    keys.extend(ngfxe_part_display::panel::PANELS.iter().map(|p| p.name));
+    keys.extend(ngfxe_part_camera::CAM_PARTS.iter().map(|p| p.id));
+    keys.push(helgo::MODEL_KEY);
+    keys.push(ngfxe_part_sensor::MODEL_KEY);
+    keys
+}
+
+/// The bands a Helgo synthesiser band covers: its 900 band covers both GSM 900s.
+const fn covers(band: helgo::Band) -> &'static [Band] {
+    match band {
+        helgo::Band::Gsm900 => &[Band::Pgsm900, Band::Egsm900],
+        helgo::Band::Dcs1800 => &[Band::Dcs1800],
+        helgo::Band::Pcs1900 => &[Band::Pcs1900],
+    }
+}
+
+/// Helgo's bands, as its register 2 selects them.
+const HELGO_BANDS: [helgo::Band; 3] = [helgo::Band::Gsm900, helgo::Band::Dcs1800, helgo::Band::Pcs1900];
+
+/// The bands its radio model (Helgo) tunes.
+#[must_use]
+pub fn bands() -> Vec<Band> {
+    HELGO_BANDS.iter().flat_map(|b| covers(*b)).copied().collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each listed key resolves, and every registered die of the line has its row.
+    #[test]
+    fn every_listed_key_resolves_and_every_registered_die_has_its_row() {
+        let keys = model_keys();
+        assert!(keys.contains(&"uemk-edge") && keys.contains(&"helgo"), "{keys:?}");
+        for k in &keys {
+            let answered = Backend::from_model_key(k).is_some()
+                || ngfxe_part_display::panel::panel_by_name(k).is_some()
+                || ngfxe_part_camera::cam_part(k).is_some()
+                || *k == helgo::MODEL_KEY
+                || *k == ngfxe_part_sensor::MODEL_KEY;
+            assert!(answered, "{k}");
+        }
+        for s in ngfxe_catalogue::CATALOGUE.silicon_revs() {
+            assert!(s.soc != LINE || has_revision(s.id), "{}", s.id);
+        }
+        assert_eq!(bands().len(), 4);
+    }
+}

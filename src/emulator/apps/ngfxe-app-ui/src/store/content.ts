@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: MPL-2.0
+// Installing content (`docs/architecture/apps.md#content-install`): the store's own slice, spread into `store.ts`.
+// Files dropped on the page (or picked with *Phone › Install content…*) go to the core, which installs them as a cable
+// would: its worker's content layer loads the PC's own module the first time, and the browser's virtual PC sends each
+// file over the phone's own link (the cable first, then infrared, as the build takes the kind) for the phone's firmware
+// to check and file. The queue comes back as the core's `content` events: each item's route (the person may choose
+// another where the build offers more than one) and where it stands (checked, waiting for the link with the person's
+// step in words, sending n %, waiting for the phone, installed, or refused in words). The slice only asks and shows;
+// the core checks every byte.
+//
+// A drop goes by what it holds, not where it lands (`../model/input/dropRoute.ts`). With a phone running, its content
+// goes to the phone's install queue and its firmware (a flash image, an exported phone) to the library, both said in
+// words. With none, the firmware is imported and the content refused with "start a phone first" (it is not kept for a
+// later phone: which phone is the person's to say). The overlay says which before the drop (`dropWords`), and what
+// installs on a phone (`INSTALLABLE`, the same words as the running phone's Actions).
+
+import type { StoreApi } from "zustand/vanilla";
+
+import { formatPercent, formatSize } from "@ngfxe/ui-kit/format";
+
+import type { SendWay } from "@ngfxe/core";
+import type { Core, ImportFile, ItemView, Via } from "../core/types";
+import type { DragGuess } from "../model/input/dropRoute";
+import type { AppState, ContentSlice, ContentState } from "./state";
+
+/** Whether an item ended (installed or refused). */
+export function ended(i: ItemView): boolean {
+  return i.stage.stage === "installed" || i.stage.stage === "refused";
+}
+
+/** An item's stage in a few words, for the panel and the test drivers (the Rust's `Stage::words`, in sentence case, the
+ *  sizes in the kit's units). */
+export function stageWords(i: ItemView): string {
+  const s = i.stage;
+  switch (s.stage) {
+    case "checked":
+      return "Waiting";
+    case "waiting_link":
+      return `Waiting for the link: ${s.words}`;
+    case "sending":
+      return `Sending: ${formatPercent(percent(i) ?? 0)} (${formatSize(s.done)} of ${formatSize(s.total)})`;
+    case "waiting_phone":
+      return `Waiting for the phone: ${s.words}`;
+    case "installed":
+      return `Installed: ${s.words}`;
+    case "refused":
+      return `Refused: ${s.words}`;
+  }
+}
+
+/** The share sent, percent, while sending (100 once the phone has it all); null before. */
+export function percent(i: ItemView): number | null {
+  const s = i.stage;
+  if (s.stage === "sending") return s.total > 0 ? Math.floor((Math.min(s.done, s.total) * 100) / s.total) : 0;
+  if (s.stage === "waiting_phone" || s.stage === "installed") return 100;
+  return null;
+}
+
+/** Where a drop's content can go now: the running phone, a phone still starting, none, or no install at all (the
+ *  demo). */
+type ContentTarget = "phone" | "starting" | "none" | "unavailable";
+
+/** Where content dropped now would go (`ContentTarget`). */
+function contentTarget(s: Pick<AppState, "phone" | "content">): ContentTarget {
+  if (!s.content.available) return "unavailable";
+  if (!s.phone || typeof s.phone.state === "object" || s.phone.state === "closed") return "none";
+  return s.phone.state === "running" ? "phone" : "starting";
+}
+
+/** What the drop overlay says before the drop: its title and lines, and what it announces: `install` (all content, to
+ *  the phone), `route` (content to the phone, the rest to the list of phones), `library` (all to the list of phones),
+ *  `power-on` (content, and no phone to install it on). */
+export interface DropWords {
+  kind: "install" | "route" | "library" | "power-on";
+  title: string;
+  lines: string[];
+}
+
+/** What a drop on a running phone takes, said once in the drop overlay: what the phones take
+ *  (`ngfxe_desc::content::ContentKind`, every build's routes), and skins (imported). */
+export const INSTALLABLE = "Java apps, ringtones, pictures, business cards, calendar entries and skins";
+/** What installs on a phone as its content (the running phone's *Actions › Install*): the drop's words without the
+ *  skins (a skin is imported on the Skins page, from the configuration's Look, or by dropping its file). */
+export const CONTENT_INSTALLABLE = "Java apps, ringtones, pictures, business cards and calendar entries";
+/** Where the firmware of a drop goes, as the overlay says it. */
+const FIRMWARE_ADDED = "Flash images and phone instances: added";
+
+/** Where firmware files go: to a build here (the open model's page's, else their model's). Only files that
+ *  go to a build wherever they are dropped: an archive a build takes (`../model/library/packageForms.ts`: the factory's
+ *  table) goes by its route; on a model's page in the browser that is its build, but a `.zip` is also an exported
+ *  instance, which the desktop's window takes as one. Null where nothing builds here (the host builds none, or a phone
+ *  runs). */
+function packageLine(s: Partial<Pick<AppState, "phone" | "info">>): string | null {
+  if (s.phone || !(s.info?.capabilities.includes("build_images") ?? false)) return null;
+  return "Firmware files (.exe, .pm): to the build";
+}
+
+/** The overlay's words for a drag the browser describes as `guess`, given the page's state. */
+export function dropWords(
+  s: Pick<AppState, "phone" | "content"> & Partial<Pick<AppState, "info">>,
+  guess: DragGuess,
+): DropWords {
+  const target = contentTarget(s);
+  if (target === "phone") {
+    return guess === "content"
+      ? { kind: "install", title: "Drop to install on the phone", lines: [INSTALLABLE] }
+      : { kind: "route", title: "Drop to install or add", lines: [INSTALLABLE, FIRMWARE_ADDED] };
+  }
+  if (guess === "content") {
+    if (target === "unavailable") return { kind: "power-on", title: "The demo installs nothing", lines: [] };
+    return target === "starting"
+      ? { kind: "power-on", title: "The phone is still starting", lines: ["Drop again once it runs"] }
+      : { kind: "power-on", title: "No running phone", lines: ["Start a phone first"] };
+  }
+  const pkg = packageLine(s);
+  // the content beside the firmware, and why it does not install now
+  const later =
+    target === "unavailable"
+      ? "the demo installs nothing"
+      : target === "starting"
+        ? "drop again once the phone runs"
+        : "start a phone first";
+  return {
+    kind: "library",
+    title: "Drop to add them",
+    lines: [...(pkg !== null ? [pkg] : []), FIRMWARE_ADDED, `Content: ${later}`],
+  };
+}
+
+/** Names for a line: the first three, and how many more. */
+function namesWords(names: string[]): string {
+  const shown = names.slice(0, 3).join(", ");
+  return names.length > 3 ? `${shown} and ${names.length - 3} more` : shown;
+}
+
+/** What a drop's firmware is called: each folder's name (its files' first part), each loose file's. */
+function firmwareNames(files: ImportFile[]): string[] {
+  const names: string[] = [];
+  for (const f of files) {
+    const [top = f.path, ...rest] = f.path.split("/");
+    const name = rest.length > 0 ? `${top} (a folder)` : top;
+    if (!names.includes(name)) names.push(name);
+  }
+  return names;
+}
+
+/** A way's word, as Send by offers it. */
+export const VIA_WORDS: Record<Via, string> = { cable: "Cable", infrared: "Infrared" };
+
+/** Send by's choice that keeps each kind's own first way (nothing kept). */
+export const EACH_OWN = "Best for each file";
+
+/** The way a phone's kept Send by names among the ways its face offers; null: none kept, each kind its own first. */
+export function sendVia(sendBy: string, ways: readonly SendWay[]): Via | null {
+  return ways.find((w) => w.via === sendBy)?.via ?? null;
+}
+
+/** Why an item goes another way than the one chosen: the chosen way does not take its kind (null where it does, or
+ *  none is chosen). */
+export function otherWayWords(i: ItemView, chosen: Via | null): string | null {
+  if (chosen === null || i.routes.length === 0 || i.routes.some((r) => r.via === chosen)) return null;
+  const way = i.routes[i.route ?? 0];
+  return way ? `${VIA_WORDS[chosen]} doesn't take this kind: it goes by ${VIA_WORDS[way.via].toLowerCase()}.` : null;
+}
+
+export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], get: () => AppState): ContentSlice {
+  const patch = (p: Partial<ContentState>) => {
+    set({ content: { ...get().content, ...p } });
+  };
+  // the queue as it changes (the core sends it whole)
+  core.on("content", (view) => {
+    // a queue that grew opens the panel, for files the host took in itself (its dialog, a drop onto its window) as for
+    // the page's own
+    const grew = view.items.length > (get().content.view?.items.length ?? 0);
+    patch({ view, open: get().content.open || grew });
+  });
+  return {
+    content: { available: core.install !== undefined, view: null, open: false },
+
+    installFiles(files) {
+      if (files.length === 0) return;
+      const s = get();
+      if (!core.install || !s.content.available) {
+        s.say("The demo installs nothing: run the full emulator to install content", true);
+        return;
+      }
+      if (!s.phone) {
+        s.say("Start a phone first", true);
+        return;
+      }
+      // by the phone's Send by, where their kind has it (the queue keeps it for the files to come)
+      core.queue?.({ op: "prefer", via: sendVia(s.phone.options.send_by, s.phone.face.send_ways ?? []) });
+      core.install(files);
+      patch({ open: true });
+      const what = files.length === 1 ? (files[0]?.name ?? "1 file") : `${files.length} files`;
+      s.showNotice({ text: `Installing ${what}…`, error: false });
+    },
+
+    dropFiles(plan) {
+      const s = get();
+      const { content, firmware, skins } = plan;
+      // skins imported wherever they are dropped
+      if (skins.length > 0) s.importFiles(skins, "skins");
+      const target = contentTarget(s);
+      const fw = namesWords(firmwareNames(firmware));
+      const ct = namesWords(content.map((f) => f.name));
+      if (firmware.length > 0) s.importFiles(firmware, "images");
+      // said where the person looks: the phone's hint line while one shows, else the launcher's foot
+      const tell = (text: string, error: boolean) => {
+        if (get().phone) get().showNotice({ text, error });
+        else get().say(text, error);
+      };
+      if (content.length === 0) {
+        if (firmware.length > 0 && s.phone) tell(`${fw} added`, false);
+        return;
+      }
+      if (target !== "phone") {
+        const why =
+          target === "unavailable"
+            ? "the demo installs nothing: run the full emulator to install content"
+            : target === "starting"
+              ? "drop again once the phone runs"
+              : "start a phone first";
+        tell(`${ct} not installed: ${why}${firmware.length > 0 ? `; ${fw} added` : ""}`, true);
+        return;
+      }
+      get().installFiles(content);
+      if (firmware.length > 0) tell(`Queued ${ct}; added ${fw}`, false);
+    },
+
+    contentCommand(cmd) {
+      core.queue?.(cmd);
+    },
+
+    sendBy(via) {
+      const p = get().phone;
+      if (!p) return;
+      // kept with the phone (its settings, so it goes with an export), and the queue's way for the files to come
+      const options = { ...p.options, send_by: via ?? "" };
+      core.remember(p.key, options);
+      set({ phone: { ...p, options } });
+      core.queue?.({ op: "prefer", via });
+    },
+
+    showContent(open) {
+      patch({ open });
+    },
+
+    forgetContent() {
+      patch({ view: null, open: false });
+    },
+  };
+}

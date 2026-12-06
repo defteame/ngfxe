@@ -1,0 +1,186 @@
+schema: 7
+designator: "RH-122"
+census: "joined"
+
+library:
+  - row: 154
+    designator: "RH-122"
+    packages: 18
+    mcu_sw_versions: 4
+    first_version: "03.10"
+    last_version: "05.01"
+    source: "prior:manifest row 154"
+census_packages: 18
+
+flash_ids:
+  - "0020:8828"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "00EC:2227"
+  - "00EC:2254"
+  - "00EC:2268"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "c35ad2620d93f99aff7738bbcaffe1d5a016b89c148e58c9ff6de50a48342b0d"
+    version: "03.10"
+    version_source: "identity-block"
+    date: "11-02-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-122"
+    asic_ids:
+      - "2293"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh122_003.100"
+        size: 2480032
+        sha256: "9f40bf71cc9b47950eb24f8b37f5e25147112da68f17e4e85602780f747e36db"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 380924
+        code_id: "bd8bc6bc3ffd985ff9ecaffde5077d1c665b386250a09dc361ecbf01a210b1dc"
+    packages:
+      - file: "RH-122_dp_v_01_10_SW03_10.exe"
+        size: 200840071
+        sha256: "c08405aa345f0d8c30d3aa249534ba3e6f84268c65905b4abb1b87f9d13270e4"
+      - file: "RH-122_dp_v_01_50_variant_MCUSW03_10.exe"
+        size: 8657474
+        sha256: "857497400b8c0bdd0c94d923af89924d2df74f1a5614fdba232242c06f940e89"
+      - file: "RH-122_dp_v_05_60_MCUSW05_01_CareDP.exe"
+        size: 35001077
+        sha256: "8efc8410c43dc6796da11460af21658d12e7ceae684071cf00289ba9f4a8a156"
+  - build: "4e401084f63953d887dade5c45a32f207822c224f7d95b218db9cd59245bd9a8"
+    version: "03.70"
+    version_source: "identity-block"
+    date: "14-04-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-122"
+    asic_ids:
+      - "2293"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh122_003.700"
+        size: 2488828
+        sha256: "2de7cf937ff01ac2bd2d2a009031b50bafdde8adea1ddb63b67647d60635bba7"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 380924
+        code_id: "6f46363746460eb611c50c4525d8a053d050bf642b3ddcf1f78109a399d6bab6"
+    packages:
+      - file: "RH-122_dp_v_03_00_MCUSW03_70.exe"
+        size: 199746099
+        sha256: "b46c91078819c698771d7e74467cf2d57c741444112c2b571d01e09ee4923d5f"
+      - file: "RH-122_dp_v_03_10_variant_MCUSW03_70.exe"
+        size: 8992395
+        sha256: "4b335dddb0da4597cb911b4935cd133db1033e2a29b2b034d4194cdd9c003256"
+      - file: "RH-122_dp_v_03_40_MCUSW03_70.exe"
+        size: 178633965
+        sha256: "2d63f9d9c03f59b3a29bba65877c3ba42d4d2bb496a9548cecd38e29aeea4f2b"
+      - file: "RH-122_dp_v_03_41_MCUSW03_70.exe"
+        size: 179351848
+        sha256: "ba40ff92358606e6b2f2edd7a15741e27e3255bd177e58d7cd0693f7856fa7db"
+      - file: "RH-122_dp_v_05_60_MCUSW05_01_CareDP.exe"
+        size: 35001077
+        sha256: "8efc8410c43dc6796da11460af21658d12e7ceae684071cf00289ba9f4a8a156"
+  - build: "2b81918e12b0f55a747402d4d0ed69ff2ef02b4db34f17f46ed478149885c526"
+    version: "04.30"
+    version_source: "identity-block"
+    date: "06-07-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-122"
+    asic_ids:
+      - "2293"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh122_004.300"
+        size: 2490992
+        sha256: "f2a0b53c60c1b53514a996b6a30bb1de8bd2eed88dda091e9e3026d65696a0ea"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381180
+        code_id: "1fd0911d58212b106472198f64fab96c12733065fbdd0d4ba79d18a386674329"
+    packages:
+      - file: "RH-122_dp_v_04_00_MCUSW04_30.exe"
+        size: 190999765
+        sha256: "5301d401c556bc569daae9ae27f1b93e17adfd986ae6b9ff22de38cd1a0e07f2"
+      - file: "RH-122_dp_v_04_10_MCUSW04_30.exe"
+        size: 180421040
+        sha256: "404b4bdc61ad0958bc09062930e7dd256c3cf6b6563172dcde37fdfc9de14f56"
+      - file: "RH-122_dp_v_04_20_MCUSW04_30_Care.exe"
+        size: 66009844
+        sha256: "bb4ba1a7e0658c3452348515f0c10195b74799a4ba475f16f710fa9061b036cf"
+      - file: "RH-122_dp_v_04_40_MCUSW04_30_Care.exe"
+        size: 7217035
+        sha256: "805571ab4f742e9ce1268a5c9c433b4fd7bb7d5feaa1da839b17373f9467acb1"
+      - file: "RH-122_dp_v_04_50_MCUSW04_30_Care.exe"
+        size: 7236914
+        sha256: "8f932374566b46c354591ee2665333bc1261fbdb5e1e0e21e9f5cd0ef253a4d7"
+      - file: "RH-122_dp_v_04_51_MCUSW04_30_CareDP.exe"
+        size: 34730171
+        sha256: "f2e183bad0eb2e4d4ac42f7921b0e0bb709ed499411a3aa55366fcddc5982a65"
+      - file: "RH-122_dp_v_05_60_MCUSW05_01_CareDP.exe"
+        size: 35001077
+        sha256: "8efc8410c43dc6796da11460af21658d12e7ceae684071cf00289ba9f4a8a156"
+  - build: "848e2188cdb850e816f27425fe7dabfb85504af877037e84b81157edc2e9a367"
+    version: "05.01"
+    version_source: "identity-block"
+    date: "23-09-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-122"
+    asic_ids:
+      - "2293"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh122_005.010"
+        size: 2488308
+        sha256: "362f05ea0aca2805a83d36b4d9f4ede703b02547855db52ca0dcc0a6f6af493e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381180
+        code_id: "4779e5e3dece6c1f598c500d82feeca66a7caf2f7d31289b37259cef16af5b34"
+    packages:
+      - file: "RH-122_dp_v_05_00_MCUSW05_01.exe"
+        size: 200197784
+        sha256: "f15eb44b3cb607f0a150c75e9eac36087720a7e6eb26e3199c10ce1a29f87cb4"
+      - file: "RH-122_dp_v_05_30_MCUSW05_01_Care.exe"
+        size: 10611873
+        sha256: "3a92bb10b8fdd7acce117c4547fe92dad223eefc488413169db4b7326fee335e"
+      - file: "RH-122_dp_v_05_50_MCUSW05_01_Care.exe"
+        size: 7164970
+        sha256: "0e2fa86aebea870eb9e27dad976b58f89a238a10d2b4fc64d7513a6b7f91ab0e"
+      - file: "RH-122_dp_v_05_60_MCUSW05_01_CareDP.exe"
+        size: 35001077
+        sha256: "8efc8410c43dc6796da11460af21658d12e7ceae684071cf00289ba9f4a8a156"
+      - file: "RH-122_dp_v_05_70_MCUSW05_01_CareDP.exe"
+        size: 8051776
+        sha256: "d5a88c7ef8cfed3b8eb909593a9b961135bdec30bbd99c4970c6803209d75e66"
+      - file: "RH-122_dp_v_05_80_MCUSW05_01.exe"
+        size: 7167408
+        sha256: "c753a33bbd99e978a4f0c9e0e8f1dc6186fe4156b7709935415ad40d059ce814"

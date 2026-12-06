@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-c55x-kit"
+description = "The Lead3 core under test: its adapter for the N-version reference's drivers, and the DCT-4 die's DSP side on a bare bus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# A development package (never shipped): the adapter and the die's bare bus that the core's tests, the trials and the
+# lab's coverage and DSP speed take. A dev-dependency of the core only (repo-policy.toml's layers); it depends on both
+# the core and the reference, which stay independent of each other.
+[dependencies]
+# the delta register both sides receive (`shared_row`); the polled ports' tags (`dct4`)
+ngfxe-c55x-deltas = { workspace = true }
+ngfxe-c55x-ref = { workspace = true }
+# the core, and its bare harness the DCT-4 die's DSP side is built on (`dct4`)
+ngfxe-cpu-c55x = { workspace = true, features = ["harness"] }
+ngfxe-emu-core = { workspace = true }
+# the decoder; its encoder assembles the kernel call's trampoline (`dct4::call`)
+ngfxe-isa-c55x = { workspace = true }

@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What the world gives the phone while it runs, from the command line: the operator's multimedia messages
+//! (`--mms-in`, `--mms-echo`, `--mms-out`: [`super::mms`]), Java apps over the air (`--ota-offer`: [`super::ota`]) and
+//! accessories plugged in and out (`--plug`, `--unplug`: [`super::plug`]). Each is read before anything runs and given
+//! at the top of a slice: a message or an accessory exactly at its step (a slice ends there), the echo and the apps
+//! before the first.
+
+use ngfxe_emu_proto::options::SessionOptions;
+use ngfxe_emu_proto::payload::MmsPart;
+use ngfxe_emu_session::Session;
+
+use super::due::Due;
+use super::front::Front;
+use super::mms::{self, Mms};
+use super::ota::{self, Ota};
+use super::plug;
+
+/// What is still to give.
+#[derive(Default)]
+pub(super) struct World {
+    /// `--mms-in`, `--mms-echo`, `--mms-out`.
+    mms: Option<Box<Mms>>,
+    /// `--ota-offer`'s suites, not yet given.
+    ota: Option<Box<Ota>>,
+    /// `--plug` and `--unplug`, not yet given.
+    plugs: Option<Box<Due>>,
+}
+
+impl World {
+    /// Reads the flags before anything runs (`--mms-in`'s pictures, `--ota-offer`'s suites, `--plug`'s and
+    /// `--unplug`'s accessories), or why not. Never inlined, to stay out of the session's frame.
+    #[inline(never)]
+    pub(super) fn read(o: &SessionOptions, front: &Front) -> Result<World, String> {
+        let mms = mms::parse(&front.mms_in, front.mms_echo, front.mms_out.as_ref())?;
+        let internet =
+            o.net.cell.on && o.net.cell.gprs && o.net.cell.internet != ngfxe_emu_proto::options::Internet::Off;
+        let ota = ota::parse(&front.ota_offer, internet)?;
+        let plugs = plug::parse(&front.plug, &front.unplug)?;
+        Ok(World { mms, ota, plugs })
+    }
+
+    /// What is due by now, to the session: `--mms-in`'s messages and `--mms-echo`, `--plug`'s and `--unplug`'s
+    /// accessories, `--ota-offer`'s suites (all of them, before the first slice).
+    pub(super) fn give(&mut self, s: &mut Session) {
+        if let Some(m) = self.mms.as_mut() {
+            m.give(s);
+        }
+        if let Some(p) = self.plugs.as_mut() {
+            p.give(s);
+        }
+        if let Some(o) = self.ota.as_mut() {
+            o.give(s);
+        }
+    }
+
+    /// The step the next message or accessory is given at, after `now`: a slice ends there exactly.
+    pub(super) fn next(&self, now: u64) -> Option<u64> {
+        let mms = self.mms.as_ref().and_then(|m| m.next(now));
+        let plug = self.plugs.as_ref().and_then(|p| p.next(now));
+        mms.into_iter().chain(plug).min()
+    }
+
+    /// A message the phone sent: saved under `--mms-out`, its line (or why it was not).
+    pub(super) fn sent(&self, id: u32, parts: &[MmsPart]) -> Option<String> {
+        self.mms.as_ref().and_then(|m| m.sent(id, parts))
+    }
+}

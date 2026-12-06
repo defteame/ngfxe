@@ -1,0 +1,135 @@
+schema: 7
+designator: "TME-3"
+census: "joined"
+
+library:
+  - row: 42
+    designator: "TME-3"
+    packages: 4
+    mcu_sw_versions: 4
+    first_version: "08.75"
+    last_version: "09.10"
+    source: "prior:manifest row 42"
+census_packages: 4
+
+flash_ids:
+  - "0001:227E"
+  - "0004:227E"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0089:8872"
+  - "0089:8874"
+
+builds:
+  - build: "0393bffa531401a4be5358766708e593e149654c9b7a33ed1d4bd67334dfa371"
+    version: "8.75"
+    version_source: "identity-block"
+    date: "17-12-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "TME-3"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "tme3prod08.750"
+        size: 3224855
+        sha256: "18ae96bb46add68b0aeda3fe62b84e3250e6a82bb10abe36485ac54353bec546"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "9c2757320e11ad0a69a95e1c0e579878bcd0241a5ba7f09ab4d4f605b5877e8a"
+    packages:
+      - file: "TME-3_dp_v_4_0_MCUSW8_75.exe"
+        size: 4535591
+        sha256: "0ca44818003808a3953c24057de0ec5cccd6e5cb9ac41802656340ca10cecb3d"
+  - build: "71f8785e0dbd6f07f827bfb9018b1a24ddb2914245ffba988a9c91e672305b0f"
+    version: "8.92"
+    version_source: "identity-block"
+    date: "23-09-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "TME-3"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "tme3prod08.920"
+        size: 3226499
+        sha256: "872bd64d66f204c37fd19365d7982f5feed1d3903b3bb1def7cb5ea38e1d22a1"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "39f9fdeecb8b5d2894a2b96f526faa3f58773318682e52fee7162c05a8ff62b2"
+    packages:
+      - file: "TME-3_dp_v_4_3_MCUSW8_92.exe"
+        size: 4908477
+        sha256: "87a630f26b660ac14121508c25f36a706e8a30b6a0d9c0ec7b81a90052503f51"
+  - build: "f00b3cc6d06c711a10579fe2e271df437cdf6ab2eda30e730d2475828529e102"
+    version: "9.01"
+    version_source: "identity-block"
+    date: "04-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "TME-3"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "tme3prod09.010"
+        size: 3091783
+        sha256: "531e1a621b1c510bf2147df4f1dddab558197c428970d3e1fbe80aaf9fcfab1b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "2b1a615e783a4a29ae4d8c0e3d10676f3001f7af2bb3f2458d05eff310b85292"
+    packages:
+      - file: "TME-3_dp_v_5_0_MCUSW9_01-Dec02-213926.exe"
+        size: 4773586
+        sha256: "6b54565d1e3a8a9be80b88c689d672b5a9a2f3117bfc0ffdb9093dba9dd5fbb0"
+  - build: "c1dd85bdafe8cd23db856a1eb75690f88c232d7d275094de2ee553bfe6a69ffe"
+    version: "9.10"
+    version_source: "identity-block"
+    date: "05-01-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "TME-3"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "tme3prod09.100"
+        size: 3091931
+        sha256: "907f9200d3c15fb8057853878ecc657d12cfbbfc55f02377624f351eed9b4f67"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "e73f5a833669b45c47a033d02fac51b5ec08ee4e259b6cd793049ee626f731ec"
+    packages:
+      - file: "TME-3_dp_v_5_2_MCUSW9_10-Jan28-123843.exe"
+        size: 4776262
+        sha256: "83a143efadce71a31601b8d7fc6c286c4e403a4c18f8765e37d88c186658366b"

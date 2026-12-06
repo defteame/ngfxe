@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="600" viewBox="0 0 1400 600">
+  <!-- SPDX-License-Identifier: CC0-1.0 -->
+  <!-- the Demo Phone on its side (front-side.svg): the package `demo-turned`'s picture, the Demo Phone drawn turned a quarter clockwise -->
+  <defs>
+  <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#3a5a9c"/>
+  <stop offset="0.55" stop-color="#25407a"/>
+  <stop offset="1" stop-color="#162a52"/>
+  </linearGradient>
+  <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0" stop-color="#0f1d3a"/>
+  <stop offset="0.06" stop-color="#2f4c88"/>
+  <stop offset="0.94" stop-color="#2f4c88"/>
+  <stop offset="1" stop-color="#0f1d3a"/>
+  </linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#1b2130"/>
+  <stop offset="1" stop-color="#090b10"/>
+  </linearGradient>
+  <linearGradient id="cap" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#f3f5fa"/>
+  <stop offset="1" stop-color="#c7cfdc"/>
+  </linearGradient>
+  <radialGradient id="shine" cx="0.3" cy="0.15" r="0.8">
+  <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+  <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+  </radialGradient>
+  </defs>
+  <g transform="translate(1400 0) rotate(90)">
+  <path d="M 390 62 C 390 57.582 393.582 54 398 54 L 472 54 C 476.418 54 480 57.582 480 62 L 480 68 C 480 72.418 476.418 76 472 76 L 398 76 C 393.582 76 390 72.418 390 68 Z" fill="url(#rim)" stroke="#0f1d3a" stroke-width="2"/>
+  <path d="M 52 338 C 52 333.582 55.582 330 60 330 L 64 330 C 68.418 330 72 333.582 72 338 L 72 418 C 72 422.418 68.418 426 64 426 L 60 426 C 55.582 426 52 422.418 52 418 Z" fill="url(#rim)" stroke="#0f1d3a" stroke-width="2"/>
+  <path d="M 52 448 C 52 443.582 55.582 440 60 440 L 64 440 C 68.418 440 72 443.582 72 448 L 72 528 C 72 532.418 68.418 536 64 536 L 60 536 C 55.582 536 52 532.418 52 528 Z" fill="url(#rim)" stroke="#0f1d3a" stroke-width="2"/>
+  <rect x="66" y="66" width="468" height="1268" rx="96" fill="url(#body)" stroke="#0f1d3a" stroke-width="4"/>
+  <rect x="66" y="66" width="468" height="1268" rx="96" fill="url(#shine)"/>
+  <rect x="250" y="130" width="100" height="10" rx="5" fill="#0f1d3a"/>
+  <rect x="144" y="262" width="312" height="340" rx="20" fill="url(#glass)"/>
+  <rect x="167" y="295" width="266" height="266" rx="3" fill="#4b5640"/>
+  <rect x="172" y="300" width="256" height="256" fill="#a9b98a"/>
+  <circle cx="300" cy="748" r="82" fill="#1d3466" stroke="#0f1d3a" stroke-width="3"/>
+  <circle cx="300" cy="748" r="74" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <circle cx="300" cy="748" r="23.68" fill="#c7cfdc" stroke="#9aa6bb" stroke-width="2"/>
+  <path d="M 112 696 C 112 687.163 119.163 680 128 680 L 212 680 C 220.837 680 228 687.163 228 696 L 228 714 C 228 722.837 220.837 730 212 730 L 128 730 C 119.163 730 112 722.837 112 714 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <path d="M 488 696 C 488 687.163 480.837 680 472 680 L 388 680 C 379.163 680 372 687.163 372 696 L 372 714 C 372 722.837 379.163 730 388 730 L 472 730 C 480.837 730 488 722.837 488 714 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <path d="M 112 785 C 112 768.984 124.984 756 141 756 L 199 756 C 215.016 756 228 768.984 228 785 C 228 801.016 215.016 814 199 814 L 141 814 C 124.984 814 112 801.016 112 785 Z" fill="#3c9a58" stroke="#0f1d3a" stroke-width="2"/>
+  <path transform="rotate(-45 170 785)" fill="#ffffff" d="M 149 779.75 Q 170 769.25 191 779.75 L 186.8 790.25 L 178.4 786.05 L 161.6 786.05 L 153.2 790.25 Z"/>
+  <path d="M 372 785 C 372 768.984 384.984 756 401 756 L 459 756 C 475.016 756 488 768.984 488 785 C 488 801.016 475.016 814 459 814 L 401 814 C 384.984 814 372 801.016 372 785 Z" fill="#c8443c" stroke="#0f1d3a" stroke-width="2"/>
+  <path transform="rotate(135 430 785)" fill="#ffffff" d="M 409 779.75 Q 430 769.25 451 779.75 L 446.8 790.25 L 438.4 786.05 L 421.6 786.05 L 413.2 790.25 Z"/>
+  <polyline points="287.77,711.09 300,697.12 312.23,711.09" fill="none" stroke="#1c2a48" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="336.91,735.77 350.88,748 336.91,760.23" fill="none" stroke="#1c2a48" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="312.23,784.91 300,798.88 287.77,784.91" fill="none" stroke="#1c2a48" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="263.09,760.23 249.12,748 263.09,735.77" fill="none" stroke="#1c2a48" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 112 882 C 112 869.85 121.85 860 134 860 L 206 860 C 218.15 860 228 869.85 228 882 L 228 918 C 228 930.15 218.15 940 206 940 L 134 940 C 121.85 940 112 930.15 112 918 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <g fill="none" stroke="#1c2a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="166.4,889.2 171.8,882 171.8,918"/>
+  </g>
+  <path d="M 242 882 C 242 869.85 251.85 860 264 860 L 336 860 C 348.15 860 358 869.85 358 882 L 358 918 C 358 930.15 348.15 940 336 940 L 264 940 C 251.85 940 242 930.15 242 918 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <g fill="none" stroke="#1c2a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="291,882 309,882 309,900 291,900 291,918 309,918"/>
+  </g>
+  <path d="M 372 882 C 372 869.85 381.85 860 394 860 L 466 860 C 478.15 860 488 869.85 488 882 L 488 918 C 488 930.15 478.15 940 466 940 L 394 940 C 381.85 940 372 930.15 372 918 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <g fill="none" stroke="#1c2a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="421,882 439,882 439,918 421,918"/>
+  <polyline points="424.6,900 439,900"/>
+  </g>
+  <path d="M 112 984 C 112 971.85 121.85 962 134 962 L 206 962 C 218.15 962 228 971.85 228 984 L 228 1020 C 228 1032.15 218.15 1042 206 1042 L 134 1042 C 121.85 1042 112 1032.15 112 1020 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <g fill="none" stroke="#1c2a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="161,984 161,1002 179,1002"/>
+  <polyline points="179,984 179,1020"/>
+  </g>
+  <path d="M 242 984 C 242 971.85 251.85 962 264 962 L 336 962 C 348.15 962 358 971.85 358 984 L 358 1020 C 358 1032.15 348.15 1042 336 1042 L 264 1042 C 251.85 1042 242 1032.15 242 1020 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <g fill="none" stroke="#1c2a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="309,984 291,984 291,1002 309,1002 309,1020 291,1020"/>
+  </g>
+  <path d="M 372 984 C 372 971.85 381.85 962 394 962 L 466 962 C 478.15 962 488 971.85 488 984 L 488 1020 C 488 1032.15 478.15 1042 466 1042 L 394 1042 C 381.85 1042 372 1032.15 372 1020 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <g fill="none" stroke="#1c2a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="439,984 421,984 421,1020 439,1020 439,1002 421,1002"/>
+  </g>
+  <path d="M 112 1086 C 112 1073.85 121.85 1064 134 1064 L 206 1064 C 218.15 1064 228 1073.85 228 1086 L 228 1122 C 228 1134.15 218.15 1144 206 1144 L 134 1144 C 121.85 1144 112 1134.15 112 1122 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <g fill="none" stroke="#1c2a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="161,1086 179,1086 168.2,1122"/>
+  </g>
+  <path d="M 242 1086 C 242 1073.85 251.85 1064 264 1064 L 336 1064 C 348.15 1064 358 1073.85 358 1086 L 358 1122 C 358 1134.15 348.15 1144 336 1144 L 264 1144 C 251.85 1144 242 1134.15 242 1122 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <g fill="none" stroke="#1c2a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="291,1086 309,1086 309,1122 291,1122 291,1086"/>
+  <polyline points="291,1104 309,1104"/>
+  </g>
+  <path d="M 372 1086 C 372 1073.85 381.85 1064 394 1064 L 466 1064 C 478.15 1064 488 1073.85 488 1086 L 488 1122 C 488 1134.15 478.15 1144 466 1144 L 394 1144 C 381.85 1144 372 1134.15 372 1122 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <g fill="none" stroke="#1c2a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="439,1104 421,1104 421,1086 439,1086 439,1122 421,1122"/>
+  </g>
+  <path d="M 112 1188 C 112 1175.85 121.85 1166 134 1166 L 206 1166 C 218.15 1166 228 1175.85 228 1188 L 228 1224 C 228 1236.15 218.15 1246 206 1246 L 134 1246 C 121.85 1246 112 1236.15 112 1224 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <g fill="none" stroke="#1c2a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="170,1195.2 170,1216.8"/>
+  <polyline points="161,1200.6 179,1211.4"/>
+  <polyline points="161,1211.4 179,1200.6"/>
+  </g>
+  <path d="M 242 1188 C 242 1175.85 251.85 1166 264 1166 L 336 1166 C 348.15 1166 358 1175.85 358 1188 L 358 1224 C 358 1236.15 348.15 1246 336 1246 L 264 1246 C 251.85 1246 242 1236.15 242 1224 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <g fill="none" stroke="#1c2a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="291,1188 309,1188 309,1224 291,1224 291,1188"/>
+  </g>
+  <path d="M 372 1188 C 372 1175.85 381.85 1166 394 1166 L 466 1166 C 478.15 1166 488 1175.85 488 1188 L 488 1224 C 488 1236.15 478.15 1246 466 1246 L 394 1246 C 381.85 1246 372 1236.15 372 1224 Z" fill="url(#cap)" stroke="#0f1d3a" stroke-width="2"/>
+  <g fill="none" stroke="#1c2a48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <polyline points="426.4,1191.6 426.4,1220.4"/>
+  <polyline points="433.6,1191.6 433.6,1220.4"/>
+  <polyline points="421,1200.6 439,1200.6"/>
+  <polyline points="421,1211.4 439,1211.4"/>
+  </g>
+  </g>
+</svg>

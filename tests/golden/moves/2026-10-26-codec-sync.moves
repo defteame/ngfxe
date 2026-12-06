@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-10-26): the codec interface's frame sync rises one word slot after each frame's end (UIFCSTR bit
+# 2 high for half a frame from 650 ticks after the frame's end) [S]. The later DSP generation's first-frame audio
+# handler waits for that rise with interrupts masked, now under one of the MFI's receive blocks. With the rise at the
+# frame's end it waited ~2,900 ticks, and an audio start during a GPRS burst lost the MFI's requests (the 3220's reset).
+# MACHINE_BEHAVIOUR 16 -> 17; no section's layout changed.
+#
+# [C:run] The 3220 (RH-37 06.22) and the 5140 (NPL-5 3.17), whose DSP reads the flag, move in every leg but the DR4T.
+# The handler's first frames end at the new rise (one met with the interface stopped ends at the next start's rise, so
+# the DSP's F3/02 comes 650 ticks later, `dsp.out`), and their sessions shift from there: the boot's lines and
+# snapshots, the idle start (262 K steps later on the 3220, earlier on the 5140), every scenario's command, stdout and
+# stderr, settings-persist's saved NOR, and two frames outside their checkpoints' regions (the 3220's idle-alarm-set,
+# the 5140's level-1). Every checkpoint holds. The 5140's die moved (six bytes; the npl5 shard's _dies). The six
+# stand-in builds hold; the 7250i, whose DSP reads no flag, moves only in the bump (machine+140: 16 -> 17).
+
+expect boot/nhl4jx-v0541/*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/*/idle.snap#machine
+expect boot/rh37-v0622/boot.out
+expect boot/rh37-v0622/*.snap
+expect boot/npl5-v0317/boot.out
+expect boot/npl5-v0317/boot.err
+expect boot/npl5-v0317/*.snap
+expect dsp/rh37-v0622/dsp.out
+expect dsp/npl5-v0317/dsp.out
+expect dsp/npl5-v0317/dsp.err
+expect scenarios/starts/rh37-v0622/**
+expect scenarios/starts/npl5-v0317/**
+expect scenarios/*/rh37-v0622/phase*/run.out
+expect scenarios/*/rh37-v0622/phase*/run.err
+expect scenarios/*/rh37-v0622/phase*/run.cmd
+expect scenarios/*/npl5-v0317/phase*/run.out
+expect scenarios/*/npl5-v0317/phase*/run.err
+expect scenarios/*/npl5-v0317/phase*/run.cmd
+expect scenarios/settings-persist/rh37-v0622/nor.bin
+expect scenarios/settings-persist/npl5-v0317/nor.bin
+expect scenarios/alarm/rh37-v0622/phase1/idle-alarm-set.png
+expect scenarios/java-game/npl5-v0317/phase1/level-1.png

@@ -1,0 +1,446 @@
+schema: 7
+
+summary:
+  designator: "RM-490"
+  aliases: []
+  model: "1680 classic"
+  names:
+    - "1680 classic"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.11"
+  pmic:
+    - "UEMCLite v3.0"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th"
+  announced: "2008-04-02"
+  released: "2008-07"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 1
+  mcu_sw_versions: 1
+  first_version: "06.22"
+  last_version: "06.22"
+  census: "joined"
+  builds: 1
+  documents: "partial"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-490"
+    evidence: "[C]"
+    source: "prior:manifest row 155"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the manual describes UPP as the digital ASIC of the 'DCT4 generation' baseband)"
+    evidence: "[C:fw]"
+    source: "Z p.150"
+  names:
+    value: "1680 classic, GSM 850/1900 version with the BL-5C 1020 mAh battery (RM-490; added to the L1/L2 manual in v3.0, 6 Aug 2008); the library names it 1680c / 1680c-2b"
+    evidence: "[C:fw]"
+    source: "Z-L12 p.1, p.3"
+  relations:
+    value: "RM-394 (EU 900/1800), RM-395 (US 850/1900), RH-118 (1681 classic: CSTN display, no camera); the L3/L4 manual covers RM-394/RM-395/RH-118 only"
+    evidence: "[C:fw]"
+    source: "Z-L12 p.1; Z p.17-18"
+  radio:
+    value: "GSM 850/1900 dual band (RM-490); GPRS, with EDGE in the downlink only per the L1/L2 front page; GPRS class 6 per the L3/L4"
+    evidence: "[C:fw]"
+    source: "Z-L12 p.1; Z p.18"
+  ui_platform:
+    - value: "Series 40 ('ISA S40'; 'OS: ISA', 'UI Style: S40', UI style 'Douglas V', 3 soft keys); MIDP 2.0 Java, XHTML browser, MMS 1.2, video H.263/MPEG4"
+      evidence: "[C:fw]"
+      source: "Z-L12 p.1; Z p.18-19"
+    - value: null
+      evidence: "[U]"
+      note: "edition"
+    - value: "S40 5th"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2008-04-02"
+    evidence: "[D]"
+    source: "the catalog: RM-394"
+    note: "inherited from RM-394 (the 1680 classic): no announcement of this type's own found; RM-394 (GSM 900/1800) and RM-395 (GSM 850/1900); RM-490 (the BL-5C battery version, added to the manuals in August 2008) inherits"
+  released:
+    value: "2008-07"
+    evidence: "[D]"
+    source: "the catalog: RM-394"
+    note: "inherited from RM-394 (the 1680 classic): no release of this type's own found; RM-394 (GSM 900/1800) and RM-395 (GSM 850/1900); RM-490 (the BL-5C battery version, added to the manuals in August 2008) inherits"
+  dates:
+    value: "L3/L4 manual Issue 1 04/2008, Issue 2 10/2008; L1/L2 v3.0 2008-08-06 adds RM-490"
+    evidence: "[C:fw]"
+    source: "zip folders; Z-L12 p.3"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "Z p.150"
+  main_asic:
+    - value: "UPP8M: text 'UPP8Mv6.11' (for RM-394/395/RH-118; RM-490 is not itemised separately) [C:fw]/ [D]"
+      evidence: "[C:fw] [D]"
+      source: "Z p.150"
+      note: "fills Appendix A's blank main-ASIC cell"
+    - value: "by the images: the containers accept the ASIC ids 3160 3161 3162 3164 3166"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "none documented"
+    evidence: "[D]"
+    source: "the parts lists, schematics and bulletins cited in main_asic; none of them names an alternative"
+  arm_core:
+    - value: "ARM7TDMI rev4 16/32-bit RISC MCU core"
+      evidence: "[C:fw]"
+      source: "Z p.150"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz reference at the RF IC; 32.768 kHz sleep crystal"
+    evidence: "[C:fw]"
+    source: "Z-S p.1, p.6"
+  dsp:
+    - value: "one DSP inside UPP: TI Lead3 16-bit DSP core, 'phase2+', with DMA controller"
+      evidence: "[C:fw]"
+      source: "Z p.150"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 155)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMCLite, schematic label D2200 'UEMCLITE_V3.0_WD_ENA'"
+    evidence: "[C:fw]"
+    source: "Z p.150; Z-S p.1"
+    note: "fills Appendix A's blank companion cell"
+  companions:
+    value: "audio amplifier TPA2010D1 N2150; white-LED driver TK65600B-G N2400; camera regulator N3301; camera/HWA noted in the camera chapter ('a camera or a HWA')"
+    evidence: "[C:fw]"
+    source: "Z-S p.8-9; Z p.136"
+  rf:
+    value: "'HUGIN_PLUS' RF block (PMB3258-class)"
+    evidence: "[C:fw]"
+    source: "Z-S p.2"
+
+memory:
+  flash:
+    - value: "256 Mbit NOR in the combo"
+      evidence: "[C:fw]"
+      source: "Z p.150"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "32 Mbit PsRAM in the combo; UPP8M internal RAM stated as '4.5 MBit'"
+    evidence: "[C:fw]"
+    source: "Z p.150"
+  nand_combo:
+    value: "combo of 256 Mbit NOR + 32 Mbit PsRAM in one package (no NAND)"
+    evidence: "[C:fw]"
+    source: "Z p.150"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    value: "TFT 128x160, 64K colours (RM-394/395/490); CSTN 128x160 on RH-118"
+    evidence: "[C:fw]"
+    source: "Z-L12 p.1; Z p.18"
+  keypad:
+    value: "ITU-T + navigation, 3 soft keys; keypad on UPP GENIO/matrix"
+    evidence: "[C:fw]"
+    source: "Z p.19; Z-S p.8"
+  camera:
+    value: "VGA camera (RH-118 has none)"
+    evidence: "[C:fw]"
+    source: "Z-L12 p.1; Z p.18"
+  audio:
+    value: "16 mm 'Slim Malt' IHF speaker on a separate audio amplifier (TPA2010D1); earpiece; one microphone; AV connector for audio"
+    evidence: "[C:fw]"
+    source: "Z p.18, p.150; Z-L12 p.1; Z-S p.8"
+  fm:
+    - value: "not in the feature lists"
+      evidence: "[D]"
+    - value: "FM/BT nets exist on the shared schematic template"
+      evidence: "[C:fw]"
+      source: "Z p.18; Z-S p.4"
+  bluetooth:
+    value: "not in the feature lists"
+    evidence: "[D] [C:fw]"
+    source: "Z p.18, p.20; Z-L12 p.1"
+    note: "Bluetooth headsets are listed as enhancements in a table shared with other models"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none for data"
+    evidence: "[D]"
+  connector:
+    value: "Easy Flash II connector + AV connector for audio"
+    evidence: "[C:fw]"
+    source: "Z-L12 p.1; Z p.18"
+  vibra:
+    value: "built-in vibra"
+    evidence: "[C:fw]"
+    source: "Z p.18"
+  lights:
+    value: "white-LED driver TK65600B-G; 'pulsating light'"
+    evidence: "[C:fw]"
+    source: "Z p.19; Z-S p.8"
+  sensors:
+    value: "BTEMP/BSI"
+    evidence: "[C:fw]"
+    source: "Z-S p.1"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "RM-490 is documented only by the L1/L2 front page; everything else is read from the RM-394/395 documents"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "engine module 2CP (as printed; same wording as the 2600 classic manual)"
+    evidence: "[C:fw]"
+    source: "Z p.149"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents"
+
+firmware:
+  census:
+    value: "1 build; packages that name the type: ok 1; images by role: content 3 mcu 1 ppm 1; versions 06.22; dates 31-07-08; decryption supported 1"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "1 package; 1 MCU SW version, 06.22"
+    evidence: "[C]"
+    source: "prior:manifest row 155"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "06.22"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3160 3161 3162 3164 3166"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:881C 0020:882C 0020:883C 0089:8981"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 1; bytes: dsp 524028; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "18 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "48 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor256-psram32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "blank (prior:manifest row 155)"
+      finding: "by the sibling documents: UPP8M v6.11, UEMCLite V3.0, a 256/32 Mbit combo"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 155
+      designator: "RM-490"
+      family: "UPP-class (not in the matrix)"
+      model: "1680c, 1680c-2b"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 1
+      mcu_sw_versions: 1
+      first_version: "06.22"
+      last_version: "06.22"
+  documents:
+    - "Z = doc:rh118 :: L3 L4 Issue 2 2008-10 (one PDF, 174 pages; PDF page numbers; covers RM-394/395/RH-118); Z-L12 = same zip :: L1 L2 3.0 2008-08-06; Z-S = same zip :: Schematics (RM-394, v1.0, text layer)"
+  documents_status: "partial for RM-490: named only in the L1/L2 v3.0; L3/L4 and schematics are for the sibling types; not in the hardware matrix"
+  web: []

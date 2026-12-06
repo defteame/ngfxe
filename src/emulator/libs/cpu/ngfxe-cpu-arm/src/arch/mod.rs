@@ -1,0 +1,550 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The architecture core: ARMv4T as the architecture manual writes it, with the variant's MMU and system control
+//! coprocessor (the TI925T's, [`Ti925tLe`](crate::Ti925tLe), in the 6230).
+//!
+//! [`Arm<V, B>`] runs on the physical bus every core shares ([`ArmBus`]), monomorphic in its variant and its bus.
+//!
+//! - No pipeline. Between instructions `r15` is the address of the next one; while one runs, `r15` reads as its
+//!   address + 8 (ARM) or + 4 (Thumb). Each instruction is fetched as it executes, through a window (the part of the
+//!   bus region inside the instruction's page, [`FetchRegion::bounded`](crate::FetchRegion::bounded)), derived again
+//!   when the PC leaves it or the MMU's generation or the privilege changes. A refused fetch is a prefetch abort,
+//!   taken in the instruction's place.
+//! - Instructions are `ngfxe-isa-arm`'s decode classes with the manual's semantics where it defines a result. For
+//!   UNPREDICTABLE forms the core takes the ARM7TDMI's results that SingleStepTests records, except where the
+//!   architecture or the part decides: no ARMv5 form (BLX, BKPT and the `NV` space are undefined or never run), the
+//!   multiplies leave C as it was, MSR writes every bit of the fields it names. This crate's
+//!   `tests/golden/singlestep/README.md` lists where its SingleStepTests results and the mGBA core's differ.
+//! - Aborts are base-restored (the ARM9TDMI's model): an aborted access leaves every register as it was before the
+//!   instruction, and the data abort is taken after it (LR = its address + 8). A store multiple stops at the refused
+//!   access. The MMU records the fault; an external abort (the bus's refusal) is recorded as one.
+//! - `MCR`/`MRC` go to the variant's [`Coprocessor`], and are undefined where it answers nothing or in User mode.
+//!   `MRC` to r15 sets the flags. A write that waits for an interrupt stops the core until one is asserted.
+//! - Exceptions enter at the vectors' base the coprocessor names (low or high), with the manual's link values. Entry
+//!   sets I, and F too for FIQ and reset. [`processor`] delivers interrupts and keeps time.
+
+use alloc::format;
+use core::marker::PhantomData;
+
+use ngfxe_isa_arm::{ArmClass, ThumbClass};
+
+use crate::abort::CpuAbort;
+use crate::bus::ArmBus;
+use crate::cp::Coprocessor;
+use crate::mmu::{Fault, Mmu};
+use crate::regs::{self, LR, PC, StepResult, mode, mode_has_spsr, psr, vector};
+use crate::variant::CoreVariant;
+use ngfxe_emu_core::Origin;
+
+mod exec_arm;
+mod exec_thumb;
+mod mem;
+pub mod processor;
+pub mod state;
+
+pub use self::state::{SECTION, STATE_VERSION};
+
+/// The ARM decode classes, by `ngfxe_isa_arm::arm_index`.
+static ARM_CLASSES: [ArmClass; 0x1000] = {
+    let mut t = [ArmClass::Ill; 0x1000];
+    let mut i = 0;
+    while i < 0x1000 {
+        t[i] = ArmClass::of_index(i as u16);
+        i += 1;
+    }
+    t
+};
+
+/// The Thumb decode classes, by `ngfxe_isa_arm::thumb_index`.
+static THUMB_CLASSES: [ThumbClass; 0x400] = {
+    let mut t = [ThumbClass::Ill; 0x400];
+    let mut i = 0;
+    while i < 0x400 {
+        t[i] = ThumbClass::of_index(i as u16);
+        i += 1;
+    }
+    t
+};
+
+/// The architectural registers.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct ArchRegs {
+    /// The current mode's registers.
+    pub r: [u32; 16],
+    /// CPSR.
+    pub cpsr: u32,
+    /// The current mode's SPSR.
+    pub spsr: u32,
+    /// The banked registers of the modes not current, by bank ([`select_bank`](regs::select_bank)):
+    /// `[r13, r14, r8, r9, r10, r11, r12]`, slots 2–6 for the User and FIQ banks only.
+    pub banked: [[u32; 7]; 6],
+    /// The banked SPSRs, by bank.
+    pub banked_spsr: [u32; 6],
+    /// The mode whose registers `r` holds: the CPSR's mode once an instruction is done.
+    pub bank_mode: u32,
+}
+
+/// The counts a run keeps; the state section saves them.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct ArchCounts {
+    /// Instructions run (prefetch aborts taken in an instruction's place included).
+    pub steps: u64,
+    /// Undefined instructions taken (coprocessor and BKPT included).
+    pub undef: u64,
+    /// SWIs taken.
+    pub swi: u64,
+    /// Prefetch aborts taken.
+    pub pabt: u64,
+    /// Data aborts taken.
+    pub dabt: u64,
+    /// IRQs taken.
+    pub irq: u64,
+    /// FIQs taken.
+    pub fiq: u64,
+    /// The last abort taken.
+    pub last_abort: CpuAbort,
+}
+
+/// The fetch window: virtual addresses `va ..= va + mask` fetch from bus region `id` at offset `pc + delta`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+struct Window {
+    va: u32,
+    mask: u32,
+    delta: u32,
+    id: u32,
+    generation: u32,
+    privileged: bool,
+}
+
+impl Window {
+    /// No window: nothing fits it.
+    const NONE: Self = Self {
+        va: u32::MAX,
+        mask: 0,
+        delta: 0,
+        id: 0,
+        generation: 0,
+        privileged: false,
+    };
+}
+
+/// A data access's abort, noted by the access and taken after the instruction.
+#[derive(Copy, Clone, Debug)]
+pub(crate) struct DataAbort {
+    pub(crate) va: u32,
+    pub(crate) size: u8,
+    pub(crate) write: bool,
+    /// The MMU's fault; `None` for the bus's refusal (an external abort).
+    pub(crate) fault: Option<Fault>,
+}
+
+/// The architecture core of variant `V` on bus `B`.
+pub struct Arm<V: CoreVariant, B: ArmBus> {
+    pub(crate) regs: ArchRegs,
+    pub(crate) mmu: V::Mmu,
+    pub(crate) cp15: V::Cp15,
+    pub(crate) counts: ArchCounts,
+    /// Waiting for an interrupt (a coprocessor's wait).
+    pub(crate) waiting: bool,
+    /// The executing instruction's address.
+    pub(crate) exec_pc: u32,
+    /// The instruction wrote r15 (a branch, a load, an exception).
+    pub(crate) branched: bool,
+    /// The instruction's data abort, if one of its accesses was refused.
+    pub(crate) dabt: Option<DataAbort>,
+    window: Window,
+    pub(crate) run: processor::RunState,
+    _b: PhantomData<B>,
+}
+
+impl<V: CoreVariant, B: ArmBus> core::fmt::Debug for Arm<V, B> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Arm")
+            .field("regs", &self.regs)
+            .field("counts", &self.counts)
+            .field("waiting", &self.waiting)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<V: CoreVariant, B: ArmBus> Default for Arm<V, B> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
+    /// A core as the part comes out of reset at 0, before its first fetch.
+    #[must_use]
+    pub fn new() -> Self {
+        let mut c = Self {
+            regs: ArchRegs::default(),
+            mmu: V::Mmu::default(),
+            cp15: V::Cp15::default(),
+            counts: ArchCounts::default(),
+            waiting: false,
+            exec_pc: 0,
+            branched: false,
+            dabt: None,
+            window: Window::NONE,
+            run: processor::RunState::default(),
+            _b: PhantomData,
+        };
+        c.reset_registers(0);
+        c
+    }
+
+    /// The registers, raw.
+    #[must_use]
+    pub fn regs(&self) -> &ArchRegs {
+        &self.regs
+    }
+
+    /// The registers, raw, for a harness. A mode change must go through [`Arm::set_cpsr`].
+    pub fn regs_mut(&mut self) -> &mut ArchRegs {
+        &mut self.regs
+    }
+
+    /// The MMU.
+    #[must_use]
+    pub fn mmu(&self) -> &V::Mmu {
+        &self.mmu
+    }
+
+    /// The MMU, raw.
+    pub fn mmu_mut(&mut self) -> &mut V::Mmu {
+        &mut self.mmu
+    }
+
+    /// The system control coprocessor.
+    #[must_use]
+    pub fn cp15(&self) -> &V::Cp15 {
+        &self.cp15
+    }
+
+    /// The counts.
+    #[must_use]
+    pub fn counts(&self) -> &ArchCounts {
+        &self.counts
+    }
+
+    /// Register `i` of the current mode.
+    #[must_use]
+    #[inline]
+    pub fn gpr(&self, i: usize) -> u32 {
+        self.regs.r[i & 15]
+    }
+
+    /// Sets register `i` of the current mode.
+    #[inline]
+    pub fn set_gpr(&mut self, i: usize, v: u32) {
+        self.regs.r[i & 15] = v;
+    }
+
+    /// The address of the next instruction.
+    #[must_use]
+    #[inline]
+    pub fn pc(&self) -> u32 {
+        self.regs.r[PC]
+    }
+
+    /// CPSR.
+    #[must_use]
+    #[inline]
+    pub fn cpsr(&self) -> u32 {
+        self.regs.cpsr
+    }
+
+    /// The current mode's SPSR.
+    #[must_use]
+    #[inline]
+    pub fn spsr(&self) -> u32 {
+        self.regs.spsr
+    }
+
+    /// Thumb state.
+    #[must_use]
+    #[inline]
+    pub fn is_thumb(&self) -> bool {
+        self.regs.cpsr & psr::T != 0
+    }
+
+    /// Whether the core waits for an interrupt.
+    #[must_use]
+    pub fn waiting(&self) -> bool {
+        self.waiting
+    }
+
+    /// Sets the CPSR, its mode's registers banked in.
+    pub fn set_cpsr(&mut self, v: u32) {
+        self.switch_bank(v & psr::MODE);
+        self.regs.cpsr = v;
+    }
+
+    /// Drops the fetch window: the next fetch derives it again.
+    pub fn drop_window(&mut self) {
+        self.window = Window::NONE;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // modes
+
+    /// Banks in mode `m`'s registers; the CPSR is untouched.
+    pub(crate) fn switch_bank(&mut self, m: u32) {
+        let r = &mut self.regs;
+        if m == r.bank_mode {
+            return;
+        }
+        regs::switch_bank(&mut r.r, &mut r.spsr, &mut r.banked, &mut r.banked_spsr, r.bank_mode, m);
+        r.bank_mode = m;
+    }
+
+    /// Whether the current mode is privileged.
+    #[inline(always)]
+    pub(crate) fn privileged(&self) -> bool {
+        self.regs.cpsr & psr::MODE != mode::USER
+    }
+
+    /// The CPSR restored from the SPSR (an exception return), when the mode has one.
+    pub(crate) fn restore_cpsr(&mut self) {
+        if mode_has_spsr(self.regs.cpsr & psr::MODE) {
+            let s = self.regs.spsr;
+            self.set_cpsr(s);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // exceptions
+
+    /// Enters mode `m` at vector `vec` with LR `lr`, as an exception does.
+    pub(crate) fn enter(&mut self, m: u32, vec: u32, lr: u32, fiq: bool) {
+        let old = self.regs.cpsr;
+        self.switch_bank(m);
+        self.regs.spsr = old;
+        let mut cpsr = (old & !(psr::MODE | psr::T)) | m | psr::I;
+        if fiq {
+            cpsr |= psr::F;
+        }
+        self.regs.cpsr = cpsr;
+        self.regs.r[LR] = lr;
+        self.regs.r[PC] = self.cp15.vectors() | vec;
+        self.branched = true;
+        self.waiting = false;
+    }
+
+    /// The registers as a reset leaves them, r15 at `entry`.
+    pub(crate) fn reset_registers(&mut self, entry: u32) {
+        self.regs = ArchRegs {
+            bank_mode: mode::SUPERVISOR,
+            cpsr: mode::SUPERVISOR | psr::I | psr::F,
+            ..ArchRegs::default()
+        };
+        self.regs.r[PC] = entry;
+        self.waiting = false;
+        self.dabt = None;
+        self.window = Window::NONE;
+    }
+
+    /// A reset of the part, entering at `entry` (the reset vector, or where a boot stage hands over). The counts are
+    /// kept.
+    pub fn reset(&mut self, entry: u32) {
+        self.mmu = V::Mmu::default();
+        self.cp15.reset();
+        self.reset_registers(entry);
+    }
+
+    /// The undefined instruction exception, from the executing instruction (LR = the next instruction).
+    pub(crate) fn undefined(&mut self) {
+        self.counts.undef += 1;
+        let next = self.exec_pc.wrapping_add(self.width());
+        self.enter(mode::UNDEFINED, vector::UNDEF, next, false);
+    }
+
+    /// SWI, from the executing instruction (LR = the next instruction).
+    pub(crate) fn swi(&mut self) {
+        self.counts.swi += 1;
+        let next = self.exec_pc.wrapping_add(self.width());
+        self.enter(mode::SUPERVISOR, vector::SWI, next, false);
+    }
+
+    /// IRQ at a boundary, unless CPSR.I masks it: LR = the next instruction + 4.
+    pub fn take_irq(&mut self) -> bool {
+        if self.regs.cpsr & psr::I != 0 {
+            return false;
+        }
+        self.counts.irq += 1;
+        let lr = self.regs.r[PC].wrapping_add(4);
+        self.enter(mode::IRQ, vector::IRQ, lr, false);
+        true
+    }
+
+    /// FIQ at a boundary, unless CPSR.F masks it: LR = the next instruction + 4; I and F set.
+    pub fn take_fiq(&mut self) -> bool {
+        if self.regs.cpsr & psr::F != 0 {
+            return false;
+        }
+        self.counts.fiq += 1;
+        let lr = self.regs.r[PC].wrapping_add(4);
+        self.enter(mode::FIQ, vector::FIQ, lr, true);
+        true
+    }
+
+    /// The width of the current state's instructions.
+    #[inline(always)]
+    pub(crate) fn width(&self) -> u32 {
+        if self.regs.cpsr & psr::T != 0 { 2 } else { 4 }
+    }
+
+    /// Records the abort of access `a` by the instruction at `pc`, with its source text.
+    fn abort_record(&mut self, bus: &mut B, pc: u32, a: DataAbort, prefetch: bool) {
+        let mut r = CpuAbort {
+            step: self.counts.steps,
+            pc,
+            addr: a.va,
+            size: a.size,
+            is_write: a.write,
+            prefetch,
+            thumb: self.regs.cpsr & psr::T != 0,
+            mode: (self.regs.cpsr & psr::MODE) as u8,
+            ..CpuAbort::default()
+        };
+        match a.fault {
+            Some(f) => r.source.set(&format!("MMU fault, status {:#04x}", f.fsr())),
+            None if prefetch => {
+                let ctx = Origin {
+                    pc: pc.wrapping_add(2 * self.width()),
+                    lr: self.regs.r[LR],
+                    mode: r.mode,
+                };
+                bus.fetch_fault_source(a.va, a.size, &ctx, &mut r.source);
+            }
+            None => bus.abort_source(&mut r.source),
+        }
+        self.counts.last_abort = r;
+    }
+
+    /// The prefetch abort, in the place of the instruction at `pc` (LR = `pc` + 4).
+    #[cold]
+    #[inline(never)]
+    fn prefetch_abort(&mut self, bus: &mut B, pc: u32, fault: Option<Fault>) {
+        let a = DataAbort {
+            va: pc,
+            size: self.width() as u8,
+            write: false,
+            fault,
+        };
+        self.abort_record(bus, pc, a, true);
+        self.counts.pabt += 1;
+        self.enter(mode::ABORT, vector::PABT, pc.wrapping_add(4), false);
+    }
+
+    /// The data abort after the instruction at `exec_pc` (LR = its address + 8).
+    #[cold]
+    #[inline(never)]
+    fn data_abort(&mut self, bus: &mut B, a: DataAbort) {
+        let pc = self.exec_pc;
+        if a.fault.is_none() {
+            // the bus refused it: an external abort, recorded as the part records one
+            self.mmu.record(
+                Fault {
+                    status: Fault::EXTERNAL_SECTION,
+                    domain: 0,
+                },
+                a.va,
+            );
+        }
+        self.abort_record(bus, pc, a, false);
+        self.counts.dabt += 1;
+        self.enter(mode::ABORT, vector::DABT, pc.wrapping_add(8), false);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // the fetch
+
+    /// Derives the window around `pc`: `Err` with the MMU's fault, or `Ok(false)` when the bus has no executable
+    /// region there.
+    #[cold]
+    #[inline(never)]
+    fn derive(&mut self, bus: &mut B, pc: u32, privileged: bool) -> Result<bool, Fault> {
+        let page = self.mmu.fetch(bus, pc, privileged)?;
+        let pa = page.pa_of(pc);
+        let Some(r) = bus.fetch_region(pa) else {
+            return Ok(false);
+        };
+        let (pa_base, mask) = r.bounded(pa, page.mask);
+        let va = pc & !mask;
+        self.window = Window {
+            va,
+            mask,
+            delta: pa_base.wrapping_sub(r.base).wrapping_sub(va),
+            id: r.id,
+            generation: self.mmu.generation(),
+            privileged,
+        };
+        Ok(true)
+    }
+
+    /// The instruction at `pc` in the current state, or the prefetch abort's fault (`Err(None)`: the bus's refusal).
+    #[inline(always)]
+    fn fetch(&mut self, bus: &mut B, pc: u32, thumb: bool) -> Result<u32, Option<Fault>> {
+        let privileged = self.privileged();
+        let w = &self.window;
+        if pc.wrapping_sub(w.va) > w.mask || w.generation != self.mmu.generation() || w.privileged != privileged {
+            match self.derive(bus, pc, privileged) {
+                Ok(true) => {}
+                Ok(false) => return Err(None),
+                Err(f) => return Err(Some(f)),
+            }
+        }
+        let off = pc.wrapping_add(self.window.delta);
+        Ok(if thumb {
+            u32::from(V::ENDIAN.half(bus.fetch16(self.window.id, off)))
+        } else {
+            V::ENDIAN.word(bus.fetch32(self.window.id, off))
+        })
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // the step
+
+    /// Runs one instruction, or its prefetch abort in its place, and takes a data abort after it. The caller delivers
+    /// interrupts ([`processor`]).
+    #[inline]
+    pub fn step(&mut self, bus: &mut B) -> StepResult {
+        let pc = self.regs.r[PC];
+        let thumb = self.regs.cpsr & psr::T != 0;
+        self.counts.steps = self.counts.steps.wrapping_add(1);
+        let op = match self.fetch(bus, pc, thumb) {
+            Ok(op) => op,
+            Err(fault) => {
+                self.exec_pc = pc;
+                self.prefetch_abort(bus, pc, fault);
+                return StepResult::PrefetchAbort;
+            }
+        };
+        self.exec_pc = pc;
+        self.branched = false;
+        if thumb {
+            self.regs.r[PC] = pc.wrapping_add(4);
+            self.exec_thumb(bus, op, THUMB_CLASSES[(op >> 6) as usize & 0x3FF]);
+            if !self.branched {
+                self.regs.r[PC] = pc.wrapping_add(2);
+            }
+        } else {
+            self.regs.r[PC] = pc.wrapping_add(8);
+            let cond = op >> 28;
+            // the `NV` space runs nothing on ARMv4T
+            if cond == 0xE || (cond != 0xF && ngfxe_isa_arm::cond::passes(cond, self.regs.cpsr)) {
+                self.exec_arm(bus, op, ARM_CLASSES[ngfxe_isa_arm::arm_index(op) as usize & 0xFFF]);
+            }
+            if !self.branched {
+                self.regs.r[PC] = pc.wrapping_add(4);
+            }
+        }
+        if let Some(a) = self.dabt.take() {
+            self.data_abort(bus, a);
+            return StepResult::DataAbort;
+        }
+        StepResult::Ran
+    }
+}

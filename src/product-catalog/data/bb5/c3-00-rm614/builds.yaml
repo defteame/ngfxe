@@ -1,0 +1,162 @@
+schema: 7
+designator: "RM-614"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-614"
+    packages: 71
+    mcu_sw_versions: 9
+    first_version: "03.35"
+    last_version: "08.70"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: ATT NDT OPERATORDP"
+census_packages: 3
+
+builds:
+  - build: "37896065e68be4ce772f19bfcc57d32e3a8e95729fa2b0423e3e8d06b4fe8577"
+    version: "03.35"
+    version_source: "identity-block"
+    date: "15-05-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-614"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm614__03.35.mcusw"
+        size: 29002798
+        sha256: "37896065e68be4ce772f19bfcc57d32e3a8e95729fa2b0423e3e8d06b4fe8577"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm614_CareDP_19.11_OperatorDP.exe"
+        size: 470346513
+        sha256: "282c5a70eff787f16b16d8a21c289e82f7293bf63beed22355503bf497fc13dd"
+  - build: "91d92e4c018ac72d07a9b2a0ac535b2a54a7b8f587987a94a447967a3ba9559b"
+    version: "04.45"
+    version_source: "identity-block"
+    date: "04-08-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-614"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm614__04.45.mcusw"
+        size: 29072980
+        sha256: "91d92e4c018ac72d07a9b2a0ac535b2a54a7b8f587987a94a447967a3ba9559b"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm614_CareDP_19.11_OperatorDP.exe"
+        size: 470346513
+        sha256: "282c5a70eff787f16b16d8a21c289e82f7293bf63beed22355503bf497fc13dd"
+  - build: "e3a17312cc78d64ef509d9fb4528bce0f1d3318f0554c5381b0fa743c745afc6"
+    version: "04.60"
+    version_source: "identity-block"
+    date: "31-08-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-614"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm614__04.60.mcusw"
+        size: 29076052
+        sha256: "e3a17312cc78d64ef509d9fb4528bce0f1d3318f0554c5381b0fa743c745afc6"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm614_CareDP_19.11_OperatorDP.exe"
+        size: 470346513
+        sha256: "282c5a70eff787f16b16d8a21c289e82f7293bf63beed22355503bf497fc13dd"
+  - build: "0aca8cc8899cd0bfb146a6cd71f1e5ea0670916c5edd8f2b8d954ccebe7f511a"
+    version: "07.20"
+    version_source: "identity-block"
+    date: "29-10-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-614"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm614__07.20.mcusw"
+        size: 29244045
+        sha256: "0aca8cc8899cd0bfb146a6cd71f1e5ea0670916c5edd8f2b8d954ccebe7f511a"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm614_CareDP_19.11_OperatorDP.exe"
+        size: 470346513
+        sha256: "282c5a70eff787f16b16d8a21c289e82f7293bf63beed22355503bf497fc13dd"
+  - build: "069510ab157ead34430db218de9eeb9b4874fd626443d7311acaf9b5f7d1ff37"
+    version: "07.25"
+    version_source: "identity-block"
+    date: "26-11-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-614"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm614__07.25.mcusw"
+        size: 29244557
+        sha256: "069510ab157ead34430db218de9eeb9b4874fd626443d7311acaf9b5f7d1ff37"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm614_CareDP_19.11_OperatorDP.exe"
+        size: 470346513
+        sha256: "282c5a70eff787f16b16d8a21c289e82f7293bf63beed22355503bf497fc13dd"
+  - build: "748ab67125f31e647c838b41c3ec16b59434f7fdbc0acc1c9e654dbe239513ab"
+    version: "08.70"
+    version_source: "identity-block"
+    date: "29-07-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-614"
+    asic_ids:
+      - "2200050920030000"
+      - "22000509200C0000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm614__08.70.mcusw"
+        size: 29271181
+        sha256: "748ab67125f31e647c838b41c3ec16b59434f7fdbc0acc1c9e654dbe239513ab"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm614_CareDP_21.00_NDT_08.70.exe"
+        size: 33211433
+        sha256: "f3102447849b86d3028ae09e7eefecf62743e0a0dc857c8a8fa982c2c6fdd276"
+      - file: "rm614_CareDP_21.10_OperatorDP.exe"
+        size: 33317983
+        sha256: "e190827c3fff32a8fd6218f468b3ce1fbda825d94289cbbac0b7a04242a213fd"

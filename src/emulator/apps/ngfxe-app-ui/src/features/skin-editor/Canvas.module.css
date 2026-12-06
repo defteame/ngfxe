@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The editor's canvas: its checkerboard, the ground that shows the picture's transparency — two of the theme's own
+   colours in squares of 8 CSS pixels, whatever the zoom (the picture's transparency, not its pixels); and what a press
+   would take under the pointer, shaded as a running phone shades a key (`phone/face/Face.module.css`'s hotspots):
+   hovered, a soft tint and a crisp edge, held, a darker tint and a firmer edge; the frame hovered by its edge alone (its
+   inside is the picture). A point or a handle hovered is ringed in its own colour (`./glyphs.ts`). */
+.checker {
+  background: repeating-conic-gradient(var(--muted) 0 25%, var(--background) 0 50%) 0 0 / 16px 16px;
+}
+
+.hover {
+  fill: var(--hl-hover-fill);
+  stroke: var(--hl-hover-edge);
+  stroke-width: var(--hl-width);
+  pointer-events: none;
+}
+
+.held {
+  fill: var(--hl-press-fill);
+  stroke: var(--hl-press-edge);
+  stroke-width: var(--hl-width-press);
+  pointer-events: none;
+}
+
+.hoverEdge {
+  fill: none;
+  stroke: var(--hl-hover-edge);
+  stroke-width: var(--hl-width-press);
+  pointer-events: none;
+}

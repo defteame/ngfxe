@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-xlat"
+description = "The translator's engine: the IR, its builder and clean-up, the guest ABI, the safe executor, the block table and the wire"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# The safe executor counts the operations it runs (`Safe::ops`), a deterministic measure of a block's work
+# (ngfxe-lab's `xlat replay`, the bench's `--xlat safe`).
+ops = []
+
+[dependencies]
+hashbrown = { workspace = true }

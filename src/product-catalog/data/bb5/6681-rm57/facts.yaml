@@ -1,0 +1,746 @@
+schema: 7
+
+summary:
+  designator: "RM-57"
+  aliases: []
+  model: "6681"
+  names:
+    - "6681"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+    - "omap1"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAP3G V2.11"
+    - "HELEN3 PS1.1E"
+  pmic:
+    - "Retu 3.02"
+    - "Tahvo V4.1"
+  dsp: "RAP DSP, its program in DSP0, MDI + HELEN3's C55x (APE)"
+  ui: "S60 2nd FP2"
+  announced: "2005-02-14"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 31
+  mcu_sw_versions: 9
+  first_version: "3.10.6"
+  last_version: "7.11.00"
+  census: "joined"
+  builds: 7
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-57"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "'BB5.0'"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 340"
+    - value: "'ISA based modem' section (RAP3G) + 'SYMBIAN based application' section (OMAP / Helen3)"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 333, p. 334"
+  names:
+    - value: "Nokia 6681, type designator RM-57"
+      evidence: "[C:fw]"
+      source: "doc:rm57/L1L2-1.0 p. 1; doc:rm57/Iss1/L3L4 p. 15"
+    - value: "the builds' product strings: 6681"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "6682 RM-58: same manual and component parts list (1LF_09a) with three variant parts - antenna switch Z7503, SAW filter Z7504, GSM antenna I042 - for GSM850 instead of EGSM900"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 15, p. 27, p. 28, p. 58"
+    - value: "6680 RM-36: the WCDMA + two-camera original; RM-57 has no WCDMA PA N7503, DC/DC N7504, duplexer Z7502, isolator Z7505, SAWs Z7501 / Z7506, balun T7500, detector V7500, and no front camera parts X1472, N1472, N1474; both VCOs are a different type (3296-3980 MHz)"
+      evidence: "[D]"
+      note: "from: comparing the designators of doc:rm57/Iss1/L3L4 p. 29-58 with doc:rm36/Iss1/L3L4 p. 31-65"
+    - value: "6630 RM-1: shield cans and grounding springs carry 'RM-1' in their descriptions"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 29, p. 57"
+  radio:
+    - value: "GSM only, tri-band EGSM900 / GSM1800 / GSM1900 (Rx 925-960, 1805-1880, 1930-1990 MHz); no WCDMA"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 15, p. 16, p. 18, p. 19"
+    - value: "EGPRS (EDGE) class B, multislot class 10 (max DL 236.8 kbps, UL 118.4 kbps); power class 4 (2 W) in EGSM900, class 1 (1 W) in GSM1800 and GSM1900"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 15, p. 16"
+    - value: "the system chapter still prints the RAP3G sentence 'WCDMA (3GPP R-4) and GSM' and a 'WCDMA PA' in the battery-supplied list - carried over from the RM-36 text, the RF description and the RF sheet have GSM paths only [C:fw] / [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:rm57/Iss1/L3L4 p. 334, p. 339, p. 367-371; doc:rm57/Sch1 p. 9"
+    - value: "Bluetooth 1.2"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 15"
+  ui_platform:
+    - value: "Symbian 8.0a operating system; 'SW platform: Nokia Series 60 rel 2.6'; MIDP Java 2.0, CLDC 1.1"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 15, p. 16"
+    - value: "by the images: the OS image installs the platform stubs Series60v0.9 Series60v1.0 Series60v1.1 Series60v1.2 Series60v2.0 Series60v2.1 Series60v2.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2005-02-14"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200502/980505_5.html (http://web.archive.org/web/20050215072140/http://press.nokia.com/PR/200502/980505_5.html), read 2026-10-10"
+      note: "Nokia's release: dated 'February 14, 2005', Cannes: 'Nokia today introduced the Nokia 6681 imaging smartphone'; expected at the announcement: 'expected to be available in April 2005'"
+    - value: "2005-Q1"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6681-1046.php (http://web.archive.org/web/20250325022437/https://www.gsmarena.com/nokia_6681-1046.php), read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2005, Q1"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — Release not found: no 'starts shipping' release in Nokia's 2005 index, the Q1/Q2 2005 results name no 6681 shipment (Q2: 'first shipments of nine models', unnamed); GSMArena's page (archived) has no 'Released'; two web searches gave only the April 2005 expectation."
+  dates:
+    - value: "L3/L4 service manual Issue 1, 04/2005"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 2"
+    - value: "schematics: Issue 1, undated sheets (chapter 10 of that manual)"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Sch1 p. 1-10"
+    - value: "L1/L2 manual: draft 0.1 15.02.2005, approved 1.0 09.03.2005 (the file name carries 2005-03-15)"
+      evidence: "[C:fw]"
+      source: "doc:rm57/L1L2-1.0 p. 2"
+
+silicon:
+  family:
+    - value: "two nodes [C:fw]: CMT = RAP3G D2800 (ISA modem) and APE = Helen3 / OMAP1710 D4800 (Symbian applications and UI software) ; link CMT<->APE as on RM-36: bus 'MESSI_CMT(25:0)', eight lines between RAP3G GENIO16..GENIO23 and Helen3 caflag, acready, cadata, gpio_12, acflag, caready, acdata, acwake (bits 0..7, test points J4820-J4827) [C:fw] for names and bits , pin pairing by bus bit [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:rm57/Iss1/L3L4 p. 333-335, p. 350; doc:rm57/Sch1 p. 5, p. 6"
+    - value: "'GEN_CTRL' bit 0: RAP3G GENIO47 - R4809 1k0 - Helen3 pin P3 (nfcs_2b)"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Sch1 p. 5, p. 6"
+    - value: "Helen3 'USB & modem interface' with a dedicated modem interface"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 335"
+    - value: null
+      evidence: "[U]"
+      note: "protocol name: not stated"
+    - value: "PUSL(7:0): PURX from Retu to both ASICs and Tahvo; SleepClk 32.768 kHz; SysClk 19.2 MHz RAP3G -> Helen3; APESleepX Helen3 -> RAP3G; SleepX from RAP3G"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 339, p. 340; doc:rm57/Sch1 p. 3-7"
+    - value: "power: RAP3G core from Tahvo VCORE; Helen3 core VCOREA from the discrete SMPS N4200 (EN from Retu RstX, VSEL from APESleepX, SYNC/MODE from Clk600)"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 338, p. 349; doc:rm57/Sch1 p. 3, p. 4"
+    - value: "flashing through the CMT: 'CMT secondary code', 'CMT algorithm', 'APE secondary code', 'APE algorithm', 'CellMo' flash, 'APE (SOS)' flash; Phoenix reads an 'APE ID'"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 134, p. 154"
+    - value: "ownership - Helen3: display, key matrix, camera, flash LED modes, slider switch, RS-MMC, Bluetooth UART, USB pins usb0_*; RAP3G: RF, SIM, CBUS and EM interrupts, audio lines to Retu, Bluetooth PCM, ACI, FBUS; Retu: power key, RTC, ADC, vibra, transducers"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 341-353; doc:rm57/Sch1 p. 3-8"
+    - value: "by the images: a cellular engine on NOR beside an application engine on NAND whose flash algorithm is 'OMAP1610 GBBM-1.8.1 ALG'"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "CMT: D2800 'RAP3G V2.11', marking UMC8D F761800B C27, BGA289 (type uBGA_289), top side - the same part as in the WCDMA RM-36"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 45; symbol 'RAP3G_V2.11' doc:rm57/Sch1 p. 5"
+    - value: "APE: D4800 'HELEN3 PS1.1E', marking F761991A C027, UBGA289, top side"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 45; symbol 'OMAP3PS1.1E' doc:rm57/Sch1 p. 6"
+    - value: "= OMAP1710"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 334"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia codes: not in the documents (no code column)"
+    - value: null
+      evidence: "[U]"
+      note: "alternatives by HWID: none stated"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 000C192101002000 000C192101002100 000C192101002200"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "by the images: the application engine's flash algorithm is 'OMAP1610 GBBM-1.8.1 ALG', its containers accept the hardware ids 17100700 17100701 17100702 17100703"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement, SoC"
+      note: "the algorithm's name is the processor's by its token only [D]"
+  arm_core:
+    - value: "Helen3: MPU subsystem 'based on an ARM926EJ' (OMAP3.3 = ARM926 + TMS320C55x + DMA)"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 335"
+    - value: null
+      evidence: "[U]"
+      note: "cache/MMU, speed: not stated"
+    - value: "RAP3G: core not named ('Processor subsystem (PSS) that includes the main processor', MCU and DSP peripherals; pins VDDMCU1-2, VDDDSP1-3)"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 348; doc:rm57/Sch1 p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "ARM core type; looked in: doc:rm57/Iss1/L3L4 system module and BB troubleshooting chapters, doc:rm57/Sch1"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "G7501 VCTCXO 38.4 MHz (2.5 V) supplied by Retu VR1, regulator switched by the SleepX signals of both ASICs"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 45, p. 340, p. 370"
+    - value: "Hinku buffers it to RAP3G (C7528 & C7531) and to Bluetooth ('BT Clk'); RAP3G / 2 = SysClk 19.2 MHz to Helen3 (J4819); internal PLLs in both ASICs"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 128, p. 334, p. 340; doc:rm57/Sch1 p. 5, p. 6, p. 9"
+    - value: null
+      evidence: "[U]"
+      note: "core frequencies: not stated"
+    - value: "B2200 32.768 kHz crystal on Retu -> SleepClk (J2217)"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 29, p. 128, p. 340"
+    - value: "SMPSClk 2.4 MHz RAP3G -> Tahvo; Clk600 600 kHz Tahvo -> APE VCORE SMPS"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 339, p. 340"
+    - value: "SIM clock 3.2 MHz default; RS-MMC clock max 20 MHz, 16 MHz used; camera ExtClk 9.6 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 144, p. 342, p. 366"
+  dsp:
+    - value: "as RM-36"
+      evidence: "[D]"
+      note: "from: the same statements in this manual"
+    - value: ": cellular DSP inside RAP3G ('CDSP SW code' in the NOR, DSP peripherals, pins VDDDSP1-3, self-tests ST_CDSP_*)"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 220, p. 348, p. 349; doc:rm57/Sch1 p. 5"
+    - value: "TMS320C55x DSP subsystem inside Helen3"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 335"
+    - value: "'sensor array including DSP functions' in the camera module"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 310"
+    - value: null
+      evidence: "[U]"
+      note: "core type of the RAP3G DSP and the MCU<->DSP interfaces: not stated"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 4 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 'RETU 3.02 L TSA1GJWE' TFBGA108 and N2300 'TAHVO V4.1' TFBGA84 6x6"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 49; symbols RETU_3.02, TAHVO_V4.1 doc:rm57/Sch1 p. 3, p. 4"
+    - value: "Retu: start-up and reset, charger detection, battery monitoring, 32.768 kHz oscillator, RTC with back-up battery, SIM interface, stereo audio codec and amplifiers, ADC, regulators (VANA, VR1, VRFC, VAUX, VDRAM, VIO, VSIM1, VSIM2, VRCP1, VRCP2, VBACK, VREF), vibra, CBUS"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 338, p. 349"
+    - value: "Tahvo: VCORE SMPS (RAP3G core), charge control, current gauge, USB/FBUS level shifter and regulator, VOUT, external LED driver control, CBUS"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 338, p. 349"
+    - value: "CBUS (CBusClk, CBusDa, CBusEn1X) from RAP3G; RetuInt / TahvoInt to RAP3G"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Sch1 p. 3, p. 4, p. 5"
+      note: "Tahvo 5.2 replacement bulletin exists for RM-36 only [U] for RM-57 (looked in: rm57 directory)"
+  companions:
+    - value: "N4200 DC/DC for the Helen3 core (parts list 'LM2708H-1.40V/1.09V'; schematic 'LM2708H-1.35V_1.05V'; power diagram 'LM2708ATLX-1.8')"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 50, p. 338; doc:rm57/Sch1 p. 3"
+    - value: "N1470 LP3990 1.5 V camera regulator; N1471 step-up DC/DC for the flash LED (TK11891F-G); N2301 white LED driver (TK65600B-G); N6031 LP3987 2.85 V for Bluetooth"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 49, p. 50, p. 338; doc:rm57/Sch1 p. 4, p. 6, p. 7"
+    - value: "ASIPs Z4400, Z4402, Z4403 (EMIF10-COM01F2), Z4401 (EMIF02-MIC02F2), R5200 (EMIF04-MMC02F2), R2700 (EMIF03-SIM01F2), R2100 (EMIF01-SMIC01)"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 57, p. 58; doc:rm57/Sch1 p. 3, p. 6, p. 8"
+    - value: "absent against RM-36: N1472 (2.8 V front camera regulator), N1474 (level shifter), N7504 (PA DC/DC)"
+      evidence: "[D]"
+      note: "from: N-rows of doc:rm57/Iss1/L3L4 p. 49-50"
+    - value: "I2C: the camera module only; no keyboard controller, touch controller, EEPROM or separate codec"
+      evidence: "[D]"
+      note: "from: parts list"
+    - value: "by the images: the chip names the software spells: OMAP1610 RAP3 RAP3G RETU TAHVO UEM UEMC UEMCLITE UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N7500 RF ASIC HINKU310A TFBGA84 (Rx) and N7501 RF ASIC VINKU314A TFBGA64 (Tx) - the same two ASICs as RM-36; one PA only: N7502 'RF9292E9.2' quad-band GSM module"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 50, p. 185; doc:rm57/Sch1 p. 9"
+    - value: "on the RF sheet Hinku's INP_2000 / INM_2000 and INP_850 / INM_850 inputs are tied to ground and OUTP_2000 / OUTM_2000, INP_MIX / INM_MIX are left open; only the 900, 1800 and 1900 inputs are fed from the antenna switch"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Sch1 p. 9"
+    - value: "G7500 (Rx SHF) and G7502 (Tx SHF): VCO 3296-3980 MHz, symbol ENFVJ5W2S08; G7501 VCTCXO 38.4 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 45, p. 46; doc:rm57/Sch1 p. 9"
+    - value: "front end: Z7503 antenna switch + 3 SAW 880-960/1710-1990 MHz (ESHS-L090SQ-C2), Z7504 SAW 897.5 MHz, baluns T7501-T7503, one GSM antenna; no duplexer, isolator or WCDMA SAWs; the shield can A7001 is still described 'WDCMA PA CAN'"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 28, p. 29, p. 55, p. 58; doc:rm57/Sch1 p. 9"
+    - value: "control: RFBus (RFBUSCLK, RFBUSDAT, RFBUSENA) with TXRESETX / RXRESETX from RAP3G; TXC and AFC from Retu"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 368-371; doc:rm57/Sch1 p. 3, p. 9"
+
+memory:
+  flash:
+    - value: "CMT: D3000 NOR 'FLASH 4MX16 1.8/1.8V FBGA44' = 64 Mbit, symbol K8S6415ETA-DI7B, multiplexed address/data on RAP3G, chip select FlsCSX; ISA SW code, PMM data, CDSP SW code"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 45, p. 334, p. 349; doc:rm57/Sch1 p. 5"
+    - value: "APE: 256 Mbit NAND inside combo D5000 (symbol K5E5657ACB-D085), 8-bit multiplexed bus on Helen3's NAND flash controller"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 45, p. 349; doc:rm57/Sch1 p. 6"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia codes, alternatives by HWID: none stated"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "CMT: D3001 'SDRAM 4MX16 1.8V/1.8V WBGA60' = 64 Mbit, symbol K4M64163PH-VG1L, 16-bit interface on RAP3G"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 45, p. 334, p. 349; doc:rm57/Sch1 p. 5"
+    - value: "'RAM memory is integrated into RAP3G' also stated"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 348"
+    - value: "APE: 256 Mbit DDR inside combo D5000 on Helen3's 16-bit EMIFF"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 45, p. 349; doc:rm57/Sch1 p. 6"
+  nand_combo:
+    - value: "D5000 'COMBO 256M DDR + 256M NAND' FBGA121, symbol K5E5657ACB-D085, DDR stacked above the NAND, on Helen3"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 45, p. 349; doc:rm57/Sch1 p. 6"
+    - value: "mass memory, EEPROM: none"
+      evidence: "[D]"
+      note: "from: parts list"
+    - value: "by the images: the builds write the application engine's NAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "RS-MMC in connector X5200, hot swap; host = Helen3 'MMC/SDIO2' at 1.8 V: MMC2_CMD, MMC2_CLK, MMC2_DAT0 (one data line); clock max 20 MHz, 16 MHz used; supply VSIM2 from Retu"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 57, p. 342, p. 358"
+    - value: "no level shifter, only ASIP R5200; cover switch S5200 on Helen3 'btwake1(in)'"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 55, p. 343, p. 358; doc:rm57/Sch1 p. 6"
+    - value: "card sizes named: RS-MMC 64 MB in the sales package, MU-1 64 MB, MU-2 128 MB"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 16, p. 18"
+  user_drive:
+    - value: "'10 MB on-board user memory'"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 15"
+    - value: "on which memory: not stated [U] - the APE NAND [S]"
+      evidence: "[U] [S]"
+    - value: "RS-MMC 64 MB in the sales package"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 16"
+
+parts:
+  display:
+    - value: "one display: active TFT colour, 176 x 208 pixels, 262k (262,144) colours, controller and 176 x 208 x 18 bit RAM in the module"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 15, p. 346, p. 347"
+    - value: "driven by Helen3 over 'MeSSi-8' (D0-D7, WRX, RDX, CSX, D/CX, TE, RESX) on the 24-pin connector X4401 through ASIPs Z4402 / Z4403; bus MESSI_VIDEO(25:0)"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 347, p. 362; doc:rm57/Sch1 p. 6, p. 8"
+    - value: "backlight from N2301 under Tahvo control"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 347"
+    - value: "second display, TV-out, graphics chip: none"
+      evidence: "[D]"
+      note: "from: block diagram p. 334 and the parts list"
+  keypad:
+    - value: "key matrix on Helen3: Kbr_0..Kbr_6 x Kbc_0..Kbc_3 through the 16-pin connector X4400 and ASIP Z4400 (text: 'six rows and four columns', table Row0-Row6)"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 347, p. 361; doc:rm57/Sch1 p. 6, p. 8"
+    - value: "keys: 0-9, *, #, send, end, two soft keys, five-way scroll key, application, edit and clear keys, voice key S4400 in the matrix"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 347; doc:rm57/L1L2-1.0 p. 1"
+    - value: "power key S4401 to Retu PWRONX; camera slide switch S5202; no keyboard controller, no touch [C:fw] / [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:rm57/Iss1/L3L4 p. 338; doc:rm57/Sch1 p. 8"
+  camera:
+    - value: "one camera: 'Mirage-1.3X' / 'Mirage-X' module, 1.3 megapixel CMOS, 1280 x 960, f/3.2, 6x digital zoom, socket X1470; CCP to Helen3 (Ccpdap/Ccpdan/Ccpclkp/Ccpclkn), software I2C on Helen3 scl/sda, CAMCLK (ExtClk 9.6 MHz), CAMVCTRL, strobe; supplies VAUX and N1470 1.5 V"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 15, p. 17, p. 56, p. 308, p. 343, p. 364-366"
+    - value: "no front camera: no X1472, N1472, N1474; Helen3's ETM pins end in a bus stub 'ETM_APE(17:0)' [C:fw] / [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:rm57/Sch1 p. 6; parts list doc:rm57/Iss1/L3L4 p. 49, p. 56"
+    - value: "flash: 4 white LEDs in series, driver N1471, Helen3 GPIO28 / ARMIO4 and camera strobe"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 345, p. 366; doc:rm57/Sch1 p. 6"
+    - value: "image processor / accelerator chip: none"
+      evidence: "[D]"
+      note: "from: parts list"
+  audio:
+    - value: "codec and amplifiers inside Retu; RAP3G <-> Retu lines EarDataL, EarDataR, MicData, AudioClk, PMARP, PMARN"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 350; doc:rm57/Sch1 p. 3, p. 5"
+    - value: "earpiece B2101 (8 mm) on EarP/EarN; IHF speaker B2102 (16 mm) on HFSpP/HFSpN (DPMA in Retu); microphone B2100 on Mic1P/Mic1N"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 350-352; doc:rm57/Sch1 p. 3"
+    - value: "Pop-Port: stereo line-level outputs and a differential microphone input; Bluetooth audio over PCM on RAP3G"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 341, p. 353"
+    - value: "separate audio IC: none"
+      evidence: "[D]"
+    - value: null
+      evidence: "[U]"
+      note: "APE-side audio route: not described"
+  fm:
+    - value: "none on board"
+      evidence: "[D]"
+      note: "from: no FM receiver in the parts list doc:rm57/Iss1/L3L4 p. 45-50"
+    - value: "FM radio headset listed among the enhancements"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 17"
+  bluetooth:
+    - value: "N6030 'BC3-ROM with BC2 mould material' TFBGA84, symbol BC313143A11-RK-E4, filter Z6030 2441.75 MHz, regulator N6031 2.85 V"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 50, p. 58, p. 341; doc:rm57/Sch1 p. 7"
+    - value: "Helen3 UART1 (tx1, rx1, cts1, rts1) + BT_RESETX, BT_WAKEUP, HOST_WAKEUP on LPRF_APE(6:0); PCM(3:0) to RAP3G (I2SSCLK, I2SWS, I2SSD1, I2SSD2); clock 38.4 MHz LPRFCLK from Hinku"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 340, p. 341; doc:rm57/Sch1 p. 5, p. 6, p. 7"
+  irda:
+    value: "none"
+    evidence: "[D]"
+    note: "from: no IrDA transceiver in the parts list doc:rm57/Iss1/L3L4 p. 45-58 or the block diagram p. 334"
+  usb:
+    - value: "transceiver in Tahvo (USB/FBUS level shifter and regulator) to the Pop-Port; full speed 12 Mbit/s"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 341, p. 349"
+    - value: "controller node - same disagreement as RM-36: text 'USB controller (RAP3G)'"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 341"
+    - value: "schematic bus INTUSB(8:0) between Tahvo and Helen3's usb0_vp, usb0_vm, usb0_rcv, usb0_txd, usb0_se0, usb0_txen, usb_puen, with RAP3G's USBVP_FRX, USBVM_Clk, USBRCV_FRX2, USBFSE0_FTX on the same bus; figure caption 'Helen usb0_txen line'"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Sch1 p. 4, p. 5, p. 6; doc:rm57/Iss1/L3L4 p. 142"
+    - value: "USB device = Helen3, FBUS = RAP3G"
+      evidence: "[D]"
+  connector:
+    - value: "X2001 Pop-Port 14-pole (charge, ACI, Vout, USB/FBUS D+ and D-, microphone and stereo earpiece lines); DC jack; X2070 Lynx battery connector; X2700 SIM; X5200 RS-MMC; X4400 / X4401 board-to-board; X1470 camera socket"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 28, p. 56, p. 57, p. 353, p. 354"
+    - value: "FBUS on the Pop-Port D+/D- pins through Tahvo to RAP3G; pad group J2060 'Flash interface' beside Tahvo"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Sch1 p. 4, p. 5"
+    - value: "service tools named in the L1/L2 manual: flash device FLS-4S, USB flash cable DKU-2"
+      evidence: "[C:fw]"
+      source: "doc:rm57/L1L2-1.0 p. 9"
+    - value: "the L3/L4 service-tools chapter was not read for this group - as RM-36"
+      evidence: "[S]"
+  vibra:
+    value: "vibra motor M2100 on Retu VibraP / VibraN PWM outputs (in the mechanical list here, not in the component list)"
+    evidence: "[C:fw]"
+    source: "doc:rm57/Iss1/L3L4 p. 28, p. 353; doc:rm57/Sch1 p. 3"
+  lights:
+    - value: "N2301 white LED driver for 4 display and 4 keyboard LEDs, controlled by Tahvo GenOut1, GenOut2, PWM and GenOut3 (V2300); ambient-light controlled"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 49, p. 347, p. 348; doc:rm57/Sch1 p. 4"
+    - value: "flash LED doubles as recording indicator"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 345"
+  sensors:
+    - value: "ambient light phototransistor V4400 with NTC, read by Retu's ADC"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 56, p. 348"
+    - value: "camera slide switch S5202 - this manual names the input 'Helen pin mcbsp1_sync' in the text and 'GPIO53' in the table"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 344, p. 366; doc:rm57/Sch1 p. 6, p. 8"
+    - value: "RS-MMC cover switch S5200; battery temperature NTC and BSI on Retu"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 343"
+    - value: "accelerometer, proximity, magnetometer, hall sensor: none"
+      evidence: "[D]"
+      note: "from: parts list"
+  battery:
+    - value: "SIM: logic in RAP3G, level shifting / power / detection in Retu (VSIM1 1.8 or 3.0 V), connector X2700, clock 3.2 MHz default"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 144, p. 341, p. 342, p. 358; doc:rm57/Sch1 p. 3, p. 5"
+    - value: "battery BL-5C Li-ion 900 mAh on Lynx connector X2070 (VBAT, BSI, GND), BTEMP NTC on the PWB"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 18, p. 19, p. 343, p. 360"
+    - value: "charger on Tahvo VCharIn1,2 (ACP-12, LCH-12); back-up battery G2200 on Retu"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 45, p. 359, p. 366"
+  unusual:
+    - value: "a GSM-only phone built on the WCDMA-capable RAP3G V2.11 and the WCDMA-capable Hinku/Vinku pair, with their WCDMA pins unused [C:fw] / [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:rm57/Iss1/L3L4 p. 45, p. 50; doc:rm57/Sch1 p. 9"
+    - value: "test interfaces: JTAG pins on RAP3G and Helen3, ETM pin groups, 'TEST IF' block in the block diagram"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 334; doc:rm57/Sch1 p. 5, p. 6"
+    - value: "self-test names: ST_CDSP_RF_BB_IF_TEST, ST_CDSP_RF_SUPPLY_TEST, ST_CDSP_TX_IQ_TEST, ST_CDSP_TXC_DATA_TEST, ST_CDSP_RX_PLL_PHASE_LOCK_TEST, ST_CDSP_TX_PLL_PHASE_LOCK_TEST, ST_CDSP_RX_IQ_LOOP_BACK_TEST, ST_CDSP_GSM_TX_POWER_TEST, ST_LPRF_IF_TEST, ST_LPRF_AUDIO_LINES_TEST, ST_BT_WAKEUP_TEST"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 165, p. 220"
+    - value: "WLAN: none; GPS: none on board; DVB-H: none; hard disk: none; TV-out: none; hardware accelerator chip: none"
+      evidence: "[D]"
+      note: "from: parts list and block diagram"
+
+boards:
+  engine:
+    - value: "System/RF module (main PWB) type code 1LF; UI module (keyboard PWB) type code 1HV, joined by a board-to-board spring connector"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 16, p. 17, p. 333"
+    - value: "component parts list and component layouts '1LF_09a'"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 23, p. 28, p. 59"
+    - value: "X2060 'module ID component'"
+      evidence: "[C:fw]"
+      source: "doc:rm57/Iss1/L3L4 p. 56"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID values and their changes, MCU software prerequisites: no HWID bulletin for RM-57/58 in the set; looked in: rm57 directory - only the L3/L4, the schematics and the L1/L2 manual"
+
+firmware:
+  census:
+    value: "7 builds; depth full: every package of the subset was read; packages: listed 31 ok 15; more on its shelf that name no type: empty 5 ok 11; images by role: core 7 variant 177; versions 3.10.6 to 7.11.00; dates 11-04-05 to 15-03-07; decryption none needed, plain 7"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "31 packages named for the type in the full library's listing; 9 versions by name, 3.10.6 to 7.11.00; 31 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "library: `6681 RM-57.zip`, 1.15 GB"
+      evidence: "[C]"
+      source: "census:bb5 listing of the BB5 subset (2026-10-09, 60 entries)"
+      note: "contents (versions, variants, image roles, partitions): the census"
+  versions:
+    value: "3.10.6, 3.20.3, 4.00.15, 5.37.01, 6.09.00, 6.32.00, 7.11.00"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 000C192101002000 000C192101002100 000C192101002200 (the middle digits 192101); the application engine's flash algorithm 'OMAP1610 GBBM-1.8.1 ALG' accepts the hardware ids 17100700 17100701 17100702 17100703"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR APE NAND; the table of contents at CMT 0x400; partitions written (name=size): CMT NOLO=5532 CMT DSP0=1378074 CMT MCUSW=3185468 APE X-LOADER=10240 APE SOS+LOADER=13824 APE SOS+XZIP=29696 APE SOS*CORE=15531520 CMT RAP3=0 CMT ADL=131072 CMT VECTORS=1848; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: rofs rofx rom.eka1; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): APE:SOS+LOADER=arm9/v5t APE:SOS+XZIP=none/v5t APE:X-LOADER=none/v5t CMT:NOLO=none/v4t; a loader's memory layout table: R&D SOS+XZIP@10090000 PAPUBKEYS PASUBTOC SOS*CORE@100FFC00 ADL-INFO@10010000 ADL@10100000 SOS+LOADER@10005000 SOS+ADL_RAM@20003FFC TOC@20000100 RTIntegIntr@00000096 HEAP_START@11F00000 HEAP_END@11FFFFFF"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 4 distinct programs by CodeId, 1377098 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "14 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CMT_APE_WAKEUP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "38 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "24 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; clock timers, wdog; dsp-interface mdi_rap3g; flash flash; indicators light; the files: hw_aci.c hw_ad.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_irq_1.c hw_kasumi.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_reg.c hw_retu.c hw_tahvo.c hw_timers.c hw_version.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v0.9 Series60v1.0 Series60v1.1 Series60v1.2 Series60v2.0 Series60v2.1 Series60v2.6; device drivers in the ROM's listing: bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd camparifpdd.pdd campdd.pdd custom.ldd dataport.csy dhal.ldd ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy efat32.fsy ehwa.ldd ehwaomap.pdd elocal.fsy erofs.fsy euart1.pdd euart2.pdd eusbc.ldd ircomm.csy isa_if_driver.ldd isa_if_driver_2nd.ldd lcd.ldd lightldd.ldd lightpdd.pdd medint.pdd medmmc.pdd mednand.pdd phonetsy.tsy secldd.ldd secpdd.pdd sosadlserver.ldd ssi.pdd test.ldd usbisa.ldd xbus.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+  product_codes:
+    value: "82 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:bb5 Care manifests"
+
+hardware:
+  - item: "rap3g-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "helen3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "helen3-c55x"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "link-cmt-ape"
+    basis: "documents"
+    from:
+      - "silicon.family"
+  - item: "bt202-bc3"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "hinku-vinku"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "nand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.nand_combo"
+  - item: "mmc"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-176x208"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "firmware"
+      record: "the documents: HELEN3 = OMAP1710 (the 6630's Issue 2 manual and every other manual of the line; reading:bb5"
+      finding: "the application engine's flash algorithm is 'OMAP1610 GBBM-1.8.1 ALG', and its containers accept hardware ids spelled 17100700 17100701 17100702 17100703: an id read as the OMAP1710's on a phone whose algorithm says OMAP1610 [D]"
+      source: "census:bb5 arrangement, SoC, surprises"
+  questions: []
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read [C:fw]: Iss1/L3L4 = L3_L4_Issue_1_2005-04__RM-57_58.pdf (390 pages: general information, parts list with the RM-58 variant parts, BB troubleshooting flowcharts for clocking and flashing, RF key components, system module whole); Sch1 = Schematics_Issue_1__6681_RM-57_58.pdf (10 sheets, images without text layer - sheets 3-9 rendered); L1L2-1.0 = L1_L2_1.0_2005-03-15__6681_RM-57_6682_RM-58_Service_Manual_L1_2_V2.pdf; missing [U]: any service bulletin (HWID, component changes) for RM-57/58, Nokia part codes, a higher issue, the signal overview sheet in the separate schematics file"
+  documents_status: "doc:rm57; GSM-only: no WCDMA RF parts"
+  web: []

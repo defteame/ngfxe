@@ -1,0 +1,370 @@
+# SPDX-License-Identifier: MPL-2.0
+# The ngfxe workspace: src/<product>/apps/<crate>, src/<product>/libs/<group>/<crate>, the kits tools/<kit>/<crate>,
+# tools/xtask and the trials in tests/.
+[workspace]
+resolver = "3"
+members = ["src/*/apps/*", "src/*/libs/*/*", "tools/*/ngfxe-*", "tools/xtask", "tests"]
+# the npm packages, and the fuzz targets, which are a workspace of their own
+exclude = [
+  "src/emulator/apps/ngfxe-app-ui",
+  "src/emulator/libs/app/ngfxe-core",
+  "src/firmware-tools/apps/ngfxe-fw-studio-ui",
+  "src/firmware-tools/libs/facade/ngfxe-fw-studio-client",
+  "src/product-catalog/apps/ngfxe-catalog-browser",
+  "src/shared/libs/host/ngfxe-host-web",
+  "src/shared/libs/ui/ngfxe-brand",
+  "src/shared/libs/ui/ngfxe-theme-default",
+  "src/shared/libs/ui/ngfxe-ui-kit",
+  "src/shared/libs/ui/ngfxe-ui-tokens",
+  "src/site/apps/ngfxe-site",
+  "tools/fuzz/ngfxe-fuzz-targets",
+]
+
+[workspace.package]
+version = "0.3.1"                                # lockstep (`docs/decisions.md#versioning`)
+edition = "2024"
+rust-version = "1.96"                            # Cranelift 0.136's minimum (the DSP translator's native executor)
+license = "MPL-2.0"                              # `docs/decisions.md#licence`
+repository = "https://github.com/defteame/ngfxe"
+publish = false                                  # nothing goes to crates.io
+
+[workspace.dependencies]
+# An external row's comment says why its home or our own code does not do the job, and what it adds to the web module
+# (`cargo xtask check-homes`).
+# ---- internal ----
+ngfxe-bytes = { path = "src/shared/libs/base/ngfxe-bytes" }
+ngfxe-digest = { path = "src/shared/libs/base/ngfxe-digest" }
+ngfxe-catalog-facts = { path = "src/product-catalog/libs/facts/ngfxe-catalog-facts" }
+ngfxe-jpeg = { path = "src/shared/libs/base/ngfxe-jpeg" }
+ngfxe-signing = { path = "src/shared/libs/base/ngfxe-signing" }
+ngfxe-zip = { path = "src/shared/libs/base/ngfxe-zip" }
+ngfxe-pc = { path = "src/emulator/libs/wire/ngfxe-pc" }
+ngfxe-sounds = { path = "src/emulator/libs/sound/ngfxe-sounds" }
+ngfxe-fw-core = { path = "src/firmware-tools/libs/foundation/ngfxe-fw-core" }
+ngfxe-fw-codec = { path = "src/firmware-tools/libs/foundation/ngfxe-fw-codec" }
+ngfxe-fw-kb = { path = "src/firmware-tools/libs/foundation/ngfxe-fw-kb" }
+ngfxe-fw-crypt = { path = "src/firmware-tools/libs/foundation/ngfxe-fw-crypt" }
+ngfxe-fmt-installer = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-installer" }
+ngfxe-fmt-archive = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-archive" }
+ngfxe-fmt-dp = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-dp" }
+ngfxe-fmt-phoenix = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-phoenix" }
+ngfxe-fmt-ppm = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-ppm" }
+ngfxe-fmt-pm = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-pm" }
+ngfxe-fmt-symbian = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-symbian" }
+ngfxe-fw-mcu = { path = "src/firmware-tools/libs/image/ngfxe-fw-mcu" }
+ngfxe-fw-write = { path = "src/firmware-tools/libs/image/ngfxe-fw-write" }
+ngfxe-fw-vfs = { path = "src/firmware-tools/libs/facade/ngfxe-fw-vfs" }
+ngfxe-fw-analyze = { path = "src/firmware-tools/libs/image/ngfxe-fw-analyze" }
+ngfxe-fw-census = { path = "src/firmware-tools/libs/image/ngfxe-fw-census" }
+ngfxe-fw-proto = { path = "src/firmware-tools/libs/facade/ngfxe-fw-proto" }
+ngfxe-fw-facade = { path = "src/firmware-tools/libs/facade/ngfxe-fw-facade" }
+ngfxe-emu-core = { path = "src/emulator/libs/core/ngfxe-emu-core" }
+ngfxe-emu-bus = { path = "src/emulator/libs/core/ngfxe-emu-bus" }
+ngfxe-emu-state = { path = "src/emulator/libs/core/ngfxe-emu-state" }
+ngfxe-emu-state-derive = { path = "src/emulator/libs/core/ngfxe-emu-state-derive" }
+ngfxe-emu-machine = { path = "src/emulator/libs/core/ngfxe-emu-machine" }
+ngfxe-emu-instruments = { path = "src/emulator/libs/core/ngfxe-emu-instruments" }
+ngfxe-emu-script = { path = "src/emulator/libs/runtime/ngfxe-emu-script" }
+ngfxe-emu-spec = { path = "src/emulator/libs/runtime/ngfxe-emu-spec" }
+ngfxe-emu-session = { path = "src/emulator/libs/runtime/ngfxe-emu-session" }
+ngfxe-emu-factory = { path = "src/emulator/libs/runtime/ngfxe-emu-factory" }
+ngfxe-node-upp = { path = "src/emulator/libs/nodes/ngfxe-node-upp" }
+ngfxe-subsys-lead3 = { path = "src/emulator/libs/nodes/ngfxe-subsys-lead3" }
+ngfxe-node-tiku = { path = "src/emulator/libs/nodes/ngfxe-node-tiku" }
+ngfxe-assembly = { path = "src/emulator/libs/nodes/ngfxe-assembly" }
+ngfxe-emu-proto = { path = "src/emulator/libs/runtime/ngfxe-emu-proto" }
+ngfxe-args = { path = "src/emulator/libs/host/ngfxe-args" }
+ngfxe-isa-arm = { path = "src/shared/libs/isa/ngfxe-isa-arm" }
+ngfxe-c55x-deltas = { path = "src/shared/libs/isa/ngfxe-c55x-deltas" }
+ngfxe-isa-c55x = { path = "src/shared/libs/isa/ngfxe-isa-c55x" }
+ngfxe-regs = { path = "src/shared/libs/soc/ngfxe-regs" }
+ngfxe-cpu-arm = { path = "src/emulator/libs/cpu/ngfxe-cpu-arm" }
+ngfxe-cpu-c55x = { path = "src/emulator/libs/cpu/ngfxe-cpu-c55x" }
+ngfxe-xlat = { path = "src/emulator/libs/translator/ngfxe-xlat" }
+ngfxe-xlat-c55x = { path = "src/emulator/libs/translator/ngfxe-xlat-c55x" }
+ngfxe-xlat-arm = { path = "src/emulator/libs/translator/ngfxe-xlat-arm" }
+ngfxe-xlat-wasm = { path = "src/emulator/libs/translator/ngfxe-xlat-wasm" }
+ngfxe-xlat-native = { path = "src/emulator/libs/translator/ngfxe-xlat-native" }
+ngfxe-ip-upp = { path = "src/emulator/libs/hardware/ngfxe-ip-upp" }
+ngfxe-ip-lead3 = { path = "src/emulator/libs/hardware/ngfxe-ip-lead3" }
+ngfxe-ip-wd2 = { path = "src/emulator/libs/hardware/ngfxe-ip-wd2" }
+ngfxe-ip-tiku = { path = "src/emulator/libs/hardware/ngfxe-ip-tiku" }
+ngfxe-pmic-uem = { path = "src/emulator/libs/hardware/ngfxe-pmic-uem" }
+ngfxe-part-mem = { path = "src/emulator/libs/hardware/ngfxe-part-mem" }
+ngfxe-part-display = { path = "src/emulator/libs/hardware/ngfxe-part-display" }
+ngfxe-part-camera = { path = "src/emulator/libs/hardware/ngfxe-part-camera" }
+ngfxe-part-audio = { path = "src/emulator/libs/hardware/ngfxe-part-audio" }
+ngfxe-part-power = { path = "src/emulator/libs/hardware/ngfxe-part-power" }
+ngfxe-part-input = { path = "src/emulator/libs/hardware/ngfxe-part-input" }
+ngfxe-part-sensor = { path = "src/emulator/libs/hardware/ngfxe-part-sensor" }
+ngfxe-part-wireless = { path = "src/emulator/libs/hardware/ngfxe-part-wireless" }
+ngfxe-part-sim = { path = "src/emulator/libs/hardware/ngfxe-part-sim" }
+ngfxe-part-rf = { path = "src/emulator/libs/hardware/ngfxe-part-rf" }
+ngfxe-part-trace = { path = "src/emulator/libs/hardware/ngfxe-part-trace" }
+ngfxe-dsp = { path = "src/emulator/libs/dsp/ngfxe-dsp" }
+ngfxe-dsp-hle-mdi = { path = "src/emulator/libs/dsp/ngfxe-dsp-hle-mdi" }
+ngfxe-mdi = { path = "src/emulator/libs/dsp/ngfxe-mdi" }
+ngfxe-phonet = { path = "src/emulator/libs/wire/ngfxe-phonet" }
+ngfxe-bts = { path = "src/emulator/libs/network/ngfxe-bts" }
+ngfxe-gsm = { path = "src/emulator/libs/network/ngfxe-gsm" }
+ngfxe-um = { path = "src/emulator/libs/network/ngfxe-um" }
+ngfxe-ipnet = { path = "src/emulator/libs/network/ngfxe-ipnet" }
+ngfxe-net-vocab = { path = "src/emulator/libs/network/ngfxe-net-vocab" }
+ngfxe-transcode = { path = "src/emulator/libs/network/ngfxe-transcode" }
+ngfxe-vnet = { path = "src/emulator/libs/network/ngfxe-vnet" }
+ngfxe-desc = { path = "src/emulator/libs/phones/ngfxe-desc" }
+ngfxe-parts = { path = "src/emulator/libs/phones/ngfxe-parts" }
+ngfxe-products-upp = { path = "src/emulator/libs/phones/ngfxe-products-upp" }
+ngfxe-products-sketches = { path = "src/emulator/libs/phones/ngfxe-products-sketches" }
+ngfxe-products-tiku = { path = "src/emulator/libs/phones/ngfxe-products-tiku" }
+# no family by default: each dependent names the families it reads (the assembly's family features turn them on)
+ngfxe-catalogue = { path = "src/emulator/libs/phones/ngfxe-catalogue", default-features = false }
+ngfxe-content = { path = "src/emulator/libs/app/ngfxe-content" }
+ngfxe-host = { path = "src/shared/libs/host/ngfxe-host" }
+ngfxe-ws = { path = "src/shared/libs/host/ngfxe-ws" }
+ngfxe-site-policy = { path = "src/shared/libs/host/ngfxe-site-policy" }
+ngfxe-update = { path = "src/shared/libs/host/ngfxe-update" }
+ngfxe-http = { path = "src/shared/libs/host/ngfxe-http" }
+ngfxe-scenarios = { path = "src/emulator/libs/host/ngfxe-scenarios" }
+ngfxe-hostlink = { path = "src/emulator/libs/host/ngfxe-hostlink" }
+ngfxe-pc-tcp = { path = "src/emulator/libs/host/ngfxe-pc-tcp" }
+ngfxe-images = { path = "src/emulator/libs/host/ngfxe-images" }
+ngfxe-images-publish = { path = "src/emulator/libs/host/ngfxe-images-publish" }
+ngfxe-registry = { path = "src/emulator/libs/host/ngfxe-registry" }
+ngfxe-host-fetch = { path = "src/emulator/libs/host/ngfxe-host-fetch" }
+ngfxe-fw-host = { path = "src/firmware-tools/libs/facade/ngfxe-fw-host" }
+ngfxe-app-proto = { path = "src/emulator/libs/app/ngfxe-app-proto" }
+ngfxe-app-model = { path = "src/emulator/libs/app/ngfxe-app-model" }
+ngfxe-skin = { path = "src/emulator/libs/app/ngfxe-skin" }
+ngfxe-cli = { path = "src/emulator/apps/ngfxe-cli" }
+ngfxe-app-shell = { path = "src/emulator/libs/app/ngfxe-app-shell" }
+ngfxe-app-factory = { path = "src/emulator/libs/app/ngfxe-app-factory" }
+ngfxe-app-driver = { path = "src/emulator/libs/app/ngfxe-app-driver" }
+ngfxe-fw-cli = { path = "src/firmware-tools/apps/ngfxe-fw-cli" }
+ngfxe-testkit = { path = "tools/testkits/ngfxe-testkit" }
+ngfxe-emu-testkit = { path = "tools/testkits/ngfxe-emu-testkit" }
+ngfxe-device-bench = { path = "tools/testkits/ngfxe-device-bench" }
+ngfxe-xlat-testkit = { path = "tools/testkits/ngfxe-xlat-testkit" }
+ngfxe-trial-builds = { path = "tools/testkits/ngfxe-trial-builds" }
+ngfxe-parity = { path = "tools/measure/ngfxe-parity" }
+ngfxe-c55x-ref = { path = "tools/c55x/ngfxe-c55x-ref" }
+ngfxe-c55x-kit = { path = "tools/c55x/ngfxe-c55x-kit" }
+# the trials' package (tests/): its library is the trials' and the lab's support, and re-exports the build table
+ngfxe-tests = { path = "tests" }
+
+# ---- external: exact pins where minors break APIs (Tauri, wasm-bindgen), else caret + Cargo.lock; checked on 1.97.1
+# for native and wasm32 ----
+thiserror = { version = "2.0.21", default-features = false }
+hashbrown = { version = "0.17.1", default-features = false }
+miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"] }
+brotli = { version = "9.0.0", default-features = false, features = ["std"] }                                # xtask web: brotli-11 sizes (the budgets are brotli)
+lzma-rust2 = { version = "0.21.0", default-features = false }                                               # decoder only; always the exact size
+crc32fast = { version = "1.5.2", default-features = false }
+libm = "0.2.16"                                                                                             # pure-Rust trigonometry: the skin converter's arcs, the same on every build
+md-5 = { version = "0.11.0", default-features = false }
+sha1 = { version = "0.11", default-features = false }
+sha2 = { version = "0.11.0", default-features = false }
+lzxd = "0.2.7"
+zip = { version = "9.0.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+sevenz-rust2 = { version = "0.23.0", default-features = false }
+serde = { version = "1.0.229", default-features = false, features = ["derive", "alloc"] }
+serde_json = "1.0.151"
+ts-rs = { version = "12.0.1", default-features = false, features = ["serde-compat", "no-serde-warnings"] }  # the web core's TypeScript types; generator only
+toml = "1.1"
+regex = "1.13.1"                                                                                            # regular expressions for the scenarios' `log` patterns and the checks
+toml-nostd = { package = "toml", version = "1.1", default-features = false, features = ["parse", "serde"] } # the no_std parser (ngfxe-fw-mcu's signature sets)
+postcard = { version = "1.1.3", default-features = false, features = ["alloc"] }
+serde_bytes = { version = "0.11.19", default-features = false, features = ["alloc"] }                       # the protocol's octet fields as byte strings: one copy instead of a call per octet
+# the hosted relay's HTTP and runtime, for ngfxe-gateway alone; the shared crates stay blocking
+tokio = { version = "1.53.1", default-features = false }
+hyper = { version = "1.11.1", default-features = false }
+hyper-util = { version = "0.1.21", default-features = false }
+http = "1.5.0"
+http-body-util = "0.1.5"
+bytes = "1.12.1"
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12", "logging"] } # the hosted fetches' TLS on the runtime (ngfxe-gateway), rustls on ring like ureq
+syn = "3"
+quote = "1"
+proc-macro2 = "1"
+clap = { version = "4.6.7", features = ["derive", "wrap_help"] }
+anyhow = "1.0.104"
+crossbeam-channel = "0.5.17"
+rtrb = "0.4.0"
+cpal = { version = "0.18.2", default-features = false }
+windows = { version = "0.62.2", default-features = false }                                               # the live camera's DirectShow and the desktop app's monitor DPI; already in the graph (cpal, Tauri)
+windows-core = { version = "0.62.2", default-features = false }                                          # the `interface` macro's paths (qedit.h's ISampleGrabber)
+windows-sys = { version = "0.61.2", default-features = false }                                           # kernel32 calls a crate declares for its own OS calls (thread placement, CPU clocks); already in the graph
+png = "0.18.1"
+zune-jpeg = { version = "0.5.15", default-features = false }                                             # phone photos (ngfxe-skin::picture)
+zune-core = { version = "0.5.3", default-features = false }
+image-webp = "0.2.4"                                                                                     # the skins' cutouts: lossless WebP with alpha (ngfxe-skin::picture)
+quick-xml = { version = "0.42.0", default-features = false }                                             # SVG pictures held to their static profile, outlines read from SVG (ngfxe-skin::svg)
+directories = "6.0.0"
+keyboard-types = { version = "0.8.3", default-features = false }                                         # the key map's vocabulary: W3C `code` names
+# the desktop programs' system file dialogs (deny.toml bans egui)
+rfd = "0.17.2"
+wasm-bindgen = "=0.2.128"                                        # must equal wasm-bindgen-cli (xtask web checks)
+wasm-bindgen-futures = "0.4.78"
+js-sys = "0.3.105"
+wasm-encoder = { version = "0.260.0", default-features = false } # the translator's browser executor: its blocks as wasm modules at run time
+# the translator's desktop executor: its blocks compiled into the process at run time (Apache-2.0 WITH LLVM-exception)
+cranelift-codegen = "0.136.1"
+cranelift-frontend = "0.136.1"
+cranelift-jit = "0.136.1"
+cranelift-module = "0.136.1"
+cranelift-native = "0.136.1"
+region = "3.0.2"                                                                                           # the desktop executor's code arena (executable memory); already in the graph (cranelift-jit)
+libc = "0.2.185"                                                                                           # huge pages on Linux (madvise) and thread placement on Linux and macOS; already in the graph
+web-sys = "0.3.105"
+ureq = { version = "3.4.2", default-features = false, features = ["rustls-no-provider"] }                  # the HTTPS clients (pre-built images, updates, the internet port), set up by ngfxe-http
+rustls-native-certs = "0.8.4"                                                                              # TLS roots from the platform's trust store (no bundled root list)
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] } # ureq's TLS on ring (no aws-lc: no cmake or NASM to build)
+ring = { version = "0.17.14", default-features = false }                                                   # Ed25519 for ngfxe's signatures (ngfxe-signing), from the TLS library
+url = "2.5.8"                                                                                              # a link out of a desktop window (Tauri's `Url`); already in the graph
+zeroize = { version = "1.9.0", default-features = false, features = ["alloc"] }                            # key wipes the compiler keeps; already in the graph (rustls)
+getrandom = "0.3.4"                                                                                        # the hosted relay's daily log key; already in the graph
+proptest = { version = "1.11.0", default-features = false, features = ["std", "bit-set"] }                 # no fork or timeout: no test sets them
+trybuild = "1.0.121"
+cab = "0.6.0"                                                                                              # MSCF test oracle only
+ropus = { version = "=0.12.18", default-features = false }                                                 # the built-in sounds' Opus decoder and the sounds tool's encoder: libopus 1.5.2's fixed-point port, BSD-3-Clause
+libtest-mimic = "0.8.2"                                                                                    # loud-skip trials (harness = false)
+# the desktop app's shell: Tauri 2 over the system's web view (MIT OR Apache-2.0), exact pins, with @tauri-apps/api pinned
+# to the same minor in src/emulator/libs/app/ngfxe-core; no plugin, updater or tray
+tauri = { version = "=2.12.0", default-features = false, features = ["wry", "common-controls-v6", "custom-protocol"] }
+tauri-build = { version = "=2.7.0", default-features = false, features = ["config-json"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"            # allowed only in modules listed in repo-policy.toml [unsafe] (`docs/decisions.md#unsafe`)
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "warn"
+unreachable_pub = "warn"
+unused_qualifications = "warn"
+
+# The same in every crate; the sets that vary by crate sit at the crate roots (`docs/decisions.md#lint-sets`).
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+undocumented_unsafe_blocks = "deny"     # every unsafe block carries // SAFETY:
+large_stack_arrays = "deny"
+large_stack_frames = "deny"
+print_stdout = "warn"                   # apps and xtask allow at the crate root
+print_stderr = "warn"
+mem_forget = "warn"
+exit = "warn"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+# An interpreter at opt-level 0 is unusable, so dependencies and the hot crates are optimised even in dev. `gate` runs
+# the firmware trials at release speed with overflow checks on: an unintended overflow is a bug, never a wrap.
+[profile.dev.package."*"]
+opt-level = 2
+
+# The ARM core is every firmware trial's hot path: optimised even in dev (about ten times the unoptimised speed).
+[profile.dev.package.ngfxe-cpu-arm]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = "line-tables-only"
+
+[profile.gate]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+debug-assertions = true
+overflow-checks = true
+panic = "unwind"
+
+# The firmware trials' build (`cargo xtask validate` builds with `--cargo-profile firmware`, into `target/firmware`): dev
+# with the DSP's hot path optimised, found by profiling (the DSP core and decoder, the translator, the SoC's blocks, the
+# node's fabric, the Lead3 subsystem, the bus and state types under them). Unoptimised, the DSP-heavy trials hit
+# nextest's 1,200 s limit. A separate profile, because the rows cost two more minutes of rebuild that dev builds skip.
+[profile.firmware]
+inherits = "dev"
+
+[profile.firmware.package.ngfxe-cpu-c55x]
+opt-level = 3
+
+[profile.firmware.package.ngfxe-isa-c55x]
+opt-level = 3
+
+[profile.firmware.package.ngfxe-xlat]
+opt-level = 3
+
+[profile.firmware.package.ngfxe-xlat-c55x]
+opt-level = 3
+
+[profile.firmware.package.ngfxe-ip-upp]
+opt-level = 3
+
+[profile.firmware.package.ngfxe-node-upp]
+opt-level = 3
+
+[profile.firmware.package.ngfxe-subsys-lead3]
+opt-level = 3
+
+[profile.firmware.package.ngfxe-emu-core]
+opt-level = 3
+
+[profile.firmware.package.ngfxe-emu-bus]
+opt-level = 3
+
+[profile.firmware.package.ngfxe-emu-state]
+opt-level = 3
+
+# The trials' package at opt-level 1: a trial that brings its own bus or executor compiles the DSP core and translator
+# into its own binary, out of reach of the rows above (`dsp_amr`: 840 s without this row, under 190 s with it).
+[profile.firmware.package.ngfxe-tests]
+opt-level = 1
+
+# The web builds: a small UI module, a fast machine worker. `cargo xtask web` builds the firmware studio's core module
+# with the first; the web core's modules (machine, LLE, PC, factory) and the studio's engine module with the second. No
+# debug info: the sizes are what ships.
+[profile.wasm-ui]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+
+[profile.wasm-machine]
+inherits = "release"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+
+# The skins' reader, checks and fit run only when a face is built or a skin imported, never on the machine's path: built
+# for size in the machine module (entry points kept out of line; ngfxe-skin's docs), saving 7.7 kB brotli of 33 kB.
+[profile.wasm-machine.package.ngfxe-skin]
+opt-level = "z"
+
+# The ZIP reader and writer (skins, exported phone instances) run off the machine's path too: built for size.
+[profile.wasm-machine.package.ngfxe-zip]
+opt-level = "z"
+
+# The desktop programs (`cargo xtask desktop --release`, into `<target>/desktop/`): release speed with unwinding, so the
+# core's thread catches a machine's panic and reports it to the page (Cargo cannot set `panic` per package).
+[profile.desktop]
+inherits = "release"
+panic = "unwind"
+
+[profile.bench]
+inherits = "release"
+debug = true
+
+# The speed bench's builds (`cargo xtask bench`): the `bench` settings in their own directory, `<target>/measure/`, since
+# `cargo build --release` overwrites Cargo's built-in `bench` output in `release/`. A base commit builds in its own
+# target (`ab/base/`) with its own tree's `bench` profile.
+[profile.measure]
+inherits = "release"
+debug = true

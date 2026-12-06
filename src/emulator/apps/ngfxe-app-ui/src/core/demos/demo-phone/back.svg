@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="1400" viewBox="0 0 600 1400">
+  <!-- SPDX-License-Identifier: CC0-1.0 -->
+  <!-- the demo core's phone, drawn from back: a stand-in for a cutout photo, its keys where the demo's views place them -->
+  <defs>
+  <linearGradient id="b" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#5a6070"/>
+  <stop offset="1" stop-color="#2c3038"/>
+  </linearGradient>
+  </defs>
+  <rect x="70" y="90" width="460" height="1220" rx="110" fill="url(#b)" stroke="#444a54" stroke-width="4"/>
+  <circle cx="300" cy="210" r="46" fill="#15171a" stroke="#8a9099" stroke-width="6"/>
+  <rect x="156" y="314" width="288" height="288" rx="14" fill="#15171a"/>
+  <rect x="172" y="330" width="256" height="256" fill="#a9b98a"/>
+  <rect x="150" y="900" width="300" height="260" rx="30" fill="#3a404c" stroke="#2a2e36" stroke-width="3"/>
+</svg>

@@ -1,0 +1,47 @@
+schema: 7
+designator: "RM-410"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-410"
+    packages: 2
+    mcu_sw_versions: 2
+    first_version: "04.60"
+    last_version: "04.86"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 2
+
+builds:
+  - build: "d82c476d9206e48b4a6a9f53e3a75044088c73b1b1d09774ba5762c80f2a9a6a"
+    version: "04.86"
+    version_source: "identity-block"
+    date: "08-08-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-411"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm411__04.86.mcusw"
+        size: 20780874
+        sha256: "d82c476d9206e48b4a6a9f53e3a75044088c73b1b1d09774ba5762c80f2a9a6a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1617168
+        code_id: "6fd0928167f5c72e81360c5efc7b98290615f1110be3ef9d2aefe3c81acb10d2"
+    packages:
+      - file: "RM-410_DP20_3.00__sw-04.86.exe"
+        size: 34029773
+        sha256: "7ff0156ae2cce2ae1bbd90b3191ac2fbacadbdee54611d44bb482ae5b7fa3448"
+      - file: "rm411_CareDP_7.10_07.23.exe"
+        size: 181351351
+        sha256: "a43319a87605d30c9028b55e99e1a7b9786f20f64deabf09ee97f571147d285f"

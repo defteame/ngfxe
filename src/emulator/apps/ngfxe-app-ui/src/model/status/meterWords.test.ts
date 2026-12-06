@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: MPL-2.0
+// The status bar's words: the DSP, the speed in each of its states — whole, short and as wide as it ever says —, and
+// the network.
+
+import { describe, expect, it } from "vitest";
+
+import { dspWords, networkWords, speedShort, speedState, speedWidest, speedWords, stepsShort } from "./meterWords";
+
+const at = (speed_pct: number, paused = false, fast = false) => ({ speed_pct, paused, fast });
+
+describe("the status bar's words", () => {
+  it("name the DSP that runs", () => {
+    expect(dspWords("lle")).toBe("LLE");
+    expect(dspWords("hle")).toBe("HLE");
+  });
+
+  it("say the speed's state, whole and short, and keep room for its widest", () => {
+    expect(speedState(at(100))).toBe("real");
+    expect(speedState(at(80))).toBe("slow");
+    expect(speedState(at(0))).toBe("real");
+    expect(speedState(at(250, false, true))).toBe("fast");
+    expect(speedState(at(100, true))).toBe("paused");
+    expect(speedWords(at(100))).toBe("100 %");
+    expect(speedWords(at(0))).toBe("Realtime");
+    expect(speedWords(at(250, false, true))).toBe("Unlimited · 250 %");
+    expect(speedShort(at(250, false, true))).toBe("250 %");
+    expect(speedShort(at(0, false, true))).toBe("Unlimited");
+    expect(speedWidest(at(250, false, true), true)).toBe("Unlimited · 1000 %");
+    expect(speedWidest(at(250, false, true), false)).toBe("1000 %");
+    expect(speedWidest(at(42), true)).toBe("100 %");
+  });
+
+  it("say the network: the cell's name, registered, searching, none, the phone off", () => {
+    expect(networkWords({ net: "registered", net_name: "ngfxe", powered: true })).toBe("ngfxe");
+    expect(networkWords({ net: "registered", net_name: "", powered: true })).toBe("Registered");
+    expect(networkWords({ net: "searching", net_name: "", powered: true })).toBe("Searching…");
+    expect(networkWords({ net: "searching", net_name: "", powered: false })).toBe("—");
+    expect(networkWords({ net: "off", net_name: "", powered: true })).toBe("No network");
+  });
+});
+
+describe("the machine's steps", () => {
+  it("say a short figure with their noun", () => {
+    expect([0, 1, 950, 1000, 1234, 78_000_000, 5_858_447_359].map(stepsShort)).toEqual([
+      "0 steps",
+      "1 step",
+      "950 steps",
+      "1.0 K steps",
+      "1.2 K steps",
+      "78.0 M steps",
+      "5.9 B steps",
+    ]);
+  });
+});

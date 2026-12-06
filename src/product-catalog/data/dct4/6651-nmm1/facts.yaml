@@ -1,0 +1,424 @@
+schema: 7
+
+summary:
+  designator: "NMM-1"
+  aliases: []
+  model: "6651"
+  names:
+    - "6651"
+  generation: "dct4"
+  family: "tiku"
+  nodes:
+    - "tiku"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "C-DSP + A-DSP (Lead3) + DCT/ME"
+  ui: "S40 1st"
+  announced: null
+  released: "2004-07-20"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 1
+  mcu_sw_versions: 1
+  first_version: "03.07"
+  last_version: "03.07"
+  census: "joined"
+  builds: 1
+  documents: "none"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "NHM-1"
+    note: "the Americas twin of the 6650 with the same body: the same casing"
+
+identity:
+  designator:
+    value: "NMM-1"
+    evidence: "[C]"
+    source: "prior:manifest row 205"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 TIKU BT2; flashing procedure TIKU & BT ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: null
+    evidence: "[U]"
+  names:
+    value: "Nokia 6651 (library package name)"
+    evidence: "[C:fw]"
+    source: "prior:manifest row 205"
+  relations:
+    value: "twin of the 6650 NHM-1"
+    evidence: "[S]"
+    note: "prior:work TIKU '(TIKU, by twin)'"
+  radio:
+    value: "prior:manifest: GSM; prior:work TIKU: GSM+WCDMA — conflict inside prior work"
+    evidence: "[C:fw]"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — no announcement before its availability found in Nokia's releases"
+  released:
+    - value: "2004-07-20"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200407/953214_5.html (http://web.archive.org/web/20040723073123/http://press.nokia.com/PR/200407/953214_5.html), read 2026-10-10"
+      note: "Nokia's release: Nokia's release (Irving, Texas): AT&T Wireless and Nokia 'today announced the immediate availability of the UMTS … Nokia 6651' [the release's date as Nokia's own index of its press releases lists it]; market: the United States (AT&T Wireless)"
+    - value: "2004-Q3"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200410/964184_5.html (http://web.archive.org/web/20041016014138/http://press.nokia.com/PR/200410/964184_5.html), read 2026-10-10"
+      note: "Nokia's report: Nokia's Q3 2004 report: 'Nokia started shipping two models for the Americas: … the Nokia 6651'"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "tiku"
+    evidence: "[S]"
+    note: "by twin"
+  main_asic:
+    value: "by the images: the containers accept the ASIC ids 10C6 10CE"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+    note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+  dsp:
+    - value: null
+      evidence: "[U]"
+    - value: "C-DSP + A-DSP (Lead3) + DCT/ME"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 205)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 2 DSP program slots (adsp, cdsp), interface names MADI MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+  companions:
+    value: null
+    evidence: "[U]"
+  rf:
+    value: null
+    evidence: "[U]"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 9 parts of 4 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: "by the images: external RAM 8 MiB by TIKU's MMU section table"
+    evidence: "[C:fw]"
+    source: "census:dct4 TIKU and WD2"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+  card:
+    value: null
+    evidence: "[U]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    value: "by the images: the display drivers lcd_color, lcd_color_sed15f5, lcd_gen_dif"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  keypad:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: "by the images: the camera driver cam_ccp"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  audio:
+    value: null
+    evidence: "[U]"
+  fm:
+    value: null
+    evidence: "[U]"
+  bluetooth:
+    value: "by the images: the bluetooth driver ollie"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  irda:
+    value: null
+    evidence: "[U]"
+  usb:
+    value: null
+    evidence: "[U]"
+  connector:
+    value: null
+    evidence: "[U]"
+  vibra:
+    value: null
+    evidence: "[U]"
+  lights:
+    value: null
+    evidence: "[U]"
+  sensors:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  unusual:
+    value: null
+    evidence: "[U]"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "1 build; packages that name the type: ok 1; images by role: mcu 1 ppm 2; versions 03.07; dates 23-06-04; decryption supported 1"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "1 package; 1 MCU SW version, 03.07"
+    evidence: "[C]"
+    source: "prior:manifest row 205"
+  record:
+    value: "the MCU images decrypt, Nokia's own checksum closing: 72 of 72 distinct TIKU MCU images of the library's GSM and WCDMA product types"
+    evidence: "[C]"
+    source: "census:dct4 decryption"
+    note: "supersedes prior work's 'enciphered, not readable' (prior:work the library by family); the census measures this product's own"
+  sw_named:
+    value: null
+    evidence: "[U]"
+  versions:
+    value: "03.07"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 10C6 10CE"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 48 rows (SHA-256 c9018e9a79e0548d877f1408a01def3e38061813af9cb9c93afc31e61de3eb1e)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "external RAM 8 MiB by TIKU's MMU section table"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:277E 0020:8826 0020:88C0 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MADI MDI; distinct programs by CodeId: adsp 1 cdsp 1; bytes: adsp 1048576 cdsp 516132; head (count/first byte/fill): adsp 0008/6A/20202020 cdsp 0000/6A/5e805f80"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "19 self-tests named in a build: ST_AEM_CBUS_IF_TEST ST_AUX_DA_LOOP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST ST_WCDMA_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "67 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "32 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; audio audio; bluetooth ollie; camera cam_ccp; clock pll, timers; display lcd_color, lcd_color_sed15f5, lcd_gen_dif; dma sdma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "1 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "display-colour-128x160"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "ti925t"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-two-programs"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-tiku-48"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-sed15f5"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "bt-driver-ollie"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "cam-driver-ccp"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "tiku-wcdma"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+
+open_questions:
+  conflicts:
+    - about: "identity.radio"
+      kind: "record"
+      record: "network 'GSM' in prior:work's appendix (row 205), 'GSM+WCDMA' in its account of the TIKU family"
+      finding: "no service document settles it"
+      source: "reading:dct4"
+  questions:
+    - question: "no service document in the catalog's collection of documents: every hardware fact"
+      closes_by: "documents"
+      source: "reading:dct4"
+      answer: "narrowed [C:fw]: the firmware cells of this page (ASIC ids 10C6 10CE, the core class, the block table, the DSP programs, the driver names) are read from its builds (census:dct4); the parts stay unread"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 205
+      designator: "NMM-1"
+      family: "TIKU"
+      model: "6651"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 1
+      mcu_sw_versions: 1
+      first_version: "03.07"
+      last_version: "03.07"
+  documents:
+    - "MISSING: no service-document zip for the 6651 / NMM-1; not in the hardware matrix"
+  documents_status: null
+  web: []

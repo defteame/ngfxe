@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): every surface is dark first, whatever the system's mode (`docs/architecture/ui.md`'s
+# themes: dark first). The build's root page and the core's demo say so in their HTML now (a dark `color-scheme`), so
+# their first frame and the core demo's own controls are dark under a light system rather than the browser's white. The
+# access-link page takes the palette's values (its words, card, lines, secondary words, the accent in the light), its
+# field the control's 3:1 edge, its second button the quiet tint with no line, and the kit's one focus line.
+#
+# Fails without it [C:run]: pages.rs's `the_root_page_is_dark_first`, mode.test.ts's light ground, dark-first.test.mjs's
+# surfaces; `tools/browser/dark-first.mjs` over a build (the root and the core first). No shot of the matrix moves (it
+# shoots neither the root page, the core's demo nor the access-link page). No machine or A/B output moves.

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+# The submodule ngfxe needs to build and to check, under modules/, its folder named after its repository: the assets.
+[submodule "ngfxe-assets"]
+	path = modules/ngfxe-assets
+	url = https://github.com/defteame/ngfxe-assets.git

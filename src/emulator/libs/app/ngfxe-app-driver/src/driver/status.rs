@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What the window shows of a running machine (the status strip): the session's status, then the outputs and the
+//! machine around them (charger and charge switch, headset and its button, SIM holder, VBAT by the default calibration
+//! or the cell's charge, the network's registration, level and name, and the call). Read only, at the top of a step,
+//! beside the session.
+//!
+//! The session's `Status` carries what every frontend needs; the finer details (light and vibra levels, the charge
+//! switch, the call's party) are the user's surface as the session reads it from the node that answers each part
+//! ([`Session::panel`], [`Session::lights`], [`Session::network`]: `PhoneIo`'s read side); the app reads no node. Each
+//! part is read on its own: a part no node answers leaves its fields as they are and takes no other part with it.
+//!
+//! The compass (`PhoneStatus::compass`) is the first compass inspector's activity ([`names::COMPASS`]: off,
+//! calibrating, measuring). The tone's pitch (`PhoneStatus::sound_hz`) is not part of the surface but a sound model's
+//! own: read from the first sound model inspector that lists one ([`names::SOUND_PITCH`]: the UPP's mixer,
+//! `upp.audio`); 0 when none is named, which the page shows as "playing".
+
+use ngfxe_emu_proto::payload::PowerState;
+use ngfxe_emu_session::surface::{Call, Inspection, Light, LightKind, Network, Panel, SimHolder, names};
+use ngfxe_emu_session::{Session, Status};
+
+use ngfxe_app_proto::status::{CallView, CompassView, NetView, PhoneStatus, SimHolder as SimView};
+
+/// A call as the status names it.
+fn call_view(c: Call) -> CallView {
+    match c {
+        Call::None => CallView::None,
+        Call::Ringing => CallView::Ringing,
+        Call::Calling => CallView::Calling,
+        Call::Active => CallView::Active,
+        Call::Clearing => CallView::Clearing,
+    }
+}
+
+/// The status of the machine behind `s`; the pacing fields (`speed_pct`, `paused`, `fast`) and the keys down are the
+/// driver's to fill.
+#[must_use]
+pub(super) fn phone_status(s: &Session) -> PhoneStatus {
+    let mut out = status_of(&s.status(), &s.panel(), &s.lights(), s.network(), pitch(s));
+    // what is in each connector, by the board's: the face lists them in the same order
+    out.attached = s
+        .attached()
+        .into_iter()
+        .map(|(_, inside)| inside.map(String::from))
+        .collect();
+    out.compass = compass_view(compass(s));
+    out
+}
+
+/// The compass part's activity: its inspector's counter ([`names::COMPASS`]), `None` where no node lists one.
+fn compass(s: &Session) -> Option<u64> {
+    s.inspect_first(names::COMPASS, |i| match i {
+        Inspection::Counters(c) => c.iter().find(|(k, _)| *k == names::COMPASS_ACTIVITY).map(|(_, v)| *v),
+        _ => None,
+    })
+}
+
+/// The compass as the status shows it, from its part's activity (0 off, 1 calibrating, 2 measuring).
+fn compass_view(activity: Option<u64>) -> CompassView {
+    match activity {
+        None => CompassView::None,
+        Some(0) => CompassView::Off,
+        Some(1) => CompassView::Calibrating,
+        Some(_) => CompassView::Measuring,
+    }
+}
+
+/// The tone's pitch, hertz: the first sound model inspector that names one ([`names::SOUND_PITCH`]); `None` where no
+/// node lists one.
+fn pitch(s: &Session) -> Option<u32> {
+    s.inspect_first(names::SOUND_PITCH, |i| match i {
+        Inspection::Counters(c) => c
+            .iter()
+            .find(|(k, _)| *k == names::PITCH_HZ)
+            .and_then(|(_, hz)| u32::try_from(*hz).ok()),
+        _ => None,
+    })
+}
+
+/// The status from the session's own and the surface's parts, each read on its own, and the tone's pitch. The order
+/// follows the fields' dependence: whether the outputs have power first, since the network's registration shows only
+/// while they do.
+fn status_of(
+    st: &Status,
+    panel: &Panel,
+    lights: &[Light],
+    network: Option<Network>,
+    pitch: Option<u32>,
+) -> PhoneStatus {
+    let mut out = PhoneStatus {
+        powered: st.power == PowerState::On,
+        guest_ms: st.guest_us / 1000,
+        steps: st.steps,
+        charger: st.plugs.charger,
+        headset: st.plugs.headset,
+        vibra: st.vibra,
+        net: if !st.network.cell {
+            NetView::Off
+        } else if st.network.registered {
+            NetView::Registered
+        } else {
+            NetView::Searching
+        },
+        ..PhoneStatus::default()
+    };
+    out.sim = match panel.sim {
+        Some(SimHolder::In) => SimView::In,
+        Some(SimHolder::Out) => SimView::Out,
+        _ => SimView::None,
+    };
+    if let Some(powered) = panel.powered {
+        out.powered = powered;
+    }
+    if let Some(level) = Light::level_of(lights, LightKind::Display) {
+        out.display_light = level;
+    }
+    if let Some(level) = Light::level_of(lights, LightKind::Keypad) {
+        out.keypad_light = level;
+    }
+    if let Some(v) = panel.vibra {
+        out.vibra = v.on;
+        out.vibra_level = v.level;
+    }
+    if let Some(t) = panel.tone {
+        out.sound = t.on;
+    }
+    if let Some(hz) = pitch {
+        out.sound_hz = hz;
+    }
+    if let Some(p) = panel.supply {
+        out.charging = out.charger && p.charging;
+        out.vbat_mv = p.battery_mv;
+        if let Some(c) = p.cell_permille {
+            out.battery_cell = true;
+            out.battery_permille = c;
+        }
+    }
+    if let Some(h) = panel.headset {
+        out.hook = h.hook;
+    }
+    match network {
+        Some(n) if n.cell => {
+            out.net = if out.powered && n.registered {
+                NetView::Registered
+            } else {
+                NetView::Searching
+            };
+            out.net_dbm = n.rx_dbm;
+            out.net_name = n.name;
+            out.call = call_view(n.call);
+            out.call_peer = n.peer;
+        }
+        _ => out.net = NetView::Off,
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ngfxe_emu_proto::payload::Plugs;
+    use ngfxe_emu_session::surface::{Headset, Supply, Tone, Vibra};
+
+    /// A running phone as the session's status has it: on, a charger and a headset in.
+    fn running() -> Status {
+        Status {
+            steps: 7,
+            guest_us: 5_000,
+            power: PowerState::On,
+            plugs: Plugs {
+                charger: true,
+                headset: true,
+                sim: true,
+            },
+            ..Status::default()
+        }
+    }
+
+    /// The supply, the headset and the SIM holder of a phone whose battery charges and whose headset's button is held.
+    fn rest_of_the_panel() -> Panel {
+        Panel {
+            supply: Some(Supply {
+                rails: true,
+                charger: true,
+                charging: true,
+                battery_mv: 3_900,
+                cell_permille: Some(640),
+            }),
+            headset: Some(Headset {
+                present: true,
+                hook: true,
+            }),
+            sim: Some(SimHolder::In),
+            ..Panel::default()
+        }
+    }
+
+    /// A cell the phone registered with, a call up.
+    fn a_call() -> Network {
+        Network {
+            cell: true,
+            registered: true,
+            rx_dbm: -70,
+            name: String::from("a net"),
+            call: Call::Active,
+            peer: String::from("+15551234"),
+        }
+    }
+
+    /// Each surface part is read on its own: a phone whose nodes answer nothing of the outputs (power, a light, the
+    /// vibra, the tone) still shows its supply, headset and network; what is not answered stays as the session's status
+    /// has it.
+    #[test]
+    fn a_phone_with_no_outputs_still_shows_its_supply_its_headset_and_its_network() {
+        let s = status_of(&running(), &rest_of_the_panel(), &[], Some(a_call()), None);
+        assert!(
+            s.powered,
+            "the session's power state stands where no node answers the outputs' power"
+        );
+        assert_eq!(
+            (s.display_light, s.keypad_light, s.vibra, s.vibra_level),
+            (0, 0, false, 0)
+        );
+        assert_eq!((s.sound, s.sound_hz), (false, 0));
+        // the supply, the headset, the SIM holder
+        assert!(s.charger && s.charging && s.battery_cell);
+        assert_eq!((s.vbat_mv, s.battery_permille), (3_900, 640));
+        assert!(s.headset && s.hook);
+        assert_eq!(s.sim, SimView::In);
+        // the network and the call
+        assert_eq!(
+            (s.net, s.net_dbm, s.net_name.as_str()),
+            (NetView::Registered, -70, "a net")
+        );
+        assert_eq!((s.call, s.call_peer.as_str()), (CallView::Active, "+15551234"));
+        assert_eq!((s.steps, s.guest_ms), (7, 5));
+    }
+
+    /// The parts each on its own: the outputs answered and nothing else; a light of one kind and not the other; the
+    /// outputs' power going before the network (a phone whose outputs lost power shows no registration).
+    #[test]
+    fn each_part_fills_its_own_fields() {
+        let light = |id, kind, level| Light {
+            id,
+            kind,
+            level,
+            rgb: None,
+        };
+        let outputs = Panel {
+            powered: Some(false),
+            tone: Some(Tone { on: true }),
+            vibra: Some(Vibra { on: true, level: 9 }),
+            ..Panel::default()
+        };
+        let s = status_of(
+            &running(),
+            &outputs,
+            &[light("keypad", LightKind::Keypad, 60)],
+            Some(a_call()),
+            Some(440),
+        );
+        assert!(!s.powered, "the outputs' power is the node's answer");
+        assert_eq!((s.display_light, s.keypad_light), (0, 60));
+        assert_eq!((s.vibra, s.vibra_level, s.sound, s.sound_hz), (true, 9, true, 440));
+        assert_eq!(s.net, NetView::Searching, "registered, the outputs without power");
+        // nothing of the supply, the headset's button or the SIM holder: the session's plugs alone
+        assert!(s.charger && s.headset && !s.charging && !s.hook && !s.battery_cell);
+        assert_eq!((s.vbat_mv, s.sim), (0, SimView::None));
+        // no radio: the network is off, whatever the session's status says of a cell
+        let mut st = running();
+        st.network.cell = true;
+        let s = status_of(
+            &st,
+            &Panel::default(),
+            &[light("display", LightKind::Display, 100)],
+            None,
+            None,
+        );
+        assert_eq!((s.net, s.display_light, s.keypad_light), (NetView::Off, 100, 0));
+        // a pitch named with no tone answered: the pitch is the sound model's own, shown as named
+        let s = status_of(&running(), &Panel::default(), &[], None, Some(1_000));
+        assert_eq!((s.sound, s.sound_hz), (false, 1_000));
+        assert_eq!(s.call, CallView::None);
+    }
+
+    #[test]
+    fn calls_read_as_the_status_names_them() {
+        assert_eq!(call_view(Call::Ringing), CallView::Ringing);
+        assert_eq!(call_view(Call::Calling), CallView::Calling);
+        assert_eq!(call_view(Call::Active), CallView::Active);
+        assert_eq!(call_view(Call::Clearing), CallView::Clearing);
+        assert_eq!(call_view(Call::None), CallView::None);
+    }
+
+    /// The compass as its part's activity says: none where no node has one, else off, calibrating or measuring.
+    #[test]
+    fn the_compass_is_its_part_s_activity() {
+        assert_eq!(
+            [None, Some(0), Some(1), Some(2)].map(compass_view),
+            [
+                CompassView::None,
+                CompassView::Off,
+                CompassView::Calibrating,
+                CompassView::Measuring
+            ]
+        );
+    }
+}

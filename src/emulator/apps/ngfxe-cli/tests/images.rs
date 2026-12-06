@@ -1,0 +1,311 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Pre-built flash images end to end without firmware: a synthetic image in a cache (an MCU image in the shape the
+//! machine reads, with an identity block the catalogue resolves and this ngfxe's factory stamp) published with
+//! `ngfxe factory publish`, served on loopback by a test-only static server (`ngfxe_testkit::http`), listed and fetched
+//! with `ngfxe images` into another cache (the image and its stamp byte for byte where the factory puts them). Refused:
+//! a member changed on the server (nothing stored, nothing kept to resume), a manifest of another major version, a
+//! folder inside a git work tree, a registry nobody named. Another image of the build is kept unless `--force`, judged
+//! by its bytes whatever its stamp says. A cut-short download resumes (`Range`), and a folder serves as a registry. The
+//! real images' test is `tests/tests/images.rs`.
+
+use std::net::SocketAddr;
+use std::path::Path;
+
+use ngfxe_cli::exit;
+use ngfxe_digest::sha256_hex;
+use ngfxe_emu_factory::{FACTORY_REV, MACHINE_BEHAVIOUR};
+
+mod support;
+use ngfxe_images::manifest::{Manifest, image_id};
+use ngfxe_testkit::scratch::TempDir;
+use support::{BUILD, cache_with, ngfxe, s, synthetic_die};
+
+/// `ngfxe factory publish --no-build` from `dies` into `out`, with empty input roots (nothing can be built).
+fn publish(dir: &Path, dies: &Path, out: &Path) -> (u8, String, String) {
+    let empty = dir.join("no-inputs");
+    std::fs::create_dir_all(&empty).expect("an empty root");
+    ngfxe(&[
+        "factory",
+        "publish",
+        "--no-build",
+        "--firmwares",
+        &s(&empty),
+        "--corpus",
+        &s(&empty),
+        "--dies",
+        &s(dies),
+        "--out",
+        &s(out),
+        BUILD,
+    ])
+}
+
+/// The published folder `out` at `/images/` on a free loopback port (a test's own folder server).
+fn serve(out: &Path) -> SocketAddr {
+    ngfxe_testkit::http::serve_folder(out, "/images/")
+}
+
+/// A cached image whose stamp marks it a bring-up image is refused (`--no-build`): nothing is published.
+#[test]
+fn a_bring_up_die_is_never_published() {
+    let scratch = TempDir::new("images-bringup").expect("a scratch directory");
+    let d = scratch.path();
+    let die = synthetic_die("t0.01");
+    let dies = cache_with(d, &die);
+    let at = dies.join(BUILD).join(format!("r{FACTORY_REV}")).join("stamp.json");
+    let mut stamp: serde_json::Value = serde_json::from_slice(&std::fs::read(&at).expect("the stamp")).expect("json");
+    let o = stamp.as_object_mut().expect("an object");
+    o.remove("stage_c");
+    o.insert(
+        "bringup".to_owned(),
+        serde_json::json!({"lacks": "no first boot", "nand": "blank, left to the node"}),
+    );
+    std::fs::write(&at, serde_json::to_vec_pretty(&stamp).expect("json")).expect("the stamp written");
+    let out = d.join("pub");
+    let (code, o, e) = publish(d, &dies, &out);
+    assert_eq!(code, exit::FAILURE, "{o}{e}");
+    assert!(
+        o.contains(&format!(
+            "FAIL      {BUILD:<10} a bring-up die (its procedure: no first boot; the NAND blank, left to the node): laid \
+             for its node's bring-up, never published"
+        )),
+        "{o}"
+    );
+    assert!(!out.join("manifest.json").exists(), "nothing published");
+}
+
+/// A cached image whose stamp names other media beside it (a NAND) is refused (`--no-build`): an image holds one
+/// medium, so nothing is published.
+#[test]
+fn a_die_of_two_media_is_not_published() {
+    let scratch = TempDir::new("images-two-media").expect("a scratch directory");
+    let d = scratch.path();
+    let die = synthetic_die("t0.01");
+    let dies = cache_with(d, &die);
+    let at = dies.join(BUILD).join(format!("r{FACTORY_REV}")).join("stamp.json");
+    let mut stamp: serde_json::Value = serde_json::from_slice(&std::fs::read(&at).expect("the stamp")).expect("json");
+    let nand = vec![0xFFu8; 64];
+    let digest = sha256_hex(&nand).to_string();
+    stamp["die"]["media"] = serde_json::json!([{"slot": "tiku.nand", "image": {"size": 64, "sha256": digest}}]);
+    std::fs::write(&at, serde_json::to_vec_pretty(&stamp).expect("json")).expect("the stamp written");
+    std::fs::write(at.with_file_name("final.nand"), &nand).expect("the NAND beside it");
+    let out = d.join("pub");
+    let (code, o, e) = publish(d, &dies, &out);
+    assert_eq!(code, exit::FAILURE, "{o}{e}");
+    assert!(
+        o.contains(&format!(
+            "FAIL      {BUILD:<10} a die of 2 media (its NOR and tiku.nand): an image of ngfxe.images/1 holds one \
+             medium, so it is not published"
+        )),
+        "{o}"
+    );
+    assert!(!out.join("manifest.json").exists(), "nothing published");
+}
+
+#[test]
+fn published_served_fetched_and_checked() {
+    let scratch = TempDir::new("images-e2e").expect("a scratch directory");
+    let d = scratch.path();
+    let die = synthetic_die("t0.01");
+    let dies = cache_with(d, &die);
+    let out = d.join("pub");
+    let (code, o, e) = publish(d, &dies, &out);
+    assert_eq!(code, exit::OK, "{o}{e}");
+    let id = image_id(BUILD, FACTORY_REV, MACHINE_BEHAVIOUR);
+    assert!(o.contains(&format!("PUBLISHED {id}")), "{o}");
+    let m = Manifest::read(&std::fs::read(out.join("manifest.json")).expect("a manifest")).expect("it reads");
+    let img = m.find(&id).expect("the entry");
+    // the facts are the machine's identification and the catalogue's, not ours
+    assert_eq!(
+        (img.product.as_str(), img.firmware.as_str(), img.board.as_str()),
+        ("RH-20", "t0.01", "rh20-0901")
+    );
+    assert_eq!(img.hwid.as_deref(), Some("0901"));
+    let names = ngfxe_catalogue::CATALOGUE
+        .products()
+        .find(|p| p.designator == "RH-20")
+        .map(|p| p.names)
+        .expect("the product");
+    assert_eq!(Some(img.model.as_str()), names.first().copied());
+    assert_eq!(img.image.size, die.len() as u64);
+    assert_eq!(img.image.sha256, sha256_hex(&die).to_string());
+    assert!(img.file.size < img.image.size / 2, "the member is compressed");
+    let text = std::fs::read_to_string(out.join("manifest.json")).expect("text");
+    assert!(!text.contains("(test)"), "no firmware byte in the manifest");
+
+    let addr = serve(&out);
+    let url = format!("http://{addr}/images/");
+    let dies2 = d.join("fetched");
+    let (code, o, e) = ngfxe(&["images", "list", "--server", &url, "--dies", &s(&dies2), "--json"]);
+    assert_eq!(code, exit::OK, "{o}{e}");
+    let v: serde_json::Value = serde_json::from_str(o.trim()).expect("one JSON document");
+    assert_eq!(v["groups"][0]["rows"][0]["local"]["kind"], "absent", "{v}");
+    assert_eq!(v["groups"][0]["rows"][0]["fit"]["kind"], "same", "{v}");
+    // the folder is read through the registry's index publish wrote beside the manifest, which nothing signed
+    assert!(
+        v["server"]
+            .as_str()
+            .is_some_and(|s| s.ends_with("/images/registry.json")),
+        "{v}"
+    );
+    assert_eq!(v["signed"], "unsigned", "{v}");
+
+    // fetched where the factory puts it: the die and the stamp byte for byte
+    let (code, o, e) = ngfxe(&["images", "fetch", "--server", &url, "--dies", &s(&dies2)]);
+    assert_eq!(code, exit::OK, "{o}{e}");
+    assert!(o.contains(&format!("FETCHED   {id}")), "{o}");
+    let rel = ngfxe_emu_factory::die_path(BUILD);
+    let got = std::fs::read(dies2.join(&rel)).expect("the die, where the factory puts it");
+    assert_eq!(got, die);
+    let stamp_rel = ngfxe_emu_factory::stamp_path(BUILD);
+    assert_eq!(
+        std::fs::read(dies2.join(&stamp_rel)).expect("the stamp"),
+        std::fs::read(dies.join(&stamp_rel)).expect("the source's")
+    );
+    assert!(!dies2.join(".partial").exists(), "no partial file left");
+    // the factory reads it as its own
+    let (code, o, _) = ngfxe(&["factory", "list", "--dies", &s(&dies2), BUILD]);
+    assert_eq!(code, exit::OK);
+    assert!(o.contains("by ngfxe-emu-factory"), "{o}");
+    // again: nothing comes down
+    let (code, o, _) = ngfxe(&["images", "fetch", "--server", &url, "--dies", &s(&dies2), BUILD]);
+    assert_eq!(code, exit::OK);
+    assert!(o.contains(&format!("HERE      {id}")), "{o}");
+
+    // a download cut short resumes where it stopped
+    let dies3 = d.join("resumed");
+    let member = std::fs::read(out.join(&img.file.url)).expect("the member");
+    let part = dies3
+        .join(".partial")
+        .join(format!("{}.part", ngfxe_images::manifest::file_name(&id)));
+    std::fs::create_dir_all(part.parent().expect("a folder")).expect("the partial folder");
+    std::fs::write(&part, &member[..member.len() / 2]).expect("half a member");
+    let (code, o, e) = ngfxe(&["images", "fetch", "--server", &url, "--dies", &s(&dies3), &id]);
+    assert_eq!(code, exit::OK, "{o}{e}");
+    assert!(o.contains("resumed at"), "{o}");
+    assert_eq!(std::fs::read(dies3.join(&rel)).expect("the die"), die);
+
+    // a folder is a server too
+    let dies4 = d.join("from-folder");
+    let (code, o, e) = ngfxe(&["images", "fetch", "--server", &s(&out), "--dies", &s(&dies4)]);
+    assert_eq!(code, exit::OK, "{o}{e}");
+    assert_eq!(std::fs::read(dies4.join(&rel)).expect("the die"), die);
+
+    // a member changed on the server: refused, nothing installed, nothing kept to resume
+    let mut bad = member.clone();
+    let at = bad.len() / 3;
+    bad[at] ^= 0x40;
+    std::fs::write(out.join(&img.file.url), &bad).expect("a changed member");
+    let dies5 = d.join("refused");
+    let (code, o, _) = ngfxe(&["images", "fetch", "--server", &url, "--dies", &s(&dies5)]);
+    assert_eq!(code, exit::FAILURE, "{o}");
+    assert!(o.contains("SHA-256") && o.contains("nothing was installed"), "{o}");
+    assert!(!dies5.join(&rel).exists(), "no die installed");
+    assert!(
+        !dies5
+            .join(".partial")
+            .join(format!("{}.part", ngfxe_images::manifest::file_name(&id)))
+            .exists(),
+        "a file that fails its check is never resumed"
+    );
+    // the other die of the build is kept unless asked
+    std::fs::write(out.join(&img.file.url), &member).expect("the member again");
+    let other = synthetic_die("t0.02");
+    let dies6 = cache_with(&d.join("other"), &other);
+    let (code, o, _) = ngfxe(&["images", "fetch", "--server", &url, "--dies", &s(&dies6)]);
+    assert_eq!(code, exit::PARTIAL, "{o}");
+    assert!(o.contains("KEPT"), "{o}");
+    assert_eq!(std::fs::read(dies6.join(&rel)).expect("the die"), other);
+    let (code, o, _) = ngfxe(&["images", "fetch", "--force", "--server", &url, "--dies", &s(&dies6)]);
+    assert_eq!(code, exit::OK, "{o}");
+    assert!(o.contains("another flash image of its build replaced"), "{o}");
+    assert_eq!(std::fs::read(dies6.join(&rel)).expect("the die"), die);
+    // a stamp that names this image beside a die whose bytes are not its own: judged by the die's hash, never by the
+    // stamp's word -- another flash image, kept unless asked
+    let dies7 = d.join("stamped-other");
+    let changed: Vec<u8> = die.iter().map(|b| b ^ 0x5A).collect();
+    let at = dies7.join(&rel);
+    std::fs::create_dir_all(at.parent().expect("a folder")).expect("the die's folder");
+    std::fs::write(&at, &changed).expect("a die of the image's size");
+    std::fs::copy(dies.join(&stamp_rel), dies7.join(&stamp_rel)).expect("the image's stamp beside it");
+    let (code, o, _) = ngfxe(&["images", "fetch", "--server", &url, "--dies", &s(&dies7)]);
+    assert_eq!(code, exit::PARTIAL, "{o}");
+    assert!(o.contains("KEPT"), "{o}");
+    assert_eq!(std::fs::read(&at).expect("the die"), changed);
+}
+
+#[test]
+fn what_must_be_refused_is() {
+    let scratch = TempDir::new("images-refusals").expect("a scratch directory");
+    let d = scratch.path();
+    let die = synthetic_die("t0.03");
+    let dies = cache_with(d, &die);
+    // images never go into git: a folder inside a work tree
+    let repo = d.join("a-repo");
+    std::fs::create_dir_all(repo.join(".git")).expect("a work tree");
+    let (code, _, e) = publish(d, &dies, &repo.join("images"));
+    assert_eq!(code, exit::REJECTED);
+    assert!(e.contains("git work tree"), "{e}");
+    // a publish that finds nothing to publish: a skip, and no manifest written
+    let (code, o, e) = publish(d, &d.join("no-dies"), &d.join("empty-pub"));
+    assert_eq!(code, exit::SKIPPED, "{o}{e}");
+    assert!(!d.join("empty-pub").join("manifest.json").exists());
+    // a manifest of another major version
+    let out = d.join("pub");
+    assert_eq!(publish(d, &dies, &out).0, exit::OK);
+    let text = std::fs::read_to_string(out.join("manifest.json")).expect("text");
+    std::fs::write(
+        out.join("manifest.json"),
+        text.replace("ngfxe.images/1", "ngfxe.images/2"),
+    )
+    .expect("a /2");
+    let addr = serve(&out);
+    let (code, _, e) = ngfxe(&[
+        "images",
+        "list",
+        "--server",
+        &format!("http://{addr}/images/manifest.json"),
+    ]);
+    assert_eq!(code, exit::REJECTED);
+    assert!(e.contains("ngfxe.images/2") && e.contains("this ngfxe reads"), "{e}");
+    // the folder is read through its registry's index, written beside the manifest: one of another major is refused
+    let index = std::fs::read_to_string(out.join("registry.json")).expect("the folder's index");
+    std::fs::write(
+        out.join("registry.json"),
+        index.replace("ngfxe.registry/1", "ngfxe.registry/2"),
+    )
+    .expect("a /2");
+    let (code, _, e) = ngfxe(&["images", "list", "--server", &format!("http://{addr}/images")]);
+    assert_eq!(code, exit::REJECTED);
+    assert!(e.contains("ngfxe.registry/2") && e.contains("this ngfxe reads"), "{e}");
+    std::fs::write(out.join("registry.json"), index).expect("the /1 again");
+    // publishing into it again is refused rather than overwritten
+    let (code, _, e) = publish(d, &dies, &out);
+    assert_eq!(code, exit::REJECTED);
+    assert!(e.contains("ngfxe.images/2"), "{e}");
+    // an id the server does not offer
+    std::fs::write(out.join("manifest.json"), text).expect("the /1 again");
+    let (code, _, e) = ngfxe(&[
+        "images",
+        "fetch",
+        "--server",
+        &format!("http://{addr}/images/manifest.json"),
+        "--dies",
+        &s(&d.join("x")),
+        "no-such-image",
+    ]);
+    assert_eq!(code, exit::REJECTED);
+    assert!(e.contains("no-such-image"), "{e}");
+    // a server that is not there
+    let gone = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+        l.local_addr().expect("its address")
+    };
+    let (code, _, e) = ngfxe(&["images", "list", "--server", &format!("http://{gone}/")]);
+    assert_eq!(code, exit::REJECTED);
+    assert!(e.contains(&gone.to_string()), "{e}");
+    // no command of ngfxe's serves files: `serve` is none
+    let (code, _, e) = ngfxe(&["serve", "--port", "0", "--images", &s(d)]);
+    assert_eq!(code, exit::USAGE, "{e}");
+}

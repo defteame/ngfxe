@@ -1,0 +1,96 @@
+schema: 7
+designator: "RM-170"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-170"
+    packages: 34
+    mcu_sw_versions: 6
+    first_version: "06.27.01"
+    last_version: "07.36.0.0"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMER APAC EMEA GLOBAL LTA"
+census_packages: 2
+
+builds:
+  - build: "6aba2dce862732ea1c52d91a0dc12bf638dff9141f6b09b4d64391e7d8f5811f"
+    version: "06.27.01"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM170p_06271.C01"
+        size: 45224029
+        sha256: "6aba2dce862732ea1c52d91a0dc12bf638dff9141f6b09b4d64391e7d8f5811f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 910302
+        code_id: "6b79d9d2845866d012310650354cb130ec6c99c4e88b5e93e9afda92754946f0"
+    packages:
+      - file: "RM-170_EMEA_LTA_06.27.01_v2.0.exe"
+        size: 320899112
+        sha256: "7dd587b349a7e0c3d021f8cc570558360424036417ce46a75e568e086db5f78f"
+  - build: "f7687b728b8db11854d38a97ce48b4812736786569d7b6f1a31fb81cefc95e91"
+    version: "06.27.01"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM170p_06271_als.C01"
+        size: 45224029
+        sha256: "f7687b728b8db11854d38a97ce48b4812736786569d7b6f1a31fb81cefc95e91"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 910302
+        code_id: "6b79d9d2845866d012310650354cb130ec6c99c4e88b5e93e9afda92754946f0"
+    packages:
+      - file: "RM-170_EMEA_LTA_06.27.01_v2.0.exe"
+        size: 320899112
+        sha256: "7dd587b349a7e0c3d021f8cc570558360424036417ce46a75e568e086db5f78f"
+  - build: "29b9d3f76a0e8c953a48965980b25c4aa93d76aee8802e08d8b59661501651b6"
+    version: "07.36.0.0"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM170p_0736.C01"
+        size: 45582979
+        sha256: "29b9d3f76a0e8c953a48965980b25c4aa93d76aee8802e08d8b59661501651b6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1113134
+        code_id: "5e6d67824cbe361fb2ba03cf18d740e01d5008021ac8b345eab26f3d8ddae091"
+    packages:
+      - file: "RM-170_EMEA_07.36.0.0_v6.20.exe"
+        size: 230271832
+        sha256: "209a12d9bbe94e2b89e44b64d11066dd9a6bf4f2f5cfa3cfa4dcf0b3b265afc0"

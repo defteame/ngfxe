@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The factory's machine stages, each a session run in process: opened with the stage's options and its media as bytes,
+//! run to its end as `ngfxe run` runs it (slices of 4 M steps, every stop at the top of a step), and its die taken from
+//! what `finish` leaves (`--nor-out`'s bytes). A run keeps every line printed (the stage's log, `work/stage*.log`), the
+//! messages the scripted PC received (`Session::drain_fbus_received`, the `FBUS <<` lines) and the first power-off's
+//! reason (`PowerEvent::reason`). A stage that booted the DSP's own code translated also leaves the translator's
+//! profile, which the phones made from the die start warm from (`crate::make`); it is never part of the die.
+
+use ngfxe_emu_proto::api::Event;
+use ngfxe_emu_proto::options::SessionOptions;
+use ngfxe_emu_proto::payload::{ExitKind, Line};
+use ngfxe_emu_session::surface::{Inspection, names};
+use ngfxe_emu_session::{FbusReceived, GuestDuration, RunStop, Session, SessionInputs};
+
+use crate::error::{FactoryError, Stage};
+
+/// Steps per run slice (`ngfxe run`'s): the events are drained between slices.
+const SLICE: u64 = 1 << 22;
+
+/// What a stage's run left.
+#[derive(Clone, Debug)]
+pub struct Run {
+    /// The die as the guest left it (`--nor-out`'s bytes): the session's first medium, the only one on a board the
+    /// stages run (every UPP board has one).
+    pub die: Vec<u8>,
+    /// Every line the run printed, in order (the stage's log).
+    pub lines: Vec<Line>,
+    /// The messages the scripted PC received, in order.
+    pub rx: Vec<FbusReceived>,
+    /// The first power-off: its step and its reason (`power     OFF at step N: <reason>`).
+    pub power_off: Option<(u64, String)>,
+    /// The step count at the end.
+    pub steps: u64,
+    /// The DSP translator's profile at the end (`XLP3`), when the stage ran the DSP's own code translated: what the
+    /// phones made from the die start warm from. Not the die's: the machine runs the same with or without a translator.
+    pub profile: Option<Vec<u8>>,
+}
+
+impl Run {
+    /// The stage's log: every line, stdout's and stderr's, in order.
+    #[must_use]
+    pub fn log(&self) -> String {
+        let mut s = String::new();
+        for l in &self.lines {
+            s.push_str(&l.text);
+            s.push('\n');
+        }
+        s
+    }
+}
+
+/// What the run left since the last drain: its events' lines, the messages the scripted PC received, the first
+/// power-off.
+struct Collected {
+    buf: Vec<Event>,
+    lines: Vec<Line>,
+    rx: Vec<FbusReceived>,
+    off: Option<(u64, String)>,
+}
+
+impl Collected {
+    fn drain(&mut self, s: &mut Session) {
+        s.drain_events(&mut self.buf);
+        s.drain_fbus_received(&mut self.rx);
+        for e in self.buf.drain(..) {
+            if let Event::Power(p) = &e
+                && self.off.is_none()
+                && let Some(why) = p.reason()
+            {
+                self.off = Some((p.step, why.to_owned()));
+            }
+            for l in e.lines() {
+                self.lines.push(l.clone());
+            }
+        }
+    }
+}
+
+/// Opens a session with `opts` and `inputs` and runs it as `ngfxe run` would (`opts.run.steps` from where it starts),
+/// through its end of run; the die is `finish`'s.
+///
+/// # Errors
+/// [`FactoryError::Failed`] (at `stage`) when the session refuses to open, breaks, or ends with a failing exit.
+pub fn run(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<Run, FactoryError> {
+    let budget = opts.run.steps;
+    let mut s =
+        Session::open(opts, inputs).map_err(|e| FactoryError::failed(stage, format!("the session refused: {e}")))?;
+    let hz = s.machine_hz();
+    if hz != crate::procedure::dct4::MACHINE_HZ {
+        return Err(FactoryError::failed(
+            stage,
+            format!("the board's clock is {hz} Hz; the procedure's steps are at 26 MHz"),
+        ));
+    }
+    // the scripted PC's answers as data, from the first step
+    s.keep_fbus_received(true);
+    let mut got = Collected {
+        buf: Vec::new(),
+        lines: Vec::new(),
+        rx: Vec::new(),
+        off: None,
+    };
+    got.drain(&mut s);
+    let target = s.steps().saturating_add(budget);
+    while s.steps() < target {
+        let n = (target - s.steps()).min(SLICE);
+        let stop = s.run(GuestDuration::Steps(n));
+        got.drain(&mut s);
+        match stop {
+            RunStop::Budget => {}
+            RunStop::Broken(why) => return Err(FactoryError::failed(stage, format!("the machine broke: {why}"))),
+            RunStop::Ended(_) | RunStop::Off | RunStop::Paused | RunStop::Need(_) => break,
+        }
+    }
+    s.end();
+    got.drain(&mut s);
+    let Collected { lines, rx, off, .. } = got;
+    let steps = s.steps();
+    // the translator's profile, where one ran (the first DSP slot's inspector, as the app reads it)
+    let profile = s
+        .inspect_all(names::XLAT_PROFILE)
+        .into_iter()
+        .find_map(|(_, i)| match i {
+            Inspection::Bytes(b) if b.len() > 8 => Some(b),
+            _ => None,
+        });
+    let f = s.finish();
+    if let Some(b) = f.broken {
+        return Err(FactoryError::failed(stage, format!("the machine broke: {b}")));
+    }
+    if f.exit != ExitKind::Ok {
+        return Err(FactoryError::failed(stage, format!("the run exits {:?}", f.exit)));
+    }
+    // the die the session left, read through its handle (held whole: its slice, copied once)
+    let die = f
+        .media
+        .first()
+        .and_then(|(_, m)| ngfxe_emu_session::surface::read_whole(&**m).ok())
+        .map(std::borrow::Cow::into_owned)
+        .ok_or_else(|| FactoryError::failed(stage, "the session left no die"))?;
+    Ok(Run {
+        die,
+        lines,
+        rx,
+        power_off: off,
+        steps,
+        profile,
+    })
+}
+
+/// Stage A's answer: the first `0x6D` message with id `0x45`, its step and its result byte (1: the extraction
+/// succeeded).
+#[must_use]
+pub fn extraction_answer(rx: &[FbusReceived]) -> Option<(u64, u8, &[u8])> {
+    rx.iter()
+        .filter(|r| r.ty == crate::procedure::dct4::PN_FILE)
+        .find(|r| r.bytes.len() > 4 && r.bytes.get(3) == Some(&crate::procedure::dct4::EXTRACT_DONE))
+        .and_then(|r| Some((r.at, *r.bytes.get(4)?, r.bytes.as_slice())))
+}
+
+/// One answer of stage C, found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answer {
+    /// What it is.
+    pub what: &'static str,
+    /// The step it came at.
+    pub at: u64,
+    /// Its payload.
+    pub bytes: Vec<u8>,
+}
+
+/// Stage C's answers in order: the boot announced NORMAL (`C0 01`), the factory set answered `NVD_SET_DEFAULT_RESP`
+/// with status 0, the power-off answered `68 00`, and the phone switched itself off after the request.
+///
+/// # Errors
+/// [`FactoryError::Failed`] naming the first answer missing or wrong.
+pub fn factory_set_check(run: &Run) -> Result<(Vec<Answer>, u64, String), FactoryError> {
+    use crate::procedure::dct4::{FACTORY_SET_AT, PN_MTC, PN_NVD, POWER_OFF_AT};
+    let mode_normal = |b: &[u8]| b.len() > 4 && b.get(3) == Some(&0xC0) && b.get(4) == Some(&1);
+    let nvd_ok = |b: &[u8]| b.len() > 7 && b.get(3) == Some(&0x02) && b.get(4..8) == Some(&[0u8; 4][..]);
+    let off_ok = |b: &[u8]| b.len() > 4 && b.get(3) == Some(&0x68) && b.get(4) == Some(&0);
+    type Check<'a> = (u64, u64, u8, &'a dyn Fn(&[u8]) -> bool, &'static str);
+    let checks: [Check<'_>; 3] = [
+        (
+            0,
+            FACTORY_SET_AT,
+            PN_MTC,
+            &mode_normal,
+            "the boot: NORMAL mode announced (C0 01)",
+        ),
+        (
+            FACTORY_SET_AT,
+            POWER_OFF_AT,
+            PN_NVD,
+            &nvd_ok,
+            "factory set User Data: NVD_SET_DEFAULT_RESP, status 0",
+        ),
+        (POWER_OFF_AT, 1 << 62, PN_MTC, &off_ok, "power off: 68 00"),
+    ];
+    let mut out = Vec::new();
+    for (after, before, ty, ok, what) in checks {
+        let hit = run
+            .rx
+            .iter()
+            .find(|r| after <= r.at && r.at < before && r.ty == ty && ok(&r.bytes))
+            .ok_or_else(|| FactoryError::failed(Stage::StageC, format!("no \"{what}\" from the phone")))?;
+        out.push(Answer {
+            what,
+            at: hit.at,
+            bytes: hit.bytes.clone(),
+        });
+    }
+    match &run.power_off {
+        Some((at, why)) if *at >= POWER_OFF_AT => Ok((out, *at, why.clone())),
+        _ => Err(FactoryError::failed(
+            Stage::StageC,
+            "the phone did not switch itself off",
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rx(at: u64, ty: u8, bytes: &[u8]) -> FbusReceived {
+        FbusReceived {
+            at,
+            ty,
+            src: 0,
+            bytes: bytes.to_vec(),
+            broadcast: false,
+        }
+    }
+
+    /// Stage A's answer is the first file message with id `0x45`, its result the byte after the id; an empty message
+    /// or another id is passed over.
+    #[test]
+    fn the_extraction_answer_is_the_first_0x45_reply() {
+        let a = [
+            rx(3, 0x6D, &[]),
+            rx(5, 0x6D, &[1, 0x40, 0, 0x44, 1]),
+            rx(7, 0x15, &[1, 0x40, 0, 0x45, 1, 0]),
+            rx(9, 0x6D, &[1, 0x40, 0, 0x45, 1, 0]),
+            rx(11, 0x6D, &[1, 0x40, 0, 0x45, 0, 0]),
+        ];
+        assert_eq!(extraction_answer(&a).map(|x| (x.0, x.1)), Some((9, 1)));
+        assert_eq!(extraction_answer(&a[..3]), None);
+    }
+}

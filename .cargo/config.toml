@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+# Aliases only: the target dir is per machine (keep CARGO_TARGET_DIR short on Windows), and xtask web passes its own
+# rustflags.
+[alias]
+xtask = "run --quiet --package xtask --"

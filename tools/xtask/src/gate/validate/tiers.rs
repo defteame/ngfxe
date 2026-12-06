@@ -1,0 +1,1150 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The tiers' walk over the steps' table ([`STEPS`]): each tier ([`TIERS`]) is the rows that run in it, in the table's
+//! order ([`walk`]); what each kind of row runs ([`run_row`]); the steps written as functions; the firmware tests'
+//! filter and the archive tier's; the test targets run by hand ([`ON_DEMAND`]); and what the table tells `check-scopes`
+//! (the targets it names, [`test_targets`], and whether a step runs an ignored test, [`covers`]).
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use anyhow::Result;
+use ngfxe_testkit::glob::glob_match;
+
+use super::desktop::{desktop_build, gateway_build};
+use super::firmware_profile;
+use super::runner::{
+    Outcome, Runner, allowed_skips, cargo_step, cargo_step_env, mimic_outcome, nextest_step, nextest_step_env,
+    nextest_step_envs, pinned_tool, report_step, s, skips_judged, tool_step, xtask_step,
+};
+use super::steps::{Env, Harness, Needs, Row, Run, STEPS, Threads, Trial};
+use crate::util::policy;
+use crate::util::{process::cargo, process::has_program, tree::validate_dir};
+
+/// The tiers, as `--tier` names them: `fast`; `default` (the fast tier's rows and its own); `long` (the default tier's,
+/// the A/B's long twin in its place, then its own); `archive`, the corpus walks ([`archive_step`]); `parity`, `cargo
+/// xtask parity ab --base <commit> --long` with every leg, whether or not the branch touches the parity path.
+pub(super) const TIERS: [&str; 5] = ["fast", "default", "long", "archive", "parity"];
+
+/// The tier `tier`'s steps, each a step of `r` (run, or listed): the table's rows that run in it
+/// ([`super::steps::In::runs_in`]), in the table's order.
+///
+/// # Errors
+/// A tier that is none of [`TIERS`].
+pub(super) fn walk(r: &mut Runner<'_>, tier: &str) -> Result<()> {
+    anyhow::ensure!(
+        TIERS.contains(&tier),
+        "validate: unknown tier `{tier}` ({})",
+        TIERS.join(", ")
+    );
+    for row in &STEPS {
+        if row.tier.runs_in(tier) {
+            r.row(row);
+        }
+    }
+    Ok(())
+}
+
+/// What the row `row` runs (`builds`: the builds a per-build trial row runs on, `NGFXE_BUILDS` to its child); one of
+/// the apps' end-to-end suites with its rows' loud skips judged ([`skips_judged`]: a row skipped fails it unless the
+/// run allows that row to skip).
+pub(super) fn run_row(root: &Path, row: &Row, builds: Option<&str>) -> (Outcome, String) {
+    match row.run {
+        Run::Check(f) => report_step(f(root)),
+        Run::SelfTest(f) => report_step(Ok(f())),
+        Run::Feature(args, failure) => match cargo_step(root, row.key, &s(args)) {
+            (Outcome::Fail(see), text) => (Outcome::Fail(format!("{failure}; {see}")), text),
+            other => other,
+        },
+        Run::Tool(program, args) => tool_step(root, row.key, program, args),
+        Run::Trial(t) if row.gui => skips_judged(run_trial(root, row.key, &t, builds), &allowed_skips()),
+        Run::Trial(t) => run_trial(root, row.key, &t, builds),
+        Run::Step(f) => f(root),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// the steps written as functions of the tree (the table's `Run::Step` rows)
+
+pub(super) fn clippy_step(root: &Path) -> (Outcome, String) {
+    cargo_step(
+        root,
+        "clippy",
+        &s(&[
+            "clippy",
+            "--workspace",
+            "--all-targets",
+            "--locked",
+            "--",
+            "-D",
+            "warnings",
+        ]),
+    )
+}
+
+/// The unit and device tests: every trial but the firmware trials (the default tier's).
+pub(super) fn tests_step(root: &Path) -> (Outcome, String) {
+    nextest_step(
+        root,
+        "tests",
+        "default",
+        &["--workspace", "-E", &format!("not ({FIRMWARE_TRIALS})")],
+    )
+}
+
+/// The crates with a tier's host of their own: every workspace member that declares the feature `test-host` (a desktop
+/// program's dialogs answered from a script, its drags played), by name, sorted -- found from the manifests, so a crate
+/// that gains the feature is tested without a list naming it.
+pub(super) fn test_host_crates(members: &[crate::util::workspace::Member]) -> Vec<&str> {
+    let mut out: Vec<&str> = members
+        .iter()
+        .filter(|m| m.features.contains_key("test-host"))
+        .map(|m| m.name.as_str())
+        .collect();
+    out.sort_unstable();
+    out
+}
+
+/// The tiers' hosts' own tests: each crate [`test_host_crates`] finds, tested with its host on (`cargo test --locked -p
+/// <crate> --features test-host`); the `tests` row turns no crate's features on. No crate found is a failure.
+pub(super) fn test_host_tests_step(root: &Path) -> (Outcome, String) {
+    let ws = match crate::util::workspace::load(root) {
+        Ok(w) => w,
+        Err(e) => return (Outcome::Fail(format!("{e:#}")), String::new()),
+    };
+    let crates = test_host_crates(&ws.members);
+    if crates.is_empty() {
+        return (
+            Outcome::Fail(
+                "no workspace crate declares the feature `test-host`: the row has nothing to test".to_owned(),
+            ),
+            String::new(),
+        );
+    }
+    let mut text = String::new();
+    for c in crates {
+        let (o, t) = cargo_step(
+            root,
+            "test-host-tests",
+            &s(&["test", "--locked", "-p", c, "--features", "test-host"]),
+        );
+        text.push_str(&t);
+        if let Outcome::Fail(why) = o {
+            return (Outcome::Fail(format!("{c} (--features test-host): {why}")), text);
+        }
+    }
+    (Outcome::Pass, text)
+}
+
+pub(super) fn rustdoc_step(root: &Path) -> (Outcome, String) {
+    cargo_step_env(
+        root,
+        "rustdoc",
+        &s(&["doc", "--workspace", "--no-deps", "--locked"]),
+        &[("RUSTDOCFLAGS", "-D warnings")],
+    )
+}
+
+pub(super) fn doctests_step(root: &Path) -> (Outcome, String) {
+    cargo_step(root, "doctests", &s(&["test", "--doc", "--workspace", "--locked"]))
+}
+
+/// The workspace for `wasm32-unknown-unknown`, but the crates `repo-policy.toml` keeps native (`[wasm].native_only`).
+pub(super) fn wasm32_step(root: &Path) -> (Outcome, String) {
+    let pol = match policy::load(root) {
+        Ok(p) => p,
+        Err(e) => return (Outcome::Fail(format!("{e:#}")), String::new()),
+    };
+    let mut a = s(&["check", "--locked", "--target", "wasm32-unknown-unknown", "--workspace"]);
+    for p in &pol.wasm.native_only {
+        a.push("--exclude".to_owned());
+        a.push(p.clone());
+    }
+    cargo_step(root, "wasm32", &a)
+}
+
+/// clippy for `wasm32-unknown-unknown`, `-D warnings`, over the workspace but the crates kept native
+/// (`[wasm].native_only`): what a wasm32 build alone compiles (`#[cfg(target_arch = "wasm32")]`: the web core, the
+/// browser's endpoints) linted, which the native clippy rows never see. The libraries and binaries; the tests are
+/// native.
+pub(super) fn wasm32_clippy_step(root: &Path) -> (Outcome, String) {
+    let pol = match policy::load(root) {
+        Ok(p) => p,
+        Err(e) => return (Outcome::Fail(format!("{e:#}")), String::new()),
+    };
+    let mut a = s(&[
+        "clippy",
+        "--locked",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--workspace",
+    ]);
+    for p in &pol.wasm.native_only {
+        a.push("--exclude".to_owned());
+        a.push(p.clone());
+    }
+    a.extend(s(&["--", "-D", "warnings"]));
+    cargo_step(root, "wasm32-clippy", &a)
+}
+
+/// clippy alone (`[clippy].alone`): each crate whose clippy lint is allowed or expected under a feature, linted by
+/// itself (`--no-deps -p`), its library alone -- no `--all-targets`, so no crate's tests turn that feature on -- under
+/// each feature set the list gives it, `-D warnings`. The workspace's clippy rows build every target, where a crate's
+/// own tests turn on the feature its allow hangs on (proto's, the model's and fw-proto's `ts`): there it is never
+/// linted without. Refused first: a crate with such an allow or expect that the list does not name, and a listed one
+/// with none ([`feature_gated_clippy_lints`]).
+pub(super) fn clippy_alone_step(root: &Path) -> (Outcome, String) {
+    let pol = match policy::load(root) {
+        Ok(p) => p,
+        Err(e) => return (Outcome::Fail(format!("{e:#}")), String::new()),
+    };
+    let ws = match crate::util::workspace::load(root) {
+        Ok(w) => w,
+        Err(e) => return (Outcome::Fail(format!("{e:#}")), String::new()),
+    };
+    let listed: BTreeSet<&str> = pol.clippy.alone.iter().map(|a| a.krate.as_str()).collect();
+    let mut gated = BTreeSet::new();
+    for m in &ws.members {
+        let src = root.join(&m.dir).join("src");
+        if walk_rs(&src)
+            .iter()
+            .any(|f| std::fs::read_to_string(f).is_ok_and(|t| feature_gated_clippy_lints(&t)))
+        {
+            gated.insert(m.name.as_str());
+        }
+    }
+    let unlisted: Vec<&str> = gated.difference(&listed).copied().collect();
+    let stale: Vec<&str> = listed.difference(&gated).copied().collect();
+    if !unlisted.is_empty() || !stale.is_empty() {
+        return (
+            Outcome::Fail(format!(
+                "[clippy].alone: a feature-gated clippy allow or expect in a crate the list does not name ({}); a listed \
+                 crate with none ({})",
+                unlisted.join(", "),
+                stale.join(", ")
+            )),
+            String::new(),
+        );
+    }
+    let mut text = String::new();
+    for a in &pol.clippy.alone {
+        for set in &a.features {
+            let mut args = s(&["clippy", "--locked", "--no-deps", "-p", &a.krate]);
+            if !set.is_empty() {
+                args.push("--features".to_owned());
+                args.push(set.join(","));
+            }
+            args.extend(s(&["--", "-D", "warnings"]));
+            let (o, t) = cargo_step(root, "clippy-alone", &args);
+            text.push_str(&t);
+            if let Outcome::Fail(why) = o {
+                let with = if set.is_empty() {
+                    "its defaults".to_owned()
+                } else {
+                    set.join(",")
+                };
+                return (Outcome::Fail(format!("{} ({with}): {why}", a.krate)), text);
+            }
+        }
+    }
+    (Outcome::Pass, text)
+}
+
+/// The `.rs` files under `dir`, every depth (none where it is no folder).
+fn walk_rs(dir: &Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    let mut todo = vec![dir.to_path_buf()];
+    while let Some(d) = todo.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                todo.push(p);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
+/// Whether `text` (a Rust source) allows or expects a clippy lint under a feature: a `cfg_attr(…)` in its code (its
+/// comments and strings blanked: [`crate::util::lex::code_only`]) whose predicate names a `feature` and whose
+/// attributes `allow` or `expect` a `clippy::` lint. A lint allowed under a target (`target_arch`) or a rustc lint
+/// under a feature is not one.
+pub(super) fn feature_gated_clippy_lints(text: &str) -> bool {
+    let code = crate::util::lex::code_only(text);
+    let text = code.as_str();
+    let mut at = 0;
+    while let Some(i) = text[at..].find("cfg_attr(") {
+        let start = at + i + "cfg_attr(".len();
+        let mut depth = 1usize;
+        let mut end = start;
+        for (k, ch) in text[start..].char_indices() {
+            match ch {
+                '(' => depth += 1,
+                ')' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        end = start + k;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if end == start {
+            return false;
+        }
+        let body = &text[start..end];
+        // the predicate: up to the first comma outside parentheses
+        let mut d = 0usize;
+        let split = body
+            .char_indices()
+            .find(|&(_, c)| {
+                match c {
+                    '(' => d += 1,
+                    ')' => d = d.saturating_sub(1),
+                    _ => {}
+                }
+                c == ',' && d == 0
+            })
+            .map_or(body.len(), |(k, _)| k);
+        let (pred, attrs) = body.split_at(split);
+        if pred.contains("feature")
+            && (attrs.contains("allow(") || attrs.contains("expect("))
+            && attrs.contains("clippy::")
+        {
+            return true;
+        }
+        at = end;
+    }
+    false
+}
+
+/// The `no_std` crates (`[crates]`' `ns`) for `wasm32v1-none`.
+pub(super) fn no_std_step(root: &Path) -> (Outcome, String) {
+    let pol = match policy::load(root) {
+        Ok(p) => p,
+        Err(e) => return (Outcome::Fail(format!("{e:#}")), String::new()),
+    };
+    let mut a = s(&["check", "--locked", "--target", "wasm32v1-none"]);
+    for (k, v) in &pol.crates {
+        if v.get(1).is_some_and(|c| c == "ns") {
+            a.push("-p".to_owned());
+            a.push(k.clone());
+        }
+    }
+    cargo_step(root, "no_std", &a)
+}
+
+pub(super) fn deny_step(root: &Path) -> (Outcome, String) {
+    match pinned_tool(root, "cargo-deny") {
+        Ok(()) => cargo_step(root, "deny", &s(&["deny", "--locked", "check"])),
+        Err(not) => (not, String::new()),
+    }
+}
+
+/// The cargo-fuzz targets' lockfile (`tools/fuzz/ngfxe-fuzz-targets/`, its own workspace) current with the crates
+/// ngfxe-fuzz reaches: cargo resolves it offline and refuses a lockfile that would have to change; no build. Only the
+/// long tier's fuzz smoke and the Linux leg build it.
+pub(super) fn fuzz_lock_step(root: &Path) -> (Outcome, String) {
+    let manifest = format!("{}/Cargo.toml", crate::linux::fuzz::TARGETS);
+    cargo_step(
+        root,
+        "fuzz-lock",
+        &s(&[
+            "metadata",
+            "--locked",
+            "--offline",
+            "--format-version",
+            "1",
+            "--manifest-path",
+            &manifest,
+        ]),
+    )
+}
+
+/// The parity path's closure and whether the branch touches it (`parity-path`; informational).
+pub(super) fn parity_path_step(root: &Path) -> (Outcome, String) {
+    match crate::parity::path::gate(root) {
+        Ok(note) => (Outcome::Noted(note), String::new()),
+        Err(e) => (Outcome::Fail(format!("{e:#}")), String::new()),
+    }
+}
+
+/// The GUI path's closure and whether the branch touches it (`gui-path`; informational): whether the default tier runs
+/// the apps' end-to-end suites.
+pub(super) fn gui_path_step(root: &Path) -> (Outcome, String) {
+    match crate::parity::gui_path::gate(root) {
+        Ok(note) => (Outcome::Noted(note), String::new()),
+        Err(e) => (Outcome::Fail(format!("{e:#}")), String::new()),
+    }
+}
+
+/// The lockstep test's wasm half (`cargo xtask xlat-web gate`).
+pub(super) fn xlat_web_step(root: &Path) -> (Outcome, String) {
+    let out = match crate::ship::xlat_web::default_out(root) {
+        Ok(o) => o,
+        Err(e) => return (Outcome::Fail(format!("{e:#}")), String::new()),
+    };
+    if let Err(e) = crate::ship::xlat_web::build(root, &out) {
+        return (Outcome::Fail(format!("{e:#}")), String::new());
+    }
+    match crate::ship::xlat_web::gate(root, &out) {
+        Err(e) => (Outcome::Fail(format!("{e:#}")), String::new()),
+        Ok(g) => {
+            let text = g.lines.join("\n");
+            if g.failed != 0 {
+                (Outcome::Fail(g.summary()), text)
+            } else if g.ran.is_empty() {
+                (Outcome::Skip(g.summary()), text)
+            } else {
+                (Outcome::Noted(g.summary()), text)
+            }
+        }
+    }
+}
+
+/// The speed classes Rust against Rust (`cargo xtask bench --base <commit>`): each class's paired median gated at its
+/// A/A floor where this host has measured the floors (`cargo xtask bench --aa`), else reported; the deterministic
+/// proxies compared count for count.
+pub(super) fn bench_step(root: &Path) -> (Outcome, String) {
+    let Some((range, said)) = crate::parity::inputs::default_range(root) else {
+        return (
+            Outcome::Skip(String::from(
+                "no base to measure against (NGFXE_PARITY_BASE, or a `main`)",
+            )),
+            String::new(),
+        );
+    };
+    let (o, text) = xtask_step(root, "bench", &s(&["bench", "--base", &range.base]));
+    let floors = text
+        .lines()
+        .rev()
+        .find(|l| l.starts_with("bench: every class at or above") || l.starts_with("bench: under the A/A"))
+        .map(|l| l.trim_start_matches("bench: ").to_owned());
+    let unfloored = text.contains("no floors file");
+    match (o, floors) {
+        (Outcome::Pass, Some(l)) => (Outcome::Noted(format!("{said}: {l}")), text),
+        (Outcome::Pass, None) if unfloored => (
+            Outcome::Noted(format!("{said}: reported, not gated (no A/A floors of this host)")),
+            text,
+        ),
+        (o, _) => (o, text),
+    }
+}
+
+/// The speed in the browser (`cargo xtask bench --browser`): the busy classes in the web app's core in headless Chrome,
+/// on the default tier's web build, against 26 M steps/s. Reported, not gated: an absolute speed moves with the host's
+/// load.
+pub(super) fn bench_browser_step(root: &Path) -> (Outcome, String) {
+    let dist = validate_dir(root).join("web");
+    let why = if !dist.join("app").join("index.html").is_file() {
+        Some("no web app in target/validate/web (the default tier's wasm step builds it where Node is)")
+    } else if !has_program("node", &["--version"]) {
+        Some("no Node on PATH")
+    } else {
+        None
+    };
+    if let Some(why) = why {
+        return (Outcome::Skip(why.to_owned()), String::new());
+    }
+    // the program that makes the held states the cache lacks, as `cargo xtask bench` hands it
+    let ngfxe = match crate::bench::ngfxe(root) {
+        Ok(p) => p.display().to_string(),
+        Err(e) => return (Outcome::Fail(format!("the held states' ngfxe: {e:#}")), String::new()),
+    };
+    let dist = dist.display().to_string();
+    let (o, out) = cargo_step(
+        root,
+        "bench-browser",
+        &s(&[
+            "run",
+            "--quiet",
+            "--profile",
+            crate::bench::PROFILE,
+            "--locked",
+            "-p",
+            "ngfxe-bench",
+            "--",
+            "classes",
+            "--browser",
+            &dist,
+            "--reps",
+            "3",
+            "--ngfxe",
+            &ngfxe,
+        ]),
+    );
+    match o {
+        Outcome::Pass => {
+            let floor = out
+                .lines()
+                .rev()
+                .find(|l| l.starts_with("bench: the browser's worker"))
+                .map(|l| l.trim_start_matches("bench: ").to_owned());
+            (floor.map_or(Outcome::Pass, Outcome::Noted), out)
+        }
+        Outcome::Fail(_) if out.contains("no Chrome found") => {
+            (Outcome::Skip("no Chrome (NGFXE_CHROME names one)".to_owned()), out)
+        }
+        other => (other, out),
+    }
+}
+
+/// The test binaries and tests the fast tier leaves to the default tier: every loud-skip test over a data root
+/// (`[NGFXE_…]`, `[NGFXE_LIBRARY]` among them), the corpus binaries (`…corpus`, with the BB5 and DCT-3 `[sample]`
+/// tests), the session's landmark tests on the tested builds' boots, the golden tests and the snapshot plans. The
+/// collections' whole walks are the archive tier's.
+const FIRMWARE_TRIALS: &str =
+    "test(/^\\[NGFXE_[A-Z0-9_]+\\]/) | binary_id(/::(.*corpus|session_landmarks|golden_trials|snapshot_plans)$/)";
+
+/// The archive tier's filter (run with `--run-ignored all`): [`FIRMWARE_TRIALS`] less the binaries of the default and
+/// long tiers' own switched trials and every trial of the dies' kind, `[NGFXE_CACHE]` (the corpus walks' kinds are the
+/// collections': `NGFXE_FIRMWARES`, `NGFXE_BB5_FIRMWARES`, `NGFXE_DCT3_FIRMWARES`, `NGFXE_CORPUS`).
+fn archive_filter() -> String {
+    format!("({FIRMWARE_TRIALS}) - binary_id(/::(golden_trials|snapshot_plans|factory)$/) - test(/^\\[NGFXE_CACHE\\]/)")
+}
+
+/// The test binaries [`FIRMWARE_TRIALS`] names (its `binary_id` alternatives, as globs over a binary's name):
+/// `check-scopes` holds each to a test target, so a renamed trial cannot leave the default tier's step unnoticed.
+pub(crate) const FIRMWARE_TRIAL_BINARIES: [&str; 4] =
+    ["*corpus", "session_landmarks", "golden_trials", "snapshot_plans"];
+
+/// The firmware trials the fast tier leaves out. The firmware profile's variable is not passed down — the tools track's
+/// trials read it as "walk every archive" too (`require_inputs`), and the walks are the archive tier's — so in the
+/// firmware profile a trial without its input is found by its name (`[absent: …]`, the loud skip's) instead, and fails
+/// the step. Built in the cargo profile `firmware` (the root manifest's: dev with the DSP's hot path optimised, in
+/// `target/firmware`), so everyday test builds do not pay for it — the strict listing too.
+pub(super) fn firmware_trials_step(root: &Path) -> (Outcome, String) {
+    let res = nextest_step_envs(
+        root,
+        "firmware-trials",
+        "firmware",
+        &["--cargo-profile", "firmware", "--workspace", "-E", FIRMWARE_TRIALS],
+        &[],
+        &[ngfxe_host::roots::REQUIRE_INPUTS_VAR],
+    );
+    if !firmware_profile() || !matches!(res.0, Outcome::Pass | Outcome::Noted(_) | Outcome::Skip(_)) {
+        return res;
+    }
+    let list = cargo()
+        .args([
+            "nextest",
+            "list",
+            "--profile",
+            "firmware",
+            "--cargo-profile",
+            "firmware",
+            "--locked",
+            "--workspace",
+            "--run-ignored",
+            "only",
+            "-E",
+            FIRMWARE_TRIALS,
+        ])
+        .env(ngfxe_host::roots::REQUIRE_INPUTS_VAR, "0")
+        .current_dir(root)
+        .output();
+    let Ok(o) = list else { return res };
+    let text = String::from_utf8_lossy(&o.stdout).into_owned();
+    let absent: Vec<&str> = text.lines().filter(|l| l.contains("[absent: ")).collect();
+    if absent.is_empty() {
+        return res;
+    }
+    let shown: Vec<&str> = absent.iter().take(3).copied().collect();
+    (
+        Outcome::Fail(format!(
+            "the firmware profile: {} trial(s) without their input ({}{})",
+            absent.len(),
+            shown.join("; "),
+            if absent.len() > 3 { "; …" } else { "" }
+        )),
+        text,
+    )
+}
+
+/// Whether `ngfxe factory`'s cache holds any die (`<cache>/dies/<build>/r<N>/final.nor`). Each host-link test picks its
+/// own builds and dies (`ngfxe_tests::die`); this asks only whether there is anything to run.
+pub(super) fn any_die() -> bool {
+    // the trials' own rule: the dies' folder and a build's newest revision (`ngfxe_testkit::corpus`)
+    let Ok(dies) = ngfxe_testkit::corpus::dies_root() else {
+        return false;
+    };
+    std::fs::read_dir(&dies)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|e| ngfxe_testkit::corpus::newest_die(&dies, &e.file_name().to_string_lossy()).is_some())
+}
+
+/// gnokii and Gammu against `ngfxe run --fbus-tcp` in their Docker kit (`cargo xtask phonetools`).
+pub(super) fn phonetools_step(root: &Path) -> (Outcome, String) {
+    match crate::phonetools::leg(root, &[], None, None) {
+        Ok(crate::phonetools::Leg::Pass) => (Outcome::Pass, String::new()),
+        Ok(crate::phonetools::Leg::Fail(why)) => (Outcome::Fail(why), String::new()),
+        Ok(crate::phonetools::Leg::Skip(why)) => (Outcome::Skip(why), String::new()),
+        Err(e) => (Outcome::Fail(format!("{e:#}")), String::new()),
+    }
+}
+
+/// The corpus walks: the firmware trials with every archive-tier trial of their binaries — the whole BB5 subset
+/// (`NGFXE_BB5_FULL`, whose trials that switch registers unignored), the DCT-3 collection, the installers', codecs' and
+/// Data Packages' archive trials — which the other tiers register ignored; not the gate's own ignored trials (the
+/// golden trials, the snapshot plans and the factory's whole build are the default and long tiers'), and not the dies' (a trial of the kind
+/// `NGFXE_CACHE` reads `ngfxe factory`'s dies, not a collection: its ignored legs are the long tier's rows by their
+/// binaries' names, or run by hand, [`ON_DEMAND`]). Hours on the whole BB5 subset; a trial whose collection is absent
+/// fails here (forced to run). Built in the cargo profile `firmware`, as the default tier's firmware step builds the
+/// same binaries.
+pub(super) fn archive_step(root: &Path) -> (Outcome, String) {
+    let filter = archive_filter();
+    nextest_step_env(
+        root,
+        "archive",
+        "firmware",
+        &[
+            "--cargo-profile",
+            "firmware",
+            "--workspace",
+            "--run-ignored",
+            "all",
+            "-E",
+            &filter,
+        ],
+        &[("NGFXE_BB5_FULL", "1")],
+    )
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// the trials' rows
+
+/// `desktop_core`'s factory build: the long tier's (its own row), not the default tier's.
+pub(super) const DESKTOP_FACTORY_BUILD: &str = "a_firmware_image_is_built_from_a_persons_package";
+/// `desktop_core`'s build from a person's folder: the long tier's too, as its ignore reason says; the variant build
+/// stays the default tier's, as its reason says.
+pub(super) const DESKTOP_FOLDER_BUILD: &str = "a_firmware_image_is_built_from_a_persons_folder";
+/// `desktop_core`'s build of a version no build registers: the long tier's, as its ignore reason says (as the folder
+/// build).
+pub(super) const DESKTOP_UNLISTED_BUILD: &str = "a_version_no_build_registers_is_built_on_the_desktop";
+/// `web_app`'s build of a version no build registers in the browser: the long tier's, its own row.
+pub(super) const WEB_UNLISTED_BUILD: &str = "a_version_no_build_registers_is_built_in_the_browser";
+
+/// The trial row `t` (its log `log`) run: what it needs first, then its test binaries, the outcome read as its harness
+/// writes it; `builds`, the builds a per-build row runs on, to the child as `NGFXE_BUILDS`.
+fn run_trial(root: &Path, log: &str, t: &Trial, builds: Option<&str>) -> (Outcome, String) {
+    let mut program = None;
+    match t.needs {
+        Needs::Nothing => {}
+        Needs::Die => {
+            if !any_die() {
+                return (
+                    Outcome::Skip("no die in ngfxe factory's cache (`ngfxe factory build`)".to_owned()),
+                    String::new(),
+                );
+            }
+        }
+        Needs::Program(p) => match desktop_build(root, p) {
+            Ok(exe) => program = Some(exe.display().to_string()),
+            Err(not) => return not,
+        },
+        Needs::Gateway => match gateway_build(root) {
+            Ok(exe) => program = Some(exe.display().to_string()),
+            Err(not) => return not,
+        },
+    }
+    let mut envs: Vec<(&str, String)> = Vec::new();
+    for e in t.envs {
+        envs.push(match *e {
+            Env::Set(k, v) => (k, v.to_owned()),
+            Env::WebDist(k) => (k, validate_dir(root).join("web").display().to_string()),
+            Env::OwnOr(k, default) => (
+                k,
+                std::env::var(k)
+                    .ok()
+                    .filter(|v| !v.is_empty())
+                    .unwrap_or_else(|| default.to_owned()),
+            ),
+            Env::Program(k) => match &program {
+                Some(exe) => (k, exe.clone()),
+                None => {
+                    return (
+                        Outcome::Fail(format!("{log}: {k} names a program the row does not build")),
+                        String::new(),
+                    );
+                }
+            },
+        });
+    }
+    if let Some(ids) = builds {
+        envs.push(("NGFXE_BUILDS", ids.to_owned()));
+    }
+    let envs: Vec<(&str, &str)> = envs.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let res = cargo_step_env(root, log, &trial_args(t, t.threads.count()), &envs);
+    match t.harness {
+        Harness::Libtest => res,
+        Harness::Mimic => mimic_outcome(res),
+    }
+}
+
+impl Threads {
+    /// The count passed, if any.
+    fn count(self) -> Option<usize> {
+        let quota = || crate::util::roots::jobs().unwrap_or(1);
+        match self {
+            Self::Own => None,
+            Self::One => Some(1),
+            Self::Quota => Some(quota()),
+            Self::QuotaUpTo(n) => Some(quota().min(n).max(1)),
+            Self::SetOr(n) => Some(crate::util::roots::jobs_set().ok().flatten().unwrap_or(n)),
+        }
+    }
+}
+
+/// The row's cargo arguments, `threads` its thread count: `--` only when something follows it.
+fn trial_args(t: &Trial, threads: Option<usize>) -> Vec<String> {
+    let mut a = s(&["test", "--profile", "gate", "--locked", "-p", t.package]);
+    for test in t.tests {
+        a.extend(s(&["--test", test]));
+    }
+    let mut after = s(t.args);
+    after.extend(threads.map(|n| format!("--test-threads={n}")));
+    if !after.is_empty() {
+        a.push("--".to_owned());
+        a.extend(after);
+    }
+    a
+}
+
+/// The trials' rows of the table: (key, row).
+fn trials() -> impl Iterator<Item = (&'static str, &'static Trial)> {
+    STEPS.iter().filter_map(|r| match &r.run {
+        Run::Trial(t) => Some((r.key, t)),
+        _ => None,
+    })
+}
+
+/// The test targets the trials' rows run, each once: `check-scopes` holds each to a test target of the workspace, so a
+/// renamed trial cannot leave its step unnoticed.
+pub(crate) fn trial_binaries() -> BTreeSet<&'static str> {
+    trials().flat_map(|(_, t)| t.tests.iter().copied()).collect()
+}
+
+/// Every test target a row of the table names (`--test <target>` of a trial's or a feature bundle's command line),
+/// with its package where the row says it: what `check-scopes` registers as the steps' targets (the feature bundles'
+/// targets among them).
+pub(crate) fn test_targets() -> BTreeSet<&'static str> {
+    let mut out = trial_binaries();
+    for row in &STEPS {
+        if let Run::Feature(args, _) = row.run {
+            out.extend(args.windows(2).filter(|w| w[0] == "--test").map(|w| w[1]));
+        }
+    }
+    out
+}
+
+/// Whether a row of the table runs `test` — an ignored test of `package`'s target `target` — and so covers it (the
+/// coverage check by trial): a trial row naming the target in the package, run with `--ignored`
+/// (or `--include-ignored`), whose filters select the test as libtest selects it — a positional filter a substring of
+/// its name (its name with `--exact`), no `--skip` a substring of it (its name with `--exact`). `test` `None` asks of
+/// the target whole: a libtest-mimic target's trials are named at run time, and a row naming it covers them (its
+/// tier's switch, an `Env::Set`, registers them unignored).
+pub(crate) fn covers(package: &str, target: &str, test: Option<&str>) -> bool {
+    trials().any(|(_, t)| {
+        if t.package != package || !t.tests.contains(&target) {
+            return false;
+        }
+        let Some(name) = test else { return true };
+        selects(t.args, name)
+    })
+}
+
+/// Whether libtest, given `args` after `--`, runs the ignored test `name` (see [`covers`]).
+fn selects(args: &[&str], name: &str) -> bool {
+    let exact = args.contains(&"--exact");
+    let ignored = args.iter().any(|a| *a == "--ignored" || *a == "--include-ignored");
+    let (mut filters, mut skips): (Vec<&str>, Vec<&str>) = (Vec::new(), Vec::new());
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match *a {
+            "--skip" => skips.extend(it.next().copied()),
+            a if a.starts_with("--") => {}
+            a => filters.push(a),
+        }
+    }
+    let hit = |f: &str| if exact { f == name } else { name.contains(f) };
+    ignored && (filters.is_empty() || filters.iter().any(|f| hit(f))) && !skips.iter().any(|s| hit(s))
+}
+
+/// The test targets with ignored tests no step runs (all of them, or some legs: a target a step names may be here for
+/// its other legs), each run by hand, with why: (`package/test target`, reason). `check-scopes` holds every other
+/// ignored test of the workspace to a row that runs it ([`covers`]), and each row here to such a target.
+pub(crate) const ON_DEMAND: [(&str, &str); 8] = [
+    ("ngfxe-args/flags", "a generator: writes the command line's flag map"),
+    (
+        "ngfxe-fuzz/fuzz_targets",
+        "a generator: writes the cargo-fuzz targets and their manifest from the harnesses' table; its check runs with \
+         the crate's tests",
+    ),
+    (
+        "ngfxe-skin/drawn",
+        "a generator: writes the tests' drawn package (tests/fixtures/drawn-phone/) again; its checks run with \
+         the crate's tests",
+    ),
+    (
+        "ngfxe-cpu-c55x/mutation_heavy",
+        "the mutation tests' second slice: the second mutation stage runs it (mutants-heavy.toml)",
+    ),
+    (
+        "ngfxe-cpu-c55x/examples",
+        "a listing for the reader: every vector's bytes, disassembly and verdict",
+    ),
+    (
+        "ngfxe-cpu-c55x/n_version",
+        "the mutation slice: cargo mutants and tests/faults.rs run it; the fast tier runs its drivers in ngfxe-tests",
+    ),
+    (
+        "ngfxe-tests/lle_batch",
+        "its speed smoke: this host's numbers; the bench's quiet slot takes the numbers of record",
+    ),
+    (
+        "ngfxe-tests/lle_interleave",
+        "its speed smoke: this host's numbers; the bench's quiet slot takes the numbers of record",
+    ),
+];
+
+/// Whether the firmware trials' or the archive tier's filter runs `target`'s ignored trials (its binary one of
+/// [`FIRMWARE_TRIAL_BINARIES`]: the archive tier runs them with `--run-ignored all`).
+pub(crate) fn walked(target: &str) -> bool {
+    FIRMWARE_TRIAL_BINARIES.iter().any(|b| glob_match(b, target))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    use super::{
+        FIRMWARE_TRIAL_BINARIES, FIRMWARE_TRIALS, ON_DEMAND, Runner, TIERS, archive_filter, covers,
+        feature_gated_clippy_lints, selects, test_host_crates, trial_args, trials, walk,
+    };
+    use crate::gate::validate::steps::{Harness, In, Run, STEPS};
+    use crate::util::workspace::Member;
+
+    /// The crates with a tier's host of their own: a member that declares `test-host` is found, whatever it turns on;
+    /// one without the feature, one whose feature turns another crate's `test-host` on, and one with no features at all
+    /// are not; sorted by name.
+    #[test]
+    fn a_crate_that_declares_test_host_is_found_and_nothing_else() {
+        let member = |name: &str, features: &[(&str, &[&str])]| Member {
+            name: name.to_owned(),
+            features: features
+                .iter()
+                .map(|(f, on)| ((*f).to_owned(), on.iter().map(|s| (*s).to_owned()).collect()))
+                .collect(),
+            ..Member::default()
+        };
+        let ws = [
+            member("ngfxe-zeta", &[("test-host", &["windows/Win32_Foundation"])]),
+            member("ngfxe-plain", &[("ts", &[])]),
+            member("ngfxe-user", &[("e2e", &["ngfxe-zeta/test-host"])]),
+            member("ngfxe-alpha", &[("default", &[]), ("test-host", &[])]),
+            member("ngfxe-none", &[]),
+        ];
+        assert_eq!(test_host_crates(&ws), ["ngfxe-alpha", "ngfxe-zeta"]);
+        assert!(test_host_crates(&ws[1..3]).is_empty());
+        assert!(test_host_crates(&[]).is_empty());
+    }
+
+    /// A clippy lint allowed or expected under a feature is found, wherever its predicate and its lints are written;
+    /// one allowed under a target, a rustc lint under a feature and a derive under a feature are not.
+    #[test]
+    fn a_feature_gated_clippy_allow_is_found_and_nothing_else() {
+        let found = [
+            "#![cfg_attr(\n    feature = \"ts\",\n    allow(\n        clippy::large_stack_frames,\n        reason = \"x\"\n    )\n)]",
+            "#[cfg_attr(all(feature = \"node-upp\", feature = \"node-tiku\"), expect(clippy::large_enum_variant, reason = \"y\"))]",
+            "fn f() {}\n#[cfg_attr(not(feature = \"a\"), allow(clippy::too_many_lines))]\nfn g() {}",
+        ];
+        for t in found {
+            assert!(feature_gated_clippy_lints(t), "{t}");
+        }
+        let not = [
+            "#![cfg_attr(target_arch = \"wasm32\", expect(clippy::arc_with_non_send_sync, reason = \"a feature of the web\"))]",
+            "#![cfg_attr(not(any(feature = \"node-upp\", feature = \"node-tiku\")), allow(unused_variables, reason = \"z\"))]",
+            "#[cfg_attr(feature = \"ts\", derive(ts_rs::TS))]\npub struct S;",
+            "// clippy:: allow( feature\nfn h() {}",
+            "// #[cfg_attr(feature = \"ts\", allow(clippy::large_stack_frames))]\nfn i() {}",
+            "const T: &str = \"#![cfg_attr(feature = \\\"ts\\\", allow(clippy::large_stack_frames))]\";",
+        ];
+        for t in not {
+            assert!(!feature_gated_clippy_lints(t), "{t}");
+        }
+    }
+
+    /// The binaries `check-scopes` holds to test targets are the filter's own alternatives, in its order.
+    #[test]
+    fn the_firmware_trials_binaries_are_the_filters() {
+        let alts: Vec<String> = FIRMWARE_TRIAL_BINARIES.iter().map(|b| b.replace('*', ".*")).collect();
+        let want = format!("binary_id(/::({})$/)", alts.join("|"));
+        assert!(
+            FIRMWARE_TRIALS.contains(&want),
+            "{FIRMWARE_TRIALS} does not name {want}"
+        );
+    }
+
+    /// The archive tier walks the firmware trials but the dies' kind and the gate's own switched binaries.
+    #[test]
+    fn the_archive_tier_walks_the_collections_not_the_dies() {
+        let f = archive_filter();
+        assert!(f.starts_with(&format!("({FIRMWARE_TRIALS}) - ")), "{f}");
+        assert!(f.ends_with(r"- test(/^\[NGFXE_CACHE\]/)"), "{f}");
+    }
+
+    /// Each row run by hand is `package/target` with a reason (`check-scopes` holds them to the tree).
+    #[test]
+    fn a_row_run_by_hand_names_its_package_and_says_why() {
+        for (row, why) in ON_DEMAND {
+            let (p, t) = row.split_once('/').unwrap_or_default();
+            assert!(p.starts_with("ngfxe-") && !t.is_empty() && !t.contains('/'), "{row}");
+            assert!(why.len() > 10, "{row}: {why}");
+        }
+    }
+
+    /// The table's keys are unique (a log and a `steps.json` row each), a tier lists each name once, the long tier is
+    /// the default tier's rows with the A/B's long twin in its place and the long rows after, and every trial row runs
+    /// in the default or the long tier exactly once.
+    #[test]
+    fn the_table_is_one_row_a_step() {
+        let keys: BTreeSet<&str> = STEPS.iter().map(|r| r.key).collect();
+        assert_eq!(keys.len(), STEPS.len(), "a key twice");
+        let listed = |tier: &str| {
+            let mut r = Runner::new(Path::new("."), true);
+            walk(&mut r, tier).unwrap();
+            r.steps.iter().map(|s| s.key.clone()).collect::<Vec<_>>()
+        };
+        for tier in TIERS {
+            let l = listed(tier);
+            let unique: BTreeSet<&String> = l.iter().collect();
+            assert_eq!(unique.len(), l.len(), "{tier}: a step twice");
+            let want: Vec<String> = STEPS
+                .iter()
+                .filter(|r| r.tier.runs_in(tier))
+                .map(|r| r.key.to_owned())
+                .collect();
+            assert_eq!(l, want, "{tier}: the table's rows in order");
+        }
+        let (default, long) = (listed("default"), listed("long"));
+        let twin = default.iter().position(|k| k == "parity-ab").expect("the A/B");
+        assert_eq!(long[twin], "parity-ab-long");
+        assert_eq!(default[..twin], long[..twin]);
+        assert_eq!(default[twin + 1..], long[twin + 1..default.len()]);
+        for (key, t) in trials() {
+            let runs = long.iter().filter(|k| *k == key).count();
+            assert_eq!(runs, 1, "`{key}` is run {runs} times");
+            assert!(!t.tests.is_empty(), "`{key}` runs no test target");
+        }
+        // a trial row is never the fast tier's (its binaries are the gate profile's firmware trials)
+        assert!(
+            STEPS
+                .iter()
+                .all(|r| !matches!(r.run, Run::Trial(_)) || r.tier != In::Fast)
+        );
+    }
+
+    /// Four rows' command lines, the thread count given.
+    #[test]
+    fn a_rows_command_line_is_the_steps() {
+        let args = |key: &str, threads: Option<usize>| {
+            let t = trials().find(|(k, _)| *k == key).expect("a row").1;
+            trial_args(t, threads).join(" ")
+        };
+        assert_eq!(
+            args("golden-trials", Some(3)),
+            "test --profile gate --locked -p ngfxe-tests --test golden_trials -- --test-threads=3"
+        );
+        assert_eq!(
+            args("desktop-core", Some(2)),
+            "test --profile gate --locked -p ngfxe-tests --test desktop_core -- --ignored --skip \
+             a_firmware_image_is_built_from_a_persons_package --skip a_firmware_image_is_built_from_a_persons_folder \
+             --skip a_version_no_build_registers_is_built_on_the_desktop --test-threads=2"
+        );
+        assert_eq!(
+            args("singlestep-all", None),
+            "test --profile gate --locked -p ngfxe-cpu-arm --test singlestep"
+        );
+        assert_eq!(
+            args("differential-heavy", None),
+            "test --profile gate --locked -p ngfxe-tests --test c55x_decode --test c55x_rows --test c55x_sequences \
+             --test c55x_modes -- --ignored"
+        );
+        assert_eq!(
+            args("audit-sampled", Some(6)),
+            "test --profile gate --locked -p ngfxe-tests --test audit_boots -- --ignored sampled --test-threads=6"
+        );
+    }
+
+    /// A row read as libtest-mimic's gives its binary at most one filter: that harness refuses a second, where libtest
+    /// takes any number.
+    #[test]
+    fn a_mimic_row_gives_one_filter() {
+        for (key, t) in trials().filter(|(_, t)| t.harness == Harness::Mimic) {
+            let mut filters = 0;
+            let mut args = t.args.iter();
+            while let Some(a) = args.next() {
+                if *a == "--skip" {
+                    args.next();
+                } else if !a.starts_with("--") {
+                    filters += 1;
+                }
+            }
+            assert!(filters <= 1, "`{key}` gives {filters} filters");
+        }
+    }
+
+    /// The per-build rows' tests that run every build they take whatever `NGFXE_BUILDS` says: `--builds` and the
+    /// covering set do not narrow them.
+    const NOT_NARROWED: [&str; 15] = [
+        "c55x_replay",
+        "factory",
+        "golden_trials",
+        "hostlink_fbus",
+        "hostlink_irda",
+        "lle_batch",
+        "lle_gprs",
+        "lle_interleave",
+        "lle_ladder",
+        "lle_rf",
+        "lle_runs",
+        "lle_shadow",
+        "poc_link",
+        "snapshot_plans",
+        "xlat_lockstep",
+    ];
+
+    /// A per-build row's trials narrow by the builds the row sends them (`NGFXE_BUILDS`: `Builds::selected`, or
+    /// `selected_die_or_skip`, in the trial's source), but those [`NOT_NARROWED`] names; a trial that narrows leaves
+    /// that list.
+    #[test]
+    fn a_per_build_rows_trials_narrow_by_the_builds_it_sends() {
+        let dir = crate::util::tree::repo_root().join("tests").join("tests");
+        let narrows = |target: &str| {
+            let src = std::fs::read_to_string(dir.join(format!("{target}.rs")))
+                .or_else(|_| std::fs::read_to_string(dir.join(target).join("main.rs")))
+                .unwrap_or_else(|e| panic!("{target}'s source: {e}"));
+            src.contains(".selected()") || src.contains("selected_die_or_skip(")
+        };
+        let mut seen = BTreeSet::new();
+        for s in STEPS.iter().filter(|s| s.per_build) {
+            let Run::Trial(t) = &s.run else { continue };
+            assert_eq!(
+                t.package, "ngfxe-tests",
+                "`{}`: a per-build row of another package",
+                s.key
+            );
+            for &target in t.tests {
+                seen.insert(target);
+                if NOT_NARROWED.contains(&target) {
+                    assert!(
+                        !narrows(target),
+                        "`{target}` narrows by NGFXE_BUILDS: it leaves NOT_NARROWED"
+                    );
+                } else {
+                    assert!(
+                        narrows(target),
+                        "`{}` sends NGFXE_BUILDS to `{target}`, whose trials do not read it (`Builds::selected`)",
+                        s.key
+                    );
+                }
+            }
+        }
+        for target in NOT_NARROWED {
+            assert!(seen.contains(target), "`{target}` is no per-build row's");
+        }
+    }
+
+    /// The coverage by trial: `desktop_core`'s factory build is the long tier's row's (`--exact`), its other ignored
+    /// tests the default tier's (`--skip` it); the audit's filters pick its legs by the trials' names (libtest-mimic
+    /// matches a filter as libtest does, within the name); a target no row names is run by none; a libtest-mimic
+    /// target is covered whole by the row naming it.
+    #[test]
+    fn a_rows_filters_select_the_ignored_tests_libtest_would() {
+        let factory = super::DESKTOP_FACTORY_BUILD;
+        assert!(covers("ngfxe-tests", "desktop_core", Some(factory)));
+        assert!(covers("ngfxe-tests", "desktop_core", Some(super::DESKTOP_FOLDER_BUILD)));
+        // a version no build registers, built on the desktop and in the browser: the long tier's rows
+        assert!(covers(
+            "ngfxe-tests",
+            "desktop_core",
+            Some(super::DESKTOP_UNLISTED_BUILD)
+        ));
+        assert!(covers("ngfxe-tests", "web_app", Some(super::WEB_UNLISTED_BUILD)));
+        let long_only = |key: &str, test: &str| {
+            let t = trials().find(|(k, _)| *k == key).expect("a row").1;
+            selects(t.args, test)
+        };
+        assert!(
+            !long_only("desktop-core", super::DESKTOP_UNLISTED_BUILD),
+            "the default row skips it"
+        );
+        assert!(
+            long_only("desktop-core-factory", super::DESKTOP_UNLISTED_BUILD),
+            "the long row runs it"
+        );
+        assert!(
+            !long_only("web-app-browser", super::WEB_UNLISTED_BUILD),
+            "the default row skips it"
+        );
+        assert!(
+            long_only("web-app-unlisted", super::WEB_UNLISTED_BUILD),
+            "the long row runs it"
+        );
+        assert!(long_only(
+            "web-app-browser",
+            "a_phone_is_built_in_the_browser_from_the_installer_alone"
+        ));
+        assert!(covers(
+            "ngfxe-tests",
+            "desktop_core",
+            Some("a_variant_is_built_on_the_desktop")
+        ));
+        assert!(covers(
+            "ngfxe-tests",
+            "desktop_core",
+            Some("a_persons_package_is_identified")
+        ));
+        // the audit's trials, named at run time: `<leg> <build>`
+        assert!(covers("ngfxe-tests", "audit_boots", Some("sampled ab12-0100")));
+        assert!(covers(
+            "ngfxe-tests",
+            "audit_boots",
+            Some("sampled: a late due is named ab12-0100")
+        ));
+        assert!(covers("ngfxe-tests", "audit_boots", Some("full ab12-0100")));
+        assert!(covers("ngfxe-tests", "audit_boots", Some("full_lle ab12-0100")));
+        assert!(!covers(
+            "ngfxe-tests",
+            "audit_boots",
+            Some("an audit no row names ab12-0100")
+        ));
+        assert!(!covers("ngfxe-tests", "no_such_trial", None));
+        assert!(
+            !covers("ngfxe-other", "desktop_core", None),
+            "another package's target of that name"
+        );
+        assert!(covers("ngfxe-tests", "golden_trials", None));
+        // libtest's rules, alone
+        assert!(selects(&["--ignored"], "x"));
+        assert!(
+            !selects(&[], "x"),
+            "not run with --ignored: an ignored test does not run"
+        );
+        assert!(selects(&["--include-ignored", "a"], "xay"));
+        assert!(!selects(&["--ignored", "--skip", "a"], "xay"));
+        assert!(selects(&["--ignored", "--exact", "x"], "x"));
+        assert!(!selects(&["--ignored", "--exact", "x"], "xy"));
+        assert!(
+            selects(&["--ignored", "--exact", "--skip", "x"], "xy"),
+            "--exact skips the name only"
+        );
+    }
+}

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the running phone's stage, its drawn face, its meters and its toasts. A phone of one pose
+# at Fit is laid out smaller where its least scale stands out of the stage, so a phone on its side no longer scrolls
+# sideways. The stage is a surface of its own (`data-surface="stage"`). The drawn phone's side and top keys are caps
+# outlined at 3:1, its letters at least 9 px. The status bar's unlit signs take the secondary colour, the screen light
+# and the vibra are struck through while off, and the steps read "78.0 M steps". The immersive view's handle is a
+# target tall. A saved file is its own toast. The stage's row in Configuration is the kit's settings row.
+#
+# Fails without it [C:run]: scene.test.ts's "brings a phone of one pose into the stage too", and vibraEdge.test.ts,
+# DesktopStatusBar.test.tsx, meterWords.test.ts, Toasts.test.tsx and StageControls.test.tsx. Moves in the shot matrix:
+# phone-turned at 1024 and at 390 under a mouse; every state of the running drawn Demo phone (phone-keys-* among them);
+# the photo looks' states in light mode; every running state with the status bar from 760 px; phone-immersive;
+# phone-toast; phone-section-config* where the Stage row shows. Shot-matrix baselines retaken. No machine or A/B output
+# moves.

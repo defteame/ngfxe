@@ -1,0 +1,805 @@
+schema: 7
+
+summary:
+  designator: "NPE-4"
+  aliases: []
+  model: "6310"
+  names:
+    - "6310"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v1.1"
+  pmic:
+    - "UEM v4.4"
+  dsp: "Lead3, API (v1.x) [C]"
+  ui: "S30"
+  announced: "2001-03-21"
+  released: "2002-02-11"
+  form_factor: "bar"
+  line: "classic"
+  weight_g: 111
+  size_mm: "129 x 47 x 21"
+  volume_cc: 97
+  display_in: "1.7"
+  battery_mah: 1100
+  photos: 7
+  packages: 2
+  mcu_sw_versions: 1
+  first_version: "05.10"
+  last_version: "05.10"
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6310 was a dual-band business phone with GPRS and built-in Bluetooth, unveiled by Nokia at CeBIT on 21
+      March 2001 as a new member of its classic category for mobile professionals. It kept a WAP 1.2.1 browser online
+      over GPRS, added HSCSD for faster circuit-switched data and SyncML to keep its calendar, contacts and to-do list
+      in step with office software, and its Bluetooth module linked it without cables to headsets, car kits and
+      computers up to ten metres away. Nokia made it the first of its phones with a wallet, a store for card, loyalty
+      and delivery details locked by a code of its own, for paying in WAP shops; voice commands, a voice recorder, a
+      stopwatch and a countdown timer completed it. A lithium-polymer battery of 1100 mAh came with it, and Nokia
+      planned the first sales for the fourth quarter of 2001.
+    evidence: "[W]"
+    source: "nokia-2001-03-21-c; nokia-2001-03-21-b (CeBIT); nokia-2001-09-24-b (the wallet); nokia-com-6310"
+  lineup:
+    value: >-
+      Nokia launched it at CeBIT in Hanover with the 8310 (NHM-7), a fashion phone it expected to be the first of its
+      GPRS phones in the shops, in the third quarter of 2001, with the 3330 (NHM-6) for a broader public and with a DSL
+      gateway, and showed the phones to Asia-Pacific in Sydney the next day; the 6310 was to follow in the fourth
+      quarter. It took the place of the 6210 (NPE-3) and accepted most accessories of the 6210 and of Nokia's 6100
+      series. Nokia sold it in Europe, Africa and Asia-Pacific, and in November 2001 announced a wireless headset and a
+      wireless car kit for it, both using Bluetooth, for the first quarter of 2002. A year after its launch Nokia
+      presented the tri-band 6310i (NPL-1) as a new classic phone, and Wikipedia counts the 6340 (NPM-2NX), 6340i
+      (RH-13), 6360 (NPW-2NX), 6370 (NHP-2FX) and 6385 (NHP-2AX), for the Americas' TDMA, GSM and CDMA networks, as its
+      variants.
+    evidence: "[W]"
+    source: "nokia-2001-03-21-b; nokia-2001-09-04-c; nokia-2001-03-21-c (the accessories); mobile-review-2003-03-30 (the 6210); nokia-com-6310 (the markets); nokia-2001-11-19-b; nokia-2002-03-12-h; wikipedia-6310 (the variants)"
+  design:
+    value: >-
+      A bar of 129 x 47 mm, 17 to 21 mm deep, 97 cc and 111 grams with its ultra-slim BPS-2 battery; Mobile-Review found
+      it nearly the size of the 6210 but 2 mm thinner, thanks to the lithium-polymer cell, and 3 grams lighter. Below
+      the display are two selection keys, two separate oval scroll keys and the keys to call and to end, above the
+      keypad; the volume keys are on the left side, and the phone has a power key, a charger socket, a combined socket
+      for a headset and data and an infrared port. Nokia offered it in Jet Black, Sirocco Bronze and Mistral Beige.
+      Mobile-Review's black sample had a bronze insert edged in silver round the display and black plastic sides and
+      back; the reviewer found the reshaped grey keys more comfortable than the 6210's but their labels hard to read
+      when the lights were off.
+    evidence: "[W]"
+    source: "nokia-com-6310 (the size, the weight, the colours); nokia-de-6310 (the BPS-2); mobile-review-2003-03-30 (the depth, the keys, the finish); nokia-guide-6310 (the keys, the connectors)"
+  inside:
+    value: >-
+      Inside it is a DCT-4 engine that keeps the DCT-3 system connector, battery interface and accessories. A UPP8M
+      version 1.1 processor with 8 Mbit of internal RAM, whose Lead3 signal processor runs at up to 145 MHz in this
+      phone, works with a UEM version 4.4 power chip and a Hagar 5 radio chip with a power amplifier for 900 and 1800
+      MHz; 64 Mbit of NOR flash, Intel's in production phones, holds the software, and there is no external RAM. A BT102
+      Bluetooth module with its own controller and flash is flashed apart from the phone's memory. The keys sit directly
+      on the main board, four yellow-green LEDs light the 96 x 65 monochrome display and six the keypad, a CIM-93M4
+      module handles infrared at up to 1.152 Mbit/s and an LM4890 audio amplifier of 0.4 W joins the buzzer and the
+      earpiece; the board has no camera, no FM receiver and no USB. Two hardware versions are documented, 0601 and 0602.
+    evidence: "[C:fw] [D]"
+    source: "the catalog: identity.label, parts.connector, silicon.main_asic, silicon.arm_core, silicon.dsp, silicon.pmic, silicon.rf, memory.flash, memory.ram, silicon.companions, parts.bluetooth, parts.unusual, parts.keypad, parts.lights, parts.display, parts.irda, parts.audio, parts.camera, parts.fm, parts.usb, boards.engine"
+    note: "the missing camera, FM receiver and USB are the catalog's readings of the parts list (its cells are derived)"
+  reception:
+    value: >-
+      Mobile-Review's review, published in English on 30 March 2003, found reception and sound close to the 6210's, with
+      a louder ringer and a stronger vibrating alert, and measured seven to eight days on a charge with 40 to 45 minutes
+      of calls, far longer than rivals such as Siemens's S45. Its Bluetooth link to an Ericsson headset failed after
+      reconnection until the battery was taken out, and the reviewer warned that lithium-polymer batteries suffer in
+      hard frost. The review put the first price at 400 to 450 dollars, falling to 300 to 350 within three months, above
+      the Siemens phones at about 280 dollars, yet reported large sales and called it a good replacement for the 6210
+      and the 7110. Wikipedia, citing The Register, says that for several years no GSM phone was more common among
+      corporate users, and that the 6310 and 6310i are counted among the best phones Nokia made.
+    evidence: "[W]"
+    source: "mobile-review-2003-03-30; wikipedia-6310"
+  after:
+    value: >-
+      Nokia presented the tri-band 6310i (NPL-1) at CeBIT on 12 March 2002 as the new phone of its classic category, and
+      Mobile-Review's review of it treats the 6310 as its predecessor, alike in its keys and size. Nokia still named the
+      6310 in March 2004 among the phones its CK-7W car kit served in Europe, Africa and Asia-Pacific. In 2021 a new
+      phone was sold under the name Nokia 6310 to mark the original's twentieth anniversary, with a 2.8-inch colour
+      screen, a VGA camera and a microSD slot, and it was refreshed with a USB-C port in April 2024.
+    evidence: "[W]"
+    source: "nokia-2002-03-12-h; mobile-review-2003-03-31; nokia-2004-03-17-d; wikipedia-6310"
+  notable:
+    - value: >-
+        Nokia's first phone with a wallet: card, loyalty and delivery details kept in the phone under a wallet code of
+        their own, for paying in WAP shops, shown at a mobile commerce conference in London in September 2001
+      evidence: "[W]"
+      source: "nokia-2001-09-24-b; nokia-com-6310"
+      note: "Nokia's release: 'the first Nokia mobile phone to incorporate a wallet application feature'"
+    - value: >-
+        Nokia launched it with the 8310 as its first GPRS phones, but planned for the 8310 to reach the shops a quarter
+        earlier, in September 2001, and for the 6310 to follow in the fourth quarter
+      evidence: "[W]"
+      source: "nokia-2001-03-21-b; nokia-2001-09-04-c"
+    - value: >-
+        A DCT-4 phone in the clothes of the DCT-3 generation: Nokia's manual describes the new engine behind the old
+        system connector and battery interface, and the release promised most of the 6210's accessories
+      evidence: "[C:fw] [W]"
+      source: "the catalog: identity.label, parts.connector; nokia-2001-03-21-c"
+    - value: >-
+        Its Bluetooth module carries a controller and flash of its own and is flashed separately from the phone's
+        software
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.companions, parts.unusual"
+    - value: >-
+        A service bulletin says only Intel's 64 Mbit flash went into production phones, and no software of the 6310
+        supports the AMD flash fitted to the 6310i (NPL-1)
+      evidence: "[C:fw]"
+      source: "the catalog: memory.flash, boards.hwid"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-6310; mobile-review-2003-03-31 (the same shape and size)"
+    note: "Wikipedia's infobox, written for the 6310i, whose keys and size Mobile-Review calls those of the 6310"
+  dimensions:
+    - value: "129 x 47 x 21 mm; 97 cc"
+      evidence: "[W]"
+      source: "nokia-com-6310; nokia-com-6310-specs; nokia-de-6310; nokia-2001-03-21-c (the length and the width)"
+      note: "Nokia gives the depth as 17 to 21 mm; the cell takes the thickest point; Mobile-Review gives 17 mm"
+    - value: "129 x 47 x 19 mm; 97 cc"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "GSMArena's single depth disagrees with Nokia's 17 to 21 mm; not published"
+  weight:
+    value: "111 g"
+    evidence: "[W]"
+    source: "nokia-2001-03-21-c; nokia-com-6310 (with the ultra-slim battery); nokia-de-6310 (with the BPS-2); gsmarena-2004; mobile-review-2003-03-30"
+  display:
+    value: "1.7 in, 96 x 65 pixels, monochrome (STN), up to six lines of text, lit by yellow-green LEDs"
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-6310 (the inches, STN); nokia-com-6310-specs (the lines); mobile-review-2003-03-30 (the pixels); the catalog: parts.display, parts.lights"
+    note: "the inches and the kind are the infobox's, written for the 6310i, whose screen Mobile-Review calls the 6310's apart from its blue light; the catalog's LS2 glass is 96 x 65 and monochrome"
+  battery:
+    - value: "BPS-2, Li-Polymer, 1100 mAh"
+      evidence: "[W]"
+      source: "nokia-2001-03-21-c; nokia-com-6310-specs; nokia-guide-6310 (the BPS-2); mobile-review-2003-03-30"
+      note: "Nokia also offered the slim BLS-2N, Li-Ion, 1050 mAh; the catalog's documents do not give the battery (parts.battery is unknown)"
+    - value: "BPS-1, Li-Polymer, 1100 mAh"
+      evidence: "[W]"
+      source: "nokia-de-6310"
+      note: "Nokia Germany's battery table names a BPS-1, while its weight line on the same page names the BPS-2; not published"
+  endurance:
+    - value: "talk 3 h to 5 h 30 min; standby up to 18 days"
+      evidence: "[W]"
+      source: "nokia-com-6310-specs; nokia-com-6310; mobile-review-2003-03-30 (up to 18 days)"
+      note: "with the BPS-2; Nokia Germany gives talk 3 h to 3 h 30 min and up to 18 days; the BLS-2N: talk 2 h 50 min to 5 h 15 min, standby 140 to 410 h; Mobile-Review measured seven to eight days with 40 to 45 minutes of calls"
+    - value: "talk up to 3 h; standby up to 20 days"
+      evidence: "[W]"
+      source: "nokia-2001-03-21-c; gsmarena-2004"
+      note: "the launch release's figures, which GSMArena repeats; they disagree with Nokia's product pages; not published"
+  camera:
+    value: "none"
+    evidence: "[D]"
+    source: "the catalog: parts.camera; nokia-com-6310-specs"
+    note: "no camera in the parts list (the catalog) or in Nokia's specifications"
+  memory:
+    value: "a phone book of up to 500 names with three numbers and a text each; up to 150 text or 50 picture messages; 100 to 250 calendar notes and up to 30 to-do notes; a voice recorder of up to 3 minutes; no memory card"
+    evidence: "[W] [D]"
+    source: "nokia-com-6310-specs; nokia-de-6310 (the recorder, the shared memory); the catalog: memory.card"
+    note: "Nokia Germany: the calendar, the to-do list, the WAP cache and bookmarks and up to 30 wallet entries share dynamic memory, while the phone book, messages and voice recordings have fixed shares; the catalog finds no card connector"
+  connectivity:
+    value: "GSM 900/1800 with GPRS (3+1 slots) and HSCSD (up to 43.2 kbit/s); Bluetooth 1.1 for data and audio; infrared; the DCT-3 system connector for cables and accessories; no USB"
+    evidence: "[W] [C:fw] [D]"
+    source: "nokia-2001-03-21-c; mobile-review-2003-03-30 (GPRS 3+1); nokia-guide-6310 (43.2 kbit/s); wikipedia-6310 (version 1.1); the catalog: identity.radio, parts.bluetooth, parts.irda, parts.connector, parts.usb"
+    note: "no USB: the catalog's reading of the parts list"
+  media:
+    value: "a WAP 1.2.1 browser over GPRS or CSD; 35 fixed ringing tones and 10 of one's own, composed or downloaded; Snake II, Pairs II, Space Impact and Bumper; voice dialling for 10 names and 5 voice commands; a wallet; SyncML; no radio and no Java"
+    evidence: "[W] [D]"
+    source: "nokia-com-6310-specs; nokia-de-6310 (the five voice commands); nokia-2001-03-21-c (SyncML); mobile-review-2003-03-31 (Java new in the 6310i); the catalog: parts.fm"
+    note: "no radio: no FM part in the parts list (the catalog); no Java: Nokia's specifications list none, and Mobile-Review names Java as the 6310i's main change"
+  colours:
+    - value: "Jet Black, Sirocco Bronze and Mistral Beige"
+      evidence: "[W]"
+      source: "nokia-com-6310; mobile-review-2003-03-30"
+      note: "Nokia's release speaks of three colour options without names; the catalog's lead picture is Forum Nokia's copy of a press front"
+    - value: "Jet Black, Lightening Silver and Laser Red"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "disagrees with Nokia's names; not published"
+  side_keys:
+    value: "volume left"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    value: "USD 400 to 450, first retail price"
+    evidence: "[W]"
+    source: "mobile-review-2003-03-30"
+    note: "Mobile-Review's first price, from a review tested on Moscow networks, falling to 300 to 350 dollars within three months; Nokia's releases and pages read give no price"
+  market:
+    value: "Europe, Africa and Asia-Pacific"
+    evidence: "[W]"
+    source: "nokia-com-6310; nokia-2001-03-21-b"
+    note: "made for mobile professionals; Nokia planned the first sales for the fourth quarter of 2001"
+  line:
+    value: "classic"
+    evidence: "[W]"
+    source: "nokia-2001-03-21-c"
+    note: "Nokia's release: 'a new refined member of its family of classic phones'"
+  predecessor:
+    value: "the 6210 (NPE-3)"
+    evidence: "[W]"
+    source: "mobile-review-2003-03-30; wikipedia-6310"
+    note: "Mobile-Review calls the 6310 a successor of the 6210, and Wikipedia's text says the same; no Nokia source read names one"
+  successor:
+    value: "the 6310i (NPL-1)"
+    evidence: "[W]"
+    source: "mobile-review-2003-03-31"
+    note: "Mobile-Review's review of the 6310i calls the 6310 its predecessor; Wikipedia's infobox, written for the 6310i, names the 6600 as that phone's successor; no Nokia source read names one"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Mobile-Review speaks of large sales and Wikipedia of its place in the corporate world, without numbers; Nokia's releases and quarterly reports of 2001 and 2002 give no units for it"
+  sales_package:
+    value: "the phone with the BPS-2 lithium-polymer battery; a CD of Nokia PC Suite; stickers for the warranty card and a Club Nokia invitation card"
+    evidence: "[W]"
+    source: "mobile-review-2003-03-30; nokia-guide-6310 (the stickers, the invitation card)"
+    note: "Mobile-Review: the lithium-polymer battery and the PC Suite CD in the standard kit"
+
+photos:
+  - file: "dct4/6310-npe4/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030911220918/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/6310/"
+    image_url: "https://web.archive.org/web/20040215181734id_/http://ncsp.forum.nokia.com/downloads/nokia/devices/images/6310/6310-00-f-300x708.jpg"
+    date_read: "2026-10-09"
+    sha256: "9fc4d634221dd93afe4bd7f593e14709fc5b692a16d02db3d289590fa21751b6"
+    bytes: 37131
+    width: 300
+    height: 708
+    file_sha256: "ae29addc0758335dd8c271d38159071eaf862ca595adad2b67996423a1148c4e"
+    file_bytes: 30234
+    file_width: 300
+    file_height: 708
+    note: "front; Forum Nokia's copy of Nokia's press front shot; only a low-resolution copy is archived"
+  - file: "dct4/6310-npe4/front-beige.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "beige"
+    kind: "Nokia press photo"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20010805025115id_/http://nokia.com:80/press/photo/phones/jpeg/09_6310_lowres.jpg"
+    date_read: "2026-10-12"
+    sha256: "cc4e79ef8330c5a0d69042e33b00e9e0e04610b2ac254ca7129da78ee90f49c3"
+    bytes: 36892
+    width: 282
+    height: 624
+    file_sha256: "2c5c02f5deb01889a4db5f5f433a48f868b6cce297cfac3ad4c64c0c31cec4a1"
+    file_bytes: 19104
+    file_width: 282
+    file_height: 624
+    note: "front on, a light beige body under a gold-toned upper face (the later beige pictures have a silver one), the display showing Nokia's hands logo, white ground; the press photo bank's low-resolution picture 09_6310 of August 2001, the only copy found (no ZIP of it is archived)"
+  - file: "dct4/6310-npe4/angled-black.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20011104155640id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/10_6310_lowres.jpg"
+    date_read: "2026-10-12"
+    sha256: "6be052a4b6214b5ea4d232766400f528796c4bafbfacde9a46d1304a1b15bb71"
+    bytes: 35315
+    width: 396
+    height: 624
+    file_sha256: "73092f9ff59ea821a015390887d25831c9fc3045d899d0cb167abf49b1f5306e"
+    file_bytes: 17464
+    file_width: 396
+    file_height: 624
+    note: "the front at an angle, leaning to the right, in Jet Black with its bronze-toned upper face, white ground; the press photo bank's low-resolution picture 10_6310, the only copy found (its ZIP 10_6310.zip is not archived)"
+  - file: "dct4/6310-npe4/front-bronze.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "bronze"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20020220125613/http://www.nokia.com/press/nps_photo_archive/1,3009,hot_topics,00.html"
+    image_url: "https://web.archive.org/web/20030410065401id_/http://nds1.nokia.com:80/press/photo/hot/jpeg/6310_low.jpg"
+    date_read: "2026-10-12"
+    terms: "Copyright © Nokia, 2001. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "8236e3401a89dfe6338bde8674ae31759d8c26b8a67dce260ef11d7bfe236325"
+    bytes: 45508
+    width: 254
+    height: 624
+    file_sha256: "4a47473d4dfdfef3b74c56b5b5d4061936821be795c1a47e8d7bf8628c8e28e2"
+    file_bytes: 25032
+    file_width: 254
+    file_height: 624
+    note: "front on in Sirocco Bronze with its silver upper face, white ground; the press photo archive's 6310 front shot, its low-resolution JPEG, the largest copy found (the 13.5 MB TIFF ZIP 6310_hi.zip is not archived; the bronze front of Nokia's Flash presentation is a smaller copy)"
+  - file: "dct4/6310-npe4/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20011203065339/http://www.nokia.com/phones/6310/"
+    image_url: "https://web.archive.org/web/20020514072857id_/http://nokia.com:80/phones/6310/pics/popup_big.jpg"
+    date_read: "2026-10-12"
+    sha256: "1b0d3df263d1a733c0e8c86d89a3d5d49de8c1063fbe87ed18d754f79932555e"
+    bytes: 48154
+    width: 500
+    height: 400
+    file_sha256: "f62bf9c4b5523c264d19522b64ff75433b98b83b746438f2bff8eb85b95dddad"
+    file_bytes: 38622
+    file_width: 500
+    file_height: 400
+    note: "three fronts side by side, Jet Black, Sirocco Bronze and Mistral Beige, white ground; the large view behind 'View larger image' on Nokia's 6310 page (popup.html), the largest copy found (the page's own three-phone picture 3x6310_new.jpg is a smaller one)"
+  - file: "dct4/6310-npe4/front-beige-2.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "beige"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/flash/phones/6310/*"
+    image_url: "https://web.archive.org/web/20021204051219id_/http://nds1.nokia.com:80/flash/phones/6310/6310.swf?_srp=/flash/phones/6310"
+    date_read: "2026-10-12"
+    sha256: "946cfc9fddc532b825926848b95606349cd07bb603398a4db098492ecdf4bf73"
+    bytes: 8417
+    width: 122
+    height: 325
+    file_sha256: "3ed1e1d6c546863a06424b3e6321a443ca6a234a65dc664ee66483790b5ea1db"
+    file_bytes: 9058
+    file_width: 122
+    file_height: 325
+    note: "front on in Mistral Beige with its silver upper face, white ground; a JPEG stream taken unchanged out of Nokia's 6310 Flash presentation (6310.swf), its transparency mask left out; the only copy found (the file's black and bronze fronts are smaller copies of the lead and the press front)"
+  - file: "dct4/6310-npe4/angled-bronze.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "bronze"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030705083503id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_6310_cark_91_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "5c9600d93a1cc885ad7a957557f7574d8a66af11fc4e9264ba2151d043e1f7c4"
+    bytes: 19178
+    width: 350
+    height: 303
+    file_sha256: "008f573ed848ba92f0f0b294da511b96ab46fce1d2be64e5d663d682adeb7623"
+    file_bytes: 8164
+    file_width: 350
+    file_height: 303
+    note: "the phone in Sirocco Bronze held at an angle in the CARK-91 car kit's cradle on a car's dashboard, no person; the car kit's pop-up on Nokia's 6310 enhancement pages, the only copy found"
+
+identity:
+  designator:
+    value: "NPE-4"
+    evidence: "[C]"
+    source: "prior:manifest row 3"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 baseband (stated to be based on the DCT4 engine) carrying the DCT-3 system connector, battery interface and accessories"
+    evidence: "[C:fw]"
+    source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 5-6, 50"
+  names:
+    value: "Nokia 6310"
+    evidence: "[C:fw]"
+    source: "doc:npe4/L3L4 Iss1 2002-01/2-npe-4-general p. 3"
+  relations:
+    value: "none stated in the manual; NPE-4 and NPL-1 (6310i) share one Repair Hints document"
+    evidence: "[C:fw]"
+    source: "doc:npe4/Repair Hints 3.0 2003-04-22, file title"
+  radio:
+    value: "E-GSM 900 / GSM 1800 dual band; GPRS; HSCSD"
+    evidence: "[C:fw]"
+    source: "doc:npe4/L3L4 Iss1 2002-01/2-npe-4-general p. 3-4, 7-8"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "UI platform not named"
+    - value: "WAP 1.2.1, wallet, voice commands and recorder listed"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/2-npe-4-general p. 3"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2001-03-21"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200103/813131_5.html (http://web.archive.org/web/20010630223940/http://press.nokia.com/PR/200103/813131_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia unveils a powerful performer for mobile professionals' (CeBIT 2001) [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: "2002-02-11"
+    evidence: "[W]"
+    source: "https://www.teltarif.de/arch/2002/kw07/s7203.html, read 2026-10-10"
+    note: "the press: teltarif.de, 'Nokia: Angekündigte Handys jetzt im Handel' (2002-02-11): '5210, 6310 und 6510 jetzt verfügbar'; the 6310 'für das vierte Quartal 2001 angekündigt'; market: Germany (retail); on sale by 2002-01-24 (https://www.teltarif.de/arch/2002/kw04/s7066.html: teltarif.de, published 2002-01-24, subtitle 'Nokia 6310 wird jetzt ausgeliefert'; 'Bei den Netzbetreibern ... erst in einigen Wochen erhältlich') — an upper bound, not the first sale, so not published"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+    note: "UPP + UEM chipset"
+  main_asic:
+    - value: "UPP8M V1.1, marking F741987A C05, UBGA144, D400, code 4370815"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/10-npe-4-partslist p. 6"
+    - value: "the version with 8 Mbit internal RAM"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 19"
+  arm_core:
+    - value: "MCU: ARM7 16/32-bit RISC core, boot ROM 768x32 bit; DSP core up to 145 MHz in this baseband"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 21"
+    - value: "CBUS (MCU) max 1 MHz, DBUS (DSP) max 13 MHz"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 7"
+  clocks:
+    - value: "UPP clocked at 13 MHz from the RF IC Hagar"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 19"
+    - value: "VCTCXO 26 MHz G740 4510261, crystal 32.768 kHz B200 4510219"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/10-npe-4-partslist p. 2, 6"
+  dsp:
+    - value: "one DSP inside UPP: TI Lead3 16-bit core; MCU-DSP exchange through the 8 Mbit PDRAM and an ARM port interface (API)"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 21"
+    - value: null
+      evidence: "[U]"
+      note: "C55x phase"
+    - value: "Lead3, API (v1.x) [C]"
+      evidence: "[D] [C]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 3)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEM V4.4 W-DOG ENA TO09H, TFBGA168, D200, code 4370805"
+    evidence: "[C:fw]"
+    source: "doc:npe4/L3L4 Iss1 2002-01/10-npe-4-partslist p. 6"
+  companions:
+    - value: "Bluetooth module BT102 with its own controller and flash"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 21, 39"
+    - value: "SIM filter ASIP EMIF03-SIM01 R388 4120071"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/10-npe-4-partslist p. 9"
+  rf:
+    value: "HAGAR 5 TZC6BEGT LFBGA80 N600 4370781; PA RF9203E10.1 900/1800 N840 4350297; VCO 3420-3840 MHz G630 4350243"
+    evidence: "[C:fw]"
+    source: "doc:npe4/L3L4 Iss1 2002-01/10-npe-4-partslist p. 6-7"
+
+memory:
+  flash:
+    - value: "FLASH NMP DCT4 64MBIT 40MHZ, D450, code 4341207"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/10-npe-4-partslist p. 6"
+    - value: "64 Mbit (8 MB) external burst flash, vendors AMD and Intel"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 26, 30, 34"
+    - value: "SB-039: Intel flash code 4341203 the only one used in production"
+      evidence: "[C:fw]"
+      source: "doc:npe4/Service Bulletins/Flash component used with NPE-4 version 2 p. 1"
+  ram:
+    value: "no external SRAM in the parts list; UPP-internal 8 Mbit PDRAM"
+    evidence: "[C:fw]"
+    source: "doc:npe4/L3L4 Iss1 2002-01/10-npe-4-partslist p. 6; 3-npe-4-system-bb p. 19, 21"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "same parts list"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "B/W \"LS2\" 96x65 full dot matrix, single COG driver, standard DCT4 LCD interface, 8-pin spring contact"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 21-22, 36"
+    - value: "96 x 65 pixels"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/2-npe-4-general p. 3"
+  keypad:
+    - value: "ITU-T keys directly on the main PWB (no keyboard PWB), UPP row/column scan"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 35"
+    - value: "three side tact switches S300-S302 5209001"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/10-npe-4-partslist p. 10"
+    - value: null
+      evidence: "[U]"
+      note: "soft-key count"
+  camera:
+    value: "none"
+    evidence: "[D]"
+    note: "no camera item in the parts list"
+  audio:
+    - value: "AF amplifier LM4890 (0.4 W) N150 4341221"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/10-npe-4-partslist p. 7; 4-npe-4-system-audio p. 6"
+    - value: "buzzer (PWM from UEM, resonance 2500 Hz) and earpiece"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 24"
+  fm:
+    value: "none"
+    evidence: "[D]"
+    note: "no FM part in the parts list"
+  bluetooth:
+    - value: "module BT102 (2.4 GHz, multilayer-PWB module soldered as one SMD part, 26 MHz reference)"
+      evidence: "[C:fw]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 21, 44"
+    - value: null
+      evidence: "[U]"
+      note: "chip inside the module"
+  irda:
+    value: "IR module CIM-93M4, 9.6 kbit/s - 1.152 Mbit/s, V351 code 486U001, through the UEM IR level shifter"
+    evidence: "[C:fw]"
+    source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 25; 10-npe-4-partslist p. 11"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "DCT-3 system connector X100 5469061 (6AF+3DC+MIC+JACK); MBUS/FBUS"
+    evidence: "[C:fw]"
+    source: "doc:npe4/L3L4 Iss1 2002-01/10-npe-4-partslist p. 11; 3-npe-4-system-bb p. 5-6"
+  vibra:
+    value: "yes, UEM PWM drive (64/128/258/520 Hz)"
+    evidence: "[C:fw]"
+    source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 7, 24"
+  lights:
+    value: "4 yellow-green LEDs for the LCD, 6 for the keyboard, UEM 128 Hz PWM"
+    evidence: "[C:fw]"
+    source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 23-24"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "DCT-4 engine behind the DCT-3 connector and accessories; Bluetooth module flashed separately from the main flash"
+    evidence: "[C:fw]"
+    source: "doc:npe4/L3L4 Iss1 2002-01/3-npe-4-system-bb p. 39, 50"
+
+boards:
+  engine:
+    - value: null
+      evidence: "[U]"
+      source: "doc:npe4/L3L4 Iss1 2002-01/10-npe-4-partslist p. 2"
+      note: "module/PWB code; shield items carry \"HDB13\" [C:fw]"
+    - value: "hardware versions 0601 and 0602"
+      evidence: "[C:fw]"
+      source: "doc:npe4/Service Bulletins/New HW version 0602 p. 1"
+  hwid:
+    - value: "HW version 0601 -> 0602"
+      evidence: "[C:fw]"
+      source: "doc:npe4/Service Bulletins/New HW version 0602 p. 1"
+    - value: "no NPE-4 MCU SW supports the AMD flash of NPL-1"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- Flash component used with NPE-4 version 2 p. 1"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "2 packages; 1 MCU SW version, 05.10"
+    evidence: "[C]"
+    source: "prior:manifest row 3"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "bt102-bc02"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "memory.flash"
+      kind: "documents"
+      record: null
+      finding: "parts list flash code 4341207 against the bulletin's 4341203 (already in the matrix)"
+      source: "reading:dct4"
+    - about: "firmware.library"
+      kind: "firmware"
+      record: "2 packages in the library (prior:manifest)"
+      finding: "the census walked the library root and found no package, manifest, image or shelf that names this product type"
+      source: "census:dct4 designators the images name"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 3
+      designator: "NPE-4"
+      family: "UPP8M v1.x"
+      model: "6310"
+      network: "GSM"
+      main_asic: "UPP8M v1.1"
+      companion: "UEM v4.4"
+      packages: 2
+      mcu_sw_versions: 1
+      first_version: "05.10"
+      last_version: "05.10"
+  documents:
+    - "doc:npe4: L3/L4 Issue 1 2002-01 (12 chapters), L1/L2 2.0, L2 1.0, Repair Hints 1.0 and 3.0, Schematics 4.0, 48 bulletins; complete (archive listing read 2026-10-08)"
+  documents_status: null
+  web:
+    - key: "nokia-2001-03-21-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia on track to meet next generation targets in mobile communications"
+      date: "2001-03-21"
+      url: "http://press.nokia.com/PR/200103/813129_5.html"
+      archived: "http://web.archive.org/web/20010602194623/http://press.nokia.com/PR/200103/813129_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2001-03-21-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia unveils a powerful performer for mobile professionals"
+      date: "2001-03-21"
+      url: "http://press.nokia.com/PR/200103/813131_5.html"
+      archived: "http://web.archive.org/web/20010630223940/http://press.nokia.com/PR/200103/813131_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2001-09-04-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia confirms GPRS programs are on track, addresses technology outlook"
+      date: "2001-09-04"
+      url: "http://press.nokia.com/PR/200109/833256_5.html"
+      archived: "http://web.archive.org/web/20011031021603/http://press.nokia.com/PR/200109/833256_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2001-09-24-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia to introduce a mobile wallet application with the Nokia 6310"
+      date: "2001-09-24"
+      url: "http://press.nokia.com/PR/200109/834842_5.html"
+      archived: "http://web.archive.org/web/20011025044510/http://press.nokia.com/PR/200109/834842_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2001-11-19-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia augments personal connectivity with new Bluetooth accessories"
+      date: "2001-11-19"
+      url: "http://press.nokia.com/PR/200111/840875_5.html"
+      archived: "http://web.archive.org/web/20011120160224/http://press.nokia.com/PR/200111/840875_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-03-12-h"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia introduces a world class performer for mobile professionals"
+      date: "2002-03-12"
+      url: "http://press.nokia.com/PR/200203/851849_5.html"
+      archived: "http://web.archive.org/web/20020818183508/http://press.nokia.com/PR/200203/851849_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-03-17-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia Advanced Car Kit offers compatibility with a variety of mobile phones"
+      date: "2004-03-17"
+      url: "http://press.nokia.com/PR/200403/938361_5.html"
+      archived: "http://web.archive.org/web/20040411100324/http://press.nokia.com/PR/200403/938361_5.html"
+      read: "2026-10-10"
+    - key: "nokia-com-6310"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6310"
+      date: null
+      url: "http://www.nokia.com/phones/6310/"
+      archived: "http://web.archive.org/web/20011203065339/http://www.nokia.com:80/phones/6310/"
+      read: "2026-10-12"
+    - key: "nokia-com-6310-specs"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6310 - Full Specifications"
+      date: null
+      url: "http://www.nokia.com/phones/6310/specifications.html"
+      archived: "http://web.archive.org/web/20020203125937/http://www.nokia.com/phones/6310/specifications.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6310"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 6310 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6310/funktionen/28696.html"
+      archived: "http://web.archive.org/web/20031210004149/http://www.nokia.de/de/mobiltelefone/modelluebersicht/6310/funktionen/28696.html"
+      read: "2026-10-12"
+    - key: "nokia-guide-6310"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6310 User's Guide, Issue 1"
+      date: "2001"
+      url: "http://nds1.nokia.com/phones/files/guides/6310_usersguide_en.pdf"
+      archived: "http://web.archive.org/web/20030806194246/http://nds1.nokia.com/phones/files/guides/6310_usersguide_en.pdf"
+      read: "2026-10-12"
+    - key: "mobile-review-2003-03-30"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 6310"
+      date: "2003-03-30"
+      url: "http://www.mobile-review.com/review/nokia-6310-en.shtml"
+      archived: "http://web.archive.org/web/20030810130646/http://www.mobile-review.com:80/review/nokia-6310-en.shtml"
+      read: "2026-10-12"
+    - key: "mobile-review-2003-03-31"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 6310i"
+      date: "2003-03-31"
+      url: "http://www.mobile-review.com/review/nokia-6310i-en.shtml"
+      archived: "http://web.archive.org/web/20030810131434/http://www.mobile-review.com:80/review/nokia-6310i-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6310 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6310-240.php"
+      archived: "http://web.archive.org/web/20040508231852/http://www.gsmarena.com:80/nokia_6310-240.php"
+      read: "2026-10-12"
+    - key: "wikipedia-6310"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6310"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6310i"
+      archived: null
+      read: "2026-10-12"

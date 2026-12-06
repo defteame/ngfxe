@@ -1,0 +1,1399 @@
+# SPDX-License-Identifier: MPL-2.0
+# The data the repository's own checks read: layers, size zones, SPDX scopes, product and chip names, compositions,
+# copies, clippy lifts, globals, unsafe, the guard's records, retired names and the documents' references.
+
+[layers]
+# layer = { may = [layers it may depend on] }, bottom-up (`docs/architecture/overview.md#the-layers`); [crates] sets
+# each crate's layer, and `cargo xtask check-layers` holds every dependency to the table, so a crate's graph holds only
+# what its layer allows. Edges inside one layer are listed in [layers.peers], each with a dependency behind it (normal,
+# dev or build); dev-dependencies may also reach `dev`. `only_from`: only those layers' crates may depend on the layer's
+# (`[]`: its crates are leaves). [layers.exceptions] lists refused dependencies until the change that removes them,
+# [layers.forbidden] what a crate must never reach, [layers.users] crates whose direct users are named, and
+# [layers.kinds] the group and layer a name prefix gives. A layer comes with its first crate, a grant with the first
+# dependency that needs it (`models-ip`, `dsp` and `nodes` take `wire` for the MDI codec, `ngfxe-mdi`).
+
+# leaves every layer may reach: bytes, digests, words shared by layers that may not name each other (`ngfxe-net-vocab`)
+base = { may = [] }
+# the wire's sans-IO codecs and engines: the PC's (FBUS, Phonet, IrDA/IrOBEX), Phonet/ISI framing
+wire = { may = ["base"] }
+# instruction-set decoders and encoders, shared by the tools and the cores
+isa = { may = ["base"] }
+# the SoCs' register maps (`ngfxe-regs`): one copy for the node that decodes a block and the tools
+soc-leaf = { may = ["base"] }
+# the product catalog's library (`ngfxe-catalog-facts`), which xtask runs
+catalog = { may = ["base", "host-services"], only_from = ["dev"] }
+# tools track: vocabulary, codecs, knowledge, crypto; `isa` for the plaintext guard's entry branch (ngfxe-fw-crypt)
+fw-foundation = { may = ["base", "isa"] }
+# tools track: one crate per format family; never depend on each other
+fw-formats = { may = ["base", "fw-foundation"] }
+# tools track: image facts and writers: the foundation's vocabulary, never its knowledge base ([layers.forbidden])
+fw-domain = { may = ["base", "isa", "fw-foundation"] }
+# tools track: sessions, analysis, DTOs; `soc-leaf`: the DSP census joins its ports to the UPP8M's block map
+fw-runtime = { may = ["base", "isa", "soc-leaf", "fw-foundation", "fw-domain"] }
+# tools track: the facade
+fw-facade = { may = ["base", "fw-foundation", "fw-formats", "fw-domain", "fw-runtime"] }
+# emulator: time, bus, state, the Node/Processor/Link traits
+emu-framework = { may = ["base"] }
+# the generic observers (poll detector, boot guard, panic landmarks, flash check, DR4T), which nodes compose
+instruments = { may = ["base", "emu-framework"] }
+# the session protocol, readable without a machine
+proto = { may = ["base"] }
+# instruction-set cores
+cores = { may = ["base", "isa", "emu-framework"] }
+# the cores' accelerators: the translator and its executors
+translator = { may = ["base", "isa", "emu-framework", "cores"] }
+# the radio: GSM codecs and channel coding, the air boundary (Um), and LLE mode's burst front end
+radio = { may = ["base", "emu-framework"] }
+# IP blocks, by origin: never a part, the radio, the network or a descriptor
+models-ip = { may = ["base", "wire", "emu-framework"] }
+# PMICs and the phone's parts, never an IP block, the radio or the network; `wire`: the 3220's cover is a Phonet device
+models-part = { may = ["base", "wire", "emu-framework"] }
+# the DSP boundary and its implementations (the HLE)
+dsp = { may = ["base", "wire", "emu-framework", "radio"] }
+# the world outside the phone: the operator, its IP network, its gateway
+world = { may = ["base", "emu-framework", "radio"] }
+# a DSP subsystem as nodes compose it (`ngfxe-subsys-lead3`), between the models and the nodes; never a descriptor (the
+# node hands it plain facts) nor the world
+subsystems = { may = ["base", "isa", "emu-framework", "cores", "radio"] }
+# the descriptor vocabulary, the parts' literals
+descriptors = { may = ["base", "emu-framework"] }
+# a family's products, reached only through the catalogue
+products = { may = ["base", "descriptors"], only_from = ["catalogue"] }
+# the catalogue and the resolver, the products crates' only reader
+catalogue = { may = ["base", "descriptors", "products"] }
+# the session options' parsers: reading an option's spelling needs no machine, so nothing above this layer is in their
+# graph
+spec = { may = ["base", "emu-framework", "proto", "descriptors"] }
+# SoC compositions, one node crate per SoC line; never the world (the assembly hands a node the radio's port,
+# `ngfxe_bts::Network`)
+nodes = { may = [
+  "base",
+  # the MDI codec (ngfxe-mdi)
+  "wire",
+  "isa",
+  # the UPP8M's block map the node decodes (ngfxe-regs)
+  "soc-leaf",
+  "emu-framework",
+  "instruments",
+  "cores",
+  "translator",
+  "models-ip",
+  "models-part",
+  "dsp",
+  "radio",
+  "subsystems",
+  "descriptors",
+  "catalogue",
+] }
+# the generic machine: its nodes and the step that runs one (the generic-machine rule)
+machine = { may = ["base", "emu-framework"] }
+# a resolved board to a machine: media laid, knobs in (the runtime opens images, so the assembly reaches no tools
+# crate); `world`: the network it builds beside the machine
+assembly = { may = [
+  "base",
+  "wire",
+  "emu-framework",
+  "instruments",
+  "cores",
+  "models-part",
+  "world",
+  "descriptors",
+  "catalogue",
+  "nodes",
+  "machine",
+] }
+# scripts, the session with its image openers, the factory (no node or model crate directly: the generic-machine rule);
+# `wire`: the FBUS codec the scripted PC end of the cable frames with (`ngfxe_emu_script::fbus::pc`)
+runtime = { may = [
+  "base",
+  "wire",
+  "emu-framework",
+  "instruments",
+  "proto",
+  "spec",
+  "descriptors",
+  "catalogue",
+  "machine",
+  "assembly",
+  "fw-foundation",
+  "fw-domain",
+  "fw-facade",
+] }
+# the host services library
+host-services = { may = ["base"] }
+# tools track: the tools programs' host layer over the shared one (`ngfxe-fw-host`): files, spill, sinks with the
+# git-tree refusal, export writes, roots
+fw-host = { may = ["base", "host-services", "fw-foundation", "fw-runtime"] }
+# host adapters: links, arguments, pre-built images, the scenario runner (`descriptors`, `catalogue`: a golden shard per
+# family and menu set)
+host-adapters = { may = [
+  "base",
+  "wire",
+  "proto",
+  "spec",
+  "descriptors",
+  "catalogue",
+  "host-services",
+  "runtime",
+] }
+# the app libraries (`src/emulator/libs/app/`): protocol, model, shell, session driver, skins, install plans.
+# `fw-domain`: the shell identifies images with the tools track's image facts, never a machine ([layers.forbidden]).
+app-lib = { may = [
+  "base",
+  "wire",
+  "proto",
+  "descriptors",
+  "catalogue",
+  "runtime",
+  "host-services",
+  "host-adapters",
+  "fw-domain",
+] }
+# binaries: clients of the runtime, never a node, model, core or the assembly (the generic-machine rule); `instruments`
+# for the CLI's DR4T comparison. Apps are leaves (`only_from = []`): what a tool needs of a program lives in a crate
+# below it (`ngfxe-scenarios`).
+apps = { may = [
+  "base",
+  "isa",
+  "instruments",
+  "proto",
+  "descriptors",
+  "catalogue",
+  "runtime",
+  "host-services",
+  "host-adapters",
+  "app-lib",
+  "fw-foundation",
+  "fw-domain",
+  "fw-runtime",
+  "fw-facade",
+  "fw-host",
+], only_from = [] }
+# test support, the A/B and the bench, trials, xtask
+dev = { may = ["*"] }
+
+[layers.peers]
+# Each edge inside one layer, with why
+edges = [
+  # the checksums re-export the hex parser and printer
+  "ngfxe-digest -> ngfxe-bytes",
+  # keys and signatures are written in hex; a key's fingerprint is its SHA-256
+  "ngfxe-signing -> ngfxe-digest",
+  # fixed-offset little-endian reads
+  "ngfxe-zip -> ngfxe-bytes",
+  # member CRC-32s
+  "ngfxe-zip -> ngfxe-digest",
+  # flash images are one kind of registry entry, read through the registry's envelope
+  "ngfxe-images -> ngfxe-registry",
+  # the publisher writes what the read side reads: manifest, gzip member, checks, die cache
+  "ngfxe-images-publish -> ngfxe-images",
+  # a published folder's registry index (`registry.json`), written through the registry's envelope
+  "ngfxe-images-publish -> ngfxe-registry",
+  # the updates' client is one of the HTTPS clients
+  "ngfxe-update -> ngfxe-http",
+  # the portable copy's data folder and marker, atomic writes, the writable-folder probe
+  "ngfxe-update -> ngfxe-host",
+  # the codecs, knowledge base and crypto over the tools' vocabulary; the crypto's key table in the knowledge base
+  "ngfxe-fw-codec -> ngfxe-fw-core",
+  "ngfxe-fw-kb -> ngfxe-fw-core",
+  "ngfxe-fw-crypt -> ngfxe-fw-core",
+  "ngfxe-fw-crypt -> ngfxe-fw-kb",
+  # the image writer over the reader's facts (MCU span, header, checksum)
+  "ngfxe-fw-write -> ngfxe-fw-mcu",
+  # the framework: the bus over the core's traits (its tests save sections through the state, a dev-dependency), the
+  # state over the core and its derive
+  "ngfxe-emu-bus -> ngfxe-emu-core",
+  "ngfxe-emu-bus -> ngfxe-emu-state",
+  "ngfxe-emu-state -> ngfxe-emu-core",
+  "ngfxe-emu-state -> ngfxe-emu-state-derive",
+  # the HLE implements the boundary's contract (`MailboxModel`)
+  "ngfxe-dsp-hle-mdi -> ngfxe-dsp",
+  # the MDI codec sizes a record by the ISI header (`isi`)
+  "ngfxe-mdi -> ngfxe-phonet",
+  # the air boundary carries GSM's channel coding and codecs
+  "ngfxe-um -> ngfxe-gsm",
+  # the burst front end codes the engine's blocks onto bursts and serves the engine through the air boundary
+  "ngfxe-bts -> ngfxe-gsm",
+  "ngfxe-bts -> ngfxe-um",
+  # the PC's engines over the FBUS codec
+  "ngfxe-pc -> ngfxe-phonet",
+  # The GGSN hands the operator's IP network the handset's packets
+  "ngfxe-vnet -> ngfxe-ipnet",
+  # The operator's gateway passes what the internet answers through its content rules
+  "ngfxe-ipnet -> ngfxe-transcode",
+  # the parts' literals are written in the descriptor vocabulary
+  "ngfxe-parts -> ngfxe-desc",
+  # the session runs scripts; the factory runs the session
+  "ngfxe-emu-session -> ngfxe-emu-script",
+  "ngfxe-emu-factory -> ngfxe-emu-session",
+  # the app libraries: the protocol over the model; the shell over both, fitting skins; the driver over the shell; the
+  # install plans, which the model's flow runs and the desktop core sniffs drops with
+  "ngfxe-app-proto -> ngfxe-app-model",
+  "ngfxe-app-shell -> ngfxe-app-proto",
+  "ngfxe-app-shell -> ngfxe-app-model",
+  "ngfxe-app-shell -> ngfxe-skin",
+  "ngfxe-app-driver -> ngfxe-app-shell",
+  "ngfxe-app-driver -> ngfxe-app-proto",
+  "ngfxe-app-driver -> ngfxe-app-model",
+  "ngfxe-app-driver -> ngfxe-skin",
+  "ngfxe-app-driver -> ngfxe-content",
+  "ngfxe-app-model -> ngfxe-content",
+  # the factory's answers mapped onto the protocol once, for the desktop core and the browser's factory module
+  "ngfxe-app-factory -> ngfxe-app-proto",
+  "ngfxe-app-driver -> ngfxe-app-factory",
+  # the status layout from the delta register
+  "ngfxe-isa-c55x -> ngfxe-c55x-deltas",
+  # the translator's executors run its IR (the Executor trait, the frame's fields)
+  "ngfxe-xlat-wasm -> ngfxe-xlat",
+  "ngfxe-xlat-native -> ngfxe-xlat",
+  # The C55x front end is the engine's guest (the guest ABI, its IR, the block table)
+  "ngfxe-xlat-c55x -> ngfxe-xlat",
+  # the ARM7TDMI front end is the engine's guest too
+  "ngfxe-xlat-arm -> ngfxe-xlat",
+  # the lockstep test's native leg (a test's)
+  "ngfxe-xlat-arm -> ngfxe-xlat-native",
+  # the field table's test on the desktop executor (a test's)
+  "ngfxe-xlat-c55x -> ngfxe-xlat-native",
+  # the sound set's SHA-256 pair (a test's)
+  "ngfxe-sounds -> ngfxe-digest",
+]
+
+[layers.tracks]
+# The tools-track rule as an allow-list: a tools-track crate depends, transitively and with dev-dependencies, only on
+# tools crates, `tools_may`'s layers and `tools_dev`, so a new emulator crate is covered without an edit
+tools = "ngfxe-fw*|ngfxe-fmt-*"
+tools_may = ["base", "isa", "soc-leaf", "host-services"]
+tools_dev = ["ngfxe-testkit"]
+
+[layers.kinds]
+# A crate's kind prefix gives its group (its folder: `src/<product>/libs/<group>/`, `src/<product>/apps/` or
+# `tools/<kit>/`) and default layer (`docs/architecture/repo-layout.md#the-layers`); the first matching rule applies.
+# `layer` may end in `*` or be left out. A kind split across groups names the first group's crates and leaves the rest
+# to the next rule. A crate apart from its kind's default is an exception, with why. `ngfxe-skin`, `ngfxe-content` and
+# `ngfxe-c55x-deltas` (facts, no decoder) have no kind, only their [crates] rows.
+rules = [
+  { kind = "ISA decoder", crates = "ngfxe-isa-*", group = "src/shared/libs/isa", layer = "isa" },
+  { kind = "register map", crates = "ngfxe-regs", group = "src/shared/libs/soc", layer = "soc-leaf" },
+  { kind = "core", crates = "ngfxe-cpu-*", group = "src/emulator/libs/cpu", layer = "cores" },
+  { kind = "translator", crates = "ngfxe-xlat|ngfxe-xlat-*", group = "src/emulator/libs/translator", layer = "translator" },
+  { kind = "IP blocks", crates = "ngfxe-ip-*", group = "src/emulator/libs/hardware", layer = "models-ip" },
+  { kind = "PMIC", crates = "ngfxe-pmic-*", group = "src/emulator/libs/hardware", layer = "models-part" },
+  { kind = "part model", crates = "ngfxe-part-*", group = "src/emulator/libs/hardware", layer = "models-part" },
+  { kind = "DSP boundary, HLE", crates = "ngfxe-dsp|ngfxe-dsp-*", group = "src/emulator/libs/dsp", layer = "dsp" },
+  { kind = "node", crates = "ngfxe-node-*", group = "src/emulator/libs/nodes", layer = "nodes" },
+  { kind = "DSP subsystem", crates = "ngfxe-subsys-*", group = "src/emulator/libs/nodes", layer = "subsystems" },
+  { kind = "products", crates = "ngfxe-products-*", group = "src/emulator/libs/phones", layer = "products" },
+  { kind = "framework", crates = "ngfxe-emu-core|ngfxe-emu-bus|ngfxe-emu-state|ngfxe-emu-state-derive|ngfxe-emu-machine|ngfxe-emu-instruments", group = "src/emulator/libs/core" },
+  { kind = "runtime", crates = "ngfxe-emu-*", group = "src/emulator/libs/runtime" },
+  { kind = "tools format", crates = "ngfxe-fmt-*", group = "src/firmware-tools/libs/formats", layer = "fw-formats" },
+  { kind = "tools foundation", crates = "ngfxe-fw-core|ngfxe-fw-codec|ngfxe-fw-kb|ngfxe-fw-crypt", group = "src/firmware-tools/libs/foundation", layer = "fw-foundation" },
+  { kind = "tools image", crates = "ngfxe-fw-mcu|ngfxe-fw-write|ngfxe-fw-analyze|ngfxe-fw-census", group = "src/firmware-tools/libs/image", layer = "fw-*" },
+  { kind = "tools facade", crates = "ngfxe-fw-facade|ngfxe-fw-*", group = "src/firmware-tools/libs/facade", layer = "fw-*" },
+  { kind = "app library", crates = "ngfxe-app-*", group = "src/emulator/libs/app", layer = "app-lib" },
+  { kind = "web module", crates = "ngfxe-web-*", group = "src/emulator/apps", layer = "apps" },
+]
+exceptions = [
+  { crate = "ngfxe-emu-testkit", group = "tools/testkits", why = "the emulator's test support, never shipped" },
+  { crate = "ngfxe-xlat-web", group = "tools/lab", layer = "dev", why = "the translator's browser executor run over the recorded worlds in an engine: a harness, never shipped" },
+  { crate = "ngfxe-xlat-testkit", group = "tools/testkits", layer = "dev", why = "the translator's test support: the toy guest and its run loop, the compile schedules, the C55x's recorded worlds and their lockstep driver; never shipped" },
+  { crate = "ngfxe-fw-cli", group = "src/firmware-tools/apps", layer = "apps", why = "the tools' command line: a binary" },
+  { crate = "ngfxe-fw-studio", group = "src/firmware-tools/apps", layer = "apps", why = "the firmware studio: its core, its desktop program and its web modules" },
+]
+
+[layers.exceptions]
+# Dependencies the layer table, `only_from` or the tools-track rule refuses, each until the change that removes it. A
+# row with no dependency behind it, or one no rule needs, fails `check-layers`.
+edges = [
+  # apps are leaves, but the trials run `ngfxe` and `ngfxe-fw` in process: cargo hands a test no other package's program
+  { edge = "ngfxe-tests -> ngfxe-cli", until = "the step table hands a trial the built program, and the library's reader has a home below the programs", why = "the trials run `ngfxe` in process (`ngfxe_cli::main_with`), and read the user's library as `ngfxe factory` does (`ngfxe_cli::library::this_computer`, the one adapter of the host's index to the factory's `Library`): until the gate's step table hands a trial the built program, and that adapter a home below the programs" },
+  { edge = "ngfxe-tests -> ngfxe-fw-cli", until = "the step table hands a trial the built program", why = "the trials run `ngfxe-fw` in process: until the gate's step table hands a trial the built program" },
+  # the node's tests build a board of its family; the catalogue's feature would register it for every test
+  { edge = "ngfxe-node-tiku -> ngfxe-products-tiku", until = "the tiku family joins the default bundle", why = "its tests' board, a dev-dependency" },
+]
+
+[layers.forbidden]
+# What a crate must never reach, directly or through any chain (its own dependencies of every kind, then their normal
+# and build ones); `never` names crates (`*`: a family). `check-layers` fails on a reach, an unknown crate and a `never`
+# matching none. `except`: a dependency the reach is excused through, until the change that makes it clean.
+rules = [
+  # The reference is written from the manuals alone: built on the product's decoder, core or translator it would share
+  # their mistakes, and the N-version differential would prove nothing. So the radare2 comparator, built on the
+  # product's decoder, is a separate crate.
+  { crate = "ngfxe-c55x-ref", never = ["ngfxe-isa-c55x", "ngfxe-cpu-c55x", "ngfxe-xlat-c55x"], why = "the Lead3 N-version reference is independent of the product's C55x decoder, core and translator" },
+  # The shell is the app without a machine: no assembly, machine or node crate, so neither the session, the factory nor
+  # the host links.
+  { crate = "ngfxe-app-shell", never = ["ngfxe-assembly", "ngfxe-emu-machine", "ngfxe-node-*"], why = "the shell is the app without a machine" },
+  # The descriptors, products and catalogue read no knowledge table: facts they share with the catalog or the census are
+  # copied and checked by the catalogue's tests (tests/product_catalog/), so a kb change rebuilds no node, assembly,
+  # session or app. The layer table refuses the edge too; the row keeps the rule if a grant returns.
+  { crate = "ngfxe-catalogue", never = ["ngfxe-fw-kb"], why = "the catalogue and what it reaches (the descriptors, the parts' literals, the products crates) read no knowledge table" },
+  # The image facts and the writer take the foundation's vocabulary, never a knowledge table or the crypto (which reads
+  # the kb's cipher table): the session and the app shell read the image facts, so a kb change rebuilds neither.
+  { crate = "ngfxe-fw-mcu", never = ["ngfxe-fw-kb"], why = "the image facts the session and the app shell read reach no knowledge table" },
+  { crate = "ngfxe-fw-write", never = ["ngfxe-fw-kb"], why = "the image writer, over the image facts, reaches no knowledge table" },
+]
+
+[layers.users]
+# Crates whose direct users are named, narrower than their layer: only the listed crates may depend on them (any kind;
+# a dev-dependency on itself is no edge), each with what it takes. `check-layers` fails on an unlisted user, a listed
+# crate with no dependency (a stale row), an unknown crate and a duplicate. A new direct user adds its row.
+rules = [
+  { crate = "ngfxe-fw-facade", why = "the facade: the tools track's operations for the tools' two programs and the emulator's readers of firmware (the factory, the trials); of the runtime's and the apps' crates, which its layer allows, no other reaches it", only_from = [
+    { crate = "ngfxe-fw-cli", why = "the tools' command line: every operation (a package's members and its census, dct4, the windows, the PM, the FileManager, the dies, identify)" },
+    { crate = "ngfxe-fw-studio", why = "the firmware studio: the request dispatcher, the PM, the dies" },
+    { crate = "ngfxe-emu-factory", why = "the die factory: a build's image laid from its installers (the packages, the sets, the dies, the PM, dct4)" },
+    { crate = "ngfxe-tests", why = "the trials: the tools track's chain and the factory's inputs, through the facade (the packages, dct4, the dies, the sets)" },
+  ] },
+  { crate = "ngfxe-host", why = "the host services touch the host (the host boundary: files, clocks, the console, sound, the camera): their users are named, narrower than the layers that may reach them (the host adapters, the app libraries, the apps, the tools track, the development packages), and their layer's other crates (ngfxe-ws, ngfxe-update) have users of their own", only_from = [
+    { crate = "ngfxe-hostlink", why = "the host links: a flash image's load, the link's pacing, the RTC's backup cell, a WAV's read, the files' store and their placement" },
+    { crate = "ngfxe-cli", why = "the command line: the console, the exit codes, the sounds, the library and the roots, the files and the git-tree refusal, the placement, the clock" },
+    { crate = "ngfxe-tests", why = "the trials: the console, the library and the roots, the placement, the PNG encoder, the WAV header, the live camera" },
+    { crate = "ngfxe-fuzz", why = "the fuzz harnesses read and write the RTC file through it, and read a camera's picture and the microphone's WAV" },
+    { crate = "ngfxe-app-driver", why = "the session driver and its two cores (the web's worker, the desktop's threads): the Pacer, the PNG encoder, the backup cell's text, the live camera, the sounds, the files' store, the placement" },
+    { crate = "ngfxe-app-shell", why = "the shell's native layer (the desktop's folders): the backup cell's file, the roots, the portable home, the atomic write, a registry's host by the one authority splitter" },
+    { crate = "ngfxe-app-model", why = "the one civil calendar (`folder::civil` is the host services' clock's), the RTC file's words, a URL's origin by the one authority splitter, the loopback hosts" },
+    { crate = "ngfxe-bench", why = "its machine's threads placed as the frontends place theirs (the placement and its variable)" },
+    { crate = "ngfxe-lab", why = "the worlds' maker writes a recorded world through the one atomic write; `speed` takes its report's file from the process's environment by the roots' one reading" },
+    { crate = "ngfxe-images", why = "the die cache's files go through the one atomic write, with the git-tree refusal; the registry's variable, by the roots' table; a URL's host by the one authority splitter" },
+    { crate = "ngfxe-images-publish", why = "a published folder's files through the one atomic write, refused inside a git work tree; the object store's key by the roots' table; a signed request's date, a link's expiry and an index's sequence by the civil calendar" },
+    { crate = "ngfxe-scenarios", why = "the scenario tiers' runner: the console, the exit codes, the roots, the git-tree refusal, the calendar of a run's stamp, the microphone word's WAV header, the one atomic write (the last runs' durations)" },
+    { crate = "ngfxe-fw-host", why = "the tools' host services over the shared ones: the git-tree refusal, the atomic write, the roots, the portable setting, the exit codes" },
+    { crate = "ngfxe-testkit", why = "the trials' data roots and their rule, the dies' root, the library, the git-tree check, the switch that makes a skip a failure, the job quota and the seed: the host's" },
+    { crate = "xtask", why = "the environment's roots: the repository, the data roots' table and rule, the cache, the corpus; the portable marker, the built-in sounds' folder and manifest names (its test: a sound answered from beside a binary, with `sounds`), the civil calendar, the one atomic write (the registry's keys)" },
+    { crate = "ngfxe-gateway", why = "the hosted relay's log line: the one civil calendar; a loopback origin's hosts" },
+    { crate = "ngfxe-host-fetch", why = "the internet port's host side: a URL's authority by the one splitter (the hop's host and port, a site's host, a canned page's key, the address and the host the gateway counts and logs)" },
+    { crate = "ngfxe-update", why = "the desktop programs' updates: the portable copy's data folder and marker, the settings' atomic write, the writable folder's probe, a staged file's path, the log's clock" },
+    { crate = "ngfxe-catalog-facts", why = "the product catalog's library: its generated files through the one atomic write" },
+  ] },
+  { crate = "ngfxe-net-vocab", why = "the network's words both the machine and its hosts keep: the machine's side takes them through the framework, a host's through the protocol, each re-exporting them under its own path, so no crate of either side names the vocabulary's crate itself", only_from = [
+    { crate = "ngfxe-emu-core", why = "the machine's side: the --net options' choices the network takes as they are (`net_options`), the relay's rules and limits (`relay`), a page's bound (`internet`), the push-to-talk link's wire facts (`poc`)" },
+    { crate = "ngfxe-emu-proto", why = "a host's side: the --net options' choices with serde's derives, the saved options' (`options`), the relay's rules and limits and its failures' words (`relay`), a page's bound (`internet`), the push-to-talk link's wire facts (`poc`), the hosted gateway's routes and wire versions (`gateway`)" },
+  ] },
+]
+
+[layers.grants]
+# A grant with no dependency behind it is stale: every layer in a `may` list or in `tools_may` must be used (`base`
+# aside), except the grants listed here for the change about to use them (`layer -> layer`; `tools -> layer`). A row
+# whose grant is used, or names none, fails. `cargo xtask check-layers --list-grants` prints each grant's dependencies.
+ahead = []
+
+[layers.includes]
+# Files a source compiles in from outside its package (`#[path]`, `include_str!`, `include_bytes!`, `include!`):
+# dependencies no manifest names. `check-layers` fails on such a file without a row, a source a row does not name
+# (`by`), and a row nothing needs. A module by `#[path]` from another package is refused outright (shared code belongs
+# in a package both depend on), so the rows are data, each with why it is outside its package.
+files = [
+  # goldens and tables shared by two packages' tests, a register, the toolchain pin
+  { file = "src/firmware-tools/libs/image/ngfxe-fw-mcu/tests/golden/mcu-facts-ref.tsv", by = ["src/firmware-tools/apps/ngfxe-fw-cli/tests/cli.rs"], why = "the MCU facts' golden, which the tools' command line is held to as the reader is: one file, the reader's" },
+  { file = "src/firmware-tools/libs/image/ngfxe-fw-write/tests/golden/laid-dies-ref.tsv", by = [
+    "src/firmware-tools/apps/ngfxe-fw-cli/tests/cli.rs",
+    "tests/tests/dct4_chain.rs",
+    "tests/tests/factory.rs",
+  ], why = "the laid dies' golden (their digests), which the command line, the chain's trial and the factory's are held to: one file, the writer's" },
+  { file = "tests/golden/dct4-chain.tsv", by = ["src/firmware-tools/apps/ngfxe-fw-cli/tests/cli.rs"], why = "the chain's golden, which the tools' command line is held to: one file, the trials'" },
+  { file = "tests/golden/dct3-nfp.tsv", by = ["src/firmware-tools/apps/ngfxe-fw-cli/tests/cli.rs"], why = "the DCT-3 containers' golden, which the tools' command line is held to: one file, the trials'" },
+  { file = "tests/golden/python-defects.md", by = ["src/firmware-tools/libs/formats/ngfxe-fmt-phoenix/tests/corpus.rs"], why = "the register of the first tools' defects: the trials hold their documented differences to the register's rows" },
+  { file = "tests/scenarios/builds.toml", by = ["tools/testkits/ngfxe-trial-builds/src/lib.rs"], why = "each build's menu set, which the build table gives the trials: one file, the scenario tiers' (their runner reads it at run time)" },
+  { file = "rust-toolchain.toml", by = ["tools/xtask/src/util/workspace.rs"], why = "the toolchain's pin, read once when xtask is built" },
+  { file = "src/hosting/apps/ngfxe-gateway/contract.json", by = ["src/emulator/libs/app/ngfxe-app-model/src/gateway/health.rs"], why = "the gateway's contract, whose refusals' words and wait the app's retry is held to in its tests: one file, the gateway's" },
+  { file = "schemas/examples/registry.json", by = ["src/emulator/libs/host/ngfxe-images/src/listing.rs", "src/emulator/libs/host/ngfxe-images-publish/src/publish.rs", "src/emulator/libs/host/ngfxe-registry/src/tests.rs"], why = "the published example index, which the reader reads whole and the writer writes back byte for byte: one file, the schema's" },
+]
+
+[crates] # package = [layer, class]
+ngfxe-app-factory = ["app-lib", "std-h"]
+ngfxe-app-driver = ["app-lib", "app"]
+ngfxe-app-model = ["app-lib", "std-h"]
+ngfxe-app-proto = ["app-lib", "std-h"]
+ngfxe-app-shell = ["app-lib", "std-h"]
+ngfxe-args = ["host-adapters", "host"]
+ngfxe-assembly = ["assembly", "ns"]
+ngfxe-bench = ["dev", "dev"]
+ngfxe-bts = ["radio", "ns"]
+ngfxe-bytes = ["base", "ns"]
+ngfxe-c55x-deltas = ["isa", "ns"]
+ngfxe-c55x-kit = ["dev", "dev"]
+ngfxe-c55x-radare = ["dev", "dev"]
+ngfxe-c55x-ref = ["dev", "dev"]
+ngfxe-catalog-facts = ["catalog", "host"]
+ngfxe-catalogue = ["catalogue", "ns"]
+ngfxe-cli = ["apps", "app"]
+ngfxe-content = ["app-lib", "ns"]
+ngfxe-cpu-arm = ["cores", "ns"]
+ngfxe-cpu-c55x = ["cores", "ns"]
+ngfxe-desc = ["descriptors", "ns"]
+ngfxe-device-bench = ["dev", "dev"]
+ngfxe-desktop = ["apps", "app"]
+ngfxe-digest = ["base", "ns"]
+ngfxe-dsp = ["dsp", "ns"]
+ngfxe-dsp-hle-mdi = ["dsp", "ns"]
+ngfxe-emu-bus = ["emu-framework", "ns"]
+ngfxe-emu-core = ["emu-framework", "ns"]
+ngfxe-emu-factory = ["runtime", "std-h"]
+ngfxe-emu-instruments = ["instruments", "ns"]
+ngfxe-emu-machine = ["machine", "ns"]
+ngfxe-emu-proto = ["proto", "ns"]
+ngfxe-emu-script = ["runtime", "ns"]
+ngfxe-emu-session = ["runtime", "std-h"]
+ngfxe-emu-spec = ["spec", "ns"]
+ngfxe-emu-state = ["emu-framework", "ns"]
+ngfxe-emu-state-derive = ["emu-framework", "pm"]
+ngfxe-emu-testkit = ["dev", "dev"]
+ngfxe-fmt-archive = ["fw-formats", "ns"]
+ngfxe-fmt-dp = ["fw-formats", "ns"]
+ngfxe-fmt-installer = ["fw-formats", "ns"]
+ngfxe-fmt-phoenix = ["fw-formats", "ns"]
+ngfxe-fmt-pm = ["fw-formats", "ns"]
+ngfxe-fmt-ppm = ["fw-formats", "ns"]
+ngfxe-fmt-symbian = ["fw-formats", "ns"]
+ngfxe-fuzz = ["dev", "dev"]
+ngfxe-fw-analyze = ["fw-runtime", "std-h"]
+ngfxe-fw-census = ["fw-runtime", "std-h"]
+ngfxe-fw-cli = ["apps", "app"]
+ngfxe-fw-codec = ["fw-foundation", "ns"]
+ngfxe-fw-core = ["fw-foundation", "ns"]
+ngfxe-fw-crypt = ["fw-foundation", "ns"]
+ngfxe-fw-facade = ["fw-facade", "std-h"]
+ngfxe-fw-host = ["fw-host", "host"]
+ngfxe-fw-kb = ["fw-foundation", "ns"]
+ngfxe-fw-mcu = ["fw-domain", "ns"]
+ngfxe-fw-proto = ["fw-runtime", "ns"]
+ngfxe-fw-studio = ["apps", "app"]
+ngfxe-gateway = ["apps", "app"]
+ngfxe-fw-vfs = ["fw-runtime", "std-h"]
+ngfxe-fw-write = ["fw-domain", "ns"]
+ngfxe-gsm = ["radio", "ns"]
+ngfxe-host = ["host-services", "host"]
+ngfxe-ws = ["host-services", "std-h"]
+ngfxe-site-policy = ["host-services", "std-h"]
+ngfxe-update = ["host-services", "host"]
+ngfxe-http = ["host-services", "host"]
+ngfxe-host-fetch = ["host-adapters", "host"]
+ngfxe-hostlink = ["host-adapters", "host"]
+ngfxe-images = ["host-adapters", "host"]
+ngfxe-images-publish = ["host-adapters", "host"]
+ngfxe-regs = ["soc-leaf", "ns"]
+ngfxe-registry = ["host-adapters", "std-h"]
+ngfxe-ip-lead3 = ["models-ip", "ns"]
+ngfxe-ip-tiku = ["models-ip", "ns"]
+ngfxe-ip-upp = ["models-ip", "ns"]
+ngfxe-ip-wd2 = ["models-ip", "ns"]
+ngfxe-ipnet = ["world", "ns"]
+ngfxe-isa-arm = ["isa", "ns"]
+ngfxe-isa-c55x = ["isa", "ns"]
+ngfxe-jpeg = ["base", "ns"]
+ngfxe-lab = ["dev", "dev"]
+ngfxe-mdi = ["wire", "ns"]
+ngfxe-metrics = ["dev", "dev"]
+ngfxe-net-vocab = ["base", "ns"]
+ngfxe-node-tiku = ["nodes", "ns"]
+ngfxe-node-upp = ["nodes", "ns"]
+ngfxe-parity = ["dev", "dev"]
+ngfxe-part-audio = ["models-part", "ns"]
+ngfxe-part-camera = ["models-part", "ns"]
+ngfxe-part-display = ["models-part", "ns"]
+ngfxe-part-input = ["models-part", "ns"]
+ngfxe-part-sensor = ["models-part", "ns"]
+ngfxe-part-mem = ["models-part", "ns"]
+ngfxe-part-power = ["models-part", "ns"]
+ngfxe-part-rf = ["models-part", "ns"]
+ngfxe-part-sim = ["models-part", "ns"]
+ngfxe-part-trace = ["models-part", "ns"]
+ngfxe-part-wireless = ["models-part", "ns"]
+ngfxe-parts = ["descriptors", "ns"]
+# sans-IO, so the install plans and the host adapters reach it
+ngfxe-pc = ["wire", "ns"]
+ngfxe-pc-tcp = ["host-adapters", "host"]
+ngfxe-phonet = ["wire", "ns"]
+ngfxe-pmic-uem = ["models-part", "ns"]
+# never registered; read by the catalogue's tests alone
+ngfxe-products-sketches = ["products", "ns"]
+ngfxe-products-tiku = ["products", "ns"]     # behind the catalogue's feature `tiku`, in no default bundle
+ngfxe-products-upp = ["products", "ns"]
+ngfxe-scenarios = ["host-adapters", "host"]  # out of the CLI, so the A/B and the trials link it; it starts processes and writes files
+ngfxe-signing = ["base", "std-h"]
+ngfxe-skin = ["app-lib", "std-h"]
+ngfxe-sounds = ["base", "ns"]
+ngfxe-sounds-tool = ["dev", "dev"]
+ngfxe-subsys-lead3 = ["subsystems", "ns"]
+ngfxe-testkit = ["dev", "dev"]
+ngfxe-tests = ["dev", "dev"]
+ngfxe-transcode = ["world", "ns"]
+ngfxe-trial-builds = ["dev", "dev"]
+ngfxe-um = ["radio", "ns"]
+ngfxe-vnet = ["world", "ns"]
+ngfxe-web-factory = ["apps", "app"]
+ngfxe-web-pc = ["apps", "app"]
+ngfxe-web-sounds = ["apps", "app"]
+ngfxe-xlat-arm = ["translator", "ns"]
+ngfxe-xlat = ["translator", "ns"]
+ngfxe-xlat-c55x = ["translator", "ns"]
+ngfxe-xlat-native = ["translator", "std-h"]
+ngfxe-xlat-wasm = ["translator", "ns"]
+ngfxe-xlat-web = ["dev", "dev"]
+ngfxe-xlat-testkit = ["dev", "dev"]
+ngfxe-zip = ["base", "ns"]
+xtask = ["dev", "dev"]
+
+[size]
+object_store_max_mib = 768  # this repository's object store: its cap and warning (`docs/decisions.md#size`)
+object_store_warn_mib = 640
+# each submodule's object store, measured where it is checked out
+satellites = [
+  { path = "modules/ngfxe-assets", max_mib = 256, warn_mib = 200 },
+]
+zones = [ # first match wins; a binding zone's cap is not lifted by a record ([derived])
+  { path = "docs/**", max_kib = 1024 },
+  # skin pictures: lossless WebP cutouts up to 4,096 px long (about 7.7 MiB); 8 MiB is what a frontend loads of one
+  # picture (ngfxe_skin::v5::MAX_FILE_BYTES); binding, and before the assets' catch-all (the first match wins)
+  { path = "modules/ngfxe-assets/skins/**", max_kib = 8192, binding = true },
+  # the built-in sounds: the largest file is 1.18 MB; binding
+  { path = "modules/ngfxe-assets/sounds/**", max_kib = 2048, binding = true },
+  # the catalog's pictures: WebP display copies (the lead 1,200 px, the others 800 px; the largest 134 kB); binding
+  { path = "modules/ngfxe-assets/product-catalog/**", max_kib = 200, binding = true },
+  # the rest of the assets: device content, records, notes
+  { path = "modules/ngfxe-assets/**", max_kib = 1024 },
+  { path = "data/**", max_kib = 1024 },
+  # the catalog's facts: index.yaml (about 620 KiB) is the largest
+  { path = "src/product-catalog/data/**", max_kib = 1024 },
+  { path = "tests/golden/**", max_kib = 256 },
+  # the skin cases `gen ts` writes, which grow with each built-in skin (outline path data and chord rings, a point a
+  # line: about 1.2 MB of 1.93 MB)
+  { path = "src/emulator/libs/app/ngfxe-core/src/generated/skin-cases.json", max_kib = 2560 },
+  { path = "LICENSE", max_kib = 256 },
+  { path = "**", max_kib = 256 },
+]
+allow = [ # { path, bytes, reason } per exception; the press photos' rows are derived from their records ([derived])
+]
+
+[guard]
+# Every file is scanned by every rule: for firmware magics, key tables, IMEIs and passwords.
+allow = [] # { path, sha256, reason } for a deliberate binary: none; what a rule allows is derived from records ([derived])
+
+[derived]
+# The guard's and the size check's allow rows, derived from records, never listed by hand. A file its record names with
+# its SHA-256 (and size) passes both under the record's rule (`docs/decisions.md#rules-the-checks-name`):
+# - a built-in skin's picture (modules/ngfxe-assets/skins/<id>/<file>): named with its sha256 and bytes by any object of
+#   its skin.json (older formats in history too), or by its row of the assets' ATTRIBUTION.tsv (an ngfxe.skin/5
+#   manifest records neither; `assets attribution --check` holds the rows to the files). Originals are kept outside the
+#   repository, in ngfxe-originals: the guard refuses a file a manifest names as an original (`skin-original`,
+#   `skin-original-held`), except the two press photos committed before the originals left (`originals.before`), for
+#   clones that keep the commits before the repository's first;
+# - the built-in sounds: sounds.json names each stored file with its bytes and SHA-256 (`cargo xtask sounds check`); an
+#   unnamed file in sounds/ is refused (`sound-record`), the manifest, credits and readme apart;
+# - device content: catalogue.tsv names each archived file in its kind's folder (`content`) with its size and SHA-256;
+#   an unnamed file, or one outside its kind's folder, is refused (`content-record`);
+# - a product's facts.yaml (src/product-catalog/data/<generation>/<model>-<designator>/, `photos`) names each picture's
+#   display copy in the assets, product-catalog/<generation>/<folder>/<name>.webp (`file_sha256`, `file_bytes`), a WebP
+#   in plain git (`docs/decisions.md#catalog-pictures`).
+# A file of the assets' product-catalog/ is refused outside a product's folder (`photo-place`), unrecorded or of another
+# digest (`photo-record`), as a Git LFS pointer (`photo-lfs`) or as an original (`photo-original`); its 200 KiB zone
+# binds it. Originals are kept outside the repositories, in ngfxe-originals (registry/originals/<generation>/<folder>/),
+# each record saying so (`original_format`, `sha256`, `bytes`; `cargo xtask catalog originals --at <dir>` checks the
+# folder). History is judged by the rules of its day: a commit whose .gitattributes stored the catalog's pictures with
+# Git LFS by that era's rules (the lead display copy in plain git, every other file of photos/ a pointer matching its
+# record, the catalog's former roots held to the records beside them), and by that time's originals rule: only the Git
+# LFS objects of `photos/*-original.*` in `until`'s tree (208 originals), a commit at or before `until` judged without
+# it. `until` serves `guard --history` alone, in a clone that keeps the commits before the repository's first.
+skins = { originals = { rule = "skin-photographs", before = ["1ea191a79a620105b4041e470b9774202e951a85697e21d1577105ecf9c14e82", "cb18a8b6dea063fcafe9c050e928591a1528d3a188b1e4bf3d30ac577d7ad38a"] }, picture = "skin-cutouts" }
+photos = { rule = "catalog-pictures", originals = { rule = "catalog-originals-kept-out", until = "449e8a5e63670bde4a134a997c887d8412ba589a" } }
+sounds = { rule = "sound-licences" }
+device-content = { rule = "archived-device-content" }
+
+[clippy]
+# Crates also linted alone (`validate`'s `clippy-alone` row: `--no-deps -p <crate>`, `-D warnings`): each allows or
+# expects a lint under a feature that the workspace's clippy may turn on through its tests. The row refuses an unlisted
+# crate with such an allow or expect. `features`: the sets the workspace builds it with (`[]`: its defaults):
+# - ngfxe-app-proto, ngfxe-app-model, ngfxe-fw-proto: ts-rs frames allowed under `ts`; proto and the model plain and
+#   with `content`;
+# - ngfxe-assembly: `large_enum_variant` expected with both node crates on.
+alone = [
+  { crate = "ngfxe-app-proto", features = [[], ["ngfxe-app-model/content"]] },
+  { crate = "ngfxe-app-model", features = [[], ["content"]] },
+  { crate = "ngfxe-fw-proto", features = [[]] },
+  { crate = "ngfxe-assembly", features = [[]] },
+]
+
+[clippy.lift] # the host boundary: groups lifted for host-touching packages (xtask clippy-conf)
+# ngfxe-host: env for the host's roots (`roots`)
+ngfxe-host = ["fs", "env", "time-thread", "stdio", "clock"]
+# ngfxe-hostlink: net for `ngfxe bridge`, fs for the session's inputs (`frontend::inputs`), time-thread for the
+# translator's compiler threads
+ngfxe-hostlink = ["net", "time-thread", "fs"]
+# ngfxe-pc-tcp: a TCP client with wall-clock timeouts
+ngfxe-pc-tcp = ["net", "time-thread"]
+# ngfxe-images: the registry over HTTPS, the die cache, a published folder
+ngfxe-images = ["fs", "net"]
+# ngfxe-images-publish: a published folder (its HTTPS goes through `ngfxe_images::net`)
+ngfxe-images-publish = ["fs"]
+# ngfxe-host-fetch: the HTTP client and the relay's sockets (net), fetch limits and worker threads (time-thread), a
+# canned internet's folder (fs)
+ngfxe-host-fetch = ["fs", "net", "time-thread"]
+ngfxe-fw-host = ["fs", "env"]
+# ngfxe-catalog-facts: facts read and written, pictures and originals read
+ngfxe-catalog-facts = ["fs"]
+# ngfxe-update: GitHub and the download (net), staging and the swap (fs), the program's place and the test server
+# (env), the restart and opening a page (process), the check's and download's threads (time-thread)
+ngfxe-update = ["fs", "net", "env", "process", "time-thread", "clock"]
+# ngfxe-scenarios: scratch folders, definitions, golden shards and frames (fs), the temporary directory (env), `ngfxe
+# run` per phase (process), the pool's threads and run times (time-thread)
+ngfxe-scenarios = ["fs", "env", "process", "time-thread", "clock"]
+ngfxe-cli = ["fs", "env", "process", "time-thread", "net", "stdio", "print", "clock"]
+# ngfxe-app-driver: its main prints its usage natively (the native layer allows itself the host's files, clocks and
+# threads in its own module)
+ngfxe-app-driver = ["print"]
+# ngfxe-desktop: the build script embeds the web app (fs, env), --data and NGFXE_DESKTOP_DATA (env), its refusal to
+# start printed
+ngfxe-desktop = ["fs", "env", "print"]
+# the web modules and ngfxe-xlat-web: their mains print their usage natively
+ngfxe-web-pc = ["print"]
+ngfxe-web-sounds = ["print"]
+ngfxe-web-factory = ["print"]
+ngfxe-xlat-web = ["print"]
+ngfxe-fw-cli = ["fs", "env", "process", "time-thread", "stdio"]
+ngfxe-fw-studio = ["fs", "env", "process", "time-thread", "print"]
+# ngfxe-gateway: a server (net), configuration and a canned internet (env, fs), connection threads, timeouts and the
+# day (time-thread), its log line and refusals to start (stdio, print)
+ngfxe-gateway = ["net", "env", "fs", "time-thread", "stdio", "print", "clock"]
+# ngfxe-testkit: also loopback HTTP servers for tests (net)
+ngfxe-testkit = ["fs", "env", "time-thread", "process", "net", "clock"]
+# ngfxe-trial-builds: knobs (env); the held states' maker writes scenarios and moves snapshots into the cache (fs)
+ngfxe-trial-builds = ["fs", "env"]
+# ngfxe-parity: starts two ngfxe binaries, keeps their snapshots and traces in scratch folders, prints the report
+ngfxe-parity = ["fs", "env", "process", "time-thread", "print"]
+# ngfxe-bench: starts itself (and a base build, Node or Chrome), times them, reads dies, keeps held-state snapshots in
+# the cache, prints the table
+ngfxe-bench = ["fs", "env", "process", "time-thread", "print", "clock"]
+ngfxe-tests = ["fs", "env", "time-thread", "process", "net", "print"]
+# ngfxe-lab: reads dies, writes reports and worlds (fs), takes knobs (env), times and threads its runs, prints its
+# measurements
+ngfxe-lab = ["fs", "env", "time-thread", "print"]
+# ngfxe-fuzz: the seeds binary writes libFuzzer corpora and prints a count; the smoke reads NGFXE_TEST_SEED and keeps a
+# failing input under target/
+ngfxe-fuzz = ["fs", "env", "print"]
+# ngfxe-c55x-radare: reads dies, writes region bytes and radare2 scripts (fs), finds and starts radare2 (env, process),
+# prints its report
+ngfxe-c55x-radare = ["fs", "env", "process", "print"]
+# ngfxe-c55x-kit: NGFXE_DIFF_SCALE (env); the drivers' counts printed with each verdict
+ngfxe-c55x-kit = ["env", "print"]
+# ngfxe-metrics: reads corpus images and writes its record (fs), takes its arguments (env), prints its reports
+ngfxe-metrics = ["fs", "env", "print"]
+# ngfxe-sounds-tool: sources and sounds (fs), ffmpeg with a feeding thread (process, time-thread), arguments and
+# NGFXE_FFMPEG (env), reports (print), levels and cue tones in floating point (float)
+ngfxe-sounds-tool = ["fs", "env", "process", "print", "time-thread", "float"]
+xtask = ["*"]
+
+[globals]
+allow = [ # files allowed a static with interior mutability
+  # the web core's exports (`xlat_make`, the LLE module only): the maker a worker keeps between its calls into the
+  # module; a module instance is a program, and its exports are the program's entry points
+  "src/emulator/libs/app/ngfxe-app-driver/src/web/exports.rs",
+]
+
+[unsafe]
+allow = [ # modules allowed `unsafe` with a reason each (`docs/decisions.md#unsafe`)
+  "tools/testkits/ngfxe-testkit/src/cpu.rs",                     # process and thread CPU clocks for the speed reports (GetProcessTimes, GetThreadTimes, QueryThreadCycleTime)
+  "tools/fuzz/ngfxe-fuzz/tests/smoke/recorder.rs",               # the fuzz smoke's allocation recorder: a GlobalAlloc forwarding to System
+  "src/shared/libs/host/ngfxe-host/src/capture/dshow.rs",        # the live camera's DirectShow: COM calls and the media types they allocate
+  "src/shared/libs/host/ngfxe-host/src/placement/os.rs",         # thread placement: CPU sets, affinity, ideal processor, priority or QoS class, of this thread or another by its duplicated handle
+  "src/emulator/apps/ngfxe-desktop/src/monitor.rs",              # the monitor's raw DPI for the phone's real size (MonitorFromWindow, GetDpiForMonitor)
+  "src/emulator/apps/ngfxe-desktop/src/foreground.rs",           # test-host only: the program and title of the window that took the focus (GetForegroundWindow, GetWindowThreadProcessId, OpenProcess, QueryFullProcessImageNameW, GetWindowTextW)
+  "src/emulator/libs/translator/ngfxe-xlat-wasm/src/js.rs",      # the translator's browser executor: a generated block called through the function table, its trampolines' context
+  "src/emulator/libs/translator/ngfxe-xlat-native/src/arena.rs", # the desktop executor's code arena: memory mapped once, written by cranelift-jit, made executable when sealed, huge pages advised when packed
+  "src/emulator/libs/translator/ngfxe-xlat-native/src/jit.rs",   # the desktop executor: compiled blocks called as functions (chained successors through the held link), trampoline context, the module Send, prefetch hints
+  "tools/xtask/src/gate/validate/clock.rs",                      # the gate's step clocks: a job object's CPU accounting of a step's processes, the host's busy time (Win32)
+]
+
+[spdx]
+# `check-spdx` reads every tracked text file; a file is left out only by a row here: documents, data, goldens, files a
+# tool writes or compares byte for byte.
+exempt = [
+  "docs/**",
+  "**/*.md",
+  "**/*.tsv",
+  "**/*.json",
+  # JSON under its own extension, with no comments
+  "**/*.webmanifest",
+  "**/*.ini",
+  "**/*.txt",
+  "Cargo.lock",
+  "tools/fuzz/ngfxe-fuzz-targets/Cargo.lock",
+  # Node's version alone: tools read the whole file as the version
+  ".node-version",
+  # the licence text, ngfxe's and each satellite's
+  "LICENSE",
+  # the notices shipped with a build
+  "NOTICE",
+  # trybuild's expected compiler output
+  "**/*.stderr",
+  "tests/golden/**",
+  "tests/scenarios/**",
+  "data/**",
+  # the catalog's facts
+  "src/product-catalog/data/**",
+  # the emulator's data: which code implements each catalog part
+  "src/emulator/data/**",
+  # the assets: other people's files and their records
+  "modules/ngfxe-assets/**",
+  "src/**/*.html",
+  # the demo core's skins, CC0-1.0 per their manifests
+  "src/emulator/apps/ngfxe-app-ui/src/core/demos/**",
+]
+
+[model_names]
+# The model-names rule: product names only in the catalogue and products crates, the knowledge base, the lint and its
+# vocabulary, the landmark sets, the metric definitions, tests and docs; comments are exempt (evidence).
+scope = ["src/*/apps/*/src/**", "src/*/libs/*/*/src/**", "tools/*/*/src/**", "tools/xtask/src/**"]
+exempt = [
+  "src/emulator/libs/phones/ngfxe-products-*/**",
+  "src/emulator/libs/phones/ngfxe-catalogue/**",
+  # the sketches' part literals, one product's parts each, citing its HWID bulletins (the lint reads the catalog's)
+  "src/emulator/libs/phones/ngfxe-parts/src/sketches/**",
+  "src/firmware-tools/libs/foundation/ngfxe-fw-kb/**",
+  "src/firmware-tools/libs/image/ngfxe-fw-mcu/src/sig/sets/**",
+  "tools/xtask/src/checks/model_names.rs",
+  "tools/xtask/src/checks/model_names/**",
+  # the metric definitions and their negative fixtures (facts as code): each names the build it measures
+  "tools/measure/ngfxe-metrics/src/defs.rs",
+  "tools/measure/ngfxe-metrics/src/negative.rs",
+  # the trials' build table: each family's rows name the build they were measured on
+  "tools/testkits/ngfxe-trial-builds/src/**",
+]
+# the vocabulary is xtask's checks::model_names::vocabulary (its catalog half generated by catalog gen)
+
+[compositions]
+# One machine composition per family, the hardware's. The two-composition idiom (an LLE-only half, `Option<LlePart<…>>`,
+# made by `lle::part` or `lle::build`; the HLE memory map, `MemoryMap::Hle`; a register table per DSP mode,
+# `…REGS_LLE`) belongs to the UPP's crates, which keep the HLE composition until it converges with the LLE's or retires.
+# `check-compositions` scans code (comments and strings left out) and fails on a hit elsewhere; other sites are listed
+# with their counts, each until the change that removes it.
+scope = ["src/**/*.rs", "tools/**/*.rs", "tests/**/*.rs"]
+allow = ["src/emulator/libs/hardware/ngfxe-ip-upp/**", "src/emulator/libs/nodes/ngfxe-node-upp/**"]
+sites = [
+  { path = "src/emulator/libs/core/ngfxe-emu-core/src/lle.rs", hits = 2, until = "the UPP's HLE composition converged or retired", why = "the idiom's own definition: the LLE-mode part an IP block holds (`ngfxe-ip-upp`, below the subsystems, reaches it nowhere else)" },
+  { path = "tests/tests/dsp_fabric.rs", hits = 1, until = "the HLE composition converged or retired", why = "the UPP's two memory maps compared, until the HLE composition is converged or retired" },
+  { path = "src/emulator/libs/nodes/ngfxe-node-tiku/src/dsp.rs", hits = 2, until = "TIKU's DSPs in every TIKU build: the `tiku` feature taking `dsp-lle` in, decided with the 6230's web module", why = "a TIKU build without LLE mode runs with both DSP cores held and no model of them, not a second composition of them; the 6230 has no HLE composition" },
+  { path = "src/emulator/libs/nodes/ngfxe-node-tiku/src/node.rs", hits = 2, until = "TIKU's DSPs in every TIKU build: the `tiku` feature taking `dsp-lle` in, decided with the 6230's web module", why = "a TIKU build without LLE mode runs with both DSP cores held and no model of them, not a second composition of them; the 6230 has no HLE composition" },
+]
+
+[copies]
+# The copy rule (docs/architecture/overview.md#copy-rule): two layers that may not name each other each keep a value,
+# and a named test holds them equal. `check-copies` fails on a row whose files or test are missing, and on a comment
+# calling something a copy in a file no row names.
+rows = [
+  { what = "a translator profile's header", places = ["src/emulator/libs/app/ngfxe-app-shell/src/dsp.rs", "src/emulator/libs/translator/ngfxe-xlat-c55x/src/cache.rs"], test = "tests/tests/copies.rs::the_shell_counts_a_translator_profile_as_the_translator_writes_it" },
+  { what = "the civil calendar", places = ["src/emulator/libs/network/ngfxe-gsm/src/sms.rs", "src/shared/libs/host/ngfxe-host/src/clock.rs"], test = "tests/tests/copies.rs::the_time_stamps_calendar_is_the_hosts" },
+  { what = "the fire code", places = ["src/emulator/libs/network/ngfxe-gsm/src/coding/cyclic.rs", "src/emulator/libs/hardware/ngfxe-ip-upp/src/coder.rs"], test = "tests/tests/copies.rs::the_fire_codes_two_copies_are_one" },
+  { what = "a JAD's attributes", places = ["src/emulator/libs/app/ngfxe-content/src/manifest.rs", "src/emulator/libs/network/ngfxe-ipnet/src/apps.rs", "src/emulator/libs/hardware/ngfxe-part-input/src/cover/push.rs"], test = "tests/tests/copies.rs::jad_attributes_read_alike" },
+  { what = "the evidence tag", places = ["src/emulator/libs/core/ngfxe-emu-core/src/evidence.rs", "src/shared/libs/isa/ngfxe-c55x-deltas/src/lib.rs"], test = "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/lib.rs::the_evidence_tags_two_copies_are_one" },
+  { what = "a revision folder's number", places = ["src/shared/libs/host/ngfxe-host/src/roots.rs", "src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs"], test = "tests/tests/copies.rs::the_host_reads_a_revision_folder_as_the_factory_does" },
+  { what = "the UPP node's wiring", places = ["src/emulator/libs/hardware/ngfxe-ip-upp/src/fixture.rs", "src/emulator/libs/nodes/ngfxe-node-upp/src/wiring.rs"], test = "tests/tests/node_wiring.rs::the_ip_crate_s_tests_wire_the_blocks_as_the_upp_node_does" },
+  { what = "a block's section on the UPP node", places = ["src/emulator/libs/hardware/ngfxe-ip-upp/src/fixture.rs", "src/emulator/libs/nodes/ngfxe-node-upp/src/sections.rs"], test = "tests/tests/node_wiring.rs::the_ip_crate_s_tests_name_sections_as_the_upp_node_does" },
+  { what = "the receive path's tuning", places = ["src/emulator/libs/phones/ngfxe-products-upp/src/shared/tuning.rs", "src/emulator/libs/hardware/ngfxe-part-rf/src/helgo.rs", "src/emulator/libs/nodes/ngfxe-node-upp/src/lle/air.rs"], test = "src/emulator/libs/nodes/ngfxe-node-upp/tests/rx_tuning.rs::the_made_receive_tuning_is_the_model_s" },
+  { what = "the Lead3 DSP's bus", places = ["src/emulator/libs/nodes/ngfxe-node-upp/src/lle/one_fabric/bus.rs", "src/emulator/libs/nodes/ngfxe-subsys-lead3/src/bus.rs"], test = "src/emulator/libs/nodes/ngfxe-node-upp/tests/lle/bus_copy.rs::the_node_s_dsp_bus_is_the_lead3_subsystem_s" },
+  { what = "a DSP data read's refusals", places = ["src/emulator/libs/nodes/ngfxe-node-upp/src/lle/crates/xlat.rs", "src/emulator/libs/nodes/ngfxe-node-upp/src/lle/one_fabric/bus.rs", "src/emulator/libs/nodes/ngfxe-subsys-lead3/src/bus.rs"], test = "src/emulator/libs/nodes/ngfxe-node-upp/tests/lle/bus_copy.rs::the_node_s_dsp_bus_is_the_lead3_subsystem_s" },
+  { what = "the relay's refused addresses, which the hosted guard refuses with 6to4's relays", places = ["src/emulator/libs/network/ngfxe-net-vocab/src/relay.rs", "src/emulator/libs/host/ngfxe-host-fetch/src/guard.rs"], test = "src/emulator/libs/host/ngfxe-host-fetch/src/guard.rs::the_hosted_guard_refuses_the_relays_addresses_and_6to4" },
+  { what = "the window's look", places = ["src/emulator/apps/ngfxe-desktop/src/look.rs", "src/firmware-tools/apps/ngfxe-fw-studio/src/shell/look.rs"], test = "src/emulator/apps/ngfxe-desktop/src/look.rs::the_firmware_studios_look_is_the_same_code" },
+  { what = "the update's commands", places = ["src/emulator/apps/ngfxe-desktop/src/update.rs", "src/firmware-tools/apps/ngfxe-fw-studio/src/shell/update.rs"], test = "src/emulator/apps/ngfxe-desktop/src/update.rs::the_firmware_studios_update_commands_are_the_same_code" },
+  { what = "the window's links out to the browser", places = ["src/emulator/apps/ngfxe-desktop/src/main.rs", "src/firmware-tools/apps/ngfxe-fw-studio/src/shell/mod.rs"], test = "src/emulator/apps/ngfxe-desktop/src/main.rs::the_firmware_studios_links_out_is_the_same_code" },
+  { what = "the VFS's probe window", places = ["src/firmware-tools/libs/facade/ngfxe-fw-vfs/src/session.rs", "tools/testkits/ngfxe-testkit/src/fw.rs"], test = "src/firmware-tools/libs/facade/ngfxe-fw-vfs/tests/session.rs::the_kit_s_probe_window_is_the_session_s" },
+  { what = "the colour mode put on a page before its first frame", places = ["src/emulator/apps/ngfxe-app-ui/public/appearance.js", "src/product-catalog/apps/ngfxe-catalog-browser/public/appearance.js"], test = "src/product-catalog/apps/ngfxe-catalog-browser/scripts/copies.test.ts::the boot script is the app's" },
+  { what = "the colour mode put on the firmware studio's page before its first frame", places = ["src/emulator/apps/ngfxe-app-ui/public/appearance.js", "src/firmware-tools/apps/ngfxe-fw-studio-ui/public/appearance.js"], test = "src/firmware-tools/apps/ngfxe-fw-studio-ui/src/store/theme.test.ts::is put on the page before its first frame by the app's own boot script" },
+]
+# copies no test holds yet: a file leaves the list when a row names it, and none joins it
+untested = [
+  { path = "src/emulator/libs/core/ngfxe-emu-core/src/sched.rs", why = "the event queue's `run_due`, a copy of `Ctx::run_due`" },
+  { path = "src/emulator/libs/hardware/ngfxe-part-audio/src/mic.rs", why = "the microphone queue's rules, the speaker path's (`ngfxe-app-driver`'s resampler) the other way round" },
+  { path = "src/emulator/libs/hardware/ngfxe-part-mem/src/nor/attach.rs", why = "`transparent`, a copy of the die's read guards" },
+  { path = "src/emulator/libs/hardware/ngfxe-part-mem/tests/support/parts.rs", why = "`ngfxe-parts`' NOR geometry and timing, held to the firmware's page table but not to `ngfxe-parts`" },
+  { path = "src/emulator/libs/hardware/ngfxe-part-mem/tests/support/tiku.rs", why = "the TIKU firmware's NOR table, which the 6230's product tests copy" },
+]
+# where a word of the check means something else
+senses = [
+  { globs = ["src/emulator/apps/ngfxe-app-ui/src/features/skin-editor/**", "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/**", "src/emulator/apps/ngfxe-app-ui/src/core/mockCurves.ts", "src/emulator/apps/ngfxe-app-ui/src/core/mockOutlines.ts", "src/emulator/libs/app/ngfxe-skin/src/**", "src/emulator/libs/app/ngfxe-skin/tests/**", "src/emulator/libs/app/ngfxe-app-shell/tests/skin_cases.rs", "tools/xtask/src/checks/skins/**", "src/site/apps/ngfxe-site/src/Outline.tsx"], words = ["mirror"], why = "a shape reflected across a skin's mirror axis" },
+  { globs = ["src/emulator/libs/host/ngfxe-images/src/**", "src/emulator/libs/host/ngfxe-images/tests/**", "src/emulator/libs/app/ngfxe-core/src/images/**", "src/emulator/libs/app/ngfxe-core/test/images-*", "src/emulator/libs/app/ngfxe-app-shell/src/native/premade.rs"], words = ["mirror"], why = "a registry's mirror: another place serving the same bytes" },
+  { globs = ["src/emulator/libs/app/ngfxe-app-shell/src/web/store.rs", "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/icache.rs", "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/state.rs"], words = ["mirror"], why = "state held twice at run time (a stored file in memory, the translator's view of the cache), not code" },
+  { globs = ["src/emulator/libs/app/ngfxe-core/src/needs.ts"], words = ["mirror"], why = "a browser whose versions follow another's" },
+  { globs = ["src/emulator/libs/cpu/ngfxe-cpu-c55x/tests/addressing.rs"], words = ["mirror"], why = "bits in reversed order" },
+  { globs = ["src/emulator/libs/translator/ngfxe-xlat-c55x/src/lib.rs"], words = ["mirror"], why = "a translation doing what the interpreter does, held to it by the lockstep trial" },
+  { globs = ["src/emulator/libs/hardware/ngfxe-ip-upp/src/ctsi.rs", "src/emulator/libs/hardware/ngfxe-ip-upp/src/ctsi/time.rs"], words = ["in step"], why = "a timing engine kept in time with the block it drives" },
+  { globs = ["src/emulator/apps/ngfxe-app-ui/src/features/**/*.test.tsx"], words = ["restate"], why = "a page's words repeating what the screen already says" },
+  { globs = ["src/emulator/libs/hardware/ngfxe-ip-wd2/tests/phoenix.rs"], words = ["restate"], why = "an outside register database's rows written out as test data" },
+  { globs = ["src/firmware-tools/libs/foundation/ngfxe-fw-codec/src/rar/**"], words = ["restate"], why = "an outside decoder's algorithm written again here" },
+  { globs = ["src/firmware-tools/libs/foundation/ngfxe-fw-kb/src/ciphers.rs", "tools/browser/site-headers.mjs"], words = ["restate"], why = "the home of a shared value, saying it is not copied" },
+  { globs = ["tools/xtask/src/checks/copies.rs"], words = ["mirror", "in step", "restate"], why = "the check's own words" },
+]
+
+[homes]
+# A helper more than one crate needs has one home (docs/architecture/repo-layout.md#shared-helpers). `check-homes`
+# counts each hand pattern below outside its homes (comments left out) against tools/xtask/homes-baseline.toml, whose
+# counts only fall.
+patterns = [
+  { name = "crc32-table", pattern = '(?i)0xedb8_?8320', files = ["**/*.rs", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs"], homes = ["src/shared/libs/base/ngfxe-digest/**", "tools/testkits/ngfxe-testkit/src/reference.rs"], why = "CRC-32 is `ngfxe_digest::crc32` / `Crc32`; a test's oracle keeps its own" },
+  { name = "hex-loop", pattern = '(?:\|[^|\n]*\||\bfor\b[^\n{]*\{)[^\n]*\{[A-Za-z0-9_.]*:02[xX]\}', files = ["**/*.rs"], homes = ["src/shared/libs/base/ngfxe-bytes/**", "src/shared/libs/base/ngfxe-digest/**"], why = "bytes as hexadecimal are `ngfxe_bytes::hex` (`Hex`, `HexUpper`, `HexSpaced`)" },
+  { name = "system-time", pattern = '\bSystemTime::now\b', files = ["**/*.rs"], homes = ["src/shared/libs/host/ngfxe-host/src/clock.rs"], why = "the time of day is `ngfxe_host::clock` (`unix_now`, `Utc`)" },
+  { name = "env-read", pattern = '\b(?:var|var_os)\s*\(\s*"NGFXE_', files = ["**/*.rs"], homes = ["src/shared/libs/host/ngfxe-host/src/roots.rs", "tools/testkits/ngfxe-trial-builds/src/knob.rs"], why = "a variable is read through `ngfxe_host::roots` (`read_env`, `flag`) or a trial's `knob`" },
+  { name = "git-command", pattern = 'Command::new\(\s*"git"\s*\)', files = ["**/*.rs"], homes = ["tools/xtask/src/util/process.rs"], why = "git runs through xtask's `util::process` (`git_in`)" },
+  { name = "temp-dir-in-tests", pattern = '\btemp_dir\s*\(\s*\)', files = ["tests/**/*.rs", "**/tests/**/*.rs", "**/tests.rs"], homes = ["tools/testkits/ngfxe-testkit/src/scratch.rs"], why = "a test's scratch folder is `ngfxe_testkit::scratch::TempDir`" },
+  { name = "kept-file-write", pattern = '\bfs::write\s*\(', files = ["src/**/src/**/*.rs"], homes = ["src/shared/libs/host/ngfxe-host/src/files.rs"], why = "a file a person keeps is written whole or not at all: `ngfxe_host::files::write_atomic`" },
+]
+
+[fuzz_or_lint]
+# Nothing a person's file, a firmware or the network sends may panic the host (docs/decisions.md#errors): a crate that
+# reads such input carries the parser lint set at its root or is a dependency of ngfxe-fuzz, whose harnesses read it
+# (`check-fuzz-or-lint`).
+readers = [
+  { crate = "ngfxe-bytes", reads = "byte sources, hexadecimal, Base64 and percent-encoding" },
+  { crate = "ngfxe-zip", reads = "ZIP archives" },
+  { crate = "ngfxe-net-vocab", reads = "the network's options and the relay's words" },
+  { crate = "ngfxe-fw-core", reads = "a firmware package's entries" },
+  { crate = "ngfxe-fw-codec", reads = "compressed streams" },
+  { crate = "ngfxe-fw-crypt", reads = "enciphered firmware" },
+  { crate = "ngfxe-fw-kb", reads = "firmware against its knowledge tables" },
+  { crate = "ngfxe-fw-mcu", reads = "MCU images and signature sets" },
+  { crate = "ngfxe-fw-vfs", reads = "a package's paths" },
+  { crate = "ngfxe-fw-facade", reads = "the tools' operations on a person's files" },
+  { crate = "ngfxe-fw-host", reads = "a person's files and folders for the tools" },
+  { crate = "ngfxe-fw-analyze", reads = "firmware images" },
+  { crate = "ngfxe-fw-census", reads = "a library of firmware files" },
+  { crate = "ngfxe-fw-write", reads = "images it writes into" },
+  { crate = "ngfxe-fmt-archive", reads = "archives (ZIP, 7z, RAR, CAB)" },
+  { crate = "ngfxe-fmt-dp", reads = "data packages" },
+  { crate = "ngfxe-fmt-installer", reads = "installers" },
+  { crate = "ngfxe-fmt-phoenix", reads = "Phoenix's files" },
+  { crate = "ngfxe-fmt-pm", reads = "PM files" },
+  { crate = "ngfxe-fmt-ppm", reads = "PPM files" },
+  { crate = "ngfxe-fmt-symbian", reads = "Symbian files" },
+  { crate = "ngfxe-skin", reads = "a person's skin packages and their pictures" },
+  { crate = "ngfxe-content", reads = "what a person drops onto the phone: archives, JADs, pictures, contacts" },
+  { crate = "ngfxe-host", reads = "a WAV for the microphone, a camera's picture" },
+  { crate = "ngfxe-images", reads = "the pre-built images' manifests and gzip members" },
+  { crate = "ngfxe-registry", reads = "a registry's index and parts" },
+  { crate = "ngfxe-emu-state", reads = "snapshots" },
+  { crate = "ngfxe-emu-instruments", reads = "traces" },
+  { crate = "ngfxe-emu-script", reads = "scenarios and `--keys`" },
+  { crate = "ngfxe-emu-proto", reads = "replay logs and the protocol's messages" },
+  { crate = "ngfxe-emu-spec", reads = "a session's option specs" },
+  { crate = "ngfxe-args", reads = "command lines" },
+  { crate = "ngfxe-app-model", reads = "the key map and a phone folder's files" },
+  { crate = "ngfxe-xlat-c55x", reads = "the DSP translator's profile in a phone's folder" },
+  { crate = "ngfxe-gsm", reads = "the network's messages" },
+  { crate = "ngfxe-ipnet", reads = "the operator's IP network" },
+  { crate = "ngfxe-pc", reads = "what a PC sends over the cable" },
+  { crate = "ngfxe-phonet", reads = "FBUS frames" },
+  { crate = "ngfxe-transcode", reads = "pages and media for the gateway" },
+  { crate = "ngfxe-ws", reads = "a WebSocket client's frames" },
+]
+
+[twins]
+# A TypeScript twin of a Rust rule (docs/architecture/apps.md: the images' twin) names the cases the Rust writes in
+# its head, and a test replays them (`check-twins`). `uncased`: why a twin has no cases yet.
+rows = [
+  { twin = "src/emulator/libs/app/ngfxe-core/src/images/rules.ts", rust = "src/emulator/libs/host/ngfxe-images", cases = "src/emulator/libs/app/ngfxe-core/src/generated/images-cases.json", test = "src/emulator/libs/app/ngfxe-core/test/images-rules.test.ts" },
+  { twin = "src/emulator/libs/app/ngfxe-core/src/images/registry.ts", rust = "src/emulator/libs/host/ngfxe-registry", cases = "src/emulator/libs/app/ngfxe-core/src/generated/images-cases.json", test = "src/emulator/libs/app/ngfxe-core/test/images-rules.test.ts" },
+  { twin = "src/emulator/libs/app/ngfxe-core/src/keys.ts", rust = "src/emulator/libs/app/ngfxe-app-model/src/tap.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/tap-cases.json", test = "src/emulator/libs/app/ngfxe-core/test/keys.test.ts" },
+  { twin = "src/emulator/apps/ngfxe-app-ui/src/model/options/options.ts", rust = "src/emulator/libs/app/ngfxe-app-model/src/options.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/options-cases.json", test = "src/emulator/apps/ngfxe-app-ui/src/model/options/options.test.ts" },
+  { twin = "src/emulator/apps/ngfxe-app-ui/src/model/skin/ring.ts", rust = "src/emulator/libs/app/ngfxe-skin/src/ring.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/ring-cases.json", test = "src/emulator/apps/ngfxe-app-ui/src/model/skin/ring.test.ts" },
+  { twin = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/pictures.ts", rust = "src/emulator/libs/app/ngfxe-skin/src/v5", cases = "src/emulator/libs/app/ngfxe-core/src/generated/skin-cases.json", test = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/pictures.test.ts" },
+  { twin = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/axis.ts", rust = "src/emulator/libs/app/ngfxe-skin/src/fit", cases = "src/emulator/libs/app/ngfxe-core/src/generated/skin-cases.json", test = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/axis-frames5.test.ts" },
+  { twin = "src/emulator/apps/ngfxe-app-ui/src/core/mockIntake.ts", rust = "src/emulator/libs/app/ngfxe-app-shell/src/intake.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/intake-cases.json", test = "src/emulator/apps/ngfxe-app-ui/src/core/mockIntake.ts" },
+  { twin = "src/emulator/apps/ngfxe-app-ui/src/model/sounds/farEnd.ts", rust = "src/emulator/libs/network/ngfxe-vnet/src/farend.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/sound-credits.json", test = "src/emulator/apps/ngfxe-app-ui/src/model/sounds/credits.test.ts" },
+  { twin = "src/firmware-tools/apps/ngfxe-fw-studio-ui/src/model/format.ts", rust = "src/firmware-tools/apps/ngfxe-fw-studio/src/model/paths.rs", cases = "src/firmware-tools/apps/ngfxe-fw-studio/tests/human-sizes.json", test = "src/firmware-tools/apps/ngfxe-fw-studio-ui/src/model/format.test.ts" },
+  { twin = "src/emulator/libs/app/ngfxe-core/src/audio-worklet.ts", rust = "src/emulator/libs/app/ngfxe-app-driver/src/native/resample.rs", uncased = "the web's resampler follows the desktop's; no cases are written for it yet" },
+  { twin = "src/emulator/libs/app/ngfxe-core/src/audio-ring.ts", rust = "src/emulator/libs/app/ngfxe-app-driver/src/native/resample.rs", uncased = "the ring's length is the desktop's `RING_MS`; no cases are written for it yet" },
+]
+# heads that name another file's twin
+mentions = [
+  { path = "src/emulator/apps/ngfxe-app-ui/src/core/mock.ts", why = "the demo core takes the key rule from its twin, `@ngfxe/core`'s keys.ts" },
+  { path = "src/emulator/apps/ngfxe-app-ui/src/model/geom.ts", why = "points to the skin's twin of the Rust maths, ./skin/ring.ts" },
+  { path = "src/emulator/libs/app/ngfxe-core/src/images/layer.ts", why = "reads the manifest through ./rules.ts, the twin of ngfxe-images" },
+  { path = "src/emulator/libs/app/ngfxe-core/src/images/rust-str.ts", why = "the text helpers both images twins read through" },
+]
+
+[reexports]
+# The generic-machine rule: the runtime and the apps reach a machine through `ngfxe-assembly` alone, whose public API
+# re-exports (`pub use`, `pub type`) no item of a node, IP block, PMIC, part or network crate. `check-reexports` files
+# each hit under its module; the modules below hold hits, each until the change that empties it. The list only
+# shrinks: a hit elsewhere fails, and so does a row with none.
+crate = "src/emulator/libs/nodes/ngfxe-assembly"
+forbidden = ["ngfxe_node_", "ngfxe_ip_", "ngfxe_pmic_", "ngfxe_part_", "ngfxe_vnet"]
+allow = [
+  { module = "config", until = "per-node knob tables", why = "the UPP node's options as the session fills them (NodeKnobs::Upp's), its camera's scene, the cell, the air and the host events: per-node knob tables replace them" },
+]
+
+[chip_names]
+# The chip-names rule: the framework, the runtime, the apps and the web sources name no chip; a family plugs in through
+# the board's time base, roles and seams (`PhoneIo`, `Inspect`, `BoardSurface`, `ngfxe_emu_core::build`).
+# `check-no-chip-names` reads `scope`'s sources (comments left out, strings read) for names of SoC lines, companions,
+# megacells and their blocks, a vocabulary generated from the descriptors and the IP and PMIC crates
+# (`checks::chip_names::SOURCES`). Anything beyond or behind `allow` fails. The assembly is out of scope (a family's
+# dispatch point); the tools track names chips by nature.
+scope = [
+  "src/emulator/libs/core/*/src/**/*.rs",
+  "src/emulator/libs/core/*/tests/**/*.rs",
+  "src/emulator/libs/runtime/*/src/**/*.rs",
+  "src/emulator/libs/runtime/*/tests/**/*.rs",
+  "src/emulator/libs/host/ngfxe-args/src/**/*.rs",
+  "src/emulator/libs/host/ngfxe-args/tests/**/*.rs",
+  "src/emulator/libs/host/ngfxe-scenarios/src/**/*.rs",
+  "src/emulator/apps/ngfxe-cli/src/**/*.rs",
+  "src/emulator/apps/ngfxe-desktop/src/**/*.rs",
+  "src/emulator/apps/ngfxe-web-*/src/**/*.rs",
+  "src/emulator/libs/app/*/src/**/*.rs",
+  "src/emulator/apps/ngfxe-app-ui/src/**/*.ts",
+  "src/emulator/apps/ngfxe-app-ui/src/**/*.tsx",
+  "src/emulator/libs/app/ngfxe-core/src/**/*.ts",
+  "src/shared/libs/host/ngfxe-host-web/src/**/*.ts",
+  "src/site/apps/ngfxe-site/src/**/*.ts",
+  "src/site/apps/ngfxe-site/src/**/*.tsx",
+]
+exempt = [
+  "src/emulator/libs/app/ngfxe-core/src/generated/**",
+  "src/shared/libs/host/ngfxe-host-web/src/generated/**",
+]
+# names no descriptor or IP module carries: the UPP line's dies, the UEM lineage's parts, Nokia's name of the OMAP1
+# line, the trace transport (`ngfxe-part-trace`), and TIKU blocks no IP module models (KASUMI, SST, SSR, SFI, IR4M)
+names = ["upp8m", "upp4m", "upp2m", "uemk", "uemek", "uemc", "helen", "osmo", "kasumi", "sst", "ssr", "sfi", "ir4m"]
+# modules of the IP crates that are no chip's name
+not_names = [
+  { word = "clock", why = "ngfxe-ip-upp's tick module: a word every crate uses" },
+  { word = "lle", why = "the LLE mode's shared pieces: a DSP implementation, not a block" },
+  { word = "resetpath", why = "the reset path: every SoC has one" },
+  { word = "pll", why = "a kind of block every SoC has" },
+  { word = "dma", why = "a kind of engine every SoC has (the Lead3 megacell's is ngfxe-ip-lead3's module)" },
+  { word = "pages", why = "the Lead3 megacell's private pages: a word of its own" },
+  { word = "cdma", why = "the UPP's CDMA block shares its name with a radio system, which shared code may name" },
+  { word = "fixture", why = "ngfxe-ip-upp's feature `fixture`, the UPP node's wiring its tests restate: a test module, no block" },
+  # kinds of block every SoC has, among the PDA generation's and TIKU's modules; chip-specific modules (`icv`, `sdma`,
+  # `funcif`, `gprscip`, ...) stay names
+  { word = "timer", why = "a kind of block every SoC has (ngfxe-ip-wd2's Timer0-4)" },
+  { word = "rtc", why = "a kind of block every SoC has (ngfxe-ip-wd2's RTC0/RTC1); the session's real-time clock is a phone's" },
+  { word = "gpio", why = "a kind of block every SoC has (ngfxe-ip-wd2's two banks)" },
+  { word = "mmc", why = "a kind of block every SoC has (ngfxe-ip-wd2's card port); a card is a phone's medium" },
+  { word = "tc", why = "the memory (traffic) controller, a kind of block every SoC has (ngfxe-ip-tiku's); a local's name in shared code" },
+  { word = "api", why = "the Lead3 megacell's API control words (ngfxe-ip-lead3's module); a word shared code uses for its own interfaces" },
+  { word = "lanes", why = "ngfxe-ip-wd2's helpers for a 32-bit register's byte lanes: a module, no block; a bus's byte lanes are every bus's" },
+  { word = "latches", why = "ngfxe-ip-lead3's one device for its latch blocks (the RHEA bridge, the timer, the serial port): a module, no block; a word shared code uses for its own switches (the skin editor's touch latches)" },
+]
+# The current hits by file, each until the change that removes them. The list only shrinks: a change that removes names
+# lowers or drops its rows (`cargo xtask check-no-chip-names --list`); a new row needs review. Kept names are hits no
+# refactor renames: saved schema labels, snapshot section names and the first board's machine paths (`upp.*`, `lead3*`,
+# `mdi.*`, the replay log's `upp.nor`), the phone folder's `media/upp.nor`, the end-report lines the runner reads
+# (`upp8m:`, `uem-wdog`, `ctsi:`), the options identity's text, saved format names. A row of kept names alone says
+# `until = "kept: ..."`; one with some says `kept = n`; the check prints their sum.
+allow = [
+  # per-node knob tables (options format 7), with the first node crate that has its own knobs: the knobs and flags as
+  # the protocol, its tests, the arguments and the snapshot's refusal spell them
+  { path = "src/emulator/libs/runtime/ngfxe-emu-proto/src/options.rs", hits = 4, until = "per-node knob tables" },
+  # the protocol's value generator fills every field, so it names the knobs (`uem_regs`, `osmo`) and the line kinds
+  # (`OsmoLine`, `EventDto::Osmo`)
+  { path = "src/emulator/libs/runtime/ngfxe-emu-proto/src/testing.rs", hits = 6, until = "per-node knob tables (2); a typed diagnostic-line kind (4)" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/identity.rs", hits = 3, until = "per-node knob tables", kept = 1 },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/probes.rs", hits = 4, until = "per-node knob tables" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-spec/src/spec.rs", hits = 2, until = "per-node knob tables" },
+  { path = "src/emulator/libs/core/ngfxe-emu-state/src/d4sn.rs", hits = 1, until = "per-node knob tables" },
+  { path = "src/emulator/libs/host/ngfxe-args/src/native.rs", hits = 8, until = "per-node knob tables" },
+  { path = "src/emulator/libs/host/ngfxe-args/src/values.rs", hits = 5, until = "per-node knob tables" },
+  { path = "src/emulator/libs/host/ngfxe-args/tests/roundtrip.rs", hits = 2, until = "per-node knob tables" },
+  { path = "src/emulator/libs/host/ngfxe-args/tests/support/render.rs", hits = 7, until = "per-node knob tables" },
+  # `ngfxe run` on a bring-up family's image refuses each option its node does not take (`run::bringup`, feature
+  # `tiku`): the feature's name, the image reading, `--no-osmo` and `--mdi-transcript` with their fields
+  { path = "src/emulator/apps/ngfxe-cli/src/run.rs", hits = 5, until = "per-node knob tables; the refusals as the family's data, when the tiku family joins the bundles" },
+  { path = "src/emulator/apps/ngfxe-cli/src/run/front.rs", hits = 1, until = "per-node knob tables" },
+  { path = "src/emulator/apps/ngfxe-cli/src/run/out.rs", hits = 1, until = "per-node knob tables" },
+  { path = "src/emulator/apps/ngfxe-cli/src/run/bringup.rs", hits = 5, until = "the refusals as the family's data, when the tiku family joins the bundles" },
+  { path = "src/emulator/apps/ngfxe-cli/src/lib.rs", hits = 1, until = "the refusals as the family's data, when the tiku family joins the bundles" },
+  { path = "src/emulator/libs/host/ngfxe-scenarios/src/start.rs", hits = 1, until = "per-node knob tables" },
+  # the session filling the UPP node's knobs (`UppOptions`, `--no-osmo`, the UEM's ADC limits, `--mdi-transcript`'s
+  # method names, the shadow mode's words)
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open.rs", hits = 13, until = "per-node knob tables (3); the image platforms as plug-ins (10)" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/build.rs", hits = 3, until = "per-node knob tables (1); the image platforms as plug-ins (2)" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/late.rs", hits = 7, until = "per-node knob tables" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/command/keys.rs", hits = 2, until = "per-node knob tables" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/session.rs", hits = 2, until = "per-node knob tables" },
+  # the DSP modes' tests: the transcript's method names, LLE section names (`lead3*`, `upp.ctsi.dsp`, `mdi.*`) and the
+  # transcript format's name
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/tests/dsp_modes.rs", hits = 20, until = "per-node knob tables", kept = 17 },
+  # the first board's machine paths: its medium slot (`upp.nor`) and DSP slot (`upp.dsp`)
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/tests/surface.rs", hits = 7, until = "kept: the first board's machine paths" },
+  # the end report's kept section name (`upp8m`) and the CLI's reader of it
+  { path = "src/emulator/libs/host/ngfxe-scenarios/src/report.rs", hits = 13, until = "a typed diagnostic-line kind", kept = 3 },
+  # a typed diagnostic-line kind in place of prefixes and the companion-register probe: the trace transport's event and
+  # DR4T tag, line prefixes, the instruments' block tables
+  { path = "src/emulator/libs/core/ngfxe-emu-core/src/trace.rs", hits = 2, until = "a typed diagnostic-line kind" },
+  # the session's events, with `Event::trace_port`, the neutral accessor of the transport's port
+  { path = "src/emulator/libs/runtime/ngfxe-emu-proto/src/api.rs", hits = 5, until = "a typed diagnostic-line kind" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-proto/src/payload.rs", hits = 2, until = "a typed diagnostic-line kind" },
+  # `Event::trace_port`'s test beside `line_event`
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/drivers/lines.rs", hits = 5, until = "a typed diagnostic-line kind" },
+  { path = "src/emulator/libs/core/ngfxe-emu-instruments/src/probe.rs", hits = 6, until = "a typed diagnostic-line kind" },
+  { path = "src/emulator/libs/core/ngfxe-emu-instruments/src/trace.rs", hits = 6, until = "a typed diagnostic-line kind" },
+  { path = "src/emulator/libs/core/ngfxe-emu-instruments/tests/observer.rs", hits = 2, until = "a typed diagnostic-line kind" },
+  { path = "src/emulator/libs/core/ngfxe-emu-instruments/tests/probe.rs", hits = 8, until = "a typed diagnostic-line kind" },
+  # media as lists, with the first product with a second medium: the phone folder's medium file, `upp.nor` (kept in
+  # tests of a folder's layout)
+  { path = "src/emulator/libs/app/ngfxe-app-shell/src/cards.rs", hits = 1, until = "kept: the phone folder's media/upp.nor" },
+  { path = "src/emulator/libs/app/ngfxe-app-driver/src/native/core_thread/files.rs", hits = 3, until = "kept: the phone folder's media/upp.nor" },
+  { path = "src/emulator/libs/app/ngfxe-app-driver/src/native/keeper.rs", hits = 2, until = "kept: the phone folder's media/upp.nor" },
+  { path = "src/emulator/libs/app/ngfxe-app-shell/src/zip.rs", hits = 1, until = "kept: the phone folder's media/upp.nor" },
+  { path = "src/emulator/libs/app/ngfxe-app-shell/src/storage.rs", hits = 3, until = "kept: the phone folder's media/upp.nor" },
+  { path = "src/emulator/libs/app/ngfxe-app-model/src/folder.rs", hits = 1, until = "media as lists" },
+  { path = "src/emulator/libs/app/ngfxe-app-model/src/store/layout.rs", hits = 3, until = "kept: the phone folder's media/upp.nor" },
+  # phone features from the board: the apps' words for the LLE DSP core
+  { path = "src/emulator/libs/app/ngfxe-app-driver/src/web/library/config.rs", hits = 1, until = "phone features from the board" },
+  # a saved field's label in a schema fixture, never renamed
+  { path = "src/emulator/libs/core/ngfxe-emu-state/tests/schema_writer.rs", hits = 2, until = "kept: a saved field's label of record" },
+  # the image platforms as plug-ins (an opener and a lay procedure a family registers): the session's TIKU opener
+  # (`open::tiku`, its reading through `ngfxe-fw-mcu` and `ngfxe-fw-core`, its refusals), the factory's lay procedure
+  # (`dct4_tiku`, `ProcedureId("dct4-tiku")`, the facade's `tiku_window`) and its revision row; `ngfxe identify` on a
+  # TIKU image adds 8 names in `open.rs` and `open/tiku.rs`
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/tiku.rs", hits = 13, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure.rs", hits = 7, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_tiku.rs", hits = 2, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/inputs.rs", hits = 2, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs", hits = 1, until = "the image platforms as plug-ins" },
+]
+
+[retired_names]
+# `check-residue`'s second vocabulary: names that left the tree, each with what retired it and what is there now. A
+# crate's name is matched whole and in its library spelling; a path whole; a phrase as words, in any case. The changelog
+# and the defect register (`check-residue`'s record list), crate READMEs' `| Origin |` rows and this table are not read.
+# A phrase waiting on a plan step by id (`until` and a capital, digit, dot and number) is refused with no row here;
+# write a version after `until` in lower case (`until v2.1`). `allow`: the current mentions by file; the check fails on
+# more mentions and on a row behind (lower or drop it), so the list only shrinks (`cargo xtask check-residue --list`). A
+# change that renames or deletes a crate, folder or module adds the old name here.
+names = [
+  { name = "modules/ngfxe-product-catalog", since = "moved: the product catalog's facts into src/product-catalog/data, its pictures into the assets' product-catalog/" },
+  { name = "gen product-catalog", since = "renamed: catalog gen (the catalog's own files and the tables written from it) and gen emulation (the emulator's data)" },
+  # the first emulator's gate scripts by stem (with `.py` they fall under the `file` rule; `check_keys`, `check_spdx`,
+  # `check_docs` and `check_no_globals` are xtask functions too, so not listed)
+  { name = "check_boot_guard", since = "the first emulator's gate script: the golden trials' boot guard" },
+  { name = "check_boot_progress", since = "the first emulator's gate script: the golden trials' boot progress" },
+  { name = "check_p2_gate", since = "the first emulator's gate script: the golden trials' boot-order folds" },
+  { name = "check_p2_trace", since = "the first emulator's gate script: the golden trials' boot-order folds" },
+  { name = "check_scenarios", since = "the first emulator's gate script: the scenario tier" },
+  { name = "check_snapshot", since = "the first emulator's gate script: the snapshot plans" },
+  { name = "check_reg_dispatch", since = "the first emulator's gate script: retired, table dispatch is structural" },
+  { name = "check_repo_size", since = "the first emulator's gate script: `check-size`" },
+  { name = "check_no_firmware", since = "the first emulator's gate script: `guard`" },
+  # ngfxe's own crates, renamed or deleted
+  { name = "ngfxe-gui", since = "the egui window is gone; the desktop app is ngfxe-desktop" },
+  { name = "ngfxe-ui", since = "it became ngfxe-fw-studio-kit, deleted since" },
+  { name = "ngfxe-fw-studio-kit", since = "the firmware studio's egui kit went with its window" },
+  { name = "ngfxe-ui-core", since = "split: ngfxe-app-proto and ngfxe-app-model" },
+  { name = "ngfxe-app-core", since = "split: ngfxe-app-shell and ngfxe-app-driver" },
+  { name = "ngfxe-machine-worker", since = "the web core, today ngfxe-app-driver" },
+  { name = "ngfxe-ip-nokia", since = "renamed: ngfxe-ip-upp" },
+  { name = "ngfxe-devices-dct4", since = "renamed: ngfxe-products-upp" },
+  { name = "ngfxe-dsp-hle-dct4", since = "renamed: ngfxe-dsp-hle-mdi" },
+  { name = "ngfxe-catalog", since = "renamed: ngfxe-catalogue" },
+  { name = "ngfxe-dev-mem", since = "renamed: ngfxe-part-mem" },
+  { name = "ngfxe-dev-display", since = "renamed: ngfxe-part-display" },
+  { name = "ngfxe-dev-camera", since = "renamed: ngfxe-part-camera" },
+  { name = "ngfxe-dev-audio", since = "renamed: ngfxe-part-audio" },
+  { name = "ngfxe-dev-power", since = "renamed: ngfxe-part-power" },
+  { name = "ngfxe-dev-sim", since = "renamed: ngfxe-part-sim" },
+  { name = "ngfxe-dev-rf", since = "renamed: ngfxe-part-rf" },
+  { name = "ngfxe-c55x-xlat", since = "split: ngfxe-xlat and ngfxe-xlat-c55x" },
+  { name = "ngfxe-c55x-xlat-native", since = "renamed: ngfxe-xlat-native" },
+  { name = "ngfxe-c55x-xlat-wasm", since = "renamed: ngfxe-xlat-wasm" },
+  { name = "ngfxe-fw-derive", since = "deleted: no product type derived its two macros" },
+  { name = "ngfxe-emu-scenario", since = "a name for the scenario runner, never a crate of the tree; the runner is ngfxe-scenarios, a host adapter (no `emu-<area>` outside the framework and the runtime)" },
+  { name = "ngfxe-peers", since = "renamed: ngfxe-pc-tcp, the shell that runs ngfxe-pc's engines on a TCP connection and the wall clock" },
+  # the facade library that had the program's name (the program keeps `ngfxe-fw`)
+  { name = "ngfxe_fw", since = "renamed: the firmware tools' facade is ngfxe-fw-facade (ngfxe_fw_facade); `ngfxe-fw` names the program alone, ngfxe-fw-cli's" },
+  { name = "src/firmware-tools/libs/facade/ngfxe-fw", since = "renamed: the facade's folder, src/firmware-tools/libs/facade/ngfxe-fw-facade" },
+  # the earlier firmware tools' crates (each README's Origin row)
+  { name = "nfw-bytes", since = "the earlier firmware tools' crate: ngfxe-bytes" },
+  { name = "nfw-codec", since = "the earlier firmware tools' crate: ngfxe-fw-codec (its sums and hashes ngfxe-digest)" },
+  { name = "nfw-core", since = "the earlier firmware tools' crate: ngfxe-fw-core" },
+  { name = "nfw-kb", since = "the earlier firmware tools' crate: ngfxe-fw-kb" },
+  { name = "nfw-crypt", since = "the earlier firmware tools' crate: ngfxe-fw-crypt" },
+  { name = "nfw-host", since = "the earlier firmware tools' crate: ngfxe-fw-host" },
+  { name = "nfw-proto", since = "the earlier firmware tools' crate: ngfxe-fw-proto" },
+  { name = "nfw-vfs", since = "the earlier firmware tools' crate: ngfxe-fw-vfs" },
+  { name = "nfw-fmt-archive", since = "the earlier firmware tools' crate: ngfxe-fmt-archive" },
+  { name = "nfw-fmt-dp", since = "the earlier firmware tools' crate: ngfxe-fmt-dp" },
+  { name = "nfw-fmt-installer", since = "the earlier firmware tools' crate: ngfxe-fmt-installer" },
+  { name = "nfw-fmt-phoenix", since = "the earlier firmware tools' crate: ngfxe-fmt-phoenix" },
+  { name = "nfw-fmt-pm", since = "the earlier firmware tools' crate: ngfxe-fmt-pm" },
+  { name = "nfw-fmt-ppm", since = "the earlier firmware tools' crate: ngfxe-fmt-ppm" },
+  { name = "nfw-fmt-symbian", since = "the earlier firmware tools' crate: ngfxe-fmt-symbian" },
+  { name = "nfw-mcu", since = "the earlier firmware tools' crate: ngfxe-fw-mcu" },
+  { name = "nfw-write", since = "the earlier firmware tools' crate: ngfxe-fw-write" },
+  { name = "nfw-analyze", since = "the earlier firmware tools' crate: ngfxe-fw-analyze" },
+  { name = "nfw-cli", since = "the earlier firmware tools' crate: ngfxe-fw-cli" },
+  { name = "nfw-studio", since = "the earlier firmware tools' crate: ngfxe-fw-studio" },
+  # commands of xtask that were renamed
+  { name = "check-gui-edges", since = "renamed: `check-headless` (the headless rule), named for the paths it keeps headless" },
+  # options of xtask's commands that were removed
+  { name = "check-no-chip-names --strict", since = "removed: the check is strict, any finding fails it" },
+  { name = "validate --long", since = "removed: the long tier is `validate --tier long`" },
+  { name = "check-citations --update", since = "removed: the check is strict, any citation fails it; it keeps no baseline" },
+  { name = "check-citations --raise", since = "removed: the check is strict, any citation fails it; it keeps no baseline" },
+  { name = "check-citations --report", since = "removed: every citation is a failure, printed with its line" },
+  { name = "check-citations --root", since = "removed: the check reads the checkout it runs in" },
+  # folders that moved
+  { name = "crates/devices", since = "moved: crates/catalogue" },
+  { name = "docs/devices", since = "moved: the product catalog, src/product-catalog/" },
+  { name = "docs/products", since = "moved: the product catalog, src/product-catalog/" },
+  { name = "crates/apps/ngfxe-web-core", since = "the crate is ngfxe-app-driver today (its binary and its wasm modules keep the name)" },
+  { name = "crates/apps/ngfxe-cli/src/scenario", since = "the scenario runner is a crate below the program, ngfxe-scenarios" },
+  { name = "crates/catalogue/ngfxe-products-upp/src/sketches", since = "the sketches are a products crate of their own, ngfxe-products-sketches (its products in src/products/)" },
+  # files that were renamed
+  { name = "tools/registry-check.sh", since = "renamed: tools/public-registry-trial.sh, a clean clone built against the live public registry (`cargo xtask registry check` holds the schema and its example to the reader)" },
+  # the source tree by product: crates/ and web/ emptied into src/<product>/, the kits into tools/, the data into data/
+  { name = "crates/apps", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "crates/base", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "crates/catalogue", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "crates/dev", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "crates/dsp", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "crates/emu", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "crates/fw", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "crates/host", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "crates/hw", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "crates/isa", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "crates/net", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "crates/nodes", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "crates/ui", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "crates/xlat", since = "moved: the crates by product, src/<product>/apps/ and src/<product>/libs/<group>/ (repo-layout.md)" },
+  { name = "web/packages", since = "the npm packages by product -- the app src/emulator/apps/web, @ngfxe/core src/emulator/libs/app/ngfxe-core, the backend src/hosting/apps/ngfxe-server; the npm workspace's root is the repository's" },
+  { name = "web/registry-browser", since = "moved: the product catalog's browser, ngfxe-catalog-browser" },
+  { name = "assets/skins", since = "moved: the built-in skins, modules/ngfxe-assets/skins" },
+  { name = "data/gui", since = "moved: the key maps, data/keymaps" },
+  # the submodules under modules/, each folder named after its repository; the built-in sounds part of the assets
+  { name = "src/product-registry", since = "moved: the product catalog, src/product-catalog/" },
+  { name = "data/assets", since = "moved: the assets' submodule, modules/ngfxe-assets" },
+  { name = "tools/xtask/notices", since = "moved: the licence texts the notices quote, data/licences" },
+  { name = "tools/xtask/src/product_docs", since = "moved: the product catalog's reader and generator, tools/xtask/src/gen/product_catalog" },
+  { name = "tools/xtask/src/model_names", since = "moved: check-no-model-names and its vocabulary, tools/xtask/src/checks/model_names" },
+  { name = "products-docs", since = "renamed: the product catalog's generator, gen product-catalog" },
+  { name = "data/sounds", since = "moved: the built-in sounds are a part of the assets, modules/ngfxe-assets/sounds" },
+  # the catalog's former names; "the registry" is the flash images' remote source
+  { name = "ngfxe-product-registry", since = "renamed: the product catalog, src/product-catalog/" },
+  { name = "ngfxe-registry-browser", since = "renamed: the product catalog's browser, ngfxe-catalog-browser" },
+  { name = "product registry", since = "renamed: the product catalog, src/product-catalog/" },
+  # the catalog's former words ("registry" for it); "the registry" alone is the flash images' remote source
+  { name = "src/emulator/libs/phones/ngfxe-catalogue/tests/registry.rs", since = "renamed: the catalogue held to the product catalog, tests/product_catalog.rs" },
+  { name = "src/emulator/libs/phones/ngfxe-catalogue/tests/registry", since = "renamed: its generated lists, tests/product_catalog/" },
+  { name = "src/firmware-tools/libs/foundation/ngfxe-fw-kb/tests/registry.rs", since = "renamed: the kb held to the catalog, tests/catalog.rs" },
+  { name = "src/firmware-tools/libs/foundation/ngfxe-fw-kb/tests/registry", since = "renamed: its generated families, tests/catalog/" },
+  { name = "src/firmware-tools/libs/foundation/ngfxe-fw-kb/src/model_names/registry.rs", since = "renamed: the vocabulary's generated half, tools/xtask/src/checks/model_names/catalog.rs" },
+  { name = "src/firmware-tools/libs/foundation/ngfxe-fw-kb/src/model_names/catalog.rs", since = "moved: the vocabulary's generated half, tools/xtask/src/checks/model_names/catalog.rs" },
+  { name = "src/firmware-tools/libs/foundation/ngfxe-fw-kb/src/model_names.rs", since = "moved: check-no-model-names' vocabulary, tools/xtask/src/checks/model_names/vocabulary.rs" },
+  { name = "src/firmware-tools/libs/image/ngfxe-fw-vfs", since = "moved: the sessions over firmware inputs hold no image code, src/firmware-tools/libs/facade/ngfxe-fw-vfs" },
+  { name = "RegistryProduct", since = "renamed: CatalogFolder (ngfxe-catalogue's tests)" },
+  { name = "RegistryBuilds", since = "renamed: CatalogFolderBuilds (ngfxe-catalogue's tests)" },
+  { name = "RegistryBuild", since = "renamed: CatalogFolderBuild (ngfxe-catalogue's tests)" },
+  { name = "REGISTRY_SOURCE", since = "renamed: CATALOG_SOURCE (xtask's model-name vocabulary)" },
+  { name = "BEYOND_REGISTRY", since = "renamed: BEYOND_CATALOG (xtask's model-name vocabulary)" },
+  { name = "REGISTRY_INDEX", since = "renamed: CATALOG_INDEX (gen crates)" },
+  { name = "registry-pictures", since = "renamed: the decision catalog-pictures" },
+  { name = "registry-originals-kept-out", since = "renamed: the decision catalog-originals-kept-out" },
+  { name = "registry folder", since = "renamed: a catalog folder, a product type's folder in the product catalog" },
+  { name = "registry test", since = "renamed: the product catalog test (ngfxe-catalogue), the catalog test (ngfxe-fw-kb)" },
+  { name = "registry browser", since = "renamed: the catalog browser" },
+  { name = "registry photo", since = "renamed: a catalog photo" },
+  { name = "registry picture", since = "renamed: a catalog picture" },
+  { name = "registry's pictures", since = "renamed: the catalog's pictures" },
+  { name = "registry's inventory", since = "renamed: the catalog's hardware inventory" },
+  { name = "registry's hardware inventory", since = "renamed: the catalog's hardware inventory" },
+  { name = "registry's half", since = "renamed: the catalog's half of the model-name vocabulary" },
+  { name = "registry half", since = "renamed: the catalog half of the model-name vocabulary" },
+  { name = "registry's YAML", since = "renamed: the catalog's YAML" },
+  { name = "registry's root", since = "renamed: the catalog's root" },
+  { name = "registry's lead", since = "renamed: the catalog's lead picture" },
+  # the catalogue's table of products, boards and builds, named "registry" before: its type, static, module and test
+  { name = "ngfxe_catalogue::Registry", since = "renamed: ngfxe_catalogue::Catalogue" },
+  { name = "ngfxe_catalogue::REGISTRY", since = "renamed: ngfxe_catalogue::CATALOGUE" },
+  { name = "src/emulator/libs/phones/ngfxe-catalogue/src/registry.rs", since = "renamed: the catalogue's table, src/catalogue.rs" },
+  { name = "src/emulator/libs/phones/ngfxe-catalogue/tests/reference_registry.rs", since = "renamed: the reference boards rebuilt, tests/reference_boards.rs" },
+  # the catalog's pictures back in the catalog's own repository
+  { name = "modules/ngfxe-assets/registry", since = "moved: the product catalog's pictures, modules/ngfxe-assets/product-catalog/<generation>/<folder>/" },
+  # the assets' accessory software, widened to device content (the covers' apps in xpresson-shell-apps/)
+  { name = "accessory-software", since = "moved: the assets' device content, modules/ngfxe-assets/device-content (the functional covers' applications in its xpresson-shell-apps/)" },
+  { name = "{accessory-software}", since = "renamed: a scenario's placeholder for the device content, {device-content}" },
+  { name = "--accessory-software", since = "renamed: `ngfxe scenario --device-content`" },
+  { name = "NGFXE_ACCESSORY_SOFTWARE", since = "renamed: NGFXE_DEVICE_CONTENT, where `ngfxe scenario` finds the device content" },
+  { name = "XLAT_SYNTH_SCALE", since = "renamed: NGFXE_XLAT_SYNTH_SCALE, a test knob with the prefix they all have" },
+  { name = "XLAT_SYNTH_CASE", since = "renamed: NGFXE_XLAT_SYNTH_CASE, a test knob with the prefix they all have" },
+  { name = "XLAT_SYNTH_ROWS", since = "renamed: NGFXE_XLAT_SYNTH_ROWS, a test knob with the prefix they all have" },
+  { name = "LLE_TIMING_DEBUG", since = "renamed: NGFXE_LLE_TIMING_DEBUG, a test knob with the prefix they all have" },
+  { name = "NGFXE_PARITY_BUILDS", since = "the retired parity trials' build list; nothing set it: NGFXE_BUILDS narrows a run's builds (`Builds::selected`)" },
+  { name = "external/ngfxe-accessory-software", since = "the device content is in the assets, a required submodule (modules/ngfxe-assets/device-content); no optional submodule holds it" },
+  { name = "ACCESSORY_SOFTWARE", since = "renamed: ngfxe-scenarios' DEVICE_CONTENT, a scenario's placeholder {device-content}" },
+  # the guard's archived-files rule, widened with the folder
+  { name = "archived-accessory-software", since = "renamed: the rule archived-device-content (docs/decisions.md), [derived] device-content" },
+  { name = "DerivedAccessory", since = "renamed: DerivedDeviceContent, the policy's [derived] device-content" },
+  { name = "accessory software", since = "renamed: device content -- an attribution row's kind is `device content (<kind>)`; the covers' applications are the functional covers' applications" },
+  # the web backend, retired: static files, image files, ngfxe-gateway, no database (`docs/guide/self-hosting.md`)
+  { name = "src/hosting/apps/ngfxe-server", since = "the web backend (Node, Postgres) retired -- the app static, the images files, the phones' internet src/hosting/apps/ngfxe-gateway" },
+  { name = "@ngfxe/server", since = "the web backend's npm package, retired with it" },
+  { name = "deploy/web-app", since = "the web backend's Compose stack (its app, Postgres, an S3 store), retired with it -- npm run preview and the local stack serve the app locally" },
+  # The CLI's static server retired
+  { name = "ngfxe serve", since = "the built site is served by `npm run preview`, the local stack or the hosted site, the PC tools' links by `ngfxe bridge` (`docs/guide/running-ngfxe.md`)" },
+  # The firmware tools' SHA-256 manifest verbs moved to the developer's commands
+  { name = "ngfxe-fw manifest", since = "moved: `cargo xtask corpus manifest` makes a manifest, `cargo xtask corpus verify` checks a folder against one" },
+  { name = "ngfxe-fw corpus", since = "moved: `cargo xtask corpus verify` checks the corpus against its SHA256SUMS" },
+  { name = "src/emulator/apps/web/src/admin", since = "the image service's admin page, retired with the service -- the listings a reviewed file in git" },
+  { name = "ngfxe_images::service", since = "the image service's wire, retired with the service -- the object store's, ngfxe_images_publish::s3 and ::objects" },
+  { name = "ngfxe_images::push", since = "the image service's client (`ngfxe factory publish --to`), retired with the service -- --out and --s3" },
+  # the factory's lay procedures, a module each under `procedure`
+  { name = "ngfxe_emu_factory::dct4_s40", since = "moved: the S40 lay is ngfxe_emu_factory::procedure::dct4, named by its procedure's id" },
+  { name = "ngfxe_emu_factory::dct4_image", since = "moved: ngfxe_emu_factory::procedure::dct4_image" },
+  { name = "ngfxe_emu_factory::dct4_areas", since = "moved: ngfxe_emu_factory::procedure::dct4_areas" },
+  { name = "ngfxe_emu_factory::dct4_tiku", since = "moved: ngfxe_emu_factory::procedure::dct4_tiku" },
+  # modules moved to another crate
+  { name = "ngfxe_ip_upp::fmair", since = "moved: the air the FM receiver hears is a part's, ngfxe_part_wireless::air (the UPP's wiring is lent it)" },
+  { name = "ngfxe_transcode::cookie", since = "moved: the gateway's cookie jar is the operator's network's state (saved in `net.ip`), ngfxe_ipnet::cookie" },
+  { name = "ngfxe_vnet::air", since = "moved: LLE mode's burst front end is a crate of the radio layer, ngfxe-bts, below the network it serves (ngfxe-vnet implements its Engine)" },
+  { name = "ngfxe_phonet::fbushost", since = "moved: the scripted PC end of the FBUS cable is the FBUS script's, ngfxe_emu_script::fbus::pc, which the session builds" },
+  { name = "ngfxe_pc::fbus::script", since = "moved: the scripted PC end lives with the script that drives it, ngfxe_emu_script::fbus::pc (the browser's factory runs an FBUS script; its modules hold no ngfxe-pc)" },
+  { name = "FbusHost", since = "renamed: the scripted PC end of the FBUS cable is ngfxe_emu_script::fbus::pc::ScriptedPc" },
+  { name = "FbusHostMsg", since = "renamed: a message the scripted PC end took from the phone is ngfxe_emu_script::fbus::pc::ScriptedMsg" },
+  { name = "fbus_pc_end", since = "removed: the session builds the scripted PC end itself (ngfxe_emu_script::fbus::pc::ScriptedPc); the assembly carries no PC" },
+  # modules renamed within their crate
+  { name = "ngfxe_ip_upp::tiku_reset", since = "split: TIKU's STI is ngfxe_ip_upp::sti::tiku, its latch the UPP's ngfxe_ip_upp::reset_latch" },
+  { name = "ngfxe_ip_upp::mdiirq", since = "moved beside its block: ngfxe_ip_upp::mdi::irq" },
+  { name = "ngfxe_ip_upp::mdism", since = "moved beside its block: ngfxe_ip_upp::mdi::sm" },
+  { name = "ngfxe_ip_upp::accline", since = "moved beside its block: ngfxe_ip_upp::pup::accline, which PUP hands its registers" },
+  # ports renamed within their crate
+  { name = "mfi::Dbus", since = "renamed: MFI's port to the DBUS link's far end is ngfxe_ip_upp::mfi::DbusTarget, beside the UIF's CbusTarget (the UEM's model is ngfxe_pmic_uem::dbus::Dbus)" },
+  { name = "scu::RfBus", since = "renamed: SCU's port to the RF bus's far end is ngfxe_ip_upp::scu::RfBusTarget" },
+  { name = "on_pin2", since = "renamed: the board wiring's observer of a GenIO pin is ngfxe_ip_upp::pup::PupPorts::on_pin_wiring" },
+  { name = "Simif::uem", since = "renamed: the SIM UART's supply input is ngfxe_ip_upp::simif::Simif::supply, beside Simif::clock" },
+  # types renamed within their crate
+  { name = "ngfxe_registry::Read", since = "renamed: an index read (its entries that hold, what was skipped) is ngfxe_registry::IndexRead, apart from std::io::Read" },
+  { name = "CtsiTiku", since = "renamed: TIKU's part of the CTSI is ngfxe_ip_upp::ctsi::tiku::TikuPart, the field `part` of TikuCtsi" },
+  { name = "PllParams", since = "renamed: a PLL's configuration, which its node supplies, is ngfxe_ip_upp::pll::PllConfig (beside PllLleConfig)" },
+  { name = "BatteryParams", since = "renamed: the pack's configuration, which its node supplies, is ngfxe_part_power::BatteryConfig" },
+  # a model's section and version names by module (`<module>::SECTION`, `<module>::STATE_VERSION`)
+  { name = "BATTERY_SECTION", since = "renamed: ngfxe_part_power::battery::SECTION" },
+  { name = "BATTERY_STATE_VERSION", since = "renamed: ngfxe_part_power::battery::STATE_VERSION" },
+  { name = "ZOCUS_SECTION", since = "renamed: ngfxe_part_power::zocus::SECTION" },
+  { name = "ZOCUS_STATE_VERSION", since = "renamed: ngfxe_part_power::zocus::STATE_VERSION" },
+  { name = "LCD_SECTION", since = "renamed: ngfxe_part_display::state::SECTION" },
+  { name = "LCD_STATE_VERSION", since = "renamed: ngfxe_part_display::state::STATE_VERSION" },
+  { name = "LCD_TE_SECTION", since = "renamed: ngfxe_part_display::state::TE_SECTION, the module's second leaf" },
+  { name = "LCD_TE_STATE_VERSION", since = "renamed: ngfxe_part_display::state::TE_STATE_VERSION" },
+  { name = "LCD_BUS_SECTION", since = "renamed: ngfxe_part_display::parallel::SECTION" },
+  { name = "LCD_BUS_STATE_VERSION", since = "renamed: ngfxe_part_display::parallel::STATE_VERSION" },
+  { name = "NOR_SECTION", since = "renamed: ngfxe_part_mem::nor::state::SECTION" },
+  { name = "NOR_ATTACH_STATE_VERSION", since = "renamed: the `nor` section's version, ngfxe_part_mem::nor::state::STATE_VERSION" },
+  { name = "NOR_STATE_VERSION", since = "renamed: the die's version inside the `nor` section, ngfxe_part_mem::nor::state::DIE_STATE_VERSION" },
+  { name = "SIMCARD_SECTION", since = "renamed: ngfxe_part_sim::card::SECTION" },
+  { name = "SIMCARD_STATE_VERSION", since = "renamed: ngfxe_part_sim::card::STATE_VERSION" },
+  { name = "MINISIM_SECTION", since = "renamed: ngfxe_part_sim::minisim::SECTION" },
+  { name = "MINISIM_STATE_VERSION", since = "renamed: ngfxe_part_sim::minisim::STATE_VERSION" },
+  { name = "CAMHWA_SECTION", since = "renamed: ngfxe_part_camera::camhwa::SECTION" },
+  { name = "CAMHWA_STATE_VERSION", since = "renamed: ngfxe_part_camera::camhwa::STATE_VERSION" },
+  { name = "AUDIO_SECTION", since = "renamed: ngfxe_part_audio::mixer::SECTION" },
+  { name = "AUDIO_STATE_VERSION", since = "renamed: ngfxe_part_audio::mixer::STATE_VERSION" },
+  { name = "MAGIC_SECTION", since = "renamed: ngfxe_part_sensor::magic::SECTION" },
+  { name = "MAGIC_STATE_VERSION", since = "renamed: ngfxe_part_sensor::magic::STATE_VERSION" },
+  { name = "COVER_SECTION", since = "renamed: ngfxe_part_input::cover::SECTION" },
+  { name = "COVER_STATE_VERSION", since = "renamed: ngfxe_part_input::cover::STATE_VERSION" },
+  { name = "helgo::FIDELITY", since = "moved: the die's fidelity is its type's, ngfxe_part_rf::helgo::Helgo::FIDELITY, as every other part's" },
+  # the translator's modules and items under one vocabulary across its guests; its test support a separate crate
+  { name = "src/emulator/libs/translator/ngfxe-xlat-arm/src/disp.rs", since = "renamed: the ARM's dispatcher, src/dispatch.rs (the C55x's module's name)" },
+  { name = "src/emulator/libs/translator/ngfxe-xlat-arm/src/disp", since = "renamed: the ARM dispatcher's tests, src/dispatch/tests.rs" },
+  { name = "ngfxe_xlat_arm::disp", since = "renamed: ngfxe_xlat_arm::dispatch, its type `Dispatcher` (the C55x's names)" },
+  { name = "src/emulator/libs/translator/ngfxe-xlat/src/toy.rs", since = "moved: the toy guest is test support, tools/testkits/ngfxe-xlat-testkit/src/toy.rs" },
+  { name = "ngfxe_xlat::toy", since = "moved: ngfxe_xlat_testkit::toy" },
+  { name = "src/emulator/libs/translator/ngfxe-xlat/src/run.rs", since = "moved: the toy guest's run loop, tools/testkits/ngfxe-xlat-testkit/src/run.rs" },
+  { name = "ngfxe_xlat::run", since = "moved: ngfxe_xlat_testkit::run" },
+  { name = "src/emulator/libs/translator/ngfxe-xlat-c55x/src/replay.rs", since = "moved: the C55x's recorded worlds and their lockstep driver, tools/testkits/ngfxe-xlat-testkit/src/replay.rs" },
+  { name = "ngfxe_xlat_c55x::replay", since = "moved: ngfxe_xlat_testkit::replay" },
+  { name = "src/emulator/libs/translator/ngfxe-xlat-c55x/src/sched.rs", since = "moved: the compile schedules, over any guest, tools/testkits/ngfxe-xlat-testkit/src/sched.rs" },
+  { name = "ngfxe_xlat_c55x::sched", since = "moved: ngfxe_xlat_testkit::sched" },
+  { name = "src/emulator/libs/translator/ngfxe-xlat-c55x/src/records.rs", since = "moved: the entry records are a part of the dispatcher, src/dispatch/records.rs" },
+  { name = "ngfxe_xlat_c55x::records", since = "moved: the dispatcher's own module, ngfxe_xlat_c55x::dispatch's `records`" },
+  { name = "ngfxe_xlat_c55x::dispatch::Translator", since = "renamed: ngfxe_xlat_c55x::dispatch::Dispatcher (`Translator` is the whole family's name)" },
+  { name = "ngfxe_xlat_native::Options", since = "renamed: ngfxe_xlat_native::NativeOptions" },
+  { name = "ngfxe_xlat_wasm::exec::Options", since = "renamed: ngfxe_xlat_wasm::exec::WasmOptions" },
+  { name = "ngfxe_xlat_c55x::front::Options", since = "renamed: ngfxe_xlat_c55x::front::FrontOptions" },
+  { name = "ngfxe_xlat_c55x::dispatch::Options", since = "renamed: ngfxe_xlat_c55x::dispatch::DispatchOptions" },
+  { name = "ArmBlock", since = "renamed: the ARM's front end's block is ngfxe_xlat_arm::front::Block (the C55x's name for its own)" },
+  { name = "MakeOpts", since = "renamed: the ARM's front end's options are ngfxe_xlat_arm::front::FrontOptions" },
+  { name = "ExecOptions", since = "an import alias of the browser executor's options, gone: their own name, ngfxe_xlat_wasm::exec::WasmOptions" },
+  { name = "set_link_way", since = "one call: `Executor::set_link` takes the way (below `Caps::link_ways`)" },
+  # the DSP's items named for what they are: the timed model behind the MDI apart from the Lead3 subsystem
+  { name = "DspSubsystem", since = "renamed: a timed model behind the MDI (the HLE, Null, Replay) is ngfxe_dsp::MailboxModel; the DSP subsystem is the Lead3's, ngfxe-subsys-lead3" },
+  { name = "ngfxe_dsp::subsystem", since = "renamed: the mailbox model's module, ngfxe_dsp::model" },
+  { name = "src/emulator/libs/dsp/ngfxe-dsp/src/subsystem.rs", since = "renamed: src/emulator/libs/dsp/ngfxe-dsp/src/model.rs" },
+  { name = "lle::Lle", since = "renamed: an LLE-mode part a model holds is ngfxe_emu_core::lle::LlePart<T> (`Lle` names LLE mode, DspImpl::Lle)" },
+  { name = "agent::Lle", since = "renamed: the Lead3 as a node's DSP agent is ngfxe_subsys_lead3::agent::Agent (`Lle` names LLE mode, DspImpl::Lle)" },
+  { name = "LleStats", since = "renamed: the agent's counts are ngfxe_subsys_lead3::agent::AgentStats" },
+  { name = "BankPort", since = "renamed: what the HLE reads of the machine's memory (the bank-peek back door: the shared bank's songs, the DSP image's audio tables) is ngfxe_dsp::McuPeek, a peek of the MCU's view (Wiring::Peek, DspPorts::mcu_peek)" },
+  { name = "BankPeek", since = "renamed: the UPP node's peek of the MCU's view for the DSP is ngfxe_node_upp::ports::ViewPeek" },
+  { name = "audio::Audio", since = "renamed: the HLE's audio server is ngfxe_dsp_hle_mdi::audio::AudioServer, HleDsp's field audio_server (the mixer is ngfxe_part_audio::Audio)" },
+  { name = "shadow::Window", since = "renamed: how far from its predicted time a record may come is ngfxe_dsp::shadow::Tolerance (the mailbox's record layer is ngfxe_mdi::Window)" },
+  { name = "ngfxe_sounds::write", since = "moved: the Opus writer is the sounds' tool's own, tools/lab/ngfxe-sounds-tool/src/write.rs (ngfxe-sounds keeps the reader and the decoder)" },
+  { name = "src/emulator/libs/sound/ngfxe-sounds/src/write.rs", since = "moved: tools/lab/ngfxe-sounds-tool/src/write.rs" },
+  # phrases that make what is gone the reference point for what is there
+  { name = "egui window's", since = "the window is retired; say what the app does, not what the window did" },
+  { name = "transition binary", since = "deleted; the emulator's command line is ngfxe" },
+  { name = "stage-1 build", since = "a build is named by its id" },
+]
+allow = [
+  # the current mentions, file by file; the files that keep theirs each say why
+  { path = "tools/xtask/src/checks/derived_allow.rs", hits = 7, until = "kept: the guard reads the commits a clone keeps from before the repository's first, which hold the catalog, the skins and the sounds at their former roots, and tells their Git LFS era by the rule their .gitattributes had for it" },
+  { path = "tools/xtask/src/checks/derived_allow/today.rs", hits = 4, until = "kept: the self-test reads the era from each rule the repository's .gitattributes had, the catalog's former roots' and the skins' among them" },
+  { path = "tools/xtask/src/parity/worktree.rs", hits = 4, until = "kept: an A/B's base from before the sounds joined the assets holds them in data/sounds/, which its side's copy reads" },
+]
+
+[docs]
+# What `check-docs`' listed rules find: a `#fragment` that is no heading of its target; a path code span that does not
+# exist (from the root, the document's folder, or inside a package); an `ngfxe-<name>` code span that is no workspace
+# crate or program, no name the catalog's hardware inventory or overview writes, and no retired name; a relative link
+# leaving its repository; a source file's `<page>.md#<anchor>` that is no heading. Rust doc comments follow the path
+# rule, and a source file's finding is fixed, never listed. The changelog and the defect register are not read for paths
+# and names. `allow`: the current findings by file; the list only shrinks, and a file with no row is held strictly
+# (`cargo xtask check-docs --list`, `--report`).
+allow = []
+
+[wasm]
+# The wasm rule: every package builds for wasm32-unknown-unknown except these native-only ones
+native_only = ["xtask", "ngfxe-desktop", "ngfxe-tests", "ngfxe-testkit", "ngfxe-trial-builds", "ngfxe-parity", "ngfxe-cli", "ngfxe-fw-cli", "ngfxe-args", "ngfxe-fuzz", "ngfxe-xlat-native", "ngfxe-lab", "ngfxe-c55x-radare", "ngfxe-metrics", "ngfxe-scenarios", "ngfxe-gateway", "ngfxe-sounds-tool", "ngfxe-update", "ngfxe-http", "ngfxe-fw-host"]
+
+[npm]
+# The licences npm packages may carry, and exceptions by package glob, for package-lock.json and deploy/workers/'s lock.
+licenses = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "0BSD", "CC0-1.0"]
+exceptions = [
+  { package = "lightningcss*", license = "MPL-2.0", reason = "Vite's CSS minifier, a build tool" },
+  { package = "caniuse-lite", license = "CC-BY-4.0", reason = "browser data the React hooks' lint rules read" },
+  { package = "minimatch", license = "BlueOak-1.0.0", reason = "ESLint's file matching" },
+  { package = "@img/sharp*", license = "LGPL-3.0-or-later", reason = "wrangler's local simulator, installed with --ignore-scripts, never shipped" },
+  # shipped = true: allowed for a package that is not a dev package
+  { package = "@fontsource-variable/geist*", license = "OFL-1.1", shipped = true, reason = "the default theme's fonts, served with the page" },
+]
+
+[notices]
+# The third-party notices every build carries (`cargo xtask notices`; THIRD-PARTY-NOTICES.txt in the web app, studio
+# and site folders, the gateway image and the desktop zips), read from each shipped package's licence files. A shipped
+# package without a licence file needs a row here (the licence its notices give it and, where that licence names
+# copyright holders, the line its repository's licence file reads and where), or `notices check` and the page builds
+# fail.
+crates = [
+  { package = "cranelift-assembler-x64", licence = "Apache-2.0 WITH LLVM-exception" },
+  { package = "cranelift-bitset", licence = "Apache-2.0 WITH LLVM-exception" },
+  { package = "wasmtime-internal-core", licence = "Apache-2.0 WITH LLVM-exception" },
+  { package = "wasmtime-internal-jit-icache-coherence", licence = "Apache-2.0 WITH LLVM-exception" },
+  { package = "dasp_sample", licence = "Apache-2.0" },
+  { package = "webview2-com", licence = "MIT", copyright = "Copyright (c) 2021 Bill Avery", read = "https://github.com/wravery/webview2-rs/blob/main/LICENSE, 2026-11-03" },
+  { package = "webview2-com-sys", licence = "MIT", copyright = "Copyright (c) 2021 Bill Avery", read = "https://github.com/wravery/webview2-rs/blob/main/LICENSE, 2026-11-03" },
+]
+npm = [
+  { package = "react-remove-scroll-bar", licence = "MIT", copyright = "Copyright (c) 2025 Anton Korzunov <thekashey@gmail.com>", read = "https://github.com/theKashey/react-remove-scroll-bar/blob/master/LICENSE, 2026-11-03" },
+]
+# What a program carries that no package declares, each with its licence's text (data/licences/) and when it is
+# in a program: `always`, `target:<part of the target's name>` or `crate:<a crate the program links>`.
+extras = [
+  { name = "the Rust standard library and its dependencies", licence = "Apache-2.0 OR MIT (MIT chosen), Unicode-3.0 and its dependencies' licences", text = "rust-std-library.txt", when = "always", read = "rust 1.97.1 share/doc/rust/COPYRIGHT-library.html, with the Rust project's LICENSE-MIT at 1.97.1 and share/doc/rust/licenses/Unicode-3.0.txt" },
+  { name = "musl libc, linked in by Rust's x86_64-unknown-linux-musl target", licence = "MIT", text = "musl.txt", when = "target:musl", read = "https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v1.2.5" },
+  { name = "the WebView2 SDK's loader (WebView2LoaderStatic.lib, linked in through webview2-com-sys)", licence = "Microsoft's WebView2 SDK licence (BSD-style)", text = "webview2-sdk.txt", when = "crate:webview2-com-sys", read = "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3650.58/License" },
+]
+# A shipped crate that carries other projects' code under licence files deeper in its package than its root: those
+# files, by their paths in the package, listed after the root's (`notices check` fails where one is missing).
+nested = [
+  { package = "ring", files = ["third_party/fiat/LICENSE", "src/polyfill/once_cell/LICENSE-MIT"], why = "fiat-crypto's field arithmetic under third_party/fiat/ (Apache-2.0, Copyright 2015-2020 the fiat-crypto authors), and the once_cell project's code under src/polyfill/once_cell/ (MIT OR Apache-2.0, MIT chosen), which ring's LICENSE points to" },
+]

@@ -1,0 +1,203 @@
+schema: 1
+
+products:
+  - designator: "NAM-2"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NHM-2"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NHM-3"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NHM-5"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NHM-6"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NHM-9"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NME-3"
+    status:
+      value: "out of the implementation scope (a car phone); DCT-3 itself is last in the order of the generations"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NPB-1"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NPB-1BB"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NPB-1RB"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NPE-3"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NPM-5"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSB-1"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSB-3"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSB-6"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSB-7"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSC-1"
+    status:
+      value: "out of the implementation scope (a TDMA/AMPS phone); DCT-3 itself is last in the order of the generations"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSC-3"
+    status:
+      value: "out of the implementation scope (a TDMA/AMPS phone); DCT-3 itself is last in the order of the generations"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSD-1AW"
+    status:
+      value: "out of the implementation scope (a CDMA phone); DCT-3 itself is last in the order of the generations"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSD-1FW"
+    status:
+      value: "out of the implementation scope (a CDMA phone); DCT-3 itself is last in the order of the generations"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSD-1FX"
+    status:
+      value: "out of the implementation scope (a CDMA phone); DCT-3 itself is last in the order of the generations"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSD-1GW"
+    status:
+      value: "out of the implementation scope (a CDMA phone); DCT-3 itself is last in the order of the generations"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSD-1GX"
+    status:
+      value: "out of the implementation scope (a CDMA phone); DCT-3 itself is last in the order of the generations"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSD-5"
+    status:
+      value: "out of the implementation scope (a CDMA phone); DCT-3 itself is last in the order of the generations"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSE-1"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSE-2"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSE-3"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSE-5"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSE-6"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSE-8"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSK-1"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSK-3"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSM-1"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSM-2"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSM-3"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSM-3D"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSM-4"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "NSM-5"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "RAE-2"
+    status:
+      value: "nothing of this phone runs today, and nothing of it is implemented now: DCT-3 is last in the order of the generations, after the DCT-4 and DCT-4.5 phones and BB5; the architecture is to accommodate it from the start"
+      evidence: "[D]"
+      source: "scope:order"
+  - designator: "RPM-1"
+    status:
+      value: "out of the implementation scope (a terminal); DCT-3 itself is last in the order of the generations"
+      evidence: "[D]"
+      source: "scope:order"

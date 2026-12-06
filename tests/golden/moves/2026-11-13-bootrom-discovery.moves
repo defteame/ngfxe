@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-13): the boot ROM's discovery mode leaves the machine's outputs. `--bootrom-continue`,
+# `--bootrom-memcpy` and `--bootrom-r0` were the only way to set the options' discovery record, and no node ever forced
+# the boot-ROM return they asked for: an undeclared entry traps and is reported. So:
+# - the options identity's `brom=` prints the legacy stubs' switch alone (`brom=0`, was `brom=0,0,0,0x0`; `brom=1` with
+#   `--bootrom-legacy`), which moves every snapshot's options identity (the D4SN header's `+24` and the `machine`
+#   section's identity list);
+# - the `runner` section is version 2: the UPP node's part loses its forced-return count (`r->n_brom_cont`, a u64, the
+#   part's first field), 8 bytes shorter; a TIKU or toy machine's part holds, its section at version 2;
+# - the run's report drops the forced-return line (`bootrom   0 forced return(s)`), and the permissive watchdog's line
+#   no longer names `DCT4_WDT_STRICT=0`: `watchdog  PERMISSIVE [debug] -- a starvation is counted and re-armed
+#   (--wdt-permissive)`.
+# The machine steps as it did and every die's media holds. `MachineOptions::bootrom_discovery` stays in the options'
+# saved form, read by nothing, until that form next changes. An older snapshot is refused by its options identity and
+# its `runner` version.
+#
+# The behaviour numbers: the UPP node's 21 -> 22 (MACHINE_BEHAVIOUR), the TIKU node's 5 -> 6. What is kept by the number
+# moves with it: the bench's and the trials' held states (`ngfxe_trial_builds::held::key`) are made again, the factory's
+# dies of both node kinds are rebuilt under the new number, and every published image is due again under its new id
+# (`cargo xtask images`). `cargo xtask bench --base <a commit before it>` fails every held class (the base refuses this
+# tree's held snapshots): measure across it with `--aa`, or against a base that holds the move.
+#
+# Goldens moved with it, old -> new [C:run]:
+# - `tests/golden/schema/shapes.tsv`, the `runner` line alone: version 1 -> 2, rows 26 -> 25, shape 1cfdbb8d722c9b12 ->
+#   40a44a10ae90b587;
+# - `tests/golden/schema/boot-layout.tsv`, all 112 lines: one row fewer at every point of the seven builds (rh20-0408's
+#   25 M: rows 6128 -> 6127, d3ab167dd7b14b30 -> bf28df146083c661);
+# - `tests/tests/synthetic_trial.rs`, the snapshots at 250 K, 1 M and the end: 54ee2c98.. -> 66acc701.., b4917493.. ->
+#   7bbd2416.., 5b79ea47.. -> 46fac6a6..; its DR4T trace and LST1 window hold;
+# - `ngfxe-emu-machine`'s event-order pins, the toy node's end states: 0xE2E7_F7F5_A39D_D065 -> 0x9570_66E5_69C1_F5A6,
+#   0x8E9A_1273_3F5D_D357 -> 0xCA48_E422_3B85_D8A6;
+# - the options text in the assembly's and the session's tests: `...;wdt=1;brom=0;osmo=1;...`.
+#
+# In the A/B [D: what the change writes] every snapshot moves in its header, its `runner` section and, where carried,
+# its `machine` section. No default-leg run prints another line; every screen, checkpoint, NOR, WAV, transcript and DR4T
+# trace holds.
+
+# the boot's 16 points and its end
+expect boot/*/*.snap#runner,header,machine
+
+# the starts' snapshots
+expect scenarios/starts/**/*.snap#runner,header,machine
+
+# a phase's own snapshots and the snapshot plans' (`--long` only, so allowed)
+allow scenarios/**/*.snap#runner,header,machine
+allow plans/**/*.snap#runner,header,machine

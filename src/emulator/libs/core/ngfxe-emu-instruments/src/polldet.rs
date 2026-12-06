@@ -1,0 +1,847 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The poll-loop detector. An MMIO read at one `(pc, addr)` repeated `K` times with no new instruction address executed
+//! since its run began is a spin (D1), named on stderr by a `POLL` line. The D2 escalation (equal register folds) is
+//! unreachable: every caller passes a fold of 0.
+//!
+//! "No new instruction" is exact: a two-level bitmap of executed halfword addresses, in 64 KiB pages allocated as code
+//! first runs. A full site table evicts the least recently read site below D1, and counts it. A sleep (the MCU
+//! stopped) restarts every run once. The detector is state (`polldet` v2).
+//!
+//! # Where the node calls it
+//!
+//! | Step item | Call |
+//! |---|---|
+//! | 8 | MCU clock running: [`PollDet::block`] with the exec pc; stopped: [`PollDet::sleep`] |
+//! | 5 | each plain step: [`PollDet::block`] |
+//! | 14 | every MMIO read, after the device, its drain and the trace record: [`PollDet::read`] ([`crate::observer`]) |
+//! | 21 | [`PollDet::awake`] keeps the sleep skip off |
+//! | UPP reset | [`PollDet::reset`], after the DSP's and before the CPU's (power-on and CTSIARR) |
+//! | end of run | [`PollDet::report`], stdout, not under `--quiet` |
+
+use alloc::boxed::Box;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
+use core::fmt;
+
+use ngfxe_emu_core::{Diag, ResultCode, Skip, Stream, Visit, Visitor};
+
+use crate::observer::Lines;
+
+/// Distinct `(pc, addr)` sites tracked.
+pub const SLOTS: usize = 64;
+/// The default threshold, unmeasured \[S\].
+pub const DEFAULT_K: u32 = 1000;
+/// A seen-set page covers 64 KiB of addresses.
+pub const PAGE_SHIFT: u32 = 16;
+/// Pages over the 32-bit space.
+pub const PAGES: usize = 1 << (32 - PAGE_SHIFT);
+/// A page's bytes: a bit per halfword.
+pub const PAGE_BYTES: usize = (1 << PAGE_SHIFT) / 16;
+/// The `polldet` section's version.
+pub const STATE_VERSION: u32 = 2;
+/// The detector's section leaf.
+pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("polldet", STATE_VERSION);
+
+/// A level reached.
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
+#[repr(u8)]
+pub enum PollLevel {
+    /// Nothing.
+    #[default]
+    None = 0,
+    /// The same site read `K` times with no new instruction executed.
+    D1 = 1,
+    /// … with identical register folds (unreachable).
+    D2 = 2,
+}
+
+impl PollLevel {
+    const fn from_u8(v: u8) -> PollLevel {
+        match v {
+            1 => PollLevel::D1,
+            2 => PollLevel::D2,
+            _ => PollLevel::None,
+        }
+    }
+}
+
+/// One tracked site.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct PollSite {
+    /// The reading instruction's pc.
+    pub pc: u32,
+    /// The address read.
+    pub addr: u32,
+    /// Reads in the current run.
+    pub reads: u32,
+    /// Distinct consecutive values seen.
+    pub distinct_values: u32,
+    /// The run's first value.
+    pub first_value: u32,
+    /// The last value.
+    pub last_value: u32,
+    /// D2: the fold at the previous read.
+    pub reg_fold: u64,
+    /// D2: consecutive equal folds.
+    pub reg_fold_matches: u32,
+    /// The read sequence at its last read (eviction).
+    pub last_seq: u64,
+    /// The last read's size.
+    pub size: u8,
+    /// The level reached, as a `u8`.
+    pub level: u8,
+    /// Its line was printed.
+    pub reported: bool,
+}
+
+impl PollSite {
+    /// The level reached.
+    #[must_use]
+    pub const fn level(&self) -> PollLevel {
+        PollLevel::from_u8(self.level)
+    }
+}
+
+/// The detector. Equality compares the state (sites, pages, counters), not the `last_site` hint.
+#[derive(Clone)]
+pub struct PollDet {
+    site: Vec<PollSite>,
+    /// The last read's site, tried first (a derived hint).
+    last_site: u32,
+    /// The threshold `K` (`--poll-k`).
+    pub k: u32,
+    /// Executed halfword addresses since the last reset, a page per 64 KiB; `None` until the first block.
+    seen: Option<Vec<Option<Box<[u8; PAGE_BYTES]>>>>,
+    n_pages: u32,
+    /// Instructions reported since the reset.
+    pub n_blocks_seen: u64,
+    /// … of which never seen before.
+    pub n_new_blocks: u64,
+    /// Sites that reached D1.
+    pub n_d1: u64,
+    /// Sites that reached D2.
+    pub n_d2: u64,
+    /// Sites pushed out of a full table.
+    pub n_evicted: u64,
+    /// Reads with no slot (every slot holds a finding).
+    pub n_dropped: u64,
+    /// Runs restarted by the MCU stopping.
+    pub n_sleeps: u64,
+    /// The MCU clock is stopped now (a sleep is counted once, on its first step).
+    pub asleep: bool,
+    /// Pages that could not be allocated (kept for the state; an allocation failure aborts, so always 0).
+    pub n_alloc_fail: u64,
+    /// The read sequence (eviction).
+    pub seq: u64,
+    /// Detection is on.
+    pub enabled: bool,
+    /// The `POLL` line is suppressed; the counts still accumulate (tests).
+    pub quiet: bool,
+}
+
+impl Default for PollDet {
+    fn default() -> Self {
+        PollDet::new()
+    }
+}
+
+impl PartialEq for PollDet {
+    fn eq(&self, o: &Self) -> bool {
+        let pages = |d: &PollDet| {
+            d.seen.as_ref().map(|t| {
+                t.iter()
+                    .enumerate()
+                    .filter_map(|(i, p)| p.as_ref().map(|p| (i, p.clone())))
+                    .collect::<Vec<_>>()
+            })
+        };
+        self.site == o.site
+            && self.k == o.k
+            && self.n_pages == o.n_pages
+            && pages(self).unwrap_or_default() == pages(o).unwrap_or_default()
+            && (
+                self.n_blocks_seen,
+                self.n_new_blocks,
+                self.n_d1,
+                self.n_d2,
+                self.n_evicted,
+                self.n_dropped,
+            ) == (
+                o.n_blocks_seen,
+                o.n_new_blocks,
+                o.n_d1,
+                o.n_d2,
+                o.n_evicted,
+                o.n_dropped,
+            )
+            && (
+                self.n_sleeps,
+                self.asleep,
+                self.n_alloc_fail,
+                self.seq,
+                self.enabled,
+                self.quiet,
+            ) == (o.n_sleeps, o.asleep, o.n_alloc_fail, o.seq, o.enabled, o.quiet)
+    }
+}
+
+impl Eq for PollDet {}
+
+impl fmt::Debug for PollDet {
+    /// The seen-set shows as its page numbers.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let pages: Vec<usize> = self
+            .seen
+            .as_ref()
+            .map(|t| {
+                t.iter()
+                    .enumerate()
+                    .filter(|(_, p)| p.is_some())
+                    .map(|(i, _)| i)
+                    .collect()
+            })
+            .unwrap_or_default();
+        f.debug_struct("PollDet")
+            .field("site", &self.site)
+            .field("k", &self.k)
+            .field("pages", &pages)
+            .field("n_blocks_seen", &self.n_blocks_seen)
+            .field("n_new_blocks", &self.n_new_blocks)
+            .field("n_d1", &self.n_d1)
+            .field("n_d2", &self.n_d2)
+            .field("n_evicted", &self.n_evicted)
+            .field("n_dropped", &self.n_dropped)
+            .field("n_sleeps", &self.n_sleeps)
+            .field("asleep", &self.asleep)
+            .field("seq", &self.seq)
+            .field("enabled", &self.enabled)
+            .field("quiet", &self.quiet)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PollDet {
+    /// A fresh detector: `K` = [`DEFAULT_K`], enabled, nothing allocated.
+    #[must_use]
+    pub const fn new() -> PollDet {
+        PollDet {
+            site: Vec::new(),
+            last_site: 0,
+            k: DEFAULT_K,
+            seen: None,
+            n_pages: 0,
+            n_blocks_seen: 0,
+            n_new_blocks: 0,
+            n_d1: 0,
+            n_d2: 0,
+            n_evicted: 0,
+            n_dropped: 0,
+            n_sleeps: 0,
+            asleep: false,
+            n_alloc_fail: 0,
+            seq: 0,
+            enabled: true,
+            quiet: false,
+        }
+    }
+
+    /// A machine reset: every site, counter and run starts again. The allocated pages are kept but zeroed; `K` and
+    /// the switches are kept.
+    pub fn reset(&mut self) {
+        let seen = self.seen.take();
+        let (n_pages, k, quiet, enabled) = (self.n_pages, self.k, self.quiet, self.enabled);
+        *self = PollDet::new();
+        self.seen = seen;
+        if let Some(t) = &mut self.seen {
+            for p in t.iter_mut().flatten() {
+                p.fill(0);
+            }
+        }
+        self.n_pages = n_pages;
+        self.k = k;
+        self.quiet = quiet;
+        self.enabled = enabled;
+    }
+
+    /// The tracked sites, in table order.
+    #[must_use]
+    pub fn sites(&self) -> &[PollSite] {
+        &self.site
+    }
+
+    /// The site for `(pc, addr)`, if tracked.
+    #[must_use]
+    pub fn site(&self, pc: u32, addr: u32) -> Option<&PollSite> {
+        self.site.iter().find(|s| s.pc == pc && s.addr == addr)
+    }
+
+    /// Pages of the seen-set allocated.
+    #[must_use]
+    pub const fn pages(&self) -> u32 {
+        self.n_pages
+    }
+
+    /// Whether the detector keeps the sleep skip off (item 21's `k = 0`: enabled and not asleep).
+    #[must_use]
+    pub const fn awake(&self) -> bool {
+        self.enabled && !self.asleep
+    }
+
+    /// Restarts every site's run.
+    fn restart_runs(&mut self) {
+        for s in &mut self.site {
+            s.reads = 0;
+            s.reg_fold_matches = 0;
+            s.level = PollLevel::None as u8;
+        }
+    }
+
+    /// Whether `pc` was executed before, without marking it; when `true`, [`PollDet::seen_test_set`] would agree and
+    /// change nothing.
+    #[inline(always)]
+    fn seen_already(&self, pc: u32) -> bool {
+        let Some(t) = &self.seen else { return false };
+        let Some(Some(pg)) = t.get((pc >> PAGE_SHIFT) as usize) else {
+            return false;
+        };
+        let bit = ((pc & ((1 << PAGE_SHIFT) - 1)) >> 1) as usize;
+        pg[bit >> 3] & (1u8 << (bit & 7)) != 0
+    }
+
+    /// Whether `pc` was executed before; marks it.
+    #[inline(never)]
+    fn seen_test_set(&mut self, pc: u32) -> bool {
+        let t = self.seen.get_or_insert_with(|| vec![None; PAGES]);
+        let pn = (pc >> PAGE_SHIFT) as usize;
+        let pg = match &mut t[pn] {
+            Some(p) => p,
+            slot @ None => {
+                self.n_pages += 1;
+                slot.insert(Box::new([0u8; PAGE_BYTES]))
+            }
+        };
+        let bit = ((pc & ((1 << PAGE_SHIFT) - 1)) >> 1) as usize;
+        let m = 1u8 << (bit & 7);
+        if pg[bit >> 3] & m != 0 {
+            return true;
+        }
+        pg[bit >> 3] |= m;
+        false
+    }
+
+    /// Whether [`PollDet::block`] at `pc` would only count it and restart no run: detection is off, or `pc` was
+    /// executed since the reset. Reads only.
+    #[must_use]
+    #[inline(always)]
+    pub fn counts_only(&self, pc: u32) -> bool {
+        !self.enabled || self.seen_already(pc)
+    }
+
+    /// [`PollDet::counts_only`] for every halfword of a 4 KiB page at once: bit `j` of word `w` answers for the
+    /// halfword at `base + 2 (64 w + j)`, `base` rounded down to 4 KiB. Every bit is set with detection off; otherwise
+    /// the bits are the seen table's 256 bytes there (all clear for a page never executed).
+    #[must_use]
+    pub fn counts_only_page(&self, base: u32) -> [u64; 32] {
+        if !self.enabled {
+            return [u64::MAX; 32];
+        }
+        let mut out = [0u64; 32];
+        let base = base & !0xFFF;
+        if let Some(t) = &self.seen
+            && let Some(Some(pg)) = t.get((base >> PAGE_SHIFT) as usize)
+        {
+            // halfword i of the page is bit i % 8 of byte i / 8 from the page's first: little-endian words of 64
+            let at = ((base & ((1 << PAGE_SHIFT) - 1)) >> 4) as usize;
+            for (w, b) in out.iter_mut().zip(pg[at..at + 256].chunks_exact(8)) {
+                *w = u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
+            }
+        }
+        out
+    }
+
+    /// An executed instruction at `pc`. One not executed since the reset restarts every site's run; any instruction
+    /// ends a sleep.
+    #[inline]
+    pub fn block(&mut self, pc: u32) {
+        if !self.enabled {
+            return;
+        }
+        self.asleep = false;
+        self.n_blocks_seen = self.n_blocks_seen.wrapping_add(1);
+        // an address seen before stays inline; a new one is marked out of line
+        if self.seen_already(pc) || self.seen_test_set(pc) {
+            return;
+        }
+        self.n_new_blocks = self.n_new_blocks.wrapping_add(1);
+        self.restart_runs();
+    }
+
+    /// A step the MCU spends stopped: every run restarts, once per sleep.
+    pub fn sleep(&mut self) {
+        if !self.enabled || self.asleep {
+            return;
+        }
+        self.asleep = true;
+        self.n_sleeps = self.n_sleeps.wrapping_add(1);
+        self.restart_runs();
+    }
+
+    /// The slot for `(pc, addr)`, making room if the table is full.
+    fn find_or_add(&mut self, pc: u32, addr: u32) -> Option<usize> {
+        let last = self.last_site as usize;
+        if last < self.site.len() && self.site[last].pc == pc && self.site[last].addr == addr {
+            return Some(last);
+        }
+        if let Some(i) = self.site.iter().position(|s| s.pc == pc && s.addr == addr) {
+            self.last_site = i as u32;
+            return Some(i);
+        }
+        let i = if self.site.len() < SLOTS {
+            self.site.push(PollSite::default());
+            self.site.len() - 1
+        } else {
+            // the least recently read site below D1, the first of equals; a finding stays
+            let mut pick: Option<usize> = None;
+            for (i, c) in self.site.iter().enumerate() {
+                if c.level == PollLevel::None as u8
+                    && !c.reported
+                    && pick.is_none_or(|p| c.last_seq < self.site[p].last_seq)
+                {
+                    pick = Some(i);
+                }
+            }
+            let Some(i) = pick else {
+                self.n_dropped = self.n_dropped.wrapping_add(1);
+                return None;
+            };
+            self.n_evicted = self.n_evicted.wrapping_add(1);
+            i
+        };
+        self.site[i] = PollSite {
+            pc,
+            addr,
+            ..PollSite::default()
+        };
+        self.last_site = i as u32;
+        Some(i)
+    }
+
+    /// An MMIO read; `reg_fold` is the register fold, or 0 for none (D2 then cannot fire). Returns the level newly
+    /// reached. A site's first finding pushes its `POLL` line onto `out` (stderr) unless [`PollDet::quiet`].
+    pub fn read(&mut self, out: &mut dyn Lines, pc: u32, addr: u32, value: u32, size: u8, reg_fold: u64) -> PollLevel {
+        if !self.enabled {
+            return PollLevel::None;
+        }
+        let Some(i) = self.find_or_add(pc, addr) else {
+            return PollLevel::None;
+        };
+        self.seq = self.seq.wrapping_add(1);
+        let (k, seq, quiet) = (self.k, self.seq, self.quiet);
+        let s = &mut self.site[i];
+        s.last_seq = seq;
+        if s.reads == 0 {
+            s.first_value = value;
+            s.distinct_values = 1;
+        } else if value != s.last_value {
+            s.distinct_values = s.distinct_values.wrapping_add(1);
+        }
+        s.last_value = value;
+        s.size = size;
+        if reg_fold != 0 {
+            if s.reads > 0 && reg_fold == s.reg_fold {
+                s.reg_fold_matches = s.reg_fold_matches.wrapping_add(1);
+            } else {
+                s.reg_fold_matches = 0;
+            }
+            s.reg_fold = reg_fold;
+        }
+        s.reads = s.reads.wrapping_add(1);
+
+        let mut reached = PollLevel::None;
+        let (mut d1, mut d2) = (false, false);
+        if s.reads >= k && s.level < PollLevel::D1 as u8 {
+            s.level = PollLevel::D1 as u8;
+            d1 = true;
+            reached = PollLevel::D1;
+        }
+        if s.level >= PollLevel::D1 as u8
+            && s.level < PollLevel::D2 as u8
+            && reg_fold != 0
+            && s.reg_fold_matches.wrapping_add(1) >= k
+        {
+            s.level = PollLevel::D2 as u8;
+            d2 = true;
+            reached = PollLevel::D2;
+        }
+        let line = (reached != PollLevel::None && !s.reported && !quiet).then(|| {
+            s.reported = true;
+            // the mask the loop tests is not derived, so it prints as unknown; `want` is the last value read
+            format!(
+                "POLL pc={:08x} addr={:08x} mask=???????? want={:08x} after={} reads  [{}, {} distinct value(s)]",
+                pc,
+                addr,
+                s.last_value,
+                s.reads,
+                if reached == PollLevel::D2 {
+                    "D2 registers identical"
+                } else {
+                    "D1"
+                },
+                s.distinct_values
+            )
+        });
+        if d1 {
+            self.n_d1 = self.n_d1.wrapping_add(1);
+        }
+        if d2 {
+            self.n_d2 = self.n_d2.wrapping_add(1);
+        }
+        if let Some(text) = line {
+            out.line(Diag::Line {
+                stream: Stream::Stderr,
+                text,
+            });
+        }
+        reached
+    }
+
+    /// The end-of-run summary: the header and a row per site, or `poll: no MMIO reads observed`.
+    #[must_use]
+    pub fn report(&self) -> Vec<String> {
+        if self.site.is_empty() {
+            return vec![String::from("poll: no MMIO reads observed")];
+        }
+        let mut out = Vec::with_capacity(self.site.len() + 1);
+        out.push(format!(
+            "poll: {} site(s), {} D1, {} D2, threshold K={}  ({} evicted, {} read(s) dropped; {} distinct pc(s) over \
+             {} page(s); {} sleep(s){})",
+            self.site.len(),
+            self.n_d1,
+            self.n_d2,
+            self.k,
+            self.n_evicted,
+            self.n_dropped,
+            self.n_new_blocks,
+            self.n_pages,
+            self.n_sleeps,
+            if self.n_alloc_fail != 0 {
+                "; PAGES NOT ALLOCATED"
+            } else {
+                ""
+            }
+        ));
+        for s in &self.site {
+            out.push(format!(
+                "  pc={:08x} addr={:08x} reads={:<6} distinct={:<3} {}",
+                s.pc,
+                s.addr,
+                s.reads,
+                s.distinct_values,
+                match s.level() {
+                    PollLevel::D2 => "D2",
+                    PollLevel::D1 => "D1",
+                    PollLevel::None => "",
+                }
+            ));
+        }
+        out
+    }
+}
+
+impl Visit for PollDet {
+    /// The `polldet` section, v2: the live sites, the threshold as a fact, each allocated page of the seen-set by
+    /// number with its bytes (in page order), the counters, the switches as facts.
+    fn visit(&mut self, v: &mut dyn Visitor) {
+        let mut n = self.site.len() as u32;
+        v.field("n");
+        v.u32(&mut n);
+        if !v.ok() {
+            return;
+        }
+        if n as usize > SLOTS {
+            v.fail(ResultCode::ErrFormat, format!("{n} poll sites"));
+            return;
+        }
+        if v.loading() {
+            self.site.resize(n as usize, PollSite::default());
+        }
+        for p in self.site.iter_mut() {
+            v.field("p->pc");
+            v.u32(&mut p.pc);
+            v.field("p->addr");
+            v.u32(&mut p.addr);
+            v.field("p->reads");
+            v.u32(&mut p.reads);
+            v.field("p->distinct_values");
+            v.u32(&mut p.distinct_values);
+            v.field("p->first_value");
+            v.u32(&mut p.first_value);
+            v.field("p->last_value");
+            v.u32(&mut p.last_value);
+            v.field("p->reg_fold");
+            v.u64(&mut p.reg_fold);
+            v.field("p->reg_fold_matches");
+            v.u32(&mut p.reg_fold_matches);
+            v.field("p->last_seq");
+            v.u64(&mut p.last_seq);
+            v.field("p->size");
+            v.u8(&mut p.size);
+            v.field("p->level");
+            v.u8(&mut p.level);
+            v.field("p->reported");
+            v.bool(&mut p.reported);
+        }
+        v.skip(Skip::Unused);
+        v.skip(Skip::Derived); // last_site
+        v.field("d->k");
+        v.fact(u64::from(self.k), "the poll threshold (--poll-k)");
+
+        let mut np = self.n_pages;
+        v.field("np");
+        v.u32(&mut np);
+        v.skip(Skip::Derived); // the page table
+        if !v.loading() {
+            let mut put = 0u32;
+            if let Some(t) = &mut self.seen {
+                for (pn, pg) in t.iter_mut().enumerate() {
+                    let Some(pg) = pg else { continue };
+                    let mut w = pn as u32;
+                    v.field("v");
+                    v.u32(&mut w);
+                    v.field("d->seen[pn]");
+                    v.bytes(&mut pg[..]);
+                    put += 1;
+                }
+            }
+            if put != np {
+                v.fail(
+                    ResultCode::ErrState,
+                    format!("{put} seen-set page(s) allocated, {np} counted"),
+                );
+            }
+        } else if v.ok() {
+            self.seen = None;
+            self.n_pages = 0;
+            if np as usize > PAGES {
+                v.fail(ResultCode::ErrFormat, format!("{np} seen-set pages"));
+                return;
+            }
+            if np != 0 {
+                self.seen = Some(vec![None; PAGES]);
+            }
+            for _ in 0..np {
+                if !v.ok() {
+                    break;
+                }
+                let mut pn = 0u32;
+                v.field("pn");
+                v.u32(&mut pn);
+                if !v.ok() {
+                    break;
+                }
+                let t = self.seen.as_mut().expect("allocated for np > 0");
+                if pn as usize >= PAGES || t[pn as usize].is_some() {
+                    v.fail(
+                        ResultCode::ErrFormat,
+                        format!("seen-set page {pn} (twice, or past the space)"),
+                    );
+                    break;
+                }
+                let pg = t[pn as usize].insert(Box::new([0u8; PAGE_BYTES]));
+                self.n_pages += 1;
+                v.field("pg");
+                v.bytes(&mut pg[..]);
+            }
+        }
+
+        v.field("d->n_blocks_seen");
+        v.u64(&mut self.n_blocks_seen);
+        v.field("d->n_new_blocks");
+        v.u64(&mut self.n_new_blocks);
+        v.field("d->n_d1");
+        v.u64(&mut self.n_d1);
+        v.field("d->n_d2");
+        v.u64(&mut self.n_d2);
+        v.field("d->n_evicted");
+        v.u64(&mut self.n_evicted);
+        v.field("d->n_dropped");
+        v.u64(&mut self.n_dropped);
+        v.field("d->n_sleeps");
+        v.u64(&mut self.n_sleeps);
+        v.field("d->asleep");
+        v.bool(&mut self.asleep);
+        v.field("d->n_alloc_fail");
+        v.u64(&mut self.n_alloc_fail);
+        v.field("d->seq");
+        v.u64(&mut self.seq);
+        v.field("d->enabled");
+        v.fact(u64::from(self.enabled), "whether poll detection is on");
+        v.field("d->quiet");
+        v.fact(u64::from(self.quiet), "whether poll detection is quiet");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lines(d: &[Diag]) -> Vec<String> {
+        d.iter().map(|x| format!("{x}")).collect()
+    }
+
+    #[test]
+    fn a_spin_is_named_once_and_new_code_restarts_it() {
+        let mut d = PollDet::new();
+        d.k = 3;
+        let mut out = Vec::new();
+        d.block(0x0109_0052);
+        assert_eq!(d.read(&mut out, 0x0109_005A, 0x0600_9000, 0, 2, 0), PollLevel::None);
+        d.block(0x0109_0056); // new code: the run restarts
+        assert_eq!(d.site(0x0109_005A, 0x0600_9000).unwrap().reads, 0);
+        for _ in 0..2 {
+            d.block(0x0109_0052); // seen: the spin continues
+            assert_eq!(d.read(&mut out, 0x0109_005A, 0x0600_9000, 0, 2, 0), PollLevel::None);
+        }
+        d.block(0x0109_0052);
+        assert_eq!(d.read(&mut out, 0x0109_005A, 0x0600_9000, 0, 2, 0), PollLevel::D1);
+        assert_eq!(
+            lines(&out),
+            ["POLL pc=0109005a addr=06009000 mask=???????? want=00000000 after=3 reads  [D1, 1 distinct value(s)]"]
+        );
+        d.block(0x0109_0052);
+        assert_eq!(
+            d.read(&mut out, 0x0109_005A, 0x0600_9000, 1, 2, 0),
+            PollLevel::None,
+            "reached once"
+        );
+        assert_eq!(out.len(), 1, "reported once");
+        assert_eq!(d.n_d1, 1);
+        assert_eq!(d.site(0x0109_005A, 0x0600_9000).unwrap().distinct_values, 2);
+    }
+
+    #[test]
+    fn a_sleep_restarts_every_run_once() {
+        let mut d = PollDet::new();
+        d.k = 2;
+        let mut out = Vec::new();
+        d.block(0x100);
+        d.read(&mut out, 0x100, 0x0600_0000, 7, 4, 0);
+        d.sleep();
+        d.sleep();
+        assert_eq!(d.n_sleeps, 1, "one sleep however many steps");
+        assert!(!d.awake());
+        assert_eq!(d.site(0x100, 0x0600_0000).unwrap().reads, 0);
+        d.block(0x100);
+        assert!(d.awake(), "an instruction ends the sleep");
+        assert_eq!(d.n_new_blocks, 1, "0x100 was seen before the sleep");
+    }
+
+    #[test]
+    fn a_full_table_evicts_the_least_recently_read_below_d1() {
+        let mut d = PollDet::new();
+        d.k = 1_000_000;
+        d.quiet = true;
+        let mut out = Vec::new();
+        for i in 0..SLOTS as u32 {
+            d.read(&mut out, 0x1000 + 4 * i, 0x0600_0000, 0, 2, 0);
+        }
+        // site 0 read again: site 1 is now the least recently read
+        d.read(&mut out, 0x1000, 0x0600_0000, 0, 2, 0);
+        d.read(&mut out, 0x9000, 0x0600_0000, 0, 2, 0);
+        assert_eq!(d.n_evicted, 1);
+        assert!(d.site(0x1004, 0x0600_0000).is_none(), "site 1 went");
+        assert_eq!(d.sites()[1].pc, 0x9000, "into its slot");
+        // every slot a finding: a read is dropped, counted
+        let mut e = PollDet::new();
+        e.k = 1;
+        e.quiet = true;
+        for i in 0..SLOTS as u32 {
+            assert_eq!(e.read(&mut out, i, 0x0600_0000, 0, 2, 0), PollLevel::D1);
+        }
+        assert_eq!(e.read(&mut out, 0xFFFF, 0x0600_0000, 0, 2, 0), PollLevel::None);
+        assert_eq!(e.n_dropped, 1);
+        assert!(out.is_empty(), "quiet prints nothing");
+    }
+
+    #[test]
+    fn a_reset_keeps_k_and_the_pages() {
+        let mut d = PollDet::new();
+        d.k = 7;
+        d.block(0x0100_0000);
+        d.block(0x0200_0000);
+        let mut out = Vec::new();
+        d.read(&mut out, 1, 2, 3, 4, 0);
+        d.reset();
+        assert_eq!((d.k, d.pages(), d.sites().len(), d.n_blocks_seen), (7, 2, 0, 0));
+        d.block(0x0100_0000);
+        assert_eq!(d.n_new_blocks, 1, "the pages are zeroed: new again");
+        assert_eq!(d.pages(), 2, "and no page is allocated twice");
+    }
+
+    #[test]
+    fn the_report_is_the_recorded_one() {
+        let mut d = PollDet::new();
+        assert_eq!(d.report(), ["poll: no MMIO reads observed"]);
+        d.k = 2;
+        d.quiet = true;
+        let mut out = Vec::new();
+        d.block(0x10);
+        d.read(&mut out, 0x10, 0x20, 5, 2, 0);
+        d.read(&mut out, 0x10, 0x20, 5, 2, 0);
+        d.read(&mut out, 0x14, 0x24, 5, 2, 0);
+        assert_eq!(
+            d.report(),
+            [
+                "poll: 2 site(s), 1 D1, 0 D2, threshold K=2  (0 evicted, 0 read(s) dropped; 1 distinct pc(s) over 1 \
+                 page(s); 0 sleep(s))",
+                "  pc=00000010 addr=00000020 reads=2      distinct=1   D1",
+                "  pc=00000014 addr=00000024 reads=1      distinct=1   ",
+            ]
+        );
+    }
+
+    /// `counts_only_page` agrees with `counts_only` per halfword: a page never executed, a page partly executed (and
+    /// its neighbour), detection off.
+    #[test]
+    fn a_page_s_answers_are_each_halfword_s() {
+        let mut d = PollDet::new();
+        let each = |d: &PollDet, base: u32| -> [u64; 32] {
+            let mut w = [0u64; 32];
+            for i in 0..2048u32 {
+                if d.counts_only(base + 2 * i) {
+                    w[(i / 64) as usize] |= 1 << (i % 64);
+                }
+            }
+            w
+        };
+        assert_eq!(d.counts_only_page(0x0109_3000), [0; 32], "nothing executed");
+        for pc in [
+            0x0109_3000,
+            0x0109_3002,
+            0x0109_307E,
+            0x0109_3FFE,
+            0x0109_2FFE,
+            0x0109_4000,
+            0x0109_3804,
+        ] {
+            d.block(pc);
+        }
+        for base in [0x0109_2000, 0x0109_3000, 0x0109_4000, 0x0200_0000] {
+            assert_eq!(d.counts_only_page(base), each(&d, base), "page {base:#x}");
+        }
+        assert_eq!(
+            d.counts_only_page(0x0109_3804),
+            d.counts_only_page(0x0109_3000),
+            "its 4 KiB page"
+        );
+        d.enabled = false;
+        assert_eq!(
+            d.counts_only_page(0x0200_0000),
+            [u64::MAX; 32],
+            "off: every instruction counts only"
+        );
+    }
+}

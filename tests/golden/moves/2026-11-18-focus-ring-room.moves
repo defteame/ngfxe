@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): a control the keyboard focuses at a scrolling area's edge is scrolled clear of it, its
+# focus ring whole (the kit's `@ngfxe/ui-kit/focus-room`, on Home, the model page and the skin library).
+#
+# Fails without it [C:run]: web_app's `a_control_focused_at_a_scrolling_area_s_foot_shows_its_whole_ring` and Home's
+# "keeps the keyboard's focus ring in view". No machine or A/B output moves.

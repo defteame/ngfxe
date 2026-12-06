@@ -1,0 +1,426 @@
+schema: 7
+
+summary:
+  designator: "RM-154"
+  aliases: []
+  model: "6275"
+  names:
+    - "6275"
+    - "6275i"
+  generation: "dct4"
+  family: "tiku"
+  nodes:
+    - "tiku"
+  radio:
+    - "cdma"
+  category: "phone"
+  main_asic:
+    - "TIKUEDGE v2.0"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "C-DSP + A-DSP (Lead3) + DCT/ME; CDMA L1"
+  ui: "S40 3rd"
+  announced: "2006-06-19"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/6275-rm154/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://www.nokia.ca/NOKIA_CANADA_ENGLISH_67/Find_and_Compare/6275i/"
+    image_url: "https://web.archive.org/web/20081115215153id_/http://www.nokia.ca/NOKIA_CANADA_ENGLISH_67/Find_and_Compare/6275i/6275i_312x312.jpg"
+    date_read: "2026-10-09"
+    sha256: "ba814d0a9c025d18d640434b0cbde117d6f0e9e94af81f57129506e16fd058c3"
+    bytes: 11162
+    width: 312
+    height: 312
+    file_sha256: "54f99b735353b0de9ab8b711bb67a03f584faf5f4b41c74aa8a0b34213ca8e43"
+    file_bytes: 6052
+    file_width: 312
+    file_height: 312
+    note: "black, front, white ground; Nokia Canada's own site picture of the 6275i (same look); very small, no press photo archived; the source is a folder: Nokia Canada product page, 2008"
+
+identity:
+  designator:
+    value: "RM-154"
+    evidence: "[C]"
+    source: "prior:manifest row 203"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT4.5"
+    evidence: "[C:fw]"
+    source: "prior:matrix"
+  names:
+    value: "Nokia 6275 / 6275i"
+    evidence: "[C:fw]"
+    source: "doc:rm154/02rm154gen p.3"
+  relations:
+    value: "6275i = with GPS"
+    evidence: "[C:fw]"
+    source: "doc:rm154/02rm154gen p.3"
+  radio:
+    value: "CDMA tri-mode; GPS on the 6275i"
+    evidence: "[C:fw]"
+    source: "doc:rm154/02rm154gen p.3"
+  ui_platform:
+    - value: "S40-class CDMA UI; BREW 3.1; Java MIDP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm154/02rm154gen p.3"
+    - value: "S40 3rd Edition"
+      evidence: "[W]"
+      source: "prior:work TIKU"
+    - value: "S40 3rd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2006-06-19"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200606/1057671_5.html (http://web.archive.org/web/20060702055545/http://press.nokia.com/PR/200606/1057671_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia Connection 2006: Extending leadership in mobility': 'Nokia introduced the Nokia 6275' [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "tiku"
+    evidence: "[C:fw]"
+  main_asic:
+    value: "TIKUEDGE v2.0 LF CO27 GZG289 (D2800)"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.17, p.37"
+  arm_core:
+    value: "ARM925 by family"
+    evidence: "[D]"
+  clocks:
+    value: "19.2 MHz VCTCXO (G7200)"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.17"
+  dsp:
+    - value: "by family"
+      evidence: "[D]"
+    - value: "C-DSP + A-DSP (Lead3) + DCT/ME; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 203)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMEK2v0 LF WDENA TFBGA244 (D2200)"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.17"
+  companions:
+    value: "Zocus by family"
+    evidence: "[D]"
+  rf:
+    value: "BATMAN STB7102FTR; JUPITER D4; ALFRED; LMX2310U; PA RF3448/RF3449; RF4013 buck"
+    evidence: "[C:fw]"
+    source: "prior:matrix; doc:rm154/03rm154parts p.20"
+
+memory:
+  flash:
+    value: "128 Mbit NOR inside D3000 (_CEnor)"
+    evidence: "[C:fw]"
+    source: "doc:rm154/11rm154schematics p.6"
+  ram:
+    value: "128 Mbit SDRAM inside D3000 (_CEd)"
+    evidence: "[C:fw]"
+    source: "doc:rm154/11rm154schematics p.6"
+  nand_combo:
+    value: "'COMBO 128MNOR+256MM3+128MSDRAM FBGA133' (D3000) — the 'M3' naming of the 6230i 1mux; drawn with the same symbol as the 6265's ('16Mx16 NAND', pins _CEmm, _AVD)"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.17, p.37; 11rm154schematics p.6"
+  card:
+    value: "microSD (card reader assembly; MMC high-speed ESD filter)"
+    evidence: "[C:fw]"
+    source: "doc:rm154/02rm154gen p.3; 03rm154parts p.5, p.26"
+  user_drive:
+    value: "'21MB built-in memory' + microSD"
+    evidence: "[C:fw]"
+    source: "doc:rm154/02rm154gen p.3"
+
+parts:
+  display:
+    value: "2-inch QVGA 240x320, 262k colours (I007)"
+    evidence: "[C:fw]"
+    source: "doc:rm154/02rm154gen p.3; 03rm154parts p.6"
+  keypad:
+    value: "bar; camera key"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.5"
+  camera:
+    value: "2.0 Mpix + flash module, behind HW accelerator STV0984N (D6601)"
+    evidence: "[C:fw]"
+    source: "doc:rm154/02rm154gen p.3; 03rm154parts p.17"
+  audio:
+    value: "UEMEK codec; LM4990 1 W"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.20"
+  fm:
+    value: "TEA5761UK N4B"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.20"
+  bluetooth:
+    value: "CSR BC4-ROM1.0RDL (N6030), Bluetooth 2.0"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.20; 02rm154gen p.3"
+  irda:
+    value: "IrDA 1.15 Mbps (N2600)"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.20"
+  usb:
+    value: "NUT/CP2137"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.20"
+  connector:
+    value: null
+    evidence: "[U]"
+  vibra:
+    value: null
+    evidence: "[U]"
+  lights:
+    value: "TK11891F-G step-up"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.20"
+  sensors:
+    value: "GPS5002ZRE GPS ASIC (6275i)"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.17"
+  battery:
+    value: null
+    evidence: "[U]"
+  unusual:
+    value: "core DC/DC LM3661 1.35/1.05 V; dynamic RUIM"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.20; 02rm154gen p.3"
+
+boards:
+  engine:
+    value: "6275i: Version 010, Engine Code 0202939; 6275: Version 007, Engine Code 0203038"
+    evidence: "[C:fw]"
+    source: "doc:rm154/03rm154parts p.2"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 203"
+  sw_named:
+    value: null
+    evidence: "[U]"
+  self_tests:
+    value: null
+    evidence: "[U]"
+
+hardware:
+  - item: "tikuedge-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "zocus"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "nand"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+  - item: "mmc"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+      - "memory.user_drive"
+  - item: "ruim"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "usb-nut"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 203
+      designator: "RM-154"
+      family: "TIKU"
+      model: "6275 / 6275i"
+      network: "CDMA"
+      main_asic: "TIKUEDGE v2.0"
+      companion: "UEMEK v2.0"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rm154: L3/L4 Issue 1 2006-09, schematics Issue 2 2006-12"
+  documents_status: null
+  web: []

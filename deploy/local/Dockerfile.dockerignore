@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+# What the local stack's site is built from (Dockerfile, BuildKit's per-Dockerfile ignore file): the workspace's
+# sources, never a build's outputs, the repository's history, the documents (the build reads none of `docs/`), the
+# images or anything of a person's machine.
+.git
+**/target
+**/node_modules
+src/*/apps/*/dist
+src/*/libs/*/*/dist
+src/emulator/libs/app/ngfxe-core/wasm/*.js
+src/emulator/libs/app/ngfxe-core/wasm/*.wasm
+docs
+deploy/local/.env
+*.nor
+*.nor.gz

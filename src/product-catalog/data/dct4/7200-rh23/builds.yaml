@@ -1,0 +1,145 @@
+schema: 7
+designator: "RH-23"
+census: "joined"
+
+library:
+  - row: 37
+    designator: "RH-23"
+    packages: 8
+    mcu_sw_versions: 4
+    first_version: "03.11"
+    last_version: "04.30"
+    source: "prior:manifest row 37"
+census_packages: 4
+
+flash_ids:
+  - "0001:227E"
+  - "0004:227E"
+  - "0020:88DC"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+
+builds:
+  - build: "f99cd56e52bc285f6e6a893b3f32f542912e588148f2886b3b544da81a9f62d8"
+    version: "3.110"
+    version_source: "identity-block"
+    date: "18-03-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-23"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh23_33b40pra03.110"
+        size: 7376137
+        sha256: "f3040ce1a8790a6ebfa528d983ae574dbce8d607c6791eb931f9e7a5017f5c2a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "761c65592a16596428b8727c7bfe8178660cc1957a19a7e16678358b6e2a947e"
+    packages:
+      - file: "RH-23_dp_v_11_0_MCUSW03.110.exe"
+        size: 41491402
+        sha256: "b912c98304d24604bcb554344511438d0654539dcc605d1e383c714ec6876265"
+  - build: "c2a7f3296f812790719e541e3e01467c48818cfb6ed41f2424846e16278ef374"
+    version: "4.24"
+    version_source: "identity-block"
+    date: "15-06-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-23"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh23_33b40pra04.240"
+        size: 7381219
+        sha256: "d04fdb99a6e54e3ef61afdf4cfcb738be9e8355c7480fd189a1f567d1788e730"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "19c6046a1c47956d0441a040774be20c25d8fcb47f5e94684a379348e306813a"
+    packages:
+      - file: "rh23_4240.exe"
+        size: 45674619
+        sha256: "187f4399af9d9e1b6efd713a32d7e71198357bdcb011962cddb943d9745903ae"
+  - build: "0dd6ffc22901e7f256a82249c74bd08c954b25f0f7bc0d322a88b64ab02624a2"
+    version: "4.26"
+    version_source: "identity-block"
+    date: "01-09-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-23"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh23_33b40pra04.260"
+        size: 7381219
+        sha256: "56d516efbca1d416e41d03b3e874d8dd1b3e7da0c4323434fa94c6f839a3a657"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "5822e92d4d0d6bda0f74d09ba9c84c8bd40092230ce7d874d8ad94acfe78ba96"
+    packages:
+      - file: "RH-23_dp_v_18_0_MCUSW04[1].260-Nov02-212235.exe"
+        size: 53022053
+        sha256: "24c6a80d5f1b3f76f13fc3b4deddbe968dde26e8ed42a96f593d46b3f42edf29"
+  - build: "9bd85c06baf10b50c1ba08b5ba708298d078ea33eccdaa7425e30654265753e1"
+    version: "4.30"
+    version_source: "identity-block"
+    date: "02-02-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-23"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh23_33b40pra04.300"
+        size: 7380811
+        sha256: "513ac6d2ae3126f8a4b93c77350508d26c4324870a951d6c7b5ac870b1976c54"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "b2977b6a1b663f6b186cf84f83c00b56a957e1483cce35935a49920e61f87008"
+    packages:
+      - file: "RH-23_dp_v_20_0_MCUSW04.300.exe"
+        size: 53890274
+        sha256: "5b6fb6939aa6f611fa9276fe50285f87baef2f47453bd2660a0ac55538703a4e"

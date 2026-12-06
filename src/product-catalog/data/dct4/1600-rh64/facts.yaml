@@ -1,0 +1,475 @@
+schema: 7
+
+summary:
+  designator: "RH-64"
+  aliases: []
+  model: "1600"
+  names:
+    - "1600"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP2M v2"
+  pmic:
+    - "UEMCLite v2.2"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S30"
+  announced: "2005-06-02"
+  released: "2005-06"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 21
+  mcu_sw_versions: 18
+  first_version: "03.05"
+  last_version: "07.02"
+  census: "joined"
+  builds: 18
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/1600-rh64/lead.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/*/nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20051103213833id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/01_1600_hires.zip"
+    date_read: "2026-10-09"
+    sha256: "bab5d86fabc1c4d482fc989c481ed15ff3575dc2374b82b66ef62d8ffdf72670"
+    bytes: 705286
+    width: 2024
+    height: 3644
+    file_sha256: "4854c82deca7f4e5181953efc147e7236753f6b44fb765a008d659b324555269"
+    file_bytes: 58050
+    file_width: 667
+    file_height: 1200
+    note: "white, angled front, white ground; Nokia press photo, from the Swiss press archive's high-resolution ZIP"
+
+identity:
+  designator:
+    value: "RH-64"
+    evidence: "[C]"
+    source: "prior:manifest row 136"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the system chapter places UPP in the \"DCT4 generation\" baseband; LiteV2 baseband)"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 168"
+  names:
+    value: "Nokia 1600"
+    evidence: "[C:fw]"
+    source: "doc:rh64/L3 L4 Issue 1 2005-07 RH-64/1600_rh-64_service_manual p. 17; L1 L2 1.0 2005-06-23 title"
+  relations:
+    value: "RH-70 (1110) shares the L1/L2 manual and schematics; RH-65 appears in the 2006 schematics set"
+    evidence: "[C:fw]"
+    source: "zip folder list"
+  radio:
+    value: "GSM dual band E-GSM 900 / GSM 1800"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17"
+  ui_platform:
+    - value: "\"OS: CUI\", \"UI Style: Jack 4\", 4UI style with 5-way navigation key, 20 polyphonic ring tones; not Series 40"
+      evidence: "[C:fw]"
+      source: "doc:rh64/1600_rh-64_service_manual p. 17"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-06-02"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200506/996917_5.html (http://web.archive.org/web/20060514114102/http://press.nokia.com/PR/200506/996917_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Today, Nokia also introduced the Nokia 1110 and Nokia 1600' (Nairobi) [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: "2005-06"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_1600-1188.php, read 2026-10-10"
+    note: "GSMArena (a phone database): Announced '2005, June'; header 'Released 2005, June' (the header repeats the Announced field); on sale by 2005-11-15 (https://mobile-review.com/review/nokia-1110.shtml: Mobile-review's 1110 review, 'Опубликовано — 15 ноября 2005 г.', prices the 1600 against the 1110: the 1110 is 'на 10-15 долларов дешевле Nokia 1600' ($10-15 cheaper) — availability implied, not state) — an upper bound, not the first sale, so not published"
+  dates:
+    value: "manual Issue 1 07/2005"
+    evidence: "[C:fw]"
+    source: "zip folder name"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 33, 168"
+  main_asic:
+    - value: "UPP2M v2: parts list \"UPP2M V2 10X10\" (D2800) and schematic label \"UPP2M_V2.0_10X10\""
+      evidence: "[C:fw]"
+      source: "doc:rh64/1600_rh-64_service_manual p. 33; Schematics 1.0 2005-07-12 RH-64 RH-70 p. 2"
+    - value: "the system chapter's prose says \"UPP4M\" (text shared with the 6030) and names UPP2Mv2 among the LiteV2 types"
+      evidence: "[C:fw]"
+      source: "doc:rh64/p. 168"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1021 1120 1130 1131 1201 2030 2031 2032 2033 2140 2142 2201"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM7TDMI rev4 is stated for UPP4Mv3 in the shared text; not stated for UPP2M v2 itself"
+      evidence: "[C:fw]"
+      source: "doc:rh64/1600_rh-64_service_manual p. 168"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCXO beside the RF IC is the baseband system clock, divided by 2 to 13 MHz inside UPP (D2800); 32 kHz sleep/RTC clock in UEMCLite"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 160, 168"
+  dsp:
+    - value: "one DSP in UPP (TI Lead3 phase2+ stated for the UPP4Mv3 of the shared text)"
+      evidence: "[C:fw]"
+      source: "doc:rh64/1600_rh-64_service_manual p. 168"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 136)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMCLite v2.2 (WD ENA, lead-free, TFBGA120), D2200; no backup battery connection"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 33, 168"
+  companions:
+    value: "audio amplifier TPA2010D1 (N2150); analog switches TS5A3159 (N2160/N2161); LED DC/DC LM3500/TK65600 (N2400)"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 1600_rh-64_service_manual p. 33-34"
+  rf:
+    value: "Hugin+ RF IC PMB3258 v1.1 (N7600); FEM RF3282 (N7700)"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 1600_rh-64_service_manual p. 33-34"
+
+memory:
+  flash:
+    - value: "parts list: FLASH 2MX16 1.8/1.8V VFBGA44 lead-free (32 Mbit), D3000"
+      evidence: "[C:fw]"
+      source: "doc:rh64/1600_rh-64_service_manual p. 33"
+    - value: "the system chapter's prose says 128 Mbit flash + 16 Mbit PsRAM (shared 6030 text)"
+      evidence: "[C:fw]"
+      source: "doc:rh64/p. 168"
+    - value: "by the images: the flash driver lists 9 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "no external RAM in the parts list (UPP2M internal RAM only; size not stated for v2 here)"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 33-34"
+  nand_combo:
+    value: "none per the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 33"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "none listed in the documents"
+
+parts:
+  display:
+    value: "CSTN colour 96 x 68, 65536 colours per the feature list (the system chapter's shared text says 128 x 128)"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17, 168"
+  keypad:
+    value: "ITU-T hardtop keymat, 5-way navigation key with select"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17"
+  audio:
+    value: "one 13 mm speaker for earpiece, hands-free and ringing on the TPA2010D1 amplifier; one microphone; integrated hands-free"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 18, 168; prior:matrix"
+  fm:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17"
+  connector:
+    value: "charger plug + headset connector"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17"
+  vibra:
+    value: "internal vibrator"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17"
+  lights:
+    value: "LED backlight on a DC/DC driver (N2400)"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 1600_rh-64_service_manual p. 33-34"
+  sensors:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "UPP2M v2 with a colour display and one speaker for all audio; the system chapter is the 6030's text (UPP4M, 1MF, 128M/16M)"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 33, 167-168"
+
+boards:
+  engine:
+    value: "board version 1jv_50e (component layout and schematics front page); the system chapter text says system module \"1MF\" (shared 6030 text)"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 37, 167; Schematics 1.0 2005-07-12 p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents read"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+
+firmware:
+  census:
+    value: "18 builds; packages that name the type: ok 22; more on its shelf that name no type: empty 1; images by role: data-file 1698 mcu 19; versions 3.05 to 7.02; dates 15-07-05 to 10-12-07; decryption supported 18"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "21 packages; 18 MCU SW versions, 03.05 to 07.02"
+    evidence: "[C]"
+    source: "prior:manifest row 136"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.05, 3.06, 3.08, 3.42, 3.43, 4.00, 4.03, 4.04, 5.03, 5.04, 5.53, 6.00, 6.01, 6.40, 6.41, 6.46, 6.93, 7.02"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1021 1120 1130 1131 1201 2030 2031 2032 2033 2140 2142 2201"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x00022000, 0x000E0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8828 0020:88C0 0020:88DA 00EC:2227 00EC:22F0 00EC:22FA 00EC:22E8 00EC:22F8 00EC:2268"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 17; bytes: dsp 322812-323324; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  tasks:
+    value: "22 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "28-29 hardware drivers named by source file in a build; by kind: audio audio, buzz; clock pll; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "333 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp2m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-96x68"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "documents"
+      record: null
+      finding: "the system chapter is the 6030's (UPP4M, 1MF, 128M/16M, 128 x 128) against its own parts list and schematic (UPP2M v2, FLASH 2MX16, 96 x 68, board 1jv_50e)"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 136
+      designator: "RH-64"
+      family: "UPP2M"
+      model: "1600"
+      network: "GSM"
+      main_asic: "UPP2M v2"
+      companion: "UEMCLite v2.2"
+      packages: 21
+      mcu_sw_versions: 18
+      first_version: "03.05"
+      last_version: "07.02"
+  documents:
+    - "1110 1110i 1112 1112i 1600 RH-64 ... .zip: L3 L4 Issue 1 2005-07 RH-64 (one PDF with a component list), Schematics 1.0 2005-07-12"
+  documents_status: null
+  web: []

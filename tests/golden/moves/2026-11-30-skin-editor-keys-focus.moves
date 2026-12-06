@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor's keys have two scopes (`keys.ts`): the canvas's keys while it has the
+# focus, the rest anywhere but a field; they read the same on every layout, and a refusal is said. The hint line is two
+# lines high.
+#
+# Fails without it [C:run]: keys.test.ts (5 tests) and 6 of SkinEditor.test.tsx's 57, among them "arms a tool by its
+# letter on any layout, never with Shift ...". Moves in the shot matrix: every state with the editor's foot.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

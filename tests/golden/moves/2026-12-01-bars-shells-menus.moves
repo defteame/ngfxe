@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): **the bars, the shells' controls, the Settings menu and the palette**.
+# - The top bar's Commands field is 32 px in both densities, its edge the control's hairline; folded, its sign alone.
+#   Privacy folds to its sign with the other links. Stop keeps its word down to 672 px. The phone's name has one
+#   tooltip and a pressed fill. Menus from the top bar open 4 px below it. A page's title in Home's bar is a crumb.
+# - The status bar shows no state of its own: the top bar's badge says it. Its hint holds the longest key's name, then
+#   the key's keys, whole or not at all. Its first words start where the wordmark does; its line before View stands as
+#   far from either side; a line stands before the diagnostics mark.
+# - The phone's bar has one line, between the meters and View and Menu; View has its sign. The View sheet's controls
+#   are a field tall, and its Appearance group holds the theme, the accent and the stage.
+# - Settings is on the kit's menu with the Settings sign: the theme, the accent (its swatch in an icon's box) and the
+#   stage, then after a line the page's own; an action sheet under a finger, its Cancel never squeezed. The menu bar's
+#   View holds view things; Strength and saturation opens under every stage. Minimal's sign is a plain frame.
+# - The palette's field carries its own edge. At Home its headings are the page's (Start new, Start, Phone instances),
+#   then Go to; Home is a command only away from it. Stop has Stop's sign.
+#
+# The tests that fail without it [C:run], run on the parent with this change's tests alone: 34 of the 188 tests in the
+# 15 test files it changes (the status bar's hint, floor and state, the bar's fit, the links, the palette's headings,
+# the Settings menu, the appearance's one place, Stop's sign, the View sheet's group, the kit's hint, menu tick and
+# trigger, the token).
+#
+# The shots it moves, in the shot matrix: every home*, palette-* and model-* state at every width; every running
+# phone state but phone-immersive (the bars away) and, at 390 px, those where the menu's sheet covers the bar
+# (phone-section-*, phone-config-*, phone-keymap, phone-sheet-full) and phone-bar-collapsed; every phone-keys-* state.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

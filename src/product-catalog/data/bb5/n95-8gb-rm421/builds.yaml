@@ -1,0 +1,120 @@
+schema: 7
+designator: "RM-421"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-421"
+    packages: 18
+    mcu_sw_versions: 3
+    first_version: "1.2.011"
+    last_version: "35.2.002"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AM"
+census_packages: 4
+
+builds:
+  - build: "99641f77e4b0bfa169c7de9f7dc385538568aa717be95358d2b25d488e2fd9ff"
+    version: "1.2.011"
+    version_source: "sw.txt"
+    date: "28-01-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-421"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-421_1.2.011_PR.C0R"
+        size: 70739205
+        sha256: "99641f77e4b0bfa169c7de9f7dc385538568aa717be95358d2b25d488e2fd9ff"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446234
+        code_id: "748332a9f54f0272fad87bcebcd835afe9c8c22a085b63fc6bb3f406edba4f05"
+    packages:
+      - file: "N95-8GB RM-421/RM-421_AM_1.2.011_v1.0.exe"
+        size: 68501043
+        sha256: "205e715ff4b4d2e8e6919803d82d48c8472cb609ee3d3d376769933cf48943ff"
+      - file: "N95-8GB RM-421/RM-421_AM_1.2.011_v1.14.exe"
+        size: 68224280
+        sha256: "8bffa9789e25a4965d73ac0220314452950e292ca2c450b6b50ada2b93615319"
+  - build: "1d37f1051edcc5412def7f44c8f2f5693c65e385e4c021bd308f73b432f1167f"
+    version: "20.2.005"
+    version_source: "sw.txt"
+    date: "30-04-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-421"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-421_20.2.005_PR.C0R"
+        size: 70785029
+        sha256: "1d37f1051edcc5412def7f44c8f2f5693c65e385e4c021bd308f73b432f1167f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446158
+        code_id: "b04c6aec13bb3c42a231ffcd65f359532bc2bdebc566b64222a3e3ab037d09b8"
+    packages:
+      - file: "N95-8GB RM-421/RM-421_AM_20.2.005_v3.0.exe"
+        size: 71774763
+        sha256: "60b7aaca09320e57c2055dec5a61f4916decac00e06f2be2003017dae8f34102"
+  - build: "31eedcdce05b5545847966bc9a97dca619d293792c151edadb12617896b36a77"
+    version: "35.2.002"
+    version_source: "sw.txt"
+    date: "06-10-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-421"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-421_35.2.002_PR.C0R"
+        size: 72957224
+        sha256: "31eedcdce05b5545847966bc9a97dca619d293792c151edadb12617896b36a77"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445994
+        code_id: "8863221e388f5574132bb559d6d1cb26724804d3e85d9bdeb1965836e52c4052"
+    packages:
+      - file: "N95-8GB RM-421/RM-421_AM_35.2.002_v6.0.exe"
+        size: 99703884
+        sha256: "fe2cc349e273d403de2f466f007c213a4d09efc445723fc4dfaf817b381d1d74"

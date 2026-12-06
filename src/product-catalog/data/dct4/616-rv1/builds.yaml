@@ -1,0 +1,146 @@
+schema: 7
+designator: "RV-1"
+census: "joined"
+
+library:
+  - row: 11
+    designator: "RV-1"
+    packages: 4
+    mcu_sw_versions: 4
+    first_version: "03.17"
+    last_version: "04.57"
+    source: "prior:manifest row 11"
+census_packages: 4
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0001:277E"
+  - "0004:227E"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F2"
+
+builds:
+  - build: "e5ae922e76ee1c43383a6eb2c0605d1a7c36a4f93fbf9be3b0ddd9724812dfe4"
+    version: "3.17"
+    version_source: "identity-block"
+    date: "17-03-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RV-1"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rv1_3_3.170"
+        size: 5626370
+        sha256: "acadd3ea75240caba6360b2128ca19a5e1fe2f8ddd54fc22118fe1401a60080c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "6c038d4504666bb76a098d0bd375423122daec58704bf4d7f58b804f02b67868"
+    packages:
+      - file: "rv-1_dp_v2.3_3.17.exe"
+        size: 8237225
+        sha256: "1d9b148be5f09d43b72325feaae698ca91f10cfdc43cb4107533d8507a081767"
+  - build: "e6982d658450fa8592df06b78216ad9274e558cdcb6e450bf8460b99ea3cf3c0"
+    version: "4.27"
+    version_source: "identity-block"
+    date: "24-05-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RV-1"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rv1_3_4.270"
+        size: 5634186
+        sha256: "ac7a641e589839705a38478800ced1685f1f3671265e5d1051643da839aed6b2"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "5de9b2913f5931ee303bda1ccc9b1cd2d25634631c1d4ef8a44b13abe0b0229f"
+    packages:
+      - file: "rv-1_dp_v2.6_4.27.exe"
+        size: 8307287
+        sha256: "177a92131eba9fe325e31d24f874bc6316472a5977d115249560238fee61c94a"
+  - build: "85d6306c253c1655d186fdbc177080535cda7010acf748324ad96556ecf628e6"
+    version: "4.47"
+    version_source: "identity-block"
+    date: "14-09-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RV-1"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rv1_3_4.470"
+        size: 5641076
+        sha256: "7e72384cc2771085049266f9d1bf6445c1fa40c681e31075d2e61d8fbeeaa6a8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "56d40a3fa9f443c99ef9ab73ed77d5bcd5938dcf9db4b7c692606a94ae183ba8"
+    packages:
+      - file: "rv-1_dp_v3.0_4.47.exe"
+        size: 8314119
+        sha256: "e217be42c6eab7f01bef264a0bb34bfb0a3e56fa2a6d6ced5021637ca0c2faa1"
+  - build: "d81a87abd84b1bce782e9750199a3c2eba5e9bdfccdda91abaf4ef729b1a517c"
+    version: "4.57"
+    version_source: "identity-block"
+    date: "12-06-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RV-1"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rv1_3_4.570"
+        size: 5668200
+        sha256: "9316b5e0a3a6609436a6b9c60ed474036e63a0df9a58f94bfc6b6eb487386aa9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "5fc1bde8c0a0a2a427d39a36c32a1029eab015d259669d50153f3e7e37f186ec"
+    packages:
+      - file: "rv-1_dp_v3.2_4.57.exe"
+        size: 7861535
+        sha256: "f156fc6d2e377b3ddcb248f435474d04b8e435cf8a0dc41c91530e8036817410"

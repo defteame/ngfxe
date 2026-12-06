@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): the page Home's bar opens is the Skin editor wherever its name shows: Home's bar (its word
+# from 56rem, its tooltip and name), the page's bar title and heading, the browser's tab and the desktop's window, the
+# palette's Go to, the Settings menu's *Skin editor…*, the editor's ways back (*Home › Skin editor*, *Back to Skin
+# editor*), and the import's word for a skin ("a skin: import it in the Skin editor (Import…)"). The skins.editor
+# flag's description (Diagnostics' flag list) names no page now: "a skin's *Edit*".
+#
+# Fails without it: the app's App, HomeBar, Home, Skins, SkinEditor, ThemeMenu and mockIntake tests, ngfxe-app-shell's
+# intake tests, and ngfxe-app-proto's typescript test (the generated protocol and flags register). Moves in the shot
+# matrix (compared dark, under either pointer; the light mode alike): Home's bar where its word shows, 1024 px and up,
+# on Home, a model's page and what opens over them (the home, model, new-phone, configure, instance and palette
+# states); the Settings menu at every window (home-theme-menu); the Skin editor page at every window (skins and every
+# skins-* state: its heading, and its bar's title from 600 px); the skin editor's states from 600 or 820 px, where its
+# way back shows its word (skin-editor and every skin-editor-* state); the Diagnostics dialogs at every window
+# (dialog-diagnostics, home-dialog-diagnostics). No machine or A/B output moves.

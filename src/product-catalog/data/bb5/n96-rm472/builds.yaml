@@ -1,0 +1,79 @@
+schema: 7
+designator: "RM-472"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-472"
+    packages: 2
+    mcu_sw_versions: 2
+    first_version: "10.065"
+    last_version: "11.018"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: LTA NAM"
+census_packages: 2
+
+builds:
+  - build: "37eaff6ea508d4ad992c6653d27be2bf7bed85473b8a0ae362f0c5062af4a65d"
+    version: "10.065"
+    version_source: "sw.txt"
+    date: "22-08-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-472"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-472_10.065_prd.core.fpsx"
+        size: 92438966
+        sha256: "37eaff6ea508d4ad992c6653d27be2bf7bed85473b8a0ae362f0c5062af4a65d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1822122
+        code_id: "f1c7ccd40b61d16b98c5d35066eadf91aec866bd227959fcf867e0ca49785340"
+    packages:
+      - file: "N96 RM-472/RM-472_LTA_NAM_10.065_v01.00.exe"
+        size: 68256056
+        sha256: "37fc1c29643c487fb743785c34bd5eb8a77216d6a1eefeb1ebb4adfaeee46ef2"
+  - build: "9b831d948dd3004e5604dbfd5473bc4d87e681e6b7abcfa82465fd3ce86b8171"
+    version: "11.018"
+    version_source: "sw.txt"
+    date: "13-09-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-472"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-472_11.018_prd.core.fpsx"
+        size: 93677384
+        sha256: "9b831d948dd3004e5604dbfd5473bc4d87e681e6b7abcfa82465fd3ce86b8171"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1822174
+        code_id: "6ae4a3ccdcef52cd0ea68c7ab919cc37389d8b53df29c1fc6b6eb8669a8d6b99"
+    packages:
+      - file: "N96 RM-472/RM-472_LTA_NAM_11.018_v02.00.exe"
+        size: 68890214
+        sha256: "9d048b3c23f5a669535232193eb59e229e8976bab6f0a893c9f730993f74cb1a"

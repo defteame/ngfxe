@@ -1,0 +1,108 @@
+schema: 7
+designator: "RM-145"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-145"
+    packages: 24
+    mcu_sw_versions: 6
+    first_version: "03.70"
+    last_version: "05.43"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AND EUROPE GLOBAL MAJOR MEA UK"
+census_packages: 4
+
+builds:
+  - build: "f6f9d904b9f9838890211a714ff21d8f37b7228bbb3864bb552e112878bbe01f"
+    version: "03.70"
+    version_source: "identity-block"
+    date: "15-05-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-123"
+      - "RM-145"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm123_145_30003.700.mcusw"
+        size: 16775875
+        sha256: "f6f9d904b9f9838890211a714ff21d8f37b7228bbb3864bb552e112878bbe01f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x000A0000"
+        size: 1406338
+        code_id: "476e5a6c9a154d46860f33fc3abb2702a41750026c28f46450fc62ff9d0ea838"
+    packages:
+      - file: "RM-145_dp_v_78.0_mcusw03.70.exe"
+        size: 101458271
+        sha256: "730dea39846152e7eadf9cb6d7e1ca80c013c02f2ff1f2301d57cd270ec0c365"
+  - build: "997f566f7701b941da16203b04d639c63308a58cdf11ba61f5fa53654a0c5ef9"
+    version: "05.43"
+    version_source: "identity-block"
+    date: "30-03-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-123"
+      - "RM-145"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm123_145_30005.430.mcusw"
+        size: 17058438
+        sha256: "997f566f7701b941da16203b04d639c63308a58cdf11ba61f5fa53654a0c5ef9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x000A0000"
+        size: 1393218
+        code_id: "3cc733dba3c5ecdf034ac2d89549e851ee444e5afb033f457c7ee33f4ab0b072"
+    packages:
+      - file: "RM-123_CareDP_205.0_EMEA_APAC_ALL.exe"
+        size: 31869514
+        sha256: "4ed9d793d2edf171bb9764060ee13b961ce225428b05fe39ecd58ced9ec1766c"
+      - file: "rm145_CareDP_147.4_Europe_and_MEA.exe"
+        size: 25859743
+        sha256: "3b5d74a5e6153ebc9ff1efdd6d5fab15af075c34f6a9ee89da609f7b07b3ec46"
+  - build: "feae6a1c2302a49160977a0cb44978f2bd97989dce84b816ef8fe91481f4beba"
+    version: "05.60"
+    version_source: "identity-block"
+    date: "14-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-123"
+      - "RM-145"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm123_145_30005.600.mcusw"
+        size: 17082412
+        sha256: "feae6a1c2302a49160977a0cb44978f2bd97989dce84b816ef8fe91481f4beba"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x000A0000"
+        size: 1393218
+        code_id: "789036014fda9e9d80b604abecf1e9975d2763a925f0fd33f93336cb7d82eb0a"
+    packages:
+      - file: "rm123_CareDP_208.1_GLOBAL.exe"
+        size: 15223638
+        sha256: "1c1663af24f4c47c67a9d8384e604ad92652cde03e55cd1c71095ed43b4dff66"
+      - file: "rm145_CareDP_147.4_Europe_and_MEA.exe"
+        size: 25859743
+        sha256: "3b5d74a5e6153ebc9ff1efdd6d5fab15af075c34f6a9ee89da609f7b07b3ec46"

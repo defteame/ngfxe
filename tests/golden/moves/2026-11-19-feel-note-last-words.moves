@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-19): the Feel row's note on a device that does not vibrate (`model/options/feelWords.ts`)
+# holds its last two words together with a no-break space, so its last word never stands alone on a line.
+#
+# Fails without it [C:run]: ConfigForm.test.tsx's "offers what this device can feel …". Moves in the shot matrix, dark
+# and light: configure-looks at 430 (mouse, finger); configure-feel at 430 (mouse, finger) and 820 (mouse);
+# new-phone-looks at 820 (mouse, finger), 1024, 1180, 1440 and 1920 (finger). No machine or A/B output moves.

@@ -1,0 +1,1027 @@
+schema: 7
+
+summary:
+  designator: "RA-4"
+  aliases: []
+  model: "9300b"
+  names:
+    - "9300b"
+    - "9300"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+    - "omap1"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "StUF"
+    - "OMAP1510"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "CMT Lead3 MDI + APE Lead3 ph3 (XABUS)"
+  ui: "S80 2.0"
+  announced: "2004-09-08"
+  released: "2005-Q1"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 5
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "RAE-6"
+    note: "the US-band type of the 9300: the same casing"
+
+identity:
+  designator:
+    - value: "RA-4"
+      evidence: "[C]"
+      source: "prior:manifest row 216"
+      note: "prior:manifest's row; no package in the library"
+    - value: "the builds' identity field spells the type `RAE-6`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure MX/ORCA ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    - value: "CMT 'is based on DCT4 Common Baseband' (UPP + UEMEK)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 12"
+    - value: "schematic sheet title 'DCT-4 common baseband'"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/08-rae6-schematics p. 2"
+    - value: "abbreviations: 'DCT4.x' = fourth.x generation, UEMEK = 'DCT4 EM asic', UPP = 'DCT4 processor asic'"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 7, doc:rae6/Iss1/06-rae6-BB p. 8"
+    - value: "two-processor product: APE (OMAP1510) beside the DCT4 CMT"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 9"
+    - value: "service tools of 'DCT-4 generation products' (JBV-1), all DCT4 chargers"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/03-rae6-servsw p. 37, doc:rae6/Iss1/06-rae6-BB p. 22"
+  names:
+    - value: "Nokia 9300b ('9300b RA-4'); the L3/L4 manual covers it under the title 'RAE-6/RA-4 Nokia 9300'"
+      evidence: "[C:fw]"
+      source: "doc:rae6/L1_L2_3.0 p. 1, doc:rae6/Iss1/00-rae6-foreword p. 1"
+    - value: "the builds' product strings: Nokia 9300"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    - value: "RAE-6 (9300) = EU variant of the same product (EGSM900/1800/1900); RA-4 = US variant; one L3/L4 manual, one engine module 1bc_10e with variant parts"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/01-rae6-general p. 5, doc:rae6/Iss1/01-rae6-general p. 9, doc:rae6/Iss1/02-rae6-parts p. 27"
+    - value: "RA-8 (9300i) is the later derivative of RAE-6 (not stated relative to RA-4)"
+      evidence: "[D]"
+      source: "doc:ra8/Iss1/01-ra8-general p. 5; derived: RA-8's list names RAE-6 only"
+  radio:
+    - value: "triple band GSM850/GSM1800/GSM1900 (US variant); GSM850 TX 824-849 MHz, RX 869-894 MHz, 124 channels, duplex 45 MHz; Phoenix default band GSM850"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/01-rae6-general p. 5, doc:rae6/Iss1/01-rae6-general p. 9, doc:rae6/Iss1/07-rae6-RF p. 19, doc:rae6/L1_L2_3.0 p. 1"
+    - value: "CSD, HSCSD, GPRS multislot class 10, class B, EGPRS class 10"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/01-rae6-general p. 6"
+    - value: "modulation GMSK and 8-PSK; output power GMSK +5..+33 dBm (850/900), 0..+30 dBm (1800/1900); 8-PSK up to 27 dBm (850/900), 26 dBm (1800/1900)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/01-rae6-general p. 9, doc:rae6/Iss1/07-rae6-RF p. 28"
+    - value: "speech codecs HR, FR, EFR, AMR"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/01-rae6-general p. 5"
+    - value: "RF hardware described as one GSM850/EGSM900/1800/1900 'tripleband (EDGE) engine' (the 4-band VCO and PA serve both variants)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/07-rae6-RF p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "power class not stated in the RAE-6/RA-4 documents; looked in: 01-rae6-general, 07-rae6-RF"
+  ui_platform:
+    - value: "platform named only through the display: 'S80 display interface', 'S80L display module' (640x200)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 17, doc:rae6/Iss1/06-rae6-BB p. 31"
+    - value: "UI features: Desk structure, Opera 6.x browser, MIDP 2.0, 'Games (Symbian and Java)', SIS packets"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/01-rae6-general p. 6, doc:rae6/Iss1/01-rae6-general p. 7"
+    - value: null
+      evidence: "[U]"
+      note: "Symbian OS version and Series 80 edition not stated; looked in: 01-rae6-general, 03-rae6-servsw, 06-rae6-BB, L1_L2_1.0/3.0, bulletins"
+    - value: "software versions named: MCU SW 4.51 (data package RAE-6_dp_v_1.0_MCUSW4_51), product SW 05.22(01)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/03-rae6-servsw p. 17, doc:rae6/SB-021_Reinstalling_Java_applications p. 1, doc:rae6/SB-012_T9_keypads_and_qwerty_keypad_assemblies_v2 p. 5"
+    - value: "S80 2.0"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2004-09-08"
+    evidence: "[D]"
+    source: "the catalog: RAE-6"
+    note: "inherited from RAE-6 (the 9300): no announcement of this type's own found; the GSM 850/1800/1900 version for the Americas, which the 9300's announcement names: no release of its own found"
+  released:
+    value: "2005-Q1"
+    evidence: "[D]"
+    source: "the catalog: RAE-6"
+    note: "inherited from RAE-6 (the 9300): no release of this type's own found; the GSM 850/1800/1900 version for the Americas, which the 9300's announcement names: no release of its own found"
+  dates:
+    - value: "L3/L4 service manual Issue 1 12/2004, NMP Part No. 9236293 (title RAE-6/RA-4)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/00-rae6-foreword p. 1, doc:rae6/Iss1/00-rae6-foreword p. 2"
+    - value: "L1/L2 manual v1.0 07.12.2004, v2.0 13.05.2005, v3.0 31.10.2006 ('9300b RA-4 updated')"
+      evidence: "[C:fw]"
+      source: "doc:rae6/L1_L2_3.0 p. 2"
+    - value: "Service Schematics v2.0 04.01.2005, v3.0 06.02.2006"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 1"
+    - value: "bulletins: SB-009 01.02.05; SB-011 v2 11.03.05; SB-012 v1 28.02.05, v2 26.08.05; SB-015 v1 31.05.05, v2 27.10.06; SB-021 28.07.05; SB-029 v1 02.05.06, v2 27.10.06"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 1, doc:rae6/SB-011_Formatting_guide_for_RAE-6_v2 p. 1, doc:rae6/SB-012_T9_keypads_and_qwerty_keypad_assemblies_v2 p. 1, doc:rae6/SB-015_EM_calibration_v2 p. 1, doc:rae6/SB-021_Reinstalling_Java_applications p. 1, doc:rae6/SB-029_HWID_version_7100_v2 (Word file) p. 1"
+
+silicon:
+  family:
+    - value: "two nodes: CMT = StUF D2800 (stacked UPP + flash: ARM7 MCU + Lead3 DSP) + UEMEK D2200 + CMT RF; APE = OMAP1510 D4800 (ARM925T + LEAD3ph3 DSP) with external SDRAM and NAND-based flash"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 9, doc:rae6/Iss1/06-rae6-BB p. 10, doc:rae6/Iss1/06-rae6-BB p. 12"
+    - value: "no clear master/slave nomination; APE 'acts as a system slave': CMT holds master reset and power management logic; audio control mostly on the APE"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 9, doc:rae6/Iss1/06-rae6-BB p. 14"
+    - value: "XBUS (main MCU-MCU channel): 6 pins = OMAP1510 UART2 <-> UPP LPRFUART + 2 general-purpose I/O from both ASICs"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 13"
+    - value: "XBUS wiring: OMAP TX2/RX2/CTS2/RTS2 <-> StUF GenIO19/GenIO20/GenIO21/GenIO18; OMAP GPIO8 and ARMIO3 <-> StUF keyboard-port pins P13 and P11 (nets KEYB(8), KEYB(6))"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 5, doc:rae6/Schematics_3.0 p. 7"
+    - value: "XABUS (DSP-DSP, uncompressed PCM audio): UPP DSPSIO <-> OMAP1510 MCSI2, plus one UPP GenIO and two dedicated OMAP pins for clock generation and control"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 13"
+    - value: "XABUS wiring: OMAP MCSI2_CLK/MCSI2_SYNC/MCSI2_DIN/MCSI2_DOUT <-> StUF GenIO14/GenIO15/GenIO17/GenIO16; StUF GenIO27 and OMAP COM_MCLK_REQ / COM_MCLK_OUT also marked as XABUS lines"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 5, doc:rae6/Schematics_3.0 p. 7"
+    - value: "reset: UEMEK PURX -> N4800 supervisor (about 130 ms delay) -> OMAP MPU_nRESET (PURX 1.8 V at J2800, 2.8 V at R4802)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 12, doc:rae6/Iss1/06-rae6-BB p. 58"
+    - value: "sleep clock: UEMEK SleepClk 32.768 kHz (1.8 V, J2802) -> level shifter D4801 -> OMAP Clk32k (2.8 V, R4810)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 12, doc:rae6/Iss1/06-rae6-BB p. 58"
+    - value: "power: APE discrete regulators enabled from CMT rails (V15 enable = VFLASH1; V18 and V28 enable = VIO)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 60"
+    - value: "power-up: system starts when the battery is inserted; APE starts when UEMEK releases PURX; power key (UEMEK PWRONX) only selects the operating mode / RF on-off; CMT and APE sleep independently"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 22, doc:rae6/Iss1/06-rae6-BB p. 23"
+    - value: "phone audio crosses from CMT to APE in analog form (UEMEK XEAR)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 14, doc:rae6/Iss1/06-rae6-BB p. 15"
+  main_asic:
+    - value: "CMT: D2800 'STUF UPP+FLASH V11.2E UBGA173' (type uBGA_173) = 'StUF (Stacked UPP + Flash)'"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 18, doc:rae6/Iss1/06-rae6-BB p. 10, doc:rae6/Iss1/08-rae6-schematics p. 5"
+    - value: "StUF contents per block diagram: ARM7, Lead3, Flash 64Mb"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 10"
+    - value: "StUF schematic symbol label XD761694BZVP"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/08-rae6-schematics p. 5, doc:rae6/Schematics_3.0 p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "UPP type/version inside the StUF not stated in the RAE-6/RA-4 documents; looked in: 02-rae6-parts, 06-rae6-BB, schematics, bulletins"
+    - value: "the RA-8 block diagram labels the same-named D2800 'UPP8Mv4.2' + '64Mbit FLASH'"
+      evidence: "[D]"
+      source: "doc:ra8/Iss1/06-ra8-BB p. 10; derived: same part name 'STUF UPP+FLASH V11.2E' in both parts lists"
+    - value: "D2800 Nokia code and marking not printed (listed with D2200 as under the soldered shield, not allowed to change)"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 4, doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 5"
+    - value: "APE: D4800 'HELEN V1 OMAP1510GZZG2R 289U*BGA' (type uBGA_289)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 19"
+    - value: "D4800 'HELEN1 V1 OMAP1510' is underfilled, exchange not allowed; no Nokia code printed"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 1, doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 4"
+    - value: "same description as the 9500's D4800, code 4371703"
+      evidence: "[D]"
+      source: "doc:ra2/Iss1/02-ra2-parts p. 27; derived: identical description text"
+    - value: "no ASIC alternative by PWB/HWID stated"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-029_HWID_version_7100_v2 (Word file) p. 1"
+    - value: "by the images: the containers accept the ASIC ids 1130 1131 2140 2141 2142"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "CMT MCU: 'ARM7' (in the StUF); APE MPU: 'ARM925T' (in OMAP1510)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 10"
+    - value: "OMAP ARMIO pins are accessible only by the ARM; 14 GPIO pins multiplexed between ARM and DSP under ARM control"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 17"
+    - value: null
+      evidence: "[U]"
+      note: "cache/MMU/endianness not stated; looked in: 06-rae6-BB, 01-rae6-general, schematics"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    - value: "CMT: 26 MHz system clock derived from the RF: VCTCXO G7501 (26MHZ +-3PPM 2.7V 1.3MA) -> Honi -> RFClk (R2902/C2902) -> StUF"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 12, doc:rae6/Iss1/06-rae6-BB p. 59, doc:rae6/Iss1/02-rae6-parts p. 19, doc:rae6/Iss1/07-rae6-RF p. 43"
+    - value: "CMT sleep clock 32.768 kHz from UEMEK with crystal B2200 (32.768KHZ +-20PPM 12.5PF)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 12, doc:rae6/Iss1/02-rae6-parts p. 10"
+    - value: "UPP core voltage (VCORE 1.35 V / 1.57 V) altered by SW with processing load; maximum MCU/DSP clock not stated"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 12, doc:rae6/Iss1/06-rae6-BB p. 59"
+    - value: "APE: 12 MHz crystal B4800 (CRYSTAL 12.0MHZ +-15PPM 10PF) on the OMAP ('CLKM 12MHz', OSC1_IN)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 10, doc:rae6/Iss1/06-rae6-BB p. 10, doc:rae6/Iss1/06-rae6-BB p. 58"
+    - value: "APE 32 kHz comes from the CMT sleep clock (no APE 32 kHz crystal in the parts list)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 12, doc:rae6/Iss1/02-rae6-parts p. 10"
+    - value: null
+      evidence: "[U]"
+      note: "OMAP DPLL / operating frequency not stated ('DPLL Power' net on V15 1.57 V only); looked in: 06-rae6-BB, Schematics_3.0 p. 7"
+    - value: "SDRAM clock SDCLK at R4808 > 70 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 56"
+    - value: "measured: SDRAMCLK 75.0 MHz, MMCCLK 8.00 MHz, HCLK (audio DAC master clock) 12.0 MHz, CBUSCLK 1.00 MHz, LM4855 SPI clock 1.01 MHz, sleep clock 32.9/32.7 kHz; SDRAM data bus annotated '94 MHz bus'"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 14, doc:rae6/Schematics_3.0 p. 7"
+    - value: "OMAP uWire maximum clock 3.0 MHz; UARTs up to 1.5 Mbit/s; McBSP2/3 SPI up to 5 Mbit/s; McBSP3 clock output = audio codec master clock"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 33, doc:rae6/Iss1/06-rae6-BB p. 16"
+    - value: "Bluetooth reference: 12 MHz taken from the APE clock path (BC02 Xtal_in at R6043)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 61"
+  dsp:
+    - value: "two DSPs: 'Lead3' in the CMT StUF (speech processing; UEMEK is the codec; DBUS UPP<->UEMEK 'for DSP') and 'LEAD3ph3' in the APE OMAP1510 (ringtones, streaming engine, MP3 decoder, entertainment effects)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 10, doc:rae6/Iss1/06-rae6-BB p. 12, doc:rae6/Iss1/06-rae6-BB p. 14"
+    - value: "DSP-DSP link XABUS (UPP DSPSIO <-> OMAP MCSI2), uncompressed PCM"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 13"
+    - value: null
+      evidence: "[U]"
+      note: "MCU<->DSP interface names (API RAM, MPUI, mailbox) and DSP memory not stated; looked in: 06-rae6-BB, schematics"
+    - value: "CMT Lead3 MDI + APE Lead3 ph3 (XABUS)"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 216)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "CMT: D2200 'UEMEK2V0 LF WDENA TFBGA244' (type TFBGA_244)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 18"
+    - value: "schematic label UEMEK_V2.0_LF_WDENA; under soldered shield A2200 ('UEME CAN'), not allowed to change, no Nokia code printed"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 4, doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 5"
+    - value: "supplies: RF regulators VR1..VR7 (six 2.78 V LDOs + 4.75 V), VANA 2.78 V, VIO 1.8 V, VCORE 1.35/1.57 V, VFLASH1 2.78 V, VAUX2 2.8 V (accessory VOUT, 70 mA), VSIM 1.8/3.0 V, VRTC, VBU"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 19, doc:rae6/Iss1/06-rae6-BB p. 20, doc:rae6/Iss1/06-rae6-BB p. 22, doc:rae6/Iss1/06-rae6-BB p. 24, doc:rae6/Iss1/06-rae6-BB p. 59, doc:rae6/Iss1/07-rae6-RF p. 13"
+    - value: "functions: audio codec (EARP/EARN, MIC1/MIC2, XEAR, MICB1/MICB2, PDM audio to the UPP), SIM interface, charger switch (1 Hz PWM), BSI/BTEMP A/D, RTC + 32.768 kHz oscillator + backup supply, RX/TX I/Q converters, TXC, AFC (11-bit D/A), watchdog, power-up state machine and PURX, PWM outputs Dlight/Klight, power key PWRONX, FBUS/MBUS, CBUS (MCU) and DBUS (DSP) to the UPP"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 12, doc:rae6/Iss1/06-rae6-BB p. 15, doc:rae6/Iss1/06-rae6-BB p. 18, doc:rae6/Iss1/06-rae6-BB p. 21, doc:rae6/Iss1/06-rae6-BB p. 22, doc:rae6/Iss1/06-rae6-BB p. 37, doc:rae6/Iss1/07-rae6-RF p. 43"
+    - value: "pins BUZZO, VIBRA, CALLED1, CALLED2 drawn without nets"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 4"
+    - value: "APE has its own discrete regulators (see companions)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 19"
+  companions:
+    - value: "CMT: N2070 'CURRENT SENS LM3820' (= Zocus-C, USMD10) read over CBUS by the StUF; PWB-track sense resistor"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 20, doc:rae6/Iss1/02-rae6-parts p. 20"
+    - value: "LM3820 code 4341705; sense element R2070 3.0 mOhm (LM3820TLX)"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 6, doc:rae6/Schematics_3.0 p. 4"
+    - value: "APE regulators: N4201 DC-DC LM2708HTLX 1.57V/1.35V (V15, OMAP core); N4200 LP3981YDX 2.8 V 0.3 A (V28: APE logic, NAND); N4202 LP2985ITLX 1.8 V/150 mA (V18, SDRAM); N5200 LP3985ITLX-3.0 (VMMC, enable GPIO15); N2001 LP2985A-3.3 (V33, OMAP USB block, enable GPIO3)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 19, doc:rae6/Iss1/06-rae6-BB p. 20, doc:rae6/Iss1/02-rae6-parts p. 20, doc:rae6/Iss1/02-rae6-parts p. 21"
+    - value: "codes: N4201 4346045, N4200 4342341, N4202 4349815, N5200 4341715, N2001 4340663"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 3, doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 6"
+    - value: "APE: N4800 VOLTAGE SUPERVISOR TPS3103E12DBVR (PURX delay); D4801 2XBUFFER O/DRAIN 74LVC2G07 (sleep-clock level shifter)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 19, doc:rae6/Iss1/02-rae6-parts p. 21, doc:rae6/Iss1/06-rae6-BB p. 12, doc:rae6/Iss1/06-rae6-BB p. 58"
+    - value: "codes: N4800 4341781, D4801 4349821"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 6"
+    - value: "APE serial-bus devices: D4400 COP8 keyboard controller (I2C + interrupt), N4100 audio DAC (I2C control, McBSP1 data), N2100 LM4855 amplifier (3-wire SPI on McBSP2), displays on uWire"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 15, doc:rae6/Iss1/06-rae6-BB p. 16"
+    - value: "UI flex 1BD: LED driver TK11851L, level shifters '2 dual buffers' for the cover display"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 29, doc:rae6/Iss1/06-rae6-BB p. 33, doc:rae6/Iss1/06-rae6-BB p. 37"
+    - value: "UI flex parts: N101 TK11851LTL-G, D100/D101 74LVC2G34, N102/N103 UMD3N"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 11"
+    - value: "ASIPs: R2003 USB (4129001), R2700 SIM interface (4129071), R5200 MMC filter (4129101), Z4400-Z4403 10-ch ESD/EMI (4129035)"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 4"
+    - value: "no EEPROM and no touch controller among the D/N items"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 18, doc:rae6/Iss1/02-rae6-parts p. 19, doc:rae6/Iss1/02-rae6-parts p. 20, doc:rae6/Iss1/02-rae6-parts p. 21"
+    - value: "by the images: the gauge driver zocus"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  rf:
+    - value: "CMT: N7500 'HONI56F LFBGA88' = RF ASIC 'Honi': direct-conversion RX and TX, I/Q modulator and demodulator, PLL and dividers, LNAs for GSM850/EGSM900 and GSM1800, power-control op-amp"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 21, doc:rae6/Iss1/07-rae6-RF p. 5, doc:rae6/Iss1/07-rae6-RF p. 27, doc:rae6/Iss1/07-rae6-RF p. 28, doc:rae6/Iss1/07-rae6-RF p. 43"
+    - value: "Honi code 4380009 (LFGBGA88 6x6 0.5); schematic label HONI56F"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 3, doc:rae6/Schematics_3.0 p. 13"
+    - value: "PA N7700 'PW AMP RF9250E4.1 MICRO GSM/EDGE': two chains (850/900 and 1800/1900), internal power detector, EDGE mode"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 21, doc:rae6/Iss1/07-rae6-RF p. 5, doc:rae6/Iss1/07-rae6-RF p. 27"
+    - value: "PA code 4355641 (LGA)"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 3"
+    - value: "VCO G7500 3296-3980 MHz 4-band (Matsushita) with balun T7500; VCTCXO G7501 26 MHz; loop filter external"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 19, doc:rae6/Iss1/02-rae6-parts p. 25, doc:rae6/Iss1/07-rae6-RF p. 5, doc:rae6/Iss1/07-rae6-RF p. 43"
+    - value: "codes: G7500 4520007, G7501 4510417, T7500 4550187"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 3, doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 4"
+    - value: "antenna switch module Z7600 'DIPL+3SW 824-960/1710-1990MHZ' (3 control lines from Honi); RA-4 fits RX SAW Z7601 881.5+-12.5 MHz and TX SAW Z7700 836+-12.5 MHz; Z7602 1842.5 MHz, BAW Z7603 1960 MHz as RAE-6"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 26, doc:rae6/Iss1/02-rae6-parts p. 27, doc:rae6/Iss1/07-rae6-RF p. 17"
+    - value: "codes of the parts shared with RAE-6: Z7600 4510453, Z7602 4511457, Z7603 4513063, T7700 4550223"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 3, doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 4, doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 7"
+    - value: null
+      evidence: "[U]"
+      note: "codes of the RA-4 variant filters Z7601 (881.5 MHz) and Z7700 (836 MHz) not stated; looked in: 02-rae6-parts p. 27, SB-009"
+    - value: "RF<->baseband control bus 'RFBus' (RFBusClk, RFBusData, RFBusEna1) from the UPP; analog I/Q, TXC, AFC through UEMEK; regulators VR1-VR7, reference VrefRF01"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/07-rae6-RF p. 5, doc:rae6/Iss1/07-rae6-RF p. 8, doc:rae6/Iss1/07-rae6-RF p. 13, doc:rae6/Iss1/06-rae6-BB p. 12"
+    - value: "internal antenna I204 + coax I206, RF connector X7600; separate triple-band antennas for RAE-6 and RA-4"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 8, doc:rae6/Iss1/02-rae6-parts p. 26, doc:rae6/Iss1/07-rae6-RF p. 17"
+
+memory:
+  flash:
+    - value: "CMT: flash die inside the StUF D2800 (stacked UPP + flash); no separate CMT flash designator in the parts list (D items: D2200, D2800, D4400, D4800, D4801, D5000, D5080)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 18, doc:rae6/Iss1/02-rae6-parts p. 19, doc:rae6/Iss1/06-rae6-BB p. 10"
+    - value: "CMT flash size: block diagrams say '64Mb' flash in the StUF; the text gives a 32 Mbit NOR for the program code"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 10, doc:rae6/Iss1/06-rae6-BB p. 13, doc:rae6/Iss1/06-rae6-BB p. 12"
+    - value: "StUF symbol brings out the memory bus (ExtAdDa0:15, ExtAd16:22, MemAd19-21, FlsCSX, Fls2CSX, FlsClk, FlsAVDX, FlsBAAX, FlsPS, FlsRdy, FlsRstX, ExtWrX, ExtRdX), VCCmem/VCCqmem on VIO 1.8 V, Vppmem from test pad VPP"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/08-rae6-schematics p. 5, doc:rae6/Schematics_3.0 p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "CMT flash manufacturer part and Nokia code not stated; looked in: 02-rae6-parts, SB-009, schematics"
+    - value: "APE: D5000 'MDOC 1GB 2.7-3.6V PBFREE TFBGA115' on the OMAP flash interface ('NAND/NOR IF Adapter'), 'NAND 64/128MB' in the block diagram; chip select CS0# (J4805), OE# (J4802), Busy# (R4801), RSTIN# (J4803)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 19, doc:rae6/Iss1/06-rae6-BB p. 10, doc:rae6/Iss1/06-rae6-BB p. 55"
+    - value: "D5000 code 4347397; schematic label TH58MBG04G1XG 'MDOC Memory 1GB', annotation 'CS0', 16-bit data, A0-A12, supplies V28"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 3, doc:rae6/Schematics_3.0 p. 7"
+    - value: "1GB = 1 Gbit = 128 MB"
+      evidence: "[D]"
+      source: "derived from 'NAND 64/128MB' (doc:rae6/Iss1/06-rae6-BB p. 10) and the RA-8 diagram 'NAND FLASH 1G' beside 'SDRAM 512M' (doc:ra8/Iss1/06-ra8-BB p. 10)"
+    - value: "no flash alternative by HWID stated"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-029_HWID_version_7100_v2 (Word file) p. 1"
+    - value: "by the images: the flash driver lists 2 parts of 1 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "APE: D5080 'SDRAM 32MX16 1.8/1.8V FBGA54 PBFREE' (FBGA_54_11.6X10.1), 'SDRAM 64MB' in the block diagram, supply V18, self-test ST_APE_RAM_TEST"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 19, doc:rae6/Iss1/06-rae6-BB p. 10, doc:rae6/Iss1/06-rae6-BB p. 56"
+    - value: "D5080 code 4347183; schematic label K4M51163PE-PG1L"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 3, doc:rae6/Schematics_3.0 p. 7"
+    - value: "CMT: no external RAM part; RAM inside the StUF (symbol has VDDRAM supply pins)"
+      evidence: "[D]"
+      source: "derived from doc:rae6/Schematics_3.0 p. 5 and the D-item list of doc:rae6/Iss1/02-rae6-parts p. 18"
+  nand_combo:
+    - value: "APE: D5000 MDOC 1GB (NAND-based flash with controller) TFBGA115"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 19, doc:rae6/Iss1/06-rae6-BB p. 9, doc:rae6/Iss1/06-rae6-BB p. 10"
+    - value: "CMT: D2800 StUF = stacked UPP + flash package"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 18, doc:rae6/Iss1/06-rae6-BB p. 10"
+    - value: "no EEPROM, no separate NAND in the parts list"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 18, doc:rae6/Iss1/02-rae6-parts p. 19"
+  card:
+    - value: "APE: MultiMediaCard on the OMAP1510 MMC interface (MMC spec v3.1), interface voltage 3 V, 'hot swap'"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 17, doc:rae6/Iss1/01-rae6-general p. 5"
+    - value: "VMMC 3.0 V from N5200 (LP3985-3.0, enable GPIO15); MMC power cut after 5 s idle; initialised at boot"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 19, doc:rae6/Iss1/06-rae6-BB p. 20, doc:rae6/Iss1/06-rae6-BB p. 52"
+    - value: "wired lines MMC_CMD, MMC_CLK, MMC_DAT0 only (MMC_DAT1-3 of the OMAP not connected) through ASIP R5200 (EMIF04-MMC02F2) to connector X5200; no level-shifter IC; measured MMCCLK 8.00 MHz"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 7, doc:rae6/Schematics_3.0 p. 14"
+    - value: "connector X5200 'SM MMC CONN 6POL P2.5'"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 26"
+    - value: "card-removal warning: back cover detector switch S4400 (rib on the battery cover) read by the OMAP (0 V closed / 2.8 V open)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 17, doc:rae6/Iss1/06-rae6-BB p. 52, doc:rae6/Iss1/02-rae6-parts p. 25"
+    - value: "cards named: DTS-64, DTS-128; 'RAE-6 MMCard COMPLETE MOD. 128MB' 0631056"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/01-rae6-general p. 11, doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 8"
+  user_drive:
+    - value: "user data in the APE internal flash: formatting (Ctrl+Shift+F at the 'NOKIA' screen) erases all user data 'from phone memory'; SIM and MMC contents are not erased"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-011_Formatting_guide_for_RAE-6_v2 p. 1, doc:rae6/SB-011_Formatting_guide_for_RAE-6_v2 p. 3"
+    - value: "'Backup user data before MDOC troubleshooting'"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 55"
+    - value: null
+      evidence: "[U]"
+      note: "internal user memory size not stated; looked in: 01-rae6-general, 06-rae6-BB, SB-011"
+
+parts:
+  display:
+    - value: "cover ('CMT') display: 128x128, 65536 colours, transflective active matrix, active area 27.3x27.3 mm; module I006 'LCD MODULE 130X130'; COG driver with 132x132x16-bit RAM"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 33, doc:rae6/Iss1/01-rae6-general p. 5, doc:rae6/Iss1/02-rae6-parts p. 7"
+    - value: "cover display interface [APE]: 'DCT4 compatible LCD controller', 9-bit serial, on OMAP1510 uWire chip select CS0 (WIRE_nSCS0), write-only through unidirectional level shifters 2.8 V -> 1.8 V (SDA, CSX, RESX, SCL); reset OMAP GPIO12; TE not connected; 12-pin connector; backlight 3 LEDs in series"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 16, doc:rae6/Iss1/06-rae6-BB p. 17, doc:rae6/Iss1/06-rae6-BB p. 33, doc:rae6/Iss1/06-rae6-BB p. 34, doc:rae6/Iss1/06-rae6-BB p. 36"
+    - value: "PDA display: 'S80L' 640x200 RGB transflective active matrix, 65536 colours (5-6-5), active area 110x34.5 mm; module I007 'LCD MODULE 640X200'"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 31, doc:rae6/Iss1/01-rae6-general p. 5, doc:rae6/Iss1/02-rae6-parts p. 7"
+    - value: "PDA display interface [APE]: OMAP1510 16-bit synchronous LCD interface ('ViSSI': LCD_PXL0-15, LCD_PCLK, LCD_HSYNC, LCD_VSYNC, LCD_AC as DE) + 3-wire 9-bit serial 'LoSSI' on uWire CS3 (WIRE_nSCS3) for commands; reset GPIO13; 40-pin connector; backlight 2x3 white LEDs"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 16, doc:rae6/Iss1/06-rae6-BB p. 17, doc:rae6/Iss1/06-rae6-BB p. 31, doc:rae6/Iss1/06-rae6-BB p. 32"
+    - value: "module codes: I006 4850827 'LCD MODULE 130X130 64KCO AM AMAZON'; I007 4850895 'LCD MODULE 640X200 64KCO LTP-SI'"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 8"
+    - value: "both displays reach the engine through UI flex 1BD and the 61-pin hinge connector (X100 / X4402)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 9, doc:rae6/Iss1/06-rae6-BB p. 30, doc:rae6/Iss1/02-rae6-parts p. 26"
+    - value: "by the images: the display driver lcd_sed15g0"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "lid ('CMT') keypad [APE]: 27 keys on the lid; OMAP1510 keyboard interface 6 columns x 5 rows (KBC5:0, KBR4:0, bus APE_KEYB(10:0)); keys 0-9, *, #, SEND, END, CMT1, CMT2, UP/DOWN/LEFT/RIGHT/PUSH, 'Special key', CBA1-CBA4 command buttons beside the PDA display; 12 keypad signals through the hinge flex"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 35, doc:rae6/Iss1/06-rae6-BB p. 18"
+    - value: "power key on the UI flex -> UEMEK PWRONX [CMT]"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 18, doc:rae6/Iss1/06-rae6-BB p. 35"
+    - value: "QWERTY [APE]: 66 keys + 9-way joystick (67 domes), matrix 8 columns x 12 rows, scanned by keyboard controller COP8 on the engine board; COP8 on the OMAP I2C bus (I2C_sda J4416, I2C_clk J4415) with interrupt KB_irq (J4417); sends key codes as hex"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 36, doc:rae6/Iss1/06-rae6-BB p. 18, doc:rae6/Iss1/06-rae6-BB p. 48"
+    - value: "controller part: D4400 'MCU E 8BIT COP8TAB5HYQ8 LLP44' (type LLP_44)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 19"
+    - value: "bulletin names D4400 'MCU E 8BIT COP8TAC9HYQ8 LLP 44', code 4377081; schematic label COP8TAB5HYQ; reset from APE_GPIO(14); KB_COL(7:0), KB_ROW(11:0); joystick S100"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 6, doc:rae6/Schematics_3.0 p. 12"
+    - value: "QWERTY flex 1CP on 33-pole connector X4401; 8 application shortcut keys (1 user configurable)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 26, doc:rae6/Iss1/01-rae6-general p. 5"
+    - value: "keypad assemblies: T9 keypad 9791288 (Latin), 9797133 (Greek), 9797134 (Cyrillic); QWERTY assemblies 9791301 (UK English), 9797239-9797251 per language"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-012_T9_keypads_and_qwerty_keypad_assemblies_v2 p. 1, doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 8"
+  camera:
+    - value: "none on the hardware: no camera part in the parts list; OMAP camera-interface pins (CAM_EXCLK, CAM_LCLK, CAM_D0-D7, CAM_VS, CAM_HS, CAM_RSTZ) drawn without nets"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 19, doc:rae6/Iss1/08-rae6-schematics p. 7"
+    - value: "the general chapter nevertheless lists 'VGA camera (viewfinder in cover, framerate 15 fps)' and the block diagram shows a 'Camera' block on the OMAP (see notes: carried over from the 9500)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/01-rae6-general p. 6, doc:rae6/Iss1/06-rae6-BB p. 10"
+  audio:
+    - value: "earpiece (I004 SPEAKER+SPRING, on the UI flex) driven by UEMEK EARP/EARN [CMT]; microphone (I211 MIC+BOOT) into UEMEK MIC1 with MICB1 bias [CMT]; call codec = UEMEK"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 15, doc:rae6/Iss1/06-rae6-BB p. 28, doc:rae6/Iss1/02-rae6-parts p. 7, doc:rae6/Iss1/02-rae6-parts p. 8"
+    - value: "APE audio DAC N4100 'ANALOG SN0404109ZQER 2.7-3.6V BGA80' = TLV320AIC23B: I2S data on OMAP McBSP1, control on I2C, master clock from McBSP3 clock output, supply V28"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 20, doc:rae6/Iss1/06-rae6-BB p. 15, doc:rae6/Iss1/06-rae6-BB p. 16"
+    - value: "N4100 code 4346165, also described 'STE. CODEC W/AF AMP(TLV320AIC23B)'; schematic label TLV320AIC23BIZQE"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 3, doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 6, doc:rae6/Schematics_3.0 p. 8"
+    - value: "amplifier N2100 'AF AMP LM4855ITLX' [APE]: stereo outputs to the Pop-Port (LOUT/ROUT), differential mono output to the 16 mm IHF speaker (I205 SPEAKER HF 8R), supply VBAT, controlled over a 3-wire SPI bus = OMAP McBSP2"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 14, doc:rae6/Iss1/06-rae6-BB p. 15, doc:rae6/Iss1/02-rae6-parts p. 20, doc:rae6/Iss1/02-rae6-parts p. 8, doc:rae6/Iss1/01-rae6-general p. 6"
+    - value: "IHF speaker B010 is reached through the QWERTY flex connector (IHF_N/IHF_P); LM4855 ENB/CLK/DATA = MCBSP2 SYNC/CLK/DOUT; DAC line inputs take UEMEK nets VAFR/XEAR/VAFL"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 8, doc:rae6/Schematics_3.0 p. 12"
+    - value: "N2100 code 4341617"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 6"
+    - value: "call audio to speaker/accessory: UEMEK XEAR (mono, analog) -> APE audio DAC -> LM4855 Phone_In_IHF (IHF) or LIN/RIN (accessory); accessory microphone XMIC -> UEMEK MIC2 (MICB2)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 15"
+    - value: "APE audio (MP3, AAC ...): OMAP -> DAC over I2S -> LM4855 -> IHF or Pop-Port stereo; HEADINT / HOOKINT accessory detection via UEMEK"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 15, doc:rae6/Iss1/06-rae6-BB p. 16, doc:rae6/Iss1/06-rae6-BB p. 26"
+    - value: "digital PCM between the two DSPs over XABUS; Bluetooth audio over OMAP MCSI1 (PCM)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 13, doc:rae6/Iss1/06-rae6-BB p. 16"
+  fm:
+    value: "none: no FM receiver IC in the parts list or schematics; only the accessory 'FM Radio Headset (Pop-port) HS-2R'"
+    evidence: "[C:fw]"
+    source: "doc:rae6/Iss1/02-rae6-parts p. 20, doc:rae6/Iss1/02-rae6-parts p. 21, doc:rae6/Iss1/01-rae6-general p. 11"
+  bluetooth:
+    - value: "APE: single-chip 'BC02' (CSR) with radio, baseband, MCU and on-chip ROM; N6030 'BC213143A-17-RK-E4' TFBGA84"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 18, doc:rae6/Iss1/02-rae6-parts p. 21"
+    - value: "N6030 code 4370975"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 3"
+    - value: "interface: control on OMAP UART1, audio on OMAP MCSI1 (PCM)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 16, doc:rae6/Iss1/06-rae6-BB p. 14"
+    - value: "clock 12 MHz from the APE clock path (Xtal_in at R6043; R6039-R6044, V6030, V6031); supplies Vreg 2.8 V (C6036) and VDD_ANA 1.8 V (C6031)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 58, doc:rae6/Iss1/06-rae6-BB p. 61"
+    - value: "wiring: UART_TX/RX/RTS/CTS -> UART1(3:0); PCM_IN/OUT/SYNC/CLK -> MCSI1(3:0); XTAL_IN from net 12M_OSC (OMAP 12 MHz oscillator) through buffer V6031 switched by V6030 from APE_GPIO(0); RESETB from an APE_GPIO line; Host_WakeUp/PIO6 -> ARMIO(11)"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 9, doc:rae6/Schematics_3.0 p. 7"
+    - value: "RF: ceramic filter Z6030 2441 MHz, balun T6030, own BT antenna; test box JBT-9"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 25, doc:rae6/Iss1/02-rae6-parts p. 26, doc:rae6/Iss1/03-rae6-servsw p. 105"
+  irda:
+    - value: "APE: N4490 'IRDA 1.15MBPS 2.2MM ROHS' (type IRDA_RPM960), metal-shielded 2.2 mm module, on OMAP UART3 (115.2 kbit/s IrDA modulation); used at speeds up to 115.2 kbps"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 21, doc:rae6/Iss1/06-rae6-BB p. 16, doc:rae6/Iss1/06-rae6-BB p. 18, doc:rae6/Iss1/01-rae6-general p. 6"
+    - value: "N4490 code 4865403; schematic label RPM960-H14E3A; LED anode from VBAT through R4490"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 3, doc:rae6/Schematics_3.0 p. 7"
+  usb:
+    - value: "APE: OMAP1510 USB controller, full-speed device (12 Mb/s), USB 2.0 compliant, integrated transceiver; through the Pop-Port system connector; 3.3 V regulator N2001 (LP2985A-3.3) for the OMAP USB block; USB enable 2.8 V at R2004"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 17, doc:rae6/Iss1/06-rae6-BB p. 20, doc:rae6/Iss1/06-rae6-BB p. 25, doc:rae6/Iss1/06-rae6-BB p. 50, doc:rae6/Iss1/01-rae6-general p. 6"
+    - value: "wiring: OMAP USB_DP, USB_DM, USB_PUEN -> ASIP R2003 (EMIF02-USB01F2) -> X2021; N2001 fed from VBUS, enabled by APE_GPIO(3)"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 3, doc:rae6/Schematics_3.0 p. 7"
+    - value: "USB D+/D-/5V/GND also on the after-sales test pads; cable DKU-2"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 27, doc:rae6/Iss1/01-rae6-general p. 11"
+  connector:
+    - value: "Pop-Port system connector X2021 'SM SYST.CONN 14 POL MINI POP-PORT': VCHAR, charge GND, ACI, Vout (2.78 V / 70 mA from UEMEK VAUX2), USB VBUS, USB D+/FBUS RX, USB D-/FBUS TX, data GND, XMIC N/P, HSEAR N/P, HSEAR R N/P; USB is the default, 'FBUS accessories are not supported'"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 26, doc:rae6/Iss1/06-rae6-BB p. 24, doc:rae6/Iss1/06-rae6-BB p. 25"
+    - value: "3.5 mm DC jack (I210); charger pads in the Pop-Port wired to the same lines"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 8, doc:rae6/Iss1/06-rae6-BB p. 26"
+    - value: "FBUS and MBUS exist on the CMT ('two galvanic serial control interfaces') and are brought to 9 test pads on the battery side: TX_D/FBUS_TX, RX_D, USB GND, USB D+, VPP, SCK/MBUS, GND, USB 5V, USB D-"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 12, doc:rae6/Iss1/06-rae6-BB p. 27"
+    - value: "flashing: flash adapter SF-24 on the test pads with FPS-8 / FLS-4S (+ DKU-2 USB cable), or docking station JBV-1 + DA-21 with FPS-8 / FPS-10; module jig MJ-20"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/03-rae6-servsw p. 97, doc:rae6/Iss1/03-rae6-servsw p. 100, doc:rae6/Iss1/03-rae6-servsw p. 101, doc:rae6/Iss1/03-rae6-servsw p. 102, doc:rae6/Iss1/03-rae6-servsw p. 103"
+  vibra:
+    - value: "none: no vibra motor in the parts lists (mechanical or engine)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 7, doc:rae6/Iss1/02-rae6-parts p. 8, doc:rae6/Iss1/02-rae6-parts p. 25"
+    - value: "UEMEK VIBRA and BUZZO pins drawn without nets"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 4"
+  lights:
+    - value: "one DC-DC LED driver TK11851L (on the UI flex) for all lights; it feeds either the PDA display backlight (2x3 white LEDs, 2x13 mA) or the cover display (3 LEDs, 13 mA) + lid keypad (2 LEDs, 10 mA), never both; enable DRVEN; UEMEK PWM outputs Dlight and Klight switch/dim the chains under APE control"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 22, doc:rae6/Iss1/06-rae6-BB p. 36, doc:rae6/Iss1/06-rae6-BB p. 37, doc:rae6/Iss1/06-rae6-BB p. 31"
+    - value: "driver N101 TK11851LTL-G, switches N102/N103, keypad LEDs V101/V102; about 10.8 V when lit; SMPS clock 250 kHz"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 11, doc:rae6/Schematics_3.0 p. 14"
+    - value: null
+      evidence: "[U]"
+      note: "no QWERTY keyboard backlight and no indicator LED described; looked in: 06-rae6-BB, 02-rae6-parts"
+  sensors:
+    - value: "lid hall switch on the QWERTY flex, wired to a dedicated COP8 input (magnet in the lid: I012 MAGNET); COP8 reports lid-open to the OMAP [APE]"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 17, doc:rae6/Iss1/06-rae6-BB p. 36, doc:rae6/Iss1/02-rae6-parts p. 8"
+    - value: "hall IC = N010 TLE4917 on QWERTY flex 1cp_09b"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 12"
+    - value: "back cover switch S4400 'SM SW DETECTOR SWITCH' (rib on the battery cover) -> OMAP ARMIO [APE]"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 17, doc:rae6/Iss1/06-rae6-BB p. 10, doc:rae6/Iss1/02-rae6-parts p. 25"
+    - value: "battery temperature NTC 47 kOhm on the engine PWB -> UEMEK BTEMP [CMT]"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 21, doc:rae6/Iss1/06-rae6-BB p. 22"
+    - value: null
+      evidence: "[U]"
+      note: "no ambient-light, tilt or slide sensor described; looked in: 06-rae6-BB, 02-rae6-parts"
+  battery:
+    - value: "SIM [CMT]: small SIM, 1.8 V and 3 V; SIM interface partly in UEMEK (VSIM), driven by the UPP; SIM ASIP R2700, connector X2700 (SM SIM CONN 2X3POL)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 12, doc:rae6/Iss1/06-rae6-BB p. 44, doc:rae6/Iss1/01-rae6-general p. 5, doc:rae6/Iss1/02-rae6-parts p. 26"
+    - value: "R2700 = EMIF03-SIM01F2, code 4129071"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 4, doc:rae6/Schematics_3.0 p. 4"
+    - value: "battery BP-6M Li-Po 970 mAh, 3 contacts (VBAT, BSI, GND; connector X2020), BSI resistor 82 kOhm, nominal 3.6 V, cut-off 3.1 V, charging 4.2 V; temperature NTC inside the phone"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 21, doc:rae6/Iss1/06-rae6-BB p. 22, doc:rae6/Iss1/01-rae6-general p. 11, doc:rae6/Iss1/02-rae6-parts p. 26"
+    - value: "charging [CMT, UEMEK]: all DCT4 chargers, 2-wire charging only, 1 Hz PWM on the charge switch, 3.5 mm DC plug and Pop-Port VCHAR; chargers ACP-12E/U, LCH-12, AC-1E; fuse F2020 1.5 A"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 22, doc:rae6/Iss1/06-rae6-BB p. 26, doc:rae6/Iss1/01-rae6-general p. 11, doc:rae6/Iss1/02-rae6-parts p. 19"
+    - value: "RTC backup G2400 'CELL CAPACITOR 0.01MAH 3V3' (rechargeable, VBACK 2.0-3.3 V)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 19, doc:rae6/Iss1/06-rae6-BB p. 22"
+    - value: "G2400 code 4700141, described 'CELL CAPACITOR 0.015MAH 3V3'"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-009_Special_component_handling_for_RAE-6 p. 3"
+    - value: "EM calibration limits: BSI gain 970-1100, ADC gain 25400-29000, VCHAR 58000-62000, ICHAR 4050-4800"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/03-rae6-servsw p. 96"
+  unusual:
+    - value: "self-test name ST_APE_RAM_TEST (Phoenix)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 56"
+    - value: "APE boot path: MDOC on flash chip select 0 with Busy#/RSTIN# timing check (Busy# rises at latest 1055 us after RSTIN#); the MDOC is the only non-volatile APE memory (boot device)"
+      evidence: "[D]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 55; derived: no other APE flash in doc:rae6/Iss1/02-rae6-parts p. 19"
+    - value: "no WLAN: no WLAN part in the parts list or schematics"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 20, doc:rae6/Iss1/02-rae6-parts p. 21, doc:rae6/Iss1/08-rae6-schematics p. 1"
+    - value: "OMAP1510 peripheral map used: UART1 = Bluetooth, UART2 = XBUS, UART3 = IrDA; McBSP1 = audio DAC (I2S), McBSP2 = amplifier SPI, McBSP3 clock = DAC master clock; MCSI1 = Bluetooth PCM, MCSI2 = XABUS; uWire CS0 = cover display, CS3 = PDA display; I2C = audio codec + COP8; LCD interface = PDA display; keyboard interface = lid keys; MMC; USB device"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 16"
+    - value: "production/test: 9 after-sales test pads (FBUS, MBUS, VPP, USB); StUF JTAG/Emu/GenTest pins and flash-bus test points J2814-J2818; OMAP JTAG (TDI/TDO/TMS/TCK/nTRST/nEMU0/1)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 27, doc:rae6/Iss1/08-rae6-schematics p. 5, doc:rae6/Iss1/08-rae6-schematics p. 7"
+    - value: "service bulletin SB-015: EM calibration with the DA-21 switch in 'Local' writes a BSI value of about 21000 (correct 950-1150) and the phone no longer starts"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-015_EM_calibration_v2 p. 1"
+
+boards:
+  engine:
+    - value: "engine module 1BC: 'Parts List for RAE-6/RA-4 Engine Module (1bc_10e)', item I203 '1BC Engine MODULE'"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 10, doc:rae6/Iss1/02-rae6-parts p. 8"
+    - value: "three PWBs: engine board, UI flex 1BD (I102 '1BD UI MODULE', 150x70 mm, 61-pin hinge connector X100), QWERTY flex 1CP (I109)"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/06-rae6-BB p. 9, doc:rae6/Iss1/06-rae6-BB p. 28, doc:rae6/Iss1/06-rae6-BB p. 29, doc:rae6/Iss1/06-rae6-BB p. 30, doc:rae6/Iss1/02-rae6-parts p. 7"
+    - value: "module versions 1bc_10e / 1bc_11e, 1bd_10b, 1cp_09b"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 1, doc:rae6/Schematics_3.0 p. 15, doc:rae6/Schematics_3.0 p. 12"
+    - value: "location of the changes: C4405/C4406 on the COP8 I2C lines, R4411/R4412 and Z4404-Z4406 at the QWERTY flex connector, R2217 at UEMEK MICB1 ('1BC_11 only' notes)"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/Schematics_3.0 p. 12, doc:rae6/Schematics_3.0 p. 4"
+    - value: "tools: module jig MJ-20, docking station JBV-1 with adapter DA-21, flash adapter SF-24"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/03-rae6-servsw p. 44, doc:rae6/Iss1/03-rae6-servsw p. 101, doc:rae6/Iss1/03-rae6-servsw p. 102, doc:rae6/Iss1/03-rae6-servsw p. 97"
+    - value: "RA-4 variant parts on the same module: Z7700 SAW 836+-12.5 MHz (EU: 897.5+-17.5 MHz); Z7601 SAW 881.5+-12.5 MHz (EU: 942.5+-17.5 MHz); R7799 (RESISTOR 10R) not assembled in RA-4; separate RA-4 antenna"
+      evidence: "[C:fw]"
+      source: "doc:rae6/Iss1/02-rae6-parts p. 27, doc:rae6/Iss1/07-rae6-RF p. 17"
+  hwid:
+    - value: "HWID 6100 = PWB 1BC_10; HWID 7100 = PWB 1BC_11"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-029_HWID_version_7100_v2 (Word file) p. 1"
+    - value: "HWID 6100 -> 7100 changes: R4412 deleted (1430700 CHIPRES 10R 0402); R4411 deleted (1825133 CHIP VARISTOR VWM14V); R2217 added (1430744 470R); C4405, C4406 added (2320546 27p); C2701, C2702 added (2320536 10p); Z4404, Z4405, Z4406 added (4129061 ASIP EMI/ESD FILTER BGA6); R7507 22k (1430788) -> 6k8 (1430774)"
+      evidence: "[D]"
+      source: "derived for RA-4 from the RAE-6-only document doc:rae6/SB-029_HWID_version_7100_v2 (Word file) p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "MCU software prerequisite of HWID 7100: none stated; looked in: SB-029 (Word file)"
+    - value: null
+      evidence: "[U]"
+      note: "HWID values of RA-4 not stated (SB-029 is titled RAE-6); looked in: SB-029, 02-rae6-parts"
+
+firmware:
+  census:
+    value: "5 builds; packages that name the type: ok 2; images by role: ape-disk 21 mcu 1; versions 4.49.00 to 4.64.40; dates 01-06-05 to 27-04-06; decryption supported 5; builds shared with RAE-6"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 216"
+  record:
+    value: "library: no package of its own (rides RAE-6's)"
+    evidence: "[C]"
+    source: "prior:manifest row 216"
+  versions:
+    value: "3.06.01, 4.49.00, 4.55.01, 4.59.21, 4.64.40"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2140 2141 2142"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 00EC:2250 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 5; bytes: dsp 589564; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "19 self-tests named in a build: ST_APE_POST_CODE_TEST ST_APE_RAM_TEST ST_APE_TEST ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CURRENT_GAUGE_IF_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST ST_XABUS_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "35 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "30 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll, wdog; display lcd_sed15g0; dma dma; dsp-interface mdi; flash flash; gauge zocus; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "11 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "stuf"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "omap1510"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "zocus"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "silicon.companions"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "honi"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "nand"
+    basis: "documents"
+    from:
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "diskonchip"
+    basis: "documents"
+    from:
+      - "memory.flash"
+      - "memory.nand_combo"
+      - "memory.user_drive"
+  - item: "mmc"
+    basis: "documents"
+    from:
+      - "memory.card"
+      - "memory.user_drive"
+  - item: "camera-omap"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "bt102-bc02"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "bt202-bc3"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "ir-rpm960"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "codec-tlv320aic23"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "kbd-cop8"
+    basis: "documents"
+    from:
+      - "parts.keypad"
+      - "parts.sensors"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "battery-bp6m"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-640x200"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "omap1510-dsp"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "ti925t"
+    basis: "documents"
+    from:
+      - "silicon.arm_core"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-sed15g0"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "link-xbus"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+      - "silicon.family"
+
+open_questions:
+  conflicts:
+    - about: "identity.label"
+      kind: "record"
+      record: "generation 'DCT4.5 + OMAP APE' (prior:matrix)"
+      finding: "the documents print 'DCT4 common baseband'; 'DCT4.x' appears only in abbreviation lists; 'DCT4.5' nowhere"
+      source: "reading:dct4: doc:rm12/Schematics_4.0 p. 2; doc:rae6/Iss1/06-rae6-BB p. 12; doc:ra2/Iss1/06-ra2-BB p. 5, 10"
+    - about: "sources.documents"
+      kind: "record"
+      record: "'derived; the manual is RAE-6 only' (the matrix, confidence D)"
+      finding: "the L3/L4 manual is titled RAE-6/RA-4 throughout and has a page of RA-4 variant parts (two SAW filters; GSM 850 in place of 900): the row is [C:fw]"
+      source: "reading:dct4: doc:rae6/Iss1/01-rae6-general p. 5, 9; 02-rae6-parts p. 27"
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "the cellular engine 'STUF; UPP' with the UPP unidentified; its flash '32 Mbit' (prior:work the hardware families)"
+      finding: "'StUF = Stacked UPP + Flash'; the 9300i's diagram names UPP8M v4.2 + 64 Mbit; the text's 32 Mbit sentence is the 9500's, carried over; no code or marking is printed anywhere"
+      source: "reading:dct4: doc:rae6/Iss1/06-rae6-BB p. 10, 12-13; doc:ra8/Iss1/06-ra8-BB p. 10"
+  questions:
+    - question: "the UPP inside the StUF (the 9300i's diagram says UPP8M v4.2 for the same part name 'V11.2E'; what 'V11.2E' encodes is not explained) and its flash: 64 Mbit by the diagrams, 32 Mbit by a sentence carried over from the 9500's text; the CMT image goes into it"
+      closes_by: "hardware"
+      source: "reading:dct4"
+      answer: "narrowed [C:fw]: the CMT builds accept the ASIC ids 1130 1131 2140 2141 2142 and carry the 24-row UPP block table (census:dct4 two-node CMT images)"
+    - question: "which of the two XBUS side lines (OMAP GPIO8 and ARMIO3, on the UPP's keyboard-port pins P13 and P11) is the application processor's wake and which the cellular engine's; the XBUS protocol and bit rate"
+      closes_by: "firmware"
+      source: "reading:dct4"
+    - question: "the OMAP1510's chip-select base addresses, DPLL multipliers and ARM/DSP clock programming: 150 MHz is the only figure the documents give (a 12 MHz crystal and the SDRAM clock on the Communicators)"
+      closes_by: "firmware"
+      source: "reading:dct4"
+    - question: "the OMAP GPIO/ARMIO numbers of the back-cover switch, the keyboard controller's interrupt and the IrDA shutdown (the schematics give bus indices)"
+      closes_by: "firmware"
+      source: "reading:dct4"
+    - question: "the DiskOnChip: whether the code change 4347077 (9500) to 4347397 (9300) is another device or a second source"
+      closes_by: "hardware"
+      source: "reading:dct4"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 216
+      designator: "RA-4"
+      family: "APE+CMT (OMAP1510 + UPP8M)"
+      model: "9300b"
+      network: "GSM"
+      main_asic: "STUF; UPP; OMAP1510 (HELEN V1)"
+      companion: "UEMEK v2.0"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "read: the common RAE-6/RA-4 L3/L4 manual Iss1 (00-08), L1_L2_3.0; RAE-6-only documents used for derived facts: Schematics_2.0/3.0, bulletins SB-009..SB-029 (rae6/*); missing for RA-4: any RA-4-only document (no RA-4 schematics, bulletins, HWID list or codes for the two variant SAW filters); no later L3/L4 issue; looked in: all rae6 documents"
+  documents_status: null
+  web: []

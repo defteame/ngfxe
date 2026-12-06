@@ -1,0 +1,923 @@
+schema: 7
+
+summary:
+  designator: "RM-194"
+  aliases: []
+  model: "N77"
+  names:
+    - "N77"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+    - "omap1"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAP3GS V2.0E"
+    - "HELEN3 PS2.0"
+  pmic:
+    - "AVILMA 1.05C"
+    - "BETTY"
+  dsp: "RAP DSP, its program in DSP0, MDI + HELEN3's C55x (APE)"
+  ui: "S60 3rd"
+  announced: "2007-02-12"
+  released: "2007-06-11"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 16
+  mcu_sw_versions: 6
+  first_version: "2.0720.1.0.1"
+  last_version: "3.0838.22.0.1"
+  census: "joined"
+  builds: 6
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-194"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "\"BB5\" (service tools: \"Flash functionality for BB5 and DCT-4 terminals\", \"Generic flash adapter base for BB5\")"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 30, 33"
+    - value: "digital baseband = ISA-based modem section (RAP ASIC + NOR flash + SDRAM) plus Symbian-based application section (application processor ASIC + DDR/NAND combo)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 189"
+    - value: "energy-management pair AVILMA / \"Vilma\" (N2200) + BETTY (N2300)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 193, 197; doc:rm194/Sch1.0 p. 2"
+  names:
+    - value: "Nokia N77"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 1"
+    - value: "printed \"N77 RM-194/RM-195\" and \"N77/ RM-194\""
+      evidence: "[C:fw]"
+      source: "doc:rm194/L1L2-4.0 p. 1; doc:rm194/Sch1.0 p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "no N77-n style suffix is printed; looked in: Iss1/L3L4, Sch1.0, L1L2-2.0, L1L2-4.0, bulletins with text"
+  relations:
+    - value: "RM-195 (Nokia N77): variant without the WCDMA radio interface; its RF block diagram is that of RM-194 less the WCDMA-specific components; the spare-part overview marks the WCDMA lid \"only for RM-194\"; RM-195 shares the L1/L2 manual and has no L3/L4 manual or schematics in the set"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 15, 206; doc:rm194/L1L2-4.0 p. 1, 2, 6"
+    - value: "engine relative by parts"
+      evidence: "[D]"
+      note: "from: the IC labels of the two schematic sets"
+    - value: ": Nokia N92 RM-100 carries the same RAP3GS V2.0E-PA, HELEN3 PS2.0 N3, AVILMA 1.05C, BETTY, PIHI, STV0984N, BTHFM1.0 and the same two memory combos ; programme name printed on the power figure and in a bulletin: \"Metro\""
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 191; doc:rm194/SB/DP-V7.0 p. 2; doc:rm194/Sch1.0 p. 3, 4; doc:rm100/Sch3.0 p. 5, 6"
+  radio:
+    - value: "WCDMA 2100 (Rx 2110-2170 MHz, Tx 1920-1980 MHz) + EGSM900 / GSM1800 / GSM1900; \"3GPP Release 99H terminal\"; WCDMA up to 384 kbps down / 384 kbps up with CS speech 64 kbps"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 15, 16, 20"
+    - value: "EGPRS multislot class 11 (4+3, max 5), DTM multislot class 9 (3+2, max 5); the feature list prints \"EGPRS (Class A, Multislot class 11)\" and \"quadband GSM/EDGE (EGSM900/1800/1900)\""
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 15, 16"
+    - value: "GSM power levels 2 W / 1 W / 1 W; the WCDMA power line is printed \"-50 ... -24 dBm\""
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 20"
+    - value: null
+      evidence: "[U]"
+      note: "HSDPA: not mentioned; looked in: general information, system module, RF chapter"
+    - value: "hardware is quad-band capable by its parts: \"GSM quad band dual PA\" TXFEM N7520 (RF9282E6.5), Tx SAW Z7500 850/900 MHz, block-diagram note \"QB GSM / WCDMA Band I\""
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 101, 207; doc:rm194/Sch1.0 p. 5"
+    - value: "separate GSM and WCDMA antennas"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 207, 208"
+    - value: "DVB-H receive 470-750 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 193"
+  ui_platform:
+    - value: "\"Symbian 9.1 operating system\"; \"User interface: S60 software on Symbian OS\""
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 15"
+    - value: "\"Series 60 3rd Edition\""
+      evidence: "[C:fw]"
+      source: "doc:rm194/L1L2-4.0 p. 1"
+    - value: "MIDP Java 2.0, CLDC 1.1"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 15, 16"
+    - value: "software environments named ISA (modem) and Symbian (applications)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 189"
+    - value: null
+      evidence: "[U]"
+      note: "feature pack: not stated"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2007-02-12"
+      evidence: "[W]"
+      source: "http://www.nokia.com/press/press-releases/showpressrelease?newsid=1104226 (http://web.archive.org/web/20100529220959/http://www.nokia.com/press/press-releases/showpressrelease?newsid=1104226), read 2026-10-10"
+      note: "Nokia's release: 'Nokia N77: Live TV when you want it', February 12, 2007; expected at the announcement: 'expected to start shipping during the second quarter of 2007 in countries where DVB-H services are available'"
+    - value: "2007-02"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_n77-1859.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's listing field 'Feb 2007' (its spec page not read)"
+  released:
+    - value: "2007-06-11"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1132140 (http://web.archive.org/web/20070615022145/http://www.nokia.com/A4136001?newsid=1132140), read 2026-10-10"
+      note: "Nokia's release: 'Nokia N77 multimedia computer starts shipping', June 11, 2007: 'Finland is the first'; 'Later this month also Vietnam and India'; market: Finland"
+    - value: "2007-Q2"
+      evidence: "[W]"
+      source: "https://www.sec.gov/Archives/edgar/data/924613/000110465907058200/a07-20963_16k.htm, read 2026-10-10"
+      note: "Nokia's report: Nokia's results release of 2007-08-02 (as enclosed in its Form 6-K, SEC EDGAR): 'First shipments began of the slim Nokia N76 and the DVB-H enabled Nokia N77'"
+  dates:
+    - value: "L3/L4 manual part no. 9254840 Issue 1 04/2007"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 1, 2"
+    - value: "service schematics version 1.0 dated 13.04.2007 (board 1XA_11)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 1"
+    - value: "L1/L2 manual: draft 0.1 02 Apr 2007, 2.0 23 Apr 2007, 3.0 25 Apr 2007, 4.0 19 Mar 2008"
+      evidence: "[C:fw]"
+      source: "doc:rm194/L1L2-4.0 p. 2"
+    - value: "bulletins with readable dates: SB-011 and SB-013 of 25.06.08 (data packages 6.0 and 6.02), SB-015 of 24.09.08 (data package 7.0)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/SB/DP-V6.0 p. 1; doc:rm194/SB/DP-V6.02 p. 1; doc:rm194/SB/DP-V7.0 p. 1"
+
+silicon:
+  family:
+    - value: "two nodes"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 189, 198"
+    - value: ": CMT = RAP ASIC (schematic: D2800 RAP3GS_V2.0E-PA) running the ISA modem software; APE = \"application processor\" (schematic: D4800 HELEN3_PS2.0_N3) running Symbian and the UI"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 189; doc:rm194/Sch1.0 p. 3, 4"
+    - value: "link CMT<->APE as drawn: bus MESSI_CMT(25:0) between RAP3GS GenIO16-23 (bits 0-7) and HELEN3 pins acflag, caready, acdata, caflag, acready, cadata, acwake, gpio_12"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 3, 4"
+    - value: "bit pairing"
+      evidence: "[D]"
+      note: "from: eight taps and eight bit labels on the HELEN3 sheet, the labels drawn one row low"
+    - value: ": caflag=0, acready=1, cadata=2, gpio_12=3, acflag=4, caready=5, acdata=6, acwake=7; RAP3GS also taps bits 17, 21, 16, 18, 19 on GenIO24-28, and the bit-21 line (GenIO25) is tied to the net DVBH_ACT_1"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 3"
+    - value: "system group PUSL(7:0): PURX (0), SleepClk (1), RstX (2), SleepX (3), APESleepX (4, HELEN3 <-> RAP3GS, test point J4818), SMPSClk (5), SysClk 19.2 MHz (6, RAP3GS -> HELEN3, J4819), Clk600 (7)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 2, 3, 4; doc:rm194/Iss1/L3L4 p. 54, 192"
+    - value: "one more line GEN_CTRL_APE(0) \"BATTERYDET\": RAP3GS GenIO47 -> R4809 1k0 -> HELEN3 pin nfcs_2b"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 3, 4"
+    - value: "name in the text: \"CMT-APE\" arrow in the audio block diagram; no UART / SSI / ISI / XTI name is printed for the link"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 198"
+    - value: "power and reset: AVILMA releases PURX; BETTY (enabled by AVILMA RSTX) makes VCORE; discrete SMPS N4200 makes the APE core supply VCOREA with voltage select on APESleepX and enable on RstX"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 191, 192; doc:rm194/Sch1.0 p. 2, 4"
+    - value: "ownership - APE: display chain (two Epson chips), key matrix and side keys, both cameras (through the STV0984N), microSD, USB device pins, Bluetooth UART, DVB-H; CMT: SIM, audio codec data lines, Bluetooth PCM, FM (I2C), CBUS to the EM ASICs, RFBus, FBUS lines, IHF-amplifier control lines; the ambient-light sensor and the vibra hang on the EM ASICs"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 2, 3, 4; doc:rm194/Iss1/L3L4 p. 196, 197, 201"
+    - value: "by the images: a cellular engine on NOR beside an application engine on NAND whose flash algorithm is 'OMAP1710 UNISTORE-II-1.2.1 ALG'"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "CMT: D2800 RAP3GS_V2.0E-PA (schematic label; drawn with a second symbol block of \"TOP_\" memory pins)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 3"
+    - value: "the manual text says only \"RAP ASIC is a 3G Radio Application Processor\""
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 197"
+    - value: "APE: D4800 HELEN3_PS2.0_N3 (schematic label; sheet title \"OMAP\")"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 4"
+    - value: "the manual text says only \"application processor\" / \"application ASIC\" / \"APE ASIC\""
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 189, 196"
+    - value: null
+      evidence: "[U]"
+      note: "package, marking, Nokia codes: not stated - the L3/L4 manual has no parts list; looked in: Iss1/L3L4, Sch1.0, L1L2-4.0"
+    - value: null
+      evidence: "[U]"
+      note: "alternatives by HWID: none stated"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200 0103192101003000 0103192101013000 010C192101003000 010C192101013000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "by the images: the application engine's flash algorithm is 'OMAP1710 UNISTORE-II-1.2.1 ALG', its containers accept the hardware ids 17100700 17100701 17100702 17100708"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement, SoC"
+      note: "the algorithm's name is the processor's by its token only [D]"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "no ARM core type, cache, MMU or speed statement for either processor (looked in: Iss1/L3L4 system module, BB troubleshooting, glossary; Sch1.0)"
+    - value: "what is printed: HELEN3 pin names armio_4 / armio_5 / armio_14 and arm_boot (tied to GND)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 4"
+    - value: "\"both CPUs\" for RAP and the application processor"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 192"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "38.4 MHz VCTCXO G7500 (NKG3176D) in the RF section, powered by an AVILMA regulator switched by the SleepX signals of both processors; RF clock 38.4 MHz to RAP3GS RFClkP / RFClkN (J2800 / J2801)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 54, 107, 192, 210; doc:rm194/Sch1.0 p. 3, 5"
+    - value: "RAP3GS divides it to SysClk 19.2 MHz for HELEN3 (J4819); the same SysClk net clocks the two display chips D4400 / D4402 (CLKI, test point J4411)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 54, 67, 192; doc:rm194/Sch1.0 p. 4"
+    - value: "38.4 MHz \"BT Clk\" (RFCLKEXT) from the RF ASIC to the BTHFM module REF_CLK"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 107, 192; doc:rm194/Sch1.0 p. 3, 5"
+    - value: "32.768 kHz crystal B2200 on AVILMA -> SleepClk to RAP3GS, HELEN3, BETTY, BTHFM (through R6040) and the DVB-H module (SLEEP_CLK)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 54, 192; doc:rm194/Sch1.0 p. 2, 3, 4"
+    - value: "SMPSClk 2.4 MHz RAP3GS -> BETTY; Clk600 600 kHz BETTY -> APE core SMPS N4200 (RC oscillator at start-up, then SMPSClk / 4)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 192"
+    - value: "PLLs inside RAP and the application processor make the peripheral clocks (MMC, SIM, CCP, I2C, memories)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 192"
+    - value: null
+      evidence: "[U]"
+      note: "core / PLL frequencies: not stated"
+  dsp:
+    - value: null
+      evidence: "[U]"
+      note: "not described as blocks; looked in: system module, glossary, schematics"
+    - value: "what is printed: the AFC voltage \"is generated in BB by DSP\""
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 210"
+    - value: "RAP3GS has supply pins VDDDSP1-3 / VSSDSP1-3"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 3"
+    - value: null
+      evidence: "[U]"
+      note: "a DSP inside HELEN3, the MCU<->DSP interface, DSP memories: not stated"
+    - value: "other signal processors: STV0984N camera accelerator; the DVB-H module (one integrated BB + RF chip) decapsulates IP packets itself"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 193, 194"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 AVILMA_1.05C (schematic label; text \"AVILMA EM ASIC N2200\", \"Vilma (N2200)\", \"EM ASIC N2200\"): start-up logic and reset, charger detection, battery voltage monitoring, 32.768 kHz oscillator, RTC with backup cell, SIM interface, stereo audio codecs and amplifiers, A/D converter, regulators, vibra interface, CBUS"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 193, 197; doc:rm194/Sch1.0 p. 2"
+    - value: "AVILMA rails named on the schematic: VRCP1, VSIM2, VRFC, VR1, VIO, VDRAM, VAUX, VANA, VREF; RF regulators VXO 2.5 V, VCP 4.75 V, VB_EXT 1.35 V; VSIM1 for the SIM"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 2; doc:rm194/Iss1/L3L4 p. 191, 206"
+    - value: "N2300 BETTY_V2.1_V2.2_LFA (schematic label; text \"Betty (N2300)\"): core supply generation (VCORE), charge control, level shifter and regulator for USB/FBUS, battery current gauge, LED driver, VOUT for accessories, CBUS; outputs GenOut1 / GenOut2 / PWM300 used for the keypad-LED switch, the ALS switch and the LED-driver enable"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 192, 197; doc:rm194/Sch1.0 p. 2, 4"
+    - value: "control bus CBUS (CBusClk, CBusDa, CBusEn1X) mastered by RAP3GS; interrupts to RAP3GS on EMINT(1:0)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 2, 3"
+    - value: "start-up order as in the text: AVILMA sleep clock + VANA, VDRAM, VIO, VR1; RSTX enables BETTY (VCORE, 600 kHz RC oscillator); PURX released about 16 ms later"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 192"
+    - value: null
+      evidence: "[U]"
+      note: "package and Nokia codes: not stated (no parts list)"
+  companions:
+    - value: "APE core SMPS N4200 LM3661TLX-1.40 (VCOREA; the text says \"1.3 V/1.5 V for the application processor\")"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 191; doc:rm194/Sch1.0 p. 4"
+    - value: "backlight boost converter N2301 TPS61061YZFR for display and keypad LEDs (\"18 V\"), enabled from BETTY PWM300"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 191, 197; doc:rm194/Sch1.0 p. 2"
+    - value: "camera supplies N5200 LP3985ITLX-2.8 (VCAM28) and N5201 LM3677TLX-1.82 (VCAM18); flash-LED driver N5202 TK11892F-G"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 191; doc:rm194/Sch1.0 p. 4"
+    - value: "microSD interface N4902 LP3929TMEX-AACQ = 3 V regulator with level shifter and EMI filter in one part"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 191, 193; doc:rm194/Sch1.0 p. 4"
+    - value: "LCD-controller 1.5 V regulator N4405 TK63115B-G"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 191; doc:rm194/Sch1.0 p. 4"
+    - value: "DVB-H antenna tuning: charge pump N6800 REG710NA-5 (\"up to 4.5 V\") and op-amp N6651 LMV321"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 191; doc:rm194/Sch1.0 p. 4"
+    - value: "ALS switch N4450 TS5A6542; audio switch N2100 STG3699A; IHF amplifier N2101 TPA2012D2YZH"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 2, 4"
+    - value: "interface protectors: R2007 IP4065CX11 (USB), R2006 IP5040CX11 (audio), EMI filters Z4400-Z4402 (EMIF10-COM01F2), Z4411"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 2, 4"
+    - value: "WCDMA PA DC/DC N7541 LM3202TLX"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 5; doc:rm194/Iss1/L3L4 p. 206"
+    - value: "no keyboard controller, touch controller, separate audio codec or EEPROM on the schematics"
+      evidence: "[D]"
+      note: "from: the component finder sheet"
+    - value: "the text's camera-regulator designators N4441 / N4442 belong to another product (N92)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 194; doc:rm194/Sch1.0 p. 6"
+    - value: "by the images: the chip names the software spells: BCM2048 BETTY OMAP1610 OMAP1710 RAP3 RAP3G RETU TAHVO UEM UEMC UEMCLITE UEMCR UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N7500 PIHI_N2.0 (schematic label; text \"RF ASIC N7500\", with the SAW filter integrated)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 5; doc:rm194/Iss1/L3L4 p. 101, 139, 206"
+    - value: "N7520 TXFEM RF9282E6.5 = \"GSM quad band dual PA\" with switch matrix; N7540 WCDMA PA RF9372E5.2 with DC/DC N7541 LM3202TLX"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 101; doc:rm194/Sch1.0 p. 5"
+    - value: "G7500 VCTCXO NKG3176D 38.4 MHz; G7501 VCO ENFVK3W2F07; two synthesizers, PLLs in the RF ASIC, direct conversion"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 5; doc:rm194/Iss1/L3L4 p. 107, 207, 210"
+    - value: "Z7500 Tx SAW 850/900 MHz, Z7540 duplex filter 1920-1980 / 2110-2170 MHz, baluns; separate GSM and WCDMA antennas (pads X7501-X7503 and X7511 / X7512, RF test connectors X7500 / X7510); a filter net GSM_DVBH_FILT between the GSM antenna connector and the TXFEM"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 5; doc:rm194/Iss1/L3L4 p. 208"
+    - value: "control: \"RFBus\" (RFBusClk, RFBusDa, RFBusEn1X) plus TXP, TXA, RX1, RX2, TXReset / RXRESET from RAP3GS (RFCTRL(8:0)); I/Q on RFCONV(11:0); TXC and AFC from AVILMA; the TXP line is also fed to the DVB-H module"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 206; doc:rm194/Sch1.0 p. 3, 4, 5"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia codes: not stated"
+    - value: "RM-195: same without the WCDMA parts"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 206"
+
+memory:
+  flash:
+    - value: "CMT: D3000 K5G2829ATC-DF75, \"COMBO 8Mx16 NOR 8Mx16 DDR DRAM\" (128 Mbit NOR + 128 Mbit DDR), wired to RAP3GS \"TOP_\" pins"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 3; doc:rm194/Iss1/L3L4 p. 189, 198"
+    - value: "APE: D5000 K5E1G12ACM-S075, \"COMBO 32Mx16 DDR 128Mx8 NAND\" (512 Mbit DDR + 1024 Mbit NAND) on HELEN3 bus NAND_APE (NFlsFD0-7, NFlsCE1 / NFlsCE2, CLE, ALE, WE, RE, WP, RDY)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 4; doc:rm194/Iss1/L3L4 p. 198"
+    - value: "identifiers printed in the flashing chart: manufacturer 00ec (Samsung), device 00A1 (combo) and 22e8 (RAP side)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 58"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia codes, packages: not stated (no parts list)"
+    - value: null
+      evidence: "[U]"
+      note: "alternatives by HWID or bulletin: none stated"
+    - value: "no OneNAND / M3"
+      evidence: "[D]"
+      note: "from: the schematics"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "CMT: 128 Mbit DDR in the D3000 combo; the text says \"128 Mbit SDRAM\", \"modem DDR SDRAM memory has 128 Mbits\" and \"RAM memory is integrated into RAP\""
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 189, 197, 198; doc:rm194/Sch1.0 p. 3"
+    - value: "APE: 512 Mbit DDR in the D5000 combo (32Mx16) on SDRAM_AD_APE / SDRAM_DA_APE / SDRAM_CTRL_APE / SDRAM_BA_APE"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 198; doc:rm194/Sch1.0 p. 4"
+    - value: "display module with built-in RAM 240 x 320 x 18 bit = 1,382,400 bits"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 196"
+  nand_combo:
+    - value: "two combo packages: D3000 = 128 Mbit NOR + 128 Mbit DDR on the RAP3GS memory pins; D5000 = 512 Mbit DDR + 1024 Mbit NAND \"stacked DDR/NAND application memory\" beside HELEN3"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 198; doc:rm194/Sch1.0 p. 3, 4"
+    - value: "mass memory: none (no hard disk, no internal MMC); EEPROM: none shown"
+      evidence: "[D]"
+      note: "from: schematics and feature list"
+    - value: "by the images: the builds write the application engine's NAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "microSD (hot swap) \"up to 2G\", reader X4900 on the main PWB"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 16, 193, 203"
+    - value: "host = HELEN3 MMC2 block: mmc2_clk, mmc2_cmd, mmc2_dat0-3 with direction lines mmc2_cmddir / mmc2_datdir / mmc2_datdir1 and clock feedback mmc2_clkin (bus MMC(15:0)); 4-bit data (D0-D3)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 4"
+    - value: "N4902 LP3929 supplies the card with 3 V and holds level shifter and EMI filter; its enable is drawn on MMC_ENA (OMAP gpio_41) while the text says VSIM2 enables the regulator - both readings recorded"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 191, 193; doc:rm194/Sch1.0 p. 4"
+    - value: "two reader switches: card-detect (\"SD Switch\", OMAP pin mcbsp3_dout) and pre-warning switch for removal (\"SD Pre-warning Switch\", OMAP pin mcbsp3_clk), through filter Z4411"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 193; doc:rm194/Sch1.0 p. 4"
+    - value: "cards listed: microSD 128 MB, 256 MB, 512 MB, 1 GB, 2 GB (types MU-26, MU-27, MU-28, MU-22, MU-37 in list order"
+      evidence: "[D]"
+      note: "from: a scrambled table"
+    - value: ")"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 19"
+    - value: "the text still says \"Mini SD regulator\" / \"mini-SD card interface\" in the power section"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 191"
+    - value: null
+      evidence: "[U]"
+      note: "bus clock: not stated"
+  user_drive:
+    - value: "\"Up to 42 MB of internal dynamic memory\" for user data, reduced by preinstalled applications; USB mass storage class; microSD up to 2 GB"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 16"
+    - value: null
+      evidence: "[U]"
+      note: "which memory holds it is not stated"
+    - value: "the only large on-board flash is the APE 1024 Mbit NAND"
+      evidence: "[D]"
+      note: "from: flash cell"
+
+parts:
+  display:
+    - value: "one display: 2.4\" QVGA 240x320, up to 16.7 million colours (24-bit), module 41.92 x 60.55 x 2.72 mm, built-in RAM 240x320x18 bit, partial idle mode with 8 colours; 24-pin board-to-board connector X4401"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 15, 196, 205; doc:rm194/L1L2-4.0 p. 1"
+    - value: "the text names the interface \"MeSSi-16\" with an 8-bit bus, driven by the application processor, all lines through EMC ASIPs"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 197"
+    - value: "as drawn, two Epson chips sit in the path: HELEN3 MeSSI port (lcdda0-7, lcdcsx, lcdwrx, lcdrdx, lcdcmd, gpio_60 reset; bus MESSI_VIDEO(25:0)) -> D4400 S1D13743B00C50B (the \"LCD controller\", core 1.5 V from N4405) -> 24-bit pixel bus LCD_PXL0-23 + LCD_PCLK + LCD_DE (bus VISSI_SANDSTORM(27:0)) -> D4402 S1D13747 -> 8-bit bus D0-D7, XWE, XRD, D/C, XCS1 (bus MESSI_HURRICANE(11:0)) -> EMI filters Z4401 / Z4402 -> bus MESSI_BROADWAY(18:0) -> LCD connector pins D0-D7, WRX, RDX, D/CX, CSX, RESX, TE"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 4"
+    - value: "D4402 is set up over the APE SPI (SCLK, SDA, XSCS on spiclk, spidout, spi_ncs1; test points J4420-J4422); both chips are clocked from SysClk"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 4; doc:rm194/Iss1/L3L4 p. 67"
+    - value: "self-tests \"LCD controller selftest\" (D4400) and \"Main display selftest\" (D4402)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 67"
+    - value: "backlight: 3 LEDs in series in the module, fed by the external LED driver N2301 (VLEDOUT_DISP, SETCURR), brightness under ambient-light-sensor control"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 78, 197; doc:rm194/Sch1.0 p. 2"
+    - value: "second display: none; TV-out: none"
+      evidence: "[D]"
+      note: "from: no such part or signal in the documents"
+  keypad:
+    - value: "one matrix of 7 rows x 5 columns (Row_0-6, Col_0-4) on HELEN3 kbr / kbc pins (bus KEYB_APE(19:0)); the UI-board keys reach the APE through an ASIP and the 24-pin UI connector X4400"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 196, 205, 206; doc:rm194/Sch1.0 p. 4"
+    - value: "keys: 0-9, *, #, send, end, left / right soft keys, select + up / down / left / right (joystick), edit, clear, apps, operator, TV, camera, volume up / down"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 15, 196"
+    - value: "on the engine PWB: TV key S4403, shutter key S4400, volume / zoom keys S4401 (up) and S4402 (down) (bus SIDE_KEY(6:0)); the text also lists a \"Gallery key\""
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 196; doc:rm194/Sch1.0 p. 4"
+    - value: "power key on a flex (X4410 / X4411) to AVILMA PWRONX"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 190, 196, 204; doc:rm194/Sch1.0 p. 2"
+    - value: "no keyboard controller chip; touch screen: none"
+      evidence: "[D]"
+      note: "from: schematics"
+  camera:
+    - value: "main: 2.0 megapixel CMOS (1600x1200), \"SMIA95\" module, f/3.2, focus 70 cm - infinity, connector X5201; digital zoom printed as \"up to 20 x\" (L3/L4) and \"16x\" (L1/L2)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 15, 194, 195, 204; doc:rm194/L1L2-4.0 p. 1"
+    - value: "front (\"sub camera\"): N5210 VS6451R0BA_T2, CIF+ 384x320 sensor (L1/L2 prints \"CIF CAMERA: 352x288\"), f/2.8, 25 cm - 1 m, 2x digital zoom"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 195; doc:rm194/Sch1.0 p. 4; doc:rm194/L1L2-4.0 p. 1"
+    - value: "hardware accelerator D5200 STV0984N: control and image processing of both cameras, and flash control"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 194, 195; doc:rm194/Sch1.0 p. 4"
+    - value: "camera side: two CCP inputs of the HWA (PDATA1 / PCLK1, PDATA2 / PCLK2) with its own I2C (MSDA / MSCL) and GPIO resets; host side: CCP pair to HELEN3 (HCLKP/N, HDATAP/N <-> ccpclkp/n, ccpdap/n), control over a software I2C on OMAP gpio_11 (SCL) / gpio_62 (SDA), clock from cam_clk, power-down from gpio_6, supply enable CAM_CTRL(2) = gpio_33"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 4"
+    - value: null
+      evidence: "[U]"
+      note: "how the HWA is booted / loaded: not stated"
+    - value: "flash: 4 white LEDs in series in one module with lens, connected by pogo pins (X5200); driver N5202 TK11892F-G under HWA control; the same driver in a low-power mode serves as the video indicator"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 195, 204; doc:rm194/Sch1.0 p. 4"
+  audio:
+    - value: "codec inside AVILMA N2200; audio core = RAP CMT engine ASIC + N2200, joined by digital audio lines EarDataL / EarDataR, MicData, AudioClk, PMARP / PMARN (DIG_AUDIO(7:0)) and CBUS"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 197, 198; doc:rm194/Sch1.0 p. 2, 3"
+    - value: "dynamic earpiece on EarP / EarN; two dynamic IHF speakers on dual class-D amplifier N2101 TPA2012D2; analog switch N2100 STG3699A between speakers and external earpiece lines; control lines AUDIO_CTRL(2:0) from RAP3GS GenIO7-9"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 198, 200; doc:rm194/Sch1.0 p. 2, 3"
+    - value: "microphones: internal electret on Mic1P / Mic1N (bias MicB1), external on Mic2P / Mic2N (bias MicB2); analogue only"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 198, 199"
+    - value: "headset: stereo HSEAR / HSEAR R and XMIC on the Pop-Port; FM audio into AVILMA; Bluetooth audio as PCM between the BTHFM module and RAP"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 193, 198, 199, 202"
+    - value: "separate audio DAC / DSP chip: none"
+      evidence: "[D]"
+      note: "from: schematics"
+  fm:
+    - value: "FM receiver inside the BTHFM module D6035 (BTHFM1.0_2.5V_FM); controlled over I2C from RAP: RAP3GS GenIO30 / GenIO31 (bus I2C(1:0)) -> CBUSCLK/SCL, CBUSDA/SDA with 3k3 pull-ups, interrupt INTX -> RAP3GS GenIO46 (FM_INT)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 193; doc:rm194/Sch1.0 p. 3"
+    - value: "antenna = headset wires (FMANT); stereo audio VAFL / VAFR to AVILMA and through the analog switch to the headset, so the rest of the phone can sleep; supply VFMRAD from VAUX; \"FM radio production test points\" J2023 / J2024 / J2038"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 193; doc:rm194/Sch1.0 p. 2, 3"
+  bluetooth:
+    - value: "D6035 BTHFM1.0_2.5V_FM module (Bluetooth chip + FM chip); version and chip vendor not printed"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 192; doc:rm194/Sch1.0 p. 3"
+    - value: "control / data: UART1 of HELEN3 (tx1, rx1, rts1, cts1) with BT_RESETX on gpio_4, BT_WAKEUP on armio_5, UART_WAKEUP on armio_14 (bus LPRF_APE(7:0))"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 3, 4"
+    - value: "audio: PCM (BT_PCM_CLK / SYNC / IN / OUT) on RAP3GS I2SSCLK, I2SWS, I2SSD1, I2SSD2 (bus PCM(3:0)); the text places Bluetooth audio on RAP"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 198; doc:rm194/Sch1.0 p. 3"
+    - value: "CLK_REQ -> RAP3GS GenIO53; clocks: 38.4 MHz RFCLKEXT from the RF ASIC, SleepClk; VREG_EN from PURX, SLEEPX from RAP3GS; coexistence pins STATUS / RF_ACTIVE / FREQ / TX_CONFX left open (no WLAN)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 192; doc:rm194/Sch1.0 p. 3"
+    - value: "self-tests ST_LPRF_IF_TEST, ST_LPRF_AUDIO_LINES_TEST, ST_BT_WAKEUP_TEST"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 82"
+  irda:
+    value: "none"
+    evidence: "[D]"
+    source: "doc:rm194/Sch1.0 p. 4, 6; doc:rm194/Iss1/L3L4 p. 16"
+    note: "from: no IrDA part on the schematics or in the feature list; HELEN3 pins tx3 / rx3 / rts3 are drawn without a net"
+  usb:
+    - value: "\"USB 2.0 Full Speed with mass storage class\" (12 Mbps) on the Pop-Port"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 16, 193"
+    - value: "transceiver = the USB/FBUS level shifter and regulator inside BETTY N2300; ASIP R2007 at the connector"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 58, 197; doc:rm194/Sch1.0 p. 2"
+    - value: "one bus INTUSB(8:0) joins three parts: BETTY (VM_CLK 0, VP_FRX 1, RCV_FRX2 2, VO 3, FSE0 4, OEX 5, FTX 6, SlaveSWSet 7), HELEN3 (usb0_vm 0, usb0_vp 1, usb0_rcv 2, usb0_txd 3, usb0_se0 4, usb0_txen 5, usb_puen 7; test points J4811-J4817) and RAP3GS (USBVM_Clk 0, USBVP_FRX 1, USBRCV_FRX2 2, USBFSE0_FTX 6; its USBVO, USBOEX, USBDSyncClk pins have no net)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 2, 3, 4"
+    - value: "so the USB function sits on the APE and the FBUS functions (FRX, FRX2, Clk, FTX) on the CMT"
+      evidence: "[D]"
+      note: "from: the tap lists"
+    - value: "the text names no node for the \"USB controller\""
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 193"
+  connector:
+    - value: "X2001 Pop-Port system connector (14 pins): charge, GND, ACI, Vout, USB Vbus, D+ / D-, XMIC N / P, HEAR N / P, HEAR R N / P"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 202, 203; doc:rm194/Sch1.0 p. 2"
+    - value: "X2000 charger plug; X2070 battery connector; X2700 SIM; X4900 microSD"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 203"
+    - value: "FBUS on the Pop-Port USB pins through BETTY and on test pads J2060 (TXD, RXD, RXD2, CLK, VPP, VBUS, GND); MBUS wake-up named as a power-up cause"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 58, 192; doc:rm194/Sch1.0 p. 2"
+    - value: "flashing / service: flash adapter FS-46 (USB / FBUS multiplexed), module jig MJ-123, local mode by BSI pull-down"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 27, 194"
+    - value: "debug pins drawn on the processors: JTAG and ETM pins on HELEN3 and RAP3GS (not brought to a connector)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 3, 4"
+    - value: "internal: UI connector X4400, display connector X4401, main camera X5201, flash connector X5200, power key X4410 / X4411, vibra X2100, DVB-H antenna pogo pin J6650"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 201, 204, 205; doc:rm194/Sch1.0 p. 2, 4"
+  vibra:
+    value: "vibra motor on connector X2100, driven directly by AVILMA N2200 PWM outputs VibraP / VibraN (filter L2130); spare part \"VIBRATOR\""
+    evidence: "[C:fw]"
+    source: "doc:rm194/Iss1/L3L4 p. 197, 198, 201; doc:rm194/Sch1.0 p. 2; doc:rm194/L1L2-4.0 p. 6"
+  lights:
+    - value: "one external LED driver N2301 (TPS61061YZFR boost, \"18 V\") feeds both chains: 3 LEDs in the display and 4 LEDs on the UI board; current feedback through the display LEDs only; the keypad chain is switched through an emitter follower controlled by BETTY GenOut1; enable from BETTY PWM300"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 191, 197; doc:rm194/Sch1.0 p. 2, 4"
+    - value: "the power section instead says the internal LED driver of N2300 is used - both readings recorded"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 192"
+    - value: "keypad lights come on only in the dark, display brightness follows the ambient-light sensor"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 78, 197"
+    - value: "camera flash LEDs double as video indicator"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 195"
+  sensors:
+    - value: "ambient-light sensor V4450 SFH5711 (\"logarithmic ambient light sensor\"): powered through analog switch N4450 (TS5A6542) that BETTY turns on (GenOut2), output read by the AVILMA A/D converter (SLOWAD(5))"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 78, 197; doc:rm194/Sch1.0 p. 2, 4"
+    - value: "battery temperature NTC R2071 47k on the transceiver PWB (BTEMP to AVILMA)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 194; doc:rm194/Sch1.0 p. 2"
+    - value: "microSD card-detect and pre-warning switches on APE inputs"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 193"
+    - value: "hall / slide sensor, accelerometer, proximity sensor, magnetometer: none"
+      evidence: "[D]"
+      note: "from: schematics"
+  battery:
+    - value: "one SIM, 1.8 V / 3 V, supplied by AVILMA VSIM1; internal interface RAP <-> N2200 (SIMClk1, SIMIOCtrl1, SIMIODa1 on INT_SIM(5:0)), external interface N2200 <-> SIM contacts (SIM1Rst, SIM1ClkC, SIM1DaC, SIMDetX); connector X2700, reachable only with the battery removed"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 191, 193, 203; doc:rm194/Sch1.0 p. 2, 3"
+    - value: "battery BP-6M Li-ion 1100 mAh, 3-pole connector X2070: VBAT, BSI (size resistor, read by AVILMA), GND; BTEMP by NTC on the PWB; local mode by BSI pull-down"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 19, 20, 194"
+    - value: "line BATTERYDET from RAP3GS GenIO47 to HELEN3"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 3, 4"
+    - value: "back-up cell G2200 on AVILMA VBack"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 206"
+    - value: "charging: charger plug X2000 to BETTY VCharIn1 / VCharIn2, 0-9 V, 0.85 A; chargers AC-3, AC-4, AC-5, DC-4"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 19, 20, 204"
+  unusual:
+    - value: null
+      evidence: "[U]"
+      note: "described as one integrated BB + RF chip with its regulator and filters - chip name not printed"
+    - value: "DVB-H: receiver module N6301 LBSA09FEN7-XXX (\"DVB-H engine R5\"); 470-750 MHz, 6 / 7 / 8 MHz channels; decapsulates IP packets for the application processor"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 180, 193, 194; doc:rm194/Sch1.0 p. 4"
+    - value: "host bus: SPI on HELEN3 McBSP2 pins (mcbsp2_clkx -> SPI_CLK, mcbsp2_dout -> SPI_DIN, mcbsp2_din <- SPI_OUT, mcbsp2_xsync -> SPI_CS; bus MCBSP2(6:0)); SPI_IRQ -> OMAP pin lcdda9 (DVBH_IRQ), DVB-H_ENA <- OMAP pin lcdda8 (DVBH_PWREN), GPIO6 \"DVBH_ACT_2\" -> OMAP pin mcbsp1_bclk, GPIO3 \"DVBH_ACT_1\" -> RAP3GS GenIO25; GPIO4 / GPIO5 receive the RAP3GS TXP line and its inverse (V6601)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 3, 4"
+    - value: "clock: SLEEP_CLK from SleepClk; the REF_CLK and CLK_REQ pins have no net, so the reference is inside the module"
+      evidence: "[D]"
+      note: "from: the module symbol"
+    - value: "unconnected module pins: SDIO_data1 / SDIO_data2, URX / UTX, RFIN(US)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 4"
+    - value: "antenna in the C-cover / battery cover through pogo pin J6650, tuned by a varactor (V6402): module PWM output GPIO0 -> RC filter -> op-amp N6651 fed from charge pump N6800 (about 5 V, enabled with the module); tuning voltage 0.7 / 2.8 / 4.7 V at 474 / 610 / 746 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 180, 181, 182, 191, 194; doc:rm194/Sch1.0 p. 4"
+    - value: "supplies VBAT and VIO; self-test ST_DVB-H_TEST (codes: self test failed, no connection to module)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 175, 176"
+    - value: "hardware accelerator: camera HWA STV0984N (camera cell); display chips S1D13743 and S1D13747 (display cell); test interfaces: FBUS pads J2060, FM production test points, JTAG / ETM pins on both processors, flash adapter FS-46 with galvanic RF connector, module jig MJ-123"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 27, 176; doc:rm194/Sch1.0 p. 2, 3, 4"
+    - value: "WLAN: none; GPS: none (Bluetooth GPS modules as accessories); hard disk: none; TV-out: none"
+      evidence: "[D]"
+      note: "from: schematics and feature list"
+
+boards:
+  engine:
+    - value: "two modules: transceiver board (baseband + RF) and UI board (key domes and keypad backlights), joined by a board-to-board spring connector / UI flex (X4400)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Iss1/L3L4 p. 189, 196, 204"
+    - value: "board version on the schematics: 1XA_11"
+      evidence: "[C:fw]"
+      source: "doc:rm194/Sch1.0 p. 1"
+    - value: "spare-part names: ENGINE MODULE, UI FRAME assembly, ANTENNA MODULE assembly, WCDMA LID (RM-194 only)"
+      evidence: "[C:fw]"
+      source: "doc:rm194/L1L2-4.0 p. 6, 7"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "module / PWB codes other than 1XA_11, HWID values and in-life hardware changes: not stated; looked in: Iss1/L3L4 - it has no parts list chapter -, Sch1.0, L1L2-2.0, L1L2-4.0, the three readable bulletins, which are software notices"
+
+firmware:
+  census:
+    value: "6 builds; depth full: every package of the subset was read; packages: listed 16 ok 16; images by role: core 6 user-area 15 variant 51; versions 2.0720.1.0.1 to 3.0838.22.0.1; dates 18-05-2007 to 18-09-2008; decryption none needed, plain 6; the Care packing lists' versions 2.0720.1.0.1 3.0747.2.0.3 3.0816.21.0.1 3.0820.21.0.1 3.0827.22.0.1 3.0838.22.0.1 (groups APAC EMEA SWAP)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "16 packages named for the type in the full library's listing; 6 versions by name, 2.0720.1.0.1 to 3.0838.22.0.1; 16 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "library: `N77 RM-194.zip`, 0.84 GB"
+      evidence: "[C]"
+      source: "census:bb5 listing of the BB5 subset (2026-10-09, 60 entries)"
+      note: "contents (versions, variants, image roles, partitions): the census"
+  versions:
+    value: "2.0720.1.0.1, 3.0747.2.0.3, 3.0816.21.0.1, 3.0820.21.0.1, 3.0827.22.0.1, 3.0838.22.0.1; the cellular engine's own identity blocks: 06wk15v48.1, 06wk15v48.2, 06wk15v48.3, 06wk15v48.4"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200 0103192101003000 0103192101013000 010C192101003000 010C192101013000 (the middle digits 192101); the application engine's flash algorithm 'OMAP1710 UNISTORE-II-1.2.1 ALG' accepts the hardware ids 17100700 17100701 17100702 17100708"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR APE NAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT NOLO=11344 CMT UPDAPP=262144 CMT ADL=46248 CMT DSP0=1396012 CMT MCUSW=3600920 APE X-LOADER=8704 APE SOS+LOADER=15872 APE SOS*UPDAPP=779264 APE SOS+UZIP=35328 APE ADL=92672 APE SOS+XZIP=35328 APE SOS*CORE=45250048 CMT SWBL=655360 CMT SUSD=131072 CMT VECTORS=1804 CMT UPDPACK=6684672 APE SOS+ROFS=34143744 APE SOS+ROFX=10752; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: fat rofs rofx rom.eka2; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): APE:ADL=arm9/v4t APE:SOS+LOADER=arm9/v5t APE:SOS+ROFX=none/v4 APE:SOS+UZIP=none/v4t APE:SOS+XZIP=none/v4t APE:X-LOADER=none/v5t CMT:ADL=arm9/v4t CMT:NOLO=none/v4t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 1395036 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "17 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CMT_APE_WAKEUP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_VIBRA_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "43 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "27 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; clock wdog; dsp-interface mdi_rap3g; flash flash; indicators light; the files: hw_aci.c hw_ad.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_kasumi.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_version.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0; device drivers in the ROM's listing: bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd camparifpdd.pdd campdd.pdd custom.ldd dataport.csy dvbhldd.ldd dvbhpdd.pdd ebridgeutil.ldd ecacm.csy ecomp.fsy ecuart.csy ehwa.ldd ehwaomap.pdd elocal.fsy elocd.ldd erawfs.fsy erofs.fsy eusbc.ldd genericlcd_lcd.ldd ircomm.csy iscdriver.ldd iscdriverextension.ldd iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd mednand.pdd mednand1.pdd medsd.pdd msfs.fsy phonetsy.tsy rebootdriver.ldd secldd.ldd sim.tsy sosadlserver.ldd ssi.pdd stildd.ldd test.ldd usbisa.ldd xbus.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rap3gs-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "helen3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "helen3-c55x"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "link-cmt-ape"
+    basis: "documents"
+    from:
+      - "silicon.family"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "dvbh"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "s1d1374x"
+    basis: "documents"
+    from:
+      - "parts.display"
+      - "parts.unusual"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "pihi"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "nand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "mmc"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bp6m"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: Iss1/L3L4 = L3_L4_Issue_1_2007-04_RM-194__nokia_n77_rm-194_l34_sm.pdf (222 pages, one file; chapters 1 general, 2 service tools, 3 BB troubleshooting, 4 RF, 5 camera, 6 TV, 7 system module; no parts list, no schematics chapter); Sch1.0 = Schematics_1.0_2007-04-13_RM-194__N77_RM-194_schematics.pdf (6 sheets, board 1XA_11, text layer usable); L1L2-2.0 = L1_L2_2.0_2007-04-23__Service_Manual_N77.pdf; L1L2-4.0 = L1_L2_4.0_2008-03-19__n77_rm-194_rm-195_sm_l1_l2.pdf; SB/DP-V6.0, SB/DP-V6.02, SB/DP-V7.0 = Service_Bulletins__RM-194_New_minor_data_package_V6.0__MCU_SW_3.0820.21.0.1_.pdf, ..._V6.02__..., ..._New_major_data_package_V7.0__MCU_SW_3.0827.22.0.1_.pdf (software notices, read for dates only); not read: six more data-package bulletins (V1.0, V3.0, V3.02, V3.03, V5.0, V5.01) without text layer; missing: a component parts list (no packages, markings or Nokia codes), HWID information, any hardware service bulletin, a baseband block diagram, any statement of processor cores, the name of the chip inside the DVB-H module, L3/L4 material and schematics for RM-195"
+  documents_status: "doc:rm194; DVB-H"
+  web: []

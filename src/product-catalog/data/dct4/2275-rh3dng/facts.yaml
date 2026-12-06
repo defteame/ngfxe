@@ -1,0 +1,401 @@
+schema: 7
+
+summary:
+  designator: "RH-3DNG"
+  aliases: []
+  model: "2275"
+  names:
+    - "2275"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.6"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S30"
+  announced: null
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 1
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "RH-3"
+    note: "the 2285 without GPS, in the same housing: the same casing"
+
+identity:
+  designator:
+    value: "RH-3DNG"
+    evidence: "[C]"
+    source: "prior:manifest row 13"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (the UEM is described as the DCT4 energy-management IC)"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3L4 Iss1 2003-06/12-sys p. 8"
+  names:
+    value: "Nokia 2275"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3L4 Iss1 2003-06/2-rh3gen p. 5"
+  relations:
+    value: "family RH-3: 2285 = RH-3 (800/1900 CDMA + GPS), 2270 = RH-3P (PCS CDMA 1900 + GPS), 2275 = RH-3DNG (no GPS)"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3L4 Iss1 2003-06/2-rh3gen p. 5"
+  radio:
+    - value: "general chapter: dual-band CDMA (PCS and Cell), no GPS"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/2-rh3gen p. 5"
+    - value: "the RH-3DNG parts list (PWB module 0202107) carries only the PCS chain - PA CX77110 CDMA1900 N802, isolator Z801, duplexer Z804 - and no cell-band PA or duplexer"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/3-rh3parts p. 52-53"
+      note: "both recorded"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+    - value: "S30"
+      evidence: "[D]"
+      source: "prior:manifest row 13"
+      note: "derived from the display class and the die"
+  announced:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — no Nokia release or report read names it"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — no Nokia release or report read names it"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "UPP8M V2.6, marking F751986B C035, UBGA144, D400, code 4370931"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/3-rh3parts p. 52"
+    - value: "the RH-3 and RH-3P sections print F751986E for the same code"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/3-rh3parts p. 21, 37"
+    - value: "UPP8M v2.6 with 8 Mbit RAM stated"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/12-sys p. 12"
+  arm_core:
+    - value: "DBUS 9.6 MHz (DSP), CBUS 1.2 MHz (MCU) in CDMA"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/12-sys p. 9"
+    - value: null
+      evidence: "[U]"
+      note: "ARM core"
+  clocks:
+    value: "VCTCXO 19.2 MHz G500 4510383, crystal 32.768 kHz B200"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3L4 Iss1 2003-06/3-rh3parts p. 52"
+  dsp:
+    - value: "DSP inside UPP (Brain/Body partition, PDRAM)"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/12-sys p. 13"
+    - value: null
+      evidence: "[U]"
+      note: "details"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 13)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMK W-DOG ENA TO21, TFBGA168, D200, code 4370825"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3L4 Iss1 2003-06/3-rh3parts p. 52"
+  companions:
+    - value: "white-LED driver LM2795 D300 4341397"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/3-rh3parts p. 52"
+    - value: "the GPS pair TWL5001 (BB) + TRF5101 (RX) is on RH-3 / RH-3P only"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/3-rh3parts p. 22, 38"
+  rf:
+    value: "Jedi TX RFIC N601 4370941; Yoda DIG-V1 IF IC N700 4370937; Alfred LNA/mixer N901 4370863; PA CX77110 CDMA1900 N802 4350393; VCO G501 4350397"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3L4 Iss1 2003-06/3-rh3parts p. 52"
+
+memory:
+  flash:
+    - value: "Flash 4Mx16 1V8/1V8 VFBGA44, D450, code 4341471"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/3-rh3parts p. 52"
+    - value: "64 Mbit, 1.8 V"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/12-sys p. 13"
+  ram:
+    value: "UPP-internal 8 Mbit; no external SRAM listed"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3L4 Iss1 2003-06/12-sys p. 12; 3-rh3parts p. 52"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "same parts list"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "B/W 96x65"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/12-sys p. 5"
+    - value: "the same chapter also writes \"96 lines x 64 rows\""
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/12-sys p. 13"
+    - value: "9-bit data transfer"
+      evidence: "[C:fw]"
+      source: "doc:rh3/L3L4 Iss1 2003-06/9-bb p. 20"
+  keypad:
+    value: "matrix on UPP S/R lines; side key S300"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3L4 Iss1 2003-06/12-sys p. 14; 3-rh3parts p. 53"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "buzzer B302 5140159"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3L4 Iss1 2003-06/3-rh3parts p. 52"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: "14-pole system connector X104 5460061; 2.5 mm universal headset jack"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3L4 Iss1 2003-06/3-rh3parts p. 53; 12-sys p. 5"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3L4 Iss1 2003-06/12-sys p. 5"
+  lights:
+    value: "white LEDs through LM2795"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3L4 Iss1 2003-06/3-rh3parts p. 52"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "CDMA RF chain Jedi/Yoda/Alfred; inventory level only (out of scope)"
+    evidence: "[D]"
+    note: "from the cells of this row"
+
+boards:
+  engine:
+    value: "PWB module code 0202107, EDMS Issue 3.2"
+    evidence: "[C:fw]"
+    source: "doc:rh3/L3L4 Iss1 2003-06/3-rh3parts p. 3, 5"
+  hwid:
+    value: null
+    evidence: "[U]"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (2275.zip, 1 package); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 1 package byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "1 package; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 13"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its UPP image decrypts end to end"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "documents"
+      record: null
+      finding: "one order code for two UPP markings: 4370873 is 'UPP8M V2.2 F751986B' in most lists and 'UPP8M V2.6 F751986E' in the TME-3 list; 4370931 is printed 'V2.6 F751986E' (RH-3P) and 'V2.6 F751986B' (RH-3DNG) in the same parts chapter"
+      source: "reading:dct4 (the matrix caution confirmed): parts p. 37, p. 52"
+    - about: "identity.radio"
+      kind: "documents"
+      record: null
+      finding: "the general chapter says 'dual-band (PCS and Cell)'; its own parts list carries the PCS chain only"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 13
+      designator: "RH-3DNG"
+      family: "UPP8M v2.x"
+      model: "2275"
+      network: "CDMA"
+      main_asic: "UPP8M v2.6"
+      companion: "UEMK"
+      packages: 1
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rh3: L3/L4 Issue 1 2003-06 (13 chapters, shared by RH-3, RH-3P and RH-3DNG), L1/L2 1.0 (2270/2272); no bulletins (archive listing read 2026-10-08)"
+  documents_status: null
+  web: []

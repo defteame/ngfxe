@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The host's access to the operator's services: internet requests and answers, relay asks and answers, push-to-talk
+//! frames, multimedia messages both ways with the MMSC's echo, and Java apps offered over the air. Each enters the
+//! operator's IP network (`ngfxe_ipnet`) at the network's clock ([`Vnet::now`]); its packets, lines and notes go out at
+//! the next pump ([`Vnet::pump`]). Packets cross at the Gi reference point (`gprs::ggsn`); the MMSC's notifications
+//! reach the phone through the service centre (`crate::mms`).
+
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_emu_core::mms::{MmsMessage, MmsPart};
+use ngfxe_ipnet::mms::Part;
+
+use crate::Vnet;
+
+impl Vnet {
+    /// The internet port's requests not yet handed to the host, each once (after a load, every waiting one again); none
+    /// without `--net internet=host`.
+    pub fn internet_requests(&mut self) -> Vec<ngfxe_ipnet::inet::Request> {
+        self.user_plane.ip.take_requests()
+    }
+
+    /// Delivers the host's answer to an internet request, at the network's clock, to the connection or transaction
+    /// waiting for it; its packets and lines go at the next network pump (`ggsn_poll`). False when nothing waits.
+    pub fn internet_answer(&mut self, a: &ngfxe_ipnet::inet::Answer) -> bool {
+        let now = self.now;
+        self.user_plane.ip.internet_answer(now, a)
+    }
+
+    /// The relay's asks for the host, oldest first, each once; none without the relay (`--net relay=on`).
+    pub fn relay_asks(&mut self) -> Vec<ngfxe_ipnet::relay::Ask> {
+        self.user_plane.ip.relay_take_asks()
+    }
+
+    /// Delivers the host's relay answer, at the network's clock, to its link; its packets go at the next network pump.
+    /// False when no link with its id waits, or without the relay.
+    pub fn relay_answer(&mut self, a: &ngfxe_ipnet::relay::Answer) -> bool {
+        let now = self.now;
+        self.user_plane.ip.relay_answer(now, a)
+    }
+
+    /// The push-to-talk link's frames for the host, oldest first, each once; none without the service (`--net poc=on`)
+    /// or before the far side's hello.
+    pub fn poc_frames(&mut self) -> Vec<Vec<u8>> {
+        self.user_plane
+            .ip
+            .poc_mut()
+            .map(|s| s.take_frames())
+            .unwrap_or_default()
+    }
+
+    /// Delivers a frame from the push-to-talk link, at the network's clock, to the service; its packets and lines go at
+    /// the next network pump (`ggsn_poll`). False without the service.
+    pub fn poc_frame(&mut self, frame: &[u8]) -> bool {
+        let now = self.now;
+        self.user_plane.ip.poc_frame(now, frame)
+    }
+
+    /// Offers a Java app over the air at `apps.operator` (`ngfxe_ipnet::apps`) and returns its descriptor's address.
+    /// The note goes at the next network pump.
+    ///
+    /// # Errors
+    ///
+    /// Why the suite is not offered: a cell without GPRS or the operator's internet, or the suite's refusal.
+    pub fn ota_offer(&mut self, jad: &[u8], jar: &[u8]) -> Result<String, String> {
+        if !self.cell.gprs || self.cell.internet == crate::Internet::Off {
+            return Err(String::from(
+                "this network has no internet for the phone (--net gprs=1,internet=operator)",
+            ));
+        }
+        self.user_plane.ip.ota_offer(jad, jar)
+    }
+
+    /// Delivers message `m` for the phone to the operator's MMSC and returns its number. Its lines and notification go
+    /// at the next network pump.
+    ///
+    /// # Errors
+    ///
+    /// Why the message was not taken: no MMSC (a cell without GPRS, or the operator's internet off), or the MMSC's
+    /// refusal.
+    pub fn mms_in(&mut self, m: &MmsMessage) -> Result<u32, String> {
+        let parts = m
+            .parts
+            .iter()
+            .map(|p| Part {
+                content_type: p.content_type.clone(),
+                name: p.name.clone(),
+                content_id: String::new(),
+                data: p.data.clone(),
+            })
+            .collect();
+        let (ip, _) = self.ip_now();
+        ip.mms_deliver(&m.from, &m.subject, parts)
+    }
+
+    /// Turns the MMSC's echo on or off: what the phone sends comes back to it. False without an MMSC.
+    pub fn mms_echo(&mut self, on: bool) -> bool {
+        self.user_plane.ip.mms_echo(on)
+    }
+
+    /// The messages the phone sent since the last call, oldest first, each once.
+    pub fn mms_sent(&mut self) -> Vec<MmsMessage> {
+        self.user_plane
+            .ip
+            .mms_take_sent()
+            .into_iter()
+            .map(|m| MmsMessage {
+                id: m.id,
+                from: m.from,
+                to: m.to,
+                subject: m.subject,
+                parts: m
+                    .parts
+                    .into_iter()
+                    .map(|p| MmsPart {
+                        content_type: p.content_type,
+                        name: p.name,
+                        data: p.data,
+                    })
+                    .collect(),
+            })
+            .collect()
+    }
+}

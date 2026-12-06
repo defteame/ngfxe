@@ -1,0 +1,377 @@
+schema: 7
+
+summary:
+  designator: "RH-66"
+  aliases: []
+  model: "2115i"
+  names:
+    - "2115i"
+    - "2116"
+    - "2116i"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.2/4.3/4.31"
+  pmic:
+    - "UEMC v4.4"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S30"
+  announced: "2005-03-14"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 3
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RH-66"
+    evidence: "[C]"
+    source: "prior:manifest row 63"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4"
+    evidence: "[C:fw]"
+    source: "doc:rh66/L3L4 Iss1 2005-03/08rh66bb p. 5"
+  names:
+    value: "Nokia 2115i / 2116 / 2116i"
+    evidence: "[C:fw]"
+    source: "doc:rh66/L3L4 Iss1 2005-03/02rh66gen p. 3"
+  relations:
+    value: "2115i and 2116i carry GPS, 2116 does not"
+    evidence: "[C:fw]"
+    source: "doc:rh66/L3L4 Iss1 2005-03/02rh66gen p. 3; doc:rh66/L1L2 1.0 2005-03-02 p. 1"
+  radio:
+    value: "CDMA tri-mode: 800/1900 MHz CDMA + AMPS; GPS for E-911 on 2115i and 2116i"
+    evidence: "[C:fw]"
+    source: "doc:rh66/L3L4 Iss1 2005-03/02rh66gen p. 3"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+    - value: "MIDI ring tones"
+      evidence: "[C:fw]"
+      source: "doc:rh66/L3L4 Iss1 2005-03/02rh66gen p. 3"
+    - value: "S30"
+      evidence: "[D]"
+      source: "prior:manifest row 63"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2005-03-14"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200503/984884_5.html (http://web.archive.org/web/20061215210129/http://press.nokia.com/PR/200503/984884_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release (CTIA Wireless 2005, New Orleans): 'New entry-level Nokia 2115i phone, folding Nokia 3155 phone and Nokia 6155 camera phone make debut today'; expected at the announcement: 'expected to be available during the second quarter of 2005'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports. RH-66 is also sold as the 2116 and 2116i"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    value: "\"UPP8M v4.2/v4.3/4.31 C027 12x12 UBGA144\" (one parts-list row naming three revisions), D2800; no code printed"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- doc:rh66/L3L4 Iss1 2005-03/03rh66parts p. 12-14"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "ARM core"
+  clocks:
+    value: "VCTCXO 19.2 MHz system clock to the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rh66/L3L4 Iss1 2005-03/08rh66bb p. 5-6, 13"
+  dsp:
+    - value: null
+      evidence: "[U]"
+      source: "doc:rh66/L3L4 Iss1 2005-03/08rh66bb p. 7, 10"
+      note: "MCU and DSP inside UPP, no detail read [C:fw]"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 63)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMC 4.4 LF W/DOG ENA VCORE1V5"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- doc:rh66/L3L4 Iss1 2005-03/03rh66parts p. 12-14"
+  companions:
+    value: "TWL5001 GPS baseband ASIC V2.0 UBGA143 D6200 (2115i/2116i only)"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- 03rh66parts p. 12-14"
+  rf:
+    value: "Jupiter D4 PMB3365G VQFN-40 N7000 (TX); Batman RX ASIC STB7102FTR N7100; PAs RF3449 (CDMA800) N7301 and RF3448 (CDMA1900) N7302; UHF VCO G7201"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- doc:rh66/L3L4 Iss1 2005-03/03rh66parts p. 12-18"
+
+memory:
+  flash:
+    - value: "FLASH 4MX16 1V8/1V8 VFBGA44 PBFREE (64 Mbit), D3000"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- doc:rh66/L3L4 Iss1 2005-03/03rh66parts p. 12-14"
+    - value: "8 MB of flash stated"
+      evidence: "[C:fw]"
+      source: "doc:rh66/L3L4 Iss1 2005-03/08rh66bb p. 5"
+  ram:
+    - value: "1 MB of RAM stated (= the UPP-internal 8 Mbit)"
+      evidence: "[C:fw]"
+      source: "doc:rh66/L3L4 Iss1 2005-03/08rh66bb p. 5"
+    - value: "no external RAM in the parts list"
+      evidence: "[D]"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "prior:matrix"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    value: "B/W 96 x 68"
+    evidence: "[C:fw]"
+    source: "doc:rh66/L3L4 Iss1 2005-03/02rh66gen p. 3"
+  keypad:
+    value: "keypad matrix with the power key on the UEMC outside it"
+    evidence: "[C:fw]"
+    source: "doc:rh66/L3L4 Iss1 2005-03/08rh66bb p. 9"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "AF amplifier 0.4 W LM4890/NCP2890 N2100 for the internal hands-free speaker"
+    evidence: "[C:fw]"
+    source: "prior:matrix <- 03rh66parts p. 12-14"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "connector part not read"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:rh66/L3L4 Iss1 2005-03/02rh66gen p. 3"
+  lights:
+    value: "flashlight"
+    evidence: "[C:fw]"
+    source: "doc:rh66/L3L4 Iss1 2005-03/02rh66gen p. 3"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "four-digit designators (D2800, D3000, N7000 ...) as on the later UPP products; inventory level only (out of scope)"
+    evidence: "[D]"
+    note: "from the cells of this row"
+
+boards:
+  engine:
+    value: "parts lists \"2115i/2116i - Version 002\" and \"2116 - Version 001\"; board code [U] [C:fw]"
+    evidence: "[U] [C:fw]"
+    source: "prior:matrix <- 03rh66parts p. 3, 19"
+  hwid:
+    value: null
+    evidence: "[U]"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (2116.zip, 2 packages); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 2 packages byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "3 packages; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 63"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its UPP image decrypts end to end"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemc"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "gps-twl5001"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "display-mono-96x68"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 63
+      designator: "RH-66"
+      family: "UPP8M v4.x"
+      model: "2115i / 2116i"
+      network: "CDMA"
+      main_asic: "UPP8M v4.2"
+      companion: "UEMC v4.4"
+      packages: 3
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rh66: L3/L4 Issue 1 2005-03 (10 chapters), L1/L2 1.0; no bulletins (archive listing read 2026-10-08)"
+  documents_status: null
+  web: []

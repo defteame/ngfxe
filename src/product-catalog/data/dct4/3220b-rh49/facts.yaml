@@ -1,0 +1,467 @@
+schema: 7
+
+summary:
+  designator: "RH-49"
+  aliases: []
+  model: "3220b"
+  names:
+    - "3220b"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2004-05-31"
+  released: "2004-Q3"
+  form_factor: "bar"
+  line: null
+  weight_g: 86
+  size_mm: "104.5 x 44.2 x 18.7"
+  volume_cc: null
+  display_in: "1.5"
+  battery_mah: 760
+  photos: 21
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 15
+  documents: "full"
+
+about:
+  same_as: "RH-37"
+  variant:
+    value: >-
+      The 3220b was the version of the 3220 for the Americas: the same phone for GSM 850, 1800 and 1900 MHz where RH-37
+      works on 900, 1800 and 1900. Nokia announced the 3220 in both versions, and its US user guide covers the two
+      together. The service manual gives RH-49 the same board module and the same baseband and radio part codes as
+      RH-37, with a transceiver bill of materials of its own; the library holds no package for it, and the 3220's
+      fifteen builds serve both types.
+    evidence: "[W] [C:fw] [C]"
+    source: "nokia-2004-05-31-c; nokia-guide-3220-us; the catalog: identity.relations, identity.radio, firmware.library, firmware.census"
+
+spec:
+  same_as: "RH-37"
+  endurance:
+    - value: "talk up to 3.5 h; standby up to 15 days"
+      evidence: "[W]"
+      source: "nokiausa-3220"
+    - value: "talk up to 3.5 h; standby up to 14 days"
+      evidence: "[W]"
+      source: "nokia-guide-3220-us"
+      note: "Nokia's US guide, for both types; its standby time disagrees with Nokia USA's page; not published"
+  connectivity:
+    value: "GSM 850/1800/1900 with EDGE (class 6), GPRS (class 10) and HSCSD; the Pop-Port connector, with the CA-42 cable for a computer; no Bluetooth, no infrared, no USB function"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.radio, parts.bluetooth, parts.irda, parts.usb; nokia-2004-05-31-c; nokiausa-3220 (EDGE on 850 and 1900 MHz); nokia-guide-3220 (the cable)"
+  media:
+    - value: "VGA camera with video; polyphonic ringing tones (16 voices) and MIDI tones with light effects; multimedia messages (MMS 2.0), e-mail and instant messages; Java (MIDP 2.0) with three games built in (Club Pinball, Dance Delight, Phantom Spider); an XHTML browser (WAP 2.0); a voice recorder; no radio"
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-3220; nokia-guide-3220-us (the recorder); mobile-review-2004-09-13 (the 16 voices); gsmarena-2004 (WAP 2.0); the catalog: firmware.java, parts.fm"
+    - value: "a stereo FM radio, with a headset"
+      evidence: "[W]"
+      source: "nokiausa-3220"
+      note: "Nokia USA's list of features; disagrees with the service manual, which lists no radio, and with the reviews; perhaps meaning the HS-2R radio headset, which carries its own receiver and which the US guide offers (a supposition); not published"
+  market:
+    value: "mainly the Americas; Nokia USA listed it as coming soon in September 2004"
+    evidence: "[W]"
+    source: "nokia-2004-05-31-c; nokiausa-3220"
+  successor:
+    value: "the 5300 (RM-147)"
+    evidence: "[W]"
+    source: "wikipedia-3220"
+    note: "Wikipedia's infobox alone, without a reference, which names the model; RM-147 is the catalog's 5300 for GSM 850/1800/1900, the 3220b's bands (the catalog: RM-146 identity.relations); no Nokia source read names a successor"
+
+photos:
+  - same_as: "RH-37"
+    note: "the US (850) type of the 3220 (3220b), same board: the same casing"
+
+identity:
+  designator:
+    - value: "RH-49"
+      evidence: "[C]"
+      source: "prior:manifest row 51"
+      note: "prior:manifest's row; no package in the library"
+    - value: "the builds' identity field spells the type `RH-37`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "the manual calls the product \"DCT4.5\" and its engine \"DCT4/4.5\" (UEMEK from DCT4.5, UPP from DCT4)"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 10"
+  names:
+    - value: "Nokia 3220b (zip and folder name); the manual names only the type RH-49"
+      evidence: "[C:fw]"
+      source: "doc:rh37/L3 L4 Issue 1 2004-10 RH-49/01-rh49-general p. 5"
+    - value: "the builds' product strings: Nokia 3220"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "US (850 MHz) version of RH-37 (3220, 900 MHz); same PWB module and the same baseband/RF part codes, different transceiver BOM (0513050 / 0516533)"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 60; prior:matrix: 02-rh49-parts p. 8"
+  radio:
+    value: "GSM triple band GSM 850 / GSM 1800 / GSM 1900 with EDGE (GMSK + 8-PSK); GPRS class 10, EGPRS class 6, HSCSD"
+    evidence: "[C:fw]"
+    source: "doc:rh37/01-rh49-general p. 5, 7; 07-rh49-sysmod p. 10, 46"
+  ui_platform:
+    - value: "Series label not stated; Java applications named (FCI)"
+      evidence: "[C:fw]"
+      source: "doc:rh37/07-rh49-sysmod p. 27"
+    - value: "S40 1st"
+      evidence: "[D]"
+      source: "prior:manifest row 51"
+      note: "derived from the display class and the die"
+    - value: "S40 2nd: its fifteen builds are the 3220's own (shared with RH-37, whose folder says S40 2nd), and they carry MIDP 2.0"
+      evidence: "[D]"
+      source: "survey:dossiers; the cell firmware.java; the catalog: RH-37"
+      note: "the reading derived the edition before the builds were read"
+  announced:
+    value: "2004-05-31"
+    evidence: "[D]"
+    source: "the catalog: RH-37"
+    note: "inherited from RH-37 (the 3220): no announcement of this type's own found; the GSM 850/1800/1900 version for the Americas, which the 3220's announcement names: no release of its own found"
+  released:
+    value: "2004-Q3"
+    evidence: "[D]"
+    source: "the catalog: RH-37"
+    note: "inherited from RH-37 (the 3220): no release of this type's own found; the GSM 850/1800/1900 version for the Americas, which the 3220's announcement names: no release of its own found"
+  dates:
+    value: "manual Issue 1 10/2004"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 10"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 10, 16"
+  main_asic:
+    - value: "UPP8M v3.5 lead-free, C035, PBGA 173 balls, D2800, code 4371105"
+      evidence: "[C:fw]"
+      source: "doc:rh37/07-rh49-sysmod p. 15; prior:matrix: 02-rh49-parts p. 14"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120 1130 1131 2140 2141 2142 2143 3160 3161"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "MCU \"based on ARM7 RISC MCU core\", max 50 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rh37/07-rh49-sysmod p. 16"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz RF clock (VCTCXO G7501, +-2 ppm); 13 MHz DBUS and RFBusClk; CBUS 1 MHz; RFConvClk up to 1 MHz as tabulated; display interface 6.5 MHz; SIM 3.25 MHz; memory clock 52 MHz; FCI 100 kHz; 32 kHz sleep clock; MCU max 50 MHz, DSP max 200 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 14, 16"
+  dsp:
+    - value: "one DSP: \"LEAD3 16 bit DSP core, 32 bit IF\", max 200 MHz, inside UPP"
+      evidence: "[C:fw]"
+      source: "doc:rh37/07-rh49-sysmod p. 16"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 51)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMEK v2.0 lead-free (WDENA, TFBGA 244), D2200, code 4376371; includes the IHF audio amplifier, two LED drivers, buzzer/vibra PWM, 11-channel ADC"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 10, 15-16; prior:matrix"
+  companions:
+    value: "camera hardware accelerator STV0900BE (D1470, code 4377033) between the camera (CCP/CCI) and the baseband (UIF bus, 6.5 MHz, shared with the LCD); 1.8 V regulator LP3999 (N1470); FCI functional-cover interface (software I2C on GenIO + VOUT)"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 15, 25-27; prior:matrix"
+  rf:
+    value: "Helgo85 RF ASIC lead-free TFBGA88 (N7500, code 4371005); PA RF9250 (N7700, code 4355641); VCO 3296-3980 MHz G7500; VCTCXO 26 MHz G7501; direct conversion"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 02-rh49-parts p. 16, 21; 07-rh49-sysmod p. 39, 46"
+
+memory:
+  flash:
+    - value: "128 Mbit (8M x 16) muxed burst multibank NOR in the combo, 1.8 V"
+      evidence: "[C:fw]"
+      source: "doc:rh37/07-rh49-sysmod p. 17"
+    - value: "by the images: the flash driver lists 7 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "8 Mbit SRAM (PDRAM) internal to UPP + 16 Mbit muxed PSRAM in the combo"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 16-17"
+  nand_combo:
+    value: "combo memory 128M NOR + 16M UtRAM, 44-ball FBGA, D3000, code 4347043"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 15, 17"
+    note: "no NAND"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 10"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "none listed in the documents"
+
+parts:
+  display:
+    - value: "active matrix colour (\"Amazon Active\"), 130 x 130 physical / 128 x 128 UI area, 65k colours (16 bpp, 5-6-5), serial 9-bit interface, transflective, 3 white LEDs, board-to-board connector; LCD module I008 code 4850833"
+      evidence: "[C:fw]"
+      source: "doc:rh37/07-rh49-sysmod p. 10, 29; 01-rh49-general p. 7; prior:matrix"
+    - value: "by the images: the display drivers lcd_color, lcd_color_amazon"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "ITU-T keypad as a 5x4 UPP matrix (ROW0-4 x COL1-4) + 3 directly connected lines (COL5 on GENIO0); 5-way navigation key with select"
+      evidence: "[C:fw]"
+      source: "doc:rh37/07-rh49-sysmod p. 10, 32"
+    - value: "by the images: the keypad driver kbd_genio"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "integrated VGA camera module (480 x 640, fixed focus f/2.8, CCP video + CCI command bus), code 4858023, behind the STV0900 accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 24-25; prior:matrix"
+  audio:
+    value: "IHF speaker driven by the amplifier inside UEMEK; earpiece, microphone; 16 MIDI tones, AMR"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 10, 22"
+  fm:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 10"
+  bluetooth:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 10"
+  irda:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 10"
+  usb:
+    value: "none listed in the feature list"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 10, 35-36"
+  connector:
+    value: "Pop-Port system connector (ACI, FBUS, VOUT) + DCT charger plug"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 35-37; 01-rh49-general p. 7"
+  vibra:
+    value: "vibra, PWM from UEMEK"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 26"
+  lights:
+    value: "white LEDs: 3 LCD + 2 keyboard on a constant-current DC/DC (UEM DLIGHT, GENIO19); 10 \"XPress-on grip\" effect LEDs switched by 8 GENIOs, PWM from UEMEK KLIGHT and KLIGHT2"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 32-33"
+  sensors:
+    value: "none in the phone; functional covers attach over FCI (I2C emulated on general I/O, interrupt, VOUT supply, authentication)"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 26-27"
+  battery:
+    value: "BL-5B; the level 1-2 manual gives 760 mAh in one place and 850 mAh in another"
+    evidence: "[C:fw]"
+    source: "survey:dossiers (the general chapter's parts table; the level 1-2 manual)"
+  unusual:
+    value: "FCI functional-cover interface that loads an application from the cover; grip light effects; camera accelerator; EDGE on a UPP8M v3.5 engine"
+    evidence: "[C:fw]"
+    source: "doc:rh37/07-rh49-sysmod p. 10, 15, 26-27, 33"
+
+boards:
+  engine:
+    value: "PWB module 1CN (code 0202196; schematics 1cna_50a per the matrix); single 8-layer PWB, double-sided"
+    evidence: "[C:fw]"
+    source: "doc:rh37/01-rh49-general p. 5; 07-rh49-sysmod p. 14; prior:matrix"
+  hwid:
+    - value: null
+      evidence: "[U]"
+      note: "none in the documents read"
+    - value: "transceiver BOM1 0513050 / BOM2 0516533"
+      evidence: "[C:fw]"
+      source: "prior:matrix: 02-rh49-parts p. 8"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+
+firmware:
+  census:
+    value: "15 builds; packages that name the type: ok 3; images by role: content 17 mcu 5 pmm 3 ppm 5; versions 03.30 to 06.22; dates 12-07-04 to 23-05-07; decryption supported 15; builds shared with RH-37"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 51"
+  versions:
+    value: "03.30, 03.35, 03.37, 03.60, 04.30, 04.54, 04.58, 04.59, 04.60, 04.80, 04.94, 05.10, 05.50, 05.90, 06.22"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120 1130 1131 2140 2141 2142 2143 3160 3161; by build: 03.30: 0120 1120 1130 1131 2140 2141; 03.35 to 05.90: 1130 1131 2140 2141 2142 2143; 06.22: 1130 1131 2140 2141 2142 2143 3160 3161"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x03200000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:88C2 0089:8809 00EC:22F8 0020:882E 00EC:22E8 0020:8804"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 15; bytes: dsp 594172-596476; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "17-18 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "51-52 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31-32 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll, wdog; display lcd_color, lcd_color_amazon; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd_genio; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "18 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "battery-bl5b"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-utram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-amazon"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "identity.label"
+      kind: "record"
+      record: "DCT-4 (prior:work keeps 'DCT-4.5' for TIKU; prior:matrix labels it 'DCT4')"
+      finding: "the manual calls its own engine 'DCT4.5' (the UEMEK or UEMCR attributed to DCT4.5, the UPP to DCT4): Nokia's use of the label is wider than prior work's"
+      source: "reading:dct4"
+    - about: "firmware.library"
+      kind: "firmware"
+      record: "no package in the library (prior:manifest row 51)"
+      finding: "the library's shelf `doc:rh49` holds three installers whose product-type files name RH-49 (RH-49dp_v_1.00__mcu03.60.exe, RH-49dp_v_1.10__mcu03.60.exe, RH-49dp_v_2.00__mcu04.54.exe); the census opened them, and the cell firmware.census counts them"
+      source: "census:dct4 per product type (the census of 2026-10-08, its package records); survey:dossiers"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 51
+      designator: "RH-49"
+      family: "UPP8M v3.x"
+      model: "3220b"
+      network: "GSM"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMEK v2.0"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rh37: L3 L4 Issue 1 2004-10 RH-49 (general, sysmod; parts via the matrix)"
+  documents_status: null
+  web:
+    - key: "nokiausa-3220"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 3220 Phone (Phone Features)"
+      date: null
+      url: "http://www.nokiausa.com/phones/3220/1,2803,feat:1,00.html"
+      archived: "http://web.archive.org/web/20040925111321/http://www.nokiausa.com:80/phones/3220/1,2803,feat:1,00.html"
+      read: "2026-10-11"

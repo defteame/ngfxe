@@ -1,0 +1,408 @@
+schema: 7
+
+summary:
+  designator: "RM-524"
+  aliases: []
+  model: "5030"
+  names:
+    - "5030"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "one DSP program a build, MDI named [C:fw]"
+  ui: "S30"
+  announced: "2009-03-11"
+  released: "2009-06"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 15
+  mcu_sw_versions: 2
+  first_version: "03.75"
+  last_version: "05.01"
+  census: "joined"
+  builds: 2
+  documents: "partial"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/5030-rm524/lead.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20130706160759/http://press.nokia.com/wp-content/uploads/mediaplugin/photo/reso/1200-nokia_5030_red_04.jpg"
+    image_url: "https://web.archive.org/web/20130706160759id_/http://press.nokia.com/wp-content/uploads/mediaplugin/photo/reso/1200-nokia_5030_red_04.jpg"
+    date_read: "2026-10-09"
+    sha256: "e8eeb2d8db8e229f06cbb509c69c35da70edfdf45d7f066fe121c99622aed5b8"
+    bytes: 121724
+    width: 700
+    height: 1200
+    file_sha256: "27c5e07ab908d97a4b993fc4b3f8b8a40125e9f36cd96fa2d00f58c31f224c0f"
+    file_bytes: 82362
+    file_width: 700
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: angle (front three-quarter); red, three-quarter front; Nokia press photo from its 2012 press site; only a reduced-size copy is archived, not the full resolution"
+
+identity:
+  designator:
+    value: "RM-524"
+    evidence: "[C]"
+    source: "prior:manifest row 161"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "not stated in the documents (only an L1/L2 manual exists)"
+  names:
+    value: "Nokia 5030"
+    evidence: "[C:fw]"
+    source: "doc:rm524/L1 L2 2.0 2009-04-21/5030_RM-524_RM-525_L12_v_2_0_SM p. 1"
+  relations:
+    value: "RM-524 = E-GSM 900 / GSM 1800; RM-525 = GSM 850/1900"
+    evidence: "[C:fw]"
+    source: "doc:rm524/5030_..._L12_v_2_0_SM p. 1"
+  radio:
+    value: "GSM dual band E-GSM 900 / GSM 1800"
+    evidence: "[C:fw]"
+    source: "doc:rm524/5030_..._L12_v_2_0_SM p. 1"
+  ui_platform:
+    - value: "\"Operating System: S30\""
+      evidence: "[C:fw]"
+      source: "doc:rm524/5030_..._L12_v_2_0_SM p. 1"
+    - value: "S30"
+      evidence: "[D]"
+      source: "prior:manifest row 161"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2009-03-11"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1296784 (http://web.archive.org/web/20090312040136/http://www.nokia.com/A4136001?newsid=1296784), read 2026-10-10"
+    note: "Nokia's release: 'Nokia latest releases set to hit the top of the charts': the Nokia 5030; expected at the announcement: 'expected to begin shipping in the second quarter of 2009'"
+  released:
+    value: "2009-06"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_5030_xpressradio-2745.php, read 2026-10-10"
+    note: "GSMArena (a phone database): GSMArena's Announced field: '2009, March. Released 2009, June'"
+  dates:
+    value: "L1/L2 manual draft 30.01.2009, v2.0 21.04.2009"
+    evidence: "[C:fw]"
+    source: "doc:rm524/5030_..._L12_v_2_0_SM p. 3"
+
+silicon:
+  family:
+    value: "UPP by the images: the DCT-4 image platform, containers that accept the ASIC id 2293 alone, the 25-row UPP block table, no MMU set-up"
+    evidence: "[C:fw]"
+    source: "census:dct4 image platform"
+    note: "the die is not named by any document read"
+  main_asic:
+    value: "by the images: the containers accept the ASIC ids 2293"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+    note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+  dsp:
+    value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+  companions:
+    value: null
+    evidence: "[U]"
+  rf:
+    value: null
+    evidence: "[U]"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 10 parts of 2 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: null
+    evidence: "[U]"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm524/5030_..._L12_v_2_0_SM p. 1"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    value: "TFT 128 x 160, 65k colours, active area 28.42 x 35.52 mm"
+    evidence: "[C:fw]"
+    source: "doc:rm524/5030_..._L12_v_2_0_SM p. 1"
+  keypad:
+    value: null
+    evidence: "[U]"
+    note: "not described in the pages read"
+  camera:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm524/5030_..._L12_v_2_0_SM p. 1"
+  audio:
+    value: null
+    evidence: "[U]"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "not stated on the data page read"
+  bluetooth:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm524/5030_..._L12_v_2_0_SM p. 1"
+  irda:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm524/5030_..._L12_v_2_0_SM p. 1"
+  usb:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm524/5030_..._L12_v_2_0_SM p. 1"
+  connector:
+    value: "2.5 mm AV connector, 2.0 mm charger connector, \"Easy Flash II\" connector"
+    evidence: "[C:fw]"
+    source: "doc:rm524/5030_..._L12_v_2_0_SM p. 1"
+  vibra:
+    value: null
+    evidence: "[U]"
+  lights:
+    value: null
+    evidence: "[U]"
+  sensors:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "a separate antenna assembly is named in the disassembly steps"
+    evidence: "[C:fw]"
+    source: "doc:rm524/5030_..._L12_v_2_0_SM p. 17"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+  hwid:
+    value: null
+    evidence: "[U]"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+
+firmware:
+  census:
+    - value: "2 builds; packages that name the type: ok 14; more on its shelf that name no type: empty 1; images by role: data-file 228 mcu 2; versions 03.75 to 05.01; dates 21-04-09 to 23-09-09; decryption supported 2"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type; the census of 2026-10-08"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+    - value: "the BB5 library's subset holds 1 file that opens to nothing (a download cut short, not in the DCT-4 library by its digest)"
+      evidence: "[C:run]"
+      source: "census:bb5 image platform, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "15 packages; 2 MCU SW versions, 03.75 to 05.01"
+    evidence: "[C]"
+    source: "prior:manifest row 161"
+  versions:
+    value: "03.75, 05.01"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 2293"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8828 0020:88C0 0020:88DA 00EC:2227 00EC:2254 00EC:2268 00EC:22E8 00EC:22F0 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 2; bytes: dsp 380924-381180; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "12-14 self-tests named in a build: ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_KASUMI_TEST ST_LCD_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST ST_XTAL_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "27 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "29-30 hardware drivers named by source file in a build; by kind: audio audio, buzz; clock pll; dma dma; dsp-interface mdi; flash flash; indicators light, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+
+hardware:
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "upp-2293"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the platform: no silicon is named in any document; public lists name an Infineon X-GOLD for the 1202, 1661 and 1662 (prior:work the classification) -- the image platform decides whether the type belongs to this generation folder at all"
+      closes_by: "answered"
+      source: "reading:dct4"
+      answer: "answered [C:fw]: the DCT-4 image platform -- containers that accept the ASIC id 2293 alone, the 25-row UPP block table, no MMU set-up, one DSP program a build (census:dct4 for the catalog, item 2). The name of the die stays unknown"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 161
+      designator: "RM-524"
+      family: "UPP-class (not in the matrix)"
+      model: "5030"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 15
+      mcu_sw_versions: 2
+      first_version: "03.75"
+      last_version: "05.01"
+  documents:
+    - "documents missing: only L1 L2 2.0 2009-04-21 and spare-part bulletins (.xls) in doc:rm524; no L3/L4 manual, parts list or schematics"
+  documents_status: null
+  web: []

@@ -1,0 +1,932 @@
+schema: 7
+
+summary:
+  designator: "RH-20"
+  aliases: []
+  model: "6220"
+  names:
+    - "6220"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.01B2"
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMK_EDGE"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2003-03-11"
+  released: "2003-Q3"
+  form_factor: "bar"
+  line: "classic"
+  weight_g: 92
+  size_mm: "107 x 45 x 19"
+  volume_cc: 76
+  display_in: null
+  battery_mah: 720
+  photos: 10
+  packages: 12
+  mcu_sw_versions: 5
+  first_version: "04.07"
+  last_version: "06.34"
+  census: "joined"
+  builds: 5
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6220 was a bar phone for people who work on the move, launched by Nokia on 11 March 2003. Nokia showed
+      it at the CeBIT fair in Hanover as a business phone and organiser and built its case around EDGE packet data,
+      which it put at more than twice the speed of GPRS, a built-in camera that also records short video clips, and
+      contacts that publish their owner's availability. Around them came a 4,096-colour screen, chat, multimedia
+      messages, a mobile e-mail client, Java applications, SyncML synchronisation, a wallet that kept passwords and
+      payment card details encrypted, polyphonic ringing tones, an FM stereo radio and a hands-free speaker.
+    evidence: "[W]"
+    source: "nokia-2003-03-11-e; nokia-2003-03-11-b (CeBIT, Hanover); nokia-guide-6220 (the video clips)"
+  lineup:
+    value: >-
+      Nokia unveiled it on the same day as the 3300 (NEM-1) music phone and the 810 (TFE-4R) car phone. It took EDGE to
+      the 900, 1800 and 1900 MHz bands for Europe, Africa and Asia-Pacific nearly four months after the 6200 (NPL-3) had
+      taken it to the 850, 1800 and 1900 MHz bands of the Americas. Nokia expected it to ship in the third quarter of
+      2003, and Hong Kong CSL had begun to sell it by 25 August; by mid-October Nokia counted three EDGE phones of its
+      own, the 6200, the 6220 and the 3200 (RH-30). Its annual report for 2003 placed it in the classic category of the
+      Broad Appeal business line, which aimed at people replacing a phone in developed markets. GSMArena called the 6225
+      (RH-27), a CDMA phone announced on 11 September 2003, its CDMA 800/1900 version; the catalog holds that phone as a
+      product type of its own.
+    evidence: "[W] [D]"
+    source: "nokia-2003-03-11-b; nokia-2003-03-11-e; nokia-2003-04-14; nokia-2003-08-25-b; nokia-2003-10-16; nokia-20f-2003; gsmarena-2004 (the 6225); the catalog: NPL-3 identity.announced and identity.radio, RH-27 identity.announced and identity.radio"
+    note: "nearly four months: from 18 November 2002, the 6200's announcement in the catalog, to 11 March 2003, 113 days"
+  design:
+    value: >-
+      A bar of 107 x 45 x 19 mm, 76 cc and 92 grams, with the same form as the 7250 (NHL-4J) in Mobile-Review's reading
+      but a case of its own. It has two selection keys, a four-way scroll key, call and end keys, volume keys and a
+      keypad of larger plastic keys on a board of its own; the charger socket and the Pop-Port connector for the headset
+      and the data cable are on its base, the loudspeaker is on its right side, and the camera lens is in the back
+      cover, which wraps three sides of the phone. The standard sales package was dark grey, and Nokia offered Xpress-on
+      front covers for it in three colours, light green, rose and silver, changed together with the key mat.
+    evidence: "[W] [C:fw]"
+    source: "gsmarena-2004 (the size); nokia-2003-03-11-e (the volume, the weight, the colours); mobile-review-2003-05-26; nokia-guide-6220 (the keys, the connectors, the covers); the catalog: parts.keypad"
+  inside:
+    value: >-
+      Inside it is a UPP8M version 3 phone with a UEMK EDGE power chip and a Helgo radio chip; from hardware id 0910 a
+      UPP8M v3.5 replaced the first v3.01B2, and from 0913 a memory package with 16 Mbit of UtRAM replaced the one with
+      8 Mbit of SRAM beside the 128 Mbit NOR flash. Its CIF camera reaches the processor through an STV0900 accelerator
+      that shares the display's serial lines; the screen is a passive-matrix colour STN glass of 130 x 130 pixels from
+      Seiko or Samsung, and the FM receiver, a TEA5767, uses the headset cable as its aerial. It has infrared but no
+      Bluetooth, and the USB pins of its Pop-Port connector are not used.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.pmic, silicon.rf, boards.hwid, memory.nand_combo, silicon.companions, parts.display, parts.fm, parts.irda, parts.bluetooth, parts.usb"
+  reception:
+    value: >-
+      Mobile-Review's short review of 26 May 2003 found little new in it: in its reading the 6220 was the 7250 (NHL-4J)
+      in another case, with EDGE, voice dialling for ten numbers and pictures on phonebook entries added, and EDGE would
+      be worth having only once operators offered it, which the reviewer did not expect for at least a year. It liked
+      the larger keys and found the ringing tones louder than on the 6100 (NPL-2), 6610 (NHL-4U) and 7210 (NHL-4), but
+      the back cover prone to play; it saw no reason to wait for the phone and expected it in shops in August, dearer
+      than the 7250 at first. Less than four months later Hong Kong CSL opened its EDGE network to customers, and
+      Mobile-Review's news of 16 September 2003 named the 6220, already on sale, as the phone to use it with.
+    evidence: "[W]"
+    source: "mobile-review-2003-05-26; mobile-review-2003-09-16"
+  after:
+    value: >-
+      Nokia planned in April 2003 to make EDGE standard in most of its GPRS phones from the middle of that year and in
+      every new GSM phone by the end of 2004. Its annual report for 2003, filed on 6 February 2004, still listed the
+      6220 among its current classic phones and named the 6230 (RH-12) as the classic phone planned for release in 2004;
+      no source read calls the 6230 its successor. Nokia's car kits of 2004 still counted the 6220 among the phones they
+      served: the CK-7W in March and the HF-3 plug-in handsfree in June.
+    evidence: "[W]"
+    source: "nokia-2003-04-14; nokia-2003-04-03; nokia-20f-2003; nokia-2004-03-17-d; nokia-2004-06-02"
+  notable:
+    - value: >-
+        Nokia called it the world's first tri-band EDGE phone for Europe and Asia, on 900, 1800 and 1900 MHz; the 6200
+        (NPL-3) before it had been the first for the Americas
+      evidence: "[W]"
+      source: "nokia-2003-04-03; nokia-2003-04-14 (the Americas)"
+      note: "Nokia's release: 'the world's first Eurasian triband 900/1800/1900 MHz GSM/GPRS/EDGE terminal'"
+    - value: >-
+        On 14 May 2003 Pannon's technical chief used a 6220 in Budapest for a public EDGE call on Nokia's network
+        equipment, the first that an operator in Europe announced
+      evidence: "[W]"
+      source: "nokia-2003-05-14-f"
+    - value: >-
+        Hong Kong CSL had begun to sell it by 25 August 2003, when Nokia called it the first EDGE phone with video on
+        sale in Asia-Pacific
+      evidence: "[W]"
+      source: "nokia-2003-08-25-b"
+      note: "Nokia's release: 'the first EDGE-enabled videophone available in Asia Pacific'"
+    - value: >-
+        The new version of Nokia's wallet, which kept passwords, payment card details and delivery addresses encrypted
+        for filling in forms, came first in the 6220 and the 6600 (NHL-10)
+      evidence: "[W]"
+      source: "nokia-2003-03-11-e; nokia-2003-09-23"
+    - value: >-
+        A change of main chip in mid-life: from hardware id 0910 a UPP8M v3.5 took the place of the first UPP8M v3.01B2
+      evidence: "[C:fw]"
+      source: "the catalog: boards.hwid"
+    - value: >-
+        The first phone this project's emulator ran; it starts from Nokia's installer alone, with nothing saved from a
+        real phone
+      evidence: "[C:run] [C]"
+      source: "survey:dossiers the 6220's packages and runs"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-nokia-products; nokia-2003-03-11-e (a classic form); mobile-review-2003-05-26 (the 7250's form)"
+  dimensions:
+    value: "107 x 45 x 19 mm; 76 cc"
+    evidence: "[W]"
+    source: "gsmarena-2004 (the size); nokia-2003-03-11-e (the volume)"
+  weight:
+    value: "92 g"
+    evidence: "[W]"
+    source: "nokia-2003-03-11-e; gsmarena-2004"
+  display:
+    value: "128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN)"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-03-11-e; gsmarena-2004 (the kind); the catalog: parts.display (a 130 x 130 glass)"
+    note: "no source read gives its size in inches"
+  battery:
+    - value: "BLD-3, Li-Ion, 720 mAh"
+      evidence: "[W] [D]"
+      source: "nokia-guide-6220 (the battery's name); the catalog: RM-37 parts.battery (the BLD-3's capacity)"
+      note: "the guide names the BLD-3 (charged by the ACP-12 in about one and a half hours); its capacity is the one the 6610i's service manual prints for the same battery (780 mAh in one of its tables)"
+    - value: "Li-Ion, 850 mAh"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "disagrees with the BLD-3's capacity in Nokia's documents; not published"
+  endurance:
+    - value: "talk up to 2-4 h; standby up to 8 days"
+      evidence: "[W]"
+      source: "nokia-2003-03-11-e"
+    - value: "talk up to 2-5 h; standby 150-300 h"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "the talk time's upper end disagrees with Nokia's; Nokia's is published"
+  camera:
+    - value: "CIF, 352 x 288 pixels, photos in JPEG with a night mode and a self-timer; video clips in H.263 at SubQCIF, up to 94 kB (about 10 to 15 seconds); the lens in the back cover"
+      evidence: "[W] [C:fw]"
+      source: "gsmarena-2004 (the resolution); nokia-guide-6220; the catalog: parts.camera"
+    - value: "0.3 megapixels"
+      evidence: "[W]"
+      source: "wikipedia-nokia-products"
+      note: "disagrees with the CIF 352 x 288 (about 0.1 megapixel) of GSMArena and the service manual; not published"
+  memory:
+    value: "shared memory for contacts, messages, e-mail, pictures, video and sound clips, the calendar and Java applications (a multimedia message up to 100 kB, a Java application up to 64 kB); contacts for 300 names with 3 numbers each; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokia-guide-6220; nokia-2003-03-11-e; gsmarena-2004 (the Java size, the contacts); the catalog: memory.card"
+    note: "no source read gives the shared memory's size"
+  connectivity:
+    value: "GSM 900/1800/1900, a Release 99 terminal with EDGE (EGPRS, up to 118.4 kbit/s down), GPRS, HSCSD and CSD; infrared; the Pop-Port connector; PC Suite; no Bluetooth, no USB device"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-03-11-e; nokia-guide-6220; gsmarena-2004; the catalog: parts.bluetooth, parts.usb"
+  media:
+    - value: "FM stereo radio with the headset lead as aerial; polyphonic ringing tones in SP-MIDI, up to 16 instruments at once; a video player; a voice recorder; multimedia messages; Java (J2ME, MIDP 1.0); WAP 2.0 with an XHTML browser; OMA DRM 1.0; SyncML; a hands-free speaker"
+      evidence: "[W] [C:fw]"
+      source: "nokia-2003-03-11-e; nokia-guide-6220; the catalog: firmware.java"
+    - value: "polyphony of four tones"
+      evidence: "[W]"
+      source: "mobile-review-2003-05-26"
+      note: "disagrees with the user guide's sixteen instruments at once; not published"
+  colours:
+    - value: "dark grey in the standard sales package; Xpress-on covers: light green, rose, silver"
+      evidence: "[W]"
+      source: "nokia-2003-03-11-e"
+      note: "Nokia's press photos show the rose cover, named pink in their file names (6220_pink_front_lores.jpg, 6220_pink_back_lores.jpg)"
+    - value: "blue and plum"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "disagrees with Nokia's release; not published"
+  price:
+    value: null
+    evidence: "[U]"
+    note: "no price in the sources read: Nokia's releases give none; Mobile-Review (May 2003) had none yet and expected one above the 7250's at first; GSMArena's page links to shops without a price"
+  market:
+    value: "mobile professionals; first shipments to Europe, Africa and Asia-Pacific; on sale in Hong Kong by 25 August 2003"
+    evidence: "[W]"
+    source: "nokia-2003-03-11-e; nokia-2003-04-14; nokia-2003-08-25-b; mobile-review-2003-09-16"
+  line:
+    value: "classic"
+    evidence: "[W]"
+    source: "nokia-20f-2003; nokia-2003-03-11-e"
+    note: "Nokia's annual report for 2003 puts it in the classic category of the Broad Appeal business line; the release calls it 'a classic phone and personal organizer'; not the 2008 phone named 6220 classic"
+  predecessor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; Mobile-Review compares it with the 7250 (NHL-4J), the same features in another case, and Nokia with the 6200 (NPL-3), the EDGE phone for the Americas; neither is called its predecessor"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; Nokia's annual report for 2003 names the 6230 (RH-12) as the classic phone planned for 2004 without calling it the 6220's successor"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's quarterly report of October 2003 and its annual report for 2003 name the model, not its units"
+  sales_package:
+    value: "the phone, a charger, the user's guide and a CD of PC software"
+    evidence: "[W]"
+    source: "mobile-review-2003-05-26"
+    note: "the review's sample, before sale; the user guide lists no sales package"
+
+photos:
+  - file: "dct4/6220-rh20/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "dark grey"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030714034850/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=6220"
+    image_url: "http://web.archive.org/web/20031002023247/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/6220_grey_front_lores.jpg"
+    date_read: "2026-09-25"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "1ea191a79a620105b4041e470b9774202e951a85697e21d1577105ecf9c14e82"
+    bytes: 318624
+    width: 624
+    height: 1020
+    file_sha256: "993c990f90e4fc9fc816ae86f2f60d972dc51b5d544d71dccaa2ebf6d8087f9f"
+    file_bytes: 48428
+    file_width: 624
+    file_height: 1020
+    note: "dark grey, front on, white ground; Nokia's press photo"
+  - file: "dct4/6220-rh20/front-pink.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "pink"
+    cover: "an Xpress-on cover (rose, in Nokia's release)"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030807231540/http://www.nokia.com/nokia/0,8764,33325,00.html?appId=6220"
+    image_url: "http://web.archive.org/web/20030608113205id_/http://www.nokia.com:80/press/photo/phones/jpeg/6220_pink_front_lores.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "97c687e2a0dfac05a437d7848e2bcb44003c07cb614d42c97c8d5707a10e741f"
+    bytes: 271610
+    width: 651
+    height: 977
+    file_sha256: "a528be599d0dce581c3567e8b79ed5dac8ec7948a175416449339e2cc883d18a"
+    file_bytes: 26480
+    file_width: 533
+    file_height: 800
+    note: "front on, white ground, with the rose Xpress-on cover; only the press photo bank's low-resolution copy is archived"
+  - file: "dct4/6220-rh20/back-pink.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "pink"
+    cover: "an Xpress-on cover (rose, in Nokia's release)"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030807231540/http://www.nokia.com/nokia/0,8764,33325,00.html?appId=6220"
+    image_url: "http://web.archive.org/web/20030608161919id_/http://www.nokia.com:80/press/photo/phones/jpeg/6220_pink_back_lores.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "80dfb7b15754286ebbe3a73cc8386aed4db9a0610f99a720e841f4e51de02a1a"
+    bytes: 205643
+    width: 445
+    height: 977
+    file_sha256: "e0b3dd1b2c181204bdef8e9436b195b3738c18a5caec055de8584aa0d0cb2fe2"
+    file_bytes: 10182
+    file_width: 364
+    file_height: 800
+    note: "the back, cover on, white ground; the only back of the 6220 found"
+  - file: "dct4/6220-rh20/angled-dark-grey.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "dark grey"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20040608120513/http://nds1.nokia.com:80/pics/phones/phone_models/6220_mainpage_s1.jpg"
+    image_url: "http://web.archive.org/web/20040608120513id_/http://nds1.nokia.com:80/pics/phones/phone_models/6220_mainpage_s1.jpg"
+    date_read: "2026-10-12"
+    sha256: "f6ece0d2f8d0c51a7ccf085f0ee1d30de000d6997a0b060ad1d820ab0089b734"
+    bytes: 24086
+    width: 262
+    height: 404
+    file_sha256: "d44b600ca9f0fa35fa44cec12c159bbb2eedb0c216dfb387f71ef19c03b368df"
+    file_bytes: 13408
+    file_width: 262
+    file_height: 404
+    note: "the front leaning back at an angle over a blue-grey patterned corner; the main picture of Nokia's 6220 page (2003 to 2006, the same file on Nokia UK's and Nokia Asia's pages, and with a colour label on Nokia Germany's); no larger copy archived"
+  - file: "dct4/6220-rh20/angled-dark-grey-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "dark grey"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030705230726/http://nds1.nokia.com:80/flash/phones/6220/Nokia_6220_spotlight.swf"
+    image_url: "http://web.archive.org/web/20030705230726id_/http://nds1.nokia.com:80/flash/phones/6220/Nokia_6220_spotlight.swf"
+    date_read: "2026-10-12"
+    sha256: "423708988adc5817e8624440164ef6b5e5ca244faffcdea6f0af67d7a206f1a0"
+    bytes: 8552
+    width: 252
+    height: 376
+    file_sha256: "9cd15e25c03841a6a06da297c9f545c47f9ad5dd3d41363e6a1b63e0d43caaf0"
+    file_bytes: 10596
+    file_width: 252
+    file_height: 376
+    note: "the front at an angle, its left side toward the camera, black ground; one of five sharp frames of the turn in Nokia's Flash presentation of the 6220 (the spotlight of its product page, 2003), taken out of the file unchanged without its transparency mask"
+  - file: "dct4/6220-rh20/left-dark-grey.webp"
+    original_format: "jpg"
+    view: "left"
+    colour: "dark grey"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030705230726/http://nds1.nokia.com:80/flash/phones/6220/Nokia_6220_spotlight.swf"
+    image_url: "http://web.archive.org/web/20030705230726id_/http://nds1.nokia.com:80/flash/phones/6220/Nokia_6220_spotlight.swf"
+    date_read: "2026-10-12"
+    sha256: "1eb0eeca6330e712b824a046a14b2bd712cd3f083db53b09e0f95145dcadda8c"
+    bytes: 3583
+    width: 179
+    height: 376
+    file_sha256: "1dc43580167c58e035241a9ac1ce8d3a5a4343ae80989ce27674d87f70522329"
+    file_bytes: 2696
+    file_width: 179
+    file_height: 376
+    note: "a side square on, black ground: the left side by the turn the presentation shows (the front turns away to the right of the picture); the only side of the 6220 found; a frame of Nokia's Flash presentation of the 6220 (2003), taken out unchanged without its transparency mask"
+  - file: "dct4/6220-rh20/angled-dark-grey-3.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "dark grey"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030705230726/http://nds1.nokia.com:80/flash/phones/6220/Nokia_6220_spotlight.swf"
+    image_url: "http://web.archive.org/web/20030705230726id_/http://nds1.nokia.com:80/flash/phones/6220/Nokia_6220_spotlight.swf"
+    date_read: "2026-10-12"
+    sha256: "75a0f603e96f4de21b3273632055b4b3ae31ecdd0080a26a260ac77a6be07ad6"
+    bytes: 4409
+    width: 218
+    height: 376
+    file_sha256: "5b41e6c5df1ed3805defc16a80d37453bdf0e5a6cd67fc5060a26cc2204726ee"
+    file_bytes: 4012
+    file_width: 218
+    file_height: 376
+    note: "the back at an angle, the camera's lens at the top, black ground; a frame of Nokia's Flash presentation of the 6220 (2003), taken out unchanged without its transparency mask"
+  - file: "dct4/6220-rh20/back-dark-grey.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "dark grey"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030705230726/http://nds1.nokia.com:80/flash/phones/6220/Nokia_6220_spotlight.swf"
+    image_url: "http://web.archive.org/web/20030705230726id_/http://nds1.nokia.com:80/flash/phones/6220/Nokia_6220_spotlight.swf"
+    date_read: "2026-10-12"
+    sha256: "719d36ad2568afaeed2e9943f734761d19196e1ad2dfffb07abf0b400f7f4086"
+    bytes: 3911
+    width: 191
+    height: 376
+    file_sha256: "a0be11353bc9d0a3b35a0af6878fd6dfc5bad41aaeb9c938af395a869dea75d4"
+    file_bytes: 3088
+    file_width: 191
+    file_height: 376
+    note: "the back square on in the standard colour, black ground; the only back of the 6220 found beside the rose cover's; a frame of Nokia's Flash presentation of the 6220 (2003), taken out unchanged without its transparency mask"
+  - file: "dct4/6220-rh20/front-dark-grey.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "dark grey"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030705230726/http://nds1.nokia.com:80/flash/phones/6220/Nokia_6220_spotlight.swf"
+    image_url: "http://web.archive.org/web/20030705230726id_/http://nds1.nokia.com:80/flash/phones/6220/Nokia_6220_spotlight.swf"
+    date_read: "2026-10-12"
+    sha256: "608564f98f81749be3ddbd02ea137d2afa5920dab9e34036733b23383876d8ca"
+    bytes: 7359
+    width: 201
+    height: 376
+    file_sha256: "8ce2d2ad7aef411058082080545cabd054719bab4da329625cbfd6b63246fe6b"
+    file_bytes: 8206
+    file_width: 201
+    file_height: 376
+    note: "the front, black ground, a photograph of its own beside the lead (another light, seen a little from below); a frame of Nokia's Flash presentation of the 6220 (2003), taken out unchanged without its transparency mask"
+  - file: "dct4/6220-rh20/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20060525140748/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6220/Enhancements/_Content/_Static_Files/6220_lifestyle_10.jpg"
+    image_url: "http://web.archive.org/web/20060525140748id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia6220/Enhancements/_Content/_Static_Files/6220_lifestyle_10.jpg"
+    date_read: "2026-10-12"
+    sha256: "34853853305eb1d26417d6053666ff8e276127bb10e922475c0aef6801625f08"
+    bytes: 14298
+    width: 398
+    height: 150
+    file_sha256: "402e89e1cdfe5e75a41725abbef4464bbcd450bbefc2843f3ad4cf96fd5b9e20"
+    file_bytes: 7398
+    file_width: 398
+    file_height: 150
+    note: "three fronts between two backs on a grey ground: the phone in its light green, silver, standard and rose covers; the banner of Nokia UK's 6220 pages (2006), the same file on four of them; the only picture of the light green and silver covers found"
+
+identity:
+  designator:
+    value: "RH-20"
+    evidence: "[C]"
+    source: "prior:manifest row 56"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (\"DCT-4 generation baseband\")"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 8"
+  names:
+    - value: "Nokia 6220"
+      evidence: "[C:fw]"
+      source: "doc:rh20/L1 L2 1.0 2003-11-19 manual title; L3 L4 Issue 2 2004-06/01-rh20-genl p. 3"
+    - value: "the builds' product strings: Nokia 6220"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "none in the manual (one radio module 1AO; the products differ in mechanics only)"
+    evidence: "[C:fw]"
+    source: "doc:rh20/01-rh20-genl p. 3"
+  radio:
+    value: "GSM triple band E-GSM 900 / GSM 1800 / GSM 1900 with EDGE (GMSK + 8-PSK); GPRS, EGPRS, HSCSD"
+    evidence: "[C:fw]"
+    source: "doc:rh20/01-rh20-genl p. 3, 6, 8"
+  ui_platform:
+    - value: "\"Jack IV style UI with four soft keys\"; Series label not stated in the chapters read"
+      evidence: "[C:fw]"
+      source: "doc:rh20/01-rh20-genl p. 8"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2003-03-11"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200303/894904_5.html (http://web.archive.org/web/20030414183100/http://press.nokia.com/PR/200303/894904_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today launched the Nokia 6220' (CeBIT 2003) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to start shipping in Europe, Africa and Asia Pacific regions in the third quarter of 2003'"
+  released:
+    value: "2003-Q3"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_6220-409.php, read 2026-10-10"
+    note: "GSMArena (a phone database): GSMArena 'Announced 2003, Q3' (its page; really the market quarter; Status 'Discontinued', no release line); on sale by 2003-09-16 (https://mobile-review.com/fullnews/main/2003/September/16.shtml: Mobile-review.com news, 16 Sep 2003, EDGE launch in Hong Kong: 'уже имеющегося в продаже EDGE-телефона Nokia 6220' (already on sale)) — an upper bound, not the first sale, so not published"
+  dates:
+    value: "manual Issue 1 10/2003, Issue 2 06/2004"
+    evidence: "[C:fw]"
+    source: "doc:rh20/01-rh20-genl p. 3; zip folder names"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 8"
+  main_asic:
+    - value: "UPP8M v3.01B2, marking F751542A, D400, code 4375017 (HWID up to 0901); from HWID 0910: UPP8M v3.5 F751542I uBGA144, code 4375019"
+      evidence: "[C:fw]"
+      source: "prior:matrix: 02-rh20-parts p. 10; Service Bulletins/New HWID version 0910 version 2 - Word file read as strings"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120 1130 1131 2142"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated"
+    - value: "UPP has an 8 kbyte MCU boot ROM and a 4 kbyte cache"
+      evidence: "[C:fw]"
+      source: "doc:rh20/07-rh20-sysmod p. 36"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCTCXO (G501, +-1 ppm) through the RF ASIC to the UPP slicer; RFBUSCLK 13 MHz, DBUSCLK 13 MHz, CBUSCLK 1 MHz, LCDCLK max 6.5 MHz, SIMCLK max 3.25 MHz; 32 kHz sleep clock from UEM; 13 MHz FM reference generated in UPP; MCU and DSP on a PLL"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 17, 24, 36; prior:matrix"
+  dsp:
+    - value: "one DSP inside UPP (DBUS); phase/interface not stated in the manual"
+      evidence: "[C:fw]"
+      source: "doc:rh20/07-rh20-sysmod p. 36"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 56)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK_EDGE (WDENA, TO25, TFBGA168), D200, code 4370959"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 02-rh20-parts p. 10"
+  companions:
+    value: "camera hardware accelerator STV0900 v3.2 (D970, code 4370955) on the UPP LCD/camera serial lines (LCDCamTxDa, LCDCamClk, CamRxDa, CamCSX) + GenIO 26/27/28/3; FM receiver TEA5767 on GenIO 3/8/11/12; audio amplifier LM4855 on an SPI-like EN/CLK/DATA interface; regulators LP3985 2.8 V (N100), LP2985 1.8 V (N970), DC/DC TK11851 (N300)"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 29-30, 35; prior:matrix"
+  rf:
+    value: "Helgo RF ASIC \"HELGO73A\" TFBGA108 (N500, code 4370949); PA PF09003BN 900/1800/1900 (N700, code 4350427); VCO 3296-3980 MHz G500 (text: 3420-3980 MHz); VCTCXO 26 MHz G501"
+    evidence: "[C:fw]"
+    source: "prior:matrix; 07-rh20-sysmod p. 36, 49"
+
+memory:
+  flash:
+    - value: "128 Mbit (printed as \"8192 x 16bit\") burst NOR with multiplexed bus in the combo; EEPROM emulated in flash"
+      evidence: "[C:fw]"
+      source: "doc:rh20/07-rh20-sysmod p. 36"
+    - value: "by the images: the flash driver lists 9 parts of 5 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "8 Mbit (printed as \"512 x 16bit\") PDRAM inside UPP + 8 Mbit SRAM in the combo (HWID 0913: 16 Mbit UtRAM)"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 36; prior:matrix: SB New HWID version 0913"
+  nand_combo:
+    value: "COMBO 128M NOR + 8M SRAM TBGA48, D450, code 4341501; from HWID 0913: COMBO 128M NOR + 16M UTRAM FBGA44, code 4347029"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 02-rh20-parts p. 10; Service Bulletins/New HWID version 0913 version 2 - Word file read as strings"
+    note: "no NAND"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh20/01-rh20-genl p. 8"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "none listed in the documents"
+
+parts:
+  display:
+    - value: "passive matrix colour STN, 130 x 130, 12 bpp (4096 colours), transflective, 9-bit serial interface, partial display mode, 10-pin board-to-board connector; modules Seiko G10 4850291 / Samsung X4 v6.0 4850349 / Samsung X4 v9.0 4850835 interchangeable"
+      evidence: "[C:fw]"
+      source: "doc:rh20/07-rh20-sysmod p. 50, 52; prior:matrix"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "ITU-T keypad on a separate 4-layer UI PWB (1dm) through a 16-pin spring connector; UPP 5x5 row/column matrix with 4-way navigation, two soft keys, send/end, volume up/down; power switch on UEM PWRONX"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 50-51"
+  camera:
+    value: "CIF camera module 352 x 288 (CCP/CCI to the accelerator), code 4858003"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 30; prior:matrix"
+  audio:
+    value: "IHF speaker 16 mm MALT + stereo audio amplifier LM4855 (N150, code 4341417 85 mW, later 4341659 115 mW); earpiece and microphone on UEM; 4-wire stereo headset output"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 35, 55; prior:matrix: SB-016"
+  fm:
+    value: "FM stereo receiver TEA5767 (N356, code 4341427), headset cable as antenna"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 29; prior:matrix"
+  bluetooth:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh20/01-rh20-genl p. 8"
+  irda:
+    value: "IrDA module RPM960-H7 (N350, code 4860121), 9600 bit/s .. 1.152 Mbit/s, on the UPP IR interface"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 30, 54; prior:matrix"
+  usb:
+    value: "Pop-Port USB pins are marked optional and \"not used in RH-20\"; no USB device"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 55"
+  connector:
+    value: "Pop-Port system connector (charging, ACI, FBUS, Vout 2.78 V/70 mA, stereo audio, FM antenna) + charging plug socket"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 55"
+  vibra:
+    value: "internal vibra on spring contacts"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 50; 01-rh20-genl p. 8"
+  lights:
+    value: "white LEDs: 2 LCD + 8 keyboard on a step-up DC/DC LED driver"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 53"
+  sensors:
+    value: "none listed; rechargeable RTC backup cell G300"
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 8; prior:matrix"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "EDGE; camera behind a hardware accelerator that shares the LCD serial bus; the memory text calls the baseband \"HDi 13\""
+    evidence: "[C:fw]"
+    source: "doc:rh20/07-rh20-sysmod p. 30, 36"
+
+boards:
+  engine:
+    value: "system/radio module 1AO (code 0202023), UI board 1dm (code 0262937)"
+    evidence: "[C:fw]"
+    source: "doc:rh20/01-rh20-genl p. 3; 07-rh20-sysmod p. 7"
+  hwid:
+    value: "HWID 0901 -> 0910 (SB-012): new UPP (UPP8M v3.01B2 F751542A -> v3.5 F751542I uBGA144, code 4375019), RTC cell G300 and diode V300 codes changed; HWID 0910 -> 0913 (SB-017): Samsung M-die combo 128/8 Mbit (4341501) -> A-die combo 128/16 Mbit (4347029), interchangeable"
+    evidence: "[C:fw]"
+    source: "doc:rh20/Service Bulletins/New HWID version 0910 version 2 and New HWID version 0913 version 2 - Word files with a .pdf name, read as strings; Content page of RH-20 Service Bulletins p. 1; prior:matrix"
+  sw_prerequisites:
+    value: "none stated in the two HWID bulletins; data packages MCU SW 4.08 .. 6.34 listed"
+    evidence: "[C:fw]"
+    source: "doc:rh20/Service Bulletins/New HWID version 0910 version 2, New HWID version 0913 version 2 - Word files read as strings; Content page of RH-20 Service Bulletins p. 1"
+
+firmware:
+  census:
+    value: "5 builds; packages that name the type: ok 14; more on its shelf that name no type: ok 10; images by role: mcu 5 ppm 308; versions a4.07 to 6.34; dates 10-10-03 to 31-01-05; decryption supported 5"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "12 packages; 5 MCU SW versions, 04.07 to 06.34"
+    evidence: "[C]"
+    source: "prior:manifest row 56"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "a4.07, a4.08, 5.15, 6.29, 6.34"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120 1130 1131 2142; by build: a4.07 to a4.08: 0120 1120 1130 1131; 5.15: 0120 1120 1130 1131 2142; 6.29 to 6.34: 0120 1120 1130 1131"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000, 0x03100000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0004:227E 0020:88DC 0089:8808 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22F8"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 5; bytes: dsp 589564; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "17-19 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "53-54 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "33-34 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll, wdog; display lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "81 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk-edge"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "helgo73a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "cam-vv6450"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "ir-rpm960"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-sram8"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10ito"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-x4"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 56
+      designator: "RH-20"
+      family: "UPP8M v3.x"
+      model: "6220"
+      network: "GSM"
+      main_asic: "UPP8M v3.01B2"
+      companion: "UEMK_EDGE"
+      packages: 12
+      mcu_sw_versions: 5
+      first_version: "04.07"
+      last_version: "06.34"
+  documents:
+    - "doc:rh20: L3 L4 Issue 2 2004-06 (genl, sysmod; parts via the matrix), Service Bulletins"
+  documents_status: null
+  web:
+    - key: "nokia-2003-03-11-e"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The Nokia 6220 connects your business in a whole new way"
+      date: "2003-03-11"
+      url: "http://press.nokia.com/PR/200303/894904_5.html"
+      archived: "http://web.archive.org/web/20030414183100/http://press.nokia.com/PR/200303/894904_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-03-11-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia introduces mobile terminals for business professionals and music lovers, innovative connectivity solutions and enhancements for rich messaging"
+      date: "2003-03-11"
+      url: "http://press.nokia.com/PR/200303/894892_5.html"
+      archived: "http://web.archive.org/web/20030313232555/http://press.nokia.com/PR/200303/894892_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-04-03"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Thailand's First EDGE trial puts DTAC in the first wave of operators globally moving towards advanced mobile services"
+      date: "2003-04-03"
+      url: "http://press.nokia.com/PR/200304/897910_5.html"
+      archived: "http://web.archive.org/web/20030417194452/http://press.nokia.com/PR/200304/897910_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-04-14"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "SMART and Nokia make first EDGE test call in the Philippines"
+      date: "2003-04-14"
+      url: "http://press.nokia.com/PR/200304/899347_5.html"
+      archived: "http://web.archive.org/web/20030604103251/http://press.nokia.com/PR/200304/899347_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-05-14-f"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Pannon and Nokia make Europe's first public EDGE call by an operator"
+      date: "2003-05-14"
+      url: "http://press.nokia.com/PR/200305/903746_5.html"
+      archived: "http://web.archive.org/web/20030523191855/http://press.nokia.com/PR/200305/903746_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-08-25-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Hong Kong CSL awards Nokia EDGE network deal to enhance mobile data services"
+      date: "2003-08-25"
+      url: "http://press.nokia.com/PR/200308/915012_5.html"
+      archived: "http://web.archive.org/web/20030827063545/http://press.nokia.com/PR/200308/915012_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-09-23"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia and Visa EU work together to take mobile payments to a new level"
+      date: "2003-09-23"
+      url: "http://press.nokia.com/PR/200309/918306_5.html"
+      archived: "http://web.archive.org/web/20031206063622/http://press.nokia.com/PR/200309/918306_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-10-16"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Strong volume growth and excellent profitability in mobile phones - Nokia meets third-quarter sales and EPS targets"
+      date: "2003-10-16"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000110465903022938/a03-4127_16k.htm"
+      archived: null
+      read: "2026-10-10"
+    - key: "nokia-20f-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Form 20-F, annual report for the fiscal year ended December 31, 2003"
+      date: "2004-02-06"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000104746904003423/a2127459z20-f.htm"
+      archived: null
+      read: "2026-10-10"
+    - key: "nokia-2004-03-17-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia Advanced Car Kit offers compatibility with a variety of mobile phones"
+      date: "2004-03-17"
+      url: "http://press.nokia.com/PR/200403/938361_5.html"
+      archived: "http://web.archive.org/web/20040411100324/http://press.nokia.com/PR/200403/938361_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-06-02"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia Plug-In Car Handsfree easy to install and compatible with a wide variety of mobile phones"
+      date: "2004-06-02"
+      url: "http://press.nokia.com/PR/200406/947825_5.html"
+      archived: "http://web.archive.org/web/20040603194920/http://press.nokia.com/PR/200406/947825_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-6220"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User's Guide for Nokia 6220"
+      date: "2003"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_6220_UG_en.pdf"
+      archived: "http://web.archive.org/web/20040204041023/http://nds1.nokia.com:80/phones/files/guides/Nokia_6220_UG_en.pdf"
+      read: "2026-10-11"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6220 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6220-409.php"
+      archived: "http://web.archive.org/web/20041013005152/http://www.gsmarena.com:80/nokia_6220-409.php"
+      read: "2026-10-11"
+    - key: "mobile-review-2003-05-26"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Review Nokia 6220"
+      date: "2003-05-26"
+      url: "http://www.mobile-review.com/review/nokia-6220-en.shtml"
+      archived: "http://web.archive.org/web/20031217231728/http://www.mobile-review.com:80/review/nokia-6220-en.shtml"
+      read: "2026-10-11"
+    - key: "mobile-review-2003-09-16"
+      kind: "press"
+      publisher: "Mobile-Review.com"
+      title: "Гонк Конг запускает EDGE"
+      date: "2003-09-16"
+      url: "http://mobile-review.com/fullnews/main/2003/September/16.shtml"
+      archived: "http://web.archive.org/web/20161027232649/http://mobile-review.com/fullnews/main/2003/September/16.shtml"
+      read: "2026-10-11"
+    - key: "wikipedia-nokia-products"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "List of Nokia products (Nokia 6220 redirects to it)"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6220"
+      archived: null
+      read: "2026-10-11"

@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What a TIKU node is built from beside the board's facts ([`crate::BoardFacts`]): the command-line switches that
+//! shape the node (the assembly's `NodeKnobs::Tiku`). The machine's options, the laid media and the host's executors
+//! are the framework's (`ngfxe_emu_core::build`). Nothing here names a product.
+
+use ngfxe_emu_instruments::knobs::RunKnobs;
+
+/// The TIKU node's knobs.
+#[derive(Clone, Debug)]
+pub struct TikuOptions {
+    /// The run's knobs every node crate takes (`ngfxe_emu_instruments::knobs`); `--quiet` also silences the trace
+    /// window.
+    pub run: RunKnobs,
+    /// The SIM card in the holder (`--sim`): the UPP boards' built-in test card, with a PIN, or none.
+    pub sim: ngfxe_part_sim::Holder,
+}
+
+impl Default for TikuOptions {
+    /// The knobs for a node built without a run (tests, the bench, a blank machine): the run's defaults with a
+    /// permissive watchdog. A session's run passes its own, strict unless `--wdt-permissive`.
+    fn default() -> Self {
+        TikuOptions {
+            run: RunKnobs {
+                wdt_strict: false,
+                ..RunKnobs::default()
+            },
+            sim: ngfxe_part_sim::Holder::default(),
+        }
+    }
+}

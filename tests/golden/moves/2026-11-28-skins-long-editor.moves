@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-28): the shot matrix shoots Home › Skins with the editor's flag on. The skins scene ends with
+# the built-in library (`skins=long`) and `flag.skins.editor=on`: a draft's Resume beside its Discard, Edit beside each
+# card's actions, the page held to its window (`PAGE_FITS`). New state skins-long-editor (38 shots); no existing shot
+# moves. Only test/matrix.mjs changes. No machine or A/B output moves.

@@ -1,0 +1,1238 @@
+schema: 7
+
+summary:
+  designator: "NHL-4J"
+  aliases: []
+  model: "7250"
+  names:
+    - "7250"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+    - "UPP8M v2.6"
+  pmic:
+    - "UEMK v4.4"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2002-11-04"
+  released: "2003-Q1"
+  form_factor: "bar"
+  line: "fashion"
+  weight_g: 92
+  size_mm: "105 x 44 x 19"
+  volume_cc: 73
+  display_in: null
+  battery_mah: 720
+  photos: 28
+  packages: 5
+  mcu_sw_versions: 3
+  first_version: "03.12"
+  last_version: "03.62"
+  census: "joined"
+  builds: 3
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 7250 was a fashion phone with a built-in camera, unveiled by Nokia on 4 November 2002. Nokia presented
+      it as the first of its fashion phones to carry a camera and gave it a colour screen of 128 x 128 pixels and 4,096
+      colours, picture messaging by MMS, a stereo FM radio, Java games and applications, a WAP browser, and GSM on three
+      bands with GPRS and HSCSD data. Its looks were half the case: a keypad of a new shape picked out in stripes, and
+      Xpress-on covers that Nokia meant to refresh with new colours every season. A Music Stand launched with it played
+      the radio through stereo speakers. Nokia expected it to ship worldwide in the first quarter of 2003, and its
+      report for that quarter named it among the new models it had begun shipping.
+    evidence: "[W]"
+    source: "nokia-2002-11-04-i; nokia-2002-11-04-g; nokia-de-7250 (the colours); nokia-2003-04-17"
+  lineup:
+    value: >-
+      Nokia unveiled it at its Mobile Internet Conference in Munich together with the 6800 (NHL-6) messaging phone, the
+      6100 (NPL-2), the 5100 (NPM-6) for active lifestyles, the 8910i (NHM-4NX) and the entry-level 2100 (NAM-2),
+      sorting the day's phones into active, classic, fashion and premium categories; the 7250 was the fashion one. It
+      followed the 7210 (NHL-4), which Mobile-Review called its predecessor. Its three bands suited Europe and Africa,
+      Asia and the Americas, where Nokia planned to sell it. Two weeks later Nokia showed it at COMDEX in Las Vegas as
+      its second imaging phone for the Americas, and by May 2003 it was among the multimedia messaging phones that Nokia
+      listed as on sale in Russia. The 7250i (NHL-4JX), a model of its own on the same engine, joined it in 2003.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-g; nokia-2002-11-04-i; mobile-review-2003-02-19 (the predecessor); nokia-2002-11-18-j; nokia-2003-05-12; nokia-2003-06-04-b (the 7250i); the catalog: identity.relations, NHL-4JX identity.announced"
+  design:
+    value: >-
+      A slim bar of 105 x 44 x 19 mm and 92 grams with its battery, made for buyers who follow fashion. Its keypad was
+      of a new shape, set off by bold graphic stripes, with a four-way scroll key and two selection keys around it; the
+      power key and the infrared port sat on top, the volume key on the left side, the Pop-Port connector at the bottom
+      and the lens of the camera on the back cover. Xpress-on front and back covers changed its colour: Nokia Germany's
+      press pictures show it in six, its shop sold covers in grey, olive, green and brown, in colours that shift with
+      the light, and GSMArena lists blue and plum. Mobile-Review found the keypad among the most comfortable Nokia had
+      made, and the colours paler than the 7210's.
+    evidence: "[W]"
+    source: "nokia-de-7250 (the size, the weight); nokia-2002-11-04-i (the keypad); mobile-review-2003-02-19 (the keys' places, the colours); nokia-guide-7250 (the covers, the lens); nokia-de-presseloft (six colours); nokia-de-7250-covers; nokia-de-7250-highlights; gsmarena-2004 (blue and plum)"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone with a UPP8M version 2.2 processor, replaced from July 2003 by a backwards-compatible
+      version 2.6, a UEMK power chip and a Helga radio chip, on a radio module (code 0262909) that the 7250i (NHL-4JX)
+      and the 6610i (RM-37) share, with the keypad on a board of its own. One package holds 128 Mbit of NOR flash and 8
+      Mbit of SRAM, beside the processor's own 8 Mbit; a later package with 16 Mbit of UTRAM needs MCU software 3.62 or
+      later. The CIF camera's VV6450 sensor reaches the processor through an STV0900 accelerator, a TEA5767 receives the
+      FM radio, an LM4855 amplifier drives the hands-free speaker, and the screen is a 130 x 130 colour STN glass.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.main_asic_alternatives, silicon.pmic, silicon.rf, identity.relations, boards.engine, parts.keypad, memory.flash, memory.ram, memory.nand_combo, parts.camera, silicon.companions, parts.fm, parts.audio, parts.display"
+  reception:
+    value: >-
+      Mobile-Review's review of 19 February 2003 judged it a successful model and the most advanced phone yet on Nokia's
+      Series 40 platform. It praised the keypad, the bright screen, a menu the user could arrange and the 4 MB of free
+      memory, and faulted the camera, whose pictures were worse than the 7650's and fit only for a phone's screen, a
+      lens cover that soon got dirty, the single picture a multimedia message could carry and a stiff volume key; the
+      battery lasted about five days in the reviewer's use. Nokia reported that the eight models it began shipping in
+      the first quarter of 2003, the 7250 among them, all met good demand.
+    evidence: "[W]"
+    source: "mobile-review-2003-02-19; nokia-2003-04-17"
+  after:
+    value: >-
+      Nokia followed it with the 7250i (NHL-4JX), on the same engine and in the same shell, with an XHTML browser and a
+      camera with low-light settings and image editing; Nokia presented it in Brazil in March 2003 and for Europe and
+      Asia-Pacific on 4 June 2003, to ship there that month. The 6610i (RM-37), announced in April 2004, put the same
+      engine in a plainer shell. Wikipedia names the 7260 (RM-17) as the 7250's successor, without a source for it; no
+      Nokia source read does.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-06-04-b; wikipedia-7250 (the shells, the 7260); the catalog: identity.relations, NHL-4JX identity.announced, RM-37 identity.announced"
+  notable:
+    - value: >-
+        Nokia presented it as the first of its fashion phones with a camera built into the body
+      evidence: "[W]"
+      source: "nokia-2002-11-04-i; mobile-review-2003-02-19"
+      note: "Nokia's release: 'the first phone in its category to integrate a camera into its svelte body'"
+    - value: >-
+        A Music Stand launched the same day played its FM radio through two stereo speakers and an amplifier once the
+        phone stood in it
+      evidence: "[W]"
+      source: "nokia-2002-11-04-i; nokia-de-7250 (the speakers and the amplifier)"
+    - value: >-
+        One engine for three phones: its radio module, code 0262909, is also the 7250i's (NHL-4JX) and the 6610i's
+        (RM-37)
+      evidence: "[C:fw]"
+      source: "the catalog: identity.relations, boards.engine, RM-37 identity.relations"
+    - value: >-
+        The library holds three of its builds, MCU software 3.12 to 3.62, dated 14 February to 18 September 2003; a
+        memory package fitted later needs 3.62 or later
+      evidence: "[C:fw]"
+      source: "the catalog: firmware.census, firmware.versions, memory.nand_combo"
+    - value: >-
+        Nokia counted it among eight new models it began shipping in the first quarter of 2003, all of which, Nokia
+        said, met good demand
+      evidence: "[W]"
+      source: "nokia-2003-04-17"
+      note: "Nokia's report: 'shipments of eight new models, including the Nokia 3585i, the Nokia 5100, the Nokia 7250'"
+    - value: >-
+        Wikipedia credits its design to Miki Mehandjiysky at Nokia's design centre in California
+      evidence: "[W]"
+      source: "wikipedia-7250"
+      note: "the reference Wikipedia gives for it is an article about a headset; no Nokia source read names a designer"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-7250"
+    note: "Wikipedia's infobox; Nokia's pages name no form, and its pictures show a one-piece body with the keypad below the screen"
+  dimensions:
+    value: "105 x 44 x 19 mm; 73 cc"
+    evidence: "[W]"
+    source: "nokia-de-7250; mobile-review-2003-02-19 (the size); gsmarena-2004"
+  weight:
+    value: "92 g"
+    evidence: "[W]"
+    source: "nokia-2002-11-04-i; nokia-de-7250 (with the BLD-3 battery); gsmarena-2004"
+  display:
+    - value: "128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN)"
+      evidence: "[W] [C:fw]"
+      source: "nokia-2002-11-04-i (the pixels); nokia-de-7250 (the colours, the passive matrix); gsmarena-2004 (the kind); the catalog: parts.display (a 130 x 130 glass)"
+    - value: "128 x 128 pixels, 256 colours"
+      evidence: "[W]"
+      source: "wikipedia-7250"
+      note: "disagrees with Nokia's 4,096 colours; not published"
+  battery:
+    value: "BLD-3, Li-Ion, 720 mAh"
+    evidence: "[W] [C:fw]"
+    source: "mobile-review-2003-02-19; nokia-de-7250 (the BLD-3); nokia-guide-7250 (the BLD-3); the catalog: parts.battery"
+  endurance:
+    value: "talk up to 5 h; standby up to 300 h"
+    evidence: "[W]"
+    source: "nokia-2002-11-04-i; mobile-review-2003-02-19; gsmarena-2004"
+    note: "GSMArena gives talk 2-5 h and standby 150-300 h, the same upper ends; Mobile-Review's sample lasted about five days in its use"
+  camera:
+    value: "CIF, 352 x 288 pixels, JPEG, in three qualities; a portrait mode of 80 x 96 pixels; a self-timer; the lens on the back"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-i (CIF); mobile-review-2003-02-19 (the pixels, the portrait mode); nokia-guide-7250 (JPEG, the qualities, the self-timer, the lens); the catalog: parts.camera"
+  memory:
+    - value: "a shared pool of 3.5 MB for multimedia messages (up to 45 kB each), the gallery's tones and images and Java applications (up to 64 kB each); a phone book of up to 300 names; no memory card"
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-7250; nokia-guide-7250 (the multimedia messages); the catalog: memory.card"
+    - value: "a shared pool of 4 MB"
+      evidence: "[W]"
+      source: "mobile-review-2003-02-19"
+      note: "the review's figure, before sale; disagrees with Nokia Germany's 3.5 MB; not published"
+    - value: "a shared pool of 725 kB"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "disagrees with Nokia Germany's 3.5 MB; not published"
+  connectivity:
+    value: "GSM 900/1800/1900 with GPRS (class 4, 3+1 slots) and HSCSD; infrared; the Pop-Port connector; no Bluetooth, no USB device"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-i; gsmarena-2004 (the GPRS class); nokia-guide-7250 (infrared, the Pop-Port); the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb"
+  media:
+    value: "stereo FM radio, the headset its aerial; polyphonic ringing tones (SP-MIDI, four voices; 21 polyphonic and 10 monophonic installed); multimedia messages; Java (MIDP 1.0) with Converter II, Triple Pop and Bounce installed; a WAP 1.2.1 browser; a wallet; SyncML; a hands-free speaker"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-i; nokia-guide-7250 (the aerial, the voices, the wallet); nokia-de-7250 (the tones, the applications, the speaker); the catalog: firmware.java"
+  colours:
+    value: "blue and plum; Xpress-on covers in grey (SKR-333), olive (SKR-334), green (SKR-335) and brown (SKR-336)"
+    evidence: "[W] [D]"
+    source: "gsmarena-2004 (blue and plum); nokia-de-7250-covers (the covers); nokia-de-presseloft (six colours in Nokia's pictures)"
+    note: "Nokia's release and user guide name no colour, nor do the captions of Nokia Germany's press pictures, which show six; the four covers' colours match four of them and GSMArena's blue and plum the other two (a reading of the pictures); Nokia Germany's group of the six fronts (pa725027) is also the picture of all colours that the press photo bank gives for the 7250i"
+  side_keys:
+    value: "power top; volume left"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    value: "USD 400 to 550, expected retail price"
+    evidence: "[W]"
+    source: "mobile-review-2003-02-19"
+    note: "the review's expectation in February 2003, before sale; Nokia's release gives no price"
+  market:
+    value: "fashion-conscious buyers who follow trends; sold worldwide from the first quarter of 2003, in Europe and Africa, Asia and the Americas"
+    evidence: "[W]"
+    source: "nokia-2002-11-04-i; nokia-2002-11-04-g; nokia-2003-04-17"
+  line:
+    value: "fashion"
+    evidence: "[W]"
+    source: "nokia-2002-11-04-i; nokia-2002-11-04-g"
+    note: "Nokia's release: 'the newest addition to its successful line of fashion phones'"
+  predecessor:
+    value: "the 7210 (NHL-4)"
+    evidence: "[W]"
+    source: "mobile-review-2003-02-19; wikipedia-7250"
+    note: "Mobile-Review's reading, not Nokia's; Wikipedia cites the same review for it"
+  successor:
+    value: "the 7260 (RM-17)"
+    evidence: "[W]"
+    source: "wikipedia-7250"
+    note: "Wikipedia's infobox, without a reference; no Nokia source read names a successor"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's report for the first quarter of 2003 names it among the models it began shipping, without units"
+  sales_package:
+    value: "the phone, a charger, a mono portable hands-free headset, the user's guide and a CD of PC synchronisation software; a Club Nokia invitation card"
+    evidence: "[W]"
+    source: "mobile-review-2003-02-19; nokia-guide-7250 (the card)"
+    note: "the review's sample, before sale"
+
+photos:
+  - file: "dct4/7250-nhl4j/lead.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "plum"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060105101641/http://nokia.de:80/de/98/31812.data/pa725001tif.tif"
+    image_url: "https://web.archive.org/web/20060105101641id_/http://nokia.de:80/de/98/31812.data/pa725001tif.tif"
+    date_read: "2026-10-09"
+    sha256: "0198baa075510a8c3c5a876ee4c26393c95efaf6dcb0f0e5b845f5947affe1a9"
+    bytes: 2541336
+    width: 534
+    height: 1181
+    file_sha256: "14ed02a3cd5387a068e3b07b3f03f4a5f6f48865829b16dea9c2616296a567b4"
+    file_bytes: 66950
+    file_width: 534
+    file_height: 1181
+    note: "plum (GSMArena's name; Nokia's sources name none), front; Nokia press photo, from Nokia Germany's press picture archive"
+  - file: "dct4/7250-nhl4j/angled-plum.webp"
+    original_format: "tif"
+    view: "angled"
+    colour: "plum"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105101015id_/http://nokia.de:80/de/61/31674.data/pa725002tif.tif"
+    date_read: "2026-10-11"
+    sha256: "d9385ba9eac126524047211da8d3fc01617829fc92401000c7b15093f16ea247"
+    bytes: 3373612
+    width: 710
+    height: 1181
+    file_sha256: "96a738790dabc34b560a18e3780727cca8fb809c350ac7605376f4d980eab39d"
+    file_bytes: 42694
+    file_width: 481
+    file_height: 800
+    note: "the front at an angle, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725002tif), four views a colour"
+  - file: "dct4/7250-nhl4j/back-plum.webp"
+    original_format: "tif"
+    view: "back"
+    colour: "plum"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105095625id_/http://nokia.de:80/de/79/31692.data/pa725003tif.tif"
+    date_read: "2026-10-11"
+    sha256: "efbccfc5283bb1ab508d27f6a3a90f21a90416bbd69dc065829d0662949b2b4b"
+    bytes: 2445696
+    width: 514
+    height: 1181
+    file_sha256: "63694ab9acbbf125f77169e05e4481ce0ed99b3f4d10da7784963bf61e0e9156"
+    file_bytes: 24654
+    file_width: 348
+    file_height: 800
+    note: "the back, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725003tif), four views a colour"
+  - file: "dct4/7250-nhl4j/left-plum.webp"
+    original_format: "tif"
+    view: "left"
+    colour: "plum"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105095225id_/http://nokia.de:80/de/97/31710.data/pa725004tif.tif"
+    date_read: "2026-10-11"
+    sha256: "153f2f2ec08a31420348ed90b33f2db5e0ee88f14a596654154095d68ce79fa4"
+    bytes: 3729504
+    width: 786
+    height: 1181
+    file_sha256: "6c884ac9e8fd538ad8672e5f29c99e30bdcc9aee45b4199719181e9435d5cead"
+    file_bytes: 19314
+    file_width: 532
+    file_height: 800
+    note: "the left side, the keys' edge to the right of the picture, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725004tif), four views a colour"
+  - file: "dct4/7250-nhl4j/front-blue.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105094031id_/http://nokia.de:80/de/2/31716.data/pa725005tif.tif"
+    date_read: "2026-10-11"
+    sha256: "dbf93ed1d6a4a2a4242f8a423d7d3b866268f86def38d815bebc268f3d04760b"
+    bytes: 2541472
+    width: 534
+    height: 1181
+    file_sha256: "bac1ccbf7e21e9c2fd37c437182166dc5df85ae0b957b8608641da7d8947185b"
+    file_bytes: 36808
+    file_width: 362
+    file_height: 800
+    note: "front on, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725005tif), four views a colour"
+  - file: "dct4/7250-nhl4j/angled-blue.webp"
+    original_format: "tif"
+    view: "angled"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105094858id_/http://nokia.de:80/de/8/31722.data/pa725006tif.tif"
+    date_read: "2026-10-11"
+    sha256: "3e00040796d0600c0c6896925c9bb6f03adbca58f3de8255be9132b12b23ccc1"
+    bytes: 3373708
+    width: 710
+    height: 1181
+    file_sha256: "525a0d7236a793b58a1dffbc4d9c410b8910b0b587887b234676789fdf9ccb10"
+    file_bytes: 45344
+    file_width: 481
+    file_height: 800
+    note: "the front at an angle, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725006tif), four views a colour"
+  - file: "dct4/7250-nhl4j/back-blue.webp"
+    original_format: "tif"
+    view: "back"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105091544id_/http://nokia.de:80/de/14/31728.data/pa725007tif.tif"
+    date_read: "2026-10-11"
+    sha256: "8da7a5bac02251d8faa95fd9575653edccfcac5ac81ea70c62abc0a3de9eff07"
+    bytes: 2445824
+    width: 514
+    height: 1181
+    file_sha256: "95fc28c95fef973c11285ad1b4c71e36dae2bc77367918b1a2df8469e803291a"
+    file_bytes: 24988
+    file_width: 348
+    file_height: 800
+    note: "the back, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725007tif), four views a colour"
+  - file: "dct4/7250-nhl4j/left-blue.webp"
+    original_format: "tif"
+    view: "left"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105093225id_/http://nokia.de:80/de/20/31734.data/pa725008tif.tif"
+    date_read: "2026-10-11"
+    sha256: "6375a8f85a5aaa7ca9a363b3e763480ca38e5c3a4283c52e36029d7bbafb5f9b"
+    bytes: 3729612
+    width: 786
+    height: 1181
+    file_sha256: "97232644234bc59fedcb2da4e6b82e9291e8803ab43f5a50813e0b02c30b2624"
+    file_bytes: 19342
+    file_width: 532
+    file_height: 800
+    note: "the left side, the keys' edge to the right of the picture, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725008tif), four views a colour"
+  - file: "dct4/7250-nhl4j/front-grey.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "grey"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105094258id_/http://nokia.de:80/de/26/31740.data/pa725009tif.tif"
+    date_read: "2026-10-11"
+    sha256: "35569b00fb11d01f095c4cf84a513443e7ced4918e677d88451d5e31f46579c6"
+    bytes: 2541572
+    width: 534
+    height: 1181
+    file_sha256: "61a14ef56e3b44e1258c2a2ae88c10224402209d5423016044c777f9ff37d501"
+    file_bytes: 34754
+    file_width: 362
+    file_height: 800
+    note: "front on, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725009tif), four views a colour"
+  - file: "dct4/7250-nhl4j/angled-grey.webp"
+    original_format: "tif"
+    view: "angled"
+    colour: "grey"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105095034id_/http://nokia.de:80/de/32/31746.data/pa725010tif.tif"
+    date_read: "2026-10-11"
+    sha256: "cbeef7f33c0bf08fa1107f3d91ef1b47e30e52165f4c3df6c20a21b6f9deb186"
+    bytes: 3373632
+    width: 710
+    height: 1181
+    file_sha256: "c370597a102da6b2e6a603f91ee3bb2f06259a431a3e00ebc35011cf4d196375"
+    file_bytes: 39578
+    file_width: 481
+    file_height: 800
+    note: "the front at an angle, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725010tif), four views a colour"
+  - file: "dct4/7250-nhl4j/back-grey.webp"
+    original_format: "tif"
+    view: "back"
+    colour: "grey"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20040225045202id_/http://www.nokia.de:80/de/38/31752.data/pa_7250_11_tif.tif"
+    date_read: "2026-10-11"
+    sha256: "b9ab44450e7e8101835ee18f2a50a047f11bb66fe6271c05ee49e20e9b1786c1"
+    bytes: 2445772
+    width: 514
+    height: 1181
+    file_sha256: "5d0a55d97b4fa57095ce353e8bf446dfa2df79d3125fae037aebb1020ec19a25"
+    file_bytes: 26306
+    file_width: 348
+    file_height: 800
+    note: "the back, white ground; a CMYK TIFF of Nokia Germany's press archive (pa_7250_11_tif), four views a colour"
+  - file: "dct4/7250-nhl4j/left-grey.webp"
+    original_format: "tif"
+    view: "left"
+    colour: "grey"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105092447id_/http://nokia.de:80/de/44/31758.data/pa725012tif.tif"
+    date_read: "2026-10-11"
+    sha256: "ee93d793c0736ed520fea9b87d0858ca98c0cae5d332e3ba5dee939c797a82e2"
+    bytes: 3729504
+    width: 786
+    height: 1181
+    file_sha256: "535959c250fc1f5cee90299433c9d399889b6180ea4f01aae047b7434e86101a"
+    file_bytes: 19162
+    file_width: 532
+    file_height: 800
+    note: "the left side, the keys' edge to the right of the picture, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725012tif), four views a colour"
+  - file: "dct4/7250-nhl4j/front-brown.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "brown"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105101120id_/http://nokia.de:80/de/50/31764.data/pa725013tif.tif"
+    date_read: "2026-10-11"
+    sha256: "686f772c714950b96117c99f0d623c3e4a48f9754dc4f2cf5443eab213bb9fed"
+    bytes: 2541204
+    width: 534
+    height: 1181
+    file_sha256: "7341164f580089ec9df53beeaaf9fbc375a0ff412191a4b5074f53f278d847f7"
+    file_bytes: 36142
+    file_width: 362
+    file_height: 800
+    note: "front on, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725013tif), four views a colour"
+  - file: "dct4/7250-nhl4j/angled-brown.webp"
+    original_format: "tif"
+    view: "angled"
+    colour: "brown"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105095130id_/http://nokia.de:80/de/56/31770.data/pa725014tif.tif"
+    date_read: "2026-10-11"
+    sha256: "6da580eb7f4ae96bef8eda7d8c1b0780f6dd008f937bbef243ecd2ef2e41cf03"
+    bytes: 3373512
+    width: 710
+    height: 1181
+    file_sha256: "e151a43e6099f1d01ea81d4f7a320c64fd83e53fce2addc96c8748c1f183c517"
+    file_bytes: 43216
+    file_width: 481
+    file_height: 800
+    note: "the front at an angle, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725014tif), four views a colour"
+  - file: "dct4/7250-nhl4j/back-brown.webp"
+    original_format: "tif"
+    view: "back"
+    colour: "brown"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105101543id_/http://nokia.de:80/de/62/31776.data/pa725015tif.tif"
+    date_read: "2026-10-11"
+    sha256: "d6ddbbfaaeb51f35b8110f5bba26be78fd7c8711c142e29698303531e2c3ac16"
+    bytes: 2445388
+    width: 514
+    height: 1181
+    file_sha256: "b70838f9b33638d6a3721fc58f0de199b3030964636d85ff8ef2c01371120827"
+    file_bytes: 25228
+    file_width: 348
+    file_height: 800
+    note: "the back, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725015tif), four views a colour"
+  - file: "dct4/7250-nhl4j/left-brown.webp"
+    original_format: "tif"
+    view: "left"
+    colour: "brown"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105092823id_/http://nokia.de:80/de/68/31782.data/pa725016tif.tif"
+    date_read: "2026-10-11"
+    sha256: "dd4c51a43c534ca78ffa38f22fa46671c1c2672ffb22ee5bfe3846cd29a43bd2"
+    bytes: 3729336
+    width: 786
+    height: 1181
+    file_sha256: "58ec652388fb5b609c2cf15f72f8c73145b9cd8a4ff5acae326c24e509f73a3b"
+    file_bytes: 19874
+    file_width: 532
+    file_height: 800
+    note: "the left side, the keys' edge to the right of the picture, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725016tif), four views a colour"
+  - file: "dct4/7250-nhl4j/front-green.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "green"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105095341id_/http://nokia.de:80/de/74/31788.data/pa725017tif.tif"
+    date_read: "2026-10-11"
+    sha256: "bc4c534041617695c4b8a52d7e2f8ec22800855563a8331eb1926136fc3c69ce"
+    bytes: 2541636
+    width: 534
+    height: 1181
+    file_sha256: "1f480d9f78e73a80980255723fbd1acabc7799b1a800b4e9b8a1f9801a945d21"
+    file_bytes: 37446
+    file_width: 362
+    file_height: 800
+    note: "front on, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725017tif), four views a colour"
+  - file: "dct4/7250-nhl4j/angled-green.webp"
+    original_format: "tif"
+    view: "angled"
+    colour: "green"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105100850id_/http://nokia.de:80/de/80/31794.data/pa725018tif.tif"
+    date_read: "2026-10-11"
+    sha256: "fbb6eafe6acc0ebf9889e6f74ba194a925a8c503a5bfd0e5ae6b8a3347caf08f"
+    bytes: 3373716
+    width: 710
+    height: 1181
+    file_sha256: "d29efca4663641d67bd9542e430f8508b33b5a84bf826288fcf90d8e1b0114e5"
+    file_bytes: 43596
+    file_width: 481
+    file_height: 800
+    note: "the front at an angle, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725018tif), four views a colour"
+  - file: "dct4/7250-nhl4j/back-green.webp"
+    original_format: "tif"
+    view: "back"
+    colour: "green"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105093421id_/http://nokia.de:80/de/86/31800.data/pa725019tif.tif"
+    date_read: "2026-10-11"
+    sha256: "26b51ba543a05fac830b805b2ebce8ff7cdb5552f81facc0d3276090f22a3325"
+    bytes: 2445956
+    width: 514
+    height: 1181
+    file_sha256: "b4ca4aa2f15c82a6a17b55cec55bdd68538af27b4fa5ef543634c58092fd421c"
+    file_bytes: 25864
+    file_width: 348
+    file_height: 800
+    note: "the back, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725019tif), four views a colour"
+  - file: "dct4/7250-nhl4j/left-green.webp"
+    original_format: "tif"
+    view: "left"
+    colour: "green"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105093503id_/http://nokia.de:80/de/92/31806.data/pa725020tif.tif"
+    date_read: "2026-10-11"
+    sha256: "dfda263b41d3573ff0a339f0499a5ff9bf7199678073318ffd84f4e32271247a"
+    bytes: 3729584
+    width: 786
+    height: 1181
+    file_sha256: "405fa8fcd335bd9463a45c9e099a8cfb6f840b797408c77b84746f44b41e337f"
+    file_bytes: 20156
+    file_width: 532
+    file_height: 800
+    note: "the left side, the keys' edge to the right of the picture, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725020tif), four views a colour"
+  - file: "dct4/7250-nhl4j/front-olive.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "olive"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105094917id_/http://nokia.de:80/de/67/31680.data/pa725021tif.tif"
+    date_read: "2026-10-11"
+    sha256: "8e248658a5862a77b0404ff111e3a19db1c406c991974a30fc4e93878acc0c05"
+    bytes: 2541216
+    width: 534
+    height: 1181
+    file_sha256: "423a84bb8924c519660bccb88a52bec81cd7dbc1c4e9d6ed28a57f9831753c51"
+    file_bytes: 34662
+    file_width: 362
+    file_height: 800
+    note: "front on, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725021tif), four views a colour"
+  - file: "dct4/7250-nhl4j/angled-olive.webp"
+    original_format: "tif"
+    view: "angled"
+    colour: "olive"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105092955id_/http://nokia.de:80/de/55/31668.data/pa725022tif.tif"
+    date_read: "2026-10-11"
+    sha256: "e1c5cd064b61d54d7ce6110dff01a32310dc5211f40da2a4ee3ff50abecf8c89"
+    bytes: 3373556
+    width: 710
+    height: 1181
+    file_sha256: "fcd62482a7bfe532e87643bcdc869bd17b0e8d2e721079fe5eae76eeb06e7ae6"
+    file_bytes: 42158
+    file_width: 481
+    file_height: 800
+    note: "the front at an angle, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725022tif), four views a colour"
+  - file: "dct4/7250-nhl4j/back-olive.webp"
+    original_format: "tif"
+    view: "back"
+    colour: "olive"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105095553id_/http://nokia.de:80/de/49/31662.data/pa725023tif.tif"
+    date_read: "2026-10-11"
+    sha256: "3592c0f0d73679d26ddf6f15787fbda455d50e5646f3a59a6fbddabfa9418d01"
+    bytes: 2445416
+    width: 514
+    height: 1181
+    file_sha256: "665bdd83508f0343e23d71b1f220d79645f87985163ebf47cce7825c1bbf1cb7"
+    file_bytes: 24090
+    file_width: 348
+    file_height: 800
+    note: "the back, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725023tif), four views a colour"
+  - file: "dct4/7250-nhl4j/left-olive.webp"
+    original_format: "tif"
+    view: "left"
+    colour: "olive"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105093338id_/http://nokia.de:80/de/73/31686.data/pa725024tif.tif"
+    date_read: "2026-10-11"
+    sha256: "421875c46a0870e8dab0d4f5ee80578d31c016d7cf71c8b991750483e514f8fa"
+    bytes: 3729372
+    width: 786
+    height: 1181
+    file_sha256: "426419464763853d011b98af7ec0243745891bbc8921ab4bd93930cf512c63e8"
+    file_bytes: 19004
+    file_width: 532
+    file_height: 800
+    note: "the left side, the keys' edge to the right of the picture, white ground; a CMYK TIFF of Nokia Germany's press archive (pa725024tif), four views a colour"
+  - file: "dct4/7250-nhl4j/group.webp"
+    original_format: "tif"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105101619id_/http://nokia.de:80/de/85/31698.data/pa725026tif.tif"
+    date_read: "2026-10-11"
+    sha256: "3498504282abff2f071a99ba3b843bc79244f92053a7617a570c3c31383e5417"
+    bytes: 3539164
+    width: 1181
+    height: 745
+    file_sha256: "97041626340ba0660c8185fd24fc147a2abfdd5bbf3905f5e302e2f40903e991"
+    file_bytes: 50346
+    file_width: 800
+    file_height: 505
+    note: "the six colours, each phone's back beside its front, white ground; Nokia Germany's press archive (pa725026); the press photo bank's hot-topics picture is a smaller copy"
+  - file: "dct4/7250-nhl4j/group-2.webp"
+    original_format: "tif"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+    image_url: "http://web.archive.org/web/20060105094948id_/http://nokia.de:80/de/91/31704.data/pa725027tif.tif"
+    date_read: "2026-10-11"
+    sha256: "74d1ea9146bb977566bd0503c732cde2ff6e088f4a32fb9f00499be7e3eff62c"
+    bytes: 2953724
+    width: 1181
+    height: 621
+    file_sha256: "fdbbf86e46395b2594f2c15c4f3449c62a3ee881aec27cfe82c41a2793cb12dd"
+    file_bytes: 50078
+    file_width: 800
+    file_height: 421
+    note: "the six colours' fronts in a row, white ground; Nokia Germany's press archive (pa725027); the press photo bank gives the same picture for the 7250i (7250i_all_colors)"
+  - file: "dct4/7250-nhl4j/detail-plum.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "plum"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030714123110/http://www.nokia.com/nokia/0,8764,33325,00.html?appId=7250"
+    image_url: "http://web.archive.org/web/20021106213336id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/7250_4.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "8fd17c8b09685f5f79853619e24f14205fd025afa76ee9f17b22c17cf56b54e3"
+    bytes: 222645
+    width: 408
+    height: 408
+    file_sha256: "5588e41a53fea3aca490998cc504ec3430eb89c76fbcf731d4f9d1ef923a8f57"
+    file_bytes: 47646
+    file_width: 408
+    file_height: 408
+    note: "the camera's lens on the back, close up; the press photo bank's low-resolution picture 7250_4"
+  - file: "dct4/7250-nhl4j/angled-plum-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "plum"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20021107145634/http://nds1.nokia.com:80/press/photo/hot/jpeg/7250_music_stand_hottopics_low.jpg"
+    image_url: "http://web.archive.org/web/20021107145634id_/http://nds1.nokia.com:80/press/photo/hot/jpeg/7250_music_stand_hottopics_low.jpg"
+    date_read: "2026-10-12"
+    sha256: "eb4dea32cb3096e1557b3cfad8c17192f66816b4c26f10cd71202656688c6faa"
+    bytes: 218371
+    width: 506
+    height: 474
+    file_sha256: "fcd244f5d8b9b63704d4544bbdc47a0f0dbc16c56ae87c28fc8639671639ce7e"
+    file_bytes: 33218
+    file_width: 506
+    file_height: 474
+    note: "the front, leaning back in a speaker stand with the radio on its display, white ground; the press photo bank's hot-topics picture of 2002 (also on Nokia Asia's copy of the bank)"
+
+identity:
+  designator:
+    value: "NHL-4J"
+    evidence: "[C]"
+    source: "prior:manifest row 39"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 8"
+  names:
+    - value: "7250 (NHL-4J); the same manual covers 7250i (NHL-4JX)"
+      evidence: "[C:fw]"
+      source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/01-nhl4jx-genl p. 3"
+    - value: "the builds' product strings: Nokia 7250"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "sibling NHL-4JX = 7250i; RM-37 = 6610i on the same radio module TB3 (code 0262909)"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/01-nhl4jx-genl p. 3; prior:matrix"
+  radio:
+    value: "tri-band EGSM 900 / GSM 1800 / GSM 1900; GPRS"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/01-nhl4jx-genl p. 3, 6"
+  ui_platform:
+    - value: "Jack IV style UI on a colour display (Series 40 class; not named)"
+      evidence: "[C:fw]"
+      source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/01-nhl4jx-genl p. 8"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2002-11-04"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200211/880064_5.html (http://web.archive.org/web/20021106125025/http://press.nokia.com/PR/200211/880064_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today unveiled the newest addition to its successful line of fashion phones, the Nokia 7250' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to start shipping in the first quarter of 2003'"
+  released:
+    value: "2003-Q1"
+    evidence: "[W]"
+    source: "https://www.sec.gov/Archives/edgar/data/924613/000110465903006667/j9599_6k.htm, read 2026-10-10"
+    note: "Nokia's report: Nokia's Q1 2003 report, as enclosed in its Form 6-K: 'shipments of eight new models, including … the Nokia 7250' [SEC EDGAR, Nokia's Form 6-K]"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP8M v2.x)"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/02-nhl4jx-parts p. 9"
+  main_asic:
+    - value: "UPP8M V2.2, marking F751986B C035, code 4370873 (D400)"
+      evidence: "[C:fw]"
+      source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/02-nhl4jx-parts p. 9"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "UPP8M V2.6 F751986E C035, code 4370931: SB-011 (02.07.03), backwards compatible; the Issue 2 parts page carries the V2.6 / 4370931 overprint"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/Service Bulletins/UPP (D400) changed p. 1; doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/02-nhl4jx-parts p. 9"
+  arm_core:
+    - value: "MCU + DSP in UPP; 8 Mbit PDRAM"
+      evidence: "[C:fw]"
+      source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 8, 10"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 26 MHz (G501: 4510391 Toyocom -> 4510349 Kyocera from HWID 1465); 32 kHz sleep crystal"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/Service Bulletins/Content page of NHL-4J Service Bulletins p. 1; prior:matrix"
+  dsp:
+    - value: "one DSP inside UPP8M; UEM over CBUS/DBUS"
+      evidence: "[C:fw]"
+      source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 8, 10"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 39)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK 4.4 W-DOG ENA TO21 TFBGA168, code 4370825 (D200); 4376001 (TO21C) interchangeable (NHL-4JX SB-014)"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/02-nhl4jx-parts p. 9; doc:nhl4j/Service Bulletins/New HWID version 1455 version 2 p. 1"
+  companions:
+    value: "camera hardware accelerator STV0900 V3.1 (D970, 4370955); stereo audio amplifier LM4855 (N150, 4341417); FM receiver TEA5767"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/02-nhl4jx-parts p. 9-10; doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 10"
+  rf:
+    value: "HLGA618A (\"Helga\") TFBGA108, code 4370895 (N500); on NHL-4JX from HWID 1455: HELGO73A TFC4B, code 4370949, with PWB TB3_14 and a new shield; PA RF9219E2.x (N700, 4350383); VCO 3420-3980 MHz (G500)"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/02-nhl4jx-parts p. 10; doc:nhl4j/Service Bulletins/New HWID version 1455 version 2 p. 1-2"
+
+memory:
+  flash:
+    - value: "combo 128M NOR + 8M SRAM (D450): 4341445 \"COMBO NMP DCT4\", overprinted 4341501 (TBGA48) in Issue 2"
+      evidence: "[C:fw]"
+      source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/02-nhl4jx-parts p. 9"
+    - value: "by the images: the flash driver lists 8 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "8 Mbit SRAM in the combo + UPP internal 8 Mbit"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 10"
+  nand_combo:
+    value: "alternative combo 4347029 = 128M NOR + 16M UTRAM FBGA44, interchangeable with 4341501/4341445; needs MCU SW 3.62 or later on NHL-4J (G4.63 on NHL-4JX)"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/Service Bulletins/Combo Memory (D450) changed p. 1; doc:nhl4j/Service Bulletins/Combo Memory (D450) changed_alt p. 1"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 10"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "130x130 colour STN COG (\"LCD MOD/JAMES 130X130 COG COLOUR\"), 4096 colours"
+      evidence: "[C:fw]"
+      source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/02-nhl4jx-parts p. 5; prior:matrix"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10ito"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "5x4 matrix on UI PWB TK8, Jack IV keys"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 8, 50"
+  camera:
+    value: "CIF camera module CCP/CCI 4858003 (new module by SB-016, 10.09.04); sensor \"CIF VV6450\" + STV0900"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 10; doc:nhl4j/Service Bulletins/Content page of NHL-4J Service Bulletins p. 1"
+  audio:
+    value: "earpiece on UEM; IHF speaker via LM4855; stereo headset"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 10"
+  fm:
+    value: "TEA5767HN (N356, 4341427)"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/02-nhl4jx-parts p. 10"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 10"
+  irda:
+    value: "IR module CIM-50M5 (N350, 4860181)"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/02-nhl4jx-parts p. 10; prior:matrix"
+  usb:
+    value: "none on board"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 10"
+  connector:
+    value: "Pop-Port (\"Tomahawk\") system connector"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 10"
+  vibra:
+    value: "vibra on UEM PWM"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 10"
+  lights:
+    value: "white LEDs for LCD and keypad via a LED driver (as RM-37)"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 10"
+  sensors:
+    value: "none beyond battery NTC/BSI"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 10"
+  battery:
+    value: "BLD-3 Li-Ion 720 mAh"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/01-nhl4jx-genl p. 4"
+  unusual:
+    value: "none beyond those of RM-37"
+    evidence: "[C:fw]"
+
+boards:
+  engine:
+    value: "radio module TB3, code 0262909 (layouts TB3_18 in the manual, TB3_14 named for HWID 1455); UI PWB TK8 (TK8_12); basic transceiver code 0201921"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/01-nhl4jx-genl p. 3; doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/07-nhl4jx-sysmod p. 4"
+  hwid:
+    value: "NHL-4J: HWID 1465 = VCTCXO change (SB-015); NHL-4JX: HWID 1040 -> 1455 (Helga -> Helgo73A, PWB TB3_14, VCO, shield); combo 4347029 needs MCU SW 3.62+; data packages v1.0 (MCU SW 3.12), v4.0 (3.62)"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/Service Bulletins/Content page of NHL-4J Service Bulletins p. 1; doc:nhl4j/Service Bulletins/New HWID version 1455 version 2 p. 1"
+
+firmware:
+  census:
+    value: "3 builds; packages that name the type: ok 8; images by role: loader 122 mcu 3 ppm 76; versions 3.12 to 3.62; dates 14-02-03 to 18-09-03; decryption supported 3"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "5 packages; 3 MCU SW versions, 03.12 to 03.62"
+    evidence: "[C]"
+    source: "prior:manifest row 39"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.12, 3.14, 3.62"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:88BE 0089:8874 0089:8876 00EC:22F0 00EC:22F2 0020:88C0 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 3; bytes: dsp 392956; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "50-51 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "33-34 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10ito; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "92 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "helgo73a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "hlga618a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "cam-vv6450"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "battery-bld3"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-sram8"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "combo-nor128-utram16"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10ito"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M v2.2 (prior:manifest row 39)"
+      finding: "also V2.6 (4370931) from SB-011 (2003-07)"
+      source: "reading:dct4: bulletin 'UPP (D400) changed'"
+  questions: []
+  remarks:
+    value: "prior:work lists UPP8M v2.2 only; the documents add V2.6 as the later D400 part; the Issue 2 overprint leaves marking F751986B beside code 4370931 (matrix note)"
+    evidence: "[C:fw]"
+    source: "doc:nhl4j/Service Bulletins/UPP (D400) changed p. 1"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 39
+      designator: "NHL-4J"
+      family: "UPP8M v2.x"
+      model: "7250"
+      network: "GSM"
+      main_asic: "UPP8M v2.2"
+      companion: "UEMK v4.4"
+      packages: 5
+      mcu_sw_versions: 3
+      first_version: "03.12"
+      last_version: "03.62"
+  documents:
+    - "L1/L2 1.0; L3/L4 Issue 1 (2003-02) and Issue 2 (2003-06); schematics 2.0; 17 NHL-4J bulletins (one is a Word file with a .pdf extension, its text not extracted) (doc:nhl4j)"
+  documents_status: null
+  web:
+    - key: "nokia-2002-11-04-i"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The Nokia 7250 gives fashion a new image"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880064_5.html"
+      archived: "http://web.archive.org/web/20021106125025/http://press.nokia.com/PR/200211/880064_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-04-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia launches 9 new products at Nokia Mobile Internet Conference in Munich"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880058_5.html"
+      archived: "http://web.archive.org/web/20021106125109/http://press.nokia.com/PR/200211/880058_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-18-j"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia demonstrates leadership in mobility at COMDEX Fall 2002"
+      date: "2002-11-18"
+      url: "http://press.nokia.com/PR/200211/882037_5.html"
+      archived: "http://web.archive.org/web/20021120141735/http://press.nokia.com/PR/200211/882037_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-04-17"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia achieves excellent profitability in the first quarter and mobile phone volumes grow faster than market"
+      date: "2003-04-17"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000110465903006667/j9599_6k.htm"
+      archived: null
+      read: "2026-10-10"
+    - key: "nokia-2003-05-12"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia brings mobile multimedia messaging to Russia's regions with MTS"
+      date: "2003-05-12"
+      url: "http://press.nokia.com/PR/200305/903256_5.html"
+      archived: "http://web.archive.org/web/20030819021603/http://press.nokia.com/PR/200305/903256_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-06-04-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 7250i enters European and Asia Pacific markets"
+      date: "2003-06-04"
+      url: "http://press.nokia.com/PR/200306/906440_5.html"
+      archived: "http://web.archive.org/web/20030802102107/http://press.nokia.com/PR/200306/906440_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-7250"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User's Guide for Nokia 7250"
+      date: "2003"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_7250_ug_en.pdf"
+      archived: "http://web.archive.org/web/20040719154609/http://nds1.nokia.com:80/phones/files/guides/Nokia_7250_ug_en.pdf"
+      read: "2026-10-11"
+    - key: "nokia-de-7250"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 7250 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/7250/funktionen/3448.html"
+      archived: "http://web.archive.org/web/20030610003530/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/7250/funktionen/3448.html"
+      read: "2026-10-11"
+    - key: "nokia-de-7250-highlights"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 7250 - Highlights"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/7250/highlights/10626.html"
+      archived: "http://web.archive.org/web/20030610004350/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/7250/highlights/10626.html"
+      read: "2026-10-11"
+    - key: "nokia-de-7250-covers"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 7250 - Zubehör - Cover"
+      date: null
+      url: "http://nokia.de/de/mobiltelefone/modelluebersicht/7250/zubehoer/3430.html"
+      archived: "http://web.archive.org/web/20030624170857/http://nokia.de:80/de/mobiltelefone/modelluebersicht/7250/zubehoer/3430.html"
+      read: "2026-10-11"
+    - key: "nokia-de-presseloft"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Presseloft - Fotos"
+      date: null
+      url: "http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+      archived: "http://web.archive.org/web/20031109022219/http://www.nokia.de/de/nokia/presseloft/fotos/displayedItemId=31816/14358.html"
+      read: "2026-10-11"
+    - key: "mobile-review-2003-02-19"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 7250"
+      date: "2003-02-19"
+      url: "http://www.mobile-review.com/review/nokia-7250-en.shtml"
+      archived: "http://web.archive.org/web/20030419123842/http://www.mobile-review.com:80/review/nokia-7250-en.shtml"
+      read: "2026-10-11"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 7250 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_7250-371.php"
+      archived: "http://web.archive.org/web/20040508231740/http://www.gsmarena.com:80/nokia_7250-371.php"
+      read: "2026-10-11"
+    - key: "wikipedia-7250"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 7250"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_7250"
+      archived: null
+      read: "2026-10-11"

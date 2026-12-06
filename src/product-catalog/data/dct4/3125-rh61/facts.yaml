@@ -1,0 +1,398 @@
+schema: 7
+
+summary:
+  designator: "RH-61"
+  aliases: []
+  model: "3125"
+  names:
+    - "3125"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.1E"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S40"
+  announced: "2004-04-28"
+  released: "2004-Q4"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 9
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/3125-rh61/lead.webp"
+    original_format: "tif"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/*"
+    image_url: "https://web.archive.org/web/20051103020541id_/http://www.nokia.co.uk:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/n3125_beige_high_res.zip"
+    date_read: "2026-10-09"
+    sha256: "87bef9a05fbb67abb0be2d83c2170961717c78f4e2a8bced34143ae49df6a5df"
+    bytes: 3438288
+    width: 1093
+    height: 1371
+    file_sha256: "a85af26ae6120e72427d69a5f6bde6513bd586e71080f2c620986eef89407b8c"
+    file_bytes: 91114
+    file_width: 957
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: front (plus side view); beige cover, front with a side view, the display reads NOKIA 3125 CDMA; Nokia press photo, from the Asia-Pacific press site's high-resolution download"
+
+identity:
+  designator:
+    value: "RH-61"
+    evidence: "[C]"
+    source: "prior:manifest row 67"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (described as an 800 MHz CDMA DCT4 transceiver)"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/02rh61gen p. 3"
+  names:
+    value: "Nokia 3125"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/02rh61gen p. 3"
+  relations:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/02rh61gen p. 3"
+  radio:
+    value: "CDMA 800 MHz, IS-95 / IS-2000"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/02rh61gen p. 3"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "platform not named"
+    - value: "128x128 4096-colour display, Java, MMS-class messaging as network options"
+      evidence: "[C:fw]"
+      source: "doc:rh61/L3 L4 Issue 1 2004-08/02rh61gen p. 3"
+    - value: "S40"
+      evidence: "[S]"
+      source: "prior:manifest row 67"
+      note: "the edition is unknown"
+  announced:
+    value: "2004-04-28"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200404/943027_5.html (http://web.archive.org/web/20040509093204/http://press.nokia.com/PR/200404/943027_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Unveiled at the regional \"CDMA : Partnership For Growth\" technology summit held in Mumbai, the Nokia 3125' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to be commercially available in Asia Pacific markets during the third quarter of 2004'"
+  released:
+    value: "2004-Q4"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200501/977727_5.html (http://web.archive.org/web/20050204123518/http://press.nokia.com/PR/200501/977727_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q4 2004 report: 'In the fourth quarter, Nokia began shipping nine new models … the Nokia 2600 (GSM) and Nokia 3125 (CDMA)' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: "manual Issue 1 08/2004"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/02rh61gen p. 3"
+
+silicon:
+  family:
+    value: "upp (CDMA)"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/08rh61bb p. 3"
+  main_asic:
+    value: "UPP8M V4.1E F761806 C027 144UBGA, D400, 4377017"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/03rh61parts p. 15"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "core not named"
+  clocks:
+    value: "19.2 MHz VCTCXO (G500, 4510435), RFClk 19.2 MHz analogue and RFConvClk 19.2 MHz digital; 32.768 kHz crystal (B200)"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/03rh61parts p. 15; 08rh61bb p. 2, p. 6"
+  dsp:
+    - value: "one DSP inside the UPP (MCU and DSP resets from PURX)"
+      evidence: "[C:fw]"
+      source: "doc:rh61/L3 L4 Issue 1 2004-08/08rh61bb p. 5"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 67)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMK LF WDOG ENA TO21 'Phoenix' TFBGA168, D200, 4377027"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/03rh61parts p. 15"
+  companions:
+    value: "DC/DC LM2708H 1.35/1.05 V for the core (N270); LED DC/DC TK65600 (N302)"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/03rh61parts p. 14"
+  rf:
+    value: "Jedi TX RFIC CX74050 (N601, 4380003); Yoda Dig-V1 IF IC (N700, 4380005); Alfred LNA/mixer/down-converter (N901, 4375161); PA CX77145 CDMA800 'Orca' (N803, 4359025); VCO 1051-1082 MHz (G501)"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/03rh61parts p. 14-15"
+
+memory:
+  flash:
+    value: "128 Mbit NOR in the combo D450 'COMBO 128M NOR + 16M UTRAM FBGA44' 4347043 ('128/16 megabit combo FLASH')"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/03rh61parts p. 14; 08rh61bb p. 3"
+  ram:
+    value: "16 Mbit UtRAM in the combo; UPP internal SRAM (secondary boot code is loaded into it)"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/03rh61parts p. 14; 08rh61bb p. 17"
+  nand_combo:
+    value: "combo NOR 128 Mbit + UtRAM 16 Mbit; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/03rh61parts p. 14"
+  card:
+    value: "none; SIM connector 6-pole (X387) though Vsim is 'not used'"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/03rh61parts p. 15; 08rh61bb p. 5"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described"
+
+parts:
+  display:
+    value: "128x128, 4096 colours; LCD module assembly 0211425; 9-bit serial transfer"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/02rh61gen p. 3; 03rh61parts p. 3; 08rh61bb p. 23"
+  keypad:
+    value: "bar, ITU-T keymat (support for the visually impaired)"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/02rh61gen p. 3"
+  camera:
+    value: "none on board (camera headset HS-1C and PT-3 as accessories)"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/02rh61gen p. 6"
+  audio:
+    value: "AF amplifier 0.4 W LM4890/NCP2890 (N150, 4342429); buzzer in the power description; 16-voice polyphonic MIDI"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/03rh61parts p. 14; 08rh61bb p. 8-9; 02rh61gen p. 3"
+  fm:
+    value: "none on board (FM stereo headset HS-2R accessory)"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/02rh61gen p. 6"
+  bluetooth:
+    value: "none on board (HDW-2 headset listed as an accessory)"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/02rh61gen p. 6"
+  irda:
+    value: "none in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/03rh61parts p. 14-15"
+  usb:
+    value: "USB named among the Pop-Port line functions; no USB IC in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/08rh61bb p. 27; 03rh61parts p. 14-15"
+  connector:
+    value: "Pop-Port 14-pole system connector (X101, 5460061) with ACI and FBUS; charger connector; universal headset jack"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/08rh61bb p. 24-27; 03rh61parts p. 15"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/02rh61gen p. 3"
+  lights:
+    value: "LEDs for the LCD and four for the keypad, LED driver enabled by KLIGHT"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/08rh61bb p. 23"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "none named"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "the parts list is sorted by code, not by designator; Vsim and Vflash2 unused"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/03rh61parts p. 14; 08rh61bb p. 5"
+
+boards:
+  engine:
+    value: "'3125 (RH-61) Build 004 Engine Code 0202397'"
+    evidence: "[C:fw]"
+    source: "doc:rh61/L3 L4 Issue 1 2004-08/03rh61parts p. 5"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (3125.zip, 9 packages); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 2 packages byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "9 packages; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 67"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its UPP image decrypts end to end"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-utram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 67
+      designator: "RH-61"
+      family: "UPP8M v4.x"
+      model: "3125"
+      network: "CDMA"
+      main_asic: "UPP8M v4.1E"
+      companion: "UEMK"
+      packages: 9
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rh61: L3/L4 Issue 1 2004-08 (9 chapters; no system module chapter — the baseband description is chapter 08), schematics Issue 1. Read: gen p. 3, 6, bb p. 2-6, 8, 17, 23-27, parts p. 3-5, 14-15. No service bulletins."
+  documents_status: null
+  web: []

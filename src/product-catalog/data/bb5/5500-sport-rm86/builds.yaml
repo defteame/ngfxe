@@ -1,0 +1,150 @@
+schema: 7
+designator: "RM-86"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-86"
+    packages: 23
+    mcu_sw_versions: 10
+    first_version: "1.0"
+    last_version: "11.0"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA GLOBAL"
+census_packages: 3
+
+builds:
+  - build: "28eb4be80684c581bf5a14eacd9f9f509bc1df324603b61d3f371e65a024c498"
+    version: "03.14"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm86_03.14_prod_core.fpsx"
+        size: 41620172
+        sha256: "28eb4be80684c581bf5a14eacd9f9f509bc1df324603b61d3f371e65a024c498"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 910302
+        code_id: "f2c350c6a1297e200ac34e48691d811c1b22cf9b60908856fce55f2693197b36"
+    packages:
+      - file: "RM86_EMEA_APAC_1.0.exe"
+        size: 132410495
+        sha256: "7bea829cdd72f5d78dc50090f1bd71fe1af6c91fefd069e947c548e0a6c6a0be"
+  - build: "29b1bb03d4864233fa21e57b82bde2f91ca73279182f34c9d3cf9575bf4fe6e2"
+    version: "03.14"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm86_03.14_prod_core_apac2.fpsx"
+        size: 41620172
+        sha256: "29b1bb03d4864233fa21e57b82bde2f91ca73279182f34c9d3cf9575bf4fe6e2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 910302
+        code_id: "f2c350c6a1297e200ac34e48691d811c1b22cf9b60908856fce55f2693197b36"
+    packages:
+      - file: "RM86_EMEA_APAC_1.0.exe"
+        size: 132410495
+        sha256: "7bea829cdd72f5d78dc50090f1bd71fe1af6c91fefd069e947c548e0a6c6a0be"
+  - build: "550c0622f895965dda0aa37e14da9aa10ee9b7a186f5c695c9892312628f205b"
+    version: "04.60"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm86_04.60_prod_core.fpsx"
+        size: 41101055
+        sha256: "550c0622f895965dda0aa37e14da9aa10ee9b7a186f5c695c9892312628f205b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 910302
+        code_id: "32549f54d42d5e2847fd0e27b1b3b5d9d2216732fdead2c968e44cb535a12f26"
+    packages:
+      - file: "rm86_CareDP_15.9_EMEA_APAC.exe"
+        size: 25362586
+        sha256: "457c0ff1bb0e01f1ddf94fd7c66ced28bfe4ea5b4434760891f46a6ec57d07f1"
+  - build: "716975ae0c05d7cca5d478c432ef531b176d67dac33db4fd52d40297e9ee1375"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm86_03.55_prod_core_apac2.fpsx"
+        size: 41083052
+        sha256: "716975ae0c05d7cca5d478c432ef531b176d67dac33db4fd52d40297e9ee1375"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 910302
+        code_id: "b04fa5371e91fe63ffc06057fcde9d98f95b806928610c84807b642bf67f7df1"
+    packages:
+      - file: "92101538_Nokia_firmware_RM86_Global_5.0.exe"
+        size: 302974362
+        sha256: "c8b47e3ca5ed1fdae29459cb7e54eeab1133c15f0ff7bc696b992b3f82559cf4"
+  - build: "eeeba7e4caa15095c2af895121667321e98deba8df4a6574dc3af70ae0026fa4"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm86_03.55_prod_core.fpsx"
+        size: 41083052
+        sha256: "eeeba7e4caa15095c2af895121667321e98deba8df4a6574dc3af70ae0026fa4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 910302
+        code_id: "b04fa5371e91fe63ffc06057fcde9d98f95b806928610c84807b642bf67f7df1"
+    packages:
+      - file: "92101538_Nokia_firmware_RM86_Global_5.0.exe"
+        size: 302974362
+        sha256: "c8b47e3ca5ed1fdae29459cb7e54eeab1133c15f0ff7bc696b992b3f82559cf4"

@@ -1,0 +1,591 @@
+schema: 7
+
+summary:
+  designator: "RM-162"
+  aliases: []
+  model: "6102i"
+  names:
+    - "6102i"
+    - "6103b"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.2E"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2006-01-05"
+  released: null
+  form_factor: "fold"
+  line: null
+  weight_g: 97
+  size_mm: "85 x 45 x 24"
+  volume_cc: null
+  display_in: "1.8"
+  battery_mah: 760
+  photos: 2
+  packages: 2
+  mcu_sw_versions: 2
+  first_version: "04.62"
+  last_version: "04.90"
+  census: "joined"
+  builds: 5
+  documents: "partial"
+
+about:
+  same_as: "RM-161"
+  design:
+    value: >-
+      This type came in two looks. As the 6102i it kept the design of the 6102, which Wikipedia describes as the 6101
+      with a different style of keypad and front plate; as T-Mobile's 6103 it had the 6103's new look. Nokia USA gives
+      both phones the same 3.42 ounces and 3.35 x 1.77 x 0.94 inches, the size of the 6101, and the same compact flip
+      with a TFT screen of 128 x 160 pixels in 65,536 colours inside and a mini display of 96 x 65 pixels in 4,096
+      colours outside, either of them serving as the camera's viewfinder, a camera key of its own, a five-way navigation
+      key and soft keys its owner can set.
+    evidence: "[W]"
+    source: "nokia-2006-01-05; wikipedia-6101 (the 6102); nokiausa-6102i-features; nokiausa-6103-features"
+  inside:
+    value: >-
+      Inside it is the 6103's design for 850, 1800 and 1900 MHz. The schematics of 12 January 2006, drawn for both
+      types, show the 6103's engine board, 1UF, in its version 10a, where the 6103's service figures show 30a, with a
+      UPP8M version 4.2E processor, the lead-free UEMEK version 2.0 power chip, a Helgo radio chip and an RF9250 power
+      amplifier, where the 6103's parts list names a PF09015B. Beside them sit the BlueCore4-ROM Bluetooth chip, a
+      TEA5761 FM receiver, the STV0900 camera accelerator and a TK65600B LED driver. The schematics' top sheet labels
+      the memory 128 Mbit of flash with 8 Mbit of RAM, where the service manual gives 16 Mbit of pseudo-static RAM. Its
+      aerial stub and five matching parts of the radio differ from the version for 900 MHz, and white LEDs light the
+      keypad, as on the 6103.
+    evidence: "[C:fw]"
+    source: "the catalog: identity.relations, boards.engine, silicon.main_asic, silicon.pmic, silicon.rf, silicon.companions, parts.bluetooth, memory.flash, parts.lights; the catalog: RM-161 silicon.rf"
+  reception:
+    value: >-
+      No review of the 6102i, or of T-Mobile's 6103, was among the sources read. Mobile-Review's review of the 6103 of 5
+      May 2006, tested in Moscow, found few changes from the 6101 but welcomed a rougher surface, a reshaped aerial and
+      a Bluetooth link that paired, swapped files and served hands-free sets without trouble; it judged the screens
+      average, the e-mail client poor and the camera middling, and regretted that the memory, 4.2 MB, had shrunk. Its
+      sample came with the HS-23 stereo headset, where Nokia USA says the stereo headset for the American phones' radio
+      was sold separately.
+    evidence: "[W]"
+    source: "mobile-review-2006-05-05; nokiausa-6102i-features (the headset sold separately)"
+  variant:
+    value: >-
+      RM-162 was the 6103 (RM-161) for GSM 850, 1800 and 1900 MHz, the bands of the Americas, where RM-161 works on 900,
+      1800 and 1900, and the catalog files the 6102i under it alone. Nokia announced the 6102i with the 6103 on 5
+      January 2006 as the 6102 with Bluetooth, keeping the 6102's design, and planned both, each in a version for 900
+      MHz and one for 850 MHz, for the first quarter of 2006 at about 200 euros. In the United States this type sold
+      under two names: as the 6102i with Cingular and Cincinnati Bell, and as the 6103 with T-Mobile. The L1/L2 service
+      manual lists the 6103 under both types, the catalog's names add the 6103b, and its builds carry the product
+      strings of both phones while spelling the type RM-161 in their identity field.
+    evidence: "[W] [C:fw] [D]"
+    source: "nokia-2006-01-05; nokiausa-6102i; nokiausa-6102i-features (850, 1800 and 1900 MHz); nokiausa-6103 (T-Mobile, 850, 1800 and 1900 MHz); the catalog: identity.radio, identity.relations, identity.names, identity.designator, RM-161 identity.names"
+    note: "the T-Mobile 6103 read as RM-162 from the bands Nokia USA gives it and the catalog's names of RM-162; Nokia's release does not name the type, and planned the 6102i, like the 6103, in both band versions; the catalog's documents and names know the 6102i under RM-162 alone"
+  notable:
+    - value: >-
+        In the United States it sold as the 6102i at Cingular and Cincinnati Bell and as the 6103 at T-Mobile, both on
+        850, 1800 and 1900 MHz
+      evidence: "[W] [D]"
+      source: "nokiausa-6102i; nokiausa-6103; the catalog: identity.names"
+      note: "the T-Mobile 6103 read as RM-162 from the bands Nokia USA gives it and the catalog's names of RM-162 (6102i, 6103b)"
+    - value: >-
+        The schematics drawn for it and the 6103 show an RF9250 power amplifier, where the 6103's parts list names a
+        PF09015B and the manual two amplifier versions
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.rf, RM-161 silicon.rf"
+      note: "the schematics 1.0 of 12 January 2006 are drawn for RM-161 and RM-162 together, and RM-161's cell names two amplifier BOMs: the RF9250 need not set this type apart"
+    - value: >-
+        Nokia USA gave its Bluetooth as specification 1.2, where Nokia's guide for the 6103 gives 2.0 with EDR for the
+        same BlueCore4 chip
+      evidence: "[W] [C:fw]"
+      source: "nokiausa-6102i; nokia-guide-6103; the catalog: parts.bluetooth"
+    - value: >-
+        Its builds spell the type RM-161 in their identity field; the library holds two packages of its own, MCU
+        software 04.62 and 04.90
+      evidence: "[C:fw] [C]"
+      source: "the catalog: identity.designator, firmware.library"
+
+spec:
+  same_as: "RM-161"
+  connectivity:
+    - value: "GSM 850/1800/1900 with EDGE (class 6, up to 177.6 kbit/s), GPRS (class 10) and HSCSD (up to 43.2 kbit/s); Bluetooth 1.2 with nine profiles, from headsets and hands-free car kits to dial-up networking and SIM access; infrared; the Pop-Port connector with a data cable for a computer; PC Suite and SyncML; no USB device"
+      evidence: "[W] [C:fw]"
+      source: "nokiausa-6102i (Bluetooth 1.2, the profiles); nokiausa-6102i-features (the bands, the speeds, PC Suite, SyncML); nokia-guide-6103 (the data cable); the catalog: identity.radio, parts.bluetooth, parts.irda, parts.connector, parts.usb"
+      note: "Nokia USA lists USB and infrared connections: USB through a data cable, the service manual giving the phone no USB"
+    - value: "Bluetooth 2.0 with EDR"
+      evidence: "[W]"
+      source: "nokia-guide-6103"
+      note: "Nokia's guide for the 6103 (RM-161); disagrees with Nokia USA's 1.2 for this type; not published"
+  media:
+    value: "FM stereo radio, the headset's lead as aerial; ringing tones in MIDI, True Tones and MP3; Nokia Xpress audio messages; push to talk; multimedia messages, e-mail (POP3, IMAP4, SMTP) and instant messages with presence; an XHTML browser; Java (MIDP 2.0) with applications and games to download; a voice recorder; voice dialling and voice commands; a video player; a hands-free speaker; animated screen savers and themes"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-6102i-features; nokia-2006-01-05; nokia-forum-6103 (push to talk, the stereo radio); nokia-guide-6103 (the headset's lead as aerial); the catalog: parts.fm, firmware.java, firmware.census, RM-161 parts.fm"
+    note: "the games installed on the American phones are not in the sources read; Nokia USA's pages for the 6102i and its 6103 do not list push to talk, which Forum Nokia's page for the 6103, whose builds this type shares, does"
+  colours:
+    value: null
+    evidence: "[U]"
+    note: "no source read names the 6102i's colours; Nokia's release says it kept the 6102's design, and the catalog's lead picture, from Nokia USA's catalogue, shows a black and silver phone; the 6103's colours do not apply to it"
+  price:
+    - value: "EUR 200, expected retail price, before taxes and subsidies"
+      evidence: "[W]"
+      source: "nokia-2006-01-05"
+      note: "Nokia's figure for both phones at the announcement"
+    - value: "USD 0 to 69.99, Nokia USA's online price of the 6102i with a service plan and rebates, July 2006"
+      evidence: "[W]"
+      source: "nokiausa-6102i"
+      note: "a later price, not a disagreement"
+    - value: "USD 199.99, Nokia USA's online price of its 6103, September 2006"
+      evidence: "[W]"
+      source: "nokiausa-6103"
+      note: "the page also gives 0 to 199.99 dollars with a plan and rebates; a later price, not a disagreement"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2006-01-05; nokiausa-6102i; nokiausa-6103"
+    note: "Nokia's release: the GSM 850/1800/1900 version 'primarily for markets in the Americas'; Nokia USA sold the 6102i with Cingular and Cincinnati Bell by July 2006 and its 6103 with T-Mobile by September 2006"
+  predecessor:
+    value: "the 6101b (RM-77)"
+    evidence: "[W] [D]"
+    source: "nokia-2006-01-05; wikipedia-6101; nokiausa-6102; the catalog: RM-77 identity.names, RM-77 identity.radio"
+    note: "Wikipedia's text calls the 6102i an updated version of the 6102, and Nokia's release builds the 6102i and 6103 on the 6101 and 6102; Nokia USA sold the 6102 with Cingular, and the catalog holds the 6101 and 6102 for 850, 1800 and 1900 MHz as RM-77; the pairing is the catalog's"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the American box; Nokia USA's pages say the stereo headset for the radio was sold separately; the 6103's box is Mobile-Review's sample from Russia, with the HS-23 headset"
+
+photos:
+  - file: "dct4/6102i-rm162/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20071011223346/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/6102i/6102i_main.jpg"
+    image_url: "https://web.archive.org/web/20071011223346id_/http://www.nokiausa.com/NOKIA_USA_64/Find_and_Compare/6102i/6102i_main.jpg"
+    date_read: "2026-10-09"
+    sha256: "fb4a884fef7d9fa69ada78f321c1cbd69c940cd2dfd40bccdd931751d530f980"
+    bytes: 9790
+    width: 312
+    height: 312
+    file_sha256: "66460cea41a06ca62b717e952a1f6104f97514b202ed3354eb5f63f1bfa92c5f"
+    file_bytes: 4226
+    file_width: 312
+    file_height: 312
+    note: "the view as the catalog's photo pass recorded it: closed (front); black and silver, fold closed, front; Nokia USA's own site catalogue picture; small, and no press photo is archived"
+  - file: "dct4/6102i-rm162/angled-open-black.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060716072603/http://www.nokiausa.com/phones/6102i"
+    image_url: "https://web.archive.org/web/20060623033220id_/http://www.nokiausa.com:80/images/phn/6102i-center-top.jpg"
+    date_read: "2026-10-12"
+    sha256: "4f2ff57ed1bfd956ab18e4d2a83587fe0ee00e2830c42b58060e9a1ad7cf8893"
+    bytes: 16321
+    width: 206
+    height: 284
+    file_sha256: "62cad23d3069131169314d5cc345f9c2518657e42d02fdcd68a57bf21b9f322d"
+    file_bytes: 9096
+    file_width: 206
+    file_height: 284
+    note: "the fold open and tilted in front of a closed one (its camera and outer display in view, cut off at the left), close up and cut off at the bottom, over a sky-and-hills backdrop without people; the picture of Nokia USA's 6102i page, the only copy found"
+
+identity:
+  designator:
+    - value: "RM-162"
+      evidence: "[C]"
+      source: "prior:manifest row 169"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RM-161`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "as RM-76: \"DCT4.5 segment\" on a \"DCT4/4.5 engine\"; schematic sheet \"DCT-4 common baseband\""
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287; doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 2"
+  names:
+    - value: "6102i"
+      evidence: "[C]"
+      note: "'6102i', '6103b' are the library's names (prior:work); the L1/L2 cover lists the 6103 under RM-161/RM-162"
+    - value: "6102i (and the 850 MHz 6103: the L1/L2 cover lists 6103 under RM-161/RM-162)"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L1 L2 3.0 2006-01-11/6101_6102_6103_6102i_rm-76-77-161-162_sm_level_1_2 p. 1; doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 1"
+    - value: "the builds' product strings: Nokia 6102i; Nokia 6103"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "850 MHz (US) version of RM-161 = 6103; same board family as RM-76/RM-77 (6101/6102) plus Bluetooth; differences from the 900 MHz version are the antenna stub and RF matching parts (L7702, Z7700, Z7803, C7511, C7707)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 361"
+  radio:
+    value: "GSM 850 / 1800 / 1900; EDGE class 6"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L1 L2 3.0 2006-01-11/6101_6102_6103_6102i_rm-76-77-161-162_sm_level_1_2 p. 1"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      source: "doc:rm76/L1 L2 3.0 2006-01-11/6101_6102_6103_6102i_rm-76-77-161-162_sm_level_1_2 p. 1"
+      note: "not named (Series 40 class, fold)"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2006-01-05"
+    evidence: "[W]"
+    source: "https://www.sec.gov/Archives/edgar/data/924613/000110465906005746/a06-4243_16k.htm, read 2026-10-10"
+    note: "Nokia's release: Nokia's release dated 5 January 2006 'Nokia makes two of its most popular phones even better with Bluetooth technology', as enclosed in its Form 6-K (Las Vegas): 'today announced the Nokia 6102i and Nokia 6103' [SEC EDGAR, Nokia's Form 6-K]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports. RM-162 is also sold as the 6103b (the catalog)"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP8M v4.x) with UEMEK - confirms the \"UPP-class\" row of prior:work"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 5"
+  main_asic:
+    - value: "UPP8M_V4.2E_173uBGA (schematic label)"
+      evidence: "[C:fw]"
+      source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 5"
+    - value: "by the images: the containers accept the ASIC ids 1130 1131 2140 2141 2142 2143 3160 3161"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: null
+    evidence: "[U]"
+    note: "none documented"
+  arm_core:
+    - value: "as RM-76 (LEAD3 DSP + ARM7 MCU, 8 Mbit PDRAM)"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 293"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCTCXO (G7501) via the RF IC; 32.768 kHz crystal"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 4, 9-10"
+  dsp:
+    - value: "one DSP inside UPP8M; UEMEK over CBUS/DBUS"
+      evidence: "[C:fw]"
+      source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 288"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 169)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMEK_V2.0_LF_WDENA (schematic label)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 4"
+  companions:
+    value: "FM radio TEA5761UK_N4B (CBUS); Bluetooth BC4-ROM; camera HW accelerator STV0900BE; LED driver TK65600B-G"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 6, 8"
+  rf:
+    value: "HELGO86G; PA RF9250E4.1"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 9"
+
+memory:
+  flash:
+    - value: "\"COMBO 128M NOR\" (D3000 sheet \"UPP, Combo memory\"); the top-level sheet labels the block \"combo128+8mbit\" while the L3/L4 key-component table gives 128M NOR + 16M PSRAM"
+      evidence: "[C:fw]"
+      source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 2, 5; doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 292"
+    - value: "by the images: the flash driver lists 6 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "in the combo (8 or 16 Mbit, see flash) + UPP internal 8 Mbit"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 2; doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 293"
+  nand_combo:
+    value: "NOR + (P)SRAM combo"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 5"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    value: "two colour displays as RM-76: internal 128x160 up to 65,536 colours + external mini display; LCD connector lines LCDCSX, LCD_CSX2 = GENIO(25), LCD_RESX = GENIO(4), LCDCamClk [LCDUI0], LCDCamTxDa [LCDUI1]"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L1 L2 3.0 2006-01-11/6101_6102_6103_6102i_rm-76-77-161-162_sm_level_1_2 p. 1; doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 8"
+  keypad:
+    value: "fold phone, KEYB(10:0) matrix, 5-way navigation key (as RM-76)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 5; doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 309"
+  camera:
+    value: "VGA camera through STV0900BE"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L1 L2 3.0 2006-01-11/6101_6102_6103_6102i_rm-76-77-161-162_sm_level_1_2 p. 1; doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 8"
+  audio:
+    value: "IHF via UEMEK integrated amplifier; stereo headset"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 299"
+  fm:
+    value: "TEA5761UK (N4B)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 6"
+  bluetooth:
+    value: "CSR BlueCore4-ROM (\"BC4-ROM1.0RDL\" on the schematic, \"BC04 ROM\" in the manual): 4 UART + 4 PCM + 4 control lines (host wake-up, BT wake-up, BT reset, PURX) on the UPP GENIO bus and UEMEK lines, 26 MHz buffered reference, 32 kHz sleep clock"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 6; doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 310"
+  irda:
+    value: "IrDA on UPP IrTx/IrRx"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 5"
+  usb:
+    value: "not supported"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 315"
+  connector:
+    value: "Pop-Port + 2 mm DC jack"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 287"
+  vibra:
+    value: "SMD vibra"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 302"
+  lights:
+    value: "display backlights as RM-76; white keypad LEDs (RM-161 type)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 311"
+  sensors:
+    value: "Hall switch for the flap"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 4"
+  battery:
+    value: "BL-4C 760 mAh Li-Ion"
+    evidence: "[C:fw]"
+    source: "doc:rm76/L1 L2 3.0 2006-01-11/6101_6102_6103_6102i_rm-76-77-161-162_sm_level_1_2 p. 1"
+  unusual:
+    value: "none beyond RM-76"
+    evidence: "[C:fw]"
+
+boards:
+  engine:
+    value: "board version 1ufa_10a (schematics 1.0, 12.01.2006); the L3/L4 test-point figure for RM-161 is 1ufa_30a"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 1; doc:rm76/L3 L4 Issue 2 2006-02 RM-76 RM-161/60113922_rm76_161_issue2 p. 202"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none documented for RM-162"
+
+firmware:
+  census:
+    value: "5 builds; packages that name the type: ok 4; more on its shelf that name no type: ok 2; images by role: content 25 mcu 3 ppm 6; versions 04.61 to 05.22; dates 08-02-06 to 24-05-07; decryption supported 5; builds shared with RM-161"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "2 packages; 2 MCU SW versions, 04.62 to 04.90"
+    evidence: "[C]"
+    source: "prior:manifest row 169"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "04.61, 04.62, 04.90, 04.93, 05.22"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2140 2141 2142 2143 3160 3161; by build: 04.61 to 04.93: 1130 1131 2140 2141 2142 2143; 05.22: 1130 1131 2140 2141 2142 2143 3160 3161"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:882E 0089:8809 00EC:22E8 00EC:22F8 0020:8804"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 5; bytes: dsp 595708; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "23 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "57 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "27 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "silicon.companions"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "battery-bl4c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "'6102i 6103b', no silicon (prior:manifest row 169)"
+      finding: "UPP8M V4.2E + UEMEK V2.0 + HELGO86G + BC4-ROM, board 1ufa_10a"
+      source: "reading:dct4: schematics 1.0 p. 1, 4-6, 9"
+  questions: []
+  remarks:
+    value: "prior:work names the model \"6102i 6103b\" and has no silicon (not in the matrix): the schematics give UPP8M V4.2E + UEMEK V2.0 + HELGO86G; memory label 128+8 Mbit (schematic top level) vs 128M + 16M PSRAM (manual)"
+    evidence: "[C:fw]"
+    source: "doc:rm76/Schematics 1.0 2006-01-12 RM-161 RM-162/6103_RM-161_6102i_RM-162_schematics_V1_0 p. 2, 5"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 169
+      designator: "RM-162"
+      family: "UPP-class (not in the matrix)"
+      model: "6102i 6103b"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 2
+      mcu_sw_versions: 2
+      first_version: "04.62"
+      last_version: "04.90"
+  documents:
+    - "no L3/L4 parts list for RM-162 (Issue 2 covers RM-76 and RM-161 with a 3-page appendix on the 850 MHz versions); schematics 1.0 for RM-161/RM-162; L1/L2 3.0 (doc:rm76)"
+  documents_status: null
+  web:
+    - key: "nokiausa-6102i"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6102i Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6102i"
+      archived: "http://web.archive.org/web/20060716072603/http://www.nokiausa.com:80/phones/6102i"
+      read: "2026-10-12"
+    - key: "nokiausa-6102i-features"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6102i Phone Features"
+      date: null
+      url: "http://www.nokiausa.com/phones/6102i/0,7747,feat:1,00.html"
+      archived: "http://web.archive.org/web/20060716075430/http://www.nokiausa.com:80/phones/6102i/0,7747,feat:1,00.html"
+      read: "2026-10-12"
+    - key: "nokiausa-6102"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6102 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6102"
+      archived: "http://web.archive.org/web/20051013063314/http://www.nokiausa.com:80/phones/6102"
+      read: "2026-10-12"
+    - key: "wikipedia-6101"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6101"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6101"
+      archived: null
+      read: "2026-10-12"

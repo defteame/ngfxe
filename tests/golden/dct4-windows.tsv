@@ -1,0 +1,22 @@
+# The windows (tests/tests/dct4_chain.rs): per recipe of tests/scenarios/builds.toml, its PPM (language
+# pack) and UCP (content) containers found in the same installer as its MCU, and the window each flattens to through
+# the container's @flash:cpu view: the container's SHA-256 and record count, the window's length and SHA-256.
+# Hash-only. `reference` names the reference tools' flattened window, which all twelve equalled
+# when the rows were recorded; the window is held by window_sha256 alone, and the column is
+# kept as recorded. A phone added (the 7250i's two rows, first in the recipes' order) is recorded by
+# ngfxe alone (NGFXE_TRIAL_RECORD): its `reference` column is the form the trial writes, no reference tool's window.
+build	part	container	fls_sha256	records	window_len	window_sha256	reference
+nhl4jx-v0541	ppm	nhl4jx05.41s	e4d2cf22b49d265f4a38ba508ff26d09e72b055aea7373a211b9ccce11e57b63	103	1687312	9fcf60529fe6450d8a05d2a7bc40a217deddb4a21f6769521598219f53a4c1e9	ref:nhl4jx-v0541/work/ppm.win
+nhl4jx-v0541	ucp	nhl4jx05.41.ucp_s	f365c8d7418ccc209525c8bc98aa3bccb683b28c75e5f944f96a4162d354b70e	43	692824	e18a7d01be810e8c7ac419c2ab093160cd463e318bd2057121f507ef7f4d9452	ref:nhl4jx-v0541/work/ucp.win
+rh20-0408	ppm	rh2040_04.08g	404ca85cad89337dc48884478804f70d81e5f94f4f2301c828110572bc77730e	71	1155740	234813ac38d3bf38588cc5eeb2ed736d3de2d056a0c6957cc93aa8222774a9cf	ref:rh20-0408/work/ppm.win
+rh20-0408	ucp	rh2040_04.08.ucp_g	4f914766cb118efb39a657cec2f09950b6233709ea0d1811d6cd91a7bc814dd6	47	765860	28681004538c7448ffaf1f848fa919c339fbe2ebf3ef837520ae40249547cf02	ref:rh20-0408/work/ucp.win
+rh20-0634	ppm	rh2040_06.34g	d1fa8ecdefca37de148a508777a9b9e8f5a730aeea5b1ca9c17b90656a55d7dc	71	1162068	d6a2089484c5cc690ad79543dc737bcf7eb4e587ed0b40eca34fe840b8579623	ref:rh20-0634/work/ppm.win
+rh20-0634	ucp	rh2040_06.34.ucp_g	4043d11ec11af9dfaa0d55fbfd55caae19d25228e6691f878e86fa6e803b250b	48	773384	f8009623aea3e58bba5d5d719af519d4f5236dc46602ee8df3a5b118d8c0a323	ref:rh20-0634/work/ucp.win
+rm37-0310	ppm	rm-3703.10c	8810421f63489ad88ab6a29221577fb627b9f85819f8471b65272f9fd3bf9640	80	1308012	74ba511de630c68f1f699af6257d65a45e4bb5c9326767977dedc5d768421387	ref:rm37-0310/work/ppm.win
+rm37-0310	ucp	rm-3703.10.ucp_c	37e5616db6d9237254e78d108b763115ab4f3ef9a5de9022ddd1a572a6fdec5b	27	437688	acc5f30057c566a9e24c463c7799496d7b785a20c01473a5775465c54a6a4791	ref:rm37-0310/work/ucp.win
+rm37-0410	ppm	rm-3704.10c	d3f11cd5998c06ac4e054ad5ad681f1bd6a07841413197a51f288434148e12fa	81	1310908	30b524dc302a8c93674da2cad7467d0ff4966e18d927f5c8cdcc3bdd7737642f	ref:rm37-0410/work/ppm.win
+rm37-0410	ucp	rm-3704.10.ucp_c	e37cbb9b9824eed8a799c82dc11a2a644757ded8dfc6dfa25d12f07afef3b06c	27	437452	fb7c574d437594582cf599e3a23bd363230140f3d5dc8e5607ed7ec9ec38e141	ref:rm37-0410/work/ucp.win
+rm37-0420	ppm	rm-3704.20c	45e0123c2c0eb84f303e192b4806de38158faa21f3bec44ba96326f40f1e08e5	81	1311460	81b80873f2cd5778fb74259a3d32481d76dc8d7b8fecc92a1159e67a7c0d9909	ref:rm37-0420/work/ppm.win
+rm37-0420	ucp	rm-3704.20.ucp_c	99c65d1e48fdbea1fdfe193223a0da7473d33947b968111a27210d5d6a99fde8	27	437452	9cb4d37dfc01b80b1149f454d37757194250906bf9c00b0156bc3bd4a691077d	ref:rm37-0420/work/ucp.win
+rm37-0440	ppm	rm-3704.40c	56ad70c319cc2895cfbbe53c17ce42d7022bce4cb25df6a468013eb0232d71d6	81	1311996	f0ec88a6e3fb60e1419b8f866451120fac14a838f69ee167563059c2700b6602	ref:rm37-0440/work/ppm.win
+rm37-0440	ucp	rm-3704.40.ucp_c	fb9f25e8b6bf88869f1e03aaa6ee86f9ff8c308eb61c94888cb5af6326dc19ff	27	437452	8f5ecf77dc37027dbfb555085f764ef5c8d9680c5cb8c03f3371c2f157a35ccb	ref:rm37-0440/work/ucp.win

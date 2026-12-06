@@ -1,0 +1,572 @@
+schema: 7
+designator: "RM-484"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-484"
+    packages: 80
+    mcu_sw_versions: 6
+    first_version: "10.016"
+    last_version: "30.009"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CHINA EUROPE MEA SEAP"
+census_packages: 72
+
+builds:
+  - build: "d2b8134d44e42f98d3e56de12305582ab4ecc2782143e7d62671fb99065d3c20"
+    version: "10.016"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-484_10.016_tmo_prd.core.fpsx"
+        size: 110879848
+        sha256: "d2b8134d44e42f98d3e56de12305582ab4ecc2782143e7d62671fb99065d3c20"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819696
+        code_id: "4aaef6119df2cfe588dff06c5b92c7ba61e30cb44795200ba3698657e0224ba0"
+    packages:
+      - file: "N86 RM-484/RM-484_EUROPE_T-Mobile_10.016_v1.0.exe"
+        size: 102128436
+        sha256: "b1a036fc6c83a0a6c42d8ab2543075afbe61578412dd1e73fc512ce54522df46"
+  - build: "a1155c07ac7740caa048488beb4df03c259d8a4faa678019078dad9355987ec1"
+    version: "10.086"
+    version_source: "sw.txt"
+    date: "14-05-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-484"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-484_10.086_prd.core.fpsx"
+        size: 108217770
+        sha256: "a1155c07ac7740caa048488beb4df03c259d8a4faa678019078dad9355987ec1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "4c57f4ab95699f60ed3be90880e42a4c1836d9f2f4d1f6cf3f5db87370bc464f"
+    packages:
+      - file: "N86 RM-484/RM-484_EUROPE_10.086_v1.0.exe"
+        size: 173371118
+        sha256: "6cc83fab443b4e25a09f4208a029b1f8a773d8f6c3cf4b5e03f59d6f5e9b5cf5"
+      - file: "N86 RM-484/RM-484_EUROPE_10.086_v1.02.exe"
+        size: 119832892
+        sha256: "03b291442f1a3e29a9b8bf6f8ffea284465a2c730764e9a9bcac7e303dd9cd26"
+      - file: "N86 RM-484/RM-484_EUROPE_10.086_v1.06.exe"
+        size: 83640278
+        sha256: "57ab8d8465f733dad907655a67323689b221f8eba47875380e7d5b8e3f8c1e0c"
+      - file: "N86 RM-484/RM-484_MEA_10.086_v1.0.exe"
+        size: 95068299
+        sha256: "8e70d0fb871cd19f306296b0825361ed83859cae596ba79c4b3bd0a924283f3e"
+      - file: "N86 RM-484/RM-484_MEA_10.086_v1.02.exe"
+        size: 82603720
+        sha256: "ac924113b38c1c65e871168585d4b1deb1c4e61e24ac91b7a4591aee7def17ac"
+  - build: "97e2817bd1350bfcb441edc83a61785b6785e8828a68d053f9b8768cd559de26"
+    version: "11.043"
+    version_source: "sw.txt"
+    date: "29-06-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-484"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-484_11.043_prd.core.fpsx"
+        size: 108168106
+        sha256: "97e2817bd1350bfcb441edc83a61785b6785e8828a68d053f9b8768cd559de26"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "4c57f4ab95699f60ed3be90880e42a4c1836d9f2f4d1f6cf3f5db87370bc464f"
+    packages:
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.0.exe"
+        size: 182222618
+        sha256: "7250fbf24e836fbb5cbcc087283872d3b9e26d166001a24532dd5ac99018d004"
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.03.exe"
+        size: 156227951
+        sha256: "3dc6a47c4e47d9e381eaebd9fbc0112fcb650d858b83c323335bcc36a725dda1"
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.04.exe"
+        size: 123276725
+        sha256: "0976a0a0c0a92ceedf05ea74612ef275c53ef16a3101bfed09af245b493b4edb"
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.05.exe"
+        size: 111160825
+        sha256: "f5a98c6ca2d1866c167259ff45b9f7b4972c2c5779f6c130e699f1e87b18181a"
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.06.exe"
+        size: 92221358
+        sha256: "c991a8f801bd648978bb3b837fbb7c885f9909b44e3d49997e6876a9141bdaba"
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.07.exe"
+        size: 83136746
+        sha256: "0d874a9b63082178153d521a150935c447975cdc5b121f357a41d4c2bab4f6bb"
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.08.exe"
+        size: 83189537
+        sha256: "8e86ab9a1292b6de9cbbf1a0bcec31fcfab93d677fd1f64d77d593d3963a9119"
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.09.exe"
+        size: 83999330
+        sha256: "730fedaa3fc085b99a7541e898e27396e0f7db91d6334ed0f17340fadb4f12e0"
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.10.exe"
+        size: 83191816
+        sha256: "cdcec606086571d2eef5b675c914e1fb274bc9bbc1ee2df944522f42dfeca9b2"
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.11.exe"
+        size: 94229806
+        sha256: "d13111a4c20aa096dc7d6f398bcac754b7f1bfe1f3707f38223ad9b39568f03d"
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.13.exe"
+        size: 89469767
+        sha256: "ad8f2087e91ce66d7c008f4cd674dac62b21f3ad75d633525bdb18de040be38e"
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.14.exe"
+        size: 83280848
+        sha256: "0db3b7c7d19a9693b11576196fe9a34fa08059a213bb9d85c5c954dffeb93a5b"
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.15.exe"
+        size: 84049526
+        sha256: "54ec262c1f63f808a1cc641f4f45a1330bc3c44e13322d81d31a0364b01158fb"
+      - file: "N86 RM-484/RM-484_EUROPE_11.043_v2.16.exe"
+        size: 84748630
+        sha256: "1c5972fa912e4449def27b7a559702acf562e74fd2d47540a792baf0a063de5f"
+      - file: "N86 RM-484/RM-484_MEA_11.043_v2.0.exe"
+        size: 95030637
+        sha256: "d4e09e989c67989f2381a6051be07e73f6dc32e5c22ca6f80477a5a8aae1849e"
+  - build: "08d4401f3b8685ab024b6651037eafdb4ce18ca4c245ea0a72b1f7a85e4f455e"
+    version: "20.115"
+    version_source: "sw.txt"
+    date: "21-09-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-484"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-484_20.115_prd.core.fpsx"
+        size: 110890600
+        sha256: "08d4401f3b8685ab024b6651037eafdb4ce18ca4c245ea0a72b1f7a85e4f455e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819696
+        code_id: "4aaef6119df2cfe588dff06c5b92c7ba61e30cb44795200ba3698657e0224ba0"
+    packages:
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.0.exe"
+        size: 175828288
+        sha256: "20eb41e1de548e359a3df962b3ec2538c00c370074e12b1e8c22b26e4ef84c77"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.01.exe"
+        size: 98256676
+        sha256: "cd558809905c8ccdcf1de1935bfce7773fee66e0ff552b8e7d9b5ccd074c46a4"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.02.exe"
+        size: 126624776
+        sha256: "22761c68979d1250b9d3bc2d90f7a4180e8107843612d152fbaa78052cb2af8c"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.03.exe"
+        size: 93021658
+        sha256: "fd82de39ffe91359cb7185d4ef8a6af386f60e97985aa827412fb7b9be3689bd"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.04.exe"
+        size: 85793314
+        sha256: "049e2c20fc1b188a425f6cba441a9f90ca5c21b67d37050a15ad480c8222ae87"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.05.exe"
+        size: 90764383
+        sha256: "58862fdda89212a03bef6d6a2be7b3120b0265b316401f9fd0b59de811e66ded"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.07.exe"
+        size: 85287132
+        sha256: "3c99f6d3f1e5dd9a35eef44ae82e95a24cbf7230f7e82442857d2a733c5b3b6c"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.08.exe"
+        size: 104467927
+        sha256: "7f70643702df80c01ffba233e08ce9e7eec0b04be59488fb3af9576e669163f1"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.09.exe"
+        size: 87028825
+        sha256: "d468657ce2f77307de17d3ca2cb8cc21bef09807dc3bbe1d0cbce7aeb1dd762a"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.10.exe"
+        size: 84927432
+        sha256: "0f10efc7b9050167222080ea940f03065fee7f4fffe9bf3b67cb4cbb04c79a7f"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.11.exe"
+        size: 85757857
+        sha256: "9f10bfcedb0543cbedda1ff3d629eea1689be838cfa3e1eb40b20d43baf3ab31"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.12.exe"
+        size: 84367550
+        sha256: "bba379a0e116cbb12964aa88ceef010c1a36ecaf801ad64ce78ecb8ed320639e"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.13.exe"
+        size: 108496609
+        sha256: "e6eda2f8addacb39a26956316d586f85629767e129e1175df8e2f40fc628a388"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.14.exe"
+        size: 88422668
+        sha256: "ed49c2f3e505b7c111fc2d7ac8e64ac4a8c969b8b49fe244e724b58402a941a1"
+      - file: "N86 RM-484/RM-484_EUROPE_20.115_v3.15.exe"
+        size: 87602836
+        sha256: "fe374b3beac907a143c5c20aed8a1824c5d4d179c7508b593521b684dcd5056a"
+      - file: "N86 RM-484/RM-484_MEA_20.115_v3.0.exe"
+        size: 97039965
+        sha256: "e938d9e90ecd7dadfdd1561434906e57b8454f68490e06419824a7a78c2e2208"
+      - file: "N86 RM-484/RM-484_MEA_20.115_v3.01.exe"
+        size: 86589177
+        sha256: "d49c432b7c652dc5009c1a7c3176f9ada9685c3080e23f251ac1e035e829b97a"
+  - build: "cb93a749811bd2171b8cc81fef280d1740f19f6c792b47cf7560fe11f74b8ce9"
+    version: "21.006"
+    version_source: "sw.txt"
+    date: "24-12-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-484"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-484_21.006_prd.core.fpsx"
+        size: 110886504
+        sha256: "cb93a749811bd2171b8cc81fef280d1740f19f6c792b47cf7560fe11f74b8ce9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819696
+        code_id: "f7507ad7edf4fcd6543b79d6e6f251d0359d3580e581ad9f6c17ab6e43b51640"
+    packages:
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.0.exe"
+        size: 179709867
+        sha256: "291f8ccb37a1807161ee664c0909aaa574ec5db90bdfd81274028d5aea307f26"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.01.exe"
+        size: 88752286
+        sha256: "18cb969c4ed4b6094bcc0e90397eb07eb7c6c02e5658b2c0694973a7ba01af0f"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.02.exe"
+        size: 88029172
+        sha256: "30c671ec5846a594b1db40f7f16bfee1df65dbbb669637c6be1febc4725a6455"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.03.exe"
+        size: 88223566
+        sha256: "178f5e2424f4c6ad057afaae14c38f2022c2c794530293e3198846230c5f6c79"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.04.exe"
+        size: 88036795
+        sha256: "05c12a6983ce3d15c88cbc165cdb582dcb545d5398b0e64a77d06d87973b8b48"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.05.exe"
+        size: 88223747
+        sha256: "00c8a9de3ab1c45640285ae8651d3228ad309263c71199c553ebf08b854b2162"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.06.exe"
+        size: 88324753
+        sha256: "fee859be35cd6c12e52dec6827233b3a60f894b2e1252fbd46e3f8db907f2d21"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.07.exe"
+        size: 89163265
+        sha256: "ddbd596d213dd751b049cab2a2e99bb65a9f50379639020ed053deac1f146000"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.08.exe"
+        size: 94539381
+        sha256: "b57c4a626df97d438aecbd401fed2939dad611d8e9f9ee6e4255fbb1f3143c14"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.09.exe"
+        size: 96429620
+        sha256: "8854bab57e3886e08c6fffa95bd91ee7eb324aed867262ddb5f666fc61f8c32d"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.10.exe"
+        size: 105084441
+        sha256: "098cef3230de8e091377df480d8b04ab7b7389ba6fff0309ac377154b6de5796"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.11.exe"
+        size: 123428117
+        sha256: "7e61bfc617304269c66e2cbc30dc6847a1377832ab99872637d4ed588581efd0"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.12.exe"
+        size: 89081340
+        sha256: "e90c3b8770b5c5e11040be1d2b2ecad959dd3e944b01362ff49a044b52635abd"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.13.exe"
+        size: 88352608
+        sha256: "d7580f2075319ae858b8f9698c34a276a30730d4690b715af035478b5b7752bb"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.14.exe"
+        size: 90326289
+        sha256: "485be211281039d88267f229211eedd601b0aa476b080ed8841d4ecdec84b952"
+      - file: "N86 RM-484/RM-484_MEA_21.006_v9.0.exe"
+        size: 100938942
+        sha256: "6aed15a54ede44e2cb6a01155838f9ac722a39a761ffa5fbbfff5e0c40f24aac"
+      - file: "N86 RM-484/RM-484_MEA_21.006_v9.01.exe"
+        size: 85420236
+        sha256: "235c5a6c11a03e2f434617fa8ce007f6fac566dde00bea73c566f8ac2b889372"
+      - file: "N86 RM-484/RM-484_MEA_21.006_v9.02.exe"
+        size: 85424066
+        sha256: "dc09360c85ca7fa5ed767603522585674c6a070f566c676ef8786173afa4ad20"
+  - build: "6851cda73624870be1481a1f99d5e51ef5f7767b5dc899f31abf90d208f9f9c5"
+    version: "30.009"
+    version_source: "sw.txt"
+    date: "29-03-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-484"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-484_30.009_prd.core.fpsx"
+        size: 115831249
+        sha256: "6851cda73624870be1481a1f99d5e51ef5f7767b5dc899f31abf90d208f9f9c5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819696
+        code_id: "c6ebb0998e63cd705b76aa0eb219bb3471fb08a728490ba4901ab44c859ff681"
+    packages:
+      - file: "N86 RM-484/RM-484_CHINA_30.009_v16.01.exe"
+        size: 87159460
+        sha256: "ea8531130a5daa6f2a37fb30cf3a600dced10683c8f3135aa414c53ac8ef0a02"
+      - file: "N86 RM-484/RM-484_CHINA_30.009_v16.02.exe"
+        size: 89080360
+        sha256: "d4c2c7a898c943199610d8d21faba15979643fda1dbf6242acaae7253165bcde"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.0.exe"
+        size: 176125860
+        sha256: "d7ae2c36b374b7151d8f746ad5b2e2df8e524962aaac946511d949cb37399dee"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.01.exe"
+        size: 100730937
+        sha256: "70adb467f8f2014c8b74d34cd1eac8a1cf84d276e6005ff52b12358f0d9dd16d"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.02.exe"
+        size: 109983929
+        sha256: "6a831136d8c30b8f350958ffcf5645125ca67a74f6814982541ec2367829ea9d"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.03.exe"
+        size: 124053464
+        sha256: "6d6cbd6a2ee5c29d42b8c4ce7fd4089ab231a841bd8e0065322c28d03671f570"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.04.exe"
+        size: 86106632
+        sha256: "7bb49c61d4f7cc94f1e07f350063da1cc05c4f50499af3c0c602d7c5de7e42b8"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.05.exe"
+        size: 88024182
+        sha256: "49d522b2c47a9750fb298fa37f2978f3056050f9b497f822da4785ecec45aa74"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.06.exe"
+        size: 95489450
+        sha256: "7395d265734c95c7a41b6ea2d41281c82ca93804c2a55cac98fe94a11f29c27d"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.07.exe"
+        size: 85848730
+        sha256: "7996624a322becfe49d4e2a32ff79c78bd9d51c8b0a2e5411e21ee5fef76f193"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.08.exe"
+        size: 85794433
+        sha256: "5431c4b9ebdc2a0ffe2475460ef5918be50620b85b6721ca82868aac442c3755"
+      - file: "N86 RM-484/RM-484_MEA_30.009_v16.0.exe"
+        size: 98309658
+        sha256: "7140b7ddb62807b30e8a3527f79768084d9cb52da1fc571cb75d55f4baede320"
+      - file: "N86 RM-484/RM-484_MEA_30.009_v16.01.exe"
+        size: 83027926
+        sha256: "63d7f1c60bbd498b3d87c5970af3498eb54fda5d5a0f63584777df8351aa868a"
+      - file: "N86 RM-484/RM-484_SEAP_30.009_v16.0.exe"
+        size: 99802336
+        sha256: "cd8d7e919d5b144c7fcfe8ca5ee72a0eba843453378f25942a03a65a62cafe89"
+      - file: "N86 RM-484/RM-484_SEAP_30.009_v16.01.exe"
+        size: 90514298
+        sha256: "a7d896dde51a09ec33d55581b4f32b1812953dfe317974209eed925142a7cae0"
+      - file: "N86 RM-484/RM-484_SEAP_30.009_v16.02.exe"
+        size: 84188327
+        sha256: "fd6b2ed3e4af09c009d5f20b5ed3c594844d601d41a1f5fb927a674c1e743afb"
+  - build: "47a3162977d0bd8ebb32f40a3f69da42b917fd3db1e6776bcf9c085405a5a71b"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm484_ENO_x_2009wk42v0.a004"
+        size: 3341609
+        sha256: "47a3162977d0bd8ebb32f40a3f69da42b917fd3db1e6776bcf9c085405a5a71b"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "N86 RM-484/RM-484_CHINA_30.009_v16.01.exe"
+        size: 87159460
+        sha256: "ea8531130a5daa6f2a37fb30cf3a600dced10683c8f3135aa414c53ac8ef0a02"
+      - file: "N86 RM-484/RM-484_CHINA_30.009_v16.02.exe"
+        size: 89080360
+        sha256: "d4c2c7a898c943199610d8d21faba15979643fda1dbf6242acaae7253165bcde"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.0.exe"
+        size: 179709867
+        sha256: "291f8ccb37a1807161ee664c0909aaa574ec5db90bdfd81274028d5aea307f26"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.01.exe"
+        size: 88752286
+        sha256: "18cb969c4ed4b6094bcc0e90397eb07eb7c6c02e5658b2c0694973a7ba01af0f"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.02.exe"
+        size: 88029172
+        sha256: "30c671ec5846a594b1db40f7f16bfee1df65dbbb669637c6be1febc4725a6455"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.03.exe"
+        size: 88223566
+        sha256: "178f5e2424f4c6ad057afaae14c38f2022c2c794530293e3198846230c5f6c79"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.04.exe"
+        size: 88036795
+        sha256: "05c12a6983ce3d15c88cbc165cdb582dcb545d5398b0e64a77d06d87973b8b48"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.05.exe"
+        size: 88223747
+        sha256: "00c8a9de3ab1c45640285ae8651d3228ad309263c71199c553ebf08b854b2162"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.06.exe"
+        size: 88324753
+        sha256: "fee859be35cd6c12e52dec6827233b3a60f894b2e1252fbd46e3f8db907f2d21"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.07.exe"
+        size: 89163265
+        sha256: "ddbd596d213dd751b049cab2a2e99bb65a9f50379639020ed053deac1f146000"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.08.exe"
+        size: 94539381
+        sha256: "b57c4a626df97d438aecbd401fed2939dad611d8e9f9ee6e4255fbb1f3143c14"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.09.exe"
+        size: 96429620
+        sha256: "8854bab57e3886e08c6fffa95bd91ee7eb324aed867262ddb5f666fc61f8c32d"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.10.exe"
+        size: 105084441
+        sha256: "098cef3230de8e091377df480d8b04ab7b7389ba6fff0309ac377154b6de5796"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.11.exe"
+        size: 123428117
+        sha256: "7e61bfc617304269c66e2cbc30dc6847a1377832ab99872637d4ed588581efd0"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.12.exe"
+        size: 89081340
+        sha256: "e90c3b8770b5c5e11040be1d2b2ecad959dd3e944b01362ff49a044b52635abd"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.13.exe"
+        size: 88352608
+        sha256: "d7580f2075319ae858b8f9698c34a276a30730d4690b715af035478b5b7752bb"
+      - file: "N86 RM-484/RM-484_EUROPE_21.006_v9.14.exe"
+        size: 90326289
+        sha256: "485be211281039d88267f229211eedd601b0aa476b080ed8841d4ecdec84b952"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.0.exe"
+        size: 176125860
+        sha256: "d7ae2c36b374b7151d8f746ad5b2e2df8e524962aaac946511d949cb37399dee"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.01.exe"
+        size: 100730937
+        sha256: "70adb467f8f2014c8b74d34cd1eac8a1cf84d276e6005ff52b12358f0d9dd16d"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.02.exe"
+        size: 109983929
+        sha256: "6a831136d8c30b8f350958ffcf5645125ca67a74f6814982541ec2367829ea9d"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.03.exe"
+        size: 124053464
+        sha256: "6d6cbd6a2ee5c29d42b8c4ce7fd4089ab231a841bd8e0065322c28d03671f570"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.04.exe"
+        size: 86106632
+        sha256: "7bb49c61d4f7cc94f1e07f350063da1cc05c4f50499af3c0c602d7c5de7e42b8"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.05.exe"
+        size: 88024182
+        sha256: "49d522b2c47a9750fb298fa37f2978f3056050f9b497f822da4785ecec45aa74"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.06.exe"
+        size: 95489450
+        sha256: "7395d265734c95c7a41b6ea2d41281c82ca93804c2a55cac98fe94a11f29c27d"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.07.exe"
+        size: 85848730
+        sha256: "7996624a322becfe49d4e2a32ff79c78bd9d51c8b0a2e5411e21ee5fef76f193"
+      - file: "N86 RM-484/RM-484_EUROPE_30.009_v16.08.exe"
+        size: 85794433
+        sha256: "5431c4b9ebdc2a0ffe2475460ef5918be50620b85b6721ca82868aac442c3755"
+      - file: "N86 RM-484/RM-484_MEA_21.006_v9.0.exe"
+        size: 100938942
+        sha256: "6aed15a54ede44e2cb6a01155838f9ac722a39a761ffa5fbbfff5e0c40f24aac"
+      - file: "N86 RM-484/RM-484_MEA_21.006_v9.01.exe"
+        size: 85420236
+        sha256: "235c5a6c11a03e2f434617fa8ce007f6fac566dde00bea73c566f8ac2b889372"
+      - file: "N86 RM-484/RM-484_MEA_21.006_v9.02.exe"
+        size: 85424066
+        sha256: "dc09360c85ca7fa5ed767603522585674c6a070f566c676ef8786173afa4ad20"
+      - file: "N86 RM-484/RM-484_MEA_30.009_v16.0.exe"
+        size: 98309658
+        sha256: "7140b7ddb62807b30e8a3527f79768084d9cb52da1fc571cb75d55f4baede320"
+      - file: "N86 RM-484/RM-484_MEA_30.009_v16.01.exe"
+        size: 83027926
+        sha256: "63d7f1c60bbd498b3d87c5970af3498eb54fda5d5a0f63584777df8351aa868a"
+      - file: "N86 RM-484/RM-484_SEAP_30.009_v16.0.exe"
+        size: 99802336
+        sha256: "cd8d7e919d5b144c7fcfe8ca5ee72a0eba843453378f25942a03a65a62cafe89"
+      - file: "N86 RM-484/RM-484_SEAP_30.009_v16.01.exe"
+        size: 90514298
+        sha256: "a7d896dde51a09ec33d55581b4f32b1812953dfe317974209eed925142a7cae0"
+      - file: "N86 RM-484/RM-484_SEAP_30.009_v16.02.exe"
+        size: 84188327
+        sha256: "fd6b2ed3e4af09c009d5f20b5ed3c594844d601d41a1f5fb927a674c1e743afb"

@@ -1,0 +1,237 @@
+schema: 7
+designator: "RM-5"
+census: "joined"
+
+library:
+  - row: 138
+    designator: "RM-5"
+    packages: 7
+    mcu_sw_versions: 7
+    first_version: "03.44"
+    last_version: "07.36"
+    source: "prior:manifest row 138"
+census_packages: 7
+
+flash_ids:
+  - "0001:22D1"
+  - "0020:8823"
+  - "0020:8828"
+  - "0020:88DA"
+  - "0020:88DE"
+  - "00EC:2227"
+
+builds:
+  - build: "34fd285bc1056a5df33e7be833fbc2e985167558aeb2f48310db77d5a05c6764"
+    version: "5.61"
+    version_source: "identity-block"
+    date: "10-08-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-5"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm5_05.610"
+        size: 1468146
+        sha256: "c7646932f39605eeeee1d0aab8e57289c62439e08b6fd755d138b14ad94d0505"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 215292
+        code_id: "357887353d9ae5b9441e4fffa8ae8f8d30203667246048364852e891e190802e"
+    packages:
+      - file: "RM-5_dp_AS_v22_0_MCUSW5_61.exe"
+        size: 5651281
+        sha256: "ee9f48e9b116ea44ddc3d60c347ddf182343cf2d127e19336db7e341466ea15a"
+  - build: "3a32ef0c3267709aa143e6e4425b37e8a628629fa00581c3f6da8f06de8c6d11"
+    version: "5.62"
+    version_source: "identity-block"
+    date: "25-10-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-5"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm5_05.620"
+        size: 1468338
+        sha256: "05a371a9faed008ec14b70e1db28249d160ab937145552df5c7e4ca78affc70b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 215292
+        code_id: "8170d4a2fe275363fea1bda4808de230a03a420a7a56e079bb23e38711693492"
+    packages:
+      - file: "RM-5_dp_v27_0_MCUSW5_62.exe"
+        size: 5653503
+        sha256: "11be5b1a5460130705be0c2efb80060101694519b67966051e6482473a39cbdc"
+  - build: "179946c79a7228d49d10134bc162610ace178f248e9d602d466c653a65aec4da"
+    version: "6.64"
+    version_source: "identity-block"
+    date: "08-04-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-5"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm5_06.640"
+        size: 1484240
+        sha256: "16acf0be1074de2aea0ba7cdf925433709cae9243109988d124b5530203c2b9d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 215292
+        code_id: "df7ed79c97bfe12fbf2bd08c88517e2d9d1e8dde00974c49a5b07971340a3c97"
+    packages:
+      - file: "RM-5_dp_v_28_10_MCUSW6_64.exe"
+        size: 6048792
+        sha256: "99e40b43237b51419bcb7b1a9377d20eb91540ce2398cd0bf6bfb8fb25dc39ec"
+  - build: "bf168998e4073426143a82bdd14822421e20ca88f4a928cccfd2d29857ec61fa"
+    version: "7.32"
+    version_source: "identity-block"
+    date: "05-09-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-5"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm5_07.320"
+        size: 1491880
+        sha256: "973f82dedd08fdc5d20a50cce86c993ef56947c2c553b76e80d13c3a83a4dfab"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 215292
+        code_id: "047f0f798da16e3358dd21ac6ad25ee9e21a938a8ee26a3856485312514aa3f0"
+    packages:
+      - file: "RM-5_dp_v_30_00_MCUSW7_32.exe"
+        size: 6493835
+        sha256: "b378329067b4252eb4281cefb70065343231a887140dc134652e9c9de9a7eca3"
+  - build: "8acaa09e9eb471dee2ba82ed8a8badab6ada24eb196a5298553e32133801ad60"
+    version: "7.36"
+    version_source: "identity-block"
+    date: "21-11-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-5"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm5_07.360"
+        size: 1493406
+        sha256: "ec8da3b3fa332febb928988676375740ec5aa394c881e16665aacabe5d11dabb"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 215292
+        code_id: "ad773129795ba95a70aaf7261cb5710a395d98e2f97638f08c05286e8200fb36"
+    packages:
+      - file: "RM-5_dp_v_32_00_MCUSW7_36.exe"
+        size: 6504252
+        sha256: "cc81b104c222078bb69fc2af25cb4c3be0aa81661b4150768bb7d0106bf74d9e"
+  - build: "0c2cd3cf67ec5d364616b2fc4f32391b227a0d4b011e4306d0e4f15a06ac5e2b"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm5_03.580"
+        size: 1496102
+        sha256: "0c2cd3cf67ec5d364616b2fc4f32391b227a0d4b011e4306d0e4f15a06ac5e2b"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "RM-5-3.58.exe"
+        size: 5836800
+        sha256: "3f475eb546c0f54770b5f8b0026ac4e267198465c82fc6f6272518c1d9ece122"
+  - build: "463296bb3c3937c1a9855569588472e28f94754f112ee1a9971d8d2a79ad99c0"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm5_03.440"
+        size: 1494682
+        sha256: "463296bb3c3937c1a9855569588472e28f94754f112ee1a9971d8d2a79ad99c0"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "rm-5_344.exe"
+        size: 5825083
+        sha256: "d81c81df49662d2b00ceb4ff3cb19aafac20bd0d3f0cdd728ff2a6b0292c3530"

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the kit's gallery shows what ships. Its buttons are one table of variants and states,
+# the overlays' triggers a grid, a settings row's kind a caption (no chip), its form rows include a long label, and
+# key hints stand on the compact board alone. Its chrome section is the running phone's bars, menu and sheet built
+# from the parts the two shells use; the desktop's is scaled down to fit a narrow window.
+#
+# No test fails without it: the gallery has none. Moves in the shot matrix: the kit state at every width. Shot-matrix
+# baselines retaken. No machine or A/B output moves.

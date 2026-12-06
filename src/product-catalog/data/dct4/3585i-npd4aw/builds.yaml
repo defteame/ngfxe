@@ -1,0 +1,24 @@
+schema: 7
+designator: "NPD-4AW"
+census: "locked"
+
+library:
+  - row: 172
+    designator: "NPD-4AW"
+    packages: 2
+    mcu_sw_versions: 0
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 172"
+  - row: 23
+    designator: "NPD-4"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 23"
+
+locked_shelves:
+  - "3585i.zip (2)"
+
+builds: []

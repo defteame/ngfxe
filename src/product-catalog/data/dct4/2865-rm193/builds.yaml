@@ -1,0 +1,10 @@
+schema: 7
+designator: "RM-193"
+census: "locked"
+
+library: []
+
+locked_shelves:
+  - "2865.zip (1)"
+
+builds: []

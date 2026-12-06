@@ -1,0 +1,17 @@
+schema: 7
+designator: "RH-3DNG"
+census: "locked"
+
+library:
+  - row: 13
+    designator: "RH-3DNG"
+    packages: 1
+    mcu_sw_versions: 0
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 13"
+
+locked_shelves:
+  - "2275.zip (1)"
+
+builds: []

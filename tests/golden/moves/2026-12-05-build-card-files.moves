@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): a model page's New from firmware files has a version's card only while that version's
+# installer (or a package's files given loose) is held. Its × in the list of files takes the card away; a product file
+# alone makes none; leaving the page lets the files go, and with them the cards. A card never asks for its installer:
+# no Add this file… on its row, no note of a next step, no Build or Rebuild… greyed; its Build shows once it waits for no
+# file, and a product file still needed says so on its row, with Add a product file…. The product file's × leaves the
+# card, the file missing again. A built image keeps its Start in the flash images, whatever is given.
+#
+# Fails without it: the app's Build.test.tsx (a product file alone, loose files with no note or greyed Build, the cards
+# and the ×, no card on a fresh page or after the page is left, the built image's Start), NewPhone.test.tsx (a needed
+# product file: Add a product file…, no greyed Build, no note), Variant.test.tsx (a product file alone: no card) and
+# packageFiles.test.ts (the rows' words and buttons).
+#
+# The shots it moves, one state a line. The design shots (test/shots.mjs, the package and create scenes):
+# - package-installer (the needed product file: its words and Add a product file…; no greyed Build, no note)
+# - package-product (no cards: a product file alone)
+# - package-installer-top (as package-installer, where its first screen shows the card)
+# - package-product-top (as package-product, where its first screen showed a card)
+# (package-empty, package-archive, package-both and the create scene's package-end stay as they were.)
+#
+# Beside it in the same design shots, not this change's: on the iPhone window the pages' bar shows Skin editor at
+# every width and lets the source go into the Settings menu (the home and Skins fixes' move), so its top bar moves:
+# - create-iphone-model (the bar: Skin editor in sight, the source gone into Settings)
+# - create-iphone-own (as create-iphone-model)
+# - create-iphone-package-end (as create-iphone-model)
+#
+# The build card's probe (its cards and the flash images, at 1440 and 390 px) shows the cards as before: each
+# installer held, its card with Start and Rebuild… (its facts the same line for line). Its pictures move by the bar at
+# 390 px, as above, and at 1440 px by the probe's own window: the earlier pictures were drawn as under a finger (the
+# rows' ⋯, no Ctrl+K, the comfortable sizes), these under a mouse:
+# - card-ab12-0110 (the bar at 390 px; under a mouse at 1440 px)
+# - card-ab12-v0120 (as card-ab12-0110)
+# - list (as card-ab12-0110)
+#
+# The shot matrix (test/matrix.mjs, the model screen), new:
+# - model-files-installer (the installer given: its card, its product file optional, the variant and Build)
+# - model-files-built (built: Start, then Rebuild…)
+# - model-files-installer-removed (the installer's × in the list: the card gone, the product file listed)
+#
+# No machine or A/B output moves.

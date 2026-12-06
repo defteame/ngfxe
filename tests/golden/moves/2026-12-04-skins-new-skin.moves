@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): the Skins page makes a new skin from nothing. Where the editor's flag is on, My skins'
+# head offers New skin… first, before Import… and Import folder… (its sign alone on a window under 432 px); the ways
+# in take a line of their own under the head's title where the two do not fit side by side. Its dialog asks the skin's
+# name, the phone it fits and how it starts (a photo of the phone's front, or colours only); the core makes it
+# (`skin_new`) and the editor opens it. With the flag on, My skins' empty row says "Make a new one" first.
+#
+# Fails without it: Skins.test.tsx's New skin tests and newSkin.test.ts. Moves in the shot matrix: the skins states
+# with the editor's flag on (skins-library-editor, skins-long-editor), My skins' head a button wider; every skins
+# state at 360 and 390 px, My skins' head on two lines (its title, then its ways in) where its title was squeezed
+# beside them; new states, skins-library-new and skins-library-new-colours. No machine or A/B output moves.

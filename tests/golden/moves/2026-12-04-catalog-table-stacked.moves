@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): the catalog browser's table stacks its rows in a list narrower than 30rem (a phone's
+# window), as the kit's list rows do: a row's linked fields (its type designator and model) its title, its other
+# columns' values a muted line under it, worded as a card words them ("Builds: 6", "Category: phone", a date or a
+# generation alone), two lines at most. Its headings are one, read out alone (the toolbar's Sort sorts), and the
+# table is the window's width, where it ran past it. A group's heading stays on one line, its field's name giving way
+# before its value. Wider lists keep their columns.
+#
+# Fails without it: the catalog browser's lists.test.tsx "stacks each row as a list's row: its designator and model the
+# title, the other columns its facts". Moves in the catalog browser's shots (test/shots.mjs) at 390 px, under either
+# pointer, in both modes: products-table, products-filtered, products-query, products-grouped, products-folded and
+# table-pictures. search, search-facts and hardware-item do not move.

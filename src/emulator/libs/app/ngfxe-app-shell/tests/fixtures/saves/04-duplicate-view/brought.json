@@ -1,0 +1,9 @@
+{
+  "files": [],
+  "copies": [
+    {
+      "name": "green-back.webp",
+      "from": "green-front.webp"
+    }
+  ]
+}

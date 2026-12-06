@@ -1,0 +1,165 @@
+schema: 7
+designator: "RM-495"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-495"
+    packages: 61
+    mcu_sw_versions: 8
+    first_version: "06.65"
+    last_version: "18.1"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APPROVALDP CARE NDT OPERATORDP"
+census_packages: 3
+
+builds:
+  - build: "f0c547315ded9ffe0dcb882c6998a01cc2ce593285dba8ac76487deb85623f98"
+    version: "05.80"
+    version_source: "identity-block"
+    date: "18-12-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-495"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm495__05.80.mcusw"
+        size: 19003443
+        sha256: "f0c547315ded9ffe0dcb882c6998a01cc2ce593285dba8ac76487deb85623f98"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1618036
+        code_id: "661e167aaf0ea2e871cce0bdeb446f7c7dc9c2220b760a4792e68941ef996f27"
+    packages:
+      - file: "rm495_CareDP_18.1_OperatorDP.exe"
+        size: 310662150
+        sha256: "b59d90a3eb7341601c3bc552d3f73b11f8090d3bc26965bbcac3b1f3c8113351"
+  - build: "9554fd2167b93e7b2ffec4fdeeed890911616743abca5abb0b222d945b432a22"
+    version: "06.65"
+    version_source: "identity-block"
+    date: "01-04-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-495"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm495__06.65.mcusw"
+        size: 19045036
+        sha256: "9554fd2167b93e7b2ffec4fdeeed890911616743abca5abb0b222d945b432a22"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1618036
+        code_id: "8d25997ff3acfd17d641e39d3432a3476b646e0ccdaf75c0403f35d18b9ad920"
+    packages:
+      - file: "rm495_CareDP_18.1_OperatorDP.exe"
+        size: 310662150
+        sha256: "b59d90a3eb7341601c3bc552d3f73b11f8090d3bc26965bbcac3b1f3c8113351"
+  - build: "52e4c815f7deac68e45a480142c446952865178a0a76a8b866a68b36c177cab5"
+    version: "06.94"
+    version_source: "identity-block"
+    date: "21-07-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-495"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm495__06.94.mcusw"
+        size: 19052396
+        sha256: "52e4c815f7deac68e45a480142c446952865178a0a76a8b866a68b36c177cab5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1618036
+        code_id: "e490af2b0e6782ca3a37e57824dcc6e4eb18d647ecdafce69bfca8793d1c2716"
+    packages:
+      - file: "rm495_CareDP_18.1_OperatorDP.exe"
+        size: 310662150
+        sha256: "b59d90a3eb7341601c3bc552d3f73b11f8090d3bc26965bbcac3b1f3c8113351"
+  - build: "1324b50339e9a06b53dd45756069e158e9536522a627e5f6a48794cec0eb8381"
+    version: "07.91"
+    version_source: "identity-block"
+    date: "29-10-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-495"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "0303192101033000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm495__07.91.mcusw"
+        size: 19080847
+        sha256: "1324b50339e9a06b53dd45756069e158e9536522a627e5f6a48794cec0eb8381"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1618892
+        code_id: "8c7be5c8e07767e8bdd1079da867e0d20122455db6f26ef05a63008e5fc4aa0e"
+    packages:
+      - file: "rm495_CareDP_18.1_OperatorDP.exe"
+        size: 310662150
+        sha256: "b59d90a3eb7341601c3bc552d3f73b11f8090d3bc26965bbcac3b1f3c8113351"
+  - build: "41e4825a9bda8daa80dad7118abbd43ee209a0f9cf768c5ca6141a1a354fe669"
+    version: "07.97"
+    version_source: "identity-block"
+    date: "13-09-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-495"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "0303192101033000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm495__07.97.mcusw"
+        size: 19080847
+        sha256: "41e4825a9bda8daa80dad7118abbd43ee209a0f9cf768c5ca6141a1a354fe669"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1618892
+        code_id: "51e975c548e406dcb0fe24b2d3a0bf7b21c13ac363b79c2c92f6c7d84b8ccbe8"
+    packages:
+      - file: "rm495_CareDP_20.00_NDT_07.97.exe"
+        size: 56360712
+        sha256: "fdad6a09edc7c0ff37834db69fd37ef967f2e482bf9050ef541593aeda60c397"
+      - file: "rm495_CareDP_20.14_OperatorDP.exe"
+        size: 26118345
+        sha256: "b88b6637cb76646103165b08ab0cc17c4dcc549cc1ea7bb38e058a14313891fc"

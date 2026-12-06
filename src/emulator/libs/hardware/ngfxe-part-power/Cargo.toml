@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-part-power"
+description = "The battery cell and the charger scenario; the battery-current gauge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the cell's section leaf (`ngfxe_emu_core::Leaf`); the tests' contexts
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+
+[dev-dependencies]
+# the battery's state round trip: the device tests' bench
+ngfxe-device-bench = { workspace = true }

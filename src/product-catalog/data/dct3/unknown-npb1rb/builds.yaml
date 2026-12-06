@@ -1,0 +1,93 @@
+schema: 7
+designator: "NPB-1RB"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NPB-1RB"
+    packages: 8
+    mcu_sw_versions: 3
+    first_version: "02.03"
+    last_version: "05.00"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 3
+
+builds:
+  - build: "1b8f45e992f63710719e0a237625444df5d94cdf005aa3e4d685c1cc5de8087b"
+    version: "02.03"
+    version_source: "version-block"
+    date: "15-May-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NPB-1RB"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "stream-012"
+        size: 1443376
+        sha256: "9645ccdf5624f91b3fb9b2c0cf9c1a08b43818a17e3f2e95115282e7d08c4367"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002EA000"
+        size: 28672
+        code_id: "0b610de6a8d620b37b65c61a5c6fdf7e95f11d5346f1531a1459cf8f1df96ccb"
+    packages:
+      - file: "npb1rb_203.exe"
+        size: 1376380
+        sha256: "ae660c672d9418e1867e1d4b3aff582df99e19cb077f97050f810bd3d3645fd2"
+  - build: "b0254b8baf5d5fd538db1964922b8b1a71530fcc6c4646960f61319352ebe217"
+    version: "03.01"
+    version_source: "version-block"
+    date: "30-Aug-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NPB-1RB"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "stream-011"
+        size: 1443376
+        sha256: "fe1fda228aefa6e24eb40c8489573edde78d00252c21651393f42095c038e34f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002FA000"
+        size: 29696
+        code_id: "018a9eba10959650ae44b629f919f35342bf3ac20bd173579a534c686b4604a5"
+    packages:
+      - file: "Npb1rbASv030102.exe"
+        size: 1457124
+        sha256: "06260f84df109308d67b10b71d6598d27dc9f01d605229eeb305f556a31d09a5"
+  - build: "677aebc05a96fead04e0d96a6e56c195a0e14ed42426a0ee36fb91b42bfb4206"
+    version: "05.00"
+    version_source: "version-block"
+    date: "08-Aug-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NPB-1RB"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "stream-011"
+        size: 1443376
+        sha256: "a85d1c47d02a6b96a9f67a57e796a97359ebc50994108ff5bb879fdef4aa7d55"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0030A600"
+        size: 29696
+        code_id: "b7dfe1e0fb88ec91eeaa299d61ddd088944dbd61311e2608e89edad223a36559"
+    packages:
+      - file: "Npb1rbASv050001_001.exe"
+        size: 1509934
+        sha256: "56cf8996166a666cafb97deaf64114a70d155ebc30f8f6e832ea465a85556eb4"

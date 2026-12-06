@@ -1,0 +1,244 @@
+schema: 7
+designator: "RM-240"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-240"
+    packages: 34
+    mcu_sw_versions: 1
+    first_version: "03.80"
+    last_version: "03.80"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EUROPE GLOBAL MEA OPERATORDP SIMLOCK2"
+census_packages: 2
+
+builds:
+  - build: "5e81531145337ac2e34a445100a553566dde6a7269d25d8659173c440ddf02b7"
+    version: "03.80"
+    version_source: "identity-block"
+    date: "10-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-240"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm240__03.80.mcusw"
+        size: 20806193
+        sha256: "5e81531145337ac2e34a445100a553566dde6a7269d25d8659173c440ddf02b7"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1491806
+        code_id: "910f294ecf42e5bf5dedd81a155b74e3b697085412217a579fb93f5df9e5ca2e"
+    packages:
+      - file: "rm240_CareDP_26.0_GLOBAL.exe"
+        size: 287278656
+        sha256: "1158d6459644a3fbae797f6e4a1bfb80f59a9426dd1ff40b83cbf1880cb3c6fa"
+  - build: "464851f92af65a0a1c61c59d1c16290fb714730f63b351b2b1a6ff8b570482ef"
+    version: "04.81"
+    version_source: "identity-block"
+    date: "22-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-240"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm240__04.81.mcusw"
+        size: 20801841
+        sha256: "464851f92af65a0a1c61c59d1c16290fb714730f63b351b2b1a6ff8b570482ef"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1492140
+        code_id: "3b3e3f1329aea36ad1fda76cd0f15dfe79c608b11c1abd50e7315b523cb9683f"
+    packages:
+      - file: "rm240_CareDP_26.0_GLOBAL.exe"
+        size: 287278656
+        sha256: "1158d6459644a3fbae797f6e4a1bfb80f59a9426dd1ff40b83cbf1880cb3c6fa"
+  - build: "38709c0bae249635d73962ef0a417f147318ae7fe70311e80ce11a70f5238f37"
+    version: "04.84"
+    version_source: "identity-block"
+    date: "05-12-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-240"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm240__04.84.mcusw"
+        size: 20768971
+        sha256: "38709c0bae249635d73962ef0a417f147318ae7fe70311e80ce11a70f5238f37"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1492536
+        code_id: "403229d360579373537000c46f65e3dfe98386e095e720b92a70da2c1fda0351"
+    packages:
+      - file: "rm240_CareDP_26.0_GLOBAL.exe"
+        size: 287278656
+        sha256: "1158d6459644a3fbae797f6e4a1bfb80f59a9426dd1ff40b83cbf1880cb3c6fa"
+  - build: "c740d33ef935a329ca4b86694925791d7f6fbefb7967d412f3860d6c92a2b406"
+    version: "06.60"
+    version_source: "identity-block"
+    date: "07-03-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-240"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm240__06.60.mcusw"
+        size: 21309006
+        sha256: "c740d33ef935a329ca4b86694925791d7f6fbefb7967d412f3860d6c92a2b406"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1493472
+        code_id: "60708b6a098c92a73e3df9a6c3ebef16d2aaf8792919317a29cbfa1aa23608e7"
+    packages:
+      - file: "rm240_CareDP_26.0_GLOBAL.exe"
+        size: 287278656
+        sha256: "1158d6459644a3fbae797f6e4a1bfb80f59a9426dd1ff40b83cbf1880cb3c6fa"
+  - build: "01a31832339559c7b0dd912a8d85ab8a9bbb78569a2931e955d8dfbd73c0f0f6"
+    version: "07.12"
+    version_source: "identity-block"
+    date: "28-05-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-240"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm240__07.12.mcusw"
+        size: 21320014
+        sha256: "01a31832339559c7b0dd912a8d85ab8a9bbb78569a2931e955d8dfbd73c0f0f6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1493080
+        code_id: "96979b305f51e4f7a2a3dfb9164a2367dce7593ba1582d8f88e31aa542d605f6"
+    packages:
+      - file: "rm240_CareDP_26.0_GLOBAL.exe"
+        size: 287278656
+        sha256: "1158d6459644a3fbae797f6e4a1bfb80f59a9426dd1ff40b83cbf1880cb3c6fa"
+  - build: "33c0baface5151c4e754ec3078d1edd32319634a6b85bd907b34b6576dcb45df"
+    version: "08.30"
+    version_source: "identity-block"
+    date: "03-07-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-240"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm240__08.30.mcusw"
+        size: 21329889
+        sha256: "33c0baface5151c4e754ec3078d1edd32319634a6b85bd907b34b6576dcb45df"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1493580
+        code_id: "d01036d222f532f5ab132f3b25d740aca240b3ff3030505a8a1deb8c1d713f12"
+    packages:
+      - file: "rm240_CareDP_26.0_GLOBAL.exe"
+        size: 287278656
+        sha256: "1158d6459644a3fbae797f6e4a1bfb80f59a9426dd1ff40b83cbf1880cb3c6fa"
+  - build: "ce7144aa5389ef9ff9ff9c24d9cc59b54e23ed8f1a583e0344c870cefcbb504a"
+    version: "09.40"
+    version_source: "identity-block"
+    date: "10-11-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-240"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm240__09.40.mcusw"
+        size: 21347252
+        sha256: "ce7144aa5389ef9ff9ff9c24d9cc59b54e23ed8f1a583e0344c870cefcbb504a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1493678
+        code_id: "7314e72d7db117ffcac81ea603ccd0a5a65e726ff558d7e775ca935676aaa010"
+    packages:
+      - file: "rm240_CareDP_26.0_GLOBAL.exe"
+        size: 287278656
+        sha256: "1158d6459644a3fbae797f6e4a1bfb80f59a9426dd1ff40b83cbf1880cb3c6fa"
+  - build: "d4d6230922a1639330c3f432212a3da347c79844b639e5bf34039c279853cb39"
+    version: "12.35"
+    version_source: "identity-block"
+    date: "11-11-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-240"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm240__12.35.mcusw"
+        size: 21384346
+        sha256: "d4d6230922a1639330c3f432212a3da347c79844b639e5bf34039c279853cb39"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1494094
+        code_id: "93de556b9bbcf2cf04527533b3af3fed717f577c0b68024bede08aa4b7068d2b"
+    packages:
+      - file: "rm240_CareDP_34.00_OperatorDP.exe"
+        size: 26999636
+        sha256: "cb1927fed3cffb1f51e0f55fb7dec355efb6a816a5d0077ac959a09320bcc875"

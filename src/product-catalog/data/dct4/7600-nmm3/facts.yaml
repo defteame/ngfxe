@@ -1,0 +1,554 @@
+schema: 7
+
+summary:
+  designator: "NMM-3"
+  aliases: []
+  model: "7600"
+  names:
+    - "7600"
+  generation: "dct4"
+  family: "tiku"
+  nodes:
+    - "tiku"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "TIKU v1.21"
+    - "TIKU v1.23"
+  pmic:
+    - "UEME v2.0"
+  dsp: "C-DSP + A-DSP (Lead3) + DCT/ME"
+  ui: "S40 1st"
+  announced: "2003-09-25"
+  released: "2003-12"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 15
+  mcu_sw_versions: 5
+  first_version: "03.01"
+  last_version: "04.05"
+  census: "joined"
+  builds: 5
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/7600-nmm3/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030927002910/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/22_7600_low.jpg"
+    image_url: "https://web.archive.org/web/20030927002910id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/22_7600_low.jpg"
+    date_read: "2026-10-09"
+    sha256: "e36a3d9869487191899c63db4b1988e085bef342f3730925d69abc975b458b5b"
+    bytes: 56220
+    width: 507
+    height: 562
+    file_sha256: "f84dc3b7a22f47e5a562bf658a1a377209e8b2ee72c61ec117a5aaa6ca824f38"
+    file_bytes: 26706
+    file_width: 507
+    file_height: 562
+    note: "gold and white, front; Nokia press photo; only a low-resolution copy is archived"
+
+identity:
+  designator:
+    value: "NMM-3"
+    evidence: "[C]"
+    source: "prior:manifest row 209"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 TIKU BT2; flashing procedure TIKU & BT ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT4 ('TB4 baseband engine'); WCDMA"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/07-nmm3-system p.8"
+  names:
+    value: "Nokia 7600"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/01-nmm3-gen p.3"
+  relations:
+    value: null
+    evidence: "[U]"
+    note: "none documented"
+  radio:
+    value: "EGSM900/GSM1800 + WCDMA (TX 1920-1980, RX 2110-2170 MHz); HSCSD, GPRS; FR/EFR/AMR; no EDGE"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/01-nmm3-gen p.3-4"
+  ui_platform:
+    - value: "'Nokia series 40 UI'; 'ISA OS'; Java MIDP"
+      evidence: "[C:fw]"
+      source: "doc:nmm3/01-nmm3-gen p.4-5"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2003-09-25"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200309/918609_5.html (http://web.archive.org/web/20030927013729/http://press.nokia.com/PR/200309/918609_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today announced the radically shaped Nokia 7600 phone' (100% Design, London) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to be available in volume in Europe, Africa, Middle East and Asia-Pacific in fourth quarter of 2003'"
+  released:
+    value: "2003-12"
+    evidence: "[W]"
+    source: "https://www.sec.gov/Archives/edgar/data/924613/000110465904001557/a04-1491_16k.htm, read 2026-10-10"
+    note: "Nokia's report: Nokia's Q4 2003 report, as enclosed in its Form 6-K: 'the Nokia 7600, went on sale in December' [SEC EDGAR, Nokia's Form 6-K]"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "tiku (TIKU, not TIKUEDGE)"
+    evidence: "[C:fw]"
+  main_asic:
+    - value: "D300, code 4377003, uBGA_289: 'TIKU_1.21' on the schematics; 'will use TIKU version 1.23' in the sysmod; 'TIKU 1.23 F751876D C035 U*BGA288' in the spare-parts list"
+      evidence: "[C:fw]"
+      source: "doc:nmm3/02-nmm3-partslist p.10; 08-nmm3-schem p.6; Sch10 p.6; 07-nmm3-system p.6; SPL L4 v9 row D300"
+    - value: "by the images: the containers accept the ASIC ids 10C6 10CE"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM925 mega-module (ARM9 MCU, cache, parallel LCD controller, traffic controller)"
+      evidence: "[C:fw]"
+      source: "doc:nmm3/07-nmm3-system p.5-6"
+    - value: "by the images: every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "DPLLs: MCU 124.8 MHz, DSPs 148.0 MHz, PDA 48 MHz; VCTCXO 19.2 MHz (G820) 4510371, shut down in sleep; 32 kHz; Bluetooth TCXO 26 MHz (G100) 4510377"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/07-nmm3-system p.6, p.9; 02-nmm3-partslist p.11"
+  dsp:
+    - value: "C-DSP + A-DSP Lead3 mega-modules; 'COWIS' WCDMA logic with TIKU's own TX DACs / RX ADCs; PDRAM block: boot ROM 4 KB (1k x 32), 256 KB x32 RAM for C-DSP code, 256 KB for A-DSP code+data, one 4 KB (2k x 16) dual-port RAM shared by both DSPs"
+      evidence: "[C:fw]"
+      source: "doc:nmm3/07-nmm3-system p.5-6, p.25"
+    - value: "C-DSP + A-DSP (Lead3) + DCT/ME"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 209)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 2 DSP program slots (adsp, cdsp), interface names MADI MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEME V2.0 TFBGA244 (D200) 4370945 ('UEME V2.0 TO16A78T'); internal IHF amplifier; CBUS (MCU) + DBUS (DSP)"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/02-nmm3-partslist p.10; 07-nmm3-system p.5-6; SPL L4 v9"
+  companions:
+    - value: "ZOCUS = National LM3819 (N201) 4341535, read over CBUS, ~1 s average, 3.3 mOhm track"
+      evidence: "[C:fw]"
+      source: "doc:nmm3/07-nmm3-system p.12-13; SPL L4 v9"
+    - value: "| the Bluetooth module's CBUSCLK/CBUSDA/CBUSENX pins"
+      evidence: "[C:fw]"
+      source: "doc:nmm3/07-nmm3-system p.14"
+    - value: "by the images: the gauge driver zocus"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  rf:
+    value: "GSM: HELGO73A (N600) 4370949 → 4380023 (LF); WCDMA: REX4.1 (N810) 4370963, TEX3.3 (N900) 4370897, HEX4.2 (N902) 4370929; PAs N550 4350385 and N960 4350423 (RF9212E5)"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/02-nmm3-partslist p.12-13; SPL L4 v9"
+
+memory:
+  flash:
+    - value: "program flash 128 Mbit NOR, Samsung (D451) 4341497 (sysmod prints 4341433)"
+      evidence: "[C:fw]"
+      source: "doc:nmm3/02-nmm3-partslist p.11; 07-nmm3-system p.25"
+    - value: "by the images: the flash driver lists 7 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "SDRAM 4Mx16 64 Mbit, Samsung (D452) 4341341; core supply LP3987-2.85 (N450)"
+      evidence: "[C:fw]"
+      source: "doc:nmm3/02-nmm3-partslist p.11; 07-nmm3-system p.25"
+    - value: "by the images: external RAM 8 MiB by TIKU's MMU section table"
+      evidence: "[C:fw]"
+      source: "census:dct4 TIKU and WD2"
+  nand_combo:
+    value: "user-data flash 256 Mbit: 'COMBO ADAPTER + 256M NAND TBGA48' (D450) 4347005 — the 6230i-eija part code"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/SPL L4 v9 row D450; 02-nmm3-partslist p.11; 07-nmm3-system p.25"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/01-nmm3-gen p.3-4"
+  user_drive:
+    value: "'28 MB internal user memory' in the NAND"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/01-nmm3-gen p.3; 07-nmm3-system p.25"
+
+parts:
+  display:
+    - value: "Sharp active-matrix module 132x162 RGB ('LCD MODULE 132X162 ASITFT 64KCO' I009 4850289), 128x160 65k shown; DIF 8-bit bus D7:0 + A0, RDX, WRX, RESX"
+      evidence: "[C:fw]"
+      source: "doc:nmm3/07-nmm3-system p.16-18; 01-nmm3-gen p.3; SPL L4 v9"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lq020b8ds01, lcd_gen_dif"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "square body; keys on the UI module: matrix COL0-3 x ROW0-5; 5-way scroll; camera shutter key on TIKU GPIO6"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/07-nmm3-system p.15, p.17-18; 01-nmm3-gen p.3"
+  camera:
+    - value: "VGA module TCM8100MD (I015) 4858009 → 4858025 — the 6230's; CCP (CIFDaP/N, CIFClkP/N); I2C on GENIO25/26; EXTCLK GENIO24; Vctrl GENIO27; analogue LDO LP3985-2.8 enabled by GPIO7"
+      evidence: "[C:fw]"
+      source: "doc:nmm3/07-nmm3-system p.15-16; SPL L4 v9"
+    - value: "by the images: the camera driver cam_ccp"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  audio:
+    value: "UEME codec with stereo headset outputs and the internal IHF amplifier (no external amp)"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/07-nmm3-system p.5-6, p.23-24"
+  fm:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/01-nmm3-gen p.3-4"
+  bluetooth:
+    - value: "module BT202 ('LRB-4 BT202I', N101) 0700085: RF ASIC + baseband ASIC + 4 Mbit flash; UART and PCM named, and LPRFRX/LPRFTX/LPRFSYNC/LPRFINT + CBUSCLK/CBUSDA/CBUSENX wired; 26 MHz TCXO"
+      evidence: "[C:fw]"
+      source: "doc:nmm3/07-nmm3-system p.13-14; SPL L4 v9"
+    - value: "by the images: the bluetooth driver ollie"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  irda:
+    value: "Citizen CIM-93M5 (V100) 4860155, 1.8 V logic, SIR to 115.2 k and 1.152 Mbit/s"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/07-nmm3-system p.18; 02-nmm3-partslist p.17"
+  usb:
+    value: "TIKU W2FC + NUT (N401) 4370961; USB on Pop-Port; FBUS only on test pads"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/07-nmm3-system p.7, p.21-22"
+  connector:
+    value: "Pop-Port (charger pin not connected; separate DC jack); stereo headset; ACI"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/07-nmm3-system p.20-21"
+  vibra:
+    value: "vibra module, UEME PWM"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/02-nmm3-partslist p.4; 07-nmm3-system p.7"
+  lights:
+    value: "3 white LCD LEDs + 4 blue key LEDs; Toko boost TK11851L (N400) 4341309; DLIGHT/KLIGHT PWM"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/07-nmm3-system p.16-17; Sch10 p.5"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "none documented"
+  battery:
+    value: "BL-5C 850 mAh"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/07-nmm3-system p.9"
+  unusual:
+    value: "core supply DC/DC LM2608-1.3 (1.5 V / 1.3 V); USIM; the manual's p.22 mislabels NUT as D300"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/07-nmm3-system p.6, p.22"
+
+boards:
+  engine:
+    value: "PWB me8_20 (B5.2a)"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/02-nmm3-partslist p.2, p.5"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "5 builds; packages that name the type: empty 2 ok 24; more on its shelf that name no type: empty 9; images by role: mcu 5 ppm 92; versions 03.01 to 04.05; dates 15-12-03 to 17-06-04; decryption supported 5"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "15 packages; 5 MCU SW versions, 03.01 to 04.05"
+    evidence: "[C]"
+    source: "prior:manifest row 209"
+  record:
+    value: "the MCU images decrypt, Nokia's own checksum closing: 72 of 72 distinct TIKU MCU images of the library's GSM and WCDMA product types"
+    evidence: "[C]"
+    source: "census:dct4 decryption"
+    note: "supersedes prior work's 'enciphered, not readable' (prior:work the library by family); the census measures this product's own"
+  sw_named:
+    value: "MCU SW 03.05, 04.03, 04.04, 04.05"
+    evidence: "[C:fw]"
+    source: "doc:nmm3/Service Bulletins titles"
+  versions:
+    value: "03.01, 03.05, 04.03, 04.04, 04.05"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 10C6 10CE"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 48 rows (SHA-256 c9018e9a79e0548d877f1408a01def3e38061813af9cb9c93afc31e61de3eb1e)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "external RAM 8 MiB by TIKU's MMU section table"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22F8 00EC:22FA 0020:8826"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MADI MDI; distinct programs by CodeId: adsp 5 cdsp 5; bytes: adsp 643780-1048576 cdsp 515536-524288; head (count/first byte/fill): adsp 0008/6A/20202020 cdsp 0000/6A/5e805f80"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "18 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_NAND_FLASH_ID_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST ST_WCDMA_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "65-67 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "32-33 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; audio audio; bluetooth ollie; camera cam_ccp; clock pll, timers; display lcd_color, lcd_color_lq020b8ds01, lcd_gen_dif; dma sdma; dsp-interface mdi; flash flash; gauge zocus; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "57 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "tiku-wcdma"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "ueme"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "zocus"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "silicon.companions"
+  - item: "helgo73a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "wcdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "nand"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.user_drive"
+  - item: "display-dif-parallel"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "cam-ccp-raw"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "bt202-bc3"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "usb-w2fc"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "ti925t"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-two-programs"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-tiku-48"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lq020b8ds01"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "bt-driver-ollie"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "cam-driver-ccp"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "'TIKU 1.21', 'UEME v2.0' (prior:manifest row 209, and the prior work's account of the TIKU family)"
+      finding: "1.21 on the schematics, 1.23 in the text and in the spare-parts list (F751876D); one code 4377003 throughout"
+      source: "reading:dct4: `doc:nmm3` 08-nmm3-schem p. 6; 07-nmm3-system p. 6; spare-parts list"
+    - about: "silicon.rf"
+      kind: "record"
+      record: "'GSM PA RF9212E5 (N960); WCDMA PA RF9203_E5 (N550)' (prior:matrix)"
+      finding: "N550's code 4350385 is titled 'PW AMP RF9302E1 900/1800MHz' in the 6650's list, so N550 is the GSM amplifier and N960 (4350423, RF9212E5) the WCDMA one [D]; 'RF_AMP_RF9203_E5' is a footprint name"
+      source: "reading:dct4"
+    - about: "silicon.companions"
+      kind: "documents"
+      record: null
+      finding: "the system chapter calls NUT 'D300' on one page (D300 is TIKU, NUT is N401); the program flash code is 4341433 in the text and 4341497 in the parts list"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 209
+      designator: "NMM-3"
+      family: "TIKU"
+      model: "7600"
+      network: "GSM+WCDMA"
+      main_asic: "TIKU"
+      companion: "UEME v2.0"
+      packages: 15
+      mcu_sw_versions: 5
+      first_version: "03.01"
+      last_version: "04.05"
+  documents:
+    - "doc:nmm3: L3/L4 Issue 1 2003-11, schematics 10.0 2004-06-08, repair hints, bulletins, spare-parts list L4 v9; _maybe_orig.zip copy of the same manual"
+  documents_status: null
+  web: []

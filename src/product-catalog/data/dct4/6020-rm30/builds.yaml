@@ -1,0 +1,394 @@
+schema: 7
+designator: "RM-30"
+census: "joined"
+
+library:
+  - row: 71
+    designator: "RM-30"
+    packages: 18
+    mcu_sw_versions: 11
+    first_version: "03.52"
+    last_version: "05.22"
+    source: "prior:manifest row 71"
+census_packages: 10
+
+flash_ids:
+  - "0020:8804"
+  - "0020:8826"
+  - "0020:882E"
+  - "0020:88C2"
+  - "0089:8809"
+  - "00EC:22E8"
+  - "00EC:22F8"
+
+builds:
+  - build: "9e2a9aee1af8055a9f3f96dd884b8f0626cb812cc0a02642e7e470b34f89f00e"
+    version: "03.52"
+    version_source: "identity-block"
+    date: "14-01-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-30"
+      - "RM-31"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm30__03.520"
+        size: 8508143
+        sha256: "266f496a387d4b2fe5484bcc78b43d03689a7b8d070f76e1f20f805400ae7190"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "66b54bcfd091285d7d06e3e4fca9be99b51689b4c245039fb9aae2863d1aac08"
+    packages:
+      - file: "RM-30dp_v_1.00__mcu03.52.exe"
+        size: 19964032
+        sha256: "ae9a9675e57587461c7fe0fd0a4c06358f2a720506a0f96a3d094341e5db19ec"
+      - file: "RM-31dp_v_1.00__mcu03.52.exe"
+        size: 11845075
+        sha256: "7e48af8ae3b8cca52a074a6501afb5cf8f446cc0684ef8934c9599c72f6187d8"
+  - build: "7988821b5b93d3bb163316597d09b82b91e7e3580fedf1971a4ba5b7f23e1c1c"
+    version: "03.53"
+    version_source: "identity-block"
+    date: "18-02-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-30"
+      - "RM-31"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm30__03.530"
+        size: 8508143
+        sha256: "6e7876c0aeb0be908583d95281a5d06ea4155620493c7bd6b0f41dda431aeebd"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "a779ade63acad1775fb54b1115e6c3dc00247f6bf5106b31a8534c5b9370586b"
+    packages:
+      - file: "RM-30dp_v_1.20__mcu03.52.exe"
+        size: 43908331
+        sha256: "3bcf148ac293253bdab3d24f6b0165f8a68a0a17425336f72066bbc2dd75a68f"
+  - build: "343a3185f4d42b9de3ad0134dbe46e264233a1bb679f6a3b662ea57dfcb4e400"
+    version: "03.82"
+    version_source: "identity-block"
+    date: "21-03-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-30"
+      - "RM-31"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm30__03.820"
+        size: 8509041
+        sha256: "b32e4c870d419ed63729896823174096fd2e4e16d1b80ed24add44b5b057296f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "c105bbd7be2b855f99e097fe22def0a859f1b8092bae22caba18bd78b7307f7b"
+    packages:
+      - file: "RM-30dp_v_1.20__mcu03.52.exe"
+        size: 43908331
+        sha256: "3bcf148ac293253bdab3d24f6b0165f8a68a0a17425336f72066bbc2dd75a68f"
+  - build: "b7f63129c6365d5f9e063651690aad5823b64641e5c9fd96d612e6bc818f753e"
+    version: "03.85"
+    version_source: "identity-block"
+    date: "05-04-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-30"
+      - "RM-31"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm30__03.850"
+        size: 8509049
+        sha256: "ad3ed404a1bafbee0feb634dc5ecee5aa099b9b82e6e29c321ad74334d399e77"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "1fd0628fa5bed54965f2132fb7dff66b550d293aa65be6fdcdde3be1f70a5734"
+    packages:
+      - file: "RM-30dp_v_1.20__mcu03.52.exe"
+        size: 43908331
+        sha256: "3bcf148ac293253bdab3d24f6b0165f8a68a0a17425336f72066bbc2dd75a68f"
+  - build: "dd64ab1fc9a3af7eef596a02825db5efc87e4b0a8cb0c33fe2adaa3971fc0e1e"
+    version: "03.92"
+    version_source: "identity-block"
+    date: "30-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-30"
+      - "RM-31"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm30__03.920"
+        size: 8511617
+        sha256: "54bded2f1666efae40f9cc46a3527ec1888d975279acfc15dc9f5fa1fd51b6ed"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "61bc0ce053b04da831f71ac8caabf483d7a3732e651721cbeffadce8e0dd5557"
+    packages:
+      - file: "53168063_RM-30dp_v_2[1].00_mcu03.92.exe"
+        size: 27562181
+        sha256: "518ee2f73d9ed22014e6e0286d6ed34b65cd255f9bb20d96d88f2f97640cfc6d"
+  - build: "49a354d37f883d31ca470eceef913bb063ad550be12c5dbb9e296364141da4f0"
+    version: "04.10"
+    version_source: "identity-block"
+    date: "07-09-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-30"
+      - "RM-31"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm30__04.100"
+        size: 8693151
+        sha256: "7251c11c750c04f56d7a5802b43088dff4a0bae382687c358042d4ccf8b5771a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596220
+        code_id: "8a29e1bb1fff7d8b886dafcb5a3052ffd7de6713752ffd4f66b3724e4d39d41b"
+    packages:
+      - file: "RM-30_dp_v_3.00_mcu04.10.exe"
+        size: 16503990
+        sha256: "dbad18e0bebdddf14a7eefe6e3cdda741621c74cd7e452b2c8928fb6c91687fa"
+  - build: "bf6db07d8803953a2d55fb4f3781ef2cdb8479eb6c8b635d4143719e5d98dd5d"
+    version: "04.50"
+    version_source: "identity-block"
+    date: "19-12-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-30"
+      - "RM-31"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm30__04.500"
+        size: 8716481
+        sha256: "d21e02a6fccbba38d9fd5acb62080fd53a37a3eb3cc985d1a93b05794aae00e8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "fde76bb1dbd3fd850a1ce8e054e72d1a6ca75470ca77e7a4b384642e91c221a7"
+    packages:
+      - file: "RM-30dp_v_4.00_mcu04.50.exe"
+        size: 29103558
+        sha256: "e1ba2f7b7d2d8b3dc6fdd50b7a18b21632ccd3cb6ffb5705b1bf2df2e4e5402b"
+  - build: "f5ff268426f1c7678001f5b810171fbec503ec677afe1c6391d5a9774881c5d7"
+    version: "04.80"
+    version_source: "identity-block"
+    date: "23-03-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-30"
+      - "RM-31"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm30__04.800"
+        size: 8718657
+        sha256: "e5e447c2d8820ece9e5795ff5f2ac86be6801ecb2d2333c363122a14ad38e09e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "5c5cb6e45635414fa5f447ff671616cda71f274c48eff5a0b2dc192a0f5ce91b"
+    packages:
+      - file: "70520404_RM-30dp_v_4[1].30__mcu04.50.exe"
+        size: 13930863
+        sha256: "d81de64a9dbd8c57384d730dcdedb77c653a28dad9213e7b7a9d826c75a3f9e4"
+  - build: "b712db820aa51b150becf92d6966e1e38adb6b4b8813778d219f9725ec0839dc"
+    version: "04.90"
+    version_source: "identity-block"
+    date: "09-05-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-30"
+      - "RM-31"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm30__04.900"
+        size: 8718617
+        sha256: "e75c961da3d1a643c1619381521376e58f499c264aa2a800d6a2cbb14782763f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "218af5beb7770d7715626787cdb4b7b360615812ab983b48b62bebb4d76c3e3a"
+    packages:
+      - file: "78632942_RM-30dp_v_5[1].00_mcu04.90.exe"
+        size: 31350536
+        sha256: "38b5d4423c86938f63d568637b3817dd5008226ebbb7956376be522f3bfedcfc"
+  - build: "9d7b539dca5342d101b509e65fca02e2c9ab79cd87ff28ce1cb9813be39317e5"
+    version: "05.20"
+    version_source: "identity-block"
+    date: "01-12-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-30"
+      - "RM-31"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+      - "3160"
+      - "3161"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm30__05.200"
+        size: 8742685
+        sha256: "b557c2af64c0dc54e65de17288ae4367d6684c5c147d056522b2df88f723eed9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "84becf02ab2f89533f7cc8df61840db46b1a83ee3c692cef8f954810396af4df"
+    packages:
+      - file: "RM-30dp_v_6.00__mcu05.20.exe"
+        size: 15465109
+        sha256: "8ae71bb8e5606e244adb6a79e0da0b84fa1438520d3c76cc3475ac7c731ad934"
+  - build: "3fbf7efcaae87916b079cfc07dc850d242909ae2bcb175d4953663a8cd891d82"
+    version: "05.22"
+    version_source: "identity-block"
+    date: "23-05-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-30"
+      - "RM-31"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+      - "3160"
+      - "3161"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm30__05.220"
+        size: 8743649
+        sha256: "8a4981c01bf74a03783c6938160495509b297a2960730771dd7fe2d58c251b20"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "2f262c88b36d49334bc289386843361fa884beec759603c9576534b0095a2afd"
+    packages:
+      - file: "100765554_RM-30dp_v_7[1].00__mcu05.22.exe"
+        size: 32909272
+        sha256: "ce8f848d9f68b38d1d8ed6520495a276b10b15ad1fabeee97301ac06ccb73d77"

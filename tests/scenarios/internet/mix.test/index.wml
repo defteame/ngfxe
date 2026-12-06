@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!DOCTYPE wml PUBLIC "-//WAPFORUM//DTD WML 1.1//EN" "http://www.wapforum.org/DTD/wml_1.1.xml">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- A canned internet's site of mixed content (a test site only): a deck with a WBMP and a GIF wider than the screen,
+     a page in XHTML Mobile Profile, a page in HTML: what the trials internet-content and internet-served open. -->
+<wml>
+  <card id="mix" title="Mixed content">
+    <p><a href="mp.xhtml">XHTML-MP</a><br/>
+    <a href="web.html">HTML</a></p>
+    <p><img src="logo.wbmp" alt="[wbmp]"/><br/>
+    <img src="bars.gif" alt="[gif]"/></p>
+  </card>
+</wml>

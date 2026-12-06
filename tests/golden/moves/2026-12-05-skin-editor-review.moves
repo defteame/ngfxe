@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): what the verification round's editor shots still showed off.
+#
+# - The loupe's caption keeps inside the canvas: where the disc stands within half its radius of the canvas's edge,
+#   the caption keeps to the disc's edge on that side, not centred past the canvas.
+# - A hidden or locked list's row: under a mouse its glyphs take its count's place, as its state's words do under a
+#   finger, so a narrow panel keeps the list's own words whole ("Keys", not "K…"). Its name still says the count.
+# - The editor's check passes over marks under an action sheet's scrim: a sheet over the canvas covers it by intent.
+#
+# Fails without it: pixels.test.tsx and Structure.test.tsx. No machine or A/B output moves.
+#
+# The shots it moves, in the shot matrix (the screens skinEditing and skinStructure, from 820 px; a narrower window
+# shows the skin without its tools), one state a line:
+# - skin-editor-box-mid (skinEditing: a finger's loupe at the canvas's right edge, 820 px)
+# - skin-editor-ellipse-mid (skinEditing: the same)
+# - skin-editor-structure-locked (skinEditing: the locked list's row under a mouse)
+# - skin-structure-list-hidden (skinStructure: the hidden, locked list's row under a mouse)

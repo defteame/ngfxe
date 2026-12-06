@@ -1,0 +1,490 @@
+schema: 7
+
+summary:
+  designator: "RM-618"
+  aliases: []
+  model: "X2-00"
+  names:
+    - "X2-00"
+  generation: "bb5"
+  family: "juno"
+  nodes:
+    - "juno"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "BCM21351"
+  pmic:
+    - "BCM59036 Loviisa"
+  dsp: "no DSP partition [C:fw]"
+  ui: "S40 6th"
+  announced: "2010-04-29"
+  released: "2010-07"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 27
+  mcu_sw_versions: 6
+  first_version: "04.21"
+  last_version: "08.25"
+  census: "joined"
+  builds: 5
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-618"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "other: Broadcom - D2800 'Juno' (BCM21351) + N2201 'Loviisa' (BCM 59036)"
+      evidence: "[C:fw]"
+      source: "doc:rm618/L3L4 p. 123-124, p. 144-147"
+    - value: "prior:matrix: other (Broadcom S40)"
+      evidence: "[C]"
+      source: "prior:matrix row X2-00 RM-618"
+    - value: "packages: the manual's service chapter keeps the Phoenix flashing flow of the BB5 products, so BB5-style package containers around a non-RAP image are expected - the firmware scan to confirm (from doc:rm618/L3L4 p. 83-86)"
+      evidence: "[S]"
+  names:
+    value: "Nokia X2-00 (the library's 'X2'), product type RM-618"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm618/L3L4 p. 17; doc:rm618/L1L2 p. 1"
+    note: "[C] prior:matrix row X2-00 RM-618"
+  relations:
+    value: "C3-00 RM-614 and X2-01 RM-709 on the same Juno + Loviisa chipset"
+    evidence: "[D]"
+    note: "from doc:rm618/L3L4 p. 123-124, doc:rm614/L3L4 p. 123-124, doc:rm709/L3L4 p. 141-142; the X2-00 alone has the 5 Mpix camera with LED flash and the BL6450 BT / FM-TX chip"
+  radio:
+    value: "GSM / GPRS / EDGE 850/900/1800/1900, MSC 32, 3GPP Rel. 4"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 17-18, p. 123"
+  ui_platform:
+    - value: "'S40 SPR9.2', 'Series 40 user interface, Douglas 8, Compact UI'"
+      evidence: "[C:fw]"
+      source: "doc:rm618/L3L4 p. 18"
+    - value: "Series 40 6th Edition"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X2-00, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2010-04-29"
+      evidence: "[W]"
+      source: "https://www.phonescoop.com/articles/article.php?a=5894, read 2026-10-10"
+      note: "the press: Phone Scoop, 29 April 2010, 'Nokia X2 Simple Candybar Debuts in India': announced by Nokia 'on its official blog'; expected at the announcement: Phone Scoop (2010-04-29): 'available in Q2 2010 in Europe, the Middle East and Africa, as well as Latin America and Canada'"
+    - value: "2010-04"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_x2_00-3304.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's listing field 'Apr 2010' (its spec page not read)"
+  released:
+    value: "2010-07"
+    evidence: "[W]"
+    source: "https://en.wikipedia.org/wiki/Nokia_X2-00, read 2026-10-10"
+    note: "Wikipedia: article text 'released in July 2010'; infobox 'available: July 2010' (but infobox 'released: June 2010'; no references)"
+  dates:
+    value: "L3/L4 Issue 1 2010-05; schematics 1.0 2010-05-10 and 3.0 2010-06-08; L1/L2 2.0 2010-06-21"
+    evidence: "[C:fw]"
+    source: "doc:rm618 archive file names"
+
+silicon:
+  family:
+    - value: "one node: Juno's ARM9 runs modem and Series 40 and owns the LCD (Messi), keypad GPIOs, camera (CCP-2 + ISP), SDIO card, USB OTG, audio, USIM"
+      evidence: "[C:fw]"
+      source: "doc:rm618/L3L4 p. 123-124, p. 146-149"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 'Juno' = BCM21351"
+      evidence: "[C:fw]"
+      source: "doc:rm618/L3L4 p. 123, p. 143-148"
+    - value: "prior:matrix: Juno / BCM21351, with D2810 misprinted on p. 135"
+      evidence: "[C]"
+      source: "prior:matrix row X2-00 RM-618"
+    - value: "by the images: the containers accept the ASIC-id entries 2200050920030000 22000509200C0000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: "integrated ARM9 at 208 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm618/L3L4 p. 123"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "26 MHz crystal B2800 multiplied inside Juno; 32 kHz from Loviisa; flash interface 16 bit at 78 MHz, DDR 16 bit at 156 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 123-125"
+  dsp:
+    value: "by the images: no DSP partition"
+    evidence: "[C:fw]"
+    source: "census:bb5 image platform"
+  pmic:
+    value: "N2201 'Loviisa' = BCM 59036 (power tables); bulletin part 4342819 'POW MGT IC BCM59036'"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm618/L3L4 p. 124, p. 144-146"
+    note: "[C] prior:matrix row X2-00 RM-618"
+  companions:
+    - value: "no APE; flash-LED driver AS3644 N1400; dual IHF amplifiers N2801 / N2802 (TPA2010D1); headset amplifier TPA6140A2 N2000; LED backlight driver N2400 (TK65604AB); BT/FM chip BL6450 N6001 with LNA N6002"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm618/L3L4 p. 125, p. 145, p. 161; doc:rm618/Sch3"
+      note: "[C] prior:matrix row X2-00 RM-618"
+    - value: "by the images: the chip names the software spells: RAP3 RAP3NAND UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "integrated in Juno; front-end module N7500 (SKY77528 in the bulletin), dual RX SAW Z7500 / Z7501"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm618/L3L4 p. 124"
+    note: "[C] prior:matrix row X2-00 RM-618"
+
+memory:
+  flash:
+    - value: "1 Gbit OneNAND in the combo D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm618/L3L4 p. 124"
+    - value: "128 MB storage"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X2-00, read 2026-10-09"
+  ram:
+    - value: "512 Mbit DDR in the combo D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm618/L3L4 p. 124"
+    - value: "64 MB RAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X2-00, read 2026-10-09"
+  nand_combo:
+    - value: "yes: combo D3000, 1 Gb OneNAND + 512 Mb DDR, 'K5W1G12ACG-' in the power table; bulletin code 43471D8"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm618/L3L4 p. 124, p. 145"
+      note: "[C] prior:matrix row X2-00 RM-618"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD up to 16 GB, hot swap, on Juno's SDIO, card detect GPIO15"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 17, p. 147"
+  user_drive:
+    value: "70 MB internal user memory"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 17"
+
+parts:
+  display:
+    - value: "2.2 in 320 x 240 QVGA TFT, '252k' colours on the features page, 'up to 262k' on the L1/L2 cover"
+      evidence: "[C:fw]"
+      source: "doc:rm618/L3L4 p. 17; doc:rm618/L1L2 p. 1"
+    - value: "the system chapter keeps '[tbd]' placeholders and '16M true color'"
+      evidence: "[C:fw]"
+      source: "doc:rm618/L3L4 p. 123"
+    - value: "8-bit Messi (DBI-B), connector X3600"
+      evidence: "[C:fw]"
+      source: "doc:rm618/L3L4 p. 145, p. 148"
+  keypad:
+    value: "monoblock ITU-T keymat, 5-way Navi, a camera key and three music keys; Juno GPIO matrix"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 17, p. 149"
+  camera:
+    value: "5 Mpix EDOF with LED flash (driver AS3644 N1400), 4x zoom, on Juno's CCP-2 / ISP; the chipset paragraph still says 2.0 Mpix"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 17, p. 123-124, p. 145"
+  audio:
+    value: "Juno's codec; stereo IHF speakers on two class-D amplifiers N2801 / N2802; headset amplifier N2000"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 17, p. 125, p. 145"
+  fm:
+    value: "RDS stereo FM receiver with an internal FM antenna; the BL6450 (BTHFMTXRDS 3.0b) also holds an FM transmitter, its use set by the phone software"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 17, p. 161, p. 167"
+  bluetooth:
+    value: "Bluetooth 2.1 + EDR (features page) or 2.0 + EDR (L1/L2 cover) in BTHFMTXRDS 3.0b = BL6450"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 17, p. 161; doc:rm618/L1L2 p. 1"
+  irda:
+    value: "none named"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 17-18"
+  usb:
+    - value: "micro USB; USB 2.0 full speed with OTG and USB charging (features page) and a 12 Mbit/s on-chip OTG transceiver (chip text)"
+      evidence: "[C:fw]"
+      source: "doc:rm618/L3L4 p. 17, p. 124, p. 138"
+    - value: "'High Speed Micro USB' on the L1/L2 cover"
+      evidence: "[C:fw]"
+      source: "doc:rm618/L1L2 p. 1"
+      note: "conflict"
+  connector:
+    value: "micro A/B USB, 2 mm DC ('dynamo') plug, 3.5 mm AV, SIM holder, microSD holder"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 17, p. 125"
+  vibra:
+    value: "class-D vibra driver in Juno; vibrator (KHN4NX1RA in the power table)"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 124, p. 145"
+  lights:
+    value: "flash / torch LED driver AS3644 N1400; LED backlight driver N2400; 'Torch light' feature"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 17, p. 125, p. 145"
+  sensors:
+    value: "none named"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 123-125, p. 145"
+  battery:
+    value: "one SIM (1.8 / 3.0 V through Juno + Loviisa); BL-4C 860 mAh; a backup battery for CCMC and Chinese variants"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 18-19, p. 145-146"
+  unusual:
+    value: "WLAN: none; GPS: none; touch: none; TV-out: none; an FM-transmitter-capable BT/FM chip; LED flash / torch; stereo speakers"
+    evidence: "[C:fw]"
+    source: "doc:rm618/L3L4 p. 17, p. 167"
+
+boards:
+  engine:
+    - value: "schematic board 3dba_30a"
+      evidence: "[C:fw]"
+      source: "doc:rm618/Sch3 p. 1"
+    - value: "'ENGINE PWB MODULE BOM1 P4071' in the bulletin"
+      evidence: "[C]"
+      source: "prior:matrix row X2-00 RM-618"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "5 builds; depth sampled: read from 3 packages staged from the full library (rm618_CareDP_1.00_NDT_04.21.exe, rm618_CareDP_6.00_NDT_08.25.exe, rm618_CareDP_6.10_OperatorDP.exe); packages: listed 27 ok 3; images by role: core 5 ppm 92 user-area 651; versions 04.21 to 08.25; dates 21-05-10 to 19-05-11; decryption none needed, plain 5; the Care packing lists' versions 04.21 04.80 04.90 08.17 08.25 (groups APAC CHINA EURO LTA MEA)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "27 packages named for the type in the full library's listing; 6 versions by name, 04.21 to 08.25; 3 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 27 installers in 27 members, 2.29 GiB; package styles: CareDP x27; software versions by name: 6 (04.21 .. 08.25); data-package versions: 27 (1.00 .. 6.13); variants by name: OPERATORDP x15; NDT x12"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm618_CareDP_6.10_OperatorDP.exe (largest, 282 MB); rm618_CareDP_6.00_NDT_08.25.exe (latest, 127 MB)"
+  versions:
+    value: "04.21, 04.80, 04.90, 08.17, 08.25"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 2200050920030000 22000509200C0000 (the middle digits 050920)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0xA0000; partitions written (name=size): CMT ADA=8612 CMT RAP3NAND=93760 CMT ISA+DYNSW=3260416 CMT MCUSW=13259568 CMT MCUSW1=11796480 CMT GENIO_INIT=3152 CMT UPDAPP=1572864 CMT SWBL=1835008 CMT SUSD=262144 CMT PPM=8388608; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat; flash algorithms XSR 1.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v5t CMT:GENIO_INIT=none/v4 CMT:RAP3NAND=none/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "no DSP partition in any build"
+    evidence: "[C:fw]"
+    source: "census:bb5 image platform, DSP"
+  self_tests:
+    value: "20 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CHIPSET_API_PMU_TEST ST_CHIPSET_API_RFPA_TEST ST_HOOKINT_TEST ST_INTERNAL_ANTENNA_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LED_FLASH_IF_TEST ST_LED_FLASH_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_PWB_TEMP_TEST ST_PWR_KEY_TEST ST_RADIO_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "3 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "60-61 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "1 hardware drivers named by source file in a build; the files: hw_brcm_21331.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "bcm21351"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "loviisa"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "bl6450"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-320x240"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl4c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "firmware"
+      record: "BCM21351 'Juno' (the documents, reading:bb5)"
+      finding: "BB5 containers (the BB5 token, XSR 1.6, MuxOneNAND, the loaders ADA and RAP3NAND, a cellular software partition MCUSW) with no DSP partition; the software's one hardware driver file is hw_brcm_21331.c: both stand, the container's platform and the board's chip"
+      source: "census:bb5 image platform, against prior work and the readings"
+  questions:
+    - question: "the builds of the packages not staged: the census read 3 of the 27 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2010; S40 6th (SPR 9.2); Broadcom BCM21351 'Juno'; none; BCM59036 'Loviisa'; oddities: 5 Mpix + LED flash / torch; BL6450 BT + FM RX/TX; stereo IHF; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm618/L3L4 (Issue 1 2010-05, 186 p.: general p. 17-19, system module p. 123-126 and p. 138-151 searched, BT/FM chapter p. 161-167 searched); doc:rm618/Sch3 (3.0 2010-06-08, labels); doc:rm618/L1L2 (cover); not read: schematics 1.0"
+  documents_status: null
+  web: []

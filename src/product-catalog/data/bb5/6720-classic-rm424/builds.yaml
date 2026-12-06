@@ -1,0 +1,113 @@
+schema: 7
+designator: "RM-424"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-424"
+    packages: 36
+    mcu_sw_versions: 5
+    first_version: "012.008"
+    last_version: "032.001"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC APPROVALDP EURO EUROPE MEA SEAP"
+census_packages: 2
+
+builds:
+  - build: "c35573c25ec40e4f9349668ccf226582473edb7810240436219bb64b84e9e9d1"
+    version: "012.008"
+    version_source: "sw.txt"
+    date: "22-Jun-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-424"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm424_012.008_prd.core.fpsx"
+        size: 84997100
+        sha256: "c35573c25ec40e4f9349668ccf226582473edb7810240436219bb64b84e9e9d1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1805112
+        code_id: "03802d17ce69d49dfe4683709781e699d6499eaef1a70dd41cd9fc7b0eefa2f6"
+    packages:
+      - file: "RM-424_EUROPE_012.008_v1.10.exe"
+        size: 497847946
+        sha256: "bdbbb8fa367f2544385b2ca4f6fb1f514f82ff60a1f13a1fb09cebffec80b56c"
+  - build: "12f01ada9fbf4fd626ab1a15bb0d56d525252a1a4ab45830ba4d60409bb533b2"
+    version: "032.001"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm424_A_09w23v0.050.fpsx"
+        size: 2418896
+        sha256: "12f01ada9fbf4fd626ab1a15bb0d56d525252a1a4ab45830ba4d60409bb533b2"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "rm424_CareDP_5.0_RM424_032.001_EURO.exe"
+        size: 160020712
+        sha256: "d595b287b177eaa1c369b3a3f327a6096d2cdd21df490ac52373cf5c70f0b400"
+  - build: "c0b1e773dee516592619d6cb81fc46b96dc42089caf22a3af6787b4819a842d1"
+    version: "032.001"
+    version_source: "sw.txt"
+    date: "09-Jul-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-424"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm424_032.001_prd.core.fpsx"
+        size: 91912884
+        sha256: "c0b1e773dee516592619d6cb81fc46b96dc42089caf22a3af6787b4819a842d1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1827232
+        code_id: "0cb3984ed3272b1b019a786c6bddf8b8e7c752c959766d5ae6d31f878c4dd2bc"
+    packages:
+      - file: "rm424_CareDP_5.0_RM424_032.001_EURO.exe"
+        size: 160020712
+        sha256: "d595b287b177eaa1c369b3a3f327a6096d2cdd21df490ac52373cf5c70f0b400"

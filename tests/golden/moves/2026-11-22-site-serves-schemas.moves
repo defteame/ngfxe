@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-22): the site serves its schemas where their `$id` says (`https://ngfxe.com/schemas/<file>`),
+# byte for byte, typed `application/schema+json` and readable from any origin (`ngfxe-site-policy`'s
+# `SITE_PATH_HEADERS`, the site Worker's `_headers`).
+#
+# Fails without it [C:run]: the site's `build.test.ts`. No shot or A/B output moves.

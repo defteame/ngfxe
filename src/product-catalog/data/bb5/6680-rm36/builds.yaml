@@ -1,0 +1,420 @@
+schema: 7
+designator: "RM-36"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-36"
+    packages: 72
+    mcu_sw_versions: 12
+    first_version: "1.052322"
+    last_version: "5.050440"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC CHINA EURO GREECE IMODE VF"
+census_packages: 19
+
+builds:
+  - build: "f9b1b4cadac28b7a3fb582054058e4a19678461efc60d82768094bab8684cb26"
+    version: "1.23.22"
+    version_source: "sw.txt"
+    date: "03-11-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-36"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM36_1.052322_B5.C0R"
+        size: 23243319
+        sha256: "f9b1b4cadac28b7a3fb582054058e4a19678461efc60d82768094bab8684cb26"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "7d63bf86799641ae60b4f94815e94b594a8656df9b2a84ea2e5b8f3edb866892"
+    packages:
+      - file: "6680 RM-36/RM-36_dp_v_1.00_MCUSW1.052322_IMODE.exe"
+        size: 25148270
+        sha256: "4a1d1755d3d43d0c974f982d1d6866b089ffb51fd9e93cfeff3563db8f639b89"
+  - build: "4067d1741097b9895bc2a50add16b2a2ac52079c29cb4cdee11f927d00edc696"
+    version: "2.04.15"
+    version_source: "sw.txt"
+    date: "04-03-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-36"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM36_2.050415_B5.C0R"
+        size: 21157127
+        sha256: "4067d1741097b9895bc2a50add16b2a2ac52079c29cb4cdee11f927d00edc696"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "af7c1b9533ad85e5457ffbfa194c7289724b2cbcc67e2d4234a78960847841b0"
+    packages:
+      - file: "6680 RM-36/RM-36_dp_v_1.00_MCUSW2.050415_APAC.exe"
+        size: 53315183
+        sha256: "832e4e644fb295d06d423fc1cf76862b7ac83aae925c4f6ba7209395abc2699a"
+      - file: "6680 RM-36/RM-36_dp_v_1.00_MCUSW2.050415_EURO.exe"
+        size: 131408602
+        sha256: "852fa8d214e82acdf2d51e4b978f5bae0f5cfed943fe15c9ced10614338456cf"
+      - file: "6680 RM-36/RM-36_dp_v_1.01_MCUSW2.050415_APAC.exe"
+        size: 64363909
+        sha256: "ef8e671ac0d6c6408c2ba439931dd65f290ec1d22051e76d706bc7d278a74a67"
+  - build: "67927bef0cc56c50e9f1aabc5ee474183370c2afa874ac25177605ea22c2c63a"
+    version: "2.23.05"
+    version_source: "sw.txt"
+    date: "10-01-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-36"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM36_2.062305_B5.C0R"
+        size: 23193124
+        sha256: "67927bef0cc56c50e9f1aabc5ee474183370c2afa874ac25177605ea22c2c63a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "7d63bf86799641ae60b4f94815e94b594a8656df9b2a84ea2e5b8f3edb866892"
+    packages:
+      - file: "6680 RM-36/RM-36_dp_v_2.00_MCUSW2.062305_IMODE_EURO.exe"
+        size: 32527834
+        sha256: "0adf0745a8e9230d26045478b16e3c7354fd64d7019b110e360ec00799ec23da"
+  - build: "a97ba39038a5ef722cbd57f5cd86f77053eef0d3bcede328e8b2f14e0b76850e"
+    version: "3.04.11"
+    version_source: "sw.txt"
+    date: "14-04-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-36"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM36_3.050411_B5.C0R"
+        size: 21186970
+        sha256: "a97ba39038a5ef722cbd57f5cd86f77053eef0d3bcede328e8b2f14e0b76850e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "277edfc419733b1131de2924bb1911547311815a1be38240952f6d9f640522c7"
+    packages:
+      - file: "6680 RM-36/RM-36_dp_v_2.00_MCUSW3.050411_EURO.exe"
+        size: 158218904
+        sha256: "521177ebe71cba561c9a4286dcbd003b72df6c500ab62425a3861b69745b5f32"
+  - build: "e187e8e9214448331d098632dbe1857f835fb05fa7b086d73f8b2d68458a587f"
+    version: "3.04.12"
+    version_source: "sw.txt"
+    date: "25-04-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-36"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM36_3.050412_B5.C0R"
+        size: 21186970
+        sha256: "e187e8e9214448331d098632dbe1857f835fb05fa7b086d73f8b2d68458a587f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "277edfc419733b1131de2924bb1911547311815a1be38240952f6d9f640522c7"
+    packages:
+      - file: "6680 RM-36/RM-36_dp_v_2.00_MCUSW3.050412_APAC.exe"
+        size: 60869293
+        sha256: "4bd4e0317169180c01ee5a3306b90eebda007415557e81e93b4425cb4f019fe1"
+      - file: "6680 RM-36/RM-36_dp_v_5.00_MCUSW3.050412_VF_Greece.exe"
+        size: 23796483
+        sha256: "ae22bb6a59352e7742e39256b5b22135589c842034a7e1be57e433e0c8730309"
+  - build: "e1cb45e266057bb0c37a3e19f3463b5a0153e7133490a18f2c2e024062b04c79"
+    version: "3.04.35"
+    version_source: "sw.txt"
+    date: "12-05-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-36"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM36_3.050435_B5.C0R"
+        size: 21191770
+        sha256: "e1cb45e266057bb0c37a3e19f3463b5a0153e7133490a18f2c2e024062b04c79"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "96ee344ab556ddb1bd9b088aa8383dcf487364174280547546342e6d2f12f8d6"
+    packages:
+      - file: "6680 RM-36/RM-36_dp_v_3.00_MCUSW3.050435_EURO.exe"
+        size: 33035991
+        sha256: "874f56e5c224db054fbf0d2affe143227813f24e7559ef93eed1afaf1b25db8d"
+  - build: "675a133e27e13009195a1383dbafb756fae575c53fb7d6e1160938e4a9f33e2b"
+    version: "3.04.37"
+    version_source: "sw.txt"
+    date: "01-06-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-36"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM36_3.050437_B5.C0R"
+        size: 21195245
+        sha256: "675a133e27e13009195a1383dbafb756fae575c53fb7d6e1160938e4a9f33e2b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "7d63bf86799641ae60b4f94815e94b594a8656df9b2a84ea2e5b8f3edb866892"
+    packages:
+      - file: "6680 RM-36/RM-36_dp_v_3.00_MCUSW3.050437_APAC.exe"
+        size: 31615251
+        sha256: "89abc8ff5279e14a0af7e380aaec87bf9c1b7bb1221d0a4c4657d6a6af6edf6e"
+      - file: "6680 RM-36/RM-36_dp_v_4.00_MCUSW3.050437_EURO.exe"
+        size: 114638103
+        sha256: "5fde7bc208a48613cf850e3b68ecdd3f12c3fa8efac074f7fa28976306b24aee"
+  - build: "a66b1944bc90372ece911c72fdac25d900a156e17097e2b2e82e38cc0913efd3"
+    version: "3.04.44"
+    version_source: "sw.txt"
+    date: "16-06-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-36"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM36_3.050444_B5.C0R"
+        size: 21216749
+        sha256: "a66b1944bc90372ece911c72fdac25d900a156e17097e2b2e82e38cc0913efd3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "7d63bf86799641ae60b4f94815e94b594a8656df9b2a84ea2e5b8f3edb866892"
+    packages:
+      - file: "6680 RM-36/RM-36_dp_v_5.00_MCUSW3.050444_APAC.exe"
+        size: 23999464
+        sha256: "72c442656fba42d84b20c362a442f533efa2b3fd740a5f1e54f98cf57da4454d"
+  - build: "ce4fb91e070a93618c3d7ee3100ee7fafa9cce2fa420f978c84784c05165831b"
+    version: "4.04.07"
+    version_source: "sw.txt"
+    date: "22-08-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-36"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM36_4.050407_B5.C0R"
+        size: 21216496
+        sha256: "ce4fb91e070a93618c3d7ee3100ee7fafa9cce2fa420f978c84784c05165831b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "7d63bf86799641ae60b4f94815e94b594a8656df9b2a84ea2e5b8f3edb866892"
+    packages:
+      - file: "6680 RM-36/RM-36_dp_v_6.00_MCUSW4.050407_APAC.exe"
+        size: 32092611
+        sha256: "2f9b7e1c2138c527bc37a0ed92ed5821f05ef00d0351a7854cfc28ab09b0f9ef"
+      - file: "6680 RM-36/RM-36_dp_v_6.00_MCUSW4.050407_EURO.exe"
+        size: 114713340
+        sha256: "4d03c8f3193e7c77c07b390350e5de84e76937e5e74c1c68dddc97f4497c2540"
+  - build: "adf23e2d1b82a092e4b1dae42dfb6a4bccfce6485cdf7fc1edf5b1c7f46bdf74"
+    version: "4.04.34"
+    version_source: "sw.txt"
+    date: "12-10-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-36"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM36_4.050434_B5.C0R"
+        size: 21218672
+        sha256: "adf23e2d1b82a092e4b1dae42dfb6a4bccfce6485cdf7fc1edf5b1c7f46bdf74"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "7d63bf86799641ae60b4f94815e94b594a8656df9b2a84ea2e5b8f3edb866892"
+    packages:
+      - file: "6680 RM-36/RM-36_dp_v_7.00_MCUSW4.050434_EURO_only"
+        size: 22255959
+        sha256: "e23568a5e0c2b9959a392254796440a3dc5156943856f007af81621243b63fc8"
+  - build: "84a48f581e95562a05d33dabae1ed7a00fa56254cc2197c7accd632f64539925"
+    version: "5.04.07"
+    version_source: "sw.txt"
+    date: "15-02-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-36"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM36_5.050407_B5.C0R"
+        size: 21233720
+        sha256: "84a48f581e95562a05d33dabae1ed7a00fa56254cc2197c7accd632f64539925"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "f9e17876001d2c2cf986a6fb83ff2f58250517e405188fc6ce3cfe2bc1415f4d"
+    packages:
+      - file: "6680 RM-36/RM-36_dp_v_8.00_MCUSW5.050407_APAC.exe"
+        size: 60318432
+        sha256: "6d1911492c8ec8b95d3815d97ac1ba6885e55b7eacdadf754db6f51ef62ba3aa"
+      - file: "6680 RM-36/RM-36_dp_v_8.00_MCUSW5.050407_EURO.exe"
+        size: 115209836
+        sha256: "9b5fa56d21fd1b45db156b969d6ef5a69b11d33d0df82a703ea3c76abbd51547"
+  - build: "950194f78d6c09243fff0d844e58c1eebab0bcb2ddb0c08ab6e592d1d34e8afa"
+    version: "5.04.40"
+    version_source: "sw.txt"
+    date: "20-11-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-36"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM36_5.050440_B5.C0R"
+        size: 21233770
+        sha256: "950194f78d6c09243fff0d844e58c1eebab0bcb2ddb0c08ab6e592d1d34e8afa"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "f9e17876001d2c2cf986a6fb83ff2f58250517e405188fc6ce3cfe2bc1415f4d"
+    packages:
+      - file: "6680 RM-36/RM-36_dp_v_5.00_MCUSW5.050440_CHINA.exe"
+        size: 27260604
+        sha256: "d355aa756a416f4c1c2fed1b980e2f77b047486f6c804c6c3bbf0bde04f31561"
+      - file: "6680 RM-36/RM-36_dp_v_9.00_MCUSW5.050440_EURO.exe"
+        size: 104198907
+        sha256: "ad982d865f28860ace6e5ed68c96520cc669b01907d3e697f982efecb1249384"

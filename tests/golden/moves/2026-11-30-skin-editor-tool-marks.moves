@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor draws what a tool shows in its marks' glyphs (`ringMarks.ts`): the Pen's
+# open outline and close ring, the mirror's ghosts, Reshape's reach, the radius chip, Select's handles.
+#
+# Fails without it [C:run]: 3 of Canvas.test.tsx's 19 tests, among them "draws Select's transform handles round the
+# selection ...", and ringMarks.test.tsx. Moves in the shot matrix: the states that draw, drag a radius, reshape or
+# select. Shot-matrix baselines retaken. No machine or A/B output moves.

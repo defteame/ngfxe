@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): Export phone never fails silently. Each storage stage of the web core's Export has 30 s,
+# then ends in words ("Export: <stage> did not answer in 30 s: nothing exported"). Both hosts wait for the keeper by
+# one rule (`ngfxe-app-driver`'s `keeper_wait`). For a download the page gives up a core silent for 90 s.
+#
+# Fails without it [C:run]: `export-bounds.ts` (web_core's `export_never_hangs_whatever_stage_the_storage_holds_back`),
+# `client.test.ts`'s backstop and the keeper rule's tests. No machine or A/B output moves.

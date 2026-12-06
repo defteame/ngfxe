@@ -1,0 +1,1084 @@
+schema: 7
+
+summary:
+  designator: "NHL-4"
+  aliases: []
+  model: "7210"
+  names:
+    - "7210"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+  pmic:
+    - "UEM v6.0"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2002-03-12"
+  released: "2002-11-05"
+  form_factor: "bar"
+  line: "fashion"
+  weight_g: 83
+  size_mm: "106 x 45 x 17.5"
+  volume_cc: 68
+  display_in: "1.5"
+  battery_mah: 720
+  photos: 15
+  packages: 16
+  mcu_sw_versions: 6
+  first_version: "04.72"
+  last_version: "05.65"
+  census: "joined"
+  builds: 6
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 7210 was a fashion phone with a colour screen, unveiled by Nokia at CeBIT on 12 March 2002. It was the
+      first phone built on Series 40, the user interface Nokia had shaped for small colour screens, and Nokia's first
+      phone with the Pop-Port connector, which Nokia meant for the phones to come. Nokia gave it a screen of 128 x 128
+      pixels in 4,096 colours, picture messages by MMS, Java applications to download, polyphonic ringing tones, a
+      stereo FM radio and a loudspeaker for hands-free calls, on GSM 900, 1800 and 1900 with GPRS. Its looks counted as
+      much: a keypad of a new layout around a four-way scroll key, and Xpress-on covers to change its colour. Nokia
+      expected it to ship worldwide early in the third quarter of 2002, the last of the day's new phones to do so; it
+      reached the shops in the autumn, in Germany from 5 November.
+    evidence: "[W]"
+    source: "nokia-2002-03-12-i; nokia-2002-03-12-g (CeBIT, the shipping); nokia-de-7210 (the pixels); the catalog: identity.released (its note: teltarif.de, 5 November 2002)"
+  lineup:
+    value: >-
+      Nokia unveiled it at CeBIT in Hanover with the classic 6310i (NPL-1), the 3510 (NHM-8) and the 3410 (NHM-2) of its
+      expression category, the basic 3315 and the 9210i Communicator; the 7210 was the fashion phone of the day and the
+      third Nokia product with a colour screen. A week later, at CTIA in Orlando, Nokia showed it with the 6310i as a
+      tri-band phone to be sold in the Americas as well. In June 2002 Nokia announced the 6610 (NHL-4U), the same engine
+      with a plainer face for professionals, and in July named the two as key deliveries of the third quarter. Nokia
+      expected it in the United States from October at about 300 dollars, yet Nokia USA's page still called it coming
+      soon at the start of December; in Britain Vodafone and Carphone Warehouse were selling it by mid-November.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-03-12-g; nokia-2002-03-18-b (CTIA, the Americas); nokia-2002-06-17-c (the 6610); nokia-2002-07-18; nokia-2002-09-23-b; nokiausa-7210; theregister-2002-11-18; the catalog: identity.relations, NHL-4U identity.announced"
+  design:
+    value: >-
+      A bar of 106 x 45 x 17.5 mm and 83 grams with its battery, made for buyers who follow fashion. Below the screen
+      sat a keypad of a new layout, its keys unusual in shape and spacing, with a four-way scroll key and two selection
+      keys; the power key and the infrared port were on top, the Pop-Port connector at the bottom and a rocker for the
+      volume on the left side. The back cover and the front cover, which holds the key mat, could be changed by the
+      owner: Nokia sold Xpress-on covers in black, red, pink, grey green, maroon and yellow, and the phone itself came
+      in turquoise, orange or brown. Mobile-Review found the keypad striking but slow to learn, the lower keys crowded
+      and the upper ones far apart, and the backlight of the keys uneven.
+    evidence: "[W]"
+    source: "nokia-de-7210 (the size, the weight); nokia-2002-03-12-i (the keypad, the covers); nokia-guide-7210 (the keys, the covers); nokia-de-7210-covers (the covers' colours); mobile-review-2002-09-11 (the keys' places, the phone's colours, the keypad); gsmarena-2004 (the phone's colours)"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone with a UPP8M version 2.2 processor, a UEM power chip and a Helga radio chip, on a
+      system board, TB4, that the 6610 (NHL-4U) shares; only the keypad board differs, TK4 here against the 6610's TK7.
+      Unlike later phones of its family it keeps its 128 Mbit of NOR flash and its 4 Mbit of SRAM in two separate
+      packages, beside the processor's own 8 Mbit. The screen is a 130 x 130 passive-matrix colour STN glass, a TEA5767
+      receives the FM radio, an LM4855 stereo amplifier drives the hands-free speaker and a TFBS5607 module serves the
+      infrared link. The Pop-Port system connector, which the service manual names Tomahawk, carries the accessory
+      interface and the FBUS and MBUS lines. There is no camera, no Bluetooth and no USB, and its builds carry Java to
+      MIDP 1.0.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.pmic, silicon.rf, boards.engine, identity.relations, NHL-4U boards.engine, memory.flash, memory.ram, memory.nand_combo, parts.unusual, parts.display, parts.fm, parts.audio, parts.irda, parts.connector, parts.camera, parts.bluetooth, parts.usb, firmware.java"
+  reception:
+    value: >-
+      Mobile-Review's review of 11 September 2002 liked the screen, which it put on a level with the 7650's, the
+      polyphony and the loud earpiece, but found the keypad awkward, the ringing tone too quiet in the street, the
+      vibrating alert hard to feel in a pocket and the loudspeaker too quiet for noisy places; it doubted that a colour
+      screen alone was worth an expected 500 dollars, yet thought a fashion phone would sell well. The launch in Britain
+      went badly. In November 2002 O2 held it back over faults it had found while testing its software; Nokia admitted
+      one of them and said a new build would cure it. In December T-Mobile withdrew it from sale days after its launch,
+      citing crashes, phones that could no longer make or take calls, most often with GPRS on, and failed picture
+      messages; it took handsets back and said it would consider a relaunch in January 2003.
+    evidence: "[W]"
+    source: "mobile-review-2002-09-11; theregister-2002-11-18; theregister-2002-12-13"
+  after:
+    value: >-
+      Nokia followed it in its fashion line with the 7250 (NHL-4J), unveiled on 4 November 2002 with a camera built into
+      its body and a radio module of its own, TB3 against the 7210's TB4. Mobile-Review called the 7210 the 7250's
+      predecessor while denying that the 7250 was a copy of it, and Wikipedia's article on the 7210 names the 7250 as
+      its successor; Wikipedia gives 2003 as the year the 7210 was discontinued, without a source, and no Nokia source
+      read says when it left the range.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-i; mobile-review-2003-02-19; wikipedia-7210; the catalog: boards.engine, NHL-4J boards.engine, NHL-4J identity.announced"
+  notable:
+    - value: >-
+        The first phone on Series 40, the user interface Nokia had designed for small colour screens
+      evidence: "[W]"
+      source: "nokia-2002-03-12-i; wikipedia-7210"
+      note: "Nokia's release: 'the first product based on the new Nokia Series 40 user interface'"
+    - value: >-
+        The first Nokia phone with the Pop-Port connector, through which accessories were recognised, powered and given
+        stereo sound and fast data; Nokia planned it as a primary connector of its phones to come
+      evidence: "[W]"
+      source: "nokia-2002-03-12-i; mobile-review-2002-09-11"
+      note: "Nokia's release: 'the first Nokia phone with a Pop-Port(TM) interface connector'"
+    - value: >-
+        Nokia counted it as its third product with a colour screen; Wikipedia calls it the first phone of Nokia's for
+        the mass market to have one
+      evidence: "[W]"
+      source: "nokia-2002-03-12-g; wikipedia-7210"
+      note: "Nokia's CeBIT release: 'the company's third color screen product'; Wikipedia cites The Economist of 12 March 2002, not read"
+    - value: >-
+        One engine for two phones: its system board, TB4, and all six of its builds in the library are the 6610's
+        (NHL-4U) as well; only the keypad board, TK4 against TK7, sets the two apart
+      evidence: "[C:fw]"
+      source: "the catalog: identity.relations, boards.engine, firmware.census, NHL-4U boards.engine"
+    - value: >-
+        Nokia gave 7210s to the presenters of the Emmy awards in September 2002, in the evening's gift baskets, before
+        the phone was on sale in the United States
+      evidence: "[W]"
+      source: "nokia-2002-09-23-b"
+    - value: >-
+        In October 2003 Nokia traced a battery that had exploded in a 7210 in the Netherlands to a battery not of its
+        own make, and urged owners to use only original ones
+      evidence: "[W]"
+      source: "nokia-2003-10-17"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-7210; nokia-photos-2003 (its pictures)"
+    note: "Wikipedia's infobox; Nokia's pages name no form, and its press pictures show a one-piece body with the keypad below the screen"
+  dimensions:
+    - value: "106 x 45 x 17.5 mm; 68 cc"
+      evidence: "[W]"
+      source: "nokia-de-7210; nokia-2002-03-12-i (the volume); mobile-review-2002-09-11 (the size); gsmarena-2004 (the size)"
+    - value: "106 x 45 x 17.5 mm; 83 cc"
+      evidence: "[W]"
+      source: "gsmarena-2004; wikipedia-7210 (the size)"
+      note: "GSMArena's volume is the product of the three sides; disagrees with Nokia's 68 cc; not published"
+  weight:
+    value: "83 g"
+    evidence: "[W]"
+    source: "nokia-2002-03-12-i; nokia-de-7210 (with the BLD-3 battery); gsmarena-2004; mobile-review-2002-09-11"
+  display:
+    value: "1.5 in, 128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN)"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-03-12-i (the colours); nokia-de-7210 (the pixels, the passive matrix); gsmarena-2004 (the kind); wikipedia-7210 (the inches); the catalog: parts.display (a 130 x 130 glass)"
+  battery:
+    - value: "BLD-3, Li-Ion, 720 mAh"
+      evidence: "[W]"
+      source: "nokia-de-7210; nokiausa-7210; mobile-review-2002-09-11; nokia-guide-7210 (the BLD-3)"
+    - value: "BLD-3, Li-Ion, 780 mAh"
+      evidence: "[W]"
+      source: "wikipedia-7210"
+      note: "disagrees with Nokia Germany's and Nokia USA's 720 mAh; the figure one table of the 6610i's service manual prints for the same battery (the catalog: RM-37 parts.battery); not published"
+  endurance:
+    - value: "talk up to 4 h; standby up to 240 h"
+      evidence: "[W]"
+      source: "nokia-2002-03-12-i; gsmarena-2004 (talk up to 4 h, standby up to 10 days)"
+    - value: "talk 2-5 h, on the loudspeaker 1 h 45 min to 3 h 45 min; standby 150-300 h; radio up to 20 h with the stereo headset, 8 h on the loudspeaker"
+      evidence: "[W]"
+      source: "nokia-de-7210; nokiausa-7210 (talk up to 5 h, standby up to 10 days, the radio)"
+      note: "Nokia's later product pages; the upper ends disagree with the release; not published; Mobile-Review's sample ran about four days with 45 to 60 minutes of calls"
+  camera:
+    value: "none built in; the Nokia Camera Headset (HS-1C), a VGA camera and headset in one powered through the Pop-Port, was announced for it in November 2002 to ship from December"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-o; the catalog: parts.camera"
+  memory:
+    - value: "a shared pool of 725 kB for multimedia messages (up to 45 kB each), the gallery's tones and pictures and Java applications (up to 64 kB each); a phone book of up to 300 names; no memory card"
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-7210; nokiausa-7210 (300 names); the catalog: memory.card"
+    - value: "multimedia messages up to 30 kB"
+      evidence: "[W]"
+      source: "nokia-guide-7210"
+      note: "the first issue of the user's guide; disagrees with Nokia Germany's 45 kB; not published"
+    - value: "500 kB of free memory as delivered; a phone book of 500 names with three numbers each"
+      evidence: "[W]"
+      source: "mobile-review-2002-09-11 (500 kB); gsmarena-2004 (500 names)"
+      note: "a review's sample before sale and a database; disagree with Nokia Germany's 725 kB and 300 names; not published"
+  connectivity:
+    value: "GSM 900/1800/1900 with GPRS (class 6) and HSCSD; infrared; the Pop-Port connector; no Bluetooth, no USB device"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-03-12-i (the bands, GPRS, infrared, Pop-Port); gsmarena-2004 (the GPRS class); nokia-de-7210 (HSCSD); the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb"
+  media:
+    value: "stereo FM radio, the headset its aerial; polyphonic ringing tones (SP-MIDI, four voices; 21 polyphonic and 10 monophonic installed); multimedia messages; Java (MIDP 1.0) with Converter II, Triple Pop and Bounce installed; a WAP 1.2.1 browser; a hands-free speaker; wallpapers and colour schemes"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-03-12-i; nokia-guide-7210 (the aerial, the voices, SP-MIDI); nokia-de-7210 (the tones, the applications); the catalog: firmware.java"
+  colours:
+    value: "turquoise, orange and brown; Xpress-on covers in black (SKR-243), red (SKR-247), pink (SKR-248), grey green (SKR-249), maroon (SKR-250) and yellow (SKR-251)"
+    evidence: "[W]"
+    source: "mobile-review-2002-09-11 (the phone's colours, the covers); gsmarena-2004 (the phone's colours); nokia-de-7210-covers (the covers); nokia-photos-2003 (orange)"
+    note: "Nokia's release names six Xpress-on covers without their colours, and Nokia's pages name none of the phone's own; the front shot of Nokia's press photo bank is named orange in its file name; Mobile-Review calls the fourth cover green grey"
+  side_keys:
+    value: "power top"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "USD 300, expected retail price in the United States"
+      evidence: "[W]"
+      source: "nokia-2002-09-23-b"
+      note: "Nokia's release of September 2002: available in the United States from October 'for approximately $300'"
+    - value: "USD 500, expected retail price"
+      evidence: "[W]"
+      source: "mobile-review-2002-09-11"
+      note: "the review's expectation in September 2002, before sale; disagrees with Nokia's figure; not published"
+  market:
+    value: "worldwide"
+    evidence: "[W]"
+    source: "nokia-2002-03-12-i; nokia-2002-03-18-b; nokia-2002-09-23-b"
+    note: "fashion-conscious buyers; Nokia expected it to start shipping globally early in the third quarter of 2002, on GSM networks of five continents, the Americas included, and in the United States from October; it was in German shops from 5 November 2002 and in British ones by 18 November"
+  line:
+    value: "fashion"
+    evidence: "[W]"
+    source: "nokia-2002-03-12-i; nokia-2002-03-18"
+    note: "Nokia's release: 'The latest member in Nokia's line of fashion phones'; its release of 18 March 2002 puts it in the fashion category"
+  predecessor:
+    value: "the 8310 (NHM-7)"
+    evidence: "[W]"
+    source: "wikipedia-7210"
+    note: "Wikipedia's infobox, and its text citing a collector's site that was not read; no Nokia source read names one"
+  successor:
+    value: "the 7250 (NHL-4J)"
+    evidence: "[W]"
+    source: "mobile-review-2003-02-19; wikipedia-7210"
+    note: "Mobile-Review's review of the 7250 calls the 7210 its predecessor, and Wikipedia's infobox names the 7250; no Nokia source read names a successor"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's report of July 2002 names it among the key deliveries of the third quarter, without units"
+  sales_package:
+    - value: "a stereo headset, among the rest"
+      evidence: "[W]"
+      source: "mobile-review-2002-09-11"
+      note: "the review's sample, before sale; a USB data cable was sold apart; the rest of the box not read"
+    - value: "an earboom headset; a stereo one with two earbuds sold apart"
+      evidence: "[W]"
+      source: "wikipedia-7210"
+      note: "disagrees with Mobile-Review's sample, without a source; not published"
+
+photos:
+  - file: "dct4/7210-nhl4/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "orange"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103190407id_/http://www.nokiausa.com:80/images/about/Nokia_7210_hi-res1.zip"
+    date_read: "2026-10-09"
+    sha256: "427c91d9d295642317a1517e5a624c5a227a7c1144dbfcdf72f1de4d664ac75f"
+    bytes: 2046995
+    width: 874
+    height: 2000
+    file_sha256: "d00a15238560d9a964f0fea4fb196b3a096a2fe708784f47ae09cb85d0ec0e20"
+    file_bytes: 89812
+    file_width: 524
+    file_height: 1200
+    note: "red-orange cover, front on, white ground; Nokia USA press kit photo, a CMYK JPEG converted assuming US Web Coated SWOP; the source is a folder: archive listing of the Nokia USA press-kit folder; no linking page read"
+  - file: "dct4/7210-nhl4/front-turquoise.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "turquoise"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.de/de/49/32268.data/*"
+    image_url: "https://web.archive.org/web/20031119071031id_/http://www.nokia.de:80/de/49/32268.data/pa_7210_16_tif.tif"
+    date_read: "2026-10-12"
+    sha256: "6ba4949f358831a26f1390af68ec1cdb869e8ce5216e181bc422988cbfac0134"
+    bytes: 2225208
+    width: 628
+    height: 1181
+    file_sha256: "dd39dcccf2fb0f1fa35b05d566db9a7a4c46d032e6b0dbf10455f6c3bb8d5fa1"
+    file_bytes: 31406
+    file_width: 425
+    file_height: 800
+    note: "front on in turquoise, white ground, the standby display on the screen; a 300 dpi RGB TIFF from Nokia Germany's press archive, the largest turquoise front found"
+  - file: "dct4/7210-nhl4/angled-turquoise.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "turquoise"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20020502024433id_/http://nokia.com:80/press/photo/phones/jpeg/7210_angled_blue.jpg"
+    date_read: "2026-10-09"
+    sha256: "250efae8c366b778d6cd0d969eea17b929598b6460184a05b6750e524c6ec592"
+    bytes: 90284
+    width: 426
+    height: 619
+    file_sha256: "687a72df49a17579ed6e7f534cf12d1328202b12b21c567282375db19ebe63a2"
+    file_bytes: 27566
+    file_width: 426
+    file_height: 619
+    note: "the front at an angle, its left side toward the camera, white ground; the press photo bank's low-resolution picture, whose file name calls the colour blue"
+  - file: "dct4/7210-nhl4/angled-turquoise-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "turquoise"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nokia.co.uk/pics/phones/phone_models/*"
+    image_url: "https://web.archive.org/web/20060618201758id_/http://nokia.co.uk:80/pics/phones/phone_models/7210_mainpage_s1.jpg"
+    date_read: "2026-10-12"
+    sha256: "5c3a3ebd4b152804dce6e36f5fdba07d38d7750c780d67c1aab8b0379886fc8a"
+    bytes: 27285
+    width: 262
+    height: 404
+    file_sha256: "b5bd15944184b6ee5bcc83729755b942cd15678cd94822a952ae4009b4e6e38a"
+    file_bytes: 13988
+    file_width: 262
+    file_height: 404
+    note: "the front at an angle over a blue striped corner, turned less than the bank's angled front and a photograph of its own; the main picture of Nokia's 7210 page (Nokia UK's copy, 2006)"
+  - file: "dct4/7210-nhl4/angled-turquoise-3.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "turquoise"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20021115203146id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/7210_angled_back.jpg"
+    date_read: "2026-10-12"
+    sha256: "93d11d62be609083fbd8e46b46c1d3a4129491fc982ac4efbde9330be43e6df2"
+    bytes: 78042
+    width: 444
+    height: 630
+    file_sha256: "3296f431eda362a9c44680507c6ccf6278ac1f47f6554f157a25a41eb6c8cb35"
+    file_bytes: 22060
+    file_width: 444
+    file_height: 630
+    note: "the back at an angle, white ground; the press photo bank's low-resolution picture (Forum Nokia has a smaller copy); the only back of the phone in its own colour found"
+  - file: "dct4/7210-nhl4/detail-yellow.webp"
+    original_format: "jpg"
+    view: "detail"
+    colour: "yellow"
+    cover: "an Xpress-on cover, SKR-251"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20031215124135id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/7210_keypad.jpg"
+    date_read: "2026-10-12"
+    sha256: "4568d5873d19d7d5b6849bcb66cac969900c5db41d5599522fa94564dcd5ab3f"
+    bytes: 79728
+    width: 397
+    height: 458
+    file_sha256: "06db2e8c3c0edd20810aa630ec1a4ef41f442d032421aa428460480e8ced1617"
+    file_bytes: 24580
+    file_width: 397
+    file_height: 458
+    note: "close-up of the keypad and the navigation keys in the yellow cover, black ground; the press photo bank's detail picture"
+  - file: "dct4/7210-nhl4/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20031215121503id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/7210_group_v2.jpg"
+    date_read: "2026-10-12"
+    sha256: "9b84631660b5515caebbad92d712f1783c14507e9a7dc8e7a65d39c10a833449"
+    bytes: 104949
+    width: 505
+    height: 334
+    file_sha256: "b6cde5c3faab79f98b6158a1495b822c5a4a015fa445640448893d601103c061"
+    file_bytes: 36958
+    file_width: 505
+    file_height: 334
+    note: "the phone in many colours laid close together, fronts in the back row and backs in the front row, white ground; the press photo bank's group picture"
+  - file: "dct4/7210-nhl4/group-2.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com/pics/phones/phone_models/*"
+    image_url: "https://web.archive.org/web/20040914224542id_/http://www.nokia.com:80/pics/phones/phone_models/7210_faq_inbox_color_popup.jpg"
+    date_read: "2026-10-12"
+    sha256: "f456eae4ef53cad7be10edefabca7298350fa76e8272dd0320fd2df06ef67709"
+    bytes: 66136
+    width: 500
+    height: 318
+    file_sha256: "66fbf31342f12bade48cf4adaef8915b4da71a4b76bc0f669c2a7fa9f1d56c2d"
+    file_bytes: 40502
+    file_width: 500
+    file_height: 318
+    note: "three fronts at an angle in turquoise, orange and brown, white ground; a pop-up of Nokia's 7210 pages (2004); the only orange and brown angled views found (the turquoise one is the bank's angled front)"
+  - file: "dct4/7210-nhl4/group-turquoise.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "turquoise"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nokiausa.com/images/phn/194x320/*"
+    image_url: "https://web.archive.org/web/20021106204342id_/http://nokiausa.com:80/images/phn/194x320/ph_7210_phd.jpg"
+    date_read: "2026-10-12"
+    sha256: "e17ec9018f351dcc6a48af45ac81158e22b99251c6050061cb187d8c5e0dd578"
+    bytes: 19014
+    width: 194
+    height: 320
+    file_sha256: "17ca25370c0706477c5bdb9aed5bf008ae59dda1fe290ab0ce8ef0735eb60b40"
+    file_bytes: 10232
+    file_width: 194
+    file_height: 320
+    note: "the front beside a side, white ground; Nokia USA's product picture of the 7210 (2002); the only side of the 7210 found"
+  - file: "dct4/7210-nhl4/group-black.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "black"
+    cover: "an Xpress-on cover, SKR-243"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030112072630id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_243_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "adc1bb41ae9d06ca7959d4292ce5f57f9cb659911a0f5849278d314d8f9e00e9"
+    bytes: 17539
+    width: 350
+    height: 303
+    file_sha256: "5f5364ac12b8e127c9f38aee18f6ad61d145a96e4501a9e953a5eeb0dd6a537d"
+    file_bytes: 14406
+    file_width: 350
+    file_height: 303
+    note: "the front and the back at an angle side by side in the cover, white ground; the cover's picture on Nokia's accessory pages (2003)"
+  - file: "dct4/7210-nhl4/group-red.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "red"
+    cover: "an Xpress-on cover, SKR-247"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030302215918id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_247_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "f4eed2784dbc40db141272dfbbbceefae6932db20fc4886eb44019f1de979c83"
+    bytes: 20366
+    width: 350
+    height: 303
+    file_sha256: "2750bad53cd768788b63dcadc11f5a2b266ddb89d83709c9e5de1edf1ce4757b"
+    file_bytes: 14934
+    file_width: 350
+    file_height: 303
+    note: "the front and the back at an angle side by side in the cover, white ground; the cover's picture on Nokia's accessory pages (2003)"
+  - file: "dct4/7210-nhl4/group-pink.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "pink"
+    cover: "an Xpress-on cover, SKR-248"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030706225252id_/http://nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_248_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "4a079b41d5a16e108d2a66631b07276ba66abf9b8113eb3199698331fed1793d"
+    bytes: 18837
+    width: 350
+    height: 303
+    file_sha256: "643590a4c86e44f9b1df7cb956e180e8f7cdab81b3bef68714b44184be326eec"
+    file_bytes: 13836
+    file_width: 350
+    file_height: 303
+    note: "the front and the back at an angle side by side in the cover, white ground; the cover's picture on Nokia's accessory pages (2003)"
+  - file: "dct4/7210-nhl4/group-grey-green.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "grey green"
+    cover: "an Xpress-on cover, SKR-249"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030112092336id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_249_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "cbafae15445d92428115b22dc618c13aeed53ca77919448874f3da68c666ad7c"
+    bytes: 17536
+    width: 350
+    height: 303
+    file_sha256: "3c0cfdfc4ba5981188ede56be063826d9c34ea82313140d3ffc90170ad5c4d11"
+    file_bytes: 12756
+    file_width: 350
+    file_height: 303
+    note: "the front and the back at an angle side by side in the cover, white ground; the cover's picture on Nokia's accessory pages (2003)"
+  - file: "dct4/7210-nhl4/group-maroon.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "maroon"
+    cover: "an Xpress-on cover, SKR-250"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030114105847id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_250_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "4722a8790847d0dcd9f43273e582c5f205ef772633c53358f951feb6ac2368bb"
+    bytes: 19609
+    width: 350
+    height: 303
+    file_sha256: "a53a9333bfb104d94049403d34ee30f32fa309504fef252294bc9ab039c2c6d1"
+    file_bytes: 14468
+    file_width: 350
+    file_height: 303
+    note: "the front and the back at an angle side by side in the cover, white ground; the cover's picture on Nokia's accessory pages (2003)"
+  - file: "dct4/7210-nhl4/group-yellow.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "yellow"
+    cover: "an Xpress-on cover, SKR-251"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030112092908id_/http://nds1.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_251_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "779929a871a18d295fc3de79c23eacec50ca92bd97a78571d2095dabeb02f2ba"
+    bytes: 16513
+    width: 350
+    height: 303
+    file_sha256: "886a1718f46a8afeea1e8118e06e2a570fd5180f8d27ff6aff0d416965a972e9"
+    file_bytes: 13026
+    file_width: 350
+    file_height: 303
+    note: "the front and the back at an angle side by side in the cover, white ground; the cover's picture on Nokia's accessory pages (2003)"
+
+identity:
+  designator:
+    value: "NHL-4"
+    evidence: "[C]"
+    source: "prior:manifest row 38"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4"
+    evidence: "[C]"
+    source: "prior:matrix"
+  names:
+    - value: "Nokia 7210"
+      evidence: "[C:fw]"
+      source: "doc:nhl4/L3L4 Iss1 2002-10/01-nhl4-genl p. 3"
+    - value: "the builds' product strings: Nokia 7210"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "NHL-4 = Nokia 7210 (transceiver code 0505418), NHL-4U = Nokia 6610 (0507780): one engine module, different UI module"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/01-nhl4-genl p. 3; doc:nhl4/L3L4 Iss1 2002-10/02-nhl4-parts p. 5, 18-19"
+  radio:
+    value: "GSM 900 (incl. E-GSM) / GSM 1800 / PCS 1900 triple band; GPRS"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/01-nhl4-genl p. 3, 6, 8"
+  ui_platform:
+    - value: "\"Jack IV style UI with four soft keys\""
+      evidence: "[C:fw]"
+      source: "doc:nhl4/L3L4 Iss1 2002-10/01-nhl4-genl p. 8"
+    - value: null
+      evidence: "[U]"
+      note: "edition"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2002-03-12"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200203/851852_5.html (http://web.archive.org/web/20020617232013/http://press.nokia.com/PR/200203/851852_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia introduces a fashionable tri-band phone': 'Unveiled today, the Nokia 7210' (CeBIT 2002) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to start shipping globally in the 3rd quarter, 2002'"
+  released:
+    - value: "2002-11-05"
+      evidence: "[W]"
+      source: "https://www.teltarif.de/arch/2002/kw45/s9194.html, read 2026-10-10"
+      note: "the press: teltarif.de, published 2002-11-05: 'Das Nokia 7210 ist ab sofort im Handel'; market: Germany; published over the second statement: GSMonline.pl (2002-10-28) announced the Polish distributor Apollo Electronics would offer it 'od 29 października' -- an announced date, not a confirmed sale; Wikipedia says October 2002. 2002-11-05 (Germany) is shown."
+    - value: "2002-11-18"
+      evidence: "[W]"
+      source: "https://www.theregister.com/2002/11/18/o2_puts_nokia/, read 2026-10-10"
+      note: "the press: The Register, 18 Nov 2002: 'The 7210 is already on sale from several outlets in the UK, including Vodafone and Carphone Warehouse'"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "UPP 8M V2.2, marking F751986B, uBGA144, D400, code 4370873"
+      evidence: "[C:fw]"
+      source: "doc:nhl4/L3L4 Iss1 2002-10/02-nhl4-parts p. 13-14"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM core named only in the glossary (\"ARM - processor architecture\")"
+      evidence: "[C:fw]"
+      source: "doc:nhl4/L3L4 Iss1 2002-10/07-nhl4-sysmod p. 5"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 26 MHz (Helga side), 13 MHz RFBUSCLK and DBUSCLK from UPP"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/07-nhl4-sysmod p. 38"
+  dsp:
+    - value: "one DSP inside UPP; DBUS for the DSP, CBUS for the MCU; \"MDI - MCU-DSP Interface\" in the glossary"
+      evidence: "[C:fw]"
+      source: "doc:nhl4/L3L4 Iss1 2002-10/07-nhl4-sysmod p. 7, 11"
+    - value: null
+      evidence: "[U]"
+      note: "C55x phase"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 38)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEM V6.0 W-DOG ENA TO09L, uBGA168, D200, code 4370841"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/02-nhl4-parts p. 13"
+  companions:
+    value: "DC/DC converter 350 mA N300 4341309; regulator LP3985 2.8 V N100 4341063"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/02-nhl4-parts p. 14"
+  rf:
+    value: "Helga: HLGA618A, uBGA108, N500, code 4370895; PA RF9219_E1 N700 4350383; VCO 3420-3980 MHz G500 4350353; VCTCXO 26 MHz G501 4510349"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/02-nhl4-parts p. 13-14"
+
+memory:
+  flash:
+    - value: "NOR flash 54 MHz 8Mx16 (128 Mbit), uBGA40, D450, code 4341331"
+      evidence: "[C:fw]"
+      source: "doc:nhl4/L3L4 Iss1 2002-10/02-nhl4-parts p. 13"
+    - value: "system chapter text: 128 Mbit; its block diagram: 64 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:nhl4/L3L4 Iss1 2002-10/07-nhl4-sysmod p. 38, 10"
+    - value: "by the images: the flash driver lists 12 parts of 4 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "external SRAM 512k x 8 (4 Mbit) 1.8 V, uBGA48, D452, code 4341423"
+      evidence: "[C:fw]"
+      source: "doc:nhl4/L3L4 Iss1 2002-10/02-nhl4-parts p. 13; doc:nhl4/L3L4 Iss1 2002-10/07-nhl4-sysmod p. 10"
+    - value: "UPP-internal 8 Mbit PDRAM (512k x 16)"
+      evidence: "[C:fw]"
+      source: "doc:nhl4/L3L4 Iss1 2002-10/07-nhl4-sysmod p. 38"
+  nand_combo:
+    value: "none - flash and SRAM are separate packages"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/02-nhl4-parts p. 13"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "130 x 130 passive-matrix colour STN, 4096 colours (the text also says \"8bpp\"), 9-bit data transfer, board-to-board connector"
+      evidence: "[C:fw]"
+      source: "doc:nhl4/L3L4 Iss1 2002-10/07-nhl4-sysmod p. 52"
+    - value: "LCD module \"130x130 COG Colour STN\" I004 code 4850261"
+      evidence: "[C:fw]"
+      source: "doc:nhl4/L3L4 Iss1 2002-10/02-nhl4-parts p. 5"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10, lcd_color_x4"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "5x4 matrix keyboard on the UI PWB; power key on UEM PWRONX outside the matrix"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/07-nhl4-sysmod p. 30, 52"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "integrated hands-free speaker with an external stereo audio amplifier LM4855, N150, code 4341345"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/01-nhl4-genl p. 8; 07-nhl4-sysmod p. 10; doc:nhl4/L3L4 Iss1 2002-10/02-nhl4-parts p. 14"
+  fm:
+    value: "integrated stereo FM radio on the main PWB TB4: TEA5767H, N356"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/01-nhl4-genl p. 8; 07-nhl4-sysmod p. 8, 10; doc:nhl4/L3L4 Iss1 2002-10/02-nhl4-parts p. 14"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "IR link, 9600 bit/s - 1.152 Mbit/s; module TFBS5607, N350, code 4860181"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/07-nhl4-sysmod p. 32; doc:nhl4/L3L4 Iss1 2002-10/02-nhl4-parts p. 14"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: "Pop-Port system connector (\"Tomahawk\"), ACI, FBUS, MBUS"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/01-nhl4-genl p. 8; 07-nhl4-sysmod p. 5-8"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/01-nhl4-genl p. 8"
+  lights:
+    value: "white LEDs on a VLED+ supply from the DC/DC converter"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/07-nhl4-sysmod p. 15, 22"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "separate flash and SRAM packages (later UPP8M products use a combo)"
+    evidence: "[D]"
+    note: "from the cells of this row"
+
+boards:
+  engine:
+    value: "system module TB4 (engine module code 0201789, parts list \"EDMS v.9.3\"), 8-layer PWB; separate 4-layer UI PWB TK4 (UI module 0201827) on a 16-pole spring connector"
+    evidence: "[C:fw]"
+    source: "doc:nhl4/L3L4 Iss1 2002-10/07-nhl4-sysmod p. 8, 41, 52; doc:nhl4/L3L4 Iss1 2002-10/02-nhl4-parts p. 5, 13, 18-19"
+  hwid:
+    value: "[U] for NHL-4 itself: the bulletins in the archive are headed NHL-4U [C:fw]"
+    evidence: "[U] [C:fw]"
+    source: "prior:matrix notes"
+
+firmware:
+  census:
+    value: "6 builds; packages that name the type: ok 8; images by role: loader 81 mcu 4 ppm 126; versions 4.72 to 5.65; dates 28-03-03 to 19-Nov-04; decryption supported 6; builds shared with NHL-4U"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "16 packages; 6 MCU SW versions, 04.72 to 05.65"
+    evidence: "[C]"
+    source: "prior:manifest row 38"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "4.72, 4.74, 5.52, 5.62, 5.63, 5.65"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:88BE 0089:8874 0089:8876 00EC:22F0 00EC:22F2 0020:88C0 0089:8809 00EC:22F8 00EC:22FA 0001:277E 0020:8826 0089:8808"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 6; bytes: dsp 392956; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "22 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "49 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "33-34 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10, lcd_color_x4; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "147 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "hlga618a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-x4"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "'8bpp' beside '4096 colours'"
+      source: "reading:dct4"
+    - about: "memory.flash"
+      kind: "documents"
+      record: null
+      finding: "128 Mbit in the text and the parts list, 64 Mbit in the block diagram (later bulletins do move NHL-4U to a 4Mx16 part)"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 38
+      designator: "NHL-4"
+      family: "UPP8M v2.x"
+      model: "7210"
+      network: "GSM"
+      main_asic: "UPP8M v2.2"
+      companion: "UEM v6.0"
+      packages: 16
+      mcu_sw_versions: 6
+      first_version: "04.72"
+      last_version: "05.65"
+  documents:
+    - "doc:nhl4: L3/L4 Issue 1 2002-10 (10 chapters; six of them, the parts list included, in a shifted font, decoded to be read), L1/L2 1.0, Schematics 3.0, Repair Hints 3.0 and 4.0, bulletins (three are not valid PDF files); complete (archive listing read 2026-10-08)"
+  documents_status: null
+  web:
+    - key: "nokia-2002-03-12-i"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia introduces a fashionable tri-band phone"
+      date: "2002-03-12"
+      url: "http://press.nokia.com/PR/200203/851852_5.html"
+      archived: "http://web.archive.org/web/20020617232013/http://press.nokia.com/PR/200203/851852_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-03-12-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia introduces exciting new mobile phones with color, MMS, polyphonic MIDI sounds, and Java (TM) technology"
+      date: "2002-03-12"
+      url: "http://press.nokia.com/PR/200203/851838_5.html"
+      archived: "http://web.archive.org/web/20020802214223/http://press.nokia.com/PR/200203/851838_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-03-18"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia, Cingular Wireless and Sun bring Java(TM) development to the mobile world"
+      date: "2002-03-18"
+      url: "http://press.nokia.com/PR/200203/852443_5.html"
+      archived: "http://web.archive.org/web/20020617232429/http://press.nokia.com/PR/200203/852443_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-03-18-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia brings new mobile technologies to life at CTIA Wireless 2002"
+      date: "2002-03-18"
+      url: "http://press.nokia.com/PR/200203/852449_5.html"
+      archived: "http://web.archive.org/web/20021029054853/http://press.nokia.com/PR/200203/852449_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-06-17-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia introduces color, multimedia messaging for mobile professionals"
+      date: "2002-06-17"
+      url: "http://press.nokia.com/PR/200206/863478_5.html"
+      archived: "http://web.archive.org/web/20020620002326/http://press.nokia.com/PR/200206/863478_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-07-18"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "NOKIA 2Q PROFITS AND MARGINS UP - REVENUES IN LINE WITH GUIDANCE"
+      date: "2002-07-18"
+      url: "http://press.nokia.com/PR/200207/866984_5.html"
+      archived: "http://web.archive.org/web/20020720152651/http://press.nokia.com/PR/200207/866984_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-09-23-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia tells the Emmys \"You Oughta Be in Pictures ...\""
+      date: "2002-09-23"
+      url: "http://press.nokia.com/PR/200209/875098_5.html"
+      archived: "http://web.archive.org/web/20021029182019/http://press.nokia.com/PR/200209/875098_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-04-i"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The Nokia 7250 gives fashion a new image"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880064_5.html"
+      archived: "http://web.archive.org/web/20021106125025/http://press.nokia.com/PR/200211/880064_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-04-o"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The stylish Nokia Camera Headset enriches multimedia messaging with compatible Nokia phone models"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880073_5.html"
+      archived: "http://web.archive.org/web/20021106125057/http://press.nokia.com/PR/200211/880073_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-10-17"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia recommends using only original batteries with Nokia products"
+      date: "2003-10-17"
+      url: "http://press.nokia.com/PR/200310/920998_5.html"
+      archived: "http://web.archive.org/web/20031019002517/http://press.nokia.com/PR/200310/920998_5.html"
+      read: "2026-10-10"
+    - key: "nokia-photos-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia Press Photos: Nokia 7210 Phone"
+      date: null
+      url: "http://www.nokia.com/nokia/0,8764,33325,00.html?appId=7210"
+      archived: "http://web.archive.org/web/20030808024232/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=7210"
+      read: "2026-10-12"
+    - key: "nokia-guide-7210"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User's Guide for Nokia 7210, Issue 1"
+      date: "2002"
+      url: "http://nds1.nokia.com/phones/files/guides/7210_usersguide_en_b.pdf"
+      archived: "http://web.archive.org/web/20030308060756/http://nds1.nokia.com:80/phones/files/guides/7210_usersguide_en_b.pdf"
+      read: "2026-10-12"
+    - key: "nokia-de-7210"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 7210 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/7210/funktionen/3160.html"
+      archived: "http://web.archive.org/web/20030608074300/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/7210/funktionen/3160.html"
+      read: "2026-10-12"
+    - key: "nokia-de-7210-covers"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 7210 - Zubehör - Cover"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/7210/zubehoer/3188.html"
+      archived: "http://web.archive.org/web/20030610003218/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/7210/zubehoer/3188.html"
+      read: "2026-10-12"
+    - key: "nokiausa-7210"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 7210 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/7210"
+      archived: "http://web.archive.org/web/20021201082448/http://www.nokiausa.com:80/phones/7210"
+      read: "2026-10-12"
+    - key: "mobile-review-2002-09-11"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 7210"
+      date: "2002-09-11"
+      url: "http://www.mobile-review.com/review/nokia-7210-en.shtml"
+      archived: "http://web.archive.org/web/20021219012550/http://www.mobile-review.com:80/review/nokia-7210-en.shtml"
+      read: "2026-10-12"
+    - key: "mobile-review-2003-02-19"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 7250"
+      date: "2003-02-19"
+      url: "http://www.mobile-review.com/review/nokia-7250-en.shtml"
+      archived: "http://web.archive.org/web/20030419123842/http://www.mobile-review.com:80/review/nokia-7250-en.shtml"
+      read: "2026-10-11"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 7210 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_7210-318.php"
+      archived: "http://web.archive.org/web/20040508231812/http://www.gsmarena.com:80/nokia_7210-318.php"
+      read: "2026-10-12"
+    - key: "wikipedia-7210"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 7210"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_7210"
+      archived: null
+      read: "2026-10-12"
+    - key: "theregister-2002-11-18"
+      kind: "press"
+      publisher: "The Register"
+      title: "O2 puts Nokia 7210 on hold, claiming software problems"
+      date: "2002-11-18"
+      url: "https://www.theregister.com/2002/11/18/o2_puts_nokia/"
+      archived: null
+      read: "2026-10-12"
+    - key: "theregister-2002-12-13"
+      kind: "press"
+      publisher: "The Register"
+      title: "T-Mobile withdraws Nokia 7210"
+      date: "2002-12-13"
+      url: "https://www.theregister.com/2002/12/13/tmobile_withdraws_nokia/"
+      archived: null
+      read: "2026-10-12"

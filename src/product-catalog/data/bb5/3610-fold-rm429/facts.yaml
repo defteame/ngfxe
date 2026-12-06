@@ -1,0 +1,499 @@
+schema: 7
+
+summary:
+  designator: "RM-429"
+  aliases: []
+  model: "3610 fold"
+  names:
+    - "3610 fold"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAP3GS v2.0E"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40"
+  announced: "2008-08-12"
+  released: "2008-11"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 8
+  mcu_sw_versions: 8
+  first_version: "02.0"
+  last_version: "03.56"
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-429"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 ('In BB5.0, two main clocks…')"
+      evidence: "[C:fw]"
+      source: "doc:rm429/L3L4 p. 127"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 3610a fold RM-429"
+  names:
+    - value: "Nokia 3610 fold, product type RM-429"
+      evidence: "[C:fw]"
+      source: "doc:rm429/L3L4 p. 17"
+    - value: "prior:matrix row: 3610a fold RM-429"
+      evidence: "[C]"
+      source: "prior:matrix row 3610a fold RM-429"
+  relations:
+    - value: null
+      evidence: "[U]"
+      note: "no sibling type in the archive"
+    - value: "its schematics are drawn from the same reuse blocks as the 3555 (VILMA sheet, RAPStack, BTH PERF 2.3, GPS top level marked NA)"
+      evidence: "[D]"
+      note: "from doc:rm429/SchI2 p. 11-26 against doc:rm257/Sch"
+  radio:
+    value: "GSM 850/900/1800/1900, EDGE Rel. 4 MSC 32, GPRS MSC 32; no WCDMA - although the RF ASIC is the WCDMA-capable Ahneus, no WCDMA PA is drawn"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 17; doc:rm429/SchI2 p. 21"
+  ui_platform:
+    - value: "'Series 40 3rd edition' in the L1/L2 box; 'New Series 40 UI', 'Douglas 8 UI' in the L3/L4"
+      evidence: "[C:fw]"
+      source: "doc:rm429/L1L2-2.0 p. 1; doc:rm429/L3L4 p. 17-18"
+    - value: "S40 5th Edition"
+      evidence: "[W]"
+      source: "https://www.teltarif.de/h/nokia/3610-fold/, read 2026-10-09"
+      note: "document and web disagree"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2008-08-12"
+      evidence: "[W]"
+      source: "https://www.phonescoop.com/articles/article.php?a=3270, read 2026-10-10"
+      note: "the press: Phone Scoop, 'Nokia Brings More GSM To The Fold', August 12, 2008: 'Nokia today announced the 3610 Fold'; expected at the announcement: Phone Scoop (12 Aug 2008): 'expected to ship within six weeks'"
+    - value: "2008-08"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3610_fold-2482.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2008, August"
+  released:
+    value: "2008-11"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_3610_fold-2482.php, read 2026-10-10"
+    note: "GSMArena (a phone database): Released 2008, November"
+  dates:
+    - value: "L3/L4 Issue 1 2008-07; schematics Issue 1 (two copies) and Issue 2; L1/L2 2.0 2008-11-18"
+      evidence: "[C:fw]"
+      source: "archive file names"
+    - value: "August 2008"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3610_fold-2482.php, read 2026-10-09"
+
+silicon:
+  family:
+    - value: "one node: RAP3GS 'main digital baseband ASIC'; camera accelerator named a 'co-processor'; schematic block 'USB connections without APE'"
+      evidence: "[C:fw]"
+      source: "doc:rm429/L3L4 p. 121; doc:rm429/SchI2 p. 18"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAP3GS; drawn RAP3GS_V2.0E-PA on the 'RAPStack' sheet ('STACKED RAP+MEM')"
+      evidence: "[C:fw]"
+      source: "doc:rm429/L3L4 p. 121; doc:rm429/SchI2 p. 17"
+    - value: "prior:matrix: RAP3GS (D2800)"
+      evidence: "[C]"
+      source: "prior:matrix row 3610a fold RM-429"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101003000 010C192101003000 0303192101023000 030C192101023000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+    evidence: "[D]"
+    source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz VCTCXO (RF), 32.768 kHz sleep clock from N2200's crystal, SMPS clock 2.4 MHz RAP to N2300, BT clock 38.4 MHz from Ahneus, CLK600 from N2300's RC oscillator at power-up"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 127"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 1 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 AVILMA (drawn AVILMA_1.05C) + N2300 BETTY (drawn BETTY_V2.1_V2.2_LFA)"
+      evidence: "[C:fw]"
+      source: "doc:rm429/L3L4 p. 121, p. 126; doc:rm429/SchI2 p. 15-16"
+    - value: "matrix agrees"
+      evidence: "[C]"
+      source: "prior:matrix row 3610a fold RM-429"
+  companions:
+    - value: "key table: camera hardware accelerator D6601"
+      evidence: "[C:fw]"
+      source: "doc:rm429/L3L4 p. 121"
+    - value: "the schematics show no accelerator part - the camera sits on a board-to-board connector with CCP to the RAP and '984_LDO' control lines (STV0984-style names)"
+      evidence: "[C:fw]"
+      source: "doc:rm429/SchI2 p. 17, p. 22"
+    - value: null
+      evidence: "[U]"
+      note: "where D6601 sits is"
+    - value: "LED drivers LM3500 and TPS75105"
+      evidence: "[C:fw]"
+      source: "doc:rm429/SchI2 p. 16"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N7505 Ahneus (drawn AHNEUS204A), GSM FEM N7520 (drawn RF9283E4.2), VCTCXO G7501 38.4 MHz, balun T7502"
+      evidence: "[C:fw]"
+      source: "doc:rm429/L3L4 p. 121; doc:rm429/SchI2 p. 21"
+    - value: "matrix agrees"
+      evidence: "[C]"
+      source: "prior:matrix row 3610a fold RM-429"
+
+memory:
+  flash:
+    - value: "512 Mbit NOR in combo D2801 stacked with the RAP3GS (drawn 'COMBO 32Mx16 NOR')"
+      evidence: "[C:fw]"
+      source: "doc:rm429/L3L4 p. 121; doc:rm429/SchI2 p. 17"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "256 Mbit SDRAM per the key table, drawn '16Mx16 DDR DRAM'"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 121; doc:rm429/SchI2 p. 17"
+  nand_combo:
+    value: "no NAND fitted (a NAND bus is drawn on the top-level sheet, as on other RAP3GS reuse sheets)"
+    evidence: "[C:fw]"
+    source: "doc:rm429/SchI2 p. 2, p. 17"
+  card:
+    value: "microSD, level shifter, VSD 2.85 V"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 129"
+  user_drive:
+    - value: "30 MB"
+      evidence: "[C:fw]"
+      source: "doc:rm429/L3L4 p. 17"
+    - value: "30 MB"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3610_fold-2482.php, read 2026-10-09"
+
+parts:
+  display:
+    value: "main 2.0 in 240 x 320 262k TFT + secondary 1.36 in 128 x 160 262k TFT, 24-pin board-to-board connector"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 17, p. 129"
+  keypad:
+    value: "numeric, soft, 4-way + select, send/end, capture, power on the main board; volume and PTT keys on the top board"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 129-130"
+  camera:
+    value: "1.3 Mpix, 6x digital zoom, dedicated capture key"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 17, p. 129"
+  audio:
+    value: "RAP3GS + N2200 AVILMA: IHF speaker and earpiece (2 dynamic speakers), one microphone; 2.5 mm AV"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 131-132"
+  fm:
+    - value: "none in the feature list; no FM IC on the sheets (FM antenna nets only)"
+      evidence: "[C:fw]"
+      source: "doc:rm429/L3L4 p. 17-18; doc:rm429/SchI2 p. 2-8"
+    - value: "radio: no"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3610_fold-2482.php, read 2026-10-09"
+  bluetooth:
+    value: "BTPerf 2.3 module N6030 (drawn BC4-ROM1.0RDL), Bluetooth 2.0 + EDR"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 17, p. 121; doc:rm429/SchI2 p. 11"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 17-18"
+  usb:
+    value: "USB 2.0 full speed, micro-USB"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 127"
+  connector:
+    value: "micro-USB, 2.5 mm AV, 2.0 mm charger, battery X2000, RF connector X7800"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 17, p. 121, p. 125"
+  vibra:
+    value: "output on N2200"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 131"
+  lights:
+    value: "display backlight; LED drivers LM3500 and TPS75105 on the BETTY sheet"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 130; doc:rm429/SchI2 p. 16"
+  sensors:
+    value: "hall IC N2400 for the fold; battery NTC (BTEMP)"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 121, p. 125, p. 131"
+  battery:
+    value: "one SIM via N2200; BL-5C 1020 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 125, p. 128"
+  unusual:
+    value: "WLAN: none; GPS: footprint marked NA; touch: none; TV-out: none; fold with colour secondary display; GSM-only phone on a WCDMA-capable RAP3GS + Ahneus"
+    evidence: "[C:fw]"
+    source: "doc:rm429/SchI2 p. 21, p. 26"
+
+boards:
+  engine:
+    value: "main board + top board joined by board-to-board connectors X3502/X3602, RF connector X7800"
+    evidence: "[C:fw]"
+    source: "doc:rm429/L3L4 p. 121"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 1 package staged from the full library (3160a_02.0_sw03.56.exe); packages: listed 1 ok 1; more on its shelf that name no type: listed 7; images by role: content 38 core 2 ppm 33; versions 03.53 to 03.56; dates 24-07-08 to 07-10-08; decryption none needed, plain 2; the Care packing lists' versions 03.53 03.56"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "8 packages named for the type in the full library's listing; 8 versions by name, 02.0 to 03.56; 1 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 8 installers in 8 members, 0.26 GiB; package styles: region_sw x8; software versions by name: 7 (02.0 .. 3.53); data-package versions: 0 (- .. -); variants by name: -"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: 3160a_02.0_sw03.56.exe (largest, 79 MB)"
+  versions:
+    value: "03.53, 03.56"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101003000 010C192101003000 0303192101023000 030C192101023000 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x40000; partitions written (name=size): CMT NOLO=11952 CMT UPDAPP=389120 CMT DSP0=1417658 CMT MCUSW=15026696 CMT SWBL=524288 CMT SUSD=4096 CMT NOR_DATA_CF=1156 CMT PPM=7077888; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 1 distinct programs by CodeId, 1416682 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "21 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "55 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rap3gs-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "ahneus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 1 of the 8 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2008; S40 (3rd ed. by L1/L2; 5th by web); RAP3GS v2.0E; none; AVILMA + BETTY; oddities: fold, colour sub-display; GSM-only on RAP3GS + Ahneus; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm429/L3L4 (Issue 1 2008-07, 146 p.: p. 17-19, p. 121-137), doc:rm429/SchI2 (28 p., text layer; p. 22 rendered), doc:rm429/L1L2-2.0 p. 1; not read: the two Issue 1 schematic copies (same labels); missing: HWID"
+  documents_status: null
+  web: []

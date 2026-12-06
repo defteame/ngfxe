@@ -1,0 +1,413 @@
+schema: 7
+
+summary:
+  designator: "RH-75"
+  aliases: []
+  model: "1101"
+  names:
+    - "1101"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S30"
+  announced: "2005-06"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 3
+  mcu_sw_versions: 2
+  first_version: "03.05"
+  last_version: "05.04"
+  census: "joined"
+  builds: 2
+  documents: "partial"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RH-75"
+    evidence: "[C]"
+    source: "prior:manifest row 146"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 by the shared 1100 platform"
+    evidence: "[D]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 1; not stated for RH-75 itself"
+  names:
+    value: "Nokia 1101"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L1 L2 2.0 2005-06-16 RH-18 RH-75/50580172_sm_1100_1101_RH-18_75_level1_2_v2 p. 1; Service Bulletins/Content page of RH-75 Service Bulletins p. 1"
+  relations:
+    value: "shares its L1/L2 manual and mechanics with RH-18 (1100); \"1101 added\" in version 2.0"
+    evidence: "[C:fw]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 1-2"
+  radio:
+    value: null
+    evidence: "[U]"
+    note: "not stated for RH-75 in the documents (no L3/L4 manual for this type)"
+  ui_platform:
+    - value: "as the 1100 plus \"WAP 1.1, WAP push\" (1101 only)"
+      evidence: "[C:fw]"
+      source: "doc:rh18/50580172_sm_1100_1101 p. 1"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-06"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_1101-1207.php (http://web.archive.org/web/20250211014756/https://www.gsmarena.com/nokia_1101-1207.php), read 2026-10-10"
+    note: "GSMArena (a phone database): GSMArena's Announced field: '2005, June'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — no Nokia statement on the 1101 found (RH-75, an 1100 variant with a new manual of June 2005); GSMArena's 'Announced' for this age is often the release month — release: unknown || on sale by 2005-07-21 (https://mobile-review.com/review/nokia-1101.shtml: Mobile-review review, 'Опубликовано — 21 июля 2005 г.': 'Телефон уже появился в продаже' (already on sale), about $65) — an upper bound, not the first sale, so not published"
+  dates:
+    value: "L1/L2 manual v2.0 dated 16.06.2005; first RH-75 bulletin 16.06.2005"
+    evidence: "[C:fw]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 1; Content page of RH-75 Service Bulletins p. 1"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+    source: "shared 1100 platform; no chapter states it for RH-75"
+  main_asic:
+    value: "by the images: the containers accept the ASIC ids 0120 0121 1021 1120 1201 2201"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+    note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+  dsp:
+    - value: null
+      evidence: "[U]"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 146)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+  companions:
+    value: null
+    evidence: "[U]"
+  rf:
+    value: null
+    evidence: "[U]"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 6 parts of 3 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: null
+    evidence: "[U]"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 1"
+  user_drive:
+    value: "none; phonebook of 50 names in internal memory"
+    evidence: "[C:fw]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 1"
+
+parts:
+  display:
+    value: "by the images: the display drivers lcd_om6218, lcd_s6b0727, lcd_ste6596"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "as the 1100 (same dome sheet exchange procedure)"
+    evidence: "[C:fw]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 2"
+  camera:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 1"
+  audio:
+    value: null
+    evidence: "[U]"
+  fm:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 1"
+  bluetooth:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 1"
+  irda:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 1"
+  usb:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 1"
+  connector:
+    value: null
+    evidence: "[U]"
+  vibra:
+    value: null
+    evidence: "[U]"
+  lights:
+    value: "flashlight"
+    evidence: "[C:fw]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 1"
+  sensors:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 1"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "the only data-capable member of the 1100 line (WAP)"
+    evidence: "[C:fw]"
+    source: "doc:rh18/50580172_sm_1100_1101 p. 1"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+  hwid:
+    value: null
+    evidence: "[U]"
+  sw_prerequisites:
+    value: "first data package v1.20 with MCU SW 3.05"
+    evidence: "[C:fw]"
+    source: "doc:rh18/Service Bulletins/Data package v 1.20 (MCU SW 3.05) version 2 p. 1"
+
+firmware:
+  census:
+    value: "2 builds; packages that name the type: ok 5; images by role: data-file 48 mcu 2; versions 3.05 to 5.04; dates 15-05-05 to 27-02-06; decryption supported 2"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "3 packages; 2 MCU SW versions, 03.05 to 05.04"
+    evidence: "[C]"
+    source: "prior:manifest row 146"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.05, 5.04"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1021 1120 1201 2201"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x00022000, 0x000E0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:22D1 0020:8823 0020:8828 0020:88DA 0020:88DE 00EC:2227"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 2; bytes: dsp 348156; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  tasks:
+    value: "26 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "30 hardware drivers named by source file in a build; by kind: audio audio, buzz; clock pll; display lcd_om6218, lcd_s6b0727, lcd_ste6596; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "99 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "display-mono-96x65"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-om6218"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-s6b0727"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-ste6596"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "upp-unnamed"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "no L3/L4 manual, parts list or schematics: the silicon (the 1100's platform by its shared L1/L2 manual)"
+      closes_by: "documents"
+      source: "reading:dct4"
+      answer: "narrowed [C:fw]: the firmware cells of this page (ASIC ids 0120 0121 1021 1120 1201 2201, the core class, the block table, the DSP programs, the driver names) are read from its builds (census:dct4); the parts stay unread"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 146
+      designator: "RH-75"
+      family: "unstated"
+      model: "1101"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 3
+      mcu_sw_versions: 2
+      first_version: "03.05"
+      last_version: "05.04"
+  documents:
+    - "documents missing: no L3/L4 manual, parts list or schematics for RH-75; only the shared L1/L2 manual and RH-75 service bulletins in 1100 1101 2300 ... .zip"
+  documents_status: null
+  web: []

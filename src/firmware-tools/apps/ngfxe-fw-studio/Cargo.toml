@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fw-studio"
+description = "The firmware studio: its core, its desktop program (Tauri) and its web modules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Two binaries. Natively the desktop program: the studio's page (`@ngfxe/fw-studio-ui`) in the system's web view
+# (Tauri 2) over the core on its own thread, or headless with `--out`. On wasm32 two modules, both built by `cargo
+# xtask web`: the studio core (no default features: the core loop over the model, in a dedicated worker; the protocol,
+# never the engine) and the engine (`ngfxe-fw-studio-worker` with `engine` alone: the facade answering the core).
+[[bin]]
+name = "ngfxe-fw-studio"
+path = "src/main.rs"
+
+[[bin]]
+name = "ngfxe-fw-studio-worker"
+path = "src/bin/worker.rs"
+required-features = ["engine"]
+
+[lints]
+workspace = true
+
+[features]
+default = ["engine", "shell"]
+# the facade and its dispatcher (natively the LocalBackend's; on wasm32 the worker module's)
+engine = ["dep:ngfxe-fw-facade", "dep:ngfxe-fw-core", "dep:ngfxe-bytes", "dep:ngfxe-fw-host", "dep:crossbeam-channel"]
+# the desktop program's window, native only; the build script embeds the studio's page and what it loads
+shell = ["engine", "dep:tauri", "dep:rfd", "dep:tauri-build", "dep:ngfxe-update"]
+# the desktop tier's host: scripted dialog answers, drops played; never in a package
+test-host = ["shell"]
+
+# Every target: the core and the model, which speak the protocol.
+[dependencies]
+ngfxe-fw-proto = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+ngfxe-fw-facade = { workspace = true, optional = true }
+ngfxe-fw-core = { workspace = true, optional = true }
+ngfxe-bytes = { workspace = true, optional = true }
+
+# Native: the engine's host side, the core thread's channel, the settings folder, the command line.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ngfxe-fw-host = { workspace = true, optional = true }
+crossbeam-channel = { workspace = true, optional = true }
+directories = { workspace = true }
+clap = { workspace = true }
+# `shell`: the window, web view and system dialogs
+tauri = { workspace = true, optional = true }
+rfd = { workspace = true, optional = true }
+# `shell`: the program's own updates from GitHub's newest release
+ngfxe-update = { workspace = true, optional = true }
+
+# The web: the studio worker's glue (the page's messages and `File`s, the engine worker it starts) and the engine
+# worker's (`File` handles read synchronously, messages).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+js-sys = { workspace = true }
+web-sys = { workspace = true, features = [
+  "Blob",
+  "DedicatedWorkerGlobalScope",
+  "Event",
+  "EventTarget",
+  "File",
+  "FileReaderSync",
+  "MessageEvent",
+  "Performance",
+  "Worker",
+  "WorkerGlobalScope",
+  "WorkerOptions",
+  "WorkerType",
+  "console",
+] }
+
+# `shell`: Tauri's configuration, the Windows resources and the icon
+[build-dependencies]
+tauri-build = { workspace = true, optional = true }
+
+[dev-dependencies]
+ngfxe-testkit = { workspace = true }
+ngfxe-digest = { workspace = true }
+
+[[test]]
+name = "real"
+harness = false # loud-skip trials over the die cache and NGFXE_FIRMWARES
+
+[[example]]
+name = "synth_fixture"
+required-features = ["engine"]

@@ -1,0 +1,583 @@
+{
+  "models": [
+    {
+      "product": "RH-37",
+      "model": "Nokia 3220",
+      "skin": "rh-37/blue",
+      "revisions": [
+        {
+          "board": "rh37-6253",
+          "name": "HWID 6253",
+          "title": "Nokia 3220 (RH-37), HWID 6253",
+          "runs": true,
+          "why": null
+        }
+      ],
+      "builds": [
+        {
+          "build": "rh37-v0622",
+          "firmware": "V 06.22",
+          "boards": [
+            "rh37-6253"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "104372149_RH-37dp_v_10[1].00_mcu06.22.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set, its payload in a solid .dpc"
+            }
+          ],
+          "die": "2b485126d32f669cf556318987aa220d9dda023fd38571f32a0310bdea055ff4",
+          "dies": [
+            {
+              "id": "rh37-v0622",
+              "sha256": "2b485126d32f669cf556318987aa220d9dda023fd38571f32a0310bdea055ff4",
+              "product_file": false,
+              "runs_fully_with": [
+                "lle"
+              ]
+            }
+          ],
+          "dsp": [
+            "lle"
+          ]
+        }
+      ]
+    },
+    {
+      "product": "NPL-5",
+      "model": "Nokia 5140",
+      "skin": "npl-5/blue",
+      "revisions": [
+        {
+          "board": "npl5-r1",
+          "name": "npl5-r1",
+          "title": "Nokia 5140 (NPL-5), the boards before HWID 1705",
+          "runs": true,
+          "why": null
+        }
+      ],
+      "builds": [
+        {
+          "build": "npl5-v0317",
+          "firmware": "V 03.17",
+          "boards": [
+            "npl5-r1"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "NPL-5_v_18_0_EURO_mcusw_3_17-Apr22-105316.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
+            }
+          ],
+          "die": "451b0adc882cd63c6f003144979dc1ff16d4cea173f1e83ecd66c41c3a0ee040",
+          "dies": [
+            {
+              "id": "npl5-v0317",
+              "sha256": "451b0adc882cd63c6f003144979dc1ff16d4cea173f1e83ecd66c41c3a0ee040",
+              "product_file": false,
+              "runs_fully_with": [
+                "lle"
+              ]
+            }
+          ],
+          "dsp": [
+            "lle"
+          ]
+        }
+      ]
+    },
+    {
+      "product": "RH-20",
+      "model": "Nokia 6220",
+      "skin": "rh-20/grey",
+      "revisions": [
+        {
+          "board": "rh20-0901",
+          "name": "HWID 0901",
+          "title": "Nokia 6220 (RH-20), HWID 0901",
+          "runs": true,
+          "why": null
+        },
+        {
+          "board": "rh20-0910",
+          "name": "HWID 0910",
+          "title": "Nokia 6220 (RH-20), HWID 0910",
+          "runs": true,
+          "why": null
+        },
+        {
+          "board": "rh20-0913",
+          "name": "HWID 0913",
+          "title": "Nokia 6220 (RH-20), HWID 0913 (the bench unit)",
+          "runs": true,
+          "why": null
+        }
+      ],
+      "builds": [
+        {
+          "build": "rh20-0408",
+          "firmware": "V 04.08",
+          "boards": [
+            "rh20-0901",
+            "rh20-0910",
+            "rh20-0913"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "rh20_408.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
+            },
+            {
+              "role": "product_file",
+              "name": "6220.pm",
+              "what": "product file",
+              "format": "a Phoenix product file (.pm): the product's permanent memory",
+              "optional": true
+            }
+          ],
+          "die": "c1f9b0a63085bde96ab6031689ab6ac3842386317046143d5f0db153cde5d8fb",
+          "dies": [
+            {
+              "id": "rh20-0408",
+              "sha256": "c1f9b0a63085bde96ab6031689ab6ac3842386317046143d5f0db153cde5d8fb",
+              "product_file": true,
+              "runs_fully_with": [
+                "hle",
+                "lle"
+              ]
+            },
+            {
+              "id": "rh20-0408-bare",
+              "sha256": "a5eca2545c5ddeb839a3e9696aceee7093a05c1d52a98c082045f1d5080476f4",
+              "product_file": false,
+              "runs_fully_with": [
+                "hle",
+                "lle"
+              ]
+            }
+          ],
+          "dsp": [
+            "lle",
+            "hle"
+          ]
+        },
+        {
+          "build": "rh20-0634",
+          "firmware": "V 06.34",
+          "boards": [
+            "rh20-0901",
+            "rh20-0910",
+            "rh20-0913"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "RH-20_DP_ver_14_0_mcusw_06_34-Mar09-141258.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
+            },
+            {
+              "role": "product_file",
+              "name": "6220.pm",
+              "what": "product file",
+              "format": "a Phoenix product file (.pm): the product's permanent memory",
+              "optional": true
+            }
+          ],
+          "die": "8686f6fdb5a03762035ee6dceb1e6462c402540709735093b9fba22bc17e8e83",
+          "dies": [
+            {
+              "id": "rh20-0634",
+              "sha256": "8686f6fdb5a03762035ee6dceb1e6462c402540709735093b9fba22bc17e8e83",
+              "product_file": true,
+              "runs_fully_with": [
+                "hle",
+                "lle"
+              ]
+            },
+            {
+              "id": "rh20-0634-bare",
+              "sha256": "80992a97859cd6f446c91dc61e67bc77fb3b134704f4a46b803b9d8009d42da9",
+              "product_file": false,
+              "runs_fully_with": [
+                "hle",
+                "lle"
+              ]
+            }
+          ],
+          "dsp": [
+            "lle",
+            "hle"
+          ]
+        }
+      ]
+    },
+    {
+      "product": "RM-37",
+      "model": "Nokia 6610i",
+      "skin": "rm-37/blue",
+      "revisions": [
+        {
+          "board": "rm37",
+          "name": "rm37",
+          "title": "Nokia 6610i (RM-37), TB3",
+          "runs": true,
+          "why": null
+        }
+      ],
+      "builds": [
+        {
+          "build": "rm37-0310",
+          "firmware": "V 03.10",
+          "boards": [
+            "rm37"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "RM-37_DP_ver_1_0_mcusw_03_10.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
+            },
+            {
+              "role": "product_file",
+              "name": "6610i.pm",
+              "what": "product file",
+              "format": "a Phoenix product file (.pm): the product's permanent memory",
+              "optional": true
+            }
+          ],
+          "die": "a10d7a439849daf4ac0492fb9ecb243b7ac290720b89560e35e9644be847faaf",
+          "dies": [
+            {
+              "id": "rm37-0310",
+              "sha256": "a10d7a439849daf4ac0492fb9ecb243b7ac290720b89560e35e9644be847faaf",
+              "product_file": true,
+              "runs_fully_with": [
+                "hle",
+                "lle"
+              ]
+            },
+            {
+              "id": "rm37-0310-bare",
+              "sha256": "95f4d1fe1f7da91a0b8e2c37d3901b68a01e9ebf36eb8e8fe152be6c7d1bfc3b",
+              "product_file": false,
+              "runs_fully_with": [
+                "hle",
+                "lle"
+              ]
+            }
+          ],
+          "dsp": [
+            "lle",
+            "hle"
+          ]
+        },
+        {
+          "build": "rm37-0410",
+          "firmware": "V 04.10",
+          "boards": [
+            "rm37"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "RM-37_DP_ver_6_0_mcusw_04_10.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
+            },
+            {
+              "role": "product_file",
+              "name": "6610i.pm",
+              "what": "product file",
+              "format": "a Phoenix product file (.pm): the product's permanent memory",
+              "optional": true
+            }
+          ],
+          "die": "4aa2b2c6ed7e2f67dd732b216382a904d0d409dcf7f8810df83103c9953b7ed2",
+          "dies": [
+            {
+              "id": "rm37-0410",
+              "sha256": "4aa2b2c6ed7e2f67dd732b216382a904d0d409dcf7f8810df83103c9953b7ed2",
+              "product_file": true,
+              "runs_fully_with": [
+                "hle",
+                "lle"
+              ]
+            },
+            {
+              "id": "rm37-0410-bare",
+              "sha256": "d83ce8528bba3a804ec72b73a7a58f33dd2b0aca20da17eb1e506e8d9a92c29f",
+              "product_file": false,
+              "runs_fully_with": [
+                "hle",
+                "lle"
+              ]
+            }
+          ],
+          "dsp": [
+            "lle",
+            "hle"
+          ]
+        },
+        {
+          "build": "rm37-0420",
+          "firmware": "V 04.20",
+          "boards": [
+            "rm37"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "RM-37_DP_ver_7_0_mcusw_04_20.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
+            },
+            {
+              "role": "product_file",
+              "name": "6610i.pm",
+              "what": "product file",
+              "format": "a Phoenix product file (.pm): the product's permanent memory",
+              "optional": true
+            }
+          ],
+          "die": "6c3c11345a485e6d90b45faa91f7298c0401848a0b797d5de76f059cfec14415",
+          "dies": [
+            {
+              "id": "rm37-0420",
+              "sha256": "6c3c11345a485e6d90b45faa91f7298c0401848a0b797d5de76f059cfec14415",
+              "product_file": true,
+              "runs_fully_with": [
+                "hle",
+                "lle"
+              ]
+            },
+            {
+              "id": "rm37-0420-bare",
+              "sha256": "66e13c39c971f15c0776b15c2bdeee934b6b3e398b18c9d93c86a9c86444cdc2",
+              "product_file": false,
+              "runs_fully_with": [
+                "hle",
+                "lle"
+              ]
+            }
+          ],
+          "dsp": [
+            "lle",
+            "hle"
+          ]
+        },
+        {
+          "build": "rm37-0440",
+          "firmware": "V 04.40",
+          "boards": [
+            "rm37"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "RM-37_EMEA_APAC_9.0.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set, its payload in a solid .dpc"
+            },
+            {
+              "role": "product_file",
+              "name": "6610i.pm",
+              "what": "product file",
+              "format": "a Phoenix product file (.pm): the product's permanent memory",
+              "optional": true
+            }
+          ],
+          "die": "c855a32a2ed7c21b6e9a05abd79c29c4593ee9684063e0468f1f631e559c36c5",
+          "dies": [
+            {
+              "id": "rm37-0440",
+              "sha256": "c855a32a2ed7c21b6e9a05abd79c29c4593ee9684063e0468f1f631e559c36c5",
+              "product_file": true,
+              "runs_fully_with": [
+                "hle",
+                "lle"
+              ]
+            },
+            {
+              "id": "rm37-0440-bare",
+              "sha256": "864ee166a31fa60c7b4c337365ea7e2548afae96cacf17a3e504f342d1836ea6",
+              "product_file": false,
+              "runs_fully_with": [
+                "hle",
+                "lle"
+              ]
+            }
+          ],
+          "dsp": [
+            "lle",
+            "hle"
+          ]
+        }
+      ]
+    },
+    {
+      "product": "NHL-4JX",
+      "model": "Nokia 7250i",
+      "skin": "nhl-4jx/green",
+      "revisions": [
+        {
+          "board": "nhl4jx-1040",
+          "name": "HWID 1040",
+          "title": "Nokia 7250i (NHL-4JX), HWID 1040",
+          "runs": true,
+          "why": null
+        },
+        {
+          "board": "nhl4jx-1455",
+          "name": "HWID 1455",
+          "title": "Nokia 7250i (NHL-4JX), HWID 1455",
+          "runs": true,
+          "why": null
+        },
+        {
+          "board": "nhl4jx-1465",
+          "name": "HWID 1465",
+          "title": "Nokia 7250i (NHL-4JX), HWID 1465",
+          "runs": true,
+          "why": null
+        }
+      ],
+      "builds": [
+        {
+          "build": "nhl4jx-v0541",
+          "firmware": "V 05.41",
+          "boards": [
+            "nhl4jx-1040",
+            "nhl4jx-1455",
+            "nhl4jx-1465"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "NHL-4JX_dp_v_9[1].0_MCUSW5_41.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
+            },
+            {
+              "role": "product_file",
+              "name": "7250I.PM",
+              "what": "product file",
+              "format": "a Phoenix product file (.pm): the product's permanent memory",
+              "optional": true
+            }
+          ],
+          "die": "0e39c8fa1373541aef9a11a7f8f530aa7653c33190a97215ca1a238421986595",
+          "dies": [
+            {
+              "id": "nhl4jx-v0541",
+              "sha256": "0e39c8fa1373541aef9a11a7f8f530aa7653c33190a97215ca1a238421986595",
+              "product_file": true,
+              "runs_fully_with": [
+                "lle"
+              ]
+            },
+            {
+              "id": "nhl4jx-v0541-bare",
+              "sha256": "7e32e25e1956351294702cd6b1a2f74269cab35b5828cefa5ec9a048f4bb6abf",
+              "product_file": false,
+              "runs_fully_with": [
+                "lle"
+              ]
+            }
+          ],
+          "dsp": [
+            "lle"
+          ]
+        }
+      ]
+    }
+  ],
+  "forms": [
+    {
+      "id": "installer",
+      "taken": true,
+      "words": "The data package installer (.exe), usually tens of MB. ngfxe never runs or installs it: it extracts the file and takes only what it needs.",
+      "names": [
+        ".exe"
+      ],
+      "holds": null,
+      "instead": null,
+      "examples": [
+        "RH-20_DP_ver_14_0_mcusw_06_34.exe",
+        "NPL-5_v_4_0_LTA_mcusw_3_17.exe",
+        "RH-37dp_v_10.00_mcu06.22.exe"
+      ]
+    },
+    {
+      "id": "zip",
+      "taken": true,
+      "words": "An archive",
+      "names": [
+        ".zip"
+      ],
+      "holds": "of either",
+      "instead": null,
+      "examples": []
+    },
+    {
+      "id": "7z",
+      "taken": true,
+      "words": "An archive",
+      "names": [
+        ".7z"
+      ],
+      "holds": "of either",
+      "instead": null,
+      "examples": []
+    },
+    {
+      "id": "rar",
+      "taken": true,
+      "words": "An archive",
+      "names": [
+        ".rar"
+      ],
+      "holds": "of either",
+      "instead": null,
+      "examples": []
+    },
+    {
+      "id": "folder-or-flash-files",
+      "taken": true,
+      "words": "The unpacked files, or a folder of them.",
+      "names": [],
+      "holds": null,
+      "instead": null,
+      "examples": [
+        "rh2040pra04.080",
+        "rh2040_04.08a",
+        "rh2040_04.08.ucp_a"
+      ]
+    },
+    {
+      "id": "update-package",
+      "taken": false,
+      "words": "An update package",
+      "names": [],
+      "holds": null,
+      "instead": "add the full package",
+      "examples": []
+    },
+    {
+      "id": "flash-image",
+      "taken": false,
+      "words": "A flash image",
+      "names": [],
+      "holds": null,
+      "instead": "use",
+      "examples": []
+    }
+  ]
+}

@@ -1,0 +1,152 @@
+schema: 7
+designator: "RM-160"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-160"
+    packages: 9
+    mcu_sw_versions: 4
+    first_version: "10.2.006"
+    last_version: "35.2.001"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NAM"
+census_packages: 5
+
+builds:
+  - build: "6ae89a60757f28e2fb339b13dd9fc76810f0612c7aec73f05467f7b6ee69bde3"
+    version: "10.2.006"
+    version_source: "sw.txt"
+    date: "22-08-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-160"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-160_10.2.006_PR.C0R"
+        size: 61969392
+        sha256: "6ae89a60757f28e2fb339b13dd9fc76810f0612c7aec73f05467f7b6ee69bde3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446218
+        code_id: "9bbdd6dc816823893a2fb53cd4d3482f5ba4a75675a49e606ff3b9e89e69a22a"
+    packages:
+      - file: "N95 RM-160/RM-160_NAM_10.2.006_v2.0.exe"
+        size: 100498651
+        sha256: "a8d9c6e7bed06550d8ee09b3755a0500dbaedba5b53cf32e05b2eec5d9600782"
+  - build: "b2fa0b7e933b01bd8756f51cc0410ff7f3efc68b04a49abe8ff06c527d70f6a2"
+    version: "11.2.009"
+    version_source: "sw.txt"
+    date: "28-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-160"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-160_11.2.009_PR.C0R"
+        size: 61998841
+        sha256: "b2fa0b7e933b01bd8756f51cc0410ff7f3efc68b04a49abe8ff06c527d70f6a2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446098
+        code_id: "750d59ec464e2c42aa4d2d239ab5c10ed44277b6a88056bc5f76a0764b63fe11"
+    packages:
+      - file: "N95 RM-160/RM-160_NAM_11.2.009_v3.0.exe"
+        size: 100781203
+        sha256: "551170162e63e1275439c8a61cfc22fd684353a0b2980651dc1f078c70602062"
+      - file: "N95 RM-160/RM-160_NAM_11.2.009_v3.03.exe"
+        size: 100830463
+        sha256: "aa9d8fdce8508cebdf986b5b42a86bb9af8d52586c3beef296a6d18dc28dabfb"
+  - build: "07342e0478fe13da8061336a60e8bbcffc9b4b656890337212508de83121ddf0"
+    version: "20.2.011"
+    version_source: "sw.txt"
+    date: "13-05-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-160"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-160_20.2.011_PR.C0R"
+        size: 74045946
+        sha256: "07342e0478fe13da8061336a60e8bbcffc9b4b656890337212508de83121ddf0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445938
+        code_id: "ff45be56cbc895f83ddf15ee2ff8e799a590908a201b955d9560c6b35e6ba444"
+    packages:
+      - file: "N95 RM-160/RM-160_NAM_20.2.011_v4.0.exe"
+        size: 102112348
+        sha256: "c568bd2004b15ffc98a3828d2e95416316b23991a3576d3b4d85f2909354c445"
+  - build: "dbcb4b4ad2a4eaea54ae0a58cee8d050047d3a9b86b73e6281533a3c3c002d65"
+    version: "35.2.001"
+    version_source: "sw.txt"
+    date: "13-10-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-160"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-160_35.2.001_PR.C0R"
+        size: 74045946
+        sha256: "dbcb4b4ad2a4eaea54ae0a58cee8d050047d3a9b86b73e6281533a3c3c002d65"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445938
+        code_id: "b23fadcf0286236371309f4c51d095cc848564afe57bf0dea91dd870de4a9933"
+    packages:
+      - file: "N95 RM-160/RM-160_NAM_35.2.001_v5.0.exe"
+        size: 108430075
+        sha256: "8a77a903b0c7e371ec471b35e140f517181728d49e522fa8b2ff1712a436a2d1"

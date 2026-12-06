@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): every toast has its close (`docs/architecture/ui.md`'s rule 7): the kit's ghost × named
+# Close at the toast's top end, centred on its first line (in a bar's band, on the band), in a room kept for it at the
+# words' end, so the words wrap a little earlier and the measured toast counts it; it closes the toast at once, as a
+# swipe does. A toast's own action and its Dismiss stay beside the words.
+#
+# Fails without it [C:run]: parts.test.tsx's toast close (named Close, reached by the keyboard, Enter closing it).
+# Moves in the shot matrix: every toast state, in every window and pointer (home-delete-failed, phone-toast,
+# phone-toast-long, phone-notices-recent, the stacked and the one-at-a-time toasts, a phone-shaped window's, a phone
+# turned on its side, the lanes beside the running phone and in a bar's band), kit-open-*-toast and the catalog's,
+# studio's and site's toasts. No machine or A/B output moves.
+#
+# Then: every lane keeps the words' sides alike (sonner's 16 px start, the close's room at the end; a bar's band only
+# its height its own) and the words' scrollbar room whether they scroll or not, so a lane measured in one shape wraps
+# its words as it is drawn in the next: on a phone turned on its side the toast beside the phone stood a line short,
+# its words cut behind a scrollbar (phone-toast, turned), and now grows to hold them whole.

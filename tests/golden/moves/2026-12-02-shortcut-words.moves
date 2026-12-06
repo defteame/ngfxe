@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): the window's shortcuts are named in sentence case (Switch on or off, Pause or resume,
+# Speed: Realtime or Unlimited, Close the window, ...), as the rest of the app's labels are.
+#
+# Fails without it [C:run]: PhoneView.test.tsx's Keyboard section test, which finds Close the window's row. Moves in
+# the shot matrix: the Keyboard section's Window shortcuts list (phone-section-keyboard, phone-keymap, and
+# phone-immersive where the panel shows beside the phone), at every width, under either pointer, in both modes.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

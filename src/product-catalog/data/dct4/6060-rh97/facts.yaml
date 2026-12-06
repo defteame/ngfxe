@@ -1,0 +1,429 @@
+schema: 7
+
+summary:
+  designator: "RH-97"
+  aliases: []
+  model: "6060"
+  names:
+    - "6060"
+    - "6060v"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP4M v3"
+  pmic:
+    - "UEMCLite v2.2"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 2nd"
+  announced: "2005-06-13"
+  released: null
+  form_factor: "fold"
+  line: null
+  weight_g: 93
+  size_mm: "85 x 44 x 24"
+  volume_cc: 78
+  display_in: "1.8"
+  battery_mah: 760
+  photos: 7
+  packages: 3
+  mcu_sw_versions: 2
+  first_version: "03.01"
+  last_version: "03.03"
+  census: "joined"
+  builds: 2
+  documents: "partial"
+
+about:
+  same_as: "RH-73"
+  inside:
+    value: >-
+      No document of the component level covers RH-97: Nokia's level 1 and 2 manual gives it the 6060's TFT screen of
+      160 x 128 pixels in 65,536 colours and the Easy Flash connector, and the catalog reads nothing more of its
+      hardware. Its builds, though, are not the 6060's: their containers accept the processor ID 3040 alone, where those
+      of RH-73 accept seven others, and their flash driver knows eight parts, one more than the 6060's. The catalog's
+      other product types whose builds accept 3040 alone, the 2610 (RH-86) and the 2626 (RM-291), carry a UPP4M version
+      4.3 by their documents, which suggests, without proving, a newer processor in the 6060v than the first 6060's
+      version 3.
+    evidence: "[C:fw] [D]"
+    source: "the catalog: parts.display, parts.connector, boards.engine, silicon.main_asic, firmware.asic_ids, firmware.flash_ids, RH-73 firmware.asic_ids, RH-73 firmware.flash_ids, RH-86 firmware.asic_ids, RH-86 silicon.main_asic, RM-291 firmware.asic_ids, RM-291 silicon.main_asic, open_questions.questions"
+    note: "a reading of the catalog's cells; which die answers the ID 3040 is the catalog's open question"
+  after:
+    value: >-
+      Its two builds are the last of the model in the library: MCU software 3.01 of 18 September 2006 and 3.03 of 26
+      October 2006, shared with RH-98; the product strings the catalog reads for RH-97 name the phone both the 6060 and
+      the 6060v. No source read describes the 6060v or names what followed it.
+    evidence: "[C:fw]"
+    source: "the catalog: firmware.census, firmware.versions, identity.names"
+    note: "the builds' dates as their identity blocks spell them, day first: 18-09-06 and 26-10-06"
+  variant:
+    value: >-
+      RH-97 is a later product type of the 6060, which its builds and Nokia's service documents call the 6060v: the same
+      GSM 900/1800 fold, which Nokia added, together with the 850/1900 type RH-98, to its level 1 and 2 service manual
+      in version 5.0 of 24 October 2006, picturing it beside RH-73. What sets the v body apart is not stated in the
+      documents read, and no public source read mentions the 6060v; its own builds, dated September and October 2006,
+      differ from the 6060's in the processor they accept. The library holds three packages for it.
+    evidence: "[C:fw] [D]"
+    source: "the catalog: identity.names, identity.relations, identity.radio, parts.unusual, firmware.census, firmware.asic_ids, firmware.library"
+    note: "the catalog's names of RH-97 are derived from the level 1 and 2 manual's change note and front page; the difference of processor is a reading of the two types' firmware.asic_ids"
+  notable:
+    - value: >-
+        Its builds accept a single processor ID, 3040, which none of the first 6060's builds accept and which the
+        catalog otherwise finds only in the builds of the 6061's RH-98, the 2610 (RH-86) and the 2626 (RM-291)
+      evidence: "[C:fw] [D]"
+      source: "the catalog: firmware.asic_ids, RH-73 firmware.asic_ids, RH-98 firmware.asic_ids, RH-86 firmware.asic_ids, RH-87 firmware.asic_ids, RM-291 firmware.asic_ids"
+      note: "a reading of the catalog's cells: the builds of five product types accept the ID 3040, and accept it alone: RH-86 and RH-87 (the 2610), RM-291, RH-97 and RH-98"
+    - value: >-
+        The product strings the catalog reads in its builds name the phone both the 6060 and the 6060v
+      evidence: "[C:fw]"
+      source: "the catalog: identity.names"
+
+spec:
+  same_as: "RH-73"
+  price:
+    value: null
+    evidence: "[U]"
+    note: "no source read gives a price of the 6060v, whose builds date from September and October 2006; the 6060's expected 140 euros of June 2005 and Nokia Germany's 149 euros of November 2005 came before it"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the box of the 6060v; the 6060's is Nokia Germany's list of 2005"
+
+photos:
+  - same_as: "RH-73"
+    note: "the 6060v, a later 900/1800 type of the 6060, which its manual shows with the same picture"
+
+identity:
+  designator:
+    - value: "RH-97"
+      evidence: "[C]"
+      source: "prior:manifest row 163"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RH-97_98`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4"
+    evidence: "[D]"
+    source: "doc:rh73/L3L4 Iss1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+    note: "same family as RH-73/RH-74"
+  names:
+    - value: "Nokia 6060 / 6060v"
+      evidence: "[D]"
+      source: "doc:rh73/L1L2 5.0 2006-10-24 p. 1-2"
+      note: "the L1/L2 change note adds \"6060v RH-97\"; its front page labels the pictures \"RH-73 & RH-97\", \"RH-97\" and \"RH-74 & RH-98\"; prior:work lists \"6060, 6060v, 6061\" from the firmware side"
+    - value: "the builds' product strings: Nokia 6060; Nokia 6060v"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RH-73 & RH-97 = GSM 900/1800; RH-74 & RH-98 = GSM 850/1900"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L1L2 5.0 2006-10-24 p. 1"
+  radio:
+    value: "GSM 900 / GSM 1800 dual band"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L1L2 5.0 2006-10-24 p. 1"
+  ui_platform:
+    - value: "[U] for RH-97 (RH-73/RH-74: ISA, S40, Douglas V [C:fw]"
+      evidence: "[U] [C:fw]"
+      source: "doc:rh73/L3L4 Iss1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 16"
+      note: ")"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-06-13"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200506/998185_5.html (http://web.archive.org/web/20060521002828/http://press.nokia.com/PR/200506/998185_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Simple Pleasures: Nokia introduces seven new mobile phones' (Nokia Connection 2005): the Nokia 6060, 'GSM 900/1800 or GSM 850/1900' [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports. RH-97 is the later 6060v (the catalog)"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+    note: "sibling of RH-73/RH-74"
+  main_asic:
+    - value: null
+      evidence: "[U]"
+      note: "not in the matrix, no parts list for RH-97"
+    - value: "the sibling RH-73/RH-74 lists carry UPP4M V3 F761522"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3L4 Iss1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 56"
+    - value: "and the same manual names UPP4M v3 / v4 and UPP2M v2 as the supported options"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3L4 Iss1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+    - value: "by the images: the containers accept the ASIC ids 3040"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  dsp:
+    - value: null
+      evidence: "[U]"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 163)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+    source: "prior:matrix"
+    note: "sibling: UEMCLITE V2.2 [C:fw]"
+  companions:
+    value: null
+    evidence: "[U]"
+  rf:
+    value: null
+    evidence: "[U]"
+    source: "doc:rh73/L3L4 Iss1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 59"
+    note: "sibling: Hugin+ PMB3258 [C:fw]"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 8 parts of 3 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: null
+    evidence: "[U]"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    source: "doc:rh73/L3L4 Iss1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 56"
+    note: "sibling: combo 128M NOR + 16M PSRAM [C:fw]"
+  card:
+    value: null
+    evidence: "[U]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "active-matrix TFT colour, 65536 colours, 160 x 128 pixels (stated for all four types)"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L1L2 5.0 2006-10-24 p. 1"
+    - value: "by the images: the display drivers lcd_color, lcd_color_singlegeneric, lcd_twin_uppsuez"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "fold"
+      evidence: "[D]"
+      note: "same body family"
+    - value: null
+      evidence: "[U]"
+      note: "details"
+    - value: "by the images: the keypad drivers kbd_slide, kbd_timer"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: null
+    evidence: "[U]"
+  audio:
+    value: null
+    evidence: "[U]"
+  fm:
+    value: null
+    evidence: "[U]"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+  irda:
+    value: null
+    evidence: "[U]"
+  usb:
+    value: null
+    evidence: "[U]"
+  connector:
+    value: "Easy Flash connector"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L1L2 5.0 2006-10-24 p. 1"
+  vibra:
+    value: null
+    evidence: "[U]"
+  lights:
+    value: null
+    evidence: "[U]"
+  sensors:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "what distinguishes the \"v\" body from the 6060 is not stated in the documents read"
+    evidence: "[D]"
+    note: "from the cells of this row"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "no L3/L4 material for RH-97"
+  hwid:
+    value: null
+    evidence: "[U]"
+
+firmware:
+  census:
+    value: "2 builds; packages that name the type: ok 4; images by role: content 287 erase-only 1 mcu 2 ppm 59; versions 3.01 to 3.03; dates 18-09-06 to 26-10-06; decryption supported 2; builds shared with RH-98"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "3 packages; 2 MCU SW versions, 03.01 to 03.03"
+    evidence: "[C]"
+    source: "prior:manifest row 163"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.01, 3.03"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3040"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8804 0020:8826 0020:882E 0020:88C0 0089:8874 00EC:22E8 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 2; bytes: dsp 446716; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "16 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "42 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "30 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio, buzz; clock pll, wdog; display lcd_color, lcd_color_singlegeneric, lcd_twin_uppsuez; dma dma; dsp-interface mdi; flash flash; indicators light, vibra; keypad kbd_slide, kbd_timer; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "216 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp4m-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "prior-work"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-twin-uppsuez"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "'UPP-class (not in the matrix)' (prior:manifest row 163)"
+      finding: "a 900/1800 member of the 6060 family (siblings: UPP4M V3 + UEMCLite V2.2); nothing component-level"
+      source: "reading:dct4: L1/L2 p. 1-2"
+  questions:
+    - question: "do the images carry the UPP4M / UPP2M or the UPPCosto identifiers?"
+      closes_by: "answered"
+      source: "reading:dct4"
+      answer: "answered [C:fw]: the containers accept the ASIC ids 3040; 2292, the id of the 1200 line, is not among them (census:dct4 ASIC ids)"
+    - question: "which die answers the ASIC id 3040: the documents name UPP4M v3 or v4.3 for the types whose builds accept it alone"
+      closes_by: "hardware"
+      source: "census:dct4 ASIC ids"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 163
+      designator: "RH-97"
+      family: "UPP-class (not in the matrix)"
+      model: "6060, 6060v, 6061"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 3
+      mcu_sw_versions: 2
+      first_version: "03.01"
+      last_version: "03.03"
+  documents:
+    - "doc:rh73: only the L1/L2 5.0 manual covers RH-97 (its spare-parts page is a placeholder); no L3/L4, parts list, schematics or bulletin for RH-97 - documents missing at component level (archive listing read 2026-10-08)"
+  documents_status: null
+  web: []

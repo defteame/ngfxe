@@ -1,0 +1,565 @@
+schema: 7
+designator: "RH-29"
+census: "joined"
+
+library:
+  - row: 185
+    designator: "RH-29"
+    packages: 24
+    mcu_sw_versions: 9
+    first_version: "03.06"
+    last_version: "05.00"
+    source: "prior:manifest row 185"
+census_packages: 15
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0001:277E"
+  - "0089:8874"
+  - "0089:8876"
+  - "0089:88DE"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "301ee4b90255d295ec86a451840d79112ebb38cb3f23b675d9e874832a6e2ac9"
+    version: "03.15"
+    version_source: "sw.txt"
+    date: "27-04-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2931.5C1"
+        size: 18315437
+        sha256: "2e33e58478d8c6023e703a99c22300131cf41c1e0576c7064b32fc3f641b3e15"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/Ngage_Qd_RH-29_dp_emea_v_1_0_MCUSW3_15.exe"
+        size: 34817253
+        sha256: "239396f598f3c1b505e6aae06cdd609ace2a78a48c409cc31dce9614f1b6a5cb"
+  - build: "0a5117692fd8a6157b67d076ff5971b18606dc981efe26a3eadeaefc7b3fc41d"
+    version: "04.00"
+    version_source: "sw.txt"
+    date: "08-07-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2940.0C4"
+        size: 19471919
+        sha256: "da19d857e3d9361682df50195d35ebcae429d4f130ec87c9908976229d838437"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_apac_v_1_0_MCUSW4_00.exe"
+        size: 55490928
+        sha256: "318560ae35b7c4818d3bdf5842ca2bb77a4446dbb1cd25aff8ce96d3a284856a"
+  - build: "55f1d4df142fd5846fa4c4cdb4679079fc0e6c7f1377bffa4c8c99272bedb547"
+    version: "04.00"
+    version_source: "sw.txt"
+    date: "08-07-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2940.0C2"
+        size: 19459611
+        sha256: "5f92e9c8129a42e0f0270c5f35706b81fdedcbee790512da8b56f2d745ade2ff"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_apac_v_1_0_MCUSW4_00.exe"
+        size: 55490928
+        sha256: "318560ae35b7c4818d3bdf5842ca2bb77a4446dbb1cd25aff8ce96d3a284856a"
+  - build: "cc17a7e6b3707a079967f4bdeab46f3a933a8db6fcf101eb1cbb3dc0c35628d1"
+    version: "04.00"
+    version_source: "sw.txt"
+    date: "08-07-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2940.0C3"
+        size: 19414505
+        sha256: "da61cb1257b9024892f1a12b272abe7fca64cb72fdda6e4d67062c98d8643020"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_apac_v_1_0_MCUSW4_00.exe"
+        size: 55490928
+        sha256: "318560ae35b7c4818d3bdf5842ca2bb77a4446dbb1cd25aff8ce96d3a284856a"
+  - build: "da50900421a7ce38237ba5d3d2da04b2a72be1dc9f9993995dee85df3f23ff2a"
+    version: "04.00"
+    version_source: "sw.txt"
+    date: "08-07-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2940.0C1"
+        size: 18303129
+        sha256: "c65a84d477711b7f94cadcca9a233867d12e8c7c8f66b69d3dd3fb69435f815a"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_apac_v_1_0_MCUSW4_00.exe"
+        size: 55490928
+        sha256: "318560ae35b7c4818d3bdf5842ca2bb77a4446dbb1cd25aff8ce96d3a284856a"
+      - file: "N-GageQD RH-29/RH-29_dp_emea_v_2_0_MCUSW4_00-Sep03-141642.exe"
+        size: 59981329
+        sha256: "9ee1bfa819e4a2d7ff80a002a8032b5ccb9fc472e72c61dc0ee7d51c05c1cc2d"
+  - build: "27848d88f76c3488be997b070fcbc50d2b5c9c7414344d19d32736c879e2bb4a"
+    version: "04.10"
+    version_source: "sw.txt"
+    date: "09-09-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2941.068"
+        size: 19804095
+        sha256: "d0b5010053f8348b510411bdafce154edcea6927d2daadcca8941f06951af134"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_apac_v_3_0_MCUSW4_10.exe"
+        size: 55833771
+        sha256: "29e0fb3a51f963335b22e85285f7b88fff22393d3944bdb2130059fd8951c28e"
+  - build: "2a5388594cea8d382589787c7f700fe1bebc055709a5ae72aeeb473572666f90"
+    version: "04.10"
+    version_source: "sw.txt"
+    date: "09-09-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2941.0C1"
+        size: 18454871
+        sha256: "3ce529d6fbcd6db1f4290fabe8b70c62242a23444c4fa74caec42657d12ab4a0"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_apac_v_3_0_MCUSW4_10.exe"
+        size: 55833771
+        sha256: "29e0fb3a51f963335b22e85285f7b88fff22393d3944bdb2130059fd8951c28e"
+      - file: "N-GageQD RH-29/RH-29_dp_emea_v_3_0_mcusw4_10-Oct19-151031.exe"
+        size: 63836160
+        sha256: "2f8c8d66177aaf4f8321c14607c991691e15490dc7887a749c5764c54fc1eee5"
+  - build: "2e4d1a61f50351ba283e0662654923e5698acfae43df003883bf54ce17040e9c"
+    version: "04.10"
+    version_source: "sw.txt"
+    date: "09-09-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2941.0C2"
+        size: 19611353
+        sha256: "b757596e386a8e19f571a398e62a924e66fe1d7ce1e7149fef0cc691faee9b38"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_apac_v_3_0_MCUSW4_10.exe"
+        size: 55833771
+        sha256: "29e0fb3a51f963335b22e85285f7b88fff22393d3944bdb2130059fd8951c28e"
+  - build: "6fa6ead15732f3d0dfb42fc7fb7df50d11bfba261ff82b168b5f94de032faf2b"
+    version: "04.10"
+    version_source: "sw.txt"
+    date: "09-09-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "Rh2941.0c6"
+        size: 19627757
+        sha256: "7edc30b5de5d6b5e2b61aa645369092adbbb1bd187c8f0d4135d2797bc24f287"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_apac_v_3_3_MCUSW4_10.exe"
+        size: 33178604
+        sha256: "aa5f192d8f759e5a64d56c014ef96c97faa071de93610d800a1ac5fcc011e149"
+      - file: "N-GageQD RH-29/RH_29_dp_apac_v_3_2_MCUSW4_10.exe"
+        size: 33178474
+        sha256: "8502ddd0987ebb9d1fb69710406bdfd81ab42b2e690c6581900baffb7cc9cdb0"
+  - build: "9fcb864f0275bcfdd1f2b233058ae12649348ad9955cd1e03bb53c961e0446fa"
+    version: "04.10"
+    version_source: "sw.txt"
+    date: "09-09-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2941.0C4"
+        size: 19627757
+        sha256: "938130e3f74d2d5c796cdf15e7f1bb825fdcd3255876d51196e734b9bd395249"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_apac_v_3_0_MCUSW4_10.exe"
+        size: 55833771
+        sha256: "29e0fb3a51f963335b22e85285f7b88fff22393d3944bdb2130059fd8951c28e"
+  - build: "f68903e0feaf819b750681ceb16f8f690d631c9209dc0bb9f9213775a8028bde"
+    version: "04.10"
+    version_source: "sw.txt"
+    date: "09-09-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2941.068"
+        size: 19804095
+        sha256: "eb00fb3d0ea52e51efad8a49118f865a692a2274d87acb131ca14fb01d181c8f"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_apac_v_3_1_MCUSW4_10.exe"
+        size: 21541102
+        sha256: "5a2a11affa5cb592cb7bea389bf870ae82b0a59e3befdc3651052056c0ac269b"
+      - file: "N-GageQD RH-29/RH-29_dp_apac_v_3_3_MCUSW4_10.exe"
+        size: 33178604
+        sha256: "aa5f192d8f759e5a64d56c014ef96c97faa071de93610d800a1ac5fcc011e149"
+      - file: "N-GageQD RH-29/RH_29_dp_apac_v_3_2_MCUSW4_10.exe"
+        size: 33178474
+        sha256: "8502ddd0987ebb9d1fb69710406bdfd81ab42b2e690c6581900baffb7cc9cdb0"
+  - build: "b8687b3600b322ae0eac8060faa5c899244bff68ac562f1cf541292b5deae616"
+    version: "04.15"
+    version_source: "sw.txt"
+    date: "28-01-2005"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rh2941.5C1"
+        size: 18471275
+        sha256: "7a4e684ce47af942ff48333a8af45b555054427e27dd01ab7d8f4468145a57fd"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_apac_v_7_0_MCUSW4_15.exe"
+        size: 20733041
+        sha256: "5045c011132c6c48a8f628796be6d98638009788d55eec66a0042c96060b17fb"
+  - build: "07c990349f274e487410efb5546eff8447a4bb725394b916fa69b08f5e8f9ab8"
+    version: "04.24"
+    version_source: "sw.txt"
+    date: "01-09-2005"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2942.4C3"
+        size: 19808201
+        sha256: "f98f4e6002b76b7c2dc7637eccaccc8fc72a664bb2601162f8ea71675dc45632"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_china_v_9_0_MCUSW4_24.exe"
+        size: 25033678
+        sha256: "d498a3caae571f171750f96f05eba2db7a081367eb85e02e87a2a472f9bb8e36"
+  - build: "9430a52918673b3b5ddccd9abed44a265fd7200aa214df098e9129fc63f5455a"
+    version: "04.24"
+    version_source: "sw.txt"
+    date: "01-09-2005"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2942.4C4"
+        size: 19644161
+        sha256: "896abd023db68fef95264260bfb12bfb566ad5188a1b89e435bba91545b8bd46"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_china_v_9_0_MCUSW4_24.exe"
+        size: 25033678
+        sha256: "d498a3caae571f171750f96f05eba2db7a081367eb85e02e87a2a472f9bb8e36"
+  - build: "a38a826d9fc044e8e041bc98dee9b19ce3c462530b86bea501a1f25d185a69b4"
+    version: "04.60"
+    version_source: "sw.txt"
+    date: "20-10-2005"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2946.0C1"
+        size: 18475371
+        sha256: "ba5fea856d378f3e460d9daca11d3f1c254c0141c18c14b6498f348ba56d18f6"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_emea_v_10_0_MCUSW4_60.exe"
+        size: 13445186
+        sha256: "2266f2905d12aab1eadc31eec1295c7bbabe02ce7f83750f5983c34a37a2efc9"
+      - file: "N-GageQD RH-29/RH-29_dp_emea_v_3_7_MCUSW4_10.exe"
+        size: 99305476
+        sha256: "555f0541cef51602a18cc1e5660e16446735d0f4f568bd6a90981fcd42bf7d83"
+  - build: "a1fe31f4d462b80a3c36725f01c9118b0d5875c37c45556cfbe879cafcd23dea"
+    version: "05.00"
+    version_source: "sw.txt"
+    date: "16-11-2005"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-29"
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2950.0C9"
+        size: 21108213
+        sha256: "1d5d9a32491f36fbd834090cf5d782ae0a9d985c5282f32bd5a33c630bb71501"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_china_v_11_0_MCUSW5_00.exe"
+        size: 14096085
+        sha256: "a3a39dd672946432da028bc2e2e161340a07c4a5a8ef74a2699cfd5a401cac92"
+  - build: "07da3256cd290c9dca63971b47e66e8f66499b5822053d0209b7f6ce8951f3e9"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2930.6C1"
+        size: 18298879
+        sha256: "688fabdc076ec7373de869986e15b0cde15bae914dae55c67e71a27017befbc8"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348922
+        code_id: "1fdba5458d43ed76551a9cc78cf17a70875c53c124b778736d5fa3234985f7cc"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_pos_v_1_0_MCUSW3_06.exe"
+        size: 12697080
+        sha256: "71436b7fd609dcc04dd2f903ac9283dda19410527ff0be872bba946993313f8c"
+  - build: "d0eb9fe5ca07fc356ace19f763c5a229051311819e1baa78a50eac3b5a5e8ac3"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators: []
+    asic_ids:
+      - "0082"
+      - "1080"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH2940.2C1"
+        size: 18303129
+        sha256: "7e7440a0165ca145bcc7d39eba3931c120451867dc22b5a31b8669ec76de07ed"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348826
+        code_id: "fd73d259406622697e1e657fe9801c8389dbc515ce1c4b533374c0d61d766ff1"
+    packages:
+      - file: "N-GageQD RH-29/RH-29_dp_pos_v_4_0_MCUSW4_02.exe"
+        size: 12529214
+        sha256: "0d106196fcdb28f75fc4b9cfec425229e06fd8f619e0430664b3781d50760f35"

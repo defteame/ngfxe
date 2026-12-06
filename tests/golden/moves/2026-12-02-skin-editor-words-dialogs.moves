@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): the skin editor's top row and dialogs and the Skins page's Duplicate dialog in plain
+# words: skin, not package, on screen (Skin details, The skin, More for this skin), Save a copy… and Duplicate… say where
+# the copy goes, the export and scale notes are shorter, a type designator is named as one.
+#
+# Moves in the shot matrix: skins-duplicate, skins-duplicate-refused, skins-duplicate-replace and skins-long-duplicate
+# at 390, 1024 and 1440; skin-editor-resume at every width; skin-editor-menu, skin-editor-copy-refused,
+# skin-editor-scale-refused, skin-structure-package, skin-structure-add-look and skin-structure-add-picture-look at 1024
+# and 1440. Shot-matrix baselines retaken. No machine or A/B output moves.

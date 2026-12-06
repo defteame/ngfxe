@@ -1,0 +1,71 @@
+schema: 7
+designator: "RM-115"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-115"
+    packages: 22
+    mcu_sw_versions: 6
+    first_version: "03.50"
+    last_version: "06.60"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 2
+
+builds:
+  - build: "d95ce5d307ded8dc97e2fe5711f09b36178f77f4321be79ca7fbc8681a820bc0"
+    version: "05.50"
+    version_source: "identity-block"
+    date: "20-09-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-115"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm115__05.50.mcusw"
+        size: 13576717
+        sha256: "d95ce5d307ded8dc97e2fe5711f09b36178f77f4321be79ca7fbc8681a820bc0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 910302
+        code_id: "c9d739c32f668a1a364febaf42aea420a5ffe56399289284013457ff46b21569"
+    packages:
+      - file: "RM-115_DP20_3.00__sw-05.50.exe"
+        size: 146037075
+        sha256: "7425c69f41212f0e747328b3c8eb977bab9df5a4ec0835e785d0ab3d0312b9e2"
+  - build: "1bc28d58adca355989cb09abccd97a876ad2e0a75e3bb7e173f9b5d53897b699"
+    version: "06.60"
+    version_source: "identity-block"
+    date: "30-07-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-115"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm115__06.60.mcusw"
+        size: 13628934
+        sha256: "1bc28d58adca355989cb09abccd97a876ad2e0a75e3bb7e173f9b5d53897b699"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 910302
+        code_id: "c6133a09f7ae6078b125656dae09505a3cffe1e7f3eeb92979fe3e18a8c8c603"
+    packages:
+      - file: "RM-115_DP20_5.00__sw-06.60.exe"
+        size: 30833777
+        sha256: "18a20bf2033b4e097ed99b93f44c9a8c4b9dab9182397a1927d70bf110cf0e1a"

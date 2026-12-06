@@ -1,0 +1,524 @@
+schema: 7
+
+summary:
+  designator: "RM-612"
+  aliases: []
+  model: "C6-00"
+  names:
+    - "C6-00"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPIDO YAWE v1.15G"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in SOS*DSP0, MDI"
+  ui: "S60 5th"
+  announced: "2010-04-13"
+  released: "2010-07-13"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 71
+  mcu_sw_versions: 7
+  first_version: "10.0.021"
+  last_version: "40.0.021"
+  census: "joined"
+  builds: 4
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-612"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "bb5 -- RAPIDOYAWE 'in the HW52' with AVILMA + BETTY on CBUS"
+      evidence: "[C:fw]"
+      source: "doc:rm612/L3L4 Issue 1 p. 181, 194"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C6-00 RM-612"
+  names:
+    value: "Nokia C6-00, type RM-612"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 15"
+  relations:
+    value: "RM-624 = the WCDMA 850/1900/2100 band variant (RM-612 = 900/1900/2100); one manual, one schematic set"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 15"
+  radio:
+    value: "GSM/EDGE 850/900/1800/1900 + WCDMA 900/1900/2100 with HSDPA -- 3.6 Mbit/s in the product text, 7.2 Mbit/s in the technical list of the same manual, both recorded"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 15, 18"
+  ui_platform:
+    - value: "Symbian 9.4, S60 5th edition ('S60 5.0'; the features page adds 'feature pack 2'), touch + QWERTY side slide"
+      evidence: "[C:fw]"
+      source: "doc:rm612/L3L4 Issue 1 p. 15, 18"
+    - value: "by the images: the OS image installs the platform stubs Series60v5.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2010-04-13"
+      evidence: "[W]"
+      source: "http://press.nokia.com/2010/04/13/social-networking-and-messaging-brought-to-life-with-the-nokia-c3-nokia-c6-and-nokia-e5/ (http://web.archive.org/web/20110224171815/http://press.nokia.com/2010/04/13/social-networking-and-messaging-brought-to-life-with-the-nokia-c3-nokia-c6-and-nokia-e5/), read 2026-10-10"
+      note: "Nokia's release: 'Social networking and messaging brought to life with the Nokia C3, Nokia C6 and Nokia E5', 'Published April 13, 2010'; expected at the announcement: 'Expected to be available in the second quarter of 2010'"
+    - value: "2010-04"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_c6-3229.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's listing field 'Apr 2010' (its spec page not read)"
+  released:
+    - value: "2010-07-13"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C6-00, read 2026-10-10"
+      note: "Wikipedia: infobox 'available: 13 July 2010' (no reference)"
+    - value: "2010-07"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/the_qwerty_nokia_c6_now_on_sale_in_uk_costs_hefty_289_pounds-news-1824.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena news 'The QWERTY Nokia C6 now on sale in UK, costs hefty 289 pounds' (date 20 July 2010 per a search summary; the page not read)"
+  dates:
+    value: "L3/L4 Issue 1 2010-04; schematics 1.0 of 20.04.2010; L1/L2 1.0 of 2010-04-19"
+    evidence: "[C:fw]"
+    source: "doc:rm612/Schematics 1.0 p. 1"
+
+silicon:
+  family:
+    - value: "one node: RAPIDOYAWE (D2800) owns the display (Zonda display controller), the QWERTY key matrix (through the I2C I/O expander), touch (I2C), card, USB, WLAN, Bluetooth, GPS; AVILMA + BETTY on CBUS; a slave imaging processor DM5001D on SPI with boot code downloaded at power-on"
+      evidence: "[C:fw]"
+      source: "doc:rm612/L3L4 Issue 1 p. 181, 189, 194, 196-198"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "RAPIDOYAWE, D2800 -- 'the main digital baseband ASIC in the HW52'; the schematic's symbol name is RAPIDOYAWE_V1.15G_PA_385ZWK, i.e. v1.15G"
+      evidence: "[C:fw]"
+      source: "doc:rm612/L3L4 Issue 1 p. 181, 202; doc:rm612/Schematics 1.0 p. 2-3"
+    - value: "prior:matrix: RAPIDOYAWE (D2800)"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C6-00 RM-612"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101021103 4003192101031103 4003192101051103 400C192101002003 400C192101011103 400C192101021103 400C192101031103 400C192101051103"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in the documents read"
+    - value: "'ARM 11 (434 MHz)'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C6-00, read 2026-10-09"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "RFCLK 38.4 MHz (VCTCXO G7500), RFCLKEXT 38.4 MHz (TCXO G6450), SYSCLK 19.2 MHz, 32.768 kHz crystal B2200; CBUS 4.39 MHz; GPS TCXO 16.368 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 181, 187, 191, 194"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (SOS*DSP0), 2 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "AVILMA / 'AVILMAS' (N2200: regulators + audio transceiver) + BETTY (N2300: charging switch + FBUS transceiver) on CBUS"
+      evidence: "[C:fw]"
+      source: "doc:rm612/L3L4 Issue 1 p. 181, 194"
+    - value: "matrix same, and notes the two spellings on one page"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C6-00 RM-612"
+  companions:
+    - value: "imaging processor OMAP-DM500 / DM5001D (N1400): SPI control, boot code into internal memory at power-on, CCP to Rapido; display controller 'Zonda' (N2460); I/O expander (N2850) on I2C; flash driver ADP1653; TSC2004"
+      evidence: "[C:fw]"
+      source: "doc:rm612/L3L4 Issue 1 p. 181, 189, 196, 198"
+    - value: "by the images: the chip names the software spells: BCM2048 RAP3NAND RETU TAHVO UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "RF ASIC Vapaus (N7500); GSM PA N7520; WCDMA PA N7540"
+      evidence: "[C:fw]"
+      source: "doc:rm612/L3L4 Issue 1 p. 181"
+    - value: "matrix same"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C6-00 RM-612"
+
+memory:
+  flash:
+    value: "no separate NOR named; the 2 Gbit M3 half of combo D3000"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 181, 203"
+  ram:
+    - value: "1 Gbit DDR SDRAM stacked in combo D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm612/L3L4 Issue 1 p. 181, 203"
+    - value: "128 MB"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C6-00, read 2026-10-09"
+  nand_combo:
+    - value: "D3000: combo 1 Gbit DDR + 2 Gbit M3"
+      evidence: "[C:fw]"
+      source: "doc:rm612/L3L4 Issue 1 p. 181, 203"
+    - value: "matrix same"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C6-00 RM-612"
+    - value: "the web gives 512 MB NAND"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C6-00, read 2026-10-09"
+      note: "against the manual's 2 Gbit -- both recorded"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD to 16 GB through a level shifter; a 2 GB card in the box"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 18, 181"
+  user_drive:
+    - value: "no mass memory drawn: the schematic sheet is titled 'RAPIDO, Combo memory, eMMC, Sensors' but the page carries only the combo and the card level shifter (render); the features page still says 'up to 32 GB internal user memory'"
+      evidence: "[C:fw]"
+      source: "doc:rm612/Schematics 1.0 p. 3; doc:rm612/L3L4 Issue 1 p. 17"
+    - value: "about 240 MB user storage"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C6-00, read 2026-10-09"
+
+parts:
+  display:
+    - value: "3.2 inch nHD 640 x 360, 16M colours, active area 39.6 x 70.4 mm, behind the Zonda display controller"
+      evidence: "[C:fw]"
+      source: "doc:rm612/L3L4 Issue 1 p. 15, 181"
+    - value: "LCD with resistive touch"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C6-00, read 2026-10-09"
+  keypad:
+    value: "QWERTY side slide: a real key matrix, wired to the I/O expander; two LED drivers (LP5521) for the keyboard and the send / end / home LEDs; hall sensor for the slide; resistive touch panel"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 106, 189, 198, 202; doc:rm612/Schematics 1.0 p. 9"
+  camera:
+    value: "5 megapixel autofocus (SMIA95) with an LED flash (ADP1653) and a secondary camera for video calls (QCIF on p. 15, VGA by the matrix's reading of the camera chapter), both on the DM5001D"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm612/L3L4 Issue 1 p. 15, 196"
+    note: "[C] prior:matrix row Nokia C6-00 RM-612"
+  audio:
+    - value: "codec in AVILMA; digital microphone on RAPIDOYAWE"
+      evidence: "[C:fw]"
+      source: "doc:rm612/L3L4 Issue 1 p. 204"
+    - value: "by the images: the audio drivers audio, audio_dac33, audio_tpa6130"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  fm:
+    value: "FM receiver with RDS in the BTHFMRD2.2 module (N6000), Broadcom BCM2048 by the text"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 181, 188"
+  bluetooth:
+    value: "BTHFMRD2.2 module (N6000) = Broadcom BCM2048, Bluetooth 2.0 + EDR"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 15, 181, 188"
+  irda:
+    value: "none named"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 18"
+  usb:
+    value: "USB 2.0 high-speed: transceiver ISP1707 (D3300), micro-USB"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 18, 181, 194"
+  connector:
+    value: "micro-USB, 3.5 mm AV connector, microSD, upper flex and flex-board connectors"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 18; doc:rm612/Schematics 1.0 p. 7-8"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "not read at this depth"
+  lights:
+    value: "two LED drivers (LP5521 in the regulator list) for the QWERTY keys and the send / end / home LEDs"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 75, 106, 200"
+  sensors:
+    value: "3-axis accelerometer AHTI_A (N6501); hall sensor; IR proximity sensor on the upper flex; digital ambient light sensor (N8104 on the UI flex)"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 181, 197-198, 201-202"
+  battery:
+    value: "one SIM (reader X2700) through AVILMA; BL-4J; RTC back-up capacitor G2200"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 18, 181"
+  unusual:
+    value: "touch: resistive, TSC2004 (N8105 on the UI flex); QWERTY side slide; WLAN: Size 4.0b (N6300); GPS: GPS5350 ROM3.0 (N6200); the newest RAPIDOYAWE revision seen in this group (v1.15G)"
+    evidence: "[C:fw]"
+    source: "doc:rm612/L3L4 Issue 1 p. 15, 181, 198; doc:rm612/Schematics 1.0 p. 2"
+
+boards:
+  engine:
+    value: "main board 3DN (version 3dn_06r) and a flex board 3DP (3dp_07a)"
+    evidence: "[C:fw]"
+    source: "doc:rm612/Schematics 1.0 p. 1, 8"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "4 builds; depth sampled: read from 2 packages staged from the full library (RM-612_EURO_10.0.021_v1.0.exe, RM-612_EURO_40.0.021_v7.0.exe); packages: listed 71 ok 2; images by role: core 4 rofs 50 user-area 4; versions 10.0.021 to 40.0.021; decryption none needed, plain 4; the Care packing lists' versions 10.0.021 40.0.021 (groups EURO)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "71 packages named for the type in the full library's listing; 7 versions by name, 10.0.021 to 40.0.021; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 71 installers in 71 members, 11.40 GiB; package styles: region_sw_v x71; software versions by name: 7 (10.0.021 .. 40.0.021); data-package versions: 48 (1.0 .. 7.04); variants by name: EURO x44; CHINA x13; MEA x8; SEAP x6"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-612_EURO_40.0.021_v7.0.exe (largest, 389 MB); RM-612_EURO_10.0.021_v1.0.exe (earliest, 338 MB)"
+  versions:
+    value: "10.0.021, 40.0.021"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from package)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101021103 4003192101031103 4003192101051103 400C192101002003 400C192101011103 400C192101021103 400C192101031103 400C192101051103 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT ADA=9728 CMT RAP3NAND=114688 CMT SOS*UPDAPP=1292194 CMT SOS*DSP0=2490368 CMT SOS*ISASW=3145728 CMT SOS+CORE=13160616 CMT SOS+ROFS1=96011172 CMT SWBL=1835008 CMT SUSD1=131072 CMT SUSD2=131072 CMT SOS*ENO=4194304 CMT SOS+ROFS2=50331648 CMT SOS+ROFS3=15728640 CMT SOS-USER=297533440 CMT SOS-PMM=3932160 CMT SOS-CRASH=262144; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat rofs rom.eka2; flash algorithms XSR 1.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:RAP3NAND=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (SOS*DSP0): 2 distinct programs by CodeId, 1817680 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "14 self-tests named in a build: ST_AMB_LIGHT_SENSOR_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "47 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "29 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory accpll, aci; audio audio, audio_dac33, audio_tpa6130; clock wdog; dsp-interface mdi_rap; flash flash; the files: hw_accpll.c hw_aci.c hw_ad.c hw_audio.c hw_audio_dac33.c hw_audio_tpa6130.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_mdi_rap.c hw_misc.c hw_radio_acl_bcm2048.c hw_radio_acl_csrbc5.c hw_radio_acl_tea5761.c hw_radio_csrbc5.c hw_radio_fmcl.c hw_radio_rds.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v5.0; device drivers in the ROM's listing: aamdaifdriver.ldd accelerometerldd.ldd accelerometerpdd.pdd bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd camsecondarypdd.pdd custom.ldd d_display.ldd dataport.csy ecacm.csy ecomp.fsy ecuart.csy elocal.fsy elocd.ldd erawfs.fsy erofs.fsy esound.ldd eusbc.ldd iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd medmmc.pdd mednand.pdd minkda.ldd mobilecrashdriver.ldd msfs.fsy nokiaiscdriver.ldd nokiaiscdriverextension.ldd phonetsy.tsy pipelib.ldd pltwlanpdd.pdd proximityldd.ldd proximitypdd.pdd rebootdriver.ldd secldd.ldd sisadriver.ldd tcldd.ldd test.ldd tracecoreostldd.ldd wlanldd.ldd wlanpdd.pdd wlanpltldd.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapido-yawe-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "wlan-module"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "usb-ulpi"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "tsc2004"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "led-i2c"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "dm299-dm5xx"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "vapaus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-640x360"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 71 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2010; S60 5th; RAPIDO YAWE v1.15G (HW52); none (DM5001D imaging accelerator); AVILMA + BETTY; oddities: QWERTY side slide, resistive touch, WLAN, GPS; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm612 L3/L4 Issue 1 (p. 15-18, 181-204), schematics 1.0 footers, text layer and a render of p. 3, the prior:matrix row; not read: L1/L2 1.0 [D]"
+  documents_status: null
+  web: []

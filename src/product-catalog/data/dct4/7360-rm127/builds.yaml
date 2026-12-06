@@ -1,0 +1,155 @@
+schema: 7
+designator: "RM-127"
+census: "joined"
+
+library:
+  - row: 77
+    designator: "RM-127"
+    packages: 12
+    mcu_sw_versions: 4
+    first_version: "03.21"
+    last_version: "05.22"
+    source: "prior:manifest row 77"
+census_packages: 4
+
+flash_ids:
+  - "0020:8804"
+  - "0020:8826"
+  - "0020:882E"
+  - "0089:8809"
+  - "00EC:22E8"
+  - "00EC:22F8"
+
+builds:
+  - build: "7a803f9a23cfb76e6ccf863e5650519c82843f846473062fbcd9c53eec8be9f3"
+    version: "03.21"
+    version_source: "identity-block"
+    date: "21-11-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-127"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm127__03.210"
+        size: 8984619
+        sha256: "7ec747e80e5e834f9dc95662e02bc5236872157cc2ae4a8900c49a185c24a750"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "e7aaee613d4af9536bbd94933ccafa1e06514eb452ae5895da171de1b7dbc890"
+    packages:
+      - file: "RM-127dp_v_1.00__mcu03.21.exe"
+        size: 20145137
+        sha256: "d50808cafcc76d8fba382eecec5c34dbabe7f78bad2127ce9673618f94ec36dc"
+  - build: "412ebce2e4932a233538497f7d642fd9bee6acefc6345836563b951224440b91"
+    version: "04.90"
+    version_source: "identity-block"
+    date: "09-05-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-127"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm127__04.900"
+        size: 8998919
+        sha256: "e93af5ae8711eb906d7dd7dc21aa8c306c7c06e82f2ab5c56c1e509106ee33fc"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "5678a8cbf5de562ab062d05fb40f94ee93b3d568419f66bb268bc19ade2dfa37"
+    packages:
+      - file: "78784207_RM-127dp_v_2[1].00_mcu04.90.exe"
+        size: 23397089
+        sha256: "ec5db69d3f4a2c2a25a71ad0fc8b0fc264b12a05a8574c56dde4717e982f1777"
+  - build: "40f3385d158132a58def2869b23e43bb794b40df76a7d71bbbb4871355f6805c"
+    version: "05.20"
+    version_source: "identity-block"
+    date: "01-12-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-127"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+      - "3160"
+      - "3161"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm127__05.200"
+        size: 9019851
+        sha256: "ea18fdb5ed24dbdbacdac5d91d9d8cfe01533c73bc0c9ffd9f69f50aac489069"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "70af8f382f6552b704e8e37b21cbdbf8b30ffec1069e52b94aec3af6f00d6f64"
+    packages:
+      - file: "97376408_RM-127dp_v_3[1].00_mcu05.20.exe"
+        size: 42015702
+        sha256: "16a41ca359e7b4903d00909f6922bd619dd38c4f5254fa712e548ab870e8f1c5"
+  - build: "7517e0a0d3cd9ce2e70048d1c723719c89305217903879e279409000c9c2bdd4"
+    version: "05.22"
+    version_source: "identity-block"
+    date: "23-05-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-127"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+      - "3160"
+      - "3161"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm127__05.220"
+        size: 9020799
+        sha256: "fc14140652a50099b3e811ba2d4d9a145c18e3ddd1c8c68937b8c9ba331e2c56"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 595452
+        code_id: "74aa263864606a740907cf0b002672b33421d0269a121f1f6f47cfb37d427a35"
+    packages:
+      - file: "104359783_RM-127dp_v_4[1].00__mcu05.22.exe"
+        size: 45313080
+        sha256: "93f4b97534006c3f142f9089dc892df6a7c982c91ca676636a9d1c3be2754079"

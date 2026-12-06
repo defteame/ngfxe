@@ -1,0 +1,93 @@
+schema: 7
+designator: "NPE-3"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NPE-3"
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "05.27"
+    last_version: "05.56"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 3
+
+builds:
+  - build: "7098929efae3483f4ff677ed6400131c75a6b1921b33ca64e8d25adcf9e2b750"
+    version: "05.27"
+    version_source: "version-block"
+    date: "01-08-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NPE-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npe3nx65.270"
+        size: 3259646
+        sha256: "5224fa7032ce6125bf1e233e2b84e4944371abb8a4f8fdaf70595cf22421c07f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0021EA00"
+        size: 29696
+        code_id: "9ac2eddda1531e3bfd0b0c053b05fd4536377e08570537a0c9ce5c538f8934ea"
+    packages:
+      - file: "NPE3_527.exe"
+        size: 7861887
+        sha256: "d2a8197580f4194e70af16bffaa20eca806bfcf240561fa1368cad4b6d176f90"
+  - build: "77c268f1e6a5c74e51d72f720690d9da9e74304aeee8d6ce8b13e84c5d941a66"
+    version: "05.36"
+    version_source: "version-block"
+    date: "14-11-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NPE-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npe3nx65.360"
+        size: 3260158
+        sha256: "438db7d964b5bf0ab696ba1028b58934b5d4b0339544cea92eca5176930bfab3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0021EA00"
+        size: 29696
+        code_id: "9ac2eddda1531e3bfd0b0c053b05fd4536377e08570537a0c9ce5c538f8934ea"
+    packages:
+      - file: "NPE3_536.exe"
+        size: 7870841
+        sha256: "aa6a93de634917fe857d9a8c433ab2189d2252bfdacf5ac343c5af49b64b1bf6"
+  - build: "9a552cabd8771e44c18b6ec3b784d6072e73599990291d00bbbec2e6ce07c477"
+    version: "05.56"
+    version_source: "version-block"
+    date: "25-01-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NPE-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npe3nx65.560"
+        size: 3260926
+        sha256: "00c28d00c9edd1f261e4b69d980aafad8ce03d911f44d44e4505daa792e18b35"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0021EA00"
+        size: 29696
+        code_id: "9ac2eddda1531e3bfd0b0c053b05fd4536377e08570537a0c9ce5c538f8934ea"
+    packages:
+      - file: "npe3_556.exe"
+        size: 7872852
+        sha256: "072ce2f17f6a4f3896b1da322e3713e3bd60efd713d74d7e707185305e6e0049"

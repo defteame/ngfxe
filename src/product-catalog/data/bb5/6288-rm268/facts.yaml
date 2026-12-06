@@ -1,0 +1,460 @@
+schema: 7
+
+summary:
+  designator: "RM-268"
+  aliases: []
+  model: "6288"
+  names:
+    - "6288"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAP3G"
+  pmic:
+    - "Retu"
+    - "Tahvo"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 3rd"
+  announced: "2007-03-16"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 2
+  mcu_sw_versions: 1
+  first_version: "03.61"
+  last_version: "03.61"
+  census: "joined"
+  builds: 1
+  depth: "sampled"
+  documents: "none"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-268"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    value: "BB5"
+    evidence: "[S] [U]"
+    note: "the same phone as RM-78 by the web description; to be confirmed by the firmware scan; no service document, no row of prior:matrix for RM-268"
+  names:
+    - value: "Nokia 6288 (RM-268): the FCC ID of the 6288 is given as QTKRM-268"
+      evidence: "[W]"
+      source: "https://www.phonearena.com/phones/Nokia-6288_id1749, search-result summary read 2026-10-09; the page itself not read"
+    - value: null
+      evidence: "[U]"
+      note: "no service document in the collection, no row of prior:matrix"
+    - value: "the builds' product strings: Nokia 6288"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "6280 / 6288 RM-78 (the documented type) and 6282 RM-79; the 6288 is described as a slightly updated 6280: 1100 mAh battery, 512 MB card in the box, added video features, same size, display and cameras"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6288__slightly_updated_6280-news-220.php, read 2026-10-09"
+    - value: null
+      evidence: "[U]"
+      note: "what RM-268 changes against the 6288 sold under RM-78 is in no source I read"
+  radio:
+    value: "GSM 900 / 1800 / 1900 + UMTS 2100 (384 kbit/s)"
+    evidence: "[W]"
+    source: "https://m.gsmarena.com/nokia_6288-1711.php, read 2026-10-09"
+  ui_platform:
+    - value: "Series 40"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6288-1711.php, search-result summary read 2026-10-09"
+    - value: "the 6280 Series page gives Series 40 3rd Edition for the line"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6280_Series, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.0, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    value: "2007-03-16"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1112327 (http://web.archive.org/web/20070320013727/http://www.nokia.com/A4136001?newsid=1112327), read 2026-10-10"
+    note: "Nokia's release: dated 'March 16, 2007': 'Nokia today announced the new Nokia 6288 for China market, a compact tri-band GSM slide phone'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — 6288 for the China market (tri-band GSM version) - attribution to RM-268 not established: Expected: 'The Nokia 6288 for China is expected to begin shipping at the end of March, 2007'; no later statement found. The catalog gives the name 6288 to RM-78 (with the 6280) and to RM-268; RM-268 is the candidate for this later version, but no source read here ties the designator to it (a search summary mentions an FCC ID 'QTKRM-268')."
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "no document's issue date read"
+
+silicon:
+  family:
+    - value: "one node RAP3G with the Golden Eye imaging co-processor"
+      evidence: "[S]"
+      note: "as the 6280 / 6288 RM-78, whose documents are the only ones (see that type's cell)"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "RAP3G [S] as the 6280 / 6288 RM-78, whose documents are the only ones (see that type's cell); version [U]"
+      evidence: "[S] [U]"
+      note: "no service document, no row of prior:matrix for RM-268"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101013000 010C192101013000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: "'ARM9 229 MHz' for the 6288"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6280_Series, read 2026-10-09"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no service document, no row of prior:matrix for RM-268"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 1 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    value: "Retu + Tahvo"
+    evidence: "[S]"
+    note: "as the 6280 / 6288 RM-78, whose documents are the only ones (see that type's cell)"
+  companions:
+    - value: "Golden Eye imaging co-processor"
+      evidence: "[S]"
+      note: "as the 6280 / 6288 RM-78, whose documents are the only ones (see that type's cell)"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RAPGSM RAPIDO RETU TAHVO UEM UEMC UEMCLITE UEMCR UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no service document, no row of prior:matrix for RM-268"
+
+memory:
+  flash:
+    value: "by the images: the builds write the cellular engine's NOR"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement"
+  ram:
+    value: null
+    evidence: "[U]"
+    note: "no service document, no row of prior:matrix for RM-268"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "no service document, no row of prior:matrix for RM-268"
+  card:
+    - value: "miniSD, 512 MB card included"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6288-1711.php, read 2026-10-09"
+    - value: "by the images: the card driver mmc_ti"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  user_drive:
+    value: "6 MB internal + miniSD"
+    evidence: "[W]"
+    source: "https://m.gsmarena.com/nokia_6288-1711.php, read 2026-10-09"
+
+parts:
+  display:
+    - value: "2.2 in TFT, 240 x 320, 262k colours"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6288-1711.php, read 2026-10-09"
+    - value: "by the images: the display drivers lcd_color, lcd_color_singlegeneric, lcd_gen_messi, lcd_twin_qvga"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  keypad:
+    - value: "slider with a numeric keypad"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6288__slightly_updated_6280-news-220.php, read 2026-10-09"
+    - value: null
+      evidence: "[U]"
+      note: "matrix details; no service document, no matrix row for RM-268"
+    - value: "by the images: the keypad driver kbd_slide"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  camera:
+    value: "2 Mpix with LED flash + VGA video-call camera"
+    evidence: "[W]"
+    source: "https://m.gsmarena.com/nokia_6288-1711.php, read 2026-10-09"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "no service document, no row of prior:matrix for RM-268"
+  fm:
+    value: "stereo FM radio"
+    evidence: "[W]"
+    source: "https://m.gsmarena.com/nokia_6288-1711.php, read 2026-10-09"
+  bluetooth:
+    value: "Bluetooth 2.0 with A2DP"
+    evidence: "[W]"
+    source: "https://m.gsmarena.com/nokia_6288-1711.php, read 2026-10-09"
+  irda:
+    value: "infrared port: yes"
+    evidence: "[W]"
+    source: "https://m.gsmarena.com/nokia_6288-1711.php, read 2026-10-09"
+  usb:
+    - value: null
+      evidence: "[U]"
+      note: "no service document, no row of prior:matrix for RM-268"
+    - value: "Pop-Port USB as RM-78"
+      evidence: "[S]"
+  connector:
+    - value: null
+      evidence: "[U]"
+      note: "no service document, no row of prior:matrix for RM-268"
+    - value: "Pop-Port and 2 mm charger plug as RM-78"
+      evidence: "[S]"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "no service document, no row of prior:matrix for RM-268"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "no service document, no row of prior:matrix for RM-268"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no service document, no row of prior:matrix for RM-268"
+  battery:
+    value: "BP-6M 1100 mAh, removable"
+    evidence: "[W]"
+    source: "https://m.gsmarena.com/nokia_6288-1711.php, read 2026-10-09"
+  unusual:
+    - value: "WLAN: none; GPS: none; touch: none; a second product type for a model whose first type (RM-78) it shares with the 6280"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6288-1711.php, read 2026-10-09"
+    - value: "+"
+      evidence: "[D]"
+      note: "from the listing"
+
+boards:
+  engine:
+    - value: null
+      evidence: "[U]"
+      note: "no service document, no row of prior:matrix for RM-268"
+    - value: "one of the RM-78 boards (1mdm with the Ahne RF is the later one) - not verified"
+      evidence: "[S]"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "1 build; depth sampled: read from 1 package staged from the full library (RM-268_dp_v_10.0_mcusw03.61.exe); packages: listed 2 ok 1; images by role: content 3 core 1 ppm 2; versions 03.61; dates 13-02-07; decryption none needed, plain 1; the Care packing lists' versions 03.61"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "2 packages named for the type in the full library's listing; one version by name, 03.61; 1 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 2 installers in 2 members, 0.04 GiB; package styles: dp_v x2; software versions by name: 1 (03.61 .. 03.61); data-package versions: 2 (004.1 .. 10.0); variants by name: -"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-268_dp_v_10.0_mcusw03.61.exe (largest, 22 MB)"
+  versions:
+    value: "03.61"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101013000 010C192101013000 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x20000; partitions written (name=size): CMT NOLO=10540 CMT UPDAPP=261120 CMT DSP0=1394194 CMT MCUSW=14498368 CMT PMM_CONF=1568 CMT SBIF_CONF=1092 CMT SWBL=393216 CMT SUSD=1024 CMT PPM=5242880 CMT UPDPACK=1048576; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v4t CMT:PMM_CONF=none/v4 CMT:SBIF_CONF=none/v4 CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 1 distinct programs by CodeId, 1393218 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "24 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_IRDA_LED_STRESS_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SEC_CAMERA_IF_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "64 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "34 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; card mmc_ti; clock timers, wdog; display lcd_color, lcd_color_singlegeneric, lcd_gen_messi, lcd_twin_qvga; dsp-interface mdi_rap3g; flash flash; indicators light; keypad kbd_slide; the files: hw_aci.c hw_ad.c hw_ave.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_kasumi.c hw_kbd_slide.c hw_lcd_color.c hw_lcd_color_singlegeneric.c hw_lcd_gen_messi.c hw_lcd_twin_qvga.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmc_ti.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_timers.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rap3g-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "nor-burst"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 1 of the 2 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+    - question: "the type's own hardware: its cells are read from a sibling's documents or from web pages"
+      closes_by: "documents"
+      source: "reading:bb5"
+  remarks:
+    value: "reading:bb5 summary: 2006; S40 3rd; RAP3G (supposed, as RM-78); none (imaging co-processor supposed, as RM-78); Retu + Tahvo (supposed); oddities: no document; what differs from the 6288 on RM-78 unknown; confidence low"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "no service document in the collection and no row of prior:matrix; everything here is from web pages (GSMArena's 6288 page and news item, Wikipedia's 6280 Series page, PhoneArena through a search summary) and from the RM-78 type's cells"
+  documents_status: null
+  web: []

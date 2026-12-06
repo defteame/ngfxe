@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-sounds"
+description = "The built-in sounds' identities (from sounds.json), the Ogg Opus reader, and behind features the decoder and the manifest"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# Ogg Opus decoded to PCM by ropus, the fixed-point port of libopus: integer code on every path, so the samples are the
+# same natively and in wasm32 (the trial `sounds_decoders` checks it). No machine crate turns it on.
+decode = ["dep:ropus"]
+# the manifest (`modules/ngfxe-assets/sounds/sounds.json`) as data: its canonical text, the credits and the set's Rust
+manifest = ["dep:serde", "dep:serde_json"]
+
+[dependencies]
+ropus = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+# the set's pair (tests/sound_set.rs): the manifest's SHA-256
+ngfxe-digest = { workspace = true }
+# the generator's pair (tests/web_credits.rs)
+ngfxe-sounds = { workspace = true, features = ["manifest"] }
+ngfxe-testkit = { workspace = true }

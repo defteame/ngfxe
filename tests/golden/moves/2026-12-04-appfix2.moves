@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): a notice is never cut and never gone unread, and words cut to one line keep the whole
+# of them. A toast's words wrap whole in a lane or out of one (no clamp, no ellipsis, no hidden description) and
+# scroll past about four lines and a half, or the lane's room; a toast stands as long as its words take to read,
+# keeps while the keyboard is in it, and a warning, an error or one with an action stays until Dismiss. The last 20
+# notices are kept, whole, in Recent notices, from the palette and named in the quick guide. A list row's title and
+# facts wrap whole under a finger (no two-line clamp); the names a delete, a discard or a sheet asks about wrap whole;
+# the rest of the cut words carry their whole text in a tooltip (a title, which no shot shows).
+#
+# Fails without it: the kit's notices.test.tsx (the words' rules, the time, the pause, Dismiss, the kept notices),
+# cut-words.test.tsx and lists.test.tsx (the tooltips, a row's words wrapping); the app's Toasts.test.tsx (the
+# operator's settings answer whole, word for word), NoticesDialog.test.tsx, paletteCommands.test.ts,
+# quickGuide.test.ts, HomeStatusLine.test.tsx and Home.test.tsx (the asked name whole).
+#
+# Expected to move in the shot matrix (measured in the audit's full run, not here):
+# - phone-toast under a finger and at phone widths (360 to 430, and turned): the toast's description shown and its
+#   words wrapped where a lane cut them to one or two lines;
+# - palette-empty, palette-results, phone-palette and phone-palette-results where the Appearance group shows: one
+#   more command, Recent notices;
+# - home, home-long-name and home-instance-menu under a finger at 360 and 390, where a phone's row ran past two
+#   lines: its name and facts whole;
+# - skins-long-delete and skins-long-discard (and instance-delete, snapshot deletes, with a name past two lines): the
+#   name asked about whole;
+# - the kit gallery under a finger (390), where a list row's words ran past two lines;
+# - new states the audit shoots: a toast with the operator's long settings message on Home and over the running
+#   phone, a warning's Dismiss, and Recent notices with and without notices.
+# Tooltips (title attributes) move no shot. No machine or A/B output moves.

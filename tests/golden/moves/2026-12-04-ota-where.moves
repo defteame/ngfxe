@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): *Java app over the air…* says before Offer where the app appears. Under its title, a
+# sentence names the running phone's way to the operator's home page (its build's catalogue fact, Services › Home or
+# Web › Home), or the browser's home page where the build names none, before the sentence on a cover's app. The core's
+# answer names the same way.
+#
+# Fails without it: OtaDialog.test.tsx's "says before Offer where the app appears", ota.test.ts, the core's
+# ota::tests and the content caps' pins of each build's way. Moves in the shot matrix: dialog-ota at every window (its
+# description is two sentences, the demo phone's naming the browser's home page). No machine or A/B output moves; the
+# scenario goldens stand.

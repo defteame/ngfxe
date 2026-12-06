@@ -1,0 +1,24 @@
+{
+  "0408": {
+    "blocks_touched": 14,
+    "bootrom_reached": 5,
+    "dsp_arms": 1,
+    "dsp_replies": 21,
+    "mdi_posted": 21,
+    "mdi_taken": 0,
+    "osmo_ports": 7,
+    "osmo_prints": 31,
+    "steps": 60000000
+  },
+  "0634": {
+    "blocks_touched": 14,
+    "bootrom_reached": 5,
+    "dsp_arms": 1,
+    "dsp_replies": 12,
+    "mdi_posted": 12,
+    "mdi_taken": 0,
+    "osmo_ports": 5,
+    "osmo_prints": 48,
+    "steps": 60000000
+  }
+}

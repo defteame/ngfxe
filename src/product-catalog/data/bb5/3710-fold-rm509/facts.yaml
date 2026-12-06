@@ -1,0 +1,490 @@
+schema: 7
+
+summary:
+  designator: "RM-509"
+  aliases: []
+  model: "3710 fold"
+  names:
+    - "3710 fold"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAP3GS2 v4.1x"
+  pmic:
+    - "Gazoo"
+    - "Pearl"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 6th Ed."
+  announced: "2009-06-15"
+  released: "2009-12"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 19
+  mcu_sw_versions: 3
+  first_version: "03.80"
+  last_version: "09.73"
+  census: "joined"
+  builds: 4
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-509"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 ('In BB5.0, two main clocks ...')"
+      evidence: "[C:fw]"
+      source: "doc:rm509/L3L4 p. 155"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 3710 fold RM-509"
+    - value: "list of Nokia products: 'Unknown, BB5.0'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/List_of_Nokia_products, read 2026-10-09"
+  names:
+    value: "Nokia 3710 fold, RM-509 (one manual for RM-509, RM-510 and the 3711 fold RM-511)"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 17, p. 175"
+  relations:
+    - value: "RM-510 = the same board with WCDMA 850/1900/2100 instead of 900/1700-2100/2100; RM-511 (3711 fold, a TMO variant, module 2TFA) has a 2 Mpix SMIA65 camera, no flash, no secondary camera, extra camera and WebToGo keys"
+      evidence: "[C:fw]"
+      source: "doc:rm509/L3L4 p. 17, p. 175"
+    - value: "same RAP3GS2 v4 + Gazoo/Pearl + Vapaus engine as the 7230 RM-598/604 and 5330 RM-615"
+      evidence: "[D]"
+  radio:
+    value: "EGSM 850/900/1800/1900 + WCDMA 900/1700-2100/2100; WCDMA 384/384 kbit/s, EGPRS MSC 32, DTM MSC 11; no HSDPA"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 17-18"
+  ui_platform:
+    - value: "'S40 Compact UI', 'Nokia Series 40, 3rd edition'"
+      evidence: "[C:fw]"
+      source: "doc:rm509/L3L4 p. 17, p. 19"
+    - value: "'Nokia OS Series 40 6th Edition'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3710_fold, read 2026-10-09"
+      note: "CONFLICT"
+  announced:
+    - value: "2009-06-15"
+      evidence: "[W]"
+      source: "http://www.nokia.com/press/press-releases/showpressrelease?newsid=1322479 (http://web.archive.org/web/20090616111844/http://www.nokia.com/press/press-releases/showpressrelease?newsid=1322479), read 2026-10-10"
+      note: "Nokia's release: dated 'June 15, 2009': 'Nokia today unveiled ... The compact Nokia 3710 fold'; expected at the announcement: 'expected to find its way to pockets and handbags in the fourth quarter of 2009'"
+    - value: "2009-06"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3710_fold-2833.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2009, June"
+  released:
+    - value: "2009-12"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3710_fold-2833.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Released 2009, December"
+    - value: "2009-12"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3710_fold, read 2026-10-10"
+      note: "Wikipedia: infobox: 'India December 2009'"
+  dates:
+    value: "L3/L4 Issue 2 2009-10; L1/L2 2.0 2009-12-03; schematics 1.0 2009-10-23"
+    evidence: "[C:fw]"
+    source: "archive file names; doc:rm509/Sch p. 1"
+
+silicon:
+  family:
+    - value: "one node: 'RAP3GS2v4 is used as a single chip solution ... all UI components are connected to RAP3GS2v4'; display, keys, both cameras (CCP2 + CCP class 0), card (through the EM ASIC's level shifter), USB, GPS and the digital mic on RAP; N2200 audio and energy management"
+      evidence: "[C:fw]"
+      source: "doc:rm509/L3L4 p. 149, p. 156-165"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "RAP3GS2v4 (D2800; schematic 'RAP3GS2_V4.1/4.11_C021')"
+      evidence: "[C:fw]"
+      source: "doc:rm509/L3L4 p. 149; doc:rm509/Sch p. 2"
+    - value: "prior:matrix: RAP3GS2v4"
+      evidence: "[C]"
+      source: "prior:matrix row 3710 fold RM-509"
+    - value: "by the images: the containers accept the ASIC-id entries 0203192102004100 0203192102024100 0203192102044100 020C192102004100 020C192102024100 020C192102044100"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: "'ARM11 369 mHz'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3710_fold, read 2026-10-09"
+    - value: null
+      evidence: "[U]"
+      note: "documents silent"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz VCTCXO G7500 (RF clock); 32.768 kHz sleep clock from N2200's crystal; SMPS Clk 3.2 MHz RAP -> N2200; RF CLK Ext 38.4 MHz from Vapaus buffered in D3300 to BT/FM and GPS; GPS TCXO 16.368 MHz (G6200)"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 155; doc:rm509/Sch p. 5"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 3 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 = GAZOO or PEARL, two pin-compatible alternatives (schematic GAZOO_V3.5E): charger control, SMPS for VCORE/VIO/LEDs, RF and BB LDOs, SIM and microSD level shifters, ADCs, audio, RTC"
+      evidence: "[C:fw]"
+      source: "doc:rm509/L3L4 p. 149; doc:rm509/Sch p. 3"
+    - value: "prior:matrix: GAZOO/PEARL"
+      evidence: "[C]"
+      source: "prior:matrix row 3710 fold RM-509"
+  companions:
+    - value: "AV amplifier TPA6140 (N2100, I2C); flash LED driver D5900; clock buffer D3300; Hall IC N2460; RTC back-up battery G2200; PA supply converter N7560 on the RF sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm509/L3L4 p. 149, p. 163, p. 167; doc:rm509/Sch p. 2, p. 5-6"
+    - value: "by the images: the chip names the software spells: GAZOO RAP3 RAP3NAND RETU UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "Vapaus N7500 (GSM + WCDMA RF ASIC; XENA / RFBus lines to RAP), GSM FEM N7520 quad band, triple-band WCDMA PA N7540, PA supply N7560, VCTCXO G7500"
+      evidence: "[C:fw]"
+      source: "doc:rm509/L3L4 p. 149, p. 170; doc:rm509/Sch p. 6"
+    - value: "prior:matrix: Vapaus"
+      evidence: "[C]"
+      source: "prior:matrix row 3710 fold RM-509"
+
+memory:
+  flash:
+    value: "1 Gbit M3 (OneNAND class) in the POP2 combo on RAP3GS2v4; no NOR"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 149, p. 168"
+  ram:
+    value: "512 Mbit DDR SDRAM in the same POP2"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 149, p. 168"
+  nand_combo:
+    - value: "die-stacked POP2 combo D3000 (1 Gbit M3 + 512 Mbit DDR) soldered on pads on top of RAP3GS2v4"
+      evidence: "[C:fw]"
+      source: "doc:rm509/L3L4 p. 168"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD up to 8 GB through the level shifter in Pearl/Gazoo; insert/remove only with the battery out"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 18, p. 156"
+  user_drive:
+    value: "'70 Mb internal'"
+    evidence: "[W]"
+    source: "https://en.wikipedia.org/wiki/Nokia_3710_fold, read 2026-10-09"
+
+parts:
+  display:
+    value: "main 2.2in 240x320 TFT, 16M colours (on when open) + secondary 1.36in 128x160 monochrome, hidden until lit (on when closed); one module, 24-pin B2B, bi-directional 8-bit parallel; a CSXsub line on the display connector"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 17-18, p. 159; doc:rm509/Sch p. 2"
+  keypad:
+    value: "numeric and functional keypads on a matrix (figure); power key on N2200 PWRONX; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 155, p. 160"
+  camera:
+    value: "main 3.2 Mpix EDOF on CCP2 (to 650 MHz) with LED flash (driver D5900; flash LED on a small PWB with pogo pins); secondary camera for video calls on CCP class 0; no HWA, NIPS in the phone processor"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 17-18, p. 163"
+  audio:
+    value: "N2200 drives earpiece B8000 and IHF directly; digital mic B2100 to RAP (VDIGIMIC); TPA6140 N2100 for the 2.5 mm AV; ECI switch on GenIO43"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 164-167"
+  fm:
+    value: "FM RDS stereo in the BTHFMRDS3.0 module N6000 (own LDO 2V8_FM_LCD), headset as antenna"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 18, p. 149, p. 159"
+  bluetooth:
+    value: "BTHFMRDS3.0 module N6000, BT 2.1 with stereo profiles, UART + PCM"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 17, p. 149, p. 158"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 18"
+  usb:
+    value: "micro USB, USB 2.0 full speed, device mode; complementary USB charging; a USB_OTG_EN net on RAP"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 18, p. 156-158; doc:rm509/Sch p. 2"
+  connector:
+    value: "micro USB X2002, 2.5 mm AV X2101, 2 mm charger, Tabby blade battery X2080, UI flex coax 32-pin X2420, microSD X3200, SIM X2700 on the UI flex"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 149, p. 167"
+  vibra:
+    value: "M8000 on the UI flex from Pearl/Gazoo"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 168"
+  lights:
+    value: "numeric keypad 2 LEDs, functional keypad 2 LEDs, display 4 LEDs (Pearl/Gazoo DC/DC), hinge 2 LEDs ('light indicator in the hinge'), camera flash LED"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 19, p. 160"
+  sensors:
+    value: "Hall IC N2460 (fold open/closed, HALL_SENSOR on GenIO39); battery temperature from the UI flex"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 154, p. 161; doc:rm509/Sch p. 2"
+  battery:
+    value: "one SIM, 1.2/1.8/3 V (logic in RAP, power-up/detect/level shift in the MS ASIC); BL-4S 860 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 154, p. 156"
+  unusual:
+    value: "WLAN: none; GPS: integrated A-GPS receiver N6200 on RAP (chip not lettered; pins as the 6700 classic's GPS5350 [D]), ceramic SMT antenna; touch: none; TV-out: none; fold with a hidden-until-lit mono display; video-call camera [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm509/L3L4 p. 17-18, p. 162; doc:rm509/Sch p. 5"
+
+boards:
+  engine:
+    value: "System/RF module 2TEA, UI flex 2TJA (schematic 'Board version: 2tea_42a')"
+    evidence: "[C:fw]"
+    source: "doc:rm509/L3L4 p. 19, p. 149; doc:rm509/Sch p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID not looked for"
+
+firmware:
+  census:
+    value: "4 builds; depth sampled: read from 2 packages staged from the full library (rm509_CareDP_3.00_NDT_09.73.exe, rm509_CareDP_3.11_OperatorDP.exe); packages: listed 19 ok 2; images by role: core 4 ppm 34 user-area 186; versions 03.80 to 09.73; dates 04-11-09 to 16-08-10; decryption none needed, plain 4; the Care packing lists' versions 03.80 04.30 04.35 09.73 (groups APAC CHINA EURO US)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "19 packages named for the type in the full library's listing; 3 versions by name, 03.80 to 09.73; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 19 installers in 19 members, 1.04 GiB; package styles: CareDP x19; software versions by name: 3 (03.80 .. 09.73); data-package versions: 19 (1.00 .. 3.16); variants by name: OPERATORDP x15; NDT x3"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm509_CareDP_3.11_OperatorDP.exe (largest, 121 MB); rm509_CareDP_3.00_NDT_09.73.exe (latest, 64 MB)"
+  versions:
+    value: "03.80, 04.30, 04.35, 09.73"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0203192102004100 0203192102024100 0203192102044100 020C192102004100 020C192102024100 020C192102044100 (the middle digits 192102)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0xA0000; partitions written (name=size): CMT ADA=8460 CMT RAP3NAND=67992 CMT UPDAPP=655360 CMT DSP0=2097152 CMT MCUSW=11534336 CMT MCUSW1=14548992 CMT GENIO_INIT=7549 CMT ISA+DYNSW=3473408 CMT SWBL=917504 CMT SUSD=262144 CMT PPM=9306112 CMT ISA-USER=78643200 CMT PMM=5242880; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat; flash algorithms XSR 1.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:GENIO_INIT=none/v4 CMT:RAP3NAND=arm9/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 3 distinct programs by CodeId, 2096176 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "30-31 self-tests named in a build: ST_BACKLIGHT_TEST ST_BTEMP_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_DIGIMIC_TEST ST_EAR_DATA_LOOP_TEST ST_HEADSET_AMPLIFIER_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_KELVIN_AUDIO_TEST ST_KELVIN_BATVOLTAGE_TEST ST_KELVIN_CAPACITOR_TEST ST_KELVIN_CHARGING_TEST ST_KELVIN_MISC_TEST ST_KELVIN_VIBRA_TEST ST_KELVIN_XEAR_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LED_CONTROLLER_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SEC_CAMERA_IF_TEST ST_SIM_CLK_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "68 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+
+hardware:
+  - item: "raps2-v4"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "gazoo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "pearl"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "tpa6130"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "vapaus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl4s"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 4 of the 19 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2009; S40 6th Ed. (manual: '3rd edition'); RAP3GS2 v4.1x; none; Gazoo or Pearl; oddities: fold, hidden-until-lit mono 2nd display, A-GPS, video-call camera; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read doc:rm509/L3L4 (Issue 2 2009-10, 194 p.: p. 17-20, p. 149-170, p. 173-177), doc:rm509/Sch (1.0 2009-10-23, 8 p. text layer; p. 5-6 rendered). Not read: L1/L2. Missing: GPS chip name, which EM ASIC is fitted, HWID"
+  documents_status: null
+  web: []

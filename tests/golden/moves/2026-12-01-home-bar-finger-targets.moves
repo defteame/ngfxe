@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): Home's bar draws its tools 44 px each way under touch (`--spacing-target`).
+#
+# Fails without it [C:run]: HomeBar.test.tsx. Moves in the shot matrix: every finger shot that shows Home's bar.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

@@ -1,0 +1,293 @@
+schema: 7
+designator: "RM-13"
+census: "joined"
+
+library:
+  - row: 210
+    designator: "RM-13"
+    packages: 12
+    mcu_sw_versions: 8
+    first_version: "03.28"
+    last_version: "04.17"
+    source: "prior:manifest row 210"
+census_packages: 11
+
+flash_ids:
+  - "0089:8876"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+
+builds:
+  - build: "ab421cc966cbc327c0788baa0ca4836e742c151e0ba179be149e9d5390bad13f"
+    version: "03.28"
+    version_source: "identity-block"
+    date: "26-05-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-13"
+      - "RM-33"
+    asic_ids:
+      - "1052"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm13_11003.280"
+        size: 10203296
+        sha256: "c7ad82a0e5c9c5fad06d3d6b5f3cd1e6ca409c57cc96b958d15db63749bc5e87"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "077f58c9463e0cbefd97e7a786f171c251eec90e037bc79f974a62355cf2cd98"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 389600
+        code_id: "9943f263a7d4ddc9d1684d06871059870e74f9f0a3e37f161fe0a369f5029aad"
+    packages:
+      - file: "RM-13_dp_v_70_0_mcusw0328.exe"
+        size: 46796547
+        sha256: "58478619ded586cb0a90d06d006252c17e827c1a843944f003225cd436dbb65e"
+      - file: "RM-13_dp_v_75_mcusw03.28.exe"
+        size: 48912558
+        sha256: "fc1770a62d8f2f7e5958f9ac951906c57c7ddad5190ed8678c21976b9b526fdf"
+      - file: "RM-13_dp_v_76[1].0_mcusw03.28.exe"
+        size: 52836904
+        sha256: "5db846e61c2dfe8264cb3f84fdf0058825d43fb007891b3fb9c7d8f321375eba"
+  - build: "d523a7df325b731cfbc9f6ba1245d355c52860687b1c058d5ce9ff72dfd6a556"
+    version: "03.60"
+    version_source: "identity-block"
+    date: "12-08-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-13"
+      - "RM-33"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm13_33_11003.600"
+        size: 10315570
+        sha256: "20860b463b9deb16b358362bdc6576d042f6eec3f2a47d0e929a2b63ef7f0308"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "e3761e2602bc7ec4e75264c300dd9259c4d3acf3feccd04177b68f248b44e206"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 389600
+        code_id: "c47bbe9f63a2bb5881f837d1fccefedf7c0cf9d1e7ff8849261b54c099b9a9bc"
+    packages:
+      - file: "53232742_RM-13_dp_v_106[1].0_mcusw03.60.exe"
+        size: 56556671
+        sha256: "d802f4c134d581a6b669237c78c6c64bf529f3c7ed14126299137e0ad19e4f79"
+  - build: "1bfbd037b97868e5619a95e0aab2eaeefe08a79b8a23f675b9b5ff9592fd795a"
+    version: "03.61"
+    version_source: "identity-block"
+    date: "23-08-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-13"
+      - "RM-33"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm13_33_11003.610"
+        size: 10315578
+        sha256: "30fbc7b97407630153dc6f7aa6308864a463177bad17f595aab8134d50d2f69a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "fc3e521cbd3874aae284f9af9ff869e9c7e1b75cf190e4ed43041db55e9e261b"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 389600
+        code_id: "e66d2969c44fca86b1205e53858173215dac2c88899f56bdb000d0c6807754b0"
+    packages:
+      - file: "RM-13_dp_v_107.0_mcusw03.61.exe"
+        size: 56563002
+        sha256: "a9b243156998064cacc32b8c381c5b5512c03012afdd405f6e05bdda25d24a01"
+  - build: "d02eed83cb8771c9960eff5bf1941fe18d6b749394b6efb88c0f6fde1d3ccd3f"
+    version: "03.78"
+    version_source: "identity-block"
+    date: "17-10-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-13"
+      - "RM-33"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm13_33_11003.780"
+        size: 10334738
+        sha256: "f5087ecf5103fbb6bedbf61fbfc8751ef6c39f92308ee490917e6f169194ff25"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "c73d961d9e71ab216780963f358b92089e3e35bbf84561f9f71719c06530a0c6"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 389712
+        code_id: "fe0a7db3b56605c2274cb926001b49d6e907790a42b856daa7d59cda8abb580c"
+    packages:
+      - file: "RM-13_dp_v_121[1].0_mcusw03.78.exe"
+        size: 58624828
+        sha256: "97b53776111289ac05c8c2855a48888be98c4d1cfd1773aa3653a5346ad34d8a"
+      - file: "RM-13_dp_v_132.0_mcusw03.78.exe"
+        size: 59581159
+        sha256: "73e5f24a838a108d0942974edec8e0f237c4c1cf579a03f68cb22592aa176e33"
+  - build: "cc99af47c2eb143695ebb50f6bd2adcacf8158508f52271a5253d0e6e4bac03b"
+    version: "03.94"
+    version_source: "identity-block"
+    date: "31-01-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-13"
+      - "RM-33"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm13_33_11003.940"
+        size: 10345346
+        sha256: "7a5692e748ccdfe41e09af76378dd75623c848ea29ec5a7e04863fb475d4c8b4"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "3be32d010a385f512973d510c7e37269ba941efccda755af7f5d91a95e4b9566"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 389712
+        code_id: "54fa500441bf5d78403db268907817b93d9a4794d02d1ad51aad0b054f8bf443"
+    packages:
+      - file: "62588050_RM-13_dp_v_138[1].0_mcusw03.94.exe"
+        size: 59655316
+        sha256: "0d7c70cae8b664be40154becff8ce31a9a3a6d089d5812b1601974d5b3e544b8"
+  - build: "cfb315501b7794f3a4238a2f3146b4cc9cd1735f7a8242728f7cebd62f888bcc"
+    version: "04.10"
+    version_source: "identity-block"
+    date: "06-04-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-13"
+      - "RM-33"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm13_33_11004.100"
+        size: 10346510
+        sha256: "272a07d2900c966716773e22708e38547408148d2746a76853d3fb14a8081fd1"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "cc489a85535bc799abec8680b02f42534d78909116f4f37b1681f108aa9795ea"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 389712
+        code_id: "050974325a1c3c75483bbaa5bf45311fcee7fbcaf38ce45a649078325f6fa921"
+    packages:
+      - file: "71804009_RM-13_dp_v_145[1].0_mcusw04.10.exe"
+        size: 54366578
+        sha256: "79f9091fbf4bf174dc2c1912bfed551348fc327e2d08da2efde44be74a339bb0"
+  - build: "86915279b51148f1386d4037617bed7af675b497e1853e2b3437f3e9bb113f18"
+    version: "04.16"
+    version_source: "identity-block"
+    date: "14-08-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-13"
+      - "RM-33"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm13_33_11004.160"
+        size: 10346782
+        sha256: "db6874304c5511ff2af8bed7bd0c2dab20493c1a65f24a02ebed747b97f0c6f5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "d3625b9913707de129bf639e7381511a877b5864c0fc84a93587cd93a77015e7"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 389712
+        code_id: "3fe66c4ed8aba7a6ee8a7c2e37ed9e3322722cc0f87ff0dc3b134cdc9957418f"
+    packages:
+      - file: "RM-13_dp_v_149.0_mcusw04.16.exe"
+        size: 54883600
+        sha256: "4412649892e2639b9d139c38e274e97a52e28bb555b77e8b39d983c95e3ababf"
+  - build: "c5ef2ffa16788059885c40afbc1b5166f8b4132c50720319d0700105ff9db8b2"
+    version: "04.17"
+    version_source: "identity-block"
+    date: "19-09-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-13"
+      - "RM-33"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm13_33_11004.170"
+        size: 10346778
+        sha256: "b43c5cf7e9d019d77f64af26edad0a82858612e1dd43e075deb0d8b270d7d9cd"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "98209f730050c62fe61a26965f8a4bdf39df187cb2997d12a48591312936a91c"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 389712
+        code_id: "1d15dae36eca7d3fc14d65fc83ced4c28c622ba7d4dcf460e4654bb467605528"
+    packages:
+      - file: "89421014_RM-13_dp_v_153[1].0_mcusw04.17.exe"
+        size: 54896459
+        sha256: "b0b232dee30535741f138e98ec50d0d3ab86c65ba08e61cc3eecdcbc8ed135cf"

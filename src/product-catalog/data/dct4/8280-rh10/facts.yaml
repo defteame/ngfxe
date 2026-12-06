@@ -1,0 +1,405 @@
+schema: 7
+
+summary:
+  designator: "RH-10"
+  aliases: []
+  model: "8280"
+  names:
+    - "8280"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+  pmic:
+    - "UEM v6.0"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: null
+  announced: "2002-10-16"
+  released: "2002-10-16"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 9
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/8280-rh10/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060506234238/http://www.nokia.com.mx:80/medias/phones/8280/home2_8280.jpg"
+    image_url: "https://web.archive.org/web/20060506234238id_/http://www.nokia.com.mx:80/medias/phones/8280/home2_8280.jpg"
+    date_read: "2026-10-09"
+    sha256: "4af2923d519d114e568ceb6e4e97bcfbaff697fb96572edffea689bb247dd0da"
+    bytes: 26466
+    width: 220
+    height: 400
+    file_sha256: "c494519d914b676fc32f221e3eb9dcc75a31a3ef08f67846b925679f1cdbabc2"
+    file_bytes: 11590
+    file_width: 220
+    file_height: 400
+    note: "front, the display reads NOKIA 8280, a pink page pattern at the top; Nokia Mexico's own site picture; tiny, no press photo was found"
+
+identity:
+  designator:
+    value: "RH-10"
+    evidence: "[C]"
+    source: "prior:manifest row 41"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (\"CDMA DCT 4.0 engine\", \"fully based on DCT4 technology\")"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 9; 2-rh10gen p. 5"
+  names:
+    value: "Nokia 8280 (zip name); the manual names the type RH-10"
+    evidence: "[C:fw]"
+    source: "doc:rh10/L3 L4 Issue 1 2002-09/2-rh10gen p. 5"
+  relations:
+    value: "none named in the manual (the general chapter mentions NPW-3 once, a carried-over name)"
+    evidence: "[C:fw]"
+    source: "doc:rh10/2-rh10gen p. 5"
+  radio:
+    value: "CDMA 800 + AMPS 800, IS-95B / IS-2000 1XRTT"
+    evidence: "[C:fw]"
+    source: "doc:rh10/2-rh10gen p. 5, 10; 9-rh10sys p. 9, 27"
+  ui_platform:
+    value: "\"Jack 3 UI with two soft keys\""
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 9"
+  announced:
+    value: "2002-10-16"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200210/876799_5.html (http://web.archive.org/web/20021230012633/http://press.nokia.com/PR/200210/876799_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'Nokia begins sale of fashionable CDMA2000 1X phones in Brazil' (Sao Paulo, October 16, 2002): 'the new Nokia 8280 phone' [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    - value: "2002-10-16"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200210/876799_5.html (http://web.archive.org/web/20021230012633/http://press.nokia.com/PR/200210/876799_5.html), read 2026-10-10"
+      note: "Nokia's release: the same release: Nokia 'begins sale' of the 8280 in Brazil [the release's date as Nokia's own index of its press releases lists it]; market: Brazil"
+    - value: "2002-Q4"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200301/889357_5.html (http://web.archive.org/web/20030207081314/http://press.nokia.com/PR/200301/889357_5.html), read 2026-10-10"
+      note: "Nokia's report: Nokia's Q4 2002 report: 'Nokia also launched and commenced shipments of the Nokia 8280'"
+  dates:
+    value: "manual Issue 1 09/2002"
+    evidence: "[C:fw]"
+    source: "doc:rh10/2-rh10gen p. 5"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 11, 17"
+  main_asic:
+    value: "UPP8M v2.2, marking F751986B C035, uBGA144, D400, code 4370873"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 3-rh10parts D/N section; 9-rh10sys p. 17"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "not stated (\"DSP and MCU processors\") (9-rh10sys p. 17)"
+  clocks:
+    value: "19.2 MHz VCTCXO (G501, code 4510347); RF bus clock 9.72 MHz in the RFIC control table; 32 kHz sleep clock; the block diagram's \"19.44MHz\"/\"SAFARI\" labels are carried over from the TDMA drawing"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 11, 17; prior:matrix"
+  dsp:
+    - value: "one DSP inside UPP; phase/interface not stated"
+      evidence: "[C:fw]"
+      source: "doc:rh10/9-rh10sys p. 17"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 41)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEM v6.0 (W-DOG ENA, TO09L, TFBGA168), D200, code 4370841; DC/DC NCP1500 (N271) for UPP VCORE"
+    evidence: "[C:fw]"
+    source: "prior:matrix; 9-rh10sys p. 11"
+  companions:
+    value: "none on CBUS beyond UEM in the documents read"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 11"
+  rf:
+    value: "Nokia CDMA chipset: Batman-D receiver RFIC UFBGA84 (N701, 4370851), Robin-D SSB upconverter (N601, 4370857), Alfred LNA/mixer (N750, 4370863), Tomcat RF2356 (N603), dual synthesizer LMX2370 (N501), PA RF9209 CDMA 800 (N801), VCO G502"
+    evidence: "[C:fw]"
+    source: "prior:matrix; 9-rh10sys p. 17"
+
+memory:
+  flash:
+    - value: "parts list: Flash NMP DCT4 64 Mbit 40 MHz, D450, code 4341207"
+      evidence: "[C:fw]"
+      source: "prior:matrix"
+    - value: "system chapter text describes a 32-Mbit 1.8 V boot-sectored burst flash"
+      evidence: "[C:fw]"
+      source: "doc:rh10/9-rh10sys p. 18"
+      note: "the two documents differ"
+  ram:
+    value: "UPP internal RAM (\"The RAM size is 4M\"); no external RAM in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 17; prior:matrix"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "prior:matrix"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh10/2-rh10gen p. 5"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "none listed in the documents"
+
+parts:
+  display:
+    value: "monochrome GD51 96 x 65 full dot-matrix display; module listed as a separate assembly"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 18; prior:matrix"
+  keypad:
+    value: "ITU-T keymat, two soft keys, up/down; UPP S/R-line matrix (S1-S4 x R0-R4), power key on UEM PWONX"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 19; 2-rh10gen p. 5"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh10/2-rh10gen p. 5"
+  audio:
+    value: "earpiece, microphone and a magnetic buzzer (2-5 kHz) from UEM"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 20-21"
+  fm:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh10/2-rh10gen p. 5"
+  bluetooth:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh10/2-rh10gen p. 5"
+  irda:
+    - value: "the UEM IR interface is described; no IR module section or accessory interface section in this manual (unlike NHP-2)"
+      evidence: "[C:fw]"
+      source: "doc:rh10/9-rh10sys p. 13, 23"
+    - value: null
+      evidence: "[U]"
+      note: "fitted or not"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 23"
+  connector:
+    value: "charger interface and battery connector; external RF connector; MBUS/FBUS; no system-connector section in this manual"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 9, 23-24, 26"
+  vibra:
+    value: "vibra described (UEM driver)"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 20"
+  lights:
+    value: "10 LEDs: 6 keyboard on UEM Klight, 4 display on UEM Dlight, PWM"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 19"
+  sensors:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 11"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "CDMA radio on a UPP8M engine"
+    evidence: "[C:fw]"
+    source: "doc:rh10/9-rh10sys p. 9"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "board code not given in the pages read"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents read"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (8280.zip, 6 packages); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 9 packages byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "9 packages; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 41"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its UPP image decrypts end to end"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "memory.flash"
+      kind: "documents"
+      record: null
+      finding: "template text: the chapters describe a 32-Mbit flash while the parts lists carry a 64 Mbit part; the NHP-2FX and RH-10 block diagrams still say 'SAFARI / 19.44 MHz' although the radio is Batman/Robin at 19.2 MHz"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 41
+      designator: "RH-10"
+      family: "UPP8M v2.x"
+      model: "8280"
+      network: "CDMA"
+      main_asic: "UPP8M v2.2"
+      companion: "UEM v6.0"
+      packages: 9
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rh10: L3 L4 Issue 1 2002-09 (gen, sys; parts via the matrix)"
+  documents_status: null
+  web: []

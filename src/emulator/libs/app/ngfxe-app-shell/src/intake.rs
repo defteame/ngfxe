@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What an import takes in, both hosts' rule: a file that is to be an image (one picked or dropped on its own, a
+//! folder's image-named file, a die cache's die: `ngfxe_app_model::store::layout::classify`) is identified from its
+//! bytes before anything is written or remembered, as a listing identifies one ([`identify_file`]). Only an image of a
+//! phone ngfxe runs is kept (the browser's storage) or listed (the desktop's recent list): one that runs, of a model
+//! the support table lists ([`Models::runs`]). Any other is left out, and the import's report says why ([`judge`]): not
+//! a flash image; the firmware of a phone ngfxe does not run, named as Home names it; or where the file belongs instead
+//! (a skin on the Skins page, phone content by *Install content…*, firmware files on their model's page).
+//!
+//! Never judged: the rest of a firmware set taken in beside an image, which fails identification on its own and is used
+//! with it. That is a die cache's stamp, origin and DSP translator profile beside a die (a listing reads them there),
+//! an ngfxe phone folder's files (options, clock, snapshots beside its die) and an exported phone's zip. A language
+//! pack or a content image on its own is not among them: the app runs a whole die (`--flash`) or an MCU image alone
+//! (`--firmware`), never an image beside a language pack, and a package's parts make a die only through a build, which
+//! has its own picker. One picked as an image is left out, with the way to the build where its name says it is a
+//! package's.
+//!
+//! What a storage already held (kept before imports were judged) meets the same rule at a listing
+//! ([`Models::unusable`]): the browser's copies removed, the desktop's recent list rid of the entry, the file itself
+//! never touched, said once in a notice ([`removed_words`]). Only a file whose bytes or size were judged is removed,
+//! never one that could not be read.
+
+use std::path::Path;
+
+use ngfxe_app_model::content::{self, PACKAGE_EXTS};
+use ngfxe_app_proto::protocol::LeftOut;
+use ngfxe_fw_mcu::ident::IdentError;
+
+use crate::image::{PhoneImage, STAGE_MAX, identify_file, identity_of, model_name};
+
+/// The models ngfxe runs, by their type designators: the support table's (`ngfxe_catalogue::support::table`, the
+/// models Home's *Start new* lists) — read once by whoever judges, for all the files of its import or its listing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Models(Vec<String>);
+
+impl Models {
+    /// The support table's models, read now.
+    #[must_use]
+    pub fn read() -> Models {
+        Models(
+            ngfxe_catalogue::support::table()
+                .models
+                .into_iter()
+                .map(|m| m.product)
+                .collect(),
+        )
+    }
+
+    /// Whether ngfxe runs the model `product` (a type designator): one of the table's models.
+    #[must_use]
+    pub fn runs(&self, product: &str) -> bool {
+        !product.is_empty() && self.0.iter().any(|m| m == product)
+    }
+
+    /// Whether no phone ngfxe runs can take the image `img`, judged from the file itself ([`PhoneImage::judged`]): one
+    /// that does not run, or one of a model ngfxe does not run. Never a file that could not be read.
+    #[must_use]
+    pub fn unusable(&self, img: &PhoneImage) -> bool {
+        img.judged && !(img.ok && self.runs(&img.product))
+    }
+}
+
+/// What an import makes of a file that is to be an image, its bytes `bytes`, named `name` (the person's name for it),
+/// to be kept at `path`: the image identified, to be kept; else the file left out, and why. `models`: the models ngfxe
+/// runs ([`Models::read`]).
+///
+/// # Errors
+/// The file left out, for a file no phone ngfxe runs can take.
+pub fn judge(models: &Models, path: &Path, name: &str, bytes: &[u8]) -> Result<PhoneImage, LeftOut> {
+    let mut img = PhoneImage::at(path);
+    identify_file(&mut img, bytes);
+    if models.unusable(&img) {
+        return Err(LeftOut::new(name, why(models, &img, name, bytes)));
+    }
+    Ok(img)
+}
+
+/// A file larger than any image a phone takes ([`STAGE_MAX`], the staging's bound), left out by its size alone,
+/// nothing of it read; `None` for one an import reads to judge ([`judge`]).
+#[must_use]
+pub fn too_large(name: &str, size: u64) -> Option<LeftOut> {
+    (size > STAGE_MAX).then(|| LeftOut::new(name, elsewhere(name).unwrap_or_else(|| NOT_AN_IMAGE.to_owned())))
+}
+
+/// Why an import leaves out the image `img` (identified from `bytes`), as the page shows it: the firmware it is, where
+/// its identity block names one; else where its name says it belongs; else what it is not.
+fn why(models: &Models, img: &PhoneImage, name: &str, bytes: &[u8]) -> String {
+    match identity_of(name, bytes) {
+        Some(Ok(id)) if models.runs(&id.product) => return format!("{}: {}", firmware_of(&id.product), img.why),
+        Some(Ok(id)) => return format!("{}: ngfxe does not run this phone", firmware_of(&id.product)),
+        Some(Err(IdentError::TwoProducts { first, second })) => {
+            return format!("a flash image naming two phones ({first} and {second}): no phone can run it");
+        }
+        _ => {}
+    }
+    if let Some(w) = elsewhere(name) {
+        return w;
+    }
+    if img.size == 0 { "an empty file" } else { NOT_AN_IMAGE }.to_owned()
+}
+
+/// A model's firmware, named as Home names the model: `the <name>'s firmware (<designator>)`, or by its designator alone
+/// where the catalogue names it nothing else.
+fn firmware_of(product: &str) -> String {
+    let name = model_name(product);
+    if name == product {
+        format!("the {product}'s firmware")
+    } else {
+        format!("the {name}'s firmware ({product})")
+    }
+}
+
+/// Why an import leaves out a file that is none of the others.
+pub const NOT_AN_IMAGE: &str = "not a flash image";
+
+/// Where a file an import leaves out belongs, by its name's extension, when the app takes it elsewhere: a skin package,
+/// a phone's content (the kinds *Install content…* offers, `ngfxe_app_model::content::KINDS`), a firmware package's
+/// installer or product file.
+#[must_use]
+pub fn elsewhere(name: &str) -> Option<String> {
+    let ext = content::ext_of(name);
+    if ext == ngfxe_skin::v5::EXTENSION {
+        return Some("a skin: import it in the Skin editor (Import…)".to_owned());
+    }
+    if let Some(kind) = content::offered_words(&ext) {
+        return Some(format!(
+            "{kind}: install it on a running phone (Phone › Install content…)"
+        ));
+    }
+    PACKAGE_EXTS
+        .contains(&ext.as_str())
+        .then(|| "a firmware file: make a flash image of it on its model's page (New from firmware files)".to_owned())
+}
+
+/// Where a host keeps what an import took in, for [`removed_words`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kept {
+    /// A copy in the browser's storage.
+    Copy,
+    /// An entry of the desktop's recent list (the file where it is).
+    Listed,
+}
+
+/// The notice for the files `names` a listing found that no phone ngfxe runs can take, kept from before imports were
+/// judged: the browser's copies removed, the desktop's entries taken off its list, the files the person picked
+/// untouched either way. The first three named, then how many more.
+#[must_use]
+pub fn removed_words(names: &[String], kept: Kept) -> String {
+    let n = names.len();
+    let files = if n == 1 {
+        "1 file".to_owned()
+    } else {
+        format!("{n} files")
+    };
+    let mut shown = names.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
+    if n > 3 {
+        shown.push_str(&format!(" and {} more", n - 3));
+    }
+    match (kept, n == 1) {
+        (Kept::Copy, true) => format!("Removed {files} no phone can run: {shown}. The file you picked is untouched."),
+        (Kept::Copy, false) => {
+            format!("Removed {files} no phone can run: {shown}. The files you picked are untouched.")
+        }
+        (Kept::Listed, true) => {
+            format!("Took {files} no phone can run off the list: {shown}. The file itself is untouched.")
+        }
+        (Kept::Listed, false) => {
+            format!("Took {files} no phone can run off the list: {shown}. The files themselves are untouched.")
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every kind *Install content…* offers is sent there, and no other.
+    #[test]
+    fn every_offered_content_kind_is_named() {
+        for ext in content::offered() {
+            assert!(elsewhere(&format!("x.{ext}")).is_some(), "{ext}");
+        }
+        assert_eq!(elsewhere("x.amr"), None, "no build takes AMR speech: not offered");
+        assert_eq!(elsewhere("x.nor"), None);
+        assert_eq!(elsewhere("noname"), None);
+        assert!(elsewhere("X.NGFXE-SKIN").is_some_and(|w| w.starts_with("a skin:")));
+        assert!(elsewhere("setup.EXE").is_some_and(|w| w.contains("New from firmware files")));
+    }
+
+    /// A file larger than any image is judged by its size, unread: its line says where it goes, or what it is not.
+    #[test]
+    fn a_file_larger_than_any_image_is_left_out_unread() {
+        assert_eq!(too_large("a.nor", STAGE_MAX), None);
+        assert_eq!(
+            too_large("film.bin", STAGE_MAX + 1),
+            Some(LeftOut::new("film.bin", "not a flash image"))
+        );
+        assert!(too_large("big.jar", STAGE_MAX + 1).is_some_and(|l| l.why.starts_with("a Java app")));
+    }
+
+    #[test]
+    fn the_notice_names_the_files_and_what_was_left() {
+        let one = ["Poly3D.jar".to_owned()];
+        assert_eq!(
+            removed_words(&one, Kept::Copy),
+            "Removed 1 file no phone can run: Poly3D.jar. The file you picked is untouched."
+        );
+        assert_eq!(
+            removed_words(&one, Kept::Listed),
+            "Took 1 file no phone can run off the list: Poly3D.jar. The file itself is untouched."
+        );
+        let five: Vec<String> = ["a", "b", "c", "d", "e"].iter().map(|s| (*s).to_owned()).collect();
+        assert_eq!(
+            removed_words(&five, Kept::Copy),
+            "Removed 5 files no phone can run: a, b, c and 2 more. The files you picked are untouched."
+        );
+    }
+
+    /// A file that could not be read is never judged unusable: its verdict is not its content's.
+    #[test]
+    fn a_file_not_read_is_never_unusable() {
+        let models = Models::read();
+        let gone = PhoneImage {
+            why: "cannot be read".to_owned(),
+            ..PhoneImage::default()
+        };
+        assert!(!models.unusable(&gone));
+        let read = PhoneImage { judged: true, ..gone };
+        assert!(models.unusable(&read));
+    }
+}

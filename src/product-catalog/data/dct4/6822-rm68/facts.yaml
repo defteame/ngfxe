@@ -1,0 +1,366 @@
+schema: 7
+
+summary:
+  designator: "RM-68"
+  aliases: []
+  model: "6822"
+  names:
+    - "6822"
+    - "6822b"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2005-01-05"
+  released: null
+  form_factor: "flip"
+  line: null
+  weight_g: 100
+  size_mm: "106 x 46 x 21"
+  volume_cc: 79
+  display_in: null
+  battery_mah: 900
+  photos: 6
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 6
+  documents: "none"
+
+about:
+  same_as: "RM-69"
+  variant:
+    value: >-
+      The RM-68 was the 6822 for the Americas, on the GSM 850, 1800 and 1900 MHz bands where RM-69 works on 900, 1800
+      and 1900; Nokia announced the model for both markets at once. The catalog knows this type from the library and the
+      6822's parts lists: the six builds each name both types, but no manual or record row of its own was found. Nokia
+      USA's page of March 2005 showed this version as coming soon, a tri-band phone for 850, 1800 and 1900 MHz with
+      EDGE, with a battery it called 900 mAh, talk up to 6 hours, standby up to 14 days, and preloaded applications of
+      its own. GSMArena notes the North American version, and Wikipedia calls it the 6822b.
+    evidence: "[W] [C:fw] [D]"
+    source: "nokia-2005-01-05-b; nokiausa-6822; gsmarena-2006; wikipedia-6800-series (the 6822b); the catalog: identity.relations, firmware.census, firmware.library, RM-69 identity.radio, RM-69 identity.relations"
+    note: "that RM-68 is the 850 MHz type is a reading: RM-69's manual, guide and German page give 900/1800/1900 MHz, Nokia USA's page 850/1800/1900 MHz, and RM-68 is the only other type the builds name"
+
+spec:
+  same_as: "RM-69"
+  battery:
+    - value: "Li-Ion, 900 mAh"
+      evidence: "[W]"
+      source: "nokiausa-6822"
+      note: "Nokia USA's figure for this version, naming no battery"
+    - value: "BL-5C, Li-Ion, 850 mAh"
+      evidence: "[W]"
+      source: "nokia-de-6822; nokia-guide-6822"
+      note: "the European type's battery in Nokia Germany's page and the guide; disagrees with Nokia USA's capacity; not published for this type"
+  endurance:
+    value: "talk up to 6 h; standby up to 14 days"
+    evidence: "[W]"
+    source: "nokiausa-6822"
+    note: "Nokia USA's figures; Nokia Germany gives talk up to 3-8 h and standby up to 7-14 days for the European type (RM-69)"
+  connectivity:
+    value: "GSM 850/1800/1900 with EDGE and GPRS; Bluetooth; infrared; a data cable"
+    evidence: "[W]"
+    source: "nokiausa-6822"
+    note: "the catalog has no document of this type; Nokia USA's page names these links"
+  media:
+    value: "e-mail (SMTP, POP3, IMAP4); multimedia messages; text messages of up to six linked parts; polyphonic ringing tones; instant messages; an XHTML browser; Java with Translator, Converter II, World Clock II and Portfolio II and the games Bounce, Chess Puzzle and Puzzle installed; a speakerphone for conference calls of up to five parties; voice dialling for 10 numbers, voice commands and a recorder for up to 100 seconds; TTY/TDD with an adapter"
+    evidence: "[W]"
+    source: "nokiausa-6822"
+  price:
+    value: null
+    evidence: "[U]"
+    note: "Nokia USA listed it as coming soon without a price; EUR 299 is RM-69's, in Germany"
+  market:
+    value: "the Americas"
+    evidence: "[W] [D]"
+    source: "nokia-2005-01-05-b; nokiausa-6822"
+    note: "Nokia planned the 6822 for the first quarter of 2005 in EMEA and the Americas; Nokia USA listed this 850/1800/1900 MHz version as coming soon in March 2005; no source read says when or by which operator it was first sold"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the American box; Nokia Germany's list is RM-69's"
+
+photos:
+  - same_as: "RM-69"
+    note: "the same model as RM-69, whose builds it shares; its photo shown"
+
+identity:
+  designator:
+    - value: "RM-68"
+      evidence: "[C:fw]"
+      source: "census:dct4 for the catalog (the designators the images name)"
+    - value: "the builds' identity field spells the type `RM-69`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  names:
+    value: "the builds' product strings: Nokia 6822"
+    evidence: "[C:fw]"
+    source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "named by the builds of RM-69, each of which serves both product types"
+    evidence: "[C:fw]"
+    source: "census:dct4 roll-up (a shared build counts under each type it serves)"
+  radio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  ui_platform:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  announced:
+    value: "2005-01-05"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200501/975044_5.html (http://web.archive.org/web/20050107022009/http://press.nokia.com/PR/200501/975044_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia … today announced … the introduction of the Nokia 6822' (New York) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'plans to make the Nokia 6822 available in the first quarter of 2005 in EMEA and the Americas'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports. RM-68 is named by RM-69's builds and in part descriptions (the catalog; also sold as the 6822b)"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+
+silicon:
+  family:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  main_asic:
+    value: "by the images: the containers accept the ASIC ids 2142"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+    note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  dsp:
+    value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 6 parts of 3 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+
+parts:
+  display:
+    value: "by the images: the display drivers lcd_color, lcd_color_amazon"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "by the images: the keypad drivers kbd_flip, kbd_genio"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-69"
+
+firmware:
+  census:
+    value: "6 builds; packages that name the type: ok 3; images by role: content 24 mcu 3 ppm 6; versions 4.46 to 5.21; dates 18-02-05 to 04-11-05; decryption supported 6; builds shared with RM-69"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "no row of prior work: the type is not in prior:manifest"
+    evidence: "[C]"
+    source: "prior:manifest"
+  versions:
+    value: "4.46, 4.48, 4.49, 4.50, 4.52, 5.21"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 2142"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x03200000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:88C2 0089:8809 0089:8876 00EC:22F0 00EC:22F8"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 6; bytes: dsp 589564; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "21 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "57-60 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll, wdog; display lcd_color, lcd_color_amazon; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd_flip, kbd_genio; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "18 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-amazon"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "upp-unnamed"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "what separates RM-68 from RM-69 (a market, band or operator variant): no document read names it, and the two share every build the census reads"
+      closes_by: "documents"
+      source: "census:dct4 for the catalog"
+
+sources:
+  readings:
+    - "census:dct4"
+  record: []
+  documents: []
+  documents_status: "no document of this product type in the collection was read; the type is known from the firmware library's images only"
+  web: []

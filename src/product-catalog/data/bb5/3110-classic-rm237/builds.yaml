@@ -1,0 +1,71 @@
+schema: 7
+designator: "RM-237"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-237"
+    packages: 27
+    mcu_sw_versions: 9
+    first_version: "04.91"
+    last_version: "07.30"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 2
+
+builds:
+  - build: "28c5a2b62371049a64c9df290c2ed925f7e929ab610b0ba2f890122ccaa00d5b"
+    version: "05.50"
+    version_source: "identity-block"
+    date: "14-08-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-237"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm237__05.50.mcusw"
+        size: 15161992
+        sha256: "28c5a2b62371049a64c9df290c2ed925f7e929ab610b0ba2f890122ccaa00d5b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "393e6f28f1a748c1900c5d663989b674335c7503c5c2b6fd16040371013e9c13"
+    packages:
+      - file: "RM-237_DP20_8.20__sw-07.21.exe"
+        size: 55183118
+        sha256: "649893bc98701e914044e51f0a456e53fc79ee6de9a733f212dcead2a6407bee"
+  - build: "ed838b91436b035f9ef7b83425ee7ec6e690e6174f70523bb457fee6910b37bf"
+    version: "07.21"
+    version_source: "identity-block"
+    date: "05-11-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-237"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm237__07.21.mcusw"
+        size: 15186926
+        sha256: "ed838b91436b035f9ef7b83425ee7ec6e690e6174f70523bb457fee6910b37bf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "27dacfa892361cdad1eba9d693c852d5a1f2669777d984a0d73a97f4126c38e4"
+    packages:
+      - file: "rm237_CareDP_9.2_OperatorDP.exe"
+        size: 15934536
+        sha256: "d5366a37c1ee662dccc8869ef405123f0d73f93d96fbbf68e0306071c7a2569e"

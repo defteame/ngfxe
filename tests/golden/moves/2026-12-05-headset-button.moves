@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): the Phone menu's "Press the headset button" is greyed without the basic headset, said
+# why in the Actions row's words ("No headset", or "Basic headset only" with the identified headset in), as the hook
+# key answers a call with the basic headset alone. Actions' "Headset button" row is greyed in the same cases, with
+# the same words, so the two match.
+#
+# Fails without it: commands.test.ts and MenuPanel.test.tsx. No machine or A/B output moves.
+#
+# The shots it moves, in the shot matrix, one state a line:
+# - phone-menubar-connectors (its last item greyed: the demo phone has no headset in)
+# - phone-section-actions (the Headset button row greyed: no headset in)
+# - phone-actions-headset (the row as before: the basic headset in, the row takes a press)

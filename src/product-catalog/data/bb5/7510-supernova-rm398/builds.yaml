@@ -1,0 +1,44 @@
+schema: 7
+designator: "RM-398"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-398"
+    packages: 5
+    mcu_sw_versions: 2
+    first_version: "03.80"
+    last_version: "06.65"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 1
+
+builds:
+  - build: "fb3240339dd4ef0da1e6ac3e5ef6e0c673bebb02a6fd9a1ffe51091ae0870a45"
+    version: "06.65"
+    version_source: "identity-block"
+    date: "04-06-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-398"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm398__06.65.mcusw"
+        size: 24020235
+        sha256: "fb3240339dd4ef0da1e6ac3e5ef6e0c673bebb02a6fd9a1ffe51091ae0870a45"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x015A0000"
+        size: 1624486
+        code_id: "0b79d8bf96717518108bc7bb74bc5ac9175de046c352bec29bf2763cadada97f"
+    packages:
+      - file: "RM-398_DP20_2.00__sw-06.65.exe"
+        size: 48812122
+        sha256: "c9af2d64c7a138398e87bfdf61c29e257cc88033d6862ed9a7a6b54af22aebaf"

@@ -1,0 +1,17 @@
+{
+  "restyle": {},
+  "platform": {},
+  "layout": {},
+  "css": {},
+  "token": {
+    "features/explorer/Explorer.tsx": 2,
+    "features/hex/HexView.tsx": 2
+  },
+  "motion": {},
+  "spacing": {},
+  "height": {
+    "features/hex/HexView.tsx": 1,
+    "features/views/Strip.tsx": 1
+  },
+  "icon": {}
+}

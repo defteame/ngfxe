@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-26): the gateway's published chart and image say their licences: the chart's metadata names
+# MPL-2.0 and links its text; the image's description names ngfxe's MPL-2.0 and the third-party notices it carries
+# (`/usr/share/doc/ngfxe-gateway/THIRD-PARTY-NOTICES.txt`). The gateway's behaviour holds. No machine or A/B output
+# moves.

@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): a file Export phone leaves out of its zip ("Export: <file> left out: <why>") no longer
+# refuses the export; the page says it and waits for the zip.
+#
+# Fails without it [C:run]: `client.test.ts`'s "goes on past a file the core left out of the zip". No machine or A/B
+# output moves.

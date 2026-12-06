@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor's chain of rows has its chip, Skip (N) and Ctrl+D (the last outline at
+# the partner's mirror image), and its checklist is a grid with a filter.
+#
+# Fails without it [C:run]: 2 of shapes.test.ts's 8 tests and 2 of SkinEditor.test.tsx's 71 (the chip, N, Ctrl+D and
+# Stop; the grid and the filter). Moves in the shot matrix: the states that show the checklist or place a row.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-pc-tcp"
+description = "A socket shell over ngfxe-pc's engines: the PC on a TCP connection with the wall clock, for --fbus-tcp and --ir-tcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the sans-IO protocols, given a socket and the wall clock here
+ngfxe-pc = { workspace = true }

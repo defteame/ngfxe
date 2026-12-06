@@ -1,0 +1,150 @@
+schema: 7
+designator: "RM-438"
+census: "joined"
+
+library:
+  - row: 104
+    designator: "RM-438"
+    packages: 14
+    mcu_sw_versions: 3
+    first_version: "05.22"
+    last_version: "06.31"
+    source: "prior:manifest row 104"
+census_packages: 14
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "02d055d97a37be044db5c2c4b0df03204becf4a1826e9aeb8fe914d863794399"
+    version: "05.22"
+    version_source: "identity-block"
+    date: "30-10-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-438"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm438__05.22.mcusw"
+        size: 12431677
+        sha256: "6e85a3c802147842de45992c4702fead36ae2ddb9f1fae7e23302b5a53692f18"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "0dacdda8ec48b42bd14b98e3dae3cc1cac1d757dd4c340fd34a5a26da2bc8686"
+    packages:
+      - file: "rm438_CareDP_7.20_All.exe"
+        size: 21589692
+        sha256: "f5bf60df6c1d22ce581563e5b1136b0b15b3551ccbb65ebef90914e54154495c"
+      - file: "rm438_CareDP_7.21_All.exe"
+        size: 21931146
+        sha256: "b5f21105baf3129f6f3e7bdcddaadc339b9c5a8846fdcf75005856ac953e327e"
+      - file: "rm438_CareDP_7.22_All.exe"
+        size: 21938374
+        sha256: "99a11edde49421dd66b0d9a7c86d2fed75343b6d998edfaf7ddda8891ada5eee"
+      - file: "rm438_CareDP_7.23_Minor.exe"
+        size: 20933902
+        sha256: "976897414ae0be0157eb90943ecf08c742aa12f0b67d16ea1f891e8bbc9caec3"
+      - file: "rm438_CareDP_7.24_Minor.exe"
+        size: 22705643
+        sha256: "696f79062e0411bed2c88cce66d41715bd3ff3701d8dfafe6d91d8aacec0fb0e"
+      - file: "rm438_CareDP_7.25_Minor.exe"
+        size: 23295326
+        sha256: "969bb20cdbb9b6df802435750b418d30042121a3496cd87ee39be601d2053f61"
+      - file: "rm438_CareDP_7_0_All.exe"
+        size: 50579438
+        sha256: "6b7a170b44e1b96a438cad248c88a782ace264c9bc5dd52dade0ee4dcce832fd"
+  - build: "c8d38206dfdd6d497709626e10ef2123e28e965be2dfc1e50b0db1afedb8a4c9"
+    version: "05.41"
+    version_source: "identity-block"
+    date: "26-11-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-438"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm438__05.41.mcusw"
+        size: 12431637
+        sha256: "ad1f82b41b002c3124a03e8f590481ec84628caf3ce8e3ae2764006a690480d2"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "53694dbb352d5a217a62c4f1a350fd687fe7011a9d48f9fc89063ea136d113fc"
+    packages:
+      - file: "rm438_CareDP_8.00_05.41.exe"
+        size: 46947466
+        sha256: "ab1397ed14e35743a9e5e2748a128c7b3a8b9f97637502761a45dc3849a6b4b2"
+      - file: "rm438_CareDP_8.10_05.41.exe"
+        size: 29670202
+        sha256: "80e1e203c854760d79451c797200c0d734a4f1321039550afd85fecb3589dd2b"
+      - file: "rm438_CareDP_8.11_05.41.exe"
+        size: 35243267
+        sha256: "3d615d3cb2f7381b5a6974ab4bf4d0279b072c5067efba43a6be91a043328d13"
+  - build: "825e39a3aeb66b962db2b6123068fea2e90a123c004149e501a376bb619893b4"
+    version: "06.31"
+    version_source: "identity-block"
+    date: "24-03-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-438"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm438__06.31.mcusw"
+        size: 12599547
+        sha256: "16e7e83e4a5bfa868b6e689347e265a0a63fad16dc85e474358a62dcfe0a5529"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "148756604e1b14adcc7df6b9b9f273802ccb1064937cdf6c02b8d2df3c110ba0"
+    packages:
+      - file: "rm438_CareDP_9.0_06.31.exe"
+        size: 47925480
+        sha256: "f02faead775297e49f302b75b6d5f44f489d128da27207a3e4114e6767588d30"
+      - file: "rm438_CareDP_9.10_flamingo.exe"
+        size: 49199554
+        sha256: "b652f3aa0a5aa17521ac0b9bd5cdad8dcc3b045beeb48cdfef22f3709da45f00"
+      - file: "rm438_CareDP_9.20_06.31.exe"
+        size: 26728238
+        sha256: "e2a49311390f604bdce61798c5724dc451f17965c3e05724b9172f64b3fc6c26"
+      - file: "rm438_CareDP_9.30_06.31.exe"
+        size: 23461528
+        sha256: "ae15cabe2d99ac2e538b753be58da97097e2901d5dcbc807cbd691afaf1b9257"

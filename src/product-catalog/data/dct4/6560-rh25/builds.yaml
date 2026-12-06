@@ -1,0 +1,14 @@
+schema: 7
+designator: "RH-25"
+census: "none"
+
+library:
+  - row: 32
+    designator: "RH-25"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 32"
+
+builds: []

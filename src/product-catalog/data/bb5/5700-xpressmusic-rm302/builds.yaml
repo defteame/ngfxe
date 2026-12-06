@@ -1,0 +1,255 @@
+schema: 7
+designator: "RM-302"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-302"
+    packages: 5
+    mcu_sw_versions: 1
+    first_version: "1.00"
+    last_version: "1.00"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC CHINA LTA"
+census_packages: 5
+
+builds:
+  - build: "67f46cdebe9625e1e0c7868848509ffdd683a83dc5e6218c539ef75367377e3b"
+    version: "03.27"
+    version_source: "sw.txt"
+    date: "15-04-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-302"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm302_03.27_prd_core.fpsx"
+        size: 45060732
+        sha256: "67f46cdebe9625e1e0c7868848509ffdd683a83dc5e6218c539ef75367377e3b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406596
+        code_id: "a709a2e76c04eafccb70bd758a2e075e50dc1e101755e39624f835e8a01b501b"
+    packages:
+      - file: "5700 RM-302/RM302_CHINA_LTA_1.00.exe"
+        size: 126326148
+        sha256: "8697fef9965170b52cee881488561e2c7c42dee40e885e7b3aefcda17b738552"
+  - build: "fa903e42635abd0a538d0b1591b453fdc55d300e90dead25373960fa9d81051a"
+    version: "03.28.1"
+    version_source: "sw.txt"
+    date: "10-05-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-302"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm302_03.28.1_prd_core.fpsx"
+        size: 46639968
+        sha256: "fa903e42635abd0a538d0b1591b453fdc55d300e90dead25373960fa9d81051a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406596
+        code_id: "a709a2e76c04eafccb70bd758a2e075e50dc1e101755e39624f835e8a01b501b"
+    packages:
+      - file: "5700 RM-302/RM302_CHINA_LTA_1.00.exe"
+        size: 126326148
+        sha256: "8697fef9965170b52cee881488561e2c7c42dee40e885e7b3aefcda17b738552"
+  - build: "f1cdb7ffba18f58a4132bbf5d2f8cbae506d49dfd7116f2ca58ba81dd1a8ae0d"
+    version: "03.83.1"
+    version_source: "sw.txt"
+    date: "29-06-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-302"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm302_03.83.1_prd_core_lta.fpsx"
+        size: 45010769
+        sha256: "f1cdb7ffba18f58a4132bbf5d2f8cbae506d49dfd7116f2ca58ba81dd1a8ae0d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "243b4507f99551837ce7ddbdd50e34f94bdd21dc059003f34e60f6394b4304ee"
+    packages:
+      - file: "5700 RM-302/RM-302_CareDP_15.3_APAC_LTA.exe"
+        size: 54017820
+        sha256: "a0b5bc37eb1eb3ed0287b3812eb958d4b7fbccdfa78df36c475fd8c39820a289"
+  - build: "3f5b843b4bb43b21fe40bb9b509be204284131dc5861ac69cac327440243b02d"
+    version: "04.21"
+    version_source: "sw.txt"
+    date: "31-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-302"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm302_04.21_prd_core.fpsx"
+        size: 44327186
+        sha256: "3f5b843b4bb43b21fe40bb9b509be204284131dc5861ac69cac327440243b02d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406808
+        code_id: "38a2a81b069f41320a033f05f5e93947ab4437c893512963ca8f3bfc0b304846"
+    packages:
+      - file: "5700 RM-302/rm302_CareDP_15.2_APAC_LTA.exe"
+        size: 53552251
+        sha256: "068b83a9a7942ce64fdde760608ea5b5313096aa5fb23f3f8da9ebe4fe84dd88"
+  - build: "288931611815b27f1a5178c477043e26323d268d987be283f9587276b29e7901"
+    version: "05.11.1"
+    version_source: "sw.txt"
+    date: "03-06-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-302"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm302_05.11.1_prd_core.fpsx"
+        size: 44410213
+        sha256: "288931611815b27f1a5178c477043e26323d268d987be283f9587276b29e7901"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406660
+        code_id: "e7638676da1f4880b44ac18631cce1b9a24515fb9b5baf79310e7f166bcaebd2"
+    packages:
+      - file: "5700 RM-302/rm302_CareDP_15.0_APAC_LTA.exe"
+        size: 62272904
+        sha256: "6774cc73f9b52c76e08b11cfdb09be231ced9077bb95cf6e772fa2d21f124d64"
+  - build: "4aeff27c48907d976646dd987a9a4ec9b68a1549f0ed749b83363be6a9f174f1"
+    version: "06.01"
+    version_source: "sw.txt"
+    date: "18-09-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-302"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm302_06.01_prd_core.fpsx"
+        size: 44416357
+        sha256: "4aeff27c48907d976646dd987a9a4ec9b68a1549f0ed749b83363be6a9f174f1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1406688
+        code_id: "c87fb767de26f2eb6b7ab590bce694b8a9f5dfd4e644c3e4a5988042d6871796"
+    packages:
+      - file: "5700 RM-302/rm302_CareDP_16.0_APAC_LTA.exe"
+        size: 62185153
+        sha256: "61882ee03843a440652fd4df1e4c2ee8e001dfe88c33daef7da6d0affbbeb617"

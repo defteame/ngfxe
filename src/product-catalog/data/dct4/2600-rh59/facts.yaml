@@ -1,0 +1,798 @@
+schema: 7
+
+summary:
+  designator: "RH-59"
+  aliases: []
+  model: "2600"
+  names:
+    - "2600"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.6/2.10"
+  pmic:
+    - "UEM"
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40"
+  announced: "2004-06-14"
+  released: "2004-Q4"
+  form_factor: "bar"
+  line: "entry"
+  weight_g: 96
+  size_mm: "108 x 46 x 21"
+  volume_cc: 80
+  display_in: "1.5"
+  battery_mah: 850
+  photos: 4
+  packages: 9
+  mcu_sw_versions: 8
+  first_version: "03.28"
+  last_version: "06.42"
+  census: "joined"
+  builds: 8
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 2600 was an inexpensive bar phone with a colour screen and a spreadsheet, announced by Nokia on 14 June
+      2004 at its Nokia Connection conference in Helsinki and Singapore to widen its entry-level range for buyers in
+      growth markets. Nokia gave it a screen of 128 x 128 pixels in 4,096 colours with colour themes to choose from,
+      polyphonic MIDI ringing tones that could be given to a contact or a group, a calendar with reminders, business
+      cards sent by text message, a calculator, a converter that also takes units of one's own, a Sheet application that
+      keeps daily and monthly accounts of expenses, and games installed at the factory. It was a phone for calls and
+      text alone, with no GPRS, browser, multimedia messages or Java. Nokia expected it in the shops in the third
+      quarter of 2004; its report for the fourth quarter counted it among the models that began shipping then.
+    evidence: "[W]"
+    source: "nokia-2004-06-14-g; nokia-2004-06-14-l (the converter); nokia-guide-2600 (the Sheet application, the converter, no data or browser); gsmarena-2026 (no GPRS); nokia-2005-01-27 (the shipping)"
+  lineup:
+    value: >-
+      Nokia unveiled it beside the 2650 (RH-53), the fold of the pair, as two colour-screen phones for growth markets on
+      a day that also brought the 6630 (RM-1), the 6260 (RM-25) and the 6170 (RM-47); together the two took colour
+      displays down to new price points. Nokia meant the 2600 for the owners of small firms, for professionals and for
+      people moving up from a monochrome voice phone, and saw room for it in mature markets too. It came as two product
+      types: RH-59 for GSM 900 and 1800 MHz, which Nokia Germany listed for Europe, the Middle East, Asia-Pacific and
+      Latin America, and the 2600b (RH-60) for 850 and 1900 MHz, for North America, where Nokia USA sold it through
+      Tracfone. Shipments began in the fourth quarter of 2004, when it was one of two colour entry models with the CDMA
+      3125 (RH-61). Nokia Germany asked 109 euros for it without a contract in March 2005 and 89 euros by October.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2004-06-14-g; nokia-2004-06-14-l; nokia-de-2600 (the networks and regions); nokiausa-2600 (Tracfone); nokia-2005-01-27; nokia-de-2600-price; nokia-de-2600-home; the catalog: identity.relations, identity.radio"
+  design:
+    value: >-
+      A classic bar of 108 x 46 x 21 mm and 80 cc, weighing 96 grams by Nokia Germany's figures, with its antenna
+      inside. Under the screen a single Navi key does whatever the word above it says, beside a clear key and scroll
+      keys for up, down, left and right, and the power key is part of the keypad. Its owner can change the Xpress-on
+      front and back covers, moving the key mat into the new front, and Nokia named its colours Tin Grey, Iron Blue,
+      Lime Tree Green, Pearl White and Silver Rose, each offered by region. A loudspeaker for hands-free calls and a
+      vibrating alert are built in, and the backlight can pulse in rhythm with the ringing tone.
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-2600 (the size, the weight, the antenna, the covers, the speaker); nokia-guide-2600 (the keys, the covers, the backlight); nokia-2004-06-14-g (the colours); the catalog: parts.keypad"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone on one six-layer board, 1HH, built round a UPP processor that the schematic labels
+      UPP8M version 2.6 or 2.10, with a UEM power chip, headed UEMK on its schematic sheet, and a Mjoelner radio chip
+      that also supplies the 26 MHz clock. Its software sits in 32 Mbit of external burst flash, and the system chapter
+      names no external RAM, only 2 Mbit inside the processor, although the chip the schematic names is an 8 Mbit one.
+      The screen is a 130 x 130 CSTN glass of 4,096 colours, a Samsung module in the spare-parts list; four white LEDs
+      and a converter for them, a hands-free speaker and a vibra at the foot of the board complete it, and one system
+      connector takes the charger and a headset jack. The catalog finds no camera, radio, Bluetooth, infrared or USB.
+    evidence: "[C:fw] [D]"
+    source: "the catalog: boards.engine, silicon.main_asic, silicon.pmic, silicon.rf, silicon.arm_core, memory.flash, memory.ram, open_questions.conflicts, parts.display, parts.lights, silicon.companions, parts.audio, parts.vibra, parts.connector, parts.camera, parts.fm, parts.bluetooth, parts.irda, parts.usb"
+    note: "the absences are the catalog's derived cells of RH-59; the shared service manual's feature list confirms them for RH-60"
+  reception:
+    value: >-
+      No review of the day was found. Nokia's own review of 2004 said that the first shipments of the 2600, which it
+      called a colour-screen monoblock, and of the 2650 had met a positive response from consumers, and Nokia's report
+      on 2005 counted strong demand for the 2600, with the 6230 family and the 1100 family, among the reasons the net
+      sales of its Mobile Phones group grew that year. In Germany its recommended price fell from 109 euros in March
+      2005 to 89 euros by October. Wikipedia says, without a source, that it sold 135 million units, which would rank it
+      among the most sold phones of all.
+    evidence: "[W]"
+    source: "nokia-6k-2005-02-28; nokia-2006-01-26; nokia-de-2600-price; nokia-de-2600-home; wikipedia-2600"
+  after:
+    value: >-
+      Wikipedia's infobox, without a reference, names the 2300 (RM-4) as its predecessor and the 1650 (RM-305),
+      announced in May 2007, as its successor, and the article sets it apart from the 2600 classic, another Nokia phone
+      of almost the same name. The library holds eight builds of RH-59, MCU software 3.28 to 6.42, dated from 29
+      September 2004 to 30 June 2006; a service bulletin says that the data package with MCU software 5.24 added support
+      for a new, unnamed UPP chip.
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-2600; the catalog: RM-305 identity.announced, firmware.census, firmware.versions, RH-60 silicon.main_asic_alternatives"
+    note: "the builds' dates as their identity blocks spell them, day first (29-09-04 to 30-06-06); the bulletin, rh59-009, is filed with the shared service manual"
+  notable:
+    - value: >-
+        Nokia's report on 2005 named strong demand for the 2600 among the reasons the net sales of its Mobile Phones
+        group grew that year, beside the 6230 family and the 1100 family
+      evidence: "[W]"
+      source: "nokia-2006-01-26"
+      note: "Nokia's report: 'strong demand for ... the entry level Nokia 1100 family and the Nokia 2600'"
+    - value: >-
+        A spreadsheet in an entry phone: its Sheet application kept a month of daily expenses and a year of monthly ones
+        by category, which Nokia offered for bookkeeping
+      evidence: "[W]"
+      source: "nokia-guide-2600; nokia-2004-06-14-l"
+    - value: >-
+        A colour screen without data: it had no GPRS, no browser, no multimedia messages and no Java, its messages being
+        text, picture and chat messages
+      evidence: "[W]"
+      source: "nokia-guide-2600; nokia-de-2600; gsmarena-2026"
+    - value: >-
+        Its service manual's baseband diagram has a block for a flashlight, a feature that no Nokia page read lists for
+        the 2600
+      evidence: "[C:fw] [W]"
+      source: "the catalog: parts.lights; nokia-de-2600; nokia-guide-2600"
+    - value: >-
+        The system chapter gives its processor only 2 Mbit of internal SRAM, while the schematic labels it a UPP8M, an 8
+        Mbit chip by its name: a conflict the catalog keeps open
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.main_asic, memory.ram, open_questions.conflicts"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "nokia-6k-2005-02-28 (a monoblock); wikipedia-2600 (a candybar); nokia-2004-06-14-g (classic styling)"
+    note: "Nokia's review of 2004 calls it a colour-screen monoblock, Wikipedia's infobox a candybar"
+  dimensions:
+    - value: "108 x 46 x 21 mm; 80 cc"
+      evidence: "[W]"
+      source: "nokia-de-2600"
+      note: "GSMArena gives 107 x 46 x 20 mm and 80 cc"
+    - value: "107.7 x 46.9 x 20.3 mm; 78 cc"
+      evidence: "[W]"
+      source: "nokia-guide-2600-us"
+      note: "Nokia's US guide, written for RH-59 and RH-60; disagrees with Nokia Germany's figures; not published"
+  weight:
+    - value: "96 g"
+      evidence: "[W]"
+      source: "nokia-de-2600; wikipedia-2600"
+      note: "Nokia's release of June 2004 gives 94.5 grams"
+    - value: "90 g"
+      evidence: "[W]"
+      source: "nokia-guide-2600-us"
+      note: "Nokia's US guide, with the BL-5C battery, for both types; disagrees with Nokia Germany's 96 g; not published"
+    - value: "94 g"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "disagrees with Nokia Germany's 96 g; not published"
+  display:
+    value: "1.5 in, 128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN)"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-2600 (the pixels, the colours); gsmarena-2004 (CSTN); gsmarena-2026 (the inches); the catalog: parts.display (a 130 x 130 CSTN glass)"
+    note: "the inches are GSMArena's present page's alone; its capture of 2004 gives none"
+  battery:
+    - value: "BL-5C, Li-Ion, 850 mAh"
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-2600-us; wikipedia-2600; the catalog: RH-60 parts.battery"
+      note: "Nokia's US guide is written for RH-59 and RH-60, and the service manual the two types share names the same battery"
+    - value: "BL-5C, Li-Ion, 900 mAh"
+      evidence: "[W]"
+      source: "nokia-de-2600"
+      note: "Nokia Germany's table of operating times; disagrees with the 850 mAh of Nokia's US guide and the service manual; not published"
+    - value: "Li-Ion, 820 mAh"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "disagrees with the BL-5C's 850 mAh; not published"
+  endurance:
+    - value: "talk up to 3.5 h; standby up to 250 h"
+      evidence: "[W]"
+      source: "nokia-2004-06-14-g; nokia-de-2600; gsmarena-2004"
+      note: "Nokia Germany gives a talk time of 2 to 3.5 h"
+    - value: "talk 2 to 3 h; standby 100 to 250 h"
+      evidence: "[W]"
+      source: "nokia-guide-2600-us"
+      note: "Nokia's US guide, for the BL-5C in both types; its talk time disagrees with the release's; not published"
+  camera:
+    value: "none"
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-2600; the catalog: RH-60 parts.camera"
+    note: "the feature list of the service manual the two types share"
+  memory:
+    value: "a phone book of up to 200 names in the phone and 250 on the SIM card; up to 60 text messages in the phone; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-2600; the catalog: RH-60 memory.card"
+    note: "GSMArena's present page gives 4 MB of internal memory"
+  connectivity:
+    value: "GSM 900/1800; no GPRS; one system connector for the charger and a headset jack; no infrared, no Bluetooth, no USB"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.radio, parts.connector, RH-60 parts.irda, RH-60 parts.bluetooth, RH-60 parts.usb; nokia-de-2600; gsmarena-2026 (no GPRS); nokia-guide-2600 (no data settings)"
+  media:
+    value: "polyphonic MIDI ringing tones, four voices by GSMArena's count, and a composer for monophonic ones; picture messages and text chat; three games installed (Mobile Soccer, Bounce, Nature Park); animated screen savers and colour themes; a hands-free speaker; no radio, no multimedia messages, no browser, no Java"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-2600; gsmarena-2004 (four voices); nokia-guide-2600 (picture messages, chat, no browser); wikipedia-2600 (the other game); the catalog: RH-60 parts.fm"
+    note: "Wikipedia says some phones came with the game Millennium Mission in place of Nature Park"
+  colours:
+    value: "Tin Grey, Iron Blue, Lime Tree Green, Pearl White and Silver Rose, by region"
+    evidence: "[W]"
+    source: "nokia-2004-06-14-g"
+    note: "Nokia's release: 'Tin Gray, Iron Blue, Lime Tree Green, Pearl White, and Silver Rose, depending on region'; GSMArena names iron blue and tree green"
+  price:
+    value: "EUR 109, recommended retail price without a contract, in Germany"
+    evidence: "[W]"
+    source: "nokia-de-2600-price; nokia-de-2600-home (89 euros by October 2005)"
+    note: "Nokia Germany's price page as captured on 12 March 2005; its start page of 28 October 2005 gives 89 euros; Nokia's release gives no price"
+  market:
+    value: "Europe, Africa, the Middle East, Asia-Pacific and the Americas"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-2600 (the networks, the languages); nokia-2004-06-14-g; the catalog: identity.radio"
+    note: "RH-59 is the GSM 900/1800 type, which Nokia Germany lists for Europe, the Middle East, Asia-Pacific and Latin America, with menu languages for Europe and Africa; Nokia's release aims it at consumers in new growth markets; shipping from the fourth quarter of 2004; the 2600b (RH-60) served North America"
+  line:
+    value: "entry"
+    evidence: "[W]"
+    source: "nokia-2004-06-14-g; nokia-2005-01-27"
+    note: "Nokia's report: 'two were entry models with color screens, the Nokia 2600 (GSM)'"
+  predecessor:
+    value: "the 2300 (RM-4)"
+    evidence: "[W]"
+    source: "wikipedia-2600"
+    note: "Wikipedia's infobox alone, without a reference; the 2300 has a second product type, RM-5; no Nokia source read names one"
+  successor:
+    value: "the 1650 (RM-305)"
+    evidence: "[W]"
+    source: "wikipedia-2600"
+    note: "Wikipedia's infobox alone, without a reference; no Nokia source read names one"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure with a source: Wikipedia's text gives 135 million units without a reference; Nokia's report on 2005 names the 2600 among the phones whose demand raised the net sales of its Mobile Phones group, without units"
+  sales_package:
+    value: "stickers with service and customer-support information, which come in the box; the rest of the box not found"
+    evidence: "[W]"
+    source: "nokia-guide-2600"
+    note: "the user's guide; no other source read lists the 2600's box: Nokia Germany's pages and Nokia's US guide give none"
+
+photos:
+  - file: "dct4/2600-rh59/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "grey"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2004*/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20040618181330id_/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/jpeg/05_2600_lowres.jpg"
+    date_read: "2026-10-09"
+    sha256: "9302c258b8d0c8961a4267caeedb36e6212bbe0e6d5437465bb9d3a99f41caf7"
+    bytes: 102373
+    width: 718
+    height: 881
+    file_sha256: "edc2a0fc44078468a4b7f971f31065f47b1d44384684ce9870ade6e8ea50cf75"
+    file_bytes: 31072
+    file_width: 718
+    file_height: 881
+    note: "the view as the catalog's photo pass recorded it: front, with a second unit in side view; silver/grey cover, front with a second unit side-on; Nokia press photo; only a low-resolution copy is archived"
+  - file: "dct4/2600-rh59/front-grey.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "grey"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20051030120738id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/2600_01.jpg"
+    date_read: "2026-10-12"
+    sha256: "74a2f7caaa6cb04a76d0ea18e4a5baa15542aebca18e508c720b28df278cd76d"
+    bytes: 79041
+    width: 407
+    height: 881
+    file_sha256: "6137aee5e58264d7e2cf5ef4eee4db53cb19768fe1f27f67643379eca73b4bf1"
+    file_bytes: 21562
+    file_width: 370
+    file_height: 800
+    note: "front on in Tin Gray, the phone alone, white ground; the press photo bank's picture 2600_01 (its high-resolution ZIP is not archived); the lead is the bank's picture 05, the front with a second unit side-on"
+  - file: "dct4/2600-rh59/front-white.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/*"
+    image_url: "https://web.archive.org/web/20060421024658id_/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/2600.swf?URLBackground=/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_2/_Content/_Static_Files/n2600_background.jpg&URLlookCloser=/nokia/0"
+    date_read: "2026-10-12"
+    sha256: "cf71ac7bf561d52bc78166a0f61c05a3a9c8992842fe5eb5f41982646ffb945e"
+    bytes: 10674
+    width: 215
+    height: 260
+    file_sha256: "7b7aaaa0c831e424c88dffe8bc78c50df461d780210669f60647fed97f22dd8c"
+    file_bytes: 6004
+    file_width: 215
+    file_height: 260
+    note: "front in Pearl White with a second unit side-on, the lead's arrangement in another colour, an orange menu on the display; a JPEG stream taken unchanged out of Nokia Asia's 2600 Flash presentation (2600.swf), its transparency mask left out, so the ground is black; the only copy found (the UK Flash file's colour pictures are under 250 px)"
+  - file: "dct4/2600-rh59/front-rose.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "rose"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/*"
+    image_url: "https://web.archive.org/web/20060421024658id_/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/2600.swf?URLBackground=/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_2/_Content/_Static_Files/n2600_background.jpg&URLlookCloser=/nokia/0"
+    date_read: "2026-10-12"
+    sha256: "632e6f6e168add3d8d8ba109ca60ba93050174eea5403281555099e0fb49b453"
+    bytes: 10404
+    width: 215
+    height: 260
+    file_sha256: "a0ac7612417aacfd2b63d5183d14d4e73928aee9e7e2b2dd5e52bdabed95b419"
+    file_bytes: 6050
+    file_width: 215
+    file_height: 260
+    note: "front in Silver Rose with a second unit side-on, the lead's arrangement in another colour, an orange menu on the display; a JPEG stream taken unchanged out of Nokia Asia's 2600 Flash presentation (2600.swf), its transparency mask left out, so the ground is black; the only copy found"
+
+identity:
+  designator:
+    value: "RH-59"
+    evidence: "[C]"
+    source: "prior:manifest row 113"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (stated to be based on the DCT4 engine; schematics sheet \"DCT-4 common baseband\")"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3L4 Iss1 2004-09/07-RH59_60-sysmo p. 9; 08-RH59_60-schematics p. 2"
+  names:
+    value: "Nokia 2600"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3L4 Iss1 2004-09/01-RH59_60-general p. 5"
+  relations:
+    value: "RH-59 / RH-60 treated as one unit: dual band 900/1800 or 850/1900"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3L4 Iss1 2004-09/01-RH59_60-general p. 5, 10"
+    note: "RH-60 = the 2600b of the archive name"
+  radio:
+    value: "GSM 900 / 1800 dual band (the 850/1900 pair is the other variant)"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3L4 Iss1 2004-09/01-RH59_60-general p. 5, 10-11; 07-RH59_60-sysmo p. 9"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named"
+    - value: "S40"
+      evidence: "[S]"
+      source: "prior:manifest row 113"
+      note: "the edition is unknown"
+  announced:
+    value: "2004-06-14"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200406/948871_5.html (http://web.archive.org/web/20040616133642/http://press.nokia.com/PR/200406/948871_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today expanded its entry level portfolio with the announcement of two new phones' (Nokia Connection, Helsinki and Singapore) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to be commercially available during the third quarter of 2004'"
+  released:
+    value: "2004-Q4"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200501/977727_5.html (http://web.archive.org/web/20050204123518/http://press.nokia.com/PR/200501/977727_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q4 2004 report: 'In the fourth quarter, Nokia began shipping nine new models … the Nokia 2600 (GSM)' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "UPP, D400; the text gives no revision and states 2 Mbit of internal SRAM"
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3L4 Iss1 2004-09/07-RH59_60-sysmo p. 23"
+    - value: "the schematic symbol at D400 is labelled \"UPP8M_V2.6_2.10\""
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3L4 Iss1 2004-09/08-RH59_60-schematics p. 6"
+    - value: null
+      evidence: "[U]"
+      note: "no parts list - fitted device; prior:work: \"UPP (rev unstated)\""
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1021 1120 1201 2201 1130 1131 2140 2142"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "26 MHz from the RF ASIC Mjoelner, divided by two to 13 MHz; DSP and MCU PLL multipliers; 32 kHz sleep clock; DBUS 13 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3L4 Iss1 2004-09/07-RH59_60-sysmo p. 10-11, 18"
+    - value: null
+      evidence: "[U]"
+      note: "ARM core"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  dsp:
+    - value: "one DSP inside UPP; DBUS controlled by the DSP"
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3L4 Iss1 2004-09/07-RH59_60-sysmo p. 10"
+    - value: null
+      evidence: "[U]"
+      note: "C55x phase"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 113)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "text: \"UEM\""
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3L4 Iss1 2004-09/07-RH59_60-sysmo p. 10"
+    - value: "schematics sheet title: \"UEMK\""
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3L4 Iss1 2004-09/08-RH59_60-schematics p. 2, 5"
+    - value: null
+      evidence: "[U]"
+      note: "revision and code; prior:work: UEM"
+  companions:
+    value: "LED supply converter N300"
+    evidence: "[C:fw]"
+    source: "doc:rh59/Repair Hints 1.0 2005-02-04 RH-59 p. 9"
+  rf:
+    - value: "MJOELNER RF ASIC"
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3L4 Iss1 2004-09/07-RH59_60-sysmo p. 10, 17"
+    - value: null
+      evidence: "[U]"
+      note: "part codes"
+
+memory:
+  flash:
+    - value: "external burst flash 4 Mbyte (32 Mbit)"
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3L4 Iss1 2004-09/07-RH59_60-sysmo p. 9, 23"
+    - value: "schematic: D450 \"AM29N323D... FLASHM 2Mx16\" on the sheet titled \"UPP, Combo memory\""
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3L4 Iss1 2004-09/08-RH59_60-schematics p. 6"
+    - value: "by the images: the flash driver lists 6 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "UPP-internal SRAM 2 Mbit; no external RAM stated"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3L4 Iss1 2004-09/07-RH59_60-sysmo p. 23"
+  nand_combo:
+    value: "none stated; the schematics sheet is titled \"Combo memory\" but shows a 2Mx16 flash symbol"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3L4 Iss1 2004-09/08-RH59_60-schematics p. 6"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "feature list: colour display 128x128"
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3L4 Iss1 2004-09/01-RH59_60-general p. 11"
+    - value: "spare-parts list: \"LCD MOD 130X130 4KCO CSTN SAMSUNG S9.0\" code 4850835"
+      evidence: "[C:fw]"
+      source: "doc:rh59/Spare Parts/2600_RH-59_Spare_Parts-003.doc, item I007"
+      note: "both recorded"
+  keypad:
+    - value: "power key integrated in the keypad; key pads with grounded outer ring and inner pad on the engine PWB"
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3L4 Iss1 2004-09/01-RH59_60-general p. 11; 07-RH59_60-sysmo p. 22"
+    - value: null
+      evidence: "[U]"
+      note: "key set"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    - value: "IHF speaker on the audio sheet of the schematics"
+      evidence: "[C:fw]"
+      source: "doc:rh59/L3L4 Iss1 2004-09/08-RH59_60-schematics p. 4"
+    - value: null
+      evidence: "[U]"
+      note: "amplifier part"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "system connector \"2DC + jack\" code 5469333; FBUS/MBUS"
+    evidence: "[C:fw]"
+    source: "doc:rh59/Spare Parts/2600_RH-59_Spare_Parts-003.doc, item I013; doc:rh59/L3L4 Iss1 2004-09/07-RH59_60-sysmo p. 9, 14"
+  vibra:
+    value: "internal vibra (\"e-vibra\" at the bottom of the PWB)"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3L4 Iss1 2004-09/01-RH59_60-general p. 11; 07-RH59_60-sysmo p. 23"
+  lights:
+    value: "white LEDs V318, V319, V322, V323 code 4865413; a flashlight block in the baseband block diagram"
+    evidence: "[C:fw]"
+    source: "doc:rh59/Spare Parts/2600_RH-59_Spare_Parts-003.doc; doc:rh59/L3L4 Iss1 2004-09/07-RH59_60-sysmo p. 9"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "a colour-display product on the smallest UPP (2 Mbit internal RAM, 32 Mbit flash, no external RAM stated)"
+    evidence: "[D]"
+    note: "from the cells of this row"
+
+boards:
+  engine:
+    value: "board 1HH, schematics version 1hh_06a; engine module codes 0516191 / 0263478; 6-layer PWB"
+    evidence: "[C:fw]"
+    source: "doc:rh59/L3L4 Iss1 2004-09/08-RH59_60-schematics p. 1-3; 01-RH59_60-general p. 5-6; 07-RH59_60-sysmo p. 10"
+  hwid:
+    value: null
+    evidence: "[U]"
+
+firmware:
+  census:
+    value: "8 builds; packages that name the type: ok 11; images by role: data-file 1463 mcu 8; versions 3.28 to 6.42; dates 29-09-04 to 30-06-06; decryption supported 8"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "9 packages; 8 MCU SW versions, 03.28 to 06.42"
+    evidence: "[C]"
+    source: "prior:manifest row 113"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.28, 3.36, 4.41, 4.42, 5.24, 5.82, 6.41, 6.42"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1021 1120 1201 2201 1130 1131 2140 2142; by build: 3.28 to 3.36: 0120 0121 1021 1120 1201 2201; 4.41 to 6.42: 0120 0121 1021 1120 1130 1131 1201 2140 2142 2201"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x00022000, 0x000E0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8828 0020:88C0 0020:88DA 00EC:22F0 00EC:22FA 00EC:2227"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 8; bytes: dsp 315644; head (count/first byte/fill): dsp 00FF/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "14 self-tests named in a build: ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_PPM_VALIDITY_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "22 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31-32 hardware drivers named by source file in a build; by kind: audio audio, buzz; clock pll; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim_emulator"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "319 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lead3-head-00ff"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "'UPP (rev unstated)', UEM (prior:manifest row 113)"
+      finding: "the schematic symbol at D400 is labelled 'UPP8M_V2.6_2.10', the sheet title says 'UEMK'; the text: 2 Mbit internal SRAM, 32 Mbit flash; the LCD list item is 130x130 4k CSTN against '128x128' in the feature list"
+      source: "reading:dct4: sysmo p. 23; schematics p. 2, 5-6; spare-parts list"
+    - about: "memory.ram"
+      kind: "documents"
+      record: null
+      finding: "the system chapter's 2 Mbit of internal SRAM beside a schematic that labels D400 UPP8M_V2.6_2.10, an 8 Mbit die by its name; the catalog files the die by the schematic (upp8m-v2), as for the 2600b RH-60"
+      source: "reading:dct4: sysmo p. 23; schematics p. 6"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 113
+      designator: "RH-59"
+      family: "UPP (rev unstated)"
+      model: "2600"
+      network: "GSM"
+      main_asic: "UPP"
+      companion: "UEM"
+      packages: 9
+      mcu_sw_versions: 8
+      first_version: "03.28"
+      last_version: "06.42"
+  documents:
+    - "doc:rh59: L3/L4 Issue 1 2004-09 (9 chapters; the parts chapter is a pointer to bulletins, no component list), L1/L2 1.0, Repair Hints 1.0, level-2 spare-parts .doc, bulletins; component codes missing (archive listing read 2026-10-08)"
+  documents_status: null
+  web:
+    - key: "nokia-2004-06-14-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia expands entry-level portfolio with the launch of Nokia 2650 phone and Nokia 2600 phone"
+      date: "2004-06-14"
+      url: "http://press.nokia.com/PR/200406/948871_5.html"
+      archived: "http://web.archive.org/web/20040616133642/http://press.nokia.com/PR/200406/948871_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-06-14-l"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "High Five: Nokia Bolsters its Mobile Phone Product Portfolio"
+      date: "2004-06-14"
+      url: "http://press.nokia.com/PR/200406/948888_5.html"
+      archived: "http://web.archive.org/web/20040616143737/http://press.nokia.com/PR/200406/948888_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-01-27"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports fourth-quarter 2004 net sales of EUR 9.1 billion, EPS EUR 0.23, and Nokia reports 2004 net sales of EUR 29.3 billion, EPS EUR 0.70"
+      date: "2005-01-27"
+      url: "http://press.nokia.com/PR/200501/977727_5.html"
+      archived: "http://web.archive.org/web/20050204123518/http://press.nokia.com/PR/200501/977727_5.html"
+      read: "2026-10-10"
+    - key: "nokia-6k-2005-02-28"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Report on Form 6-K for February 2005: proxy material for the Annual General Meeting 2005, with the Review by the Board of Directors 2004"
+      date: "2005-02-28"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000104746905004946/a2152554z6-k.htm"
+      archived: null
+      read: "2026-10-12"
+    - key: "nokia-2006-01-26"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports fourth quarter 2005 net sales of EUR 10.3 billion, EPS of EUR 0.25 and Nokia reports 2005 net sales of EUR 34.2 billion, EPS of EUR 0.83"
+      date: "2006-01-26"
+      url: "http://press.nokia.com/PR/200601/1031482_5.html"
+      archived: "http://web.archive.org/web/20060209120321/http://press.nokia.com/PR/200601/1031482_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-2600"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User Guide for Nokia 2600, issue 1"
+      date: "2004"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_2600_UG_en.pdf"
+      archived: "http://web.archive.org/web/20041112055720/http://nds1.nokia.com:80/phones/files/guides/Nokia_2600_UG_EN.pdf"
+      read: "2026-10-12"
+    - key: "nokia-guide-2600-us"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 2600 User Guide, part no. 9232833, issue 1"
+      date: "2004"
+      url: "http://downloads.nokiausa.com/userguides/2600.PDF"
+      archived: "http://web.archive.org/web/20050210180333/http://downloads.nokiausa.com:80/userguides/2600.PDF"
+      read: "2026-10-12"
+    - key: "nokia-de-2600"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 2600 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/2600/funktionen/113330.html"
+      archived: "http://web.archive.org/web/20041124215828/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/2600/funktionen/113330.html"
+      read: "2026-10-12"
+    - key: "nokia-de-2600-price"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 2600 - Preisinformation"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/2600/preisinformation/140390.html"
+      archived: "http://web.archive.org/web/20050312164345/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/2600/preisinformation/140390.html"
+      read: "2026-10-12"
+    - key: "nokia-de-2600-home"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 2600"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/2600/startseite/113710.html"
+      archived: "http://web.archive.org/web/20051028031057/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/2600/startseite/113710.html"
+      read: "2026-10-12"
+    - key: "nokiausa-2600"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 2600 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/2600"
+      archived: "http://web.archive.org/web/20050225021913/http://www.nokiausa.com:80/phones/2600"
+      read: "2026-10-12"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 2600 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_2600-814.php"
+      archived: "http://web.archive.org/web/20041022013222/http://www.gsmarena.com:80/nokia_2600-814.php"
+      read: "2026-10-12"
+    - key: "gsmarena-2026"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 2600 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_2600-814.php"
+      archived: null
+      read: "2026-10-10"
+    - key: "wikipedia-2600"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 2600"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_2600"
+      archived: null
+      read: "2026-10-12"

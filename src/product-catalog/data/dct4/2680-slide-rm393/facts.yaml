@@ -1,0 +1,377 @@
+schema: 7
+
+summary:
+  designator: "RM-393"
+  aliases: []
+  model: "2680 slide"
+  names:
+    - "2680 slide"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.11"
+  pmic:
+    - "Liteplus v2.2"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th/6th"
+  announced: "2008-04-02"
+  released: "2008-09"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 5
+  mcu_sw_versions: 2
+  first_version: "04.56"
+  last_version: "05.28"
+  census: "no-build"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-393"
+    evidence: "[C]"
+    source: "prior:manifest row 92"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (the manual names the UPP as the DCT4-generation baseband ASIC); engine 'BB4.0 Liteplus'"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 150, p. 152"
+  names:
+    value: "Nokia 2680 slide"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 17; zip name"
+  relations:
+    value: "RM-392 = EU version (GSM 900/1800); RM-393 = US version (GSM 850/1900)"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 17"
+  radio:
+    value: "GSM 850/1900 dual band; GPRS class 6"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 17"
+  ui_platform:
+    - value: "Series 40 ('OS: ISA', 'UI Style: S40', 'Douglas 8 UI style', 3 soft keys), MIDP 2.0 Java, MMS 1.2"
+      evidence: "[C:fw]"
+      source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 18"
+    - value: "S40 5th/6th"
+      evidence: "[D]"
+      source: "prior:manifest row 92"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2008-04-02"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1205731 (http://web.archive.org/web/20080405120458/http://www.nokia.com/A4136001?newsid=1205731), read 2026-10-10"
+    note: "Nokia's release: 'Nokia unveils four new devices …' (Johannesburg): 'Nokia's first slide device for entry markets, the Nokia 2680 slide'; expected at the announcement: 'expected to begin shipping in the third quarter of 2008'"
+  released:
+    value: "2008-09"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_2680_slide-2337.php, read 2026-10-10"
+    note: "GSMArena (a phone database): GSMArena's Announced field: '2008, April. Released 2008, September'"
+  dates:
+    value: "manual Issue 1 07/2008"
+    evidence: "[C:fw]"
+    source: "zip folder names"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 150"
+  main_asic:
+    value: "UPP8M v6.11: 'UPP8Mv6.11' in the text, symbol 'UPP8M_V6.11_PROD' on the RM-392 schematics"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 150; doc:rm392/Schematics 1.0 2008-08-07 RM-392/2680s_RM392_schematics_v1_0 p. 3"
+  arm_core:
+    value: "ARM7TDMI rev4 16/32-bit RISC MCU core"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 150"
+  clocks:
+    value: "26 MHz reference oscillator at the RF IC (N7600), 13 MHz in the UPP; 32 kHz sleep clock/RTC in the Liteplus"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 112, p. 150"
+  dsp:
+    - value: "one TI Lead3 16-bit DSP 'phase2+' core with DMA controller inside the UPP"
+      evidence: "[C:fw]"
+      source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 150"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 92)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "'Liteplus': symbol 'LITEPLUS_V2.2_WDENA' on the schematics; no back-up battery connection"
+    evidence: "[C:fw]"
+    source: "doc:rm392/Schematics 1.0 2008-08-07 RM-392/2680s_RM392_schematics_v1_0 p. 3; doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 150"
+  companions:
+    - value: "'Haze' chip between the UPP and the display; BT & FM IC (N6000, I2C + I2S on the schematics); separate audio amplifier; white-LED DC/DC on Liteplus KDLIGHT"
+      evidence: "[C:fw]"
+      source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 74, p. 150, p. 158; doc:rm392/Schematics 1.0 2008-08-07 RM-392/2680s_RM392_schematics_v1_0 p. 2"
+    - value: "an 'HWA shielding lid' is in the level-2 spare parts (an accelerator under a can)"
+      evidence: "[C:fw]"
+      source: "doc:rm392/Spare Parts/2680_Slide_RM-392_Spare_Parts-002.xls sheet 'Spare parts for level 2' r. 35"
+  rf:
+    value: "PMB3258 V1.1 RF IC (N7600, 'Mjoelner' in the text); FEM RFMD3283 (N7700)"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 73-74; doc:rm392/Schematics 1.0 2008-08-07 RM-392/2680s_RM392_schematics_v1_0 p. 5"
+
+memory:
+  flash:
+    value: "128 Mbit NOR, multiplexed interface, 1.8 V, in a combo package"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 150"
+  ram:
+    value: "16 Mbit PsRAM in the combo; the manual prints 4.5 Mbit internal RAM for the UPP8M"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 150"
+  nand_combo:
+    value: "combo NOR 128 Mbit + PsRAM 16 Mbit; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 150"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+  user_drive:
+    value: "'user data' in the NOR flash"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 150"
+
+parts:
+  display:
+    value: "128x160 TFT: 'LCD AM TFT LTPSi 128x160 COG Baffin' 4850108 in the level-2 spare parts of the EU sibling RM-392, and 65536 colours, 128x160 in the baseband text; the feature list's '320x240 TFT' does not fit (wording of the 5000); LCD on the slide module, 30-pin board-to-board, driven by the UPP through the Haze chip per the manual"
+    evidence: "[C:fw]"
+    source: "doc:rm392/Spare Parts/2680_Slide_RM-392_Spare_Parts-002.xls sheet 'Spare parts for level 2' r. 14; doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 17, p. 150, p. 158"
+  keypad:
+    value: "slide; keymat with 4-way navigation and centre select, 3 soft keys; 5x5 matrix of 21 keys on the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 18, p. 150, p. 158"
+  camera:
+    value: "VGA: 'CAMERA MOD CMOS SMIA65 VGA-SE 640x480' 4858040 (ST) or 'CAMERA MODULE CCP2 SMIA 65 VGA' 4858128 (Toshiba); '640 x 480 pixel sensor' in the camera chapter; the feature list's '1.3 MPix' does not fit"
+    evidence: "[C:fw]"
+    source: "doc:rm392/Spare Parts/2680_Slide_RM-392_Spare_Parts-002.xls sheet 'Spare parts for level 2' r. 38-39; doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 17, p. 129, p. 134"
+  audio:
+    value: "16 mm 'Slim Malt' IHF speaker on a separate audio amplifier; earpiece; MP3/AAC ringing tones"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 17-18, p. 150"
+  fm:
+    value: "FM radio combined with Bluetooth in one IC (N6000)"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 17, p. 74"
+  bluetooth:
+    value: "Bluetooth in the BT & FM IC (N6000)"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 17, p. 74"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 17"
+  usb:
+    value: "none stated for the phone"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 17"
+  connector:
+    value: "Easy Flash II system connector; battery BL-4S"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 17, p. 166"
+  vibra:
+    value: "built-in vibra"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 17"
+  lights:
+    value: "white-LED DC/DC driver on Liteplus KDLIGHT; pulsating-light indication"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 18, p. 150"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "slide position sensing is not described in the pages read"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "display bridge 'Haze'; feature page disagrees with the technical chapters on display and camera"
+    evidence: "[C:fw]"
+    source: "doc:rm392/L3 L4 Issue 1 2008-07/2680slide_RM-392_393_SM_L3&4 p. 17, p. 158"
+
+boards:
+  engine:
+    value: "PWB '2mn_41a' on the RM-392 schematics sheets"
+    evidence: "[C:fw]"
+    source: "doc:rm392/Schematics 1.0 2008-08-07 RM-392/2680s_RM392_schematics_v1_0 p. 1-4"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "no build read: ok 5 on its shelf name no product type (their software images name another type or none)"
+    evidence: "[C:fw]"
+    source: "census:dct4 other platforms"
+  library:
+    value: "5 packages; 2 MCU SW versions, 04.56 to 05.28"
+    evidence: "[C]"
+    source: "prior:manifest row 92"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "haze"
+    basis: "documents"
+    from:
+      - "parts.display"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "cam-smia"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.pmic"
+      kind: "record"
+      record: "companion UEMCLite (prior:manifest row 92)"
+      finding: "'Liteplus' (schematics symbol LITEPLUS_V2.2_WDENA); the display is 128x160 and the camera VGA by the spare parts, against the feature page's 320x240 and 1.3 MP"
+      source: "reading:dct4: schematics p. 3; level-2 sheet r. 14, r. 38-39"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 92
+      designator: "RM-393"
+      family: "UPP8M v6.x"
+      model: "2680 slide"
+      network: "GSM"
+      main_asic: "UPP8M v6.11"
+      companion: "UEMCLite"
+      packages: 5
+      mcu_sw_versions: 2
+      first_version: "04.56"
+      last_version: "05.28"
+  documents:
+    - "doc:rm392: L1/L2 1.0, L3/L4 Issue 1 2008-07 (one PDF, 176 pages), schematics 1.0 for RM-392 (6 pages, partial text layer), 'Spare Parts/2680_Slide_RM-392_Spare_Parts-002.xls' (level-2 mechanical parts only, RM-392). Read: L3/L4 p. 17-18, 73-74, 112, 129-134, 150-158, 166; schematics p. 1-5; the spreadsheet. No engine BOM, no bulletins, nothing RM-393-specific. Note: the system-module chapter is shared text."
+  documents_status: null
+  web: []

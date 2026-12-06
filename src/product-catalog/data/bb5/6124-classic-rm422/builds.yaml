@@ -1,0 +1,186 @@
+schema: 7
+designator: "RM-422"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-422"
+    packages: 12
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA SWAP"
+census_packages: 2
+
+builds:
+  - build: "d8c8b390d38aa70113845dc451d1d95105ccacc36f46ae4b5e6e8d6ec7ae69e9"
+    version: "04.34"
+    version_source: "sw.txt"
+    date: "04-03-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-422"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm422_04.34_prd_core.fpsx"
+        size: 45749965
+        sha256: "d8c8b390d38aa70113845dc451d1d95105ccacc36f46ae4b5e6e8d6ec7ae69e9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750172
+        code_id: "bf24da492ba1a462ccfc912e6cf67d1d922ff09145795cffcc6e5f6e22eb94b5"
+    packages:
+      - file: "rm422_CareDP_10.0_EMEA_APAC.exe"
+        size: 281241236
+        sha256: "6d1e64e154e092205df9a14bef76ce57982afac06e79eb23142b8998dd8d241c"
+  - build: "63a937bc61cedaabb2f4280d93dddc478f88fe89a12c8a045288029b05371c73"
+    version: "04.40"
+    version_source: "sw.txt"
+    date: "13-06-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-422"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm422_04.40_prd_core.fpsx"
+        size: 45786902
+        sha256: "63a937bc61cedaabb2f4280d93dddc478f88fe89a12c8a045288029b05371c73"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750172
+        code_id: "bf24da492ba1a462ccfc912e6cf67d1d922ff09145795cffcc6e5f6e22eb94b5"
+    packages:
+      - file: "rm422_CareDP_10.0_EMEA_APAC.exe"
+        size: 281241236
+        sha256: "6d1e64e154e092205df9a14bef76ce57982afac06e79eb23142b8998dd8d241c"
+      - file: "rm422_CareDP_10.1_EMEA_APAC.exe"
+        size: 54254920
+        sha256: "4bbb2b7fcedf92784f660758cd3201f6ce562d8a1c4a06a8859b3cb72f6c92d9"
+  - build: "3042133fd2a5d2cef816b5f3644090e5025da1845891777ce4743841132502b6"
+    version: "04.61"
+    version_source: "sw.txt"
+    date: "02-09-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-422"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm422_04.61_prd_core.fpsx"
+        size: 45789974
+        sha256: "3042133fd2a5d2cef816b5f3644090e5025da1845891777ce4743841132502b6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750624
+        code_id: "7b9debc121d80f112c6af859c2b89a341ce4a39f7c38f02ff7b53e620fd6a8a8"
+    packages:
+      - file: "rm422_CareDP_10.0_EMEA_APAC.exe"
+        size: 281241236
+        sha256: "6d1e64e154e092205df9a14bef76ce57982afac06e79eb23142b8998dd8d241c"
+  - build: "46ba8eedc03cfb5be85c00e36f1100cdd00aec6a635156aea1931f9f8113a655"
+    version: "05.22"
+    version_source: "sw.txt"
+    date: "09-02-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-422"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm422_05.22_prd_core.fpsx"
+        size: 45846806
+        sha256: "46ba8eedc03cfb5be85c00e36f1100cdd00aec6a635156aea1931f9f8113a655"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750624
+        code_id: "7b9debc121d80f112c6af859c2b89a341ce4a39f7c38f02ff7b53e620fd6a8a8"
+    packages:
+      - file: "rm422_CareDP_10.0_EMEA_APAC.exe"
+        size: 281241236
+        sha256: "6d1e64e154e092205df9a14bef76ce57982afac06e79eb23142b8998dd8d241c"

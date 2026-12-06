@@ -1,0 +1,352 @@
+schema: 7
+
+summary:
+  designator: "NPB-1BB"
+  aliases: []
+  model: "unknown"
+  names:
+    - "unknown"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "LEAD (C54x) with mask ROM, API; one uploaded run a build [C:fw]"
+  ui: null
+  announced: null
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 7
+  mcu_sw_versions: 3
+  first_version: "03.03"
+  last_version: "04.03"
+  census: "joined"
+  builds: 4
+  depth: "full"
+  documents: "none"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "NPB-1BB"
+    evidence: "[C:fw]"
+    source: "census:dct3 product types"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "dct3"
+      evidence: "[D]"
+      source: "census:dct3 image platform"
+      note: "the image platform generation of the product's packages (the folder)"
+    - value: "the DCT-3 image platform generation by the images: FIASCO flash files with a DCT-3 version block and ARM code"
+      evidence: "[C:fw]"
+      source: "census:dct3 method, the DCT-3 folder"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  names:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  relations:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  radio:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  ui_platform:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  announced:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — Variants of the 3390's NPB-1 (catalog relations cell). No public source names NPB-1BB or NPB-1RB (a web search and Nokia's releases: nothing); if they are 3390 builds they inherit the 3390's line (announced 2000-10-26, release unknown)."
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — Variants of the 3390's NPB-1 (catalog relations cell). No public source names NPB-1BB or NPB-1RB (a web search and Nokia's releases: nothing); if they are 3390 builds they inherit the 3390's line (announced 2000-10-26, release unknown)."
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+
+silicon:
+  family:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  main_asic:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  arm_core:
+    value: "by the images: no MMU set-up, ARMv4T forms, big-endian: the ARM7TDMI class"
+    evidence: "[D]"
+    source: "census:dct3 MCU images"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  dsp:
+    value: "by the images: one run of C54x code in every MCU image (3 distinct, 29184-29696 bytes) -- the code the MCU uploads beside the mask ROM [D]"
+    evidence: "[C:fw] [D]"
+    source: "census:dct3 DSP code"
+  pmic:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+
+memory:
+  flash:
+    value: "by the images: the MCU image is written from 0x200000 (FIASCO blocks at their address less 0x200000)"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images"
+  ram:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  eeprom:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+
+parts:
+  display:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  keypad:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no document names this product type: the census reads it from its packages alone (reading:dct3: no service document names NPB-1BB; the model is unknown)"
+
+firmware:
+  census:
+    value: "4 builds; depth full: every file of the DCT-3 collection was read; packages: ok 7; images by role: mcu 4 ppm 10; versions 03.03 to 04.03; dates 22-Apr-02 to 05-May-03; every image plain: nothing is enciphered"
+    evidence: "[C:fw]"
+    source: "census:dct3 per product type; the census of 2026-10-09"
+    note: "a build is a distinct MCU image"
+  library:
+    value: "7 packages in the DCT-3 collection; 3 versions, 03.03 to 04.03"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+  versions:
+    value: "03.03, 04.02, 04.03"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images (the version block at the fixed place 0x1FC)"
+  core:
+    value: "no build sets up an MMU (no coprocessor-15 pattern); architecture level v4t by the instruction forms: the ARM7TDMI class, probed big-endian"
+    evidence: "[D]"
+    source: "census:dct3 MCU images"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "the flash mapped at 0x200000; the MCU image runs 00200000-0040A100 to 00200000-0041A300 (by build); language packs at 0x00490000, letters A B; the market files' erase limits 00200000-005DFFFF; the market files: markets 6 packs 0"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images, language packs"
+  dsp:
+    value: "one run of C54x code in every MCU image: 3 distinct by CodeId, 29184-29696 bytes; it lies 0.82 to 0.83 of the way through the MCU image"
+    evidence: "[C:fw] [D]"
+    source: "census:dct3 DSP code (probe::c54x)"
+    note: "the run is found by its density of C54x opcodes [D]; that it is the code the MCU uploads into the DSP beside its mask ROM is the reading prior work supports [D]; the mask ROM itself is in no package"
+  product_codes:
+    value: "firmware ids in the version blocks: 1BB1D34A, 99972054, DEF6A0C9"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images"
+
+hardware:
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "c54x-mask-rom"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the DSP's mask ROM: in no package; what the uploaded run does beside it"
+      closes_by: "hardware"
+      source: "census:dct3 DSP code"
+    - question: "the model and the hardware: no document names NPB-1BB"
+      closes_by: "documents"
+      source: "reading:dct3"
+
+sources:
+  readings:
+    - "census:dct3"
+  record: []
+  documents: []
+  documents_status: "no document names NPB-1BB (reading:dct3"
+  web: []

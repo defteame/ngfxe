@@ -1,0 +1,14 @@
+schema: 7
+designator: "RM-514"
+census: "none"
+
+library:
+  - row: 82
+    designator: "RM-514"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 82"
+
+builds: []

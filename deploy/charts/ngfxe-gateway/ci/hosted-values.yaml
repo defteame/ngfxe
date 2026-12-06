@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MPL-2.0
+# A hosted environment's values, for `cargo xtask deploy check` (helm template, then kubeconform and the chart's rules):
+# example.com's, every switch on.
+image:
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+env: prod
+origin: https://app.example.com
+gate:
+  secretName: ngfxe-gateway-gate
+relay: true
+dayMiB: 5120
+trustCloudflare: true
+log:
+  enabled: true
+abuse:
+  enabled: true
+priorityClassName: ngfxe-prod
+extraEnv:
+  NGFXE_GW_REFUSE: example.com

@@ -1,0 +1,399 @@
+schema: 7
+designator: "NHL-2NA"
+census: "joined"
+
+library:
+  - row: 183
+    designator: "NHL-2NA"
+    packages: 22
+    mcu_sw_versions: 7
+    first_version: "03.16"
+    last_version: "05.07"
+    source: "prior:manifest row 183"
+  - row: 182
+    designator: "NHL-2"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 182"
+census_packages: 16
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0089:8874"
+  - "0089:8876"
+
+builds:
+  - build: "dcc12b55f2fcbb9d2c7e0cd1f074d8779ac7601fa879f30ef5611def460673db"
+    version: "3.16"
+    version_source: "sw.txt"
+    date: "15-08-02"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-2NA"
+    asic_ids:
+      - "0082"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL21031.6C1"
+        size: 15776563
+        sha256: "b89dd723dc5e1ecc00d84a132c5c1bf23cbb67754d647fa69cbd9b6f157ce9ae"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 344232
+        code_id: "5492c127aa24134facd756180166f4a581b536126c91e71d72871a49b795b8a5"
+    packages:
+      - file: "7650 NHL-2NA/NHL2NA_dp400_mcu316.exe"
+        size: 39168495
+        sha256: "a48f99d8fb4cd50c66ed00e3f9e4f64c384bd436d2dbaff517a5413cd9767ff0"
+      - file: "7650 NHL-2NA/nhl2_316.exe"
+        size: 35805199
+        sha256: "1e9b7d5e05e60a16f5c57277ea97f78ac7b7deb859305f5f55563dd51a395aaa"
+  - build: "1f7b0892a2cfa7c42d24aefde26cbf34d94547101807b884fa09408d2feb5894"
+    version: "4.37"
+    version_source: "sw.txt"
+    date: "24-10-02"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-2NA"
+    asic_ids:
+      - "0082"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL21043.7C1"
+        size: 15866843
+        sha256: "eb1ecdad0cbc190fe6658f9c1a9a1b07c571d666d40db6f9e5693840760174be"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 344232
+        code_id: "524b04ce4a48c2413fd290774b95dcf91c0a26efb859a25879af3a520d5014bf"
+    packages:
+      - file: "7650 NHL-2NA/NHL2NA_dp_v_5_0_MCUSW_4_37.exe"
+        size: 16333188
+        sha256: "4084ec371ff5eb28ce45eb15686b264ad534c3bb73ea292a86cad23b081a0789"
+  - build: "4b794bd44a77474ec417dfc9aa2aaf6cb5f9a9f5989905f233478b5785ee2a5a"
+    version: "4.39"
+    version_source: "sw.txt"
+    date: "30-10-02"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-2NA"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL21043.9C1"
+        size: 15862749
+        sha256: "09c89b55da296787d7ee53f3fafc8945828c67839ff4b26815f365e168a9aa4d"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 344232
+        code_id: "524b04ce4a48c2413fd290774b95dcf91c0a26efb859a25879af3a520d5014bf"
+    packages:
+      - file: "7650 NHL-2NA/NHL2NA_dp_v_6_0_MCUSW_4_39.exe"
+        size: 52377693
+        sha256: "dc1187c1585e3a985b02dd849472bb27acf35e2d55f586dfd2710c2d140ff163"
+  - build: "013d986f8c225f1262ca1501a180f138f3c0fbc1de92947b8479f9f6dfa27735"
+    version: "4.46"
+    version_source: "sw.txt"
+    date: "24-01-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-2NA"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL21044.6C3"
+        size: 16838791
+        sha256: "b726e66a49c0b5273fe6f2a855e63f4f4ecc8b0b65e01242bd04a69d4bdb4594"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 344232
+        code_id: "524b04ce4a48c2413fd290774b95dcf91c0a26efb859a25879af3a520d5014bf"
+    packages:
+      - file: "7650 NHL-2NA/nhl2na_446_hk.exe"
+        size: 12540135
+        sha256: "260d0f2f7fd83fcbe646b9ceced4cba8a9670e435680378b1085cff6a0135a57"
+  - build: "12869eec5ad543275d70abcab0528b634a39956ee6da9503eb0ed0af079a71a1"
+    version: "4.46"
+    version_source: "sw.txt"
+    date: "24-01-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-2NA"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL21044.6C5"
+        size: 16863397
+        sha256: "eac78ed402afb9d983a772370126db66e41bee1207439dfe9c9f0d0041fcff93"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 344232
+        code_id: "524b04ce4a48c2413fd290774b95dcf91c0a26efb859a25879af3a520d5014bf"
+    packages:
+      - file: "7650 NHL-2NA/NHL2NA_dp800_mcu446.exe"
+        size: 12528201
+        sha256: "2e4ebf9c2cece126a36b3f31de241e58846c8ab67e353810f667a63e70d1cc5f"
+  - build: "79879825a9b2018df495cc4aa82efc0331afc1c534d471161f4bfdb4b4c6426e"
+    version: "4.46"
+    version_source: "sw.txt"
+    date: "24-01-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-2NA"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL21044.6C4"
+        size: 16912609
+        sha256: "5fbb5c0c064898bf9855b7ed4c2d9d2527cdff18ffb13782f7f7e768431298fb"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 344232
+        code_id: "524b04ce4a48c2413fd290774b95dcf91c0a26efb859a25879af3a520d5014bf"
+    packages:
+      - file: "7650 NHL-2NA/nhl2na_446_ch.exe"
+        size: 12578761
+        sha256: "ec0cbb956625aa13167b10674b9955a0c1c259084705e6fca385f7a7afc60c6b"
+      - file: "7650 NHL-2NA/nhl2na_446_ch_dp4_0.exe"
+        size: 13072073
+        sha256: "098d3e5faa32436020b5a7a6f98b401d731dd8bc716b49faca59c85bec7efe92"
+  - build: "8f8295ce16c8df38992d33eb81a29b5593fff1ecde39b992cfa57bdd22615035"
+    version: "4.46"
+    version_source: "sw.txt"
+    date: "24-01-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-2NA"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL23244.6C3"
+        size: 17012874
+        sha256: "eaab5e86b3165d25d0d967a5678b8c852366950c30f9c08d965c7a9d5ffc17af"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 344232
+        code_id: "524b04ce4a48c2413fd290774b95dcf91c0a26efb859a25879af3a520d5014bf"
+    packages:
+      - file: "7650 NHL-2NA/NHL2NA_dp_HONGKONG_v_4_0_MCUSW4_46.exe"
+        size: 14004831
+        sha256: "22a3c15ed35be7a804af4f8be235ba0876fe55771cb7bf8ed4a4ee6a0484e37b"
+  - build: "d5f3f63c11560c1192202687bd990cbc11af5c3693767463be13d5c4d8f23c59"
+    version: "4.46"
+    version_source: "sw.txt"
+    date: "24-01-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-2NA"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL21044.6C1"
+        size: 15899657
+        sha256: "522d5a7da347b8405a754a8f7d2fb59fdedb0df77cbb121d98fbf3aa6df3aed6"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 344232
+        code_id: "524b04ce4a48c2413fd290774b95dcf91c0a26efb859a25879af3a520d5014bf"
+    packages:
+      - file: "7650 NHL-2NA/NHL2NA_dp700_mcu446.exe"
+        size: 14953101
+        sha256: "6d01b8782d6cf792886fa1420004f8ab814fc870c630b4b950e7a03bd2d8118a"
+      - file: "7650 NHL-2NA/nhl2na_446_eur_dp7_0.exe"
+        size: 15357629
+        sha256: "5880212c68a37138a15e427c99061a21439eaff7856b405319080b1f00d4e2d9"
+  - build: "d74163917547e36894bc4384b75786b6a4fe936e6d4a8ed49f98160837c8a1f6"
+    version: "4.46"
+    version_source: "sw.txt"
+    date: "24-01-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-2NA"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL23244.6C1"
+        size: 16073740
+        sha256: "d20f3ccba0c5215de66bb97cc2f30523786a045c9e6b9919affaf949c99f6911"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 344232
+        code_id: "524b04ce4a48c2413fd290774b95dcf91c0a26efb859a25879af3a520d5014bf"
+    packages:
+      - file: "7650 NHL-2NA/NHL2NA_dp_EUR_v_8_0_MCUSW4_46.exe"
+        size: 58132996
+        sha256: "27905228bae525175bbb21656d524df7efbd666594e395fb2099aaac13bec480"
+  - build: "12280c3ca9d495c12e83719f9f9cef8fc0ff3309aebca0920dbd4dbf3d3fab20"
+    version: "4.47"
+    version_source: "sw.txt"
+    date: "26-02-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-2NA"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL23244.7C1"
+        size: 16077846
+        sha256: "7f1e5053d2f67367b70d0fad89cd875e01d7225c9a5ecae993f87bfe5cc475be"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 344232
+        code_id: "524b04ce4a48c2413fd290774b95dcf91c0a26efb859a25879af3a520d5014bf"
+    packages:
+      - file: "7650 NHL-2NA/NHL2NA_dp_EUR_v_8_1_MCUSW4_47.exe"
+        size: 12367882
+        sha256: "158d3c21ac510580666104cf27f7abbb667d801ca1b6541047a17467231ca3aa"
+  - build: "2737d6d9bb53303f5a19f3d39eb84525b9b15e2e1d744e68cd502c873ad22f99"
+    version: "5.06"
+    version_source: "sw.txt"
+    date: "02-06-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-2NA"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL23250.6C1"
+        size: 16082022
+        sha256: "d314f4b7ac11aa85de439ca189162636080ab9b8ace1f9bfe5971d649ecd816e"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 344232
+        code_id: "524b04ce4a48c2413fd290774b95dcf91c0a26efb859a25879af3a520d5014bf"
+    packages:
+      - file: "7650 NHL-2NA/NHL2NA_dp_EUR_v_9_0_MCUSW5_06.exe"
+        size: 62121299
+        sha256: "07b7d18ab574fef3072d0e451f0262b1799f2130014beae4e40a6aa99ae7c148"
+  - build: "67cbf7d94a7ca6b2b591cb0aeafde7a04068629b8dfd5653c89c17d37eff6c85"
+    version: "5.06"
+    version_source: "sw.txt"
+    date: "02-06-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-2NA"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL23250.6C4"
+        size: 17074464
+        sha256: "438cead5dece06c0230b905c063d2a7577594411fb1115b1fc4f3d09dcdbf8e4"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 344232
+        code_id: "524b04ce4a48c2413fd290774b95dcf91c0a26efb859a25879af3a520d5014bf"
+    packages:
+      - file: "7650 NHL-2NA/N7650_v_6.0ch_5_06.exe"
+        size: 12614450
+        sha256: "29619b0675a638d235dd18e3d9f419b45ea670a153feb579a684e1d95faff61d"
+  - build: "d3983f78a9c752273f1adc62e5e5a2ce03d5eef672c75240219f5b39f6d36c8e"
+    version: "5.07"
+    version_source: "sw.txt"
+    date: "30-07-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-2NA"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL23250.7C1"
+        size: 16082022
+        sha256: "dbf1e601fc1757b8ff7def3795e106b1744869cdf7ebd3bcc32a4c08de9f5112"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 344232
+        code_id: "524b04ce4a48c2413fd290774b95dcf91c0a26efb859a25879af3a520d5014bf"
+    packages:
+      - file: "7650 NHL-2NA/NHL2NA_dp_SINGAPORE_v_10_0_MCUSW5_07.exe"
+        size: 12126999
+        sha256: "24cb14ebf6f383e13aee3b4152fa7f68767c6a124ff15058918c802ac77020ca"

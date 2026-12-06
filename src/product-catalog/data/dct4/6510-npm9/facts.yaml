@@ -1,0 +1,862 @@
+schema: 7
+
+summary:
+  designator: "NPM-9"
+  aliases: []
+  model: "6510"
+  names:
+    - "6510"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v1.1"
+    - "UPP8M v2.2"
+  pmic:
+    - "UEM v4.4"
+    - "UEM v6.0"
+    - "UEMK"
+  dsp: "Lead3, API (v1.x) [C]"
+  ui: "S30"
+  announced: "2001-11-19"
+  released: "2002-02"
+  form_factor: "bar"
+  line: "classic"
+  weight_g: 84
+  size_mm: "97 x 43 x 20"
+  volume_cc: 67
+  display_in: null
+  battery_mah: 750
+  photos: 10
+  packages: 2
+  mcu_sw_versions: 1
+  first_version: "04.21"
+  last_version: "04.21"
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6510 was a compact business phone with an FM radio and changeable covers, introduced by Nokia on 19
+      November 2001 as the fresh look of its classic category. Nokia meant it for business users who also wanted a small
+      and stylish phone, and let them change its look with Xpress-on colour covers. It offered GPRS and HSCSD data, a
+      WAP 1.2.1 browser, a wallet whose security module could sign purchases, a calendar with a week view, timed
+      profiles, an automatic keyguard, voice dialling with 15 voice tags, five voice commands and a voice recorder of up
+      to three minutes, and a radio heard through a headset sold separately. Its sharp display, lit in a new pastel
+      blue, showed four full lines of text. Nokia planned the first shipments for the first quarter of 2002.
+    evidence: "[W]"
+    source: "nokia-2001-11-19-f; nokia-com-6510 (the headset)"
+  lineup:
+    value: >-
+      Nokia unveiled it at its Mobile Internet Conference in Barcelona with the 7650 (NHL-2NA), the first phone of its
+      new imaging category, the 5210 (NSM-5) of a new active category and three Bluetooth accessories; the 6510 was the
+      classic phone of the day. Mobile-Review saw it as a business phone that appeared almost at the same time as the
+      6310 (NPE-4), mixing the size and radio of the 8310 (NHM-7) with everything of the 6310 except Bluetooth, and took
+      it for an updated 8310. Nokia sold it in Europe, Africa and Asia-Pacific, and in June 2002 Capital Radio's
+      interactive service CapitalM8 in the United Kingdom named it with the 8310 as a phone that joined GPRS to an FM
+      radio. For the Americas Nokia made the 6590 (NSM-9DX), which Wikipedia calls the 6510's version for other bands
+      and which took the same four covers, SKR-179 to SKR-182.
+    evidence: "[W]"
+    source: "nokia-2001-11-19-c; nokia-2001-11-19-f; mobile-review-2002-07-23; nokia-com-6510 (the markets); nokia-2002-06-05; wikipedia-6510 (the 6590); nokia-de-6510-covers; nokiausa-6590-covers"
+  design:
+    value: >-
+      A small bar of 97 x 43 x 20 mm, 67 cc and 84 grams with its BLB-2 battery, which sits at the bottom and makes the
+      phone feel heavier at that end, Mobile-Review noted. It came in beige, and four Xpress-on front and back covers
+      were sold for it, Dark Blue, Light Blue, Red and Dark Purple; the front cover comes off together with the key mat,
+      whose colour stays the same, while the upper part of the back is black. The selection, scroll, call and end keys
+      are packed close together under the display, and each row of number keys is a little smaller than the one above
+      it. Two recessed volume keys sit high on the left side, a dark infrared window on the right, the power key and an
+      eyelet for a strap on top, and the bottom carries the sockets for the charger and the headset and contacts for a
+      desk stand. Blue LEDs light the display, which shows four lines of text, and the keypad.
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-6510 (the size, the volume, the colours); nokia-de-6510 (the weight with the BLB-2); nokia-de-6510-covers; mobile-review-2002-07-23 (the battery, the keys, the sides, the back); nokia-guide-6510 (the key mat); the catalog: parts.lights"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone on two boards, the LA5 engine and the LU9 keypad board. A UPP8M version 1.1 processor,
+      later the interchangeable versions 2.2 and 2.6 or 2.10, with 8 Mbit of RAM shared by its ARM7 core and Lead3
+      signal processor, works with a UEM power chip, version 4.4 at first, version 6.0 from hardware 5.10 and later the
+      UEMK, and with a Hagar 5 radio chip and a power amplifier for 900 and 1800 MHz. 64 Mbit of NOR flash from AMD or
+      Intel holds the software; newer flash types need MCU software 4.05 and one AMD part 4.12 or later. The radio is a
+      TEA5757 AM/FM receiver used for mono FM, tuned over a serial bus with a 75 kHz reference from the processor, its
+      sound going to the power chip's third microphone input. Blue LEDs light the monochrome display and the 5 x 4
+      keypad, a TFDU5102 module handles infrared, and there is no Bluetooth, camera, USB or hands-free amplifier.
+    evidence: "[C:fw]"
+    source: "the catalog: boards.engine, silicon.main_asic, memory.ram, silicon.arm_core, silicon.dsp, silicon.pmic, boards.hwid, silicon.rf, memory.flash, parts.fm, parts.lights, parts.display, parts.keypad, parts.irda, parts.bluetooth, parts.camera, parts.usb, parts.audio"
+  reception:
+    value: >-
+      Mobile-Review's review in Russian, published on 23 July 2002, tested a phone with software 3.22 of 10 January 2002
+      and noticed no faults in it. The tightly packed navigation keys proved easy to use, but the ringer gave only about
+      70 per cent of the 6310's volume, the vibrating alert was middling, and for GPRS there was no data cable, only
+      infrared; the battery lasted four to five days in its tests. The reviewer doubted the business label for a phone
+      with covers, until then left to image and youth models, and a radio he thought a niche feature, called it the
+      first Nokia business phone with an automatic keyguard and an updated 8310 at heart, and found it overpriced at 400
+      to 450 dollars in Europe, expecting 320 to 350 by the summer and sales much like the 8310's.
+    evidence: "[W]"
+    source: "mobile-review-2002-07-23"
+  after:
+    value: >-
+      Mobile-Review's review of the 6610 (NHL-4U), published in English on 11 October 2002, read that phone as Nokia's
+      replacement for the 6510 in its classic range, better in almost every way but without the 6510's voice dialling,
+      voice recorder and wallet. Wikipedia's infobox names the 6100 (NPL-2) instead, and 2005 as the year the 6510 was
+      discontinued, without a reference; no Nokia source read names a successor. Nokia's list of the latest software for
+      its phones, of mid-2007, still gave one for the 6510, MCU software 4.12 with data package 5.0. The library's
+      record lists two packages of its software, though the census of the library found none that names the type.
+    evidence: "[W] [C:fw] [C] [C:run]"
+    source: "mobile-review-2002-10-11; wikipedia-6510; the catalog: identity.dates, firmware.library, firmware.census"
+  notable:
+    - value: >-
+        Nokia presented it as bringing fashion into its classic category: Xpress-on covers on a business phone, which
+        Mobile-Review said business models had gone without until then
+      evidence: "[W]"
+      source: "nokia-2001-11-19-f; mobile-review-2002-07-23"
+      note: "Nokia's release: 'A touch of fashion extends to the Nokia classic phone category'"
+    - value: >-
+        Its radio plays only with a headset, whose lead is the aerial: one of three Nokia headsets, in mono, with up to
+        20 stations stored
+      evidence: "[W]"
+      source: "nokia-guide-6510; mobile-review-2002-07-23 (mono)"
+      note: "the guide names the HDD-1, HDC-5 and HDE-2 headsets"
+    - value: >-
+        One product type across three versions of its processor (UPP8M 1.1, 2.2 and 2.6 or 2.10) and three power chips
+        (UEM 4.4, UEM 6.0 and the UEMK)
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.main_asic, silicon.pmic, parts.unusual"
+    - value: >-
+        Its FM receiver is the TEA5757, an AM/FM chip, rather than the later TEA5767
+      evidence: "[C:fw]"
+      source: "the catalog: parts.fm, parts.unusual"
+    - value: >-
+        Its keypad board's connector has an input listed for detecting a flip, and the manual of the 6590 (NSM-9DX)
+        marks the same flip conditions as unused
+      evidence: "[C:fw]"
+      source: "the catalog: parts.sensors; the catalog: NSM-9DX parts.unusual"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[C:fw]"
+    source: "the catalog: parts.keypad"
+    note: "the catalog's keypad cell: a bar with an ITU-T keypad"
+  dimensions:
+    value: "97 x 43 x 20 mm; 67 cc"
+    evidence: "[W]"
+    source: "nokia-com-6510; nokia-com-6510-specs; nokia-de-6510; nokia-2001-11-19-f (the length, the volume); gsmarena-2004; mobile-review-2002-07-23; wikipedia-6510"
+  weight:
+    value: "84 g"
+    evidence: "[W]"
+    source: "nokia-2001-11-19-f; nokia-com-6510; nokia-de-6510 (with the BLB-2); gsmarena-2004; mobile-review-2002-07-23"
+  display:
+    - value: "96 x 65 pixels, monochrome, up to four lines of text, pastel blue LED backlight"
+      evidence: "[W] [C:fw]"
+      source: "wikipedia-6510 (the pixels); nokia-com-6510-specs (the lines); nokia-2001-11-19-f (the light); the catalog: parts.display, parts.lights"
+      note: "the catalog's documents give a monochrome full graphic display without its pixels; Mobile-Review: a higher resolution than the 8310's on a screen of the same size"
+    - value: "96 x 60 pixels, five lines"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "disagrees with Wikipedia's 96 x 65 pixels and with Nokia USA's 96 x 65 for the 6590, its twin; not published"
+  battery:
+    - value: "BLB-2, Li-Ion, 750 mAh"
+      evidence: "[W]"
+      source: "nokia-com-6510-specs; gsmarena-2004; mobile-review-2002-07-23; wikipedia-6510"
+      note: "nokia.com's specifications of February 2002; the catalog's documents do not give the battery"
+    - value: "BLB-2, Li-Ion, 830 mAh"
+      evidence: "[W]"
+      source: "nokia-de-6510; nokia-de-6510-power"
+      note: "Nokia Germany's pages of 2003; disagrees with nokia.com's 750 mAh at the launch; not published"
+  endurance:
+    - value: "talk 2 h 15 min to 3 h 30 min; standby up to 12 days; up to 10 h with the radio on"
+      evidence: "[W]"
+      source: "nokia-com-6510-specs; nokia-2001-11-19-f (up to 3 h 30 min and 12 days); gsmarena-2004"
+      note: "Mobile-Review quotes Nokia's 2.5 to 3.5 h, up to 280 h and up to 10 h of radio, and its sample lasted four to five days in its tests"
+    - value: "talk 2 h 15 min to 4 h; standby 100 to 350 h; 20 h with the radio on"
+      evidence: "[W]"
+      source: "nokia-com-6510; nokia-de-6510 (up to 4 h, 350 h and 20 h)"
+      note: "nokia.com's page of August 2002 and Nokia Germany's of 2003, the latter with an 830 mAh BLB-2; they disagree with the launch figures; not published"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "the catalog: parts.camera"
+  memory:
+    value: "a phone book of up to 500 names with three numbers and a text each, or fewer names with up to five numbers and four texts; up to 150 text or 50 picture messages; 100 to 500 calendar notes; up to 30 to-do notes; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokia-com-6510-specs; nokia-de-6510 (the to-do list); the catalog: memory.card"
+  connectivity:
+    value: "GSM 900/1800 with GPRS (3+1 slots) and HSCSD (up to 43.2 kbit/s); infrared; no data cable, no Bluetooth, no USB"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2001-11-19-f; mobile-review-2002-07-23 (GPRS 3+1, no cable); nokia-de-6510-highlights (43.2 kbit/s); the catalog: identity.radio, parts.irda, parts.bluetooth, parts.usb, parts.connector"
+    note: "the catalog's connector cell: a DCT-4 system connector at the bottom for the headset, the charger and a microphone"
+  media:
+    value: "an FM radio in mono, through a headset sold separately, with up to 20 stations; a WAP 1.2.1 browser; 35 fixed and 5 changeable ringing tones; Snake II, Pairs II, Space Impact and Bumper; a voice recorder of up to 3 minutes; voice dialling with 15 voice tags and 5 voice commands; a wallet; a calendar with a week view"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2001-11-19-f; nokia-de-6510 (the tones, the games); gsmarena-2004 (5 tones); nokia-com-6510-specs (10 tones, the note); nokia-guide-6510 (20 stations); mobile-review-2002-07-23 (mono); the catalog: parts.fm"
+    note: "nokia.com's specifications of February 2002 give 35 fixed and 10 variable tones; Nokia Germany's page and GSMArena give 5 variable ones, which the cell takes, as the 6310i's does"
+  colours:
+    value: "beige in the sales package; Xpress-on front and back covers in Dark Blue (SKR-179), Light Blue (SKR-180), Red (SKR-181) and Dark Purple (SKR-182)"
+    evidence: "[W]"
+    source: "nokia-com-6510; nokia-de-6510-covers (the codes)"
+    note: "Mobile-Review calls the standard panel cream, Beige; the key mat keeps one colour; the catalog's lead picture, from Nokia's press bank, records the phone's colour as champagne"
+  side_keys:
+    value: "volume left; power top"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    value: "USD 400 to 450, retail price in Europe in its first weeks"
+    evidence: "[W]"
+    source: "mobile-review-2002-07-23"
+    note: "the review's figure, with 320 to 350 dollars expected by the summer of 2002; Nokia's releases and pages read give no price"
+  market:
+    value: "Europe, Africa and Asia-Pacific"
+    evidence: "[W]"
+    source: "nokia-com-6510"
+    note: "for business users who value size and style (Nokia's release); Nokia planned shipments from the first quarter of 2002"
+  line:
+    value: "classic"
+    evidence: "[W]"
+    source: "nokia-2001-11-19-f; nokia-2001-11-19-c"
+    note: "Nokia's release: 'a new design for its classic category phones'; Mobile-Review: the classic segment, in Nokia's terms"
+  predecessor:
+    - value: "the 8310 (NHM-7)"
+      evidence: "[W]"
+      source: "mobile-review-2002-07-23; wikipedia-6510 (the text)"
+      note: "Mobile-Review calls the 6510 an updated version of the 8310, and Wikipedia's text an improved one, marked citation needed; no Nokia source read names one"
+    - value: "the 8265"
+      evidence: "[W]"
+      source: "wikipedia-6510 (the infobox); nokia-2002-03-18-b (the 8265 shown for the first time)"
+      note: "Wikipedia's infobox alone, without a reference; Nokia showed the 8265 to the public for the first time on 18 March 2002, four months after the 6510's announcement; not published"
+  successor:
+    - value: "the 6610 (NHL-4U)"
+      evidence: "[W]"
+      source: "mobile-review-2002-10-11"
+      note: "Mobile-Review's review of the 6610 reads it as Nokia's substitute for the 6510 in the classic range; the 6610's predecessor cell names the 6510 from the same review; no Nokia source read names one"
+    - value: "the 6100 (NPL-2)"
+      evidence: "[W]"
+      source: "wikipedia-6510"
+      note: "Wikipedia's infobox alone, without a reference; disagrees with Mobile-Review; not published; the 6100's account cites the same infobox for its predecessor"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Mobile-Review expected it to sell about as well as the 8310; Nokia's releases and quarterly reports of 2001 and 2002 give no units for it"
+  sales_package:
+    value: "the phone in beige with the BLB-2 standard battery; no headset, which the radio needs; stickers for the warranty card and a Club Nokia invitation card"
+    evidence: "[W]"
+    source: "nokia-com-6510 (beige, the headset); nokia-de-6510-power (the standard battery); mobile-review-2002-07-23 (the headset optional); nokia-guide-6510 (the stickers, the invitation card)"
+
+photos:
+  - file: "dct4/6510-npm9/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "beige"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds1.nokia.com/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20011219231150id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/6510-2.jpg"
+    date_read: "2026-10-09"
+    sha256: "5394b4566057c5714e0dc49cbc6189ae5be96db1a0555abd98e6af06d837be30"
+    bytes: 233277
+    width: 700
+    height: 1476
+    file_sha256: "19e642e4d6bc3de90143be2b2ed44ce7fe122c0d7d769072c78df3fc456f2b1a"
+    file_bytes: 86784
+    file_width: 569
+    file_height: 1200
+    note: "champagne, front on, white ground; Nokia press bank JPEG, the same shot as the smaller copy found first; the source is a folder: archive listing of the press-bank folder; no linking page read"
+  - file: "dct4/6510-npm9/front-beige.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "beige"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20020220125613/http://www.nokia.com/press/nps_photo_archive/1,3009,hot_topics,00.html"
+    image_url: "https://web.archive.org/web/20020103070428id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/14_6510.jpg"
+    date_read: "2026-10-12"
+    terms: "Copyright © Nokia, 2001. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "8df66fad20785a2ba38a5a0fe932b048cebeeab65738c24b8ebf3ebdbc0d0a0f"
+    bytes: 72856
+    width: 700
+    height: 968
+    file_sha256: "d6f1211a22c23101ab359a83c9e7ceb7128647a429b635613a4d5ffda91fd7a3"
+    file_bytes: 24372
+    file_width: 579
+    file_height: 800
+    note: "front on in Beige, the display showing Nokia's hands logo, white ground; the press photo archive's 6510 front shot, its low-resolution JPEG, the only copy found (the 5.1 MB ZIP 14_6510.zip is not archived); a photograph of its own beside the lead, whose display reads NOKIA with Menu and Names"
+  - file: "dct4/6510-npm9/angled-beige.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "beige"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20020202044744/http://www.nokia.com/press/nps_photo_archive/1,3009,cur_phones,00.html"
+    image_url: "https://web.archive.org/web/20011213123221id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/15_6510.jpg"
+    date_read: "2026-10-12"
+    terms: "Copyright © Nokia, 2001. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "b457fa12dfae69da085fb63884a481be3d449ec8acae764005b2111cb007e22b"
+    bytes: 74891
+    width: 700
+    height: 968
+    file_sha256: "e34c0fdaf5ae4a2f79e30ab577b4eed98111523684ebd846018e0f29fa2820fd"
+    file_bytes: 25560
+    file_width: 579
+    file_height: 800
+    note: "the front at an angle, leaning to the right, in Beige, white ground; the press photo bank's picture 15_6510, the largest copy found (Forum Nokia's device picture is a smaller copy; the ZIP 15_6510.zip is not archived)"
+  - file: "dct4/6510-npm9/angled-dark-purple.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "dark purple"
+    cover: "Dark Purple (SKR-182)"
+    kind: "Nokia press photo"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/20020202044744/http://www.nokia.com/press/nps_photo_archive/1,3009,cur_phones,00.html"
+    image_url: "https://web.archive.org/web/20020327070129id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/6510-1.jpg"
+    date_read: "2026-10-12"
+    terms: "Copyright © Nokia, 2001. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "b2f6f9cdb3af68308bbe06e386546f2d49edebfe54539be9822c32e82941d9f9"
+    bytes: 108705
+    width: 700
+    height: 1006
+    file_sha256: "c5c9f11238c0f4a5ffad379b439a426c09af32bba1f67db1fdd58af859bf94ee"
+    file_bytes: 29836
+    file_width: 557
+    file_height: 800
+    note: "the front at an angle, leaning to the left, in a dark violet-blue cover read as the Dark Purple one, the display reading NOKIA with Menu and Names, white ground; the press photo bank's picture 6510-1, the largest copy found (Forum Nokia's device picture is a smaller copy; the ZIP 6510-1.zip is not archived)"
+  - file: "dct4/6510-npm9/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20020202044744/http://www.nokia.com/press/nps_photo_archive/1,3009,cur_phones,00.html"
+    image_url: "https://web.archive.org/web/20011220002233id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/lores_group_6510.jpg"
+    date_read: "2026-10-12"
+    terms: "Copyright © Nokia, 2001. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "172aabbf95f4125a65fd11f2c95423dad94296da6ea93a5daf365332e9a0e3bc"
+    bytes: 58196
+    width: 660
+    height: 428
+    file_sha256: "83a5e1af705db72264e27c3885962af5c0a0d60be4da86dc68250f2ff1174e4e"
+    file_bytes: 31940
+    file_width: 660
+    file_height: 428
+    note: "five fronts side by side at an angle, in Dark Blue, Light Blue, Beige, Red and Dark Purple, white ground; the press photo bank's low-resolution group picture, the largest copy found (the pop-up of Nokia's 6510 page and Forum Nokia's group picture are smaller copies; the ZIP group_6510.zip is not archived)"
+  - file: "dct4/6510-npm9/angled-dark-blue.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "dark blue"
+    cover: "Dark Blue (SKR-179)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20020803180454/http://www.nokia.com/phones/6510/acc_image.html"
+    image_url: "https://web.archive.org/web/20011224110406id_/http://nokia.com:80/phones/6510/pics/pu_skr179.jpg"
+    date_read: "2026-10-12"
+    sha256: "70de6501a67c085282c87f50899d854db12312d7d51d3cd8d866d2c6102eee4a"
+    bytes: 16030
+    width: 350
+    height: 303
+    file_sha256: "fb90a5829dc86e9b0703a97afa1f151e9673d9de7bdac33403890eee916b0a06"
+    file_bytes: 8076
+    file_width: 350
+    file_height: 303
+    note: "the front at an angle, leaning to the left, in the Dark Blue Xpress-on cover, the display showing Nokia's hands logo, white ground; the cover's pop-up on Nokia's 6510 covers page, the only copy found"
+  - file: "dct4/6510-npm9/angled-light-blue.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "light blue"
+    cover: "Light Blue (SKR-180)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20020803180454/http://www.nokia.com/phones/6510/acc_image.html"
+    image_url: "https://web.archive.org/web/20020718032442id_/http://nokia.com:80/phones/6510/pics/pu_skr180.jpg"
+    date_read: "2026-10-12"
+    sha256: "08d43d9610ada3dc262ab1a22cc63f97c454c0b07d7bc3b8fdce73a787d503a5"
+    bytes: 15819
+    width: 350
+    height: 303
+    file_sha256: "94699f5c69536c6b70efaa7682e2d9b7622635b8608eab4372289f3c9de119a5"
+    file_bytes: 7836
+    file_width: 350
+    file_height: 303
+    note: "the front at an angle, leaning to the left, in the Light Blue Xpress-on cover, the display showing Nokia's hands logo, white ground; the cover's pop-up on Nokia's 6510 covers page, the only copy found"
+  - file: "dct4/6510-npm9/angled-red.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "red"
+    cover: "Red (SKR-181)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20020803180454/http://www.nokia.com/phones/6510/acc_image.html"
+    image_url: "https://web.archive.org/web/20020718032949id_/http://nokia.com/phones/6510/pics/pu_skr181.jpg"
+    date_read: "2026-10-12"
+    sha256: "184fbb8bff38f66e4b89fa3c35d64a9c8d038ef223858322c4728eaa9759dcf9"
+    bytes: 17258
+    width: 350
+    height: 303
+    file_sha256: "fbdf84f23d58e50e97ae5093a21169c8c73b0621441ed38fabf20ee151bad602"
+    file_bytes: 8494
+    file_width: 350
+    file_height: 303
+    note: "the front at an angle, leaning to the left, in the Red Xpress-on cover, the display showing Nokia's hands logo, white ground; the cover's pop-up on Nokia's 6510 covers page (Nokia's enhancement pages carry the same file, enhancements_skr_181_pop.jpg)"
+  - file: "dct4/6510-npm9/angled-dark-purple-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "dark purple"
+    cover: "Dark Purple (SKR-182)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20020803180454/http://www.nokia.com/phones/6510/acc_image.html"
+    image_url: "https://web.archive.org/web/20020718033637id_/http://nokia.com/phones/6510/pics/pu_skr182.jpg"
+    date_read: "2026-10-12"
+    sha256: "19f933d9c59f9c3ff8ccc84ddf6302973a49f0221b8b2976bafc6cfbafc6be6e"
+    bytes: 16145
+    width: 350
+    height: 303
+    file_sha256: "94c60d40d28b396766abece8e85c78a47ebc50448f47add28e284de374bdf4d9"
+    file_bytes: 7978
+    file_width: 350
+    file_height: 303
+    note: "the front at an angle, leaning to the left, in the Dark Purple Xpress-on cover, the display showing Nokia's hands logo, white ground; the cover's pop-up on Nokia's 6510 covers page (Nokia's enhancement pages carry the same file, enhancements_skr_182_pop.jpg)"
+  - file: "dct4/6510-npm9/front-beige-2.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "beige"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/pics/phones/phone_models/enhancements/popups/*"
+    image_url: "https://web.archive.org/web/20030827055528id_/http://www.nokia-asia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_6510_carkit_132_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "39be56d72f9811100779a11ed5bc8191df52e2c3ce37fb37948c578fe95b76fd"
+    bytes: 23339
+    width: 350
+    height: 303
+    file_sha256: "ae79e1e8f5653e954e001cc3baf8557f3a3db1cb1224bdd835fd47a8c7f75fad"
+    file_bytes: 13042
+    file_width: 350
+    file_height: 303
+    note: "the phone in Beige held front on in a car kit's cradle (the CARK-132, by the file's name) on a car's dashboard, no person; the car kit's pop-up on Nokia Asia's 6510 enhancement pages, the only copy found"
+
+identity:
+  designator:
+    value: "NPM-9"
+    evidence: "[C]"
+    source: "prior:manifest row 7"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (UPP/UEM engine; the flash is listed as 'NMP DCT4')"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/4-NPM9PARTS p. 6"
+  names:
+    value: "Nokia 6510"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/2-NMP9GEN p. 3"
+  relations:
+    value: "none in the manual; engine module LA5 + UI board LU9"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 5"
+  radio:
+    value: "E-GSM 900 / GSM 1800 dual band, GPRS; class 4 (2 W) / class 1 (1 W)"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/2-NMP9GEN p. 3, p. 7; 3-NPM9SYS p. 5"
+  ui_platform:
+    - value: "'Jack style UI', two soft keys"
+      evidence: "[C:fw]"
+      source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/2-NMP9GEN p. 3"
+    - value: null
+      evidence: "[U]"
+      note: "platform name not stated"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2001-11-19"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200111/840884_5.html (http://web.archive.org/web/20011120155538/http://press.nokia.com/PR/200111/840884_5.html), read 2026-10-10"
+    note: "Nokia's release: 'A touch of fashion extends to the Nokia classic phone category': 'Nokia today introduced … the Nokia 6510' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'scheduled to start shipping in the 1st quarter, 2002'"
+  released:
+    - value: "2002-02"
+      evidence: "[W]"
+      source: "https://www.teltarif.de/arch/2002/kw07/s7203.html, read 2026-10-10"
+      note: "the press: teltarif.de, 'Nokia: Angekündigte Handys jetzt im Handel' (published 2002-02-11): the 6510 'Ende letzter Woche bei den ersten Händlern aufgetaucht' (i.e. about 7-9 February 2002); market: Germany (first dealers)"
+    - value: "2002-04-11"
+      evidence: "[W]"
+      source: "https://gsmonline.pl/artykuly/terminy-rynkowych-premier-i-ceny-najnowszych-produktow-firmy-nokia, read 2026-10-10"
+      note: "the press: GSMonline.pl, 11 April 2002, Nokia's launch schedule: Nokia 6510 'Shipping'"
+  dates:
+    - value: "manual Issue 1 02/2002; HW version 5.10 from a stated serial number (SB-019, 01.08.2002)"
+      evidence: "[C:fw]"
+      source: "doc:npm9/Service Bulletins/New hardware version 5.10 p. 1"
+    - value: "latest MCU SW 4.12 (data package 5.0) in Nokia's list of mid-2007"
+      evidence: "[C:fw]"
+      source: "doc:service-bulletins/latest_softwares (2).xls sheet 'latest software' r. 93"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 5"
+  main_asic:
+    - value: "UPP8M V1.1 F741987A C05 UBGA144, D400, 4370815"
+      evidence: "[C:fw]"
+      source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/4-NPM9PARTS p. 6"
+    - value: "later alternatives UPP8M V2.2 F751986B (4370873, SB-029) and V2.6/2.10 F751986 (4370931, SB-031), interchangeable"
+      evidence: "[C:fw]"
+      source: "doc:npm9/Service Bulletins/Component changes (UPP & VCTCXO & Power Amplifier) version 2 p. 1; UPP (D400) changed p. 1"
+  arm_core:
+    value: "ARM7 Thumb 16/32-bit RISC MCU core (printed 'ARM7 Thump')"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 26"
+  clocks:
+    value: "26 MHz VCTCXO (G660) -> 13 MHz system clock in the UPP CTSI block; 32 kHz sleep clock; 75 kHz FM reference from the CTSI block; SIM clock 1.083/3.25 MHz"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 7, p. 19, p. 23, p. 25; 4-NPM9PARTS p. 6"
+  dsp:
+    - value: "one LEAD3 16-bit DSP core inside the UPP; DBUS (DSP) and CBUS (MCU) to the UEM"
+      evidence: "[C:fw]"
+      source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 8, p. 26"
+    - value: "Lead3, API (v1.x) [C]"
+      evidence: "[D] [C]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 7)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    - value: "UEM V4.4 W-DOG ENA TO09H TFBGA168, D200, 4370805"
+      evidence: "[C:fw]"
+      source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/4-NPM9PARTS p. 6"
+    - value: "from HW 5.10 UEM V6.0 TO09L 4370841 (C207 2u2 -> 1 uF)"
+      evidence: "[C:fw]"
+      source: "doc:npm9/Service Bulletins/New hardware version 5.10 p. 1"
+    - value: "later UEMK 4370825 (SB-030)"
+      evidence: "[C:fw]"
+      source: "doc:npm9/Service Bulletins/UEM (D200) changed p. 1"
+  companions:
+    value: "FM receiver on a serial bus from the MCU (see FM); IR through the UEM"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 23-24"
+  rf:
+    value: "HAGAR 5 LFBGA80 (N600, 4370781); PA RF9203E10.1 900/1800 (N700, 4350297); VCO 3420-3840 MHz (G650, 4350243); VCTCXO 26 MHz (G660, 4510275)"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/4-NPM9PARTS p. 6-7"
+
+memory:
+  flash:
+    - value: "NOR flash NMP DCT4 64 Mbit 40 MHz (4M x16), burst, multiplexed address/data, read-while-write (EEPROM emulated in flash), D450, 4341207"
+      evidence: "[C:fw]"
+      source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/4-NPM9PARTS p. 6; 3-NPM9SYS p. 27"
+    - value: "flash from two makers (AMD, Intel) under one code, new types need MCU SW 4.05+ (SB-021); AMD flash 4341381 needs MCU SW 4.12+ (SB-032)"
+      evidence: "[C:fw]"
+      source: "doc:npm9/Service Bulletins/Flash memories p. 1; Flash (D450) changed version 3 p. 1"
+  ram:
+    value: "8 Mbit (512k x16) PDRAM inside the UPP, byte addressable, shared by MCU and DSP; 2 kbyte MCU boot ROM and a 64-byte cache in the UPP; no external RAM"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 26"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 26-27"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 5"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described"
+
+parts:
+  display:
+    - value: null
+      evidence: "[U]"
+      note: "the pixel count is not stated in the manual"
+    - value: "'full graphic display', monochrome; LCD connector 1x8 spring (X300, 5409183)"
+      evidence: "[C:fw]"
+      source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/2-NMP9GEN p. 3; 4-NPM9PARTS p. 9"
+  keypad:
+    value: "bar, ITU-T; 5x4 matrix keyboard on the UI board LU9, scanned by the UPP keyboard interface; two soft keys"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 5, p. 37"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 5"
+  audio:
+    value: "buzzer (B301, 5140211) driven by UEM PWM; 32 ohm earpiece (B302) from the UEM; no IHF amplifier"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 25, p. 38; 4-NPM9PARTS p. 3"
+  fm:
+    value: "AM/FM receiver TEA5757 LQFP48 (N356, 4341023), used as a mono FM receiver, serial bus from the MCU, 75 kHz reference from the UPP, audio into the UEM's third microphone input"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 8, p. 23; 4-NPM9PARTS p. 7"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 5"
+  irda:
+    value: "IrDA module TFDU5102 9.6k-1.152M (V351, 4860101) through the UEM; UPP AccIf block (IrDA SIR/FIR)"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/4-NPM9PARTS p. 9; 3-NPM9SYS p. 24, p. 26"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 5"
+  connector:
+    value: "DCT-4 bottom system connector (HF/HS, charger, microphone); FBUS/MBUS service pads"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 5, p. 7"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/2-NMP9GEN p. 3; 3-NPM9SYS p. 5"
+  lights:
+    value: "blue LEDs: 4 for the LCD, 6 for the keypad, transistor current sources under UEM KLight PWM"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 37-38"
+  sensors:
+    value: "SLOWAD(2) A/D input on the UI connector listed as flip detection; RF temperature sensor on a UEM A/D channel"
+    evidence: "[C:fw]"
+    source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 15, p. 22"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "TEA5757 (AM/FM) rather than the later TEA5767; one product type documented across three UPP revisions and three UEM versions"
+    evidence: "[C:fw]"
+    source: "the bulletins above"
+
+boards:
+  engine:
+    - value: "engine PWB LA5 (layout 01), UI PWB LU9 (layout 11)"
+      evidence: "[C:fw]"
+      source: "doc:npm9/L3 L4 Issue 1 2002-02 alt/3-NPM9SYS p. 3, p. 5"
+    - value: "the AMD flash requires MCU SW 4.12 or later"
+      evidence: "[C:fw]"
+      source: "doc:npm9/Service Bulletins/Flash (D450) changed version 3 p. 1"
+  hwid:
+    value: "HW 5.00 -> 5.10 at the UEM change"
+    evidence: "[C:fw]"
+    source: "doc:npm9/Service Bulletins/New hardware version 5.10 p. 1"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "2 packages; 1 MCU SW version, 04.21"
+    evidence: "[C]"
+    source: "prior:manifest row 7"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "upp8m-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5757"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "display-mono-96x65"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M v1.1 (NPM-9) / v2.2 (NPM-6X) (prior:manifest rows 7, 27)"
+      finding: "later interchangeable UPP8M V2.2 and V2.6/2.10 (4370873, 4370931); the NPM-9 also UEM V6.0, then UEMK"
+      source: "reading:dct4: bulletins SB-029/-030/-031 (NPM-9), SB-018 (NPM-6)"
+    - about: "firmware.library"
+      kind: "firmware"
+      record: "2 packages in the library (prior:manifest)"
+      finding: "the census walked the library root and found no package, manifest, image or shelf that names this product type"
+      source: "census:dct4 designators the images name"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 7
+      designator: "NPM-9"
+      family: "UPP8M v1.x"
+      model: "6510"
+      network: "GSM"
+      main_asic: "UPP8M v1.1"
+      companion: "UEM v4.4"
+      packages: 2
+      mcu_sw_versions: 1
+      first_version: "04.21"
+      last_version: "04.21"
+  documents:
+    - "doc:npm9: L1, L2, L3/L4 Issue 1 2002-02 (two copies), schematics, 38 service bulletins. Read: gen, sys p. 5-8, 19-30, 37-38, parts (IC rows), bulletins SB-019, -020, -021, -029, -030, -031, -032."
+  documents_status: null
+  web:
+    - key: "nokia-2001-11-19-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia announces 6 new products and strong support for MMS"
+      date: "2001-11-19"
+      url: "http://press.nokia.com/PR/200111/840877_5.html"
+      archived: "http://web.archive.org/web/20011126005126/http://press.nokia.com/PR/200111/840877_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2001-11-19-f"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "A touch of fashion extends to the Nokia classic phone category"
+      date: "2001-11-19"
+      url: "http://press.nokia.com/PR/200111/840884_5.html"
+      archived: "http://web.archive.org/web/20011120155538/http://press.nokia.com/PR/200111/840884_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-03-18-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia brings new mobile technologies to life at CTIA Wireless 2002"
+      date: "2002-03-18"
+      url: "http://press.nokia.com/PR/200203/852449_5.html"
+      archived: "http://web.archive.org/web/20021029054853/http://press.nokia.com/PR/200203/852449_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-06-05"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Capital Radio plc and Nokia launch CapitalM8, the UK's first cross-network interactive radio service for mobile phones"
+      date: "2002-06-05"
+      url: "http://press.nokia.com/PR/200206/862229_5.html"
+      archived: "http://web.archive.org/web/20020606014839/http://press.nokia.com/PR/200206/862229_5.html"
+      read: "2026-10-10"
+    - key: "nokia-com-6510"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6510"
+      date: null
+      url: "http://www.nokia.com/phones/6510/"
+      archived: "http://web.archive.org/web/20020803175429/http://www.nokia.com:80/phones/6510/"
+      read: "2026-10-12"
+    - key: "nokia-com-6510-specs"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6510 - Full Specifications"
+      date: null
+      url: "http://www.nokia.com/phones/6510/specifications.html"
+      archived: "http://web.archive.org/web/20020205000956/http://www.nokia.com/phones/6510/specifications.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6510"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 6510 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6510/funktionen/398.html"
+      archived: "http://web.archive.org/web/20030621185649/http://www.nokia.de/de/mobiltelefone/modelluebersicht/6510/funktionen/398.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6510-highlights"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 6510 - Highlights"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6510/highlights/3560.html"
+      archived: "http://web.archive.org/web/20030622152518/http://www.nokia.de/de/mobiltelefone/modelluebersicht/6510/highlights/3560.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6510-covers"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 6510 - Zubehör - Cover"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6510/zubehoer/3584.html"
+      archived: "http://web.archive.org/web/20030627225522/http://www.nokia.de/de/mobiltelefone/modelluebersicht/6510/zubehoer/3584.html"
+      read: "2026-10-12"
+    - key: "nokia-de-6510-power"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 6510 - Zubehör - Stromversorgung"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6510/zubehoer/3570.html"
+      archived: "http://web.archive.org/web/20031210122255/http://www.nokia.de/de/mobiltelefone/modelluebersicht/6510/zubehoer/3570.html"
+      read: "2026-10-12"
+    - key: "nokia-guide-6510"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6510 User's Guide, Issue 1"
+      date: "2001"
+      url: "http://nds1.nokia.com/phones/files/guides/6510_usersguide_en.pdf"
+      archived: "http://web.archive.org/web/20030806193519/http://nds1.nokia.com/phones/files/guides/6510_usersguide_en.pdf"
+      read: "2026-10-12"
+    - key: "nokiausa-6590-covers"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6590 Phone Covers"
+      date: null
+      url: "http://www.nokiausa.com/phones/6590/1,5258,colors:1,00.html"
+      archived: "http://web.archive.org/web/20021221102603/http://www.nokiausa.com:80/phones/6590/1,5258,colors:1,00.html"
+      read: "2026-10-12"
+    - key: "mobile-review-2002-07-23"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Обзор GSM-телефона Nokia 6510"
+      date: "2002-07-23"
+      url: "http://www.mobile-review.com/review/nokia-6510.shtml"
+      archived: "http://web.archive.org/web/20021108230519/http://www.mobile-review.com:80/review/nokia-6510.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6510 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6510-287.php"
+      archived: "http://web.archive.org/web/20040508231714/http://www.gsmarena.com:80/nokia_6510-287.php"
+      read: "2026-10-12"
+    - key: "wikipedia-6510"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6510"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6500_(original)"
+      archived: null
+      read: "2026-10-12"
+    - key: "mobile-review-2002-10-11"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 6610"
+      date: "2002-10-11"
+      url: "http://www.mobile-review.com/review/nokia-6610-en.shtml"
+      archived: "http://web.archive.org/web/20021204140524/http://www.mobile-review.com:80/review/nokia-6610-en.shtml"
+      read: "2026-10-12"

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-03): the scale tool asks its millimetres once its second press is let go. Under a finger the
+# dialog opened while the finger was still down, and the tap's click landed on its Cancel, which closed it with nothing
+# set. The second point now follows the press, the dialog opens as the press ends, and that press's own click is kept
+# from the dialog.
+#
+# Fails without it [C:run]: scale.test.ts (nothing measured until the second press is let go); Canvas.test.tsx (the
+# tap's click on Cancel leaves the dialog open). Moves in the shot matrix: skin-editor-scale-refused at 1180 under a
+# finger, both modes, now reached (it was not). Its other windows are unchanged. No machine or A/B output moves.

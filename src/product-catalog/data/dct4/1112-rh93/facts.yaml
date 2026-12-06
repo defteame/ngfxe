@@ -1,0 +1,461 @@
+schema: 7
+
+summary:
+  designator: "RH-93"
+  aliases: []
+  model: "1112"
+  names:
+    - "1112"
+    - "1110i"
+    - "1116"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP2M v2.0"
+    - "UPP2M v2/2.01"
+  pmic:
+    - "UEMCLite v2.2"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S30"
+  announced: "2006-03-30"
+  released: "2006"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 12
+  mcu_sw_versions: 11
+  first_version: "05.03"
+  last_version: "07.02"
+  census: "joined"
+  builds: 11
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/1112-rh93/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/*/nokia.ch/pool/pics/about_nokia/press/photo/phones/zip/*"
+    image_url: "https://web.archive.org/web/20060526053126id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/01_1112_hires.zip"
+    date_read: "2026-10-09"
+    sha256: "b4d16d4a42d6b3fee2dbacd34fe14a3537c84d3d3d6a488f5d059013ea11ec09"
+    bytes: 4468327
+    width: 3528
+    height: 3543
+    file_sha256: "3f3a0b1c7b2ff9020a2558cb10104cde494cf82e2154dce4f87784f95e779a22"
+    file_bytes: 76554
+    file_width: 1195
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: front+side; dark blue, front on with a second unit side-on, white ground; Nokia press photo, from the Swiss press archive's high-resolution ZIP"
+
+identity:
+  designator:
+    value: "RH-93"
+    evidence: "[C]"
+    source: "prior:manifest row 135"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the manual describes UPP as the digital ASIC of the 'DCT4 generation' baseband)"
+    evidence: "[C:fw]"
+    source: "Z p.216"
+  names:
+    value: "1112 (EMEA/APAC/China/LTA), 1110i (EMEA/APAC/China) and 1116 (China), all type RH-93, GSM 900/1800"
+    evidence: "[C:fw]"
+    source: "Z p.17"
+  relations:
+    value: "RH-70 (1110, EU) on the same EU/APAC PWB; RH-69 (1110) and RH-92 (1112) are the 850/1900 versions on PWB 1mn_52b; RH-64/RH-65 (1600) and RH-94/RH-95 (1112/1112i) share the zip"
+    evidence: "[C:fw]"
+    source: "Z p.17, p.36, p.44; zip name"
+  radio:
+    value: "GSM E900/1800 dual band; AMR/HR/FR/EFR codecs"
+    evidence: "[C:fw]"
+    source: "Z p.17"
+  ui_platform:
+    - value: "'OS: CUI', 'UI Style: Jack 4', '4UI-style' with 4-way navigation key; SMS only; ADPCM ('MP3-grade') and polyphonic ringing tones"
+      evidence: "[C:fw]"
+      source: "Z p.17-18"
+      note: "not Series 40"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2006-03-30"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136002?newsid=1042147 (http://web.archive.org/web/20061115193924/http://www.nokia.com/A4136002?newsid=1042147), read 2026-10-10"
+    note: "Nokia's release: 'Nokia 2610, Nokia 2310 and Nokia 1112 unveiled at Nokia Experience Mobility 2006' (Chongqing); expected at the announcement: 'expected to be commercially available in the second quarter 2006 … in all regions, except China'"
+  released:
+    value: "2006"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1099952 (http://web.archive.org/web/20070128084428/http://www.nokia.com/A4136001?newsid=1099952), read 2026-10-10"
+    note: "Nokia's report: Nokia's report of 25 January 2007, the year 2006: 'announcement and first shipments of the Nokia 1110i and Nokia 1112'"
+  dates:
+    value: "L3/L4 manual Issue 1 07/2005 (RH-70), Issue 5 02/2007 (adds RH-92/RH-93); L1/L2 for RH-93 1.0 2006-07-03"
+    evidence: "[C:fw]"
+    source: "zip folders"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "Z p.216"
+  main_asic:
+    - value: "UPP2M V2, 10x10 (EU/APAC PWB 1jv_50e); schematic label D2800 'UPP2M_V2.0_10X10'; no part code column"
+      evidence: "[C:fw]"
+      source: "Z p.40; Z-S p.2"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1021 1120 1130 1131 1201 2030 2031 2032 2033 2140 2142 2201"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "the US PWB 1mn_52b list prints 'UPP2M v2/2.01 10x10 UMC8D'"
+    evidence: "[C:fw]"
+    source: "Z p.48"
+  arm_core:
+    - value: "'16/32-bit RISC MCU core' (name not printed)"
+      evidence: "[C:fw]"
+      source: "Z p.216"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz crystal at the RF IC (table label '13/26 MHz'); 32.768 kHz crystal for sleep clock/RTC (runs whenever the battery is connected)"
+    evidence: "[C:fw]"
+    source: "Z p.36, p.216, p.222; Z-S p.2, p.4"
+  dsp:
+    - value: "one DSP inside UPP (handles digital speech processing; type not named)"
+      evidence: "[C:fw]"
+      source: "Z p.216"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 135)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMCLITE V2.2 WD ENA LEADFREE TFBGA120, D2200"
+    evidence: "[C:fw]"
+    source: "Z p.40; Z-S p.2"
+  companions:
+    value: "audio amplifier TPA2010D1 N2150; white-LED DC/DC LM3500/TK65600 N2400 (enabled by UEM DLIGHT or UEMIO(5))"
+    evidence: "[C:fw]"
+    source: "Z p.41, p.216; Z-S p.3"
+  rf:
+    value: "HUGIN + PMB3258 V1.1 N7600; FEM RF3282E5.1 N7700 (4-band TX / 2-band RX)"
+    evidence: "[C:fw]"
+    source: "Z p.41; Z-S p.4"
+
+memory:
+  flash:
+    - value: "NOR flash 2Mx16 1.8/1.8 V VFBGA44 (32 Mbit), D3000; holds MCU code and user data"
+      evidence: "[C:fw]"
+      source: "Z p.40, p.216; Z-S p.2"
+    - value: "by the images: the flash driver lists 9 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "no external RAM device (schematic shows flash only); UPP internal RAM 2 Mbit; the text also gives an SRAM size of 16 Mbit, for which no part exists"
+    evidence: "[C:fw]"
+    source: "Z p.216; Z-S p.2; Z p.40"
+  nand_combo:
+    value: "none"
+    evidence: "[D]"
+    note: "no combo and no NAND part in the parts list / schematic cited in flash and ram"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: "user data in the NOR flash"
+    evidence: "[C:fw]"
+    source: "Z p.216"
+
+parts:
+  display:
+    value: "monochrome 96x68; 1112: normal (positive) display with white backlight; 1110i/1116: normal display with green backlight (the 1110 RH-70 has a negative display)"
+    evidence: "[C:fw]"
+    source: "Z p.17"
+  keypad:
+    value: "ITU-T rubber keymat + 4-way navigation key including selection key"
+    evidence: "[C:fw]"
+    source: "Z p.17"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "one 13 mm speaker serves earpiece, hands-free and ringing tones through audio amplifier TPA2010D1; one microphone; headset connector; ADPCM + 23-24 polyphonic tones"
+    evidence: "[C:fw]"
+    source: "Z p.18, p.41, p.216"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "'Easy flash' connector, charger plug, headset connector ('plug and play connector')"
+    evidence: "[C:fw]"
+    source: "Z p.18, p.32; Z-S p.2"
+  vibra:
+    value: "internal vibrator"
+    evidence: "[C:fw]"
+    source: "Z p.18"
+  lights:
+    value: "white-LED driver (DC/DC) for display and keypad LEDs; backlight colour by model as above"
+    evidence: "[C:fw]"
+    source: "Z p.17, p.216; Z-S p.3"
+  sensors:
+    value: "BSI/BTEMP"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "single-speaker design; 'CUI' operating system label"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "PWB 1jv_50e (EU/APAC) for RH-93; PWB 1mn_52b (US) for RH-69/RH-92"
+    evidence: "[C:fw]"
+    source: "Z p.36, p.44"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the pages read"
+
+firmware:
+  census:
+    value: "11 builds; packages that name the type: ok 13; images by role: data-file 1144 mcu 11; versions 5.03 to 7.02; dates 21-04-06 to 10-12-07; decryption supported 11"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "12 packages; 11 MCU SW versions, 05.03 to 07.02"
+    evidence: "[C]"
+    source: "prior:manifest row 135"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "5.03, 5.50, 5.53, 5.54, 6.00, 6.01, 6.40, 6.41, 6.46, 6.93, 7.02"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1021 1120 1130 1131 1201 2030 2031 2032 2033 2140 2142 2201"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x00022000, 0x000E0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8828 0020:88C0 0020:88DA 00EC:2227 00EC:2268 00EC:22E8 00EC:22F0 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 11; bytes: dsp 323324-384764; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  tasks:
+    value: "22 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "28 hardware drivers named by source file in a build; by kind: audio audio, buzz; clock pll; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "468 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp2m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-mono-96x68"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 135
+      designator: "RH-93"
+      family: "UPP2M"
+      model: "1112 / 1110i / 1116"
+      network: "GSM"
+      main_asic: "UPP2M v2"
+      companion: "UEMCLite v2.2"
+      packages: 12
+      mcu_sw_versions: 11
+      first_version: "05.03"
+      last_version: "07.02"
+  documents:
+    - "Z = doc:rh64 :: L3 L4 Issue 5 2007-02 RH-69 RH-70 RH-92 RH-93 (one PDF, 248 pages; PDF page numbers); Z-S = same zip :: Schematics 1.0 2006-04-13 (text layer); also L1/L2 manuals, RH-93 service bulletins"
+  documents_status: "present (L1/L2, L3/L4 Issue 5, schematics, service bulletins); component lists without part codes"
+  web: []

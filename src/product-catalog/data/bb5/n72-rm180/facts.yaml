@@ -1,0 +1,796 @@
+schema: 7
+
+summary:
+  designator: "RM-180"
+  aliases: []
+  model: "N72"
+  names:
+    - "N72"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+    - "omap1"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAP3G V2.21E"
+    - "HELEN3 PS1.1E"
+  pmic:
+    - "Retu 3.02"
+    - "Tahvo V5.2"
+  dsp: "RAP DSP, its program in DSP0, MDI + HELEN3's C55x (APE)"
+  ui: "S60 2nd FP3"
+  announced: "2006-04-25"
+  released: "2006-06-01"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 31
+  mcu_sw_versions: 8
+  first_version: "2.0617.1.0.3"
+  last_version: "5.0819.4.0.1"
+  census: "joined"
+  builds: 9
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-180"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "\"BB5.0 products\" / \"BB5.0 phone\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 145"
+    - value: "\"BB5\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/SB/RM-180-DP-V3.0 p. 1"
+    - value: "ISA modem in the RAP + Symbian application processor, EM ASICs N2200 (Retu) and N2300 (Tahvo)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 243, 262, 263"
+  names:
+    - value: "Nokia N72"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 1"
+    - value: "printed \"n72 / RM-180\" and \"N72/ RM-180\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/L1L2-7.0 p. 1; doc:rm84/N72/Sch1.0 p. 1"
+    - value: "colour variants Glossy Black / Glossy Pink in the data-package lists"
+      evidence: "[C:fw]"
+      source: "doc:rm84/SB/RM-180-DP-V3.0 p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "no N72-n style suffix printed"
+  relations:
+    - value: "N70 RM-84 / RM-99: the same engine family; the N72 shares the L1/L2 manual with the N70 from version 5.0"
+      evidence: "[C:fw]"
+      source: "doc:rm84/L1L2-7.0 p. 1, 2"
+    - value: "differences against RM-84"
+      evidence: "[D]"
+      note: "from: the two parts lists and manuals"
+    - value: ": no WCDMA (\"tri-band GSM phone\"), no VGA front camera, RAP V2.21E-PA instead of RAP3G V2.20E-PA, Tahvo V5.2 instead of V4.1, PWB 1YA_02 instead of 1MV_15, GSM PA RF9292E9.2, different NOR and SDRAM part numbers on the schematic, camera supply wiring changed ; against RM-99 (also GSM-only, no front camera): RM-99 keeps the RAP3G and Tahvo V4.1"
+      evidence: "[D]"
+      source: "doc:rm84/N72/L3L4 p. 15, 38, 41; doc:rm84/Iss1/2-parts p. 15, 18; doc:rm84/Iss1/2-parts p. 39, 44"
+      note: "from:"
+  radio:
+    - value: "tri-band GSM: EGSM900 / GSM1800 / GSM1900, class 4 / 1 / 1; no WCDMA"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 15, 18, 19"
+    - value: "RAP \"supports the GSM (EDGE class 10, GPRS phase2) cellular protocol\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 243"
+    - value: "GPRS class B multislot class 10; EGPRS multislot class 10; EGPRS (EDGE) class B"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 15, 16"
+    - value: "one GSM PA N7502 (quad-band part), one antenna radiator (GSM); the RF text mentions GSM850 only as \"if applicable\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 28, 41, 181, 188"
+  ui_platform:
+    - value: "\"Symbian 8.0a\" in the product text, \"Symbian 8.1\" + \"Nokia Series 60 release 2.8\" in the feature list - both readings recorded"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 15, 16"
+    - value: "MIDP Java 2.0, CLDC 1.1"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 15"
+    - value: "by the images: the OS image installs the platform stubs Series60v0.9 Series60v1.0 Series60v1.1 Series60v1.2 Series60v2.0 Series60v2.1 Series60v2.6 Series60v2.8"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2006-04-25"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200604/1046555_5.html (http://web.archive.org/web/20060521013641/http://press.nokia.com/PR/200604/1046555_5.html), read 2026-10-10"
+      note: "Nokia's release: dateline 'April 25, 2006'; 'Nokia today revealed the Nokia N72'; expected at the announcement: 'expected to be available from June 2006 in key markets worldwide'"
+    - value: "2006-04"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_n72-1552.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's listing field 'Apr 2006' (its spec page not read)"
+  released:
+    value: "2006-06-01"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1053633 (http://web.archive.org/web/20060612225918/http://www.nokia.com/A4136001?newsid=1053633), read 2026-10-10"
+    note: "Nokia's release: 'Sleek and Stylish - the Nokia N72 Starts Shipping', June 01, 2006: 'has started shipments'; market: Middle East and Africa, Russia, Eastern Europe, mainland China, India, Indonesia, Singapore, Thailand, Vietnam"
+  dates:
+    - value: "L3/L4 service manual Issue 1 05/2006 (part no. 9250815)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 1, 2"
+    - value: "Service Schematics 1.0 08.05.2006"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/Sch1.0 p. 1"
+    - value: "L1/L2 manual: N72 added at 5.0 07.03.2007; 7.0 12.09.2007"
+      evidence: "[C:fw]"
+      source: "doc:rm84/L1L2-7.0 p. 2"
+    - value: "data-package bulletin SB-007 for RM-180 dated 23.10.06"
+      evidence: "[C:fw]"
+      source: "doc:rm84/SB/RM-180-DP-V3.0 p. 1"
+
+silicon:
+  family:
+    - value: "still two nodes [C:fw]: \"modem functionality is in RAP\" (D2800, ISA, with 64 Mbit NOR + 64 Mbit SDRAM) and an \"application processor\" (D4800 HELEN3) as \"platform for Symbian applications\" with the DDR/NAND combo ; link on the schematic identical to the N70: MESSI_CMT(25:0) bits 0-7 = RAP GENIO16..23 to OMAP caflag(0), acready(1), cadata(2), gpio_12 \"CAWAKE\"(3), acflag(4), caready(5), acdata(6), acwake(7), test points J4820-J4827; RAP GENIO24-28 on bits 17, 21, 16, 18, 19 [C:fw]"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/Sch1.0 p. 4, 5; doc:rm84/N72/L3L4 p. 243, 244, 263"
+    - value: "GEN_CTRL_CMT(20:0) bit 0 \"BATTERYDET\": RAP GENIO47 - R4809 1k - OMAP nfcs_2b (P3)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/Sch1.0 p. 4, 5"
+    - value: "PUSL(7:0): PURX(0), SleepClk(1), SleepX(3), APESleepX(4) between OMAP W4 and RAP B2 (J4818, 1.8 V active / 0 V sleep), SMPSClk(5), SysClk(6) 19.2 MHz RAP -> OMAP (J4819); APE core SMPS N4200 on PUSL too"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/Sch1.0 p. 4, 5; doc:rm84/N72/L3L4 p. 249"
+    - value: "INTUSB(8:0): the RAP keeps only USBVM_Clk(0), USBVP_FRX(1), USBRCV_FRX2(2) and USBFSE0_FTX on bit 6 (J2803) - an FBUS path - with USBVO / USBOEX unconnected; the OMAP has usb0_vm, usb0_vp, usb0_rcv, usb0_txd, usb0_se0, usb0_txen, usb_puen"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/Sch1.0 p. 4, 5"
+    - value: "text names: \"dedicated modem interface\" of the application processor; \"RAP CMT engine ASIC\"; \"FBUS interface ... (between RAP and N2300)\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 246, 264, 271"
+    - value: "ownership"
+      evidence: "[D]"
+      source: "doc:rm84/N72/Sch1.0 p. 4, 5"
+      note: "from: and the system chapter; : OMAP = display, key matrix, slider, camera, flash LED, RS-MMC, Bluetooth UART, USB; RAP = SIM, CBUS to the EM ASICs, audio codec, Bluetooth PCM, FM I2C, RF, FBUS"
+    - value: "by the images: a cellular engine on NOR beside an application engine on NAND whose flash algorithm is 'OMAP1610 FORMAT ALG' and 'OMAP1610 GBBM-1.8.1 ALG'"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "CMT: D2800 \"RAP V2.21E-PA C027 UBGA\", uBGA_289; schematic label RAP_V2.21E-PA; the same pin names as the RAP3G of the N70"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 38; doc:rm84/N72/Sch1.0 p. 4"
+    - value: "\"RAP ASIC is a 2G Radio Application Processor\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 262"
+    - value: "APE: D4800 \"HELEN3 PS1.1E F761991A C027 UBGA289\", uBGA_289; schematic label HELEN3PS1.1E, sheet title OMAP"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 38; doc:rm84/N72/Sch1.0 p. 5"
+    - value: "the text says \"application processor\" throughout and \"Helen3 (OMAP1710)\" once (MPU subsystem row), \"OMAP3.3\" for the core part; \"OMAP1610\" never occurs [C:fw]/ [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:rm84/N72/L3L4 p. 244, 245"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia codes: not given"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "by the images: the application engine's flash algorithm is 'OMAP1610 FORMAT ALG' and 'OMAP1610 GBBM-1.8.1 ALG', its containers accept the hardware ids 00000000 16100700 16100701 16100702 17100700 17100701 17100702 17100703 17100704 17100708"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement, SoC"
+      note: "the algorithm's name is the processor's by its token only [D]"
+  arm_core:
+    - value: "APE: OMAP3.3 \"consists of ARM926 (MPU subsystem), TMS320C55x (DSP subsystem), DMA\"; MPU \"based on an ARM926EJ\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 245"
+    - value: null
+      evidence: "[U]"
+      note: "cache / MMU / speed: not stated"
+    - value: "CMT: RAP core type not stated [U] - \"Processor subsystem (PSS)\" with \"the main processor\", MCU peripherals, DSP peripherals [C:fw]"
+      evidence: "[U] [C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 262"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "38.4 MHz VCTCXO G7501 (NKG3176B in the parts list, NKG3176D on the schematic), supplied by N2200 (Retu) regulator, released by SleepX of RAP and application processor"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 39, 249; doc:rm84/N72/Sch1.0 p. 6"
+    - value: "RAP divides to SysClk 19.2 MHz for the application processor (J4819)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 244, 249; doc:rm84/N72/Sch1.0 p. 5"
+    - value: "32.768 kHz sleep clock from N2200 with crystal B2200"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 28, 249"
+    - value: "SMPS Clk 2.4 MHz RAP -> N2300; CLK600 600 kHz N2300 -> APE VCORE SMPS"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 249"
+    - value: "BT Clk 38.4 MHz: the text says \"from Tx ASIC N7501\", the schematic takes LPRFCLK from Hinku N7500 pin REF_OUTG through R7555 (REF_OUTP / REF_OUTM give RFCLKP / RFCLKN to the RAP through C7528 / C7531) - both readings recorded"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 249; doc:rm84/N72/Sch1.0 p. 6"
+    - value: "MMC clock max 20 MHz; camera ExtClk 9.6 MHz; CCP 120-160 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 253, 278, 279"
+    - value: "CMT SDRAM clock test point J2806, NOR clock J2813"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 128, 130"
+  dsp:
+    - value: "CMT: DSP inside the RAP (\"DSP peripherals that are mainly controlled by DSP\"); \"CDSP (Cellular Digital Signal Processor) SW code\" in the NOR"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 262, 263"
+    - value: "APE: \"DSP subsystem\" based on a TMS320C55x core"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 245"
+    - value: "camera module: sensor array with DSP functions"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 256"
+    - value: "the glossary lists \"CDSP Cellular DSP\" and \"ADSP Application DPS\" (a generic glossary)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 299"
+    - value: null
+      evidence: "[U]"
+      note: "DSP core of the RAP, DSP memory, MCU-DSP interface: not stated"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 \"RETU 3.02 TSA1GJWE TFBGA108\"; N2300 \"TAHVO V5.2 LF TFBGA84\" (schematic TAHVO_V5.2_LF)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 41; doc:rm84/N72/Sch1.0 p. 3"
+    - value: "N2200 blocks: start-up and reset, charger detection, battery monitoring, 32.768 kHz clock, RTC, SIM interface, stereo audio codecs and amplifiers, ADC, regulators, vibra, CBUS"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 262, 263"
+    - value: "N2300 blocks: core supply (VCORE 1.05/1.25/1.35/1.4 V for the RAP), charge control, level shifter and regulator for USB/FBUS, current gauge, external LED driver control, CBUS, VOUT accessory regulator"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 248, 263"
+    - value: "N2200 regulators as in the power figure: VANA, VR1, VRFC, VAUX, VDRAM, VIO, VSIM1 (SIM), VSIM2 (MMC), VRCP1, VRCP2, VBack, VREF"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 248"
+    - value: "CBUS mastered by the RAP (CBusClk, CBusDa, CBusEn1X); RetuInt / TahvoInt to the RAP"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/Sch1.0 p. 4"
+  companions:
+    - value: "N4200 APE core SMPS \"DC/DC CONV LM3661-1.40V/1.05V NOPB\" (schematic LM3661TLX-1.40_NOPB, 1.05/1.35 V note; power figure still prints LM2708ATLX-1.8)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 41, 248; doc:rm84/N72/Sch1.0 p. 5"
+    - value: "N4201 LP3999ITLX 1.8 V (DDR core, VDDR_APE); N7505 LP3981YDX 2.8 V (camera analogue, VCAM3); N2301 white LED driver (TK65600B-G in the power figure); N1471 flash LED step-up TK11891F-G"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 40, 41, 248; doc:rm84/N72/Sch1.0 p. 5"
+    - value: "N1470 LP3990YDX-1.5V, N1472 LP3985ITLX-2.8 and N1474 ST16C32245TBR level shifter are listed but not drawn"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 40, 41"
+    - value: "EMC ASIPs Z4400-Z4403, R5200 (EMIF04-MMC02F2), R2001 (ASIP MIC)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 41, 46; doc:rm84/N72/Sch1.0 p. 5"
+    - value: "I2C users: camera (OMAP), FM (RAP); CBUS users: N2200, N2300"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 251, 254; doc:rm84/N72/Sch1.0 p. 4, 5"
+    - value: "by the images: the chip names the software spells: BETTY OMAP1610 RAP3 RAP3G RAPGSM RAPIDO RETU TAHVO UEM UEMC UEMCLITE UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N7500 HINKU310A TFBGA84 (Rx), N7501 VINKU314A TFBGA64 (Tx), one PA N7502 \"PW AMP RF9292E9.2 QUADBAND\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 41, 181"
+    - value: "VCO G7500 3610-4340 MHz, G7502 3296-3980 MHz, VCTCXO G7501 38.4 MHz 2.5 V 2 mA"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 38, 39"
+    - value: "antenna switch Z7503, SAW Z7504; no N7503 / N7504 / Z7501 / Z7502 / Z7505 / Z7506 / T7500 in the list"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 41, 44, 46"
+    - value: "PLLs controlled via RFBus from the RAP"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 282; doc:rm84/N72/Sch1.0 p. 4"
+
+memory:
+  flash:
+    - value: "CMT NOR: D3000 \"FLASH 4MX16 1.8/1.8V VFBGA44 PBFREE\", 4Mx16 = 64 Mbit, type PBFREEBGA40_64MB_54MHZ_MAX"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 38"
+    - value: "on the schematic \"FLASH 64MBIT\" S29NS064J0LBFW003, multiplexed on RAP ExtAdDa, chip select FlsCSX, write-protect \"WPX\" from GENIO66, \"VPPLOCK\" from GENIO65"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/Sch1.0 p. 4"
+    - value: "holds ISA SW code, PM data and CDSP SW code"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 263"
+    - value: "APE NAND: 512 Mbit (64Mx8) die of combo D5000 on the OMAP NAND pins (NFlsFD0-7 ...)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 38, 263; doc:rm84/N72/Sch1.0 p. 5"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "CMT: D3001 \"SDRAM 4MX16 1.8V/1.8V WBGA60\", 4Mx16 = 64 Mbit; schematic K4M64163PK-KG75"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 38; doc:rm84/N72/Sch1.0 p. 4"
+    - value: "APE: 512 Mbit DDR (32Mx16) die of combo D5000, core supply from N4201"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 38, 263; doc:rm84/N72/Sch1.0 p. 5"
+  nand_combo:
+    - value: "D5000 \"COMBO 512 DDR + 512M NAND FBGA133 PBFREE\", 32Mx16/64Mx8; schematic K5E1212ACM-S075 \"COMBO 512M DDR / 512M NAND\"; DDR stacked above the NAND"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 38, 263; doc:rm84/N72/Sch1.0 p. 5"
+    - value: "here parts list, text and schematic agree on 512 + 512"
+      evidence: "[D]"
+    - value: "mass memory: none; EEPROM: none"
+      evidence: "[D]"
+      note: "from: parts list"
+    - value: "by the images: the builds write the application engine's NAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "RS-MMC 1.8 V, slot X5200 under the battery, hot insertion"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 252, 253"
+    - value: "host = application processor MMC/SDIO2 (D4800 MMC2_CMD, MMC2_CLK, MMC2_DAT0), max 20 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 252, 272, 273"
+    - value: "supply N2200 VSIM2 1.8 V (max 70 mA); ASIP R5200; detection by the cover switch S5200 (MMCDET to D4800 pin P10; nets MMC_SW and MMC_ENA on the sheet)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 253, 273; doc:rm84/N72/Sch1.0 p. 5"
+    - value: "cards named: MU-1 64 MB, MU-2 128 MB, MU-9 256 MB, MU-12 512 MB"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 17"
+  user_drive:
+    - value: null
+      evidence: "[U]"
+      note: "internal user memory size: not stated; looked in: general information, system chapter"
+    - value: "application memory = 512 Mbit NAND of combo D5000"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 263"
+    - value: "sales package card MU-1 RS-MMC 64 MB"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 16"
+
+parts:
+  display:
+    - value: "\"LCD AM 176X208\" (I014): 176 x 208, 262,144 colours, controller with 176 x 208 x 18-bit RAM in the module"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 27, 258"
+    - value: "driven by the application processor over MeSSi-8 (D4800 Lcdda0-7, Lcdwrx, Lcdrdx, Lcdcsx, Lcdcmd, Te, Gpio_60 reset) through EMC ASIPs; 24-pin connector"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 258, 276, 277"
+    - value: "the manual calls the 24-pin display connector X4401; the schematic sheet titles the boxes the other way round (\"Display connector\" on the 16-pin X4400, \"Keyboard connector\" on X4401) - recorded as printed"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 274; doc:rm84/N72/Sch1.0 p. 5"
+    - value: "partial idle mode with 8 colours"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 258"
+    - value: "TV-out: none; second display: none"
+      evidence: "[D]"
+  keypad:
+    - value: "key matrix on D4800: \"six rows and four columns\" in the text, Row0-Row6 on Kbr_0..6 and Col0-Col3 on Kbc_0..3 in the connector table"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 259, 275"
+    - value: "same key set as the N70 (ITU-T, navigation, soft keys, EDIT, CLEAR, APPS, Operator, camera, voice)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 259"
+    - value: "power key S4401 on N2200 PWRONX; camera slide detected by slider switch S5202 on Helen pin mcbsp1_sync"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 247, 256; doc:rm84/N72/Sch1.0 p. 5"
+    - value: "no keyboard controller, no touch screen"
+      evidence: "[D]"
+  camera:
+    - value: "\"CAMERA MODULE 2MP\" (I023), CMOS 1600 x 1200 (1.9 million photo detectors), f/3.2, 4.8 mm, focus 64 cm-infinity, in socket X1470"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 27, 254"
+    - value: "interface: CCP (Ccpdap/Ccpdan, Ccpclkp/Ccpclkn) into D4800, software I2C (sda/scl), CAMCLK from ExtClk 9.6 MHz, CAMVCTRL active low (1.8 V = camera off, 0 V = on)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 254, 277, 278, 279; doc:rm84/N72/Sch1.0 p. 5"
+    - value: "supplies - two readings: the text gives N1470 (digital, 1.8 V) and N1471 (analogue, 2.8 V); the schematic takes the digital pin from VIO and the analogue pin (VCAM3) from N7505 LP3981YDX-2.8"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 254, 278; doc:rm84/N72/Sch1.0 p. 5"
+    - value: "front camera: none (not in the features or the mechanical list; the block diagram still shows one \"if applicable\" and the connector list still names X1472)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 15, 27, 244, 274"
+    - value: "no image processor chip"
+      evidence: "[D]"
+    - value: "flash LED module with driver N1471 (TK11891F-G), enable from D4800 GPIO / ARMIO4 and camera strobe"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 256, 257, 279; doc:rm84/N72/Sch1.0 p. 5"
+  audio:
+    - value: "audio core = \"RAP CMT engine ASIC\" + mixed-signal EM ASIC N2200 with codec and amplifiers"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 264"
+    - value: "8 mm earpiece (EarP/EarN), 16 mm IHF speaker on HFSpP/HFSpN (DPMA amplifier in N2200), analogue electret microphone on Mic1P/Mic1N"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 264, 265, 266"
+    - value: "headset through the system connector (XEAR L/R, XMIC), Bluetooth audio module on the RAP (PCM)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 264, 266, 267"
+    - value: "RAP - N2200 digital audio lines EarDataL, EarDataR, MicDa, AudioClk, PMARP, PMARN"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/Sch1.0 p. 4"
+  fm:
+    value: "FM radio in the BTHFM module D5001, controlled by I2C from the RAP (GENIO30/31), interrupt FM_INTX to RAP GENIO46, audio into N2200, headset as antenna"
+    evidence: "[C:fw]"
+    source: "doc:rm84/N72/L3L4 p. 251; doc:rm84/N72/Sch1.0 p. 4, 5"
+  bluetooth:
+    - value: "D5001 \"BTHFM1.0_ES3.6 MODULE\" (schematic label BTHFM1.0_2.5V_FM), based on the \"BC4 BT ASIC\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 38, 250; doc:rm84/N72/Sch1.0 p. 5"
+    - value: "UART1 of the application processor (tx1, rx1, cts1, rts1; gpio_4, armio_5 \"BT_WAKE_IN\", armio_14) for control and data; PCM to the RAP; BT_CLOCK_REQUEST to RAP GENIO53"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 250; doc:rm84/N72/Sch1.0 p. 4, 5"
+    - value: "clock 38.4 MHz LPRFCLK from the RF part, sleep clock from PUSL"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/Sch1.0 p. 5"
+    - value: "\"Bluetooth 2.0 + EDR\" / \"Bluetooth 2.0\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 15, 16"
+  irda:
+    value: "none"
+    evidence: "[D]"
+    note: "from: no IrDA part in the RM-180 parts list or feature list"
+  usb:
+    - value: "\"USB 2.0 full speed via Pop-Port\" (12 Mbps); the system chapter names no controller ASIC here (\"USB controller supports ...\")"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 16, 251"
+    - value: "transceiver = USB/FBUS level shifter and regulator of N2300 (Tahvo)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 263"
+    - value: "on the schematic the OMAP usb0_* pins carry USB over INTUSB to Tahvo while the RAP keeps only the FBUS RX/TX pins"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/Sch1.0 p. 4, 5"
+    - value: "troubleshooting measures the Helen usb0_txen line (J4813)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 136"
+  connector:
+    - value: "Pop-Port system connector X2001, charger jack X2000, battery connector X2070, SIM X2700, RS-MMC X5200, UI connector X4400, display connector X4401, camera socket X1470"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 269, 274"
+    - value: "FBUS through N2300 (\"between RAP and N2300\") on the Pop-Port data pins; internal FBUS TX test point J2803"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 271; doc:rm84/N72/Sch1.0 p. 4"
+    - value: "flashing: FPS-8 over FBUS, FPS-10 over USB or LAN, or plain USB with the DKU-2 cable; USB flashing does not work on a dead phone"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 66, 67, 145"
+  vibra:
+    value: "vibra motor M2100 on N2200 VibraP / VibraN PWM outputs"
+    evidence: "[C:fw]"
+    source: "doc:rm84/N72/L3L4 p. 267, 274"
+  lights:
+    - value: "one LED driver SMPS N2301 for two chains of 4 LEDs (display and keyboard), controlled by N2300: GenOut1 (R2302), GenOut2 (R2301), PWM to J2309, GenOut3 through V2300 for the keyboard LEDs"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 260, 261"
+    - value: "the control-signal table still names R2302 (10k) and R2301 (4k7), but the RM-180 parts list has no R2301 / R2302 and the schematic shows R2303 = 0R and R2304 = 33R - the Tahvo 5.2 arrangement of bulletin SB-054; both readings recorded"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 42, 261; doc:rm84/N72/Sch1.0 p. 3; doc:rm84/SB/TAHVO-5.2-v3 p. 1"
+    - value: "ambient light sensor dims the display and gates the keypad LEDs"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 261"
+  sensors:
+    - value: "ambient light sensor V4400 (phototransistor + NTC) on the N2200 ADC"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 261"
+    - value: "camera slide switch S5202 on D4800 mcbsp1_sync"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 256"
+    - value: "card cover switch S5200"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 253"
+    - value: "battery temperature NTC on the PWB (BTEMP)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 254"
+    - value: "no accelerometer / proximity / hall sensor"
+      evidence: "[D]"
+  battery:
+    - value: "one SIM 1.8/3 V: RAP - N2200 internal interface, N2200 SIM1 level shifter and VSIM1, detection through BSI"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 252, 272"
+    - value: "the RAP sheet also draws SIMCLK2 / SIMIOCTRL2 / SIMIODA2 lines in the INT_SIM bus (GENIO54/55)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/Sch1.0 p. 4"
+    - value: "battery BL-5C 970 mAh, 3-pole interface VBAT / BSI / GND, temperature by NTC on the PWB"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 19, 253, 254, 274"
+    - value: "charging through N2300 (VCharIn1/2), chargers AC-3 / AC-4; backup G2200 \"RTC CAPACITOR 15UAH\""
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 18, 38, 273"
+  unusual:
+    - value: "WLAN: none; GPS: none; DVB-H: none; hard disk: none; TV-out: none; hardware accelerator: none"
+      evidence: "[D]"
+      source: "doc:rm84/N72/L3L4 p. 15, 16"
+      note: "from: parts list and features"
+    - value: "a GSM-only phone that keeps the full two-node engine: a RAP called \"2G\" with the pinout of the RAP3G, the WCDMA converter pins unused"
+      evidence: "[D]"
+      source: "doc:rm84/N72/Sch1.0 p. 4; doc:rm84/N72/L3L4 p. 262"
+      note: "from:"
+    - value: "test interfaces: RAP test points J3115-J3118 labelled SPI DATA IN / SPI DATA OUT / SPI CLK / SPI CS (GENIO62, 63, 72, 73); JTAG and ETM pins on both ASICs"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/Sch1.0 p. 4, 5"
+    - value: "self-tests ST_LPRF_IF_TEST, ST_LPRF_AUDIO_LINES_TEST, ST_BT_WAKEUP_TEST"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 160"
+    - value: "module jig MJ-70: \"STI and XTI test interface\", \"USB / FBUS multiplexed interface to phone\", used with control unit CU-4; the pads behind STI/XTI are not identified [C:fw]/ [U]"
+      evidence: "[C:fw] [U]"
+      source: "doc:rm84/N72/L3L4 p. 83"
+
+boards:
+  engine:
+    - value: "transceiver PWB 1YA_02.1f (parts list and layouts); \"Board version: 1YA_02\" on the schematics"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 23, 28, 47; doc:rm84/N72/Sch1.0 p. 1"
+    - value: "mechanical list: ENGINE MODULE (I017), \"1NC UI PWB ASSY\" with UI PWB (I010) - the same UI board name as the N70"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 27"
+    - value: "shield parts carry the name ROLF (SHIELD ROLF VCO / TAHVO / GSM PA / FLASH)"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 28"
+    - value: "no front camera module (I016), WCDMA PA lid (I019) or WCDMA antenna radiator in the mechanical list"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 27, 28"
+    - value: "N1470, N1472 and N1474 are in the parts list and the component finder but not on the circuit sheets"
+      evidence: "[C:fw]"
+      source: "doc:rm84/N72/L3L4 p. 40, 41; doc:rm84/N72/Sch1.0 p. 5, 8"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID values: not stated; looked in: the whole manual, the schematics, the RM-180 bulletins"
+
+firmware:
+  census:
+    value: "9 builds; depth full: every package of the subset was read; packages: listed 31 ok 15; more on its shelf that name no type: empty 4 ok 12; images by role: core 9 erase-only 1 variant 75; versions 2.0617.1.0.3 to 5.0819.4.0.1; dates 27-04-06 to 07-05-08; decryption none needed, plain 9"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "31 packages named for the type in the full library's listing; 8 versions by name, 2.0617.1.0.3 to 5.0819.4.0.1; 31 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "library: `N72 RM-180.zip`, 1.13 GB"
+      evidence: "[C]"
+      source: "census:bb5 listing of the BB5 subset (2026-10-09, 60 entries)"
+      note: "contents (versions, variants, image roles, partitions): the census"
+  versions:
+    value: "2.0617.1.0.3, 2.0625.2.0.2, 2.0634.2.0.1, 2.0635.3.0.2, 5.0706.4.0.1, 5.0734.4.0.1, 5.0741.4.0.1, 5.0819.4.0.1; the cellular engine's own identity blocks: 05wk07v42.2, 05wk07v42.6, 05wk07v42.7, 05wk07v42.8, 05wk07v48.1, 05wk07v48.2"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200 (the middle digits 192101); the application engine's flash algorithm 'OMAP1610 FORMAT ALG' and 'OMAP1610 GBBM-1.8.1 ALG' accepts the hardware ids 00000000 16100700 16100701 16100702 17100700 17100701 17100702 17100703 17100704 17100708"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR APE NAND; the table of contents at CMT 0x400; partitions written (name=size): CMT NOLO=9844 CMT DSP0=1378102 CMT MCUSW=3314004 APE X-LOADER=10240 APE SOS+LOADER=13824 APE SOS+XZIP=29696 APE SOS*CORE=27474432 CMT RAP3=0 CMT ADL=131072 CMT VECTORS=1848; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: rofs rofx rom.eka1; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): APE:SOS+LOADER=arm9/v5t APE:SOS+XZIP=none/v5t APE:X-LOADER=none/v5t CMT:NOLO=none/v4t; a loader's memory layout table: R&D SOS+XZIP@10090000 PAPUBKEYS PASUBTOC SOS*CORE@100FFC00 ADL-INFO@10010000 ADL@10100000 SOS+LOADER@10005000 SOS+ADL_RAM@20003FFC TOC@20000100 RTIntegIntr@00000096 HEAP_START@13F00000 HEAP_END@13FFFFFF"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 1377126 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "16 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CMT_APE_WAKEUP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_VIBRA_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "38 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "27 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; clock timers, wdog; dsp-interface mdi_rap3g; flash flash; indicators light; the files: hw_aci.c hw_ad.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_irq_1.c hw_kasumi.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_timers.c hw_version.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v0.9 Series60v1.0 Series60v1.1 Series60v1.2 Series60v2.0 Series60v2.1 Series60v2.6 Series60v2.8; device drivers in the ROM's listing: bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd custom.ldd dataport.csy dhal.ldd ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy ehwa.ldd ehwaomap.pdd elocal.fsy erofs.fsy euart1.pdd euart2.pdd euart3.pdd eusbc.ldd ircomm.csy iscdriver.ldd iscdriverextension.ldd iscisimultiplexer.ldd lcd.ldd lightldd.ldd lightpdd.pdd medint.pdd medmmc.pdd mednand.pdd phonetsy.tsy secldd.ldd secpdd.pdd sosadlserver.ldd ssi.pdd test.ldd usbisa.ldd xbus.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+  product_codes:
+    value: "116 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:bb5 Care manifests"
+
+hardware:
+  - item: "rap3g-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "helen3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "helen3-c55x"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "link-cmt-ape"
+    basis: "documents"
+    from:
+      - "silicon.family"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "hinku-vinku"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "nand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.nand_combo"
+  - item: "mmc"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-176x208"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "firmware"
+      record: "the documents: HELEN3 = OMAP1710 (the 6630's Issue 2 manual and every other manual of the line; reading:bb5"
+      finding: "the application engine's flash algorithm is 'OMAP1610 FORMAT ALG' and 'OMAP1610 GBBM-1.8.1 ALG', and its containers accept hardware ids spelled 00000000 16100700 16100701 16100702 17100700 17100701 17100702 17100703 17100704 17100708: an id read as the OMAP1710's on a phone whose algorithm says OMAP1610 [D]"
+      source: "census:bb5 arrangement, SoC, surprises"
+  questions: []
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: N72/L3L4 = L3_L4_Issue_1_2006-05_RM-180__RM-180_SM_Issue1.pdf (302 pages: general 11-20, parts 21-48, BB troubleshooting 109-176, RF 177-210, camera 211-236, system module 237-286 read whole, schematics 287-, glossary 297-302); N72/Sch1.0 = Schematics_1.0_2006-05-08_RM-180__N72_RM180_schematics.pdf (8 sheets, board 1YA_02); L1L2-7.0 = L1_L2_7.0_2007-09-12_RM-84_RM-180__N70_RM-84_N72_RM-180_sm_level_1_2.pdf (and 3.0, 4.0); SB/RM-180-DP-V3.0 = Service_Bulletins__RM-180_New_major_data_package_V3.0__MCU_SW_2.0635.3.0.2_.pdf; the other RM-180 bulletins are data-package notices (several without a text layer), skipped; missing: any hardware bulletin for RM-180 (the TAHVO and underfill bulletins are issued for RM-84), HWID information, Nokia part codes, later manual issues"
+  documents_status: "doc:rm84; the N70 engine without WCDMA RF and front camera"
+  web: []

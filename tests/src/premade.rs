@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Synthetic pre-built images for the web and desktop trials: dies with no firmware, published into a folder as
+//! `ngfxe factory publish` writes it (with a factory stamp), and served.
+//!
+//! A die is an identity block the machine resolves (an RH-20, `V t0.09`) and patterned or pseudo-random bytes.
+
+use std::path::Path;
+
+use ngfxe_digest::sha256_hex;
+use ngfxe_emu_factory::{FACTORY_REV, MACHINE_BEHAVIOUR};
+use ngfxe_images::manifest::{Producer, file_name};
+use ngfxe_images::verify::STAMP_SCHEMA;
+use ngfxe_images_publish::publish::{Facts, Publisher};
+use ngfxe_testkit::synth::mcu;
+
+/// When the trials' images were made.
+const MADE: &str = "2026-09-25T12:00:00Z";
+
+/// A synthetic MCU image of `size` patterned bytes with the end pointer, the entry branch and each of `idents`
+/// (`V <version>\n<date>\n<product>\n(test)`, an identity block the catalogue resolves) stamped by `synth::mcu::stamp`.
+#[must_use]
+pub fn mcu_image(size: u32, idents: &[&str]) -> Vec<u8> {
+    let mut img = mcu::patterned(size as usize);
+    mcu::stamp(&mut img, idents);
+    img
+}
+
+/// A synthetic MCU image of `size` bytes with an identity block the library resolves (`synth::mcu::stamp`): patterned
+/// when `seed` is 0 (it gzips to almost nothing), else pseudo-random (a member about as large as the die, for a slow
+/// transfer).
+#[must_use]
+pub fn synthetic_die(size: u32, seed: u32) -> Vec<u8> {
+    let mut x = seed;
+    let mut img: Vec<u8> = (0..size)
+        .map(|i| {
+            if seed == 0 {
+                if i >= 0x4000 {
+                    0xFF
+                } else {
+                    ((i * 131 + 7) % 0xFF) as u8
+                }
+            } else {
+                x = x.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                (x >> 24) as u8
+            }
+        })
+        .collect();
+    mcu::stamp(&mut img, &["V t0.09\n25-09-26\nRH-20\n(test)"]);
+    img
+}
+
+/// What an image is published as. [`Default`]: an RH-20 on `rh20-0901`, `t0.09`, the trials' date.
+#[derive(Clone, Copy, Debug)]
+pub struct PublishedAs<'a> {
+    /// The type designator.
+    pub product: &'a str,
+    /// The board's id.
+    pub board: &'a str,
+    /// The firmware's version.
+    pub firmware: &'a str,
+    /// When it was made (RFC 3339): the folder's and the image's date.
+    pub made: &'a str,
+}
+
+impl Default for PublishedAs<'static> {
+    fn default() -> Self {
+        PublishedAs {
+            product: "RH-20",
+            board: "rh20-0901",
+            firmware: "t0.09",
+            made: MADE,
+        }
+    }
+}
+
+/// Publishes `die` into `dir` as `build`'s, with its factory stamp: its image id.
+pub fn publish(dir: &Path, build: &str, die: &[u8]) -> String {
+    publish_as(dir, build, &PublishedAs::default(), die)
+}
+
+/// Publishes a real die into `dir` as the registered `build`'s, with the catalogue's product and board: its image id.
+///
+/// # Panics
+///
+/// A build the catalogue does not have, or with no pins.
+pub fn publish_build(dir: &Path, build: &str, die: &[u8]) -> String {
+    let (product, b) = ngfxe_catalogue::CATALOGUE.build(build).expect("a registered build");
+    let board = b.pins.expect("its pins").board.id;
+    let release = PublishedAs {
+        product: product.designator,
+        board,
+        ..PublishedAs::default()
+    };
+    publish_as(dir, build, &release, die)
+}
+
+/// Publishes `die` into `dir` as `build`'s, as `release` says, with its factory stamp: its image id.
+///
+/// # Panics
+///
+/// When the folder cannot be written.
+pub fn publish_as(dir: &Path, build: &str, release: &PublishedAs<'_>, die: &[u8]) -> String {
+    let (mut p, _) = Publisher::open(
+        dir,
+        release.made,
+        Producer {
+            name: "ngfxe".into(),
+            version: "0.1.0".into(),
+        },
+    )
+    .expect("a folder");
+    let facts = Facts {
+        build: build.into(),
+        product: release.product.into(),
+        model: "a model".into(),
+        firmware: release.firmware.into(),
+        firmware_date: "25-09-26".into(),
+        board: release.board.into(),
+        board_title: String::new(),
+        hwid: (release.board == "rh20-0901").then(|| "0901".into()),
+        factory: FACTORY_REV,
+        machine_behaviour: MACHINE_BEHAVIOUR,
+        made: release.made.into(),
+    };
+    let stamp = serde_json::to_vec(&serde_json::json!({
+        "schema": STAMP_SCHEMA,
+        "build": build,
+        "key": {"factory": FACTORY_REV, "machine": MACHINE_BEHAVIOUR},
+        "die": {"image": {"size": die.len(), "sha256": sha256_hex(die).to_string()}},
+    }))
+    .expect("json");
+    let img = p.add(&facts, die, Some(&stamp)).expect("published");
+    p.finish().expect("the manifest");
+    img.id
+}
+
+/// Changes a byte in the middle of `id`'s member in `dir` after publishing: what a server must not hand over.
+pub fn tamper(dir: &Path, id: &str) {
+    let member = dir.join(file_name(id));
+    let mut gz = std::fs::read(&member).expect("the member");
+    let at = gz.len() / 2;
+    gz[at] ^= 0x20;
+    std::fs::write(&member, gz).expect("changed");
+}
+
+/// Serves the published `images` on a free loopback port at `/images/`, beside the web build `dist`
+/// (`crate::web::preview`) or, with no `dist`, alone (`ngfxe_testkit::http`): its origin (`http://127.0.0.1:N`).
+#[must_use]
+pub fn serve(dist: Option<&Path>, images: &Path) -> String {
+    match dist {
+        Some(d) => crate::web::preview(d, None, Some(images)),
+        None => format!("http://{}", ngfxe_testkit::http::serve_folder(images, "/images/")),
+    }
+}

@@ -1,0 +1,193 @@
+schema: 7
+designator: "NHM-7"
+census: "joined"
+
+library:
+  - row: 9
+    designator: "NHM-7"
+    packages: 9
+    mcu_sw_versions: 6
+    first_version: "04.04"
+    last_version: "06.20"
+    source: "prior:manifest row 9"
+census_packages: 7
+
+flash_ids:
+  - "0001:227E"
+  - "0004:227E"
+  - "0020:88BE"
+  - "0020:88DC"
+  - "0089:8874"
+  - "00EC:22F2"
+
+builds:
+  - build: "ce915aa606b19039bb6e5b0ba09aaf1509b5b59a39a2dd29d84bba0e9a4c80b8"
+    version: "04.04"
+    version_source: "identity-block"
+    date: "29-10-01"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-7"
+    asic_ids:
+      - "0120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm75504.040"
+        size: 5098413
+        sha256: "597a483357bf69aeaa0f9ffda1552e0479d7a3f4ae9f8a1742e0349a1f7f9606"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "248d4d0e1e29d4f9cb7342949c14475835c4e5c1711ab5aec43c711de47ee274"
+    packages:
+      - file: "NHM-7_v4.04.exe"
+        size: 17455745
+        sha256: "998eff0d80c9a9f4401d083ad8d7ffd40c5eed5ed795786a5907fee0db8a317b"
+  - build: "6ad54f05b795151ea8a2c1dcc5e2c09b097cf9f7c113652f1ab2bd11fbefee1b"
+    version: "05.57"
+    version_source: "identity-block"
+    date: "15-08-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-7"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm75505.570"
+        size: 5268145
+        sha256: "786a32f237977507287927a0152af36cdef83882242bfb4f091ea0e70796f937"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "cd5f3be7afe56918e114470183a96235a76f86e1d3f89dbd4611e93849d9db90"
+    packages:
+      - file: "nhm7_557.exe"
+        size: 18629033
+        sha256: "460c0acc18567dfd2b360fd71478bae0eefd8cf0882f47592579d5441524b951"
+  - build: "084e591b20fb1c69670b77a1924ac78d7a32d1fd7a3eae946c5d8bbd8bad1e1f"
+    version: "05.80"
+    version_source: "identity-block"
+    date: "23-10-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-7"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm75505.800"
+        size: 5267105
+        sha256: "d9ef7e5c93dfc7b99a4e2bd750f37655356bb6d93df64bd4ec80fd77ebe4095e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "b060cb90822fa621700afb1f79811c970c8461b40baabef061b757bd71c3df13"
+    packages:
+      - file: "nhm-7_v5.80.exe"
+        size: 18858686
+        sha256: "866877b70092dbbcfe01d733343c5964c801cde9c6e983934c7d999d5b382317"
+  - build: "fa062468d2b12ee8aab1a95f29a0ed2b6d9eead049d2cf819028badffab0686a"
+    version: "06.01"
+    version_source: "identity-block"
+    date: "10-01-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-7"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm75506.010"
+        size: 5309561
+        sha256: "b0504c34c08a11ad8eef92a6c2140b8fa230ce76d2d49a5cd5469e23a7abf2ce"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "59119d8c54a512522d0d8a8dc35a274f1e16506ced500cf2d151ed4447bffca5"
+    packages:
+      - file: "nhm-7_v6.01.exe"
+        size: 18926695
+        sha256: "d8b2ec3b90e9c05c0502dbbc4dc5cc46cb29a502acaa0169f6e077b4d78cd818"
+  - build: "1b069a8ea76e32a4f3ebd434b3568e6b71748d7e349dd777ffcb63b3f66473c2"
+    version: "06.04"
+    version_source: "identity-block"
+    date: "11-02-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-7"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm75506.040"
+        size: 5309561
+        sha256: "c0fa8c70def29385c5ef146aaedba9e5ad17ae57b5baeecea31727e9de0ad6b5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "30572354d2a3a9a11b918cabe9897c2cdc28f7045640ec68b134859a1318bd91"
+    packages:
+      - file: "nhm-7_v6.04.exe"
+        size: 19127913
+        sha256: "3a35defbd1a7d743aa359eafa1ae56c877eb0578cb1fd765bf236ee015cdc59b"
+  - build: "fc125c78f490dd7a20c8f032d95ef4cbd3420dee9a8e9fcfe333a367bc6ee45a"
+    version: "06.20"
+    version_source: "identity-block"
+    date: "16-04-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHM-7"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm75506.200"
+        size: 5310301
+        sha256: "96380ca0caa1c6506d55e4ac5b7f2708a5d2992866308a97f83afb015d43581b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 327420
+        code_id: "3988c9bb4999e206c9a115ab0caccd3c72aeca65668a6b25ed5b5d55303eec5c"
+    packages:
+      - file: "NHM-7_dp_v_15.0_MCUSW6_20.exe"
+        size: 19262233
+        sha256: "9c124cdaf67c5dcb6e8e94908db71f5774a86dcd40edd63282f8e11e7ab99dfa"
+      - file: "nhm7_620.exe"
+        size: 19273730
+        sha256: "849b5a4157d34cea0a137dba4e206b0351ff15866310a73e6e672b2f07d5c1cd"

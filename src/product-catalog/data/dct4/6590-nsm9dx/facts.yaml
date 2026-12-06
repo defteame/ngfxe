@@ -1,0 +1,714 @@
+schema: 7
+
+summary:
+  designator: "NSM-9DX"
+  aliases: []
+  model: "6590"
+  names:
+    - "6590"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v1.1"
+  pmic:
+    - "UEM v6.0"
+  dsp: "Lead3, API (v1.x) [C]"
+  ui: "S30"
+  announced: "2002-03-18"
+  released: "2002-11-26"
+  form_factor: "bar"
+  line: "classic"
+  weight_g: 82
+  size_mm: "97 x 43 x 21"
+  volume_cc: null
+  display_in: null
+  battery_mah: 750
+  photos: 7
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6590 was a dual-band GSM business phone for the Americas, with GPRS, an XHTML browser and an FM radio,
+      unveiled by Nokia in Orlando on 18 March 2002 together with the 3590 (NPM-8) as its first handsets for GSM and
+      GPRS on both the 850 and the 1900 MHz bands. Nokia aimed it at stylish professionals who wanted to stay connected:
+      its XHTML (WAP 2.0) browser could receive pushed content such as share prices and news, it could receive
+      multimedia messages, and through its infrared port it served a laptop as a GPRS modem. For the hours between calls
+      it had a built-in FM radio with 20 presets, tuned from the keypad and heard through a headset, and front and back
+      Xpress-on covers; voice dialling, voice commands, a voice recorder and TTY/TDD support completed a phone of 2.9
+      ounces. Nokia expected it to ship in the second quarter of 2002.
+    evidence: "[W]"
+    source: "nokia-2002-03-18-d; nokiausa-6590 (the modem, the presets)"
+  lineup:
+    value: >-
+      Nokia's CTIA release of the same day put it in the classic category and the 3590 in the expression category, and
+      showed them beside the 3585 (NPD-1AW), 6370 (NHP-2FX) and 6385 (NHP-2AX) for CDMA and the tri-band 6310i (NPL-1)
+      and 7210 (NHL-4). In June Nokia counted it among the six phones for multimedia messages it had announced, and in
+      July it expected deliveries of the 6590 and 3590 for the Americas in the third quarter. Nokia USA listed it as
+      available from AT&T Wireless in October 2002, and on 26 November 2002 Nokia said shipments to Cingular Wireless
+      had begun, with the 3590 and the 6340i (RH-13). Wikipedia calls it the North American version of the 6510 (NPM-9)
+      for other bands; the two are nearly the same size and share the BLB-2 battery and the covers SKR-179 to SKR-182,
+      and the catalog's documents give them the same processor, radio chip and FM receiver on boards of their own.
+    evidence: "[W] [C:fw] [D]"
+    source: "nokia-2002-03-18-b; nokia-2002-06-26-b; nokia-2002-07-18; nokiausa-6590-2002-10; nokia-2002-11-26-b; wikipedia-6510; nokia-guide-6590-us (the size); nokia-de-6510-covers; nokiausa-6590-covers; the catalog: silicon.main_asic, silicon.rf, parts.fm, boards.engine; the catalog: NPM-9 silicon.main_asic, NPM-9 silicon.rf, NPM-9 parts.fm, NPM-9 boards.engine"
+    note: "the 6510's size and battery as Wikipedia's infobox gives them, 97 x 43 x 20 mm and the BLB-2, against the 6590's 97 x 43 x 21 mm in its guide; the catalog's cells: UPP8M v1.1, Hagar 5 and the TEA5757 in both, on the HG9 and LK5 boards here and the LA5 and LU9 boards in the 6510"
+  design:
+    value: >-
+      A small bar of 97 x 43 x 21 mm by its guide, or 3.78 x 1.69 x 0.75 inches by Nokia's release, weighing 2.9 ounces,
+      with an internal antenna. Under the display are two selection keys, up and down scroll keys and the keys to talk
+      and to end, above the keypad; the volume keys are on the left side and the power key on top, the guide's drawing
+      of the back marks the antenna, the infrared port and the release of the back cover, and the bottom has the charger
+      socket and the connector for a headset, a car kit or a loopset. Its look changed with front and back Xpress-on
+      covers, which Nokia USA sold separately at 24.95 dollars each in Dark Blue, Dark Purple, Light Blue and Red, the
+      same four as the 6510's. The 96 x 65 pixel display is lit by blue LEDs.
+    evidence: "[W]"
+    source: "nokia-guide-6590-us (the size, the keys, the connectors); nokia-2002-03-18-d (the inches, the weight); nokiausa-6590 (the antenna, the display); nokiausa-6590-covers; nokia-de-6510-covers"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone on two boards joined by spring connectors: HG9, an eight-layer radio module, and LK5,
+      the board of the 5 x 4 keypad. A UPP8M version 1.1 processor with 8 Mbit of internal RAM, an ARM7 core and a Lead3
+      signal processor works with a UEM version 6.0 power chip and a Hagar 5 radio chip, with an RF3132 power amplifier
+      and an antenna switch for the bands of 824 to 894 and 1850 to 1990 MHz; the board has no 900 MHz band. 64 Mbit of
+      NOR flash holds the software, beside a TEA5757 AM/FM receiver with 10.7 MHz ceramic filters for the radio, an
+      infrared link of up to 1.152 Mbit/s and a 96 x 65 monochrome display. The 6510 (NPM-9) carries the same processor,
+      radio chip and receiver on its LA5 and LU9 boards, and both keypad connectors list a flip input, marked unused in
+      the 6590. The library holds no software for it.
+    evidence: "[C:fw] [D] [C]"
+    source: "the catalog: boards.engine, parts.keypad, silicon.main_asic, memory.ram, silicon.arm_core, silicon.dsp, silicon.pmic, silicon.rf, identity.radio, memory.flash, parts.fm, parts.irda, parts.display, parts.unusual, firmware.library; the catalog: NPM-9 boards.engine, NPM-9 silicon.main_asic, NPM-9 silicon.rf, NPM-9 parts.fm, NPM-9 parts.sensors"
+    note: "no 900 MHz band: its radio cell names GSM 850 and 1900 alone; the comparison with the 6510 is a reading of the two folders' cells"
+  reception:
+    value: null
+    evidence: "[U]"
+    note: "no review of the day read: Mobile-Review has no review of it in English or Russian, GSMArena's database of the day has no page for it, and Wikipedia's article on the 6510 says nothing of how it was received; Nokia's own releases speak only of its shipments"
+  after:
+    value: >-
+      Wikipedia says a revised 6590i followed it, and Nokia USA offered user guides for both the 6590 and a 6590i at the
+      end of 2003. Wikipedia's infobox names the 6610 (NHL-4U) as its successor, without a reference; no Nokia source
+      read names one.
+    evidence: "[W]"
+    source: "wikipedia-6510; nokiausa-guides"
+  notable:
+    - value: >-
+        With the 3590 (NPM-8), Nokia's first handsets for GSM and GPRS on both American bands, 850 and 1900 MHz
+      evidence: "[W]"
+      source: "nokia-2002-03-18-d"
+      note: "Nokia's release: 'first handsets designed to support advanced services across both GSM/GPRS 850MHz and 1900MHz networks'"
+    - value: >-
+        Its first guide, printed in June 2002, and Nokia USA's page of October 2002 gave GSM 1900 alone; by December
+        2002 the page named both 850 and 1900 MHz
+      evidence: "[W]"
+      source: "nokia-guide-6590-us; nokiausa-6590-2002-10; nokiausa-6590"
+    - value: >-
+        It took the 6510's four Xpress-on covers, SKR-179 to SKR-182, sold by Nokia USA in the same four colours
+      evidence: "[W]"
+      source: "nokiausa-6590-covers; nokia-de-6510-covers"
+      note: "the codes are in Nokia USA's links to the covers' pictures"
+    - value: >-
+        TTY/TDD calls from a text telephone through Nokia's HDA-8 adapter
+      evidence: "[W]"
+      source: "nokia-guide-6590-us; nokia-2002-03-18-d"
+    - value: >-
+        The catalog records two things in the way of emulating it: no software for it in the library, and no 900 MHz
+        band on its board
+      evidence: "[C] [D]"
+      source: "the catalog: firmware.library, identity.radio"
+      note: "the library's cell is prior work's; the radio cell names GSM 850 and 1900 alone"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W] [D]"
+    source: "nokia-guide-6590-us (the keys); wikipedia-6510; the catalog: NPM-9 parts.keypad"
+    note: "no source read names its form; its guide draws a one-piece body with the keypad below the display, and Wikipedia calls it the 6510's version for other bands, a bar by the catalog's keypad cell of the 6510"
+  dimensions:
+    - value: "97 x 43 x 21 mm"
+      evidence: "[W]"
+      source: "nokia-guide-6590-us"
+      note: "the guide's technical information; Nokia gives no volume"
+    - value: "96 x 43 x 19 mm"
+      evidence: "[W] [D]"
+      source: "nokia-2002-03-18-d; nokiausa-6590"
+      note: "3.78 x 1.69 x 0.75 inches converted (96.0 x 42.9 x 19.1 mm); the depth disagrees with the guide's 21 mm; not published"
+  weight:
+    - value: "82 g"
+      evidence: "[W] [D]"
+      source: "nokia-2002-03-18-d; nokiausa-6590; nokia-2002-11-26-b"
+      note: "2.9 ounces converted (82.2 g); Nokia gives no grams"
+    - value: "85 g"
+      evidence: "[W] [D]"
+      source: "nokia-guide-6590-us"
+      note: "the guide's 3.0 ounces converted (85.0 g); disagrees with the release's and Nokia USA's 2.9 ounces; not published"
+  display:
+    value: "96 x 65 pixels, monochrome, blue LED backlight"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-6590; the catalog: parts.display"
+  battery:
+    value: "BLB-2, Li-Ion, 750 mAh"
+    evidence: "[W]"
+    source: "nokiausa-6590; nokia-guide-6590-us; nokia-2002-03-18-d (750 mAh)"
+    note: "Nokia USA calls it an extended battery, the release a standard one; the catalog's documents do not give the battery"
+  endurance:
+    value: "talk up to 5 h; standby up to 16 days; FM radio up to 20 h"
+    evidence: "[W]"
+    source: "nokiausa-6590; nokia-guide-6590-us"
+    note: "Nokia's release gives talk 2 h 30 min to 5 h and standby 4 to 16 days, the same upper ends"
+  camera:
+    value: "none"
+    evidence: "[D]"
+    source: "the catalog: parts.camera; nokiausa-6590"
+    note: "no camera in the parts list (the catalog) or in Nokia USA's features"
+  memory:
+    value: "a phone book of up to 500 contacts with several numbers and texts each; multimedia messages received, viewed and stored; no memory card"
+    evidence: "[W] [D]"
+    source: "nokiausa-6590; the catalog: memory.card"
+    note: "the catalog finds no card connector in the parts list or the feature list"
+  connectivity:
+    value: "GSM 850/1900 with GPRS; infrared, as a modem for a laptop and for PC Suite; TTY/TDD with the HDA-8 adapter; no Bluetooth, no USB"
+    evidence: "[W] [C:fw] [D]"
+    source: "nokia-2002-03-18-d; nokia-2002-11-26-b; nokia-guide-6590-us (HDA-8); the catalog: identity.radio, parts.irda, parts.bluetooth, parts.usb"
+    note: "no Bluetooth and no USB: the catalog's readings of the parts list"
+  media:
+    value: "an XHTML (WAP 2.0) browser; multimedia messages received; an FM radio with 20 presets, through a headset; 20 ringing tones, more downloaded or composed with PC Suite; Nokia Sugar Bowl, Snake II for two players over infrared, Space Impact and Bumper; voice dialling for 10 numbers, 5 voice commands and a recorder of up to 3 minutes"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-6590; nokia-2002-03-18-d; nokia-guide-6590-us (the headset); the catalog: parts.fm"
+  colours:
+    value: "Xpress-on front and back covers in Dark Blue (SKR-179), Light Blue (SKR-180), Red (SKR-181) and Dark Purple (SKR-182)"
+    evidence: "[W]"
+    source: "nokiausa-6590-covers; nokia-de-6510-covers (the codes); nokia-2002-03-18-d"
+    note: "Nokia's release names the same four colours in another order; no source read names the colour of the phone as sold; the catalog's lead picture, from Nokia USA's press kit, shows it red"
+  side_keys:
+    value: "volume left; power top"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    value: null
+    evidence: "[U]"
+    note: "no price for the phone in the sources read; Nokia USA sold its covers at USD 24.95 each and offered the phone online without a price in the captures read"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2002-03-18-d; nokia-2002-07-18"
+    note: "for connected professionals; Nokia USA listed it with AT&T Wireless Services in October 2002, and shipments to Cingular Wireless began by 26 November 2002"
+  line:
+    value: "classic"
+    evidence: "[W]"
+    source: "nokia-2002-03-18-b"
+    note: "Nokia's CTIA release: 'the classic category Nokia 6590 phone'; its Orlando release calls it business-class"
+  predecessor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one that fits: Wikipedia's infobox on the 6510's page names the 8280 without a reference, but the catalog's 8280 (RH-10), a CDMA phone, was announced on 16 October 2002, seven months after the 6590 (the catalog: RH-10 identity.announced, identity.radio); no Nokia source read names one"
+  successor:
+    value: "the 6610 (NHL-4U)"
+    evidence: "[W]"
+    source: "wikipedia-6510"
+    note: "Wikipedia's infobox on the 6510's page alone, without a reference, which names the 6610 as the 6590's successor and the 6610i as the 6590i's; no Nokia source read names one"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's releases and quarterly reports of 2002 give no units for it"
+  sales_package:
+    value: "the phone with a headset and the BLB-2 battery, with a brochure of accessories"
+    evidence: "[W]"
+    source: "nokia-guide-6590-us; nokia-2002-03-18-d (the standard battery)"
+    note: "the guide says the phone comes with a headset and refers to the accessories brochure in the sales package; it names no charger in the box"
+
+photos:
+  - file: "dct4/6590-nsm9dx/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "red"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103190222id_/http://www.nokiausa.com:80/images/about/Nokia_6590_hi-res1.zip"
+    date_read: "2026-10-09"
+    sha256: "43e454ba3898c8ce93717a51a20b5b8749aae434afd8c2b13a586032d519147f"
+    bytes: 1961804
+    width: 880
+    height: 2000
+    file_sha256: "0c1c4edccb0640c505d309b6a529be06b88bb0527703d5b09a228c9ddf41505a"
+    file_bytes: 68134
+    file_width: 528
+    file_height: 1200
+    note: "red, front on, white ground; Nokia USA press kit photo, a CMYK JPEG converted assuming US Web Coated SWOP; the source is a folder: archive listing of the Nokia USA press-kit folder; no linking page read"
+  - file: "dct4/6590-nsm9dx/front-beige.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "beige"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20021227104232/http://www.nokiausa.com/phones/6590/1,5258,flash:1,00.html"
+    image_url: "https://web.archive.org/web/20030914193749id_/http://www.nokiausa.com/flash/6590.swf"
+    date_read: "2026-10-12"
+    sha256: "9dee7b444b87b76e7bb03df6b8a24e9d415b247cbd6bc4907f75a8896cab727b"
+    bytes: 9983
+    width: 398
+    height: 398
+    file_sha256: "2e717b9d0daf831b179426ac9bd7ab7e6ae82a46581a721dc966d6493515cb4e"
+    file_bytes: 5812
+    file_width: 398
+    file_height: 398
+    note: "front on in the beige housing, the display reading NOKIA 6590, white ground; a JPEG stream taken unchanged out of Nokia USA's 6590 Flash presentation (flash/6590.swf), its transparency mask left out; the only copy found"
+  - file: "dct4/6590-nsm9dx/left-beige.webp"
+    original_format: "jpg"
+    view: "left"
+    colour: "beige"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20021227104232/http://www.nokiausa.com/phones/6590/1,5258,flash:1,00.html"
+    image_url: "https://web.archive.org/web/20030914193749id_/http://www.nokiausa.com/flash/6590.swf"
+    date_read: "2026-10-12"
+    sha256: "4f9c97e7a4fdca831655049db38fc17ee0db73add0a52611ff7a7fb367aebb26"
+    bytes: 3990
+    width: 398
+    height: 398
+    file_sha256: "88b5d3f7dcba3c1476c6a0ee636a226690235598f3c9c9cd9b1179140a7aa4eb"
+    file_bytes: 1420
+    file_width: 398
+    file_height: 398
+    note: "the left side square on, its volume keys near the top under the black upper back, white ground; a JPEG stream taken unchanged out of Nokia USA's 6590 Flash presentation (flash/6590.swf), its transparency mask left out; the only copy found"
+  - file: "dct4/6590-nsm9dx/back-beige.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "beige"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20021227104232/http://www.nokiausa.com/phones/6590/1,5258,flash:1,00.html"
+    image_url: "https://web.archive.org/web/20030914193749id_/http://www.nokiausa.com/flash/6590.swf"
+    date_read: "2026-10-12"
+    sha256: "b5859f94e46023fc27f1ee7fc7ed0afdc8ad1191fdb2adbf7a98f962d832bc05"
+    bytes: 5156
+    width: 398
+    height: 398
+    file_sha256: "faae908c2173cc2d28afa80bdd97d98b6eaa814eac17bf4248bebbd155d8ae96"
+    file_bytes: 1986
+    file_width: 398
+    file_height: 398
+    note: "the back square on, the beige cover below the black upper part with the Nokia name, white ground; a JPEG stream taken unchanged out of Nokia USA's 6590 Flash presentation (flash/6590.swf), its transparency mask left out; the only copy found"
+  - file: "dct4/6590-nsm9dx/right-beige.webp"
+    original_format: "jpg"
+    view: "right"
+    colour: "beige"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20021227104232/http://www.nokiausa.com/phones/6590/1,5258,flash:1,00.html"
+    image_url: "https://web.archive.org/web/20030914193749id_/http://www.nokiausa.com/flash/6590.swf"
+    date_read: "2026-10-12"
+    sha256: "53f861f31f20bac6145cdaefb02c354673d057fc324d8a9bda6317b4e0748d13"
+    bytes: 4073
+    width: 398
+    height: 398
+    file_sha256: "778a6ee0974a45ebd95a840cdd0a0ac15cf941693d217f408f22a50cc3b30e73"
+    file_bytes: 1454
+    file_width: 398
+    file_height: 398
+    note: "the right side square on, its dark infrared window near the top, white ground; a JPEG stream taken unchanged out of Nokia USA's 6590 Flash presentation (flash/6590.swf), its transparency mask left out; the only copy found"
+  - file: "dct4/6590-nsm9dx/group-beige.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "beige"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20021201100507/http://www.nokiausa.com/phones/6590"
+    image_url: "https://web.archive.org/web/20021030071047id_/http://nokiausa.com:80/images/phn/194x320/ph_6590_phd.jpg"
+    date_read: "2026-10-12"
+    sha256: "9b7b77637de197f39990294b63dfdb62ea96583fecb0c988d5282d0c7bcb0991"
+    bytes: 18542
+    width: 194
+    height: 320
+    file_sha256: "04f4ed8b605142cfd1e71e1d1905632e46d0561810cc4fb17f277133dce122c8"
+    file_bytes: 6170
+    file_width: 194
+    file_height: 320
+    note: "two phones in the beige housing, white ground: one front on, its display reading NOKIA 6590, the other standing behind it to show its left side; Nokia USA's product picture of the 6590 (a later capture holds the same picture)"
+  - file: "dct4/6590-nsm9dx/angled-beige.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "beige"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/*"
+    image_url: "https://web.archive.org/web/20060623020300id_/http://www.nokiausa.com:80/images/phn/6590-center-top.jpg"
+    date_read: "2026-10-12"
+    sha256: "07d9ffaa294254d724edb0ba6365f99ca8a15d04d015a3115cf9077d9a41ed42"
+    bytes: 11984
+    width: 206
+    height: 284
+    file_sha256: "17050c2e2c4527fed7546b69a7f758d2b71314c310aacdc125593978e7d20971"
+    file_bytes: 7784
+    file_width: 206
+    file_height: 284
+    note: "the front at an angle, close up and cut off at the bottom, the display reading NOKIA 6590, over a pale ground with a ring pattern; a picture of Nokia USA's 6590 pages (2006), the only copy found"
+
+identity:
+  designator:
+    value: "NSM-9DX"
+    evidence: "[C]"
+    source: "prior:manifest row 8"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4"
+    evidence: "[C]"
+    source: "prior:matrix"
+  names:
+    value: "Nokia 6590"
+    evidence: "[C:fw]"
+    source: "doc:nsm9dx/L3L4 Iss1 2002-10/5-nsm-9dx-variants p. 4"
+  relations:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+  radio:
+    value: "GSM 850 / GSM 1900 dual band; GPRS"
+    evidence: "[C:fw]"
+    source: "doc:nsm9dx/L3L4 Iss1 2002-10/2-nsm-9dx-general p. 3; 3-nsm-9dx-sys p. 4"
+  ui_platform:
+    - value: "\"Jack style UI with two soft keys\""
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/2-nsm-9dx-general p. 3"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2002-03-18"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200203/852457_5.html (http://web.archive.org/web/20020321022342/http://press.nokia.com/PR/200203/852457_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia leads GSM evolution in Americas with new GPRS handsets' (Orlando): 'the business-class Nokia 6590 phone' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: Nokia's Q2 2002 report: 'The current quarter will bring further key deliveries … the Nokia 6590 and 3590'"
+  released:
+    value: "2002-11-26"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200211/883042_5.html (http://web.archive.org/web/20021127102352/http://press.nokia.com/PR/200211/883042_5.html), read 2026-10-10"
+    note: "Nokia's release: 11-26-2002: 'shipments to Cingular Wireless ... have begun ... the Nokia 3590 and 6590 phones'; market: United States (shipments to Cingular Wireless)"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "UPP8M V1.1, marking F741987A C05, UBGA144, D400, code 4370815"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/4-nsm-9dx-parts p. 6"
+    - value: "8 Mbit internal RAM"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/3-nsm-9dx-sys p. 26"
+  arm_core:
+    value: "ARM7 Thumb 16/32-bit RISC MCU core, ROM for boot code"
+    evidence: "[C:fw]"
+    source: "doc:nsm9dx/L3L4 Iss1 2002-10/3-nsm-9dx-sys p. 26"
+  clocks:
+    - value: "VCTCXO 26 MHz G660 4510349"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/4-nsm-9dx-parts p. 7"
+    - value: "13 MHz internal clock from the UPP CTSI block"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/3-nsm-9dx-sys p. 25"
+  dsp:
+    - value: "one LEAD3 16-bit DSP core inside UPP; DBUS for the DSP, CBUS for the MCU"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/3-nsm-9dx-sys p. 8, 26"
+    - value: "Lead3, API (v1.x) [C]"
+      evidence: "[D] [C]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 8)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEM V6.0 W-DOG ENA TO09L, TFBGA168, D200, code 4370841"
+    evidence: "[C:fw]"
+    source: "doc:nsm9dx/L3L4 Iss1 2002-10/4-nsm-9dx-parts p. 6"
+  companions:
+    value: "none beyond the FM receiver"
+    evidence: "[D]"
+    note: "parts list"
+  rf:
+    value: "HAGAR 5 LFBGA80 N600 4370781; PA RF3132 GSM850/1900 N700 (code printed 435H092); VCO 3290-3980 MHz G650 4350301; antenna switch 824-894/1850-1990 MHz Z500 4550185"
+    evidence: "[C:fw]"
+    source: "doc:nsm9dx/L3L4 Iss1 2002-10/4-nsm-9dx-parts p. 7, 9"
+
+memory:
+  flash:
+    - value: "FLASH NMP DCT4 64MBIT 40MHZ 4Mx16, D450, code 4341207"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/4-nsm-9dx-parts p. 7"
+    - value: "64 Mbit, 16-bit access, read-while-write"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/3-nsm-9dx-sys p. 27"
+  ram:
+    value: "UPP-internal 8 Mbit PDRAM (512k x 16); no external SRAM in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:nsm9dx/L3L4 Iss1 2002-10/3-nsm-9dx-sys p. 27; 4-nsm-9dx-parts p. 6-7"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "same parts list"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "B&W 96 x 65 pixels"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/2-nsm-9dx-general p. 3"
+    - value: "LCD spring connector 1x8 X300 5409183"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/4-nsm-9dx-parts p. 9"
+    - value: null
+      evidence: "[U]"
+      note: "controller"
+  keypad:
+    - value: "5x4 matrix keyboard on the UI PWB LK5, two soft keys"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/3-nsm-9dx-sys p. 4, 37"
+    - value: "three side tact switches S300-S302"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/4-nsm-9dx-parts p. 9"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    - value: "buzzer B301 5140211, earpiece speaker B302 5140067"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/4-nsm-9dx-parts p. 3"
+    - value: "earpiece driven by the UEM bridge amplifier"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/3-nsm-9dx-sys p. 38"
+    - value: "no IHF amplifier in the parts list"
+      evidence: "[D]"
+  fm:
+    value: "AM/FM receiver TEA5757, LQFP48, N356, code 4341023, with 10.7 MHz ceramic filters Z356-Z358"
+    evidence: "[C:fw]"
+    source: "doc:nsm9dx/L3L4 Iss1 2002-10/4-nsm-9dx-parts p. 7, 9"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    - value: "integrated IR link, 9600 bit/s - 1.152 Mbit/s"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/2-nsm-9dx-general p. 3; 3-nsm-9dx-sys p. 23-24"
+    - value: null
+      evidence: "[U]"
+      note: "module part"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "system connector X100 5400181 (HS/SW + DC + MIC + vibra-motor contacts); FBUS and MBUS"
+    evidence: "[C:fw]"
+    source: "doc:nsm9dx/L3L4 Iss1 2002-10/4-nsm-9dx-parts p. 9; 3-nsm-9dx-sys p. 8"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:nsm9dx/L3L4 Iss1 2002-10/2-nsm-9dx-general p. 3"
+  lights:
+    value: "keypad LEDs on the UI board"
+    evidence: "[C:fw]"
+    source: "doc:nsm9dx/L3L4 Iss1 2002-10/3-nsm-9dx-sys p. 37"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "the UI-connector table carries \"flip open / flip closed\" conditions on SLOWAD(2) marked not used in NSM-9DX"
+    evidence: "[C:fw]"
+    source: "doc:nsm9dx/L3L4 Iss1 2002-10/3-nsm-9dx-sys p. 16"
+
+boards:
+  engine:
+    - value: "system (radio) module HG9, 8-layer PWB, plus UI PWB LK5 on spring connectors"
+      evidence: "[C:fw]"
+      source: "doc:nsm9dx/L3L4 Iss1 2002-10/3-nsm-9dx-sys p. 4, 8"
+    - value: "parts list \"HG9 (EDMS Issue 1.0)\""
+      evidence: "[C:fw]"
+      source: "prior:matrix <- 4-nsm-9dx-parts"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no bulletins in the archive"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 8"
+
+hardware:
+  - item: "upp8m-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5757"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 8
+      designator: "NSM-9DX"
+      family: "UPP8M v1.x"
+      model: "6590"
+      network: "GSM"
+      main_asic: "UPP8M v1.1"
+      companion: "UEM v6.0"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:nsm9dx: L3/L4 Issue 1 2002-10 only (11 chapters); no L1/L2, no schematics set apart, no bulletins (archive listing read 2026-10-08)"
+  documents_status: null
+  web:
+    - key: "nokia-2002-03-18-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia brings new mobile technologies to life at CTIA Wireless 2002"
+      date: "2002-03-18"
+      url: "http://press.nokia.com/PR/200203/852449_5.html"
+      archived: "http://web.archive.org/web/20021029054853/http://press.nokia.com/PR/200203/852449_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-03-18-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia leads GSM evolution in Americas with new GPRS handsets"
+      date: "2002-03-18"
+      url: "http://press.nokia.com/PR/200203/852457_5.html"
+      archived: "http://web.archive.org/web/20020321022342/http://press.nokia.com/PR/200203/852457_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-06-26-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The Nokia 7650 imaging phone is now shipping"
+      date: "2002-06-26"
+      url: "http://press.nokia.com/PR/200206/864667_5.html"
+      archived: "http://web.archive.org/web/20020701050603/http://press.nokia.com/PR/200206/864667_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-07-18"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "NOKIA 2Q PROFITS AND MARGINS UP - REVENUES IN LINE WITH GUIDANCE"
+      date: "2002-07-18"
+      url: "http://press.nokia.com/PR/200207/866984_5.html"
+      archived: "http://web.archive.org/web/20020720152651/http://press.nokia.com/PR/200207/866984_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-26-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia delivers new dual band GSM and GAIT handsets to Cingular Wireless"
+      date: "2002-11-26"
+      url: "http://press.nokia.com/PR/200211/883042_5.html"
+      archived: "http://web.archive.org/web/20021127102352/http://press.nokia.com/PR/200211/883042_5.html"
+      read: "2026-10-10"
+    - key: "nokiausa-6590"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6590 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6590"
+      archived: "http://web.archive.org/web/20021201100507/http://www.nokiausa.com:80/phones/6590"
+      read: "2026-10-12"
+    - key: "nokiausa-6590-2002-10"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6590 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6590"
+      archived: "http://web.archive.org/web/20021018155944/http://www.nokiausa.com:80/phones/6590"
+      read: "2026-10-12"
+    - key: "nokiausa-6590-covers"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6590 Phone Covers"
+      date: null
+      url: "http://www.nokiausa.com/phones/6590/1,5258,colors:1,00.html"
+      archived: "http://web.archive.org/web/20021221102603/http://www.nokiausa.com:80/phones/6590/1,5258,colors:1,00.html"
+      read: "2026-10-12"
+    - key: "nokiausa-guides"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia USA: Download User Guides"
+      date: null
+      url: "http://www.nokiausa.com/support/user_guides/download/1,6728,,00.html"
+      archived: "http://web.archive.org/web/20031204151611/http://www.nokiausa.com/support/user_guides/download/1,6728,,00.html"
+      read: "2026-10-12"
+    - key: "nokia-guide-6590-us"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 6590 User Guide, Issue 1"
+      date: "2002-06"
+      url: "http://downloads.nokiausa.com/userguides/6590.PDF"
+      archived: "http://web.archive.org/web/20031217184707/http://downloads.nokiausa.com/userguides/6590.PDF"
+      read: "2026-10-12"
+    - key: "nokia-de-6510-covers"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 6510 - Zubehör - Cover"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6510/zubehoer/3584.html"
+      archived: "http://web.archive.org/web/20030627225522/http://www.nokia.de/de/mobiltelefone/modelluebersicht/6510/zubehoer/3584.html"
+      read: "2026-10-12"
+    - key: "wikipedia-6510"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6510"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6500_(original)"
+      archived: null
+      read: "2026-10-12"

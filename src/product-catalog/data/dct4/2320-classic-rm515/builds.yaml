@@ -1,0 +1,53 @@
+schema: 7
+designator: "RM-515"
+census: "joined"
+
+library:
+  - row: 83
+    designator: "RM-515"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "06.88"
+    last_version: "06.88"
+    source: "prior:manifest row 83"
+census_packages: 1
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "5e232fb7e5a0c38c89650be0735260e1b968e48b95d67cb95d74bc116a4fed03"
+    version: "06.88"
+    version_source: "identity-block"
+    date: "06-07-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-515"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm515__06.88.mcusw"
+        size: 11292383
+        sha256: "e80a58e9c1e3529511fc02cd1b420962da3a55c425702ba8f003ccc225d107b9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "8873af0a6774160bfe9dcbdd2666f2149852335bb20c69bd0d7a4dd420173198"
+    packages:
+      - file: "rm515_CareDP_60[1].0_06.88.exe"
+        size: 18596634
+        sha256: "92307b7e984bf69f019ae78bd3e2cf76561023f46db77cf882260bf5dd904b3f"

@@ -1,0 +1,406 @@
+schema: 7
+
+summary:
+  designator: "RM-20"
+  aliases: []
+  model: "6012"
+  names:
+    - "6012"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.1E"
+    - "UPP8M v4.1/4.2"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S40 1st"
+  announced: "2004-03-22"
+  released: "2004-Q3"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 3
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/6012-rm20/lead.webp"
+    original_format: "tif"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051216111129/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/n6012_blue_high_res.zip"
+    image_url: "https://web.archive.org/web/20051216111129id_/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/n6012_blue_high_res.zip"
+    date_read: "2026-10-09"
+    sha256: "3c7bd33a2f6775bc0d21d7a053ac93ec2df92d5c92133821405c9d347f7c84d8"
+    bytes: 3853600
+    width: 842
+    height: 1679
+    file_sha256: "c446029ec19ff8b06572e828e36c95bcde9e39d1a8b56ccbcbc05315ac49751b"
+    file_bytes: 39472
+    file_width: 602
+    file_height: 1200
+    note: "blue, front; Nokia press photo, from the Asia-Pacific press site's high-resolution download"
+
+identity:
+  designator:
+    value: "RM-20"
+    evidence: "[C]"
+    source: "prior:manifest row 69"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 7, 16"
+  names:
+    value: "6012"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 3"
+  relations:
+    value: "single-band sibling of 6015/6015i/6016i/6019i RH-55 (800/1900, GPS on the \"i\" models, combo memories); one manual, model-specific parts lists and schematics"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 3; doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 3"
+  radio:
+    value: "CDMA 800 (IS-2000 1X, high-speed data up to 153 kbit/s) + AMPS 800; no GPS module"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 3; doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 3, 28"
+  ui_platform:
+    - value: "not named; 96x65 colour UI with 4-way scroll, Openwave 4.1 minibrowser, 16-voice MIDI, T9, voice dialling"
+      evidence: "[C:fw]"
+      source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 3"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2004-03-22"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200403/939033_5.html (http://web.archive.org/web/20040326003312/http://press.nokia.com/PR/200403/939033_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's CTIA 2004 release: the Nokia 6012 and Nokia 6015i 'are being seen for the first time in North America' [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: "2004-Q3"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200410/964184_5.html (http://web.archive.org/web/20041016014138/http://press.nokia.com/PR/200410/964184_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q3 2004 report: 'three CDMA models began shipping: the color-screen Nokia 6015i and Nokia 6012 …' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP8M v4.x, CDMA)"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 16"
+  main_asic:
+    value: "UPP8M V4.1E C027 144UBGA, marking F761806, code 4377017 (D400); the system chapter names UPP8M v4.1/4.2 with 8 Mbit RAM (block diagram label \"UPP 8MV3\")"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/03RH55parts6012 p. 14; doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 5, 16; prior:matrix"
+  main_asic_alternatives:
+    value: "v4.1 / v4.2 named together in the system chapter"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 16"
+  arm_core:
+    value: "MCU + DSP in UPP8M; 8 Mbit internal RAM (PDRAM)"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 16"
+  clocks:
+    value: "VCTCXO 19.2 MHz (to Jupiter and UPP; RF bus clock 9.6/19.2 MHz); 32 kHz sleep clock"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 4, 7, 12, 15, 33"
+  dsp:
+    - value: "one DSP inside UPP8M; UEM over CBus/DBus"
+      evidence: "[C:fw]"
+      source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 6-7"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 69)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMK W-DOG ENA TO21 TFBGA168, code 4370825 (D200)"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/03RH55parts6012 p. 14; prior:matrix"
+  companions:
+    value: "MIDI/IHF amplifier LM4890/NCP2890 (N150, 4342429) on UEM XEAR; charge-pump LED driver LM2795 (N300, 4349881) enabled by Klight; DC/DC buck NCP1510 (N270, 4341635)"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/03RH55parts6012 p. 15-16; doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 5, 18"
+  rf:
+    value: "JUPITER D4 PMB3365G VQFN-40 (N601, 4380021, TX); BATMAN RF RX ASIC STB7102FTR (N701, 4380033); Alfred LNA/mixer/down-converter (N750, 4375161); synthesiser LMX2310U (N501, 4341395); PA RF3449 CDMA800 (N802, 4355663); power detector STPAC01F2 (N803)"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/03RH55parts6012 p. 16"
+
+memory:
+  flash:
+    value: "discrete NOR flash 64 Mbit, 4Mx16 1V8/1V8 VFBGA44, code 4347155 (D450); boot-sectored, 255 x 32 kword sectors, asynchronous and synchronous burst read"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 3; doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 17; prior:matrix"
+  ram:
+    value: "discrete SRAM 4 Mbit, 512k x 8, 1.8 V TBGA48, code 4341423 (D502) + UPP internal 8 Mbit"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 3; prior:matrix"
+  nand_combo:
+    value: "none on the 6012 (discrete flash + SRAM; the \"i\" siblings use combos)"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 3"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 3"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    value: "colour LCD \"96 lines x 64 rows\" (system chapter) / 96x65 pixels (feature list); 3-wire serial control (CS, data, clock) + reset from UPP, 1.8 V and 2.8 V supplies, booster capacitor"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 3, 17"
+  keypad:
+    value: "4-way navigation (up/down/left/right), two soft keys, send/end, 12 number keys; UPP scan lines S1-S4 x return lines R0-R4 (R0: Left/Send/End/Right; R1: Soft left/Up/Down/Soft right; R2: 1 4 7 *; R3: 2 5 8 0; R4: 3 6 9 #); power key on top to UEM"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 17-18"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 3"
+  audio:
+    value: "two-way IHF speakerphone and 16-voice MIDI speaker via LM4890; 2.5 mm universal headset jack with TTY/TDD; earpiece on UEM"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 3; doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 5"
+  fm:
+    value: "none on board (FM radio headset HS-2R accessory, FM antenna pin on the connector)"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 5; doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 21"
+  bluetooth:
+    value: "none on board (HDW-2 Bluetooth headset is listed as an accessory)"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 5"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 3"
+  usb:
+    value: "none on board (DKU-5 USB cable accessory)"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 5"
+  connector:
+    value: "Tomahawk (Pop-Port) bottom connector with charging socket; 2.5 mm headset jack"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 21-22"
+  vibra:
+    value: "on the bottom of the D-cover, UEM open-collector PWM"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 10, 18"
+  lights:
+    value: "5 LEDs: 2 blue keyboard (V1-V2) + 3 white display (V302-V304), charge-pump DC/DC driver enabled by Klight"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 18"
+  sensors:
+    value: "none on the 6012 (GPS only on 6015i/6016i/6019i); temperature sensor block on the top-level diagram"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 3, 5"
+  battery:
+    value: "BL-6C Li-Ion 1070 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/02RH55gen p. 4"
+  unusual:
+    value: "whip + PIFA antennas; the top-level block diagram is reused from another product (\"Apollo 2\", labels UPP8MV3 / TIKU_2G / TAHVO in the title block)"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 3, 5"
+
+boards:
+  engine:
+    value: "two NMP engine codes for the 6012: 0202259 and 0202399 (parts lists \"Build 005\")"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/03RH55parts6012 p. 3, 8, 24"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none documented (no bulletins in the archive)"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (6012.zip, 3 packages); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 1 package byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "3 packages; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 69"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its UPP image decrypts end to end"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "battery-bl6c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts: []
+  questions: []
+  remarks:
+    value: "display rows: \"96 x 64\" (system p. 17) vs \"96x65\" (feature list p. 3); none with prior:work/the matrix (UPP8M v4.1E, UEMK)"
+    evidence: "[C:fw]"
+    source: "doc:rh55/L3 L4 Issue 1 Revision 2 2004-09/10RH55sys p. 3, 17"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 69
+      designator: "RM-20"
+      family: "UPP8M v4.x"
+      model: "6012"
+      network: "CDMA"
+      main_asic: "UPP8M v4.1E"
+      companion: "UEMK"
+      packages: 3
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "L3/L4 Issue 1 (2004-08) and Issue 1 Revision 2 (2004-09) incl. model-specific parts lists and schematics; no bulletins (doc:rh55)"
+  documents_status: null
+  web: []

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-web-pc"
+description = "The browser's virtual PC: the install flow and the PC's engines as a wasm module of its own, beside the web core's"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# The PC module on wasm32 (`ngfxe_web_pc_bg.wasm`, `profile.wasm-machine`; docs/architecture/apps.md#content-install).
+# Natively the binary only says what it is; the work is the app model's (`ngfxe_app_model::content::module`).
+[[bin]]
+name = "ngfxe-web-pc"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+# The install flow with the PC's engines; no session, no machine (`cargo xtask web` checks the module's graph).
+[dependencies]
+ngfxe-app-model = { workspace = true, features = ["content"] }
+serde_json = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+js-sys = { workspace = true }
+web-sys = { workspace = true, features = ["console"] }

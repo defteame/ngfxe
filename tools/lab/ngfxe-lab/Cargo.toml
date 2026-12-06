@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-lab"
+description = "The lab: instruments run by hand for the DSP's speed, LLE, GPRS, soak and sound measurements, coverage and translator replays"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+# A development package (never shipped): one binary of commands, run by hand, that measure the machine and its DSP on
+# the trials' rigs and build table (ngfxe-tests' library).
+
+[lints]
+workspace = true
+
+[features]
+# `xlat replay` counts the safe executor's operations (a deterministic measure of the blocks' work)
+ops = ["ngfxe-xlat/ops"]
+
+[dependencies]
+# the instruments' runs as trials (a filter, --list, the job quota), the die resolver and loud skips, the thread's cycle
+# counter (`xlat abx --cycles`) and the wall clock
+ngfxe-testkit = { workspace = true }
+# the trials' rigs, which the instruments measure around
+ngfxe-tests = { workspace = true }
+# the machine the LLE instruments run, its node, the blocks they read and the DSP's messages
+ngfxe-assembly = { workspace = true }
+ngfxe-node-upp = { workspace = true }
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-machine = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+ngfxe-emu-instruments = { workspace = true }
+ngfxe-ip-upp = { workspace = true }
+ngfxe-mdi = { workspace = true }
+ngfxe-um = { workspace = true }
+ngfxe-vnet = { workspace = true }
+# LLE mode's burst front end: the cell's air settings and the far end's codec
+ngfxe-bts = { workspace = true }
+# the Lead3 core with its LSD1 trace writer and bare harness, its decoder, the N-version reference
+ngfxe-cpu-c55x = { workspace = true, features = ["trace", "harness"] }
+ngfxe-isa-c55x = { workspace = true }
+ngfxe-c55x-ref = { workspace = true }
+# the core under the reference's drivers (`coverage`), and the DCT-4 die's DSP side on the bare bus (`dsp-speed`)
+ngfxe-c55x-kit = { workspace = true }
+# the DSP image's facts and the Lead3 descent (`speed`, `coverage`, `receive`)
+ngfxe-fw-mcu = { workspace = true }
+ngfxe-fw-analyze = { workspace = true }
+# the translator, its worlds from LSD1 traces and its executors (`worlds`, `xlat`)
+ngfxe-xlat = { workspace = true }
+ngfxe-xlat-c55x = { workspace = true }
+ngfxe-xlat-testkit = { workspace = true, features = ["lsd1"] }
+ngfxe-xlat-native = { workspace = true }
+ngfxe-xlat-wasm = { workspace = true }
+# atomic writes of recorded worlds (`worlds`); NGFXE_SPEED_OUT read as the roots read variables
+ngfxe-host = { workspace = true }
+# hex: `gprs`'s records printed, `xlat`'s block code and addresses read
+ngfxe-bytes = { workspace = true }
+serde_json = { workspace = true }

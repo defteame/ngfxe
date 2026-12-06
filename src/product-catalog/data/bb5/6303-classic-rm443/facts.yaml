@@ -1,0 +1,800 @@
+schema: 7
+
+summary:
+  designator: "RM-443"
+  aliases: []
+  model: "6303 classic"
+  names:
+    - "6303 classic"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPS V3.03"
+  pmic:
+    - "AVILMA 1.05C"
+    - "BETTY"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 (3rd ed. by the L3/L4, 6th by the L1/L2)"
+  announced: "2009-01-29"
+  released: "2009-05"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 29
+  mcu_sw_versions: 7
+  first_version: "06.21"
+  last_version: "10.12"
+  census: "joined"
+  builds: 8
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-443"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "'BB5': 'USB flashing does not work for a dead BB5 phone'; the flash prommer is described for BB5 and DCT-4 terminals"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 97, 33"
+    - value: "RAP-family main ASIC with AVILMA + BETTY"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 123"
+  names:
+    - value: "Nokia 6303 classic"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 1, 17"
+    - value: "'6303 Classic RM-443' on the L1/L2 manual (its inner pages print '6306 Classic RM-443')"
+      evidence: "[C:fw]"
+      source: "doc:rm443/L1L2-2.0 p. 1, 2"
+    - value: "'6303' in the schematic footers"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 1"
+    - value: "the builds' product strings: Nokia 6303c"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: null
+      evidence: "[U]"
+      note: "none named in the documents; looked in: doc:rm443/Iss2/L3L4, doc:rm443/Sch1.0, doc:rm443/L1L2-2.0"
+    - value: "the 6303i classic RM-638 of this group uses the same flash adapter FS-121 and module jig MJ-240, the same connector/LED designators (X6301, X3200, X2002, V2500-V2506, V2512/V2513) and a flash PWB 2AHA beside this phone's 2AH, with a different engine (RAPS2 + GAZOO, NAND) (from: comparing the two manuals)"
+      evidence: "[D]"
+      source: "doc:rm443/Iss2/L3L4 p. 19, 29, 123; doc:rm638/Iss1/L3L4 p. 19, 29, 121"
+  radio:
+    - value: "GSM triband EGSM 900/1800/1900, GPRS/EGPRS; Class B, EGPRS multislot class 32 (5 Rx + 3 Tx, max sum 6); DTM class A multislot class 11; DARP (SAIC version 2)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 17, 18; doc:rm443/L1L2-2.0 p. 1"
+    - value: "GSM900 +5...+33 dBm, GSM1800/1900 +0...+30 dBm, EDGE900 +5...+29 dBm, EDGE1800/1900 +0...+26 dBm"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 23"
+    - value: "no WCDMA"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 17"
+    - value: "the front-end module is called 'quad band' and the RF sheet has 850/900 MHz and 1800/1900 MHz RX filters"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 123; doc:rm443/Sch1.0 p. 7"
+    - value: "850 MHz hardware on a product specified as triband"
+      evidence: "[D]"
+  ui_platform:
+    - value: "'Nokia Series 40, 3rd edition', '3rd generation S40 UI', S40 OSS web browser, MIDP Java 2.0, Flash Lite 3.0, Nokia Maps 1.2"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 17, 18, 19"
+    - value: "the L1/L2 manual prints 'S40 6th Edition'"
+      evidence: "[C:fw]"
+      source: "doc:rm443/L1L2-2.0 p. 1; doc:rm443/L1L2-1.0 p. 1"
+      note: "the two manuals disagree"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2009-01-29"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1285709 (http://web.archive.org/web/20090129233621/http://www.nokia.com/A4136001?newsid=1285709), read 2026-10-10"
+      note: "Nokia's release: dated 'January 29, 2009': 'Nokia today announced the Nokia 6700 classic, the Nokia 6303 classic and the Nokia 2700 classic'; published over the second statement: GSMArena (and Wikipedia's infobox) give December 2008; Nokia's own announcement is dated 29 January 2009 - Nokia's is shown. No earlier Nokia statement found.; expected at the announcement: 'All three devices are expected to ship in the second quarter of 2009'"
+    - value: "2008-12"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6303_classic-2658.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2008, December"
+  released:
+    - value: "2009-05"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6303_classic-2658.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Released 2009, May"
+    - value: "2009-05"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6303_classic, read 2026-10-10"
+      note: "Wikipedia: infobox: 'May 2009'"
+  dates:
+    - value: "L3/L4 manual: Issue 1 03/2009, Issue 2 03/2009"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 2"
+    - value: "service schematics v1.0 13.03.2009"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 1"
+    - value: "L1/L2 manual: draft 0.1 30.01.2009, v1.0 31.03.2009, v2.0 05.06.2009"
+      evidence: "[C:fw]"
+      source: "doc:rm443/L1L2-2.0 p. 3"
+
+silicon:
+  family:
+    - value: "one node"
+      evidence: "[D]"
+      note: "from: the block diagram has one digital ASIC 'RAP' beside 'BB ASIC N2300 BETTY' and 'BB ASIC N2200 AVILMA'; the only other processor is the camera accelerator hanging off the RAP; the RAPS pin APESleepX sits on PUSL(4), tied to GND"
+    - value: "the display troubleshooting steps mention an 'application engine' and an 'APE ID'"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 70; doc:rm443/Iss2/L3L4 p. 125; doc:rm443/Sch1.0 p. 3"
+    - value: "no part on the sheets answers to that"
+      evidence: "[D]"
+      source: "doc:rm443/Sch1.0 p. 2-7"
+    - value: "RAPS D2800 owns display (GenIO16-28/55, bus MESSI_CMT), keypad (GenIO32-37 rows, GenIO39-42 columns), microSD (GenIO via N3200), USB/FBUS (transceiver in BETTY), Bluetooth/FM (UART + PCM + I2C), SIM (via AVILMA), audio (AVILMA codec, digital microphone straight into the RAPS)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 2-4, 6"
+    - value: "the camera is owned by the accelerator N1400, itself a slave of the RAPS over SPI + CCP"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 3, 5"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 'RAPS (v3.03)', drawn 'RAPS_V3.03-PA'"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 123; doc:rm443/Sch1.0 p. 3"
+    - value: "called 'RAP' / 'RAPS' in the text"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 123, 130, 136"
+    - value: "BGA with ball names up to AC23 and a top-package interface (TOP_... pins) for the stacked memory"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 3"
+    - value: "second processor: camera hardware accelerator N1400, 'DM5012 Julie Stacked' in the key-components table, 'DM5011 Julie imaging accelerator' in the camera text, drawn 'TMX320DM5012ZAN'"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 123, 133; doc:rm443/Sch1.0 p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia codes, packages, alternatives: not stated (no parts list)"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101003000 010C192101013000 030C192101033000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "no document names the ARM core, cache/MMU or speed of the RAPS or of the Julie accelerator (looked in: doc:rm443/Iss2/L3L4, doc:rm443/Sch1.0, doc:rm443/L1L2-2.0, doc:rm443/L1L2-1.0)"
+    - value: "the D2800 symbol has VDDMCU1-2 supply pins, JTAG pins and an ETM trace port"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 3"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "B7501 38.4 MHz crystal on the RF IC N7501 (XT/XO); N7501 RFCLKP/RFCLKN -> RAPS RFClkP/RFClkN (RFCLK(1:0), test points J2800/J2801); RFCLKEXT1/RFCLKEXT2 outputs"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 3, 7"
+    - value: "the Bluetooth figure shows 38.4 MHz from the 'Hugin RF IC' to the BT/FM module (REFCLK_I -> XTALP)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 132; doc:rm443/Sch1.0 p. 6"
+    - value: "B2200 32.768 kHz crystal on AVILMA; SlClk -> RAPS SleepClk, BETTY, Bluetooth LPOIN, LED driver N2491 CLK_32K"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 125; doc:rm443/Sch1.0 p. 2, 4, 6"
+    - value: "ST_SLEEPCLK_FREQ_TEST limits 585.903-586.133"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 56"
+    - value: "RFBusClk 9.6 MHz at J2804"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 107"
+    - value: "camera EXTCLK 9.6 MHz at J1410, generated by the accelerator (CLK_HIRES) from the RAPS's CAM_CLK (GenIO68)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 77; doc:rm443/Sch1.0 p. 3, 5"
+    - value: "the RF block diagram labels the RF IC's oscillator crystal 'B2200 crystal 32.768khz'"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 141"
+    - value: null
+      evidence: "[U]"
+      note: "contradicted by the sheets; PLL and core frequencies: not stated"
+  dsp:
+    - value: "a DSP domain inside RAPS"
+      evidence: "[D]"
+      note: "from: supply pins VDDDSP1-3 on the D2800 symbol"
+    - value: "RF self tests ST_CDSP_RF_BB_IF_TEST, ST_CDSP_RF_SUPPLY_TEST, ST_CDSP_PLL_PHASE_LOCK_TEST, ST_CDSP_RX_IQ_LOOP_BACK_TEST, ST_CDSP_PWR_DETECTOR_BIAS_TEST, ST_CDSP_GSM_TX_POWER_TEST"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 103, 104; doc:rm443/Sch1.0 p. 3"
+    - value: "a second signal processor: the camera accelerator N1400 (TMX320DM5012ZAN), which does the image processing"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 5; doc:rm443/Iss2/L3L4 p. 133"
+    - value: null
+      evidence: "[U]"
+      note: "DSP count, type, MCU-DSP interface and DSP memory: not stated"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 3 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 AVILMA, drawn 'AVILMA_1.05C'"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 123; doc:rm443/Sch1.0 p. 2"
+    - value: ": regulators VIO 1.82 V, VDRAM 1.82 V, VAUX 2.78 V, VANA, VR1 2.5 V, VRFC 1.8 V, VRCP1 4.75 V, VREF 1.35 V, VSIM1 1.8/3.0 V, VSIM2 (digital microphone), VBACK 2.5 V (back-up battery G2200)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 59, 123, 137; doc:rm443/Sch1.0 p. 2"
+    - value: "32.768 kHz oscillator / RTC, audio codec with earpiece, IHF (class D) and vibra outputs, SIM interface, slow ADC (BSI, BTemp, RFTemp, VChar, WTxDet), MBUS, AFC/TxC outputs, PwrOnX (power key S2403), PURX, RstX, SleepX, interrupt VilmaInt"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 2; doc:rm443/Iss2/L3L4 p. 129, 130, 136"
+    - value: "N2300 BETTY, drawn 'BETTY_V2.1_V2.2_LFA'"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 123; doc:rm443/Sch1.0 p. 2"
+    - value: ": VCORE switcher 1.05/1.25/1.35/1.40 V (L2302 10 uH), VOUT 2.5 V, charging control (2 mm charger and USB), USB/FBUS transceiver (VCCint 3.3 V), PWM300, GenOut1/2, interrupt BettyInt"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 59, 66, 131; doc:rm443/Sch1.0 p. 2"
+    - value: "control bus CBUS mastered by the RAPS (CBusClk/CBusDa/CBusEn1X -> SerClk/SerData/SerSelX and CbusClk/CbusData/CbusSelX)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 2, 3; doc:rm443/Iss2/L3L4 p. 56, 130"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia codes and packages: not stated"
+  companions:
+    - value: "N3200 SD level shifter with 3 V LDO, drawn LP3929TMEX-AACQ_NOPB (the power table calls the VMMC regulator 'KMBGN000A/N3200')"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 2; doc:rm443/Iss2/L3L4 p. 59, 130"
+    - value: "N2301 display/keymat LED driver, drawn BD6074GUT (the power table says 'TPS61061/N2301', VLED_POS 14.5 V), with N2302 (PEMD9)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 2; doc:rm443/Iss2/L3L4 p. 59, 134"
+    - value: "N2491 LED driver LP5521TMX_NOPB on I2C with CLK_32K (reminder lights)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 4; doc:rm443/Iss2/L3L4 p. 134"
+    - value: "N2460 ambient-light sensor TSL2563CL on I2C"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 4; doc:rm443/Iss2/L3L4 p. 136"
+    - value: "N2000 headphone amplifier TPA6130A2YZHR on I2C; N2001 analogue switch TS5A6442YFCR; N2430 regulator TK63115B-G (output net VTVO)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 2; doc:rm443/Iss2/L3L4 p. 139"
+    - value: "N1450 flash-LED driver ADP1653ACPZ-R7 on the accelerator's I2C bus"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 5; doc:rm443/Iss2/L3L4 p. 134"
+    - value: "camera regulators N1402 LM3677TLX-1.82 (VCAM_1V8), N1403 LP5952TLX-1.3 (VCAM_1V3), N1404 BH28SA2WGUT (VCAM_2V8)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 5"
+    - value: "I2C(1:0) = RAPS GenIO31 / GenIO30 with pull-ups R3312/R3313: FM radio, ALS, N2491, N2000"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 2-4, 6"
+    - value: "SPI (GenIO62/63/72/73) to the accelerator"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 3, 5"
+    - value: "ASIPs R2007 IP4065CX11_LF (USB), Z2002 IP5311CX5_LF (AV), Z2400 EMIF10-LCD02F3 (keyboard)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 2, 4"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N7501 RF IC 'Hugin' / 'HuginPM' = PMB3280 (drawn PMB3280_A2), GSM/EDGE with polar modulator, fractional-N PLL and ADC"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 103, 107, 109, 141; doc:rm443/Sch1.0 p. 7"
+    - value: "the key-components table only says 'RF IC'"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 123"
+    - value: "N7502 front-end module 'Odin', quad band: SKY77527-17 (4355109) in BOM1 or PF89004B (4355090) in BOM2"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 103, 123; doc:rm443/Sch1.0 p. 7"
+    - value: "RX SAW filters Z7501 850/900 MHz (Epcos B9304/LM90B 4511639 or Murata SAWEP881MCM0F04R13 4511605) and Z7502 1800/1900 MHz (Epcos B9305/LM91P 4511821 or Murata SAWEP1G84CM0F04R13 4511597)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 7"
+    - value: "the block diagram prints 'EPCOS B9300 & B9301'"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 141"
+    - value: "crystal B7501 38.4 MHz (no VCTCXO); RF connector X2900"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 7; doc:rm443/Iss2/L3L4 p. 123"
+    - value: "RF-baseband control: RFBus (RFBusClk/RFBusDa/RFBusEn1X = SCLK/IOSDATA/XSENA, J2804/J2805/J2806), TXRESETX, TXP/TXA, shared TX/RX IQ pairs TRXIP/TRXIN/TRXQP/TRXQN, VREFCM, IREF; supplies VBAT, VRCP1, VR1, VREF (RFPWR(4:0))"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 3, 7; doc:rm443/Iss2/L3L4 p. 107"
+
+memory:
+  flash:
+    - value: "D3000 combo, NOR part 512 Mbit (drawn 'COMBO 32Mx16 NOR'), marking printed 'J?58F0046L0Y1GE' (one glyph does not render), under the DDR die in a POP2 package on top of the RAPS"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 123, 136; doc:rm443/Sch1.0 p. 3"
+    - value: "node RAPS"
+      evidence: "[D]"
+    - value: "RAPS pins FlsCSX, FlsCS2X, FlsADVX, FlsClk, FlsRSTX, FlsWEX, FlsOEX, FlsWaitX, ExtAdDa(24:0); FlsWPX = GenIO66, VPPLOCK = GenIO65"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 3"
+    - value: "the RAPS memory interface supports NOR up to 2 x 512 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 136"
+    - value: null
+      evidence: "[U]"
+      note: "chip-select assignment of the NOR die not drawn"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia code and alternatives: not stated"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "256 Mbit DDR SDRAM die (drawn '16Mx16 DDR DRAM') stacked on the NOR in D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 136; doc:rm443/Sch1.0 p. 3"
+    - value: "RAPS pins SDRAd(14:0), SDRDa(15:0), SDRCKE, SDRCLK/SDRCLKX, SDRWEX, SDRCASX, SDRRASX, SDRLDQS/SDRUDQS, SDRDQMU/SDRDQML; supply VDRAM 1.82 V"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 3; doc:rm443/Iss2/L3L4 p. 59"
+    - value: "the interface supports DDR up to 512 Mbit"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 136"
+  nand_combo:
+    - value: "one package: D3000 = 256 Mbit DDR SDRAM on 512 Mbit NOR, POP2, stacked on the RAPS"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 136"
+    - value: "the RAPS top interface also supports 'Mass Memory densities of several gigabits' but none is fitted"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 136; doc:rm443/Sch1.0 p. 3"
+    - value: "no NAND, no eMMC, no EEPROM"
+      evidence: "[D]"
+      source: "doc:rm443/Sch1.0 p. 2-7"
+  card:
+    - value: "microSD, hot swap, up to 4 GB (an 8 GB card MU-43 is in the enhancement list)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 18, 21"
+    - value: "socket X3200; host: RAPS GenIO pins 8, 10, 14, 15, 13, 9, 11, 3, 7, 12, 2 (bus MMC_CMT(15:0)) through the level shifter N3200 (LP3929: CLK_A/fCLK_A, CMD_A/CMD_DIR, D0_A/DIR_0, D1_A/DIR_1-3, D2_A, D3_A, EN), 1.8 V RAPS side, 3 V card side, VMMC 2.85 V from the shifter's LDO; 4 data lines; removal detected by a push switch (GenIO46)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 59, 130; doc:rm443/Sch1.0 p. 2, 3"
+    - value: null
+      evidence: "[U]"
+      note: "clock rate not stated"
+  user_drive:
+    - value: null
+      evidence: "[U]"
+      note: "internal user-memory size and location not stated (looked in: doc:rm443/Iss2/L3L4 p. 17-24, 123-142; doc:rm443/L1L2-2.0)"
+    - value: "a 1 GB microSD card with Nokia Maps is in the sales package"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 19"
+
+parts:
+  display:
+    - value: "one display: 2.2 inch QVGA (320 x 240, written '240 x 320' in the UI chapter) TFT, 16 million colours"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 17, 134"
+    - value: "24-pin board-to-board connector X6301; the module has a driver with a bidirectional 8-bit parallel interface"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 71, 123, 134; doc:rm443/Sch1.0 p. 4"
+    - value: "driven by RAPS: GenIO16-23 = D0-D7, WRX, RDX, DCX, 'CSX main', 'TE main', RESX on GenIO24-28/55, bus name MESSI_CMT(25:0)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 3, 4"
+    - value: null
+      evidence: "[U]"
+      note: "controller chip and module code: not stated"
+    - value: "backlight: 4 LEDs in the module, driven by N2301 (enable from BETTY at J2310) with N2302"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 71, 134; doc:rm443/Sch1.0 p. 2"
+    - value: "TV-out: none"
+      evidence: "[D]"
+      source: "doc:rm443/Sch1.0 p. 2-7"
+  keypad:
+    - value: "6 x 4 matrix scanned by RAPS: ROW0-5 = GenIO32-37, COL0-3 = GenIO39-42, through filter Z2400"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 3, 4"
+    - value: "keys: 12 ITU-T keys, LeftSK, RightSK, Send, End, 5-way NaviKey (Up, Down, Left, Right, Center) and two side keys Vol+ (S2402) / Vol- (S2401) on COL3"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 4"
+    - value: "as drawn COL0 = LeftSK, Send, 1, 4, 7, *; COL2 = RightSK, End, 3, 6, 9, #; COL1 = 2, 5, 8, 0"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 4"
+    - value: "separate power key S2403 on PwrOnX of AVILMA"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 2; doc:rm443/Iss2/L3L4 p. 129"
+    - value: "the camera text mentions a dedicated camera button, which is not on the UI sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 133; doc:rm443/Sch1.0 p. 4"
+    - value: "no keyboard controller, no touch screen"
+      evidence: "[D]"
+      source: "doc:rm443/Sch1.0 p. 4"
+  camera:
+    - value: "one camera: 3.2 megapixel, autofocus, 8x digital zoom, dual LED flash; module in socket X1400"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 17, 133"
+    - value: "image processor: hardware accelerator N1400 'Julie' (DM5012 / DM5011 in the manual, drawn TMX320DM5012ZAN)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 123, 133; doc:rm443/Sch1.0 p. 5"
+    - value: "camera -> accelerator: CCP (HIRES_CCPDATAP/N, HIRES_CCPCLKP/N into HSSIR_DP0/DN0/SP0/SN0), I2C mastered by the accelerator (SDA_HIRES/SCL_HIRES), clock CLK_HIRES (GIO17, 9.6 MHz), XSHUTDOWN_HIRES (GIO4/INT2); accelerator -> RAPS: CCP out (HSSIX_DP/DN/SP/SN = CCP_CMT(3:0) on RAPS SpecialIO0-3); RAPS -> accelerator: SPI (SPI_CS GenIO73, SPI_CLK GenIO72, SPI_DAO GenIO63, SPI_DAIN GenIO62), CAM_CLK GenIO68 -> SYSCLK, RESET GenIO54 -> RSTNX, WAKEUP_INT0 GenIO1, JULIE_TO_HOST_INT on GenIO0, CAM_VCTRL GenIO52 (camera regulators)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 3, 5; doc:rm443/Iss2/L3L4 p. 77"
+    - value: null
+      evidence: "[U]"
+      note: "how it is booted is not stated"
+    - value: "the accelerator's BTSEL pin is strapped to VCAM_1V8_IVE; flash: two LEDs V1200/V1201 (LXCL-PWF3) on the flash PWB 2AH, driver N1450 ADP1653ACPZ-R7 (I2C on the accelerator's bus; Flash Enable, STROBE, /FAULT on accelerator GIO9/GIO8/GIO10; TX_MASK)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 133, 134; doc:rm443/Sch1.0 p. 5"
+    - value: "second camera: none on the sheets (the ALS text mentions a 'secondary camera')"
+      evidence: "[D]"
+      source: "doc:rm443/Sch1.0 p. 5; doc:rm443/Iss2/L3L4 p. 73"
+  audio:
+    - value: "codec inside AVILMA N2200; RAP <-> AVILMA: EardataL, EardataR, Micdata, PMARP, PMARN, AudioClk"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 137; doc:rm443/Sch1.0 p. 2, 3"
+    - value: "one digital microphone B2150 (ADMP421, code 5140056): clock from DIG_AUDIO(0), data on DMIC(0) = RAPS GenIO71, supply switched by VSIM2"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 137; doc:rm443/Sch1.0 p. 2, 3"
+    - value: "earpiece B2103 on the AVILMA ear amplifier; IHF speaker (pads E2165/E2166) on the AVILMA class-D output, no extra amplifier"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 136, 137, 138"
+    - value: "3.5 mm AV connector X2101: stereo out through N2000 TPA6130 (I2C volume), HS_MIC multiplexed with ACI/ECI control data through the analogue switch N2001 (GenIO43), PLUG_DET"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 131, 138, 139; doc:rm443/Sch1.0 p. 2, 3"
+    - value: "FM audio into AVILMA Mic3; Bluetooth audio by PCM, stereo profiles"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 17, 132; doc:rm443/Sch1.0 p. 2, 6"
+    - value: "no separate audio DAC/DSP"
+      evidence: "[D]"
+      source: "doc:rm443/Sch1.0 p. 2-7"
+  fm:
+    - value: "FM receiver 76-108 MHz with RDS/RBDS inside the Bluetooth/FM module N6000 (BTHFMRDS2.2D, drawn BCM2048_B0)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 132; doc:rm443/Sch1.0 p. 6"
+    - value: "controlled by the RAPS over I2C (I2C_SCL/I2C_SDA on I2C(1:0)), interrupt FM_INTX on GenIO61"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 132, 133; doc:rm443/Sch1.0 p. 3, 6"
+    - value: "analogue left/right audio to the EM ASIC N2200 (Mic3); headset wires as antenna through FM_ANT"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 132, 133; doc:rm443/Sch1.0 p. 2, 6"
+  bluetooth:
+    - value: "N6000 module BTHFMRDS2.2D (Bluetooth + FM), drawn BCM2048_B0"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 123, 132; doc:rm443/Sch1.0 p. 6"
+    - value: "to RAPS: UART (module UART_TX -> GenIO59, UART_RX <- GenIO60, UART_RTS -> GenIO69, UART_CTS <- GenIO70), BT_RESETX GenIO64, BT_WAKEUP GenIO29, UART_WAKE (host wake) GenIO67, BTH_CLK_REQ GenIO53, PCM on the RAPS I2S pins (I2S/PCM_CLK, _IN, _OUT, _SYNC)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 3, 6"
+    - value: "clocks: 38.4 MHz reference from the RF IC (REFCLK_I -> XTALP), SLEEPCLK -> LPOIN; supplies VBAT and VIO"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 132; doc:rm443/Sch1.0 p. 6"
+    - value: "WLAN coexistence pins (TX_CONFX, RF_ACTIVE, STATUS) on an unused BT_WLAN(6:0) port"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 6"
+    - value: "'Bluetooth 2.1' in the L3/L4 manual, 'Bluetooth 2.0 +EDR' in the L1/L2 manual"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 17; doc:rm443/L1L2-2.0 p. 1"
+  irda:
+    value: "none: the self-test flow says to ignore the IrDA LED test because the phone has no infrared connection"
+    evidence: "[C:fw]"
+    source: "doc:rm443/Iss2/L3L4 p. 56"
+  usb:
+    - value: "USB 2.0 full speed (12 Mbps), micro-USB connector X2002, hot swap; charging over USB also possible"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 18, 128, 129"
+    - value: "transceiver inside BETTY N2300 (VCCint 3.3 V at C2303) with the digital side on the RAPS USB pins (USBVP_FRX, USBVM_Clk, USBRCV_FRX2, USBVO, USBFSE0_FTX, USBOEX, USBDSyncClk; INTUSB(8:0) / USB_CMT(8:0))"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 66; doc:rm443/Sch1.0 p. 2, 3"
+    - value: "line ASIP R2007 (IP4065CX11_LF)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 2; doc:rm443/Iss2/L3L4 p. 66"
+    - value: "only node: RAPS"
+      evidence: "[D]"
+  connector:
+    - value: "micro-USB X2002; 3.5 mm AV connector X2101 (pins 1, 2 HS_GND, 3 HS_MIC with ACI/ECI data, 4 HS_EAR_R, 5 HS_EAR_L, 6 PLUG_DET); 2 mm 'Dynamo' charger connector X2000 (3.5 mm chargers through CA-44); battery connector X2070 'Tabby interface', 3 blades; SIM X2700; microSD X3200; display B2B connector X6301; camera socket X1400; flash-PWB clips X1450/X1451; RF connector X2900"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 123, 127, 131, 134; doc:rm443/Sch1.0 p. 2, 4, 5, 7"
+    - value: "production test pattern pads: 1 VBUS, 2 TXD, 3 RXD, 4 RXD2, 6 VPP, 7 CLK, 8 GND (X2060 on the sheet); FBUS TX on pad 2, internal FBUS TX at J2803"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 61, 66; doc:rm443/Sch1.0 p. 2"
+    - value: "service: flash adapter FS-121, module jig MJ-240 (the RF chapter says MJ-172), flashing with FPS-10 / FPS-21; a dead phone cannot be flashed over USB"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 29, 97, 116"
+  vibra:
+    value: "M2101 (drawn KHN4NX1RA), SMD, fed directly from the AVILMA vibra outputs VibraP/VibraN"
+    evidence: "[C:fw]"
+    source: "doc:rm443/Iss2/L3L4 p. 123, 140, 141; doc:rm443/Sch1.0 p. 2"
+  lights:
+    - value: "4 display backlight LEDs (in the module) and 4 keymat LEDs V2500, V2502, V2504, V2506 on the N2301 LED driver (keymat branch switched by V2440 from GENOUT1 of BETTY); 2 reminder-light LEDs V2512, V2513 on the I2C LED driver N2491 (LP5521)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 69, 134; doc:rm443/Sch1.0 p. 2, 4"
+    - value: "display brightness follows the ambient-light sensor N2460"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 135, 136"
+  sensors:
+    - value: "digital ambient-light sensor N2460 (TSL2563CL) on I2C(1:0), supply VAUX, two AD channels, calibrated in service"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 71-75, 135, 136; doc:rm443/Sch1.0 p. 4"
+    - value: "battery-temperature NTC on the main PWB (BTEMP), RFTemp"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 127; doc:rm443/Sch1.0 p. 2"
+    - value: "headset plug detection PLUG_DET"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 131"
+    - value: "no accelerometer, proximity, hall or slide sensors on the sheets"
+      evidence: "[D]"
+      source: "doc:rm443/Sch1.0 p. 2-7"
+  battery:
+    - value: "one SIM, 1.8 V and 3.0 V (1.8 V tried first); RAP UIF block <-> AVILMA SIMIF block <-> card (SIMClk, SIMData, SIMRst, VSIM), SIM detection from the BSI line; connector X2700 under the battery"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 129, 130; doc:rm443/Sch1.0 p. 2"
+    - value: "battery BL-5CT 1050 mAh Li-Ion, 3 poles VBAT / BSI / GND, BSI pull-down in the battery, separate BTEMP NTC on the PWB; back-up battery G2200"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 22, 123, 127; doc:rm443/Sch1.0 p. 2"
+    - value: "charging through the 2 mm connector X2000 or micro-USB, controlled by BETTY; a dead battery must be charged from a Nokia charger, not from a PC"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 127, 128, 131"
+  unusual:
+    - value: "hardware accelerator: TI DM5012 'Julie' (TMX320DM5012ZAN) between the 3.2 Mpix camera and the RAPS, with its own I2C master, GPIO-driven flash control and three dedicated regulators"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 5; doc:rm443/Iss2/L3L4 p. 123, 133"
+    - value: "test interfaces: JTAG / EMU and XTI trace test points (JTDO, JTMS, JTRst, JTDI, JTClk, EMU0, JTClkRet, EMU1; XTI_TX0-3, XTI_RX, XTI_CLK at J3107-J3113), free GenIOs 4, 5, 38, 48, 50, 51, 56"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 3"
+    - value: "self-test names: ST_LCD_TEST, ST_CURRENT_CONS_TEST, ST_KEYBOARD_STUCK_TEST, ST_SIM_CLK_LOOP_TEST, ST_SIM_IO_CTRL_LOOP_TEST, ST_BACKUP_BATT_TEST, ST_CAMERA_IF_TEST, ST_RADIO_TEST, ST_BACKLIGHT_TEST, ST_IRDA_LED_STRESS_TEST, ST_LPRF_IF_TEST, ST_LPRF_AUDIO_LINES_TEST, ST_BT_WAKEUP_TEST, ST_BT_SLEEP_CLK_TEST, ST_EAR_DATA_LOOP_TEST, ST_SLEEP_X_LOOP_TEST, ST_UEM_CBUS_IF_TEST, ST_SLEEPCLK_FREQ_TEST, ST_BTEMP_TEST, ST_EXT_DEVICE_TEST, ST_PWR_KEY_TEST"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 56, 94"
+    - value: "WLAN: none (only unused coexistence pins on the BT module); GPS: none (external Bluetooth GPS module LD-4W is an accessory); DVB-H: none; hard disk: none; TV-out: none"
+      evidence: "[D]"
+      source: "doc:rm443/Sch1.0 p. 2-7; doc:rm443/Iss2/L3L4 p. 21"
+
+boards:
+  engine:
+    - value: "main PWB 2YF, flash PWB 2AH"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 19, 123"
+    - value: "schematics: 'Board version: 2yfa_51a'"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 1-8"
+    - value: "modules: engine PWB (CPUs, memories, EM ASICs, RF, audio, connectivity, Bluetooth), display module, flash PWB with the two flash LEDs (on the B-cover, joined by C-clips X1450/X1451), antenna module (GSM + Bluetooth antennas and IHF)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Iss2/L3L4 p. 114, 126, 133, 134"
+    - value: "the RF sheet lists two builds of the RF part, BOM1 and BOM2 (front-end module and RX filters from different makers)"
+      evidence: "[C:fw]"
+      source: "doc:rm443/Sch1.0 p. 7"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID values: none stated; looked in: doc:rm443/Iss2/L3L4, doc:rm443/Sch1.0, doc:rm443/L1L2-2.0, doc:rm443/L1L2-1.0"
+
+firmware:
+  census:
+    value: "8 builds; depth full: every package of the subset was read; packages: listed 29 ok 27; more on its shelf that name no type: empty 1 failed 1; images by role: content 1524 core 8 ppm 191; versions 06.20 to 10.12; dates 18-03-09 to 08-04-10; decryption none needed, plain 8; the Care packing lists' versions 06.20 06.21 06.40 08.55 08.90 09.10 10.10 10.12 (groups EURO MEA SSA)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "29 packages named for the type in the full library's listing; 7 versions by name, 06.21 to 10.12; 29 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "library: `6303c RM-443.zip`, 1.97 GB"
+      evidence: "[C]"
+      source: "census:bb5 listing of the BB5 subset (2026-10-09, 60 entries)"
+    - value: "contents (versions, variants, image roles, partitions): the census; measured earlier: 29 installers (Care packages with 7z archives)"
+      evidence: "[C]"
+      source: "survey:bb5-packages"
+  versions:
+    value: "06.20, 06.21, 06.40, 08.55, 08.90, 09.10, 10.10, 10.12"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101003000 010C192101013000 030C192101033000 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x80000; partitions written (name=size): CMT NOLO=16476 CMT UPDAPP=786432 CMT DSP0=1625642 CMT MCUSW=20874772 CMT ISA+DYNSW=2723840 CMT SWBL=917504 CMT SUSD=262144 CMT NOR_DATA_CF=1156 CMT PPM=10223616; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 3 distinct programs by CodeId, 1623970-1624666 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "22 self-tests named in a build: ST_AMB_LIGHT_SENSOR_TEST ST_BACKLIGHT_TEST ST_BTEMP_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LED_CONTROLLER_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "56-58 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "raps-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "tpa6130"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "als-tsl2563"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "led-i2c"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "dm299-dm5xx"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "hugin-pm"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "display-colour-320x240"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "Iss2/L3L4 = L3_L4_Issue_2_2009-03__6303_classic_RM-443_SM_L3_4.pdf (read whole); Sch1.0 = Schematics_1.0_2009-03-13__6303Classic_RM-443_V1_0_Schematics.pdf; L1L2-2.0 = L1_L2_2.0_2009-06-05__6303Classic_RM-443_v_2_0_SM_L1_2.pdf; L1L2-1.0 = L1_L2_1.0_2009-03-31__6303_Classic_RM-443_v1.0_SM_L1_L2.pdf; missing: any parts list or spare-part bulletin (no Nokia codes or packages for the ICs), service bulletins, repair hints, HWID information, text on the ARM core / DSP / clock tree / accelerator boot [C:fw]"
+  documents_status: "doc:rm443"
+  web: []

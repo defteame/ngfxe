@@ -1,0 +1,508 @@
+schema: 7
+
+summary:
+  designator: "RM-470"
+  aliases: []
+  model: "6700 classic"
+  names:
+    - "6700 classic"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPUYAMA v1.11"
+  pmic:
+    - "Gazoo"
+  dsp: "RAP DSP, its program in DSP0, MDI + LDSP [U]"
+  ui: "S40 6th Ed."
+  announced: "2009-01-29"
+  released: "2009-05"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 69
+  mcu_sw_versions: 2
+  first_version: "10.60"
+  last_version: "13.10"
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-470"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 ('In BB5.44, two main clocks ...')"
+      evidence: "[C:fw]"
+      source: "doc:rm470/L3L4 p. 153"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 6700 classic RM-470"
+  names:
+    - value: "Nokia 6700 classic, RM-470"
+      evidence: "[C:fw]"
+      source: "doc:rm470/L3L4 p. 17"
+    - value: "the builds' product strings: Nokia 6700c"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    value: "the only type in its archive; the 6710 Navigator RM-491 is the slide sibling on RAPU with Pearl, WLAN and a TV-out graphics engine"
+    evidence: "[C]"
+    source: "prior:matrix row 6710 Navigator RM-491"
+  radio:
+    value: "GSM/EDGE 850/900/1800/1900 + WCDMA I, II, VIII; HSDPA cat 9 (10.2 Mbps), HSUPA cat 5 (2.0 Mbps); EDGE/GPRS MSC 32"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 17-19"
+  ui_platform:
+    - value: "Series 40 (OSS browser, Flash Lite 3.0; edition not printed)"
+      evidence: "[C:fw]"
+      source: "doc:rm470/L3L4 p. 18"
+    - value: "'Series 40 6th Edition'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6700_classic, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2009-01-29"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1285709 (http://web.archive.org/web/20090129233621/http://www.nokia.com/A4136001?newsid=1285709), read 2026-10-10"
+      note: "Nokia's release: dated 'January 29, 2009': 'Nokia today announced the Nokia 6700 classic, the Nokia 6303 classic and the Nokia 2700 classic'; expected at the announcement: 'All three devices are expected to ship in the second quarter of 2009'"
+    - value: "2009-01"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6700_classic-2659.php (http://web.archive.org/web/20241203205516/https://www.gsmarena.com/nokia_6700_classic-2659.php), read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2009, January"
+  released:
+    - value: "2009-05"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6700_classic-2659.php (http://web.archive.org/web/20241203205516/https://www.gsmarena.com/nokia_6700_classic-2659.php), read 2026-10-10"
+      note: "GSMArena (a phone database): Released 2009, May"
+    - value: "2009-04-30"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6700_classic, read 2026-10-10"
+      note: "Wikipedia: infobox date field: {{Start date and age|2009|04|30}} (no reference)"
+  dates:
+    value: "L3/L4 Issue 1 2009-04; L1/L2 4.0 2009-08-26; schematics 1.0 2009-04-02"
+    evidence: "[C:fw]"
+    source: "archive file names; doc:rm470/Sch p. 1"
+
+silicon:
+  family:
+    - value: "one node: RAPU is 'the main digital baseband ASIC' for WCDMA and GSM; display commands/data straight from RAPU; keyboard through an I2C IO expander with an interrupt to RAPU, side keys on RAPU GENIOs; camera and flash driver on RAPU (I2C port 0); GPS, accelerometer (I2C), USB through a ULPI transceiver and two digital mics on RAPU; Gazoo owns the audio amplifiers, SIM, the microSD interface and EM"
+      evidence: "[C:fw]"
+      source: "doc:rm470/L3L4 p. 147, p. 155-161; doc:rm470/Sch p. 3"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "'RAPU' (D2800) in the manual"
+      evidence: "[C:fw]"
+      source: "doc:rm470/L3L4 p. 147"
+    - value: "schematic 'RAPUYAMA_V1.11_PR_RITSA_BGA401'"
+      evidence: "[C:fw]"
+      source: "doc:rm470/Sch p. 3"
+    - value: "prior:matrix: RAPU"
+      evidence: "[C]"
+      source: "prior:matrix row 6700 classic RM-470"
+    - value: "by the images: the containers accept the ASIC-id entries 000000A000000028 0400000200000000 0400030000000002 6003192102011104 6003192102021104 600C192102011104 600C192102021104"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: "Wikipedia: '600 MHz Samsung K5W4G2GACA - AL54, ARM11'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6700_classic, read 2026-10-09"
+    - value: "the Samsung K5W... string has the pattern of a memory-combo part (cf. the 2710's K5W1G12ACG combo), so only 'ARM11' reads as a core"
+      evidence: "[D]"
+    - value: null
+      evidence: "[U]"
+      note: "documents silent"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz VCTCXO G7500; 32.768 kHz from Gazoo's crystal; SMPS Clk 2.4 MHz RAPU -> N2200; CLK600 (N2200 RC at power-up, else RAPU SMPS Clk); USB transceiver fed 19.2 MHz, 60 MHz ULPI clock; GPS TCXO 16.368 MHz G6200"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 153; doc:rm470/Sch p. 2, p. 5"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named; and a partition LDSP [U]"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "Gazoo N2200 ('EM ASIC Gazoo'; schematic GAZOO_V3.4): audio and energy management, SIM and microSD interfaces, earpiece/IHF/vibra amplifiers"
+      evidence: "[C:fw]"
+      source: "doc:rm470/L3L4 p. 147, p. 155, p. 160-161; doc:rm470/Sch p. 2"
+    - value: "prior:matrix: Gazoo"
+      evidence: "[C]"
+      source: "prior:matrix row 6700 classic RM-470"
+  companions:
+    - value: "USB high-speed transceiver ISP1707AET (D3300, ULPI); accelerometer LIS302DL (N6575); camera flash driver AS3645 (N1410 on the UI-camera sheet); camera regulators N1420/N1421; display backlight driver (TK65604AB on the UI sheet); keyboard I2C IO expander and I2C LED driver; ambient light sensor"
+      evidence: "[C:fw]"
+      source: "doc:rm470/L3L4 p. 147, p. 157-159; doc:rm470/Sch p. 2-4"
+    - value: "by the images: the chip names the software spells: GAZOO RAP3 RAP3NAND RAPUYAMA RETU UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "VAPAUS N7500, GSM FEM N7520, WCDMA PA N7540, GSM balun T7520, VCTCXO G7500, PA supply N7560"
+      evidence: "[C:fw]"
+      source: "doc:rm470/L3L4 p. 147; doc:rm470/Sch p. 6"
+    - value: "prior:matrix: VAPAUS"
+      evidence: "[C]"
+      source: "prior:matrix row 6700 classic RM-470"
+
+memory:
+  flash:
+    - value: "M3 in the combo stacked on RAPU, printed '1 M M3' (read as 1 Gbit [D]) [C:fw]"
+      evidence: "[D] [C:fw]"
+      source: "doc:rm470/L3L4 p. 147"
+    - value: "the matrix flags the same typo"
+      evidence: "[C]"
+      source: "prior:matrix row 6700 classic RM-470"
+  ram:
+    - value: "512 Mbit DDR in the same combo"
+      evidence: "[C:fw]"
+      source: "doc:rm470/L3L4 p. 147"
+    - value: "'64 MB' RAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6700_classic, read 2026-10-09"
+  nand_combo:
+    - value: "combo D3000 (512 M DDR + M3) package-on-package on RAPU (VCC_POP / VDD_POP supply pins on the RAPUYAMA symbol)"
+      evidence: "[C:fw]"
+      source: "doc:rm470/L3L4 p. 147; doc:rm470/Sch p. 3"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "microSD through Gazoo (RAPU <-> EM ASIC <-> card), connector on a separate Micro PWB"
+      evidence: "[C:fw]"
+      source: "doc:rm470/L3L4 p. 155"
+    - value: "'microSDHC, up to 16 GB'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6700_classic, read 2026-10-09"
+  user_drive:
+    value: "'170 MB'"
+    evidence: "[W]"
+    source: "https://en.wikipedia.org/wiki/Nokia_6700_classic, read 2026-10-09"
+
+parts:
+  display:
+    value: "2.2in QVGA, 16M colours; commands and data straight from RAPU; external backlight LED driver"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 17, p. 157"
+  keypad:
+    value: "5-way navi + soft/send/end; main keyboard, capture key and volume keys scanned by an I2C IO expander (interrupt to RAPU), side keys on RAPU GENIOs; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 17, p. 157"
+  camera:
+    value: "5 Mpix autofocus with integrated (LED) flash; camera and flash driver on RAPU, I2C port 0, separate regulators enabled by GENIOs; two CCP lane groups on RAPUYAMA"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 17, p. 159; doc:rm470/Sch p. 3-4"
+  audio:
+    value: "two digital microphones on RAPU (active noise cancelling uplink); earpiece, IHF (stereo amplifier) and vibra driven by amplifiers in Gazoo"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 17, p. 160-161"
+  fm:
+    - value: "BTHFMRDS2.1M module D6000 carries an FM part, FM radio not in the feature list"
+      evidence: "[C:fw]"
+      source: "doc:rm470/L3L4 p. 17, p. 147"
+    - value: null
+      evidence: "[U]"
+      note: "not settled"
+  bluetooth:
+    value: "BTHFMRDS2.1M module D6000, BT 2.1, PCM + UART; 'shares the antenna with WLAN' (carried-over, no WLAN fitted)"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 17, p. 147, p. 161"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 17"
+  usb:
+    value: "USB 2.0 High-Speed 480 Mbps (FS/HS/OTG) through the ISP1707AET ULPI transceiver D3300; charging through micro USB"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 17, p. 152, p. 156; doc:rm470/Sch p. 2-3"
+  connector:
+    value: "micro USB (data, charging, headset) on a USB interposer, 2 mm charger, Tabby blade battery X2070, microSD X3200, BTB connectors (Ant A/V, UI, display), RF connector, SIM"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 17, p. 147"
+  vibra:
+    value: "driven by an amplifier in the EM ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 161"
+  lights:
+    value: "external display LED driver; keyboard LEDs on an I2C LED driver; ambient light sensor dims the display and turns the keyboard light off"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 157-158"
+  sensors:
+    value: "accelerometer LIS302DL N6575 (I2C, tap interrupt on a GENIO); ambient light sensor; battery NTC on BTEMP; a 'MagDataRdy' net on RAPU without a magnetometer in the key components"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 151, p. 158-159; doc:rm470/Sch p. 3"
+  battery:
+    value: "one SIM, 1.8/3.0 V through the EM ASIC; BL-6Q 960 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 18, p. 151, p. 155"
+  unusual:
+    value: "GPS: internal receiver N6200 lettered GPS5350_ROM3.0 (16.368 MHz TCXO), antenna at the top of the A-cover, on RAPU"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 17, p. 159; doc:rm470/Sch p. 5"
+    note: "WLAN: none (Xena SPI nets on RAPU unused [S]); touch: none; TV-out: none; HSUPA; HS USB through ULPI"
+
+boards:
+  engine:
+    value: "main PWB 2rwa, Ant A/V flex 2rwb, UI flex 2rwc, USB interposer 2rwd, display flex 2rwe (schematic 'Board version: 2rwa_05a')"
+    evidence: "[C:fw]"
+    source: "doc:rm470/L3L4 p. 147; doc:rm470/Sch p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID not looked for"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 2 packages staged from the full library (rm470_CareDP_10.0_Europe.exe, rm470_CareDP_12.00_NDT_13.10.exe); packages: listed 69 ok 2; images by role: core 2 ppm 44 user-area 691; versions 10.50 to 13.10; dates 23-11-09 to 16-06-10; decryption none needed, plain 2; the Care packing lists' versions 10.50 13.10"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "69 packages named for the type in the full library's listing; 2 versions by name, 10.60 to 13.10; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 68 installers in 69 members, 7.94 GiB; package styles: CareDP x68; non-exe x1; software versions by name: 2 (10.60 .. 13.10); data-package versions: 53 (4.0 .. 12.20); variants by name: EUROPE x34; OPERATORDP x31; MEA x13; NDT x4; APAC x1; CHINA x1"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm470_CareDP_10.0_Europe.exe (largest, 668 MB); rm470_CareDP_12.00_NDT_13.10.exe (latest, 185 MB)"
+  versions:
+    value: "10.50, 13.10"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 000000A000000028 0400000200000000 0400030000000002 6003192102011104 6003192102021104 600C192102011104 600C192102021104 (the middle digits 000200, 00A000, 030000, 192102)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0xA0000; partitions written (name=size): CMT ADA=7000 CMT RAP3NAND=75424 CMT UPDAPP=1441792 CMT DSP0=2621440 CMT LDSP=65536 CMT MCUSW=25690112 CMT ISA+DYNSW=7077888 CMT SWBL=1835008 CMT SUSD=262144 CMT PPM=10354688 CMT ISA-USER=204472320 CMT PMM=7864320; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat; flash algorithms XSR 1.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:LDSP=none/v4 CMT:RAP3NAND=arm9/v5t CMT:UPDAPP=arm11/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 2620464 bytes; the interface the software names: MDI; a second DSP-named partition LDSP (65536 bytes): what it holds is not read"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "32 self-tests named in a build: ST_ACCELEROMETER_TEST ST_AMB_LIGHT_SENSOR_TEST ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_WAKEUP_TEST ST_CAMERA_AUTOFOCUS_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_DIGIMIC_TEST ST_EAR_DATA_LOOP_TEST ST_KELVIN_AUDIO_TEST ST_KELVIN_BATVOLTAGE_TEST ST_KELVIN_CAPACITOR_TEST ST_KELVIN_CHARGING_TEST ST_KELVIN_MISC_TEST ST_KELVIN_VIBRA_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LED_CONTROLLER_TEST ST_LED_FLASH_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_USB_CHARGER_TEST ST_USB_LOOP_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "69 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rapuyama-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "gazoo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "rap-ldsp"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "usb-ulpi"
+    basis: "documents"
+    from:
+      - "parts.usb"
+      - "silicon.companions"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "vapaus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 69 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+    - question: "what the LDSP partition holds (5,632 bytes written in every core)"
+      closes_by: "firmware"
+      source: "census:bb5 DSP"
+  remarks:
+    value: "reading:bb5 summary: 2009; S40 6th Ed.; RAPUYAMA v1.11 ('RAPU'); none; Gazoo; oddities: 5 MP AF + flash, GPS, HS USB via ULPI, accelerometer; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read doc:rm470/L3L4 (Issue 1 2009-04, 170 p.: p. 15-19, p. 147-162), doc:rm470/Sch (1.0 2009-04-02, 7 p. text layer). Not read: L1/L2. Missing: combo part, GPS/BT part codes, CPU clock from a document, HWID"
+  documents_status: null
+  web: []

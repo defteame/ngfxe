@@ -1,0 +1,931 @@
+// SPDX-License-Identifier: MPL-2.0
+// The phones, their firmware images, snapshots and configuration: the store's own slice, spread into `store.ts`. It
+// holds where the app is (Home, a model's page, a new phone's dialog over it), the firmware this ngfxe runs and builds
+// (the core's table), each phone's snapshots, the sheets and questions Home and a model's page open, the running
+// phone's configuration by its three kinds (Live: applied and kept at once; On restart: held in the restart bar until
+// *Restart now*; Fixed), the files offered for a build and each build's progress. Everything the person makes stays in
+// the core's storage: the slice asks, the core keeps.
+
+import { CONFIG_ITEMS } from "@ngfxe/core";
+import type { StoreApi } from "zustand/vanilla";
+
+import type {
+  ConfigItem,
+  Core,
+  FirmwareFile,
+  ImageCard,
+  ImportFile,
+  PhoneCard,
+  PhoneOptions,
+  RevisionSupport,
+  SnapshotInfo,
+  DspMode,
+} from "../core/types";
+import { allowedBy, dspAllowed, firmwareOf, unbroken } from "../model/library/models";
+import { offeredFor } from "../model/library/packageFiles";
+import { formOfBytes, formsOf, MAGIC_BYTES } from "../model/library/packageForms";
+import { chosenEntry, referenceOf, variantName } from "../model/library/variants";
+import { DEFAULT_DSP } from "../model/options/dsp";
+import { inDesktop } from "../core/env";
+import { internetViaServer } from "../core/flags";
+import { checkOptions, defaultOptions } from "../model/options/options";
+import { overSaved, save, startedOrStopped } from "../model/options/saved";
+import { isMediaField, mediaSplit } from "../model/options/mediaLive";
+import { keptSounds, soundsKeptOf } from "../model/options/soundsKept";
+import { errorText } from "../shared/lib/text";
+import { hostCan } from "./can";
+import type { AppState, Flow, PhonesSlice } from "./state";
+import { where } from "../model/library/words";
+import type { SummaryHost } from "../model/options/summary";
+
+/** How long *Switch off and stop* waits for the phone to switch itself off, in the machine's time (the power key held
+ *  1.5 s, then the firmware's own shutdown). */
+export const SWITCH_OFF_MS = 20_000;
+/** …given up sooner when the machine's time has not moved for this long of the page's (a stalled machine). A machine
+ *  far slower than real time is waited for: on a loaded host a shutdown of a few seconds of machine time took over a
+ *  minute of page time. */
+export const SWITCH_OFF_STALL_MS = 20_000;
+/** …and at most this long of the page's time (a hang guard). */
+export const SWITCH_OFF_WALL_MS = 600_000;
+
+/** Whether *Switch off and stop* waits on: the machine ran `ran` ms since the power key, its time has stood still for
+ *  `still` ms of the page's, and the wait has lasted `waited` ms. */
+export function switchOffWaits(ran: number, still: number, waited: number): boolean {
+  return ran < SWITCH_OFF_MS && still < SWITCH_OFF_STALL_MS && waited < SWITCH_OFF_WALL_MS;
+}
+/** How long *Stop and delete this phone instance* waits for the stopped phone's files to be written before asking for
+ *  the deletion anyway, and how long for the deletion's answer, milliseconds. */
+const DELETE_CLOSE_MS = 60_000;
+/** How long a phone's start waits for a phone stopped just before it to close (its files written, the library listed
+ *  again) before it starts anyway, milliseconds. */
+const START_CLOSE_MS = 60_000;
+const DELETE_ANSWER_MS = 30_000;
+
+/** A moment for a snapshot's name: `2026-10-01 14:13` (UTC, as snapshot names are stamped). */
+function momentNow(): string {
+  return new Date().toISOString().slice(0, 16).replace("T", " ");
+}
+
+/** The configuration's rows (the core's table). */
+const ITEMS: readonly ConfigItem[] = CONFIG_ITEMS;
+
+/** An option's row by its id, with this device's camera and microphone in the host's words (the core's table has the
+ *  desktop's *Use this computer's camera*; a browser's page says *Use this device's camera*). */
+export function itemOf(id: string): ConfigItem | undefined {
+  const item = ITEMS.find((i) => i.id === id);
+  if ((item?.id === "live_camera" || item?.id === "live_mic") && !inDesktop())
+    return { ...item, label: item.label.replace("this computer's", "this device's") };
+  return item;
+}
+
+/** A phone's card by its key. */
+export function cardOf(s: Pick<AppState, "library">, key: string | null): PhoneCard | undefined {
+  if (key === null) return undefined;
+  return s.library?.phones.find((p) => p.key === key);
+}
+
+/** A phone's firmware as its image's list names it (`firmwareOf`), whether or not the image is still here, its version
+ *  kept whole on its line (`unbroken`). */
+export function phoneFirmware(s: Pick<AppState, "library" | "support">, p: PhoneCard): string {
+  return unbroken(firmwareOf(s.support, imageOf(s, p.image ?? null)?.build, p.firmware));
+}
+
+/** An image's card by its key. */
+export function imageOf(s: Pick<AppState, "library">, key: string | null): ImageCard | undefined {
+  if (key === null) return undefined;
+  return s.library?.images.find((i) => i.key === key);
+}
+
+/** The options a phone runs with: a Save's that the core has not listed yet (`savesWaiting`), else its own as the
+ *  library lists them, else the library's defaults. */
+function phoneOptions(s: Pick<AppState, "library" | "savesWaiting">, key: string): PhoneOptions {
+  const own = s.savesWaiting[key]?.options ?? s.library?.options.find(([k]) => k === key)?.[1];
+  return { ...(own ?? s.library?.defaults ?? defaultOptions()) };
+}
+
+/** The flow's first empty answers. */
+function flow0(): Flow {
+  return {
+    product: null,
+    board: null,
+    image: null,
+    name: "",
+    options: defaultOptions(),
+    // a new phone's: LLE, the phone's own DSP code; a flow holds it to its image's build's offer when it starts
+    dsp: DEFAULT_DSP,
+    busy: false,
+    error: null,
+    configuring: false,
+  };
+}
+
+/** The options a new phone of the board `board` starts with, from `base` (a new phone's defaults, `DEFAULT_OPTIONS`,
+ *  never the options a phone last used): its product's default skin and view, the network's default codec, and the
+ *  internet beyond the operator and the direct connections only where the host has them (a page whose environment names
+ *  no relay has neither). */
+export function forNewPhone(
+  s: Pick<AppState, "info" | "gateway">,
+  base: PhoneOptions,
+  board: string | null,
+): PhoneOptions {
+  const net = hostCan(s, "internet") && s.gateway?.internetOff == null;
+  const own = net && hostCan(s, "relay") && s.gateway?.relayOff == null;
+  return {
+    ...base,
+    internet_host: base.internet_host && net,
+    relay: base.relay && own,
+    board: board ?? "",
+    codec: "",
+    skin: "",
+    views: [],
+  };
+}
+
+/** The name given to a new phone of the firmware image `image`: its model and firmware as the factory's table spells
+ *  them (the core makes it unique). */
+export function newPhoneName(s: Pick<AppState, "library" | "support">, image: string): string {
+  const img = imageOf(s, image);
+  return img
+    ? `${img.model.replace(` (${img.product})`, "")} ${firmwareOf(s.support, img.build, img.firmware)}`
+    : "My phone";
+}
+
+/** What the host gives a new phone's options, in the summaries' terms: the internet beyond the operator (through
+ *  ngfxe's gateway in a browser whose page names its relay, else through this computer) and the relay (the direct
+ *  connections), where the host has them (`forNewPhone`). */
+export function summaryHost(s: Pick<AppState, "info" | "gateway">): Pick<SummaryHost, "internet" | "relay"> {
+  const net = hostCan(s, "internet") && s.gateway?.internetOff == null;
+  return {
+    internet: net ? (internetViaServer() ? "server" : "computer") : null,
+    relay: net && hostCan(s, "relay") && s.gateway?.relayOff == null,
+  };
+}
+
+/** The keys of the options whose kind is `kind` (the table's fields). */
+function fieldsOf(kind: ConfigItem["kind"]): Set<string> {
+  return new Set(ITEMS.filter((i) => i.field && i.kind === kind).map((i) => i.id));
+}
+
+/** The changed fields of `patch` against `now`. */
+function changed(now: PhoneOptions, patch: Partial<PhoneOptions>): (keyof PhoneOptions)[] {
+  return (Object.keys(patch) as (keyof PhoneOptions)[]).filter((k) => patch[k] !== now[k]);
+}
+
+/** A model's hardware revisions (the core's table). */
+const NO_REVISIONS: readonly RevisionSupport[] = [];
+
+export function revisionsOf(s: Pick<AppState, "support">, product: string | null): readonly RevisionSupport[] {
+  return s.support?.models.find((m) => m.product === product)?.revisions ?? NO_REVISIONS;
+}
+
+/** How long the running phone's world settles before its settings are kept with it, milliseconds. */
+export const SENSORS_KEPT_MS = 500;
+
+export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get: () => AppState): PhonesSlice {
+  const patchFlow = (p: Partial<Flow>) => {
+    set({ flow: { ...get().flow, ...p } });
+  };
+  /** The revision a model's build is for, at first: its first that runs (none known yet: null). */
+  const firstRuns = (product: string): string | null => revisionsOf(get(), product).find((r) => r.runs)?.board ?? null;
+  /** The settings of the running phone's world, kept with it once they stop moving (a slider sends each step; the
+   *  phone's record is written once, `SENSORS_KEPT_MS` after the last). */
+  let sensorsTimer: ReturnType<typeof setTimeout> | undefined;
+  const keepSensors = (key: string) => {
+    clearTimeout(sensorsTimer);
+    sensorsTimer = setTimeout(() => {
+      const p = get().phone;
+      if (p?.key === key) core.remember(key, p.options);
+    }, SENSORS_KEPT_MS);
+  };
+  const keepSnapshots = (key: string, list: SnapshotInfo[]) => {
+    set({ snapshotsOf: { ...get().snapshotsOf, [key]: list } });
+  };
+  core.on("snapshots", ({ key, list }) => {
+    keepSnapshots(key, list);
+  });
+  core.on("build", ({ build, progress }) => {
+    set({ builds: { ...get().builds, [build]: progress } });
+  });
+  const offer = (found: FirmwareFile[]) => {
+    // the model the files build (the core's table), where they belong to one
+    const builds = found.flatMap((f) => f.builds);
+    const owner = get().support?.models.find((m) => m.builds.some((b) => builds.includes(b.build)))?.product ?? null;
+    const { route, flow, phone } = get();
+    // a drop goes by what it holds (firmware files dropped on Home, on another model's page, or on the desktop's
+    // window): to its model's page, where the build shows them, unless a phone runs
+    const elsewhere = route !== "model" || (owner !== null && owner !== flow.product);
+    if (owner !== null && elsewhere && !phone) get().openModel(owner);
+    // a file offered again replaces the earlier one of its name
+    const kept = get().offered.filter((o) => !found.some((f) => f.name === o.name));
+    // the files changed: the variants they offer are asked again
+    set({ offered: [...kept, ...found], variants: {}, chosenVariant: {} });
+    const shown = get().route === "model" ? get().flow.product : null;
+    // on a model's page the build shows them: *New from firmware files* chosen
+    if (shown !== null && found.length > 0) get().chooseView(shown, "package");
+    else if (found.length > 0) {
+      const names = found.map((f) => f.name).join(", ");
+      const model = get().support?.models.find((m) => m.product === owner)?.model;
+      get().say(
+        owner !== null && model !== undefined
+          ? `${names}: build them on the ${model}'s page`
+          : `${names}: not buildable firmware`,
+        owner === null,
+      );
+    }
+  };
+  core.on("offered", offer);
+  /** A new phone's flow from the firmware image `image`: its model and revision, its name (the model and the firmware),
+   *  the options a new phone takes (`forNewPhone`) and the DSP a new phone takes, LLE (the phone's own DSP code) where
+   *  the image's build offers it, else the offer's first: never the page's running module, nor the last phone's. */
+  const newFlow = (image: string): Flow => {
+    const img = imageOf(get(), image);
+    const product = img?.product ?? get().flow.product;
+    const board = img && img.board !== "" ? img.board : get().flow.board;
+    // a new phone's defaults, never the options a phone last used: a person's own choices stay on their phone
+    const options = forNewPhone(get(), defaultOptions(), board);
+    return {
+      ...flow0(),
+      product,
+      board,
+      image,
+      name: newPhoneName(get(), image),
+      options,
+      dsp: dspAllowed(get(), image, DEFAULT_DSP),
+    };
+  };
+  /** How often *Save snapshot and stop* failed for the running phone (its session). */
+  let snapshotFails = { session: -1, n: 0 };
+  /** The listed phone `key` (`name`) deleted, waited for: null once a library no longer lists it, else why not (the
+   *  core's words, or no answer in time). */
+  const deleted = (key: string, name: string) =>
+    new Promise<string | null>((done) => {
+      let said: string | null = null;
+      const finish = (w: string | null) => {
+        clearTimeout(t);
+        offNotice();
+        offLibrary();
+        done(w);
+      };
+      const t = setTimeout(() => {
+        finish(
+          cardOf(get(), key) ? (said ?? `${name} was not deleted: the emulator did not answer. Try again.`) : null,
+        );
+      }, DELETE_ANSWER_MS);
+      const offNotice = core.on("notice", (n) => {
+        if (n.not_deleted?.what === "phone") said = `${name} was not deleted: ${n.not_deleted.why}`;
+        else if (n.error) said = `${name} was not deleted. ${n.text}`;
+      });
+      const offLibrary = core.on("library", (lib) => {
+        if (!lib.phones.some((x) => x.key === key)) finish(null);
+        else if (said !== null) finish(said);
+      });
+      get().remove(key);
+    });
+
+  return {
+    route: "home",
+    support: null,
+    flow: flow0(),
+    snapshotsOf: {},
+    sheet: null,
+    ask: null,
+    pending: { options: {}, dsp: null },
+    savesWaiting: {},
+    offered: [],
+    offeredForms: {},
+    builds: {},
+    builtFrom: {},
+    variants: {},
+    chosenVariant: {},
+    builtVariant: {},
+    banner: null,
+    modelView: {},
+    switchingOff: false,
+    removing: null,
+    removingImage: null,
+    removedImage: null,
+    stopProblem: null,
+    stopSaving: false,
+    closeAsked: false,
+
+    askClose() {
+      set({ closeAsked: true });
+      get().stop();
+    },
+
+    closeWindow() {
+      set({ closeAsked: false });
+      core.closeWindow?.();
+    },
+
+    async stopAndDelete() {
+      const p = get().phone;
+      if (!p) return;
+      const key = p.key;
+      const card = cardOf(get(), key);
+      // a firmware image run as it is has no instance to delete
+      if (!card) {
+        get().stop(true);
+        return;
+      }
+      const name = card.name;
+      set({ removing: key, stopProblem: null });
+      get().stop(true, undefined, true);
+      // the core deletes no running phone: asked once the stopped phone's files are written (the library listed again
+      // after the close)
+      const until = Date.now() + DELETE_CLOSE_MS;
+      while (get().closing && Date.now() < until) await new Promise((ok) => setTimeout(ok, 25));
+      // gone when a library no longer lists it; not deleted when the core says so, or no answer comes
+      const why = await deleted(key, name);
+      set({ removing: null });
+      if (why !== null) {
+        get().say(why, true);
+        return;
+      }
+      get().say(`${name} is deleted. Its flash image stays.`);
+    },
+
+    async removeImage(key) {
+      if (get().removingImage !== null) return;
+      const img = imageOf(get(), key);
+      const named = img ? `${img.model} ${firmwareOf(get().support, img.build, img.firmware)}` : "The flash image";
+      const w = where(hostCan(get(), "host_files"));
+      set({ removingImage: key });
+      // gone when a library no longer lists it; not removed when the core says so, or no answer comes
+      const why = await new Promise<string | null>((done) => {
+        let said: string | null = null;
+        const finish = (x: string | null) => {
+          clearTimeout(t);
+          offNotice();
+          offLibrary();
+          done(x);
+        };
+        const t = setTimeout(() => {
+          finish(imageOf(get(), key) ? (said ?? "Not removed. The emulator did not answer. Try again.") : null);
+        }, DELETE_ANSWER_MS);
+        const offNotice = core.on("notice", (n) => {
+          if (n.not_deleted?.what === "image") said = n.text;
+          else if (n.error) said = `Not removed. ${n.text}`;
+        });
+        const offLibrary = core.on("library", (lib) => {
+          if (!lib.images.some((i) => i.key === key)) finish(null);
+          else if (said !== null) finish(said);
+        });
+        get().remove(key);
+      });
+      // the registry's rows as offered now: a downloaded row can be downloaded again
+      if (why === null) await get().listImages();
+      set({ removingImage: null, ask: null });
+      if (why !== null) {
+        get().say(why, true);
+        return;
+      }
+      set({
+        message: null,
+        removedImage: {
+          text:
+            img?.source === "ready_made"
+              ? `${named} removed from ${w.here}`
+              : img?.source === "built"
+                ? `${named} removed from ${w.here}`
+                : `${named} is deleted from ${w.here}`,
+        },
+      });
+    },
+
+    async switchOffAndStop() {
+      const p = get().phone;
+      if (!p) return;
+      if (!p.status.powered || !p.face.names.includes("power")) {
+        get().stop(true);
+        return;
+      }
+      set({ switchingOff: true, stopProblem: null });
+      if (p.status.paused) get().phoneCommand({ cmd: "resume" });
+      get().phoneCommand({ cmd: "power" });
+      const t0 = Date.now();
+      const g0 = p.status.guest_ms;
+      // the machine's time as last seen, and when it last moved
+      let g = g0;
+      let movedAt = t0;
+      for (;;) {
+        const now = get().phone;
+        if (now?.session !== p.session || !now.status.powered) break;
+        const t = Date.now();
+        if (now.status.guest_ms !== g) {
+          g = now.status.guest_ms;
+          movedAt = t;
+        }
+        if (!switchOffWaits(g - g0, t - movedAt, t - t0)) break;
+        await new Promise((ok) => setTimeout(ok, 100));
+      }
+      const off = get().phone?.status.powered === false;
+      set({ switchingOff: false });
+      if (get().phone?.session !== p.session) return;
+      get().stop(true, off ? undefined : "It was stopped before it switched off");
+    },
+
+    chooseView(product, view) {
+      if (get().modelView[product] === view) return;
+      set({ modelView: { ...get().modelView, [product]: view } });
+    },
+
+    setBanner(text) {
+      set({ banner: text });
+    },
+
+    goHome() {
+      set({ route: "home", sheet: null, ask: null, flow: { ...get().flow, configuring: false }, lastImport: null });
+    },
+
+    openModel(product) {
+      const f = get().flow;
+      // the same model's page again keeps its answers (the revision; the files offered for a build go as the page is
+      // left, `letGoFiles`)
+      if (f.product !== product) {
+        get().letGoFiles();
+        set({ flow: { ...flow0(), product, board: firstRuns(product) } });
+      }
+      set({ route: "model", sheet: null, ask: null, ...(f.product !== product ? { lastImport: null } : {}) });
+      void get()
+        .loadSupport()
+        .then(() => {
+          if (get().flow.product === product && get().flow.board === null) patchFlow({ board: firstRuns(product) });
+        });
+      void get().listImages();
+    },
+
+    configureNew(image) {
+      const f = newFlow(image);
+      // the options being edited are the store's draft (a picture or a WAV picked lands there)
+      set({ flow: { ...f, configuring: true }, draft: { ...f.options }, sheet: null, ask: null });
+    },
+
+    closeNew() {
+      if (get().flow.busy) return;
+      patchFlow({ configuring: false, image: null, error: null });
+    },
+
+    async makeNew(image, start, name, dsp) {
+      const f = {
+        ...newFlow(image),
+        ...(name !== undefined && name.trim() !== "" ? { name } : {}),
+        ...(dsp !== undefined ? { dsp: dspAllowed(get(), image, dsp) } : {}),
+      };
+      set({ flow: f, draft: { ...f.options } });
+      return get().createPhone(start);
+    },
+
+    async startNewFrom(image) {
+      if (get().flow.busy) return;
+      const key = await get().makeNew(image, true);
+      if (key === null) {
+        const why = get().flow.error;
+        patchFlow({ image: null, error: null });
+        get().say(
+          why !== null ? `The new phone instance was not made: ${why}` : "The new phone instance was not made",
+          true,
+        );
+      }
+    },
+
+    setFlow(p) {
+      patchFlow({ ...p, error: null });
+    },
+
+    async createPhone(start) {
+      const f = get().flow;
+      if (f.image === null || f.busy) return null;
+      const options = { ...get().draft, board: f.board ?? "" };
+      const wrong = checkOptions(options);
+      if (wrong !== null) {
+        patchFlow({ error: wrong });
+        return null;
+      }
+      patchFlow({ busy: true, error: null });
+      try {
+        const key = await core.makePhone(f.image, f.name, options, f.dsp);
+        // back on its model's page as it was (the phone among Home's saved ones)
+        set({ route: "model", flow: { ...flow0(), product: f.product, board: f.board } });
+        get().say(`Created ${cardOf(get(), key)?.name ?? "the phone instance"}`);
+        if (start) await get().startPhone(key);
+        return key;
+      } catch (e) {
+        patchFlow({ busy: false, error: errorText(e) });
+        return null;
+      }
+    },
+
+    async loadSupport() {
+      if (get().support !== null) return;
+      try {
+        set({ support: await core.firmware() });
+      } catch (e) {
+        get().say(`Firmware list not loaded: ${errorText(e)}`, true);
+      }
+    },
+
+    async startPhone(key, from) {
+      if (get().phone) return;
+      // a phone stopped just before is closed first (its files written, the library listed again), so a phone starts
+      // with what it was left with (a plug it kept while it ran: the car kit on its Pop-Port), never with a listing
+      // made before the core kept it
+      const until = Date.now() + START_CLOSE_MS;
+      while (get().closing && Date.now() < until) await new Promise((ok) => setTimeout(ok, 25));
+      const s = get();
+      if (s.phone) return;
+      const card = cardOf(s, key);
+      if (card?.why != null) {
+        s.say(`${card.name} cannot start: ${card.why}`, true);
+        return;
+      }
+      // a phone's DSP is its own (On restart): the core's other module first where it differs, never HLE for a program
+      // it does not admit (the build's offer, its default)
+      const asked: DspMode = card?.lle === true ? "lle" : "hle";
+      const want: DspMode = card?.dsp != null ? allowedBy(card.dsp, asked) : dspAllowed(s, card?.image, asked);
+      if (card && want !== s.dsp && core.setDsp) {
+        await s.setDsp(want);
+        if (get().dsp !== want) return;
+      }
+      get().select(key);
+      // the phone starts with its configuration as kept, including a Save the core has not listed yet (never a
+      // Configure sheet's unsaved edits), and a new phone's dialog is given up; a Save waiting ends at the next listing
+      set({
+        pending: { options: {}, dsp: null },
+        draft: phoneOptions(get(), key),
+        flow: { ...get().flow, configuring: false },
+        savesWaiting: startedOrStopped(get().savesWaiting, key),
+      });
+      await get().powerOn(key, false, from);
+    },
+
+    async listSnapshots(key) {
+      try {
+        const e = await core.snapshots(key);
+        keepSnapshots(e.key, e.list);
+      } catch (e) {
+        get().say(errorText(e), true);
+      }
+    },
+
+    saveSnapshot(name) {
+      get().phoneCommand({ cmd: "save_snapshot", name: name.trim() === "" ? null : name.trim() });
+    },
+
+    async snapshotAndStop() {
+      const p = get().phone;
+      if (!p) return;
+      set({ ask: null, stopProblem: null, stopSaving: true });
+      // the phone stops once the core lists the snapshot (its file written), five seconds at most, and not at all where
+      // the core says the snapshot could not be saved: the moment asked to be kept is not thrown away
+      const failed = await new Promise<string | null>((done) => {
+        const finish = (why: string | null) => {
+          clearTimeout(t);
+          off();
+          offNotice();
+          set({ stopSaving: false });
+          done(why);
+        };
+        const t = setTimeout(() => {
+          finish(null);
+        }, 5000);
+        const off = core.on("snapshots", () => {
+          finish(null);
+        });
+        const offNotice = core.on("notice", (n) => {
+          if (n.error) finish(n.text);
+        });
+        get().saveSnapshot(`Before it stopped (${momentNow()})`);
+      });
+      if (get().phone?.session !== p.session) return;
+      if (failed !== null) {
+        // asked again with the other choices as they were; a failure that repeats says so, so the dialog never comes
+        // back looking the same
+        snapshotFails =
+          snapshotFails.session === p.session
+            ? { ...snapshotFails, n: snapshotFails.n + 1 }
+            : { session: p.session, n: 1 };
+        const again = snapshotFails.n > 1 ? ` again (${snapshotFails.n} tries)` : "";
+        set({
+          ask: { kind: "stop", key: p.key },
+          stopProblem:
+            `Snapshot not saved${again}. ${failed}` +
+            (snapshotFails.n > 1 ? ". Stop now or Switch off and stop still keeps what the phone saved itself." : ""),
+        });
+        return;
+      }
+      get().stop(true);
+    },
+
+    restoreSnapshot(file) {
+      // the phone started again from the snapshot, on the die its session started from (the core finds it, so a
+      // snapshot from an earlier session restores too)
+      void get().restart({ snapshot: file });
+    },
+
+    renameSnapshot(key, file, name) {
+      core.nameSnapshot(key, file, name);
+    },
+
+    deleteSnapshot(key, file) {
+      core.removeSnapshot(key, file);
+    },
+
+    openSheet(sheet) {
+      // a phone's Configure edits its configuration as kept, afresh each time
+      set(sheet?.kind === "configure" ? { sheet, draft: phoneOptions(get(), sheet.key) } : { sheet });
+      if (sheet?.kind === "snapshots") void get().listSnapshots(sheet.key);
+    },
+
+    openAsk(ask) {
+      // Stop's question given up (Cancel, Escape; a stop's own answers clear it first) keeps the window a close asked
+      // about
+      set(ask === null && get().ask?.kind === "stop" ? { ask, closeAsked: false, stopProblem: null } : { ask });
+    },
+
+    renamePhone(key, name) {
+      if (name.trim() === "") return;
+      core.editPhone(key, { name: name.trim() });
+      set({ ask: null });
+    },
+
+    async duplicatePhone(key, name) {
+      set({ ask: null });
+      try {
+        const copy = await core.copyPhone(key, name);
+        get().say(`Created ${cardOf(get(), copy)?.name ?? "the copy"}`);
+      } catch (e) {
+        get().say(errorText(e), true);
+      }
+    },
+
+    async deletePhone(key) {
+      set({ ask: null, sheet: null });
+      const name = cardOf(get(), key)?.name ?? key;
+      // said once the core answers: deleted, or why not in the instance's name
+      const why = await deleted(key, name);
+      get().say(why ?? `${name} is deleted`, why !== null);
+    },
+
+    saveConfig(key, options, dsp) {
+      const card = cardOf(get(), key);
+      // what the page shows of the phone, and what the core last listed: until a listing carries the saved options, an
+      // earlier listing takes nothing back (`../model/options/saved.ts`)
+      const shown = phoneOptions(get(), key);
+      const lib = get().library;
+      const listedOwn = lib?.options.find(([k]) => k === key)?.[1] ?? null;
+      const waiting = save(get().savesWaiting, key, options, shown, listedOwn);
+      core.remember(key, options);
+      if (card && (dsp === "lle") !== card.lle) core.editPhone(key, { dsp });
+      // kept here at once too (the core's library follows), so a Start straight after runs with it
+      set({ sheet: null, savesWaiting: waiting, ...(lib ? { library: overSaved(lib, waiting) } : {}) });
+      get().refresh();
+      get().say("Saved");
+    },
+
+    changeRunning(patch, dsp) {
+      const was = get().phone;
+      if (!was) return;
+      // the camera and the microphone: what the running phone takes at once (kept with it, given to the core), and what
+      // waits for a restart (`../model/options/mediaLive.ts`)
+      const media = mediaSplit(was.started, was.options, patch);
+      const mediaNow = Object.fromEntries(
+        Object.entries(media.now).filter(([k, v]) => v !== was.options[k as keyof PhoneOptions]),
+      ) as Partial<PhoneOptions>;
+      if (Object.keys(mediaNow).length > 0) {
+        const options = { ...was.options, ...mediaNow };
+        core.remember(was.key, options);
+        set({ phone: { ...was, options } });
+        get().mediaChanged(was.options, options);
+      }
+      const p = get().phone ?? was;
+      const live = fieldsOf("live");
+      const fixed = fieldsOf("fixed");
+      const nowPatch: Partial<PhoneOptions> = {};
+      const waits: Partial<PhoneOptions> = { ...get().pending.options };
+      // a media change taken at once is no longer waiting; one that waits joins the others
+      for (const k of Object.keys(media.now)) Reflect.deleteProperty(waits, k);
+      Object.assign(waits, media.later);
+      for (const k of Object.keys(patch) as (keyof PhoneOptions)[]) {
+        if (fixed.has(k) || isMediaField(k)) continue;
+        if (!live.has(k)) Object.assign(waits, { [k]: patch[k] });
+        else if (changed(p.options, { [k]: patch[k] }).length > 0) Object.assign(nowPatch, { [k]: patch[k] });
+      }
+      // a change back to what the phone runs with is no change
+      const later = Object.fromEntries(
+        Object.entries(waits).filter(([k, v]) => v !== p.options[k as keyof PhoneOptions]),
+      ) as Partial<PhoneOptions>;
+      if (nowPatch.look !== undefined || nowPatch.skin !== undefined) {
+        get().setLook(nowPatch.look ?? p.options.look, nowPatch.skin ?? p.options.skin);
+      }
+      // the views of the skin shown: shown at once, kept with the phone
+      if (nowPatch.views !== undefined) get().setViews(nowPatch.views);
+      // the settings of its world: each change the machine's at once, kept with the phone once they settle
+      if (nowPatch.sensors !== undefined) {
+        const before = p.options.sensors;
+        for (const [name, value] of Object.entries(nowPatch.sensors)) {
+          if (before[name] !== value) get().phoneCommand({ cmd: "sensor", name, value });
+        }
+        const phone = get().phone;
+        if (phone) {
+          set({ phone: { ...phone, options: { ...phone.options, sensors: nowPatch.sensors } } });
+          keepSensors(phone.key);
+        }
+      }
+      // whether and how many sounds kept whole it keeps: the page's list and its folder's at once (the oldest let go,
+      // or every one where it keeps none: the form asked first), kept with it
+      if (nowPatch.sounds_kept !== undefined || nowPatch.keep_sounds !== undefined) {
+        const phone = get().phone;
+        if (phone) {
+          const options = {
+            ...phone.options,
+            ...(nowPatch.sounds_kept === undefined ? {} : { sounds_kept: nowPatch.sounds_kept }),
+            ...(nowPatch.keep_sounds === undefined ? {} : { keep_sounds: nowPatch.keep_sounds }),
+          };
+          const count = soundsKeptOf({ options });
+          const kept = keptSounds(get().sounds, count);
+          get().phoneCommand({ cmd: "keep_sounds", count });
+          core.remember(phone.key, options);
+          // none kept: no older ones let go to keep a count
+          const letGo = count === 0 ? 0 : get().soundsLetGo + kept.letGo;
+          set({ phone: { ...phone, options }, sounds: kept.sounds, soundsLetGo: letGo });
+          const on = get().playing;
+          if (on && !kept.sounds.some((x) => x.name === on.name)) get().stopSound();
+        }
+      }
+      if (nowPatch.scale !== undefined) {
+        // the phone's own size from now on: no size kept in this browser overrides it
+        get().setScale(nowPatch.scale === 0 ? "fit" : nowPatch.scale, true);
+        const phone = get().phone;
+        if (phone) {
+          const options = { ...phone.options, scale: nowPatch.scale };
+          core.remember(phone.key, options);
+          set({ phone: { ...phone, options } });
+        }
+      }
+      const running: DspMode = get().dsp;
+      const d = dsp === undefined ? get().pending.dsp : dsp === running ? null : dsp;
+      set({ pending: { options: later, dsp: d } });
+    },
+
+    async restartNow(force = false) {
+      const p = get().phone;
+      if (!p) return;
+      if (!force) {
+        set({ ask: { kind: "restart", key: p.key } });
+        return;
+      }
+      set({ ask: null });
+      const { options: patch, dsp } = get().pending;
+      const options = { ...p.options, ...patch };
+      const wrong = checkOptions(options);
+      if (wrong !== null) {
+        get().showNotice({ text: wrong, error: true });
+        return;
+      }
+      core.remember(p.key, options);
+      if (dsp !== null) core.editPhone(p.key, { dsp });
+      set({ pending: { options: {}, dsp: null } });
+      await get().restart("kept", { options, ...(dsp !== null ? { dsp } : {}) });
+    },
+
+    discardPending() {
+      set({ pending: { options: {}, dsp: null } });
+    },
+
+    pickFirmware() {
+      if (hostCan(get(), "host_dialogs") && core.pick) core.pick("firmware");
+    },
+
+    pickFirmwareFolder() {
+      if (hostCan(get(), "host_dialogs") && core.pick) core.pick("firmware_folder");
+    },
+
+    unofferFile(name) {
+      // the files changed: the variants they offer are asked again
+      set({
+        offered: get().offered.filter((f) => f.name !== name),
+        offeredForms: Object.fromEntries(Object.entries(get().offeredForms).filter(([k]) => k !== name)),
+        variants: {},
+        chosenVariant: {},
+      });
+    },
+
+    letGoFiles() {
+      // the files gone: the variants they offered too, to be asked again; a running build keeps its progress
+      const running = Object.entries(get().builds).filter(([, p]) => p.kind === "running");
+      set({ offered: [], offeredForms: {}, variants: {}, chosenVariant: {}, builds: Object.fromEntries(running) });
+    },
+
+    async loadVariants(build) {
+      if (!core.firmwareVariants) return;
+      const paths = get()
+        .offered.filter((f) => f.builds.includes(build))
+        .map((f) => f.path);
+      if (paths.length === 0) return;
+      const asked = { loading: true } as const;
+      set({ variants: { ...get().variants, [build]: asked } });
+      try {
+        const v = await core.firmwareVariants(build, paths);
+        // the files changed meanwhile: ask again
+        if (get().variants[build] !== asked) return;
+        set({
+          variants: {
+            ...get().variants,
+            [build]: { loading: false, entries: v.entries, ...(v.why !== undefined ? { why: v.why } : {}) },
+          },
+        });
+      } catch (e) {
+        if (get().variants[build] !== asked) return;
+        set({ variants: { ...get().variants, [build]: { loading: false, entries: [], why: errorText(e) } } });
+      }
+    },
+
+    chooseVariant(build, slug) {
+      const others = Object.entries(get().chosenVariant).filter(([k]) => k !== build);
+      set({ chosenVariant: Object.fromEntries(slug === null ? others : [...others, [build, slug]]) });
+    },
+
+    async offerFiles(files) {
+      if (files.length === 0) return;
+      if (!core.firmwareFiles) {
+        get().say("Building isn't available here", true);
+        return;
+      }
+      try {
+        const found = await core.firmwareFiles(files);
+        // what no build takes, told by its first bytes where they say what it is (an archive's signature)
+        const again = new Set(found.map((f) => f.name));
+        const forms = Object.fromEntries(Object.entries(get().offeredForms).filter(([k]) => !again.has(k)));
+        const fileOf = (x: File | ImportFile): File => (x instanceof Blob ? x : x.file);
+        for (const f of found) {
+          const given = f.role == null ? files.find((x) => fileOf(x).name === f.name) : undefined;
+          const file = given ? fileOf(given) : undefined;
+          if (!file) continue;
+          const head = new Uint8Array(
+            await file
+              .slice(0, MAGIC_BYTES)
+              .arrayBuffer()
+              .catch(() => new ArrayBuffer(0)),
+          );
+          const form = formOfBytes(head, formsOf(get().support?.forms));
+          if (form && !form.taken) forms[f.name] = form.id;
+        }
+        set({ offeredForms: forms });
+        offer(found);
+      } catch (e) {
+        get().say(errorText(e), true);
+      }
+    },
+
+    async buildImage(build) {
+      if (!core.buildImage) return;
+      // a version no build registers: its row from the file that names it, with its model's product file
+      const model = get()
+        .offered.flatMap((f) => f.unlisted ?? [])
+        .find((m) => m.builds.some((b) => b.build === build));
+      const row = model?.builds.find((b) => b.build === build);
+      const related =
+        get()
+          .support?.models.find((m) => m.product === model?.product)
+          ?.builds.map((b) => b.build) ?? [];
+      const offered = row ? offeredFor(row, get().offered, related) : get().offered;
+      const given = offered.filter((f) => f.builds.includes(build));
+      const paths = given.map((f) => f.path);
+      // its chosen variant: by its slug, the reference variant left unnamed
+      const listed = get().variants[build];
+      const entries = listed && !listed.loading ? listed.entries : [];
+      const slug = get().chosenVariant[build];
+      // the variant the card names (the chosen, else the reference, else the files' one variant: another variant's
+      // packs given loose alone), its slug sent unless it is the reference
+      const current = chosenEntry(entries, slug);
+      const entry = current && !current.reference ? current : undefined;
+      // the build's end names the variant built when it is not the reference, and always for a version no build
+      // registers (none of its variants is tested)
+      const named = entry ?? (row ? referenceOf(entries) : undefined);
+      const others = Object.entries(get().builtVariant).filter(([k]) => k !== build);
+      const builtVariant = Object.fromEntries(named ? [...others, [build, variantName(named)]] : others);
+      set({
+        builtVariant,
+        builds: { ...get().builds, [build]: { kind: "running", stage: "starting", done: 0, of: 1 } },
+        builtFrom: {
+          ...get().builtFrom,
+          [build]: given.some((f) => f.role === "product_file") ? "product_file" : "installer",
+        },
+      });
+      try {
+        await core.buildImage(build, paths, entry?.slug ?? undefined);
+        // its result stays in sight (the build's card: Start), and the image among the model's
+        get().refresh();
+      } catch (e) {
+        if (!(e instanceof Error && e.name === "AbortError")) {
+          set({ builds: { ...get().builds, [build]: { kind: "failed", why: errorText(e) } } });
+        }
+      }
+    },
+
+    cancelBuild(build) {
+      core.cancelBuild?.(build);
+    },
+  };
+}

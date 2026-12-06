@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: MPL-2.0
+// The files a build is made from, as its card says them. Pure: the core's table of a build's files and the files
+// offered in, the card's rows out, and what the build still waits for (the card shows Build once it waits for none). No
+// data package installer holds a product file [C]: service software saves it from a phone.
+//
+// A file is in one of three states:
+// - needed: the build waits for it; its row says so and where it comes from, and a product file's has *Add a product
+//   file…* (an installer's row has no button: its card exists only while it is held);
+// - optional: the build runs without it (the factory makes the permanent memory's content itself); its row offers it;
+// - added: given and ticked; a product file's row says what it does.
+//
+// Needed or optional comes from the table's row (`needOf`: its `optional`), so a new model changes data, not this
+// layout. The words come from a file's kind, not a model.
+//
+// A package's files given loose (the main flash file and the tested variant's language and content packs, loose, in a
+// folder or in an archive) stand for the installer. The factory identifies each by content (`FirmwareFile.members`);
+// the installer's row then says what is still needed (`looseSetOf`) and is added once all are there: the reference
+// variant's, or another variant whole, which the card's variant line names and the build makes as an untested variant.
+// The rule is the factory's (`ngfxe_emu_factory::set::recipe`).
+//
+// A version no build registers has no table row: its row comes with the file that names it (`FirmwareFile.unlisted`,
+// gathered by `unlistedOf`), and a product file of its model serves it too (`offeredFor`).
+
+import type { BuildSupport, FileRole, FirmwareFile, FlashMember, PackageFile } from "../../core/types";
+
+/** Whether a build waits for a file. */
+export type FileNeed = "needed" | "optional";
+
+/** A file's state on its build's card. */
+type FileState = FileNeed | "added";
+
+/** A row of a build's card. */
+interface NeededFile {
+  file: PackageFile;
+  state: FileState;
+  /** It does not come inside the installer: the person adds it apart. */
+  separate: boolean;
+  /** What its row says in its state (null: nothing beyond its name and tick). */
+  words: string | null;
+  /** Its row's button while it is not added; null: none (an installer's, whose card exists only while it is held). */
+  add: string | null;
+  /** The file given for it (its own name). For the installer's row given as loose files, the one with the phone's
+   *  software. */
+  given: FirmwareFile | null;
+  /** The build's next step where the row words it itself (loose files still incomplete); null: the row's name says it.
+   */
+  next: string | null;
+}
+
+/** Whether a build waits for a file of the table. */
+export function needOf(file: PackageFile): FileNeed {
+  return file.optional === true ? "optional" : "needed";
+}
+
+/** Whether a file of this kind comes apart from the installer (every kind but the installer). */
+export function isSeparate(role: FileRole): boolean {
+  return role !== "installer";
+}
+
+/** What a file's row says in each state, by kind (the factory's words, as the command line has them), and its button
+ *  (null: none). */
+export const ROW_WORDS: Record<FileRole, Record<FileState, string | null> & { add: Record<FileNeed, string | null> }> =
+  {
+    // a card exists only while its installer is held: its row never asks for it
+    installer: {
+      needed: null,
+      optional: null,
+      added: null,
+      add: { needed: null, optional: null },
+    },
+    product_file: {
+      needed: "Needed to build: saved from a phone by service software.",
+      optional: "Optional.",
+      added: "Your product file: the phone starts from it.",
+      add: { needed: "Add a product file…", optional: "Add a product file…" },
+    },
+    // loose files have no row of their own (`looseWords` words them in the installer's row)
+    flash_file: {
+      needed: null,
+      optional: null,
+      added: null,
+      add: { needed: null, optional: null },
+    },
+  };
+
+/** What of a build's package the loose files hold (`looseSetOf`). */
+interface LooseSet {
+  /** The file with the phone's software (its main image), if any. */
+  main: FirmwareFile | null;
+  /** The tested variant's language pack is among them. */
+  language: boolean;
+  /** That variant's content is among them (by the id its name gives, or the one content whose name gives none). */
+  content: boolean;
+  /** The other variants' language pack ids among them (`E`), each once. */
+  others: string[];
+  /** Those whose content is here too: another variant whole, built as that variant. */
+  whole: string[];
+  files: FirmwareFile[];
+}
+
+/** What of build `b`'s package the loose files `offered` hold, or null where none holds any. */
+export function looseSetOf(b: BuildSupport, offered: readonly FirmwareFile[]): LooseSet | null {
+  const of: [FirmwareFile, FlashMember][] = offered
+    .filter((o) => o.role === "flash_file")
+    .flatMap((o) =>
+      (o.members ?? []).filter((m) => m.builds.includes(b.build)).map((m): [FirmwareFile, FlashMember] => [o, m]),
+    );
+  const flash = of.filter(([, m]) => m.kind !== "product_type" && m.kind !== "product_code");
+  if (flash.length === 0) return null;
+  const contents = flash.filter(([, m]) => m.kind === "content_pack" || m.kind === "content_image");
+  const others: string[] = [];
+  for (const [, m] of flash) {
+    if (m.kind === "language_pack" && m.reference === false && m.pack && !others.includes(m.pack)) others.push(m.pack);
+  }
+  const files: FirmwareFile[] = [];
+  for (const [o] of flash) if (!files.includes(o)) files.push(o);
+  const whole = others.filter((l) =>
+    contents.some(([, m]) => m.reference === false && m.pack?.toLowerCase() === l.toLowerCase()),
+  );
+  return {
+    main: flash.find(([, m]) => m.kind === "main_image")?.[0] ?? null,
+    language: flash.some(([, m]) => m.kind === "language_pack" && m.reference === true),
+    content:
+      contents.some(([, m]) => m.reference === true) ||
+      contents.filter(([, m]) => m.reference === undefined).length === 1,
+    others,
+    whole,
+    files,
+  };
+}
+
+/** Whether the loose files hold the tested variant whole: its language pack and content. */
+function referenceWhole(s: LooseSet): boolean {
+  return s.language && s.content;
+}
+
+/** Whether the loose files hold all a build takes: the phone's software and a whole variant (the tested one, or
+ *  another, built as that variant). */
+export function looseComplete(s: LooseSet): boolean {
+  return s.main !== null && (referenceWhole(s) || s.whole.length > 0);
+}
+
+/** The installer's row words for loose files, and the build's next step while they are incomplete. */
+export function looseWords(s: LooseSet): { words: string; next: string | null } {
+  if (looseComplete(s) && referenceWhole(s)) return { words: "All files here.", next: null };
+  // another variant whole, the tested one not: built as that variant
+  if (looseComplete(s)) return { words: `Builds variant ${listed(s.whole)} (untested variant).`, next: null };
+  const needed = [
+    s.main === null ? "the phone's software (its main flash file)" : null,
+    s.whole.length > 0 || s.language ? null : "a language pack",
+    s.whole.length > 0 || s.content ? null : "a content pack",
+  ].filter((x): x is string => x !== null);
+  const list = listed(needed);
+  // another variant's language pack without its content: the note says which packs it waits for
+  const lacking = s.others.filter((l) => !s.whole.includes(l));
+  const which =
+    s.whole.length === 0 && lacking.length > 0 ? ` of the tested variant, or that variant's content pack` : "";
+  return { words: `Still needed: ${list}, or the installer.`, next: `Add ${list}${which} to build` };
+}
+
+/** What a file picker shows for each kind (loose files go by no one name: every file). */
+export const ACCEPT: Record<FileRole, string> = {
+  installer: ".exe",
+  product_file: ".pm",
+  flash_file: "",
+};
+
+/** A kind a build takes beside its package: its line under the package's in *Accepted files* (`./packageForms.ts`). */
+export const BESIDE: Partial<Record<FileRole, Record<FileNeed, string>>> = {
+  product_file: {
+    needed: "Your product file (.pm), beside it.",
+    optional: "If you have one, your own product file (.pm), beside it.",
+  },
+};
+
+function givenFor(b: BuildSupport, role: FileRole, offered: readonly FirmwareFile[]): FirmwareFile | null {
+  return offered.find((o) => o.role === role && o.builds.includes(b.build)) ?? null;
+}
+
+/** The card's rows for build `b` with the files `offered`; the installer's row stands for loose files where there is no
+ *  installer. */
+export function neededFiles(b: BuildSupport, offered: readonly FirmwareFile[]): NeededFile[] {
+  return b.files.map((file) => {
+    const need = needOf(file);
+    const given = givenFor(b, file.role, offered);
+    const loose = file.role === "installer" && !given ? looseSetOf(b, offered) : null;
+    if (loose) {
+      const done = looseComplete(loose);
+      const { words, next } = looseWords(loose);
+      return {
+        file,
+        state: done ? "added" : need,
+        separate: false,
+        words,
+        add: ROW_WORDS.installer.add[need],
+        given: loose.main ?? loose.files[0] ?? null,
+        next,
+      };
+    }
+    const state: FileState = given ? "added" : need;
+    return {
+      file,
+      state,
+      separate: isSeparate(file.role),
+      words: ROW_WORDS[file.role][state],
+      add: ROW_WORDS[file.role].add[need],
+      given,
+      next: null,
+    };
+  });
+}
+
+/** The rows of the versions no build registers that the files `offered` name for model `product`, each once, in order.
+ */
+export function unlistedOf(offered: readonly FirmwareFile[], product: string): BuildSupport[] {
+  const out: BuildSupport[] = [];
+  for (const m of offered.flatMap((f) => f.unlisted ?? [])) {
+    if (m.product !== product) continue;
+    for (const b of m.builds) if (!out.some((x) => x.build === b.build)) out.push(b);
+  }
+  return out;
+}
+
+/** The files `offered` as build `b`'s card counts them: for an unregistered version (`b.trial` `not_tested`), a product
+ *  file serving any registered build of its model (`model`) counts too, the build checking it. */
+export function offeredFor(
+  b: BuildSupport,
+  offered: readonly FirmwareFile[],
+  model: readonly string[],
+): FirmwareFile[] {
+  if (b.trial !== "not_tested") return [...offered];
+  return offered.map((f) =>
+    f.role === "product_file" && !f.builds.includes(b.build) && f.builds.some((x) => model.includes(x))
+      ? { ...f, builds: [...f.builds, b.build] }
+      : f,
+  );
+}
+
+function listed(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1] ?? ""}`;
+}
+
+/** What the build still waits for, in the names of its files (`Add 6220.pm to build`), or what loose files still lack;
+ *  null once it waits for none (the card's Build then). */
+export function nextStep(rows: readonly NeededFile[]): string | null {
+  const waiting = rows.filter((r) => r.state === "needed");
+  const own = waiting.find((r) => r.next !== null)?.next;
+  if (own) return own;
+  const names = waiting.map((r) => r.file.name);
+  return names.length === 0 ? null : `Add ${listed(names)} to build`;
+}

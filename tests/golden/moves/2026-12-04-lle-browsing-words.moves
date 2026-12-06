@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): browsing is no longer called untested with LLE. The line under Enable internet in LLE mode
+# ("With LLE, browsing is not tested yet.") is gone, and the LLE note's network line says "With LLE, calls, text
+# messages and browsing work." Pages, sites and a Java download over the air now run on the five models' own DSP code
+# in the long tier's GPRS scenarios and the internet row.
+#
+# Moves in the shot matrix: the new-phone dialog with its Network section open while LLE is the page's DSP (new-phone,
+# each theme; the create scene's dialog-open frames, desk and phone), one line shorter under Enable internet; and any
+# shot of the LLE note (the DSP row with LLE chosen), by its network line. No machine or A/B output moves.

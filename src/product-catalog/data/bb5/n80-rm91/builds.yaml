@@ -1,0 +1,172 @@
+schema: 7
+designator: "RM-91"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-91"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "4.0623.0.42"
+    last_version: "4.0623.0.42"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICA PR"
+census_packages: 8
+
+builds:
+  - build: "019fa866886282c6c6c1f42ccae2f1f385533efe4f889c201de44c5c5ea57cd3"
+    version: "3.0614.0.1"
+    version_source: "sw.txt"
+    date: "31-03-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-91"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "miro_3.0614.0.1_prd_western_C00_cc.fpsx"
+        size: 45287416
+        sha256: "019fa866886282c6c6c1f42ccae2f1f385533efe4f889c201de44c5c5ea57cd3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1275148
+        code_id: "a48d5427bdbe20adfcd65738f95beb6b28eb60daf18d663a1c050cceb58929e8"
+    packages:
+      - file: "N80 RM-92/RM-92_EMEA_PR_dp_v09.00_SW3.0614.0.1.exe"
+        size: 113426246
+        sha256: "58cd913e3e52c7e77e4e4e6417efeed3b8f5993908bed10f3e1263058ef35b1a"
+  - build: "2d81240e0d36c8ea00d09f7ecffabc228e98ec52995a9474ffd27bf2d4c6e5e5"
+    version: "3.0614.0.3"
+    version_source: "sw.txt"
+    date: "11-04-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-91"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "miro_3.0614.0.3_prd_western_C00_cc.fpsx"
+        size: 45287544
+        sha256: "2d81240e0d36c8ea00d09f7ecffabc228e98ec52995a9474ffd27bf2d4c6e5e5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1275148
+        code_id: "a48d5427bdbe20adfcd65738f95beb6b28eb60daf18d663a1c050cceb58929e8"
+    packages:
+      - file: "N80 RM-92/RM-92_APAC_PR_dp_v11.00_SW3.0614.0.3.exe"
+        size: 80525191
+        sha256: "4154600d579cfe486bd891ab053589b420b69bcf2098d5669cd1189bfbf8d290"
+      - file: "N80 RM-92/RM-92_EMEA_PR_dp_v11.00_SW3.0614.0.3.exe"
+        size: 113431564
+        sha256: "d1fc636092e7e9bb1cd126a3c263232aa55f033498ca599a621c37d78a2681b7"
+  - build: "73774ae2d038e76ebef14dbf19803069cc19dfa46881bdc718980c4281211890"
+    version: "4.0623.0.42"
+    version_source: "sw.txt"
+    date: "20-09-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-92"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N80_4.0623.0.42-prd_western_C00_cc.fpsx"
+        size: 45758005
+        sha256: "73774ae2d038e76ebef14dbf19803069cc19dfa46881bdc718980c4281211890"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1275912
+        code_id: "556614c606f54ed5e0fcc5e1b9b637b3ab18db1f3d61197bc6526fde1367e3a7"
+    packages:
+      - file: "N80 RM-92/RM-91_America_PR_dp_v14.00_SW4.0623.0.42.exe"
+        size: 49671191
+        sha256: "e0dbb7c6ece9010f35519ccffdf4dcbc3ceb4f02c596ef381fdffc33b409d471"
+      - file: "N80 RM-92/RM-92_America_PR_dp_v14.00_SW4.0623.0.42.exe"
+        size: 55270693
+        sha256: "a818155818c2444f6af8a78a7c0d741e1be76644c189f9280405f26a1317d7fb"
+      - file: "N80 RM-92/RM-92_EMEA_PR_dp_v14.00_SW4.0623.0.42.exe"
+        size: 106496582
+        sha256: "89932d0ade1e78eb579f54a3ed65144b3592c7058eaa25943f2c5391479300fd"
+  - build: "fe9c905915b98f35ad8e37240c728b2b84039a541b1d3d6b5a03993e989ce78d"
+    version: "05wk33v33.1"
+    version_source: "identity-block"
+    date: "22-06-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-92"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm92_05wk33v33.1.cmt"
+        size: 5123369
+        sha256: "fe9c905915b98f35ad8e37240c728b2b84039a541b1d3d6b5a03993e989ce78d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1275912
+        code_id: "556614c606f54ed5e0fcc5e1b9b637b3ab18db1f3d61197bc6526fde1367e3a7"
+    packages:
+      - file: "N80 RM-92/RM-91_America_PR_dp_v14.00_SW4.0623.0.42.exe"
+        size: 49671191
+        sha256: "e0dbb7c6ece9010f35519ccffdf4dcbc3ceb4f02c596ef381fdffc33b409d471"
+      - file: "N80 RM-92/RM-92_APAC_PR_dp_v13.00_SW4.0623.0.41.exe"
+        size: 89606659
+        sha256: "af6c89b0c6168f9a69f85b5d091d8598bb2ea2e925656382ff5b3ef8933b19b1"
+      - file: "N80 RM-92/RM-92_America_PR_dp_v14.00_SW4.0623.0.42.exe"
+        size: 55270693
+        sha256: "a818155818c2444f6af8a78a7c0d741e1be76644c189f9280405f26a1317d7fb"
+      - file: "N80 RM-92/RM-92_EMEA_PR_dp_v13.00_SW4.0623.0.41.exe"
+        size: 106477371
+        sha256: "222ba64eafc78e7a5257007ca59d196ad596dbd65327afb7218dae8f86c32dab"
+      - file: "N80 RM-92/RM-92_EMEA_PR_dp_v14.00_SW4.0623.0.42.exe"
+        size: 106496582
+        sha256: "89932d0ade1e78eb579f54a3ed65144b3592c7058eaa25943f2c5391479300fd"

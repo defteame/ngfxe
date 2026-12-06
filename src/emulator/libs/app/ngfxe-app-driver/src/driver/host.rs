@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What a running phone asks of its host ([`Host`]: the clock, the page, the canvas, the sound, the storage, the
+//! microphone, the PC's module, the internet, the relay, the built-in sounds) and the folder's files it hands the
+//! keeper ([`Job`]). Each core's services answer it (the web core's in its worker, the desktop's on its core thread,
+//! `crate::native`); a test's host does natively.
+
+use ngfxe_emu_proto::payload::{NetAnswer, NetRequest};
+
+use super::PageEvent;
+use super::pc::{PcIn, PcOut};
+
+/// A frame of the LCD as a phone hands it to its host ([`Host::frame`]), beside its RGB888 pixels: `width × height`,
+/// row-major, top row first.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FrameHeader {
+    /// Pixels per row.
+    pub width: u16,
+    /// Rows.
+    pub height: u16,
+    /// Counts the display's frames; a host that sees a jump knows frames were superseded before it drew them.
+    pub generation: u64,
+    /// Guest time at which the frame was completed, microseconds.
+    pub guest_us: u64,
+}
+
+/// Where the translator's blocks are made, for the slices' length ([`Host::makings`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Makings {
+    /// On the machine's own thread or worker (natively, or no maker): the slices as before.
+    Here,
+    /// On a second worker, none waiting: full-speed slices of [`super::SLICE_MAKER`].
+    Away,
+    /// On a second worker, with makings waiting on the loop (handed over since the last slice, or held): slices of
+    /// [`super::SLICE_MAKING`] at full speed, [`super::SLICE_MAKING_US`] paced.
+    Waiting,
+}
+
+/// What a phone's host gives it and does for it: the core's services it runs in, or a test's.
+pub trait Host {
+    /// The host's wall clock, microseconds from an arbitrary origin (the worker's `performance.now()`; natively the
+    /// core's start).
+    fn wall_us(&self) -> u64;
+    /// Seconds since 1970 (the system's clock, the browser's `Date.now()`): `rtc.txt`'s `saved_unix`, the snapshots'
+    /// names.
+    fn unix(&self) -> i64;
+    /// An event for the page (`ngfxe_app_proto::protocol`).
+    fn post(&mut self, e: PageEvent);
+    /// A frame of the LCD, for the page's canvas (drawn into it in the browser, sent to the page's transport natively).
+    fn frame(&mut self, header: &FrameHeader, rgb: &[u8]);
+    /// PCM for the sound's output (the browser's audio worklet, the desktop's device): the index of the first sample in
+    /// the session's stream, the samples (16 kHz mono).
+    fn pcm(&mut self, first: u64, samples: &[i16]);
+    /// The output's queued sound dropped (a pause, a restore: stale sound is latency).
+    fn audio_flush(&mut self);
+    /// The kept state now: the die's changed `blocks` (64 KiB each) and `rtc.txt`'s text. In the browser the die's
+    /// blocks are written in place at once and the clock handed to the keeper; natively both go to the keeper, the
+    /// whole die when a block changed.
+    ///
+    /// # Errors
+    /// Why a file was not written.
+    fn persist(&mut self, p: &Persist<'_>) -> Result<(), String>;
+    /// A file for the phone's folder, written when the host's keeper is free (snapshots, screenshots, logs, the replay
+    /// log).
+    fn job(&mut self, job: Job);
+    /// A file for the person, at once (a screenshot, a snapshot), never behind the folder's files ([`Host::job`]),
+    /// which a phone at full speed keeps busy. The browser hands it to the page; natively the file is in the phone's
+    /// folder and nothing more is done.
+    fn download(&mut self, name: &str, bytes: Vec<u8>);
+    /// The PC's module, once a slice while it has work: the cables' news in, its bytes, wants and lines out; the page's
+    /// content layer's in the browser, the desktop core's own natively. `None`: there is none (nothing installed on
+    /// this phone, a page with no hook), and the cables stay the tools'.
+    fn pc(&mut self, x: &PcIn) -> Option<PcOut> {
+        let _ = x;
+        None
+    }
+    /// Whether the host's storage work waits on the loop now (in the browser a page request: an export, an import, a
+    /// phone opening; never natively): full-speed slices are then short ([`super::SLICE_IO`]).
+    fn storage_waits(&self) -> bool;
+    /// Where the translator's blocks are made, and whether makings wait on the loop, which sets the slices' length
+    /// ([`Makings`]). [`Makings::Here`] by default (natively the compiler's thread answers within a slice).
+    fn makings(&self) -> Makings {
+        Makings::Here
+    }
+    /// The translator's blocks that came back from the makers so far (for the timeline): the browser's second worker's
+    /// answers; 0 where blocks are made within a slice (natively).
+    fn makings_done(&self) -> u64 {
+        0
+    }
+    /// A key went down or up: the sound's output plays a key's own sound at once, never after the queue.
+    fn audio_key(&mut self) {}
+    /// The sink the sound goes to now, by its own number: 0 none (the default: a host that plays the sound itself, or a
+    /// page whose sink is not attached yet), another for each sink attached; the motor's state is sent again to each
+    /// new one ([`Host::audio_vibra`]).
+    fn audio_sink(&self) -> u32 {
+        0
+    }
+    /// The motor's state in the sound stream, in order with its sound (`@ngfxe/core`'s `src/motor.ts`): `Some(on)` from
+    /// the sound sent so far on, `None` where the sound stops carrying it (paused, full speed, the phone ended or
+    /// closed). The sink applies it where that sound plays, so what follows the motor follows it as heard. Nothing by
+    /// default.
+    fn audio_vibra(&mut self, on: Option<bool>) {
+        let _ = on;
+    }
+    /// The engine's compile time for generated modules on the running thread so far, microseconds (for the timeline:
+    /// the browser's; 0 natively, where compiler threads make the code).
+    fn compile_us(&self) -> u64 {
+        0
+    }
+    /// The live microphone's sound queued since the last call, appended to `out` interleaved: its rate and channels, or
+    /// `None` when none is attached (the default).
+    fn mic(&mut self, out: &mut Vec<i16>) -> Option<(u32, u8)> {
+        let _ = out;
+        None
+    }
+    /// Drops the live microphone's queued sound: what it heard before the phone listened, or before a pause ended, is
+    /// not the phone's.
+    fn mic_flush(&mut self) {}
+    /// The internet port's request (`--net internet=host`): the host fetches it (natively its own fetcher, in the
+    /// browser the relay the page's environment names, `ngfxe-gateway`) and its answer comes back through
+    /// [`Host::internet_answers`].
+    ///
+    /// # Errors
+    /// This host has no internet for the phone, and why (the default).
+    fn internet(&mut self, r: NetRequest) -> Result<(), String> {
+        let _ = r;
+        Err(String::from("this host has no internet for the phone"))
+    }
+    /// The internet's answers that have come since the last call, appended to `out`.
+    fn internet_answers(&mut self, out: &mut Vec<NetAnswer>) {
+        let _ = out;
+    }
+    /// Whether the host gives the built-in sounds (answers [`Host::sound`]): the desktop from the sounds' folder beside
+    /// the program, the browser's worker by fetching them. No by default.
+    fn sounds_given(&self) -> bool {
+        false
+    }
+    /// The machine wants the built-in sound `sha256` (`ngfxe_sounds::find` says what it is): the host reads or fetches
+    /// and decodes it, and its answer comes back through [`Host::sound_answers`].
+    ///
+    /// # Errors
+    /// The host cannot give it, and why (the default).
+    fn sound(&mut self, sha256: [u8; 32]) -> Result<(), String> {
+        let _ = sha256;
+        Err(String::from("this host has no built-in sounds"))
+    }
+    /// The built-in sounds the host has made ready since the last call, appended to `out`.
+    fn sound_answers(&mut self, out: &mut Vec<ngfxe_emu_proto::payload::SoundAnswer>) {
+        let _ = out;
+    }
+    /// The relay's ask (`--net relay=on`): the host carries the phone's own connection (natively its sockets, in the
+    /// browser through the site's gateway) and the answers come back through [`Host::relay_answers`].
+    ///
+    /// # Errors
+    /// This host has no relay, and why (the default).
+    fn relay(&mut self, a: ngfxe_emu_proto::payload::RelayAsk) -> Result<(), String> {
+        let _ = a;
+        Err(String::from(ngfxe_app_model::internet::NO_RELAY))
+    }
+    /// The relay's answers that have come since the last call, appended to `out`.
+    fn relay_answers(&mut self, out: &mut Vec<ngfxe_emu_proto::payload::RelayAnswer>) {
+        let _ = out;
+    }
+    /// Where the host's pages come from, for people: [`ngfxe_app_model::internet::THROUGH_HOST`] by default (natively),
+    /// a relay's in the browser.
+    fn internet_through(&self) -> &'static str {
+        ngfxe_app_model::internet::THROUGH_HOST
+    }
+}
+
+/// The kept state at a moment ([`Host::persist`]).
+pub struct Persist<'a> {
+    /// The die's path in storage.
+    pub die_path: &'a str,
+    /// The whole die.
+    pub die: &'a [u8],
+    /// The 64 KiB blocks that changed since the last write (all of them the first time).
+    pub blocks: &'a [usize],
+    /// The backup domain's path.
+    pub rtc_path: &'a str,
+    /// Its text (`ngfxe_host::rtc::format`).
+    pub rtc: Vec<u8>,
+}
+
+/// A file job ([`Host::job`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Job {
+    /// A whole file.
+    Write {
+        /// Its path in storage.
+        path: String,
+        /// Its bytes.
+        bytes: Vec<u8>,
+    },
+    /// Lines for `session.log` (the folder's path).
+    Log {
+        /// The log's path.
+        path: String,
+        /// The lines.
+        lines: Vec<String>,
+    },
+    /// A replay log starts: its file and its header.
+    ReplayOpen {
+        /// The log's path.
+        path: String,
+        /// Its header's bytes.
+        header: Vec<u8>,
+    },
+    /// A replay record's bytes, appended to the open log.
+    Replay(Vec<u8>),
+    /// A file taken out (one gone already is none to take out).
+    Remove {
+        /// Its path in storage.
+        path: String,
+    },
+    /// A snapshot the person saved: written whole, then its name beside it (`<file>.name`). Only then is the person
+    /// told it is saved, and the phone's snapshots listed again; a snapshot the storage refuses is said not saved.
+    Snapshot {
+        /// Its path in storage.
+        path: String,
+        /// Its bytes.
+        bytes: Vec<u8>,
+        /// The name the person gave it, if any.
+        name: Option<String>,
+    },
+}
+
+impl Job {
+    /// Whether it appends to a file (the session log's lines, a replay record), which the browser's keeper batches
+    /// (`crate::keeper`).
+    #[must_use]
+    pub fn appends(&self) -> bool {
+        matches!(self, Job::Log { .. } | Job::Replay(_))
+    }
+}
+
+/// A `ngfxe_host::files::Store` that turns the session's writes into jobs (the rewind ring's captures through
+/// `RewindFiles`): nothing is read or created in place.
+#[derive(Default)]
+pub(super) struct JobStore {
+    jobs: core::cell::RefCell<Vec<Job>>,
+}
+
+impl JobStore {
+    pub(super) fn take(&self) -> Vec<Job> {
+        core::mem::take(&mut *self.jobs.borrow_mut())
+    }
+}
+
+impl ngfxe_host::files::Store for JobStore {
+    type File = std::io::Cursor<Vec<u8>>;
+
+    fn read(&self, _path: &str, _limit: Option<u64>) -> Result<Vec<u8>, ngfxe_host::files::ReadError> {
+        Err(ngfxe_host::files::ReadError::Missing)
+    }
+
+    fn write(&self, path: &str, bytes: &[u8]) -> std::io::Result<()> {
+        self.jobs.borrow_mut().push(Job::Write {
+            path: path.to_owned(),
+            bytes: bytes.to_vec(),
+        });
+        Ok(())
+    }
+
+    fn create(&self, _path: &str) -> std::io::Result<Self::File> {
+        Err(std::io::Error::other("the web keeps no file open for writing in place"))
+    }
+}

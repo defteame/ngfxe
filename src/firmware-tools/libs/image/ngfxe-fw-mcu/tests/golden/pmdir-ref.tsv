@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: MPL-2.0
+# The PM record-type directory (ngfxe-fw-mcu tests/pmdir_corpus.rs) on the MCU facts' 42 inputs, as the reference tools'
+# directory dump found it: found or not, the image offsets of the id list and of the
+# descriptors, the entry count, and a SHA-256 prefix of the dump's text (the header line and one line per entry,
+# rendered at `dump_text` in the trial). Hash-only: no table. Recorded on the reference tools, which
+# agreed with the Rust on all 42; moved only by a golden move (NGFXE_TRIAL_RECORD writes the rows the Rust measures).
+input	found	ids_at	descriptors_at	count	dump
+corpus:2-firmware/decrypted-siblings/3100-RH19-03.10.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/3100-RH19-03.51.bin	yes	0x0051EEA0	0x0051EF90	119	dac9fba77dd073bc
+corpus:2-firmware/decrypted-siblings/3100b-RH50-03.03.bin	yes	0x00560A30	0x00560B24	121	1b2c587badddccef
+corpus:2-firmware/decrypted-siblings/6020-RM30-03.52.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/6200-03.11.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/6200-04.22.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/6230-RH12-03.14.ENCRYPTED.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/6230-RH12-03.15.ENCRYPTED.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/6610-04.74.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/6610-05.52.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/6610i-RM37-03.10.bin	yes	0x005D9E94	0x005D9F94	127	a4c68e1f2a780a6d
+corpus:2-firmware/decrypted-siblings/6820-NHL9-03.70.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/7210-04.74.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/7210-05.52.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/7250-03.12.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/7250-03.62.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/7250i-04.22.bin	yes	0x005DAC18	0x005DAD18	127	17215c7e4657fcb2
+corpus:2-firmware/decrypted-siblings/7250i-05.30.bin	yes	0x005E19B0	0x005E1AB0	127	f998eea6a52b16b8
+corpus:2-firmware/decrypted-siblings/rh20-04.07.bin	yes	0x006CB44C	0x006CB55C	135	c8489e33a3ef9b28
+corpus:2-firmware/decrypted-siblings/rh20-04.08.bin	yes	0x006CE658	0x006CE768	135	1e6a13d0616637a8
+corpus:2-firmware/decrypted-siblings/rh20-05.15.bin	yes	0x006DDF30	0x006DE040	135	b36ff67dece67744
+corpus:2-firmware/decrypted-siblings/rh20-06.29.bin	yes	0x0070168C	0x00701798	133	d7ae9f3792f08d82
+corpus:2-firmware/decrypted-siblings/rh20-06.34.bin	yes	0x00707F68	0x00708074	133	08cdf2795df7e40e
+corpus:2-firmware/decrypted-siblings/rh30-03.08.bin	no	-	-	-	-
+corpus:2-firmware/decrypted-siblings/rh30-03.12.bin	yes	0x005482D4	0x005483C0	117	3094af289c72add2
+corpus:2-firmware/decrypted-siblings/rh30-03.13.bin	yes	0x00548370	0x0054845C	117	a3b57bc8feea9880
+corpus:2-firmware/decrypted-siblings/rh30-04.16.bin	yes	0x0055395C	0x00553A48	117	345b78b29eda7b21
+corpus:2-firmware/decrypted-siblings/rh30-04.17.bin	yes	0x00553910	0x005539FC	117	3f2b086fe28bcda0
+corpus:2-firmware/decrypted-siblings/rh30-04.18.bin	yes	0x00553910	0x005539FC	117	3f2b086fe28bcda0
+corpus:2-firmware/decrypted-siblings/rh30-05.29.bin	yes	0x005629DC	0x00562AC4	115	afe9a2200ad3c5cf
+corpus:2-firmware/decrypted-siblings/rh30-05.31.bin	yes	0x00562C5C	0x00562D44	115	0de50ce9a589cf1c
+corpus:2-firmware/decrypted-siblings/rh30-05.34.bin	yes	0x00562E0C	0x00562EF4	115	70f0f0c638e18827
+corpus:2-firmware/decrypted/dec_0408.bin	yes	0x006CE658	0x006CE768	135	1e6a13d0616637a8
+corpus:2-firmware/decrypted/dec_0634.bin	yes	0x00707F68	0x00708074	133	08cdf2795df7e40e
+dies:rh20-0408/r3/final.nor	yes	0x006CE658	0x006CE768	135	1e6a13d0616637a8
+dies:rh20-0634/r3/final.nor	yes	0x00707F68	0x00708074	133	08cdf2795df7e40e
+dies:rh20-0634/r3/work/ppm.win	no	-	-	-	-
+dies:rm37-0310/r3/final.nor	yes	0x005D9E94	0x005D9F94	127	a4c68e1f2a780a6d
+dies:rm37-0410/r3/final.nor	yes	0x005DE99C	0x005DEA9C	127	20cd294b617a9a07
+dies:rm37-0420/r3/final.nor	yes	0x005E19B0	0x005E1AB0	127	f998eea6a52b16b8
+dies:rm37-0440/r3/work/mcu.bin	yes	0x005E18F0	0x005E19F0	127	6919b0f693099cbe
+dies:rm37-0440/r3/final.nor	yes	0x005E18F0	0x005E19F0	127	6919b0f693099cbe

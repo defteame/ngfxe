@@ -1,0 +1,31 @@
+{
+  "productName": "ngfxe",
+  "identifier": "io.github.defteame.ngfxe",
+  "build": {},
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost; worker-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+      "freezePrototype": true
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "publisher": "the ngfxe authors",
+    "copyright": "Copyright (c) 2026 the ngfxe authors (defteame); MPL-2.0",
+    "category": "Utility",
+    "shortDescription": "ngfxe, an emulator of Nokia DCT-4 (and beyond) phones",
+    "longDescription": "ngfxe emulates Nokia DCT-4 (and beyond) phones, each running its own firmware. No firmware is included. You provide your own: Nokia's Phoenix data package installers (.exe), opened but never run or installed, or the unpacked firmware files.",
+    "licenseFile": "../../../../LICENSE",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "compression": "lzma"
+      }
+    }
+  }
+}

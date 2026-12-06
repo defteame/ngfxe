@@ -1,0 +1,5 @@
+error: a build fact says why it is one: #[fact("the reason")]
+ --> tests/ui/fact_without_reason.rs:6:7
+  |
+6 |     #[fact]
+  |       ^^^^

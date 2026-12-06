@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-part-rf"
+description = "The RF die on the UPP's RF control bus: the Helgo family's registers as the DSP's own code programs them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-state = { workspace = true }

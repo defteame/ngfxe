@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-ipnet"
+description = "The operator's IP network behind the GGSN: IPv4, UDP, TCP, DNS, the WAP and HTTP gateway, the MMSC, push-to-talk, the relay"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-emu-core.workspace = true
+# the state visit's interface (`Visit`, `Visitor`, `Skip`)
+ngfxe-emu-state.workspace = true
+# the gateway's content rules: internet answers adapted for a 2003 browser
+ngfxe-transcode.workspace = true

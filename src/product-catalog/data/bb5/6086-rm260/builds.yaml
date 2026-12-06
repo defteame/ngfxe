@@ -1,0 +1,160 @@
+schema: 7
+designator: "RM-260"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-260"
+    packages: 4
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: TMO"
+census_packages: 5
+
+builds:
+  - build: "62eada01ec7f0a409c72f3282d48a637d222a608999b30feef3b1ba647c9465f"
+    version: "03.51"
+    version_source: "identity-block"
+    date: "15-02-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-188"
+      - "RM-260"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm188b403.51.mcusw.bin"
+        size: 15810531
+        sha256: "62eada01ec7f0a409c72f3282d48a637d222a608999b30feef3b1ba647c9465f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "a68053f9072053d88474a06e164c082511079b91eaa1853165d7f6c1439bfe00"
+    packages:
+      - file: "RM-188_EMEA_LTA_NA_2.00.exe"
+        size: 23142852
+        sha256: "c7333c2e442f8dea8524fb9f212c2a236ddee433d6f60aa08f015ebd4e3ebeb5"
+  - build: "f1759649dff638d333021c7e89a8bb5594daefb9c0105539136f99c87dedf57b"
+    version: "03.52"
+    version_source: "identity-block"
+    date: "28-03-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-188"
+      - "RM-260"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm188b403.52.mcusw.bin"
+        size: 15812579
+        sha256: "f1759649dff638d333021c7e89a8bb5594daefb9c0105539136f99c87dedf57b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "404a143b9a051281970d3d799d8dad9ca94e9b6e08d38d16e829b22815fe7e2d"
+    packages:
+      - file: "RM-188_CareDP_3.0_EMEA_LTA_NA.exe"
+        size: 24223880
+        sha256: "c13a9900477cd301683b4e1ef2dcc0b42b6795b98fff31c33837ab1373b50a8c"
+  - build: "3b982c6aefca6501ae6af2c0c911b2977c915d8419fe234e3c1f538625751497"
+    version: "06.00"
+    version_source: "identity-block"
+    date: "28-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-188"
+      - "RM-260"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm188__06.00.mcusw.bin"
+        size: 15859702
+        sha256: "3b982c6aefca6501ae6af2c0c911b2977c915d8419fe234e3c1f538625751497"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "db9439db61d75bebd33432c80b8f2f892d37f1a3ba56c6581a27ce145a75dae4"
+    packages:
+      - file: "rm188_CareDP_6.1_EMEA.exe"
+        size: 15436868
+        sha256: "94fd12f507e9e48331c606b670263108f73ee08d834ac5b604af338e5476f72f"
+  - build: "af564d3c05fa61d73f7b6be45dd3bc735985e6ada2ce0d541d32d4f50f067df4"
+    version: "15.02"
+    version_source: "identity-block"
+    date: "04-06-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-260"
+      - "RM-188"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm260__15.02.mcusw.bin"
+        size: 15776912
+        sha256: "af564d3c05fa61d73f7b6be45dd3bc735985e6ada2ce0d541d32d4f50f067df4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "7b95d7956fadcce5e3218d1ba4d1706fa2af349aea204ca99bc6eac6577aa7dd"
+    packages:
+      - file: "RM-260_CareDP_3.1_TMO.exe"
+        size: 14901109
+        sha256: "cb4f17ac15d6ffc46ca8d6937cc7eb1cf4e3ec20d8d71bb9e80c3de719307681"
+  - build: "99afe39a5c89de6ffc631ede7f512a22e3fd33de61f1bce0caa8409d6d0d965b"
+    version: "16.00"
+    version_source: "identity-block"
+    date: "04-12-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-260"
+      - "RM-188"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm260__16.00.mcusw.bin"
+        size: 15806115
+        sha256: "99afe39a5c89de6ffc631ede7f512a22e3fd33de61f1bce0caa8409d6d0d965b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "db9439db61d75bebd33432c80b8f2f892d37f1a3ba56c6581a27ce145a75dae4"
+    packages:
+      - file: "rm260_CareDP_4.0_TMO.exe"
+        size: 14867712
+        sha256: "3adc6185ba72f90c672d6ad1a799fc1887a633979cd18a759374dfd83c81acc3"

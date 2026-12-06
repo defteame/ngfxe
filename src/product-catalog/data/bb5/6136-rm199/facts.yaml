@@ -1,0 +1,533 @@
+schema: 7
+
+summary:
+  designator: "RM-199"
+  aliases: []
+  model: "6136"
+  names:
+    - "6136"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPGSM v1.1"
+  pmic:
+    - "Retu"
+    - "Tahvo"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 3rd"
+  announced: "2006-02-13"
+  released: "2006"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 9
+  mcu_sw_versions: 9
+  first_version: "5.00"
+  last_version: "8.03"
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-199"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5: 'based on G3.1S, RAP GSM engine'; 'In BB5.0, two main clocks ...', 'CBUS is a main system control bus in BB5.0'"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 15, p. 258, p. 261"
+    - value: "prior:matrix row: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 6136 RM-199"
+    - value: "'Nokia RAPGSM, BB5.0'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/List_of_Nokia_products, read 2026-10-09"
+  names:
+    - value: "Nokia 6136, type RM-199"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 1, p. 15-16; doc:rm106/L1L2 p. 1"
+    - value: "the builds' product strings: Nokia 6136"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "RM-106 (6136, 'US variant'): same parts list ('RM-106/199', lower module 1PF) and same descriptions; what else differs is not stated"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 18, p. 52; doc:rm106/L1L2 p. 2"
+    - value: "6125 RM-178: the same fold phone on lower module 1VA with Bluetooth in place of the WLAN module"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 16-18; doc:rm106/L1L2 p. 1"
+    - value: "the 6086 is the later UMA phone of the same engine (STLC4550)"
+      evidence: "[D]"
+      note: "from the 6086 cells"
+  radio:
+    - value: "GSM 850 / EGSM 900 / 1800 / 1900, EDGE (EGPRS, rel. 99) and GPRS multislot class 10; power class 4 (900), class 1 (1800 / 1900); no WCDMA"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 15-16; doc:rm106/L1L2 p. 1"
+    - value: "plus WLAN 802.11 b/g 2.4 GHz for UMA, 'RM-106/199 only'"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 16-17"
+    - value: "Wi-Fi with Generic Access Network switching"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6136, read 2026-10-09"
+  ui_platform:
+    - value: "'SW platform: Nokia Series 40', software 'based on ISA platform'; Java MIDP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 15-17"
+    - value: "the page read says only 'Series 40 interface'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6136, read 2026-10-09"
+    - value: "Series 40 3rd Edition (Feature Pack 1 on the 6125 of the same manual)"
+      evidence: "[D]"
+      note: "from the 6125 cells"
+    - value: "by the images: no Symbian image; Java MIDP 2.0, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    value: "2006-02-13"
+    evidence: "[D]"
+    source: "the catalog: RM-106"
+    note: "inherited from RM-106 (the 6136): no announcement of this type's own found; Release only at year precision. Leads not verified on a page: a search summary dates Orange France's 'unik' offer with the 6136 from 5 October 2006; Nokia's release of 27 Jul 2006 describes a public UMA pilot in Oulu with the 6136. Nothing found that separates RM-106 from RM-199 (probably the two band versions); both inherit."
+  released:
+    value: "2006"
+    evidence: "[D]"
+    source: "the catalog: RM-106"
+    note: "inherited from RM-106 (the 6136): no release of this type's own found; Release only at year precision. Leads not verified on a page: a search summary dates Orange France's 'unik' offer with the 6136 from 5 October 2006; Nokia's release of 27 Jul 2006 describes a public UMA pilot in Oulu with the 6136. Nothing found that separates RM-106 from RM-199 (probably the two band versions); both inherit."
+  dates:
+    - value: "L3/L4 manual (part no. 9250239) Issue 1 04/2006, Issue 2 09/2006, Issue 3 12/2006 (the 6136 material added in the later issues); service schematics of RM-199 v1.0 13.07.2006; L1/L2 manual 4.0 15.12.2006 (3.0 of 09.08.2006 added the 6136)"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 1-2; doc:rm106/Sch-RM199 p. 1; doc:rm106/L1L2 p. 1-2"
+    - value: "6136 presented 13 February 2006 in Barcelona, expected in Q2 2006"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6136_6131_and_6070-news-166.php, read 2026-10-09"
+
+silicon:
+  family:
+    - value: "one node: RAPGSM D2800 is the only processor ('ISA based modem and application sections'; the 'application processor' in the clock paragraph is carried-over text - none is on the sheets)"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 254, p. 258; doc:rm106/Sch-RM199 p. 2-9"
+    - value: "it owns both displays (MESSI0-7 + LCDCS2X), the key matrix (GENIO), the camera link through the accelerator (CCP + I2C), microSD (1-bit serial), the USB controller (transceiver in N2300), IrDA (GENIO), FM control (I2C), SIM logic and CBUS to the two EM ASICs, and the WLAN module on its SPI lines"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 258-262, p. 264; doc:rm106/Sch-RM199 p. 5-8"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAPGSM, drawn 'RAPGSM_V1.1PA', parts list 'RAPGSM V1.1 PA uBGA289'; 'a GSM EDGE chip (modem ASIC) with lots of peripheral features'"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm106/L3L4 p. 62, p. 265; doc:rm106/Sch-RM199 p. 5"
+      note: "[C] prior:matrix row 6136 RM-199"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101001101 010C192101001101"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: "ARM926 MCU as the main processor of RAP's processor subsystem"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 265"
+    - value: null
+      evidence: "[U]"
+      note: "clock speed not stated"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "VCTCXO G7501 38.4 MHz (RfClkP / RfClkN into RAP, sliced to SYSCLK 19.2 MHz); 32.768 kHz from the EM ASIC N2200's crystal; SMPS Clk 2.4 MHz from RAP to N2300; CBUS clock 2.4 MHz; the WLAN module takes the 38.4 MHz reference (RFCLKEXT) and the sleep clock"
+    evidence: "[C:fw]"
+    source: "doc:rm106/L3L4 p. 254, p. 258, p. 261, p. 265; doc:rm106/Sch-RM199 p. 9-10"
+  dsp:
+    - value: "'Lead3 PH3 DSP and related functions' inside RAP (speech codec among the DSP peripherals; 'CDSP SW code' kept in the NOR)"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 265-266"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 1 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    value: "Retu ('RETU_3.02', 'RETU 3.02 TSA1GJWE TFBGA108'; D2200 on the schematic and in the parts list, 'EM ASIC (N2200)' in the text: start-up, charger detection, 32.768 kHz, RTC, SIM interface, stereo audio codec with the IHF H-bridge, ADC, regulators, vibra) + N2300 Tahvo ('TAHVO_V5.2_LF', TFBGA84: charging, core supply, USB/FBUS, VOUT 2.5 V, PWM300), both on CBUS"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm106/L3L4 p. 257-258, p. 261, p. 265-266, p. 268; doc:rm106/Sch-RM199 p. 3-4"
+    note: "[C] prior:matrix row 6136 RM-199"
+  companions:
+    - value: "WLAN: N6300 STLC4370 (ST, single package: zero-IF transceiver, OFDM/CCK baseband, ARM9-based MAC, power management; LFBGA228) + N6301 RF5924 front-end module; camera hardware accelerator D1470 STV0984N on the upper module, between the camera and RAPGSM, with DC/DC converter N1470 (LM3671, 1.82 V VCAMDIG) and regulator N1480 (LP3985, 2.8 V); white-LED driver N1300 on the upper block and a second driver for the keyboard; microSD level shifter + regulator N3200 (LP3928)"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 257, p. 260, p. 265, p. 275; doc:rm106/Sch-RM199 p. 4-5, p. 8"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RAPGSM RAPIDO RETU TAHVO UEM UEMC UEMCLITE UEMCR UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "one RF ASIC N7505 Ahne (AHNE400A on the schematic and in the parts list; TFBGA144), front-end module N7520 RF9282 (E6.3 in the parts list, E6.2 on the schematic; PA + antenna switch), VCTCXO G7501 38.4 MHz, VCO G7500"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm106/L3L4 p. 257; doc:rm106/Sch-RM199 p. 9"
+    note: "[C] prior:matrix row 6136 RM-199"
+
+memory:
+  flash:
+    - value: "the documents disagree: 256 Mbit NOR by the manual's text and the RM-106/199 parts list ('COMBO 256M NOR + 128M DDR DRAM'), 2 x 256 Mbit NOR by the RM-199 schematic (D3000 KAS31000AM-S44Y, 'COMBO 2x256M NOR + 256M DDR DRAM')"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm106/L3L4 p. 62, p. 254, p. 266; doc:rm106/Sch-RM199 p. 5"
+      note: "[C] prior:matrix row 6136 RM-199"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "the documents disagree: 128 Mbit DDR DRAM by the text and the parts list, 256 Mbit DDR DRAM by the RM-199 schematic's combo label"
+    evidence: "[C:fw]"
+    source: "doc:rm106/L3L4 p. 62, p. 254, p. 266; doc:rm106/Sch-RM199 p. 5"
+  nand_combo:
+    value: "one combo package D3000: NOR + DDR DRAM, no NAND; KAS31000AM-S44Y (2 x 256 Mbit NOR + 256 Mbit DDR) on the schematic against a 256 Mbit + 128 Mbit FBGA133 combo in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rm106/Sch-RM199 p. 5; doc:rm106/L3L4 p. 62"
+  card:
+    - value: "microSD, hot swap, 1-bit serial SD interface on RAPGSM, connector X3200, level shifter + regulator N3200 (LP3928), 2.85 V card supply"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 15, p. 257, p. 261, p. 270; doc:rm106/Sch-RM199 p. 5"
+    - value: "by the images: the card driver mmc_ti"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  user_drive:
+    value: "internal user area in the NOR + microSD"
+    evidence: "[D]"
+    note: "from: doc:rm106/L3L4 p. 266"
+
+parts:
+  display:
+    - value: "two: main 128 x 160, 262,144 colours, active TFT 1.8 in ('Suez'; the system chapter prints '132x162' with a 132 x 162 x 18-bit frame memory); cover display CSTN, 65,536 colours, 96 x 65 in the general chapter and 98 x 70 in the system chapter and parts list ('Naxos'); both on RAPGSM's 8-bit display bus"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm106/L3L4 p. 15, p. 263-264; doc:rm106/L1L2 p. 1; doc:rm106/Sch-RM199 p. 5, p. 7-8"
+      note: "[C] prior:matrix row 6136 RM-199"
+    - value: "by the images: the display drivers lcd_color, lcd_color_generictwin, lcd_gen_messi, lcd_twin_rapamazon, lcd_twin_suez"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  keypad:
+    - value: "24 keys in one matrix on RAPGSM GENIO lines ('six rows and four columns' in the text, ROW0-4 / COL0-4 on the sheet); power key on Retu; touch: none"
+      evidence: "[C:fw]"
+      source: "doc:rm106/L3L4 p. 264; doc:rm106/Sch-RM199 p. 7"
+    - value: "by the images: the keypad driver kbd_slide"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  camera:
+    value: "1.3 Mpix SMIA85 module (1280 x 1024), 8x zoom, behind the hardware accelerator STV0984 (it takes the CCP data, packs it and passes it to RAPGSM); software I2C control; no front camera (the cover display serves self-portraits); the general chapter mentions an integrated flash and the power list a 'camera flash'"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm106/L3L4 p. 15-16, p. 257, p. 260"
+    note: "[C] prior:matrix row 6136 RM-199"
+  audio:
+    value: "RAPGSM + Retu codec; 7 x 11 mm earpiece, one 11 x 15 mm speaker on Retu's HFSp outputs (H-bridge amplifier inside Retu), electret microphone; Pop-Port stereo out, XMIC in"
+    evidence: "[C:fw]"
+    source: "doc:rm106/L3L4 p. 266-270"
+  fm:
+    value: "FM stereo receiver N6156 TEA5761UK ('TEA5761UK_N4B'), controlled over I2C, audio into Retu's MIC3 input, headset wires as antenna"
+    evidence: "[C:fw]"
+    source: "doc:rm106/L3L4 p. 260; doc:rm106/Sch-RM199 p. 6"
+  bluetooth:
+    value: "none: 'Bluetooth 2.0 - RM-178 only'; the RM-199 sheets carry no Bluetooth chip, the WLAN module uses the 2.4 GHz antenna"
+    evidence: "[C:fw]"
+    source: "doc:rm106/L3L4 p. 17; doc:rm106/L1L2 p. 1; doc:rm106/Sch-RM199 p. 6"
+  irda:
+    value: "IR module N2600 (TFDU5307 on the sheet, 'IRDA MIR XSMALL' in the parts list) on RAPGSM GENIO lines, 1.152 Mbit/s, about 1 m"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm106/L3L4 p. 17, p. 260; doc:rm106/Sch-RM199 p. 5"
+    note: "[C] prior:matrix row 6136 RM-199"
+  usb:
+    value: "USB 2.0 full speed (12 Mbit/s), controller in RAP, USB and FBUS multiplexed between N2300 and RAP; through the Pop-Port (X2000)"
+    evidence: "[C:fw]"
+    source: "doc:rm106/L3L4 p. 17, p. 258, p. 261, p. 270"
+  connector:
+    value: "Pop-Port system connector X2000 with ACI and VOUT 2.5 V, charger X2002, SIM X2701, microSD X3200, battery connector X2070, 50-pin connector and coaxial harness to the upper module; test pattern on the battery side"
+    evidence: "[C:fw]"
+    source: "doc:rm106/L3L4 p. 17, p. 253, p. 260-261, p. 270"
+  vibra:
+    value: "vibra on Retu's vibra interface, mounted on a lifter PWB"
+    evidence: "[C:fw]"
+    source: "doc:rm106/L3L4 p. 265, p. 269"
+  lights:
+    value: "white-LED driver on the upper block (to 18 V, enabled by Tahvo's PWM300): main display 3 white LEDs, cover display 2 white LEDs, a transistor on GENIO03 selects which display is lit; a separate driver for 4 keyboard LEDs in series"
+    evidence: "[C:fw]"
+    source: "doc:rm106/L3L4 p. 265"
+  sensors:
+    value: "fold position by a Hall sensor N2401 (SH248CSP) and a magnet under the display module; battery NTC on BTEMP"
+    evidence: "[C:fw]"
+    source: "doc:rm106/L3L4 p. 259, p. 263; doc:rm106/Sch-RM199 p. 5"
+  battery:
+    value: "one SIM under the battery, 1.8 V / 3 V on Retu's VSIM1 (logic in RAP, detection through BSI); battery BL-4C 820 mAh, 3 poles VBAT / BSI / GND"
+    evidence: "[C:fw]"
+    source: "doc:rm106/L3L4 p. 17, p. 257, p. 261-262; doc:rm106/L1L2 p. 1"
+  unusual:
+    value: "WLAN: 802.11 b/g for UMA - N6300 STLC4370 on RAPGSM's SPI lines (SPI_CMT(3:0): SPI_CLK, SPI_CS, SPI_DATA_IN, SPI_DATA_OUT) with WLAN_IRQ and WLAN_ENA, reference clock RFCLKEXT and SleepClk, front end N6301 RF5924 ES3.5, internal antenna Z6302"
+    evidence: "[C:fw]"
+    source: "doc:rm106/L3L4 p. 65, p. 258-259; doc:rm106/Sch-RM199 p. 5-6"
+    note: "no Bluetooth; GPS: none; touch: none; TV-out: none; fold with two colour displays"
+
+boards:
+  engine:
+    value: "fold phone, two blocks: lower module 1PF (main PWB; parts list and layouts 1PF-05bb, schematic 'Board version: 1pf_05b'), upper module 1PJ (two displays, earpiece, IHF, camera and its accelerator, DC/DC converters), joined by a 50-pin connector and a micro-coaxial cable harness (NKAW)"
+    evidence: "[C:fw]"
+    source: "doc:rm106/L3L4 p. 17-18, p. 52, p. 73, p. 253; doc:rm106/Sch-RM199 p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID: not looked for"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 2 packages staged from the full library (RM-199_EMEA_7.00.exe, RM-199_EMEA_8.03.exe); packages: listed 9 ok 1; more on its shelf that name no type: empty 1; images by role: content 18 core 2 ppm 22; versions 04.01 to 14.01; dates 20-11-06; decryption none needed, plain 2; builds shared with RM-106; the Care packing lists' versions V 04.01 V 14.01 (groups EMEA EMEA_Default EMEA_Variants)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "9 packages named for the type in the full library's listing; 9 versions by name, 5.00 to 8.03; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 9 installers in 9 members, 0.11 GiB; package styles: region_sw x9; software versions by name: 9 (5.00 .. 8.03); data-package versions: 0 (- .. -); variants by name: EMEA x9"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-199_EMEA_7.00.exe (largest, 37 MB); RM-199_EMEA_8.03.exe (latest, 2 MB)"
+  versions:
+    value: "04.01, 14.01"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101001101 010C192101001101 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x20000; partitions written (name=size): CMT NOLO=10612 CMT DSP0=911278 CMT PMM_CONF=1636 CMT SBIF_CONF=1092 CMT UPDAPP=261120 CMT MCUSW=12524332 CMT SWBL=393216 CMT SUSD=1024 CMT UPDPACK=3145728 CMT PPM=3407872; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v4t CMT:PMM_CONF=none/v4 CMT:SBIF_CONF=none/v4 CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 1 distinct programs by CodeId, 910302 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "18 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_KEYBOARD_STUCK_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_WLAN_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "59 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "33 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; card mmc_ti; clock timers, wdog; display lcd_color, lcd_color_generictwin, lcd_gen_messi, lcd_twin_rapamazon, lcd_twin_suez; dsp-interface mdi_rap3g; flash flash; indicators light; keypad kbd_slide; the files: hw_aci.c hw_ad.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_kbd_slide.c hw_lcd_color.c hw_lcd_color_generictwin.c hw_lcd_gen_messi.c hw_lcd_twin_rapamazon.c hw_lcd_twin_suez.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmc_ti.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_timers.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rapgsm-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "stlc4370"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "ahne"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl4c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 1 of the 9 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2006; S40 3rd (FP1 on the sister 6125); RAPGSM v1.1; none; Retu + Tahvo; oddities: UMA: ST STLC4370 WLAN on SPI + RF5924, no Bluetooth; STV0984N camera accelerator; fold, two displays; memory size disputed; confidence medium"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm106/L3L4 = L3_L4 Issue 3 2006-12 (316 p.: general p. 15-18, parts rows p. 41-45 / 62-65, system module p. 253-270); doc:rm106/Sch-RM199 = service schematics of RM-199 v1.0 2006-07-13 (12 p., text layer); doc:rm106/L1L2 = L1_L2 4.0 2006-12-15 (p. 1-2). Missing: which memory combo shipped (schematic against parts list); what separates RM-199 from RM-106; HWID"
+  documents_status: null
+  web: []

@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MPL-2.0
+# LF everywhere; Windows-only scripts keep CRLF and Nokia INI files are CRLF as shipped. Later lines override earlier
+# ones.
+
+* text=auto eol=lf
+
+*.rs       text diff=rust
+*.toml     text
+*.md       text diff=markdown
+*.json     text
+*.tsv      text
+*.sh       text eol=lf
+*.js       text
+*.mjs      text
+*.ts       text
+*.tsx      text
+*.css      text
+*.html     text
+*.bat      text eol=crlf
+*.cmd      text eol=crlf
+*.ps1      text eol=crlf
+*.ini      text eol=crlf
+
+*.png      binary
+*.jpg      binary
+*.jpeg     binary
+*.webp     binary
+*.gif      binary
+*.wbmp     binary
+*.tif      binary
+*.tiff     binary
+*.eps      binary
+*.ico      binary
+*.flac     binary
+*.opus     binary
+*.frames   binary
+*.pdf      binary
+*.wasm     binary
+*.ttf      binary
+*.woff     binary
+*.woff2    binary
+# firmware formats: ignored and guarded; binary if a synthetic fixture is committed
+*.fls      binary
+*.fia      binary
+*.bin      binary
+*.nor      binary
+*.pm       binary
+*.ppm      binary
+*.ucp      binary
+
+# No file is stored with Git LFS. Pictures' originals are kept outside the repository, in ngfxe-originals
+# (`docs/decisions.md#catalog-originals-kept-out`).
+
+# generated
+docs/reference/flags.md linguist-generated
+docs/reference/cli-flag-map.md linguist-generated
+Cargo.lock linguist-generated

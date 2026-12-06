@@ -1,0 +1,5 @@
+error: field `both` has two state attributes; it takes exactly one of #[state], #[whole], #[fact("why")] or #[skip(wiring|derived|transient|input)]
+ --> tests/ui/two_attributes.rs:7:7
+  |
+7 |     #[skip(wiring)]
+  |       ^^^^

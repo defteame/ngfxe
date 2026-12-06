@@ -1,0 +1,562 @@
+schema: 7
+
+summary:
+  designator: "RH-52"
+  aliases: []
+  model: "7610b"
+  names:
+    - "7610b"
+    - "7610"
+  generation: "dct4"
+  family: "wd2"
+  nodes:
+    - "wd2"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP_WD2 v3.2E"
+  pmic:
+    - "UEME v2.0"
+    - "UEMEK v2.0"
+  dsp: "Lead3, MDI (WD2 boot)"
+  ui: "S60 2nd FP1"
+  announced: "2004-03-17"
+  released: "2004-05"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 6
+  mcu_sw_versions: 3
+  first_version: "4.0440"
+  last_version: "7.0642"
+  census: "joined"
+  builds: 3
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "RH-51"
+    note: "the US (850/1800/1900) type of the 7610 (7610b): the same casing"
+
+identity:
+  designator:
+    - value: "RH-52"
+      evidence: "[C]"
+      source: "prior:manifest row 181"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RH-51`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 WD2 BT2; flashing procedure WD2 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4: schematic title \"DCT-4 common baseband\"; UPP_WD2 described as a PDA version of the DCT4 UPP ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Schematics 5.0 sheets A-1..A-9; doc:rh51/Iss3/07-rh51-sysmod p. 6-7"
+  names:
+    - value: "7610b"
+      evidence: "[C]"
+      note: "'7610b' is the library's name (prior:work); the documents call RH-52 a 7610 ('Basic transceiver US')"
+    - value: "Nokia 7610"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/01-rh51-gen p. 5"
+    - value: "the documents call RH-52 a 7610 too (\"Basic transceiver US\"); \"7610b\" is the library's/prior:work's name"
+      evidence: "[D]"
+      source: "doc:rh51/Iss3/01-rh51-gen p. 9"
+  relations:
+    value: "the US-band variant of RH-51 (same engine module family 1BZ, same core firmware image)"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/01-rh51-gen p. 5, p. 9; survey:tiku-wd2"
+  radio:
+    value: "GSM 850 / GSM 1800 / GSM 1900 (no GSM 900); GPRS multislot class 6, class B; no EDGE; speech HR/FR/EFR/AMR"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/01-rh51-gen p. 5-6, p. 13"
+  ui_platform:
+    - value: "Symbian OS 7.0s, Nokia Series 60 (edition not printed)"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/01-rh51-gen p. 6"
+    - value: "S60 2nd Edition FP1 (v2.1) by the platform stubs in the ROM"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "MIDP 2.0 (JSR 135, 82, 120), WAP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/01-rh51-gen p. 7-8"
+    - value: "S60 2nd FP1"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2004-03-17"
+    evidence: "[D]"
+    source: "the catalog: RH-51"
+    note: "inherited from RH-51 (the 7610): no announcement of this type's own found; RH-52, the GSM 850 type of the 7610 (the catalog): no announcement or release of its own found"
+  released:
+    value: "2004-05"
+    evidence: "[D]"
+    source: "the catalog: RH-51"
+    note: "inherited from RH-51 (the 7610): no release of this type's own found; RH-52, the GSM 850 type of the 7610 (the catalog): no announcement or release of its own found"
+  dates:
+    value: "L1/L2 v1.0 2004-05-12; L3/L4 Issue 2 07/2004 (RH-51/52), Issue 3 09/2004 (adds RH-67/68); schematics 1.0 2004-06-02 .. 5.0 2005-09-20"
+    evidence: "[C:fw]"
+    source: "rh51 zip listing; doc:rh51/Iss3/00-rh51-front p. 2"
+
+silicon:
+  family:
+    value: "wd2; one node: UPP_WD2 holds the MCU (Symbian OS and the cellular software on one ARM9), one Lead3 DSP and the control logic"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/07-rh51-sysmod p. 6-7; survey:tiku-wd2"
+  main_asic:
+    - value: "D370 UPP_WD2 v3.2E, marking F751748B, Nokia 4377007, UBGA240 (footprint PBGA_N241)"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/02-rh51-partslist p. 19"
+    - value: "the images accept ASIC ids 0x0082 and 0x1081"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "by the images: the containers accept the ASIC ids 0082 1081"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "the documents name no core type; looked in: sysmod, schematics, parts list"
+    - value: "ARM926EJ-S (ARMv5TEJ) on v3.2/v3.2E"
+      evidence: "[D]"
+      source: "survey:tiku-wd2"
+      note: "the boot code tests the MIDR part field for 0x926 and loads the 926's control value"
+    - value: "the code is ARMv4T-clean"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "by the images: the boot code reads the main id register and tests its part number against 0x920: one image for two cores"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCXO (G501, Nokia 4510417) through the RF IC; 32.768 kHz sleep clock from the PMIC (B250); three DPLLs (MCU, DSP, accessory); MCU <= 130 MHz, DSP <= 156 MHz; SDRAM 123.5 MHz; flash interface 123.5/3 MHz; MMC about 8.66 MHz; CBUS 1 MHz; DBUS 13 MHz; CCP <= 108 Mbit/s; USB 6 MHz resonator"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/07-rh51-sysmod p. 7-10, p. 14, p. 17; doc:rh51/Schematics 5.0 sheet A-3"
+  dsp:
+    - value: "one Lead3 (C55x) inside UPP_WD2; the MCU<->DSP interface is the UPP's MDI unchanged (API RAM at 0x0C100000, window 0x7F0; DSPMIF at 0x0C14B000); the DSP program sits at the cipher window's start (0xA000) in the core image; phase (ph2+ / ph3) [U] [C:fw]"
+      evidence: "[U] [C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "Lead3, MDI (WD2 boot)"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 181)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "as RH-51: D250 UEME v2.0 WDENA lead-free TFBGA244 (4376347) or UEMEK v2.0 (4376371) by HWID"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/02-rh51-partslist p. 19"
+    - value: null
+      evidence: "[U]"
+      note: "RH-52's HWID split"
+  companions:
+    - value: "ZOCUS current gauge N130 (parts list name \"CURRENT SENS LM3820\", 4341705) on CBUS, interrupt to a UPP GPIO; N230 LM2608 1.8/1.5 V core SMPS (VCOREA 1.5 V, no core-voltage strap); N310 LP3928 \"Lester\" MMC regulator and level shifter; N233 MAS9161 2.5 V regulator; N400 LM3353 DC/DC; D400 TK11851 backlight boost"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/02-rh51-partslist p. 19, p. 21-22; doc:rh51/Iss3/07-rh51-sysmod p. 13-14; doc:rh51/Schematics 5.0 sheet A-5"
+    - value: "by the images: the gauge driver zocus"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  rf:
+    value: "as RH-51 with the US-band parts: Z700 SAW 836.5 MHz (4511445) and Z803 SAW 881.5 MHz (4511449) in place of 897.5 / 942.5 MHz, C511 1p5 (2320516), antenna 5650071"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/02-rh51-partslist p. 6, p. 16, p. 28; doc:rh51/Iss3/07-rh51-sysmod p. 20"
+
+memory:
+  flash:
+    - value: "D460 NOR 2 x 128 Mbit stack, burst, multiplexed address/data, 1.8 V (Nokia 4347173 = Samsung K875615ETA; alternates 4347439, Spansion 4347255) on chip selects 0 and 1; from HWID 7029 optionally one 256 Mbit die (4347299, Samsung K8S5615ETA) with D463 (74AUC1G08) ANDing CS0/CS1; D462 NOR 64 Mbit (4Mx16, 4347113, Samsung K8S6415ETA) on chip select 2; VPP 9 V for the prommer"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/02-rh51-partslist p. 19; doc:rh51/Schematics 5.0 sheet A-5; doc:rh51/SB New HWID version 7027 p. 2, p. 5; 7029 v2 p. 1-2"
+    - value: "physical bases 0x00000000, 0x02000000, 0x04000000"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "by the images: the flash driver lists 12 parts of 4 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "D461 SDRAM 128 Mbit (8Mx16), 1.8 V, Samsung K4M28163PF, Nokia 4347179; 16-bit data, 14-bit address, 123.5 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/02-rh51-partslist p. 19; doc:rh51/Iss3/07-rh51-sysmod p. 7"
+    - value: "at 0x0A000000, 16 MiB"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "by the images: external RAM 16 MiB by the boot maps' RAM rows"
+      evidence: "[C:fw]"
+      source: "census:dct4 TIKU and WD2"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/02-rh51-partslist p. 19: only D460, D461, D462"
+  card:
+    value: "RS-MMC (1.8/3 V reduced-size MMC) under the battery, connector X311; host = UPP_WD2's MMC block through the N310 LP3928 \"Lester\" level shifter; 1-bit (CLK, CMD, DAT0 + direction lines), about 8.7 MHz; no card-detect line; 64 MB card in the sales package"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/07-rh51-sysmod p. 14; doc:rh51/Iss3/06a-rh51-bb-trouble p. 30; doc:rh51/Iss3/01-rh51-gen p. 6, p. 10; doc:rh51/Schematics 5.0 sheet A-5"
+  user_drive:
+    - value: "\"8 MByte internal user memory\""
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/01-rh51-gen p. 6"
+    - value: "= the D462 die at chip select 2, a range no firmware package writes; C: is a flash file system the phone formats itself; E: the card (FAT)"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+
+parts:
+  display:
+    - value: null
+      evidence: "[U]"
+      note: "controller IC not named"
+    - value: "one: 176x208 TFT, 65,536 colours, module 4850831, 4 white LEDs; 8-bit 8080-style parallel bus from the UPP_WD2 LCD pins (D2-D7 on LCDDa0-5, D0/D1 on GPIO27/26, reset on GenIO4); backlight boost D400 TK11851"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/02-rh51-partslist p. 6; doc:rh51/Iss3/07-rh51-sysmod p. 7, p. 14; doc:rh51/Schematics 5.0 sheets A-5, A-7 (traced, survey:tiku-wd2)"
+  keypad:
+    value: "ITU-T keymat in a round layout: 6 x 6 matrix on UPP_WD2 GPIO lines (rows GPIO12-15/17/18, columns GPIO8-11/16/29): two soft keys, application (menu), edit, clear, send, end, 0-9, *, #; the 5-way navigation key outside the matrix on ROCKER1-5 = GPIO3-7; power key S420 on the PMIC's PWRONX; no side keys"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/01-rh51-gen p. 6; doc:rh51/Iss3/07-rh51-sysmod p. 7, p. 14; doc:rh51/Schematics 5.0 sheet A-7 (traced, survey:tiku-wd2); doc:rh51/SB Keypad functionality repair hint"
+  camera:
+    value: "one: module 4858045, 1 megapixel (1152x864) and VGA; serial CCP (differential clock + data, <= 108 Mbit/s) into UPP_WD2, no hardware accelerator; control by I2C bit-banged on GenIO23 (SCL) / GenIO24 (SDA), external clock on GenIO3; strobe line to the Pop-Port flash accessory"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/02-rh51-partslist p. 6; doc:rh51/Iss3/07-rh51-sysmod p. 17; doc:rh51/Schematics 5.0 sheet A-5 (traced, survey:tiku-wd2)"
+  audio:
+    value: "codec in the PMIC (MICDATA/EARDATA from UPP_WD2); earpiece 32 ohm; IHF 8 ohm through N607 LM4890/NCP2890 0.4 W (4342429; enable GenIO26); one microphone + headset microphone; mono headset on the Pop-Port; ringing tones SP-MIDI and True Tones on the IHF"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/02-rh51-partslist p. 22; doc:rh51/Iss3/07-rh51-sysmod p. 7, p. 15-17; doc:rh51/Iss3/01-rh51-gen p. 8"
+  fm:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/02-rh51-partslist: no FM receiver row; doc:rh51/Iss3/01-rh51-gen p. 6"
+  bluetooth:
+    value: "D190 \"TJA4 BLUETOOTH DEVICE\" TFBGA84 (4376355), labelled \"BC02 ROM\" on the schematic; from HWID 7035 BC313143E11 VFBGA84 (4376427; MCU SW >= 6.05xx); UART on GenIO19/20 with flow control on GenIO10/21, PCM on GenIO11/12/14/15, reset GenIO1, wake lines GenIO25/22; 26 MHz from the RF IC; firmware in the chip's own ROM (no Bluetooth records in the firmware package)"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/02-rh51-partslist p. 19; doc:rh51/Iss3/07-rh51-sysmod p. 20; doc:rh51/Schematics 5.0 sheet A-6 (traced, survey:tiku-wd2); doc:rh51/SB New HWID version 7035; survey:tiku-wd2"
+  irda:
+    value: "none: no IR part, no IrDA text in any document"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/02-rh51-partslist; doc:rh51/Schematics 5.0 component finder; survey:tiku-wd2"
+  usb:
+    value: "D440 \"KAEDE V1.0\" ISP1182 HVQFN32 (4342163), USB 2.0 full-speed device, on the flash bus: 8 data lines, chip select 3 (FLCS3X), INT on GenIO16; 6 MHz resonator; physical 0x06000000"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/02-rh51-partslist p. 19; doc:rh51/Iss3/07-rh51-sysmod p. 14; doc:rh51/Schematics 5.0 sheet A-3; survey:tiku-wd2"
+  connector:
+    value: "Pop-Port (14 pins: charger, ACI/HEADINT, VOUT, VBUS, D+/D-, microphone and earpiece pairs) with USB but no FBUS and no ACI module in UPP_WD2 (a reduced-function Pop-Port); DC jack; FBUS, MBUS, STI and VPP on the J300 test pads (Phoenix flashing)"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/07-rh51-sysmod p. 6, p. 14-15; doc:rh51/Schematics 5.0 sheet A-3; doc:rh51/Iss3/06a-rh51-bb-trouble p. 15-16"
+  vibra:
+    value: "internal vibra motor (assembly item I015) driven by the PMIC's VIBRA output"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/02-rh51-partslist p. 6; doc:rh51/Iss3/07-rh51-sysmod p. 7"
+  lights:
+    value: "display: 4 white LEDs through D400 TK11851 (DLIGHT from the PMIC); keypad LEDs; CALLED1 used"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/07-rh51-sysmod p. 7, p. 14"
+  sensors:
+    value: "none named (no hall, slide or light sensor in the parts list)"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/02-rh51-partslist p. 19-22"
+  battery:
+    value: "SIM 1.8/3 V through the PMIC; SIM removal detected by battery removal; battery BL-5C (BSI 75 kohm); charging by DC jack and Pop-Port; RTC backup about 5 h"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/07-rh51-sysmod p. 12, p. 14; doc:rh51/Iss3/06a-rh51-bb-trouble p. 19; doc:rh51/Iss3/01-rh51-gen p. 13"
+  unusual:
+    - value: "self-test names: ST_UPP_REGISTER_VER, ST_EXTERNAL_RAM, ST_LCD, ST_CAMERA_IF, ST_LPRF_IF, ST_LPRF_AUDIO_LINES, ST_RF_CHIP_ID, ST_UEM_CBUS_IF, ST_ZOCUS_CBUS_IF, ST_SLEEP_X_LOOP, ST_KEYBOARD_STUCK, ST_VIBRA, ST_BACKUP_BATT"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/06a-rh51-bb-trouble p. 9"
+    - value: "a soft watchdog inside UPP_WD2 besides the PMIC's three"
+      evidence: "[C:fw]"
+      source: "doc:rh51/Iss3/07-rh51-sysmod p. 12"
+
+boards:
+  engine:
+    value: "engine module 0202216 (type 1BZ), mechanical module 0263164; PWB as RH-51 (1BZ_060, later 1BZ_083); RH-52's own parts: the two SAW filters, a capacitor and the antenna 5650071"
+    evidence: "[C:fw]"
+    source: "doc:rh51/Iss3/01-rh51-gen p. 9; doc:rh51/Iss3/02-rh51-partslist p. 6, p. 16, p. 28"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID table not given separately for RH-52"
+
+firmware:
+  census:
+    value: "3 builds; packages that name the type: ok 6; images by role: core 3 variant 8; versions 4.0440.2 to 7.0642.0; dates 01-10-04 to 18-10-06; decryption partial 3; builds shared with RH-51"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "6 packages; 3 MCU SW versions, 4.0440 to 7.0642"
+    evidence: "[C]"
+    source: "prior:manifest row 181"
+  record:
+    - value: "library: 6 packages = 3 MCU versions (4.0440.2 with its own core; 6.0522.0 and 7.0642.0 on RH-51's cores with RH-52's variants); the designator shown comes from the variant's sw.txt"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2; prior:manifest row 181"
+    - value: "the Symbian ROM is plaintext; the windows of the cellular software decrypt, unproven by a stored checksum (none exists)"
+      evidence: "[C]"
+      source: "census:dct4 decryption; prior:work the library by family"
+      note: "supersedes prior work's 'enciphered' (prior:work the library by family); the census measures this product's own"
+  versions:
+    value: "4.0440.2, 6.0522.0, 7.0642.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0082 1081"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "the boot code reads the main id register and tests its part number against 0x920: one image for two cores; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  ram:
+    value: "external RAM 16 MiB by the boot maps' RAM rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0001:22D1 0001:277E 0020:88BE 0089:8876 00EC:22F0 00EC:22F2 00EC:22F8 00EC:22FA 0020:88C0 0089:8874 00EC:22E8"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 2; bytes: dsp 454904-454964; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "21 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXTERNAL_RAM_TEST ST_KEYBOARD_STUCK_TEST ST_KEYB_LINE_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_VIBRA_TEST ST_ZOCUS_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "39 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "24 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio; clock pll; dsp-interface mdi; flash flash; gauge zocus; indicators light, pwm, vibra; pmic uem; sim sim_intrs"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  symbian:
+    value: "platform tokens Series60/0.9 SymbianOS/6.1; device drivers in the ROM's listing: audio.ldd bc02.ldd bc02_uart1.pdd btcomm.csy camxldd.ldd camxpdd.pdd dataport.csy dhal.ldd ecacm.csy ecomm.ldd ecuart.csy elocal.fsy enosdriver.ldd eram.fsy euart1.pdd eusbc.ldd eusbc_ts.ldd helper.ldd ircomm.csy isa_if_driver.ldd lcd.ldd medint.pdd mmc.pdd phonetsy.tsy ramdrive.pdd"
+    evidence: "[C:fw]"
+    source: "census:dct4 WD2"
+    note: "the Symbian ROM is listed, not probed"
+  product_codes:
+    value: "4 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp-wd2-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "ueme"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "zocus"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "mmc"
+    basis: "both"
+    from:
+      - "firmware.symbian"
+      - "memory.card"
+  - item: "display-dif-parallel"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "bt102-bc02"
+    basis: "both"
+    from:
+      - "firmware.symbian"
+      - "parts.bluetooth"
+  - item: "bt202-bc3"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tja4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "usb-isp1182"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "display-colour-176x208"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm9-wd2-by-part"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-wd2"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "identity.radio"
+      kind: "record"
+      record: "'GSM/EDGE' (prior:work the classification, from the PA's name)"
+      finding: "GPRS multislot class 6, no EDGE (the 7610, 6670 and 6260; the 3230 has EGPRS class 5, downlink only)"
+      source: "reading:dct4: doc:rh51/Iss3/01-rh51-gen p. 6"
+  questions:
+    - question: "no service document names the MCU core of UPP_WD2 (every chapter says only \"MCU\"); the pairing v2.x = TI925T, v3.2 / v3.2E = ARM926EJ-S is survey:tiku-wd2's measurement on seven images, applied per die [D]"
+      closes_by: "hardware"
+      source: "reading:dct4"
+      answer: "narrowed [C:fw]: the boot code of this type reads the main id register and tests its part number against 0x920, one image for two cores (census:dct4 WD2); which die carries which core is not in the images"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 181
+      designator: "RH-52"
+      family: "UPP_WD2"
+      model: "7610 (variant)"
+      network: "GSM"
+      main_asic: "UPP_WD2 v3.2E"
+      companion: "UEME v2.0"
+      packages: 6
+      mcu_sw_versions: 3
+      first_version: "4.0440"
+      last_version: "7.0642"
+  documents:
+    - "read here: Iss3 01-gen, 02-partslist (p. 6-9, 19, 22), the HWID bulletins; taken from survey:tiku-wd2, W2 and survey:tiku-wd2: 07-sysmod, 06a-bb-trouble, schematics 1.0-5.0, L1/L2, repair hints. Missing: nothing for RH-51; RH-52 has no HWID bulletin of its own"
+    - "survey:tiku-wd2 holds this phone in depth: the product (the GSM 850/1800/1900 variant of RH-51), UPP_WD2 v3.2E, the parts, the firmware"
+  documents_status: null
+  web: []

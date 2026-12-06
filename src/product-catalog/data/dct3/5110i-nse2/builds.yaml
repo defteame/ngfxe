@@ -1,0 +1,44 @@
+schema: 7
+designator: "NSE-2"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSE-2"
+    packages: 2
+    mcu_sw_versions: 1
+    first_version: "05.53"
+    last_version: "05.53"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 2
+
+builds:
+  - build: "21084d1546648364ff9d5ee38176ddca31c7b0862e46d4e14dd15c1aca13d628"
+    version: "05.53"
+    version_source: "version-block"
+    date: "11-01-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSE-2"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "5110i MCU-05.53.fls"
+        size: 1638400
+        sha256: "21084d1546648364ff9d5ee38176ddca31c7b0862e46d4e14dd15c1aca13d628"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0029C000"
+        size: 20992
+        code_id: "e6fbcfc966c8621c0cec400829883090cd3fc379a4db02be9158453a4d341b4d"
+    packages:
+      - file: "nse2_553.exe"
+        size: 868352
+        sha256: "055f1655c135adcdf0f3d0d03f56f23b42e4bf9db0b8d42b4c23b8f3c7bd5a8c"
+      - file: "nse2_553.zip"
+        size: 804859
+        sha256: "9027b6beda4f55c2b72242f9d1cc4640fd9302068c5c46e7846fb27f7b7dee75"

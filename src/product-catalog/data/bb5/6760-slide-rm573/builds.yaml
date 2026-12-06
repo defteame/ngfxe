@@ -1,0 +1,124 @@
+schema: 7
+designator: "RM-573"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-573"
+    packages: 28
+    mcu_sw_versions: 3
+    first_version: "03.38"
+    last_version: "20.007"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CARE EURO EUROASIA MEA ROW SSA"
+census_packages: 2
+
+builds:
+  - build: "c8729e5a1de391db415b006a9ac08bf084336376a10ab46d63826837ebfeab46"
+    version: "03.38"
+    version_source: "sw.txt"
+    date: "10-09-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-573"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm573_03.38_PI-224_prd_core.fpsx"
+        size: 75902241
+        sha256: "c8729e5a1de391db415b006a9ac08bf084336376a10ab46d63826837ebfeab46"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748792
+        code_id: "bf388de7b333e1775718ab2225ca3bad0c112109b5e256c6381e41f7f8f37406"
+    packages:
+      - file: "rm573_CareDP_3.0_ROW_Care_DP_3x.exe"
+        size: 181791163
+        sha256: "a80d00cf7b9fa0ad7522d0385f2285c3b17aa6f403cf294e198d965943c484de"
+  - build: "219cf222ca181a98bfda21a0457532ad16024cf1165b8c0e1735099b39c6c35a"
+    version: "20.007"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm573_ENO_RoW_PI224_2009wk53v0.010.a.fpsx"
+        size: 1817816
+        sha256: "219cf222ca181a98bfda21a0457532ad16024cf1165b8c0e1735099b39c6c35a"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-573_EURO_20.007_v7.03.exe"
+        size: 110046488
+        sha256: "140c716acfd52279a0adc39e1d3ed22631f4b8e2d5a3495d0c55f835e259dfbd"
+  - build: "6bc4e936d493b6c6f7ed94bdbaa637440a018b8ffc707029f95717844838c318"
+    version: "20.007"
+    version_source: "sw.txt"
+    date: "25-01-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-573"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm573_20.007_prd_core.fpsx"
+        size: 74309023
+        sha256: "6bc4e936d493b6c6f7ed94bdbaa637440a018b8ffc707029f95717844838c318"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748704
+        code_id: "d957688f8580e90e5435d5636f0eff457628afcefc414c0937d2aca52c62ca6f"
+    packages:
+      - file: "RM-573_EURO_20.007_v7.03.exe"
+        size: 110046488
+        sha256: "140c716acfd52279a0adc39e1d3ed22631f4b8e2d5a3495d0c55f835e259dfbd"

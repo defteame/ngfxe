@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The OMAP1 line ([`SocKind::Omap1`](crate::silicon::SocKind::Omap1)), TI's application processors Nokia calls HELEN:
+//! the revision facts and attachment points the two-node sketches' application engines use. No node crate models the
+//! die, so the catalogue refuses a board that fits one.
+//!
+//! Two dies are sketched. The **OMAP1510** ("HELEN1"), the DCT-4 Communicators' application engine (APE): a TI925T
+//! ("ARM925T") and a LEAD3 ph3 DSP, SDRAM on EMIFF, a DiskOnChip ("a boot device and mass memory") on EMIFS, displays
+//! on the LCD controller and the uWire; it reaches the modem node (the CMT) over XBUS, XABUS and a delayed reset. The
+//! **OMAP1710** ("HELEN3", "OMAP3.3"), the application engine of the first two-node BB5 phones beside a RAP3G or RAP3GS
+//! modem: an ARM926EJ-S and a TMS320C55x, DDR on EMIFF, NAND on its NAND flash controller, a card on its second
+//! MMC/SDIO host (all 24 of the product catalog's `rap + omap1` folders are HELEN3). The links between the nodes are
+//! board links; these points are where the application engine's own parts attach.
+
+use crate::digest::{DigestRecord, DigestWriter, digest_fields, digest_record};
+use crate::fact::Fact;
+use crate::part::{FlashBase, LcdView, Role};
+
+/// An OMAP1 revision's facts.
+#[derive(Clone, Copy, Debug)]
+pub struct Omap1RevFacts {
+    /// The on-chip boot ROM, in bytes: the size of the seam a node crate models.
+    pub boot_rom_bytes: Fact<u32>,
+}
+
+/// An attachment point of an OMAP1 node: where a board part meets the die.
+#[derive(Clone, Copy, Debug)]
+pub enum Omap1Point {
+    /// EMIFF, the SDRAM interface (SDRAM on the OMAP1510, DDR on HELEN3).
+    Emiff,
+    /// EMIFS, the flash and asynchronous interface: a chip select.
+    Emifs {
+        /// Which chip select.
+        cs: Fact<u8>,
+    },
+    /// The LCD controller: a panel (an RGB panel the controller scans out of system memory, or a module with its own
+    /// RAM on the interface's parallel bus).
+    Lcd,
+    /// A display on a chip select of the uWire, TI's serial interface: a 9-bit serial panel with its own RAM (the
+    /// Communicators' cover display, written through one-way level shifters).
+    UwireLcd {
+        /// The uWire chip select.
+        cs: Fact<u8>,
+        /// The GPIO line on the display's reset input.
+        reset_gpio: Fact<u8>,
+        /// The controller cells the glass shows.
+        view: Fact<LcdView>,
+    },
+    /// The NAND flash controller: a NAND die on its chip enables (HELEN3's 8-bit controller).
+    Nand,
+    /// An MMC/SDIO host's card socket.
+    Mmc {
+        /// Which host: `1` or `2` (HELEN3's card is on MMC/SDIO2).
+        host: Fact<u8>,
+    },
+}
+
+impl Omap1Point {
+    /// Where the point decodes a flash die ([`Attach::flash_base`](crate::part::Attach::flash_base)): an EMIFS chip
+    /// select, whose base is not described; else none (the NAND controller's die is a medium, not memory the CPU
+    /// decodes in place).
+    pub const fn flash_base(&self) -> FlashBase {
+        match self {
+            Omap1Point::Emifs { .. } => FlashBase::NotDescribed {
+                name: "an EMIFS chip select's base",
+            },
+            _ => FlashBase::NotFlash,
+        }
+    }
+
+    /// What the point does on the node ([`Attach::role`](crate::part::Attach::role)); the LCD controller's view of its
+    /// panel is not recorded, so its role has none.
+    pub const fn role(&self) -> Role {
+        match self {
+            Omap1Point::Emiff => Role::Ram,
+            Omap1Point::Emifs { .. } => Role::Flash,
+            Omap1Point::Lcd => Role::Display { view: None },
+            Omap1Point::UwireLcd { view, .. } => Role::Display { view: Some(*view) },
+            Omap1Point::Nand => Role::Nand,
+            Omap1Point::Mmc { .. } => Role::Card,
+        }
+    }
+}
+
+// The machine digest's entries (`crate::digest`).
+
+digest_fields!(Omap1RevFacts { boot_rom_bytes => "boot-rom-bytes" });
+
+impl DigestRecord for Omap1Point {
+    fn entries(&self, w: &mut DigestWriter<'_>) {
+        match self {
+            Omap1Point::Emiff => w.variant("emiff"),
+            Omap1Point::Emifs { cs } => {
+                w.variant("emifs");
+                w.field("cs", cs);
+            }
+            Omap1Point::Lcd => w.variant("lcd"),
+            Omap1Point::UwireLcd { cs, reset_gpio, view } => {
+                w.variant("uwire-lcd");
+                w.field("cs", cs);
+                w.field("reset-gpio", reset_gpio);
+                w.field("view", view);
+            }
+            Omap1Point::Nand => w.variant("nand"),
+            Omap1Point::Mmc { host } => {
+                w.variant("mmc");
+                w.field("host", host);
+            }
+        }
+    }
+}
+
+digest_record!(Omap1Point);

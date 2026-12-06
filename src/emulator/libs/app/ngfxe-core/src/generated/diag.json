@@ -1,0 +1,420 @@
+{
+  "content_type": "text/plain",
+  "events_max": 32,
+  "kinds": {
+    "bars": {
+      "shown": {
+        "type": "bool"
+      },
+      "t": {
+        "max": 10000000000,
+        "type": "whole"
+      }
+    },
+    "beat": {
+      "audio": {
+        "max": 16,
+        "type": "text"
+      },
+      "cost_us": {
+        "max": 10000000.0,
+        "min": 0.0,
+        "type": "number"
+      },
+      "dpr": {
+        "max": 16.0,
+        "min": 0.0,
+        "type": "number"
+      },
+      "est": {
+        "fields": {
+          "canvas_mb": {
+            "max": 65536.0,
+            "min": 0.0,
+            "type": "number"
+          },
+          "decoded_mb": {
+            "max": 65536.0,
+            "min": 0.0,
+            "type": "number"
+          },
+          "layer_mb": {
+            "max": 65536.0,
+            "min": 0.0,
+            "type": "number"
+          },
+          "layers": {
+            "max": 100000,
+            "type": "whole"
+          }
+        },
+        "type": "object"
+      },
+      "fit": {
+        "max": 64,
+        "type": "whole"
+      },
+      "fps": {
+        "max": 1000.0,
+        "min": 0.0,
+        "type": "number"
+      },
+      "frame_p95_ms": {
+        "max": 600000.0,
+        "min": 0.0,
+        "type": "number"
+      },
+      "frames_ms": {
+        "max": 600000,
+        "type": "whole"
+      },
+      "frames_over_50": {
+        "max": 1000000,
+        "type": "whole"
+      },
+      "guest_ms": {
+        "max": 10000000000000,
+        "type": "whole"
+      },
+      "js_heap_mb": {
+        "max": 65536.0,
+        "min": 0.0,
+        "type": "number"
+      },
+      "lights_lit": {
+        "max": 1000,
+        "type": "whole"
+      },
+      "long_task_ms": {
+        "max": 10000000,
+        "type": "whole"
+      },
+      "long_tasks": {
+        "max": 1000000,
+        "type": "whole"
+      },
+      "phone": {
+        "max": 16,
+        "type": "text"
+      },
+      "scale": {
+        "max": 64,
+        "type": "whole"
+      },
+      "speed_pct": {
+        "max": 100000,
+        "type": "whole"
+      },
+      "stage": {
+        "max": 100000,
+        "type": "pair"
+      },
+      "t": {
+        "max": 10000000000,
+        "type": "whole"
+      },
+      "visible": {
+        "type": "bool"
+      },
+      "wasm_mb": {
+        "max": 65536.0,
+        "min": 0.0,
+        "type": "number"
+      },
+      "wasm_table": {
+        "max": 100000000,
+        "type": "whole"
+      },
+      "xlat_compile_ms": {
+        "max": 100000000.0,
+        "min": 0.0,
+        "type": "number"
+      }
+    },
+    "error": {
+      "message": {
+        "max": 300,
+        "type": "text"
+      },
+      "source": {
+        "max": 16,
+        "type": "text"
+      },
+      "stack": {
+        "max": 300,
+        "type": "text"
+      },
+      "t": {
+        "max": 10000000000,
+        "type": "whole"
+      }
+    },
+    "phone": {
+      "action": {
+        "max": 16,
+        "type": "text"
+      },
+      "dsp": {
+        "max": 8,
+        "type": "text"
+      },
+      "model": {
+        "max": 64,
+        "type": "text"
+      },
+      "skin": {
+        "max": 64,
+        "type": "text"
+      },
+      "t": {
+        "max": 10000000000,
+        "type": "whole"
+      }
+    },
+    "sound": {
+      "action": {
+        "max": 8,
+        "type": "text"
+      },
+      "t": {
+        "max": 10000000000,
+        "type": "whole"
+      }
+    },
+    "start": {
+      "commit": {
+        "max": 40,
+        "type": "text"
+      },
+      "cores": {
+        "max": 1024,
+        "type": "whole"
+      },
+      "device_memory": {
+        "max": 1024.0,
+        "min": 0.0,
+        "type": "number"
+      },
+      "dpr": {
+        "max": 16.0,
+        "min": 0.0,
+        "type": "number"
+      },
+      "dsp": {
+        "max": 8,
+        "type": "text"
+      },
+      "isolated": {
+        "type": "bool"
+      },
+      "mode": {
+        "max": 8,
+        "type": "text"
+      },
+      "model": {
+        "max": 64,
+        "type": "text"
+      },
+      "platform": {
+        "max": 32,
+        "type": "text"
+      },
+      "screen": {
+        "max": 100000,
+        "type": "pair"
+      },
+      "skin": {
+        "max": 64,
+        "type": "text"
+      },
+      "stage_look": {
+        "max": 16,
+        "type": "text"
+      },
+      "t": {
+        "max": 10000000000,
+        "type": "whole"
+      },
+      "theme": {
+        "max": 32,
+        "type": "text"
+      },
+      "ua": {
+        "max": 256,
+        "type": "text"
+      },
+      "version": {
+        "max": 40,
+        "type": "text"
+      }
+    },
+    "unclean": {
+      "age_ms": {
+        "max": 10000000000000,
+        "type": "whole"
+      },
+      "last": {
+        "fields": {
+          "audio": {
+            "max": 16,
+            "type": "text"
+          },
+          "cost_us": {
+            "max": 10000000.0,
+            "min": 0.0,
+            "type": "number"
+          },
+          "dpr": {
+            "max": 16.0,
+            "min": 0.0,
+            "type": "number"
+          },
+          "est": {
+            "fields": {
+              "canvas_mb": {
+                "max": 65536.0,
+                "min": 0.0,
+                "type": "number"
+              },
+              "decoded_mb": {
+                "max": 65536.0,
+                "min": 0.0,
+                "type": "number"
+              },
+              "layer_mb": {
+                "max": 65536.0,
+                "min": 0.0,
+                "type": "number"
+              },
+              "layers": {
+                "max": 100000,
+                "type": "whole"
+              }
+            },
+            "type": "object"
+          },
+          "fit": {
+            "max": 64,
+            "type": "whole"
+          },
+          "fps": {
+            "max": 1000.0,
+            "min": 0.0,
+            "type": "number"
+          },
+          "frame_p95_ms": {
+            "max": 600000.0,
+            "min": 0.0,
+            "type": "number"
+          },
+          "frames_ms": {
+            "max": 600000,
+            "type": "whole"
+          },
+          "frames_over_50": {
+            "max": 1000000,
+            "type": "whole"
+          },
+          "guest_ms": {
+            "max": 10000000000000,
+            "type": "whole"
+          },
+          "js_heap_mb": {
+            "max": 65536.0,
+            "min": 0.0,
+            "type": "number"
+          },
+          "lights_lit": {
+            "max": 1000,
+            "type": "whole"
+          },
+          "long_task_ms": {
+            "max": 10000000,
+            "type": "whole"
+          },
+          "long_tasks": {
+            "max": 1000000,
+            "type": "whole"
+          },
+          "phone": {
+            "max": 16,
+            "type": "text"
+          },
+          "scale": {
+            "max": 64,
+            "type": "whole"
+          },
+          "speed_pct": {
+            "max": 100000,
+            "type": "whole"
+          },
+          "stage": {
+            "max": 100000,
+            "type": "pair"
+          },
+          "t": {
+            "max": 10000000000,
+            "type": "whole"
+          },
+          "visible": {
+            "type": "bool"
+          },
+          "wasm_mb": {
+            "max": 65536.0,
+            "min": 0.0,
+            "type": "number"
+          },
+          "wasm_table": {
+            "max": 100000000,
+            "type": "whole"
+          },
+          "xlat_compile_ms": {
+            "max": 100000000.0,
+            "min": 0.0,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "prev_session": {
+        "max": 16,
+        "type": "text"
+      },
+      "prev_visible": {
+        "type": "bool"
+      },
+      "t": {
+        "max": 10000000000,
+        "type": "whole"
+      }
+    },
+    "zoom": {
+      "from": {
+        "max": 64,
+        "type": "whole"
+      },
+      "how": {
+        "max": 8,
+        "type": "text"
+      },
+      "t": {
+        "max": 10000000000,
+        "type": "whole"
+      },
+      "to": {
+        "max": 64,
+        "type": "whole"
+      }
+    }
+  },
+  "octets_max": 8192,
+  "path": "/api/diag/v1",
+  "rate": {
+    "burst": 20,
+    "refill_s": 3
+  },
+  "schema": "ngfxe.diag/1",
+  "seq_max": 1000000000,
+  "session_len": 16,
+  "wire": 1
+}

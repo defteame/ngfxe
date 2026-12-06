@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): a skin manifest of `ngfxe.skin/3` is refused in the words of any schema ngfxe does not
+# read, and `ngfxe skin upgrade` goes with `Manifest::upgraded` and the check's note. The refusal's words lose their
+# "(and ...)" list. No manifest of the tree is /3 [C: the assets' skin.json files and the tests' drawn package;
+# CHANGELOG 0.2.0].
+#
+# Fails without it [C:run]: `ngfxe-cli`'s `a_third_schema_refused_cutout_by_view_and_a_package_that_travels`. No A/B
+# output moves.

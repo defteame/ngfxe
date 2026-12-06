@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-assembly"
+description = "Builds a machine from a resolved board: node instances, parts at their attachment points, links"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["upp"]
+# Families and node crates: each node crate is a feature, `node-<slug>` (the crate, the models only it composes, its arm
+# in `AnyNode`, `NodeKnobs` and each `SocKind` dispatch). A family's feature bundles its boards' node crates and turns
+# on the catalogue's family of the same name. A family selects crates, never behaviour. Without one the assembly builds
+# no node and refuses every line; `cargo xtask check-features` builds it so.
+#
+# The `upp` family.
+upp = ["node-upp", "ngfxe-catalogue/upp"]
+# The UPP node crate and the models its knobs name: the UEM (the RTC's backup cell) and the SIM holder.
+node-upp = ["dep:ngfxe-node-upp", "dep:ngfxe-pmic-uem", "dep:ngfxe-part-sim"]
+#
+# The `tiku` family, in bring-up, in no default bundle.
+tiku = ["node-tiku", "ngfxe-catalogue/tiku"]
+node-tiku = ["dep:ngfxe-node-tiku"]
+# LLE mode: each enabled node crate's `dsp-lle` (UPP: agent 1, LLE parts in the models, the megacell's blocks; TIKU: its
+# two DSP cores). `ngfxe-emu-session` turns it on natively; the web has it in its LLE module only.
+dsp-lle = ["ngfxe-node-upp?/dsp-lle", "ngfxe-node-tiku?/dsp-lle"]
+# LLE mode's translator, native: each enabled node crate's `xlat-native`. `ngfxe-emu-session` turns it on.
+xlat-native = ["dsp-lle", "ngfxe-node-upp?/xlat-native"]
+# LLE mode's translator in the browser: each enabled node crate's `xlat-wasm`. The web core's LLE module and the bench's
+# wasm module turn it on.
+xlat-wasm = ["dsp-lle", "ngfxe-node-upp?/xlat-wasm"]
+# The MCU's translator in the browser executor (on by default; the page's `?mcuxlat=off` turns it off). The bench's wasm
+# module and the web core's LLE module turn it on.
+mcu-xlat-wasm = ["xlat-wasm", "ngfxe-node-upp?/mcu-xlat-wasm"]
+
+[dependencies]
+# LST1 traces read in order (`lst1::replay`)
+ngfxe-bytes = { workspace = true }
+ngfxe-digest = { workspace = true }
+ngfxe-emu-core = { workspace = true }
+# the flash check at reset, the landmarks, the DR4T header
+ngfxe-emu-instruments = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+ngfxe-emu-machine = { workspace = true }
+# the UPP node crate (`node-upp`)
+ngfxe-node-upp = { workspace = true, optional = true }
+# the TIKU node crate (`node-tiku`)
+ngfxe-node-tiku = { workspace = true, optional = true }
+# the catalogue and resolver, with no family of its own: the features above turn its families on
+ngfxe-catalogue = { workspace = true }
+# the descriptors a board is built from: its nodes, media sources, key pad, DSP pairing
+ngfxe-desc = { workspace = true }
+# LST1 traces replayed on the ARM core and compared (`lst1`)
+ngfxe-cpu-arm = { workspace = true }
+# the UEM's RTC backup cell, filled from the knobs (`node-upp`)
+ngfxe-pmic-uem = { workspace = true, optional = true }
+ngfxe-part-mem = { workspace = true }
+# the camera scene: a picture the frontend decoded (`--camera FILE`)
+ngfxe-part-camera = { workspace = true }
+ngfxe-part-display = { workspace = true }
+# the SIM holder, filled from the configuration (`node-upp`)
+ngfxe-part-sim = { workspace = true, optional = true }
+ngfxe-vnet = { workspace = true }
+# the MDI transcript file (`--dsp replay:FILE`, `--mdi-transcript`)
+ngfxe-mdi = { workspace = true }

@@ -1,0 +1,89 @@
+schema: 7
+designator: "RH-116"
+census: "joined"
+
+library:
+  - row: 102
+    designator: "RH-116"
+    packages: 5
+    mcu_sw_versions: 3
+    first_version: "06.20"
+    last_version: "07.60"
+    source: "prior:manifest row 102"
+census_packages: 4
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "eb7ac9ee5616906b88056fb4953e988c8df23c000f4c5ca2ff703e1414694038"
+    version: "06.20"
+    version_source: "identity-block"
+    date: "19-06-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-116"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh116__06.20.mcusw"
+        size: 10157847
+        sha256: "d4da2d88276332bf87153039215d34a2c3c65af4e251e67410f55367dc8131f9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "dd365a2794ece862cb74e979fa890b162922a61c2a5829a8eadb0869fab2247b"
+    packages:
+      - file: "RH-116_dp_00.53_ams_sw-06.20.exe"
+        size: 47171391
+        sha256: "bcf6846842291212b7e9b96190f14f4dfe3fa7041c147285c5a067125bbb1e19"
+      - file: "RH-116_dp_00.58_ams_sw-06.20.exe"
+        size: 57652958
+        sha256: "de720838d09b705d591d25409861224553218ec7761c0accf77960c22fb116f6"
+      - file: "RH-116_dp_05.00_CARE_sw-06.20.exe"
+        size: 51367885
+        sha256: "a3aaffe68b986f483f26a9812007d9a8e5cd5c066ef23260f0e3131ca5220600"
+  - build: "3dbeca6c537f757900083dc27463f83c235a5ae4f0403ec6566658068128189c"
+    version: "07.60"
+    version_source: "identity-block"
+    date: "10-04-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-116"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh116__07.60.mcusw"
+        size: 10162549
+        sha256: "290f9d500623ab9e3dc0e9e8dffd14deb68c2c20864fb417aa19679e962c4e4d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "1e15ea2cd6dcb72051f3849566652abe9463c7314d4f969a32f71e430fa0385d"
+    packages:
+      - file: "rh116_CareDP_7.0_07.60.exe"
+        size: 90453311
+        sha256: "008c4f3e78017130732cae9e6c5fa56e83b846ed848c69bf366913c60fcb1a91"

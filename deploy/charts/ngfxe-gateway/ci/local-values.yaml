@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# A local gateway's values, for `cargo xtask deploy check`: a loopback origin, no gate, the defaults.
+image:
+  digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+env: local
+origin: http://127.0.0.1:8080

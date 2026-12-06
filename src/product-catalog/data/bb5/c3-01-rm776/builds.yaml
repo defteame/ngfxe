@@ -1,0 +1,50 @@
+schema: 7
+designator: "RM-776"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-776"
+    packages: 2
+    mcu_sw_versions: 1
+    first_version: "06.50"
+    last_version: "06.50"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT"
+census_packages: 1
+
+builds:
+  - build: "c5f5da28930129afca4e26aba2bf88198d6c7d6d4ae6546ff2fe284dffe699de"
+    version: "06.50"
+    version_source: "identity-block"
+    date: "10-06-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-776"
+    asic_ids:
+      - "0003192103002107"
+      - "0003192103022107"
+      - "000C192103002107"
+      - "000C192103022107"
+      - "000C192103032108"
+      - "4003192103022107"
+      - "4003192103032108"
+      - "400C192103022107"
+      - "400C192103032108"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm776__06.50.mcusw"
+        size: 31959631
+        sha256: "c5f5da28930129afca4e26aba2bf88198d6c7d6d4ae6546ff2fe284dffe699de"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x004C0000"
+        size: 2620464
+        code_id: "7df7bec3c6177382ef248dcbcbb7d851fd26f283068872d9201cc19ca9355a75"
+    packages:
+      - file: "rm776_CareDP_1.10_NDT_06.50.exe"
+        size: 81742496
+        sha256: "72b6700d270d828913d2ddea805877b8068ab0780683c0084ee824ecf1af1630"

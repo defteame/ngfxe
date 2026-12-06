@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): the kit's gallery gains, on each board after Marks and code, the fields in their states
+# (an invalid and a disabled field, a text area, a search, a prefix, radio buttons), what shows something on its way
+# (progress, spinners, skeletons) and more overlays (a side sheet, a toast and the palette by their buttons, a tooltip
+# held open on the compact board); and its own toasts' host.
+#
+# The test that fails without it: Specimens.test.tsx (its 3 tests: the file is new).
+#
+# The shots it moves, in the shot matrix: the state kit, whole, at 1440 under a mouse and 390 under a finger, both
+# modes (4 shots), each board longer by its three sections. No other state shows the gallery; kit-states and its
+# kit-open-* overlays are new states, not moves. No machine or A/B output moves.

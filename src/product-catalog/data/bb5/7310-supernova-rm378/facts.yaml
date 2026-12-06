@@ -1,0 +1,526 @@
+schema: 7
+
+summary:
+  designator: "RM-378"
+  aliases: []
+  model: "7310 Supernova"
+  names:
+    - "7310 Supernova"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPS v3.03"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 5th FP1"
+  announced: "2008-06-27"
+  released: "2008-06"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 1
+  mcu_sw_versions: 1
+  first_version: "07.51"
+  last_version: "07.51"
+  census: "joined"
+  builds: 2
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    - value: "RM-378"
+      evidence: "[C:fw]"
+      source: "census:bb5 product types; the listing of the full library"
+      note: "the library's product type: its packages' names and its images name it"
+    - value: "the builds' identity field spells the type `RM-379`"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    value: "BB5"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm378/L3L4 p. 101"
+    note: "[C] prior:matrix row 7310 Supernova RM-378"
+  names:
+    - value: "Nokia 7310 Supernova, product type RM-378; one manual for RM-378 and RM-379"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm378/L3L4 p. 1, p. 17"
+      note: "[C] prior:matrix row 7310 Supernova RM-378"
+    - value: "the builds' product strings: Nokia 7310"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "RM-379: the other band variant (RM-378 EGSM 850/1800/1900, RM-379 EGSM 900/1800/1900); no other hardware difference documented"
+      evidence: "[C:fw]"
+      source: "doc:rm378/L3L4 p. 17; doc:rm378/L1L2 p. 1"
+    - value: "7210 / 7610 Supernova share the RAPS_V3.03 engine"
+      evidence: "[D]"
+  radio:
+    - value: "GSM/EDGE 850/1800/1900 (triple band, no WCDMA); EGPRS and GPRS MSC 32"
+      evidence: "[C:fw]"
+      source: "doc:rm378/L3L4 p. 17-18"
+    - value: "GSM 850/900/1800/1900"
+      evidence: "[W]"
+      source: "https://mobile-review.com/phonemodels/nokia/nokia-7310-supernova-en.shtml, read 2026-10-09"
+    - value: "900/1800/1900"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_7310_supernova-2446.php, read 2026-10-09"
+  ui_platform:
+    - value: "'Series 40'"
+      evidence: "[C:fw]"
+      source: "doc:rm378/L1L2 p. 1"
+    - value: "Series 40 5th Edition, Feature Pack 1"
+      evidence: "[W]"
+      source: "https://mobile-review.com/phonemodels/nokia/nokia-7310-supernova-en.shtml, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2008-06-27"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1231580 (http://web.archive.org/web/20080630194613/http://www.nokia.com/A4136001?newsid=1231580), read 2026-10-10"
+      note: "Nokia's release: dated 'June 27, 2008': 'Nokia today unveiled a new range of products ... the new Nokia Supernova range' (7610, 7510, 7310, 7210); expected at the announcement: 'The Nokia 7310 Supernova is available in the second quarter of 2008'"
+    - value: "2008-06"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_7310_supernova-2446.php (http://web.archive.org/web/20241210135122/https://www.gsmarena.com/nokia_7310_supernova-2446.php), read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2008, June"
+  released:
+    value: "2008-06"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_7310_supernova-2446.php (http://web.archive.org/web/20241210135122/https://www.gsmarena.com/nokia_7310_supernova-2446.php), read 2026-10-10"
+    note: "GSMArena (a phone database): Released 2008, June"
+  dates:
+    - value: "L1/L2 1.0 2008-05-14; L3/L4 Issue 1 06/2008 (watermarked draft per the matrix); schematics (RM-379) v1.0 undated"
+      evidence: "[C:fw]"
+      source: "doc:rm378/L3L4 p. 2; archive file names"
+    - value: "June 2008"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_7310_supernova-2446.php, read 2026-10-09"
+
+silicon:
+  family:
+    - value: "one node: 'RAP ... functionality for GSM EDGE'"
+      evidence: "[C:fw]"
+      source: "doc:rm378/L3L4 p. 101"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "conflict: the table prints 'RAP3GS v23.1' D2800"
+      evidence: "[C:fw]"
+      source: "doc:rm378/L3L4 p. 101"
+    - value: "the schematic draws 'RAPS_V3.03'"
+      evidence: "[C:fw]"
+      source: "doc:rm378/Sch p. 8"
+    - value: "prior:matrix: RAP3GS v23.1"
+      evidence: "[C]"
+      source: "prior:matrix row 7310 Supernova RM-378"
+    - value: "a GSM-only phone fits RAPS"
+      evidence: "[D]"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101003000 010C192101013000 030C192101033000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+    evidence: "[D]"
+    source: "census:bb5 SoC"
+  clocks:
+    - value: null
+      evidence: "[U]"
+      source: "doc:rm378/L3L4 p. 101-116"
+      note: "no clocking paragraph"
+    - value: "32.768 kHz on AVILMA; SYSCLK to the Bluetooth chip"
+      evidence: "[C:fw]"
+      source: "doc:rm378/Sch p. 5, p. 19"
+  dsp:
+    - value: "a cellular DSP inside the RAPS"
+      evidence: "[D]"
+      note: "from the ST_CDSP_... RF self tests"
+    - value: null
+      evidence: "[U]"
+      source: "doc:rm378/L3L4 p. 88-91"
+      note: "type, count and clock not stated"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    value: "N2200 AVILMA ('mainly the audio ASIC'; drawn AVILMA_1.05C) + N2300 BETTY ('basically the energy management controller'; drawn BETTY_V2.1_V2.2_LFA); power key on AVILMA PWRONX, 32.768 kHz crystal on AVILMA, SIM through AVILMA, master reset threshold in BETTY, charging under the pair; both on the RAP's CBUS"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 101, p. 105-106; doc:rm378/Sch p. 5-6"
+  companions:
+    - value: "TV-out engine drawn Epson S1D13771B00B100 on the display sheet; headphone amplifier TPA6130A2; IHF amplifier TPA2012D2; microSD level shifter LP3929"
+      evidence: "[C:fw]"
+      source: "doc:rm378/Sch p. 12, p. 15, p. 18, p. 21"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RAPGSM RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N1001 'RF IC' (unnamed in the manual), drawn RF9006E3.2; FEM N1002 quad band drawn RF3250_E10.2"
+      evidence: "[C:fw]"
+      source: "doc:rm378/L3L4 p. 101; doc:rm378/Sch p. 2"
+    - value: "prior:matrix: unnamed"
+      evidence: "[C]"
+      source: "prior:matrix row 7310 Supernova RM-378"
+
+memory:
+  flash:
+    - value: "512 Mbit NOR in combo D2802 stacked with the RAP, drawn JZ58F0046L0Y1GE ('COMBO 32Mx16 NOR')"
+      evidence: "[C:fw]"
+      source: "doc:rm378/L3L4 p. 101; doc:rm378/Sch p. 8"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "256 Mbit DRAM ('16Mx16 DDR DRAM') in the combo"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 101; doc:rm378/Sch p. 8"
+  nand_combo:
+    value: "NOR + DDR combo on the RAPS; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rm378/Sch p. 8"
+  card:
+    value: "microSD hot swap up to 4 GB, level shifter VMMC 2.85 V, push detect"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 17, p. 108"
+  user_drive:
+    value: "32 MB + microSD"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_7310_supernova-2446.php, read 2026-10-09"
+
+parts:
+  display:
+    - value: "2 in 240x320, 16M colours, 24-pin board-to-board"
+      evidence: "[C:fw]"
+      source: "doc:rm378/L3L4 p. 17, p. 108"
+    - value: "TFT"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_7310_supernova-2446.php, read 2026-10-09"
+  keypad:
+    value: "bar; matrix rows on GENIO 32-37, columns on GENIO 39-42; power on AVILMA PWRONX"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 106, p. 108"
+  camera:
+    value: "2 Mpix (SMIA65 per the L1/L2) 4x zoom, CCP into the RAPS, no accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 17; doc:rm378/L1L2 p. 1; doc:rm378/Sch p. 3, p. 8"
+  audio:
+    value: "earpiece and vibra on AVILMA; two IHF speakers via an extra amplifier (TPA2012D2); digital microphone into the RAP; TPA6130A2 for the AV jack"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 109; doc:rm378/Sch p. 12, p. 15"
+  fm:
+    value: "RDS stereo radio in the Bluetooth/FM part (BTHFMRDS_2.0D / BCM2048KUBGT)"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 17; doc:rm378/Sch p. 11, p. 19"
+  bluetooth:
+    value: "BCM2048 N6000 (BCM2048KUBGT, block BTHFMRDS2.0D), Bluetooth 2.0 + EDR"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 17, p. 101; doc:rm378/Sch p. 19"
+  irda:
+    value: "none in the feature list (an IRDA_CMT bus name on the top sheet)"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 17-18; doc:rm378/Sch p. 3"
+  usb:
+    value: "USB 2.0 full speed on micro-USB X2002"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 17, p. 101, p. 106"
+  connector:
+    value: "micro-USB X2002, separate 2 mm charger connector, 2.5 mm AV with HS_MIC/TVout on pin 3, microSD, battery X2070"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 17-18, p. 101, p. 105, p. 110-111"
+  vibra:
+    value: "on AVILMA"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 109"
+  lights:
+    value: "display 4 LEDs, keypad 4 LEDs"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 108"
+  sensors:
+    value: null
+    evidence: "[U]"
+    source: "doc:rm378/L3L4 p. 101-111"
+    note: "none named"
+  battery:
+    - value: "one SIM, 1.8 V / 3.0 V, RAP - AVILMA N2200 - contacts, detection by the BSI line, under the battery"
+      evidence: "[C:fw]"
+      source: "doc:rm378/L3L4 p. 107"
+    - value: "battery BL-4CT 860 mAh, blade X2070"
+      evidence: "[C:fw]"
+      source: "doc:rm378/L3L4 p. 101, p. 104"
+  unusual:
+    value: "TV-out through an Epson S1D13771 on the GSM-only RAPS; WLAN: none; GPS: none; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm378/L3L4 p. 17; doc:rm378/Sch p. 18"
+
+boards:
+  engine:
+    - value: "main board 2fra"
+      evidence: "[C:fw]"
+      source: "doc:rm378/L3L4 p. 101"
+    - value: "schematic is RM-379's"
+      evidence: "[C:fw]"
+      source: "doc:rm378/Sch file name"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "2 builds; depth sampled: read from 1 package staged from the full library (RM-378_DP20_1.00__sw-07.51.exe); packages: listed 1 ok 1; images by role: content 1 core 1 ppm 1; versions 07.51 to 09.40; dates 23-05-08 to 06-11-08; decryption none needed, plain 2; builds shared with RM-379; the Care packing lists' versions 07.51"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "1 package named for the type in the full library's listing; one version by name, 07.51; 1 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 1 installers in 1 members, 0.02 GiB; package styles: DP20 x1; software versions by name: 1 (07.51 .. 07.51); data-package versions: 1 (1.00 .. 1.00); variants by name: -"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-378_DP20_1.00__sw-07.51.exe (largest, 23 MB)"
+  versions:
+    value: "07.51, 09.40"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101003000 010C192101013000 030C192101033000 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x40000; partitions written (name=size): CMT NOLO=15564 CMT UPDAPP=389120 CMT DSP0=1179644 CMT MCUSW=16182980 CMT SWBL=524288 CMT SUSD=4096 CMT NOR_DATA_CF=1156 CMT PPM=6946816; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 1178664-1178668 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "23-24 self-tests named in a build: ST_AMB_LIGHT_SENSOR_TEST ST_BACKLIGHT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_TVOUT_IF_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "55 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "raps-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "tpa6130"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "s1d13771"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "rf9006"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl4ct"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 3 of the 1 package the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2008; S40 5th FP1; RAPS v3.03 (table: RAP3GS v23.1); none; AVILMA + BETTY; oddities: GSM-only RAPS, TV-out S1D13771, RF9006; confidence medium (engine name disputed)"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm378/L3L4 (p. 1-2, 17-18, 83-91, 101-112), doc:rm378/L1L2 p. 1, doc:rm378/Sch (RM-379, labels); missing: an RM-378 schematic, parts list, HWID, clocking text"
+  documents_status: null
+  web: []

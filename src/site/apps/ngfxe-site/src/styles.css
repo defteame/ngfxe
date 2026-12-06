@@ -1,0 +1,144 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The landing page's styles: the UI kit, the brand, the default theme (Geist self-hosted) and Tailwind's scan of the
+   page's sources; then the phone's outline behind the page (`src/Outline.tsx`). */
+
+@import "@ngfxe/ui-kit/styles.css";
+@import "@ngfxe/brand/styles.css";
+@import "@ngfxe/theme-default/theme.css";
+@source "./";
+
+/* The room the foot takes below the phone (`--foot`): the main part's last 2 rem and the foot's two lines with their
+   padding. The phone's height: the window's less that room and a rem above it, at most 92 % of the window's, between
+   34 and 54 rem, so the whole phone and the foot show on the first screen; on a narrow screen, where the page scrolls
+   anyway, as wide as the screen allows. In `Outline.tsx`'s view box the width is 0.4503 of the height, the screen's
+   middle 0.3249 of the way down (y 339.3 of 32..978) and the screen's frame 0.1352 of the height either side of it
+   (y 211.4 to 467.19). */
+.landing {
+  --foot: calc(2rem + 1rem + 2 * var(--text-note--line-height) + 0.5rem + 1.5rem);
+  --phone-h: clamp(34rem, min(92svh, 100svh - var(--foot) - 1rem), 54rem);
+}
+
+@media (width < 40rem) {
+  .landing {
+    --phone-h: min((100vw - 2rem) / 0.4503, 54rem);
+  }
+}
+
+/* a short, wide window (a phone turned on its side): a smaller phone, so the words and *Try it now* show on the first
+   screen; the page scrolls to the rest */
+@media (width >= 40rem) and (height < 34rem) {
+  .landing {
+    --phone-h: max(18rem, 100svh - 6rem);
+  }
+}
+
+/* The page's head is the phone's screen frame (twice 0.1352 of the phone's height, the wordmark in its middle), with
+   the phone behind it placed so the two frames meet. The head starts so the phone is centred in the window above the
+   foot's room (or 1 rem from the top, where the phone is taller). The words follow the frame, on the phone's body. */
+.landing-main {
+  padding-top: calc(max((100svh - var(--foot) - var(--phone-h)) / 2, 1rem) + (0.32486 - 0.13517) * var(--phone-h));
+}
+
+.landing-screen {
+  height: calc(2 * 0.13517 * var(--phone-h));
+}
+
+.landing-outline {
+  height: var(--phone-h);
+  left: 50%;
+  translate: -50% 0;
+  top: calc((0.13517 - 0.32486) * var(--phone-h));
+}
+
+/* the words and buttons reach at least the phone's foot, so the page's foot starts below the phone */
+.landing-phone {
+  min-height: calc((0.13517 + 1 - 0.32486) * var(--phone-h));
+}
+
+/* the wordmark: 27 x 8 cells, each a whole number of CSS pixels so it stays crisp, about 0.6 % of the phone's height
+   (some 60 % of the screen's width): 4 or 5 px on most windows */
+.wordmark {
+  --cell: max(2px, round(nearest, 0.006 * var(--phone-h), 1px));
+  width: calc(27 * var(--cell));
+  height: calc(8 * var(--cell));
+}
+
+/* words over the phone's lines: a halo of the page's background round every letter, solid next to it and gone a few
+   pixels out, so no line comes near a letter. Drop shadows on the block, not text shadows, which are painted run by
+   run (a link's over the letters beside it) */
+.over-outline {
+  filter: drop-shadow(0 0 0.5px var(--background)) drop-shadow(0 0 0.5px var(--background))
+    drop-shadow(0 0 0.75px var(--background)) drop-shadow(0 0 1px var(--background))
+    drop-shadow(0 0 1px var(--background)) drop-shadow(0 0 1.5px var(--background))
+    drop-shadow(0 0 2px var(--background)) drop-shadow(0 0 3px var(--background));
+}
+
+/* the outline: one-pixel hairlines in the element's colour (set by `Outline`'s caller), faint enough that the words
+   over it read as on a bare page; the keys, under the words and buttons, fainter still */
+[data-outline] path {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1px;
+}
+
+[data-outline] .outline-faint {
+  opacity: 0.65;
+}
+
+/* the earpiece's recess has no hard edge on the phone: barely there */
+[data-outline] .outline-recess {
+  opacity: 0.35;
+}
+
+[data-outline] .outline-keys {
+  opacity: 0.6;
+}
+
+[data-outline] .outline-keys.outline-faint {
+  opacity: 0.4;
+}
+
+/* the soft keys' two lines, as the keys; a faint light on the screen in the page's blue */
+[data-outline] .outline-accent {
+  opacity: 0.6;
+}
+
+[data-outline] .outline-glow-stop {
+  stop-color: var(--primary);
+  stop-opacity: 0.14;
+}
+
+[data-outline] .outline-glow-stop:last-child {
+  stop-opacity: 0;
+}
+
+/* the handsets printed on the keys: filled */
+[data-outline] .outline-fill {
+  stroke: none;
+}
+
+/* drawn in once on load (`--dur-reveal`), the light coming on as the drawing ends; at once under reduced motion */
+@media (prefers-reduced-motion: no-preference) {
+  [data-outline] path[pathLength] {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: outline-draw var(--dur-reveal) var(--ease-out) var(--dur-fast) forwards;
+  }
+
+  [data-outline] .outline-glow,
+  [data-outline] .outline-fill {
+    opacity: 0;
+    animation: outline-light calc(0.6 * var(--dur-reveal)) ease-out calc(0.45 * var(--dur-reveal)) forwards;
+  }
+}
+
+@keyframes outline-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes outline-light {
+  to {
+    opacity: 1;
+  }
+}

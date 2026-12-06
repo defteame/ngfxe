@@ -1,0 +1,854 @@
+schema: 7
+
+summary:
+  designator: "NHL-4JX"
+  aliases: []
+  model: "7250i"
+  names:
+    - "7250i"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+    - "UPP8M v2.6"
+  pmic:
+    - "UEMK v4.4"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2003-03-25"
+  released: null
+  form_factor: "bar"
+  line: "fashion"
+  weight_g: 92
+  size_mm: "105 x 44 x 19"
+  volume_cc: 73
+  display_in: null
+  battery_mah: 720
+  photos: 7
+  packages: 7
+  mcu_sw_versions: 5
+  first_version: "03.22"
+  last_version: "05.41"
+  census: "joined"
+  builds: 5
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 7250i was a fashion phone with a built-in camera, first shown by Nokia at Telexpo in São Paulo on 25
+      March 2003 and announced for Europe and Asia-Pacific on 4 June 2003. It revised the 7250 (NHL-4J) inside the same
+      slim body and was meant for buyers who pick a phone for its looks as much as its features. Nokia made its case on
+      a CIF camera with a low-light setting and simple image editing, multimedia messages, a colour screen of 128 x 128
+      pixels, an XHTML browser where the 7250 had a WAP 1.2.1 one, and a stereo FM radio, with downloadable Java games,
+      a wallet for paying online, SyncML synchronisation over the air and new seasonal colours. Shipments to Europe and
+      Asia-Pacific were due to begin that June.
+    evidence: "[W]"
+    source: "nokia-2003-03-26; nokia-2003-06-04-b; nokia-2002-11-04-i (the 7250's browser); wikipedia-7250i (the same body)"
+  lineup:
+    value: >-
+      Nokia first presented it in Brazil, as one of twelve devices for GSM, TDMA and CDMA networks that it brought to
+      Telexpo 2003, most of them due in Brazilian shops by the end of June; its release of 4 June 2003 then took it to
+      Europe and Asia-Pacific. It was the 7250 (NHL-4J) brought up to date, in the same design and, in the catalog,
+      under the same service manual and parts list, with an XHTML browser, a phone book of 500 names and new colours.
+      Nokia's annual report for 2003 placed it in the fashion category of its Focused Appeal business line, beside the
+      8910i (NHM-4NX) in the premium category. The 6610i (RM-37), announced in April 2004, carried the same hardware in
+      a plainer case for business users.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-03-26; nokia-2003-06-04-b; nokia-2002-11-04-i; nokia-guide-7250i (the 500 names); gsmarena-7250-2004 (the 7250's 300); nokia-20f-2003; wikipedia-7250i; mobile-review-2004-08-16; the catalog: identity.names, identity.relations, RM-37 identity.announced"
+  design:
+    value: >-
+      A slim bar of 105 x 44 x 19 mm and 92 grams in the 7250's design: a keypad set off by bold stripes, a four-way
+      scroll key, two selection keys and volume keys, and Xpress-on covers on both faces that its owner could swap, the
+      key mat sitting in the front one; the camera looks out from the back. Nokia aimed it at style-conscious buyers and
+      announced it in new seasonal colours without naming them. Its press photo bank showed it in green and in blue, and
+      GSMArena listed it in blue, plum, brown, olive, grey and green.
+    evidence: "[W]"
+    source: "gsmarena-2004 (the size, the weight, the colours listed); wikipedia-7250i (the same design as the 7250); nokia-2002-11-04-i (the 7250's keypad and scroll key); nokia-guide-7250i (the keys, the covers, the lens); nokia-2003-06-04-b (the buyers, the seasonal colours); nokia-photos-2003 (green and blue)"
+  inside:
+    value: >-
+      Inside it is a UPP8M version 2.2 phone, later built with the backwards-compatible version 2.6, with a UEMK power
+      chip and a Helga radio chip that a Helgo replaced from hardware id 1455. One combo package holds 128 Mbit of NOR
+      flash and 8 Mbit of SRAM; from November 2004 a combo with 16 Mbit of UTRAM took its place, needing MCU software
+      4.63 or later. Its CIF camera reaches the processor through an STV0900 accelerator on the display's serial lines,
+      the stereo FM receiver is a TEA5767 that uses the headset lead as its aerial, and a stereo amplifier drives the
+      hands-free speaker. Its system module is the TB3 board, which the 7250 and the 6610i use too.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.main_asic_alternatives, silicon.pmic, silicon.rf, boards.hwid, memory.nand_combo, memory.ram, parts.camera, silicon.companions, parts.fm, parts.audio, boards.engine, NHL-4J identity.relations"
+  reception:
+    value: >-
+      No review of the 7250i itself was found. Mobile-Review came back to its hardware in August 2004, when it reviewed
+      the 6610i (RM-37): it found that phone technically identical to the 7250i, the same set of functions in a
+      different case.
+    evidence: "[W]"
+    source: "mobile-review-2004-08-16"
+    note: "looked for a review of the 7250i: Mobile-Review's English index of reviews (its capture of 1 January 2005) lists the 7250 and the 6610i but no 7250i, the archive holds no capture of an English 7250i review, and its Russian page was not read; GSMArena's page of October 2004 links no review"
+  after:
+    value: >-
+      No source read names what replaced it. Nokia's annual report for 2003, filed in February 2004, still counted it
+      among its current fashion phones, with the 7200 (RH-23) and its textile covers still to come in that category, and
+      Nokia's releases for two car kits, in March and June 2004, listed it among the phones they supported. The
+      catalog's builds for it run to version 5.41, dated 9 February 2005. Wikipedia names the 7610 (RH-51) as its
+      successor, without a reference, and gives 2006 as the year it was discontinued.
+    evidence: "[W] [C:fw]"
+    source: "nokia-20f-2003; nokia-2004-03-17-d; nokia-2004-06-02; the catalog: firmware.census, firmware.versions; wikipedia-7250i"
+  notable:
+    - value: >-
+        Made public in Brazil first: one of twelve devices Nokia brought to Telexpo in São Paulo on 25 March 2003, ten
+        weeks before Nokia announced it for Europe and Asia-Pacific
+      evidence: "[W]"
+      source: "nokia-2003-03-26; nokia-2003-06-04-b"
+    - value: >-
+        Nokia's Brazilian release presented it as the fashion range's first camera phone, although the 7250 (NHL-4J),
+        announced in November 2002, already had a camera
+      evidence: "[W]"
+      source: "nokia-2003-03-26; nokia-2002-11-04-i"
+      note: "Nokia's words: 'the first model of the mobile phone fashion line, with a built-in photographic camera'"
+    - value: >-
+        An XHTML browser where the 7250 had one for WAP 1.2.1, with a ready link to Nokia's new mobile site, whose
+        content was made for XHTML
+      evidence: "[W]"
+      source: "nokia-2003-06-04-b; nokia-2002-11-04-i"
+    - value: >-
+        Room for 500 names in its phone book, where the 7250 (NHL-4J) had 300
+      evidence: "[W]"
+      source: "nokia-guide-7250i; gsmarena-7250-2004 (the 7250's 300)"
+    - value: >-
+        A radio chip changed in mid-life: from hardware id 1455 a Helgo replaced the first Helga; the older chip still
+        fitted the new board, but the Helgo did not fit the old one
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.rf, boards.hwid"
+    - value: >-
+        The catalog's five builds for it, versions 3.22 to 5.41, are dated from 23 June 2003, the month Nokia expected
+        it to ship, to 9 February 2005
+      evidence: "[C:fw] [W]"
+      source: "the catalog: firmware.census, firmware.versions; nokia-2003-06-04-b (the month)"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-7250i"
+    note: "Wikipedia: a candybar; Nokia's releases speak only of a compact format"
+  dimensions:
+    value: "105 x 44 x 19 mm; 73 cc"
+    evidence: "[W]"
+    source: "gsmarena-2004"
+    note: "Nokia's releases and the user's guide give no size; Wikipedia gives the same figures"
+  weight:
+    value: "92 g"
+    evidence: "[W]"
+    source: "gsmarena-2004; wikipedia-7250i"
+    note: "Nokia gave 92 grams for the 7250 in its release of November 2002; none of Nokia's sources read gives the 7250i's own weight"
+  display:
+    value: "128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN)"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-06-04-b (the pixels); gsmarena-2004 (the colours, the kind); the catalog: parts.display (a 130 x 130 glass)"
+  battery:
+    value: "BLD-3, Li-Ion, 720 mAh"
+    evidence: "[W] [D]"
+    source: "nokia-guide-7250i (the battery's name); gsmarena-2004 (the chemistry, the capacity); the catalog: parts.battery"
+    note: "the catalog's capacity is the one the manual shared with the 7250 prints, and GSMArena agrees; the guide gives the BLD-3 a charging time of up to 1 h 30 min on the ACP-12 charger"
+  endurance:
+    value: "talk up to 2-5 h; standby 150-300 h"
+    evidence: "[W]"
+    source: "gsmarena-2004"
+    note: "none of Nokia's sources read gives the 7250i's times; Nokia's release of November 2002 gave the 7250 up to 5 h of talk and 300 h of standby, the upper ends here"
+  camera:
+    value: "CIF, 352 x 288 pixels, JPEG pictures; standard, portrait and night modes, a self-timer, simple image editing"
+    evidence: "[W] [C:fw]"
+    source: "gsmarena-2004 (the size); nokia-guide-7250i (the modes, the self-timer, the editing, JPEG); nokia-2003-06-04-b; the catalog: parts.camera"
+  memory:
+    value: "shared memory for contacts, messages, pictures, tones, calendar notes and Java applications: a pool of 3.5 MB and 4 MB of user memory; a multimedia message up to 45 kB; up to 500 names; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokia-guide-7250i (the sharing, the names); gsmarena-2004 (the sizes); the catalog: memory.card"
+    note: "Wikipedia's box gives 5 MB of memory for the page's two phones together"
+  connectivity:
+    value: "GSM 900/1800/1900 with GPRS (class 4, up to three connections at once) and HSCSD; infrared; the Pop-Port connector; no Bluetooth, no USB"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-06-04-b (the bands); gsmarena-2004 (the GPRS class, HSCSD); nokia-guide-7250i (the three connections, infrared, Pop-Port); the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb"
+  media:
+    value: "stereo FM radio, the headset lead as its aerial; polyphonic ringing tones (SP-MIDI); multimedia messages; Java (MIDP 1.0) games and applications; a multi-mode browser for WML and XHTML pages; a hands-free speaker; SyncML; a wallet"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-06-04-b; nokia-guide-7250i; the catalog: firmware.java, parts.fm, parts.audio"
+  colours:
+    - value: "new seasonal colours, not named in Nokia's release; green and blue in Nokia's press pictures; changeable Xpress-on colour covers"
+      evidence: "[W]"
+      source: "nokia-2003-06-04-b; nokia-photos-2003 (green and blue); nokia-guide-7250i (the covers)"
+      note: "the colours in the names of Nokia's press pictures: a green front, a blue front, a blue back, and a picture of all colours, which shows six phones"
+    - value: "blue, plum, brown, olive, grey, green"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "GSMArena's list; no Nokia source read names more than green and blue; not published as Nokia's"
+  price:
+    value: null
+    evidence: "[U]"
+    note: "Nokia's releases give none; no review of the 7250i was found; GSMArena's page links retailers only"
+  market:
+    value: "style-conscious consumers; first shown in Brazil (Telexpo, March 2003), then announced for Europe and Asia-Pacific, where shipping was expected from June 2003"
+    evidence: "[W]"
+    source: "nokia-2003-06-04-b; nokia-2003-03-26"
+  line:
+    value: "fashion"
+    evidence: "[W]"
+    source: "nokia-2003-03-26; nokia-20f-2003"
+    note: "the Brazilian release puts it in Nokia's fashion line; the annual report for 2003 puts it in the fashion category of the Focused Appeal business line"
+  predecessor:
+    - value: "the 7250 (NHL-4J), of which it was a revised version"
+      evidence: "[W] [C:fw]"
+      source: "wikipedia-7250i; the catalog: identity.names, identity.relations"
+      note: "Wikipedia calls the 7250i an improved 7250 with the same design; no Nokia source read names a predecessor"
+    - value: "the 7210 (NHL-4)"
+      evidence: "[W]"
+      source: "wikipedia-7250i"
+      note: "Wikipedia's box names the 7210 as the predecessor of both the 7250 and the 7250i; not published"
+  successor:
+    value: "the 7610 (RH-51)"
+    evidence: "[W]"
+    source: "wikipedia-7250i"
+    note: "Wikipedia's box, without a reference; no Nokia source read names a successor"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's releases and annual report name the model, not its units"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "the user's guide names the BLD-3 battery, the ACP-12 charger and the HDS-3 headset but not what came in the box; no review of the 7250i was found"
+
+photos:
+  - file: "dct4/7250i-nhl4jx/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "green"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20031204034711/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/7250i_front_green_lowres.jpg"
+    image_url: "https://web.archive.org/web/20031204034711id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/7250i_front_green_lowres.jpg"
+    date_read: "2026-10-09"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "9dcef85e9688447d6bde876f305c1c0f9ebf365c43ec4b4f479c1707e2ded4ae"
+    bytes: 234807
+    width: 500
+    height: 1148
+    file_sha256: "d6d4c666e79e487aa4244a4eff4189767feb9a0e0d57aff8700cada09db2a421"
+    file_bytes: 77364
+    file_width: 500
+    file_height: 1148
+    note: "green, front, the display reads NOKIA 7250i; Nokia press photo; only a low-resolution copy is archived"
+  - file: "dct4/7250i-nhl4jx/back-blue.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030617154051/http://www.nokia.com/nokia/0,8764,33325,00.html?appId=7250i"
+    image_url: "http://web.archive.org/web/20030615031524id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/7250i_back_blue_lowres.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "b787d72692902f68f4009f0d7fb7efac0ee025a33ebf7157b2013e9e1489ba6e"
+    bytes: 206595
+    width: 500
+    height: 1158
+    file_sha256: "20eddeb4e0cc8f7c179988e6897ddcc0cbc9252f571e6a91b463c6636d518de2"
+    file_bytes: 27214
+    file_width: 345
+    file_height: 800
+    note: "the back, white ground; the press photo bank's low-resolution copy (its high-resolution ZIP is not archived)"
+  - file: "dct4/7250i-nhl4jx/angled-blue.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030617154051/http://www.nokia.com/nokia/0,8764,33325,00.html?appId=7250i"
+    image_url: "http://web.archive.org/web/20040921042844id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/7250i_front_blue_lowres.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "47c53d3d3d377ac45a5aaa29be7313c7f6b248060c47193408319df3c22f6e06"
+    bytes: 162638
+    width: 500
+    height: 863
+    file_sha256: "ec34e299df4907021225379fb6b4d2513dc1655f2e617fecd80faf5fc110b1f4"
+    file_bytes: 44874
+    file_width: 463
+    file_height: 800
+    note: "the front at an angle, white ground; the bank's only blue front"
+  - file: "dct4/7250i-nhl4jx/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030617154051/http://www.nokia.com/nokia/0,8764,33325,00.html?appId=7250i"
+    image_url: "http://web.archive.org/web/20031204083601id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/7250i_all_colors_lowres.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "47db4bef475015bab5dae7d568104718346edd72ed790a6820c906efe76d68f3"
+    bytes: 431114
+    width: 1500
+    height: 790
+    file_sha256: "3b1be6bd64d766587389fffe534fe4c4c88f321f7f09326d37e00fdc6d68aeec"
+    file_bytes: 50442
+    file_width: 800
+    file_height: 421
+    note: "the colours' fronts side by side, white ground; the press photo bank's all-colours picture, the same picture Nokia Germany's press archive gives for the 7250 (pa725027)"
+  - file: "dct4/7250i-nhl4jx/angled-green.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "green"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20060115211417/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia7250i/_Content/_Static_Files/7250i_main_noflash.jpg"
+    image_url: "http://web.archive.org/web/20060115211417id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia7250i/_Content/_Static_Files/7250i_main_noflash.jpg"
+    date_read: "2026-10-12"
+    sha256: "0ceccd7d62654dc149a47d687fdd10768803a333940c77fc5d47777e0a000909"
+    bytes: 18647
+    width: 262
+    height: 404
+    file_sha256: "f6c0901b0470d441e4322f7060c9ca0044e16fc58a5f1b008d2c2e3c725f3a7b"
+    file_bytes: 15180
+    file_width: 262
+    file_height: 404
+    note: "the front at an angle, the right side toward the camera, over a green striped corner; the main picture of Nokia UK's 7250i page (2006, the same file on Nokia Asia's)"
+  - file: "dct4/7250i-nhl4jx/group-blue.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20050511110821/http://www.nokiausa.com:80/images/phn/7250i-center-top.jpg"
+    image_url: "http://web.archive.org/web/20050511110821id_/http://www.nokiausa.com:80/images/phn/7250i-center-top.jpg"
+    date_read: "2026-10-12"
+    sha256: "8a86d71c20846c415eb242ebce9955a8590db6671d9df8416bca62ca85df4e15"
+    bytes: 16510
+    width: 206
+    height: 284
+    file_sha256: "2d38d21346a96a546676b88eda26df759c480e34dfc16d78c92fc4b1d1cab75f"
+    file_bytes: 11304
+    file_width: 206
+    file_height: 284
+    note: "the front, a little turned, over the back with its camera, on a pale blue ground; the picture of Nokia USA's 7250i page (2004 to 2005); the only blue front not at a steep angle found"
+  - file: "dct4/7250i-nhl4jx/left-blue.webp"
+    original_format: "jpg"
+    view: "left"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "http://web.archive.org/web/20041212083920/http://www.nokiausa.com:80/images/phn/194x320/ph_7250i_phd.jpg"
+    image_url: "http://web.archive.org/web/20041212083920id_/http://www.nokiausa.com:80/images/phn/194x320/ph_7250i_phd.jpg"
+    date_read: "2026-10-12"
+    sha256: "f8687e50cfdd2643fdd5ede9feb88153d0139400c6b22e242f7ab88aad3c0ecd"
+    bytes: 11247
+    width: 194
+    height: 320
+    file_sha256: "6a29573dcd9b79c63cbaccd3f89d9e642db6ecb85d1cffe911ffa2891fb81425"
+    file_bytes: 10530
+    file_width: 194
+    file_height: 320
+    note: "the front and the left side side by side, white ground; Nokia USA's product picture of the 7250i (2004); the side is laid out as the 7250's left side in Nokia Germany's pictures and may be the same photograph, the two phones sharing one body"
+
+identity:
+  designator:
+    value: "NHL-4JX"
+    evidence: "[C]"
+    source: "prior:manifest row 40"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 ('DCT-4 generation baseband'; combo printed 'COMBO NMP DCT4')"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl4jx-sysmod p.10; Z/02-nhl4jx-parts p.9"
+  names:
+    - value: "7250i (NHL-4JX); the same manual covers the 7250 (NHL-4J)"
+      evidence: "[C:fw]"
+      source: "Z/01-nhl4jx-genl p.3; Z-SB/New HWID version 1455 p.1"
+    - value: "the builds' product strings: Nokia 7250i"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "NHL-4J (7250) shares the manual and parts list; RM-37 (6610i) has its own manual in the same zip and shares combo memory and CIF camera codes"
+    evidence: "[C:fw]"
+    source: "zip folders; Z-SB/Combo Memory (D450) changed p.1; Z-SB/New CIF camera module p.1"
+  radio:
+    value: "EGSM 900 / GSM 1800 / GSM 1900 triple band; GPRS"
+    evidence: "[C:fw]"
+    source: "Z/01-nhl4jx-genl p.3, p.6, p.8"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named in this manual"
+    - value: "'Jack IV' style UI, four soft keys, 130x130 colour (the Series 40 class the 6800 manual names for the same display size)"
+      evidence: "[C:fw]"
+      source: "Z/01-nhl4jx-genl p.8; Z/07-nhl4jx-sysmod p.55"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    - value: "2003-03-25"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200303/896918_5.html (http://web.archive.org/web/20030407092401/http://press.nokia.com/PR/200303/896918_5.html), read 2026-10-10"
+      note: "Nokia's release: Nokia's release dated 'São Paulo, March 25, 2003' (Telexpo 2003): of the 12 devices Nokia introduces there, 'Nokia 7250i: photographic camera in a compact phone' [the release's date as Nokia's own index of its press releases lists it]; published over the second statement: not a conflict: two markets. Brazil first (Telexpo, São Paulo; Nokia's index dates the release 26 March, its dateline 25 March), then Europe and Asia Pacific: the first public statement is published; expected at the announcement: 'expected to begin shipping in Europe and Asia Pacific during June, 2003'"
+    - value: "2003-06-04"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200306/906440_5.html (http://web.archive.org/web/20030802102107/http://press.nokia.com/PR/200306/906440_5.html), read 2026-10-10"
+      note: "Nokia's release: 'Nokia today announced the Nokia 7250i handset for the European and Asia Pacific markets'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "L3/L4 manual Issue 1 02/2003 (NHL-4J), Issue 2 06/2003 (NHL-4J/NHL-4JX); bulletins 2003-07 to 2005-06"
+    evidence: "[C:fw]"
+    source: "zip folders; Z-SB/Content page of NHL-4JX p.1"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl4jx-sysmod p.10"
+  main_asic:
+    - value: "UPP8M V2.2, marking F751986B C035, UBGA144, D400, code 4370873"
+      evidence: "[C:fw]"
+      source: "Z/02-nhl4jx-parts p.9"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "UPP8M V2.6 F751986E C035, code 4370931, introduced as backwards compatible with V2.2 (SB-011, 02.07.03, issued for NHL-4J)"
+    evidence: "[C:fw]"
+    source: "Z-SB/UPP (D400) changed p.1"
+  arm_core:
+    - value: "ARM (abbreviation list); core type not stated; UPP has a 2 kbyte MCU boot ROM and a 64-byte cache"
+      evidence: "[C:fw]"
+      source: "Z/07-nhl4jx-sysmod p.5, p.40"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 26 MHz G501 4510391; 13 MHz reference generated in UPP; DBUSCLK 13 MHz; camera clock 13 MHz (ExtClk options 8.4/9.6/9.72/13/16.8 MHz); sleep crystal 32.768 kHz with a rechargeable RTC backup cell; UPP core 1.0/1.3/1.5/1.8 V"
+    evidence: "[C:fw]"
+    source: "Z/02-nhl4jx-parts p.6, p.9; Z/07-nhl4jx-sysmod p.10, p.28, p.39-41"
+  dsp:
+    - value: "one DSP inside UPP (type not named; shares the 8 Mbit PDRAM); DBUS (UEM-DSP), CBUS (UEM-MCU); abbreviation list carries MDI"
+      evidence: "[C:fw]"
+      source: "Z/07-nhl4jx-sysmod p.7, p.11, p.40"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 40)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK 4.4 W-DOG ENA TO21 TFBGA168, D200, code 4370825; alternative UEMK W-DOG ENA TO21C code 4376001 from HWID 1455, interchangeable"
+    evidence: "[C:fw]"
+    source: "Z/02-nhl4jx-parts p.9; Z-SB/nhl4jx-014 p.1; Z-SB/New HWID version 1455 p.1"
+  companions:
+    value: "camera hardware accelerator STV0900V3_1 (6x6 BGA) D970 4370955 on the UIF serial bus shared with the LCD (LCDCamClk/LCDCamTxDa/CamRxDa/CamCSX; can also run CCI/CCP); regulators LP3985 2.8 V and LP2985 1.8 V (camera); LED driver TK11851"
+    evidence: "[C:fw]"
+    source: "Z/02-nhl4jx-parts p.9-10; Z/07-nhl4jx-sysmod p.10, p.39-40"
+  rf:
+    value: "HWID 1040: HELGA618A TFA3F N500 4370895; HWID 1455: HELGO73A TFC4B N500 4370949 (Helga usable on 1455, Helgo not on 1040); PA RF9219E2.X 900/1800/1900 N700 4350383; VCTCXO 26 MHz; VCO G500 4350315 -> 4350421"
+    evidence: "[C:fw]"
+    source: "Z-SB/New HWID version 1455 p.1-2; Z/02-nhl4jx-parts p.10"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR in the combo, burst mode, multiplexed bus, read-while-write (EEPROM emulated in flash)"
+      evidence: "[C:fw]"
+      source: "Z/07-nhl4jx-sysmod p.10, p.40"
+    - value: "by the images: the flash driver lists 10 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "8 Mbit SRAM in the combo (16 Mbit UTRAM in the later combo) + 8 Mbit PDRAM inside UPP"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl4jx-sysmod p.10, p.40; Z-SB/Combo Memory (D450) changed_alt p.1"
+  nand_combo:
+    value: "combo 'COMBO NMP DCT4 128M NOR + 8M SRAM' D450 4341445 (also 4341501, TBGA48); replaced by 4347029 'COMBO 128M NOR + 16M UTRAM FBGA44' (SB-019, 04.11.04)"
+    evidence: "[C:fw]"
+    source: "Z/02-nhl4jx-parts p.9; Z-SB/Combo Memory (D450) changed_alt p.1"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    source: "Z/07-nhl4jx-sysmod p.40"
+    note: "EEPROM emulated within the flash"
+
+parts:
+  display:
+    - value: "passive-matrix colour STN 130x130, 8 bpp in the interface text, 4096 colours, 9-bit serial transfer; 'LCD MOD/JAMES 130X130 COG COLOUR' I005 4850291"
+      evidence: "[C:fw]"
+      source: "Z/07-nhl4jx-sysmod p.55; Z/02-nhl4jx-parts p.5"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "ITU-T, 5x4 UPP matrix on a separate UI PWB 'TK8' (0201920); four soft keys (Jack IV); power key on UEM PWRONX"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl4jx-sysmod p.8, p.31, p.55; Z/01-nhl4jx-genl p.8; Z/02-nhl4jx-parts p.5"
+  camera:
+    value: "CIF camera module (sensor labelled 'CIF VV6450'), module 4858003 'CCP/CCI' (later 4858021), behind hardware accelerator STV0900; 14-pin camera connector"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl4jx-sysmod p.10, p.39; Z/02-nhl4jx-parts p.5, p.11; Z-SB/New CIF camera module p.1"
+  audio:
+    value: "8 mm PICO earpiece 5140251; IHF speaker 16 mm MALT in the C-cover through stereo audio amplifier LM4855ITLX N150 4341417 (SPI-style EN/CLK/DATA control from UPP); stereo headset"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl4jx-sysmod p.38; Z/02-nhl4jx-parts p.5, p.9"
+  fm:
+    value: "TEA5767HN single-chip FM stereo receiver N356 4341427 on the main PWB; headset as antenna"
+    evidence: "[C:fw]"
+    source: "Z/02-nhl4jx-parts p.10; Z/07-nhl4jx-sysmod p.8, p.33"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+    note: "the word appears only in the abbreviation list"
+  irda:
+    value: "IrDA CIM-50M5 1.152 Mbit/s N350 4860181"
+    evidence: "[C:fw]"
+    source: "Z/02-nhl4jx-parts p.10; Z/07-nhl4jx-sysmod p.33"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "Pop-Port system connector, 14-pole X101 5460061 (block diagram label 'Tomahawk'), with ACI; battery connector; no external antenna connector"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl4jx-sysmod p.8, p.25, p.35; Z/02-nhl4jx-parts p.11; Z/01-nhl4jx-genl p.8"
+  vibra:
+    value: "internal vibra, UEM PWM, fed from VBAT"
+    evidence: "[C:fw]"
+    source: "Z/01-nhl4jx-genl p.8; Z/07-nhl4jx-sysmod p.11"
+  lights:
+    - value: "white LEDs: 2 LCD + 6 keypad, both on UEM KLIGHT with a transistor/LED-driver circuit (TK11851)"
+      evidence: "[C:fw]"
+      source: "Z/07-nhl4jx-sysmod p.57; Z/02-nhl4jx-parts p.9"
+    - value: "by a run: the 5.41 build drives the UEM's DLIGHT output alone for both LED groups, in every run, as the 6610i's firmware does; KLIGHT is not driven"
+      evidence: "[C:run]"
+      source: "survey:dossiers (the runs' LIGHTS lines, on the 6610i's board)"
+  sensors:
+    value: "temperature sensor line; BSI/BTEMP"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl4jx-sysmod p.22"
+  battery:
+    value: "BLD-3 Li-Ion 720 mAh"
+    evidence: "[D]"
+    source: "survey:dossiers; doc:nhl4j/L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX/01-nhl4jx-genl p. 4"
+    note: "the manual is the NHL-4J's and the NHL-4JX's together: the figure the 7250's folder reads there [C:fw] serves this type"
+  unusual:
+    value: "the camera text notes a restriction on image transfer in UPP v2 devices from a DMA shortcoming (block transfer workaround); camera module / accelerator labelled 'Camel' / 'Dune' in the figure"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl4jx-sysmod p.39"
+
+boards:
+  engine:
+    value: "system module TB3 (PWB version TB3_14 from HWID 1455), UI module TK8; baseband named 'HDb16' in the memory text"
+    evidence: "[C:fw]"
+    source: "Z/07-nhl4jx-sysmod p.8, p.40; Z-SB/New HWID version 1455 p.1"
+  hwid:
+    value: "HWID 1040 -> 1455 (Helgo73A, TB3_14, new shield, new VCO, UEMK 4376001; SB-014 06.04.04 / v2 29.06.05) -> 1465 (VCTCXO changed; SB-017 19.08.04, PDF unreadable); combo 4347029 needs MCU SW G4.63 or later (SB-019); MCU SW in the bulletins runs G3.22 to G5.41"
+    evidence: "[C:fw]"
+    source: "Z-SB/New HWID version 1455 p.1-2; Z-SB/Combo Memory (D450) changed_alt p.1; Z-SB/Content page of NHL-4JX p.1"
+
+firmware:
+  census:
+    value: "5 builds; packages that name the type: ok 7; more on its shelf that name no type: ok 2; images by role: loader 42 mcu 5 ppm 180; versions 3.22 to 5.41; dates 23-06-03 to 09-02-05; decryption supported 5"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "7 packages; 5 MCU SW versions, 03.22 to 05.41"
+    evidence: "[C]"
+    source: "prior:manifest row 40"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.22, 4.22, 4.63, 5.30, 5.41"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000, 0x03000000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:88BE 0020:88C0 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22F8 00EC:22FA 0089:8808 0089:8809"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 5; bytes: dsp 524028; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "21 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_SW_TYPE_VALIDITY_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "51 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "33-34 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "120 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "helgo73a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "hlga618a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "cam-vv6450"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "battery-bld3"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-sram8"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "combo-nor128-utram16"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10ito"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-x4"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "parts.lights"
+      kind: "firmware"
+      record: "the system-module chapter puts both LED groups on the UEM's KLIGHT"
+      finding: "the 5.41 build drives DLIGHT alone for both groups in every run, as the 6610i's does"
+      source: "survey:dossiers"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 40
+      designator: "NHL-4JX"
+      family: "UPP8M v2.x"
+      model: "7250i"
+      network: "GSM"
+      main_asic: "UPP8M v2.2"
+      companion: "UEMK v4.4/v4376001"
+      packages: 7
+      mcu_sw_versions: 5
+      first_version: "03.22"
+      last_version: "05.41"
+  documents:
+    - "Z = doc:nhl4j :: L3 L4 Issue 2 2003-06 NHL-4J NHL-4JX (9 chapters); Z-SB = the same zip :: Service Bulletins; also L1/L2 1.0 and 4.0, schematics 2.0 (2003-07-09), repair hints 4.0, RM-37 manual"
+  documents_status: "present (L1/L2, L3/L4 Issue 2, schematics, service bulletins); two bulletin PDFs do not open (HWID 1465, 'SW upgrade causing Contact Service')"
+  web:
+    - key: "nokia-2003-03-26"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia launches mobile phones for all technologies used in Brazil at Telexpo 2003"
+      date: "2003-03-25"
+      url: "http://press.nokia.com/PR/200303/896918_5.html"
+      archived: "http://web.archive.org/web/20030407092401/http://press.nokia.com/PR/200303/896918_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-06-04-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 7250i enters European and Asia Pacific markets"
+      date: "2003-06-04"
+      url: "http://press.nokia.com/PR/200306/906440_5.html"
+      archived: "http://web.archive.org/web/20030802102107/http://press.nokia.com/PR/200306/906440_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-04-i"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The Nokia 7250 gives fashion a new image"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880064_5.html"
+      archived: "http://web.archive.org/web/20021106125025/http://press.nokia.com/PR/200211/880064_5.html"
+      read: "2026-10-10"
+    - key: "nokia-20f-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Form 20-F, annual report for the fiscal year ended December 31, 2003"
+      date: "2004-02-06"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000104746904003423/a2127459z20-f.htm"
+      archived: null
+      read: "2026-10-11"
+    - key: "nokia-2004-03-17-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia Advanced Car Kit offers compatibility with a variety of mobile phones"
+      date: "2004-03-17"
+      url: "http://press.nokia.com/PR/200403/938361_5.html"
+      archived: "http://web.archive.org/web/20040411100324/http://press.nokia.com/PR/200403/938361_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-06-02"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia Plug-In Car Handsfree easy to install and compatible with a wide variety of mobile phones"
+      date: "2004-06-02"
+      url: "http://press.nokia.com/PR/200406/947825_5.html"
+      archived: "http://web.archive.org/web/20040603194920/http://press.nokia.com/PR/200406/947825_5.html"
+      read: "2026-10-10"
+    - key: "nokia-photos-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia Press Photos: Nokia 7250i"
+      date: null
+      url: "http://www.nokia.com/nokia/0,8764,33325,00.html?appId=7250i"
+      archived: "http://web.archive.org/web/20030617154051/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=7250i"
+      read: "2026-10-11"
+    - key: "nokia-guide-7250i"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User's Guide for Nokia 7250i"
+      date: "2003"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_7250i_UG_en.pdf"
+      archived: "http://web.archive.org/web/20041205043811/http://nds1.nokia.com:80/phones/files/guides/Nokia_7250i_UG_en.pdf"
+      read: "2026-10-11"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 7250i - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_7250i-445.php"
+      archived: "http://web.archive.org/web/20041010000633/http://www.gsmarena.com:80/nokia_7250i-445.php"
+      read: "2026-10-11"
+    - key: "gsmarena-7250-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 7250 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_7250-371.php"
+      archived: "http://web.archive.org/web/20040508231740/http://www.gsmarena.com:80/nokia_7250-371.php"
+      read: "2026-10-11"
+    - key: "mobile-review-2004-08-16"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Review Nokia 6610i"
+      date: "2004-08-16"
+      url: "http://www.mobile-review.com/review/nokia-6610i-en.shtml"
+      archived: "http://web.archive.org/web/20040817212758/http://www.mobile-review.com:80/review/nokia-6610i-en.shtml"
+      read: "2026-10-11"
+    - key: "wikipedia-7250i"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 7250"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_7250i"
+      archived: null
+      read: "2026-10-11"

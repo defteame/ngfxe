@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-xlat-arm"
+description = "The translator's ARM7TDMI front end: the UPP MCU's ARM and Thumb code as engine IR, exactly as mGBA's handlers run it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-xlat = { workspace = true }
+ngfxe-isa-arm = { workspace = true }
+# a making's content key: FNV-1a over its code as copied
+ngfxe-digest = { workspace = true }
+
+[dev-dependencies]
+# the SingleStepTests check (`tests/singlestep.rs`): each vector's instruction against the interpreter
+ngfxe-cpu-arm = { workspace = true }
+# the bus's non-instruction-set half (`StepCrossing`), with defaults for the test's bus
+ngfxe-emu-core = { workspace = true }
+# the dataset root, loud skips and reads
+ngfxe-testkit = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# the check's native leg: a sample of blocks on the desktop executor against the safe one
+ngfxe-xlat-native = { workspace = true }

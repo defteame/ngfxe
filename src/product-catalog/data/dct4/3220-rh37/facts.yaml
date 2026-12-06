@@ -1,0 +1,1250 @@
+schema: 7
+
+summary:
+  designator: "RH-37"
+  aliases: []
+  model: "3220"
+  names:
+    - "3220"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 2nd"
+  announced: "2004-05-31"
+  released: "2004-Q3"
+  form_factor: "bar"
+  line: null
+  weight_g: 86
+  size_mm: "104.5 x 44.2 x 18.7"
+  volume_cc: null
+  display_in: "1.5"
+  battery_mah: 760
+  photos: 21
+  packages: 25
+  mcu_sw_versions: 15
+  first_version: "03.30"
+  last_version: "06.22"
+  census: "joined"
+  builds: 15
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 3220 was a camera phone for young people, unveiled by Nokia on 31 May 2004 at its Totally Board sports
+      and music festival in Thessaloniki, Greece. Its selling point was light: transparent Xpress-on grips along its
+      sides lit up for calls and messages and pulsed with the ringing tone, and with the Xpress-on Fun Shell, a cover
+      sold separately, the phone could be swept through the air to spell out a short text, which Nokia named Light
+      Messaging. Nokia also made much of personal touches, from cut-out covers made from paper or photographs to themes
+      with light sequences of their own, and gave it a VGA camera that also films video, an XHTML browser, e-mail and
+      EDGE data. It expected an unsubsidised retail price starting at about 250 euros.
+    evidence: "[W]"
+    source: "nokia-2004-05-31-c; nokia-2004-05-31-d (the festival); nokia-de-3220 (the e-mail); nokia-guide-3220 (EDGE)"
+  lineup:
+    value: >-
+      Nokia's report for the second quarter of 2004 named it as one of four mid-range phones launched that quarter, with
+      the 6170 (RM-47), the 6610i (RM-37) and the 3120; shipments began in the third quarter, the quarter the 2650
+      (RH-53) and the 6260 (RM-25) also began to ship. It came in two versions: one for GSM 900, 1800 and 1900 MHz,
+      aimed mainly at Europe and Asia, and the 3220b (RH-49) for GSM 850, 1800 and 1900 MHz, aimed mainly at the
+      Americas. Reviewers of the day read it as the next step in the youth line of the 3200 (RH-30). In the catalog's
+      service documents it shares repair hints with the 7260 (RM-17) and the 6020 (RM-30).
+    evidence: "[W] [C:fw]"
+    source: "nokia-2004-07-15-b; nokia-2004-10-14-b; nokia-2004-05-31-c; mobile-review-2004-09-13; gsmarena-review-2004-08-22; the catalog: identity.relations (the repair hints)"
+  design:
+    value: >-
+      A chunky bar of 104.5 x 44.2 x 18.7 mm and 86 grams. Two milky white rubber grips on each side hide the coloured
+      lights; the grips slide out, and reviewers found them in pale blue, blue, green and red as well. Front and back
+      covers change by hand, and Nokia sold its own in blue and in red; the clear back cover holds a picture insert, and
+      the box held inserts whose image shifts with the angle of view and a stencil for cutting new ones from a
+      photograph. Reviewers' samples came in five colour schemes on black, white or red bodies. Below the 128 x 128
+      screen sits a five-way navigation key whose centre is the middle one of three selection keys; the power key on top
+      also switches profiles, and there are no volume keys on the sides. Nokia shaped its CR-21 mobile holder for cars
+      to match the phone.
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-3220 (the size, the weight, the covers, the stencil); nokiausa-3220-covers (blue and red); mobile-review-2004-09-13 (the grips, the schemes); gsmarena-review-2004-08-22 (the inserts, the keys); nokia-guide-3220 (the keys); nokia-2004-09-20 (the holder); the catalog: parts.keypad"
+  inside:
+    value: >-
+      Inside it is a UPP8M version 3.5 phone, one chip holding an ARM7 processor of up to 50 MHz and a Lead3 DSP, with a
+      UEMEK power chip that also drives the hands-free speaker, a Helgo radio chip and one package of 128 Mbit of NOR
+      flash and 16 Mbit of pseudo-static RAM. The VGA camera reaches the processor through an STV0900 accelerator. The
+      ten LEDs under the grips, six yellow-green and four red, hang on eight of the main chip's general-purpose lines
+      and are dimmed by two of the power chip's outputs. Five pads under the back cover make a functional-cover
+      interface, a software I2C bus with an interrupt line and a switched battery supply, through which a cover can load
+      an application into the phone. There is no FM radio, Bluetooth or infrared, and the Pop-Port's USB function is not
+      supported.
+    evidence: "[C:fw] [D]"
+    source: "the catalog: silicon.main_asic, silicon.arm_core, silicon.dsp, silicon.pmic, silicon.rf, memory.nand_combo, memory.ram, parts.camera, silicon.companions, parts.lights, parts.connector, parts.unusual, parts.fm, parts.bluetooth, parts.irda, parts.usb"
+    note: "the absences of an FM radio, Bluetooth and infrared are the catalog's derived cells"
+  reception:
+    value: >-
+      GSMArena carried MobilMania's review of 22 August 2004, which liked the breadth of functions, the speed and the
+      light effects, disliked the keypad and the loud colour combinations, missed a wireless link to a computer, and
+      expected EDGE to make the 3220 one of the cheapest phones with that technology. Mobile-Review (30 August 2004, in
+      English on 13 September) placed the screen among the best in its class and the battery life and Java speed above
+      its rivals, but regretted the loss of the 3200's FM radio and infrared port and that Light Messaging needed a Fun
+      Shell bought separately; it foresaw a price of about 150 dollars within a year and a niche model selling at about
+      the 3200's level. The German magazine Focus, as Nokia Germany reported, rated it good overall and very good for
+      handling, and saw in it a pared-down 6230 (RH-12).
+    evidence: "[W]"
+    source: "gsmarena-review-2004-08-22-b; mobile-review-2004-08-30; mobile-review-2004-09-13; nokia-de-3220-awards"
+  after:
+    value: >-
+      No Nokia source read names a successor; Wikipedia's infobox lists the 3230 (RM-51) and the 5200 (RM-174) without a
+      reference. What followed instead was a second life in near field communication. Nokia's NFC shell, a cover for the
+      3220 announced on 2 November 2004, was followed in February 2005 by a version that stored payment cards and
+      tickets; with such covers, 3220s carried bus tickets in a trial in Hanau, near Frankfurt, from early 2005, and in
+      December 2005 a payment trial with them was announced for the concession stands of Atlanta's Philips Arena. In
+      April 2006 NFC-enabled 3220s went on sale in Hanau's Vodafone shops for everyday use as bus tickets, and in June
+      2006 a payment trial with them began in Xiamen, China.
+    evidence: "[W]"
+    source: "wikipedia-3220; nokia-2004-11-02; nokia-2005-02-09-d; nokia-2004-11-02-b; nokia-2005-12-14; nokia-2006-04-19; nokia-2006-06-27-e"
+  notable:
+    - value: >-
+        Nokia's first NFC product was a cover for it: the Nokia NFC shell, announced on 2 November 2004, opened services
+        by touching tags that held shortcuts; Nokia later called the 3220 the first NFC-enabled phone
+      evidence: "[W]"
+      source: "nokia-2004-11-02; nokia-2006-06-27-e"
+      note: "Nokia's title: 'the world's first NFC product'; in 2006: 'the world first NFC enabled mobile phone, Nokia 3220, in April 2005'"
+    - value: >-
+        Light Messaging: with the Xpress-on Fun Shell on, twelve orange LEDs on its back spelled up to 15 characters in
+        the air as the phone was waved from side to side
+      evidence: "[W]"
+      source: "nokia-2004-05-31-c; mobile-review-2004-09-13; gsmarena-review-2004-08-22"
+    - value: >-
+        Ten LEDs under the side grips, six yellow-green and four red, flashed for calls and messages and to the beat of
+        the ringing tone; a beta tool, Nokia Light Suite, wrote light effects into MIDI tones
+      evidence: "[C:fw] [W]"
+      source: "the catalog: parts.lights; nokia-2004-05-31-c; mobile-review-2004-09-13"
+    - value: >-
+        A cover could install software on the phone through the contacts under the back cover: the Fun Shell loaded its
+        message tool and two motion games, SwampRacer and AirExpress, steered by tilting the phone
+      evidence: "[C:fw] [W]"
+      source: "the catalog: parts.unusual, parts.connector; nokia-2004-05-31-c; mobile-review-2004-09-13"
+    - value: >-
+        In April 2006, after a ten-month trial with 160 residents, NFC-enabled 3220s went on sale in Vodafone shops in
+        Hanau, Germany, as bus tickets: the first commercial NFC roll-out, by Nokia's account
+      evidence: "[W]"
+      source: "nokia-2006-04-19"
+      note: "Nokia's title: 'World's First Commercial Roll Out of Near Field Communication (NFC) Technology'"
+    - value: >-
+        The first Survivor game for phones, after the television series, arrived with it as a download for Europe, the
+        Middle East, Africa and Asia-Pacific
+      evidence: "[W]"
+      source: "nokia-2004-05-31-c"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-3220 (a candybar); gsmarena-review-2004-08-22 (a classic construction)"
+  dimensions:
+    - value: "104.5 x 44.2 x 18.7 mm"
+      evidence: "[W]"
+      source: "nokia-de-3220; gsmarena-2004; mobile-review-2004-09-13"
+    - value: "104 x 44 x 18.8 mm"
+      evidence: "[W]"
+      source: "wikipedia-3220"
+      note: "the infobox's figures, without a reference; its thickness disagrees with Nokia's; Nokia's is published"
+  weight:
+    value: "86 g"
+    evidence: "[W]"
+    source: "nokia-de-3220 (with the BL-5B battery); gsmarena-2004; mobile-review-2004-09-13"
+  display:
+    value: "1.5 in, 128 x 128 pixels, 65,536 colours, active matrix; a viewing area of 27.5 x 27.3 mm"
+    evidence: "[W] [D] [C:fw]"
+    source: "nokia-de-3220; the catalog: parts.display (a 130 x 130 glass of which 128 x 128 is used)"
+    note: "the inches derived from Nokia's viewing area: a diagonal of 38.8 mm, 1.53 in"
+  battery:
+    - value: "BL-5B, Li-Ion, 760 mAh"
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-3220; gsmarena-2004; mobile-review-2004-09-13; the catalog: parts.battery"
+    - value: "BL-5B, 850 mAh"
+      evidence: "[C:fw]"
+      source: "the catalog: parts.battery"
+      note: "the level 1-2 manual's second figure; disagrees with the 760 mAh Nokia published and the manual's other table gives; not published"
+  endurance:
+    - value: "talk up to 3 h; standby up to 280 h"
+      evidence: "[W]"
+      source: "nokia-de-3220; gsmarena-2004; gsmarena-review-2004-08-22"
+    - value: "talk up to 3.5 h; standby up to 14 days"
+      evidence: "[W]"
+      source: "nokia-guide-3220-us"
+      note: "Nokia's US guide, written for both types; disagrees with Nokia Germany's page; not published"
+    - value: "talk up to 3.5 h; standby up to 350 h"
+      evidence: "[W]"
+      source: "mobile-review-2004-09-13"
+      note: "given by the review as the maker's figures; disagrees with Nokia Germany's page; not published"
+  camera:
+    - value: "VGA, 640 x 480 pixels, JPEG; video with sound in 3GP, 128 x 96 pixels; a self-timer with light effects; no flash"
+      evidence: "[W] [D]"
+      source: "nokia-guide-3220; nokia-de-3220 (the self-timer); mobile-review-2004-09-13 (the video's size); the catalog: parts.camera, parts.lights (no flash)"
+      note: "no flash: the catalog's lights are the display's, the keypad's and the grips' alone"
+    - value: "VGA, 640 x 480 pixels, video, flash"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "the flash disagrees with the catalog's cells and with the reviews, which name none; not published"
+  memory:
+    - value: "about 2.5 MB shared by contacts, messages, pictures, tones and recordings, with a separate memory for Java applications; a multimedia message up to 100 kB; no memory card"
+      evidence: "[W] [D]"
+      source: "mobile-review-2004-09-13 (the 2.5 MB); nokia-guide-3220 (the shared memory); gsmarena-2004 (the messages, the Java memory); the catalog: memory.card"
+      note: "no memory card: the catalog's derived cell memory.card"
+    - value: "3 MB shared (multimedia messages of up to 100 kB, tones, images, voice memos) and 1.5 MB for Java applications of up to 128 kB each"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "the shared memory disagrees with the review's 2.5 MB, and Wikipedia gives 4.5 MB in all, 2.5 MB for the user and 1 MB for Java; not published"
+  connectivity:
+    value: "GSM 900/1800/1900 with EDGE (class 6), GPRS (class 10) and HSCSD; the Pop-Port connector, with the CA-42 cable for a computer; no Bluetooth, no infrared, no USB function"
+    evidence: "[C:fw] [W] [D]"
+    source: "the catalog: identity.radio (the bands, the classes), parts.bluetooth, parts.irda, parts.usb; nokia-de-3220; nokia-guide-3220 (the cable)"
+    note: "no Bluetooth, no infrared: the catalog's derived cells parts.bluetooth and parts.irda"
+  media:
+    value: "VGA camera with video; polyphonic ringing tones (16 voices) and MIDI tones with light effects; multimedia messages (MMS 2.0), e-mail and instant messages; Java (MIDP 2.0) with three games built in (Club Pinball, Dance Delight, Phantom Spider); an XHTML browser (WAP 2.0); a voice recorder; no radio"
+    evidence: "[W] [C:fw] [D]"
+    source: "nokia-de-3220; nokia-guide-3220 (the recorder); mobile-review-2004-09-13 (the 16 voices); gsmarena-2004 (WAP 2.0); the catalog: firmware.java, parts.fm"
+    note: "no radio: the catalog's derived cell parts.fm"
+  colours:
+    - value: "Xpress-on Cover - Blue (CC-139D) and Xpress-on Cover - Red (CC-138D), each a front and a back cover; white Xpress-on grips; Xpress-on Fun Shell - Blue (CC-140D-B) and Xpress-on Fun Shell - Red (CC-140D-R), sold separately"
+      evidence: "[W]"
+      source: "nokiausa-3220-covers; nokiausa-3220-covers-2005 (the Fun Shells); gsmarena-2004 (red, blue); mobile-review-2004-09-13 (the white grips)"
+      note: "Nokia USA's names; Nokia's press photographs show the phone in the blue and in the red cover"
+    - value: "Xpress-on Cover - Brown (CC-138D)"
+      evidence: "[W]"
+      source: "nokiausa-3220-covers-2005"
+      note: "Nokia USA's page of November 2005 names CC-138D brown where its page of October 2004 named it red; disagrees with the earlier page and the press photograph; not published"
+    - value: "five colour schemes, on black, white or red bodies, differing in the keypad and the frame round the screen"
+      evidence: "[W]"
+      source: "mobile-review-2004-09-13; gsmarena-review-2004-08-22"
+      note: "the reviewers' samples; more than the two covers Nokia's pages name; not published"
+  side_keys:
+    value: "power top"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "EUR 250, estimated, unsubsidised retail"
+      evidence: "[W]"
+      source: "nokia-2004-05-31-c"
+      note: "Nokia's release: 'an unsubsidized retail price estimated to start around 250 EUR'"
+    - value: "EUR 199, recommended retail without a contract in Germany"
+      evidence: "[W]"
+      source: "nokia-de-3220-price"
+      note: "Nokia Germany's page as captured on 5 March 2005: a later price, not a disagreement"
+    - value: "USD 230, retail price in September 2004"
+      evidence: "[W]"
+      source: "mobile-review-2004-09-13"
+      note: "the review's figure in September 2004, not Nokia's; with a Fun Shell and a data cable it put the whole at a little over 320 dollars"
+  market:
+    value: "young people; the GSM 900/1800/1900 version mainly for Europe and Asia, shipping from the third quarter of 2004"
+    evidence: "[W]"
+    source: "nokia-2004-05-31-c; nokia-2004-05-31-d (digital youth); nokia-2004-10-14-b (the shipping)"
+  line:
+    value: null
+    evidence: "[U]"
+    note: "no product line in the sources read; Nokia's third-quarter report of 2004 places it in the mid-range, and its service manual in the Expression segment (the catalog: identity.label)"
+  predecessor:
+    value: "the 3200 (RH-30)"
+    evidence: "[W]"
+    source: "mobile-review-2004-09-13; gsmarena-review-2004-08-22; wikipedia-3220"
+    note: "the reviews' reading (the youth line it continued; its closest relative) and Wikipedia's infobox; no Nokia source read names a predecessor"
+  successor:
+    value: "the 3230 (RM-51) and the 5200 (RM-174)"
+    evidence: "[W]"
+    source: "wikipedia-3220"
+    note: "Wikipedia's infobox alone, without a reference (it gives the 5300 for the 3220b); no Nokia source read names a successor"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's quarterly reports name it without units; Mobile-Review expected it to sell about as well as the 3200"
+  sales_package:
+    value: "the phone, a charger, the user's guide, picture inserts for the clear back cover and a stencil for cutting new ones; no headset"
+    evidence: "[W] [D]"
+    source: "mobile-review-2004-08-30; mobile-review-2004-09-13; gsmarena-review-2004-08-22 (the inserts); nokia-de-3220 (the stencil); nokia-de-3220-power (the charger); nokia-guide-3220-us (the headsets offered)"
+    note: "the Russian review lists the phone, a charger, two inserts for the back cover and the guide; Nokia Germany offers its ACP-7E standard charger only with a phone, not in shops; the US guide offers the HS-5 standard headset among the enhancements; MobilMania thought a PC Suite CD possible; no Hungarian review was found"
+
+photos:
+  - file: "dct4/3220-rh37/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20040603110320id_/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=3220"
+    image_url: "https://web.archive.org/web/20051020154129id_/http://nds2.photos.nokia.com/press/photo/phones/jpeg/3220_05_lowres.jpg"
+    date_read: "2026-10-09"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "d1da8b812c65d905e938eca8709c846e7525c9f9ce4ff3eaa49ce00178199a9b"
+    bytes: 602745
+    width: 874
+    height: 1240
+    file_sha256: "8959cd9c91eac806ba33aa8c08323d663f7d730388aa121186844f839a046c3c"
+    file_bytes: 66532
+    file_width: 846
+    file_height: 1200
+    note: "blue cover, front; Nokia press photo; only a low-resolution copy is archived"
+  - file: "dct4/3220-rh37/front-red.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "red"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20040603110320/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=3220"
+    image_url: "http://web.archive.org/web/20051020154041id_/http://nds2.photos.nokia.com/press/photo/phones/jpeg/3220_04_lowres.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "285d6c9845b15da7ec3f820635688a218baed20a8fb95b4b3b331a37f9ddab3d"
+    bytes: 489377
+    width: 874
+    height: 1240
+    file_sha256: "37fd71981808026b0727f9cf3284c959b604d5d134f8e46c15226588a78e48ea"
+    file_bytes: 29080
+    file_width: 564
+    file_height: 800
+    note: "front on, white ground, with the red cover; the press photo bank's low-resolution copy (Adobe RGB)"
+  - file: "dct4/3220-rh37/angled-blue.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20040603110320/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=3220"
+    image_url: "http://web.archive.org/web/20051020153902id_/http://nds2.photos.nokia.com/press/photo/phones/jpeg/3220_20_lowres.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "0feb31a3788fb84a28001a396c74c2b0720c79facb10e61847274ed5d0fabb03"
+    bytes: 541036
+    width: 874
+    height: 1240
+    file_sha256: "bb33e7a9dc50e94a4d03cecc7834b71a73e36c9e23a3da458a323ad59beccf6f"
+    file_bytes: 31056
+    file_width: 564
+    file_height: 800
+    note: "the front at an angle, white ground; the bank's picture 3220_20"
+  - file: "dct4/3220-rh37/group-blue.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20060428064636/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/jpeg/3220_75_lowres.jpg"
+    image_url: "http://web.archive.org/web/20060428064636id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/jpeg/3220_75_lowres.jpg"
+    date_read: "2026-10-11"
+    sha256: "5d6262c6185556abff371391b2471566461c1eb3047a22cb3da18941f99ca769"
+    bytes: 870644
+    width: 874
+    height: 1240
+    file_sha256: "511e90ee17a6093b857ec48c21f0c8649ad6019fb0a69daf885a64f60e5423a2"
+    file_bytes: 52326
+    file_width: 564
+    file_height: 800
+    note: "two phones: a front and, behind it, a back with the transparent cover's cut-out pattern, its left part hidden; the bank's picture 3220_75 as Nokia Switzerland's press pool kept it"
+  - file: "dct4/3220-rh37/front-blue.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "blue"
+    cover: "Xpress-on Fun Shell (CC-140D-B)"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20040603113809/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=funcovers"
+    image_url: "http://web.archive.org/web/20051028144611id_/http://nds2.photos.nokia.com:80/press/photo/accessories/zip/CC_140D_01_highres.zip"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "f65402f44816348b36432e2161b565085635215e6f70367daa8c6ee2e180d8cf"
+    bytes: 9739948
+    width: 2480
+    height: 3508
+    file_sha256: "06dbdf02adbf1a59b634883bd852fe31cf3b42a82a654619b9da3b3cdca368fa"
+    file_bytes: 33448
+    file_width: 566
+    file_height: 800
+    note: "front on, white ground, in the Fun Shell; the TIFF of the press photo bank's high-resolution ZIP CC_140D_01, the largest picture of a 3220"
+  - file: "dct4/3220-rh37/front-red-2.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "red"
+    cover: "Xpress-on Fun Shell (CC-140D-R)"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20040603113809/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=funcovers"
+    image_url: "http://web.archive.org/web/20040912115345id_/http://nds2.photos.nokia.com:80/press/photo/accessories/jpeg/CC_140D_02_lowres.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "19a1def6d6d982c14b9b11010a397a72820795282d214ba5f12c09efb442ddc6"
+    bytes: 611669
+    width: 874
+    height: 1240
+    file_sha256: "b8a68c28fc441b7119edc362c45ac328fd8faac0407e842ec15d7bbb286479f1"
+    file_bytes: 34670
+    file_width: 564
+    file_height: 800
+    note: "front on, white ground, in the Fun Shell; the bank's low-resolution picture CC_140D_02"
+  - file: "dct4/3220-rh37/back-blue.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "blue"
+    cover: "Xpress-on Fun Shell (CC-140D-B)"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20040603113809/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=funcovers"
+    image_url: "http://web.archive.org/web/20040912115818id_/http://nds2.photos.nokia.com:80/press/photo/accessories/jpeg/CC_140D_03_lowres.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "32b2909ba9274a51a5f8beeb09bd98f04695f91f869105cd47ac3ac3d3697348"
+    bytes: 454570
+    width: 877
+    height: 1240
+    file_sha256: "6f5a6b6c8f5e3416d288c31f49d9e0d68ad2c35fa3ce6e64ec4006e2825c5583"
+    file_bytes: 18460
+    file_width: 566
+    file_height: 800
+    note: "the back in the Fun Shell, its strip of lights beside the camera, white ground; the bank's picture CC_140D_03"
+  - file: "dct4/3220-rh37/back-red.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "red"
+    cover: "Xpress-on Fun Shell (CC-140D-R)"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20040603113809/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=funcovers"
+    image_url: "http://web.archive.org/web/20051020154019id_/http://nds2.photos.nokia.com/press/photo/accessories/jpeg/CC_140D_04_lowres.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "3f8a634219669e70a61f3a6fc21454fdf1a816dc51653fc1dc8cefeb799ce7e8"
+    bytes: 535226
+    width: 874
+    height: 1240
+    file_sha256: "2cbc2aeccb92be2d0fbb5d14fddc28c91378fbe5556775432ec3dd7d864099a4"
+    file_bytes: 18822
+    file_width: 564
+    file_height: 800
+    note: "the back in the Fun Shell, its strip of lights beside the camera, white ground; the bank's picture CC_140D_04"
+  - file: "dct4/3220-rh37/angled-blue-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "blue"
+    cover: "Xpress-on Fun Shell (CC-140D-B)"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20040603113809/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=funcovers"
+    image_url: "http://web.archive.org/web/20040608123149id_/http://nds1.nokia.com:80/press/accessories/jpeg/CC_140D_05_lowres.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "8fd3666ec7be3748a4baae594c522b4704fa4b063a44c1a3956946f8a509088c"
+    bytes: 536592
+    width: 874
+    height: 1240
+    file_sha256: "3740d34e9ff6bd0d2481d66c909d1d242faf808b74d8ad01c4921788ed2dfd7e"
+    file_bytes: 34748
+    file_width: 564
+    file_height: 800
+    note: "the front at an angle in the Fun Shell, white ground; the bank's picture CC_140D_05"
+  - file: "dct4/3220-rh37/angled-red.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "red"
+    cover: "Xpress-on Fun Shell (CC-140D-R)"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20040603113809/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=funcovers"
+    image_url: "http://web.archive.org/web/20051020154152id_/http://nds2.photos.nokia.com/press/photo/accessories/jpeg/CC_140D_06_lowres.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "204ee430e6c5d076fb53aa7298dfe44ae17a590ff41274f4a941abc8f92c286e"
+    bytes: 548882
+    width: 874
+    height: 1240
+    file_sha256: "dc64834ec7188d3113ace60b73e0e48a9a77908270df588661d396995016fc61"
+    file_bytes: 35154
+    file_width: 564
+    file_height: 800
+    note: "the front at an angle in the Fun Shell, white ground; the bank's picture CC_140D_06"
+  - file: "dct4/3220-rh37/group-blue-2.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "blue"
+    cover: "Xpress-on Fun Shell (CC-140D-B)"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20040603113809/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=funcovers"
+    image_url: "http://web.archive.org/web/20051020153938id_/http://nds2.photos.nokia.com/press/photo/accessories/jpeg/CC_140D_07_lowres.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "37241d54b18f3d290eb516dab5ac793e9cb12ab4989b698d13216d5c405be60f"
+    bytes: 383563
+    width: 1240
+    height: 874
+    file_sha256: "2ce990884662533e5ac7a1025a7eae74006400cd1b8ddb7e5ab89ca5f092767f"
+    file_bytes: 27028
+    file_width: 800
+    file_height: 564
+    note: "a back and a front in the Fun Shell on a black ground, a heart of lights drawn beside them as the strip writes it in the air; the bank's picture CC_140D_07"
+  - file: "dct4/3220-rh37/group-red.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "red"
+    cover: "Xpress-on Fun Shell (CC-140D-R)"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20040603113809/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=funcovers"
+    image_url: "http://web.archive.org/web/20051020153921id_/http://nds2.photos.nokia.com/press/photo/accessories/jpeg/CC_140D_08_lowres.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "83773643d73dd622af01a34ecaec2a947556f2e6e92424aeb17ef213fa30f01a"
+    bytes: 400354
+    width: 1240
+    height: 874
+    file_sha256: "eb2fc202b40fafdb522cd775a370c15c2f229743c79093593f75984927a390f0"
+    file_bytes: 27856
+    file_width: 800
+    file_height: 564
+    note: "a back and a front in the Fun Shell on a black ground, a heart of lights drawn beside them; the bank's picture CC_140D_08"
+  - file: "dct4/3220-rh37/group.webp"
+    original_format: "jpg"
+    view: "group"
+    cover: "Nokia NFC Shell"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20061224062204/http://www.nokia-americaspress.com:80/nfc/Nokia3220wShell.zip"
+    image_url: "http://web.archive.org/web/20061224062204id_/http://www.nokia-americaspress.com:80/nfc/Nokia3220wShell.zip"
+    date_read: "2026-10-11"
+    terms: "Not known: the NFC trial's press kit of 2005 was archived without the page that would have given its terms"
+    sha256: "91d54202275a33667f7d2ee1f21d538b39d1e2cb6f7916870a54ff931896d6f0"
+    bytes: 1793460
+    width: 3543
+    height: 2669
+    file_sha256: "44990f3d9d036f9f82377f75585c0c25d3bc29c7555d8b4c81f1d51e61dc742d"
+    file_bytes: 27486
+    file_width: 800
+    file_height: 603
+    note: "a rendering, not a photograph: the back in the NFC Shell beside the front with the standard blue cover, square on; a JPEG of the NFC trial's press kit of 2005, whose index page was not archived (Nokia's renderings are credited and recorded as its photographs are)"
+  - file: "dct4/3220-rh37/left.webp"
+    original_format: "jpg"
+    view: "left"
+    cover: "Nokia NFC Shell"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20061224062204/http://www.nokia-americaspress.com:80/nfc/Nokia3220wShell.zip"
+    image_url: "http://web.archive.org/web/20061224062204id_/http://www.nokia-americaspress.com:80/nfc/Nokia3220wShell.zip"
+    date_read: "2026-10-11"
+    terms: "Not known: the NFC trial's press kit of 2005 was archived without the page that would have given its terms"
+    sha256: "a0d64a56d360919a103addc2190b1d7ffd7da10e543263905aca4d3daf0b6af1"
+    bytes: 1421990
+    width: 2657
+    height: 3543
+    file_sha256: "5160691c4871c6b21f1c0d6807111725f081bfedec34e0df09b0d3b370810bf4"
+    file_bytes: 16334
+    file_width: 600
+    file_height: 800
+    note: "a rendering: the left side square on, with its grips, beside the back in the NFC Shell at an angle; the only side of a 3220 Nokia published; the NFC trial's press kit"
+  - file: "dct4/3220-rh37/angled.webp"
+    original_format: "jpg"
+    view: "angled"
+    cover: "Nokia NFC Shell"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20061224062204/http://www.nokia-americaspress.com:80/nfc/Nokia3220wShell.zip"
+    image_url: "http://web.archive.org/web/20061224062204id_/http://www.nokia-americaspress.com:80/nfc/Nokia3220wShell.zip"
+    date_read: "2026-10-11"
+    sha256: "d1832a2737622c31528d3c7c67adfb80e3210b25bd8f2e83a059e3f1220e5fd1"
+    bytes: 1027537
+    width: 1772
+    height: 3543
+    file_sha256: "7d4455ecaa4e228752788ec300e1cd3aa6c1687d8e7789b828ef4cd16e7a69e9"
+    file_bytes: 13404
+    file_width: 400
+    file_height: 800
+    note: "a rendering: the back in the NFC Shell at an angle; the NFC trial's press kit"
+  - file: "dct4/3220-rh37/angled-red-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "red"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20110530070556/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main.swf"
+    image_url: "http://web.archive.org/web/20110530070556id_/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main.swf?ok=1&p_link=/nokia/0,,61684,00.html&URLbackground=/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main_bkg.jpg"
+    date_read: "2026-10-12"
+    sha256: "6682d9291aa27dc863e193fa84798854d8dee239aef7d3bea7229f183d0709dd"
+    bytes: 19560
+    width: 213
+    height: 418
+    file_sha256: "5b6dc20ccf298996ebfdd8e5f135464c40ad72b35b51ccf333c3c7e2bc93c1de"
+    file_bytes: 12364
+    file_width: 213
+    file_height: 418
+    note: "the front at an angle with the standard red cover, black ground; a picture of Nokia Asia's Flash presentation of the 3220 (2005), taken out unchanged without its transparency mask"
+  - file: "dct4/3220-rh37/back-red-2.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "red"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20110530070556/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main.swf"
+    image_url: "http://web.archive.org/web/20110530070556id_/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main.swf?ok=1&p_link=/nokia/0,,61684,00.html&URLbackground=/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main_bkg.jpg"
+    date_read: "2026-10-12"
+    sha256: "b247b41653c0cad5b047ba9752659c57f8526425de079c644e726e15b09e815d"
+    bytes: 6333
+    width: 200
+    height: 300
+    file_sha256: "8cd3d0151d9898acb47e25a08356af7b94124531883b024f0546e0e804a92fb1"
+    file_bytes: 3044
+    file_width: 200
+    file_height: 300
+    note: "the back square on with the standard red cover and its cut-out pattern, black ground; the only whole standard back of the 3220 found with the blue one; a picture of Nokia Asia's Flash presentation of the 3220 (2005), taken out unchanged without its transparency mask"
+  - file: "dct4/3220-rh37/back-blue-2.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20110530070556/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main.swf"
+    image_url: "http://web.archive.org/web/20110530070556id_/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main.swf?ok=1&p_link=/nokia/0,,61684,00.html&URLbackground=/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main_bkg.jpg"
+    date_read: "2026-10-12"
+    sha256: "f66c18709765c8ca627783d7a31f49e21000b53198e86cf16f3fd8b32d989e91"
+    bytes: 5831
+    width: 200
+    height: 300
+    file_sha256: "f158440e78753896b14a55ad2dde361056c6d346dc92d9696fe6b391dd2adc62"
+    file_bytes: 2662
+    file_width: 200
+    file_height: 300
+    note: "the back square on with the standard blue cover and its cut-out pattern, black ground; a picture of Nokia Asia's Flash presentation of the 3220 (2005), taken out unchanged without its transparency mask"
+  - file: "dct4/3220-rh37/front-black.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "http://web.archive.org/web/20110530070556/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main.swf"
+    image_url: "http://web.archive.org/web/20110530070556id_/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main.swf?ok=1&p_link=/nokia/0,,61684,00.html&URLbackground=/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main_bkg.jpg"
+    date_read: "2026-10-12"
+    sha256: "3568bfbd97df5c2c5241f32ca2c58b87ac57b6857642ac38d727ce4fd6ebecd3"
+    bytes: 7743
+    width: 200
+    height: 300
+    file_sha256: "a4258449509559c42ad3ee8863f0b198165f08bd34cef2d44949558c23bc8de4"
+    file_bytes: 4056
+    file_width: 200
+    file_height: 300
+    note: "the front, a dark blue cover with a white frame round the display on a black body, black ground; the colour named by reading the picture against the sources' black, white and red bodies; a picture of Nokia Asia's Flash presentation of the 3220 (2005), taken out unchanged without its transparency mask"
+  - file: "dct4/3220-rh37/back-white.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20110530070556/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main.swf"
+    image_url: "http://web.archive.org/web/20110530070556id_/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main.swf?ok=1&p_link=/nokia/0,,61684,00.html&URLbackground=/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n3220main_bkg.jpg"
+    date_read: "2026-10-12"
+    sha256: "51f873325bca8ed0de98bfe93e813ca3355afc579f4ba453baaebcba9088aa5e"
+    bytes: 9300
+    width: 150
+    height: 295
+    file_sha256: "1780cdaf33110691da1f0975747046ad07f1ca9512cb32d5b4df593a264d2ec8"
+    file_bytes: 5552
+    file_width: 150
+    file_height: 295
+    note: "the back in a white cover printed with a cartoon figure and notes, black ground; a picture of Nokia Asia's Flash presentation of the 3220 (2005, also in its covers presentation), taken out unchanged without its transparency mask"
+  - file: "dct4/3220-rh37/angled-black.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "medium"
+    source_url: "http://web.archive.org/web/20051221184303/http://www.nokiausa.com:80/images/phn/3220-center-top.jpg"
+    image_url: "http://web.archive.org/web/20051221184303id_/http://www.nokiausa.com:80/images/phn/3220-center-top.jpg"
+    date_read: "2026-10-12"
+    sha256: "80f40a9b0c7e8395a55e9102429f84d7c02318003f6866987cc811b635de1d79"
+    bytes: 13988
+    width: 206
+    height: 284
+    file_sha256: "d7d8fa35004f8431e6452dbc412eacb1e22e4d22b9626f0a2434ab26f656440e"
+    file_bytes: 9476
+    file_width: 206
+    file_height: 284
+    note: "the front at an angle, a dark blue cover with a white frame on a black body, on a purple patterned ground; the picture of Nokia USA's 3220 page (2005), whose phone may be the 3220b; the colour named as the front from Nokia Asia's presentation"
+
+identity:
+  designator:
+    value: "RH-37"
+    evidence: "[C]"
+    source: "prior:manifest row 50"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "the manual labels it 'DCT4.5' (Expression segment) on a 'DCT4/4.5' engine: UEMEK attributed to DCT4.5, UPP to DCT4"
+    evidence: "[C:fw]"
+    source: "Z/07-rh37-sysmod p.10"
+    note: "a UPP8M phone, so DCT-4 in prior:work's sense where DCT-4.5 = TIKU"
+  names:
+    - value: "3220 (RH-37); US variant 3220b is RH-49 (GSM 850/1800/1900)"
+      evidence: "[C:fw]"
+      source: "Z/07-rh37-sysmod p.10; zip folders"
+    - value: "the builds' product strings: Nokia 3220"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RH-49 (3220b): identical baseband and RF part codes per the matrix, own L3/L4 manual in the same zip; repair hints shared with the 7260 and 6020 (RM-30)"
+    evidence: "[C:fw]"
+    source: "zip folders; prior:matrix"
+  radio:
+    value: "EGSM 900 / GSM 1800 / GSM 1900 triple band; GPRS class 10, EGPRS (EDGE) class 6, HSCSD/CSD"
+    evidence: "[C:fw]"
+    source: "Z/01-rh37-general p.5, p.7"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named"
+    - value: "128x128 64k-colour active matrix, 5-way navigation key; Java applications mentioned for the cover interface"
+      evidence: "[C:fw]"
+      source: "Z/01-rh37-general p.7; Z/07-rh37-sysmod p.28"
+    - value: "S40 2nd"
+      evidence: "[R]"
+      source: "web:forum-nokia-devices"
+  announced:
+    value: "2004-05-31"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200405/947495_5.html (http://web.archive.org/web/20040603192653/http://press.nokia.com/PR/200405/947495_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Unveiled today at Nokia Totally Board in Thessaloniki, Greece, the Nokia 3220' [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: "2004-Q3"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200410/964184_5.html (http://web.archive.org/web/20041016014138/http://press.nokia.com/PR/200410/964184_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q3 2004 report: 'In the third quarter, Nokia began shipping six new models … the Nokia 3220 camera phone' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: "L3/L4 manual Issue 1 dated 07/2004; L1/L2 2.0 2004-07-19"
+    evidence: "[C:fw]"
+    source: "Z/01-rh37-general p.1; zip folders"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "Z/07-rh37-sysmod p.10, p.16"
+  main_asic:
+    - value: "UPP8M V3.5 LF C035 173GPH, PBGA_N173, D2800, code 4371105"
+      evidence: "[C:fw]"
+      source: "Z/02-rh37-parts p.15; Z/07-rh37-sysmod p.15"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120 1130 1131 2140 2141 2142 2143 3160 3161"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "none documented"
+    evidence: "[D]"
+    source: "the parts lists, schematics and bulletins cited in main_asic; none of them names an alternative"
+  arm_core:
+    - value: "ARM7 RISC MCU core, max 50 MHz"
+      evidence: "[C:fw]"
+      source: "Z/07-rh37-sysmod p.16"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz from the RF ASIC Helgo (VCTCXO 26 MHz G7501 4510447, REFOUT), divided by two in UPP to the 13 MHz system clock; DSP and MCU PLLs multiply it (DSP max 200 MHz, MCU max 50 MHz); CBUS 1 MHz; DBUS 13 MHz; sleep crystal 32.768 kHz B2200; camera/HWA clocks 19.44/19.2/16.8/13 MHz options"
+    evidence: "[C:fw]"
+    source: "Z/07-rh37-sysmod p.11-12, p.16, p.27, p.36, p.56; Z/02-rh37-parts p.10, p.16"
+  dsp:
+    - value: "one DSP inside UPP: LEAD3 16-bit core, 32-bit interface, max 200 MHz; CBUS/DBUS to UEMEK"
+      evidence: "[C:fw]"
+      source: "Z/07-rh37-sysmod p.11-12, p.16"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 50)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMEK V2.0 LF WDENA TFBGA244, D2200, code 4376371; 7 BB LDOs + 7 RF regulators, integrated IHF audio power amplifier, 11-channel ADC + auxiliary ADC, 2 LED drivers, CHACON charging"
+    evidence: "[C:fw]"
+    source: "Z/02-rh37-parts p.15; Z/07-rh37-sysmod p.10-11, p.15-16, p.19, p.23"
+  companions:
+    value: "camera hardware accelerator STV0900BE TFBGA D1470 4377033; LED step-up converter LM3500/TK65600; camera regulator LP3999 1.8 V N1470; FCI ASIP (functional-cover interface, software I2C on UPP GenIOs)"
+    evidence: "[C:fw]"
+    source: "Z/02-rh37-parts p.15, p.17; Z/07-rh37-sysmod p.15, p.26-29"
+  rf:
+    value: "HELGO85 PBFREE TFBGA88 N7500 4371005; PA RF9250E4.1 GSM/EDGE N7700 4355641; VCTCXO 26 MHz; VCO G7500 4350459"
+    evidence: "[C:fw]"
+    source: "Z/02-rh37-parts p.16-17; prior:matrix"
+
+memory:
+  flash:
+    - value: "128 Mbit (8M x 16) muxed burst multi-bank NOR in the combo; VPP 9.0 V for accelerated programming"
+      evidence: "[C:fw]"
+      source: "Z/07-rh37-sysmod p.17"
+    - value: "by the images: the flash driver lists 7 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit muxed PSRAM/UTRAM in the combo + 8 Mbit SRAM (PDRAM) inside UPP"
+    evidence: "[C:fw]"
+    source: "Z/07-rh37-sysmod p.16-17"
+  nand_combo:
+    value: "combo 'COMBO 128M NOR + 16M UTRAM FBGA44 8Mx16', D3000, code 4347043 (no NAND)"
+    evidence: "[C:fw]"
+    source: "Z/02-rh37-parts p.15; Z/07-rh37-sysmod p.15"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    - value: "active-matrix colour ('Amazon Active display'), 64k colours, 16 bpp; '130 x 130' in the display section, 128x128 in the general chapter; serial 9-bit interface; partial modes 4096 and 256 colours; 3 white backlight LEDs; LCD module I008 4850833"
+      evidence: "[C:fw]"
+      source: "Z/07-rh37-sysmod p.10, p.29-30; Z/01-rh37-general p.7; Z/02-rh37-parts p.6"
+    - value: "by the images: the display drivers lcd_color, lcd_color_amazon"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "ITU-T + 5-way navigation key with select + soft keys on the UPP KEYB(10:0) bus (columns KEYB1-4, rows KEYB5-9); power key separate (new side-key switch from HWID 6253)"
+      evidence: "[C:fw]"
+      source: "Z/07-rh37-sysmod p.10, p.32-33; Z-SB/New power switch p.1"
+    - value: "by the images: the keypad driver kbd_genio"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+    - value: "by the schematic: three keys are lines of their own beside the matrix: Left grounds row 5 (GenIO 45), Right grounds column 0 (GenIO 34) and select grounds column 5, which is GenIO 0; Up and Down are matrix keys (row 1, with the soft keys); Left's and Right's lines bypass the keypad's filter chip, select's passes it [C:fw]; the builds' pin driver knows one pin key, select on GenIO 0, low when pressed [C:run]"
+      evidence: "[C:fw] [C:run]"
+      source: "survey:dossiers (the system-module chapter pp. 32-33; the schematic's sheets A-4, A-6; the 04.94 build's kbd_genio); survey:dossiers"
+  camera:
+    value: "VGA camera module (480 x 640) I011 4858023 behind hardware accelerator STV0900BE; CCP/CCI (I2C-type command bus)"
+    evidence: "[C:fw]"
+    source: "Z/07-rh37-sysmod p.24-27; Z/02-rh37-parts p.6, p.15"
+  audio:
+    value: "earpiece on UEMEK bridge driver; IHF speaker 5149007 driven by the audio power amplifier integrated in UEMEK (hands-free speech, polyphonic ring tones, alerts); the feature list gives AMR and 16 MIDI tones; 'double mono' on Pop-Port"
+    evidence: "[C:fw]"
+    source: "Z/07-rh37-sysmod p.10, p.23-24, p.36; Z/02-rh37-parts p.7"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+    note: "abbreviation list only"
+  usb:
+    value: "not supported: the manual states that RH-37 does not support the Pop-Port USB function, although the pins are shared with FBUS"
+    evidence: "[C:fw]"
+    source: "Z/07-rh37-sysmod p.36"
+  connector:
+    - value: "Pop-Port system connector 14-pole (ACI, power out, FBUS; no MBUS) + DCT charger plug; functional-cover interface contacts on the C-cover side (SCL, SDA, FCINT, VOUT, GND)"
+      evidence: "[C:fw]"
+      source: "Z/07-rh37-sysmod p.10, p.28, p.36; Z/01-rh37-general p.7"
+    - value: "the cover interface by the schematic: five pads under the C-cover (J2412 GND, J2413 INT, J2414 SCL, J2415 SDA, J2416 VOUT); one protection and switch chip, Z2401, IP4501CX15/LF, code 4129273, which switches VBAT to VOUT, enabled by GenIO 18; the spare-parts bulletin adds codes for the CC-140D cover and a connector pad extender (5469287) in January 2005"
+      evidence: "[C:fw]"
+      source: "survey:dossiers (the schematic's sheet A-6; the parts list p. 23; the spare-parts bulletin; the system-module chapter p. 10)"
+  vibra:
+    value: "yes, SMD at the bottom end, UEMEK PWM; vibra motor 6800057"
+    evidence: "[C:fw]"
+    source: "Z/07-rh37-sysmod p.27; Z/02-rh37-parts p.7"
+  lights:
+    - value: "white LEDs: 3 LCD + 2 keyboard through a step-up DC/DC constant-current driver; 10 controllable 'Xpress-on grip' LEDs for light effects (8 identical transistor drivers on 8 GenIOs, PWM from UEMEK KLIGHT and KLIGHT2)"
+      evidence: "[C:fw]"
+      source: "Z/07-rh37-sysmod p.33-34"
+    - value: "by the schematic: ten grip LEDs, six yellow-green and four red, on ten transistor switches on eight GenIO lines (8, 11, 12, 13, 15, 16, 17, 21); GenIO 19 switches the two keypad LEDs alone, which light only with the display's light on [C:fw]; by the 04.94 build's light table: GenIO 8 (two green) and 11 (red) on one upper grip, 12 (two green) and 13 (red) on the other, 21 (green) and 17 (red) on one lower grip, 16 (green) and 15 (red) on the other; the upper grips are dimmed by the UEMEK's KLIGHT output and the lower by its CALLED2 output, the chapter's KLIGHT2 [C:run]; which grip is left: upper left 8 and 11, upper right 12 and 13, lower left 21 and 17, lower right 16 and 15, by the parts list's placement grid and the locator drawings [D]"
+      evidence: "[C:fw] [C:run] [D]"
+      source: "survey:dossiers (the schematic's sheet A-6; the system-module chapter p. 34; the parts list p. 24); survey:dossiers"
+  sensors:
+    - value: "none on the engine in the documents"
+      evidence: "[D]"
+    - value: "sensors of functional covers arrive over FCI (covers can download an application to the phone)"
+      evidence: "[C:fw]"
+      source: "Z/07-rh37-sysmod p.27-28"
+  battery:
+    value: "BL-5B; the level 1-2 manual gives 760 mAh in one place and 850 mAh in another"
+    evidence: "[C:fw]"
+    source: "survey:dossiers (the general chapter's parts table; the level 1-2 manual)"
+  unusual:
+    - value: "FCI functional-cover interface (software I2C, hot swap, authentication, application download from the cover, up to 4 covers); programmable grip light effects"
+      evidence: "[C:fw]"
+      source: "Z/07-rh37-sysmod p.27-28, p.34"
+    - value: "the functional cover sold for it: the Xpress-on Fun Shell, type CC-140D, announced with the phone and sold separately; twelve orange LEDs for messages waved in the air"
+      evidence: "[W]"
+      source: "https://nds2.webapps.microsoft.com/files/support/apac/phones/guides/N3220_CC-140D_APAC_en.pdf, read 2026-10-10 (the shell's user guide: its type code); https://www.theregister.com/2004/06/02/nokia_shells_waving/, read 2026-10-10 (the LEDs; sold separately); survey:dossiers"
+
+boards:
+  engine:
+    value: "PWB module 1cna_50a; PWB version 1cna_62 and later from HWID 6253; basic transceiver BOM1 0510756, BOM2 0516128 (BOM variants differ in RF front-end parts)"
+    evidence: "[C:fw]"
+    source: "Z/02-rh37-parts p.3, p.8, p.10; Z-SB/New power switch p.1; Z/07-rh37-sysmod p.59"
+  hwid:
+    value: "HWID 6253 = PWB 1cna_62 and later (new power switch); earlier HWIDs below 6253; MCU SW in the bulletins 3.30 to 5.90"
+    evidence: "[C:fw]"
+    source: "Z-SB/New power switch p.1; zip listing of bulletins"
+
+firmware:
+  census:
+    value: "15 builds; packages that name the type: ok 26; more on its shelf that name no type: empty 1 ok 5; images by role: content 1007 mcu 12 pmm 170 ppm 192; versions 03.30 to 06.22; dates 12-07-04 to 23-05-07; decryption supported 15; builds shared with RH-49"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "25 packages; 15 MCU SW versions, 03.30 to 06.22"
+    evidence: "[C]"
+    source: "prior:manifest row 50"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.30, 03.35, 03.37, 03.60, 04.30, 04.54, 04.58, 04.59, 04.60, 04.80, 04.94, 05.10, 05.50, 05.90, 06.22"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120 1130 1131 2140 2141 2142 2143 3160 3161; by build: 03.30: 0120 1120 1130 1131 2140 2141; 03.35 to 05.90: 1130 1131 2140 2141 2142 2143; 06.22: 1130 1131 2140 2141 2142 2143 3160 3161"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x03200000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:88C2 0089:8809 00EC:22F8 0020:882E 00EC:22E8 0020:8804"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 15; bytes: dsp 594172-596476; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "17-18 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "51-52 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31-32 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll, wdog; display lcd_color, lcd_color_amazon; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd_genio; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "535 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "battery-bl5b"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-utram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-amazon"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "identity.label"
+      kind: "record"
+      record: "DCT-4 (prior:work keeps 'DCT-4.5' for TIKU; prior:matrix labels it 'DCT4')"
+      finding: "the manual calls its own engine 'DCT4.5' (the UEMEK or UEMCR attributed to DCT4.5, the UPP to DCT4): Nokia's use of the label is wider than prior work's"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 50
+      designator: "RH-37"
+      family: "UPP8M v3.x"
+      model: "3220"
+      network: "GSM"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMEK v2.0"
+      packages: 25
+      mcu_sw_versions: 15
+      first_version: "03.30"
+      last_version: "06.22"
+  documents:
+    - "Z = doc:rh37 :: L3 L4 Issue 1 2004-07 RH-37 (9 chapters); Z-SB = the same zip :: Service Bulletins; also L1/L2 2.0, RH-49 manual, repair hints 1.0-3.0, schematics 1.0"
+  documents_status: "present (L1/L2, L3/L4 Issue 1, schematics, service bulletins)"
+  web:
+    - key: "nokia-2004-05-31-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 3220 camera phone: Light Fever!"
+      date: "2004-05-31"
+      url: "http://press.nokia.com/PR/200405/947495_5.html"
+      archived: "http://web.archive.org/web/20040603192653/http://press.nokia.com/PR/200405/947495_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-05-31-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Giant Blizzard Strikes Thessaloniki. Snowboarders rejoice!"
+      date: "2004-05-31"
+      url: "http://press.nokia.com/PR/200405/947499_5.html"
+      archived: "http://web.archive.org/web/20040812220254/http://press.nokia.com/PR/200405/947499_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-07-15-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports second-quarter net sales of EUR 6 640 million, EPS EUR 0.15"
+      date: "2004-07-15"
+      url: "http://press.nokia.com/PR/200407/952952_5.html"
+      archived: "http://web.archive.org/web/20040717044324/http://press.nokia.com/PR/200407/952952_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-09-20"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Innovative design and appearance of next generation of Nokia mobile holders ideally adapted to suit interior fittings of modern cars"
+      date: "2004-09-20"
+      url: "http://press.nokia.com/PR/200409/961159_5.html"
+      archived: "http://web.archive.org/web/20040922062038/http://press.nokia.com/PR/200409/961159_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-10-14-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports third-quarter 2004 net sales of EUR 6 939 million, EPS EUR 0.14"
+      date: "2004-10-14"
+      url: "http://press.nokia.com/PR/200410/964184_5.html"
+      archived: "http://web.archive.org/web/20041016014138/http://press.nokia.com/PR/200410/964184_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-11-02"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia Unveils the world's first NFC product - Nokia NFC shell for Nokia 3220 phone"
+      date: "2004-11-02"
+      url: "http://press.nokia.com/PR/200411/966879_5.html"
+      archived: "http://web.archive.org/web/20041103132126/http://press.nokia.com/PR/200411/966879_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-11-02-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia, Philips and German Public Transport Network Operator RMV trial NFC for ticketing"
+      date: "2004-11-02"
+      url: "http://press.nokia.com/PR/200411/966921_5.html"
+      archived: "http://web.archive.org/web/20041103132023/http://press.nokia.com/PR/200411/966921_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-02-09-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia announces the world's first NFC enabled mobile product for contactless payment and ticketing"
+      date: "2005-02-09"
+      url: "http://press.nokia.com/PR/200502/979695_5.html"
+      archived: "http://web.archive.org/web/20050210021913/http://press.nokia.com/PR/200502/979695_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-12-14"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Industry Leaders Announce First Large-Scale Near Field Communication Trial in North America"
+      date: "2005-12-14"
+      url: "http://press.nokia.com/PR/200512/1025543_5.html"
+      archived: "http://web.archive.org/web/20051217124726/http://press.nokia.com/PR/200512/1025543_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2006-04-19"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "World's First Commercial Roll Out of Near Field Communication (NFC) Technology Simplifies Travel for Consumers"
+      date: "2006-04-19"
+      url: "http://press.nokia.com/PR/200604/1045561_5.html"
+      archived: "http://web.archive.org/web/20060529072646/http://press.nokia.com/PR/200604/1045561_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2006-06-27-e"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia Launches China's first NFC Mobile Payment Trial in Xiamen"
+      date: "2006-06-27"
+      url: "http://press.nokia.com/PR/200606/1060346_5.html"
+      archived: "http://web.archive.org/web/20060702055645/http://press.nokia.com/PR/200606/1060346_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-3220"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 3220 User Guide, issue 3"
+      date: "2005"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_3220_UG_en.pdf"
+      archived: "http://web.archive.org/web/20051204034205/http://nds1.nokia.com:80/phones/files/guides/Nokia_3220_UG_en.pdf"
+      read: "2026-10-11"
+    - key: "nokia-guide-3220-us"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 3220 User Guide, issue 1 (the 3220 and the 3220b)"
+      date: "2004"
+      url: "http://downloads.nokiausa.com/userguides/3220.PDF"
+      archived: "http://web.archive.org/web/20041022115315/http://downloads.nokiausa.com:80/userguides/3220.PDF"
+      read: "2026-10-11"
+    - key: "nokia-de-3220"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - 3220 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/3220/funktionen/108978.html"
+      archived: "http://web.archive.org/web/20040611124731/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/3220/funktionen/108978.html"
+      read: "2026-10-11"
+    - key: "nokia-de-3220-power"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 3220 - Zubehör - Stromversorgung"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/3220/zubehoer/108988.html"
+      archived: "http://web.archive.org/web/20040804053041/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/3220/zubehoer/108988.html"
+      read: "2026-10-11"
+    - key: "nokia-de-3220-awards"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 3220 - Awards"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/3220/awards/152176.html"
+      archived: "http://web.archive.org/web/20050228101513/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/3220/awards/152176.html"
+      read: "2026-10-11"
+    - key: "nokia-de-3220-price"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 3220 - Preisinformation"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/3220/preisinformation/140374.html"
+      archived: "http://web.archive.org/web/20050305111135/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/3220/preisinformation/140374.html"
+      read: "2026-10-11"
+    - key: "nokiausa-3220-covers"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 3220 Covers"
+      date: null
+      url: "http://www.nokiausa.com/nokia_accessories/3220/1,2224,90,00.html"
+      archived: "http://web.archive.org/web/20041023103054/http://www.nokiausa.com:80/nokia_accessories/3220/1,2224,90,00.html"
+      read: "2026-10-11"
+    - key: "nokiausa-3220-covers-2005"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 3220 Covers (November 2005)"
+      date: null
+      url: "http://www.nokiausa.com/phones/3220/0,2803,acc:1|accCategory:90,00.html"
+      archived: "http://web.archive.org/web/20051103034817/http://www.nokiausa.com:80/phones/3220/0,2803,acc:1|accCategory:90,00.html"
+      read: "2026-10-11"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 3220 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_3220-801.php"
+      archived: "http://web.archive.org/web/20041014005144/http://www.gsmarena.com:80/nokia_3220-801.php"
+      read: "2026-10-11"
+    - key: "gsmarena-review-2004-08-22"
+      kind: "review"
+      publisher: "GSMArena"
+      title: "Nokia 3220 review: Game of light (page 1, from MobilMania.cz)"
+      date: "2004-08-22"
+      url: "https://www.gsmarena.com/nokia_3220-review-12.php"
+      archived: "http://web.archive.org/web/20040823205219/http://www.gsmarena.com:80/nokia_3220-review-12.php"
+      read: "2026-10-11"
+    - key: "gsmarena-review-2004-08-22-b"
+      kind: "review"
+      publisher: "GSMArena"
+      title: "Nokia 3220 review: Game of light (page 4, the conclusions)"
+      date: "2004-08-22"
+      url: "https://www.gsmarena.com/nokia_3220-review-12p4.php"
+      archived: "http://web.archive.org/web/20061114200725/http://www.gsmarena.com/nokia_3220-review-12p4.php"
+      read: "2026-10-11"
+    - key: "mobile-review-2004-08-30"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Обзор GSM-телефона Nokia 3220"
+      date: "2004-08-30"
+      url: "https://mobile-review.com/review/nokia-3220.shtml"
+      archived: null
+      read: "2026-10-11"
+    - key: "mobile-review-2004-09-13"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Review GSM-phone Nokia 3220"
+      date: "2004-09-13"
+      url: "http://www.mobile-review.com/review/nokia-3220-en.shtml"
+      archived: "http://web.archive.org/web/20040915000433/http://www.mobile-review.com:80/review/nokia-3220-en.shtml"
+      read: "2026-10-11"
+    - key: "wikipedia-3220"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 3220"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_3220"
+      archived: null
+      read: "2026-10-11"

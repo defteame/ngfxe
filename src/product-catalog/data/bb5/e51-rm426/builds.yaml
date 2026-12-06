@@ -1,0 +1,91 @@
+schema: 7
+designator: "RM-426"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-426"
+    packages: 17
+    mcu_sw_versions: 5
+    first_version: "151.34.20"
+    last_version: "411.34.001"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA SWAP"
+census_packages: 2
+
+builds:
+  - build: "0e3890707ad5003c2f70bda97d6f58b43251be57b5c59aa8ad9d9dcbcaa88fdf"
+    version: "201.34.38"
+    version_source: "sw.txt"
+    date: "01-06-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-426"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm426_2013438_prd.c00"
+        size: 49758984
+        sha256: "0e3890707ad5003c2f70bda97d6f58b43251be57b5c59aa8ad9d9dcbcaa88fdf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750048
+        code_id: "79953af6e93661557f7f3929d20ce74267e5970ac81559ea7931cf11e491480e"
+    packages:
+      - file: "RM-426_EMEA_201.34.38_v2.0.exe"
+        size: 242803835
+        sha256: "f24d54000ff5b424887e96a5ae91526768135279f3c85972618f6b59560be38e"
+  - build: "cc3e6ad3334e04b29992c38ca32b7d67915d1a02554f51814415a8957d0a3fbd"
+    version: "411.34.001"
+    version_source: "sw.txt"
+    date: "18-02-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-426"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm426_41134001_prd.c00"
+        size: 54789101
+        sha256: "cc3e6ad3334e04b29992c38ca32b7d67915d1a02554f51814415a8957d0a3fbd"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750560
+        code_id: "326d2196b86fae8558d9fc084b7321398c19b64c4b8d80674e243647b224fa29"
+    packages:
+      - file: "RM-426_EMEA_411.34.001_v5.0.exe"
+        size: 176715753
+        sha256: "86d911a9390f6df63cd202ead88b0a302dbcb422e263db79e02a71f061605b46"

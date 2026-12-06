@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-28): the skin editor's top row keeps one shape whatever it says, so nothing under it moves
+# when a word comes or goes.
+#
+# Fails without it [C:run]: SkinEditor.test.tsx's "keeps a place for each word the first change shows or hides in the
+# top row ..." and the skin-editor end-to-end scenes. Moves in the shot matrix: every skin-editor state; new state
+# skin-editor-changed. Shot-matrix baselines retaken. No machine or A/B output moves.

@@ -1,0 +1,394 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! **The entry**: the variant a chain begins with (the core checked, the cold filter and the heat counted, the entry
+//! records read, then the cache's lookups or a making), and the frame synced to the core's code and instruction cache
+//! before it.
+
+use super::*;
+
+impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
+    /// Lets `r`'s pc and its resume points' pcs past the cold filter.
+    pub(super) fn warm_pcs(&mut self, r: Ref) {
+        if let Some(v) = self.cache.get(r) {
+            for pc in core::iter::once(v.pc).chain(v.resumes.iter().flatten().map(|p| p.pc)) {
+                let c = &mut self.filter.cold[cold_slot(pc)];
+                if *c != HOT_PC {
+                    *c = BLOCK_PC;
+                }
+            }
+        }
+    }
+
+    /// Counts a meeting with (`pc`, `key`), no block there: whether it is hot now ([`DispatchOptions::hot`]).
+    #[inline]
+    pub(super) fn heated(&mut self, pc: u32, key: Key) -> bool {
+        if self.opts.hot <= 1 {
+            return true;
+        }
+        let h = &mut self.heat[Self::heat_slot(pc, key)];
+        *h = h.saturating_add(1);
+        u32::from(*h) >= self.opts.hot
+    }
+
+    /// The heat counter of (`pc`, `key`).
+    #[inline]
+    pub(super) fn heat_slot(pc: u32, key: Key) -> usize {
+        ((u64::from(pc).wrapping_mul(0xD6E8_FEB8_6659_FD93) ^ key.hash()) >> 48) as usize & (HEAT - 1)
+    }
+
+    /// Makes (`pc`, `key`) hot from now (a warm start's): its block is made at its next meeting.
+    pub(super) fn preheat(&mut self, pc: u32, key: Key) {
+        let h = &mut self.heat[Self::heat_slot(pc, key)];
+        *h = (*h).max(u16::try_from(self.opts.hot).unwrap_or(u16::MAX));
+        // past the cold filter too: every key there is made at its first meeting
+        self.filter.cold[cold_slot(pc)] = HOT_PC;
+    }
+
+    /// Sets the entry record of (`pc`, `key`) to `seen`, with the variant's entry-check and I/O flags and no handle yet.
+    /// Where it names a different block-start variant than the pair's record did, the old one is kept as [`Rec::alt`].
+    pub(super) fn put_entry(&mut self, pc: u32, key: Key, seen: Seen) {
+        let Some(tag) = key.tag(pc) else { return };
+        let i = rec_slot(pc, key);
+        let old = self.recs[i];
+        let (kind, target, alt, at, flags) = match seen {
+            Seen::Empty => (K_EMPTY, 0, 0, 0, 0),
+            Seen::Block(r, e) => {
+                let v = self.cache.get(r);
+                let flags = v.map_or(0, |v| {
+                    (if e == 0 && !v.checks.is_empty() { R_CHECKS } else { 0 }) | (if v.io { R_IO } else { 0 })
+                });
+                // the pair's previous block-start variant becomes the other
+                let alt = if e == 0 && old.is(Some(tag)) && old.kind == K_BLOCK && old.at == 0 && old.target != r.bits()
+                {
+                    old.target
+                } else {
+                    0
+                };
+                (K_BLOCK, r.bits(), alt, e, flags)
+            }
+            Seen::Cold => (K_COLD, 0, 0, 0, 0),
+            Seen::Direct => (K_DIRECT, 0, 0, 0, 0),
+            Seen::Failed(w, at) => (K_FAILED, u64::from(w) | u64::from(at) << 16, 0, 0, 0),
+            Seen::Making => (K_MAKING, 0, 0, 0, 0),
+        };
+        self.recs[i] = Rec {
+            tag,
+            target,
+            alt,
+            handle: 0,
+            at,
+            kind,
+            flags,
+        };
+    }
+
+    /// Forgets every entry record (the cache dropped or changed what they named).
+    pub(super) fn forget_entries(&mut self) {
+        self.recs.fill(Rec::EMPTY);
+    }
+
+    /// Syncs the frame's mirror of the core's instruction cache ([`crate::frame::Part::ctag`]): the block a single fill
+    /// changed, or the whole cache after anything else (a clear, a restore, several fills).
+    pub(super) fn sync_icache<B: C55xBus>(&mut self, core: &Lead3<B>) {
+        let ic = core.icache();
+        if ic.changes == self.cache_seen {
+            return;
+        }
+        let (tags, valid) = ic.blocks();
+        let one = usize::from(ic.last);
+        if self.cache_seen != u64::MAX && ic.changes == self.cache_seen.wrapping_add(1) && one < tags.len() {
+            self.frame.guest.ctag[one] = tags[one];
+            self.frame.guest.cvalid[one] = valid[one];
+            self.frame.guest.line_word(one);
+        } else {
+            self.frame.guest.ctag.copy_from_slice(tags);
+            self.frame.guest.cvalid.copy_from_slice(valid);
+            self.frame.guest.line_words();
+        }
+        self.cache_seen = ic.changes;
+    }
+
+    /// Syncs the frame's code pages and the cache with the core's code: the pages copied when they grew, every block
+    /// dropped when the core's cache was flushed.
+    pub(super) fn sync<B: C55xBus>(&mut self, core: &Lead3<B>) {
+        let e = core.code_epoch();
+        if e.flushes != self.epoch.flushes {
+            self.cache.clear();
+            self.stats.flushes += 1;
+            self.code_bits.cells_mut().fill(0);
+            for a in self.frame.guest.attr.cells_mut().iter_mut() {
+                *a &= !CODE;
+            }
+            // a restore loads the instruction cache too: mirror it whole again
+            self.cache_seen = u64::MAX;
+            self.forget_entries();
+        }
+        if e != self.epoch {
+            // code may have changed: the dispatcher must hash a linked block's bytes before it runs again, so every
+            // link in the code is dropped
+            self.drop_links();
+        }
+        self.epoch = e;
+        let pages = core.code_pages();
+        for (i, w) in self.code_bits.cells_mut().iter_mut().enumerate() {
+            let now = pages.get(i).copied().unwrap_or(0);
+            if now != *w {
+                let new = now & !*w;
+                *w = now;
+                for b in 0..64 {
+                    if new & (1 << b) != 0 {
+                        self.frame.guest.mark_page(i * 64 + b, CODE);
+                    }
+                }
+            }
+        }
+        debug_assert!((0..R::PAGES).all(|p| !bit(self.code_bits.cells(), p)
+            || self.frame.guest.attr.cells()[p * crate::frame::PAGE_GRANULES] & CODE != 0));
+    }
+
+    /// The variant to enter first, the state checked: found in the entry table (a block met here before, a pc not hot
+    /// yet or one whose translation failed), else by the cache's lookups, else made.
+    ///
+    /// `pre`: what the offer's checks made ([`Dispatcher::offer`]: the cold filter's counter, the poll not due, the
+    /// core ready and in the steady state, its key), taken as given.
+    pub(super) fn first<B: C55xBus + Ram + 'static>(
+        &mut self,
+        core: &mut Lead3<B>,
+        bus: &mut B,
+        pre: Option<Pre>,
+    ) -> Result<Entry, &'static str> {
+        // a core whose facts are not the reference's (`ngfxe_cpu_c55x::facts`) is not the translator's model (a
+        // constant of the bus's type, so the check is resolved at compile time)
+        if !B::CORE.is_reference() {
+            return Err(
+                "not enterable: a core whose facts are not the reference's, which the translator does not model",
+            );
+        }
+        self.fill_handle = usize::MAX;
+        // every few offers: take back the blocks made off the machine's thread, hand off a warm start's makings ahead
+        if !self.jobs.is_empty() || (self.warm_go && self.warm_next < self.warm_profile.len()) {
+            self.filter.poll -= 1;
+            if self.filter.poll == 0 {
+                self.filter.poll = POLL;
+                self.receive(core, bus);
+                self.warm_ahead(core, bus);
+            }
+        }
+        // the cold filter first: a pc with no block met fewer than `hot` times is refused at once
+        let mut fresh = false;
+        if let Some(p) = pre {
+            fresh = p.fresh;
+        } else if self.opts.hot > 1 && self.opts.cold {
+            let c = &mut self.filter.cold[cold_slot(core.regs().pc)];
+            match *c {
+                HOT_PC => fresh = true,
+                BLOCK_PC => {}
+                MAKING_PC => return Err(MAKING),
+                n => {
+                    *c = n + 1;
+                    let met = u32::from(*c);
+                    if met < self.opts.hot.min(u32::from(COUNTS_BELOW)) {
+                        return Err(NOT_HOT);
+                    } else {
+                        // hot now: every key there is translated at first sight
+                        *c = HOT_PC;
+                        fresh = true;
+                    }
+                }
+            }
+        }
+        self.sync(core);
+        self.sync_icache(core);
+        if let Some(p) = pre {
+            return self.first_found(core, bus, p.key, fresh);
+        }
+        let cfg_ok = match self.cfg_ok {
+            Some(ok) => ok,
+            None => {
+                let cfg = core.config();
+                let ok = cfg.page == ngfxe_cpu_c55x::PageModel::Lead3Mdp
+                    && cfg.status == ngfxe_cpu_c55x::StatusLayout::Lead3
+                    && cfg.intm == ngfxe_cpu_c55x::IntmWindow::Pre22
+                    && cfg.cost == self.opts.front.cost
+                    && (!self.opts.front.icache || cfg.icache == ngfxe_cpu_c55x::ICacheModel::Lead3);
+                self.cfg_ok = Some(ok);
+                ok
+            }
+        };
+        if !cfg_ok {
+            return Err(
+                "not enterable: a core the translator does not model (page model, status layout, INTM window, costs, \
+                 cache)",
+            );
+        }
+        if !core.block_ready() {
+            return Err(NOT_READY);
+        }
+        let lines = core.boundary_lines(bus);
+        entry_state(core.regs(), lines)?;
+        let key = Key::of(core.regs());
+        self.first_found(core, bus, key, fresh)
+    }
+
+    /// Whether the variant `r` at entry `e` (its start or a resume point), named by the entry record for `key`, runs
+    /// the state `regs`: its own key matches on its mask, a resume point's cache blocks are held, and its entry checks
+    /// pass.
+    fn rec_holds(&self, r: Ref, e: u16, key: Key, regs: &ngfxe_cpu_c55x::Regs) -> bool {
+        self.cache.get(r).is_some_and(|v| {
+            let checks = match e {
+                0 if v.key.matches(key, v.mask) => &v.checks,
+                0 => return false,
+                _ => match v.resumes.get(usize::from(e) - 1) {
+                    Some(Some(p)) if p.key.matches(key, p.mask) && holds(&self.frame, &p.fetched) => &p.checks,
+                    _ => return false,
+                },
+            };
+            checks
+                .iter()
+                .all(|&(f, x)| crate::field::get(regs, &self.frame, f) == x)
+        })
+    }
+
+    /// **The entry record's variant** at (`pc`, `key`) for the state `regs` ([`DispatchOptions::follow_sides`]), as
+    /// [`Dispatcher::first_found`]'s record path finds it: a block's start with no entry checks of its own, or a block
+    /// or resume point of this key whose entry checks the state passes; else `None`. Changes nothing (no handle, swap
+    /// or count).
+    pub(super) fn rec_target(&self, pc: u32, key: Key, regs: &ngfxe_cpu_c55x::Regs) -> Option<Entry> {
+        let s = *self.recs.get(rec_slot(pc, key))?;
+        if !s.is(key.tag(pc)) {
+            return None;
+        }
+        match s.seen() {
+            Seen::Block(r, 0) if s.flags & R_CHECKS == 0 && self.cache.get(r).is_some() => Some((r, 0)),
+            Seen::Block(r, e) if self.rec_holds(r, e, key, regs) => Some((r, e)),
+            _ => None,
+        }
+    }
+
+    /// [`Dispatcher::first`] past its checks of the core: the variant for the state's `key`, from the entry table, else
+    /// the cache's lookups, else made (`fresh`: every key at the pc hot).
+    pub(super) fn first_found<B: C55xBus + Ram + 'static>(
+        &mut self,
+        core: &mut Lead3<B>,
+        bus: &mut B,
+        key: Key,
+        fresh: bool,
+    ) -> Result<Entry, &'static str> {
+        let regs = core.regs();
+        let pc = regs.pc;
+        let (mine, seen, flags, alt) = {
+            let i = rec_slot(pc, key);
+            let s = self.recs[i];
+            if s.handle == 0 {
+                self.fill_handle = i;
+            }
+            (s.is(key.tag(pc)), s.seen(), s.flags, s.alt)
+        };
+        if mine {
+            match seen {
+                // the record matches the pair whole and names a block's start with no entry checks of its own: the
+                // block found for this very key, entered while it lives
+                Seen::Block(r, 0) if flags & R_CHECKS == 0 && self.cache.get(r).is_some() => {
+                    self.stats.firsts[0] += 1;
+                    return Ok((r, 0));
+                }
+                Seen::Block(r, e) if self.rec_holds(r, e, key, regs) => {
+                    self.stats.firsts[0] += 1;
+                    return Ok((r, e));
+                }
+                // the pair's other variant (`Rec::alt`), found for this very key, whose entry checks pass: the two
+                // swap in the record and its handle is filled as it runs
+                Seen::Block(r, 0)
+                    if alt != 0
+                        && self.cache.get(Ref::from_bits(alt)).is_some_and(|v| {
+                            v.checks
+                                .iter()
+                                .all(|&(f, x)| crate::field::get(regs, &self.frame, f) == x)
+                        }) =>
+                {
+                    let i = rec_slot(pc, key);
+                    if let Some(s) = self.recs.get_mut(i) {
+                        (s.target, s.alt, s.handle) = (alt, r.bits(), 0);
+                    }
+                    self.fill_handle = i;
+                    self.stats.firsts[0] += 1;
+                    return Ok((Ref::from_bits(alt), 0));
+                }
+                Seen::Cold if !fresh && !self.heated(pc, key) => {
+                    return Err("not hot yet (a key's own heat)");
+                }
+                Seen::Failed(w, at) if at == self.epoch.writes as u32 => {
+                    return Err(self.whys.get(usize::from(w)).copied().unwrap_or("given up"));
+                }
+                Seen::Making if self.making.contains_key(&(pc, key.hash())) => return Err(MAKING),
+                _ => {}
+            }
+        }
+        // the slow path: the cache's lookups, then a translation
+        self.stats.slow[usize::from(mine)] += 1;
+        if let Some(r) = self.cache.find(pc, key, regs) {
+            self.put_entry(pc, key, Seen::Block(r, 0));
+            self.fill_handle = rec_slot(pc, key);
+            self.stats.firsts[1] += 1;
+            return Ok((r, 0));
+        }
+        // a block that holds this bundle, entered there (unless one refused this state before)
+        if self.opts.front.resumes && !(mine && seen == Seen::Direct) {
+            let frame = &*self.frame;
+            if let Some(e) = self.cache.find_resume(
+                pc,
+                key,
+                None,
+                |f| Some(crate::field::get(regs, frame, f)),
+                |b| holds(frame, b),
+            ) {
+                self.put_entry(pc, key, Seen::Block(e.0, e.1));
+                self.stats.firsts[2] += 1;
+                return Ok(e);
+            }
+        }
+        if self.cache.given_up(pc) {
+            let why = self
+                .cache
+                .failure(pc)
+                .unwrap_or("given up: its blocks left at their first bundle");
+            let seen = self.failed(why);
+            self.put_entry(pc, key, seen);
+            return Err(why);
+        }
+        if self.useless.get(&(pc, key.hash())) == Some(&(self.epoch.writes as u32)) {
+            let why = USELESS;
+            let seen = self.failed(why);
+            self.put_entry(pc, key, seen);
+            return Err(why);
+        }
+        if !(mine && seen == Seen::Cold) && !fresh && !self.heated(pc, key) {
+            self.put_entry(pc, key, Seen::Cold);
+            return Err("not hot yet (a key's own heat)");
+        }
+        if self.cache.variants_at(pc) >= self.opts.limits.variants {
+            let seen = self.failed("the variants spent");
+            self.put_entry(pc, key, seen);
+            return Err("the variants spent");
+        }
+        let snap = *regs;
+        // ask the executor each time: a worker making blocks may stop, and then the machine's thread makes them
+        let made = if self.exec_away && self.opts.away && self.exec.caps().makes_away {
+            self.make_away(core, bus, &snap)
+        } else {
+            self.make(core, bus, &snap)
+        };
+        let seen = match made {
+            Ok(r) => Seen::Block(r, 0),
+            // a fetch that would leave a trace now may not later: try again
+            Err(Miss::Loud) => Seen::Empty,
+            Err(Miss::Making) => Seen::Making,
+            Err(Miss::Failed(why)) => self.failed(why),
+        };
+        self.put_entry(pc, key, seen);
+        if made.is_ok() {
+            self.stats.firsts[3] += 1;
+        }
+        made.map(|r| (r, 0)).map_err(Miss::why)
+    }
+}

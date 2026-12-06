@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-20): the skin editor's checklist lists a view against the phone's face once the core has
+# checked it (`skin_checked`'s `views`): "Keys · 20 of 27 placed", each row placed, not placed, placed twice or not on
+# this phone.
+#
+# Fails without it [C:run]: SkinEditor.test.tsx's "lists the view against the phone's face", and shapes.test.ts and
+# mockSkinCheck.test.ts. Moves in the shot matrix: every skin-editor state. No machine or A/B output moves.

@@ -1,0 +1,42 @@
+{
+  "products": {
+    "XA-1": "xa-1\n3000\n3000\nnokia 3000\ndct3/3000-xa1\nmad\nmad\nmad2 rom4\nmad2\nmad2 rom4",
+    "XA-2": "xa-2\n3001\n3001\nnokia 3001\ndct3/3001-xa2\nmad\nmad\nmad2 rom4\nmad2\nmad2 rom4",
+    "ZA-1": "za-1\na100\na100\nnokia a100\ndct4/a100-za1\nupp\nupp\nzed8 v2.2\npow-k v4.4\none dsp, mdi\ns40 1st\na-series\nzed8-v2\nzed8 v2.x\nzed8 v2.2\nzed8 v2.6\n9000001\n9000002\ncore-a7\narm7, big-endian, no mmu\ndsp-l3\none dsp, its program inside the mcu image\npow-k\npow-k\npow-k v4.4\n9100001\ncombo-128\n128 mbit nor + 8 mbit sram combo\n9300001\ndisp-128\ncolour 128 x 128\nlcd-drv-a\ndriver lcd_a\nrf-alpha\nalpha618\nalpha\n9200001\ncam-cif\ncif module behind an accelerator\nfm-one\nfm-one receiver",
+    "ZA-2": "za-2\nza-2x\na110\na110\nnokia a110\na110i\nnokia a110i\ndct4/a110-za2\nupp\nupp\nzed8 v2.2\nzed8 v2.6\npow-k v4.4\none dsp, mdi\ns40 1st\na-series\nzed8-v2\nzed8 v2.x\nzed8 v2.2\nzed8 v2.6\n9000001\n9000002\ncore-a7\narm7, big-endian, no mmu\ndsp-l3\none dsp, its program inside the mcu image\npow-k\npow-k\npow-k v4.4\n9100001\ncombo-128\n128 mbit nor + 8 mbit sram combo\n9300001\ndisp-128\ncolour 128 x 128\nlcd-drv-a\ndriver lcd_a\nrf-alpha\nalpha618\nalpha\n9200001\nrf-beta\nbeta73\n9200002\ncam-cif\ncif module behind an accelerator",
+    "ZA-3": "za-3\na200\na200\nnokia a200\ndct4/a200-za3\nupp\nupp\nzed8 v3.5\npow-e v2.0\none dsp, mdi\ns40 2nd\na-series\nzed8-v3\nzed8 v3.x\nzed8 v3.5\n9000003\ncore-a7\narm7, big-endian, no mmu\ndsp-l3\none dsp, its program inside the mcu image\npow-e\npow-e\npow-e v2.0\nrf-beta\nbeta73\n9200002\ncombo-64\n64 mbit nor + 4 mbit sram combo\ndisp-128\ncolour 128 x 128",
+    "ZB-10": "zb-10\nb300\nb300\nnokia b300\ndct4/b300-zb10\ntiku\ntiku\ntik v1\npow-e v2.0\ns40 2nd\ntik-v1\ntik v1\npow-e\npow-e\npow-e v2.0\ndisp-240\ncolour 240 x 320\ncam-2mp\n2 megapixel module with its own processor\nbt-one\nbt-one module",
+    "ZC-5": "zc-5\nc400 communicator\nc400 communicator\nnokia c400 communicator\ndct4/c400-communicator-zc5\nupp\nupp\nomap1\nzed8 v2.6\napp1510\npow-k v4.4\ns80 2.0\nzed8-v2\nzed8 v2.x\nzed8 v2.2\nzed8 v2.6\n9000001\n9000002\ncore-a7\narm7, big-endian, no mmu\ndsp-l3\none dsp, its program inside the mcu image\npow-k\npow-k\npow-k v4.4\n9100001\ncombo-128\n128 mbit nor + 8 mbit sram combo\n9300001\ndisp-128\ncolour 128 x 128\nlcd-drv-a\ndriver lcd_a\nrf-alpha\nalpha618\nalpha\n9200001\nbt-one\nbt-one module",
+    "ZD-7": "zd-7\nd500\nd500\nnokia d500\ndct4/d500-zd7\nupp\nupp\nzed8 v2.2\npow-k v4.4\ns40 1st\nzed8-v2\nzed8 v2.x\nzed8 v2.2\nzed8 v2.6\n9000001\n9000002\npow-k\npow-k\npow-k v4.4\n9100001\nrf-cdma\na cdma rf set\nrf-mystery\nan rf ic no document names",
+    "ZE-9": "ze-9\ne600\ne600\nnokia e600\ndct4/e600-ze9\nunknown",
+    "YA-100": "ya-100\nn10\nn10\nnokia n10\nbb5/n10-ya100\nrap\nrap\nrapx v1.1\nret\ntah\ns60 3rd\nrapx\nrapx v1.1\ncore-a9\narm9-class with an mmu\nret\nret and tah\ndisp-240\ncolour 240 x 320\ncam-2mp\n2 megapixel module with its own processor\nbt-one\nbt-one module",
+    "YA-101": "ya-101\nn10b\nn10b\nnokia n10b\nbb5/n10b-ya101\nrap\nrap\nrapx v1.1\nret\ntah\ns60 3rd\nrapx\nrapx v1.1\ncore-a9\narm9-class with an mmu\nret\nret and tah\ndisp-240\ncolour 240 x 320",
+    "YB-200": "yb-200\nn20\nn20\nnokia n20\nbb5/n20-yb200\nrap\nrap\nomap2\nrapx v1.1\napp2420\nret\ntah\ns60 3rd fp1\nrapx\nrapx v1.1\nret\nret and tah\ndisp-240\ncolour 240 x 320"
+  },
+  "items": {
+    "zed8-v2": "zed8-v2\nzed8 v2.x\nzed8 v2.2\nzed8 v2.6\n9000001\n9000002\nthe invented zed8 die, revisions 2.2 to 2.6\nv2.2 in the early builds, v2.6 from 2004\nmain asics and application processors",
+    "zed8-v3": "zed8-v3\nzed8 v3.x\nzed8 v3.5\n9000003\nan invented soc part\nmain asics and application processors",
+    "tik-v1": "tik-v1\ntik v1\nan invented soc part\nmain asics and application processors",
+    "rapx": "rapx\nrapx v1.1\nan invented soc part\nmain asics and application processors",
+    "mad2": "mad2\nmad2 rom4\nan invented soc part\nmain asics and application processors",
+    "core-a7": "core-a7\narm7, big-endian, no mmu\nan invented core part\narm cores",
+    "core-a9": "core-a9\narm9-class with an mmu\nan invented core part\narm cores",
+    "dsp-l3": "dsp-l3\none dsp, its program inside the mcu image\nan invented dsp part\ndsps and their arrangement",
+    "pow-k": "pow-k\npow-k\npow-k v4.4\n9100001\nan invented pmic part\npmics",
+    "pow-e": "pow-e\npow-e\npow-e v2.0\nan invented pmic part\npmics",
+    "ret": "ret\nret and tah\nan invented pmic part\npmics",
+    "rf-alpha": "rf-alpha\nalpha618\nalpha\n9200001\nan invented rf part\nrf ics",
+    "rf-beta": "rf-beta\nbeta73\n9200002\nan invented rf part\nrf ics",
+    "rf-mystery": "rf-mystery\nan rf ic no document names\nan invented rf part\nrf ics",
+    "rf-cdma": "rf-cdma\na cdma rf set\nthe radio of a cdma phone\nrf ics",
+    "combo-128": "combo-128\n128 mbit nor + 8 mbit sram combo\n9300001\nan invented memory part\nflash, ram and combo packages",
+    "combo-64": "combo-64\n64 mbit nor + 4 mbit sram combo\nan invented memory part\nflash, ram and combo packages",
+    "disp-128": "disp-128\ncolour 128 x 128\nan invented display part\ndisplays",
+    "disp-240": "disp-240\ncolour 240 x 320\nan invented display part\ndisplays",
+    "lcd-drv-a": "lcd-drv-a\ndriver lcd_a\nan invented display-driver part\ndisplay drivers the builds name",
+    "cam-cif": "cam-cif\ncif module behind an accelerator\nan invented camera part\ncamera modules",
+    "cam-2mp": "cam-2mp\n2 megapixel module with its own processor\nan invented camera part\ncamera modules",
+    "fm-one": "fm-one\nfm-one receiver\nan invented fm part\nfm receivers",
+    "bt-one": "bt-one\nbt-one module\nan invented bluetooth part\nbluetooth"
+  }
+}

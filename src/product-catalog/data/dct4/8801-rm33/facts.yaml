@@ -1,0 +1,509 @@
+schema: 7
+
+summary:
+  designator: "RM-33"
+  aliases: []
+  model: "8801"
+  names:
+    - "8801"
+  generation: "dct4"
+  family: "tiku"
+  nodes:
+    - "tiku"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "TikuEDGE (TESP)"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "C-DSP + A-DSP (Lead3) + DCT/ME"
+  ui: "S40 2nd"
+  announced: "2005-04-07"
+  released: "2005"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 8
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "RM-13"
+    note: "the US-band type of the 8800: the same casing"
+
+identity:
+  designator:
+    - value: "RM-33"
+      evidence: "[C]"
+      source: "prior:manifest row 212"
+      note: "prior:manifest's row; no package in the library"
+    - value: "the builds' identity field spells the type `RM13_-`, `RM13_33_-`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 TIKU BT2; flashing procedure TIKU ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT4.5"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.183"
+  names:
+    - value: "Nokia 8801"
+      evidence: "[C:fw]"
+      source: "doc:rm13/SM-I2 p.17"
+    - value: "the builds' product strings: Nokia 8801"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "US variant of the 8800 RM-13"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.17"
+  radio:
+    value: "GSM850/GSM1800/GSM1900; GPRS and EDGE class 8"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.17"
+  ui_platform:
+    - value: "'ISA OS 8.0s platform', Nokia Series 40 UI, 'Douglas 6UI style', Java MIDP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm13/SM-I2 p.17-18"
+    - value: "S40 2nd Edition"
+      evidence: "[W]"
+      source: "prior:work TIKU"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-04-07"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200504/988206_5.html (http://web.archive.org/web/20050409043045/http://press.nokia.com/PR/200504/988206_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Also today in New York, Nokia introduced the Nokia 8801 … designed expressly for the Americas market' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to begin shipping in the third quarter of 2005'"
+  released:
+    value: "2005"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200602/1035300_5.html (http://web.archive.org/web/20060321170312/http://press.nokia.com/PR/200602/1035300_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release of 16 February 2006: the 8800 and 'its North American counterpart, the Nokia 8801, began shipping in the summer of 2005' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "tiku"
+    evidence: "[C:fw]"
+  main_asic:
+    - value: "'TikuEDGE (TESP)' (printed 'TikuEGDE'), stacked with the memory ('TEMS'); schematic symbol 'tiku_stacked1.4'; no version or marking"
+      evidence: "[C:fw]"
+      source: "doc:rm13/SM-I2 p.183, p.186; Sch-13 p.2"
+    - value: "by the images: the containers accept the ASIC ids 1052 2051"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM925 mega-module"
+      evidence: "[C:fw]"
+      source: "doc:rm13/SM-I2 p.187"
+    - value: "by the images: every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCTCXO; 3296-3980 MHz VCO"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.186"
+  dsp:
+    - value: "C-DSP + A-DSP Lead3 mega-modules; PDRAM 4 Mbit; 2 KB boot ROM; 'DSP processors and co-processors'"
+      evidence: "[C:fw]"
+      source: "doc:rm13/SM-I2 p.186-187"
+    - value: "C-DSP + A-DSP (Lead3) + DCT/ME"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 212)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 2 DSP program slots (adsp, cdsp), interface names MADI MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMEK2v0 LF WDENA TFBGA244"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.183; Sch-13 p.4"
+  companions:
+    value: "Zocus LM3820; ZOCUSINT"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.183; Sch-13 p.4"
+  rf:
+    value: "HELGO86 LB 'TFD8DWIT/AF'; PA RF9250E4.1"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.183"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR in the combo ('COMBO 8Mx16 NOR', _CEnor); part KAK13N006C-DUUY — the 7280's"
+      evidence: "[C:fw]"
+      source: "doc:rm13/SM-I2 p.183, p.187; Sch-13 p.5"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "128 Mbit SDRAM in the combo ('8Mx16 SDRAM', _CEd)"
+      evidence: "[C:fw]"
+      source: "doc:rm13/SM-I2 p.187; Sch-13 p.5"
+    - value: "by the images: external RAM 16 MiB by TIKU's MMU section table"
+      evidence: "[C:fw]"
+      source: "census:dct4 TIKU and WD2"
+  nand_combo:
+    value: "512 Mbit 'NAND' in the combo ('32Mx16 NAND'; pins _CEmm, _AVD; 'MassMem_Int' into TIKU), on top of the processor"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.183, p.187; Sch-13 p.5"
+  card:
+    value: "none (MMCIF net names only)"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.17-18; Sch-13 p.2"
+  user_drive:
+    value: "'64MB internal NAND flash memory'"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.18"
+
+parts:
+  display:
+    value: "active TFT 208x208, '256 K' colours; 8-bit parallel (DISPDATA7:0, WRX, RDX) via TIKU's display interface + secondary DMA; TE (tearing) into TIKU's interrupt controller; CSX tied low; 24-pin connector on the UI flex"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.17, p.191-192"
+  keypad:
+    value: "slide; 4x5 matrix (columns GPIO2-5, rows GPIO8-12) + Navi up/down/select on GPIO6/7/13; 5-way key, soft key(s), send, end"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.17, p.192-193"
+  camera:
+    - value: null
+      evidence: "[U]"
+      note: "accelerator part not named in the documents"
+    - value: "SVGA 600x800 (0.5 Mpix), 30/15 fps, 'via a hardware accelerator' and CCP; I2C 'Cam' lines + CamClk on TIKU GENIOs"
+      evidence: "[C:fw]"
+      source: "doc:rm13/SM-I2 p.17-18, p.190; Sch-13 p.5"
+  audio:
+    value: "UEMEK codec; class-D boomer LM4667 (+12 dB), enable on GENIO23; stereo to Bluetooth, mono elsewhere"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.183, p.196; Sch-13 p.4"
+  fm:
+    value: "Philips TEA5761UK; mono; FM into the third microphone input"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.183, p.195-196"
+  bluetooth:
+    value: "CSR BC3-ROM ('BC3_ROM_BC2_MOULD' symbol), single chip: 4 UART + 4 PCM + 3 control lines (host wake, BT wake, reset) on GENIO/GPIO; LDO enabled by PURX"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.183, p.196; Sch-13 p.7"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.17-18 feature list"
+  usb:
+    value: "none on the phone (FBUS/MBUS flashing through the UEMEK)"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.190-191"
+  connector:
+    value: "plug-and-play bottom connector: charging (+ cradle pads), mono differential audio, mic, HeadInt; DCT3 charger plug"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.18, p.191"
+  vibra:
+    value: "'button vibra' module 6801145, swept 140-155 Hz"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.195; Spare Parts rm13-003 v17"
+  lights:
+    value: "4 LCD LEDs + 4 keyboard LEDs, UEMEK PWM; driver TK65600B"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.193; Sch-13 p.3"
+  sensors:
+    value: "slide switch: Hall IC SH248CSP into the UEMEK's AuxDet (interrupt)"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.183, p.194"
+  battery:
+    value: "BL-5X 600 mAh, 2 pogo pins + a switch pin to SIMCardDet; BSI resistor on the PWB"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.188, p.197"
+  unusual:
+    value: "core supply LM2708HTLX; 'Mobile Wallet'; 3D image engine"
+    evidence: "[C:fw]"
+    source: "doc:rm13/Sch-13 p.4; SM-I2 p.18"
+
+boards:
+  engine:
+    value: "board 1eaa_11b"
+    evidence: "[C:fw]"
+    source: "doc:rm13/SM-I2 p.3, p.30"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "8 builds; versions 03.28 to 04.17; dates 26-05-05 to 19-09-06; decryption supported 8; builds shared with RM-13"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 212"
+  sw_named:
+    value: null
+    evidence: "[U]"
+    note: "not listed separately"
+  versions:
+    value: "03.28, 03.60, 03.61, 03.78, 03.94, 04.10, 04.16, 04.17"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1052 2051; by build: 03.28: 1052; 03.60 to 04.17: 1052 2051"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "external RAM 16 MiB by TIKU's MMU section table; DSP PLL pair x19/2"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0089:8876 00EC:22F0 00EC:22F8 00EC:22E8"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MADI MDI; distinct programs by CodeId: adsp 8 cdsp 8; bytes: adsp 917504 cdsp 389600-389712; head (count/first byte/fill): cdsp 0000/6A/5e805f80"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    - value: "23 start-up self-tests named, incl. NAND FLASH ID, LPRF IF, BT WAKEUP, CAMERA IF; no IR IF"
+      evidence: "[C:fw]"
+      source: "doc:rm13/SM-I2 p.115"
+    - value: "25 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_NAND_FLASH_ID_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+      note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "56 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "tikuedge-v1"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "zocus"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "nand"
+    basis: "documents"
+    from:
+      - "memory.flash"
+      - "memory.nand_combo"
+      - "memory.user_drive"
+  - item: "display-dif-parallel"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "bt202-bc3"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "battery-bl5x"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-208x208"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "ti925t"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-two-programs-cdsp-heads"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "'256 K colours' printed for 262,144; 'TikuEGDE' printed for TikuEDGE"
+      source: "reading:dct4"
+  questions:
+    - question: "the camera's hardware accelerator part (unnamed in the documents)"
+      closes_by: "documents"
+      source: "reading:dct4"
+    - question: "which of TIKU's four memory chip selects (MMICS0X..3X) reaches which die of the stacked memory"
+      closes_by: "firmware"
+      source: "reading:dct4 (the image's memory tables)"
+    - question: "the stacked processor's die version (nothing is printed)"
+      closes_by: "hardware"
+      source: "reading:dct4 (the ASIC ids the builds accept)"
+      answer: "narrowed [C:fw]: the containers accept the ASIC ids 1052 2051 (census:dct4 TIKU)"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 212
+      designator: "RM-33"
+      family: "TIKU"
+      model: "8801"
+      network: "GSM"
+      main_asic: "TIKUEDGE"
+      companion: "UEMEK v2.0"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "as RM-13 (the same Issue 1/Issue 2 manuals cover RM-33)"
+  documents_status: null
+  web: []

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MPL-2.0
+# The site's headers (the landing's Worker, every path; ngfxe's schemas under /schemas/ typed as JSON Schema and
+# readable from any origin): the app's, with the site's own policy; `cargo xtask deploy check` holds this file to it.
+/*
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-origin
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+
+/schemas/*
+  Content-Type: application/schema+json
+  Access-Control-Allow-Origin: *

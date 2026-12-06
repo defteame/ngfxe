@@ -1,0 +1,424 @@
+schema: 7
+
+summary:
+  designator: "RM-155"
+  aliases: []
+  model: "2366i"
+  names:
+    - "2366i"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+  category: "phone"
+  main_asic:
+    - "UPP8M v4.2/4.3/4.31"
+  pmic:
+    - "UEMCR v1.1"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S40"
+  announced: null
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/2366i-rm155/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    kind: "Nokia press photo"
+    confidence: "medium"
+    source_url: "https://web.archive.org/web/2006*/http://nds2.photos.nokia.com/press/public/global/phone/2365i/*"
+    image_url: "https://web.archive.org/web/20060425183713id_/http://nds2.photos.nokia.com/press/public/global/phone/2365i/01_n2365i_black.zip"
+    date_read: "2026-10-09"
+    sha256: "f31e7ee81822d760d6b733583bb225195bb2948f677a35c44b7e680286376eb6"
+    bytes: 845490
+    width: 1600
+    height: 2395
+    file_sha256: "60f9289fa11fc6d9e2a2a40d39757f968cd803a9b7e598f9056c58136836fb6c"
+    file_bytes: 23512
+    file_width: 802
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: front, fold closed; black, front, fold closed; stand-in: the 2365i's photo (the same clamshell, sold by Verizon as the 2366i); Nokia press photo, from a high-resolution ZIP"
+
+identity:
+  designator:
+    value: "RM-155"
+    evidence: "[C]"
+    source: "prior:manifest row 66"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "the manual says the baseband \"is based on the DCT4.5 standard\" (UPP + UEMCR)"
+    evidence: "[C:fw]"
+    source: "doc:rm155/09rm155bb p. 4"
+  names:
+    - value: "Nokia 2366i (manual title \"2366i (RM-155)\")"
+      evidence: "[C:fw]"
+      source: "doc:rm155/L3 L4 Issue 2 2007-02/01rm155foreword p. 1"
+    - value: "the parts list is headed \"6366i Parts List\""
+      evidence: "[C:fw]"
+      source: "doc:rm155/03rm155parts p. 7"
+  relations:
+    value: "the general chapter's variant table prints the type as \"RM-154\"; the foreword mentions \"2366/2366i\""
+    evidence: "[C:fw]"
+    source: "doc:rm155/02rm155gen p. 3; 01rm155foreword p. 4"
+  radio:
+    value: "CDMA 800 / 1900 dual band (\"tri-mode\" in the baseband text) with GPS (E911)"
+    evidence: "[C:fw]"
+    source: "doc:rm155/02rm155gen p. 3; 09rm155bb p. 4"
+  ui_platform:
+    - value: "Series label not stated; preloaded Java games, MP3 ring tones"
+      evidence: "[C:fw]"
+      source: "doc:rm155/02rm155gen p. 3"
+    - value: "S40"
+      evidence: "[S]"
+      source: "prior:manifest row 66"
+      note: "the edition is unknown"
+  announced:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — no Nokia release or report read names it (CTIA 2006 introduced a 2365i)"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — no Nokia release or report read names it (CTIA 2006 introduced a 2365i)"
+  dates:
+    value: "manual Issue 1 10/2006, Issue 2 02/2007"
+    evidence: "[C:fw]"
+    source: "doc:rm155/01rm155foreword p. 2"
+
+silicon:
+  family:
+    value: "upp (CDMA); the system-connector text names a signal \"TIKU_GENIO(4)\" although D2800 is listed as UPP8M"
+    evidence: "[C:fw]"
+    source: "doc:rm155/09rm155bb p. 4, 20; 03rm155parts p. 13"
+  main_asic:
+    value: "UPP8M v4.2/4.3/4.31, C027, 10x10 mm 173-ball uBGA, D2800 (no part code column)"
+    evidence: "[C:fw]"
+    source: "doc:rm155/03rm155parts p. 13"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "not stated (\"the Main Control Unit (MCU)\") (09rm155bb p. 4)"
+  clocks:
+    value: "19.2 MHz VCTCXO G7100 (system clock, also fed to GPS as CLK19M2_GPS); 32 kHz sleep clock; GPS TCXO G6250 16.368 MHz in the parts list (the text says 16.384 MHz)"
+    evidence: "[C:fw]"
+    source: "doc:rm155/09rm155bb p. 5, 9-10, 25-26; 03rm155parts p. 13"
+  dsp:
+    - value: "the manual says UPP holds \"two Digital Signal Processors (DSPs)\", the MCU and the CDMA system logic"
+      evidence: "[C:fw]"
+      source: "doc:rm155/09rm155bb p. 4"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 66)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMCR v1.1 (\"Universal Energy Management Cost Reduced\", WD enabled), D2200; DC/DC LM3661 1.35/1.05 V for VCORE (N2200)"
+    evidence: "[C:fw]"
+    source: "doc:rm155/03rm155parts p. 13, 15; 09rm155bb p. 4"
+  companions:
+    value: "GPS baseband ASIC GPS5002 (D6200) on a UPP UART + GPS RF receiver TRF5101 (N6251); Bluetooth BC4-ROM (N2400); LED DC/DC LM3500"
+    evidence: "[C:fw]"
+    source: "doc:rm155/09rm155bb p. 9-10; 03rm155parts p. 13, 15"
+  rf:
+    value: "Rhea BX RFIC 81-ball (N7100) + CDMA2000 TX RF IC 32-pin (N7001); PA SKY77411 per the matrix; cell and PCS duplexers"
+    evidence: "[C:fw]"
+    source: "doc:rm155/03rm155parts p. 15; 10rm155rf p. 6; prior:matrix"
+
+memory:
+  flash:
+    value: "128 Mbit NOR in the combo"
+    evidence: "[C:fw]"
+    source: "doc:rm155/03rm155parts p. 13"
+  ram:
+    value: "16 Mbit PSRAM in the combo; UPP internal RAM not stated"
+    evidence: "[C:fw]"
+    source: "doc:rm155/03rm155parts p. 13"
+  nand_combo:
+    value: "COMBO 128M NOR + 16M PSRAM FBGA44 lead-free, D3000"
+    evidence: "[C:fw]"
+    source: "doc:rm155/03rm155parts p. 13"
+    note: "no NAND"
+  card:
+    value: "none listed (\"1.5MB built-in memory\")"
+    evidence: "[C:fw]"
+    source: "doc:rm155/02rm155gen p. 3"
+  user_drive:
+    value: "1.5 MB built-in user memory per the feature list"
+    evidence: "[C:fw]"
+    source: "doc:rm155/02rm155gen p. 3"
+
+parts:
+  display:
+    value: "main: CSTN 128 x 160, 65k colours, on a parallel interface from UPP; external: 96 x 65 CSTN black/blue per the general chapter, listed as \"LCD PM 69x68\" in the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rm155/09rm155bb p. 14; 02rm155gen p. 3; 03rm155parts p. 4-5"
+  keypad:
+    value: "fold (flip) phone, ITU-T keypad with keypad backlight"
+    evidence: "[C:fw]"
+    source: "doc:rm155/09rm155bb p. 11, 18"
+  camera:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm155/02rm155gen p. 3"
+  audio:
+    value: "IHF speaker with class-D amplifier TPA2010D1 (N2104); three microphone inputs (internal, Pop-Port, universal headset jack) and two earpiece outputs on UEMCR; 24-voice MIDI, MP3 tones"
+    evidence: "[C:fw]"
+    source: "doc:rm155/09rm155bb p. 18; 03rm155parts p. 4, 15; 02rm155gen p. 3"
+  fm:
+    value: "none in the feature list (the parts list names an \"FM shield\" can)"
+    evidence: "[C:fw]"
+    source: "doc:rm155/02rm155gen p. 3; 03rm155parts p. 7"
+  bluetooth:
+    value: "Bluetooth v2.0, BC4-ROM (N2400)"
+    evidence: "[C:fw]"
+    source: "doc:rm155/02rm155gen p. 3; 03rm155parts p. 15"
+  irda:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rm155/02rm155gen p. 3"
+  usb:
+    value: "USB full speed (12 Mbit/s) on the Pop-Port (DKU-2 / CA-53 cable); the transceiver part is not identified in the pages read"
+    evidence: "[C:fw]"
+    source: "doc:rm155/09rm155bb p. 12-13, 20"
+  connector:
+    value: "Pop-Port system connector (14 circuits: charge, ACI, Vout, USB, XMIC, stereo HSEAR) + 2.5 mm universal headset jack detected on GENIO(4)"
+    evidence: "[C:fw]"
+    source: "doc:rm155/09rm155bb p. 20"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:rm155/02rm155gen p. 3"
+  lights:
+    value: "display and keypad backlight LEDs on a LED driver enabled by UEMCR Klight"
+    evidence: "[C:fw]"
+    source: "doc:rm155/09rm155bb p. 16-18"
+  sensors:
+    value: "flip detection by a magnetic sensor (text: Hall-effect; parts list: magneto-resistive MR10, N2301) into UEMCR KEYB1"
+    evidence: "[C:fw]"
+    source: "doc:rm155/09rm155bb p. 11; 03rm155parts p. 15"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "GPS receiver chipset (GPS5002 + TRF5101) with its own TCXO; \"two DSPs\" stated for the CDMA UPP; TIKU-named GENIO signal on a UPP8M part"
+    evidence: "[C:fw]"
+    source: "doc:rm155/09rm155bb p. 4, 9, 20; 03rm155parts p. 13, 15"
+
+boards:
+  engine:
+    value: "engine code 0203093, parts list version 008"
+    evidence: "[C:fw]"
+    source: "doc:rm155/03rm155parts p. 7"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents read"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 66"
+
+hardware:
+  - item: "upp8m-v4"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemcr"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "silicon.companions"
+  - item: "gps-twl5001"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "identity.label"
+      kind: "record"
+      record: "DCT-4 (prior:work keeps 'DCT-4.5' for TIKU; prior:matrix labels it 'DCT4')"
+      finding: "the manual calls its own engine 'DCT4.5' (the UEMEK or UEMCR attributed to DCT4.5, the UPP to DCT4): Nokia's use of the label is wider than prior work's"
+      source: "reading:dct4"
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "external display 96 x 65 (general chapter) against 'LCD PM 69x68' (parts list)"
+      source: "reading:dct4"
+    - about: "identity.names"
+      kind: "documents"
+      record: null
+      finding: "the general chapter prints the type as RM-154; the parts list is headed '6366i'; the GPS TCXO is 16.368 MHz in the parts list and 16.384 MHz in the text"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 66
+      designator: "RM-155"
+      family: "UPP8M v4.x"
+      model: "2366i (list heading says '6366i')"
+      network: "CDMA"
+      main_asic: "UPP8M v4.2/4.3/4.31"
+      companion: "UEMCR v1.1"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rm155: L3 L4 Issue 2 2007-02 (foreword, gen, parts, bb, rf)"
+  documents_status: null
+  web: []

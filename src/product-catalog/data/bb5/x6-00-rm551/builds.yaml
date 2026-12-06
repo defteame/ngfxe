@@ -1,0 +1,128 @@
+schema: 7
+designator: "RM-551"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-551"
+    packages: 22
+    mcu_sw_versions: 6
+    first_version: "12.2.091"
+    last_version: "32.2.002"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS EUROPE"
+census_packages: 2
+
+builds:
+  - build: "7a0b27328001d31ee5e41f66beb1bb7c8529adc36da075aaafbffe6a13e8e072"
+    version: "20.2.005"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-551_20.2.005_prd.core.C00"
+        size: 74579968
+        sha256: "7a0b27328001d31ee5e41f66beb1bb7c8529adc36da075aaafbffe6a13e8e072"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817440
+        code_id: "c92ad7ba08772d85d986e7a86364ee14e42e1c27862a35f2111e052e8e2e9e28"
+    packages:
+      - file: "RM-551_AMERICAS_20.2.005_v4.06.exe"
+        size: 146761043
+        sha256: "23365df8b38fea6bb4c9af10664d6d10927f1a460788273476029fdd85abaeae"
+  - build: "ac29e1d001f9efbb6b6a856340a3bf6803a7d35e955c49f4475c3e008a3b9d9d"
+    version: "20.2.005"
+    version_source: "sw.txt"
+    date: "24-03-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-551"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-551_20.2.005_prd.core.C00"
+        size: 110954581
+        sha256: "ac29e1d001f9efbb6b6a856340a3bf6803a7d35e955c49f4475c3e008a3b9d9d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817440
+        code_id: "c92ad7ba08772d85d986e7a86364ee14e42e1c27862a35f2111e052e8e2e9e28"
+    packages:
+      - file: "RM-551_AMERICAS_20.2.005_v4.06.exe"
+        size: 146761043
+        sha256: "23365df8b38fea6bb4c9af10664d6d10927f1a460788273476029fdd85abaeae"
+  - build: "676dae33a9fcf454a392881860b2e44f3ecd2e3d36de0011c2d130c060299c78"
+    version: "32.2.002"
+    version_source: "sw.txt"
+    date: "19-04-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-551"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-551_32.2.002_prd.core.C00"
+        size: 114892916
+        sha256: "676dae33a9fcf454a392881860b2e44f3ecd2e3d36de0011c2d130c060299c78"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817536
+        code_id: "e9d2fa47df15b73e176f1324b30c0042b2e57b4947a09ede91efa64e211a9ced"
+    packages:
+      - file: "RM-551_AMERICAS_32.2.002_v8.0.exe"
+        size: 111802100
+        sha256: "128e5ceb20f15ac32156e981a0448c737397d7d6767a89664ce6083543a2d284"

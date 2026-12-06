@@ -1,0 +1,82 @@
+schema: 7
+designator: "RM-615"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-615"
+    packages: 17
+    mcu_sw_versions: 5
+    first_version: "06.80"
+    last_version: "09.85"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 3
+
+builds:
+  - build: "d622d93d14ddf582b46cbf7da4a2449f1ba8af01bb040c9ff3fbc8bf73671508"
+    version: "06.80"
+    version_source: "identity-block"
+    date: "02-03-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-615"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm615__06.80.mcusw"
+        size: 31666869
+        sha256: "d622d93d14ddf582b46cbf7da4a2449f1ba8af01bb040c9ff3fbc8bf73671508"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "4a367267532c888e289b196b1e466dd708385acc15e54491ae811443fdedbb0a"
+    packages:
+      - file: "rm615_CareDP_1.00_NDT_06.80.exe"
+        size: 55124189
+        sha256: "6a18ee041ff7aa53951bc62469398914b081cbb38706e751205a4851e037e45f"
+  - build: "4d2553d78eafc25696a0183a4c30a761ada6baa851211dd6bd49b2eb3bef3025"
+    version: "09.85"
+    version_source: "identity-block"
+    date: "04-11-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-615"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm615__09.85.mcusw"
+        size: 31937755
+        sha256: "4d2553d78eafc25696a0183a4c30a761ada6baa851211dd6bd49b2eb3bef3025"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "be33b1e7078bf75c648155dd9e7066630d533a5a038c974c545fffbca61741d4"
+    packages:
+      - file: "rm615_CareDP_2.00_NDT_09.85.exe"
+        size: 53184475
+        sha256: "2b64d7b46b9d7dacbbe15a8d9fdc6a96723ef1fd1b0432b26b8a9af101bd9cc0"
+      - file: "rm615_CareDP_2.11_OperatorDP.exe"
+        size: 64690689
+        sha256: "bfdfd30f1102713dfbe4a434a7229211a67f3fe3229717973cc7cdb49b8910c6"

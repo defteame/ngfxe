@@ -1,0 +1,207 @@
+schema: 7
+designator: "RM-99"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-99"
+    packages: 22
+    mcu_sw_versions: 7
+    first_version: "3.0544.5.1"
+    last_version: "5.0717.2.5.1"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC US"
+census_packages: 6
+
+builds:
+  - build: "83cfb31ec7259e21fdcbddafdd6b984d9deaa258e3c9f749415fb51af5b9a132"
+    version: "3.0544.5.1"
+    version_source: "sw.txt"
+    date: "02-11-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-99"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM99_3054451.C0"
+        size: 31943467
+        sha256: "83cfb31ec7259e21fdcbddafdd6b984d9deaa258e3c9f749415fb51af5b9a132"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "4dc08759c513946090f3e14e0dd08456d7363ed0c28501ae627055ce113e4218"
+    packages:
+      - file: "N70 RM-99/RM-99_dp_v1.0_SW3.0544.5.1.exe"
+        size: 31854488
+        sha256: "4671f342e434a8ca625d2274cfe9d4fa009e1281c8ffcf144c2c1d1367765370"
+  - build: "96db925ed684c74d06720bd9ecca015da489c686b28d3fe97baa4b381a88dde3"
+    version: "3.0544.5.2"
+    version_source: "sw.txt"
+    date: "11-12-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-99"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM99_3054452.C0"
+        size: 31821023
+        sha256: "96db925ed684c74d06720bd9ecca015da489c686b28d3fe97baa4b381a88dde3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "4dc08759c513946090f3e14e0dd08456d7363ed0c28501ae627055ce113e4218"
+    packages:
+      - file: "N70 RM-99/RM-99_dp_v2.0_SW3.0544.5.2.exe"
+        size: 31787737
+        sha256: "59670e050a305a1f8c354ac7cece1c9edab65f063588bbb4dc9e149221c7c315"
+  - build: "ff8ab60268942e8ba0b7f31e68d752926341037d443b0f9b5c68c1e7b23035d8"
+    version: "5.0610.2.5.1"
+    version_source: "sw.txt"
+    date: "06-03-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-99"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM99_50610251.C0"
+        size: 31909272
+        sha256: "ff8ab60268942e8ba0b7f31e68d752926341037d443b0f9b5c68c1e7b23035d8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "6b91abb5ecc167e57e24cb8c9da8c535797768a3c33beb073c9492d440114b74"
+    packages:
+      - file: "N70 RM-99/RM-99_dp_v4.0_SW5.0610.2.5.1_APAC.exe"
+        size: 31558450
+        sha256: "2f16e8f435501eef5c5599e02c22612ea814ad1149be50c8bcb3a91d9803cfee"
+  - build: "de13434ab0a3200fbb15cdc0b467058fd7db0d7a0e372afb5c7c0efdfbc80472"
+    version: "5.0634.2.6.1"
+    version_source: "sw.txt"
+    date: "23-08-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-99"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM99_50634261.C0"
+        size: 31906072
+        sha256: "de13434ab0a3200fbb15cdc0b467058fd7db0d7a0e372afb5c7c0efdfbc80472"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "6b91abb5ecc167e57e24cb8c9da8c535797768a3c33beb073c9492d440114b74"
+    packages:
+      - file: "N70 RM-99/RM-99_US_dp_v2.0_SW5.0634.2.6.1.exe"
+        size: 30124316
+        sha256: "8c8b960532d2520f25d4c36e368bc9ab31cc32d5063d18f61bed4da082fcef0e"
+  - build: "906282f5c05cec1aa5ba60a446a9691932c30af465139bf2d54ea0123e096813"
+    version: "5.0635.2.5.3"
+    version_source: "sw.txt"
+    date: "04-09-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-99"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM99_50635253.C0"
+        size: 31905560
+        sha256: "906282f5c05cec1aa5ba60a446a9691932c30af465139bf2d54ea0123e096813"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "6b91abb5ecc167e57e24cb8c9da8c535797768a3c33beb073c9492d440114b74"
+    packages:
+      - file: "N70 RM-99/RM-99_dp_v5.0_SW5.0635.2.5.3.exe"
+        size: 31564211
+        sha256: "ade43ab7fc149a252500482837a1a4c3d4f5a0b6f48c1df1dce044eb28744555"
+  - build: "925125d172bfac86c0ca584356dd13936363982e9ea86f315f4c282848465d60"
+    version: "5.0717.2.5.1"
+    version_source: "sw.txt"
+    date: "24-04-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-99"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM99_50717251.C0"
+        size: 31911690
+        sha256: "925125d172bfac86c0ca584356dd13936363982e9ea86f315f4c282848465d60"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377126
+        code_id: "06f3a1b471703ee40308bdf2470a32dc27ecad213dbea48db264a561e12e2bf6"
+    packages:
+      - file: "N70 RM-99/RM-99_dp_v6.0_SW5.0717.2.5.1.exe"
+        size: 40128080
+        sha256: "56422532d2daa380cb5f23505a0e9524e5b99e7f3c09c037f017e6280039cb3e"

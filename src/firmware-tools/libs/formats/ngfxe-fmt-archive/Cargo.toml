@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fmt-archive"
+description = "General archives: zip, CDMA NFP packages (ZipCrypto), 7z, gzip, RAR, the Internet Archive's upload database"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+# archive.7z: headers through sevenz-rust2, blocks decoded progressively (LZMA through ngfxe-fw-codec, LZMA2/BCJ/Delta
+# through lzma-rust2). Needs std (the readers are std::io), so the no_std build lists 7z as unsupported.
+sevenz = ["dep:sevenz-rust2", "dep:lzma-rust2"]
+
+[lints]
+workspace = true
+
+[dependencies]
+crc32fast = { workspace = true }   # ZipCrc (no_std)
+ngfxe-bytes = { workspace = true }
+# the IA ETag's hex (archive.ia-meta), the NFP key's SHA-256 fingerprint, ZipCrypto's CRC-32 step
+ngfxe-digest = { workspace = true }
+ngfxe-fw-codec = { workspace = true }                                  # raw DEFLATE (miniz_oxide); RAR's decoders
+ngfxe-fw-core = { workspace = true }
+ngfxe-fw-kb = { workspace = true }                                     # the NFP key's recorded fingerprint (a digest, never the key)
+lzma-rust2 = { workspace = true, optional = true, features = ["std"] } # 7z blocks: LZMA, LZMA2, BCJ, DELTA readers
+sevenz-rust2 = { workspace = true, optional = true }                   # 7z headers (Apache-2.0)
+zeroize = { workspace = true }                                         # ZipCrypto's key registers
+
+[dev-dependencies]
+ngfxe-testkit = { workspace = true }
+proptest = { workspace = true }
+
+[[test]]
+name = "corpus"
+harness = false # loud-skip trials over the corpus and the archive

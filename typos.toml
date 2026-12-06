@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: MPL-2.0
+# typos: spelling in code and docs. The excluded files quote spellings as found: hex magics, tool output, Nokia's part
+# and signal names, misspellings printed in documents, other people's credits. Domain words are listed once below.
+[files]
+extend-exclude = [
+  "src/product-catalog/data/**/*.yaml",
+  "src/emulator/data/**/*.yaml",
+  "data/**",
+  "modules/ngfxe-assets/**",
+  "tests/golden/**",
+  "tests/scenarios/**",
+  "*.tsv",
+  "Cargo.lock",
+  "package-lock.json",
+  "LICENSE",
+]
+
+[default]
+# a commit or digest in backticks; a service manual's chapter file cited as a source (`08-rh47-schem p. 18`); a PWB's
+# name as parts lists print it (`1cna_62`)
+extend-ignore-re = ["`[0-9a-f]{7,40}`", '[0-9]{2}-[A-Za-z0-9]+-schem\b', '\b1cna_[0-9]+[a-z]?\b']
+
+[default.extend-words]
+# hel1, Hetzner's Helsinki location (deploy/images/server.sh)
+hel = "hel"
+ISc = "ISc"
+NAI = "NAI"
+nd = "nd"
+ba = "ba"
+fo = "fo"
+ue = "ue"
+Costo = "Costo"
+mgba = "mgba"
+PeaK = "PeaK"
+ser = "ser"
+ACI = "ACI"
+# HDA-10, Nokia's TTY adapter for the Pop-Port
+HDA = "HDA"
+PN = "PN"
+# the PNG filter named after Alan Paeth
+paeth = "paeth"
+# WebP's alpha chunk FourCC (RFC 9649)
+ALPH = "ALPH"
+# ARM mnemonic: AND with S
+ANDS = "ANDS"
+# C55x mnemonic: add to an address register (SPRU374G)
+AADD = "AADD"
+# C55x opcode symbol: the 4-bit shift field (SPRU375G Table 6-2)
+SHFT = "SHFT"
+# GSM dedicated channel (`Ded`, `DedKind`)
+Ded = "Ded"
+# Nokia register names: EBCFWER's flash write enables, BRAIN's count registers
+FWE = "FWE"
+COUNTR = "COUNTR"
+# a Nokia register name (BRAIN)
+AER = "AER"
+# a Nokia register name: ACCIF's fast infrared status, ACCIFFIRSR
+FIRSR = "FIRSR"
+# the C2 report's own word, printed as is (ngfxe-fw-write)
+unparseable = "unparseable"
+# Nokia type-designator prefixes and an ASIC name, verbatim from the hardware matrix (ngfxe-fw-kb)
+NAM = "NAM"
+THA = "THA"
+TME = "TME"
+STUF = "STUF"
+# the enciphered TDMA/CDMA images' header word (`crypted V 0.01 -b`) and their format id, raw.tdma-crypted
+crypted = "crypted"
+# a file name in the DCT-3 collection
+softwares = "softwares"
+# TCP's retransmission timeout (RFC 6298)
+RTO = "RTO"
+
+[default.extend-identifiers]
+# 44.060 s12.24 / 44.018 SI 13 rest octets: the field's own name
+PRIORITY_ACCESS_THR = "PRIORITY_ACCESS_THR"
+# writers of the provisioning documents' `parm` element
+parm_str = "parm_str"
+parm_tok = "parm_tok"
+# the provisioning parameter element (OTA Settings 7.0 `PARM`, OMA ProvCont `parm`)
+PARM = "PARM"
+parm = "parm"
+# HTML 4.01's entity for the currency sign, `&curren;`
+curren = "curren"

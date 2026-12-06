@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move of one die (2026-10-28): the 5140's die is laid with the product profile a 5140's factory gives it. The
+# factory makes PM record 4 (its version, its 62 items in three words, 44 bytes more) for the die laid without a
+# product file: the firmware's default profile but item 15, 1 where the default holds 0. The 3.17 image serves the 5140
+# (NPL-5) and the 5140b (NPL-4) and chooses the phone's names by that item [C]: the phone answers Gammu's identify
+# NPL-5, where it answered NPL-4. MACHINE_BEHAVIOUR stays 17: no layout changed, and the die's identity refuses a
+# snapshot or replay of the old die.
+#
+# The die: f0c4e4d5.. -> fa5b15c7.., 304 bytes in three runs [C:run]: record 4 kept in the other page of its pair
+# (0x01FF0000, where the phone wrote it at 0x01FF2000), item 15 set in it, and two records' order in the store at
+# 0x019CEB88. The phone's first start, stage A's extraction and stage C hold. With the old die on both sides the head
+# moves nothing (SAME, 245 units).
+#
+# Only the 5140 moves [C:run]: its boot's snapshots (the header's die identity); one DR4T record (a byte copied from the
+# permanent memory's store at its start, 0xF0 -> 0xCC, record 277,821 of 712,572); its scenario starts, and so each
+# scenario's command line and restore line (20); settings-persist's saved NOR. Every checkpoint holds (the shard's
+# `_dies` name the new die).
+
+expect boot/npl5-v0317/*.snap
+expect dr4t/npl5-v0317/s.dr4t
+expect scenarios/starts/npl5-v0317/**
+expect scenarios/*/npl5-v0317/phase*/run.cmd
+expect scenarios/*/npl5-v0317/phase*/run.out
+expect scenarios/settings-persist/npl5-v0317/nor.bin

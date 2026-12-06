@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-28): a save leaves no draft behind it, on the desktop (`skin_save_copy`) and in the page (no
+# keep while a save is under way).
+#
+# Fails without it [C:run]: native_skins.rs's "a built-in package saved as a copy takes its draft with it" and
+# SkinEditor.test.tsx's "a copy saved while its change's keep falls due leaves no draft behind it". No shot moves. No
+# machine or A/B output moves.

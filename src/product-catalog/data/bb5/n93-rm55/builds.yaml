@@ -1,0 +1,145 @@
+schema: 7
+designator: "RM-55"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-55"
+    packages: 21
+    mcu_sw_versions: 3
+    first_version: "10.0.025"
+    last_version: "20.0.058"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA PR RD US"
+census_packages: 6
+
+builds:
+  - build: "3fd9c413dbb5d4c030b91b031de12a4c4365013ed334a8f23a0e0bb3d5672170"
+    version: "05wk47v28.2"
+    version_source: "identity-block"
+    date: "03-07-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-55"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm55_05wk47v28.2.cmt"
+        size: 5115317
+        sha256: "3fd9c413dbb5d4c030b91b031de12a4c4365013ed334a8f23a0e0bb3d5672170"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "383fcec200bed523c59f108487fb2d420ada06ba00ec59de96a7a163fd39b7d3"
+    packages:
+      - file: "N93 RM-55/RM-55_APAC_US_PR_DP2.0_v1.0_SW10.0.025.exe"
+        size: 183882813
+        sha256: "1b0d81dd332146c2f4359b48aff6a9cc0a5626862b2c6b1b8bb2e35a8573eb8d"
+      - file: "N93 RM-55/RM-55_EMEA_PR_DP2.0_V1.0_SW10.0.025.exe"
+        size: 182554123
+        sha256: "2eded4d40ff784be7ca64c21823b0aa617b56f613487918c8d8da8ac2f437ce1"
+      - file: "N93 RM-55/RM-55_RD_DP2.0_v2.0_APAC_US_SW11.0.034.exe"
+        size: 187298362
+        sha256: "81b20ce4db8c0b77ec775914a7cfc061d87ac791d3ad80c7c56615523e6e25ed"
+      - file: "N93 RM-55/RM-55_RD_DP2.0_v2.0_EMEA_SW11.0.034.exe"
+        size: 186014456
+        sha256: "1c302588d4b568bb7bfff294dd85621a2a4f8761847da859384beea81fcc973c"
+  - build: "be1bb46cd5b14f97d1a960264f8ba8a9d4573374f8f54f9a241800326a3dadd6"
+    version: "10.0.025"
+    version_source: "sw.txt"
+    date: "12-07-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-55"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM55PE100025.C0"
+        size: 49423642
+        sha256: "be1bb46cd5b14f97d1a960264f8ba8a9d4573374f8f54f9a241800326a3dadd6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "383fcec200bed523c59f108487fb2d420ada06ba00ec59de96a7a163fd39b7d3"
+    packages:
+      - file: "N93 RM-55/RM-55_APAC_US_PR_DP2.0_v1.0_SW10.0.025.exe"
+        size: 183882813
+        sha256: "1b0d81dd332146c2f4359b48aff6a9cc0a5626862b2c6b1b8bb2e35a8573eb8d"
+      - file: "N93 RM-55/RM-55_EMEA_PR_DP2.0_V1.0_SW10.0.025.exe"
+        size: 182554123
+        sha256: "2eded4d40ff784be7ca64c21823b0aa617b56f613487918c8d8da8ac2f437ce1"
+  - build: "ffff41d08da096a78d7c68eeef6f9e4fc977a0a8dea91e2e6c928121bf9c032b"
+    version: "11.0.034"
+    version_source: "sw.txt"
+    date: "17-08-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-55"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM55PE110034.C0"
+        size: 49427738
+        sha256: "ffff41d08da096a78d7c68eeef6f9e4fc977a0a8dea91e2e6c928121bf9c032b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "383fcec200bed523c59f108487fb2d420ada06ba00ec59de96a7a163fd39b7d3"
+    packages:
+      - file: "N93 RM-55/RM-55_RD_DP2.0_v2.0_APAC_US_SW11.0.034.exe"
+        size: 187298362
+        sha256: "81b20ce4db8c0b77ec775914a7cfc061d87ac791d3ad80c7c56615523e6e25ed"
+      - file: "N93 RM-55/RM-55_RD_DP2.0_v2.0_EMEA_SW11.0.034.exe"
+        size: 186014456
+        sha256: "1c302588d4b568bb7bfff294dd85621a2a4f8761847da859384beea81fcc973c"
+  - build: "b935784060038e8662dbeb63bfa27221d6e05954444ee8c50c4aaf20f5f9e8ed"
+    version: "20.0.058"
+    version_source: "sw.txt"
+    date: "21-10-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-55"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM55PE200058.C0"
+        size: 49959930
+        sha256: "b935784060038e8662dbeb63bfa27221d6e05954444ee8c50c4aaf20f5f9e8ed"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "ed24ac1e0ec763385e4a39c5b09de9c18588381bd02c6ff0457485cddce43203"
+    packages:
+      - file: "N93 RM-55/RM-55_RD_DP2.0_v3.0_APAC_US_SW20.0.058.exe"
+        size: 196109133
+        sha256: "a000837492b64b8bcbe7da80e3c40bf35fa97cf84cb74775982c41431d556551"
+      - file: "N93 RM-55/RM-55_RD_DP2.0_v3.0_EMEA_SW20.0.058.exe"
+        size: 190747313
+        sha256: "207b838f0204318f94e7460e0411fb4c7e47a6b6719a6ad69b34323e0d9130a3"

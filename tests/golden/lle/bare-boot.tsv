@@ -1,0 +1,223 @@
+# The bare boot and the ISR runs and kernel harness (tests/tests/dsp_bare_boot.rs): per build, the Lead3 core on the
+# bare harness with its peripherals -- the boot from the reset vector to main's first idle (instructions, IDLEs, INTM
+# and the vectors IER enables; the reset handler's tables checked in memory; the ports touched; the LSD1 trace's size
+# and hash), each live vector's handler from that idle to its RETI or its stop (the ports and API RAM words it touched),
+# and the kernels' entry points run to their return or their stop. Hash-only (public): counts, addresses, bit positions,
+# port numbers and SHA-256 prefixes (16 hex digits); never a firmware byte or a constant the code loads. Re-record with
+# NGFXE_TRIAL_RECORD (a directory outside the tree). A phone added is recorded by ngfxe alone with NGFXE_TRIAL_RECORD
+# (the 7250i's 5.41, no kernel harness rows -- its kernels are not read; the 3220's 06.22, the later DSP generation's,
+# its top bank given, no kernel harness rows either; the 5140's 3.17, the same).
+nhl4jx-v0541	bare boot	init 260120 main 260139 idles 2 first 260463 icr-cpu 0 intm 1 ier [] gate 351696 at 01BE26 intm 0 ier [v2 v3 v4 v6 v7 v10 v13 v14 v24 v25 v26] icr-cpu 1
+nhl4jx-v0541	bare ports	n 99 answered 4000:0 8490:16 8381:2 sha a157d4dcde12b328
+nhl4jx-v0541	bare tables	sections 5 copied 195368 odd 0 pads e3b0c44298fc1c14 records 3421 checked 310522 stack 6
+nhl4jx-v0541	bare trace	records 347870 bytes 18689132 sha 65cba6796dec36b2
+nhl4jx-v0541	isr v02	forced 0 entry 1 insns 350 end reti at 019A28 ports 848A:r32w0 api - writes 138 sha f09284c16e83ef8f
+nhl4jx-v0541	isr v03	forced 0 entry 1 insns 107 end reti at 01AE71 ports 8488:r0w32 api - writes 26 sha 30423bd964b4ea7e
+nhl4jx-v0541	isr v04	forced 0 entry 1 insns 649 end reti at 01A3B2 ports 8027:r0w1,8028:r0w1,8082:r0w1,821B:r5w0,821C:r0w5 api - writes 182 sha 2e97f22a519e121b
+nhl4jx-v0541	isr v06	forced 0 entry 1 insns 127 end reti at 041E66 ports 0001:r2w2,1802:r2w0,8031:r0w1,8032:r0w1,8082:r11w1 api - writes 32 sha 5be2691b5ffaf704
+nhl4jx-v0541	isr v07	forced 0 entry 1 insns 155 end reti at 01A450 ports 8033:r0w1,8034:r1w1,8083:r12w1,84A7:r1w0 api - writes 63 sha aac5e7c271fd7574
+nhl4jx-v0541	isr v09	forced 1 entry 1 insns 108 end reti at 01ADA5 ports 8031:r0w1,8032:r1w1,8082:r2w0 api - writes 66 sha adbb0bda727b966b
+nhl4jx-v0541	isr v10	forced 0 entry 1 insns 165 end reti at 01A83C ports 8035:r0w1,8036:r1w1,8074:r0w1,8084:r12w1 api - writes 71 sha 03200434d44e80e9
+nhl4jx-v0541	isr v12	forced 1 entry 1 insns 102 end reti at 01ACED ports 802B:r0w1,802C:r1w1,805D:r2w0 api - writes 64 sha c7a35a2dc09cf910
+nhl4jx-v0541	isr v13	forced 0 entry 1 insns 100 end reti at 01A90B ports 8033:r0w1,8034:r1w1,8083:r12w1 api - writes 23 sha 91b4d95dd447047a
+nhl4jx-v0541	isr v14	forced 0 entry 1 insns 23 end reti at 01AEF1 ports 8031:r0w1,8032:r1w1,8082:r1w0 api - writes 17 sha ac7ae99b39aa57c5
+nhl4jx-v0541	isr v15	forced 1 entry 1 insns 65667 end reti at 01ABC4 ports 6802:r0w2,6803:r0w65536,8033:r0w1,8034:r1w1,8083:r12w2 api - writes 35 sha 3cc72e98283aab0a
+nhl4jx-v0541	isr v24	forced 0 entry 1 insns 35 end reti at 042012 ports 0000:r1w0,1002:r1w0,1804:r2w0 api 6342:r1w1,6343:r1w1,6344:r0w1,6345:r0w1,6346:r0w1,6347:r0w1 writes 14 sha aba6051d3e32f763
+nhl4jx-v0541	isr v27	forced 0 entry 1 insns 18 end loop at 042258 ports - api 6348:r0w1,6349:r0w1 writes 11 sha fd5c9cc2262eca23
+npl5-v0317	bare boot	init 280517 main 280557 idles 2 first 280884 icr-cpu 0 intm 1 ier [] gate 380204 at 01F503 intm 1 ier [v2 v3 v4 v6 v7 v10 v13 v14 v24 v25 v26] icr-cpu 1
+npl5-v0317	bare tables	sections 7 copied 187954 odd 2 pads 6c179f21e6f62b62 records 4727 checked 359238 stack 6
+npl5-v0317	bare ports	n 105 answered 4000:3 8490:21 8381:2 sha cbc86c6cf509e936
+npl5-v0317	bare trace	records 376721 bytes 19936527 sha c29d5db55d4a7847
+npl5-v0317	isr v02	forced 0 entry 1846 insns 317 end reti at 01CBA2 ports 848A:r32w0 api - writes 140 sha 5ec6c611aea5e2a2
+npl5-v0317	isr v03	forced 0 entry 1846 insns 109 end reti at 01E385 ports 8488:r0w32 api - writes 26 sha 3f7c1053d0fbec86
+npl5-v0317	isr v04	forced 0 entry 1846 insns 1998154 end budget at 01D59F ports 8027:r0w1,821B:r5w0,821C:r0w5,821F:r998769w0 api - writes 182 sha 6ed2ef3e0a275654
+npl5-v0317	isr v06	forced 0 entry 1846 insns 148 end reti at 0438F2 ports 0001:r2w2,1802:r2w0,8031:r0w1,8032:r0w1,8082:r15w1 api - writes 32 sha e704ca7f5d2f0e32
+npl5-v0317	isr v07	forced 0 entry 1846 insns 175 end reti at 01D67A ports 8033:r0w1,8034:r1w1,8083:r16w1,84A7:r1w0 api - writes 63 sha f035ff97c27eff55
+npl5-v0317	isr v09	forced 1 entry 1846 insns 108 end reti at 01E201 ports 8031:r0w1,8032:r1w1,8082:r2w0 api - writes 66 sha 1df888d61ac28b56
+npl5-v0317	isr v10	forced 0 entry 1846 insns 185 end reti at 01DC29 ports 8035:r0w1,8036:r1w1,8074:r0w1,8084:r16w1 api - writes 71 sha 350f0eb2a2a403f8
+npl5-v0317	isr v12	forced 1 entry 1846 insns 102 end reti at 01E149 ports 802B:r0w1,802C:r1w1,805D:r2w0 api - writes 64 sha e8d20d0e7690c15c
+npl5-v0317	isr v13	forced 0 entry 1846 insns 177 end reti at 01DD43 ports 8033:r0w1,8034:r1w1,8083:r16w1 api - writes 68 sha 9718fbbc9f802a45
+npl5-v0317	isr v14	forced 0 entry 1846 insns 23 end reti at 01E405 ports 8031:r0w1,8032:r1w1,8082:r1w0 api - writes 17 sha 46863c3f513aa70a
+npl5-v0317	isr v15	forced 1 entry 1846 insns 65687 end reti at 01E020 ports 6802:r0w2,6803:r0w65536,8033:r0w1,8034:r1w1,8083:r16w2 api - writes 35 sha 0d605e84b68f04d2
+npl5-v0317	isr v24	forced 0 entry 1846 insns 35 end reti at 043CA6 ports 0000:r1w0,1002:r1w0,1804:r2w0 api - writes 20 sha d943102f3c488c1d
+npl5-v0317	isr v27	forced 0 entry 1 insns 18 end loop at 043EB1 ports - api - writes 13 sha 0818816cc2f66a5c
+rh20-0408	bare boot	init 279093 main 279131 idles 2 first 279455 icr-cpu 0 intm 1 ier [] gate 375931 at 01F550 intm 1 ier [v2 v3 v4 v6 v7 v10 v13 v14 v24 v25 v26] icr-cpu 1
+rh20-0408	bare ports	n 103 answered 4000:2 8490:16 8381:2 sha add52e834f8578a7
+rh20-0408	bare tables	sections 7 copied 186072 odd 2 pads 6c179f21e6f62b62 records 5258 checked 351226 stack 6
+rh20-0408	bare trace	records 372632 bytes 19771123 sha d0e0aaf78b17e8b6
+rh20-0408	isr v02	forced 0 entry 26 insns 350 end reti at 01CD6C ports 848A:r32w0 api - writes 138 sha 1a9bd63a0b4062b5
+rh20-0408	isr v03	forced 0 entry 26 insns 109 end reti at 01E365 ports 8488:r0w32 api - writes 26 sha a9ed79a73345970b
+rh20-0408	isr v04	forced 0 entry 26 insns 649 end reti at 01D732 ports 8027:r0w1,8028:r0w1,8082:r0w1,821B:r5w0,821C:r0w5 api - writes 182 sha 0adbf9c9d903f71b
+rh20-0408	isr v06	forced 0 entry 26 insns 152 end reti at 0437A4 ports 0001:r2w2,1802:r2w0,8031:r0w1,8032:r0w1,8082:r16w1 api - writes 32 sha 905b372eca8d0604
+rh20-0408	isr v07	forced 0 entry 26 insns 180 end reti at 01D7D2 ports 8033:r0w1,8034:r1w1,8083:r17w1,84A7:r1w0 api - writes 63 sha 2e010b0c1958aa4d
+rh20-0408	isr v09	forced 1 entry 26 insns 108 end reti at 01E1E3 ports 8031:r0w1,8032:r1w1,8082:r2w0 api - writes 66 sha 096f06738ad21ca2
+rh20-0408	isr v10	forced 0 entry 26 insns 190 end reti at 01DC03 ports 8035:r0w1,8036:r1w1,8074:r0w1,8084:r17w1 api - writes 71 sha 44687f894fa91fc8
+rh20-0408	isr v12	forced 1 entry 26 insns 102 end reti at 01E129 ports 802B:r0w1,802C:r1w1,805D:r2w0 api - writes 64 sha 76878119617d93d8
+rh20-0408	isr v13	forced 0 entry 26 insns 182 end reti at 01DD1F ports 8033:r0w1,8034:r1w1,8083:r17w1 api - writes 68 sha c97362cf813c0f94
+rh20-0408	isr v14	forced 0 entry 26 insns 23 end reti at 01E3E7 ports 8031:r0w1,8032:r1w1,8082:r1w0 api - writes 17 sha 148d0ef177020272
+rh20-0408	isr v15	forced 1 entry 26 insns 65692 end reti at 01DFFE ports 6802:r0w2,6803:r0w65536,8033:r0w1,8034:r1w1,8083:r17w2 api - writes 35 sha 855d84b1dd1ca053
+rh20-0408	isr v24	forced 0 entry 26 insns 35 end reti at 043BDB ports 0000:r1w0,1002:r1w0,1804:r2w0 api 6342:r1w1,6343:r1w1,6344:r0w1,6345:r0w1,6346:r0w1,6347:r0w1 writes 14 sha 0bd0e4d027c8720c
+rh20-0408	isr v27	forced 0 entry 1 insns 18 end loop at 043E46 ports - api 6348:r0w1,6349:r0w1 writes 11 sha 1408615df5cdd3e5
+rh20-0408	kernel 01CDB6	end returned insns 231
+rh20-0408	kernel 01CF0F	end stop invalid(a signed dual-MAC operand with bit 15 set under SXMD = 0: SPRU371F and SPRU374G extend it differently [U]) at 01CFA6 insns 91
+rh20-0408	kernel 01D042	end returned insns 265
+rh20-0408	kernel 01D37A	end budget at 01D3FD insns 2000000
+rh20-0408	kernel 820E88	end stop mmr-05h-write at 821121 insns 1972
+rh20-0408	kernel 822123	end stop mmr-51h-write at 82216A insns 26
+rh20-0408	kernel 82C63F	end stop unmapped-Data-000000-read at 82C6E5 insns 73
+rh20-0408	kernel 82D782	end stop mmr-05h-write at 82D735 insns 26
+rh20-0408	kernel 844226	end returned insns 73
+rh20-0408	kernel 8554A2	end stop unmapped-Data-000001-read at 855522 insns 153607
+rh20-0408	kernel 855666	end returned insns 36
+rh20-0408	kernel 858598	end returned insns 43
+rh20-0408	kernel 858616	end returned insns 56
+rh20-0634	bare boot	init 279233 main 279271 idles 2 first 279595 icr-cpu 0 intm 1 ier [] gate 376041 at 01F5A8 intm 0 ier [v2 v3 v4 v6 v7 v10 v13 v14 v24 v25 v26] icr-cpu 1
+rh20-0634	bare ports	n 103 answered 4000:2 8490:16 8381:2 sha 722629279bed1153
+rh20-0634	bare tables	sections 7 copied 186306 odd 2 pads 6c179f21e6f62b62 records 5268 checked 351226 stack 6
+rh20-0634	bare trace	records 372741 bytes 19778843 sha f81f7ff5b6972cd8
+rh20-0634	isr v02	forced 0 entry 1 insns 350 end reti at 01CD98 ports 848A:r32w0 api - writes 138 sha eb3c455cfce6ec54
+rh20-0634	isr v03	forced 0 entry 1 insns 109 end reti at 01E423 ports 8488:r0w32 api - writes 26 sha 5755727ada23c67f
+rh20-0634	isr v04	forced 0 entry 1 insns 649 end reti at 01D7EF ports 8027:r0w1,8028:r0w1,8082:r0w1,821B:r5w0,821C:r0w5 api - writes 182 sha e8e2c843be512dd9
+rh20-0634	isr v06	forced 0 entry 1 insns 152 end reti at 0437A4 ports 0001:r2w2,1802:r2w0,8031:r0w1,8032:r0w1,8082:r16w1 api - writes 32 sha 4ea802ff74ada514
+rh20-0634	isr v07	forced 0 entry 1 insns 180 end reti at 01D890 ports 8033:r0w1,8034:r1w1,8083:r17w1,84A7:r1w0 api - writes 63 sha 7b410182852243d5
+rh20-0634	isr v09	forced 1 entry 1 insns 108 end reti at 01E2A1 ports 8031:r0w1,8032:r1w1,8082:r2w0 api - writes 66 sha 447b4966d1831c6c
+rh20-0634	isr v10	forced 0 entry 1 insns 190 end reti at 01DCC1 ports 8035:r0w1,8036:r1w1,8074:r0w1,8084:r17w1 api - writes 71 sha bb7ba0a0c5126fc4
+rh20-0634	isr v12	forced 1 entry 1 insns 102 end reti at 01E1E7 ports 802B:r0w1,802C:r1w1,805D:r2w0 api - writes 64 sha fe2de19b3ec7af99
+rh20-0634	isr v13	forced 0 entry 1 insns 182 end reti at 01DDDD ports 8033:r0w1,8034:r1w1,8083:r17w1 api - writes 68 sha c9727a49c78688e4
+rh20-0634	isr v14	forced 0 entry 1 insns 23 end reti at 01E4A5 ports 8031:r0w1,8032:r1w1,8082:r1w0 api - writes 17 sha bef8a281417305cf
+rh20-0634	isr v15	forced 1 entry 1 insns 65692 end reti at 01E0BC ports 6802:r0w2,6803:r0w65536,8033:r0w1,8034:r1w1,8083:r17w2 api - writes 35 sha e2651cce71810e14
+rh20-0634	isr v24	forced 0 entry 1 insns 35 end reti at 043BDB ports 0000:r1w0,1002:r1w0,1804:r2w0 api 6342:r1w1,6343:r1w1,6344:r0w1,6345:r0w1,6346:r0w1,6347:r0w1 writes 14 sha ffcc9314dee5e112
+rh20-0634	isr v27	forced 0 entry 1 insns 18 end loop at 043E46 ports - api 6348:r0w1,6349:r0w1 writes 11 sha ec442d051c31164c
+rh37-v0622	bare boot	init 280200 main 280240 idles 2 first 280576 icr-cpu 0 intm 1 ier [] gate 380911 at 01F2E0 intm 1 ier [v2 v3 v4 v6 v7 v10 v13 v14 v24 v25 v26] icr-cpu 1
+rh37-v0622	bare ports	n 105 answered 4000:3 8490:21 8381:2 sha acd8766b039e0f5c
+rh37-v0622	bare tables	sections 7 copied 186194 odd 2 pads 6c179f21e6f62b62 records 5082 checked 359044 stack 6
+rh37-v0622	bare trace	records 373907 bytes 19829065 sha 74ca1f4870167e37
+rh37-v0622	isr v02	forced 0 entry 1846 insns 317 end reti at 01C71E ports 848A:r32w0 api - writes 140 sha 30b8c868880122b4
+rh37-v0622	isr v03	forced 0 entry 1846 insns 133 end reti at 01DF10 ports 8488:r0w32 api - writes 28 sha 433947dc431a2135
+rh37-v0622	isr v04	forced 0 entry 1846 insns 1998154 end budget at 01D382 ports 8027:r0w1,821B:r5w0,821C:r0w5,821F:r998764w0 api - writes 182 sha 96e2899104224849
+rh37-v0622	isr v06	forced 0 entry 1846 insns 148 end reti at 043972 ports 0001:r2w2,1802:r2w0,8031:r0w1,8032:r0w1,8082:r15w1 api - writes 32 sha 636cab0eb7ec280f
+rh37-v0622	isr v07	forced 0 entry 1846 insns 175 end reti at 01D460 ports 8033:r0w1,8034:r1w1,8083:r16w1,84A7:r1w0 api - writes 63 sha 96642b80eb57ef66
+rh37-v0622	isr v09	forced 1 entry 1846 insns 108 end reti at 01E16B ports 8031:r0w1,8032:r1w1,8082:r2w0 api - writes 66 sha ffea506b211f8051
+rh37-v0622	isr v10	forced 0 entry 1846 insns 186 end reti at 01DA7C ports 8035:r0w1,8036:r1w1,8074:r0w1,8084:r16w1 api - writes 71 sha 282eaf7fec6b7159
+rh37-v0622	isr v12	forced 1 entry 1846 insns 102 end reti at 01E0B3 ports 802B:r0w1,802C:r1w1,805D:r2w0 api - writes 64 sha c9c1a8542bc4d182
+rh37-v0622	isr v13	forced 0 entry 1846 insns 205 end reti at 01DBA7 ports 8024:r0w1,8033:r0w1,8034:r1w1,8083:r16w1,8386:r0w1,8388:r0w1 api - writes 74 sha 7b14b1da715e46b7
+rh37-v0622	isr v14	forced 0 entry 1846 insns 23 end reti at 01E2D5 ports 8031:r0w1,8032:r1w1,8082:r1w0 api - writes 17 sha c17150f6670bb6f6
+rh37-v0622	isr v15	forced 1 entry 1846 insns 65687 end reti at 01DE56 ports 6802:r0w2,6803:r0w65536,8033:r0w1,8034:r1w1,8083:r16w2 api - writes 35 sha 5774a1ef2d5e7156
+rh37-v0622	isr v24	forced 0 entry 1846 insns 35 end reti at 043D2A ports 0000:r1w0,1002:r1w0,1804:r2w0 api - writes 20 sha c34ab27dc3c1630b
+rh37-v0622	isr v27	forced 0 entry 1 insns 18 end loop at 043F36 ports - api - writes 13 sha 309ce78a2cf7637e
+rm37-0310	bare boot	init 260189 main 260208 idles 2 first 260532 icr-cpu 0 intm 1 ier [] gate 351765 at 01BE24 intm 0 ier [v2 v3 v4 v6 v7 v10 v13 v14 v24 v25 v26] icr-cpu 1
+rm37-0310	bare ports	n 99 answered 4000:0 8490:16 8381:2 sha a157d4dcde12b328
+rm37-0310	bare tables	sections 5 copied 195508 odd 0 pads e3b0c44298fc1c14 records 3420 checked 310522 stack 6
+rm37-0310	bare trace	records 347939 bytes 18693683 sha 9debbccd161374ee
+rm37-0310	isr v02	forced 0 entry 1 insns 350 end reti at 019A26 ports 848A:r32w0 api - writes 138 sha 39c0ec157d40b17b
+rm37-0310	isr v03	forced 0 entry 1 insns 107 end reti at 01AE6F ports 8488:r0w32 api - writes 26 sha 7d1960314a80d252
+rm37-0310	isr v04	forced 0 entry 1 insns 649 end reti at 01A3B0 ports 8027:r0w1,8028:r0w1,8082:r0w1,821B:r5w0,821C:r0w5 api - writes 182 sha d05db51e97342076
+rm37-0310	isr v06	forced 0 entry 1 insns 127 end reti at 041E66 ports 0001:r2w2,1802:r2w0,8031:r0w1,8032:r0w1,8082:r11w1 api - writes 32 sha 43afa8bbcaae056b
+rm37-0310	isr v07	forced 0 entry 1 insns 155 end reti at 01A44E ports 8033:r0w1,8034:r1w1,8083:r12w1,84A7:r1w0 api - writes 63 sha 2853effc5deabbcd
+rm37-0310	isr v09	forced 1 entry 1 insns 108 end reti at 01ADA3 ports 8031:r0w1,8032:r1w1,8082:r2w0 api - writes 66 sha 9866b84e1759b043
+rm37-0310	isr v10	forced 0 entry 1 insns 165 end reti at 01A83A ports 8035:r0w1,8036:r1w1,8074:r0w1,8084:r12w1 api - writes 71 sha 0d21bb312b7d32f0
+rm37-0310	isr v12	forced 1 entry 1 insns 102 end reti at 01ACEB ports 802B:r0w1,802C:r1w1,805D:r2w0 api - writes 64 sha 83a5c6153518a493
+rm37-0310	isr v13	forced 0 entry 1 insns 100 end reti at 01A909 ports 8033:r0w1,8034:r1w1,8083:r12w1 api - writes 23 sha a381a1c5ba915d83
+rm37-0310	isr v14	forced 0 entry 1 insns 23 end reti at 01AEEF ports 8031:r0w1,8032:r1w1,8082:r1w0 api - writes 17 sha 141ebdc32c59e96e
+rm37-0310	isr v15	forced 1 entry 1 insns 65667 end reti at 01ABC2 ports 6802:r0w2,6803:r0w65536,8033:r0w1,8034:r1w1,8083:r12w2 api - writes 35 sha 2418b70bbe325cc5
+rm37-0310	isr v24	forced 0 entry 1 insns 35 end reti at 042012 ports 0000:r1w0,1002:r1w0,1804:r2w0 api 6342:r1w1,6343:r1w1,6344:r0w1,6345:r0w1,6346:r0w1,6347:r0w1 writes 14 sha 3cfef85e62ebceb8
+rm37-0310	isr v27	forced 0 entry 1 insns 18 end loop at 042258 ports - api 6348:r0w1,6349:r0w1 writes 11 sha 1d133d755c367d6b
+rm37-0310	kernel 019A70	end returned insns 231
+rm37-0310	kernel 019BC9	end stop invalid(a signed dual-MAC operand with bit 15 set under SXMD = 0: SPRU371F and SPRU374G extend it differently [U]) at 019C21 insns 85
+rm37-0310	kernel 019CC0	end returned insns 265
+rm37-0310	kernel 019FF8	end budget at 01A07B insns 2000000
+rm37-0310	kernel 820F8A	end stop mmr-05h-write at 821223 insns 1972
+rm37-0310	kernel 822225	end stop mmr-51h-write at 82226C insns 26
+rm37-0310	kernel 842B6D	end stop mmr-05h-write at 842B20 insns 26
+rm37-0310	kernel 8472CB	end stop unmapped-Data-000001-read at 84734B insns 153607
+rm37-0310	kernel 84748F	end returned insns 36
+rm37-0310	kernel 849903	end returned insns 43
+rm37-0310	kernel 849981	end returned insns 56
+rm37-0310	kernel 84ADF1	end stop unmapped-Data-000000-read at 84AE97 insns 73
+rm37-0410	bare boot	init 260189 main 260208 idles 2 first 260532 icr-cpu 0 intm 1 ier [] gate 351765 at 01BE24 intm 0 ier [v2 v3 v4 v6 v7 v10 v13 v14 v24 v25 v26] icr-cpu 1
+rm37-0410	bare ports	n 99 answered 4000:0 8490:16 8381:2 sha a157d4dcde12b328
+rm37-0410	bare tables	sections 5 copied 195508 odd 0 pads e3b0c44298fc1c14 records 3420 checked 310522 stack 6
+rm37-0410	bare trace	records 347939 bytes 18693683 sha 64e2796951704048
+rm37-0410	isr v02	forced 0 entry 1 insns 350 end reti at 019A26 ports 848A:r32w0 api - writes 138 sha b1a1f7cca99126f4
+rm37-0410	isr v03	forced 0 entry 1 insns 107 end reti at 01AE6F ports 8488:r0w32 api - writes 26 sha c8f572d9bbdbd6ab
+rm37-0410	isr v04	forced 0 entry 1 insns 649 end reti at 01A3B0 ports 8027:r0w1,8028:r0w1,8082:r0w1,821B:r5w0,821C:r0w5 api - writes 182 sha 44812dedee6cc48f
+rm37-0410	isr v06	forced 0 entry 1 insns 127 end reti at 041E66 ports 0001:r2w2,1802:r2w0,8031:r0w1,8032:r0w1,8082:r11w1 api - writes 32 sha 59d0fb2b35dd4df1
+rm37-0410	isr v07	forced 0 entry 1 insns 155 end reti at 01A44E ports 8033:r0w1,8034:r1w1,8083:r12w1,84A7:r1w0 api - writes 63 sha 68dfc993715a3ecf
+rm37-0410	isr v09	forced 1 entry 1 insns 108 end reti at 01ADA3 ports 8031:r0w1,8032:r1w1,8082:r2w0 api - writes 66 sha 2a7ef5b51d8e9de0
+rm37-0410	isr v10	forced 0 entry 1 insns 165 end reti at 01A83A ports 8035:r0w1,8036:r1w1,8074:r0w1,8084:r12w1 api - writes 71 sha a2592c63471a6e0a
+rm37-0410	isr v12	forced 1 entry 1 insns 102 end reti at 01ACEB ports 802B:r0w1,802C:r1w1,805D:r2w0 api - writes 64 sha e3541c91a58d5ef5
+rm37-0410	isr v13	forced 0 entry 1 insns 100 end reti at 01A909 ports 8033:r0w1,8034:r1w1,8083:r12w1 api - writes 23 sha 4bdbccbc8601c909
+rm37-0410	isr v14	forced 0 entry 1 insns 23 end reti at 01AEEF ports 8031:r0w1,8032:r1w1,8082:r1w0 api - writes 17 sha ae1b1c6751c38893
+rm37-0410	isr v15	forced 1 entry 1 insns 65667 end reti at 01ABC2 ports 6802:r0w2,6803:r0w65536,8033:r0w1,8034:r1w1,8083:r12w2 api - writes 35 sha cae4876e7efe6252
+rm37-0410	isr v24	forced 0 entry 1 insns 35 end reti at 042012 ports 0000:r1w0,1002:r1w0,1804:r2w0 api 6342:r1w1,6343:r1w1,6344:r0w1,6345:r0w1,6346:r0w1,6347:r0w1 writes 14 sha b48e988fadc5f76c
+rm37-0410	isr v27	forced 0 entry 1 insns 18 end loop at 042258 ports - api 6348:r0w1,6349:r0w1 writes 11 sha 6bf3995bab9da088
+rm37-0410	kernel 019A70	end returned insns 231
+rm37-0410	kernel 019BC9	end stop invalid(a signed dual-MAC operand with bit 15 set under SXMD = 0: SPRU371F and SPRU374G extend it differently [U]) at 019C21 insns 85
+rm37-0410	kernel 019CC0	end returned insns 265
+rm37-0410	kernel 019FF8	end budget at 01A07B insns 2000000
+rm37-0410	kernel 820F8A	end stop mmr-05h-write at 821223 insns 1972
+rm37-0410	kernel 822225	end stop mmr-51h-write at 82226C insns 26
+rm37-0410	kernel 842B6D	end stop mmr-05h-write at 842B20 insns 26
+rm37-0410	kernel 8472CB	end stop unmapped-Data-000001-read at 84734B insns 153607
+rm37-0410	kernel 84748F	end returned insns 36
+rm37-0410	kernel 849903	end returned insns 43
+rm37-0410	kernel 849981	end returned insns 56
+rm37-0410	kernel 84ADF1	end stop unmapped-Data-000000-read at 84AE97 insns 73
+rm37-0420	bare boot	init 260189 main 260208 idles 2 first 260532 icr-cpu 0 intm 1 ier [] gate 351765 at 01BE24 intm 0 ier [v2 v3 v4 v6 v7 v10 v13 v14 v24 v25 v26] icr-cpu 1
+rm37-0420	bare ports	n 99 answered 4000:0 8490:16 8381:2 sha a157d4dcde12b328
+rm37-0420	bare tables	sections 5 copied 195508 odd 0 pads e3b0c44298fc1c14 records 3420 checked 310522 stack 6
+rm37-0420	bare trace	records 347939 bytes 18693683 sha fe9f50e4e7e145d5
+rm37-0420	isr v02	forced 0 entry 1 insns 350 end reti at 019A26 ports 848A:r32w0 api - writes 138 sha 3aa9313f45a452fe
+rm37-0420	isr v03	forced 0 entry 1 insns 107 end reti at 01AE6F ports 8488:r0w32 api - writes 26 sha c145dd004f9b7566
+rm37-0420	isr v04	forced 0 entry 1 insns 649 end reti at 01A3B0 ports 8027:r0w1,8028:r0w1,8082:r0w1,821B:r5w0,821C:r0w5 api - writes 182 sha 9568535dc885380e
+rm37-0420	isr v06	forced 0 entry 1 insns 127 end reti at 041E66 ports 0001:r2w2,1802:r2w0,8031:r0w1,8032:r0w1,8082:r11w1 api - writes 32 sha 4b013f2b35f998d9
+rm37-0420	isr v07	forced 0 entry 1 insns 155 end reti at 01A44E ports 8033:r0w1,8034:r1w1,8083:r12w1,84A7:r1w0 api - writes 63 sha d34d83cd50d5a8ca
+rm37-0420	isr v09	forced 1 entry 1 insns 108 end reti at 01ADA3 ports 8031:r0w1,8032:r1w1,8082:r2w0 api - writes 66 sha 6f02c646937d02f6
+rm37-0420	isr v10	forced 0 entry 1 insns 165 end reti at 01A83A ports 8035:r0w1,8036:r1w1,8074:r0w1,8084:r12w1 api - writes 71 sha f2af3c4644695761
+rm37-0420	isr v12	forced 1 entry 1 insns 102 end reti at 01ACEB ports 802B:r0w1,802C:r1w1,805D:r2w0 api - writes 64 sha af7811ca29fb0d17
+rm37-0420	isr v13	forced 0 entry 1 insns 100 end reti at 01A909 ports 8033:r0w1,8034:r1w1,8083:r12w1 api - writes 23 sha 2d900196925b2000
+rm37-0420	isr v14	forced 0 entry 1 insns 23 end reti at 01AEEF ports 8031:r0w1,8032:r1w1,8082:r1w0 api - writes 17 sha 636ddcbd015c96b4
+rm37-0420	isr v15	forced 1 entry 1 insns 65667 end reti at 01ABC2 ports 6802:r0w2,6803:r0w65536,8033:r0w1,8034:r1w1,8083:r12w2 api - writes 35 sha 30dfaa2d0291399b
+rm37-0420	isr v24	forced 0 entry 1 insns 35 end reti at 042012 ports 0000:r1w0,1002:r1w0,1804:r2w0 api 6342:r1w1,6343:r1w1,6344:r0w1,6345:r0w1,6346:r0w1,6347:r0w1 writes 14 sha 791d5f54eff255e2
+rm37-0420	isr v27	forced 0 entry 1 insns 18 end loop at 042258 ports - api 6348:r0w1,6349:r0w1 writes 11 sha afc30d01c5955d94
+rm37-0420	kernel 019A70	end returned insns 231
+rm37-0420	kernel 019BC9	end stop invalid(a signed dual-MAC operand with bit 15 set under SXMD = 0: SPRU371F and SPRU374G extend it differently [U]) at 019C21 insns 85
+rm37-0420	kernel 019CC0	end returned insns 265
+rm37-0420	kernel 019FF8	end budget at 01A07B insns 2000000
+rm37-0420	kernel 820F8A	end stop mmr-05h-write at 821223 insns 1972
+rm37-0420	kernel 822225	end stop mmr-51h-write at 82226C insns 26
+rm37-0420	kernel 842B6D	end stop mmr-05h-write at 842B20 insns 26
+rm37-0420	kernel 8472CB	end stop unmapped-Data-000001-read at 84734B insns 153607
+rm37-0420	kernel 84748F	end returned insns 36
+rm37-0420	kernel 849903	end returned insns 43
+rm37-0420	kernel 849981	end returned insns 56
+rm37-0420	kernel 84ADF1	end stop unmapped-Data-000000-read at 84AE97 insns 73
+rm37-0440	bare boot	init 260189 main 260208 idles 2 first 260532 icr-cpu 0 intm 1 ier [] gate 351765 at 01BE24 intm 0 ier [v2 v3 v4 v6 v7 v10 v13 v14 v24 v25 v26] icr-cpu 1
+rm37-0440	bare ports	n 99 answered 4000:0 8490:16 8381:2 sha a157d4dcde12b328
+rm37-0440	bare tables	sections 5 copied 195508 odd 0 pads e3b0c44298fc1c14 records 3420 checked 310522 stack 6
+rm37-0440	bare trace	records 347939 bytes 18693683 sha c2199889eb0d88a4
+rm37-0440	isr v02	forced 0 entry 1 insns 350 end reti at 019A26 ports 848A:r32w0 api - writes 138 sha 0d27c975c175fba5
+rm37-0440	isr v03	forced 0 entry 1 insns 107 end reti at 01AE6F ports 8488:r0w32 api - writes 26 sha 1db37c353b439235
+rm37-0440	isr v04	forced 0 entry 1 insns 649 end reti at 01A3B0 ports 8027:r0w1,8028:r0w1,8082:r0w1,821B:r5w0,821C:r0w5 api - writes 182 sha 6d1483c234e11e87
+rm37-0440	isr v06	forced 0 entry 1 insns 127 end reti at 041E66 ports 0001:r2w2,1802:r2w0,8031:r0w1,8032:r0w1,8082:r11w1 api - writes 32 sha 31c31e10e502e4b5
+rm37-0440	isr v07	forced 0 entry 1 insns 155 end reti at 01A44E ports 8033:r0w1,8034:r1w1,8083:r12w1,84A7:r1w0 api - writes 63 sha 10cc0379f64246c5
+rm37-0440	isr v09	forced 1 entry 1 insns 108 end reti at 01ADA3 ports 8031:r0w1,8032:r1w1,8082:r2w0 api - writes 66 sha 6bac98a1f0280522
+rm37-0440	isr v10	forced 0 entry 1 insns 165 end reti at 01A83A ports 8035:r0w1,8036:r1w1,8074:r0w1,8084:r12w1 api - writes 71 sha 57e806a34a4e903f
+rm37-0440	isr v12	forced 1 entry 1 insns 102 end reti at 01ACEB ports 802B:r0w1,802C:r1w1,805D:r2w0 api - writes 64 sha ddd3ba8ad36d56d5
+rm37-0440	isr v13	forced 0 entry 1 insns 100 end reti at 01A909 ports 8033:r0w1,8034:r1w1,8083:r12w1 api - writes 23 sha 7cb6791f609ca493
+rm37-0440	isr v14	forced 0 entry 1 insns 23 end reti at 01AEEF ports 8031:r0w1,8032:r1w1,8082:r1w0 api - writes 17 sha 1d819ec720bb8255
+rm37-0440	isr v15	forced 1 entry 1 insns 65667 end reti at 01ABC2 ports 6802:r0w2,6803:r0w65536,8033:r0w1,8034:r1w1,8083:r12w2 api - writes 35 sha 5bc83466f5732198
+rm37-0440	isr v24	forced 0 entry 1 insns 35 end reti at 042012 ports 0000:r1w0,1002:r1w0,1804:r2w0 api 6342:r1w1,6343:r1w1,6344:r0w1,6345:r0w1,6346:r0w1,6347:r0w1 writes 14 sha fe0b5e8786bc7b82
+rm37-0440	isr v27	forced 0 entry 1 insns 18 end loop at 042258 ports - api 6348:r0w1,6349:r0w1 writes 11 sha c9c14365f000771c
+rm37-0440	kernel 019A70	end returned insns 231
+rm37-0440	kernel 019BC9	end stop invalid(a signed dual-MAC operand with bit 15 set under SXMD = 0: SPRU371F and SPRU374G extend it differently [U]) at 019C21 insns 85
+rm37-0440	kernel 019CC0	end returned insns 265
+rm37-0440	kernel 019FF8	end budget at 01A07B insns 2000000
+rm37-0440	kernel 820F8A	end stop mmr-05h-write at 821223 insns 1972
+rm37-0440	kernel 822225	end stop mmr-51h-write at 82226C insns 26
+rm37-0440	kernel 842B6D	end stop mmr-05h-write at 842B20 insns 26
+rm37-0440	kernel 8472CB	end stop unmapped-Data-000001-read at 84734B insns 153607
+rm37-0440	kernel 84748F	end returned insns 36
+rm37-0440	kernel 849903	end returned insns 43
+rm37-0440	kernel 849981	end returned insns 56
+rm37-0440	kernel 84ADF1	end stop unmapped-Data-000000-read at 84AE97 insns 73

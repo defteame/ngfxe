@@ -1,0 +1,38 @@
+{
+  "name": "@ngfxe/ui-tokens",
+  "version": "0.3.1",
+  "private": true,
+  "description": "The UI's token contract: every token a theme sets, the compiler that writes a theme as CSS, and the checks a theme passes",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    "./schema": "./src/schema.ts",
+    "./theme": "./src/theme.ts",
+    "./keys": "./src/keys.ts",
+    "./compile": "./src/compile.ts",
+    "./check": "./src/check.ts",
+    "./color": "./src/color.ts",
+    "./names": "./generated/names.ts",
+    "./contract.css": "./generated/contract.css",
+    "./contract.emulator.css": "./generated/contract.emulator.css",
+    "./contract.studio.css": "./generated/contract.studio.css",
+    "./contract.catalog.css": "./generated/contract.catalog.css",
+    "./vite": "./src/vite.ts"
+  },
+  "scripts": {
+    "gen": "node src/gen.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint --max-warnings 0 .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "static": "npm run lint && npm run format:check && node src/gen.ts --check",
+    "test": "node ../../../../../vitest-run.mjs run",
+    "check": "npm run typecheck && npm run static && npm run test"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.4",
+    "typescript": "6.0.3",
+    "vite": "8.3.1",
+    "vitest": "5.0.2"
+  }
+}

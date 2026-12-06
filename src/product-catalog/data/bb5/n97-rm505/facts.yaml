@@ -1,0 +1,570 @@
+schema: 7
+
+summary:
+  designator: "RM-505"
+  aliases: []
+  model: "N97"
+  names:
+    - "N97"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPIDO YAWE"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in SOS*DSP0, MDI"
+  ui: "S60 5th"
+  announced: "2008-12-02"
+  released: "2009-06"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 144
+  mcu_sw_versions: 12
+  first_version: "10.0.012"
+  last_version: "22.0.110"
+  census: "joined"
+  builds: 5
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-505"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.5"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    value: "bb5 -- RAPIDOYAWE with AVILMAS + BETTY and Vapaus"
+    evidence: "[C]"
+    source: "prior:matrix row N97 RM-505 / RM-507"
+  names:
+    value: "Nokia N97, type RM-505"
+    evidence: "[C:fw]"
+    source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 1"
+  relations:
+    - value: "RM-506 has its own schematics (board 2VA_05a; its radio sheet is titled 'BTFM, GPS' where RM-505's reads 'BTHFM, WLAN, GPS' -- a variant without WLAN"
+      evidence: "[S]"
+    - value: "RM-507 shares the RM-505 schematics (board 2UZ); an extra 'Tilt FPC' sheet)"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 1; doc:rm505/Schematics 4.0 (RM-506) p. 1"
+    - value: "the manual has a chapter on the differences between RM-505 and RM-506"
+      evidence: "[C]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+      note: "what differs in bands [U] -- that manual is not among the staged documents"
+  radio:
+    - value: "GSM/EDGE with a quad-band GSM PA (850/900/1800/1900) + WCDMA/HSDPA with a WCDMA PA for 850/900/1900/2100"
+      evidence: "[C]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+    - value: null
+      evidence: "[U]"
+      note: "the bands of RM-505 itself"
+  ui_platform:
+    - value: "Symbian 9.4, S60 5th edition, touch + QWERTY"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_N97, read 2026-10-09"
+    - value: "by the images: the OS image installs the platform stubs Series60v5.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2008-12-02"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1274500 (http://web.archive.org/web/20081203041745/http://www.nokia.com/A4136001?newsid=1274500), read 2026-10-10"
+      note: "Nokia's release: 'Desktop. Laptop. Pocket: The era of the personal Internet dawns with the Nokia N97', December 02, 2008, Barcelona (Nokia World): 'Nokia today unveiled the Nokia N97'; expected at the announcement: 'expected to begin shipping in the first half of 2009'; Nokia's release of 2009-06-02 (newsid 1319081): 'will begin selling in June in more than 75 countries'"
+    - value: "2008-11"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_n97-2615.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's listing field 'Nov 2008' (its spec page not read)"
+  released:
+    - value: "2009-06"
+      evidence: "[W]"
+      source: "https://www.phonescoop.com/articles/article.php?a=4418, read 2026-10-10"
+      note: "the press: Phone Scoop, 2 June 2009, 'Nokia Starts Shipping the N97': 'has begun shipping'; 'available in more than 75 countries by the end of June'"
+    - value: "2009-Q2"
+      evidence: "[W]"
+      source: "https://www.sec.gov/Archives/edgar/data/924613/000110465909043405/a09-18395_16k.htm, read 2026-10-10"
+      note: "Nokia's report: Nokia's results release of 2009-07-16 (as enclosed in its Form 6-K, SEC EDGAR): 'Nokia commenced shipments of the Nokia N97'"
+  dates:
+    - value: "schematics 1.0 of 27.04.2009 (RM-505/RM-507), 4.0 of 24.03.2010 (RM-506)"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 1"
+    - value: "L3/L4 Issue 1 2009-05"
+      evidence: "[C]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+
+silicon:
+  family:
+    - value: "one node: RAPIDOYAWE (D2800) with the display controller, TV-out engine, touch, keyboard, card, eMMC, USB, WLAN, Bluetooth and GPS on it, and AVILMAS + BETTY; a slave imaging accelerator (N1400) on SPI"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 2-8"
+      note: "[C] prior:matrix row N97 RM-505 / RM-507"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "RAPIDOYAWE, D2800 (the name is printed over the D2800 block; no version on the schematic)"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 2"
+    - value: "prior:matrix: RAPIDOYAWE (D2800)"
+      evidence: "[C]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101021103 4003192101031103 4003192101051103 400C192101002003 400C192101011103 400C192101021103 400C192101031103 400C192101051103"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in the documents read"
+    - value: "'Single CPU, 434 MHz ARM11'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_N97, read 2026-10-09"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "VCTCXO 38.4 MHz (G7500); TCXO 38.4 MHz (G6450, the WLAN / Bluetooth clock); crystal 32.768 kHz (B2200)"
+      evidence: "[C]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+    - value: "'38.4 MHz' WLAN/BT clock and a GPS clock on the schematic"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 7"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (SOS*DSP0), 2 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "AVILMAS (N2200) + BETTY (N2300)"
+      evidence: "[C]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+    - value: "schematic sheet 'BETTY, AVILMAS, Battery'"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 3"
+  companions:
+    - value: "camera accelerator OMAP-DM500 (N1400; Julie SPI signals on the schematic); display controller UPD809400 (D6001; 'ZONDA' in the schematic's text); TV-out graphics engine S1D13771B (D2480); I/O expander (N2850); FM transmitter Si4713 (N6150, N2101)"
+      evidence: "[C] [C:fw]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+      note: "[C:fw] doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 2, 4, 6, 8"
+    - value: "by the images: the chip names the software spells: BCM2048 RAP3NAND RETU TAHVO UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "RF ASIC Vapaus (N7500); GSM PA N7520; WCDMA PA N7540"
+      evidence: "[C]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+    - value: "'VAPAUS' on the RF sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 9"
+
+memory:
+  flash:
+    value: "no separate NOR named; the 2 Gbit M3 half of combo D3000"
+    evidence: "[C]"
+    source: "prior:matrix row N97 RM-505 / RM-507"
+  ram:
+    - value: "1 Gbit DDR in combo D3000"
+      evidence: "[C]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+    - value: "128 MB SDRAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_N97, read 2026-10-09"
+  nand_combo:
+    - value: "D3000: combo 1 Gbit DDR + 2 Gbit M3"
+      evidence: "[C]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+    - value: "'Combo memory' with DDR and NAND halves on the schematic"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 2"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "microSD through a level shifter"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 6"
+    - value: "up to 16 GB"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_N97, read 2026-10-09"
+  user_drive:
+    - value: "eMMC 32 GB on the engine's MMC interface, with its own 1.8 V (VIO_eMMC) and 3 V (VCORE_eMMC) regulators and a shut-down line"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 2, 6"
+    - value: "32 GB, about 29.8 GB for the user"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_N97, read 2026-10-09"
+
+parts:
+  display:
+    - value: "3.5 inch 640 x 360, 16M colours, active area 39.6 x 70.4 mm, behind the UPD809400 display controller"
+      evidence: "[C]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+    - value: "TFT with resistive touch"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_N97, read 2026-10-09"
+  keypad:
+    value: "slide-out QWERTY on a keyboard flex (tilt slide with a hall sensor, lock switch, QWERTY LEDs) plus the touch panel; an I/O expander (N2850) sits on the engine sheet"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 2, 8"
+    note: "[C] matrix row N97 RM-505 / RM-507"
+  camera:
+    - value: "5 megapixel main camera on the imaging accelerator with an LED flash driver; a second camera (I2C_2ND_CAM, CCP_2ND_CAM)"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 6, 8"
+    - value: "Carl Zeiss Tessar f/2.8"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_N97, read 2026-10-09"
+  audio:
+    - value: "audio sheet: stereo codec, headphone amplifier, AF amplifier for the IHF speakers, analog switch; DAC33 and digital-microphone buses on the engine sheet; AVILMAS audio lines"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 2-4"
+    - value: "by the images: the audio drivers audio, audio_dac33, audio_tpa6130"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  fm:
+    value: "FM receiver with RDS in the BTHFMRD2.3 module (D6000); FM transmitter Si4713 with its own antenna"
+    evidence: "[C] [C:fw]"
+    source: "prior:matrix row N97 RM-505 / RM-507"
+    note: "[C:fw] doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 4, 7"
+  bluetooth:
+    - value: "BTHFMRD2.3 module (D6000)"
+      evidence: "[C]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+    - value: "Bluetooth 2.0"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_N97, read 2026-10-09"
+  irda:
+    value: "none named"
+    evidence: "[C]"
+    source: "prior:matrix row N97 RM-505 / RM-507"
+  usb:
+    - value: "high-speed USB transceiver ISP1707 (D3300)"
+      evidence: "[C]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+    - value: "HS USB sheet with the transceiver, a 5 V charge pump, ESD protector and the micro-USB connector"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 5"
+  connector:
+    value: "micro-USB, 3.5 mm AV (with composite video), microSD, coax RF connector"
+    evidence: "[C:fw]"
+    source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 4-7"
+  vibra:
+    value: "vibra motor on the AVILMAS sheet"
+    evidence: "[C:fw]"
+    source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 3"
+  lights:
+    value: "LED driver on the user-interface sheet, LED flash driver and indicator LED on the camera sheet"
+    evidence: "[C:fw]"
+    source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 6, 8"
+  sensors:
+    - value: "accelerometer AHTI A 3-axis (N1100)"
+      evidence: "[C]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+    - value: "magnetometer (compass), hall sensor (tilt slide), proximity interrupt, camera-reveal detect"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 2"
+  battery:
+    - value: "USIM connector on the AVILMAS sheet; RTC back-up capacitor G2200"
+      evidence: "[C:fw]"
+      source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 3"
+    - value: "battery BP-4L 1500 mAh"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_N97, read 2026-10-09"
+  unusual:
+    - value: "touch: resistive"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_N97, read 2026-10-09"
+    - value: null
+      evidence: "[U]"
+      note: "controller on the slide-tilt flex (Touch Int / Reset lines), chip"
+    - value: "QWERTY tilt slide; mass memory: eMMC 32 GB; WLAN: module ENW49701N (N6300); GPS: GPS5350 ROM3.0 (N6200); TV-out: S1D13771B engine; FM transmitter: Si4713"
+      evidence: "[C] [C:fw]"
+      source: "prior:matrix row N97 RM-505 / RM-507"
+      note: "[C:fw] doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 6-8"
+
+boards:
+  engine:
+    value: "board 2UZ (version 2UZ_07a) for RM-505 / RM-507; 2VA for RM-506; slide-tilt flex, keyboard flex and bezel flex connect to it"
+    evidence: "[C:fw]"
+    source: "doc:rm505/Schematics 1.0 (RM-505/RM-507) p. 1, 6, 8"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "5 builds; depth sampled: read from 3 packages staged from the full library (RM-505_EMEA_10.0.012_v1.0.exe, RM-505_EMEA_12.0.024_v3.0.exe, RM-505_EMEA_22.0.110_v8.0.exe); packages: listed 144 ok 3; images by role: core 5 rofs 75 user-area 6; versions 12.0.024; dates 15-05-2009 to 04-08-09; decryption none needed, plain 5; the Care packing lists' versions 10.0.012 12.0.024 22.0.110 (groups EMEA)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "144 packages named for the type in the full library's listing; 12 versions by name, 10.0.012 to 22.0.110; 3 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 144 installers in 144 members, 12.87 GiB; package styles: region_sw_v x144; software versions by name: 12 (10.0.012 .. 22.0.110); data-package versions: 117 (1.0 .. 8.18); variants by name: EMEA x112; MENA x26; APAC x5"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-505_EMEA_12.0.024_v3.0.exe (largest, 348 MB); RM-505_EMEA_22.0.110_v8.0.exe (latest, 306 MB); RM-505_EMEA_10.0.012_v1.0.exe (earliest, 347 MB)"
+  versions:
+    value: "10.0.012, 12.0.024, 22.0.110"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from package, sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002003 000C192101002003 4003192101002003 4003192101011103 4003192101021103 4003192101031103 4003192101051103 400C192101002003 400C192101011103 400C192101021103 400C192101031103 400C192101051103 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT ADA=9728 CMT RAP3NAND=114688 CMT SOS*UPDAPP=1251159 CMT SOS*DSP0=2490368 CMT SOS*ISASW=3145728 CMT SOS+CORE=13168808 CMT SOS+ROFS1=90121248 CMT SWBL=1835008 CMT SUSD1=131072 CMT SUSD2=131072 CMT SOS*ENO=4194304 CMT SOS+ROFS2=48234496 CMT SOS+ROFS3=15728640 CMT SOS-USER=79167488 CMT SOS-PMM=1441792 CMT SOS-CRASH=131072; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat rofs rom.eka2; flash algorithms XSR 1.5"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:RAP3NAND=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (SOS*DSP0): 2 distinct programs by CodeId, 1819428-1819696 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "15-16 self-tests named in a build: ST_AMB_LIGHT_SENSOR_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_DIGIMIC_TEST ST_EAR_DATA_LOOP_TEST ST_FMTX_TEST ST_HOOKINT_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "46-47 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "30 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory accpll, aci; audio audio, audio_dac33, audio_tpa6130; clock wdog; dsp-interface mdi_rap; flash flash; the files: hw_accpll.c hw_aci.c hw_ad.c hw_audio.c hw_audio_dac33.c hw_audio_tpa6130.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_mdi_rap.c hw_misc.c hw_radio_acl_bcm2048.c hw_radio_acl_csrbc5.c hw_radio_acl_si4710.c hw_radio_acl_tea5761.c hw_radio_bcm2048.c hw_radio_csrbc5.c hw_radio_fmcl.c hw_radio_rds.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v5.0; device drivers in the ROM's listing: aamdaifdriver.ldd accelerometerldd.ldd accelerometerpdd.pdd bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd camsecondarypdd.pdd custom.ldd d_display.ldd dataport.csy ecacm.csy ecomp.fsy ecuart.csy elocal.fsy elocd.ldd erawfs.fsy erofs.fsy esound.ldd eusbc.ldd ircomm.csy iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd magnetometerldd.ldd magnetometerpdd.pdd medint.pdd medmmc.pdd mednand.pdd medsd.pdd minkda.ldd mobilecrashdriver.ldd msfs.fsy nokiaiscdriver.ldd nokiaiscdriverextension.ldd phonetsy.tsy pipelib.ldd pltwlanpdd.pdd proximityldd.ldd proximitypdd.pdd rebootdriver.ldd secldd.ldd sisadriver.ldd tcldd.ldd test.ldd tracecoreostldd.ldd wlanldd.ldd wlanpdd.pdd wlanpltldd.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapido-yawe-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "si4713"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "usb-ulpi"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "dac33"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "ak8974"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "s1d13771"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "dm299-dm5xx"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "vapaus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.nand_combo"
+  - item: "emmc"
+    basis: "documents"
+    from:
+      - "memory.user_drive"
+  - item: "nand"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-640x360"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 3 of the 144 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2008; S60 5th; RAPIDO YAWE (version not printed); none (OMAP-DM500 imaging accelerator); AVILMA + BETTY; oddities: QWERTY tilt slide, resistive touch, eMMC 32 GB, FM transmitter, TV-out, compass; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: the prior:matrix row (taken from the L3/L4 Issue 1 2009-05 key-components table, which is not among the staged documents), rm505 schematics 1.0 (RM-505/RM-507) text layer and a render of the D2800 block, the RM-506 schematics' footers; missing here: the L3/L4 and L1/L2 manuals [D]"
+  documents_status: null
+  web: []

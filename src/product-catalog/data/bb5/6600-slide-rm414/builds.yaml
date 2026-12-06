@@ -1,0 +1,189 @@
+schema: 7
+designator: "RM-414"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-414"
+    packages: 16
+    mcu_sw_versions: 2
+    first_version: "04.66"
+    last_version: "06.55"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: ALL EMEA GLOBAL OPERATORDP"
+census_packages: 2
+
+builds:
+  - build: "fb350d603f164e8aba030cbe594ccc20c3d784927cc6a06c9e621fe5b7892aae"
+    version: "04.81"
+    version_source: "identity-block"
+    date: "29-07-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-414"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm414__04.81.mcusw"
+        size: 24300008
+        sha256: "fb350d603f164e8aba030cbe594ccc20c3d784927cc6a06c9e621fe5b7892aae"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01780000"
+        size: 1896730
+        code_id: "e3a41b6b35703cc6e4c83053e97f60b219d54c1cfaf1db5cfea4051a74bcd3f8"
+    packages:
+      - file: "rm414_CareDP_14.1_emea.exe"
+        size: 166227492
+        sha256: "d2edd389b8bdbb22eba3f3282a82b35ad988328c5fa988c10df31d79c54853fe"
+  - build: "f8b2f1ff576b64d50015cec492d4d86a84fa21e3ee32321827ccce636cd700e1"
+    version: "04.90"
+    version_source: "identity-block"
+    date: "22-08-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-414"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm414__04.90.mcusw"
+        size: 24321640
+        sha256: "f8b2f1ff576b64d50015cec492d4d86a84fa21e3ee32321827ccce636cd700e1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01780000"
+        size: 1896730
+        code_id: "45fba0235cc1c1489e1032f5ed7f4d42f44f5ea5f4a890bbdbc3f14b1cfa4d14"
+    packages:
+      - file: "rm414_CareDP_14.1_emea.exe"
+        size: 166227492
+        sha256: "d2edd389b8bdbb22eba3f3282a82b35ad988328c5fa988c10df31d79c54853fe"
+  - build: "7de26e047ea095935c5853c028e4602e1807edc46df8dec0ee2f7670481e0610"
+    version: "05.23"
+    version_source: "identity-block"
+    date: "29-10-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-414"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm414__05.23.mcusw"
+        size: 24375336
+        sha256: "7de26e047ea095935c5853c028e4602e1807edc46df8dec0ee2f7670481e0610"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01780000"
+        size: 1896730
+        code_id: "7f5c8b8c477cdcadf2e3c2fcce393538f289de85dac0c48bc90e1478dbb4a7e4"
+    packages:
+      - file: "rm414_CareDP_14.1_emea.exe"
+        size: 166227492
+        sha256: "d2edd389b8bdbb22eba3f3282a82b35ad988328c5fa988c10df31d79c54853fe"
+  - build: "2277e3028f3903ae376502463ab7c2ae874e6bde714f7a47bb0cf177d5dd8d46"
+    version: "05.60"
+    version_source: "identity-block"
+    date: "10-12-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-414"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm414__05.60.mcusw"
+        size: 24410491
+        sha256: "2277e3028f3903ae376502463ab7c2ae874e6bde714f7a47bb0cf177d5dd8d46"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01780000"
+        size: 1896804
+        code_id: "b63c11552c1e9de87145c6515a144cc1d76b59a11a778e00e2f2f5274f071351"
+    packages:
+      - file: "rm414_CareDP_14.1_emea.exe"
+        size: 166227492
+        sha256: "d2edd389b8bdbb22eba3f3282a82b35ad988328c5fa988c10df31d79c54853fe"
+  - build: "6d657a05a42d6a583826de059248c03c449aa59700a3b2150cf920c05d329089"
+    version: "06.38"
+    version_source: "identity-block"
+    date: "03-08-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-414"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm414__06.38.mcusw"
+        size: 24434043
+        sha256: "6d657a05a42d6a583826de059248c03c449aa59700a3b2150cf920c05d329089"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01780000"
+        size: 1896804
+        code_id: "7e529a32fef1f0fc0d7ed8a2cc0ebf4b9da72e54980b0b3c365964f99477b835"
+    packages:
+      - file: "rm414_CareDP_22.12_OperatorDP.exe"
+        size: 31884279
+        sha256: "552a61a78a8b792b2dc23552107f53cd0df927c6f59fad042cab0f8b7bea100a"
+  - build: "a2f67549dfeeef1424855a931de2e69d35f350aad089d9fda7cf5b1dd6e41c46"
+    version: "06.55"
+    version_source: "identity-block"
+    date: "26-10-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-414"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm414__06.55.mcusw"
+        size: 24434107
+        sha256: "a2f67549dfeeef1424855a931de2e69d35f350aad089d9fda7cf5b1dd6e41c46"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01780000"
+        size: 1896874
+        code_id: "98489a6601f8e401e96ed20e160a093ce1f49bba5a5848b1057ae3c244055894"
+    packages:
+      - file: "rm414_CareDP_22.12_OperatorDP.exe"
+        size: 31884279
+        sha256: "552a61a78a8b792b2dc23552107f53cd0df927c6f59fad042cab0f8b7bea100a"

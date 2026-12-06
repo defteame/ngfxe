@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the skin editor's canvas marks and words. Words over the canvas are one chip (a gap, the
+# radius, the axis, a mirror mark, a box's size while drawn), each clear of the marks, the bars and the other chips,
+# else left out; the axis's tilt reads 0.00° when upright. Under a finger every mark is 1.4 times larger and a radius
+# dot stands 26 px from its corner (20 px under a mouse). Handle lines are 1.5 px wide, a hovered side is its line
+# thickened in blue with a spot, several selected shapes have their extent outlined, and the canvas's focus ring is
+# drawn over the drawing. The loupe shows only for a drag that places a point, clear of the bars, with what the drag
+# reads as its caption. The hint no longer repeats the placing chip, the mirror line speaks in sentences, the
+# pointer's readout reads "x 175.0, y 665.0 px · 17.5, 66.5 mm", and a finding's badge stands beside its corner.
+#
+# Moves in the shot matrix: every skin-editor state that shows the canvas, at every window, both modes, both pointers;
+# the axis state now fails where the first tap after the axis's drag does nothing. The editor's detectors hold every
+# chip (`mark-overlap`) and want 20 px between a radius dot and its corner.
+#
+# Fails without it: Canvas.test.tsx, SkinEditor.test.tsx, pixels.test.tsx, guideLabels.test.ts, glyphs.test.tsx,
+# ringMarks.test.tsx, MirrorLine.test.ts, voice.test.ts, touchWords.test.ts, marks.test.ts and points.test.ts. No
+# machine or A/B output moves.

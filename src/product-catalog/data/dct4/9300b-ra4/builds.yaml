@@ -1,0 +1,214 @@
+schema: 7
+designator: "RA-4"
+census: "joined"
+
+library:
+  - row: 216
+    designator: "RA-4"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 216"
+census_packages: 13
+
+flash_ids:
+  - "00EC:2250"
+  - "00EC:22FA"
+
+builds:
+  - build: "f1770f691ee567f00113ebefefae5fa4819ebf83f74573ad388ce326f6d4b544"
+    version: "3.06.01"
+    version_source: "identity-block"
+    date: "11-08-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RAE-6"
+      - "RA-4"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RAE6_4537.0601"
+        size: 2403736
+        sha256: "55c56abbca452c57b44b2e956f9ab506d99ae6ee4e5df55ca48986fa478805ac"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "0fd7a0f4aa9f691e17414328cd3f98b6f247ce212da962961e47cc78f0110b3f"
+    packages:
+      - file: "9300 RAE-6/RAE-6_4.6_CCS_emea.exe"
+        size: 90800272
+        sha256: "60752ee854436eefb40c7df6aaff96bcd1bfd8dae577c4a691df0e92853dbab2"
+      - file: "9300 RAE-6/RAE-6_4.7_CCS_emea.exe"
+        size: 100797453
+        sha256: "0e7569218bab108a3e80323eff12cfe0cf9887a801866f33f12a6fc653bebab0"
+      - file: "9300 RAE-6/RAE-6_v_4.5_CCS_emea.exe"
+        size: 90810540
+        sha256: "742752f82fdd6c55aef975153b5cc83e67d46ffe3c2248aea41d17bb9832c717"
+  - build: "2db3166d1ce8db5c980fdf48897da6e1fed3b2fea430b7ab05457b141f04c031"
+    version: "4.49.00"
+    version_source: "identity-block"
+    date: "01-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RAE-6"
+      - "RA-4"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RAE6_5221.4900"
+        size: 2406960
+        sha256: "bfb48d4d2dad0ca9cb2aa55169296d4994f700975fef9504e22b00f357c3939d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "2fa8b056112fb9dcfa2e4f77137db05155f9f5163f0fc55172941ebd8f0017fb"
+    packages:
+      - file: "9300 RAE-6/RAE-6_4.0_CCS_emea_MCU_5_22.exe"
+        size: 150637520
+        sha256: "38ceb0967089811f9cc2e73d277a3d397a8dcb9c6105a5d4cfac5bd4a204eff3"
+      - file: "9300 RAE-6/RAE-6_5.1_CCS_emea.exe"
+        size: 102170190
+        sha256: "4e86887a3b158ccd9e66f1ade30666f4fd04fcf972739f636e7335c94bf9dcab"
+  - build: "719a3dd9ca4a545f233c9199cd10c25e59281da44c7386fe8a70b683e956ac4c"
+    version: "4.55.01"
+    version_source: "identity-block"
+    date: "06-10-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RAE-6"
+      - "RA-4"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RAE6_5227.5501"
+        size: 2407304
+        sha256: "8848d6c5793b3fe5ce18641f73b7b39ae62136ed2bc8e43eca0c669558418991"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "f79cbd3e11e97569df17956471df2abd13b66d492382bf908f84f06182750f70"
+    packages:
+      - file: "9300 RAE-6/RAE-6_5.0_CCS_emea.exe"
+        size: 52125322
+        sha256: "5a7c66b512e4d3e19c23213179aadaaa2705179026e44cc538932be3934a12bf"
+      - file: "9300 RAE-6/RAE-6_v_6.0_CCS_apac.exe"
+        size: 63160750
+        sha256: "b89e915de30fcac1dc0c8a11f1e3b534aaaf840f0c0e4ded1d53181abb504bf3"
+      - file: "9300b RA-4/RA4_LTA_Amer_522.7_1.0.exe"
+        size: 35053936
+        sha256: "e3fbef0fa8c225169ce846a8b6d07ae695322cb620fd3cc048e3899eefb40430"
+      - file: "9300b RA-4/RA4_LTA_Amer_522.7_1.1.exe"
+        size: 47511682
+        sha256: "28487191f71e257431e3f6f198661d3d6d6ae69f36c3f0376036f21acec0e745"
+  - build: "c0f86fbd63ea7da2841e47872432d6acfa95033af15a3fa5a4eaca42f9b11db5"
+    version: "4.59.21"
+    version_source: "identity-block"
+    date: "22-11-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RAE-6"
+      - "RA-4"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RAE6_OP5500.5921"
+        size: 2410056
+        sha256: "46336fb354c4f5d79cbb429a0d794f90ca1f115bcd6fb3440e593cef1ad4e85d"
+        decrypt: "supported"
+      - role: "mcu"
+        name: "RAE6_5500.5921"
+        size: 2410056
+        sha256: "c3de1b98f469e37ec19ebf86c3f90210286643e5871831d44d97d805fd0a2eb3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "96619a3a6ed279e2983f0a845c05610e5d9bac25843381ab52ddc2bcd8ab34df"
+    packages:
+      - file: "9300 RAE-6/RAE-6_APAC_v7.1_ccs.exe"
+        size: 65865208
+        sha256: "603b5fafb4974c14f8346a72f2a4885fe39023b51fa246925e4d945d34af460f"
+      - file: "9300 RAE-6/RAE-6_China_Factory_8.0.exe"
+        size: 61144090
+        sha256: "e21debb9b05046d634f7545284435fb5e84019ad8ae04f19b83cbb16def60602"
+      - file: "9300 RAE-6/RAE-6_v_6.0_CCS_apac.exe"
+        size: 63160750
+        sha256: "b89e915de30fcac1dc0c8a11f1e3b534aaaf840f0c0e4ded1d53181abb504bf3"
+  - build: "51045913c9b962f0c8cd11d8a786f2a301bc2ca1cb437d44386121bb127ed324"
+    version: "4.64.40"
+    version_source: "identity-block"
+    date: "27-04-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RAE-6"
+      - "RA-4"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RAE6_6270.6440"
+        size: 2410598
+        sha256: "5053afdea9dbf0f873cc38e4f80ea8afe92138b4c43342f2653f8708209f8f5f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "c8dccc232b6b9de5c833470954a13dc3d050c4a17ed96d88d8d7e6b2b89cbde6"
+    packages:
+      - file: "9300 RAE-6/RAE-6_APAC_7.0_ccs.exe"
+        size: 30233680
+        sha256: "b9c47f3b7d585f24089dbe14b44e84762d2d26a2477d9cb20786553b0ab6bdc8"
+      - file: "9300 RAE-6/RAE-6_APAC_v7.1_ccs.exe"
+        size: 65865208
+        sha256: "603b5fafb4974c14f8346a72f2a4885fe39023b51fa246925e4d945d34af460f"
+      - file: "9300 RAE-6/RAE-6_EMEA_6.0_ccs.exe"
+        size: 50979135
+        sha256: "c9b66a61693607b1b74a6fe926959180fbda9a682b7a538ffa40a6ad1406f148"

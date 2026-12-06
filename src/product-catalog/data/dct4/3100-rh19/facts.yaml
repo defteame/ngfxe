@@ -1,0 +1,1284 @@
+schema: 7
+
+summary:
+  designator: "RH-19"
+  aliases: []
+  model: "3100"
+  names:
+    - "3100"
+    - "3120"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+    - "UPP8M v2.6"
+  pmic:
+    - "UEMK"
+    - "UEMC v4.4"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2003-06-16"
+  released: null
+  form_factor: "bar"
+  line: "expression"
+  weight_g: 85
+  size_mm: "101.8 x 42.8 x 19.6"
+  volume_cc: 69
+  display_in: "1.5"
+  battery_mah: 850
+  photos: 28
+  packages: 19
+  mcu_sw_versions: 10
+  first_version: "03.10"
+  last_version: "06.31"
+  census: "joined"
+  builds: 10
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 3100 was a small colour-screen phone for young people who cared about style, introduced by Nokia on 16
+      June 2003 at its press update in Helsinki and, the same day, at an event in Singapore. It was built around light:
+      a front cover that glows in the dark once charged under a lamp, lights that flash in step with the ringing tone,
+      and, sold separately, Xpress-on gaming covers whose electroluminescent panels lit up with games, calls and the
+      alarm. Behind the covers were a 128 x 128 screen of 4,096 colours, multimedia messages, three Java games, an XHTML
+      browser and a hands-free speaker, in 85 grams; a camera and an FM radio came only as accessories plugged into its
+      Pop-Port connector.
+    evidence: "[W]"
+    source: "nokia-2003-06-16-b; nokia-de-3100 (the flashing lights, the gaming covers); nokia-guide-3100 (the glowing cover)"
+  lineup:
+    value: >-
+      Nokia's annual report for 2003 counted it, with the 3200 (RH-30), among the expression-category phones of its
+      Broad Appeal business line, which aimed at people replacing a phone in developed markets. Nokia planned to ship it
+      from the third quarter of 2003 to Europe, Africa and Asia-Pacific; on 20 August 2003 in Miami it presented the
+      same phone for the 850, 1800 and 1900 MHz bands of the Americas, the 3100b (RH-50), for the fourth quarter. In
+      April 2004 the 3100's product type was launched again in Asia-Pacific as the 3120, in chrome and matt silver,
+      which Nokia placed in its classic category; it began to ship that quarter. A CDMA phone sold as the 3105 (RH-48)
+      is a product type of its own.
+    evidence: "[W] [C:fw]"
+    source: "nokia-20f-2003; nokia-2003-06-16-b; nokia-2003-08-20-b; nokia-2004-04-13; nokia-2004-04-16; nokia-2004-07-15-b; wikipedia-3100 (the 3105); the catalog: identity.names, identity.relations"
+  design:
+    value: >-
+      A small bar of 101.8 x 42.8 mm and 69 cc, 15.2 mm deep at its thinnest and 19.6 mm at its thickest, weighing 85
+      grams with its battery. Below the screen sit two selection keys and a four-way Navi key, and the number keys are a
+      soft silicone mat that a bright white light shines through; the power key is on top, and the charger socket and
+      the Pop-Port connector sit side by side on the base. The covers, front and back, are of translucent plastic and
+      change by hand, and the front one carries an element that glows after a quarter of an hour in bright light. Nokia
+      Germany sold Xpress-on covers for it in pink, orange, light blue, white and silver, and the gaming covers, with an
+      eight-way key of their own, in orange and blue.
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-3100 (the size, the weight, the keys); nokia-guide-3100 (the keys, the connectors, the glowing cover); mobile-review-2003-09-28 (the keymat, the light, the plastic); nokia-de-3100-covers (the covers); nokia-2003-06-16-b (the eight-way key); the catalog: parts.keypad, parts.lights"
+  inside:
+    value: >-
+      Inside it is a UPP8M version 2 phone, the parts list printing v2.2 and the baseband chapter v2.6, with a UEMK
+      power chip, later a UEMC, and a Mjoelner radio chip; one package holds 64 Mbit of NOR flash and 4 Mbit of SRAM
+      beside the processor's own 8 Mbit of RAM. The colour glass is 130 x 130 pixels with its light inside the module;
+      two white LEDs light the display and six the keypad from a DC-DC converter, a 0.4 W amplifier drives the
+      hands-free speaker, and the board has a connection for active covers. There is no camera, FM receiver, infrared or
+      Bluetooth on the board. The service bulletins also approve a UPP8M version 4 processor, which needs the UEMC and
+      MCU software 6.11 or later.
+    evidence: "[C:fw] [D]"
+    source: "the catalog: silicon.main_asic, silicon.pmic, silicon.rf, memory.nand_combo, memory.ram, parts.display, parts.lights, silicon.companions, parts.audio, parts.unusual, parts.camera, parts.fm, parts.irda, parts.bluetooth, boards.hwid"
+    note: "the absences of infrared and Bluetooth are the catalog's derived cells"
+  reception:
+    value: >-
+      Mobile-Review's review, published in English on 28 September 2003, found it a Series 40 phone much like Nokia's
+      others, with a design that divided people: the translucent plastic felt both well made and toy-like, the green
+      glow showed in a dark room, and the white light behind the keys was very bright. It missed an infrared port, since
+      a cable had to be bought to reach a computer, and its battery lasted three and a half to four days in the test.
+      The reviewer judged it late and dear: at 200 to 210 dollars it was worth, by its features, 150 to 160, the Siemens
+      M55 was its direct rival, and he did not recommend buying it. Wikipedia says, without a reference, that it proved
+      more popular than the 3200 that followed it.
+    evidence: "[W]"
+    source: "mobile-review-2003-09-28; wikipedia-3100 (the popularity)"
+  after:
+    value: >-
+      Wikipedia's infobox names the 3200 (RH-30) as its successor, without a reference; no Nokia source read names one.
+      The 3100 itself lived on: Nokia showed it at its Totally Board event in South Africa in December 2003, its car
+      kits of March and June 2004 still listed it, and its product type returned in April 2004 as the 3120 for
+      Asia-Pacific. Its builds in the library run from MCU software 03.10 to 06.31, dated from 8 August 2003 to 25
+      November 2005.
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-3100; nokia-2003-12-15-d; nokia-2004-03-17-d; nokia-2004-06-02; nokia-2004-04-13; the catalog: firmware.census, firmware.versions"
+  notable:
+    - value: >-
+        Nokia called it the first of its phones to take the new generation of Xpress-on gaming covers, whose
+        electroluminescent panels lit up in time with games and ringing tones
+      evidence: "[W]"
+      source: "nokia-2003-06-16-b"
+      note: "Nokia's release: 'the first Nokia phone to offer a new generation' of Xpress-on gaming covers"
+    - value: >-
+        Its front cover glows in the dark: a quarter of an hour under a bright light charges it, so the phone can be
+        found at night
+      evidence: "[W]"
+      source: "nokia-guide-3100; nokia-de-3100"
+    - value: >-
+        One product type, two names: RH-19 was the 3100 and, from April 2004 in Asia-Pacific, the 3120, with the same
+        system and UI modules and only the plastics changed
+      evidence: "[C:fw] [W]"
+      source: "the catalog: identity.names; nokia-2004-04-13; nokia-2004-07-15-b"
+    - value: >-
+        Its radio chip, power amplifier, oscillator, crystal, LED supply and speaker amplifier carry the order codes of
+        the 6100 (NPL-2), but it lacks the 6100's infrared port
+      evidence: "[C:fw] [D]"
+      source: "the catalog: silicon.rf, silicon.companions, parts.audio, parts.irda; the catalog: NPL-2 silicon.rf, NPL-2 silicon.clocks, NPL-2 silicon.companions, NPL-2 parts.audio, NPL-2 parts.irda"
+      note: "a reading of the catalog's cells: codes 4370867, 4350369, 4350315, 4510337, 4341309 and 4341221 in both; Wikipedia says, without a reference, that the 3100 was developed from the 6100, and Mobile-Review found its SIM holder to be the 6100's"
+    - value: >-
+        Later boards could take a UPP8M version 4 processor in place of version 2, but only with the UEMC power chip and
+        MCU software 6.11 or later
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.main_asic, boards.hwid"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W]"
+    source: "wikipedia-3100 (a candybar); nokia-de-3100 (the size); mobile-review-2003-09-28"
+  dimensions:
+    - value: "101.8 x 42.8 x 19.6 mm; 69 cc"
+      evidence: "[W]"
+      source: "nokia-de-3100; nokia-guide-3100-us; mobile-review-2003-09-28"
+      note: "Nokia Germany gives the depth as 15.2 to 19.6 mm, thinnest to thickest; the cell takes the greatest, as Nokia's US guide and the review do"
+    - value: "102 x 43 x 15 mm; 69 cc"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "the depth is the thinnest point only, and Wikipedia's infobox gives 15.2 mm; disagrees with the 19.6 mm of Nokia's guide; not published"
+  weight:
+    - value: "85 g"
+      evidence: "[W]"
+      source: "nokia-2003-06-16-b; nokia-de-3100 (with the BL-5C battery); gsmarena-2004; mobile-review-2003-09-28"
+    - value: "99 g"
+      evidence: "[W]"
+      source: "wikipedia-3100"
+      note: "the infobox's figure, without a reference; disagrees with Nokia's 85 g; not published"
+  display:
+    value: "1.5 in, 128 x 128 pixels, 4,096 colours, passive matrix (CSTN); an active area of 27.3 x 27.3 mm; five lines of text"
+    evidence: "[W] [D] [C:fw]"
+    source: "nokia-de-3100; gsmarena-2004 (CSTN); the catalog: parts.display (a 130 x 130 glass)"
+    note: "the inches derived from Nokia's active area: a diagonal of 38.6 mm, 1.52 in"
+  battery:
+    value: "BL-5C, Li-Ion, 850 mAh"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-3100; nokia-guide-3100-us; gsmarena-2004; mobile-review-2003-09-28; the catalog: RH-50 parts.battery"
+    note: "the service manual, written for both types, also names a BR-5C of 820 mAh; a full charge with the ACP-7 took up to three hours (Nokia's guide), about two in Mobile-Review's test"
+  endurance:
+    value: "talk up to 2-6 h; standby up to 170-410 h (7 to 17 days)"
+    evidence: "[W]"
+    source: "nokia-de-3100; nokia-guide-3100-us (up to 6 h and 410 h); gsmarena-2004"
+    note: "Mobile-Review's sample lasted three and a half to four days with an hour of calls"
+  camera:
+    value: "none built in; the Nokia Fun Camera, a separate VGA camera with a viewfinder and a flash, connected through the Pop-Port connector"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-06-16-b; nokia-de-3100; the catalog: parts.camera"
+    note: "Nokia's release gives the Fun Camera 8 MB for up to 50 pictures, Nokia Germany's page 1 MB; the phone kept up to ten of its pictures"
+  memory:
+    - value: "shared memory for contacts, messages, pictures, tones, the calendar and Java applications (a multimedia message up to 45 kB, a Java application up to 64 kB); up to 150 text messages; no memory card"
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-3100; nokia-guide-3100 (the shared memory); the catalog: memory.card"
+      note: "no Nokia source read gives the shared memory's size"
+    - value: "484 kB shared"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "Mobile-Review found 350 kB at the start and Wikipedia's infobox gives 439 KB; the three disagree; not published"
+  connectivity:
+    - value: "GSM 900/1800/1900 with GPRS (class 6) and CSD; the Pop-Port connector, with the DKU-5 cable for a computer; no infrared, no Bluetooth"
+      evidence: "[W] [C:fw] [D]"
+      source: "nokia-de-3100; the catalog: identity.radio, parts.connector, parts.irda, parts.bluetooth"
+      note: "no infrared, no Bluetooth: the catalog's derived cells"
+    - value: "GPRS class 4 (3+1 slots)"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "disagrees with the class 6 of Nokia Germany's page; not published"
+  media:
+    value: "polyphonic ringing tones in SP-MIDI, four voices at once, with lights that flash in time; multimedia messages; Java (MIDP 1.0) with Snake EX2, Bowling and Beach Rally; an XHTML browser over a WAP 1.2.1 stack; animated screen savers; a hands-free speaker; no radio of its own (an FM radio headset was sold for it)"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-06-16-b; nokia-de-3100; the catalog: firmware.java, parts.fm; nokia-guide-3100 (SP-MIDI, four at once); the catalog: identity.ui_platform"
+  colours:
+    - value: "Xpress-on covers in pink (CC-106D), orange (CC-109D), light blue (CC-111D), white (CC-117D) and silver (CC-161D); Xpress-on gaming covers in orange (CC-63D) and blue (CC-72D), sold separately"
+      evidence: "[W]"
+      source: "nokia-de-3100-covers"
+      note: "Nokia Germany's names: Pink, Orange, Hellblau, Weiss, Silber; gaming covers Orange and Blau; Nokia's release calls the covers translucent, and the front cover glows in the dark"
+    - value: "blue, red and white"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "GSMArena's three colours; red is not among Nokia's names; not published"
+  side_keys:
+    value: "power top"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "EUR 119, recommended retail price without a contract, in Germany"
+      evidence: "[W]"
+      source: "nokia-de-3100-price"
+      note: "Nokia Germany's page as captured on 12 March 2005, nearly two years after the launch; Nokia's release gives no price"
+    - value: "USD 200 to 210, retail price in September 2003"
+      evidence: "[W]"
+      source: "mobile-review-2003-09-28"
+      note: "the review's figure, not Nokia's: a price of another time, not a disagreement"
+  market:
+    value: "Europe, Africa and Asia-Pacific"
+    evidence: "[W]"
+    source: "nokia-2003-06-16-b"
+    note: "for young, style-conscious buyers; Nokia planned shipments from the third quarter of 2003; the 3100b (RH-50) served the Americas, and the product type returned as the 3120 for Asia-Pacific in April 2004"
+  line:
+    value: "expression"
+    evidence: "[W]"
+    source: "nokia-20f-2003; nokia-2003-08-20-b; nokia-2004-04-13 (the 3120)"
+    note: "Nokia's annual report: 'the Nokia 3100 and Nokia 3200 in the expression category'; the same product type, sold from April 2004 in Asia-Pacific as the 3120, Nokia's release placed in its classic category"
+  predecessor:
+    value: "the 3510 (NHM-8)"
+    evidence: "[W]"
+    source: "wikipedia-3100"
+    note: "Wikipedia's infobox alone, without a reference; no Nokia source read names one"
+  successor:
+    value: "the 3200 (RH-30)"
+    evidence: "[W]"
+    source: "wikipedia-3100"
+    note: "Wikipedia's infobox alone, without a reference; no Nokia source read names one"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's quarterly reports name models without units; Wikipedia says, without a figure or a reference, that it sold better than the 3200"
+  sales_package:
+    value: "the phone, a charger and the user's guide"
+    evidence: "[W]"
+    source: "mobile-review-2003-09-28"
+    note: "the review's sample"
+
+photos:
+  - file: "dct4/3100-rh19/lead.webp"
+    original_format: "eps"
+    view: "front"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/about/*"
+    image_url: "https://web.archive.org/web/20051103184326id_/http://www.nokiausa.com:80/images/about/Nokia_3100_hi-res.zip"
+    date_read: "2026-10-09"
+    sha256: "0081f4422d148a2a8d79da980245fcd8d6ab6c7f9bb9c334d6a4f3cc31e559c8"
+    bytes: 25848225
+    width: 1492
+    height: 3150
+    file_sha256: "b58262d77cc10184b454c35d3214f115284e794eff70f1cd4b645d6f74e947c9"
+    file_bytes: 90464
+    file_width: 568
+    file_height: 1200
+    note: "blue cover, front on, white ground; Nokia USA press kit photo (an EPS in the hi-res ZIP), its CMYK raster converted assuming US Web Coated SWOP; the source is a folder: archive listing of the Nokia USA press-kit folder; no linking page read"
+  - file: "dct4/3100-rh19/angled-pink.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "pink"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030625231451/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=3100"
+    image_url: "https://web.archive.org/web/20030620034204id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/086_3100_lores.jpg"
+    date_read: "2026-10-09"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "908bb9c85bce0a38028a257f6198b46cfd09a7dec878a6fdd8aee655dd8cbe14"
+    bytes: 152516
+    width: 500
+    height: 965
+    file_sha256: "dbb62cf03fc2f6ef6065a87449e604c9d67b8a38d71aa0dbc6dd2a948aef3b70"
+    file_bytes: 45282
+    file_width: 415
+    file_height: 800
+    note: "the front at an angle, white ground, the display reading Nokia 3100; the press photo bank's low-resolution picture 086_3100, the only one it captions as angled; its high-resolution ZIP not archived"
+  - file: "dct4/3100-rh19/group-light-blue.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "light blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030625231451/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=3100"
+    image_url: "https://web.archive.org/web/20030620034804id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/093_3100_lores.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "1afdf46af775421dabb13765b9d2e7cd24aa74e3d2d3367b51e7cfb3b52c9136"
+    bytes: 53922
+    width: 500
+    height: 475
+    file_sha256: "9e41d30cb8a795f46de9092219001535fb21c63ee0a57e7ba87d44ed267ba113"
+    file_bytes: 18428
+    file_width: 500
+    file_height: 475
+    note: "two light blue phones, white ground: one front on, the other leaning beside it to show its right side; the bank's low-resolution picture 093_3100"
+  - file: "dct4/3100-rh19/angled-black.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030625231451/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=3100"
+    image_url: "https://web.archive.org/web/20030620034534id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/099_3100_lores.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "65adfaa9915038a34f40c0fb110bfe8f6aec8da11db1f85f778ab7d82009424c"
+    bytes: 71380
+    width: 500
+    height: 472
+    file_sha256: "5bc6ce8cc3a09df02698287790b968d21a89d9cfdf8c5cea020b5e472e214e04"
+    file_bytes: 21960
+    file_width: 500
+    file_height: 472
+    note: "the front at an angle, the black-framed phone with a light blue face held in an orange clip-on accessory with a red dial, white ground; the bank's low-resolution picture 099_3100 (the accessory is not named on the page)"
+  - file: "dct4/3100-rh19/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030625231451/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=3100"
+    image_url: "https://web.archive.org/web/20030620034953id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/125_3100_lores.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "4d3f4d31e24c5ab3d80e45e95f4c34b53e049eb7c6b14a461f42f006c3dd56d3"
+    bytes: 162760
+    width: 839
+    height: 500
+    file_sha256: "3b9e4cd32631ad11807506986ae6dc3cb2b347885ab54bf1551e3800858621e5"
+    file_bytes: 61226
+    file_width: 800
+    file_height: 477
+    note: "four fronts side by side, white ground: pink, white, black with a light blue face, and blue; the bank's low-resolution picture 125_3100"
+  - file: "dct4/3100-rh19/group-2.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20030625231451/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=3100"
+    image_url: "https://web.archive.org/web/20030620034605id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/148_3100_lores.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "5029a5aef363f3c0f4a902bb8bf18b913675c61c6dbb65a34857ce758ce908d4"
+    bytes: 76491
+    width: 500
+    height: 643
+    file_sha256: "e6991f6ac72ad2510ab51fcb0c8b6d7755a45f5ffef8a71f399f576292c50869"
+    file_bytes: 25718
+    file_width: 500
+    file_height: 643
+    note: "a pink phone standing, its keypad lit, beside a blue one lying on a mirrored table under a mirror ball, no person; the bank's low-resolution picture 148_3100"
+  - file: "dct4/3100-rh19/angled-black-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.ca/english/pics/3100/*"
+    image_url: "https://web.archive.org/web/20051222120135id_/http://www.nokia.ca:80/english/pics/3100/3100_main_right.jpg"
+    date_read: "2026-10-12"
+    sha256: "3d1b8ce057c3803fe857cc4f4e1e10684caee265caccd0d52f3f380c0d0517da"
+    bytes: 18156
+    width: 210
+    height: 400
+    file_sha256: "c9ecf443bf9d37beaf9f8953395bad09fa2a134057361dba440b8559ec419665"
+    file_bytes: 13484
+    file_width: 210
+    file_height: 400
+    note: "the front at an angle, the black-framed phone with a white face, over a dark corner; the picture of Nokia Canada's 3100 page (2005), whose phone may be the 3100b (RH-50), the Americas' type, whose pictures this folder holds"
+  - file: "dct4/3100-rh19/front-blue.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/194x320/*"
+    image_url: "https://web.archive.org/web/20051223155811id_/http://www.nokiausa.com:80/images/phn/194x320/ph_3100_phd.jpg"
+    date_read: "2026-10-12"
+    sha256: "5fd90386363949e92023c509e3f162fd9326b425009d7090f2d19edbdf1ba112"
+    bytes: 18422
+    width: 194
+    height: 320
+    file_sha256: "7eb6c8da9fa6fabea419d1e8e9ad899b9a1432376c0021ac71d750b9eee0fa6e"
+    file_bytes: 9246
+    file_width: 194
+    file_height: 320
+    note: "front on, the blue-framed phone with a white face, white ground; Nokia USA's product picture of the 3100 (2005): an American picture, so the 3100b (RH-50), shown in this folder"
+  - file: "dct4/3100-rh19/front-white.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "d482d07fec9ed817e922c97406327c5ae79c641129ca6a5a9ec3350940ec8621"
+    bytes: 4365
+    width: 120
+    height: 250
+    file_sha256: "c4bb0482a43c85255cd76110efcc80a2a1580557dcb46e9da57e259b077c0b3e"
+    file_bytes: 3668
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: front on, the white phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/angled-white.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "ae98a5e215deddbdb98f4f39f919e9b5e96a9630ad0d590ef4650991c9ee0206"
+    bytes: 3421
+    width: 120
+    height: 250
+    file_sha256: "d8ea356471e8384237218e50aafd9fe7dbe0b5aeb50da4fba53c3415314dc278"
+    file_bytes: 2464
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the front at an angle, the white phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/left-white.webp"
+    original_format: "jpg"
+    view: "left"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "7005f2f2f9552d3097c2c5271edb0cbabaacad628b7313e354b3503d01deca66"
+    bytes: 2095
+    width: 120
+    height: 250
+    file_sha256: "aae2fac03f6018b56104f709573754c0cdfb287ace74fc4c97a94a1428113de4"
+    file_bytes: 768
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the left side square on, the white phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/angled-white-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "79e8948a852051510db976d2c8f9a707e8b518e9f18cf1081709ce72dcf69ced"
+    bytes: 2494
+    width: 120
+    height: 250
+    file_sha256: "bdad24655c5bdbb8fb28ac482eba80a2fde28bda4f0f05beeccf42f923533eda"
+    file_bytes: 1260
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the back at an angle, the white phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/back-white.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "white"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "6072e22199afd8fff40c7c410646343a0aedfd8ee1e4bdd5de7111146e9d1860"
+    bytes: 2514
+    width: 120
+    height: 250
+    file_sha256: "0c7eb2a53887cf2fbe5c647ebeb29a899e9ed196cba2f30fec4944c9c9d5b3f1"
+    file_bytes: 1220
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the back square on, the white phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/front-blue-2.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "406b72ac999504dd3faf309ecad80659d370a6a7e1b73dec4c8b77da70dcfc0e"
+    bytes: 4712
+    width: 120
+    height: 250
+    file_sha256: "38805a84e1d4e53bc77e8f4836031cc1b0c590b4bc1c1e37d387db5cb51d5efd"
+    file_bytes: 4114
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: front on, the blue phone (blue frame, white face), black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/angled-blue.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "c03e5c3d28750a4b1a2cee619b86be27f25a6bf2cef923aede971335ccb25445"
+    bytes: 3966
+    width: 120
+    height: 250
+    file_sha256: "26773474d1a30927f9c55d6d002fc71c2458b772a65279d166f342259ea4c7c8"
+    file_bytes: 2924
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the front at an angle, the blue phone (blue frame, white face), black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/left-blue.webp"
+    original_format: "jpg"
+    view: "left"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "b2d6223b133824ab7e024f860bc402cc571a01c15e0303d4a24737e9db62aacd"
+    bytes: 2340
+    width: 120
+    height: 250
+    file_sha256: "cf57dab6f7a13eef0d0898aabfe74c6d021d734889bfd571ed5d9572acea292c"
+    file_bytes: 942
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the left side square on, the blue phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/angled-blue-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "83c4610ca4ad76d88a9987303553cd2eb3828fee0015c0979255103cf4fb1bcb"
+    bytes: 2622
+    width: 120
+    height: 250
+    file_sha256: "ebbc462a2bdcc6089f13b4adbc8d5d5995b4fc50b0e8fcd8c4b32498684f039c"
+    file_bytes: 1486
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the back at an angle, the blue phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/back-blue.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "108f10a49f15c00962e1912002a5d2e74a05798954a7f761e1908fbec4acc04c"
+    bytes: 2623
+    width: 120
+    height: 250
+    file_sha256: "6df3cdc879434a819ef84e812a77ee1d8addc572eba11f5836f191a76fa7cf64"
+    file_bytes: 1606
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the back square on, the blue phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/front-black.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "2740069e9bbd21ba949692f1960294348d2954b17285e13c241db670ae6a8cfc"
+    bytes: 4684
+    width: 120
+    height: 250
+    file_sha256: "2c4ed97b6419907ede372130b95f732f9e048a717815e485a2d0e15a2c09f5ed"
+    file_bytes: 4068
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: front on, the black phone (black frame, light blue face), black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/angled-black-3.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "ef48fa9ff819279e91f01d2905c4fc01bb01f34f408b68dfb2cd186789258e4c"
+    bytes: 3826
+    width: 120
+    height: 250
+    file_sha256: "03b02d331b56438deaf784ed98b0050ccca0284672ffd1ba710ff8fc19cb3518"
+    file_bytes: 2816
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the front at an angle, the black phone (black frame, light blue face), black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/left-black.webp"
+    original_format: "jpg"
+    view: "left"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "c8e79f79a0294792f8c626b132b895265cb5e665d39de00fa2c6871eb70fd482"
+    bytes: 2172
+    width: 120
+    height: 250
+    file_sha256: "19e7cefd80bd7c57e174279edcb2833eac359a84ec54075e26a288803ebf66eb"
+    file_bytes: 742
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the left side square on, the black phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/angled-black-4.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "ab5f8d10b59abdd03609b33d98be1b6185d886e1a2b6494fd6b3ba9233096a09"
+    bytes: 2469
+    width: 120
+    height: 250
+    file_sha256: "388cf0dc32deb98f835880cf3a19c42a23ceb2ae910bccd6eaa3e675af2be51f"
+    file_bytes: 1182
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the back at an angle, the black phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/back-black.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "black"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "0886dc07d82d5843fc2dd5d50a88b1545fdb7cc9ed33ce2264b682f642e21fd5"
+    bytes: 2478
+    width: 120
+    height: 250
+    file_sha256: "6968f240fa3cd3513e6568b39a6c1f5441b45f53f84c774ed5c84fafb6571b17"
+    file_bytes: 1266
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the back square on, the black phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/front-pink.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "pink"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "a87ea5a9b5198c8da7e85a24957941f7b1533180efa06c8a3e3baf4b1da0f3c7"
+    bytes: 4748
+    width: 120
+    height: 250
+    file_sha256: "db3857bd00a99f790ee1f058d4a9e4e0bef9238044eb1c6a4ac0e98f4ba33f78"
+    file_bytes: 4224
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: front on, the pink phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/angled-pink-2.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "pink"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "6a060c02c0ec15793600d5f9f3516208494bff26cdd53acbcf6c9137fda3958f"
+    bytes: 3971
+    width: 120
+    height: 250
+    file_sha256: "f47cbc9ab0a663c9a0a94ef1c1a649f86c6bdd8714e4b1af5531345210a91e97"
+    file_bytes: 2988
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the front at an angle, the pink phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/left-pink.webp"
+    original_format: "jpg"
+    view: "left"
+    colour: "pink"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "7d7ef6310e68bd9bc6faf52c6f1619df2baa5548b651efbe15def6fb0ebe4f7c"
+    bytes: 2282
+    width: 120
+    height: 250
+    file_sha256: "3dc0d7ec99a24b2a71f2306196de7081c22030cfee55e3be2bfae46d050db8b2"
+    file_bytes: 890
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the left side square on, the pink phone, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/angled-pink-3.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "pink"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "24c91a2aee444b2d59415293035841c0c1bdc5d6967e879824eeff6f9d11e2c9"
+    bytes: 2511
+    width: 120
+    height: 250
+    file_sha256: "786692ff63f7587ecfa9c62993306922b1fd970b0b77cf29aa047d7275574080"
+    file_bytes: 1408
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the back at an angle, the pink phone, its back cover a deeper red, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/3100-rh19/back-pink.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "pink"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060528212634/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    image_url: "https://web.archive.org/web/20060528212634id_/http://www.nokia.co.uk:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3100/Spotlight/_Content/_Static_Files/3100_web.swf"
+    date_read: "2026-10-12"
+    sha256: "675d0875640340767117e98185a0967f723d2fd2c8e390e09b09d9994910c71f"
+    bytes: 2489
+    width: 120
+    height: 250
+    file_sha256: "a266a2c7e56eea010430c64572e58cb10d7edad585ebf7757af2abab0c5a2c31"
+    file_bytes: 1428
+    file_width: 120
+    file_height: 250
+    note: "a rendering, not a photograph: the back square on, the pink phone, its back cover a deeper red, black ground; one of eight frames of the turn in Nokia UK's Flash presentation of the 3100 (2006), taken out unchanged without its transparency mask"
+
+identity:
+  designator:
+    value: "RH-19"
+    evidence: "[C]"
+    source: "prior:manifest row 18"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 5"
+  names:
+    - value: "Nokia 3100 and Nokia 3120 (both RH-19); the 3120 uses the same system module and UI module, plastics only differ"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/01-rh19-rh50-general p. 1; 02(b)-rh19-N3120-partslist p. 5"
+    - value: "the builds' product strings: Nokia 3100; Nokia 3120"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RH-50 = Nokia 3100b, the GSM850/1800/1900 variant of the same family"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/00-rh19-rh-50-front p. 1; 01-rh19-rh50-general p. 1, 5"
+  radio:
+    value: "E-GSM 900 / GSM 1800 / GSM 1900 triple band; GPRS"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/01-rh19-rh50-general p. 5, 7"
+  ui_platform:
+    - value: "\"Jack style UI with two soft keys\"; polyphonic (MIDI) ringing tones"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/01-rh19-rh50-general p. 5; 06-rh19-rh50-bb-troublesht p. 6"
+    - value: "S40 1st"
+      evidence: "[D]"
+      source: "prior:manifest row 18"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2003-06-16"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200306/908009_5.html (http://web.archive.org/web/20030624001320/http://press.nokia.com/PR/200306/908009_5.html), read 2026-10-10"
+    note: "Nokia's release: the introduction of the Nokia 3100 (Nokia Press Update, Helsinki, and 'Image is Power', Singapore) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'planned to start shipping during the third quarter 2003, in Europe, Africa and Asia Pacific'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports. RH-19 is also sold as the 3120: Nokia's release of 13 April 2004 (PR/200404/941281) introduced it, 'commercially available in Asia Pacific markets from mid April', and the Q2 2004 report lists it among the models that began shipping in the second quarter"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+  main_asic:
+    - value: "parts list: UPP8M V2.2 F751986B, uBGA144, D400, code 4370931"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/02(a)-rh19-rh50-partslist p. 17"
+    - value: "baseband chapter: UPP8M v2.6 for RH-19, v3.5 for RH-50"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 6"
+    - value: "approved alternatives UPP8M V2.x 4370931 / 4377021 and UPP8M V4.x 4377013"
+      evidence: "[C:fw]"
+      source: "doc:rh19/Service Bulletins/UEM and UPP combinations p. 1"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120 2140 2141 2142"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "MCU ARM/Thumb 16/32-bit RISC core, max 50 MHz; DSP max 200 MHz; UPP clocked with 26 MHz from the RF IC Mjoelner, divided to 13 MHz, multiplied e.g. to 145 MHz for the DSP core; core voltage 1.05/1.3/1.5/1.8 V"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 8"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "memory clock 52 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 7"
+  dsp:
+    - value: "one DSP inside UPP: TI LEAD3 PH2+ Megacell 16-bit core, 32-bit interface"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 8"
+    - value: "DBUS clock 13 MHz from UPP (DSP) to UEM"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 52"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 18)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "UEMK W-DOG ENA, uBGA168, D200, code 4376001"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/02(a)-rh19-rh50-partslist p. 17"
+    - value: "later UEMC 4.4 LF W/DOG ENA VCORE1V5, code 4376401"
+      evidence: "[C:fw]"
+      source: "doc:rh19/Service Bulletins/UEM changed (UEMK - UEMC) p. 1"
+  companions:
+    - value: "DC/DC converter 350 mA N300 4341309 (LED supply), regulator 2.8 V N100 4341063"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/02(a)-rh19-rh50-partslist p. 20"
+    - value: "active-cover interface"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 5-6"
+  rf:
+    - value: "MJOELNER RF ASIC, LFBGA80, N601, code 4370867; PA QCPM-8893 N801 4350369; VCO 3420-3980 MHz G701 4350315; crystal 26.0 MHz B601 4510337"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/02(a)-rh19-rh50-partslist p. 8, 17, 20"
+    - value: "Mjoelner F3 -> F7 (4380065, later 4380061), PA alternative PF08125B-03 on HWID 2703/2704"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- Service Bulletins/New Mjoelner version (F7) version 3 p. 1; parts p. 20"
+
+memory:
+  flash:
+    - value: "64 Mbit (4Mx16) muxed burst multi-bank NOR flash, one die of the combo D450"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 9"
+    - value: "by the images: the flash driver lists 10 parts of 4 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "UPP-internal 8 Mbit SRAM (PDRAM) plus 4 Mbit external muxed CMOS SRAM in the combo"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 6, 8-9"
+  nand_combo:
+    - value: "COMBO 64M NOR + 4M SRAM, 4Mx16 / 256kx16, D450, code 4341531, 48-ball TBGA, 1.8 V"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/02(a)-rh19-rh50-partslist p. 17; 06-rh19-rh50-bb-troublesht p. 9"
+    - value: "later 4347037 (A-die, FBGA44) and 4347095 (64M NOR + 16M PSRAM)"
+      evidence: "[C:fw]"
+      source: "doc:rh19/Service Bulletins/Combo memory changed version 2 p. 1 via prior:matrix"
+      note: "no NAND"
+  card:
+    value: "none in the documents read"
+    evidence: "[D]"
+    note: "no card connector in the parts list or feature list"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "130 x 130 colour LCD, 4096 colours, illumination inside the LCD module, 10-pin board-to-board connector"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 6, 25"
+    - value: null
+      evidence: "[U]"
+      note: "controller"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "standard keypad, 4-way navigation key, two soft keys; 5x4 matrix on KEYB(10:0)"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 6, 30"
+    - value: "side tact switch S302"
+      evidence: "[C:fw]"
+      source: "doc:rh19/L3L4 Iss3 2004-05/02(a)-rh19-rh50-partslist p. 25"
+  camera:
+    value: "none on board (camera headset accessory only)"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/01-rh19-rh50-general p. 9"
+  audio:
+    value: "internal hands-free; AF amplifier 0.4 W N150 4341221"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 5-6; 02(a)-rh19-rh50-partslist p. 20"
+  fm:
+    value: "none on board (radio headset accessories only)"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/01-rh19-rh50-general p. 9"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+    note: "no IR part in the parts list or feature list"
+  usb:
+    value: "none on board"
+    evidence: "[D]"
+  connector:
+    value: "Pop-Port system connector X101 5460061, ACI, FBUS"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/02(a)-rh19-rh50-partslist p. 26; 06-rh19-rh50-bb-troublesht p. 5"
+  vibra:
+    value: "internal vibra motor"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 6"
+  lights:
+    value: "display 2 white LEDs, keypad 6 white LEDs, fed by a DC-DC converter"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 6"
+  sensors:
+    value: "none stated"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "active-cover connection"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/06-rh19-rh50-bb-troublesht p. 6"
+
+boards:
+  engine:
+    value: "system module MX5 (code 0511478), single 8-layer 1.2 mm PWB"
+    evidence: "[C:fw]"
+    source: "doc:rh19/L3L4 Iss3 2004-05/01-rh19-rh50-general p. 6; 06-rh19-rh50-bb-troublesht p. 7"
+  hwid:
+    - value: "parts list columned by HWID 2701/2702/2703/2704 and RH-50"
+      evidence: "[C:fw]"
+      source: "prior:matrix <- 02(a)-rh19-rh50-partslist p. 6, 16-17, 20"
+    - value: "UPP 4377013 needs UEMC 4376401 and MCU SW 6.11 or later"
+      evidence: "[C:fw]"
+      source: "doc:rh19/Service Bulletins/UEM and UPP combinations p. 1"
+    - value: "A-die combo needs MCU SW 5.02 or later"
+      evidence: "[C:fw]"
+      source: "doc:rh19/Service Bulletins/Combo memory changed version 2 p. 1"
+
+firmware:
+  census:
+    - value: "10 builds; packages that name the type: ok 13; more on its shelf that name no type: empty 2 ok 6; images by role: loader 42 mcu 10 ppm 783; versions 03.10 to 06.31; dates 08-08-03 to 25-11-05; decryption supported 10"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type; the census of 2026-10-08"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+    - value: "the DCT-3 collection holds 3 packages byte-identical to the DCT-4 library's and 1 package new to the DCT-4 library's census; the census read 4 builds there (depth full), every one already listed here -- 1 package added to their lists"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "18 packages; 10 MCU SW versions, 03.10 to 06.31"
+    evidence: "[C]"
+    source: "prior:manifest row 18"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.10, 03.51, 05.02, 05.30, 05.54, 05.69, 05.91, 06.01, 06.11, 06.31"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120 2140 2141 2142; by build: 03.10 to 03.51: 0120 1120; 05.02 to 06.01: 0120 1120 2140 2141; 06.11 to 06.31: 0120 1120 2140 2141 2142"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:88BE 0020:88C0 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22F8 00EC:22FA 0001:277E 0089:8808"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 10; bytes: dsp 372732-373244; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "15 self-tests named in a build: ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "45 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "29-31 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "439 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "uemc"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor64-sram4"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10ito"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-x4"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M v2.2, UEMK (prior:manifest row 18)"
+      finding: "the parts list prints V2.2 F751986B under code 4370931 (a code the NPL-2 bulletin assigns to V2.6 F751986E); the baseband chapter says 'UPP8Mv2.6 (RH-19)'; later UPP8M V4.x 4377013 with UEMC 4376401 and MCU SW 6.11+"
+      source: "reading:dct4: Issue 3 parts p. 17; bb p. 6; bulletins"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 18
+      designator: "RH-19"
+      family: "UPP8M v2.x"
+      model: "3100 / 3120"
+      network: "GSM"
+      main_asic: "UPP8M v2.2"
+      companion: "UEMK"
+      packages: 18
+      mcu_sw_versions: 10
+      first_version: "03.10"
+      last_version: "06.31"
+  documents:
+    - "doc:rh19: L3/L4 Issue 1 2003-08 (text decoded from a shifted font), Issue 2 2004-01 (parts), Issue 3 2004-05 (10 chapters), L1/L2 2.0, Schematics 1.0 and 3.0, Repair Hints 3.0, bulletins; also a second copy; complete (archive listing read 2026-10-08)"
+  documents_status: null
+  web:
+    - key: "nokia-2003-06-16-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 3100 Sheds Light on Mobile Personal Expression"
+      date: "2003-06-16"
+      url: "http://press.nokia.com/PR/200306/908009_5.html"
+      archived: "http://web.archive.org/web/20030624001320/http://press.nokia.com/PR/200306/908009_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-08-20-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia packs big style, features and value into an ultra-compact package"
+      date: "2003-08-20"
+      url: "http://press.nokia.com/PR/200308/914612_5.html"
+      archived: "http://web.archive.org/web/20030823163804/http://press.nokia.com/PR/200308/914612_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-12-15-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia takes Totally Board to South Africa"
+      date: "2003-12-15"
+      url: "http://press.nokia.com/PR/200312/928338_5.html"
+      archived: "http://web.archive.org/web/20031216181838/http://press.nokia.com/PR/200312/928338_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-03-17-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia Advanced Car Kit offers compatibility with a variety of mobile phones"
+      date: "2004-03-17"
+      url: "http://press.nokia.com/PR/200403/938361_5.html"
+      archived: "http://web.archive.org/web/20040411100324/http://press.nokia.com/PR/200403/938361_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-04-13"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "The Nokia 3120 : Trendy Yet Classic"
+      date: "2004-04-13"
+      url: "http://press.nokia.com/PR/200404/941281_5.html"
+      archived: "http://web.archive.org/web/20040506221717/http://press.nokia.com/PR/200404/941281_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-04-16"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia first quarter 2004 net sales decline 2% to EUR 6.6 billion with continued good profitability and reported EPS (diluted) EUR 0.17"
+      date: "2004-04-16"
+      url: "http://press.nokia.com/PR/200404/941736_5.html"
+      archived: "http://web.archive.org/web/20040507231945/http://press.nokia.com/PR/200404/941736_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-06-02"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia Plug-In Car Handsfree easy to install and compatible with a wide variety of mobile phones"
+      date: "2004-06-02"
+      url: "http://press.nokia.com/PR/200406/947825_5.html"
+      archived: "http://web.archive.org/web/20040603194920/http://press.nokia.com/PR/200406/947825_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-07-15-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports second-quarter net sales of EUR 6 640 million, EPS EUR 0.15"
+      date: "2004-07-15"
+      url: "http://press.nokia.com/PR/200407/952952_5.html"
+      archived: "http://web.archive.org/web/20040717044324/http://press.nokia.com/PR/200407/952952_5.html"
+      read: "2026-10-10"
+    - key: "nokia-20f-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Form 20-F, annual report for the fiscal year ended December 31, 2003"
+      date: "2004-02-06"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000104746904003423/a2127459z20-f.htm"
+      archived: null
+      read: "2026-10-12"
+    - key: "nokia-guide-3100"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 3100 Extended User's Guide, issue 2"
+      date: "2004"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_3100_UG_en.pdf"
+      archived: "http://web.archive.org/web/20040317095754/http://nds1.nokia.com:80/phones/files/guides/Nokia_3100_UG_en.pdf"
+      read: "2026-10-11"
+    - key: "nokia-guide-3100-us"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 3100 User Guide, issue 2 (the 3100 and the 3100b)"
+      date: "2003"
+      url: "http://downloads.nokiausa.com/userguides/3100.PDF"
+      archived: "http://web.archive.org/web/20031123074736/http://downloads.nokiausa.com:80/userguides/3100.PDF"
+      read: "2026-10-12"
+    - key: "nokia-de-3100"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 3100 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/3100/funktionen/53276.html"
+      archived: "http://web.archive.org/web/20031002020756/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/3100/funktionen/53276.html"
+      read: "2026-10-12"
+    - key: "nokia-de-3100-covers"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 3100 - Zubehör - Cover"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/3100/zubehoer/53256.html"
+      archived: "http://web.archive.org/web/20031205101053/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/3100/zubehoer/53256.html"
+      read: "2026-10-12"
+    - key: "nokia-de-3100-price"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 3100 - Preisinformation"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/3100/preisinformation/140382.html"
+      archived: "http://web.archive.org/web/20050312013334/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/3100/preisinformation/140382.html"
+      read: "2026-10-12"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 3100 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_3100-453.php"
+      archived: "http://web.archive.org/web/20041010042526/http://www.gsmarena.com:80/nokia_3100-453.php"
+      read: "2026-10-12"
+    - key: "mobile-review-2003-09-28"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 3100"
+      date: "2003-09-28"
+      url: "http://www.mobile-review.com/review/nokia-3100-en.shtml"
+      archived: "http://web.archive.org/web/20031009025137/http://www.mobile-review.com:80/review/nokia-3100-en.shtml"
+      read: "2026-10-12"
+    - key: "wikipedia-3100"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 3100"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_3100"
+      archived: null
+      read: "2026-10-11"

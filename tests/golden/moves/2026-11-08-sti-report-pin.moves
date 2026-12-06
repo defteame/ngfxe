@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A test pin's move (2026-11-08): the reset path's report leaves STI (`ngfxe-ip-upp`'s `ResetPath::write_report` is
+# gone). No runner called it: `ngfxe-node-upp`'s chipset report leaves it out and `ngfxe-node-tiku` never reports the
+# latch; only its device test and the STI script of `tests/hle_pins.rs` called it.
+#
+# The pin, old -> new [C:run: `tests/hle_pins.rs` at the change and at its parent]:
+# - `behaviour sti`: 0x0C80_0133_73A4_74A9 -> 0x2BC5_78A8_3ADA_7754. The STI script's transcript keeps every access,
+#   read, diagnostic line, take and section byte, without the report's three lines; the report only read the block
+#   (`&self`), so no later step sees another state.
+# - Every other pin holds: `table sti`, the DSPMIF, LEAD3MMI and PLL tables, and the DSPMIF, LEAD3MMI, PLL, TESTIF and
+#   ACCIF behaviours.
+#
+# MACHINE_BEHAVIOUR stays 21. No run printed the report: no A/B output moves.

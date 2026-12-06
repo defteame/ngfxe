@@ -1,0 +1,17 @@
+schema: 7
+designator: "NPD-1"
+census: "locked"
+
+library:
+  - row: 22
+    designator: "NPD-1"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 22"
+
+locked_shelves:
+  - "3585.zip (9)"
+
+builds: []

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-regs"
+description = "The SoCs' register maps both tracks read: the UPP8M's 22 MMIO blocks as the firmware's own access-control table states them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

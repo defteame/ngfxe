@@ -1,0 +1,542 @@
+schema: 7
+
+summary:
+  designator: "RM-153"
+  aliases: []
+  model: "N93"
+  names:
+    - "N93"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+    - "omap2"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAP3GS V2.0E"
+    - "OMAP2420"
+  pmic:
+    - "VILMA 1.04C"
+    - "BETTY V2.1"
+    - "Menelaus1 V2.1"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S60 3rd"
+  announced: "2006-04-25"
+  released: "2006-07-24"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 7
+  mcu_sw_versions: 3
+  first_version: "10.1.025"
+  last_version: "20.1.058"
+  census: "joined"
+  builds: 4
+  depth: "full"
+  documents: "sibling"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-153"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "as RM-55"
+      evidence: "[D]"
+      note: "from: one shared L1/L2 document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  names:
+    value: "Nokia N93 (L1/L2 manuals titled \"N93 RM-55 / RM-153\")"
+    evidence: "[C:fw]"
+    source: "doc:rm55/L1L2-7.0 p. 1"
+  relations:
+    - value: "RM-55 = the WCDMA + WLAN version of the same phone; RM-153 = \"GSM phone for EDGE/GSM 900/1800/1900MHz\", \"WLAN (RM-55 only)\""
+      evidence: "[C:fw]"
+      source: "doc:rm55/L1L2-7.0 p. 1"
+    - value: "added to the L1/L2 manual at version 4.0, 17.Jul.2006"
+      evidence: "[C:fw]"
+      source: "doc:rm55/L1L2-5.0 p. 2"
+  radio:
+    - value: "EDGE/GSM 900/1800/1900 MHz only; no WCDMA"
+      evidence: "[C:fw]"
+      source: "doc:rm55/L1L2-7.0 p. 1"
+    - value: "no WLAN (\"WLAN (RM-55 only)\")"
+      evidence: "[C:fw]"
+      source: "doc:rm55/L1L2-7.0 p. 1"
+    - value: "Bluetooth, IrDA, FM radio listed without a variant note"
+      evidence: "[C:fw]"
+      source: "doc:rm55/L1L2-7.0 p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "GPRS / EGPRS classes of RM-153; looked in: doc:rm55/L1L2-5.0, doc:rm55/L1L2-7.0"
+  ui_platform:
+    - value: "as RM-55"
+      evidence: "[D]"
+      note: "from: one shared L1/L2 document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    value: "2006-04-25"
+    evidence: "[D]"
+    source: "the catalog: RM-55"
+    note: "inherited from RM-55 (the N93): no announcement of this type's own found; N93 (GSM/EDGE-only variant): No announcement or release of its own found. The shipping release of 2006-07-24 covers 'markets where 3G (WCDMA) or EDGE and GSM networks are available'; inherits."
+  released:
+    value: "2006-07-24"
+    evidence: "[D]"
+    source: "the catalog: RM-55"
+    note: "inherited from RM-55 (the N93): no release of this type's own found; N93 (GSM/EDGE-only variant): No announcement or release of its own found. The shipping release of 2006-07-24 covers 'markets where 3G (WCDMA) or EDGE and GSM networks are available'; inherits."
+  dates:
+    - value: "first named in L1/L2 version 4.0 of 17.Jul.2006; present in 5.0 (29.Aug.2006) and 7.0 (05.Nov.2007)"
+      evidence: "[C:fw]"
+      source: "doc:rm55/L1L2-5.0 p. 2; doc:rm55/L1L2-7.0 p. 2"
+    - value: "the L3/L4 manual, schematics and all six bulletins are titled RM-55 only"
+      evidence: "[C:fw]"
+      source: "doc:rm55/Iss1/L3L4 p. 1; doc:rm55/Sch1.0 p. 2; doc:rm55/SB/HWID-5401 p. 1"
+
+silicon:
+  family:
+    - value: "as RM-55"
+      evidence: "[D]"
+      note: "from: one shared L1/L2 document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: a cellular engine on NOR beside an application engine on NAND whose flash algorithm is 'OMAP2420 UNISTORE-II-1.2.1 ALG'"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "as RM-55"
+      evidence: "[S]"
+      note: "shared L1/L2 manual; nothing names the ASICs of RM-153"
+    - value: null
+      evidence: "[U]"
+      note: "whether the CMT ASIC or its version differs on the GSM-only type; looked in: doc:rm55/L1L2-5.0, doc:rm55/L1L2-7.0"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200 0103192101003000 0103192101013000 010C192101003000 010C192101013000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "by the images: the application engine's flash algorithm is 'OMAP2420 UNISTORE-II-1.2.1 ALG', its containers accept the hardware ids 24100700 24100701 24100702 24200703 24200704 24200705"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement, SoC"
+      note: "the algorithm's name is the processor's by its token only [D]"
+  arm_core:
+    value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+    evidence: "[D]"
+    source: "census:bb5 SoC"
+  clocks:
+    - value: "as RM-55"
+      evidence: "[S]"
+      note: "shared L1/L2 manual"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "as RM-55"
+      evidence: "[S]"
+      note: "shared L1/L2 manual"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  companions:
+    - value: "as RM-55"
+      evidence: "[S]"
+      note: "shared L1/L2 manual"
+    - value: "less the WLAN supplies if the WLAN module is not fitted"
+      evidence: "[S]"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the chip names the software spells: BETTY OMAP2420 RAP3 RAP3G RAPGSM RAPIDO RETU TAHVO UEM UEMC UEMCLITE UEMCR UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: null
+      evidence: "[U]"
+      note: "the RF parts of the GSM-only type are not listed anywhere"
+    - value: "no WCDMA band"
+      evidence: "[C:fw]"
+      source: "doc:rm55/L1L2-7.0 p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "whether the WCDMA PA, duplexer and DC/DC are unpopulated; looked in: doc:rm55/L1L2-5.0, doc:rm55/L1L2-7.0"
+
+memory:
+  flash:
+    - value: "as RM-55"
+      evidence: "[S]"
+      note: "shared L1/L2 manual"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "as RM-55"
+      evidence: "[S]"
+      note: "shared L1/L2 manual"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  nand_combo:
+    - value: "as RM-55"
+      evidence: "[S]"
+      note: "shared L1/L2 manual"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the builds write the application engine's NAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "as RM-55"
+      evidence: "[D]"
+      note: "from: one shared L1/L2 document set"
+    - value: ": \"miniSD up to 2GB\" for both types"
+      evidence: "[C:fw]"
+      source: "doc:rm55/L1L2-7.0 p. 1"
+  user_drive:
+    - value: "as RM-55"
+      evidence: "[S]"
+    - value: null
+      evidence: "[U]"
+      note: "no figure stated for RM-153; looked in: doc:rm55/L1L2-5.0, doc:rm55/L1L2-7.0"
+
+parts:
+  display:
+    - value: "as RM-55"
+      evidence: "[D]"
+      note: "from: one shared L1/L2 document set"
+    - value: ": 2.4\" QVGA main display up to 262,144 colours, 1.1\" second display 128 x 36 up to 65,536 colours, TV-out via the Pop-Port, listed for both types"
+      evidence: "[C:fw]"
+      source: "doc:rm55/L1L2-7.0 p. 1"
+  keypad:
+    - value: "as RM-55"
+      evidence: "[D]"
+      note: "from: one shared L1/L2 document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  camera:
+    - value: "as RM-55"
+      evidence: "[D]"
+      note: "from: one shared L1/L2 document set"
+    - value: ": 3.2 megapixel (2048 x 1536) camera and CIF (352 x 288) sub camera listed for both types"
+      evidence: "[C:fw]"
+      source: "doc:rm55/L1L2-7.0 p. 1"
+  audio:
+    - value: "as RM-55"
+      evidence: "[D]"
+      note: "from: one shared L1/L2 document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  fm:
+    value: "as RM-55 [D]: FM radio listed for both types [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm55/L1L2-7.0 p. 1"
+  bluetooth:
+    value: "as RM-55 [D]: Bluetooth listed for both types [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm55/L1L2-7.0 p. 1"
+  irda:
+    value: "as RM-55 [D]: IrDA listed for both types [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm55/L1L2-7.0 p. 1"
+  usb:
+    value: "as RM-55"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm55/L1L2-7.0 p. 1, 7"
+    note: "from: one shared L1/L2 document set; Pop-Port connector and CA-53 cable common"
+  connector:
+    value: "as RM-55 [D]: Pop-Port connector, TV-out via the Pop-Port [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm55/L1L2-7.0 p. 1"
+  vibra:
+    - value: "as RM-55"
+      evidence: "[D]"
+      note: "from: one shared L1/L2 document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  lights:
+    - value: "as RM-55"
+      evidence: "[D]"
+      note: "from: one shared L1/L2 document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  sensors:
+    value: "as RM-55"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm55/L1L2-7.0 p. 48"
+    note: "from: one shared L1/L2 document set; the quick trouble shooter has one \"rotator sensor\" page for both"
+  battery:
+    value: "as RM-55 [D]: BP-6M Li-Ion battery pack for both types [C:fw]"
+    evidence: "[D] [C:fw]"
+    source: "doc:rm55/L1L2-7.0 p. 1"
+  unusual:
+    - value: "WLAN: none on RM-153 (\"WLAN (RM-55 only)\")"
+      evidence: "[C:fw]"
+      source: "doc:rm55/L1L2-7.0 p. 1"
+    - value: "TV-out: as RM-55"
+      evidence: "[C:fw]"
+      source: "doc:rm55/L1L2-7.0 p. 1"
+    - value: "everything else as RM-55"
+      evidence: "[S]"
+
+boards:
+  engine:
+    value: "the L1/L2 exploded views and component overview are common to both types"
+    evidence: "[C:fw]"
+    source: "doc:rm55/L1L2-7.0 p. 4-6"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no engine / PWB code, HWID or parts list for RM-153 (looked in: doc:rm55/L1L2-5.0, doc:rm55/L1L2-7.0, the six bulletins)"
+
+firmware:
+  census:
+    value: "4 builds; depth full: every package of the subset was read; packages: listed 7 ok 7; images by role: core 4 user-area 4 variant 8; versions 05wk47v28.2 to 20.1.058; dates 04-07-06 to 21-10-06; decryption none needed, plain 4; the Care packing lists' versions 10.1.025 11.1.034 20.1.058"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "7 packages named for the type in the full library's listing; 3 versions by name, 10.1.025 to 20.1.058; 7 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "library: `N93 RM-153.zip`, 0.27 GB"
+      evidence: "[C]"
+      source: "census:bb5 listing of the BB5 subset (2026-10-09, 60 entries)"
+      note: "contents (versions, variants, image roles, partitions): the census"
+  versions:
+    value: "05wk47v28.2, 10.1.025, 11.1.034, 20.1.058; the cellular engine's own identity blocks: 05wk47v28.2, 05wk47v35.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block, sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200 0103192101003000 0103192101013000 010C192101003000 010C192101013000 (the middle digits 192101); the application engine's flash algorithm 'OMAP2420 UNISTORE-II-1.2.1 ALG' accepts the hardware ids 24100700 24100701 24100702 24200703 24200704 24200705"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR APE NAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT NOLO=10584 CMT UPDAPP=261120 CMT DSP0=1279074 CMT MCUSW=3470664 CMT SWBL=655360 CMT SUSD=1024 CMT VECTORS=1804 APE X-LOADER=39936 APE SOS+XZIP=10584 APE SOS+UPDAPP=1134592 APE SOS*CORE=41900032; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: fat rofs rofx rom.eka2; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): APE:SOS+XZIP=none/v4t APE:X-LOADER=arm9/v5t CMT:NOLO=none/v4t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 1278098 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "17 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CMT_APE_WAKEUP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_VIBRA_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "39 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "27 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; clock wdog; dsp-interface mdi_rap3g; flash flash; indicators light; the files: hw_aci.c hw_ad.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_kasumi.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_version.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0; device drivers in the ROM's listing: bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd camparifpdd.pdd campdd.pdd custom.ldd d_display.ldd dataport.csy ebridgeutil.ldd ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy ehwa.ldd ehwaomap.pdd elocal.fsy elocd.ldd erawfs.fsy erofs.fsy euart.pdd eusbc.ldd ircomm.csy iscdriver.ldd iscdriverextension.ldd iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd mednand.pdd medsd.pdd msfs.fsy omaplcd.ldd phonetsy.tsy secldd.ldd services.ldd sim.tsy sosadlserver.ldd ssi.pdd stildd.ldd test.ldd upinsdrv.ldd usbisa.ldd wlanldd.ldd wlanpdd.pdd wlanpddumac.pdd xbus.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rap3gs-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "omap2420"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "menelaus"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "nor-burst"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "nand"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bp6m"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the type's own hardware: its cells are read from a sibling's documents or from web pages"
+      closes_by: "documents"
+      source: "reading:bb5"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read [C:fw]: L1L2-5.0 = L1_L2_5.0_2006-08-29__N93_RM-55_RM-153_SM_Level_1_2.pdf and L1L2-7.0 = L1_L2_7.0_2007-11-05__nokia_n93_rm-55__rm-153_service_manual-1_2.pdf (the only documents that name RM-153); the RM-55 L3/L4 manual, schematics and bulletins read for the shared hardware; missing [U]: any L3/L4 manual, parts list, schematics, product description or bulletin for RM-153"
+  documents_status: "doc:rm55; L3/L4 and schematics are titled RM-55 only"
+  web: []

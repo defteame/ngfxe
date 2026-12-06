@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-part-mem"
+description = "Memories: the NOR flash die on the bus (CFI, AMD and Intel command sets, timing, banks), the SDRAM, NAND behind an adapter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-emu-core = { workspace = true }
+# the state visit's interface (`Visit`, `Visitor`, `Skip`)
+ngfxe-emu-state = { workspace = true }
+ngfxe-emu-bus = { workspace = true }
+# the NOR array's base check: FNV-1a-64
+ngfxe-digest = { workspace = true }
+
+[dev-dependencies]
+# fabrics, a bus with no device and the state round trip
+ngfxe-device-bench = { workspace = true }

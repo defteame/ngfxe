@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-13): the flash check's printed words. At reset the runner hashes the guest's view of the MCU
+# span (`--expect-flash-sha256` checks it) and prints the report. Its first line, `C2 flash    sha256 <hex>`, reads
+# `flash check sha256 <hex>`, and a failed check, `C2 check failed: <code>`, reads `flash check failed: <code>` ("C2"
+# was a label no page defines). The first line keeps its width; the lines after it and the exit hold.
+# MACHINE_BEHAVIOUR stays 22: the report is the runner's, not the machine's.
+#
+# Every run that opens a machine without `--quiet` prints the line once, from a snapshot too [C:run]. No A/B run passes
+# `--expect-flash-sha256`, so no refusal moves. Both sides ran on the head's dies.
+
+# The boot, DR4T and DSP runs' stdout.
+expect boot/*/boot.out
+expect dr4t/*/dr4t.out
+expect dsp/*/dsp.out
+
+# Every scenario phase's stdout, and the starts' maker logs (their snapshots hold).
+expect scenarios/*/*/phase*/run.out
+expect scenarios/starts/*/*/maker-*.txt
+
+# `--long`: the restored-snapshot and rewind runs' stdout.
+allow plans/*/*/*.out

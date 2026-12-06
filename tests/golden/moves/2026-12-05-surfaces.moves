@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): the catalog browser, the firmware studio and the landing site, each read again against
+# the kit's rules. Settings on the catalog and the studio is the kit's menu with the settings' sign, as the app's: a
+# dropdown under a mouse, an action sheet under a finger, the mode's choices in words alone. The studio's empty
+# explorer drops its sign where it stands over the views; a narrow view puts a region's measure under its row, and at a
+# phone's width its privacy too; a greyed command says why; words stand in the text's face and literals in the code's,
+# the lists' values lined up; About lists its facts as names and values; a copied path says so, the path under it; at a
+# phone's width the status bar leaves out the backend and the open's timing. The catalog's card badges stand on a
+# floating ground; the compare table fades the edges that cut it; the pages that name nothing share one pattern; the
+# error page says what failed in plain words; search lines its label up with its checks by their tops, and its failure
+# and its picture with the rest; Select and Views wrap together, Remove all with Compare; On sale has the
+# specification's head; markers and dots stay with their words, paths break after a slash only and hashes in groups;
+# the Relations tab has its count. The site's outline buttons stand on the page's ground, a turned phone draws a
+# smaller phone so Try it now is on the first screen, and push-to-talk stays whole.
+#
+# Fails without it: the studio's App.test.tsx (the greyed commands' reasons, the faces, the narrow die and the die at a
+# phone's width, the status bar at a phone's width, Settings), format.test.ts and about.test.ts; the catalog's
+# TopBar.test.tsx, routes.test.tsx, loading.test.tsx, ProductPage.test.tsx, ListPage.test.tsx, lists.test.tsx and
+# scrollEdges.test.ts; the site's Landing.test.tsx.
+#
+# The shots it moves, one state a line: the catalog's test/shots.mjs over its test catalog (1440 and 820 px under a
+# mouse, 820 and 390 px under a finger), the studio's test/studio-shots.mjs over a synthesised die (1400, 1024 and 600
+# px under a mouse, 600 and 390 px under a finger), the site's test/site-shots.mjs; both modes. In each catalog and
+# studio state the top bar carries the settings' sign; what else moves follows the name.
+#
+# The catalog:
+# - chips (the badges' ground; Select and Views on one row at 1440 px)
+# - columns (the sign)
+# - compare-empty (the sign; the status bar's folder and time are the shot-coverage move's)
+# - compare-menu (the table's edges faded)
+# - compare-spec (the table's edges faded)
+# - details-spec (the badges' ground)
+# - dialog-filter-help (the sign)
+# - empty-list (the sign)
+# - error-unreachable (the plain words, Details folded)
+# - failed-cell (the sign)
+# - failed-query (the sign)
+# - failed-search (the label on its checks' line, by their tops, the wrapped checks a finger's pitch apart under a
+#   finger; the failure's edge)
+# - family (the sign)
+# - menu-details (the badges' ground)
+# - menu-settings (the kit's menu; an action sheet under a finger)
+# - menu-settings-hover (the kit's menu's trigger)
+# - menu-views (the badges' ground; Select and Views on one row at 1440 px)
+# - not-found-item (the one pattern)
+# - not-found-page (the one pattern; its title Not found)
+# - not-found-product (the one pattern)
+# - palette (the badges' ground over the gallery)
+# - phone (On sale's head, the dates' dots, the markers with their words, the Relations tab's count)
+# - phone-differs (as phone)
+# - phone-markers (the Relations tab's count)
+# - phone-photos (the Relations tab's count)
+# - phone-sources (the Relations tab's count)
+# - phone-unwritten (the Relations tab's count)
+# - phone-variant (as phone)
+# - phone-viewer (the Relations tab's count; the hash in groups, the paths broken after a slash only)
+# - products-default (the badges' ground; Select and Views on one row at 1440 px)
+# - products-folded (the badges' ground)
+# - query-waits (the sign)
+# - search (the label on its checks' line, by their tops, the wrapped checks a finger's pitch apart under a finger;
+#   the picture on its title's line)
+# - search-facts (as search)
+# - select (the badges' ground; Remove all beside Compare at 390 px)
+# - start-again (the sign)
+# - starting (the sign)
+# - strip-card (the badges' ground)
+# - strip-settings (the sign)
+# - timeline-line (the badges' ground; the count's dot with its words)
+#
+# The studio:
+# - about (names and values; at 600 px the explorer's empty state without its sign)
+# - bottom (the hex view again, the tab's strip shot last; the status bar at 390 px)
+# - bottom-diagnostics (as bottom)
+# - bottom-log (as bottom)
+# - details (the faces, the values lined up, the hash in groups; the status bar at 390 px)
+# - die (its title's sizes whole; each measure under its row at 1024 and 600 px; at 390 px its privacy there too, each
+#   check's detail under its row, and the status bar)
+# - empty (the explorer's empty state without its sign at 600 px)
+# - export-ask (as bottom)
+# - hex (the status bar at 390 px)
+# - menu-file (the greyed rows' reasons; the explorer's empty state without its sign at 600 px)
+# - menu-help (the explorer's empty state without its sign at 600 px)
+# - menu-view (the greyed rows' reasons; the explorer's empty state without its sign at 600 px)
+# - palette (the explorer's empty state without its sign at 600 px)
+# - reveal-ask (as bottom)
+# - revealed (as bottom: the revealed bytes shown again)
+# - settings (the kit's menu, its rows)
+# - strip-settings (the sign)
+# - toast (Path copied, the path under it, over the hex view again and the diagnostics the state before it left open;
+#   the status bar at 390 px)
+# - tree (the faces, the values lined up, the hash in groups; the status bar at 390 px)
+#
+# The site:
+# - landing (the outline buttons on the page's ground at every window; turned, the smaller phone and Try it now on the
+#   first screen; push-to-talk on one line at 390 px)
+#
+# No machine, A/B or scenario output moves, nor the app's shot matrix.

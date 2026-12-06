@@ -1,0 +1,488 @@
+schema: 7
+
+summary:
+  designator: "RM-4"
+  aliases: []
+  model: "2300"
+  names:
+    - "2300"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP2M v1.0"
+    - "UPP2M v2"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S30"
+  announced: "2003-08-27"
+  released: "2004-Q1"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 12
+  mcu_sw_versions: 9
+  first_version: "03.42"
+  last_version: "08.11"
+  census: "joined"
+  builds: 9
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/2300-rm4/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20031215163322/http://nds1.nokia.com/press/photo/view.html?imgURL=/press/photo/phones/jpeg/06_2300_lowres.jpg"
+    image_url: "https://web.archive.org/web/20030829035503id_/http://nds2.photos.nokia.com/press/photo/phones/jpeg/06_2300_lowres.jpg"
+    date_read: "2026-10-09"
+    sha256: "4d1558e06e935be91a39b44625f98493a8b9174c8a369ae3210bb009b3555b5e"
+    bytes: 178621
+    width: 560
+    height: 664
+    file_sha256: "47695bd0a8025cd96a5e46599ec5fccfdb2ea43822504116f3e013c8a5227428"
+    file_bytes: 27668
+    file_width: 560
+    file_height: 664
+    note: "the view as the catalog's photo pass recorded it: front, with a second unit in side view; white cover with pink/lilac keys, front with a second unit side-on; Nokia press photo; only a low-resolution copy is archived"
+
+identity:
+  designator:
+    value: "RM-4"
+    evidence: "[C]"
+    source: "prior:manifest row 137"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (DCT4-generation UEM/UPP baseband per the manual)"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 8"
+  names:
+    value: "Nokia 2300"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/01-rm4-general p. 5"
+  relations:
+    value: "RM-4 and RM-5 share the manual and the system module 1fg (not differentiated); described as closely related to the 3510 and 3510i"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/01-rm4-general p. 5; 08-rm4-engine p. 8"
+  radio:
+    value: "GSM 900/1800 dual band (EGSM)"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/01-rm4-general p. 5"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "platform not named"
+    - value: "96x65 B&W display, key with 4-way scroll, built-in games"
+      evidence: "[C:fw]"
+      source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/01-rm4-general p. 9"
+    - value: "S30"
+      evidence: "[D]"
+      source: "prior:manifest row 137"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2003-08-27"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200308/915319_5.html (http://web.archive.org/web/20030906151537/http://press.nokia.com/PR/200308/915319_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today expanded its portfolio … with the introduction of the Nokia 2300' [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: "2004-Q1"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200404/941736_5.html (http://web.archive.org/web/20040507231945/http://press.nokia.com/PR/200404/941736_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q1 2004 report: 'In the first quarter, Mobile Phones started shipping three new phone models: the Nokia 2300 …' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    - value: "manual Issue 1 02/2004"
+      evidence: "[C:fw]"
+      source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/01-rm4-general p. 3"
+    - value: "latest MCU SW 8.11 (data package 35.0) in Nokia's list of mid-2007"
+      evidence: "[C:fw]"
+      source: "doc:service-bulletins/latest_softwares (2).xls sheet 'latest software' r. 15"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 8"
+  main_asic:
+    - value: "UPP2M V1.0 F751627 C035 UBGA144, D400, 4377005; UPP2M v2 on later hardware, supported from MCU SW 6.64 — new hardware cannot be flashed with older software"
+      evidence: "[C:fw]"
+      source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/02-rm4-parts p. 14; doc:rh18/Service Bulletins/RM-4/New UPP version supported in MCU SW 6.64 p. 1"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1021 1120 1201 2201"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: "26 MHz from the RF ASIC Mjoelner; 32 kHz sleep clock; FM reference 13 MHz on GENIO3"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 8, p. 26"
+  dsp:
+    - value: "one DSP inside the UPP (CBUS/DBUS to the UEM)"
+      evidence: "[C:fw]"
+      source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 8"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 137)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK W-DOG ENA TO21 TFBGA168, D200, 4370825 (the FM figure of the engine chapter is labelled UEMC)"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/02-rm4-parts p. 14; 08-rm4-engine p. 26"
+  companions:
+    value: "FM receiver on GENIO: Bus_en GENIO8, Data GENIO12, Data clk GENIO11, reference clock GENIO3; audio amplifier LM4890"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 8, p. 26"
+  rf:
+    value: "Mjoelner RF ASIC PMB3347 LFBGA80 (N600, 4370999 in the parts list; version F6 underfilled, F7 from HWID 0526, code 4380013 -> 4380061); PA PF08133B-01 (module 202187) or RF3162 (module 202285)"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/02-rm4-parts p. 14, p. 24; 08-rm4-engine p. 8; doc:rh18/Service Bulletins/RM-4/New Mjolner version (F7) version 2 p. 1"
+
+memory:
+  flash:
+    - value: "16 Mbit (2 Mbyte) external burst flash, optionally 32 Mbit (4 Mbyte); 'FLASH 1MX16 1.8/1.8V VFBGA44' D450 4341373"
+      evidence: "[C:fw]"
+      source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 8, p. 29; 02-rm4-parts p. 14"
+    - value: "by the images: the flash driver lists 6 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "2 Mbit SRAM inside the UPP; no external RAM"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 29"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 29"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/01-rm4-general p. 9"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described"
+
+parts:
+  display:
+    value: "B&W 96x65 full dot matrix LCD"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 29; 01-rm4-general p. 9"
+  keypad:
+    value: "bar; exchangeable keymat with a 4-way scroll key; several keys on individual GENIO interrupt lines (table lists GenIO1, GenIO2/P05, GenIO20, 21, 25, 27, 28 …)"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 27; 01-rm4-general p. 9"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/01-rm4-general p. 9"
+  audio:
+    value: "IHF speaker on the amplifier LM4890ITLX (N180, 4341429; MIDI tones); polyphonic ringing tones"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/02-rm4-parts p. 14; 08-rm4-engine p. 8, p. 17, p. 22-23"
+  fm:
+    value: "AM/FM stereo receiver TEA5777 'Nectar' (N360; 4349857 in the bulletin, printed 434B283 in the parts list) on PWB up to 1fg_05; FM receiver TEA5767HN (4341427) from PWB 1fg_07 (HWID 0532; different footprint; SW 3.65+ for PWB 07, 3.60+ for PWB 05); radio is mono through the chipset"
+    evidence: "[C:fw]"
+    source: "doc:rh18/Service Bulletins/RM-4/New FM radio chip (4341427) p. 1; doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 25-26"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/01-rm4-general p. 9"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 8"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 14"
+  connector:
+    value: "bottom/system connector X102 of the 3310 type (charger, headset with FM antenna); FBUS/MBUS service pads"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 8, p. 14, p. 21"
+  vibra:
+    value: "vibra"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 8"
+  lights:
+    value: "2 side-firing white LEDs on the display FPC light both LCD and keyboard (no dedicated keyboard light)"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/08-rm4-engine p. 28"
+  sensors:
+    value: "temperature sensor R100 (bulletin title)"
+    evidence: "[C:fw]"
+    source: "doc:rh18/Service Bulletins/RM-4/Detached R100 (temperature sensor) — title"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "two FM receiver generations and two UPP2M versions inside one product type, each with a software floor"
+    evidence: "[C:fw]"
+    source: "bulletins above"
+
+boards:
+  engine:
+    value: "given in boards.hwid: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+  hwid:
+    value: "system module 1fg, modules 0202187 and 0202285; PWB 1fg_05 -> 1fg_07 (HWID 0532, FM chip) ; 1fg_08 -> 1fg_10 (HWID 0571 / 0572, LCD pads only); Mjolner F7 from HWID 0526"
+    evidence: "[C:fw]"
+    source: "doc:rh18/Service Bulletins/RM-4/New FM radio chip (4341427) p. 1; PWB version changed from 08 to 10 p. 1; New Mjolner version (F7) version 2 p. 1"
+
+firmware:
+  census:
+    value: "9 builds; packages that name the type: ok 13; more on its shelf that name no type: ok 1; images by role: data-file 256 mcu 9; versions 5.60 to 8.11; dates 14-07-04 to 19-06-06; decryption failed 3 supported 6"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "12 packages; 9 MCU SW versions, 03.42 to 08.11"
+    evidence: "[C]"
+    source: "prior:manifest row 137"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "5.60, 5.61, 5.62, 6.64, 7.36, 8.11"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1021 1120 1201 2201"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x00022000, 0x000E0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:22D1 0020:8823 0020:8828 0020:88DA 0020:88DE 00EC:2227"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 6; bytes: dsp 315644; head (count/first byte/fill): dsp 00FF/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  tasks:
+    value: "24 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "110 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp2m-v1"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "upp2m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "tea5777"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "display-mono-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lead3-head-00ff"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP2M v1.0 (prior:manifest row 137)"
+      finding: "plus UPP2M v2 on later hardware, MCU SW 6.64 or later mandatory"
+      source: "reading:dct4: bulletin 'New UPP version supported in MCU SW 6.64'"
+    - about: "parts.fm"
+      kind: "documents"
+      record: null
+      finding: "TEA5777 code 434B283 (parts list) against 4349857 (bulletin); the FM figure is labelled UEMC, the parts list has UEMK"
+      source: "reading:dct4"
+    - about: "firmware.census"
+      kind: "firmware"
+      record: "prior work's DCT-4 MCU images 'all readable but one' (prior:work method)"
+      finding: "3 of this product type's 9 builds stay encrypted: the tools' own key recovery finds no key for them"
+      source: "census:dct4 decryption, against prior work"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 137
+      designator: "RM-4"
+      family: "UPP2M"
+      model: "2300"
+      network: "GSM"
+      main_asic: "UPP2M v1.0"
+      companion: "UEMK"
+      packages: 12
+      mcu_sw_versions: 9
+      first_version: "03.42"
+      last_version: "08.11"
+  documents:
+    - "doc:rh18: L1/L2 (three), L3/L4 Issue 1 2004-02 for RM-4/RM-5 (9 chapters), L3/L4 for RH-18 family (two issues), repair hints, three schematics sets, about 80 bulletin files (seven of them unreadable as PDF). Read: general p. 3, 5, 9, engine p. 8, 14, 17, 21-29, parts p. 3-5, 14, 23-24, four RM-4 bulletins."
+  documents_status: null
+  web: []

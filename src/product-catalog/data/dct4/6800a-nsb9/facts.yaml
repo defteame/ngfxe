@@ -1,0 +1,483 @@
+schema: 7
+
+summary:
+  designator: "NSB-9"
+  aliases: []
+  model: "6800a"
+  names:
+    - "6800a"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: null
+  released: "2003-07-09"
+  form_factor: "flip"
+  line: null
+  weight_g: 122
+  size_mm: "119 x 55 x 23"
+  volume_cc: 105
+  display_in: null
+  battery_mah: 1000
+  photos: 7
+  packages: 2
+  mcu_sw_versions: 2
+  first_version: "04.17"
+  last_version: "05.58"
+  census: "joined"
+  builds: 2
+  documents: "full"
+
+about:
+  same_as: "NHL-6"
+  variant:
+    value: >-
+      The 6800a was the 6800 for the Americas: the same messaging phone on the GSM 850 and 1900 MHz bands where NHL-6
+      works on 900 and 1800, sold there as the Nokia 6800. Nokia's American arm announced it on 12 November 2002 in
+      Texas, expecting shipments from the second quarter of 2003 and BlackBerry e-mail for its second half; AT&T
+      Wireless put it on sale on 9 July 2003, and Nokia USA also named Cingular Wireless as a carrier. Its American
+      software added an XHTML browser, voice dialling and commands, a voice recorder and instant messaging, which the
+      European 6800 lacked. Its own service manual gives it a radio module of its own, with an RF3132 power amplifier
+      for the two American bands, around the 6800's processor, power chip and Hagar radio; the library holds two builds
+      for it, software 4.17 and 5.58, which also name NHL-6U.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-12; nokia-2003-08-04; nokiausa-6800; nokia-guide-6800 (the European software, without them); the catalog: identity.radio, identity.relations, identity.released, silicon.rf, boards.engine, firmware.census, firmware.versions"
+
+spec:
+  same_as: "NHL-6"
+  endurance:
+    value: "talk up to 4.5 h; standby up to 10 days"
+    evidence: "[W]"
+    source: "nokiausa-6800"
+    note: "Nokia USA's figures for the 850/1900 MHz phone with its 1000 mAh battery; the 6800's European figures are talk up to 3-7 h and standby up to 7-15 days"
+  connectivity:
+    value: "GSM 850/1900 with GPRS; infrared; the Pop-Port connector, with a data cable sold separately; no Bluetooth, no USB device"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-12; nokiausa-6800; the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb"
+  media:
+    value: "stereo FM radio, the headset its aerial; polyphonic ringing tones; text messages of up to four linked parts and distribution lists; multimedia messages; e-mail (POP3, IMAP4), with mMode Mail preset on AT&T Wireless's phones; instant messaging; an XHTML browser; Java (MIDP 1.0) with an e-mail client, instant messaging, Converter, Portfolio Manager, Triple Pop and Bounce installed; voice dialling for 10 numbers, voice commands and a voice recorder of up to 3 minutes; notes of up to 3,000 characters; a speakerphone; SyncML"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-6800; nokia-2002-11-12; nokia-2003-08-04 (mMode Mail); the catalog: firmware.java, parts.fm"
+  price:
+    - value: "USD 149.99, retail price at AT&T Wireless"
+      evidence: "[W]"
+      source: "nokia-2003-08-04"
+      note: "USD 99.99 after a mail-in rebate"
+    - value: "USD 49.99 to 149.99, Nokia USA's online price with a service plan"
+      evidence: "[W]"
+      source: "nokiausa-6800"
+      note: "after Nokia's trade-in rebate and the carriers' offers, in August 2003; not a disagreement, a later and lower offer"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2002-11-12; nokia-2003-08-04; nokiausa-6800"
+    note: "Nokia's American release, for business professionals; on sale in the United States through AT&T Wireless from 9 July 2003; Nokia USA names AT&T Wireless and Cingular Wireless as its carriers"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the American box; Nokia USA and AT&T Wireless sold the stereo headset separately, unlike Nokia Germany's box for NHL-6"
+
+photos:
+  - same_as: "NHL-6"
+    note: "the Americas GSM 850/1900 type of the 6800: the same casing"
+
+identity:
+  designator:
+    value: "NSB-9"
+    evidence: "[C]"
+    source: "prior:manifest row 36"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (\"true DCT-4 based transceiver\")"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/02-nsb-9-gen p. 3"
+  names:
+    - value: "Nokia 6800a (zip and folder name); the manual names only the type NSB-9"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/L3 L4 Issue 1 2003-04 NSB-9/02-nsb-9-gen p. 3"
+    - value: "the builds' product strings: Nokia 6800"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "Americas GSM 850/1900 version of NHL-6 (6800); RM-2 (6810) is the later sibling"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/02-nsb-9-gen p. 3; zip folder list; prior:matrix"
+  radio:
+    value: "GSM dual band GSM 850 / GSM 1900, GPRS"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/02-nsb-9-gen p. 3, 6"
+  ui_platform:
+    - value: "Series 40 (the feature list says 128x128 pixels are used by applications \"i.e. Series 40\")"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/02-nsb-9-gen p. 6"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — NSB-9, the Americas GSM 850/1900 version of the 6800 (the catalog): its US availability is in Nokia's own release; its announcement inherits nothing (the 6800's of 2002-11-04 is of the GSM 900/1800 version) — no announcement of its own found"
+  released:
+    value: "2003-07-09"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200308/912572_5.html (http://web.archive.org/web/20030807011858/http://press.nokia.com/PR/200308/912572_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release dated 9 July 2003 (Redmond and Irving): AT&T Wireless and Nokia 'today announced the immediate availability of the Nokia 6800 messaging phone' [the release's date as Nokia's own index of its press releases lists it]; market: the United States (AT&T Wireless)"
+  dates:
+    value: "manual Issue 1 04/2003"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 7"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 8"
+  main_asic:
+    - value: "UPP8M v2.2, marking F751986B C035, D400, code 4370873"
+      evidence: "[C:fw]"
+      source: "prior:matrix: 04-nsb-9-parts p. 11, read from the rendered page; 03-nsb-9-sysmod p. 8"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated"
+    - value: "UPP has a 2 kbyte MCU boot ROM and a 64-byte cache"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/03-nsb-9-sysmod p. 42"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz system clock from the RF section (VCTCXO), 13 MHz selectable; 32 kHz sleep clock, also the FM radio reference via the UPP CTSI block"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 13, 17, 28"
+  dsp:
+    - value: "one DSP inside UPP (DBUS for DSP, CBUS for MCU); phase/interface not stated"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/03-nsb-9-sysmod p. 8-9"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 36)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK \"4.4\" (W-DOG ENA, TO21, TFBGA168), D200, code 4370825"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 04-nsb-9-parts p. 11; 03-nsb-9-sysmod p. 8"
+  companions:
+    value: "flip-keyboard microcontroller inside the flip (own 1.8 V/50 mA regulator), on a 2-wire serial clock/data link to UPP GenIO 17/18; FM receiver TEA5767 on UPP GenIO 3/8/11/12; LED driver"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 8, 28, 30, 36"
+  rf:
+    value: "Hagar 5 RF ASIC LFBGA80 (N600, code 4370781), controlled over UPP RFBUS; PA RF3132 GSM850/1900 (N700, code 4350347); VCO 3290-3980 MHz G650"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 04-nsb-9-parts p. 14; 03-nsb-9-sysmod p. 9, 14-17"
+
+memory:
+  flash:
+    - value: "128 Mbit (8M x 16) burst NOR with multiplexed bus inside the combo chip; EEPROM emulated in flash"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/03-nsb-9-sysmod p. 8, 42"
+    - value: "by the images: the flash driver lists 8 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "8 Mbit (512k x 16) PDRAM inside UPP + 8 Mbit SRAM in the combo chip"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 42"
+  nand_combo:
+    value: "COMBO 128M NOR + 8M SRAM TBGA48 (D450, code 4341501; NHL-6 uses code 4341409)"
+    evidence: "[C:fw]"
+    source: "prior:matrix: 04-nsb-9-parts p. 11"
+    note: "no NAND"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/02-nsb-9-gen p. 6"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "none listed in the documents"
+
+parts:
+  display:
+    - value: "passive matrix colour STN, 130 x 130 physical at 8 bpp over a 9-bit serial interface (128 x 128 used by applications), 4096 colours per the feature list, active area 30.8 x 30.8 mm; LCD module 128X128 COF code 4850265"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/03-nsb-9-sysmod p. 37; 02-nsb-9-gen p. 6; prior:matrix"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "fold-out full keyboard: engine 6x6 UPP matrix (half QWERTY, send/end, softkeys, arrows, volume keys) + shift on GenIO19; flip module with ITU-T keys outside and half QWERTY inside on a 4x9 matrix scanned by the flip MCU; 4-way joystick listed; power key acts as third soft key when open"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/03-nsb-9-sysmod p. 29-30; 02-nsb-9-gen p. 6"
+    - value: "by the images: the keypad drivers kbd, kbd_flip"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/02-nsb-9-gen p. 6"
+  audio:
+    value: "IHF speaker; stereo/mono amplifier LM4855 (340 mW mono into 8 ohm, 25 mW/channel stereo); 8 mm earpiece driven by UEM"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 8, 41-42"
+  fm:
+    value: "FM stereo receiver TEA5767 (N356, code 4341427), 3-wire bus at max 1 MHz, 32 kHz reference from UPP, headset as antenna"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 7, 28; prior:matrix"
+  bluetooth:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/02-nsb-9-gen p. 6"
+  irda:
+    value: "IrDA module CIM-50M5 (N350, code 4860181), 9600 bit/s .. 1.152 Mbit/s, on the UPP IR interface"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 31; prior:matrix"
+  usb:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 7-8"
+  connector:
+    value: "Pop-Port (Tomahawk) system connector + DC jack; 2- and 3-wire chargers; accessory regulator VOUT 2.8 V"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 7-8, 33"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/02-nsb-9-gen p. 6; 03-nsb-9-sysmod p. 8"
+  lights:
+    value: "white LEDs: 3 for LCD and 3 for engine control keys on a LED driver (about 16 mA), engine QWERTY LEDs on UEM KLIGHT, flip LEDs (3 per QWERTY side + 4 ITU-T) driven by the flip MCU; brightness control"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 36-37"
+  sensors:
+    value: "flip position: Hall switch TLE4917 read on the UEM KEYB1 A/D input (polled every 140 ms)"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 31"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "a second microcontroller in the flip for half of the keyboard and its LEDs; RTC backup capacitor cell; Hagar (not Mjoelner/Helgo) radio on a UPP8M v2.2 engine"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 8-9, 30; prior:matrix"
+
+boards:
+  engine:
+    value: "system module (radio PWB) RM9, radio module code 0202046; flip module TF9"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/03-nsb-9-sysmod p. 7; 02-nsb-9-gen p. 3"
+  hwid:
+    - value: null
+      evidence: "[U]"
+      note: "none for NSB-9"
+    - value: "the HWID 1801/1804 bulletin is NHL-6's"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/Service Bulletins/HWID versions 1801 & 1804 p. 1"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+
+firmware:
+  census:
+    value: "2 builds; packages that name the type: ok 2; images by role: loader 42 mcu 2 ppm 9; versions 4.17 to 5.58; dates 17-04-03 to 14-04-04; decryption supported 2; builds shared with NHL-6U"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "2 packages; 2 MCU SW versions, 04.17 to 05.58"
+    evidence: "[C]"
+    source: "prior:manifest row 36"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "4.17, 5.58"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:88BE 0089:8874 0089:8876 00EC:22F0 00EC:22F2 0020:88C0 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 2; bytes: dsp 458764; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "20-21 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "51 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "35 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd, kbd_flip; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "5 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-sram8"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "kbd-flip-mcu"
+    basis: "both"
+    from:
+      - "silicon.companions"
+      - "parts.keypad"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 36
+      designator: "NSB-9"
+      family: "UPP8M v2.x"
+      model: "6800a"
+      network: "GSM"
+      main_asic: "UPP8M v2.2"
+      companion: "UEMK v4.4"
+      packages: 2
+      mcu_sw_versions: 2
+      first_version: "04.17"
+      last_version: "05.58"
+  documents:
+    - "doc:nhl6: L3 L4 Issue 1 2003-04 NSB-9 (gen, sysmod; parts via the matrix, its text layer is scrambled)"
+  documents_status: null
+  web:
+    - key: "nokia-2003-08-04"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "AT&T Wireless & Nokia Announce Immediate Availability of the Nokia 6800 Messaging Phone"
+      date: "2003-08-04"
+      url: "http://press.nokia.com/PR/200308/912572_5.html"
+      archived: "http://web.archive.org/web/20030807011858/http://press.nokia.com/PR/200308/912572_5.html"
+      read: "2026-10-10"
+    - key: "nokiausa-6800"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6800 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6800"
+      archived: "http://web.archive.org/web/20030801083710/http://www.nokiausa.com:80/phones/6800"
+      read: "2026-10-12"

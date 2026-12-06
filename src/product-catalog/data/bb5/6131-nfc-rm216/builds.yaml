@@ -1,0 +1,71 @@
+schema: 7
+designator: "RM-216"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-216"
+    packages: 2
+    mcu_sw_versions: 2
+    first_version: "05.11"
+    last_version: "05.12"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 2
+
+builds:
+  - build: "55235b28018033fd1f9024a9ae589bd6d3d4463cdde5d72bdc6628c5c2ecec60"
+    version: "05.11"
+    version_source: "identity-block"
+    date: "09-07-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-216"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm216__05.11.mcusw"
+        size: 13883153
+        sha256: "55235b28018033fd1f9024a9ae589bd6d3d4463cdde5d72bdc6628c5c2ecec60"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 910302
+        code_id: "2eb2c4053f8dc6712abd1ab4c71ff258b451e3020d58c375f7ebb14264611c3c"
+    packages:
+      - file: "RM-216_05.11.exe"
+        size: 110727938
+        sha256: "56db940a646e3cd77542a1816be680d9f02d16fdf2280ea1e5e8debcb4d4867e"
+  - build: "8f49af28420533ebb470b303f5929c755a3005f6d38a2b1565cf051117e386a1"
+    version: "05.12"
+    version_source: "identity-block"
+    date: "19-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-216"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm216__05.12.mcusw"
+        size: 13884972
+        sha256: "8f49af28420533ebb470b303f5929c755a3005f6d38a2b1565cf051117e386a1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 910302
+        code_id: "2eb2c4053f8dc6712abd1ab4c71ff258b451e3020d58c375f7ebb14264611c3c"
+    packages:
+      - file: "RM-216_05.12.exe"
+        size: 127199281
+        sha256: "956dcf76571db9c80729242441e3e7af77133c7c1b9cdd87f687bc388e335569"

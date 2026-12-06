@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): two lines say what the phone needs before it browses or fetches a multimedia message:
+# the operator's settings, saved on the phone. Under Enable internet while it is on (the network on, the host with the
+# internet), and under the title of Incoming multimedia message's dialog while the network is on. The core's answer to
+# an incoming multimedia message names Send multimedia settings, which carries them, where it named Send internet
+# settings, which does not.
+#
+# The tests that fail without it [C:run]: Home.test.tsx "has the operator's own services follow the network, and Enable
+# internet only with it" and "says this computer's own connection in the desktop app's words, where no gateway is
+# named"; MmsDialogs.test.tsx "sends the phone a text, from the default sender, from the Phone menu"; ngfxe-app-model's
+# mms::tests::the_answers_say_what_is_true.
+#
+# The shots it moves, in the shot matrix: dialog-mms at every width, pointer and mode, the dialog a line taller. The
+# internet's line shows where a host offers the internet, which the demo core never does, so no shot of it moves. No
+# machine or A/B output moves.

@@ -1,0 +1,449 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The host services the core owns ([`Services`], the driver's `Host`): the clock, the page, the canvas ([`Display`]),
+//! the sound, the kept state's files, the keeper's queue, the microphone, the internet, the relay, the built-in sounds,
+//! the PC's module.
+
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::rc::Rc;
+
+use js_sys::{Array, Function, Reflect, Uint8Array};
+use ngfxe_app_model::content::cable::{Exchanged, Seen};
+use ngfxe_app_proto::protocol::{Event, SoundAsk};
+use ngfxe_emu_proto::PcmHeader;
+use ngfxe_hostlink::web::WsEndpoint;
+use wasm_bindgen::{Clamped, JsCast as _, JsValue};
+use web_sys::{ImageData, MessagePort, OffscreenCanvas, OffscreenCanvasRenderingContext2d, Performance};
+
+use super::live::LiveMic;
+use super::makers::{compile_us, makings, makings_done};
+use super::run::{kick_keeper, media_type, post_download};
+use super::{Port, Shared, console_error, internet, post_on, relay};
+use crate::display::Screen;
+use crate::driver::{FrameHeader, Host, Job, PcIn, PcOut, Persist, Phone};
+use ngfxe_app_shell::journal::{Commit, Journal};
+use ngfxe_app_shell::web::store::{SyncFile, js_err};
+
+/// The running phone's kept files (`library::power`'s `open_kept`): its die, open for its changing blocks, and in OPFS
+/// the journal they are committed through first (`ngfxe_app_shell::journal`: the folder then holds the last state kept
+/// or the new one, never a mix).
+pub(super) struct Kept {
+    /// The kept die.
+    pub(super) die: SyncFile,
+    /// The journal's two files; none in IndexedDB, whose die is put whole, with its clock, in one transaction.
+    pub(super) journal: Option<[SyncFile; 2]>,
+    /// What this session committed.
+    pub(super) state: Journal,
+}
+
+/// The display: the page's canvas and what it shows.
+pub(super) struct Display {
+    pub(super) canvas: OffscreenCanvas,
+    pub(super) ctx: OffscreenCanvasRenderingContext2d,
+    pub(super) screen: Screen,
+    /// The size last told the page.
+    pub(super) told: Option<(u32, u32, u32)>,
+}
+
+/// The host services a phone uses, owned by the core ([`Host`]): lent to the running phone ([`with_phone`]) and to a
+/// phone starting (`library::power`).
+pub(super) struct Services {
+    /// Where the core's events go: the page's port.
+    pub(super) port: Port,
+    /// The worker's clock.
+    pub(super) perf: Performance,
+    /// The audio worklet's port, which the page transferred here.
+    pub(super) audio: Option<MessagePort>,
+    /// The sink's number: one more at each port the page attaches (the driver's `Host::audio_sink`; 0 before any).
+    pub(super) audio_sink: u32,
+    /// The running phone's kept die and its journal, open (`library::power`'s `open_kept`; its backup domain is written
+    /// whole through the keeper).
+    pub(super) keep: Option<Kept>,
+    /// The folder's files waiting for the keeper, in order, numbered as given.
+    pub(super) jobs: crate::keeper::Queue,
+    /// The display: the canvas the page transferred, and what it shows.
+    pub(super) display: Option<Display>,
+    /// The page's live microphone: kept across phones.
+    pub(super) mic: Option<LiveMic>,
+    /// A request is in hand (`run::serve_requests`): its storage work waits on the loop.
+    pub(super) busy: bool,
+    /// The browser's PC module hook (`@ngfxe/core`'s content layer, through [`super::CoreHandle::set_pc_hook`]): the
+    /// running phone's driver calls it once a slice while the PC has work ([`Host::pc`]).
+    pub(super) pc_hook: Option<Function>,
+    /// The built-in sounds' hook (`@ngfxe/core`'s sounds layer, through [`super::CoreHandle::set_sound_hook`]): the
+    /// running phone's driver calls it when the machine asks for a sound; the layer fetches, checks, keeps and decodes
+    /// it and gives it back with [`super::CoreHandle::supply_sound`]. None: no layer, no built-in sound.
+    pub(super) sound_hook: Option<Function>,
+    /// The sounds the layer gave, for the next slice ([`Host::sound_answers`]).
+    pub(super) sounds_ready: Rc<RefCell<VecDeque<ngfxe_emu_proto::payload::SoundAnswer>>>,
+    /// The internet through this computer: the relay's answers that have come, for the driver
+    /// ([`Host::internet_answers`]) …
+    internet: Rc<RefCell<VecDeque<ngfxe_emu_proto::payload::NetAnswer>>>,
+    /// … and why the page has none, when it has none (no relay, or no access code for it; found at `hello`) …
+    pub(super) internet_off: Option<String>,
+    /// … and the way to the gateway its requests go to (the page's `hello`, from its `env.json`), kept graceful.
+    pub(super) gateway: internet::Shared,
+    /// A phone's own connections through the gateway's WebSocket, or why there are none (found at `hello`).
+    pub(super) relay: relay::Relay,
+}
+
+impl Services {
+    /// The services of a core on `port`: no sound, kept die, display, microphone or hook yet; no internet or relay
+    /// until the page's `hello` finds the site's.
+    pub(super) fn new(port: Port, perf: Performance, gateway: internet::Shared) -> Services {
+        Services {
+            port,
+            perf,
+            audio: None,
+            audio_sink: 0,
+            keep: None,
+            jobs: crate::keeper::Queue::default(),
+            display: None,
+            mic: None,
+            busy: false,
+            pc_hook: None,
+            sound_hook: None,
+            sounds_ready: Rc::default(),
+            internet: Rc::default(),
+            internet_off: Some(ngfxe_app_model::internet::NO_SITE_RELAY.to_owned()),
+            gateway: Rc::clone(&gateway),
+            relay: relay::Relay::new(
+                Some(ngfxe_app_model::internet::NO_SITE_RELAY.to_owned()),
+                String::new(),
+                gateway,
+            ),
+        }
+    }
+}
+
+impl Display {
+    /// Draws what changed, and tells the page the canvas's size when it changed.
+    pub(super) fn redraw(&mut self, port: &Port) {
+        let Display {
+            canvas,
+            ctx,
+            screen,
+            told,
+        } = self;
+        let scale = screen.scale();
+        if let Some(p) = screen.draw() {
+            if canvas.width() != p.width || canvas.height() != p.height {
+                canvas.set_width(p.width);
+                canvas.set_height(p.height);
+            }
+            match ImageData::new_with_u8_clamped_array_and_sh(Clamped(&p.rgba), p.width, p.height) {
+                Ok(img) => {
+                    if let Err(e) = ctx.put_image_data(&img, 0.0, 0.0) {
+                        console_error(&format!("ngfxe core: the canvas refused a frame: {}", js_err(&e)));
+                    }
+                }
+                Err(e) => console_error(&format!("ngfxe core: a frame's pixels: {}", js_err(&e))),
+            }
+            let now = (p.width, p.height, scale);
+            if *told != Some(now) {
+                *told = Some(now);
+                post_on(
+                    port,
+                    &Event::Display {
+                        width: now.0,
+                        height: now.1,
+                        scale,
+                    },
+                    None,
+                );
+            }
+        }
+    }
+}
+
+impl Host for Services {
+    fn wall_us(&self) -> u64 {
+        (self.perf.now() * 1_000.0).max(0.0) as u64
+    }
+
+    fn unix(&self) -> i64 {
+        super::library::now_unix()
+    }
+
+    fn post(&mut self, mut e: Event) {
+        // the timeline's clock in a trace: a mark at every report, its time the report's own, cleared off the page's
+        // buffer at once (the trace keeps its event)
+        if matches!(e, Event::Stats(_)) {
+            let _ = self.perf.mark("ngfxe-stats");
+            self.perf.clear_marks_with_mark_name("ngfxe-stats");
+        }
+        // the block makers' time so far beside the worker's own counters, and what the core holds: its linear memory,
+        // its function table (the translators' blocks among its entries) and the engine's compiles
+        if let Event::Stats(st) = &mut e {
+            let ms = super::makers::maker_busy_ms();
+            st.maker_us = (ms > 0.0).then_some((ms * 1_000.0) as u64);
+            st.wasm_bytes = Some(core::arch::wasm32::memory_size(0) as u64 * 65_536);
+            st.wasm_table = wasm_bindgen::function_table()
+                .dyn_into::<js_sys::WebAssembly::Table>()
+                .ok()
+                .map(|t| u64::from(t.length()));
+            let us = compile_us();
+            st.xlat_compile_us = (us > 0).then_some(us);
+        }
+        if let (Event::Status(s), Some(d)) = (&e, self.display.as_mut()) {
+            d.screen.light(s.powered, s.display_light);
+            d.redraw(&self.port);
+        }
+        post_on(&self.port, &e, None);
+    }
+
+    fn frame(&mut self, header: &FrameHeader, rgb: &[u8]) {
+        if let Some(d) = self.display.as_mut() {
+            d.screen.frame(header.width, header.height, header.generation, rgb);
+            d.redraw(&self.port);
+        }
+    }
+
+    fn pcm(&mut self, first: u64, samples: &[i16]) {
+        let Some(port) = &self.audio else { return };
+        let msg = PcmHeader {
+            channels: 1,
+            rate: ngfxe_emu_session::AUDIO_RATE,
+            first,
+        }
+        .message(samples);
+        let buf = Uint8Array::from(msg.as_slice()).buffer();
+        let _ = port.post_message_with_transferable(&buf, &Array::of1(&buf));
+    }
+
+    fn audio_key(&mut self) {
+        if let Some(port) = &self.audio {
+            let _ = port.post_message(&JsValue::from_str("key"));
+        }
+    }
+
+    fn audio_sink(&self) -> u32 {
+        if self.audio.is_some() { self.audio_sink } else { 0 }
+    }
+
+    fn audio_vibra(&mut self, on: Option<bool>) {
+        if let Some(port) = &self.audio {
+            // `@ngfxe/core`'s `src/motor.ts`: VIBRA_ON, VIBRA_OFF, VIBRA_NONE
+            let said = match on {
+                Some(true) => "vibra-on",
+                Some(false) => "vibra-off",
+                None => "vibra-none",
+            };
+            let _ = port.post_message(&JsValue::from_str(said));
+        }
+    }
+
+    fn audio_flush(&mut self) {
+        if let Some(port) = &self.audio {
+            let _ = port.post_message(&JsValue::from_str("flush"));
+        }
+    }
+
+    fn persist(&mut self, p: &Persist<'_>) -> Result<(), String> {
+        // the clock: a whole file through the keeper (`Store::write`: a temporary moved over it), never cut in place,
+        // and never ahead of the die: given once the die's state is committed
+        let clock = Job::Write {
+            path: p.rtc_path.to_owned(),
+            bytes: p.rtc.clone(),
+        };
+        // a phone with no medium the session can read keeps no die (`library::power`'s `open_kept`)
+        if p.die.is_empty() {
+            self.jobs.push(clock);
+            return Ok(());
+        }
+        let Some(k) = self.keep.as_mut() else {
+            return Err("the kept die is not open".to_owned());
+        };
+        if k.die.size()? != p.die.len() as u64 {
+            return Err("the kept die is not the size of the phone's memory".to_owned());
+        }
+        let Some(journal) = &k.journal else {
+            // IndexedDB: the die's record, its changed blocks laid in, put whole with the clock — both, or neither
+            for &b in p.blocks {
+                let at = b * crate::driver::BLOCK;
+                let end = (at + crate::driver::BLOCK).min(p.die.len());
+                k.die.write_at(at as u64, &p.die[at..end])?;
+            }
+            return k.die.put_with(&[(p.rtc_path, &p.rtc)]);
+        };
+        // OPFS: the changed blocks committed through the journal, then written into the die in place (a die behind its
+        // committed state is brought up to it by the next commit or opening)
+        match k.state.commit(
+            &k.die,
+            [&journal[0], &journal[1]],
+            p.die,
+            crate::driver::BLOCK,
+            p.blocks,
+        ) {
+            Commit::Kept | Commit::KeptBehind(_) => {
+                self.jobs.push(clock);
+                Ok(())
+            }
+            Commit::NotKept(e) => Err(e),
+        }
+    }
+
+    fn job(&mut self, job: Job) {
+        self.jobs.push(job);
+    }
+
+    fn download(&mut self, name: &str, bytes: Vec<u8>) {
+        post_download(&self.port, name, &bytes, media_type(name));
+    }
+
+    fn storage_waits(&self) -> bool {
+        self.busy
+    }
+
+    fn makings(&self) -> crate::driver::Makings {
+        makings()
+    }
+
+    fn makings_done(&self) -> u64 {
+        makings_done()
+    }
+
+    fn compile_us(&self) -> u64 {
+        compile_us()
+    }
+
+    fn mic(&mut self, out: &mut Vec<i16>) -> Option<(u32, u8)> {
+        let m = self.mic.as_mut()?;
+        out.extend(m.queue.drain(..));
+        m.format
+    }
+
+    fn mic_flush(&mut self) {
+        if let Some(m) = self.mic.as_mut() {
+            m.queue.clear();
+        }
+    }
+
+    /// The relay through the site's gateway, or why there is none.
+    fn relay(&mut self, a: ngfxe_emu_proto::payload::RelayAsk) -> Result<(), String> {
+        self.relay.ask(&a)
+    }
+
+    fn relay_answers(&mut self, out: &mut Vec<ngfxe_emu_proto::payload::RelayAnswer>) {
+        self.relay.take(out);
+    }
+
+    fn internet(&mut self, r: ngfxe_emu_proto::payload::NetRequest) -> Result<(), String> {
+        if let Some(why) = &self.internet_off {
+            return Err(why.to_owned());
+        }
+        // a name's address is the relay's: asked of the gateway where it carries the relay
+        if matches!(r.ask, ngfxe_emu_proto::payload::NetAsk::Lookup { .. })
+            && let Some(why) = self.relay.off()
+        {
+            return Err(why);
+        }
+        let q = Rc::clone(&self.internet);
+        let g = Rc::clone(&self.gateway);
+        wasm_bindgen_futures::spawn_local(async move {
+            let a = internet::fetch(&g, &r).await;
+            q.borrow_mut().push_back(a);
+        });
+        Ok(())
+    }
+
+    fn internet_answers(&mut self, out: &mut Vec<ngfxe_emu_proto::payload::NetAnswer>) {
+        out.extend(self.internet.borrow_mut().drain(..));
+    }
+
+    fn internet_through(&self) -> &'static str {
+        // the browser's one way: a page fetched came through a relay
+        ngfxe_app_model::internet::THROUGH_RELAY
+    }
+
+    fn sounds_given(&self) -> bool {
+        self.sound_hook.is_some()
+    }
+
+    fn sound(&mut self, sha256: [u8; 32]) -> Result<(), String> {
+        let hook = self
+            .sound_hook
+            .as_ref()
+            .ok_or_else(|| String::from("no sounds layer in this worker"))?;
+        let want = ngfxe_sounds::find(&sha256).ok_or_else(|| String::from("a sound this build's set does not name"))?;
+        let (file, bytes, file_sha256) = want.file();
+        let (rate, channels) = match want {
+            ngfxe_sounds::Want::Pcm { form, .. } => (form.rate, u32::from(form.channels)),
+            ngfxe_sounds::Want::Frames { .. } => (0, 0),
+        };
+        let ask = SoundAsk {
+            sha256: ngfxe_digest::HexDigits::<64>::of(&sha256).as_str().to_owned(),
+            file: file.to_owned(),
+            file_sha256: ngfxe_digest::HexDigits::<64>::of(&file_sha256).as_str().to_owned(),
+            bytes,
+            rate,
+            channels,
+        };
+        let ask = super::to_js(serde_json::to_string(&ask))
+            .ok_or_else(|| String::from("the sounds layer: a sound's ask did not encode"))?;
+        hook.call1(&JsValue::NULL, &ask)
+            .map(|_| ())
+            .map_err(|e| format!("the sounds layer: {}", js_err(&e)))
+    }
+
+    fn sound_answers(&mut self, out: &mut Vec<ngfxe_emu_proto::payload::SoundAnswer>) {
+        out.extend(self.sounds_ready.borrow_mut().drain(..));
+    }
+
+    /// The PC module's hook, called with the slice's news: the guest time and step (`BigInt`s), the links the PC holds
+    /// (bits: 1 FBUS, 2 IrDA), the phone's bytes on each (`Uint8Array`s), the notes on each (arrays of strings), the
+    /// links a restore re-plugged (bits); it answers `{ fbus, ir, want, lines, busy }` (the PC module's
+    /// `VirtualPc.exchange`). The hook calls nothing of this module: the core is borrowed while it runs.
+    fn pc(&mut self, x: &PcIn) -> Option<PcOut> {
+        let hook = self.pc_hook.as_ref()?;
+        let bits = |f: fn(&Seen) -> bool| u8::from(f(&x.links[0])) | (u8::from(f(&x.links[1])) << 1);
+        let notes = |l: &Seen| -> Array { l.notes.iter().map(|n| JsValue::from_str(n)).collect() };
+        let args = Array::new();
+        args.push(&js_sys::BigInt::from(x.guest_ns).into());
+        args.push(&js_sys::BigInt::from(x.steps).into());
+        args.push(&JsValue::from(bits(|l| l.held)));
+        args.push(&Uint8Array::from(x.links[0].bytes.as_slice()));
+        args.push(&Uint8Array::from(x.links[1].bytes.as_slice()));
+        args.push(&notes(&x.links[0]));
+        args.push(&notes(&x.links[1]));
+        args.push(&JsValue::from(bits(|l| l.replugged)));
+        let r = match hook.apply(&JsValue::NULL, &args) {
+            Ok(r) if r.is_object() => r,
+            Ok(_) => return Some(PcOut::default()),
+            Err(e) => {
+                console_error(&format!("ngfxe core: the PC module's hook failed: {}", js_err(&e)));
+                return Some(PcOut::default());
+            }
+        };
+        let field = |name: &str| Reflect::get(&r, &JsValue::from_str(name)).unwrap_or(JsValue::UNDEFINED);
+        let bytes = |v: JsValue| v.dyn_into::<Uint8Array>().map(|a| a.to_vec()).unwrap_or_default();
+        let want = field("want").as_f64().unwrap_or(0.0) as u8;
+        let lines = field("lines");
+        let lines = if Array::is_array(&lines) {
+            Array::from(&lines).iter().filter_map(|v| v.as_string()).collect()
+        } else {
+            Vec::new()
+        };
+        Some(PcOut {
+            exchanged: Exchanged {
+                out: [bytes(field("fbus")), bytes(field("ir"))],
+                want: [want & 1 != 0, want & 2 != 0],
+                lines,
+            },
+            busy: field("busy").as_bool().unwrap_or(false),
+        })
+    }
+}
+
+/// Runs `f` with the running phone and the host's services it uses; the keeper is kicked after.
+pub(super) fn with_phone<R>(w: &Shared, f: impl FnOnce(&mut Phone<WsEndpoint>, &mut Services) -> R) -> Option<R> {
+    let r = {
+        let mut wb = w.borrow_mut();
+        let core = &mut *wb;
+        let p = core.phone.as_mut()?;
+        Some(f(p, &mut core.services))
+    };
+    kick_keeper(w);
+    r
+}

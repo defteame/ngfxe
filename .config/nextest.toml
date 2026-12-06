@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MPL-2.0
+# Test profiles. `default`: unit and device tests. `firmware`: tests that need the corpus or the flash images; a skip
+# fails the run there. The long tier's steps run in `cargo test --profile gate`, not nextest.
+[profile.default]
+fail-fast = false
+slow-timeout = { period = "30s", terminate-after = 4 }
+
+# Binaries that walk a firmware corpus or boot the flash images (skipped without them): on a loaded host they can take
+# minutes, so they get ten.
+[[profile.default.overrides]]
+filter = "binary(/corpus|parity|pm_readings|singlestep|chain|bb5|dct3|boot|native_content/)"
+slow-timeout = { period = "60s", terminate-after = 10 }
+
+# Overrides: each test seen at 90 s or more on a loaded host gets three times its worst time, rounded up to whole
+# minutes. Every other test keeps the default two minutes, which find a hang.
+
+# the two-agent scenario restored at each stop and run to its end (a state the snapshot misses shows only by running
+# on, so the runs stay whole): up to 269 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-emu-machine) & binary(event_order) & test(=second_agent::the_two_agent_scenario_restores_at_every_stop)"
+slow-timeout = { period = "60s", terminate-after = 14 }
+
+# the step's variants against the DSP-only batch and a running second agent, and the version 3 snapshot's node table:
+# cut at 120-130 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-emu-machine) & binary(event_order) & (test(=second_agent::the_variants_agree_with_the_dsp_only_batch) | test(=second_agent::the_variants_agree_with_a_running_second_agent) | test(=second_agent::version_3_carries_the_node_table_and_the_identity_list))"
+slow-timeout = { period = "60s", terminate-after = 7 }
+
+# the app's work between slices against a bare session's run, both run whole: cut at 122 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-app-driver) & binary(app_work) & test(=the_app_s_work_between_slices_leaves_the_machine_as_a_bare_session_runs_it)"
+slow-timeout = { period = "60s", terminate-after = 7 }
+
+# the translator in lockstep with the interpreter on the synthetic programs, by binary: which test is slowest moves
+# with load (up to 111 s, cut at 122 s)
+[[profile.default.overrides]]
+filter = "package(ngfxe-tests) & binary(xlat_synth)"
+slow-timeout = { period = "60s", terminate-after = 7 }
+
+# the section shapes against the recorded ones: cut at 121 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-tests) & binary(section_shapes) & test(=the_section_shapes_are_the_recorded_ones)"
+slow-timeout = { period = "60s", terminate-after = 7 }
+
+# `xtask gate`'s paths read off the workspace graph: up to 96 s loaded
+[[profile.default.overrides]]
+filter = "package(xtask) & binary(xtask) & test(=parity::gui_path::tests::a_web_change_runs_the_suites_and_an_xtask_change_does_not)"
+slow-timeout = { period = "60s", terminate-after = 5 }
+
+# Build these tests with the cargo profile of the same name (`--cargo-profile firmware`: dev with the DSP's hot path
+# optimised, the root `Cargo.toml`), as `xtask gate`'s firmware step does; without it the DSP-bound tests run into this
+# limit on a loaded host.
+[profile.firmware]
+fail-fast = false
+slow-timeout = { period = "120s", terminate-after = 10 }

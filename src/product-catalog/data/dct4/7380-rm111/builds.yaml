@@ -1,0 +1,90 @@
+schema: 7
+designator: "RM-111"
+census: "joined"
+
+library:
+  - row: 208
+    designator: "RM-111"
+    packages: 3
+    mcu_sw_versions: 2
+    first_version: "03.76"
+    last_version: "03.80"
+    source: "prior:manifest row 208"
+census_packages: 3
+
+flash_ids:
+  - "0001:276B"
+  - "0004:22A9"
+  - "0089:8876"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+
+builds:
+  - build: "79baa2849d78e91806ee8a2fe1381ae3eb970d19ed7b48e2abc6171ee23397fc"
+    version: "03.76"
+    version_source: "identity-block"
+    date: "11-11-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-111"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm111_11003.760"
+        size: 8490798
+        sha256: "c44af6ec95207dd0cb461993e7d906d68f2f8ac685ab8baca34ebc9edd971317"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "7b8f9d62da7ad493586295b6a9eed8a9dd60902532c9f92c275a00c2b97bb900"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 389712
+        code_id: "8dd09d5dc29220e6584804c0069eab5918e38cbca6bd9ddd306a03b61a2cc066"
+    packages:
+      - file: "RM-111_dp_v_49.0_mcusw03.76.exe"
+        size: 24289581
+        sha256: "2b68927e2b35147a54be46e2b576547820cb07514327081f8f72981a4398350a"
+  - build: "eac4a2d16360ee6839de5af589f7420fd331501b8c961532ddec7298b69e4e0c"
+    version: "03.80"
+    version_source: "identity-block"
+    date: "19-12-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-111"
+    asic_ids:
+      - "1052"
+      - "2051"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm111_11003.800"
+        size: 8499494
+        sha256: "e13bac60c67cf3f6d3096c56b6c83e97696fac3c739ee71d132e2fc876fb2c90"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 917504
+        code_id: "0d928aa2a5a1c0ff4c9a81594791be5591ad2d2d7606352e0201400a0d8b33ae"
+      - slot: "cdsp"
+        at: "0x00AE0000"
+        size: 389712
+        code_id: "c169d3dd3590a03698632cf39a69b858d28faef05fa6ae1b0c3bf0b66ba4c4ab"
+    packages:
+      - file: "RM-111_dp_v_100.0_mcusw03.80.exe"
+        size: 28011606
+        sha256: "ea338b2097b9750855b2d1d86b937f89a72126f1a39e9b82e34cabc1a37967cc"
+      - file: "RM-111_dp_v_57.0_mcusw03.80.exe"
+        size: 25547185
+        sha256: "0e49fffa506c7c8083026caf88e89b3050d544b0d1670c00ef6f2fc457980942"

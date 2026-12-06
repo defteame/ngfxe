@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The UEM companion family (UEM, UEMK, UEMK_EDGE …): a part's facts ([`UemFacts`], literals in `ngfxe-parts`) and a
+//! board's setup of it ([`UemSetup`], in the products crates: the ADC's default scenario, the levels on its inputs, the
+//! LEDs its light outputs drive). [`Companion`](crate::node::Companion) joins the two on the node. Generic structs
+//! reach these only through enum variants (the chip-names rule).
+
+use crate::digest::{digest_fields, digest_keys};
+use crate::fact::{Ev, Fact, FactValue};
+
+/// One condition of a UEM-internal loop: the loop conducts when `(write-port register reg) & mask == eq`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct UemCond {
+    /// The CBUS register number.
+    pub reg: u8,
+    /// The bits compared.
+    pub mask: u16,
+    /// Their value when the loop conducts.
+    pub eq: u16,
+    /// The register's CBUS device when not the part's own ([`UemFacts::cbus_device`]): `Some(2)` for the UEMEK's second
+    /// device; `None` for the UEM's own registers.
+    pub device: Option<u8>,
+}
+
+impl FactValue for UemCond {}
+
+/// A UEM-internal loop that the power-up self-tests close.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct UemLoop {
+    /// The UEM pin driven.
+    pub from: &'static str,
+    /// The UEM pin that echoes it.
+    pub to: &'static str,
+    /// The pin that gates the loop; `None`: ungated.
+    pub gate: Option<&'static str>,
+    /// The gate's conducting level.
+    pub gate_level: u8,
+    /// The level of `to` while the loop is off.
+    pub idle: u8,
+    /// The register conditions, all of which must hold.
+    pub conds: &'static [UemCond],
+}
+
+impl FactValue for UemLoop {}
+
+/// A UEM part's facts (L5), the same on every board that fits it.
+#[derive(Clone, Copy, Debug)]
+pub struct UemFacts {
+    /// Its CBUS device address.
+    pub cbus_device: Fact<u8>,
+    /// The ADC's multiplexer slots.
+    pub adc_channels: Fact<u8>,
+    /// The ADC's result width in bits.
+    pub adc_bits: Fact<u8>,
+    /// The internal loops the self-tests close, in the firmware's order.
+    pub loops: Fact<&'static [UemLoop]>,
+}
+
+/// One default ADC reading: the scenario's value on one channel.
+#[derive(Clone, Copy, Debug)]
+pub struct AdcReading {
+    /// The multiplexer channel.
+    pub channel: u8,
+    /// The reading.
+    pub value: u16,
+    /// Why this value.
+    pub ev: Ev,
+}
+
+/// The ADC readings of the charger input (with and without a charger) and of the charge current (charge switch closed
+/// and open).
+#[derive(Clone, Copy, Debug)]
+pub struct ChargerLevels {
+    /// `VCHAR` with a charger in.
+    pub vchar_in: Fact<u16>,
+    /// `VCHAR` with none.
+    pub vchar_out: Fact<u16>,
+    /// `ICHAR` with the charge switch closed.
+    pub ichar_on: Fact<u16>,
+    /// `ICHAR` with it open.
+    pub ichar_off: Fact<u16>,
+}
+
+/// The accessory connector's ADC levels: the detect line and the headset's hook line.
+#[derive(Clone, Copy, Debug)]
+pub struct HeadsetLevels {
+    /// Detect line, a basic headset plugged in.
+    pub detect_in: Fact<u16>,
+    /// Detect line, nothing plugged in.
+    pub detect_out: Fact<u16>,
+    /// Hook line, nothing plugged in.
+    pub hook_open: Fact<u16>,
+    /// Hook line, a headset in, its button up.
+    pub hook_up: Fact<u16>,
+    /// Hook line, the button down.
+    pub hook_down: Fact<u16>,
+}
+
+/// Bits a status register shows set and clear.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct StatusBits {
+    /// Bits that read 1.
+    pub set: u16,
+    /// Bits that read 0.
+    pub clear: u16,
+}
+
+impl FactValue for StatusBits {}
+
+/// One of a UEM-family part's light outputs: the UEM's two, and the UEMEK's third.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LightOutput {
+    /// The firmware's display light (`DriverR` bit 0, level `DriverPWMR` 3:0; on the UEMEK, level in the second
+    /// device's `0x09`).
+    Dlight,
+    /// The firmware's keypad light (`DriverR` bit 1, `DriverPWMR` 7:4; on the UEMEK all eight bits).
+    Klight,
+    /// The UEMEK's third output, CALLED2 (the second device's `0x1A` bits 0 and 2, its level `0x07`): the chip's driver
+    /// output 5 on its sheet, which the 3220's board names KLIGHT2 \[C:fw\]; or `DriverR` bit 5 at full, the 5140's
+    /// torch \[C:run\].
+    Called2,
+}
+
+impl FactValue for LightOutput {}
+
+/// A UEM-lineage power chip's pin that a connector line lands on, named as in the service manuals' system module
+/// chapters.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[non_exhaustive]
+pub enum UemPin {
+    /// `VCHAR`: the charger input (the DC jack's pin 1, the Pop-Port's charging pads).
+    Vchar,
+    /// `HEADINT`: the accessory detect input (the Pop-Port's ACI line, pin 3).
+    HeadInt,
+    /// `HookInt`: the headset button's input, on the external microphone's lines (the Pop-Port's XMIC, pins 9–10).
+    HookInt,
+    /// `SIMCardDet`: the SIM card's detect input, derived from the battery's BSI line.
+    SimCardDet,
+    /// `VOUT`'s switch: the output that turns on the Pop-Port's accessory supply (pin 4). On the UEMEK boards (RH-37,
+    /// NPL-5) it is the second device's register `0x19` bit 7, which the firmware sets after six reads of the accessory
+    /// line with an identified accessory there \[C:run\]. The UEM boards switch that supply from a SoC GenIO pin
+    /// ([`crate::PointAt::Pin`]).
+    Vout,
+}
+
+impl FactValue for UemPin {}
+
+impl UemPin {
+    /// The power-chip input of a key wired to this pin (`KeyWire::Pmic`); `None` at an output.
+    pub const fn key_input(self) -> Option<crate::keys::PmicInput> {
+        use crate::keys::PmicInput;
+        match self {
+            UemPin::Vchar => Some(PmicInput::Charger),
+            UemPin::HeadInt => Some(PmicInput::Headset),
+            UemPin::HookInt => Some(PmicInput::Hook),
+            UemPin::SimCardDet => Some(PmicInput::SimOut),
+            UemPin::Vout => None,
+        }
+    }
+}
+
+/// Which light output drives which of the board's LEDs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct LightRouting {
+    /// The output feeding the display's LEDs.
+    pub display: LightOutput,
+    /// The output feeding the keypad's LEDs.
+    pub keypad: LightOutput,
+}
+
+impl FactValue for LightRouting {}
+
+/// A board's setup of its UEM; the default scenario is a charged battery with nothing plugged in. The battery and the
+/// phone's draw are the board's ([`Board::battery`](crate::board::Board::battery),
+/// [`Board::draw_ma`](crate::board::Board::draw_ma)).
+#[derive(Clone, Copy, Debug)]
+pub struct UemSetup {
+    /// The default scenario's ADC readings (every other channel keeps the model's default).
+    pub adc: &'static [AdcReading],
+    /// The charger input's levels.
+    pub charger: ChargerLevels,
+    /// The accessory connector's levels.
+    pub headset: HeadsetLevels,
+    /// The status bits a charged backup cell presents (`UEMStatusR`).
+    pub backup: Fact<StatusBits>,
+    /// The light outputs' routing.
+    pub lights: Fact<LightRouting>,
+    /// A thermometer on the A/D, where the board has one.
+    pub thermometer: Option<&'static UemThermometer>,
+}
+
+/// A thermometer on the power chip's A/D (the 5140's NTC): an NTC at the foot of a divider from a supply, both ends of
+/// the divider on A/D channels. The phone computes the NTC's resistance, `R = r_top · sense / (supply − sense)`, and
+/// the temperature by the B equation, `1/T = 1/T25 + ln(R/R25)/B`, with the constants its routine holds.
+#[derive(Clone, Copy, Debug)]
+pub struct UemThermometer {
+    /// The channel on the divider's supply end.
+    pub supply_channel: Fact<u8>,
+    /// The channel on the NTC's end (a UEMEK's slot 14 counts: 14).
+    pub sense_channel: Fact<u8>,
+    /// What the supply end reads.
+    pub supply_reading: Fact<u16>,
+    /// The divider's resistor above the NTC, ohms.
+    pub r_top_ohm: Fact<u32>,
+    /// The NTC's resistance at 25 °C, ohms.
+    pub r25_ohm: Fact<u32>,
+    /// The NTC's B constant, kelvin.
+    pub beta_k: Fact<u16>,
+}
+
+// The machine digest's entries (`crate::digest`).
+
+digest_fields!(UemCond { reg => "reg", mask => "mask", eq => "eq", device => "device" });
+
+digest_fields!(UemLoop {
+    from => "from",
+    to => "to",
+    gate => "gate",
+    gate_level => "gate-level",
+    idle => "idle",
+    conds => "conds",
+});
+
+digest_fields!(UemFacts {
+    cbus_device => "cbus-device",
+    adc_channels => "adc-channels",
+    adc_bits => "adc-bits",
+    loops => "loops",
+});
+
+digest_fields!(AdcReading { channel => "channel", value => "value" } skip { ev });
+
+digest_fields!(ChargerLevels {
+    vchar_in => "vchar-in",
+    vchar_out => "vchar-out",
+    ichar_on => "ichar-on",
+    ichar_off => "ichar-off",
+});
+
+digest_fields!(HeadsetLevels {
+    detect_in => "detect-in",
+    detect_out => "detect-out",
+    hook_open => "hook-open",
+    hook_up => "hook-up",
+    hook_down => "hook-down",
+});
+
+digest_fields!(StatusBits { set => "set", clear => "clear" });
+
+digest_keys!(LightOutput {
+    Dlight => "dlight",
+    Klight => "klight",
+    Called2 => "called2",
+});
+
+digest_fields!(LightRouting { display => "display", keypad => "keypad" });
+
+digest_fields!(UemThermometer {
+    supply_channel => "supply-channel",
+    sense_channel => "sense-channel",
+    supply_reading => "supply-reading",
+    r_top_ohm => "r-top-ohm",
+    r25_ohm => "r25-ohm",
+    beta_k => "beta-k",
+});
+
+digest_fields!(UemSetup {
+    adc => "adc",
+    charger => "charger",
+    headset => "headset",
+    backup => "backup",
+    lights => "lights",
+    thermometer => "thermometer",
+});

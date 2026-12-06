@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-app-model"
+description = "The emulator apps' host-free model: options, configuration, store layout, key map, commands, install flow and flags"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# TypeScript declarations of the protocol's types (`cargo xtask gen ts`, through `ngfxe-app-proto`'s `ts`). Off in every
+# shipped build.
+ts = ["dep:ts-rs"]
+# The install flow (`content::flow`): dropped files planned on the build's content caps and run as the virtual PC's
+# jobs, and the PC module's work over it (`content::module`). Native frontends turn it on; in the browser the flow runs
+# in the PC's own module (`ngfxe-web-pc`). The view types (`content`) are in every build.
+content = ["dep:ngfxe-content", "dep:ngfxe-desc", "dep:ngfxe-pc", "dep:ngfxe-catalogue"]
+
+# Host-free data and rules on every target (the desktop's core, the web core, the PC's module): of the workspace only
+# the session protocol's types, the host services' calendar and URL splitter (no clock, no network), Base64 and the
+# registry's address.
+[dependencies]
+# Base64 for files carried on the page's protocol (`data_url`)
+ngfxe-bytes = { workspace = true }
+ngfxe-emu-proto = { workspace = true }
+ngfxe-host = { workspace = true }
+# ngfxe's public registry address, the page's default (`env`)
+ngfxe-signing = { workspace = true }
+keyboard-types = { workspace = true }
+serde = { workspace = true }
+# the app's environment file (`env::EnvFile::parse`); JSON in tests
+serde_json = { workspace = true }
+toml = { workspace = true }
+ts-rs = { workspace = true, optional = true }
+# `content`: install plans, the build's caps, the virtual PC's jobs
+ngfxe-content = { workspace = true, optional = true }
+ngfxe-desc = { workspace = true, optional = true }
+ngfxe-pc = { workspace = true, optional = true }
+ngfxe-catalogue = { workspace = true, optional = true, features = ["upp"] }
+
+# the PC module's own work, with the flow
+[[test]]
+name = "content_module"
+required-features = ["content"]
+
+[dev-dependencies]
+# the shipped key map's SHA-256 pin
+ngfxe-digest = { workspace = true }
+# synthetic content for the PC module's tests
+ngfxe-content = { workspace = true, features = ["fixture"] }

@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The machine at a glance as the session driver reports it ([`PhoneStatus`], the protocol's `status` event), and the
+//! screen's dimming ([`dim_factor`]). The driver fills a [`PhoneStatus`] after each slice (on the desktop's core
+//! thread, in the web's worker); the page only words it (`src/emulator/apps/ngfxe-app-ui/src/model/status/status.ts`).
+
+#![cfg_attr(
+    feature = "ts",
+    allow(
+        clippy::large_stack_frames,
+        reason = "ts-rs's derive builds a large type's declaration in one frame (PhoneStatus, 24-28 KiB); the feature \
+                  is the generator's alone"
+    )
+)]
+
+use serde::{Deserialize, Serialize};
+
+/// The SIM holder.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum SimHolder {
+    /// No card fitted at all (`--sim none`).
+    #[default]
+    None,
+    /// A card in the holder.
+    In,
+    /// The card out of the holder.
+    Out,
+}
+
+/// The phone's compass as the status shows it: what its software is doing with the part.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum CompassView {
+    /// No compass: the board fits none.
+    #[default]
+    None,
+    /// Powered down: the phone's compass application is closed.
+    Off,
+    /// Calibrating: the phone asks to be turned.
+    Calibrating,
+    /// Measuring: calibrated, reading the heading.
+    Measuring,
+}
+
+/// The network as the status shows it.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum NetView {
+    /// No cell on the air (`--net off`).
+    #[default]
+    Off,
+    /// A cell; the phone not registered yet.
+    Searching,
+    /// Registered on the cell.
+    Registered,
+}
+
+/// The call as the network sees it.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum CallView {
+    /// No call.
+    #[default]
+    None,
+    /// A call for the phone is ringing.
+    Ringing,
+    /// The phone is calling out.
+    Calling,
+    /// A call is up.
+    Active,
+    /// The call is being cleared.
+    Clearing,
+}
+
+/// The machine at a glance, for the window.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PhoneStatus {
+    /// The UEM keeps the phone on.
+    pub powered: bool,
+    /// The display LEDs' level, percent.
+    pub display_light: u8,
+    /// The keypad LEDs' level, percent.
+    pub keypad_light: u8,
+    /// The vibra runs.
+    pub vibra: bool,
+    /// Its level, 0..15.
+    pub vibra_level: u8,
+    /// Anything is audible on the mixer.
+    pub sound: bool,
+    /// The loudest voice's frequency, hertz, as the phone's sound model names it (its inspector's `sound.pitch`, not
+    /// part of the user's surface); 0: none named.
+    pub sound_hz: u32,
+    /// A charger is in.
+    pub charger: bool,
+    /// The charge switch passes the charger's current.
+    pub charging: bool,
+    /// A headset is in.
+    pub headset: bool,
+    /// The headset's button is held.
+    pub hook: bool,
+    /// The SIM holder.
+    pub sim: SimHolder,
+    /// What is in each of the phone's connectors, in the face's order (`Face::connectors`): the accessory's id, or null
+    /// where empty; what the *Phone* menu's accessory items and the configuration's rows show.
+    #[serde(default)]
+    pub attached: Vec<Option<String>>,
+    /// VBAT by the phone's default calibration, mV.
+    pub vbat_mv: u32,
+    /// A Li-ion cell (`--battery`), else VBAT pinned.
+    pub battery_cell: bool,
+    /// The cell's charge, ‰.
+    pub battery_permille: u32,
+    /// The network.
+    pub net: NetView,
+    /// What the phone receives, dBm.
+    pub net_dbm: i32,
+    /// The cell's name.
+    pub net_name: String,
+    /// The call.
+    pub call: CallView,
+    /// The other party.
+    pub call_peer: String,
+    /// Machine time since the session opened, milliseconds.
+    pub guest_ms: u64,
+    /// The step count.
+    pub steps: u64,
+    /// Machine time per wall time over the last second or more, percent (0: not measured yet).
+    pub speed_pct: u32,
+    /// Guest time stopped.
+    pub paused: bool,
+    /// Not paced: as fast as it goes.
+    pub fast: bool,
+    /// Offscreen (a `--shot` rendering): never paced.
+    pub offscreen: bool,
+    /// The phone keys down, a bit per key index (the translator's view).
+    pub keys_down: u64,
+    /// The host camera the phone sees live, by name, while it does (the window shows it).
+    pub live_camera: Option<String>,
+    /// The host microphone the phone hears live, by name, while it does (the window shows it).
+    pub live_mic: Option<String>,
+    /// The phone uses its camera now (its viewfinder, a still), held in machine time (a sustained stream of pictures,
+    /// never one): a page that asks for the camera on demand then asks the host for it. Reported only for a phone whose
+    /// options ask (`ask`).
+    #[serde(default)]
+    pub camera_in_use: bool,
+    /// The phone listens to its microphone now (a call, the voice recorder, a voice tag), held like the camera's use.
+    /// Reported only for a phone whose options ask.
+    #[serde(default)]
+    pub mic_in_use: bool,
+    /// The loudest sample the phone read from its microphone since the last status (0 to 32,768: silence, or not
+    /// listening), its own sound or the live one: a level meter's value. It sends no status by itself; each status
+    /// carries the loudest since the previous one.
+    #[serde(default)]
+    pub mic_level: u16,
+    /// The internet through this computer (`--net internet=host`), while the phone has it: what the host has fetched
+    /// for it.
+    #[serde(default)]
+    pub internet: Option<Box<InternetView>>,
+    /// Why the phone's state is not being kept now (its keep did not open, or storage refused it): what the bar's mark
+    /// shows meanwhile. Empty while the state is kept.
+    #[serde(default)]
+    pub not_kept: String,
+    /// The phone's compass, where it has one: whether it is calibrating (the page asks the person to turn the phone).
+    #[serde(default)]
+    pub compass: CompassView,
+}
+
+/// What the host has done for the phone's internet: the launchers' status.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct InternetView {
+    /// Where the pages come from, for people: this computer, ngfxe's relay, a canned internet.
+    pub through: String,
+    /// The operator's gateway passes pages on as their sites served them (`--net content=served`); false: adapted for
+    /// the phone. The session's setting, reported with what the host fetched.
+    #[serde(default)]
+    pub as_served: bool,
+    /// Requests the phone's gateway made.
+    pub requests: u64,
+    /// Requests answered.
+    pub answered: u64,
+    /// Octets of the pages fetched.
+    pub octets: u64,
+    /// The last failure, until a page comes again.
+    pub last_error: Option<String>,
+}
+
+/// The screen as its light leaves it: an unlit transflective panel is still readable, only darker (40 % at no light to
+/// 100 % at full); a switched-off phone is unlit. A rendering choice, not a measurement; screenshots are never dimmed.
+#[must_use]
+pub fn dim_factor(powered: bool, display_light: u8) -> u32 {
+    let light = if powered { u32::from(display_light.min(100)) } else { 0 };
+    40 + 60 * light / 100
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_screen_dims_with_its_light() {
+        assert_eq!(dim_factor(true, 100), 100);
+        assert_eq!(dim_factor(true, 0), 40);
+        assert_eq!(dim_factor(false, 100), 40);
+        assert_eq!(dim_factor(true, 50), 70);
+    }
+}

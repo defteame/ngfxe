@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-20): the skin editor opens a person's own package from its card's *Edit*, read by the core
+# (`skin_open`, `skinedit::opened`, `skin_file`).
+#
+# Fails without it [C:run]: SkinEditor.test.tsx's "opens a person's own package from its card's Edit", skinOpen.test.ts
+# and the shell's `skinedit::tests`. No shot moves. No machine or A/B output moves.

@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor's side panels fold to rails under 1100 px wide, and by hand (Ctrl+\).
+#
+# Fails without it [C:run]: SkinEditor.test.tsx's "folds its panels to rails under 1100 px wide ..." and "folds its
+# panels by hand on a wide window ...". Moves in the shot matrix: the states at 820 and 1024 px, and the fold buttons
+# from 1440. Shot-matrix baselines retaken. No machine or A/B output moves.

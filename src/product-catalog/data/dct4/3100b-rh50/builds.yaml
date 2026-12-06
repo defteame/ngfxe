@@ -1,0 +1,149 @@
+schema: 7
+designator: "RH-50"
+census: "joined"
+
+library:
+  - row: 44
+    designator: "RH-50"
+    packages: 8
+    mcu_sw_versions: 4
+    first_version: "03.03"
+    last_version: "05.01"
+    source: "prior:manifest row 44"
+census_packages: 4
+
+flash_ids:
+  - "0001:277E"
+  - "0020:88C0"
+  - "0089:8808"
+  - "00EC:22F2"
+  - "00EC:22FA"
+
+builds:
+  - build: "0f6af346c2ae25a41d6c4e1fda3e220a150329fb87557ebd80b33996d769ad46"
+    version: "03.03"
+    version_source: "identity-block"
+    date: "16-10-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-50"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh50__03.030"
+        size: 5726189
+        sha256: "17f993743035c0c6a5377a054b80abdda928cc65c56e30b22295148765999018"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 573180
+        code_id: "f132695c82093b25de3d20133d7a17adf00bb65eda1cd4d1fae9ee597a9b19cd"
+    packages:
+      - file: "RH-50dp_v_1.00_mcusw_3.03.exe"
+        size: 9046035
+        sha256: "89c0b713c6411a205e69c5d2feb6b01104b81a762bfa607a8b704949f6207b9e"
+  - build: "1397be3f58dba74c8829719b5dc49603b73a23cb5b5920724d79e956e780432f"
+    version: "04.03"
+    version_source: "identity-block"
+    date: "21-04-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-50"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh50__04.030"
+        size: 5726209
+        sha256: "1f767463c7ab7928a5b0c7ed8972a3275c7b63afcab174a04de6a13f8b2804e8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 573180
+        code_id: "7600b99751ba66a5ed633da0422e2dfdb671d79e24bab25d902d07a450316d75"
+    packages:
+      - file: "RH-50dp_v_2.00_mcu04.03.exe"
+        size: 13906598
+        sha256: "25f517efc41441b16d4b620f031512fee2606063e7ac811117ccd1864a8d7e41"
+  - build: "ee3b68c565a7bfb6eb98bfa8f307bb8bac23dff3d9ff9eec41f8571e57fae015"
+    version: "04.75"
+    version_source: "identity-block"
+    date: "01-09-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-50"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh50__04.750"
+        size: 5740491
+        sha256: "1546ddbf6ce3ada9d7a5543a1b17843659a241768120a03cb808ec9b819c1726"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 573180
+        code_id: "024f0cc119ccb15b51fad670349cb3e6f43d506b459e957d2f395a6b7752455c"
+    packages:
+      - file: "RH-50dp_v_3.00_mcusw4.75.exe"
+        size: 8319801
+        sha256: "7fb41ad7a0c170c262b4b2d7c739ee750dd8079c4e4685acbb5acc85dcc2a51d"
+  - build: "3fe0c36bc031aac48c408ea042d90fe7412d176599bb0d571b929082e9d13b59"
+    version: "05.01"
+    version_source: "identity-block"
+    date: "15-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-50"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh50__05.010"
+        size: 5743537
+        sha256: "9f3f6fb5fdf8b877c78545d3d2e7ae6ab4530ae6ffc209da07bc0b0478268dc0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 573180
+        code_id: "31969658a9a51c9c5d1a393ac6a3f767373d9174cdfc0ca40434b7ce111787d3"
+    packages:
+      - file: "RH-50dp_v_4.00_mcu05.01.exe"
+        size: 8257336
+        sha256: "673de4def88d4eae3f8e18313c25e4675e2cfe163957c510c22674135d0d7fe6"

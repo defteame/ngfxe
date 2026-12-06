@@ -1,0 +1,514 @@
+schema: 7
+
+summary:
+  designator: "RM-38"
+  aliases: []
+  model: "3250"
+  names:
+    - "3250"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPGSM v1.1"
+  pmic:
+    - "Retu 3.02"
+    - "Tahvo 5.2"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S60 3rd"
+  announced: "2005-09-26"
+  released: "2006-03"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 19
+  mcu_sw_versions: 17
+  first_version: "1.00"
+  last_version: "13.02"
+  census: "joined"
+  builds: 6
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-38"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    value: "BB5 ('BB5.0' in the clocking and CBUS paragraphs); 'based on G3.1S, RAP GSM engine'"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 15, p. 224, p. 227"
+  names:
+    - value: "Nokia 3250 (the manuals print only 'RM-38'); a twist phone: the lower block with keypad, camera and music keys turns against the upper block"
+      evidence: "[C:fw]"
+      source: "doc:rm38/L3L4-Iss1 p. 15, p. 221"
+    - value: "name from the archive and the matrix"
+      evidence: "[C]"
+      source: "prior:matrix row 3250 / 3250b RM-38"
+  relations:
+    - value: "RM-40 = 3250b, named in the archive's name only - no RM-40 document in the archive, the difference is not documented"
+      evidence: "[C] [U]"
+      source: "prior:matrix row 3250 / 3250b RM-38"
+    - value: "hardware twin of the 5500 RM-86: same RAPGSM v1.1, RETU 3.02, TAHVO v5.2, 2x256 Mbit NOR + 256 Mbit DDR combo, BC4-ROM Bluetooth, TEA5761UK FM"
+      evidence: "[D]"
+      note: "from the two manuals' parts lists"
+  radio:
+    value: "EGSM 900 / GSM 1800 / GSM 1900, GPRS and EGPRS multislot class 10; no WCDMA"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 15, p. 19"
+  ui_platform:
+    - value: "'Series 60 Platform on Symbian operating system' (edition not printed)"
+      evidence: "[C:fw]"
+      source: "doc:rm38/L3L4-Iss1 p. 15-16"
+    - value: "Symbian OS 9.1, S60 3rd Edition"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3250, read 2026-10-09"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2005-09-26"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200509/1013110_5.html (http://web.archive.org/web/20051102034951/http://press.nokia.com/PR/200509/1013110_5.html), read 2026-10-10"
+      note: "Nokia's release: dated 'September 26, 2005'; title 'Nokia 3250: A music phone with a twist.'; expected at the announcement: 'expected to start shipping in the first quarter 2006'"
+    - value: "2005-09"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_3250-1296.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2005, September"
+  released:
+    - value: "2006-03"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1063097 (http://web.archive.org/web/20060713192830/http://www.nokia.com/A4136001?newsid=1063097), read 2026-10-10"
+      note: "Nokia's release: release of 11 Jul 2006: 'The Nokia 3250 music phone began shipping in March 2006'"
+    - value: "2006-Q1"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1064849 (http://web.archive.org/web/20060831132614/http://www.nokia.com/A4136001?newsid=1064849), read 2026-10-10"
+      note: "Nokia's report: Q2 2006 results: 'Since its launch in Q1, the Nokia 3250 music phone has sold more than 1 million units'"
+  dates:
+    value: "schematics 1.0 2005-11-11; L3/L4 Issue 1 2006-02; L1/L2 3.0 2007-07-05"
+    evidence: "[C:fw]"
+    source: "archive file names"
+
+silicon:
+  family:
+    - value: "one node: the RAPGSM (D2800) is both the GSM/EDGE modem and the S60 processor - 'digital baseband consists of ISA based modem and application sections', no separate application processor"
+      evidence: "[C:fw]"
+      source: "doc:rm38/L3L4-Iss1 p. 222, p. 234"
+    - value: "the RAPGSM owns the display (MeSSI), the key matrix (GENIOs), microSD (GENIOs), USB, the camera path, Bluetooth and FM control"
+      evidence: "[C:fw]"
+      source: "doc:rm38/L3L4-Iss1 p. 225-228, p. 231"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAPGSM V1.1 PA, uBGA289 (schematic label RAPGSM_V1.1PA)"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm38/L3L4-Iss1 p. 36; doc:rm38/Sch1.0 p. 4"
+      note: "[C] prior:matrix row 3250 / 3250b RM-38"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia code not printed"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101001101 010C192101001101"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: "ARM926 MCU as the main processor of the RAPGSM's processor subsystem"
+      evidence: "[C:fw]"
+      source: "doc:rm38/L3L4-Iss1 p. 234"
+    - value: "'ARM 9, 235 MHz'"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_3250-1296.php, read 2026-10-09"
+    - value: null
+      evidence: "[U]"
+      note: "the chip vendor's name of the RAPGSM is not given by the pages read"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "38.4 MHz RF clock from the VCTCXO (RfClkP/N), sliced inside the RAPGSM to a 19.2 MHz SYSCLK; 32.768 kHz sleep clock from RETU's crystal; SMPS Clk 2.4 MHz from RAPGSM to TAHVO (0 in deep sleep); BT Clk 38.4 MHz from the Ahne RF ASIC; CBUS clock 2.4 MHz; reset delay typically 16 ms on the 32 kHz clock"
+      evidence: "[C:fw]"
+      source: "doc:rm38/L3L4-Iss1 p. 222, p. 224-225, p. 227, p. 234"
+    - value: "core clock 235 MHz"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_3250-1296.php, read 2026-10-09"
+  dsp:
+    - value: "Lead3 PH3 DSP inside the RAPGSM, with the speech codec among its peripherals"
+      evidence: "[C:fw]"
+      source: "doc:rm38/L3L4-Iss1 p. 234"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 1 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    value: "D2200 RETU 3.02 (TFBGA108): start-up and reset, charger detection, battery monitor, 32.768 kHz clock, RTC with back-up battery, SIM interface (VSIM1), stereo audio codecs and amplifiers, ADC, regulators, vibra; N2300 TAHVO V5.2 LF (TFBGA84): supply generation, charge control and switch, USB/FBUS interface, VOUT accessory regulator 2.5 V; both on CBUS under the RAPGSM (four-wire, half-duplex, 2.4 MHz)"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 36, p. 39, p. 224, p. 227, p. 234; doc:rm38/Sch1.0 p. 2-3"
+  companions:
+    - value: "camera hardware accelerator and its regulator on the lower PWB 1KB (part not named in the pages read)"
+      evidence: "[C:fw] [U]"
+      source: "doc:rm38/L3L4-Iss1 p. 221, p. 226"
+    - value: "microSD regulator and level shifter N3200 LP3928; stereo class-D speaker amplifier TPA2012D2; analogue switches TS5A3159; an external white-LED driver (up to 18 V)"
+      evidence: "[C:fw]"
+      source: "doc:rm38/L3L4-Iss1 p. 39, p. 224, p. 233-234, p. 236; doc:rm38/Sch1.0 p. 4"
+    - value: "by the images: the chip names the software spells: RAP3 RAPGSM UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "one RF ASIC N7505 AHNE301A (TFBGA144), 'Ahne'; GSM/EDGE PA RF9282 (N7520); VCTCXO 38.4 MHz G7501; VCO G7500"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm38/L3L4-Iss1 p. 37, p. 39, p. 224; doc:rm38/Sch1.0 p. 7"
+    note: "[C] prior:matrix row 3250 / 3250b RM-38"
+
+memory:
+  flash:
+    - value: "NOR: 512 Mbit as 2 x 256 Mbit inside the combo D3000 ('256M+256M NOR'); no NAND"
+      evidence: "[C:fw]"
+      source: "doc:rm38/L3L4-Iss1 p. 36, p. 222, p. 234; doc:rm38/Sch1.0 p. 4"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "256 Mbit DDR SDRAM inside the same combo D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm38/L3L4-Iss1 p. 36, p. 222, p. 234"
+    - value: "web: 32 MB SDRAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3250, read 2026-10-09"
+    - value: "against 64 MB RAM"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_3250-1296.php, read 2026-10-09"
+  nand_combo:
+    value: "one combo D3000 = 2 x 256 Mbit NOR + 256 Mbit DDR, FBGA133 11.1 x 10.1 mm; no NAND, no mass memory"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 36, p. 222"
+  card:
+    value: "microSD, hot swap, on the RAPGSM's GENIO lines (clock on Genio09, max 25 MHz), supply VMMC 2.85 V from an external regulator, card detection by an external switch; 'expandable up to 1 GB'; reader X3200"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 15-16, p. 227-228, p. 238"
+  user_drive:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in the pages read"
+    - value: "10 MB internal"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_3250, read 2026-10-09"
+
+parts:
+  display:
+    value: "one: 176 x 208 pixels, 262144 colours, active area 2.12 inch, with built-in display RAM, driven by the RAPGSM over MeSSI through EMC filters; four white LEDs"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 15, p. 230-231, p. 233"
+  keypad:
+    value: "24 keys + joystick in three keyboards - upper (7 function keys, PHS flex), lower (12 numeric keys, numeric flex), music keys (4, lower PWB) - one matrix on the RAPGSM's keyboard GENIO lines; power key in the antenna module; twist position from three Hall sensors"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 221, p. 225, p. 231"
+  camera:
+    value: "one: 2 megapixel SMIA module (1600 x 1200), 4x digital zoom, in the lower block on the UI/camera flex; accelerator (HWA) and regulator on the lower PWB; no second camera"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 15-16, p. 226"
+  audio:
+    value: "RAPGSM + RETU's codec: 8 mm earpiece, electret microphone, stereo 20 mm speakers on a class-D amplifier TPA2012D2, accessory audio on the Pop-Port (analogue switches TS5A3159 attenuate the headset in IHF mode)"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 234-238"
+  fm:
+    value: "TEA5761UK (N6156), controlled over I2C, stereo output into RETU's MIC3 input, headset as antenna"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 39, p. 226; doc:rm38/Sch1.0 p. 6"
+  bluetooth:
+    value: "BC4-ROM1.0RDL chip (N6030), Bluetooth 2.0, 38.4 MHz clock from the RF ASIC, own LDO"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 15, p. 39, p. 224-225; doc:rm38/Sch1.0 p. 6"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "none found (no IrDA part in the parts rows or the system chapter read); looked in: doc:rm38/L3L4-Iss1 p. 15-17, p. 36-39, p. 221-240"
+  usb:
+    value: "USB 2.0 full speed (12 Mbit/s), the RAPGSM is the USB controller; USB and FBUS multiplexed between TAHVO and RAPGSM; through the Pop-Port (cable CA-53)"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 16-17, p. 225, p. 227"
+  connector:
+    value: "Pop-Port system connector X2000 (USB, headset, ACI, VOUT) on the PHS flex; charger X2002; SIM X2700; microSD X3200; battery X2070; a test pattern on the PWB under the battery"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 221, p. 226, p. 237-238"
+  vibra:
+    value: "on RETU's vibra output; the motor sits on the lower PWB"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 17, p. 235, p. 237"
+  lights:
+    value: "white LEDs: 2 upper keyboard, 4 numeric keyboard, 2 music keys, 4 in the display module; one external white-LED driver (backlight SMPS, max 18 V)"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 224, p. 233"
+  sensors:
+    value: "three Hall switches for the twist position (magnet in the lower block); battery temperature NTC (BTEMP); no accelerometer, no light sensor found"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 225, p. 230"
+  battery:
+    value: "one SIM under the battery, 1.8 / 3 V on RETU's SIM1 interface (VSIM1), detection through BSI; battery BP-6M (Li-polymer), 3-pole connector X2070 (VBAT, BSI, GND); charging switch and control in TAHVO; back-up battery for RETU's RTC"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 17, p. 19, p. 227, p. 229-230, p. 240"
+  unusual:
+    value: "twist form factor with three Hall sensors and a two-PWB build; an S60 3rd phone on a single RAPGSM (no application processor); Pop-Port; WLAN: none; GPS: none; touch: none; TV-out: none"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 15-17, p. 221, p. 225"
+
+boards:
+  engine:
+    value: "System/RF module 1HX in the upper block (schematic board 1hx_13a): RAPGSM and memory on the back, EM ASICs, RF, Bluetooth and FM on the top; lower PWB 1KB (camera accelerator, music keys, IHF, vibra); numeric flex 1KP (keyboard, camera socket); PHS flex 1KN (function keys, system connector); blocks joined by a 50-pin connector and a main flex"
+    evidence: "[C:fw]"
+    source: "doc:rm38/L3L4-Iss1 p. 17, p. 221; doc:rm38/Sch1.0 p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no HWID table at this depth"
+
+firmware:
+  census:
+    value: "6 builds; depth sampled: read from 2 packages staged from the full library (RM38_EMEA_APAC_10.00.exe, rm38_CareDP_17.3_RM-38.exe); packages: listed 19 ok 2; images by role: bb5 7 core 6 erase-only 5 rofs 56; versions 04.14 to 04.60; decryption none needed, plain 6; the Care packing lists' versions 04.60 V 04.14 (groups APAC_Default APAC_Variants EMEA_Default EMEA_Variants)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "19 packages named for the type in the full library's listing; 17 versions by name, 1.00 to 13.02; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 19 installers in 19 members, 1.76 GiB; package styles: region_sw x15; CareDP x3; mcusw x1; software versions by name: 15 (1.00 .. 13.02); data-package versions: 4 (2.01 .. 17.3); variants by name: APAC x16; EMEA x15; LTA x6; CHINA x4"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM38_EMEA_APAC_10.00.exe (largest, 276 MB); rm38_CareDP_17.3_RM-38.exe (latest, 44 MB)"
+  versions:
+    value: "04.14, 04.60"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from package)"
+    note: "the Care packing lists spell this version with a letter before it ('V 04.14'); the builds' core files spell it bare, and so does the catalog since schema 3"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101001101 010C192101001101 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x400; partitions written (name=size): CMT MCUSW=29687808 CMT SOS+CORE1=9900032 CMT NOLO=9320 CMT PMM_CONF=1272 CMT DSP0=909216 CMT SOS+ISASW=1883352 CMT UPDAPP=261120 CMT RAP3=0 CMT SUSD=1024 CMT PMM=393216 CMT SOS-USER=10485760 CMT SOS+EXT0=15728640; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: ext-rom.eka2 rom.eka2; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v4t CMT:PMM_CONF=none/v4 CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 1 distinct programs by CodeId, 908240 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "15 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "35 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  symbian:
+    value: "platform tokens Series60v3.0; device drivers in the ROM's listing: aamdaifdriver.ldd bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd custom.ldd dataport.csy ecacm.csy ecuart.csy elffs.fsy elocal.fsy elocd.ldd esound.ldd eusbc.ldd iscdriver.ldd iscdriverextension.ldd iscisimultiplexer.ldd lcd.ldd medint.pdd medlfs.pdd medsd.pdd msfs.fsy phonetsy.tsy secldd.ldd sim.tsy sisadriver.ldd usbisa.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapgsm-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "ahne"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-176x208"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bp6m"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 19 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2005; S60 3rd (Symbian OS 9.1); RAPGSM v1.1; none; Retu 3.02 + Tahvo 5.2; oddities: twist, 3 Hall sensors, Pop-Port, NOR + DDR; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: L3L4-Iss1 = `L3 L4 Issue 1 2006-02 RM-38/Service Manual of RM-38 (level 4).pdf` (265 p.: general p. 15-19, parts rows p. 36-39, system module p. 221-240); Sch1.0 = `Schematics 1.0 2005-11-11 RM-38/3250_schematics.pdf` (9 sheets, labels only); L1L2-3.0 = `L1 L2 3.0 2007-07-05 RM-38` (p. 1). Not read: troubleshooting chapters. Missing: any RM-40 document, the lower PWB 1KB schematic, HWID information"
+  documents_status: null
+  web: []

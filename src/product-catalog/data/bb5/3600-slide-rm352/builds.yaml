@@ -1,0 +1,102 @@
+schema: 7
+designator: "RM-352"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-352"
+    packages: 23
+    mcu_sw_versions: 6
+    first_version: "04.11"
+    last_version: "07.23"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT"
+census_packages: 2
+
+builds:
+  - build: "6fa58bdb0a1464510f2c1e628a95c759b1d1644447a5ae2a8536ace392abcfde"
+    version: "04.11"
+    version_source: "identity-block"
+    date: "24-06-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-352"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm352__04.11.mcusw"
+        size: 22023515
+        sha256: "6fa58bdb0a1464510f2c1e628a95c759b1d1644447a5ae2a8536ace392abcfde"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x014E0000"
+        size: 1617168
+        code_id: "938ad592855f13c6ca1b03931583e412e63111b4404862666f3f916a4f4957de"
+    packages:
+      - file: "RM-352_DP20_1.00__sw-04.11.exe"
+        size: 47906292
+        sha256: "9eaf78394e84344f05c7822b0e6c795253a689203c03b0aa137ee50ef4d9e5c5"
+  - build: "85daca3859e3228699423dd3cd350f262ba6a5d19eee55461b04f7571089d899"
+    version: "07.23"
+    version_source: "identity-block"
+    date: "17-07-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-352"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm352__07.23.mcusw"
+        size: 22313585
+        sha256: "85daca3859e3228699423dd3cd350f262ba6a5d19eee55461b04f7571089d899"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x014E0000"
+        size: 1618036
+        code_id: "d59358fa76018c98ef428bd5bf0a5432fe3f49718e98743311850c14ad71e2b1"
+    packages:
+      - file: "rm352_CareDP_6.00_07.23-57.23.exe"
+        size: 130080490
+        sha256: "59d20d91ef6e5ba80f52f6d9b8705efc5c0ec3f10be0942bdb9ea8d1edb17e5b"
+  - build: "2c716bd29e396ca8a0541fae8d5883288dd81ef6b01c6723b990fc0d5ff88ebf"
+    version: "57.23"
+    version_source: "identity-block"
+    date: "17-07-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-352"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm352__57.23.mcusw"
+        size: 22310257
+        sha256: "2c716bd29e396ca8a0541fae8d5883288dd81ef6b01c6723b990fc0d5ff88ebf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x014E0000"
+        size: 1618036
+        code_id: "d59358fa76018c98ef428bd5bf0a5432fe3f49718e98743311850c14ad71e2b1"
+    packages:
+      - file: "rm352_CareDP_6.00_07.23-57.23.exe"
+        size: 130080490
+        sha256: "59d20d91ef6e5ba80f52f6d9b8705efc5c0ec3f10be0942bdb9ea8d1edb17e5b"

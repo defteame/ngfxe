@@ -1,0 +1,231 @@
+schema: 7
+designator: "RM-158"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-158"
+    packages: 16
+    mcu_sw_versions: 15
+    first_version: "7.00"
+    last_version: "51.02"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC"
+census_packages: 8
+
+builds:
+  - build: "219c55e0328b47aad412d12d2197d6560d6d94205bbb6e6d231e94a065ad8bfa"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM158_V3.10.023.core"
+        size: 35261892
+        sha256: "219c55e0328b47aad412d12d2197d6560d6d94205bbb6e6d231e94a065ad8bfa"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "0b16640d7a149b6cc88e51a75f7f73af54cf0f7d1d8b606e1a435a2dd80e48ca"
+    packages:
+      - file: "N91 RM-158/RM-158_8GB_300060_APAC_N91-6.exe"
+        size: 44637791
+        sha256: "62ca7cc1b9df22c04129aa15964478ee1e3c893e3495fe3ffa2ff53044534a88"
+  - build: "534a2dd083c426d31bc1eae589055704d61937b276c9fc7007597fbf40a5d1cd"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM158_V2.00.052.core"
+        size: 33569608
+        sha256: "534a2dd083c426d31bc1eae589055704d61937b276c9fc7007597fbf40a5d1cd"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "713112a5bde0f4d23504ae03062fe6a9659bb3e628ba15f2a5948c820b926a30"
+    packages:
+      - file: "N91 RM-158/RM-158_APAC_27.00.exe"
+        size: 42811972
+        sha256: "d44962592732da39dfd9d24a40a81ec2254e1f918657fe5e17b93d2594fc5307"
+  - build: "6328f083c24924f299f6c73533907fc48efb1dbe66ccd92471b078df3ba5c354"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM158_V1.10.030.core"
+        size: 33755772
+        sha256: "6328f083c24924f299f6c73533907fc48efb1dbe66ccd92471b078df3ba5c354"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273882
+        code_id: "389cfcd47e17cd4a1048b7d1586a6eb98bbb837bd6273333b824b9a28d8acd0f"
+    packages:
+      - file: "N91 RM-158/RM-158_APAC_7.00.exe"
+        size: 45261870
+        sha256: "3928a878d5793d0c528f6b820c4e339273c98271b43d9c05e8bccf357a8afbd1"
+  - build: "67ab23c974b46a3c7d84b95550141543bb78024dbfccae02a9bcb35180cf174b"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM158_V3.01.007.core"
+        size: 35241393
+        sha256: "67ab23c974b46a3c7d84b95550141543bb78024dbfccae02a9bcb35180cf174b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "713112a5bde0f4d23504ae03062fe6a9659bb3e628ba15f2a5948c820b926a30"
+    packages:
+      - file: "N91 RM-158/RM-158_8GB_APAC_8.01.exe"
+        size: 36051965
+        sha256: "e2d41313b59d89979d7a29abc5da4e7c020b076c7740fb58296e1c32282a64ba"
+  - build: "cc9a87dd8813c640df11d437b2560c2ba334dc5d736fd5c77e09d82c0e6912bc"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM158_V2.20.008.core"
+        size: 33596251
+        sha256: "cc9a87dd8813c640df11d437b2560c2ba334dc5d736fd5c77e09d82c0e6912bc"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "713112a5bde0f4d23504ae03062fe6a9659bb3e628ba15f2a5948c820b926a30"
+    packages:
+      - file: "N91 RM-158/RM-158_APAC_51.00.exe"
+        size: 42824032
+        sha256: "c956e72a17f3d089123b0698b7b6f88de2ffdec8a9b46e28d9fd5b313664cce5"
+  - build: "ce063e8a030ae99056436c808a8363377762f7e94c2c693e0f3ccedefdb8f25d"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM158_V2.10.013.core"
+        size: 33592136
+        sha256: "ce063e8a030ae99056436c808a8363377762f7e94c2c693e0f3ccedefdb8f25d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "713112a5bde0f4d23504ae03062fe6a9659bb3e628ba15f2a5948c820b926a30"
+    packages:
+      - file: "N91 RM-158/RM-158_APAC_30.00.exe"
+        size: 42819869
+        sha256: "69b7f5270c1b964c6bd37df63efa0cfa012e3912c4bee14946450ea400747849"
+  - build: "dbf9fabf7f7f511eddc068738b1cb59595d35eb82a9c13251bca1e8dd0f11013"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM158_V3.00.060.core"
+        size: 35505289
+        sha256: "dbf9fabf7f7f511eddc068738b1cb59595d35eb82a9c13251bca1e8dd0f11013"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "713112a5bde0f4d23504ae03062fe6a9659bb3e628ba15f2a5948c820b926a30"
+    packages:
+      - file: "N91 RM-158/RM-158_8GB_APAC_8.00.exe"
+        size: 44196287
+        sha256: "3878ba0fb4b29693368225961be2d5ea79c5320381369236b0f3c7a1becbb648"
+  - build: "df01b884fab7a72fd188b0dc642d883240c477f9492e1959ca39fd5c08d461b3"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM158_V3.02.001.core"
+        size: 35241393
+        sha256: "df01b884fab7a72fd188b0dc642d883240c477f9492e1959ca39fd5c08d461b3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "713112a5bde0f4d23504ae03062fe6a9659bb3e628ba15f2a5948c820b926a30"
+    packages:
+      - file: "N91 RM-158/RM-158_8GB_APAC_8.02.exe"
+        size: 43551068
+        sha256: "1ae4083add2d64689810f3141bc7e5168648df06a900e6acbe3277e79821f674"

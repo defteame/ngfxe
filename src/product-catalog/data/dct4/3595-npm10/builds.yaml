@@ -1,0 +1,124 @@
+schema: 7
+designator: "NPM-10"
+census: "joined"
+
+library:
+  - row: 25
+    designator: "NPM-10"
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "08.12"
+    last_version: "08.62"
+    source: "prior:manifest row 25"
+census_packages: 3
+
+flash_ids:
+  - "0001:227E"
+  - "0001:277E"
+  - "0004:227E"
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0020:88DC"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22FA"
+
+builds:
+  - build: "8f374ccf5bb21285bd2271f38726de2bda1d2f6ef697ee5e73095998d535ec42"
+    version: "8.12"
+    version_source: "identity-block"
+    date: "27-10-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-10"
+    asic_ids:
+      - "0010"
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npm10_8.120"
+        size: 5839411
+        sha256: "69eb17a32c7b607199c6f06f78c91d97a231fff8c2774a7f4ebe27046d32674b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 450300
+        code_id: "dbeb91d36bdeca7b6c97bb6cdab720ea6f25a8817aa0fc471c2245bbfc6e4e2c"
+    packages:
+      - file: "NPM-10_dp_v_6.0_mcusw_8.12.exe"
+        size: 8800255
+        sha256: "69b88f957bb1c8ac4b3b364b5bbf5b3c01330764dea6aec23e196481f166e6d1"
+  - build: "275204cc36b4315b8eab2c9143709bfc77a391cfb17f3c644a8fa951fe223155"
+    version: "8.18"
+    version_source: "identity-block"
+    date: "06-02-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-10"
+    asic_ids:
+      - "0010"
+      - "0120"
+      - "0121"
+      - "1120"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npm10_8.180"
+        size: 5815437
+        sha256: "e564d9fd99b0124d6217a3ca50fc8c40bcc90962de638b489b2ab39cbcb01c15"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 450300
+        code_id: "0a46b2c75d6a7c303d0f4a879a26acf86f8f90e57e79e8d64b50bba77ad30eb9"
+    packages:
+      - file: "NPM-10_dp_v_8.0_mcusw_8.18.exe"
+        size: 9916445
+        sha256: "eaa531992c4f7fbcb80b3c9abfc2524125b9eb7c58a7ed5408d26369eb0bceff"
+  - build: "0ecc3adc2d537afa452461c0d63c3370dea81e891e1e26183544c45878f35f47"
+    version: "8.62"
+    version_source: "identity-block"
+    date: "01-09-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-10"
+    asic_ids:
+      - "0010"
+      - "0120"
+      - "0121"
+      - "1120"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npm10_8.620"
+        size: 5819469
+        sha256: "40213a28178a7e016e859852046db2070d43a35d1daba0644c80f52a5e94552d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 450300
+        code_id: "ecd5dde42141f653f200574ae68ca7655b61473eb99ab55ad9dd832f9dd8d7f7"
+    packages:
+      - file: "NPM-10_dp_v_10.0_mcusw_8.18_8.62.exe"
+        size: 13963069
+        sha256: "6fe2bcb0a1a672ec07e82d8f28c80a4d2ba066c385f0ef07c83a0c6aa32dcba7"

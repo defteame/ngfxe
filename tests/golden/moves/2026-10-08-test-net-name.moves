@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-10-08): the names the machine gives are its own. The default cell is "ngfxe Test Net" (short name
+# "ngfxe"), the built-in SIM's service provider name is "ngfxe", the infrared peer's nickname is "ngfxe-peer". Same
+# lengths; no layout changed. MACHINE_BEHAVIOUR 8 -> 9. Run with `--scenario-mode record`, both sides on the head's
+# dies.
+#
+# The names are in the `net` and `sim.minisim` sections from step 0 and in the phone's RAM (`space`) by 50 M steps.
+# The MCU's timeline then moves: between 75 M and 100 M on five builds (the first differing trace line at 77.65 M on
+# RH-20 04.08, 79.56 M on RM-37 03.10 and 04.10, 81.37 M on 04.20 and 04.40), at 232.4 M on RH-20 06.34. The DR4T's
+# 6 M steps hold.
+#
+# On screen only the network's name moves: 247 of the default tier's 1,364 frames, 207 in the idle screen's name row
+# (glass 12,29 to 110,44) and 40 in the settings screens. The phone keeps the name in its permanent memory, so the six
+# dies move (tests/golden/scenarios.json `_dies`), and so does a saved NOR.
+
+# The boot: through 75 M the names' sections alone, whole snapshots from 100 M; stdout and stderr follow the timeline.
+expect boot/*/s-25000000.snap#net,sim.minisim
+expect boot/*/s-50000000.snap#net,sim.minisim,sim.card,space
+expect boot/*/s-75000000.snap#net,sim.minisim,space
+expect boot/*/s-1????????.snap
+expect boot/*/s-2????????.snap
+expect boot/*/s-3????????.snap
+expect boot/*/s-4????????.snap
+expect boot/*/s.snap
+expect boot/*/boot.out
+allow boot/*/boot.err
+
+# --dsp-log --swi-log: the base's records at the moved times.
+expect dsp/*/dsp.out
+allow dsp/*/dsp.err
+
+# Every default-tier run's stdout and stderr move with the timeline.
+expect scenarios/*/*/phase1/run.out
+allow scenarios/*/*/phase2/run.out
+allow scenarios/*/*/phase3/run.out
+allow scenarios/*/*/phase*/run.err
+
+# The starts: the booted phone's snapshot and its maker's logs.
+expect scenarios/starts/**
+
+# 1. The idle screen's operator name: all 203 idle frames. Goldens move where the whole screen is pinned (boot-idle's
+# `idle`, charger's `idle-charging`); the other checkpoints pin the softkeys and hold.
+expect scenarios/*/*/phase*/idle.png
+expect scenarios/*/*/phase*/idle-after.png
+expect scenarios/*/*/phase*/idle-again.png
+expect scenarios/alarm/*/phase*/idle-alarm-set.png
+expect scenarios/charger/*/phase*/idle-charging.png
+expect scenarios/charger/*/phase*/unplugged.png
+expect scenarios/settings-persist/*/phase*/idle-de.png
+expect scenarios/settings-in/*/phase*/idle-saved.png
+expect scenarios/rtc-clock/*/phase*/idle-set.png
+expect scenarios/rtc-clock/*/phase*/idle-hour-later.png
+expect scenarios/settings-oma-refused/*/phase*/clk-idle.png
+expect scenarios/settings-oma-refused/*/phase*/clock-set.png
+
+# 2. The operator's settings over the air (settings-in, RM-37): the set's name, in ten goldens a build.
+expect scenarios/settings-in/*/phase*/details.png
+expect scenarios/settings-in/*/phase*/connection-settings.png
+expect scenarios/settings-in/*/phase*/edit-item.png
+expect scenarios/settings-in/*/phase*/set-name.png
+expect scenarios/settings-in/*/phase*/set-homepage.png
+expect scenarios/settings-in/*/phase*/set-session.png
+expect scenarios/settings-in/*/phase*/set-bearer.png
+expect scenarios/settings-in/*/phase*/set-bearer-settings-item.png
+expect scenarios/settings-in/*/phase*/bearer-apn.png
+expect scenarios/settings-in/*/phase*/bearer-ip.png
+# its mark `_activated` (no golden): the idle screen behind the note
+allow scenarios/settings-in/*/phase*/_activated.png
+
+# A saved NOR holds the name.
+allow scenarios/settings-persist/*/nor.bin
+allow scenarios/rtc-clock/*/nor.bin
+
+# The long scenario tier (`--long-scenarios` only, so allowed): goldens with the name on screen (idle screens pinned
+# whole, the received set's `details`, the operator's home page).
+allow scenarios/colour-scheme/**
+allow scenarios/profile-silent/**
+allow scenarios/radio/**
+allow scenarios/browser-gateway/**
+allow scenarios/browser-home/**
+allow scenarios/internet-page/**
+allow scenarios/internet-late/**
+allow scenarios/internet-late-short/**
+
+# Snapshot plans (`--long` only, so allowed): each boots past the names' first use.
+allow plans/**

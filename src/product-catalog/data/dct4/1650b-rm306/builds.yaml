@@ -1,0 +1,14 @@
+schema: 7
+designator: "RM-306"
+census: "none"
+
+library:
+  - row: 145
+    designator: "RM-306"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 145"
+
+builds: []

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-27): the skin editor's presses do what they show. A press is a drag only past its pointer's
+# threshold (3, 4 or 8 screen px), one pick serves hover, click and every tool, a hint line names what a press would
+# do, and the keys work anywhere in the editor.
+#
+# Fails without it [C:run]: 37 of the editor's 114 tests, among them select.test.ts's "a press and release within 3
+# screen px leave the document as it was and record no step". Moves in the shot matrix: every skin-editor state; new
+# state skin-editor-hover. Shot-matrix baselines retaken. No machine or A/B output moves.

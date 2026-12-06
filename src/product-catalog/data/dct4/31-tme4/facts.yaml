@@ -1,0 +1,414 @@
+schema: 7
+
+summary:
+  designator: "TME-4"
+  aliases: []
+  model: "31"
+  names:
+    - "31"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "terminal"
+  main_asic: []
+  pmic: []
+  dsp: "Lead3 ph2+, MDI"
+  ui: "none (terminal)"
+  announced: "2002-03-18"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 1
+  mcu_sw_versions: 1
+  first_version: "05.10"
+  last_version: "05.10"
+  census: "joined"
+  builds: 1
+  documents: "none"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "TME-3"
+    note: "the GSM 850/1900 version of the Nokia 30 in the same housing (its own photo would not load)"
+
+identity:
+  designator:
+    value: "TME-4"
+    evidence: "[C]"
+    source: "prior:manifest row 158"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: null
+    evidence: "[U]"
+  names:
+    - value: "31"
+      evidence: "[C]"
+      note: "the library's package names ('31', '6500'; prior:manifest row 158); the documents name TME-4 only as the Nokia 32's GSM 850/1900 transceiver"
+    - value: "connectivity terminal TME-4 (the GSM transceiver of the Nokia 32 fixed terminal beside the DTX-3 application module), code 0600342"
+      evidence: "[C:fw]"
+      source: "doc:dtx3/L3L4 Iss1 2003-05/02-dtx-3-gen p. 3, 5; 04-dtx-3-parts p. 3"
+      note: "prior:work lists it as \"31, 6500\""
+  relations:
+    value: "TME-3 = the E-GSM 900/1800 terminal (Nokia 30), TME-4 = the GSM 850/1900 one"
+    evidence: "[C:fw]"
+    source: "doc:dtx3/L3L4 Iss1 2003-05/02-dtx-3-gen p. 3"
+  radio:
+    value: "GSM 850 / GSM 1900 dual band (TME-3 is the E-GSM 900/1800 one)"
+    evidence: "[C:fw]"
+    source: "doc:dtx3/L3L4 Iss1 2003-05/02-dtx-3-gen p. 3"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+    - value: "none (terminal)"
+      evidence: "[C]"
+      source: "prior:manifest row 158"
+  announced:
+    value: "2002-03-18"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200203/852459_5.html (http://web.archive.org/web/20020818182516/http://press.nokia.com/PR/200203/852459_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'the introduction of the Nokia 31 Terminal' (CTIA Wireless 2002) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'scheduled to be available in second half of 2002'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  category:
+    value: "terminal"
+    evidence: "[D]"
+    source: "the catalog: identity.names"
+
+silicon:
+  family:
+    value: null
+    evidence: "[U]"
+    note: "prior:work: \"UPP-class (not in the matrix)\""
+  main_asic:
+    value: "by the images: the containers accept the ASIC ids 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+    note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  dsp:
+    - value: null
+      evidence: "[U]"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 158)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+  companions:
+    value: null
+    evidence: "[U]"
+  rf:
+    value: null
+    evidence: "[U]"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 7 parts of 4 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: null
+    evidence: "[U]"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+  card:
+    value: null
+    evidence: "[U]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "none on the transceiver; the TME-3 has three indicator LEDs"
+      evidence: "[C:fw]"
+      source: "doc:dtx3/L3L4 Iss1 2003-05/03-dtx-3-systm5 p. 6"
+    - value: null
+      evidence: "[U]"
+      note: "TME-4"
+  keypad:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  audio:
+    value: null
+    evidence: "[U]"
+  fm:
+    value: null
+    evidence: "[U]"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+  irda:
+    value: null
+    evidence: "[U]"
+  usb:
+    value: null
+    evidence: "[U]"
+  connector:
+    value: null
+    evidence: "[U]"
+  vibra:
+    value: null
+    evidence: "[U]"
+  lights:
+    value: null
+    evidence: "[U]"
+  sensors:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "a terminal: a transceiver module used with the DTX-3 application module (RS-232 data, RJ-11 telephone ports)"
+    evidence: "[C:fw]"
+    source: "doc:dtx3/L3L4 Iss1 2003-05/02-dtx-3-gen p. 3, 6"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+  hwid:
+    value: null
+    evidence: "[U]"
+
+firmware:
+  census:
+    value: "1 build; packages that name the type: ok 1; images by role: data-file 1 mcu 1; versions 5.10; dates 07-01-05; decryption supported 1"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "1 package; 1 MCU SW version, 05.10"
+    evidence: "[C]"
+    source: "prior:manifest row 158"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "5.10"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0004:227E 0020:8828 0020:88DA 0020:88DC 0089:8872 0089:8874"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 1; bytes: dsp 392956; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "14 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_MBUS_RX_TX_LOOP_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "47 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "33 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim, sim_intrs"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "3 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "display-unread"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "nor32"
+    basis: "prior-work"
+    from:
+      - "memory.flash"
+  - item: "upp-core-with-mmu-setup"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "upp-unnamed"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+
+open_questions:
+  conflicts:
+    - about: "identity.names"
+      kind: "record"
+      record: "'31, 6500', GSM (prior:manifest row 158)"
+      finding: "a GSM 850/1900 terminal, the transceiver of the Nokia 32"
+      source: "reading:dct4: DTX-3 gen p. 3, 5"
+    - about: "silicon.arm_core"
+      kind: "firmware"
+      record: "ARM7TDMI, big-endian, for every UPP die (prior:work the families)"
+      finding: "every build of this product type sets up an MMU through coprocessor 15 -- the main id and cache-type registers read, the control register, the translation-table base, the domain register and a c15 register written; its builds carry no linker region table. What core runs that code, and whether it is reached, is not read [U]"
+      source: "census:dct4 core, against prior work"
+  questions:
+    - question: "the model: the library's package names say '31' and '6500'; no manual of its own"
+      closes_by: "documents"
+      source: "reading:dct4"
+      answer: "narrowed [C:fw]: the builds' product strings name None (census:dct4)"
+    - question: "what core runs the MMU set-up of these builds, and is the code reached: an ARM7TDMI has no system-control coprocessor"
+      closes_by: "hardware"
+      source: "census:dct4 core"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 158
+      designator: "TME-4"
+      family: "UPP-class (not in the matrix)"
+      model: "31, 6500"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 1
+      mcu_sw_versions: 1
+      first_version: "05.10"
+      last_version: "05.10"
+  documents:
+    - "documents missing for TME-4 itself: the DTX-3 manual refers to a \"TME-3/TME-4 manual\" (doc:dtx3/L3L4 Iss1 2003-05/08-dtx-3-trouble p. 3; \"doc:tme3\" does not mention TME-4; no TME-4 parts list or system chapter in the collection)"
+  documents_status: null
+  web: []

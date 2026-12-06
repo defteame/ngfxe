@@ -1,0 +1,65 @@
+# Every .pm of the corpus (4-pm-files/), read by ngfxe-fmt-pm (tests/tests/pm_readings.rs): a SHA-256 prefix of the
+# file, its areas, records and payload bytes, the template/backup class and the malformed lines. Hash-only: no value
+# of a .pm is here (.pm values are unit data). Re-record with NGFXE_TRIAL_RECORD.
+name	sha16	areas	records	bytes	class	malformed
+1100-RH18.pm	9191ce896272333f	4	25	612	Template	0
+1100-RH36.pm	add80dc55ab37e06	5	32	1404	Template	0
+1100-RH38.pm	ad05ff457c5e14b8	5	32	1575	Template	0
+1220.PM	2fa31e89e73d73ad	3	14	390	Template	0
+1221.PM	2c09b15a7e875fb8	3	14	391	Template	0
+2220.PM	49970ef82f3611cb	3	14	392	Template	0
+2300 RM4.pm	807b08b92930bdae	5	32	1575	Template	0
+2300 RM5.pm	b69d3e6860998f4a	5	31	1572	Template	0
+2300-rm5.pm	947564502a5f8d49	2	13	485	Template	0
+2650.pm	e48ef15b410e4c66	7	56	2252	Template	0
+3100.PM	82bb50288ae3933e	4	52	1392	Template	0
+3108.pm	a7cda783fad36680	6	61	2657	Template	0
+3120.pm	65b7571729023878	6	60	2545	Template	0
+3200.pm	d46f94d43de26863	5	55	1587	Template	0
+3200b.pm	cf86cb9741193ccd	6	62	2752	Template	0
+3220.pm	2dd0f18b0ed92e56	7	66	2736	Template	0
+3300.PM	5273079dde855256	5	51	1193	Template	0
+3320.PM	a4223fa3eb4f5fbc	4	43	680	Template	0
+3360_3320 .pm	0bb917bdf88d0ace	4	43	680	Template	0
+3510.pm	c6dc386cba097605	5	51	1163	Template	0
+3510i.pm	989e41beb60f7a65	5	50	1188	Template	0
+3520.PM	a7f684dcdd1a77e5	4	44	1026	Template	0
+3595.pm	93c28918cfc7586d	6	52	2291	Template	0
+3650.pm	ee5f3c9359857c41	5	50	1380	Template	0
+3660.pm	eda3bc798c0de6f1	6	57	1575	Template	0
+5100.pm	54b6199da2b3b4e7	4	48	1323	Template	0
+6100.pm	3fe2c6c8e8a497a4	4	52	1398	Template	0
+6108.PM	6dbc16c8ecbdd7ff	4	52	1398	Template	0
+6200.pm	724e16111a713ab6	5	38	2187	Template	0
+6220.pm	3b73475a72bf4c6c	6	61	1774	Template	0
+6230.pm	cce38a07041f7075	6	68	2054	Template	0
+6260.pm	230c8d92ca71aeed	6	61	2452	Template	0
+6310.pm	6925ba24b3437b25	5	48	802	Template	0
+6310i.pm	5f122a3a5b0e4fa8	4	49	1007	Template	0
+6510.PM	2080f7b936061821	4	47	793	Template	0
+6560.PM	d4ad00d11bfa4e75	4	44	1026	Template	0
+6600.pm	c30f029fcb318228	5	56	1303	Template	0
+6610.pm	75ed12b1fce681dc	5	47	1542	Template	0
+6610i.pm	952cae91c30a3aa6	6	61	2654	Template	0
+6650.pm	ab3bdf5b15d8d8b1	5	50	1455	Template	0
+6800.PM	4ad2fa7d6bed4c40	5	50	1166	Template	0
+6820.pm	6d91354d8a3f6880	6	64	2838	Template	0
+7200.pm	5dbca4b6eb84624a	6	61	2674	Template	0
+7210.pm	29d35f0aebd1f651	4	49	1335	Template	0
+7250.pm	91519c9cde91450e	4	47	1577	Template	0
+7250I.PM	4b40b8f6cd292377	5	53	1415	Template	0
+7260.pm	dba98bafa84e8c4d	7	69	2947	Template	0
+7600.pm	218c61ed8f5e1f05	6	59	2500	Template	0
+7610.pm	9d94593e9a866f0b	6	61	2452	Template	0
+7650.pm	1960aa45e0bcbab5	5	49	910	Template	0
+8310.PM	934d89cd2797ead3	5	49	811	Template	0
+8910.pm	b0f19fd81e1960a4	5	49	811	Template	0
+8910i.pm	f894cea715ebf3b6	5	49	1398	Template	0
+A1_3100.pm	77954a44b3ba2164	4	52	1392	Template	0
+A1_6100.PM	3fe2c6c8e8a497a4	4	52	1398	Template	0
+A1_6610.pm	75ed12b1fce681dc	5	47	1542	Template	0
+A1_7250.pm	91519c9cde91450e	4	47	1577	Template	0
+N-GAGE.pm	38e1cfcdbd8963a4	6	56	2343	Template	0
+N-Gage QD.pm	05d10d2e6bd40b2d	6	55	2155	Template	0
+n36big.pm	ee5f3c9359857c41	5	50	1380	Template	0
+n7650.pm	1960aa45e0bcbab5	5	49	910	Template	0

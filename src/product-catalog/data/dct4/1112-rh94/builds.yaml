@@ -1,0 +1,80 @@
+schema: 7
+designator: "RH-94"
+census: "joined"
+
+library:
+  - row: 147
+    designator: "RH-94"
+    packages: 2
+    mcu_sw_versions: 2
+    first_version: "03.11"
+    last_version: "03.30"
+    source: "prior:manifest row 147"
+census_packages: 2
+
+flash_ids:
+  - "0020:8828"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "00EC:2227"
+  - "00EC:2268"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "f3ac9f71ade70c49a8378ba18f715c550856873637d61b31f32620a5644c8e61"
+    version: "3.11"
+    version_source: "identity-block"
+    date: "12-01-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-94"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh94_03.110"
+        size: 2041050
+        sha256: "3505c5780547c2e30edaa2e8d7fe1c3dd8d401b9f69fd17c47140374f972e5a9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 440572
+        code_id: "ff084f44f47efecdf41d6a0634ee469c8e7591a96767900cee42c93518bfc0a1"
+    packages:
+      - file: "RH-94_dp_v_04_00_MCUSW3_11_DP2.exe"
+        size: 76086925
+        sha256: "53c173002dfd88293de9b4acf4bfc09a03693bc3eb14c8592022b123c614c633"
+  - build: "cc698a910d4eb6572177448c816ea170a78f0c88ffc5fb6482e9dbbe33c00bbb"
+    version: "3.30"
+    version_source: "identity-block"
+    date: "21-06-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-94"
+    asic_ids:
+      - "2292"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh94_03.300"
+        size: 2041306
+        sha256: "8c5b662ba2e5cbc3d939701d27111f851bbc5f57d17e4c23b5fcc12ff0ae26ee"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 440828
+        code_id: "0a125ef47dab33e4a039ee77ff63e1d76aac03054ed4eb8f1048a1d40a23e9a8"
+    packages:
+      - file: "RH-94_dp_v_06_00_MCUSW3_30.exe"
+        size: 76600067
+        sha256: "5cbc84db684f006af0af46f0b947808dbd71a638f4283b9e24112069cfd31979"

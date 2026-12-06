@@ -1,0 +1,134 @@
+schema: 7
+designator: "RM-181"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-181"
+    packages: 4
+    mcu_sw_versions: 2
+    first_version: "03.70"
+    last_version: "05.53"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 3
+
+builds:
+  - build: "656f9137aff454b130452c70fae244d500c470cf684bc17dfd302d5ba63188ac"
+    version: "03.70"
+    version_source: "identity-block"
+    date: "22-09-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-174"
+      - "RM-181"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm174__03.70.mcusw"
+        size: 14932948
+        sha256: "656f9137aff454b130452c70fae244d500c470cf684bc17dfd302d5ba63188ac"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "9ea68b548c863f819ef900db525c8d17c77fb48f428c62b5a8c826cff07ae30c"
+    packages:
+      - file: "RM-174_DP20_4.00__sw-05.00.exe"
+        size: 46640168
+        sha256: "15f4b373ad5db0f7042d47cc63f089ba23f2a355c2bcb55081f3e9aaa8be110a"
+      - file: "RM-181_DP20_1.00__sw-03.70.exe"
+        size: 28269126
+        sha256: "1bfd39fe644cc74528ad5e854731acbefb28cc6ca496dc487e037efdcbbce990"
+  - build: "289c922dd38af8fe351b55b0d6e704000261a40a3a97c893069dab2cf0df05a5"
+    version: "03.92"
+    version_source: "identity-block"
+    date: "13-10-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-174"
+      - "RM-181"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm174__03.92.mcusw"
+        size: 14937492
+        sha256: "289c922dd38af8fe351b55b0d6e704000261a40a3a97c893069dab2cf0df05a5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "9ea68b548c863f819ef900db525c8d17c77fb48f428c62b5a8c826cff07ae30c"
+    packages:
+      - file: "RM-181_DP20_1.00__sw-03.70.exe"
+        size: 28269126
+        sha256: "1bfd39fe644cc74528ad5e854731acbefb28cc6ca496dc487e037efdcbbce990"
+  - build: "03218248a79fcc361ba5d7aee99e25a3a8345f0e99f5140692b7d4448061cc2d"
+    version: "05.00"
+    version_source: "identity-block"
+    date: "27-04-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-174"
+      - "RM-181"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm174__05.00.mcusw"
+        size: 15194673
+        sha256: "03218248a79fcc361ba5d7aee99e25a3a8345f0e99f5140692b7d4448061cc2d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "507779ce80050e6f3b4d44f1d0040b74fb901941b6b37bd6773b834e43331fba"
+    packages:
+      - file: "RM-174_DP20_4.00__sw-05.00.exe"
+        size: 46640168
+        sha256: "15f4b373ad5db0f7042d47cc63f089ba23f2a355c2bcb55081f3e9aaa8be110a"
+  - build: "4d4d3a681542ff43f2d9f7ffdb3cfc0d9570470b0828de6151d50e4fb671b2a3"
+    version: "05.53"
+    version_source: "identity-block"
+    date: "03-03-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-174"
+      - "RM-181"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm174__05.53.mcusw"
+        size: 15228375
+        sha256: "4d4d3a681542ff43f2d9f7ffdb3cfc0d9570470b0828de6151d50e4fb671b2a3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "393e6f28f1a748c1900c5d663989b674335c7503c5c2b6fd16040371013e9c13"
+    packages:
+      - file: "RM-181_DP20_2.00__sw-05.53.exe"
+        size: 15834816
+        sha256: "941a543e37da68cc41eab8cb9a3f2c01164c6651f8a8e6cecc9c0abc9db2a9e7"

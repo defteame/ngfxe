@@ -1,0 +1,376 @@
+schema: 7
+designator: "RM-320"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-320"
+    packages: 130
+    mcu_sw_versions: 7
+    first_version: "10.0.021"
+    last_version: "35.0.001"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EURO LTA MEA NAM SWAP"
+census_packages: 39
+
+builds:
+  - build: "71983a9b7d51078da455e87a86e77cb5231bed640539865562b75641b6f576ba"
+    version: "10.0.021"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm320_ENO_x_2007wk45v0.020_sos.fpsx"
+        size: 2960518
+        sha256: "71983a9b7d51078da455e87a86e77cb5231bed640539865562b75641b6f576ba"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-320_L_SWAP_10.0.021_v1.0.exe"
+        size: 72025772
+        sha256: "2bb8d0afd499a85898b0cb6e60e1f75a828fde0cd3d80c19b3a1ac13a6c5b62f"
+  - build: "8c004cf33e6cd1b24d14c99a7dfae67178916efc5e2f58f20497308025fdb817"
+    version: "10.0.021"
+    version_source: "sw.txt"
+    date: "29-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-320"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-320_10.0.021_PR.C0R"
+        size: 69408484
+        sha256: "8c004cf33e6cd1b24d14c99a7dfae67178916efc5e2f58f20497308025fdb817"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446098
+        code_id: "8f246c857d7584a2b8df1292254d187b6b790dc8f4e58072f5efed228b00ffb5"
+    packages:
+      - file: "RM-320_APAC_10.0.021_v1.0.exe"
+        size: 94007011
+        sha256: "6971e28bb3f539b92c31d36e498ea8bf9d4d412ae7ebb953dd93a98968365ccf"
+      - file: "RM-320_EURO_10.0.021_v1.0.exe"
+        size: 136733979
+        sha256: "ce77b77ea07566564663d0fc0c022ff6afd9b4af8076fab73b09583b4768a8e4"
+      - file: "RM-320_L_SWAP_10.0.021_v1.0.exe"
+        size: 72025772
+        sha256: "2bb8d0afd499a85898b0cb6e60e1f75a828fde0cd3d80c19b3a1ac13a6c5b62f"
+      - file: "RM-320_MEA_10.0.021_v1.0.exe"
+        size: 104582214
+        sha256: "87c7d94e732d1a1e5797e7c93026751a28e5490b43a2fd7d63bfe67c5629ad7c"
+      - file: "RM-320_NAM_10.0.021_v1.0.exe"
+        size: 69455878
+        sha256: "3c2289a8f8132f0be3c0d3c9f5e71ee7f64ce12004983047caa86b2a9e560f7c"
+  - build: "46118fc46535f7463a901b37f3b6e7f5d760baed2e71ad2378b63cdfdddb37ef"
+    version: "11.0.026"
+    version_source: "sw.txt"
+    date: "01-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-320"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-320_11.0.026_PR.C0R"
+        size: 69543943
+        sha256: "46118fc46535f7463a901b37f3b6e7f5d760baed2e71ad2378b63cdfdddb37ef"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446098
+        code_id: "aa7f6b81a2379d7cf598a0ab5f137dbc5f3fe65366e74b948489f92debcdd083"
+    packages:
+      - file: "RM-320_APAC_11.0.026_v2.02.exe"
+        size: 94117492
+        sha256: "7a5d06f07442b6135323f84a2a43ed71a2028b48d3afa5a919f2ce048e855375"
+      - file: "RM-320_EURO_11.0.026_v2.00.exe"
+        size: 154395924
+        sha256: "7c2a72b232a8369e6c8a6889f6eb54070f6a0ef3030e86dec0ddd2f6dc5251b5"
+      - file: "RM-320_EURO_11.0.026_v2.01.exe"
+        size: 136864969
+        sha256: "17b2b8598eb0c11ff0428b43fc7ac4e450eccc011aff9ac92b220e1f2d021d51"
+      - file: "RM-320_MEA_11.0.026_v2.0.exe"
+        size: 104704236
+        sha256: "3d82b92a334266e97c1f2be5c22b93b6d20d687d95387fde1e2bfa40b4bd4168"
+  - build: "b1b856b46722b0528fd6046104e08faea70eb9cb4bc9ec11d67a75a1ecd693df"
+    version: "15.0.015"
+    version_source: "sw.txt"
+    date: "11-12-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-320"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-320_15.0.015_PR.C0R"
+        size: 70825669
+        sha256: "b1b856b46722b0528fd6046104e08faea70eb9cb4bc9ec11d67a75a1ecd693df"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446234
+        code_id: "a5377c8c56b8485826b5d5149ea0daa6fb105a21d2d76629374d4ade764deedb"
+    packages:
+      - file: "RM-320_EURO_15.0.015_v3.0.exe"
+        size: 135932400
+        sha256: "e37312b56d668cb84ec115a6b0fdc0c408d8f8e610d7554ed21c7c6c0270f178"
+      - file: "RM-320_MEA_15.0.015_v3.0.exe"
+        size: 101957582
+        sha256: "b4665bcf37c6e510b44c303caf3b9ef8f6d4d6ee30107a53b608e7d11ad874c2"
+      - file: "RM-320_MEA_15.0.015_v3.01.exe"
+        size: 87013908
+        sha256: "0e819a3addaaa93411b527022002df91b408a5a21ed50d692d487953b60deee3"
+      - file: "RM-320_NAM_15.0.015_v2.0.exe"
+        size: 68439105
+        sha256: "e9cec11ae02221851f47eb5b16277b85ec8430c153390350a9231ee25347d24a"
+  - build: "84ccdfe35ff3f3cd80d7361003551ac97e98b77f86b24aae7b8ae10ec3cb1c93"
+    version: "20.0.016"
+    version_source: "sw.txt"
+    date: "28-02-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-320"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-320_20.0.016_PR.C0R"
+        size: 70989931
+        sha256: "84ccdfe35ff3f3cd80d7361003551ac97e98b77f86b24aae7b8ae10ec3cb1c93"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1446158
+        code_id: "4b69f7fce8ae54f41ec2750daf1396978fa81676e37432f1c51e0780150323bf"
+    packages:
+      - file: "RM-320_EURO_20.0.016_v4.0.exe"
+        size: 138737882
+        sha256: "421d36878806803c76a9d4ec3e2f2f92ef034de7891ed963dd936449cb67ed39"
+      - file: "RM-320_EURO_20.0.016_v4.08.exe"
+        size: 514004566
+        sha256: "cb148d362974788d17ee4bc2c927678f5f4a218b97aa9a7a3d9906dc26079a5d"
+      - file: "RM-320_LTA_20.0.016_v4.0.exe"
+        size: 68412718
+        sha256: "2dd4136aea641d994af7568295e571e82ca6dc6a55d9d07e4bc10a072a3931f2"
+      - file: "RM-320_MEA_20.0.016_v4.0.exe"
+        size: 103258462
+        sha256: "c43c58dfdcac3e60139379f7098985043caa1f0ed07532d96a6e95eb0d5fd63c"
+      - file: "RM-320_SWAP_20.0.016_v2.0.exe"
+        size: 68924441
+        sha256: "62d7018cd07bdf5e00ee939003dc50b73e6d3ae2247bef577d62c2c494458a2e"
+  - build: "c37d0b5b79e7b187ca805ba20fd08231fc323b4b64b8f2a0914d25575a57e799"
+    version: "30.0.018"
+    version_source: "sw.txt"
+    date: "23-07-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-320"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-320_30.0.018_PR.C0R"
+        size: 72831101
+        sha256: "c37d0b5b79e7b187ca805ba20fd08231fc323b4b64b8f2a0914d25575a57e799"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445938
+        code_id: "d8d00455c7433d8eee6ce7b1cbd199d2300643bbe94262110c21522f456148fe"
+    packages:
+      - file: "RM-320_APAC_30.0.018_v5.0.exe"
+        size: 98868857
+        sha256: "ab0294b276a5ff1011e70ba70aae12fa8a0b2bc9cd4f200aab8ab298ae5ffa34"
+      - file: "RM-320_EURO_30.0.018_v5.0.exe"
+        size: 118963716
+        sha256: "4157f84d9fb6029625009ffcfef0e530b18f0348ffa67188d86352a21f2d6b15"
+      - file: "RM-320_LTA_30.0.018_v5.0.exe"
+        size: 66427532
+        sha256: "08ebd3da3666b1e0b89876f3ed65138ba378781d2d33274cd1ab94dfc55a789a"
+      - file: "RM-320_MEA_30.0.018_v5.0.exe"
+        size: 82492979
+        sha256: "2bf6eea93f06e820d3e480173e08b3b441c3cfc85017d81e103cf834f9c1af73"
+  - build: "46943e23746b7672fa0579a0806e0796ab1b7d6eb8b95f011d7d217f1077fbde"
+    version: "31.0.015"
+    version_source: "sw.txt"
+    date: "07-11-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-320"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-320_31.0.015_PR.C0R"
+        size: 72855701
+        sha256: "46943e23746b7672fa0579a0806e0796ab1b7d6eb8b95f011d7d217f1077fbde"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445994
+        code_id: "1e842427532a47ac447d825f701ba67e8f2509927c0208879db639f5aa281dd6"
+    packages:
+      - file: "RM-320_APAC_31.0.015_v6.0.exe"
+        size: 145063215
+        sha256: "3fdc819087bebda20e2a8e6050701bcaf92b658dbcee6f3d3589221478aa1ec1"
+      - file: "RM-320_APAC_31.0.015_v6.02.exe"
+        size: 82146985
+        sha256: "b48af12cb3b8809ab1bb0e91d195cca154dc9dcab8ddcacb96e2900255558322"
+      - file: "RM-320_APAC_31.0.015_v6.10.exe"
+        size: 145021834
+        sha256: "0e66684b421dc71ae727321c3a9a54a7654802e551b9b7fe2ebb2aadf724ebfa"
+      - file: "RM-320_EURO_31.0.015_v6.0.exe"
+        size: 136590631
+        sha256: "af607bf83c7173c809dc9d42b6b4a903d534edcde13f0c4f120ffc383ddb33d3"
+      - file: "RM-320_EURO_31.0.015_v6.04.exe"
+        size: 574097910
+        sha256: "01a87cc6aadc2aaa219becbcca1ade28afe78070ef62e974c766341962a8d61f"
+      - file: "RM-320_EURO_31.0.015_v6.10.exe"
+        size: 136544133
+        sha256: "278c1de3a0b03f452d46a2588867aa8cd130d600e242b4dc30e9ebadabf8bb7c"
+      - file: "RM-320_LTA_31.0.015_v6.0.exe"
+        size: 88812970
+        sha256: "b1d41f4df6efa43e981e3a5b4b0d37fa0fd7dbeb258f911d03d58e70717995e0"
+      - file: "RM-320_LTA_31.0.015_v6.02.exe"
+        size: 88813209
+        sha256: "c972007104779ba25d1af814e846a939c09ab9cf405c3ccc3d075b34b572305a"
+      - file: "RM-320_MEA_31.0.015_v6.0.exe"
+        size: 119878122
+        sha256: "8b597448c4709df5de7f39ea7def740b430dd754f159b0ed3b2df2cce7736c51"
+      - file: "RM-320_MEA_31.0.015_v6.03.exe"
+        size: 76456084
+        sha256: "be1def929abf1144551f2ab7379b8b30d15f49aac6b4fbb555753c14fbb3e2f8"
+      - file: "RM-320_MEA_31.0.015_v6.04.exe"
+        size: 119867394
+        sha256: "fcd81eedbb55b9611e16be7dacfe77a91018a7786174610e72a13e8cd05d62a5"
+  - build: "018dc62b2378801d26aa86e76e019236c57ac756925dc00a99b354f5ecbccf95"
+    version: "35.0.001"
+    version_source: "sw.txt"
+    date: "11-11-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-320"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-320_35.0.001_PR.C0R"
+        size: 72855701
+        sha256: "018dc62b2378801d26aa86e76e019236c57ac756925dc00a99b354f5ecbccf95"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1445994
+        code_id: "8863221e388f5574132bb559d6d1cb26724804d3e85d9bdeb1965836e52c4052"
+    packages:
+      - file: "RM-320_APAC_35.0.001_v7.0.exe"
+        size: 145018181
+        sha256: "dcff39c759760aa0a2d9eaa1704d3e89b8e84574bd9ce6225edbf732ae116eca"
+      - file: "RM-320_EURO_35.0.001_v7.0.exe"
+        size: 136588733
+        sha256: "6a963d613116a082cba5f6d28a1487048a91d492666d2eccda321b7eeb41c174"
+      - file: "RM-320_EURO_35.0.001_v7.01.exe"
+        size: 114520965
+        sha256: "694bdf4808148cc662068e28ed249f98c60316d400ca090ab1ad2f028706022d"
+      - file: "RM-320_LTA_35.0.001_v7.0.exe"
+        size: 88818555
+        sha256: "41c77d3e81ed8e87d896cd3eaba97a79df99f51f8421c688b2b3d14580f8940a"
+      - file: "RM-320_LTA_35.0.001_v7.01.exe"
+        size: 81589734
+        sha256: "dd599b2c4de8f2b00466056636afb6781e7e2a9efd14858089765ef5d6d5a76c"
+      - file: "RM-320_MEA_35.0.001_v7.0.exe"
+        size: 119882801
+        sha256: "cc95aefc72eb5228316328a69ec41938037db2238aefd0605c0a5bf272bc2751"

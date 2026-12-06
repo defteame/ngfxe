@@ -1,0 +1,400 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The internet port against a scripted handset and a canned internet, with no network: each request is answered here
+//! with a fixed page, a redirect, a failure or nothing (the gateway's timeout).
+
+#[path = "support/handset.rs"]
+mod handset;
+
+use handset::{DECK, HZ, MS, ask_proxy, datagrams, dns_query, invoke, net, page, read_answer, segments, udp};
+use ngfxe_ipnet::inet::{Answer, Ask, Failure, Method, Outcome, PENDING_MAX, UPSTREAM_ACCEPT, WAIT_MS};
+use ngfxe_ipnet::{GATEWAY, Network, Services};
+
+/// A browser's request: its types and its `Accept-Charset`, as every phone's browser sends them.
+const GET: &[u8] = b"GET http://example.test/ HTTP/1.1\r\nHost: example.test\r\nAccept: text/vnd.wap.wml, \
+application/vnd.wap.xhtml+xml\r\nAccept-Charset: ISO-8859-1, UTF-8;q=0.800\r\nUser-Agent: Phone/2.0 \
+Profile/MIDP-1.0\r\nAccept-Encoding: gzip\r\n\r\n";
+
+#[test]
+fn a_page_through_the_proxy_comes_from_the_host() {
+    let mut n = net();
+    let next = ask_proxy(&mut n, 1026, GET);
+    let acks = segments(&mut n);
+    assert!(
+        acks.iter().all(|(_, _, _, d)| d.is_empty()),
+        "nothing written while the internet is asked"
+    );
+    let r = n.take_requests();
+    assert_eq!(r.len(), 1);
+    let Ask::Fetch {
+        method,
+        url,
+        headers,
+        body,
+    } = &r[0].ask
+    else {
+        panic!("{r:?}")
+    };
+    assert_eq!(
+        (method, &url[..], body.len()),
+        (&Method::Get, &b"http://example.test/"[..], 0)
+    );
+    let names: Vec<&[u8]> = headers.iter().map(|(k, _)| &k[..]).collect();
+    assert_eq!(
+        names,
+        [&b"User-Agent"[..], b"Accept"],
+        "the phone's User-Agent, the gateway's Accept; never the phone's Accept-Encoding"
+    );
+    assert_eq!(headers[1].1, UPSTREAM_ACCEPT.as_bytes(), "what the content rules read");
+    assert!(n.take_requests().is_empty(), "each request once");
+    assert!(n.internet_answer(
+        5 * MS,
+        &page(r[0].id, "https://example.test/", "text/vnd.wap.wml", DECK)
+    ));
+    let got = read_answer(&mut n, 1026, GET.len(), next, 5 * MS);
+    let s = String::from_utf8_lossy(&got);
+    assert!(
+        s.starts_with("HTTP/1.1 200 OK\r\nContent-Type: text/vnd.wap.wml; charset=utf-8\r\n"),
+        "{s}"
+    );
+    assert!(s.contains("A canned deck."), "the deck passed (the content rules): {s}");
+    assert!(
+        !n.internet_answer(6 * MS, &page(r[0].id, "http://example.test/", "text/plain", b"x")),
+        "once"
+    );
+    assert_eq!((n.inet.n_pages, n.inet.n_late), (1, 1));
+}
+
+/// A Java app's request (`Accept: */*` and no `Accept-Charset`, as the 6220's `HttpConnection` asks) gets its answer
+/// as served, not made into a page.
+#[test]
+fn a_java_apps_request_is_answered_as_served() {
+    let mut n = net();
+    let get = b"GET http://example.test/get HTTP/1.1\r\nHost: example.test\r\nAccept: */*\r\nPragma: no-cache\r\n\
+User-Agent: Phone/2.0 Profile/MIDP-1.0\r\n\r\n";
+    let next = ask_proxy(&mut n, 1050, get);
+    let _ = segments(&mut n);
+    let id = n.take_requests()[0].id;
+    assert!(n.internet_answer(
+        3 * MS,
+        &page(id, "http://example.test/get", "text/plain", b"ngfxe get\n")
+    ));
+    let s = String::from_utf8_lossy(&read_answer(&mut n, 1050, get.len(), next, 3 * MS)).into_owned();
+    assert!(s.starts_with("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"), "{s}");
+    assert!(s.ends_with("\r\n\r\nngfxe get\n"), "{s}");
+}
+
+#[test]
+fn a_redirect_to_another_page_is_the_phones_to_follow() {
+    let mut n = net();
+    let next = ask_proxy(&mut n, 1027, GET);
+    let _ = segments(&mut n);
+    let id = n.take_requests()[0].id;
+    n.internet_answer(3 * MS, &page(id, "https://example.test/en/", "text/vnd.wap.wml", DECK));
+    let s = String::from_utf8_lossy(&read_answer(&mut n, 1027, GET.len(), next, 3 * MS)).into_owned();
+    assert!(s.starts_with("HTTP/1.1 302 Found\r\n"), "{s}");
+    assert!(s.contains("\r\nLocation: http://example.test/en/\r\n"), "{s}");
+}
+
+#[test]
+fn failures_and_the_gateways_own_timeout_are_pages() {
+    let mut n = net();
+    let next = ask_proxy(&mut n, 1028, GET);
+    let _ = segments(&mut n);
+    let id = n.take_requests()[0].id;
+    n.internet_answer(
+        3 * MS,
+        &Answer {
+            id,
+            outcome: Outcome::Failed {
+                why: Failure::NoSuchName,
+                detail: b"example.test: no such name".to_vec(),
+            },
+        },
+    );
+    let s = String::from_utf8_lossy(&read_answer(&mut n, 1028, GET.len(), next, 3 * MS)).into_owned();
+    assert!(
+        s.starts_with("HTTP/1.1 502 Bad Gateway\r\n") && s.contains("There is no site of this name."),
+        "{s}"
+    );
+
+    // no answer: the gateway's 504 when the wait runs out; a late answer is dropped
+    let next = ask_proxy(&mut n, 1029, GET);
+    let _ = segments(&mut n);
+    let id = n.take_requests()[0].id;
+    let due = n.inet.next_due(MS).unwrap();
+    assert_eq!(due, 2 + WAIT_MS * MS);
+    assert!(n.next_due().is_some_and(|d| d <= due));
+    n.poll(due);
+    let s = String::from_utf8_lossy(&read_answer(&mut n, 1029, GET.len(), next, due)).into_owned();
+    assert!(s.starts_with("HTTP/1.1 504 Gateway Timeout\r\n"), "{s}");
+    assert!(!n.internet_answer(due + MS, &page(id, "http://example.test/", "text/plain", b"late")));
+    assert_eq!(n.inet.n_timeouts, 1);
+}
+
+#[test]
+fn a_full_table_answers_busy_at_once() {
+    let mut n = net();
+    for k in 0..PENDING_MAX {
+        n.input(1, &udp(53, 1025, &dns_query(k as u16, &format!("n{k}.test"))));
+    }
+    assert_eq!(n.take_requests().len(), PENDING_MAX);
+    let next = ask_proxy(&mut n, 3000, GET);
+    let s = String::from_utf8_lossy(&read_answer(&mut n, 3000, GET.len(), next, 3)).into_owned();
+    assert!(s.starts_with("HTTP/1.1 503 Service Unavailable\r\n"), "{s}");
+    assert_eq!(n.inet.n_busy, 1);
+}
+
+#[test]
+fn without_the_option_the_proxy_says_not_connected() {
+    let mut n = Network::new(HZ, b"Test Net", Services::default());
+    let next = ask_proxy(&mut n, 1030, GET);
+    assert!(n.take_requests().is_empty());
+    let s = String::from_utf8_lossy(&read_answer(&mut n, 1030, GET.len(), next, 3)).into_owned();
+    assert!(
+        s.starts_with("HTTP/1.1 502 Bad Gateway\r\n") && s.contains("not connected"),
+        "{s}"
+    );
+}
+
+#[test]
+fn a_name_on_the_internet_is_asked_then_kept() {
+    let mut n = net();
+    n.input(1, &udp(53, 1025, &dns_query(0, "example.test")));
+    assert!(datagrams(&mut n).is_empty(), "the host is asked first");
+    // the resolver asks again meanwhile: the newest query waits in the first's place
+    n.input(2, &udp(53, 1025, &dns_query(1, "example.test")));
+    let r = n.take_requests();
+    assert_eq!(r.len(), 1);
+    assert_eq!(
+        r[0].ask,
+        Ask::Resolve {
+            name: b"example.test".to_vec()
+        }
+    );
+    n.internet_answer(
+        3,
+        &Answer {
+            id: r[0].id,
+            outcome: Outcome::Resolved,
+        },
+    );
+    let d = datagrams(&mut n);
+    assert_eq!(d.len(), 1);
+    assert_eq!(&d[0][..4], &[0, 1, 0x85, 0x80], "the newest query's id; RA");
+    assert_eq!(&d[0][d[0].len() - 4..], &GATEWAY, "the operator's gateway fetches it");
+    // kept: answered at once
+    n.input(4, &udp(53, 1025, &dns_query(2, "EXAMPLE.test")));
+    assert!(n.take_requests().is_empty());
+    assert_eq!(datagrams(&mut n).len(), 1);
+    // a name that does not exist: no such name, kept too
+    n.input(5, &udp(53, 1025, &dns_query(3, "nowhere.test")));
+    let id = n.take_requests()[0].id;
+    n.internet_answer(
+        6,
+        &Answer {
+            id,
+            outcome: Outcome::Failed {
+                why: Failure::NoSuchName,
+                detail: Vec::new(),
+            },
+        },
+    );
+    let d = datagrams(&mut n);
+    assert_eq!(d[0][3] & 0x0F, 3, "NXDOMAIN");
+    // any other failure: a server failure, not kept
+    n.input(7, &udp(53, 1025, &dns_query(4, "slow.test")));
+    let id = n.take_requests()[0].id;
+    n.internet_answer(
+        8,
+        &Answer {
+            id,
+            outcome: Outcome::Failed {
+                why: Failure::Timeout,
+                detail: Vec::new(),
+            },
+        },
+    );
+    assert_eq!(datagrams(&mut n)[0][3] & 0x0F, 2, "SERVFAIL");
+    n.input(9, &udp(53, 1025, &dns_query(5, "slow.test")));
+    assert_eq!(n.take_requests().len(), 1, "asked again");
+}
+
+#[test]
+fn a_wsp_get_is_held_on_then_answered_with_a_compiled_deck() {
+    let mut n = net();
+    // Connect with a User-Agent (0xA9) and an Accept (0x80 0x94) in its headers
+    let mut hs = vec![0xA9];
+    hs.extend_from_slice(b"Phone/1.0\0");
+    hs.extend_from_slice(&[0x80, 0x94]);
+    let mut connect = vec![0x01, 0x10, 0x00, hs.len() as u8];
+    connect.extend_from_slice(&hs);
+    let uri = b"http://example.test/";
+    let mut get = vec![0x40, uri.len() as u8];
+    get.extend_from_slice(uri);
+    // RM-37's first datagram: the Connect and the Get concatenated
+    let (a, b) = (invoke(1, &connect), invoke(2, &get));
+    let mut d = vec![0x00, a.len() as u8];
+    d.extend_from_slice(&a);
+    d.push(b.len() as u8);
+    d.extend_from_slice(&b);
+    n.input(1, &udp(9201, 49152, &d));
+    let out = datagrams(&mut n);
+    assert_eq!(out.len(), 2, "{out:02X?}");
+    assert_eq!(out[0][3], 0x02, "the gateway's ConnectReply, the Connect first");
+    assert_eq!(out[1], [0x18, 0x80, 0x02], "a hold-on Ack for the Get");
+    let r = n.take_requests();
+    let Ask::Fetch { url, headers, .. } = &r[0].ask else {
+        panic!()
+    };
+    assert_eq!(&url[..], uri);
+    assert_eq!(
+        headers[0],
+        (b"User-Agent".to_vec(), b"Phone/1.0".to_vec()),
+        "the session's"
+    );
+    assert_eq!(headers[1], (b"Accept".to_vec(), UPSTREAM_ACCEPT.as_bytes().to_vec()));
+    // the Invoke again while it waits: the Ack again, no second request
+    let mut again = b.clone();
+    again[0] |= 1;
+    n.input(2, &udp(9201, 49152, &again));
+    assert_eq!(datagrams(&mut n), [vec![0x18, 0x80, 0x02]]);
+    assert!(n.take_requests().is_empty());
+    n.internet_answer(3, &page(r[0].id, "http://example.test/", "text/vnd.wap.wml", DECK));
+    let res = &datagrams(&mut n)[0];
+    assert_eq!(
+        &res[..7],
+        &[0x16, 0x80, 0x02, 0x04, 0x20, 0x01, 0x94],
+        "Result: Reply 200, wmlc"
+    );
+    assert_eq!(&res[7..11], &[0x03, 0x04, 0x6A, 0x00], "a WBXML deck");
+    // kept until the Ack: the Invoke again gets the Result again, from the gateway
+    n.input(4, &udp(9201, 49152, &again));
+    assert_eq!(datagrams(&mut n)[0][0], 0x17);
+    n.input(5, &udp(9201, 49152, &[0x18, 0x00, 0x02]));
+    assert!(!n.wap.trans.iter().any(|t| t.active && t.tid == 2), "ended by the Ack");
+}
+
+#[test]
+fn a_connectionless_get_is_answered_by_its_transaction_octet() {
+    let mut n = net();
+    let uri = b"http://example.test/t";
+    let mut d = vec![0x07, 0x40, uri.len() as u8];
+    d.extend_from_slice(uri);
+    // a browser's request names its types: Accept application/vnd.wap.wmlc
+    d.extend_from_slice(&[0x80, 0x94]);
+    n.input(1, &udp(9200, 49153, &d));
+    assert!(datagrams(&mut n).is_empty());
+    let id = n.take_requests()[0].id;
+    n.internet_answer(2, &page(id, "http://example.test/t", "text/plain", b"hello\nworld\n"));
+    let r = &datagrams(&mut n)[0];
+    assert_eq!(
+        &r[..5],
+        &[0x07, 0x04, 0x20, 0x01, 0x94],
+        "a Reply by the TID, a card of the text"
+    );
+}
+
+#[test]
+fn a_waiting_request_survives_a_save_and_a_load() {
+    let mut n = net();
+    let next = ask_proxy(&mut n, 1031, GET);
+    let _ = segments(&mut n);
+    let r = n.take_requests();
+    let ip = ngfxe_emu_state::save("net.ip", &mut n).unwrap();
+    let inet = ngfxe_emu_state::save("net.inet", &mut n.inet).unwrap();
+    let mut twin = net();
+    ngfxe_emu_state::load("net.ip", &mut twin, &ip).unwrap_or_else(|e| panic!("{}", e.why));
+    ngfxe_emu_state::load("net.inet", &mut twin.inet, &inet).unwrap_or_else(|e| panic!("{}", e.why));
+    assert_eq!(
+        ngfxe_emu_state::save("net.inet", &mut twin.inet).unwrap(),
+        inet,
+        "the twin saves the same section"
+    );
+    assert_eq!(twin.take_requests(), r, "after a load the host is asked again");
+    for m in [&mut n, &mut twin] {
+        m.internet_answer(5, &page(r[0].id, "http://example.test/", "text/vnd.wap.wml", DECK));
+    }
+    let a = read_answer(&mut n, 1031, GET.len(), next, 5);
+    let b = read_answer(&mut twin, 1031, GET.len(), next, 5);
+    assert_eq!(a, b, "the twin answers the same");
+    // a section that names too many requests is refused
+    let mut bad = inet.clone();
+    bad[..4].copy_from_slice(&(PENDING_MAX as u32 + 1).to_le_bytes());
+    let mut t2 = Network::new(HZ, b"x", Services::default());
+    assert!(ngfxe_emu_state::load("net.inet", &mut t2.inet, &bad).is_err());
+}
+
+/// Sends a Connect, then a class 2 Get of `uri` in a WTP Invoke; returns the request's id.
+fn wsp_session_get(n: &mut Network, uri: &[u8]) -> u32 {
+    let connect = [0x01u8, 0x10, 0x00, 0x00];
+    n.input(1, &udp(9201, 49154, &invoke(1, &connect)));
+    let _ = datagrams(n);
+    n.input(2, &udp(9201, 49154, &[0x18, 0x00, 0x01])); // the ConnectReply acknowledged
+    let mut get = vec![0x40, uri.len() as u8];
+    get.extend_from_slice(uri);
+    n.input(3, &udp(9201, 49154, &invoke(2, &get)));
+    assert_eq!(datagrams(n), [vec![0x18, 0x80, 0x02]], "held on");
+    n.take_requests()[0].id
+}
+
+#[test]
+fn a_long_page_goes_to_a_wsp_browser_in_segments() {
+    let mut n = net();
+    let id = wsp_session_get(&mut n, b"http://example.test/long");
+    let mut text = String::new();
+    for k in 0..300 {
+        text.push_str(&format!("Line {k} of a long plain text page.\n\n"));
+    }
+    n.internet_answer(4, &page(id, "http://example.test/long", "text/plain", text.as_bytes()));
+    let out = datagrams(&mut n);
+    // a page past one packet goes as a group of segments (WAP-224 §7.14): the Result, then Segmented Results
+    assert!(out.len() >= 2, "{}", out.len());
+    assert_eq!((out[0][0] >> 3) & 0x0F, 2, "a Result first");
+    assert_eq!((out[1][0] >> 3) & 0x0F, 6, "then a Segmented Result");
+    assert_eq!(&out[0][3..5], &[0x04, 0x20], "Reply 200");
+}
+
+#[test]
+fn the_gateway_keeps_the_sites_cookies_and_its_page_parameter() {
+    let mut n = net();
+    let get = b"GET http://example.test/news?id=7&ngfxe-page=1 HTTP/1.1\r\nHost: example.test\r\nAccept: \
+application/vnd.wap.xhtml+xml\r\nAccept-Charset: UTF-8\r\n\r\n";
+    let next = ask_proxy(&mut n, 1040, get);
+    let _ = segments(&mut n);
+    let r = n.take_requests();
+    let Ask::Fetch { url, headers, .. } = &r[0].ask else {
+        panic!()
+    };
+    assert_eq!(
+        &url[..],
+        b"http://example.test/news?id=7",
+        "the gateway's parameter taken off"
+    );
+    assert!(!headers.iter().any(|(k, _)| k == b"Cookie"), "no cookie yet");
+    assert_eq!(n.inet.pending[0].page, 1, "the page kept with the request");
+    let mut a = page(r[0].id, "https://example.test/news?id=7", "text/plain", b"one\n\ntwo\n");
+    if let Outcome::Page { set_cookies, .. } = &mut a.outcome {
+        set_cookies.push(b"sid=abc; Path=/; Secure".to_vec());
+    }
+    n.internet_answer(5, &a);
+    let s = String::from_utf8_lossy(&read_answer(&mut n, 1040, get.len(), next, 5)).into_owned();
+    assert!(
+        s.starts_with("HTTP/1.1 200 OK\r\n") && !s.contains("sid="),
+        "the phone never sees a cookie: {s}"
+    );
+    assert_eq!(n.jar.cookies.len(), 1, "the jar keeps it");
+    // the site moved http:// to https://: later requests go over https:// with its secure cookie
+    let get2 = b"GET http://example.test/more HTTP/1.1\r\nHost: example.test\r\n\r\n";
+    let _ = ask_proxy(&mut n, 1041, get2);
+    let _ = segments(&mut n);
+    let r = n.take_requests();
+    let Ask::Fetch { url, headers, .. } = &r[0].ask else {
+        panic!()
+    };
+    assert_eq!(&url[..], b"https://example.test/more");
+    assert!(
+        headers.contains(&(b"Cookie".to_vec(), b"sid=abc".to_vec())),
+        "{headers:?}"
+    );
+}

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-03): the 3220's Left and Right keys on their port lines. MACHINE_BEHAVIOUR 20 -> 21. 06.22's
+# keypad handler sets a port-line key's IER bit once it has seen the press and clears it at the release. Read as
+# latching no edge, a set bit lost Right's release (port 0 line 0): the firmware kept the key down and lost its next
+# presses. The acknowledge cleared lines 0-4 alone, so Left's fall on port 1 line 5 stayed latched and re-raised the
+# keypad's interrupt at every pass of the handler, every 0.76 M steps [C:run]. On a board's own port-line keys (only
+# the RH-37 boards have them) a set IER bit now latches the line's rise, and the acknowledge clears the line's latch
+# with the matrix's. No section's layout changes; no die moves.
+#
+# Fails without it: tests/tests/side_keys.rs (Right's second press does nothing; Left, End, Left raises the keypad's
+# interrupt 467 times, not 5) and `ngfxe-ip-upp`'s keys_off_matrix tests.
+#
+# [C:run: the A/B's boot, DR4T, DSP and scenario legs on the nine builds] One unit moves: java-game on the 3220 holds
+# Right for 26 M steps to roll the ball, and the firmware now hears the release, so the OSMO lines after `SCN key
+# right ... up` move. Every screen, checkpoint and the verdict hold.
+expect scenarios/java-game/rh37-v0622/phase1/run.out
+#
+# The bump, in the snapshots' `machine` section on the 7250i, 3220 and 5140.
+expect boot/nhl4jx-v0541/*.snap#machine
+expect boot/npl5-v0317/*.snap#machine
+expect boot/rh37-v0622/*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine
+expect scenarios/starts/npl5-v0317/**/*.snap#machine
+expect scenarios/starts/rh37-v0622/**/*.snap#machine

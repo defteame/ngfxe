@@ -1,0 +1,337 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A package's variants and its packs' languages (firmware tier; skipped without the library or the corpus):
+//!
+//! - every registered build's package, checked against its pin's size and SHA-256: its variants
+//!   (`ngfxe_fw_facade::package::variants`) held to `tests/golden/package-variants.tsv` (counts, the entry the recipe
+//!   lays, and a SHA-256 of the listing, so no group or file name is in git), every entry complete. A package without a
+//!   product-type file has the row `no-type-file` (the 3220's 06.22 package, whose type file is in no member
+//!   \[C:run\]);
+//! - the names table (`ngfxe-fw-kb`'s `languages`) against every language pack in those packages and the corpus.
+//!
+//! `NGFXE_TRIAL_RECORD`: a directory to re-record the golden into.
+
+use std::collections::{BTreeSet, VecDeque};
+
+use ngfxe_bytes::Memory;
+use ngfxe_catalogue::CATALOGUE;
+use ngfxe_desc::ImageRole;
+use ngfxe_digest::sha256_hex;
+use ngfxe_fmt_phoenix::FlashContent;
+use ngfxe_fmt_ppm::model::{Ppm, magic};
+use ngfxe_fw_core::ctx::DefaultCtx;
+use ngfxe_fw_core::{Error, FormatId, Limits, NodeId};
+use ngfxe_fw_facade::package::{self, PackageVariant};
+use ngfxe_fw_facade::phoenix::FlashFile;
+use ngfxe_fw_facade::{Config, HostServices, Session};
+use ngfxe_fw_kb::languages::pack_language;
+use ngfxe_testkit::golden;
+use ngfxe_testkit::sums::sha16;
+use ngfxe_testkit::trial::{self, Checks, Failed, Trial};
+use ngfxe_testkit::{Corpus, Root};
+use ngfxe_tests::fail;
+
+const GOLDEN: &str = include_str!("../golden/package-variants.tsv");
+
+/// How deep the walk for packs descends through transport containers.
+const DEPTH: usize = 8;
+
+/// The languages of one language pack: `(name, id)` in its order.
+type Languages = Vec<(String, u32)>;
+
+/// Whether a node of `format` may be a language pack: a Phoenix container or a PPM window.
+fn pack_format(format: FormatId) -> bool {
+    [ngfxe_fmt_phoenix::ids::FAMILY, ngfxe_fmt_ppm::ids::FAMILY].contains(&format.family())
+}
+
+/// A node's language pack: a Phoenix container whose CPU space is a language pack's window, or such a window itself.
+fn pack_languages(s: &Session, n: NodeId, format: FormatId) -> Option<Languages> {
+    let b = package::bytes(s, n).ok()?;
+    let w = if format.family() == ngfxe_fmt_phoenix::ids::FAMILY {
+        let c = FlashFile::parse(b, &Limits::default()).ok()?;
+        if !matches!(c.model.role, FlashContent::Ppm | FlashContent::PpmLe) {
+            return None;
+        }
+        c.flash_cpu_bytes().ok()?.1
+    } else if magic(&b).is_some() {
+        b
+    } else {
+        return None;
+    };
+    let p = Ppm::parse(&w).ok()?;
+    if p.header.is_ucp() {
+        return None;
+    }
+    let l = ngfxe_fw_facade::window::languages(&p);
+    Some(l.into_iter().map(|l| (l.name, l.id)).collect())
+}
+
+/// Every language pack under `root`, breadth first through transport containers (installers, archives, `.dpc`),
+/// directories and views: `(where, languages)`.
+fn packs_under(s: &Session, root: NodeId, label: &str) -> Vec<(String, Languages)> {
+    let d = DefaultCtx::default();
+    let ctx = d.ctx();
+    let mut out = Vec::new();
+    let mut q = VecDeque::from([(root, 0usize)]);
+    while let Some((n, depth)) = q.pop_front() {
+        let Ok(path) = s.path_of(n) else { continue };
+        let seg = package::last_segment(path.as_str()).to_owned();
+        if depth > DEPTH || seg.starts_with("@flash") {
+            continue;
+        }
+        let format = s.interpretation(n, &ctx).ok().flatten().map(|c| c.format);
+        let bytes = s.node(n).is_ok_and(|x| x.source.is_some());
+        // a transport container by its format's declaration; else the root, a view or a directory
+        let transport = match format.and_then(|f| package::transport(s, f)) {
+            Some(t) => t,
+            None => depth == 0 || seg.starts_with('@') || !bytes,
+        };
+        if transport {
+            if let Ok(kids) = s.children(n, &ctx) {
+                q.extend(kids.iter().map(|k| (*k, depth + 1)));
+            }
+        } else if bytes
+            && let Some(f) = format.filter(|f| pack_format(*f))
+            && let Some(l) = pack_languages(s, n, f)
+        {
+            out.push((format!("{label}!{seg}"), l));
+        }
+    }
+    out
+}
+
+/// The language packs of a file of `bytes` named `name`: a pack itself, or the packs inside it.
+fn packs_of(bytes: Vec<u8>, name: &str) -> Vec<(String, Languages)> {
+    let s = Session::new(Config::default(), HostServices::default()).unwrap();
+    let d = DefaultCtx::default();
+    let ctx = d.ctx();
+    let Ok(root) = s.open_source(Memory::source(bytes), name, &ctx) else {
+        return Vec::new();
+    };
+    let format = s.interpretation(root, &ctx).ok().flatten().map(|c| c.format);
+    match format {
+        Some(f) if pack_format(f) => pack_languages(&s, root, f)
+            .map(|l| vec![(name.to_owned(), l)])
+            .unwrap_or_default(),
+        Some(f) if package::transport(&s, f) == Some(true) => packs_under(&s, root, name),
+        _ => Vec::new(),
+    }
+}
+
+/// The table's verdict on the packs: one check, failing with every name it lacks and every id other than its row's.
+fn names_held(c: &mut Checks, what: &str, packs: &[(String, Languages)]) -> Result<(), Failed> {
+    let mut lacking: BTreeSet<String> = BTreeSet::new();
+    for (at, langs) in packs {
+        for (name, id) in langs {
+            match pack_language(name) {
+                None => {
+                    lacking.insert(format!("{name} (id 0x{id:02X}, in {at}): not in the table"));
+                }
+                Some(r) if r.id != *id => {
+                    lacking.insert(format!(
+                        "{name} (id 0x{id:02X}, in {at}): the table's id is 0x{:02X}",
+                        r.id
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    c.ok(&format!("{what}: language packs found"), !packs.is_empty())?;
+    if lacking.is_empty() {
+        c.ok(&format!("{what}: every language named by the table"), true)
+    } else {
+        Err(fail(format!(
+            "{what}: {} name(s) the table lacks or numbers otherwise:\n  {}",
+            lacking.len(),
+            lacking.into_iter().collect::<Vec<_>>().join("\n  ")
+        )))
+    }
+}
+
+/// The listing, one line per entry, whose SHA-256 the golden holds.
+fn listing_text(v: &[PackageVariant]) -> String {
+    let opt = |o: &Option<String>| o.clone().unwrap_or_else(|| "-".to_owned());
+    v.iter()
+        .map(|e| {
+            let rows: Vec<String> = e
+                .rows
+                .iter()
+                .map(|r| format!("{}={}", r.code, r.group.as_deref().unwrap_or("-")))
+                .collect();
+            let langs: Vec<String> = e.languages.iter().map(|l| format!("{}:{}", l.name, l.id)).collect();
+            format!(
+                "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}\n",
+                opt(&e.code),
+                rows.join(","),
+                opt(&e.mcu),
+                opt(&e.version),
+                opt(&e.container),
+                opt(&e.ppm),
+                opt(&e.content),
+                opt(&e.letter),
+                langs.join(","),
+                e.content_files.map_or_else(|| "-".to_owned(), |n| n.to_string()),
+                e.complete
+            )
+        })
+        .collect()
+}
+
+/// The golden's row of `build`.
+fn golden_row(build: &str) -> Option<&'static str> {
+    GOLDEN
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.starts_with("build\t") && !l.trim().is_empty())
+        .find(|l| l.split('\t').next() == Some(build))
+}
+
+/// One registered build's package: its variants against the golden, its packs against the table.
+fn package_trial(build: &'static str, rel: &str, c: &mut Checks) -> Result<(), Failed> {
+    let (product, b) = CATALOGUE
+        .build(build)
+        .ok_or_else(|| fail(format!("{build}: not registered")))?;
+    let pins = b.pins.ok_or_else(|| fail(format!("{build}: no pins")))?;
+    let fw = Corpus::open(Root::Firmwares)
+        .map_err(fail)?
+        .ok_or_else(|| fail("the firmware library vanished"))?;
+    let bytes = fw.read(rel).map_err(fail)?;
+    c.eq(
+        &format!("{build}: the package's size"),
+        bytes.len() as u64,
+        pins.package.digest.size,
+    )?;
+    c.eq(
+        &format!("{build}: the package's SHA-256"),
+        sha256_hex(&bytes).to_string(),
+        pins.package.digest.sha256.to_owned(),
+    )?;
+    let name = rel.rsplit('/').next().unwrap_or(rel).to_owned();
+
+    // the variants
+    let s = Session::new(Config::default(), HostServices::default()).map_err(fail)?;
+    let d = DefaultCtx::default();
+    let ctx = d.ctx();
+    let root = s
+        .open_source(Memory::source(bytes.clone()), &name, &ctx)
+        .map_err(fail)?;
+    let row = match package::variants(&s, root, product.designator, &ctx) {
+        Err(Error::NotFound) => format!("{build}\tno-type-file\t-\t-\t-\t-\t-\t-"),
+        Err(e) => return Err(fail(format!("{build}: {e}"))),
+        Ok(v) => {
+            let member = |role: ImageRole| pins.members.iter().find(|(r, _)| *r == role).map(|(_, m)| *m);
+            let same = |a: &Option<String>, b: Option<&str>| {
+                a.as_deref().zip(b).is_some_and(|(a, b)| a.eq_ignore_ascii_case(b))
+            };
+            let reference = v
+                .iter()
+                .find(|e| {
+                    same(&e.mcu, member(ImageRole::Mcu))
+                        && same(&e.ppm, member(ImageRole::Ppm))
+                        && same(&e.content, member(ImageRole::Ucp))
+                })
+                .ok_or_else(|| fail(format!("{build}: no entry lays the recipe's members")))?;
+            if let Some(code) = product.reference_variant.and_then(|r| r.code.value()) {
+                c.ok(
+                    &format!("{build}: the product's reference code {code} is a row of the recipe's entry"),
+                    reference.codes().any(|k| k == code),
+                )?;
+            }
+            for e in &v {
+                c.ok(
+                    &format!(
+                        "{build}: entry {} is complete",
+                        e.code.as_deref().or(e.letter.as_deref()).unwrap_or("-")
+                    ),
+                    e.complete,
+                )?;
+            }
+            let by_code = v.iter().filter(|e| e.code.is_some()).count();
+            let rows: usize = v.iter().map(|e| e.rows.len()).sum();
+            format!(
+                "{build}\t{}\t{by_code}\t{}\t{rows}\t{}\t{}\t{}",
+                v.len(),
+                v.len() - by_code,
+                v.iter().filter(|e| e.complete).count(),
+                reference.code.as_deref().unwrap_or("-"),
+                sha16(listing_text(&v))
+            )
+        }
+    };
+    if golden::recording() {
+        golden::record_line("package-variants.tsv", &row).map_err(fail)?;
+        c.ok("recorded", true)?;
+    } else {
+        c.eq(
+            &format!("{build}: the golden's row"),
+            Some(row.as_str()),
+            golden_row(build),
+        )?;
+    }
+
+    // its packs' languages
+    names_held(c, build, &packs_of(bytes, &name))
+}
+
+/// The corpus's language packs against the table, the files read in parallel.
+fn corpus_trial(corpus: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let files: Vec<std::path::PathBuf> = match ngfxe_testkit::files::walk(&corpus.path("")) {
+        Ok(f) => f.into_iter().map(|(_, p)| p).collect(),
+        Err(e) => return c.ok(&format!("the corpus reads: {e}"), false),
+    };
+    let next = AtomicUsize::new(0);
+    let found: Mutex<Vec<(String, Languages)>> = Mutex::new(Vec::new());
+    std::thread::scope(|sc| {
+        for _ in 0..trial::jobs().clamp(1, 8) {
+            sc.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(p) = files.get(i) else { break };
+                    let Ok(bytes) = std::fs::read(p) else { continue };
+                    let name = p.strip_prefix(corpus.path("")).unwrap_or(p).display().to_string();
+                    let packs = packs_of(bytes, &name);
+                    found.lock().unwrap().extend(packs);
+                }
+            });
+        }
+    });
+    let mut found = found.into_inner().unwrap();
+    found.sort();
+    names_held(c, "the corpus", &found)
+}
+
+fn main() {
+    let mut trials = Vec::new();
+    let on_library = ngfxe_tests::library::on_library;
+    let index = ngfxe_tests::library::held();
+    for (_, b) in CATALOGUE.builds() {
+        let Some(pins) = b.pins else { continue };
+        let name = format!("package variants: {} ({})", b.id, pins.package.name);
+        let rel = index
+            .as_ref()
+            .ok()
+            .and_then(|i| i.locate(pins.package.digest.sha256))
+            .map(|e| e.path.clone());
+        let t = match rel {
+            Some(rel) => {
+                let build = b.id;
+                let r2 = rel.clone();
+                trial::root_trial(&name, Root::Firmwares, &[rel.as_str()], move |_, c| {
+                    package_trial(build, &r2, c)
+                })
+            }
+            None if index.is_ok() => trial::absent(&name, "the library index lacks the package"),
+            None => Trial::test(name.clone(), || Ok(())),
+        };
+        trials.push(on_library(&name, t));
+    }
+    trials.push(trial::root_trial(
+        "package variants: the corpus's language packs are named by the table",
+        Root::Corpus,
+        &["2-firmware"],
+        corpus_trial,
+    ));
+    trial::run(trials);
+}

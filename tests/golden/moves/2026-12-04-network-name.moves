@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): the network's own name is "ngfxe", as its short name and the built-in SIM's service
+# provider name already were (it was "ngfxe Test Net"). MACHINE_BEHAVIOUR 30 -> 31: the phone keeps the name in its
+# permanent memory, so a die made at 30 holds the old one, and the number rebuilds it. Run with `--scenario-mode
+# record`, both sides on the head's dies.
+#
+# The name is in the `net` section from step 0 and reaches the phone in MM INFORMATION at its first registration, now
+# 18 octets in one LAPDm frame instead of two. The stand-in's builds (the 6220's and 6610i's) differ in `net` alone
+# through 75 M and whole from 100 M; the builds on the DSP's own code (7250i, 3220, 5140) in `net` and the identity
+# list's number through 175 M (the 3220 through 200 M), whole from there. The DR4T's 6 M steps hold.
+#
+# [C:run] On screen only the name moves: every idle screen's name row, and the operator's settings (the set's name)
+# and pages (the home page's title). settings-oma-refused keeps the earlier name: its document is three messages
+# under it, two under the new one, and the RH-20 shows no note for the two.
+
+# The boot: through 75 M the name's sections, whole snapshots from 100 M; stdout and stderr follow the timeline.
+expect boot/*/s-25000000.snap#net,machine
+expect boot/*/s-50000000.snap#net,machine
+expect boot/*/s-75000000.snap#net,machine
+expect boot/*/s-1????????.snap
+expect boot/*/s-2????????.snap
+expect boot/*/s-3????????.snap
+expect boot/*/s-4????????.snap
+expect boot/*/s.snap
+expect boot/*/boot.out
+allow boot/*/boot.err
+
+# --dsp-log --swi-log: the records at the moved times.
+expect dsp/*/dsp.out
+allow dsp/*/dsp.err
+
+# Every run's stdout and stderr move with the timeline, and the command lines that end at a start's step plus the run.
+expect scenarios/*/*/phase1/run.out
+allow scenarios/*/*/phase*/run.out
+allow scenarios/*/*/phase*/run.err
+allow scenarios/*/*/phase*/run.cmd
+
+# The starts: the booted phone's snapshot and its maker's logs.
+expect scenarios/starts/**
+
+# 1. The idle screen's operator name, in every frame of it, and the screens drawn over it.
+expect scenarios/*/*/phase*/idle.png
+allow scenarios/*/*/phase*/idle~2.png
+allow scenarios/*/*/phase*/idle-*.png
+allow scenarios/*/*/phase*/clk-idle.png
+allow scenarios/*/*/phase*/clock-set.png
+allow scenarios/charger/*/phase*/still-charging.png
+allow scenarios/java-game/*/phase*/rolled.png
+allow scenarios/settings-persist/*/phase*/menu-de.png
+
+# 2. The operator's settings over the air: the set's name, the note naming the sender, the home page's title.
+expect scenarios/settings-in/*/phase*/details.png
+expect scenarios/settings-in/*/phase*/connection-settings.png
+expect scenarios/settings-in/*/phase*/edit-item.png
+expect scenarios/settings-in/*/phase*/set-*.png
+expect scenarios/settings-in/*/phase*/bearer-*.png
+allow scenarios/settings-in/*/phase*/received.png
+allow scenarios/settings-in/*/phase*/_activated.png
+expect scenarios/settings-cp/*/phase*/details.png
+expect scenarios/settings-cp/*/phase*/conn-*.png
+expect scenarios/settings-cp/*/phase*/set*.png
+allow scenarios/settings-cp/*/phase*/received.png
+allow scenarios/settings-cp/*/phase*/page.png
+allow scenarios/settings-*/*/phase*/_saved.png
+
+# A saved NOR holds the name.
+allow scenarios/settings-persist/*/nor.bin
+allow scenarios/rtc-clock/*/nor.bin
+
+# The long scenario tier (`--long-scenarios` only, so allowed): goldens with the name on screen (idle screens pinned
+# whole, a received set's details, the operator's home page and its links).
+allow scenarios/browser-gateway/**
+allow scenarios/browser-home/**
+allow scenarios/colour-scheme/**
+allow scenarios/internet-content/**
+allow scenarios/internet-late/**
+allow scenarios/internet-late-short/**
+allow scenarios/internet-page/**
+allow scenarios/internet-served/**
+allow scenarios/mms-in/**
+allow scenarios/mms-out/**
+allow scenarios/ota-gps/**
+allow scenarios/profile-silent/**
+allow scenarios/radio/**
+allow scenarios/radio-search/**
+
+# Snapshot plans (`--long` only, so allowed): each boots past the name's first use.
+allow plans/**

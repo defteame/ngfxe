@@ -1,0 +1,512 @@
+schema: 7
+
+summary:
+  designator: "NPE-3"
+  aliases: []
+  model: "6210"
+  names:
+    - "6210"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "MAD2WD1 v16 rom6"
+  pmic:
+    - "CCONT 2M"
+  dsp: "LEAD (C54x) with mask ROM, API; one uploaded run a build [C:fw]"
+  ui: null
+  announced: "2000-02-23"
+  released: "2000-09-07"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 3
+  mcu_sw_versions: 3
+  first_version: "05.27"
+  last_version: "05.56"
+  census: "joined"
+  builds: 3
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "NPE-3"
+    evidence: "[C:fw]"
+    source: "census:dct3 product types"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "dct3"
+      evidence: "[D]"
+      source: "census:dct3 image platform"
+      note: "the image platform generation of the product's packages (the folder)"
+    - value: "the DCT-3 image platform generation by the images: FIASCO flash files with a DCT-3 version block and ARM code"
+      evidence: "[C:fw]"
+      source: "census:dct3 method, the DCT-3 folder"
+  label:
+    - value: "\"DCT3\" is defined in the glossary on PDF page 5 (the label only: Digital Core Technology, third generation); CCONT and COBBA_GJP are glossed as ICs \"for DCT3\"; \"DCT4\" is printed for the GEMINI engine program that HAGAR comes from"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 5"
+    - value: "\"DCT3.5\" is not printed in the npe3 documents"
+      evidence: "[D]"
+      note: "gp search \"DCT\" over sysmod.pdf: p. 5, 11, 20, 25, 33 all \"DCT3\"/\"DCT4\"/\"DCT-3\""
+  names:
+    - value: "\"NOKIA 6210\" (spare-parts list heading \"TRANSCEIVER NPE-3 NOKIA 6210 (0503470)\"; swap modules \"NPE-3NX N6210\")"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Service Bulletins/npe3-010.pdf p. 1; doc:npe3/L3 L4 Issue 1 2000-09/general.pdf p. 3"
+    - value: "internal product name Hda13 / HDa-13"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 8; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 9"
+    - value: "the bulletin index is headed \"NPE-3 (6310)\" (as printed)"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Service Bulletins/Content page of NPE-3 Service Bulletins.pdf p. 1"
+  relations:
+    - value: "NPE-3NX (swap modules by region and colour)"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/general.pdf p. 3"
+    - value: "sibling NHM-3 (6250): shared repair hints; schematics differ in a few points, almost all item codes the same"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 1, 27"
+  radio:
+    - value: "E-GSM 900 + GSM 1800 (PCN) dual band; power class 4 / class 1"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/general.pdf p. 3, 4; doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 27"
+    - value: "HSCSD (2+2 or 3+1 time slots); MAD2WD1 glossed as modified for HSCSD and GPRS"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 5, 7"
+    - value: "WAP is named only in service bulletins (WAP settings, bookmarks, calls)"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Service Bulletins/npe3-006.pdf p. 1; doc:npe3/Service Bulletins/npe3-019.pdf p. 1"
+  ui_platform:
+    - value: "no slide and no roller (difference to HD945); LCD 96 x 60; keyboard matrix ROW(4:0) x COL(4:0); three side tact switches"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 7, 23, 50; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 10"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; key list / soft keys are not described in sysmod.pdf (no UI section)"
+  announced:
+    value: "2000-02-23"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200002/775102_5.html (http://web.archive.org/web/20010827221038/http://press.nokia.com/PR/200002/775102_5.html), read 2026-10-10"
+    note: "Nokia's release: dateline '(February 23, 2000)'; 'launched today at CeBIT 2000 ... and at the Nokia - Designed for Life event in Hong Kong'; expected at the announcement: 'will be available during the third quarter of 2000'"
+  released:
+    - value: "2000-09-07"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200009/790003_5.html (http://web.archive.org/web/20010827184945/http://press.nokia.com/PR/200009/790003_5.html), read 2026-10-10"
+      note: "Nokia's release: 'The Nokia 6210 now shipping in volumes' (September 07, 2000): 'start of the Nokia 6210 deliveries in Europe ... roll out of our factories today'; market: Europe"
+    - value: "2000-09"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6210, read 2026-10-10"
+      note: "Wikipedia: infobox 'First released September 2000'"
+  dates:
+    value: "L3/L4 Issue 1 09/00; schematics sheet set \"Connections 1.0\" 09.02.2001; first bulletin 05.09.00"
+    evidence: "[C:fw]"
+    source: "doc:npe3/L3 L4 Issue 1 2000-09/frontsec.pdf p. 1; doc:npe3/Connections 1.0 2001-02-09/npe_3_schematics.pdf p. 4; doc:npe3/Service Bulletins/Content page of NPE-3 Service Bulletins.pdf p. 2"
+
+silicon:
+  family:
+    value: "MAD2WD1 (\"version of MAD2PR1 modified for HSCSD & GPRS, same pin out as MAD2PR1\")"
+    evidence: "[C:fw]"
+    source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 5, 7"
+  main_asic:
+    - value: "MAD2WD1, reference D301, labelled \"MAD2WD1_ROM6_V15_UBGA\" on the schematic NPE-3/SD4 V19"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Connections 1.0 2001-02-09/npe_3_schematics.pdf p. 4 (rendered)"
+    - value: "spare part \"MAD2WD1 V16 ROM6 F741541H UBGA144\" code 4370687"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Service Bulletins/npe3-010.pdf p. 4"
+    - value: "the manual's own parts list (GX3, SD4_19, EDMS 6.1) has no MAD row; the repair hints call it \"MAD D301\""
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 50; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 11"
+    - value: "changes against MAD2PR1: synthEna2X added to the flex pool; the ARM can run at 26 MHz (PLL doubling the frequency); modules named: CTSI, MFI, UIF"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 5, 6, 7"
+  arm_core:
+    - value: "\"The ARM\": able to run at 26 MHz, a PLL doubles the frequency; core supply VCORE 1.7-1.9 V (programmable core voltage from CCONT)"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 7; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 8"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; core type, Thumb, byte order and boot ROM are not described in the 6210 chapter; gp \"ARM7|TDMI|endian\": no hit"
+    - value: "by the images: no MMU set-up, ARMv4T forms, big-endian: the ARM7TDMI class"
+      evidence: "[D]"
+      source: "census:dct3 MCU images"
+  clocks:
+    - value: "VCTCXO 26 MHz (RF uses 26 MHz for HSCSD), G602 \"VCTCXO 26 M\" code 4510261; the baseband uses 13 MHz, derived by a divider outside MAD2WD1 (RFC \"to MAD2WD1 via divider\"); block diagram \"26MHz CLK ... Div 2\""
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 7, 8, 15, 31, 48"
+    - value: "the 13 MHz comes from the HAGAR reference divider output OSC_DIV/TOUT (\"Reference divider output (13 MHz) -- RFClock\"), OSC_IN from G602"
+      evidence: "[D]"
+      note: "signal list of doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 9, name and description matched by content (columns offset in the text layer)"
+    - value: "RFIclk / COBBACLK 13 MHz from MAD to COBBA_GJP; 32 kHz clock generated in CCONT (crystal B110 32.768 k code 4510293) takes over in sleep mode; LCD serial clock up to 4.00 MHz"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 7, 19, 23, 48; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 8, 9"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; MCU clock actually used (13 or 26 MHz) and the DSP clock are not printed"
+  dsp:
+    - value: "MCU and DSP are integrated in MAD2WD1; digital speech processing in MAD2WD1"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 7, 8"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; DSP core name, ROM, code download and the MCU-DSP interface are not described in the 6210 chapter (the NHM-3 chapter gives the \"Lead megamodule\" sizes)"
+    - value: "by the images: one run of C54x code in every MCU image (1 distinct, 29696 bytes) -- the code the MCU uploads beside the mask ROM [D]"
+      evidence: "[C:fw] [D]"
+      source: "census:dct3 DSP code"
+  pmic:
+    - value: "CCONT, N102, \"Ccont 2m wfd163mg64t/8\" (LFBGA8X8) code 4370719"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 50; doc:npe3/Service Bulletins/npe3-010.pdf p. 4"
+    - value: "CCONT provides: 7 RF regulators, 2.8 V baseband output, programmable core voltage, +5 V, SIM interface 3 V/5 V, 32 kHz clock, RTC, backup supply for RTC and SRAM (RAM_BCK), VIRDA regulator (2.7 V), serial control with chip select CCONTCSX"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 7, 18; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 8"
+    - value: "CHAPS, N100, \"Chaps v2.0 u423v20g36t lbga6x6\" code 4370621; reset IC D001 MC33460 code 4340767 (spare list: NCP305SQ 4340973)"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 9, 50; doc:npe3/Service Bulletins/npe3-010.pdf p. 3"
+  companions:
+    - value: "COBBA_GJP, N240, \"Cobba_gjp v4.1 v257bg64t/8 BGA64\" code 4370643"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 50"
+    - value: "COBBA-MAD link is serial: the 20-pin parallel MAD2-COBBA_GJ interface is replaced by a 5-pin serial interface (RFIclk 13 MHz, COBBACSX, COBBASD, I data, Q data); schematic nets SERRFI(3:0), COBBACLK, COBBARESET, PCM(3:0)"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 8, 19; doc:npe3/Connections 1.0 2001-02-09/npe_3_schematics.pdf p. 4"
+    - value: "D370 dual bus buffer TC7W126FU code 4340369; D302 single inverter 7SZ04 code 4340845; N501 regulator LP2980 4.7 V code 4340797"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 50"
+    - value: "n/a"
+      evidence: "[D]"
+      note: "baseband block diagram: MAD2WD1, COBBA_GJP, CCONT, CHAPS, memories: doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 8"
+  rf:
+    - value: "HAGAR (single dual-band direct-conversion RF IC, PLL inside, programmed over SDATA/SCLK/SLE): N500 \"Hagar 3 sttza8hg80t lfbga80\" code 4370667 in the manual; spare \"HAGAR 4 STTZA8IG80T LFBGA80\" code 4370731; HAGAR 5 introduced, not a spare"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 27, 31, 50; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 9; doc:npe3/Service Bulletins/npe3-010.pdf p. 4; doc:npe3/Service Bulletins/Component changes.pdf p. 1"
+    - value: "dual-band PA module N800 code 4350219; VCO module G600 3420-3840 MHz code 4350223 (spare list 4350261); VCTCXO 26 MHz G602; discrete LNAs; antenna switch 4512131; no intermediate frequency"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 27, 30, 48, 50; doc:npe3/Service Bulletins/npe3-010.pdf p. 3"
+
+memory:
+  flash:
+    - value: "32 Mbit flash; D311 \"IC, flash mem. UBGA48\" code 4340597; schematic label \"GT28F320B3TA115 FLASHM 2MX16\""
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 8, 50; doc:npe3/Connections 1.0 2001-02-09/npe_3_schematics.pdf p. 4 (rendered)"
+    - value: "spare list: \"FLASH 2MX16 80NS 2.7V B3 VFBGA48\" code 4340997"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Service Bulletins/npe3-010.pdf p. 3"
+    - value: "VPP: 12 V input for fast flashing in production; in normal use the line write-protects the flash, controlled by MAD with an override from a voltage detector"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 24, 25; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 8"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; no memory map or chip-select table in the 6210 chapter (the schematic shows ROM1SelX/RAMSelX nets only)"
+    - value: "by the images: the MCU image is written from 0x200000 (FIASCO blocks at their address less 0x200000)"
+      evidence: "[C:fw]"
+      source: "census:dct3 MCU images"
+  ram:
+    - value: "4 Mbit SRAM; D310 \"IC, SRAM CSP48\" code 4340787 = \"SRAM 512KX8 100NS 2.7-3.3 CSP48\"; schematic label \"KM68U4100CLZI-10L SRAM 512Kx8\""
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 8, 50; doc:npe3/Service Bulletins/npe3-010.pdf p. 3; doc:npe3/Connections 1.0 2001-02-09/npe_3_schematics.pdf p. 4 (rendered)"
+    - value: "newer part \"SRAM 512KX8 70NS 2.7-3.3V TBGA48\" code 4341161, interchangeable with 4340787 / 4341013"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Service Bulletins/Component changes.pdf p. 1"
+    - value: "the SRAM keeps power from the RTC backup battery through CCONT (RAM_BCK)"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 7, 18; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 8"
+  eeprom:
+    value: "no EEPROM part: emulated in flash \"as in the HD945 phone\"; EEPROM access goes through the MAD-controlled flash write enable"
+    evidence: "[C:fw]"
+    source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 9, 25"
+  nand_combo:
+    value: "n/a"
+    evidence: "[D]"
+    note: "memories are one NOR flash and one SRAM: doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 8, 50"
+  card:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no card interface: doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 8"
+  user_drive:
+    value: "n/a"
+    evidence: "[D]"
+    note: "non-volatile data in the flash-emulated EEPROM: doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 9"
+
+parts:
+  display:
+    - value: "96 x 60 pixels; LCD module of the \"HD940 type\" with higher resolution, driver with the same interface (driver IC name not printed)"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 23"
+    - value: "serial interface: SCLK (up to 4.00 MHz), SDA, LCDCDX, LCDCSX, LCDRSTX; VOUT 9 V"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 23; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 10"
+    - value: "LCD module assembly code 4850147; new LCD assembly 4850171; the LCD unit also carries the dome sheet and the RTC battery"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Service Bulletins/npe3-010.pdf p. 4; doc:npe3/Service Bulletins/Content page of NPE-3 Service Bulletins.pdf p. 1; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 11"
+  keypad:
+    - value: "keyboard matrix scan lines ROW(4:0) and COL(4:0) to MAD D301; power key line PWRON/WDDISX to CCONT; side tact switches S400, S401, S402 (code 5209001); keymat 9790419"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 8, 10, 11; doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 50; doc:npe3/Service Bulletins/npe3-010.pdf p. 5"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; number and names of keys not given in the chapters read"
+  camera:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no camera block: doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 8"
+  audio:
+    - value: "earpiece 13 mm driven directly by COBBA_GJP (\"speaker+spring\" 5140067); microphone in the system connector (MIC2 of COBBA_GJP); external XMIC/HMIC, XEAR, HF output"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 9, 12, 13, 24; doc:npe3/Service Bulletins/npe3-010.pdf p. 4"
+    - value: "buzzer B400 (custom, \"buzzer+spring\" 5140189) on a transistor (V410) from a MAD2WD1 PWM port"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 9; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 12; doc:npe3/Service Bulletins/npe3-010.pdf p. 4"
+  fm:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no FM IC in the parts list: doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 50"
+  bluetooth:
+    - value: "n/a in the phone"
+      evidence: "[D]"
+      note: "no such part in doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 50"
+    - value: "accessory: Bluetooth Connectivity Pack DTL-1P (connectivity battery LRW-1, DTL-1 card, data only)"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Service Bulletins/npe3-022.pdf p. 1"
+  irda:
+    value: "IrDA module N371 TFDU4100 code 4860031 (same as HD940/HD945); powered by the VIRDA regulator of CCONT; RX/TX to the MAD2WD1 AccIf over FBUS; VIRDA also switches \"buffers\" (a dual bus buffer TC7W126FU, D370, is in the parts list); SIR 9.6-115.2 kbit/s; FBUS unusable for cable accessories while IR is selected"
+    evidence: "[C:fw]"
+    source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 18, 22, 50; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 8, 10"
+  usb:
+    value: "n/a"
+    evidence: "[D]"
+    note: "system connector signals are charger, audio, MBUS, FBUS: doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 12, 13"
+  connector:
+    value: "system connector X001 \"system conn 6af+3dc+mic+jack\" code 5469061 (re-used from HD940/HD945): DC jack, VIN, L_GND, CHRG_CTRL, MICP/MICN, XMIC/HMIC, SGND, XEAR, MBUS, FBUS_RX, FBUS_TX; DLR-3 data cable supported; IBI connectors; battery connector VBATT/BSI/BTEMP/GND; production pads FBUS_TX, FBUS_RX, MBUS, VPP, VPP_GND; RF connector X900"
+    evidence: "[C:fw]"
+    source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 10, 12, 13, 20, 21, 24, 50"
+  vibra:
+    value: "internal vibra motor on its own MAD2WD1 PWM output (limit 128 mA at 1.7 V); a vibra battery is driven in parallel through BTEMP"
+    evidence: "[C:fw]"
+    source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 8, 9, 21; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 12"
+  lights:
+    value: "LCD LEDs V420-V423 and key LEDs V424-V429, switched by the LIGHT line from MAD (R427) through V430 / V431; supply VBATTUI"
+    evidence: "[C:fw]"
+    source: "doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 8, 10, 11"
+  sensors:
+    value: "battery BSI and BTEMP; HEADDET and HOOKDET (also DLR-3 cable detection); RFTemp output of HAGAR; no slide or roller"
+    evidence: "[C:fw]"
+    source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 7, 17, 21; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 10"
+  battery:
+    value: "small 3 V and 5 V SIM through CCONT (nets SIMIF(4:0)); connector X160 code 5409145; battery-removal detection (CARDDET from BSI)"
+    evidence: "[C:fw]"
+    source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 7, 20, 22, 50; doc:npe3/Connections 1.0 2001-02-09/npe_3_schematics.pdf p. 4; doc:npe3/Repair Hints 1.2 2001-03-16/6210_6250_repair_hints.pdf p. 10"
+  unusual:
+    - value: "HSCSD; direct-conversion RF (HAGAR) with a 26 MHz VCTCXO; RTC in CCONT with a polyacene backup battery that also backs the SRAM (at least 10 minutes)"
+      evidence: "[C:fw]"
+      source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 7, 27"
+    - value: "internal antenna (\"ANTENNA INT.PLATED 890-1880MHZ\" 0660197); only LCD, earpiece, buzzer, vibra and backup battery on the top side, on spring connectors"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Service Bulletins/npe3-010.pdf p. 1; doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 7"
+
+boards:
+  engine:
+    value: "system module GX3; PWB version SD4_19 (parts list EDMS 6.1; schematics SD4_19); shields PA / RF / BB \"hda13\""
+    evidence: "[C:fw]"
+    source: "doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 3, 37, 50; doc:npe3/L3 L4 Issue 1 2000-09/frontsec.pdf p. 3"
+  hwid:
+    - value: "PWB versions named: SD4_16 (wrong-marking bulletin), SD4_19 (manual and schematics)"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Service Bulletins/npe3-023.pdf p. 1; doc:npe3/L3 L4 Issue 1 2000-09/sysmod.pdf p. 37"
+    - value: "component changes: SRAM 4340787/4341013 -> 4341161; HAGAR 4 -> 5; new LCD assembly 4850171"
+      evidence: "[C:fw]"
+      source: "doc:npe3/Service Bulletins/Component changes.pdf p. 1; doc:npe3/Service Bulletins/Content page of NPE-3 Service Bulletins.pdf p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "unknown; no hardware-ID chart found (sysmod, bulletins index)"
+  sw_prerequisites:
+    value: "the Bluetooth Connectivity Pack needs MCU software 5.02 or later"
+    evidence: "[C:fw]"
+    source: "doc:npe3/Service Bulletins/npe3-022.pdf p. 1"
+
+firmware:
+  census:
+    value: "3 builds; depth full: every file of the DCT-3 collection was read; packages: ok 3; images by role: mcu 3 ppm 50; versions 05.27 to 05.56; dates 01-08-01 to 25-01-02; every image plain: nothing is enciphered"
+    evidence: "[C:fw]"
+    source: "census:dct3 per product type; the census of 2026-10-09"
+    note: "a build is a distinct MCU image"
+  library:
+    value: "3 packages in the DCT-3 collection; 3 versions, 05.27 to 05.56"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+  versions:
+    value: "05.27, 05.36, 05.56"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images (the version block found by its grammar in the data)"
+  core:
+    value: "no build sets up an MMU (no coprocessor-15 pattern); architecture level v4t by the instruction forms: the ARM7TDMI class, probed big-endian"
+    evidence: "[D]"
+    source: "census:dct3 MCU images"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "the flash mapped at 0x200000; the MCU image runs 00200000-0051AF00 to 00200000-0051B400 (by build); language packs at 0x00520000, letters A B C D E F G H I J L M O Q R S Y; the market files' erase limits 00200000-005EFFFF; the market files: markets 106 packs 0"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images, language packs"
+  dsp:
+    value: "one run of C54x code in every MCU image: 1 distinct by CodeId, 29696 bytes; it lies 0.04 to 0.04 of the way through the MCU image"
+    evidence: "[C:fw] [D]"
+    source: "census:dct3 DSP code (probe::c54x)"
+    note: "the run is found by its density of C54x opcodes [D]; that it is the code the MCU uploads into the DSP beside its mask ROM is the reading prior work supports [D]; the mask ROM itself is in no package"
+  product_codes:
+    value: "firmware ids in the version blocks: 1D1080BF, 63AD25E1, EBC2B935"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images"
+
+hardware:
+  - item: "mad2wd1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "c54x-mask-rom"
+    basis: "both"
+    from:
+      - "firmware.dsp"
+      - "silicon.dsp"
+  - item: "ccont"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cobba"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "display-mono-96x60"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts:
+    - about: "sources.documents"
+      kind: "record"
+      record: "no parts list (prior:matrix)"
+      finding: "parts lists exist (the 6210's MAD is on its schematic and in a bulletin)"
+      source: "reading:dct3"
+  questions:
+    - question: "the DSP's mask ROM: in no package; what the uploaded run does beside it"
+      closes_by: "hardware"
+      source: "census:dct3 DSP code"
+
+sources:
+  readings:
+    - "reading:dct3"
+    - "census:dct3"
+  record: []
+  documents:
+    - "archive holds: L3/L4 Issue 1 2000-09 (sysmod with parts list GX3, schematics A3sd4_19, general, trouble, ...), Connections 1.0, Quick Repair Hints/Layout, Repair Hints 1.2, Service Bulletins SB-001..SB-042 (five 0-page PDFs) [D] (toc.py npe3) ;; read: sysmod.pdf (p. 5-33 by section and search, parts list p. 37-50), general, frontsec, Connections p. 4 (rendered), Repair Hints p. 8-12, 27, bulletins index, SB-010, SB-022, SB-041 [D] (reading log) ;; not read: trouble.pdf, servsoft, structure, the other schematic sheets [D] (toc.py npe3)"
+  documents_status: null
+  web: []

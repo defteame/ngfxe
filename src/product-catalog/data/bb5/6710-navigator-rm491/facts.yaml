@@ -1,0 +1,516 @@
+schema: 7
+
+summary:
+  designator: "RM-491"
+  aliases: []
+  model: "6710 Navigator"
+  names:
+    - "6710 Navigator"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPUYAMA"
+  pmic:
+    - "Pearl v4.0E"
+  dsp: "RAP DSP, its program in SOS*DSP0, MDI + LDSP [U]"
+  ui: "S60 3rd FP2"
+  announced: "2009-02-16"
+  released: "2009-08"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 48
+  mcu_sw_versions: 3
+  first_version: "021.013"
+  last_version: "031.022"
+  census: "joined"
+  builds: 3
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-491"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    value: "BB5 - the clocking paragraph calls the engine generation 'BB5.44'"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 185"
+  names:
+    - value: "Nokia 6710 Navigator, a slide phone with GPS, compass, WLAN and TV-out (the manual prints 'RM-491')"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm491/L3L4-Iss1 p. 17"
+      note: "[C] prior:matrix row 6710 Navigator RM-491"
+    - value: "the builds' product strings: 6710s"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    value: "no sibling type in the archive or the manuals"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 17; doc:rm491/L1L2-1.0 p. 1"
+  radio:
+    value: "EGSM 850/900/1800/1900 + WCDMA 900/1900/2100 with HSDPA up to 10.2 Mbit/s and HSUPA 2 Mbit/s; EGPRS class B, multislot class 32; DTM class 11"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 17-18; doc:rm491/L1L2-1.0 p. 1"
+  ui_platform:
+    - value: "Symbian OS 9.3, S60 3rd Edition Feature Pack 2 ('feature pack 3.2'); MIDP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm491/L3L4-Iss1 p. 17, p. 19; doc:rm491/L1L2-1.0 p. 1"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0 Series60v3.1 Series60v3.2"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2009-02-16"
+      evidence: "[W]"
+      source: "http://www.nokia.com//A4136001?newsid=1290750 (http://web.archive.org/web/20090217191946/http://www.nokia.com//A4136001?newsid=1290750), read 2026-10-10"
+      note: "Nokia's release: dated 'February 16, 2009', Barcelona (MWC): 'the Nokia 6710 Navigator. Another new arrival is the Nokia 6720 classic'; expected at the announcement: 'The Nokia 6710 Navigator will join in the third quarter'"
+    - value: "2009-02"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6710_navigator-2687.php (http://web.archive.org/web/20241228023527/https://www.gsmarena.com/nokia_6710_navigator-2687.php), read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2009, February"
+  released:
+    value: "2009-08"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_6710_navigator-2687.php (http://web.archive.org/web/20241228023527/https://www.gsmarena.com/nokia_6710_navigator-2687.php), read 2026-10-10"
+    note: "GSMArena (a phone database): Released 2009, August"
+  dates:
+    value: "L3/L4 Issue 1 2009-06; L1/L2 1.0 2009-06-10; schematics 1.0 2009-06-11"
+    evidence: "[C:fw]"
+    source: "archive file names"
+
+silicon:
+  family:
+    - value: "one node: the RAPU (D2800) runs the WCDMA/GSM modem and S60; no application processor and no camera accelerator - both cameras and the flash driver connect directly to the RAPU (I2C port 0); the RAPU drives the display directly over MeSSI; the keyboard is scanned by an I2C I/O expander (port 0, address 0x44) that interrupts the RAPU; GPS receiver, WLAN transceiver (SPI, software downloaded from the RAPU), Bluetooth/FM module, accelerometer, magnetometer, the capacitive-key controller AD7147 (I2C) and the high-speed USB transceiver all on the RAPU; SIM and microSD pass through the EM ASIC"
+      evidence: "[C:fw]"
+      source: "doc:rm491/L3L4-Iss1 p. 179, p. 187-198"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAPU ('Processor' row; 'the main digital baseband ASIC ... for both WCDMA and GSM EDGE'); schematic label RAPUYAMA_V1.11_PR_RITSA_BGA401 (RAPUYAMA v1.11, a 401-ball BGA); the keyboard paragraph itself says 'RAPUYAMA'"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm491/L3L4-Iss1 p. 179; doc:rm491/Sch1.0 p. 2"
+      note: "[C] prior:matrix row 6710 Navigator RM-491"
+    - value: null
+      evidence: "[U]"
+      note: "Nokia code not printed"
+    - value: "by the images: the containers accept the ASIC-id entries 4003192102001104 400C192102001104 6003192102001104 6003192102011104 6003192102021104 600C192102001104 600C192102011104 600C192102021104 600C192102031104"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in this manual; looked in: doc:rm491/L3L4-Iss1 p. 179-200"
+    - value: "600 MHz ARM 11"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6710_navigator-2687.php, read 2026-10-09"
+    - value: "'ARM 1136JF-S clocked at 600 MHz' on the 6700 slide's page (same RAPUYAMA v1.11)"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6700_slide, read 2026-10-09"
+    - value: null
+      evidence: "[U]"
+      note: "the chip vendor's name of the RAPUYAMA was not found on the pages read"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "38.4 MHz RF clock from the VCTCXO G7500; 32.768 kHz sleep clock from the EM ASIC N2200's crystal, always on after start-up; SMPS Clk 2.4 MHz from the RAPU to the EM ASIC (0 in deep sleep); Bluetooth and WLAN have a separate 38.4 MHz TCXO"
+      evidence: "[C:fw]"
+      source: "doc:rm491/L3L4-Iss1 p. 185"
+    - value: "core clock: 600 MHz ARM 11"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6710_navigator-2687.php, read 2026-10-09"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (SOS*DSP0), 2 distinct; MDI named; and a partition LDSP [U]"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    value: "one EM ASIC N2200 PEARL (PEARL_V4.0E on the schematic; sheet 'Pearl, AV Connector, SIM, Battery'), 'the main audio and energy management controller': regulators, charging control, power key (PWRONX), 32.768 kHz clock, RTC with back-up battery G2200 (311 size), SIM interface and detection, the microSD card's level interface, earpiece / speaker / vibra amplifiers, analogue audio of the FM radio, AV plug detection (HeadDet)"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 179, p. 185, p. 187, p. 195; doc:rm491/Sch1.0 p. 3"
+  companions:
+    - value: "N1520 TV-out graphics engine (composite video, NTSC / PAL; part not named); N6200 GPS receiver; N6300 WLAN transceiver; D3300 USB transceiver; an I2C I/O expander for the keyboard; a LED driver on I2C port 1, address 0x33; AD7147 capacitive-sensor controller for the zoom area (6 capacitive buttons) and the 9-way navigation key; N6500 Hall IC"
+      evidence: "[C:fw]"
+      source: "doc:rm491/L3L4-Iss1 p. 179, p. 189-190; doc:rm491/Sch1.0 p. 4-5"
+    - value: "by the images: the chip names the software spells: BCM2048 GAZOO RAP3NAND RAPUYAMA UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "RF ASIC N7500 VAPAUS; GSM front-end module N7520, quad band; WCDMA PA N7540; VCTCXO G7500; GSM balun T7520"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm491/L3L4-Iss1 p. 179"
+    note: "[C] prior:matrix row 6710 Navigator RM-491"
+
+memory:
+  flash:
+    - value: "its size is printed '1 M M3' - an apparent slip, 1 Gbit if the pattern of the sister manuals holds"
+      evidence: "[S]"
+    - value: "'M3' NAND inside the combo D3000, 'stacked with RAPU'; no NOR part"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm491/L3L4-Iss1 p. 179"
+      note: "[C] prior:matrix row 6710 Navigator RM-491"
+  ram:
+    - value: "DDR inside the combo D3000, printed '512 M DDR' (512 Mbit = 64 MB)"
+      evidence: "[C:fw]"
+      source: "doc:rm491/L3L4-Iss1 p. 179"
+    - value: "against 128 MB RAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_6710_Navigator, read 2026-10-09"
+  nand_combo:
+    - value: "one combo D3000 = '512 M DDR + 1 M M3' as printed (512 Mbit DDR + 1 Gbit M3 by the pattern of the other manuals [D]), stacked on the RAPU (package on package) [C:fw]"
+      evidence: "[D] [C:fw] [C]"
+      source: "doc:rm491/L3L4-Iss1 p. 179"
+      note: "[C] prior:matrix row 6710 Navigator RM-491"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "microSD: an internal interface RAPU <-> EM ASIC (N2200) and an external one EM ASIC <-> card - the EM ASIC stands where the RAPIDO phones have a discrete level shifter"
+      evidence: "[D]"
+    - value: "up to 4 GB; 1 GB card with maps in the box; connector X3250"
+      evidence: "[C:fw]"
+      source: "doc:rm491/L3L4-Iss1 p. 18, p. 187"
+  user_drive:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in the pages read"
+    - value: "50 MB"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6710_navigator-2687.php, read 2026-10-09"
+
+parts:
+  display:
+    value: "one: 2.6 inch QVGA TFT (320 x 240), 16M colours, driven directly by the RAPU over MeSSI; backlight from an external LED driver under the display module's control; TV-out: composite video from the graphics engine N1520 to pin 3 of the 3.5 mm AV connector (shared with the microphone, switched by AVVideoControl)"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 17-18, p. 189-190"
+  keypad:
+    value: "slide phone: main keyboard, capture key and two volume keys scanned by the I2C I/O expander; side keys and the GPS key directly on RAPU GENIOs; a zoom area of 6 capacitive buttons and a 9-way navigation key on the AD7147 controller; slide state from an MR (Hall) sensor"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 190-191"
+  camera:
+    value: "two, both directly on the RAPU (no accelerator): main 5 megapixel with a Carl Zeiss autofocus lens, dual flash, autofocus light and video light; a second camera for video calls ('CIF' on the L1/L2 front page)"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 17-18, p. 193; doc:rm491/L1L2-1.0 p. 1"
+  audio:
+    - value: "RAPU + the EM ASIC: earpiece and IHF speaker on amplifiers inside the EM ASIC, a digital microphone directly on the RAPU, 3.5 mm AV connector (audio on pins 4 and 5, microphone / TV-out on pin 3)"
+      evidence: "[C:fw]"
+      source: "doc:rm491/L3L4-Iss1 p. 18, p. 189, p. 195"
+    - value: "by the images: the audio drivers audio_bb5, audio_tpa6130"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  fm:
+    value: "in the Bluetooth/FM module (BTHFMRDS2.1M module D6000), controlled by the RAPU over I2C; the EM ASIC gives its supplies, the 32.768 kHz reference and takes its analogue audio; headset as antenna; RDS demodulator"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 179, p. 196"
+  bluetooth:
+    value: "D6000 BTHFMRDS2.1M module, Bluetooth 2.0 with A2DP / AVRCP, antenna shared with WLAN; UART and PCM to the RAPU, supplies VBAT and VIO"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 17, p. 179, p. 196"
+  irda:
+    value: "none (no IrDA row in the key-components table)"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 179"
+  usb:
+    value: "micro-USB, USB 2.0 high speed (480 Mbit/s), hot swap, through the USB transceiver D3300"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 18, p. 179, p. 188"
+  connector:
+    value: "micro-USB X3300; 2.0 mm charger plug; 3.5 mm AV connector with composite video; microSD X3250; SIM on its own PWB 2TV; battery X2070; board-to-board X1550; RF connectors X6398, X7400"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 18, p. 179, p. 183"
+  vibra:
+    value: "driven directly by an amplifier inside the EM ASIC N2200"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 195"
+  lights:
+    value: "display backlight from an external LED driver; main-keyboard and UI-keymat LEDs from a separate I2C LED driver (port 1, address 0x33)"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 190"
+  sensors:
+    value: "N6501 accelerometer on I2C with one interrupt GENIO; a 3-axis magnetometer on I2C for the compass (Magnetometer_Int / Magnetometer_ready lines on the schematic); a digital ambient-light sensor; Hall IC N6500 for the slide; capacitive buttons on the AD7147"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 18, p. 179, p. 190-191, p. 197-198; doc:rm491/Sch1.0 p. 2"
+  battery:
+    value: "one SIM, reachable only with the battery out, 1.8 / 3 V (1.8 V tried first): RAPU <-> EM ASIC (N2200) <-> SIM connector X2700, detection through BSI; battery BL-5F 950 mAh, 3-pole blade connector X2070 (VBAT, BSI, GND); charging through the 2.0 mm plug (the L1/L2 front page adds charging over micro-USB)"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 179, p. 182, p. 183, p. 187"
+  unusual:
+    - value: "GPS: N6200 receiver on the RAPU (part not named), A-GPS (OMA SUPL, 3GPP), antenna at the top of the C-cover; WLAN: N6300 transceiver, 802.11 b/g, SPI with RAM-downloaded software; compass: magnetometer + accelerometer; TV-out: a graphics engine N1520; touch: capacitive zoom buttons and navigation key on an AD7147; the EM ASIC is Pearl, not Gazoo"
+      evidence: "[C:fw]"
+      source: "doc:rm491/L3L4-Iss1 p. 17-18, p. 179, p. 189-192; doc:rm491/Sch1.0 p. 3, p. 5"
+    - value: "WLAN and TV-out also on the web sheet"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_6710_navigator-2687.php, read 2026-10-09"
+
+boards:
+  engine:
+    value: "engine PWB 2TC (schematic board 2TC_05v); UI PWB 2TU; UI PWB flex 2TX; flash PWB 2TW; SIM PWB 2TV; main flex 2TY"
+    evidence: "[C:fw]"
+    source: "doc:rm491/L3L4-Iss1 p. 20, p. 179; doc:rm491/Sch1.0 p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no HWID table at this depth"
+
+firmware:
+  census:
+    value: "3 builds; depth sampled: read from 2 packages staged from the full library (RM-491_EUROPE_021.013_v1.03.exe, RM-491_EUROPE_031.022_v4.01.exe); packages: listed 48 ok 2; images by role: core 3 rofs 35 user-area 15; versions 031.022; dates 02-Jul-2009 to 06-Apr-2010; decryption none needed, plain 3; the Care packing lists' versions 021.013 031.022 (groups EUROPE)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "48 packages named for the type in the full library's listing; 3 versions by name, 021.013 to 031.022; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 48 installers in 48 members, 4.69 GiB; package styles: region_sw_v x36; CareDP x12; software versions by name: 3 (021.013 .. 031.022); data-package versions: 37 (1.0 .. 4.06); variants by name: EUROPE x36; MEA x10; LTA x1; SEAP x1"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-491_EUROPE_031.022_v4.01.exe (largest, 186 MB); RM-491_EUROPE_021.013_v1.03.exe (earliest, 162 MB)"
+  versions:
+    value: "021.013, 031.022"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from package, sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 4003192102001104 400C192102001104 6003192102001104 6003192102011104 6003192102021104 600C192102001104 600C192102011104 600C192102021104 600C192102031104 (the middle digits 192102); by build: 021.013 to 031.022: 4003192102001104 400C192102001104 6003192102001104 6003192102011104 6003192102021104 600C192102001104 600C192102011104 600C192102021104; 031.022: 4003192102001104 400C192102001104 6003192102001104 6003192102011104 6003192102021104 600C192102001104 600C192102011104 600C192102021104 600C192102031104"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0xA0000; partitions written (name=size): CMT ADA=9728 CMT RAP3NAND=114688 CMT SOS+PMML=51140 CMT GENIO_INIT=17312 CMT SOS*UPDAPP=858583 CMT SOS*DSP0=2490368 CMT LDSP=32768 CMT SOS*ISASW=3014656 CMT SOS+CORE=35971240 CMT SOS+ROFS1=59102012 CMT SWBL=2228224 CMT SUSD1=131072 CMT SUSD2=131072 CMT SOS*ENO=4194304 CMT SOS+ROFS2=53739520 CMT SOS+ROFS3=13369344 CMT SOS-USER=75235328 CMT SOS-PMM=3932160 CMT SOS-CRASH=262144; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat rofs rom.eka2; flash algorithms XSR 1.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:GENIO_INIT=none/v4 CMT:LDSP=none/v4 CMT:RAP3NAND=arm9/v5t CMT:SOS+PMML=none/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (SOS*DSP0): 2 distinct programs by CodeId, 1805112-1827232 bytes; the interface the software names: MDI; a second DSP-named partition LDSP (32768 bytes): what it holds is not read"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "22 self-tests named in a build: ST_AMB_LIGHT_SENSOR_TEST ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_DIGIMIC_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_KELVIN_AUDIO_TEST ST_KELVIN_BATVOLTAGE_TEST ST_KELVIN_CAPACITOR_TEST ST_KELVIN_CHARGING_TEST ST_KELVIN_MISC_TEST ST_KELVIN_VIBRA_TEST ST_KELVIN_XEAR_TEST ST_LED_CONTROLLER_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_USB_CHARGING_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "43 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "27 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory accpll, aci; audio audio_bb5, audio_tpa6130; clock timer_gpt, wdog; dsp-interface mdi_rap; the files: hw_accpll.c hw_aci.c hw_ad.c hw_audio_bb5.c hw_audio_tpa6130.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_gazoo.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_mdi_rap.c hw_misc.c hw_radio_acl_bcm2048.c hw_radio_acl_csrbc5.c hw_radio_acl_tea5761.c hw_radio_bcm2048.c hw_radio_csrbc5.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_timer_gpt.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0 Series60v3.1 Series60v3.2; device drivers in the ROM's listing: 4550.ldd 4550_colorconv.ldd aamdaifdriver.ldd accelerometerldd.ldd accelerometerpdd.pdd ad_driver.ldd bc02.ldd bc02_uart1.pdd btcomm.csy bufferhandler.ldd camldd.ldd campdd.pdd camsecondarypdd.pdd custom.ldd d_display.ldd dataport.csy dvfs_interface.ldd ecacm.csy ecomm.ldd ecomp.fsy ecuart.csy elocal.fsy elocd.ldd erawfs.fsy eremotefs.fsy erofs.fsy eusbc.ldd ircomm.csy isaaccessldd.ldd lightldd.ldd lightpdd.pdd magnetometerldd.ldd magnetometerpdd.pdd medint.pdd mednand.pdd medsd.pdd mobilecrashdriver.ldd msfs.fsy phonetsy.tsy pipelib.ldd pltwlanpdd.pdd rebootdriver.ldd secldd.ldd tcldd.ldd test.ldd tracecoreostldd.ldd usbaudiodriver.ldd wlanldd.ldd wlanpdd.pdd wlanpltldd.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapuyama-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "pearl"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "rap-ldsp"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "ak8974"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "cap-sense"
+    basis: "documents"
+    from:
+      - "parts.keypad"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "vapaus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-320x240"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 48 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+    - question: "what the LDSP partition holds (5,632 bytes written in every core)"
+      closes_by: "firmware"
+      source: "census:bb5 DSP"
+  remarks:
+    value: "reading:bb5 summary: 2009; S60 3rd FP2; RAPU (RAPUYAMA v1.11); none; Pearl v4.0E; oddities: slide, GPS, WLAN, compass, TV-out, capacitive keys (AD7147); confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: L3L4-Iss1 = `L3 L4 Issue 1 2009-06/6710_Navigator_RM-491_SM_L3&4.pdf` (208 p.: general p. 17-21, system module p. 179-198 with the key-components page rendered); Sch1.0 = `Schematics 1.0 2009-06-11/6710_Navigator_RM-491_schematics_v1.0.pdf` (7 sheets; a thin text layer - sheet titles, signal names, the RAPUYAMA and PEARL labels); L1L2-1.0 = `L1 L2 1.0 2009-06-10` (p. 1). Not read: troubleshooting chapters. Missing: part names of the GPS receiver, WLAN transceiver, TV-out engine and combo (not in the text layer), a parts list with Nokia codes, HWID information"
+  documents_status: null
+  web: []

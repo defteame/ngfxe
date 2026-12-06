@@ -1,0 +1,499 @@
+schema: 7
+
+summary:
+  designator: "RM-684"
+  aliases: []
+  model: "5250"
+  names:
+    - "5250"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPIDO 2G [S]"
+  pmic: []
+  dsp: "RAP DSP, its program in SOS*DSP0, MDI"
+  ui: "S60 5th"
+  announced: "2010-08-24"
+  released: "2010-09"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 65
+  mcu_sw_versions: 5
+  first_version: "10.0.011"
+  last_version: "30.0.002"
+  census: "joined"
+  builds: 3
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-684"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    value: "bb5 [S] -- supposed from the class (S60 5th edition on a 434 MHz ARM11, as the RAPIDO phones of this group); no document names the engine; prior:matrix: 'unknown' [C]"
+    evidence: "[S] [C]"
+    source: "prior:matrix row 5250 RM-684"
+    note: "the firmware scan must settle it"
+  names:
+    value: "Nokia 5250, type RM-684"
+    evidence: "[C:fw]"
+    source: "doc:rm684/L1L2 3.0 p. 1"
+  relations:
+    - value: null
+      evidence: "[U]"
+      note: "no sibling type in the documents"
+    - value: "by the web the smaller 2G-only companion of the 5230 line"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5250, read 2026-10-09"
+  radio:
+    - value: "quad-band GSM 850/900/1800/1900"
+      evidence: "[C:fw]"
+      source: "doc:rm684/L1L2 3.0 p. 1"
+    - value: "GPRS and EDGE, no 3G"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_5250-3477.php, read 2026-10-09"
+  ui_platform:
+    - value: "'Symbian V5' on the manual's cover"
+      evidence: "[C:fw]"
+      source: "doc:rm684/L1L2 3.0 p. 1"
+    - value: "= Symbian OS v9.4, S60 5th edition"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5250, read 2026-10-09"
+    - value: "by the images: the OS image installs the platform stubs Series60v5.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    - value: "2010-08-24"
+      evidence: "[W]"
+      source: "https://www.allaboutsymbian.com/news/item/11992_Nokia_announce_the_5250.php, read 2026-10-10"
+      note: "the press: All About Symbian, 24 August 2010: 'Nokia launched the 5250 today'; expected at the announcement: Nokia's release as quoted by All About Symbian (24 Aug 2010): 'expected to ship in the fourth quarter'"
+    - value: "2010-08"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_5250-3477.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2010, August"
+  released:
+    - value: "2010-09"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_5250-3477.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Released 2010, September; published over the second statement: GSMArena says Released 2010, September and Wikipedia's infobox 23 August 2010 (a day before the announcement - not credible as a release); Nokia's own release, as quoted by All About Symbian, expected shipping 'in the fourth quarter'. Keep GSMArena's September 2010 as the aggregator value; no Nokia shipping statement found."
+    - value: "2010-08-23"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5250, read 2026-10-10"
+      note: "Wikipedia: infobox: '23 August 2010'"
+  dates:
+    value: "L1/L2 manual 3.0 of 22.2.2011"
+    evidence: "[C:fw]"
+    source: "doc:rm684/L1L2 3.0 p. 3"
+
+silicon:
+  family:
+    value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement"
+    note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: null
+      evidence: "[U]"
+      note: "-- not named in any document present (only a Level 1&2 manual exists)"
+    - value: "prior:matrix: n/a"
+      evidence: "[C]"
+      source: "prior:matrix row 5250 RM-684"
+    - value: "supposed a 2G RAPIDO-family engine like the 5530's 'Rapido 2G' -- same GSM-only S60 5th class and the same 434 MHz ARM11 by the web"
+      evidence: "[S]"
+    - value: "by the images: the containers accept the ASIC-id entries 4003192101011105 4003192101021105 4003192101051105 400C192101011105 400C192101021105 400C192101031105 400C192101051105"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not in the documents"
+    - value: "'Single CPU, 434 MHz ARM11'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5250, read 2026-10-09"
+    - value: "'434 MHz ARM 11'"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_5250-3477.php, read 2026-10-09"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "not read at this depth; no document gives them"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (SOS*DSP0), 3 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    value: null
+    evidence: "[U]"
+    note: "no document names it"
+  companions:
+    value: "by the images: the chip names the software spells: BCM2048 BETTY RAP3NAND RETU TAHVO UEM VILMA"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (probe::socnames)"
+    note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no document names it"
+
+memory:
+  flash:
+    - value: null
+      evidence: "[U]"
+      note: "as parts"
+    - value: "256 MB NAND"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5250, read 2026-10-09"
+  ram:
+    - value: null
+      evidence: "[U]"
+      note: "as parts"
+    - value: "128 MB SDRAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5250, read 2026-10-09"
+  nand_combo:
+    - value: null
+      evidence: "[U]"
+      note: "no document"
+    - value: "128 MB SDRAM + 256 MB NAND by the web would be the 1 Gbit DDR + 2 Gbit M3 combo of the 5230 / 5530"
+      evidence: "[S]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5250, read 2026-10-09"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "microSD up to 16 GB"
+    evidence: "[C:fw]"
+    source: "doc:rm684/L1L2 3.0 p. 1"
+  user_drive:
+    - value: "internal memory 150 MB in total, 59.5 MB for the user"
+      evidence: "[C:fw]"
+      source: "doc:rm684/L1L2 3.0 p. 1"
+    - value: "51 MB user-accessible"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5250, read 2026-10-09"
+
+parts:
+  display:
+    - value: "LCM 640 x 360, 16.7M colours"
+      evidence: "[C:fw]"
+      source: "doc:rm684/L1L2 3.0 p. 1"
+    - value: "matrix same"
+      evidence: "[C]"
+      source: "prior:matrix row 5250 RM-684"
+    - value: "2.8 inch TFT, resistive touch"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_5250-3477.php, read 2026-10-09"
+  keypad:
+    - value: "touch screen; side keys and a slide (lock) switch among the Level 2 solder parts"
+      evidence: "[C:fw]"
+      source: "doc:rm684/L1L2 3.0 p. 10"
+    - value: "resistive"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5250, read 2026-10-09"
+  camera:
+    - value: "2.0 megapixel, 10x digital zoom"
+      evidence: "[C:fw]"
+      source: "doc:rm684/L1L2 3.0 p. 1"
+    - value: "matrix same"
+      evidence: "[C]"
+      source: "prior:matrix row 5250 RM-684"
+  audio:
+    - value: null
+      evidence: "[U]"
+      note: "not read at this depth; no component-level document"
+    - value: "3.5 mm jack"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_5250-3477.php, read 2026-10-09"
+    - value: "by the images: the audio drivers audio, audio_stw5210"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  fm:
+    - value: "stereo FM radio"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_5250-3477.php, read 2026-10-09"
+    - value: null
+      evidence: "[U]"
+      note: "chip"
+  bluetooth:
+    - value: "Bluetooth"
+      evidence: "[C:fw]"
+      source: "doc:rm684/L1L2 3.0 p. 1"
+    - value: "version 2.0 with A2DP"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5250, read 2026-10-09"
+    - value: null
+      evidence: "[U]"
+      note: "chip"
+  irda:
+    value: "none named"
+    evidence: "[C:fw]"
+    source: "doc:rm684/L1L2 3.0 p. 1"
+  usb:
+    - value: "micro-USB"
+      evidence: "[C:fw]"
+      source: "doc:rm684/L1L2 3.0 p. 1"
+    - value: "USB 2.0"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5250, read 2026-10-09"
+  connector:
+    value: "micro-USB; charger AC-3E; service cable CA-101"
+    evidence: "[C:fw]"
+    source: "doc:rm684/L1L2 3.0 p. 1, 11"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "not read at this depth"
+  lights:
+    value: "white, green and red LEDs among the Level 2 solder parts"
+    evidence: "[C:fw]"
+    source: "doc:rm684/L1L2 3.0 p. 10"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no document"
+  battery:
+    - value: "battery BL-4D by the manual's service-devices page"
+      evidence: "[C:fw]"
+      source: "doc:rm684/L1L2 3.0 p. 11"
+    - value: "against BL-4U 1000 mAh on the web"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5250, read 2026-10-09"
+      note: "-- both recorded"
+  unusual:
+    - value: "touch: resistive"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_5250, read 2026-10-09"
+    - value: "WLAN: none; GPS: none; 3G: none"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_5250-3477.php, read 2026-10-09"
+    - value: "the L1/L2 manual is laid out unlike Nokia Care's usual ones and uses 800xxxx spare codes"
+      evidence: "[C:fw]"
+      source: "doc:rm684/L1L2 3.0 p. 10"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "the L1/L2 manual gives no module code; no L3/L4 manual or schematics in the archive"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "3 builds; depth sampled: read from 3 packages staged from the full library (RM-684_EUROPE_10.0.011_v1.0.exe, RM-684_EUROPE_30.0.002_v7.0.exe, RM-684_LTA_11.0.008_v4.05.exe); packages: listed 65 ok 3; images by role: core 3 rofs 33 user-area 6; versions 10.0.011 to 30.0.002; dates 20-07-2010 to 02-05-2011; decryption none needed, plain 3; the Care packing lists' versions 10.0.011 11.0.008 30.0.002 (groups EUROPE LTA)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "65 packages named for the type in the full library's listing; 5 versions by name, 10.0.011 to 30.0.002; 3 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 65 installers in 65 members, 6.75 GiB; package styles: region_sw_v x65; software versions by name: 5 (10.0.011 .. 30.0.002); data-package versions: 27 (1.0 .. 7.04); variants by name: EUROPE x26; APAC x18; LTA x14; CHINA x4; MEA x3"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-684_LTA_11.0.008_v4.05.exe (largest, 276 MB); RM-684_EUROPE_30.0.002_v7.0.exe (latest, 223 MB); RM-684_EUROPE_10.0.011_v1.0.exe (earliest, 217 MB)"
+  versions:
+    value: "10.0.011, 11.0.008, 30.0.002"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 4003192101011105 4003192101021105 4003192101051105 400C192101011105 400C192101021105 400C192101031105 400C192101051105 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT ADA=9728 CMT RAP3NAND=114688 CMT SOS*UPDAPP=1263042 CMT SOS*ENO=2989341 CMT SOS*DSP0=2490368 CMT SOS*ISASW=3145728 CMT SOS+CORE=27181224 CMT SOS+ROFS1=56015988 CMT SWBL=1835008 CMT SUSD1=131072 CMT SUSD2=131072 CMT SOS+ROFS2=44826624 CMT SOS+ROFS3=17825792 CMT SOS-USER=82968576 CMT SOS-PMM=3932160 CMT SOS-CRASH=262144; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat rofs rom.eka2; flash algorithms XSR 1.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:RAP3NAND=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (SOS*DSP0): 3 distinct programs by CodeId, 1794052 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "15 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "39 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "28 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory accpll, aci; audio audio, audio_stw5210; clock wdog; dsp-interface mdi_rap; flash flash; the files: hw_accpll.c hw_aci.c hw_ad.c hw_audio.c hw_audio_stw5210.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_mdi_rap.c hw_misc.c hw_radio_acl_bcm2048.c hw_radio_acl_csrbc5.c hw_radio_acl_tea5761.c hw_radio_csrbc5.c hw_radio_fmcl.c hw_radio_rds.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v5.0; device drivers in the ROM's listing: aamdaifdriver.ldd accelerometerldd.ldd accelerometerpdd.pdd bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd custom.ldd d_display.ldd dataport.csy ecacm.csy ecomp.fsy ecuart.csy elocal.fsy elocd.ldd erawfs.fsy erofs.fsy esound.ldd eusbc.ldd ircomm.csy iscisimultiplexer.ldd lightldd.ldd lightpdd.pdd medint.pdd medmmc.pdd mednand.pdd minkda.ldd mobilecrashdriver.ldd msfs.fsy nokiaiscdriver.ldd nokiaiscdriverextension.ldd phonetsy.tsy pipelib.ldd proximityldd.ldd proximitypdd.pdd rebootdriver.ldd secldd.ldd sisadriver.ldd tcldd.ldd test.ldd tracecoreostldd.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rap-unnamed"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "muxonenand"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "display-colour-640x360"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 3 of the 65 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+    - question: "the engine die: no document read names it"
+      closes_by: "documents"
+      source: "reading:bb5"
+  remarks:
+    value: "reading:bb5 summary: 2010; S60 5th; unknown (supposed 2G RAPIDO); none (supposed); unknown; oddities: resistive touch; no document names any IC; confidence low"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm684 L1/L2 3.0 (cover data, change history, solder-component list, service devices), the prior:matrix row; missing: any L3/L4 manual, schematics, parts list -- none in the archive [D]"
+  documents_status: null
+  web: []

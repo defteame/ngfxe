@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The phone's [`Face`], which the core sends the page with the phone: the catalogue's face of the board
+//! ([`board_face`]), its keys in the key set's order (the session's `KeyId` order), each a press or, for the charger, a
+//! headset and the SIM out of its holder, a plug (the descriptors' `Key::is_plug`), each with what it is for (the
+//! descriptors' `KeyFunction`s, by which the power button and plugs find their key); its main display's visible size;
+//! the title and the about text.
+
+use ngfxe_catalogue::CATALOGUE;
+use ngfxe_catalogue::card::BoardCard;
+use ngfxe_catalogue::face::{BoardFace, board_face};
+
+use ngfxe_app_model::input::KeyKind;
+use ngfxe_app_proto::face::{
+    DrawnLight, Face, FaceAccessory, FaceConnector, FaceEdge, FaceLight, FaceLightKind, KeyFunction,
+};
+
+/// A key function of the descriptors as the protocol carries it; `None` for one the protocol has no word for (the
+/// descriptors' set is open: such a function reaches no command).
+const fn function_of(f: ngfxe_catalogue::face::KeyFunction) -> Option<KeyFunction> {
+    Some(match f {
+        ngfxe_catalogue::face::KeyFunction::Power => KeyFunction::Power,
+        ngfxe_catalogue::face::KeyFunction::Hook => KeyFunction::Hook,
+        ngfxe_catalogue::face::KeyFunction::Charger => KeyFunction::Charger,
+        ngfxe_catalogue::face::KeyFunction::Headset => KeyFunction::Headset,
+        ngfxe_catalogue::face::KeyFunction::SimOut => KeyFunction::SimOut,
+        _ => return None,
+    })
+}
+
+/// The catalogue's face of the registered board `board_id` ([`board_face`]), or why it has none.
+///
+/// # Errors
+/// The board is not registered, or the catalogue gives it no face.
+pub fn catalogue_face(board_id: &str) -> Result<BoardFace, String> {
+    let board = CATALOGUE
+        .board(board_id)
+        .ok_or_else(|| format!("board {board_id} is not registered"))?;
+    board_face(&CATALOGUE, board)
+}
+
+/// The machine's words: the title, and the about text's lines.
+#[must_use]
+pub fn describe(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str) -> (String, String) {
+    let title = match ident {
+        Some((product, version, _)) => format!("ngfxe -- {} -- {product} V {version}", facts.board_title),
+        None => format!("ngfxe -- {}", facts.board_title),
+    };
+    let firmware = match ident {
+        Some((product, version, date)) => format!("{product}  V {version}  {date}"),
+        None => "(no identity block)".to_owned(),
+    };
+    let about = format!(
+        "The phone\n  board       {} -- {}\n  silicon     {} -- {}\n  companion   {} -- {}\n  firmware    {firmware}\n  \
+         image       {image}\n",
+        facts.board_id,
+        facts.board_title,
+        facts.silicon_id,
+        facts.silicon_title,
+        facts.companion_id,
+        facts.companion_title,
+    );
+    (title, about)
+}
+
+/// The face of the board `facts` describe: the catalogue's ([`catalogue_face`]), with the title and about text from the
+/// facts, its displays and the built-in looks that fit it (`crate::skin`; a host adds the imported ones,
+/// `skin::with_installed`). A board the catalogue gives no face (never one the node resolved, whose face the
+/// catalogue's tests check) has no key and no screen, and its about text says why.
+#[must_use]
+pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str) -> Face {
+    let (title, about) = describe(facts, ident, image);
+    let f = match catalogue_face(facts.board_id) {
+        Ok(f) => f,
+        Err(why) => {
+            return Face {
+                title,
+                about: format!("{about}  face        {why}\n"),
+                ..Face::default()
+            };
+        }
+    };
+    let names: Vec<String> = f.keys.iter().map(|k| (*k).to_owned()).collect();
+    // what a skin may name of it: the device the skins are fitted to, its displays here; a bar of one pose (its form
+    // and poses the face's defaults until a board declares its body)
+    let device = crate::skin::device_of(&f);
+    let skins = crate::skin::fitting(&device, &crate::skin::builtin(), &[]);
+    Face {
+        kinds: f
+            .plugs
+            .iter()
+            .map(|&plug| if plug { KeyKind::Plug } else { KeyKind::Press })
+            .collect(),
+        functions: f
+            .functions
+            .iter()
+            .map(|fs| fs.iter().copied().filter_map(function_of).collect())
+            .collect(),
+        names,
+        lcd_w: f.lcd[0],
+        lcd_h: f.lcd[1],
+        title,
+        about,
+        displays: crate::skin::displays_of(&device),
+        skins,
+        connectors: f.connectors.iter().map(connector_of).collect(),
+        lights: f.lights.iter().map(light_of).collect(),
+        drawn_lights: f.drawn_lights.iter().map(drawn_light_of).collect(),
+        sensors: f.sensors.iter().map(sensor_of).collect(),
+        ..Face::default()
+    }
+}
+
+/// A setting of the phone's world, as the app's face carries it.
+fn sensor_of(s: &ngfxe_catalogue::face::SensorSetting) -> ngfxe_app_proto::face::FaceSensor {
+    ngfxe_app_proto::face::FaceSensor {
+        name: s.name.to_owned(),
+        id: s.id,
+        unit: s.unit.to_owned(),
+        min: s.min,
+        max: s.max,
+        step: s.step,
+        default: s.default,
+    }
+}
+
+/// What a light is for, by its word: a signal, and any kind a later board adds, is a light that is none of the others'.
+fn kind_of(k: ngfxe_catalogue::face::LightKind) -> FaceLightKind {
+    use ngfxe_catalogue::face::LightKind;
+    match k {
+        LightKind::Display => FaceLightKind::Display,
+        LightKind::Keypad => FaceLightKind::Keypad,
+        LightKind::Torch => FaceLightKind::Torch,
+        LightKind::Cover => FaceLightKind::Cover,
+        _ => FaceLightKind::Signal,
+    }
+}
+
+/// A light a fitted accessory shows that the machine never drives, as the protocol carries it.
+fn drawn_light_of(l: &ngfxe_catalogue::face::DrawnLight) -> DrawnLight {
+    DrawnLight {
+        id: l.id.to_owned(),
+        kind: kind_of(l.kind),
+        group: l.group.to_owned(),
+        rgb: l.rgb,
+        part: l.part.to_owned(),
+    }
+}
+
+/// A light of the board's as the protocol carries it: its kind and its edge by their words.
+fn light_of(l: &ngfxe_catalogue::face::Light) -> FaceLight {
+    use ngfxe_catalogue::face::Edge;
+    FaceLight {
+        id: l.id.to_owned(),
+        kind: kind_of(l.kind),
+        group: l.group.to_owned(),
+        leds: l.leds,
+        rgb: l.rgb,
+        edge: match l.place.edge {
+            Edge::Front => FaceEdge::Front,
+            Edge::Left => FaceEdge::Left,
+            Edge::Right => FaceEdge::Right,
+            Edge::Top => FaceEdge::Top,
+            Edge::Bottom => FaceEdge::Bottom,
+            Edge::Back => FaceEdge::Back,
+        },
+        from: l.place.from,
+        to: l.place.to,
+        signals: l.signals,
+    }
+}
+
+/// A connector of the catalogue's face as the protocol carries it: its id and kind by their words, each accessory with
+/// the key that carries it and its words while in.
+fn connector_of(c: &ngfxe_catalogue::face::FaceConnector) -> FaceConnector {
+    FaceConnector {
+        id: c.id.to_owned(),
+        kind: c.kind.word().to_owned(),
+        options: c
+            .options
+            .iter()
+            .map(|a| FaceAccessory {
+                id: a.id.to_owned(),
+                title: a.title.to_owned(),
+                key: a.key.and_then(|k| u16::try_from(k).ok()),
+                inside: c.kind.inside().to_owned(),
+                identified: a.identified,
+            })
+            .collect(),
+        default: c.default.map(str::to_owned),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ngfxe_catalogue::face::KeyFunction;
+
+    /// The protocol carries each key function the descriptors name by the descriptors' own word (`KeyFunction::word`):
+    /// the two spellings are one.
+    #[test]
+    fn a_key_function_is_carried_by_its_word() {
+        for f in [
+            KeyFunction::Power,
+            KeyFunction::Hook,
+            KeyFunction::Charger,
+            KeyFunction::Headset,
+            KeyFunction::SimOut,
+        ] {
+            let carried = super::function_of(f).expect("the protocol carries it");
+            assert_eq!(serde_json::to_value(carried).expect("a word"), f.word(), "{f:?}");
+        }
+    }
+}

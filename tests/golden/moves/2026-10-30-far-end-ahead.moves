@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-10-30): a call's far end is asked for as soon as the call has a number, and the microphone's
+# built-in sample from the machine's start. MACHINE_BEHAVIOUR 17 -> 18. A host answers a machine's question at its next
+# stop (the command line's run slice, 2^22 steps). A far end first asked for at the call's activation came a slice
+# later in an unbroken run than in a machine restored at the activation, so a host stop's timing reached the guest's
+# audio (the snapshot plans' `life` failed: the restored call did not reach the unbroken run's state). Asked for during
+# set-up, the far end starts at its activation in both (`sounds.rs`); the sample is there the first time the phone
+# listens. No section's layout changed; the nine dies at 18 equal those of 17.
+#
+# [C:run: the A/B's boot, DR4T, DSP and plans legs and --long-scenarios on the nine builds; with the new microphone line
+# removed, 1,371 of 1,438 logs are the same and 67 differ, in the calls, `life` and ptt-group alone.] Every screen, NOR,
+# WAV, transcript and snapshot section outside these holds.
+
+# the calls: their sound from the activation
+expect scenarios/call-in/*/phase1/run.out
+expect scenarios/call-out/*/phase1/run.out
+expect scenarios/call-far-end/*/phase1/run.out
+expect scenarios/call-hold-music/*/phase1/run.out
+expect scenarios/call-echo-test/*/phase1/run.out
+# the plans (`--long` only)
+allow plans/life/**
+
+# the long tier's calls
+allow scenarios/call-*/*/phase*/run.out
+allow scenarios/contacts/*/phase*/run.out
+allow scenarios/speed-dial/*/phase*/run.out
+allow scenarios/voice-mailbox/*/phase*/run.out
+# the long tier's listening: ptt-group (npl5-v0317) has the sample from its first listening
+allow scenarios/ptt-group/*/phase*/run.out
+
+# the behaviour's own number
+expect boot/nhl4jx-v0541/*.snap#machine
+expect boot/npl5-v0317/*.snap#machine
+expect boot/rh37-v0622/*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine
+expect scenarios/starts/npl5-v0317/**/*.snap#machine
+expect scenarios/starts/rh37-v0622/**/*.snap#machine
+
+# every run's end report gains one line: `audio     microphone: the built-in sample, "Merry Go" (Kevin MacLeod),
+# 35.00 s from the phone's first listening, again 2 s after its end`
+allow boot/*/boot.out
+allow dr4t/*/dr4t.out
+allow dsp/*/dsp.out
+allow scenarios/*/*/phase*/run.out
+allow scenarios/starts/**/maker-*.txt
+allow plans/*/*/*.out

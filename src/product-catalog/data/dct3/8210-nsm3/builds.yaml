@@ -1,0 +1,151 @@
+schema: 7
+designator: "NSM-3"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NSM-3"
+    packages: 7
+    mcu_sw_versions: 5
+    first_version: "5.27"
+    last_version: "5.31"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 7
+
+builds:
+  - build: "af1434b2f98b680072f9897079d2a2c6188110cb2f1789ae2016640fda8762cc"
+    version: "5.27"
+    version_source: "version-block"
+    date: "16-02-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm3_5.270"
+        size: 1309600
+        sha256: "eafe34bfa3846658001249077c9c52c37454fe2492bfdd9d4e991892c8269da6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0030DE00"
+        size: 57344
+        code_id: "1a525e5f0599de9bd464832512ee3968f0f0382e3d33180de6927054f882d98f"
+    packages:
+      - file: "nsm-3_v5.27.exe"
+        size: 4616694
+        sha256: "ee9e39778484aaeafa8f2312692dbd457ed00e64d7cd09db03f795df70eee886"
+      - file: "nsm3_527.zip"
+        size: 9341549
+        sha256: "da2512807ee6c5a14b0a17d24a1af08b5c29d9d5b0ee07a04d0985f450bf3b32"
+  - build: "82bbb8ebb9c5f86a9146ce56ead5e05f20d5f68844c9d73cdbf211f2f973314a"
+    version: "5.28"
+    version_source: "version-block"
+    date: "24-05-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm3_5.280"
+        size: 1309088
+        sha256: "34a3ba9c456b2f24b8205b8bb290b6f37473bb81b41a4415f2aa721fbf8d6720"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0030DC00"
+        size: 57344
+        code_id: "96fc50ff36c8673190460eca0fc42c8daa710f0cc6e80bbae8d85a43506087a6"
+    packages:
+      - file: "nsm3_528.zip"
+        size: 9335457
+        sha256: "00a3a6832f5f23ab2d7b214ad699da4b53a54a2233f7491295d484c53cd179e4"
+  - build: "84544af89385b0291d983d42596b602368d34dbc0832ed76b09abc7af2d1ee84"
+    version: "5.29"
+    version_source: "version-block"
+    date: "18-09-01"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm3_5.290"
+        size: 1309088
+        sha256: "3aa8650beacf09dc457e3b33e6c6495805b9b5e6bbf8c0cea993f4a3bd30bfc7"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0030DC00"
+        size: 57856
+        code_id: "803e59970c6692fddebb1f292e35b45e63493e53b1f27f12c587a3fd1a6a3682"
+    packages:
+      - file: "nsm3_529.exe"
+        size: 4577475
+        sha256: "bc5d3b293afdf65223db1860b74f55e6309e5bc0a595adb7f4dd7116d2b970d9"
+  - build: "49bed71964c794ee54f8c3c0047a7313422b8d0f8497b5f17818e0ef7dd4c0e7"
+    version: "5.30"
+    version_source: "version-block"
+    date: "25-01-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm3_5.300"
+        size: 1309344
+        sha256: "ad4c1a7927be800939abd02c5b1673f9b184380295fb4841558f2fc72807488b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0030DC00"
+        size: 57856
+        code_id: "96c3b6c1c6c4c87026de9acc751e72a3c50318626f0115ed453cc76a1db2f812"
+    packages:
+      - file: "nsm3_530.exe"
+        size: 4584459
+        sha256: "e9df82c71708e183b221dd930a3da13c6dda285c280358d222a602f07b4b1423"
+  - build: "ce2552e9f9737b59e8336bfdd5b5d610d28e318acac4fed26134aec0889dea38"
+    version: "5.31"
+    version_source: "version-block"
+    date: "08-03-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NSM-3"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nsm3_5.310"
+        size: 1309856
+        sha256: "b6bb4a7f7650c89db4c6c9ae350c21567c105d6afd8eb6ccf048f99b289d4861"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0030E000"
+        size: 57344
+        code_id: "b89c6df9a54709af49469f051fbb1714d28ca889ab0c8167271c0f7d66a29b14"
+    packages:
+      - file: "nsm3_531.exe"
+        size: 4585815
+        sha256: "11338b73f10c231a96f13db48d4b8b7b0589d8a67a892293594d9c1d66def2e5"
+      - file: "nsm3_531.zip"
+        size: 4546270
+        sha256: "12d9986e51a348a3b455a9f1e7a486383b9d36671ed2995d7f16eb25ce123058"

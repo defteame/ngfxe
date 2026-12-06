@@ -1,0 +1,180 @@
+schema: 7
+designator: "RH-20"
+census: "joined"
+
+library:
+  - row: 56
+    designator: "RH-20"
+    packages: 12
+    mcu_sw_versions: 5
+    first_version: "04.07"
+    last_version: "06.34"
+    source: "prior:manifest row 56"
+census_packages: 6
+
+flash_ids:
+  - "0001:227E"
+  - "0004:227E"
+  - "0020:88DC"
+  - "0089:8808"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+
+builds:
+  - build: "5f55d817ee8c0be5c6028cd669ebf94a782198f6cd324d7a1b823f3d17256588"
+    version: "a4.07"
+    version_source: "identity-block"
+    date: "10-10-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-20"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh2040pra04.070"
+        size: 7271377
+        sha256: "91ba0d2bcce1aa2c0c37924bd68dabbe41647cb78ba9418bc98f954e6e4d5b8a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "ce88e4ee6d9bf5fd73a095796bc412c0fff42cf9f18265d9a3dd7c0728a5a504"
+    packages:
+      - file: "6220_RH-20_v04.07_dp3.0.exe"
+        size: 38300872
+        sha256: "c0b4f0e335aa0cc0c32b5615f3d37e5ee971690c99a66a157493333d292c49f2"
+  - build: "f6da8fae5d7dd752e8f09ed97f625281e656c43d3fdfc3792620047a9212742a"
+    version: "a4.08"
+    version_source: "identity-block"
+    date: "03-11-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-20"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh2040pra04.080"
+        size: 7284387
+        sha256: "9262da3f9eedae0bfdebf7273b4aeaaae850acd0067c6fa2c59542f3f5bc64e9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "c15c726b62790972404dce51c80a33cfb08b638b1219f22fa8b75a7955e199ff"
+    packages:
+      - file: "RH-20_408=6220.exe"
+        size: 40512759
+        sha256: "d59095c71d87ef70eb3fcb7ac01644ea50274737d39b4bba90e1f70e64e1b0c8"
+  - build: "9d38dec2a398a6140d84df32abbf40ee79a583bf1c8f68c0b78529236b57d266"
+    version: "5.15"
+    version_source: "identity-block"
+    date: "24-03-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-20"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh2040pra05.150"
+        size: 7339255
+        sha256: "b08b5e3b826e21bae94dd49303071c380165703758fbfabc6886b81a1b2536fd"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "099cf8e99e29587860b013ab91ca9d1d6208290f3c25e7d218670175024a41af"
+    packages:
+      - file: "RH-20_DP_ver_10_0_mcusw_05_15.exe"
+        size: 51607163
+        sha256: "e8a82c555fe3b9f6f33916968c4f17a9cc338c9c799a9aee9818b144eec1c980"
+      - file: "RH-20_DP_ver_12_0_mcusw_05_15-Jul19-171516.exe"
+        size: 53605431
+        sha256: "5ea61caf19cb72b3b538c0a42966c3486e6207af9011ea36f3922cc071e22dec"
+  - build: "fd4e8b6ad51e8172d72ae03eee51a0f750c09454c39f419276c113617381e9c9"
+    version: "6.29"
+    version_source: "identity-block"
+    date: "22-10-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-20"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh2040pra06.290"
+        size: 7485563
+        sha256: "1a4e8a44d82853ef9f11ab8e73416cc893b141293037a4e0e41f0036c9e49937"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "764177c12d92023852678bfdab507cf2e7d393434ee6ada6664acdee224c9823"
+    packages:
+      - file: "RH-20_DP_ver_13_0_mcusw_06_29.exe"
+        size: 54720354
+        sha256: "a6e0cb4a1bb43f05cacd2eb032729bec3b45cfc5e337b3490f6df4c76eb09eed"
+  - build: "7819cd5092e959ec5d34c467a44b8ce55cd0b0227310c443adc188883ad14fca"
+    version: "6.34"
+    version_source: "identity-block"
+    date: "31-01-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-20"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rh2040pra06.340"
+        size: 7518619
+        sha256: "bb66ccb2c34a72b406d3581d2a46131301adea29bc2d6cc6d8e63e22aa0c8e36"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "517612079484c6be58f5877395dfaadc3d5db2947e15fb19a8ab4e6714e209e7"
+    packages:
+      - file: "RH-20_DP_ver_14_0_mcusw_06_34-Mar09-141258.exe"
+        size: 54863345
+        sha256: "72fbd1bc683d1d3d9bc9c9965de74a9a52159b518707fdca79689ac7cc44e9b5"

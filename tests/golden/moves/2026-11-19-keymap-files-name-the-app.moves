@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-19): the built-in key map's comments describe the app as it is; the bindings hold, and the
+# built-in map's pinned SHA-256 is the new text's.
+#
+# Fails without it [C:run]: `ngfxe-app-model`'s `the_builtin_text_is_the_shipped_file_but_the_line_ends`. No machine or
+# A/B output moves.

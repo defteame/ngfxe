@@ -1,0 +1,6 @@
+file	bytes	lines	sha256	what
+ref-leg-90k.dump.tsv	272548	5280	90e1092e0549b1b15047da3d7cabfadf1eca65a167c0f01b261d0e3d9bc2c6b3	the reference leg's dump, 90 k tier (cap 2000 per file): file index opcode reason got want
+ref-leg-full.dump.tsv	6931222	130868	f61a6fca579ae8eb967d9f05c274b807d69bd4d1ebd05a127012d2c72f5981d2	the reference leg's dump, all 2.25 M vectors (cap 0): file index opcode reason got want
+ref-leg-full-failing.tsv	3266929	130868	d0a751870736d14188e330e3f9859c4c69d2136887db23023bc6c2db00d47e49	failing-vector ids of the 2.25 M tier: file index reason (from ref-leg-full.dump.tsv)
+ref-leg-90k.log	6343	52	2b663cca021c129f0772726298fcfad11294094bc08d50420afde592b1ec4804	the reference leg's stderr, 90 k tier
+ref-leg-full.log	9539	80	31a5f85e64160bd565c343110c95b40a233421e404669252797a45307fd56cad	the reference leg's stderr, 2.25 M tier

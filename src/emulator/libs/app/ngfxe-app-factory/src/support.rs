@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The factory's table as the protocol carries it: the catalogue's support table (`ngfxe_catalogue::support`,
+//! re-exported by the factory: its rows of every model, build and form) mapped field for field onto the protocol's
+//! types (`ngfxe_app_proto::support`). A field added on one side and not the other fails to compile here, where someone
+//! decides what the page is sent.
+
+use ngfxe_app_proto::library::Trial;
+use ngfxe_app_proto::support::{
+    BuildSupport, DieSupport, FileRole, FormSupport, ModelSupport, PackageFile, RevisionSupport, Support,
+};
+use ngfxe_emu_factory::support as table;
+
+/// The factory's table ([`table::table`]), as the protocol carries it.
+#[must_use]
+pub fn support() -> Support {
+    from_table(table::table())
+}
+
+/// A table of the catalogue's, as the protocol carries it.
+#[must_use]
+pub fn from_table(t: table::Support) -> Support {
+    Support {
+        models: t.models.into_iter().map(model).collect(),
+        forms: t.forms.into_iter().map(form).collect(),
+    }
+}
+
+/// A model's row: its revisions and its builds (a version no build registers among them:
+/// `ngfxe_emu_factory::personal::unlisted_rows`).
+#[must_use]
+pub fn model(m: table::ModelSupport) -> ModelSupport {
+    ModelSupport {
+        product: m.product,
+        model: m.model,
+        skin: m.skin,
+        revisions: m.revisions.into_iter().map(revision).collect(),
+        builds: m.builds.into_iter().map(build).collect(),
+    }
+}
+
+/// What a file is for in a build.
+#[must_use]
+pub const fn role(r: table::FileRole) -> FileRole {
+    match r {
+        table::FileRole::Installer => FileRole::Installer,
+        table::FileRole::ProductFile => FileRole::ProductFile,
+        table::FileRole::FlashFile => FileRole::FlashFile,
+    }
+}
+
+/// How far the emulator's trials know an image: the catalogue's mark ([`table::trial`]).
+#[must_use]
+pub const fn trial(t: table::Trial) -> Trial {
+    match t {
+        table::Trial::NotTrialled => Trial::NotTrialled,
+        table::Trial::NotTested => Trial::NotTested,
+    }
+}
+
+fn revision(r: table::RevisionSupport) -> RevisionSupport {
+    RevisionSupport {
+        board: r.board,
+        name: r.name,
+        title: r.title,
+        runs: r.runs,
+        why: r.why,
+    }
+}
+
+fn build(b: table::BuildSupport) -> BuildSupport {
+    BuildSupport {
+        build: b.build,
+        firmware: b.firmware,
+        boards: b.boards,
+        files: b.files.into_iter().map(file).collect(),
+        die: b.die,
+        dies: b.dies.into_iter().map(die).collect(),
+        dsp: b.dsp,
+        trial: b.trial.map(trial),
+    }
+}
+
+fn file(f: table::PackageFile) -> PackageFile {
+    PackageFile {
+        role: role(f.role),
+        name: f.name,
+        what: f.what,
+        format: f.format,
+        optional: f.optional,
+    }
+}
+
+fn die(d: table::DieSupport) -> DieSupport {
+    DieSupport {
+        id: d.id,
+        sha256: d.sha256,
+        product_file: d.product_file,
+        runs_fully_with: d.runs_fully_with,
+    }
+}
+
+fn form(f: table::FormSupport) -> FormSupport {
+    FormSupport {
+        id: f.id,
+        taken: f.taken,
+        words: f.words,
+        names: f.names,
+        holds: f.holds,
+        instead: f.instead,
+        examples: f.examples,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The table the protocol carries is the catalogue's, field for field: the same JSON.
+    #[test]
+    fn the_protocol_carries_the_catalogues_table() {
+        let theirs = serde_json::to_value(table::table()).unwrap();
+        let ours = serde_json::to_value(support()).unwrap();
+        assert_eq!(ours, theirs);
+        assert!(!support().models.is_empty());
+    }
+}

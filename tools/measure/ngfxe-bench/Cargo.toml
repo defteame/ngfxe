@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-bench"
+description = "The speed bench: classes in interleaved A/B against a base commit, A/A floors, wasm and browser builds, CPU time per class"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+# A development package (never shipped). Natively it starts itself (and a base build, Node or Chrome) as processes,
+# reads the dies and writes held-state snapshots made by a built `ngfxe` (`--ngfxe`); `cargo xtask bench` builds this
+# tree's in the `measure` profile and a base's in its own `bench` profile. On wasm32 it is the bench's wasm module for
+# Node (`cargo xtask bench --wasm`, profile.wasm-machine).
+
+[lints]
+workspace = true
+
+# LLE mode in the bench's wasm module, as the web core's LLE module has it, so the LLE classes run in Node, Bun and
+# browser workers: the assembly's `dsp-lle`, its browser translator (`xlat-wasm`; `run --xlat off` for the interpreter
+# alone) and the MCU's browser translator (`mcu-xlat-wasm`; `run --mcu-xlat off`, js/run.mjs's `--mcu-ab` its A/B).
+[features]
+dsp-lle = ["ngfxe-assembly/dsp-lle", "ngfxe-assembly/xlat-wasm", "ngfxe-assembly/mcu-xlat-wasm", "dep:ngfxe-xlat-wasm"]
+# `--xlat safe` counts the safe executor's operations (a deterministic measure of the blocks' work)
+ops = ["ngfxe-xlat/ops"]
+# `tiku`: the 6230's machine timed (`src/tiku.rs`)
+tiku = ["ngfxe-assembly/tiku", "ngfxe-emu-session/tiku", "dep:ngfxe-node-tiku", "dep:ngfxe-catalogue"]
+
+[dependencies]
+ngfxe-emu-core = { workspace = true }
+# FNV-1a-64 of screens, sound and runs
+ngfxe-digest = { workspace = true }
+ngfxe-emu-machine = { workspace = true }
+ngfxe-assembly = { workspace = true }
+ngfxe-node-upp = { workspace = true }
+# `run --xlat`: the DSP translator and its executors; `--xlat sched:` the compile queue on a run's schedule
+ngfxe-xlat = { workspace = true }
+ngfxe-xlat-c55x = { workspace = true }
+ngfxe-xlat-testkit = { workspace = true }
+ngfxe-vnet = { workspace = true }
+# the far end's codec named by a class's `--net codec=`
+ngfxe-bts = { workspace = true }
+# machine options: the camera's still scene, the keypad, `--keys` as the session parses it
+ngfxe-part-camera = { workspace = true }
+ngfxe-desc = { workspace = true }
+ngfxe-emu-script = { workspace = true }
+ngfxe-emu-session = { workspace = true }
+# commands, events, options, and the replay log header the held states are opened from
+ngfxe-emu-proto = { workspace = true }
+# step counts as `ngfxe run` reads them (slices, steps, `--call`, held states)
+ngfxe-emu-spec = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# `tiku`: the TIKU node and the build it lays the image on
+ngfxe-node-tiku = { workspace = true, optional = true }
+ngfxe-catalogue = { workspace = true, optional = true, features = ["tiku"] }
+# `--dsp` as a build's goldens were recorded (`held::recorded_dsp_unless_named`); the held states' maker (`held`),
+# shared with the trials
+ngfxe-trial-builds = { workspace = true, features = ["held"] }
+# the cache and die resolver; CPU clocks and cycles for the speed lines and the A/Bs
+ngfxe-testkit = { workspace = true }
+# `run --xlat native`: the desktop executor; the core's run entry (`xtime`)
+ngfxe-xlat-native = { workspace = true }
+ngfxe-cpu-c55x = { workspace = true }
+# thread placement as the frontends do it (`NGFXE_PLACEMENT`)
+ngfxe-host = { workspace = true }
+# held snapshot headers; the classes file
+ngfxe-emu-state = { workspace = true }
+toml = { workspace = true }
+# the A/A calibration's floors file
+serde_json = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+# `Bench::xlat_knobs`: the browser executor under the translator's measurement knobs
+ngfxe-xlat-wasm = { workspace = true, optional = true }

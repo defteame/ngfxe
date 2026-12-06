@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): a list row's facts (the kit's RowWords, the muted line under its title) take two lines in
+# a list narrower than 28rem under a mouse too, as they already did under a finger, so their last words ("used 2 days
+# ago" on Home's phone rows at 430 px) show where they were cut to an ellipsis. Wider lists keep one line.
+#
+# Fails without it: the kit's lists.test.tsx "says its words: a strong title, its tag after it, its facts on a muted
+# line joined by dots kept to the fact before". Moves in the shot matrix, under a mouse at 390 and 430 px: Home's phone
+# rows in every Home state that lists them, and the Skin editor page's Drafts rows where it lists a draft
+# (skins-draft). Those states move for other words too. The catalog browser's lists on the kit's rows (Sentences, a
+# hardware item's carriers) do not move at 390 px.
+#
+# The visual checks' edge rule moves with it, though no shot does: a word hidden past its line's ellipsis stands against
+# no edge, so it is no longer found; a word in sight at the window's edge still is (visual-checks.test.mjs, the edge
+# rule's test). On the compared shots its 18 findings ("not used yet", "used yesterday", "used 2 days ago" at 430 px
+# under a mouse) are gone and none is new. No machine or A/B output moves.

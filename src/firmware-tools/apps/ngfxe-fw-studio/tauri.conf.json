@@ -1,0 +1,31 @@
+{
+  "productName": "ngfxe-fw-studio",
+  "identifier": "io.github.defteame.ngfxe.studio",
+  "build": {},
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+      "freezePrototype": true
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "publisher": "the ngfxe authors",
+    "copyright": "Copyright (c) 2026 the ngfxe authors (defteame); MPL-2.0",
+    "category": "DeveloperTool",
+    "shortDescription": "ngfxe-fw-studio, the firmware studio",
+    "longDescription": "ngfxe-fw-studio explores firmware files: installers, packages, containers and DCT-4 dies, read in place and never sent anywhere. No firmware is included. You provide your own: Nokia's Phoenix data package installers (.exe), opened but never run or installed, or the unpacked firmware files.",
+    "licenseFile": "../../../../LICENSE",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "compression": "lzma"
+      }
+    }
+  }
+}

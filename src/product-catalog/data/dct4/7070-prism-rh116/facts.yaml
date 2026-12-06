@@ -1,0 +1,460 @@
+schema: 7
+
+summary:
+  designator: "RH-116"
+  aliases: []
+  model: "7070 Prism"
+  names:
+    - "7070 Prism"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.11"
+  pmic:
+    - "UEMCLite"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th"
+  announced: "2008-04-02"
+  released: "2008-08"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 5
+  mcu_sw_versions: 3
+  first_version: "06.20"
+  last_version: "07.60"
+  census: "joined"
+  builds: 2
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/7070-prism-rh116/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://nds3.nokia.com/pressphotos/public/global/devices/7070p/"
+    image_url: "https://web.archive.org/web/20150514131601id_/http://nds3.nokia.com/pressphotos/public/global/devices/7070p/Nokia7070_01_lowres.jpg"
+    date_read: "2026-10-09"
+    sha256: "23bdead97f0f636fa9194c23be09a5d1bf51fdd85887ac35d868467cfc691982"
+    bytes: 29310
+    width: 413
+    height: 550
+    file_sha256: "8888083bc7cee4fcc9dc33d8481c410baed626cc5b1061a61d9a3849a2d0ae50"
+    file_bytes: 7538
+    file_width: 413
+    file_height: 550
+    note: "the view as the catalog's photo pass recorded it: front, fold closed; black with pink accents, front, fold closed, blue-grey ground; Nokia press photo; only a low-resolution copy is archived; the source is a folder: Nokia press photo server, 2008; no listing page captured"
+
+identity:
+  designator:
+    value: "RH-116"
+    evidence: "[C]"
+    source: "prior:manifest row 102"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the manual names the UPP as the DCT4-generation baseband ASIC); engine 'BB4.0 LiteV2'"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126, p. 128"
+  names:
+    - value: "Nokia 7070 Prism"
+      evidence: "[C:fw]"
+      source: "zip name; doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17"
+    - value: "the builds' product strings: Nokia 7070"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RH-116 = EU version (GSM 900/1800); RH-117 = US version (GSM 850/1900)"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17"
+  radio:
+    value: "GSM 900/1800 dual band; GPRS release 4, class B, multislot class 10; the feature list also prints 'EGPRS MSC6'"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17"
+  ui_platform:
+    - value: "Series 40 ('OS: ISA', 'UI Style: S40', 'Douglas V UI style', 5-way scroll), MIDP 2.0 Java, MMS 1.2"
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 18"
+    - value: "S40 5th"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2008-04-02"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1205731 (http://web.archive.org/web/20080405120458/http://www.nokia.com/A4136001?newsid=1205731), read 2026-10-10"
+    note: "Nokia's release: 'Nokia unveils four new devices …' (Johannesburg): 'the stylish Nokia 7070 Prism'; expected at the announcement: 'expected to begin shipping in the third quarter of 2008'"
+  released:
+    value: "2008-08"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_7070_prism-2338.php (http://web.archive.org/web/20250424092551/https://www.gsmarena.com/nokia_7070_prism-2338.php), read 2026-10-10"
+    note: "GSMArena (a phone database): GSMArena's Announced field: '2008, April. Released 2008, August'"
+  dates:
+    value: "manual Issue 1 06/2008, Issue 2 10/2008"
+    evidence: "[C:fw]"
+    source: "zip folder names"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+  main_asic:
+    - value: "UPP8M; the system module text names 'UPP8Mv6.11' (prior:work has the revision as unstated)"
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126; p. 55-56 'UEMCLite, UPP8M, FLASH'"
+    - value: "by the images: the containers accept the ASIC ids 3160 3161 3162 3164 3166"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM7TDMI rev4 16/32-bit RISC MCU core"
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz reference oscillator at the RF IC (N7600, crystal B7600), divided by 2 to 13 MHz inside the UPP; 32 kHz sleep clock/RTC in the UEMCLite"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 80, p. 116, p. 126"
+  dsp:
+    - value: "one TI Lead3 16-bit DSP 'phase2+' core with DMA controller inside the UPP"
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 102)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMCLite (D2200), no back-up battery connection"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126; p. 55-56"
+  companions:
+    value: "separate audio amplifier for the speaker; white-LED DC/DC driver on UEMCLite DLIGHT (optionally UEMIO(5)); no Bluetooth, FM or camera in the feature list"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17, p. 126"
+  rf:
+    value: "Mjoelner RF IC (N7600; 'HUGIN+' on the schematics); FEM (PA + antenna switch) N7700; SAW filters Z7600-Z7604; 26 MHz crystal B7600"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 80, p. 116; doc:rh116/Schematics Issue 1 p. 6"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR, multiplexed interface, 1.8 V, in a combo package"
+      evidence: "[C:fw]"
+      source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit PsRAM in the combo; the manual prints 4.5 Mbit internal RAM for the UPP8M"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+  nand_combo:
+    value: "combo NOR 128 Mbit + PsRAM 16 Mbit; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+  user_drive:
+    value: "'user data' in the NOR flash"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+
+parts:
+  display:
+    value: "active colour display, 65,536 colours, 128x160, 1.8 inch; LCD module on a UI flex ('2KB UI flex')"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17, p. 126, p. 135"
+  keypad:
+    value: "fold; keymat with 5-way scroll; 5x5 matrix of 21 keys on the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17-18, p. 135"
+  camera:
+    value: "none in the feature list"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17"
+  audio:
+    value: "integrated hands-free speaker (16 mm) on a separate audio amplifier, 95 phon at 10 cm; MP3 ringing tones"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17-18, p. 126"
+  fm:
+    value: "none in the feature list"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17"
+  bluetooth:
+    value: "none in the feature list"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17"
+  usb:
+    value: "none stated for the phone"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17"
+  connector:
+    value: "Easy Flash II system connector with 4-pole audio jack; battery BL-4B 700 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17-19, p. 130"
+  vibra:
+    value: "built-in vibra"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17"
+  lights:
+    value: "white-LED DC/DC driver on UEMCLite DLIGHT"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 126"
+  sensors:
+    value: "fold detection: hall sensor SH248CSP, output on UPP GENIO24"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 130"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "EGPRS printed in the feature list of a UEMCLite/Mjoelner phone"
+    evidence: "[C:fw]"
+    source: "doc:rh116/L3 L4 Issue 2 2008-10/7070_RH-116_117_SM_L3&4_v2_0 p. 17"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "not stated in the manual"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    - value: "2 builds; packages that name the type: ok 4; more on its shelf that name no type: empty 1; images by role: content 248 mcu 2 ppm 90; versions 06.20 to 07.60; dates 19-06-08 to 10-04-09; decryption supported 2"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type; the census of 2026-10-08"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+    - value: "the full BB5 library (staged) holds 1 package byte-identical to the DCT-4 library's; the census read 1 build there (depth sampled), every one already listed here"
+      evidence: "[C:run]"
+      source: "census:bb5 image platform, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "5 packages; 3 MCU SW versions, 06.20 to 07.60"
+    evidence: "[C]"
+    source: "prior:manifest row 102"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "06.20, 07.60"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3160 3161 3162 3164 3166"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:881C 0020:882C 0020:883C 0089:8981"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 2; bytes: dsp 524028; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "17 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "45 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor128"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M, revision unstated (prior:manifest row 102)"
+      finding: "the baseband text names UPP8Mv6.11 (a shared chapter; no BOM in the archive)"
+      source: "reading:dct4: L3/L4 Issue 2 p. 126"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 102
+      designator: "RH-116"
+      family: "UPP8M (rev unstated)"
+      model: "7070 Prism"
+      network: "GSM"
+      main_asic: "UPP8M"
+      companion: "UEMCLite"
+      packages: 5
+      mcu_sw_versions: 3
+      first_version: "06.20"
+      last_version: "07.60"
+  documents:
+    - "doc:rh116: L1/L2 1.0, L3/L4 Issue 1 2008-06 and Issue 2 2008-10 (one PDF each), schematics Issue 1 (almost no text layer). Read: Issue 2 p. 17-19, 55-56, 80, 116, 126-135. No parts list, no bulletins. Note: the system-module chapter of this manual generation is text shared between products; statements that do not fit the product are marked."
+  documents_status: null
+  web: []

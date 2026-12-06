@@ -1,0 +1,414 @@
+schema: 7
+
+summary:
+  designator: "RM-439"
+  aliases: []
+  model: "7100 Supernova"
+  names:
+    - "7100 Supernova"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.4"
+  pmic:
+    - "Liteplus v2.2"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th FP1"
+  announced: "2008-11-04"
+  released: "2009-01"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-439"
+    evidence: "[C]"
+    source: "prior:manifest row 105"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (the manual describes UPP as the digital ASIC of the 'DCT4 generation' baseband)"
+    evidence: "[C:fw]"
+    source: "Z p.158"
+  names:
+    value: "7100 Supernova (RM-439 = US version; RM-438 = EU version)"
+    evidence: "[C:fw]"
+    source: "Z p.17"
+  relations:
+    value: "RM-438 (EGSM 900/1800); same schematic template as the 2330c (BTHFM RDS 2.0D sheet, HUGIN+ RF reuse block, STV0975N camera processor)"
+    evidence: "[C:fw]"
+    source: "Z p.17; Z-S p.7, p.12-13 rendered"
+  radio:
+    value: "GSM 850/1900 dual band (RM-439); GPRS class 10; codecs HR/FR/EFR/AMR"
+    evidence: "[C:fw]"
+    source: "Z p.17"
+  ui_platform:
+    - value: "Series 40 ('OS: ISA', 'UI Style: S40', UI style 'Douglas 8', 3 soft keys); MIDP 2.0 Java, XHTML browser + integrated Opera Mini on some variants, MMS 1.3, video H.263/MPEG4, MP3/AAC ringing tones"
+      evidence: "[C:fw]"
+      source: "Z p.18"
+    - value: null
+      evidence: "[U]"
+      note: "edition"
+    - value: "S40 5th FP1"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2008-11-04"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1266167 (http://web.archive.org/web/20081108021145/http://www.nokia.com/A4136001?newsid=1266167), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today introduced a range of affordable mobile devices …' (New Delhi): 'The Nokia 7100 Supernova is a stylish addition to the popular Supernova collection'; expected at the announcement: 'expected to begin shipping in the fourth quarter of 2008'"
+  released:
+    - value: "2009-01"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_7100_supernova-2568.php (http://web.archive.org/web/20250119181905/https://www.gsmarena.com/nokia_7100_supernova-2568.php), read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's Announced field: '2008, November. Released 2009, January'; published over the second statement: Nokia's lumped 2008 statement against GSMArena's January 2009: GSMArena's is published (see the note on the statement)"
+    - value: "2008"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1284213 (http://web.archive.org/web/20090124205938/http://www.nokia.com/A4136001?newsid=1284213), read 2026-10-10"
+      note: "Nokia's report: Nokia's report for 2008: it 'announced and began shipments of eight mobile devices … up to the Nokia 7100 Supernova'"
+  dates:
+    value: "L3/L4 manual Issue 1 10/2008, Issue 2 12/2008; L1/L2 1.0 2008-11-13"
+    evidence: "[C:fw]"
+    source: "zip folders"
+
+silicon:
+  family:
+    value: "upp, plus a Bluetooth+FM combo chip and a memory-bus LCD bridge"
+    evidence: "[C:fw]"
+    source: "Z p.158; Z-S p.7-8 rendered"
+  main_asic:
+    value: "UPP8M: text 'UPP8Mv6.4', schematic label D2800 'UPP8M_V6.4_PROD'; no parts list, no part code"
+    evidence: "[C:fw]"
+    source: "Z p.158; Z-S p.8 rendered"
+  main_asic_alternatives:
+    value: "none documented"
+    evidence: "[D]"
+    source: "the parts lists, schematics and bulletins cited in main_asic; none of them names an alternative"
+  arm_core:
+    value: "ARM7TDMI rev4 16/32-bit RISC MCU core"
+    evidence: "[C:fw]"
+    source: "Z p.158"
+  clocks:
+    value: "26 MHz reference (table label '13/26 MHz'); 32.768 kHz crystal on Liteplus"
+    evidence: "[C:fw]"
+    source: "Z p.165; Z-S p.8 rendered"
+  dsp:
+    - value: "one DSP inside UPP: TI Lead3 16-bit DSP core, 'phase2+', with DMA controller"
+      evidence: "[C:fw]"
+      source: "Z p.158"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 105)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "Liteplus, schematic label D2200 'LITEPLUS_V2.2_WDENA' (the matrix records 'Liteplus (UEM referenced as D2200)')"
+    evidence: "[C:fw]"
+    source: "Z p.158; Z-S p.8 rendered; prior:matrix"
+  companions:
+    value: "LCD bridge D2801 labelled 'HAZE': sits on the UPP multiplexed memory bus (MEMADDA(0..7), MEMCONT WRX/RDX/AVDX, CSX/CSLCD, passes RAMCSX) and drives an 8-bit parallel LCD bus (LCDD0-7, LCDDCX, LCDCSX, LCDWRX, LCDRDX); camera processor N3303 STV0975N; hall sensor N2000 'HED54XXU11'; white-LED driver N2400 TK65600; BT+FM chip"
+    evidence: "[C:fw]"
+    source: "Z-S p.8, p.12 rendered"
+  rf:
+    value: "PMB3258 RF IC N7600 ('HUGIN+' reuse block); FEM block"
+    evidence: "[C:fw]"
+    source: "Z p.82; Z-S p.13-15; prior:matrix"
+
+memory:
+  flash:
+    - value: "text: 128 Mbit NOR"
+      evidence: "[C:fw]"
+      source: "Z p.158"
+    - value: "schematic D3000: 'COMBO 256M NOR'"
+      evidence: "[C:fw]"
+      source: "Z-S p.8 rendered"
+      note: "text and schematic disagree"
+  ram:
+    - value: "text: 16 Mbit PsRAM"
+      evidence: "[C:fw]"
+      source: "Z p.158"
+    - value: "schematic: '32M PSRAM' (reading of a low-resolution render)"
+      evidence: "[C:fw]"
+      source: "Z-S p.8 rendered"
+    - value: "UPP8M internal RAM stated as '4.5 MBit'"
+      evidence: "[C:fw]"
+      source: "Z p.158"
+  nand_combo:
+    value: "combo D3000 with an ST-style label beginning 'M36L0R80...' (render not fully legible), 'COMBO 256M NOR / 32M PSRAM' (no NAND)"
+    evidence: "[C:fw]"
+    source: "Z-S p.8 rendered"
+  card:
+    value: "none in the features list or schematic sheets"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    value: "TFT 240 x 320, 262,144 colours, 2 inch, on the slide module via a 30-pin board-to-board connector; 8-bit parallel interface through the 'HAZE' bridge on the memory bus (not the serial LCD bus of earlier UPP phones)"
+    evidence: "[C:fw]"
+    source: "Z p.17, p.158, p.166; Z-S p.8, p.12 rendered"
+  keypad:
+    value: "slide; ITU-T + navigation + 3 soft keys in a UPP matrix through ASIP EMIF10-LCD02F3; dedicated camera key; power key to Liteplus"
+    evidence: "[C:fw]"
+    source: "Z p.17-18, p.166; Z-S p.12 rendered"
+  camera:
+    value: "1.3 Mpix camera with camera processor STV0975N (CCP/CCI)"
+    evidence: "[C:fw]"
+    source: "Z p.17; Z-S p.12 rendered"
+  audio:
+    value: "16 mm 'Slim Malt' IHF speaker on a separate audio amplifier; earpiece; one microphone; MP3/AAC + 24-voice polyphonic ringing tones"
+    evidence: "[C:fw]"
+    source: "Z p.17-18, p.158"
+  fm:
+    value: "in the BT+FM combo chip ('BT combined with FM radio'; sheet 'BTHFM RDS 2.0D')"
+    evidence: "[C:fw]"
+    source: "Z p.17; Z-S p.7"
+  bluetooth:
+    value: "BT+FM module sheet 'BTHFM RDS 2.0D 1+4+1' (BCM2048 on the identical 2330c/2600c sheets) [C:fw]/ [D]"
+    evidence: "[C:fw] [D]"
+    source: "Z-S p.7"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none for data"
+    evidence: "[D]"
+  connector:
+    value: "'Easy flash II' system connector"
+    evidence: "[C:fw]"
+    source: "Z p.17"
+  vibra:
+    value: "built-in vibra M2300"
+    evidence: "[C:fw]"
+    source: "Z p.17; Z-S p.12 rendered"
+  lights:
+    value: "white-LED DC/DC driver TK65600; extra transistor-driven LEDs on the BUZZO line; 'pulsating light'"
+    evidence: "[C:fw]"
+    source: "Z p.18; Z-S p.12 rendered"
+  sensors:
+    value: "hall sensor N2000 (slide position)"
+    evidence: "[C:fw]"
+    source: "Z-S p.8 rendered"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "QVGA 262k display on a UPP8M through a memory-mapped parallel bridge ('HAZE') - a display path unlike the serial LCD of the 6220/6610i class"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "engine module 2MN, slide module 2MP"
+    evidence: "[C:fw]"
+    source: "Z p.157"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 105"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "haze"
+    basis: "documents"
+    from:
+      - "parts.display"
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "display-dif-parallel"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "stv0975"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "bcm2048"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor256-psram32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "memory.nand_combo"
+      kind: "documents"
+      record: null
+      finding: "its system-module chapter ('128 Mbit flash + 16 Mbit PsRAM', '240 x 320, 262144 colours', '2MN engine / 2MP slide module') was reused unchanged in the 2220 slide, 2330 classic and 2720 fold manuals, whose spare-part bulletins list 256M NOR + 32M PSRAM; the 7100 Supernova's own memory size rests on that paragraph alone (the schematics say 'COMBO 256M NOR / 32M PSRAM')"
+      source: "reading:dct4"
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M (rev unstated); 'UEMCLite; UEM' (prior:manifest row 105)"
+      finding: "v6.4, Liteplus V2.2"
+      source: "reading:dct4"
+  questions:
+    - question: "UPP8M v6.4 against v6.11: the accepted-ASIC-id list of the images"
+      closes_by: "firmware"
+      source: "reading:dct4"
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 105
+      designator: "RM-439"
+      family: "UPP8M (rev unstated)"
+      model: "7100 Supernova"
+      network: "GSM"
+      main_asic: "UPP8M"
+      companion: "UEMCLite; UEM"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "Z = doc:rm438 :: L3 L4 Issue 2 2008-12 (one PDF, 186 pages; PDF page numbers); Z-S = same zip :: Schematics Issue 1 (raster pages, read from page renders); also L1/L2 1.0"
+  documents_status: "present (L1/L2, L3/L4 Issues 1-2, schematics); no parts list; schematics have no text layer; no firmware in the library for this type (Appendix A: 0 packages)"
+  web: []

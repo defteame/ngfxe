@@ -1,0 +1,85 @@
+schema: 7
+designator: "RM-481"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-481"
+    packages: 14
+    mcu_sw_versions: 6
+    first_version: "034.001"
+    last_version: "071.004"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EUROPE SEAP"
+census_packages: 2
+
+builds:
+  - build: "57cd2a68ca6ca7a5e4d6fed5e02daa721554062532865de3103d95eb14009a87"
+    version: "071.004"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM469_APE_ONLY_ENO_09wk23v0.091.fpsx"
+        size: 2660576
+        sha256: "57cd2a68ca6ca7a5e4d6fed5e02daa721554062532865de3103d95eb14009a87"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-469_EUROPE_071.004_v12.10.exe"
+        size: 184929716
+        sha256: "c9d6f67835891419dce10445a8ae10ed45d13597b73b32877174a2089b9f9228"
+      - file: "RM-481_EUROPE_071.004_v12.00.exe"
+        size: 108790060
+        sha256: "441b9b25c312553695c4047f1931bf471049687f59a144731b0bccdebb21f033"
+  - build: "c0c7aaf82c7787f16e26714c2dadfcdfd6bf27a2182f0c43f3e439795c839035"
+    version: "071.004"
+    version_source: "sw.txt"
+    date: "09-Jun-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-481"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm481_071.004_prd.core.fpsx"
+        size: 109709583
+        sha256: "c0c7aaf82c7787f16e26714c2dadfcdfd6bf27a2182f0c43f3e439795c839035"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "144c6f90a789ed96145dbc0332eef287a333a12197927ac5ddbc26cd1c61791a"
+    packages:
+      - file: "RM-481_EUROPE_071.004_v12.00.exe"
+        size: 108790060
+        sha256: "441b9b25c312553695c4047f1931bf471049687f59a144731b0bccdebb21f033"

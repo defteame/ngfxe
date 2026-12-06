@@ -1,0 +1,34 @@
+{
+  "printWidth": 120,
+  "endOfLine": "lf",
+  "overrides": [
+    {
+      "files": "src/emulator/apps/ngfxe-app-ui/**",
+      "options": {
+        "plugins": ["prettier-plugin-tailwindcss"],
+        "tailwindStylesheet": "./src/emulator/apps/ngfxe-app-ui/src/styles/globals.css",
+        "tailwindFunctions": ["cn", "cva"]
+      }
+    },
+    {
+      "files": [
+        "src/firmware-tools/apps/ngfxe-fw-studio-ui/**",
+        "src/shared/libs/ui/ngfxe-ui-kit/**",
+        "src/site/apps/ngfxe-site/**"
+      ],
+      "options": {
+        "plugins": ["prettier-plugin-tailwindcss"],
+        "tailwindStylesheet": "./src/shared/libs/ui/ngfxe-ui-kit/src/styles.css",
+        "tailwindFunctions": ["cn", "cva"]
+      }
+    },
+    {
+      "files": "src/product-catalog/apps/ngfxe-catalog-browser/**",
+      "options": {
+        "plugins": ["prettier-plugin-tailwindcss"],
+        "tailwindStylesheet": "./src/product-catalog/apps/ngfxe-catalog-browser/src/styles/globals.css",
+        "tailwindFunctions": ["cn", "cva"]
+      }
+    }
+  ]
+}

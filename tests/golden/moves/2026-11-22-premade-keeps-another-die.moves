@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-22): a ready-made image is never fetched over another die of its build unless asked
+# (`FetchError::AnotherDie`; the desktop offers *Replace*; `ngfxe images fetch` keeps the die, exit 4, unless
+# `--force`).
+#
+# Fails without it [C:run]: `ngfxe-images`' `another_die_of_the_build_is_kept_unless_forced`, `ngfxe-tests`'
+# `another_die_of_the_build_is_kept_until_replace_is_asked` and `ngfxe-cli`'s `published_served_fetched_and_checked`.
+# No machine or A/B output moves.

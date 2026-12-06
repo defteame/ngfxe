@@ -1,0 +1,108 @@
+schema: 7
+designator: "RH-121"
+census: "joined"
+
+library:
+  - row: 153
+    designator: "RH-121"
+    packages: 11
+    mcu_sw_versions: 2
+    first_version: "03.70"
+    last_version: "05.01"
+    source: "prior:manifest row 153"
+census_packages: 11
+
+flash_ids:
+  - "0020:8828"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "00EC:2227"
+  - "00EC:2254"
+  - "00EC:2268"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "791867920b777910253adf9967ebafd586a5d3eff277260d6e23f49528f723e8"
+    version: "03.70"
+    version_source: "identity-block"
+    date: "04-14-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-121"
+    asic_ids:
+      - "2293"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh121_003.700"
+        size: 2315756
+        sha256: "7e5049b2771f7eb357e216b06ecb93492915535b9be1a0cd974b7a0a33a594d9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 380924
+        code_id: "838cd0e6492a250567c45e2938ac8312084d98cda147263397c196590286fecd"
+    packages:
+      - file: "RH-121_dp_v_03_90_MCUSW03_70_Care.exe"
+        size: 10568431
+        sha256: "d89439e692dae089a7316a0234353f2483453422e16448a7f3942553c4812412"
+      - file: "RH-121_dp_v_03_93_MCUSW03_70_Care.exe"
+        size: 10787695
+        sha256: "6464ad475b22ce450b312939c011af4425ab5bd0198426ac6bb447ba98f56555"
+      - file: "RH-121_dp_v_03_95_MCUSW03_70_Care.exe"
+        size: 8394411
+        sha256: "a85b8bfd638403782b96edea4b56618b7263e0d874fbf8f13534d121dce6fbfc"
+  - build: "b86330c686bd7544b93e1562aa3c615a6c43572e3a7614e70e013ac6c6c9d8e3"
+    version: "05.01"
+    version_source: "identity-block"
+    date: "09-23-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-121"
+    asic_ids:
+      - "2293"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh121_005.010"
+        size: 2315140
+        sha256: "db5cb8631f0228a769e9d9c359f989224685a93befca7bd28ba9bf1c0285dcbc"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 381180
+        code_id: "5e0a0041a971e036456bec897099a0dd22331a5c40b28f96d971f54ed4ab3b98"
+    packages:
+      - file: "RH-121_dp_v_05_70_MCUSW05_01.exe"
+        size: 6874681
+        sha256: "93c45bbd3e41add5715028498e158cae67ae29ef2f93089a6be500bdbacf88ff"
+      - file: "RH-121_dp_v_05_80_MCUSW05_01_Care.exe"
+        size: 6807984
+        sha256: "08970176217b755c2e8fa1946db46da20dfad4a2775db00760e50d65340f5596"
+      - file: "RH-121_dp_v_05_90_MCUSW05_01.exe"
+        size: 10360446
+        sha256: "889862ef373f8e97a12757286b0a6025091d28af405d0064c844d5a77e199db5"
+      - file: "RH-121_dp_v_05_91_MCUSW05_01_Care.exe"
+        size: 7127876
+        sha256: "7f8f0af8d22870ac2333693c4ffe19664eb8be159740f3ed557873486c696ebe"
+      - file: "RH-121_dp_v_05_92_MCUSW05_01_Care.exe"
+        size: 7155949
+        sha256: "72addb2820989b37c268708387e1fd8405f504f06c8eb5ede4208fed895f5ddb"
+      - file: "RH-121_dp_v_05_93_MCUSW05_01_Care.exe"
+        size: 7058504
+        sha256: "8d33903d6f92ae7808ec405db419599ef1856f567a33b336325b7d77cca34b84"
+      - file: "RH-121_dp_v_05_95_MCUSW05_01_Care.exe"
+        size: 7118609
+        sha256: "144447f2ec237f6820de10799ef140e997ae31d4b30432a45a3f31c7cb7e0543"
+      - file: "RH-121_dp_v_05_97_MCUSW05_01_Care.exe"
+        size: 8374183
+        sha256: "b9f9198c84dc0a72f510bbfa7305a13b6f692aba47d50c14db65fdbbb5068efe"

@@ -1,0 +1,225 @@
+schema: 7
+designator: "NPL-2"
+census: "joined"
+
+library:
+  - row: 28
+    designator: "NPL-2"
+    packages: 23
+    mcu_sw_versions: 7
+    first_version: "04.70"
+    last_version: "06.31"
+    source: "prior:manifest row 28"
+census_packages: 8
+
+flash_ids:
+  - "0001:277E"
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0089:8808"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22FA"
+
+builds:
+  - build: "b0e1a0cac8f4055fe2c77a76e823def5ffa23aaeec098e41df0cfa4db999c4dc"
+    version: "04.70"
+    version_source: "identity-block"
+    date: "23-04-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-2"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npl2_3004.700"
+        size: 5597589
+        sha256: "044bbe288f73b9e51550b11eb4f9f9a3adfb1be9445bd141f404302622e399ba"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "93e4a2ba653b19b25da0f3cc61ee81e0248281e78df7e03865f6e0b88b7d69a1"
+    packages:
+      - file: "NPL-2dp_v_5.00_v4.70.exe"
+        size: 30532876
+        sha256: "830a12cd478cfc92e0b0f3fb32ac7dd505824d16a9cd5a123586b9629291174c"
+  - build: "879cba1411b9a32ab47a831f8e42e51d2164eb06fa166084ab9ff1b3cd2ddc8f"
+    version: "05.16"
+    version_source: "identity-block"
+    date: "26-09-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-2"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npl2__05.160"
+        size: 5373385
+        sha256: "c6a7d2db61ac07d5f170d09566b5d430b7b9b7208bf8c5f0f4ae38400cc990e2"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 372476
+        code_id: "c12d1450235058cc3fa7c31adc45af39dc63e17f05a06445c4800ffddf5ddd0a"
+    packages:
+      - file: "NPL-2dp_v_5.97_mcu05.16.exe"
+        size: 31209737
+        sha256: "9053496302e5b42ebfe1f7593b97c9374173e5b05b44c37a445617a79493bd55"
+      - file: "NPL-2dp_v_6.00-Nov28-155313.exe"
+        size: 31290937
+        sha256: "e2b1e3e945375022e01d2a197faaf241b706b44466c5410a53cda4541239184e"
+  - build: "da98316647e2e2242221680d004061a3063b464ab24bdd1e646120fccaa88b2f"
+    version: "05.51"
+    version_source: "identity-block"
+    date: "27-02-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-2"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npl2__05.510"
+        size: 5421295
+        sha256: "c6bf7e27c8ab8364ee7166b213f8f7110d24a7a5aebf6a6783269f5ec4d1cc70"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 372476
+        code_id: "d37b9aa44a66d25529cfce63e17e3e197f14bde8a342f3427ebf9bd2fa95c691"
+    packages:
+      - file: "npl-2dp_v_7.0_551.exe"
+        size: 30001611
+        sha256: "943927e6f82dc459888ce909dfccbf48a8cc0c5d3a5e8bd9dccf878bc86e6869"
+  - build: "5affe4c0890e709d48dd08965a046b40f4120a6363bbe7b8d7cdccd1fe9e39c5"
+    version: "05.80"
+    version_source: "identity-block"
+    date: "28-05-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-2"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npl2__05.800"
+        size: 5429173
+        sha256: "54ed59c22ec350efa46fe63838c46a24bab001b565ed612f29bdf607000dde6b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 372476
+        code_id: "3b70e8468ce7009f3a22ec9802867c1d2fe9ae5721656d7f64dfe92a1497b997"
+    packages:
+      - file: "NPL-2dp_v_8[1].00_mcu05.80.exe"
+        size: 30067127
+        sha256: "97caa6eca7d02489182bb788fa2488916467fba5a014058132f64455334a1362"
+  - build: "5b7642ca7317e749e034f5f9bcb8fa49501bdbb38503dcd9fb9273b23ab06283"
+    version: "06.01"
+    version_source: "identity-block"
+    date: "22-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-2"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npl2__06.010"
+        size: 5429621
+        sha256: "2a26288685f9b64068bd18dc48b7f21ac203e9af9a00a76fc871777b363922d1"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 372476
+        code_id: "92826e22dbb2d5f457605d3f16649430acb57e10173d93eda578b98acb21b2c4"
+    packages:
+      - file: "NPL-2dp_v_09[1].00_mcu06.01.exe"
+        size: 11571188
+        sha256: "1f0c091bcea40cd7f261007b3a036d6e1fa63333c28bd56254b510850bfcac40"
+  - build: "43f00c231af20941daf6513428dd9f33e8cce18869f9a58077907a7a261b0449"
+    version: "06.20"
+    version_source: "identity-block"
+    date: "01-09-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-2"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npl2__06.200"
+        size: 5429645
+        sha256: "311d036337b72e3156d7619055dff9d5b8a6bc444897f5fe27013484cf522e17"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 372476
+        code_id: "1db7274ff20d376d071e2cfb4c10d023dbd330e5fe47c11fe6ad9acfcf52dd1b"
+    packages:
+      - file: "NPL-2dp_v_10.00_mcu06.20.exe"
+        size: 11951539
+        sha256: "e91d8a4e9d1e858792d29f50d7ce723cc6e94e94b6bf91513eeab6f6f0a651f1"
+  - build: "d4913aa6332b8e1a5c5507dc6057f1aa7dfcdd9d20b50735dba463aa69cd3953"
+    version: "06.31"
+    version_source: "identity-block"
+    date: "25-11-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-2"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "npl2__06.310"
+        size: 5426617
+        sha256: "bb3931024ead8a164da4c722a9abd3e29e3ad1706bdd63e50d186743a5ee39df"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 372476
+        code_id: "bad7f25cc2aa6dcf28c4d98749d2a1c667e32a8fca131b627c2d6bd78153dc0d"
+    packages:
+      - file: "NPL-2dp_v_11[1].00_mcu06.31.exe"
+        size: 12662233
+        sha256: "dab3031f1ec2939aed39ffeef05dbbb49509d9d27528cb90f00520deaa3163ca"

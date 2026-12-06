@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-products-upp"
+description = "The upp family's products, one module each, with their boards, firmware pairings, builds and variants, and legality"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-desc = { workspace = true }
+ngfxe-parts = { workspace = true }

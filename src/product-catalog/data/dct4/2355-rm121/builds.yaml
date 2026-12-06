@@ -1,0 +1,17 @@
+schema: 7
+designator: "RM-121"
+census: "locked"
+
+library:
+  - row: 112
+    designator: "RM-121"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 112"
+
+locked_shelves:
+  - "2355.zip (2)"
+
+builds: []

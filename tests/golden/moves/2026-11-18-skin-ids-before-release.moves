@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): a skin is named by its package's id and its own alone; the renames of ids older than the
+# first release (`Skin.was`) go [C: the `id`s of the assets' skins/rh-20 and skins/rm-37].
+#
+# Goldens moved: `the_built_in_skins_are_pinned` and the generated skin-cases.json. Fails without it [C:run]:
+# `skin::tests::the_ids_before_the_release_are_no_ones`. No A/B output moves.

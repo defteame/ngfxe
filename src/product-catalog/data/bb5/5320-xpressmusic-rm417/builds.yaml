@@ -1,0 +1,87 @@
+schema: 7
+designator: "RM-417"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-417"
+    packages: 10
+    mcu_sw_versions: 4
+    first_version: "03.08"
+    last_version: "17.0"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APPROVALDP LTA"
+census_packages: 2
+
+builds:
+  - build: "065004a8534d9625ed9263a00ca0f57853dcd3563439fee0364e8be9fdf91723"
+    version: "03.08"
+    version_source: "sw.txt"
+    date: "11-Jun-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-417"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm417_03.08_prd_core.fpsx"
+        size: 74878849
+        sha256: "065004a8534d9625ed9263a00ca0f57853dcd3563439fee0364e8be9fdf91723"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748692
+        code_id: "24f6c2a3e7a1d0a7852550e7da5ec97d046641486d318a2e0fb4f9b280d61869"
+    packages:
+      - file: "rm417_ApprovalDP_03.08_17.0_RM-417_LTA.exe"
+        size: 82720190
+        sha256: "20224bd3d346847c1d78d29348d4f72865c0cfa4815eea29a512ee9d0baabd18"
+  - build: "a6de7f6ea203fa9021aa488b9657480f3487613983d55bde58521748cb09293a"
+    version: "05.16"
+    version_source: "sw.txt"
+    date: "29-April-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-417"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm417_05.16_prd_core.fpsx"
+        size: 74526152
+        sha256: "a6de7f6ea203fa9021aa488b9657480f3487613983d55bde58521748cb09293a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748760
+        code_id: "38f241ca23c695f617de15551d9ee312f10153a0788e1a656a0af3a5ef23a0c4"
+    packages:
+      - file: "RM-417_CareDP_5.0_LTA_05.16.exe"
+        size: 127612279
+        sha256: "59d1b9b80ee4cd2670d3c0f441a3dc572e448d65d3f2e9412c20f9fa635c4619"

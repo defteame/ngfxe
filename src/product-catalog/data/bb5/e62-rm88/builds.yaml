@@ -1,0 +1,69 @@
+schema: 7
+designator: "RM-88"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-88"
+    packages: 12
+    mcu_sw_versions: 6
+    first_version: "2.0618.06.17"
+    last_version: "18.06.32"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMER APAC EMEA"
+census_packages: 2
+
+builds:
+  - build: "2dfaf4ea57bc46069a97b609481ee95987f98e545aa151e0e10cd656d0e26a71"
+    version: "2.0618.06.17"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm88_18.06.17.c00"
+        size: 47013290
+        sha256: "2dfaf4ea57bc46069a97b609481ee95987f98e545aa151e0e10cd656d0e26a71"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 908240
+        code_id: "f841463b7f52a5ff0eedc3ba53dcae6784baec6657fc34c51c0ef35ccd5476c7"
+    packages:
+      - file: "RM-88_Amer_2.0618.06.17_v2.10_2_.exe"
+        size: 105166802
+        sha256: "37b50edd9aea94c01b63539328be7b9e271093a617d627c0e879867cc44487ca"
+  - build: "f2e0cd9e072bf662c3d83848c7e0fc46ca01498d9e03877d71b558ec8017a4cc"
+    version: "2.0618.06.32"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm88_18.06.32_China.c00"
+        size: 50972698
+        sha256: "f2e0cd9e072bf662c3d83848c7e0fc46ca01498d9e03877d71b558ec8017a4cc"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 908240
+        code_id: "4a3a6d31334cddbb6e41469b6eb4a505e6d257edca0e49fb170622b2aea68b5c"
+    packages:
+      - file: "RM-88_DP2.0_APAC_18.06.32.exe"
+        size: 39491472
+        sha256: "40970ccdf55f5e76ac649d5e20934bb046b78df9f34e3c575883cb6247074956"

@@ -1,0 +1,452 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-tests"
+description = "Trials across crates or with firmware, and their shared library: the build table, a die or its loud skip, the rigs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The trials' shared library: the build table (ngfxe-trial-builds', re-exported) with the catalogue beside it, a build's
+# die from the test kit's resolver with its loud skip, and the shared support, one module per subject (rigs, runners,
+# tracers, analysis, the scripted user, CLI runs, host-link peers, the library, pre-built images, skin views). The
+# crates below are the ones the support drives; a trial's own crates are the dev-dependencies. The trials and the lab
+# use it; no other package depends on this one.
+[dependencies]
+# the held states' maker (`held::snapshot`), shared with the bench
+ngfxe-trial-builds = { workspace = true, features = ["held"] }
+ngfxe-catalogue = { workspace = true, features = ["upp"] }
+ngfxe-desc.workspace = true
+# a build's die (`die`, `die_or_skip`), by the rule every crate's tests share; the loud skips
+ngfxe-testkit.workspace = true
+# SHA-256 and FNV-1a digests of published dies and screens
+ngfxe-digest.workspace = true
+# console, library index, placement, files
+ngfxe-host.workspace = true
+# the UPP node, the machine it runs in and its assembly
+ngfxe-assembly.workspace = true
+ngfxe-emu-machine.workspace = true
+ngfxe-node-upp.workspace = true
+# the CLI's program in process (`ngfxe run --replay`)
+ngfxe-cli.workspace = true
+# the Lead3 core on the bare harness with its LSD1 trace writer, on the node's fabric and on a bare RHEA bus
+ngfxe-cpu-c55x = { workspace = true, features = ["trace", "harness"] }
+# the DCT-4 die's DSP side on the bare bus, and the adapter that runs the core under the reference's drivers
+ngfxe-c55x-kit.workspace = true
+# content made in code, which the web, desktop and content trials install
+ngfxe-content = { workspace = true, features = ["fixture"] }
+ngfxe-dsp.workspace = true
+ngfxe-dsp-hle-mdi.workspace = true
+ngfxe-emu-bus.workspace = true
+ngfxe-emu-core.workspace = true
+ngfxe-emu-state.workspace = true
+# the die factory: recipes, options, cache, inputs, the whole build
+ngfxe-emu-factory.workspace = true
+# the factory's answers in the protocol's types, as both hosts map them
+ngfxe-app-factory.workspace = true
+# the runtime's instruments and drivers, the session's option parsing and the keypad
+ngfxe-emu-instruments.workspace = true
+ngfxe-emu-script.workspace = true
+ngfxe-emu-session.workspace = true
+# the protocol values the support exchanges with the session, the replay log, the trials' payloads
+ngfxe-emu-proto.workspace = true
+# the tools crates the chain and factory trials drive, and the facade's sources and context for packages laid loose
+ngfxe-fw-facade.workspace = true
+ngfxe-bytes.workspace = true
+ngfxe-fw-core.workspace = true
+# the 6230's packages opened from the library's zip; the BB5 corpus walked as host files (spill outside the tree)
+ngfxe-fw-host.workspace = true
+# the image facts: the DSP's top bank, the chain's MCU answers
+ngfxe-fw-mcu.workspace = true
+# the virtual PC in process (`virtual-pc`, which the web build leaves out)
+ngfxe-hostlink = { workspace = true, features = ["virtual-pc"] }
+# the site's header policy, laid over a build as the render writes it
+ngfxe-site-policy.workspace = true
+# the pre-built images: the desktop core's, and real dies published, served and fetched
+ngfxe-images.workspace = true
+# real dies published into a folder
+ngfxe-images-publish.workspace = true
+# the megacell's blocks, the RHEA bridge's latches and the private pages
+ngfxe-ip-lead3.workspace = true
+ngfxe-ip-upp.workspace = true
+# the Lead3 descent and census
+ngfxe-isa-c55x.workspace = true
+# the MDI mailbox codec: the LLE trials' API RAM cursors, layouts and records
+ngfxe-mdi.workspace = true
+# the scenario tiers' runner: definitions, golden shards, jobs, starts, report rules, `{word}`, a process's output as
+# checker text
+ngfxe-scenarios.workspace = true
+# the test skin, and skins imported in the web app
+ngfxe-skin.workspace = true
+ngfxe-vnet.workspace = true
+# LLE mode's burst front end: the cell's air settings, counts, far end and access bursts
+ngfxe-bts.workspace = true
+# PNGs drawn here
+png.workspace = true
+serde_json.workspace = true
+
+[features]
+# the tiku family, in bring-up, in no default bundle: its products, its node crate and `ngfxe run`'s TIKU refusals, for
+# the trials of its builds
+tiku = ["ngfxe-trial-builds/tiku", "ngfxe-assembly/tiku", "ngfxe-cli/tiku"]
+
+[dev-dependencies]
+# the Rust-against-Rust A/B's negative controls on a real die, the snapshot plans, the boot's length and points
+ngfxe-parity.workspace = true
+# the IP blocks' restatement of the node's wiring (`fixture`), checked against the node's table
+ngfxe-ip-upp = { workspace = true, features = ["fixture"] }
+# the device tests' bench and fabrics (the pin kit's TIKU trial, drains outside a bus)
+ngfxe-device-bench.workspace = true
+ngfxe-pmic-uem.workspace = true
+ngfxe-part-mem.workspace = true
+ngfxe-part-display.workspace = true
+ngfxe-part-audio.workspace = true
+# the air the tuner's frames are answered from
+ngfxe-part-wireless.workspace = true
+ngfxe-part-rf.workspace = true
+# the cover's JAD reader, checked against the install flow's
+ngfxe-part-input.workspace = true
+# the audio path's tap for `hle_audio` (`trial`)
+ngfxe-dsp-hle-mdi = { workspace = true, features = ["trial"] }
+ngfxe-phonet.workspace = true
+ngfxe-gsm.workspace = true
+ngfxe-um.workspace = true
+# the built-in sounds and their decoder, checked against the set's digests natively, in the web's sounds module and in
+# the AVX2 and simd128 builds
+ngfxe-sounds = { workspace = true, features = ["decode"] }
+# the image writer, checked against the laid dies' golden
+ngfxe-fw-write.workspace = true
+# step counts as `ngfxe run` reads them, and the scenario language's STEP checked against it
+ngfxe-emu-spec.workspace = true
+# the session's option parsing; scenario definitions and goldens as TOML
+ngfxe-args.workspace = true
+toml.workspace = true
+# the tools track's chain, installer -> .dpc -> Phoenix -> DCT4Crypt -> MCU answers, through the facade: format crates
+# never depend on each other, so the chain is tested here (`docs/architecture/overview.md#tools-layering-rule`)
+ngfxe-fmt-phoenix.workspace = true
+ngfxe-fw-crypt.workspace = true
+# the Lead3 descent and census
+ngfxe-fw-analyze.workspace = true
+# the N-version reference the Lead3 traces replay on
+ngfxe-c55x-ref.workspace = true
+# the translator in lockstep with the interpreter, on synthetic programs and recorded worlds; its compile schedules
+ngfxe-xlat.workspace = true
+ngfxe-xlat-c55x.workspace = true
+ngfxe-xlat-testkit = { workspace = true, features = ["lsd1"] }
+# the desktop executor under the same checks
+ngfxe-xlat-native.workspace = true
+
+# the PDA generation's counters, checked against the 6230's timer table
+ngfxe-ip-wd2.workspace = true
+# the TI925T from the 6230's reset to its MMU on
+ngfxe-cpu-arm.workspace = true
+# the 6230's firmware on its node to its scheduler; its two DSPs, each a Lead3 agent
+ngfxe-node-tiku.workspace = true
+ngfxe-subsys-lead3.workspace = true
+
+# the toy phone node beside the UPP node in one machine; the synthetic trial's program
+ngfxe-emu-testkit.workspace = true
+# the console in process; the live camera and microphone (`capture`)
+ngfxe-host = { workspace = true, features = ["capture"] }
+# the language pack, the PM reader and the FileManager, on to the PMM and the laid die
+ngfxe-fmt-pm.workspace = true
+ngfxe-fmt-ppm.workspace = true
+# the BB5 corpus through the facade, with the containers' digests checked by their own crates
+ngfxe-fmt-archive = { workspace = true, features = ["sevenz"] } # the Care packages' 7z archive.dpc
+ngfxe-fmt-installer = { workspace = true, features = ["lzx"] }  # the InstallShield engine cabinets (LZX)
+ngfxe-fmt-dp.workspace = true
+ngfxe-fmt-symbian.workspace = true
+crc32fast.workspace = true
+# the DCT-3 collection through the facade: members checked against the format crates' digests, the NFP key check, images
+# identified, designators normalised
+ngfxe-fw-codec.workspace = true
+ngfxe-fw-kb.workspace = true
+
+# the checkers' patterns for the runs' output
+regex.workspace = true
+# the web core's probe, the site policy, the app driver with its cables lent to the PC module, the desktop core over its
+# folders, input and key maps on the boards' faces, phone folders and pre-built images, all natively
+ngfxe-app-driver = { workspace = true, features = ["native"] }
+ngfxe-app-shell = { workspace = true, features = ["native"] }
+# the host-link peers the trials drive as the PC
+ngfxe-pc-tcp.workspace = true
+# content installed on tested builds: the install flow and the file system's messages
+ngfxe-app-model = { workspace = true, features = ["content"] }
+ngfxe-app-proto.workspace = true
+# the app model's bounds on over-the-air suites and message pictures, checked against the emulated operator's (the app
+# libraries' layer does not reach the network)
+ngfxe-ipnet.workspace = true
+# the IP blocks wired from the TIKU sketch's die
+ngfxe-parts = { workspace = true, features = ["sketches"] }
+miniz_oxide.workspace = true
+# the PC's engines, for the plans' and install flow's tests over the registered builds' caps (out of reach of
+# ngfxe-content's and ngfxe-app-model's layers)
+ngfxe-pc.workspace = true
+serde.workspace = true
+# the firmware studio's identify record against the CLI's, on real inputs
+ngfxe-fw-cli.workspace = true
+
+# registry indexes signed as ngfxe's workflows sign them
+ngfxe-signing.workspace = true
+
+# `harness = false` tests run on libtest-mimic through ngfxe-testkit and skip loudly without their inputs.
+[[test]]
+name = "dct3_corpus"
+harness = false      # NGFXE_DCT3_FIRMWARES: a sample in the fast tier, the rest in the archive tier
+
+[[test]]
+name = "dct4_chain"
+harness = false
+
+[[test]]
+name = "tiku_dsp"
+harness = false   # TIKU's DSP programs and chip tables on the 6230's packages
+
+[[test]]
+name = "tiku_mcu_boot"
+harness = false        # TIKU's MCU from reset to its MMU on
+
+[[test]]
+name = "tiku_timers"
+harness = false      # the 6230's timer table against ngfxe-ip-wd2's counters
+
+[[test]]
+name = "tiku_boot"
+harness = false              # the 6230's firmware on its node, to its scheduler
+required-features = ["tiku"]
+
+[[test]]
+name = "tiku_selftest_parts"
+harness = false              # the 6230's self-test parts, and 05.50's radio self-test passing
+required-features = ["tiku"]
+
+[[test]]
+name = "tiku_dsps"
+harness = false              # the 6230's two DSPs on their own code
+required-features = ["tiku"]
+
+[[test]]
+name = "tiku_bringup"
+harness = false              # the 6230's bring-up die from its own package
+required-features = ["tiku"]
+
+[[test]]
+name = "tiku_media"          # a machine with a NOR and a NAND saves, loads and replays exactly; no firmware
+required-features = ["tiku"]
+
+[[test]]
+name = "package_variants"
+harness = false           # the registered packages' variants and every pack's languages
+
+[[test]]
+name = "dsp_image"
+harness = false    # the DSP image's checks
+
+[[test]]
+name = "dsp_tables"
+harness = false     # the table reach
+
+[[test]]
+name = "dsp_bare_boot"
+harness = false        # the bare boot and the kernel harness
+
+[[test]]
+name = "c55x_replay"
+harness = false      # tested builds' LSD1 traces replayed on the reference; the whole boot --ignored
+
+[[test]]
+name = "dsp_fabric"
+harness = false     # the DSP on the node's fabric
+
+[[test]]
+name = "lle_machine"
+harness = false      # the Lead3 inside the machine
+
+[[test]]
+name = "dsp_rx_kernel"
+harness = false        # the MFI's sample format through the DSP's own search kernel
+
+[[test]]
+name = "lle_batch"
+harness = false    # the DSP-only batch: exactness, the audit, the speed smoke
+
+[[test]]
+name = "xlat_schedules"
+harness = false         # the machine's state under every compile schedule against the interpreter's
+
+[[test]]
+name = "xlat_offers"
+harness = false      # the offers refused in the DSP core's loop are the translator's, over the two power-on tunes
+
+[[test]]
+name = "lle_interleave"
+harness = false         # the interleaved batch: exactness, the audit, the speed smoke
+
+[[test]]
+name = "lle_rx"
+harness = false # the MFI's receive path in the machine: pace, fast variants, determinism, audit
+
+[[test]]
+name = "lle_rf"
+harness = false # the RF die and the UEM's DBUS target take the DSP's frames
+
+[[test]]
+name = "lle_ladder"
+harness = false     # the radio ladder's downlink rungs and the noisy-channel rung, --ignored
+
+[[test]]
+name = "lle_gprs"
+harness = false   # GPRS through the DSP's own code: the PDCH, DSP_GPRS and the attach, --ignored
+
+[[test]]
+name = "lle_runs"
+harness = false   # the STI record and its negative control; --ignored: determinism (400 M steps) and liveness (200 s)
+
+[[test]]
+name = "lights"
+harness = false # each phone's lights at a known moment (the RH-37's grips while a call rings)
+
+[[test]]
+name = "lights_situations"
+harness = false            # the 3220's lights: power-on, a key, a message, a call, Light effects off, the Fun Shell
+
+[[test]]
+name = "side_keys"
+harness = false    # the 3220's Left and Right on their port lines: each press acts, the keypad quiet after
+
+[[test]]
+name = "lle_liveness"
+harness = false       # liveness: 200 guest seconds under the permissive watchdog
+
+[[test]]
+name = "lle_codec"
+harness = false    # the codec path: the beep's tone in the DSP's words, the mixer
+
+[[test]]
+name = "lle_melodies"
+harness = false       # tones and melodies played by the DSP's code, analysed
+
+[[test]]
+name = "lle_shadow"
+harness = false     # Shadow: 04.08 and 03.10 pinned; every tested build and the calibration pair --ignored
+
+[[test]]
+name = "lle_soak"
+harness = false   # --ignored: the soaks (lle, shadow), a shadow run against the lle run, the calibration race
+
+[[test]]
+name = "lle_sound"
+harness = false    # --ignored: F3/E8/E9 in Shadow, the tones and onsets, the codec path's rate and format
+
+[[test]]
+name = "lle_boot"
+harness = false   # the DSP's boot through LLE mode's devices
+
+[[test]]
+name = "lle_timing"
+harness = false     # the timing engine under the DSP's code from main's first idle
+
+[[test]]
+name = "schema_rows"
+harness = false      # the schema writer's rows at the boot's 16 points against the golden
+
+[[test]]
+name = "dsp_dual_pointer"
+harness = false           # v4's circular FIR against the FIR of its taps, per reading of its dual MAC
+
+[[test]]
+name = "dsp_soft_dual"
+harness = false        # the soft-dual packets' census and the dataflow sites that decide them
+
+[[test]]
+name = "factory"
+harness = false  # the factory's inputs and, --ignored, the whole build
+
+[[test]]
+name = "pm_readings"
+harness = false      # against the reference tools' readings
+
+[[test]]
+name = "bb5_corpus"
+harness = false     # NGFXE_BB5_FIRMWARES: a sample, and the archive tier
+
+[[test]]
+name = "hostlink_fbus"
+harness = false        # FBUS Levels 0-1, --ignored (the default tier); starts the emulator (ngfxe run)
+
+[[test]]
+name = "hostlink_irda"
+harness = false        # the IrDA flows, --ignored (the long tier); starts the emulator (ngfxe run)
+
+[[test]]
+name = "hostlink_tools"
+harness = false         # gnokii and Gammu in Docker, --ignored (cargo xtask phonetools); starts the emulator
+
+[[test]]
+name = "golden_trials"
+harness = false        # the five golden checkers natively; the default tier's switch, ngfxe as a child
+
+[[test]]
+name = "parity_ab"
+harness = false    # the Rust-against-Rust A/B's negative control on a real die
+
+[[test]]
+name = "snapshot_plans"
+harness = false         # the 15 snapshot plans; the long tier's switch, ngfxe as a child
+
+[[test]]
+name = "poc_link"
+harness = false   # two phones on the push-to-talk link, two ngfxe children; the long tier's switch
+
+[[test]]
+name = "fw_studio"
+harness = false    # the facade's identify against the CLI's, over the cache and NGFXE_FIRMWARES
+
+[[test]]
+name = "images"
+harness = false # the real dies published, served and fetched
+
+[[test]]
+name = "lle_speech"
+harness = false     # the speech server answered by the DSP's code
+
+[[test]]
+name = "hle_speech"
+harness = false     # HLE mode's speech server answers as the DSP's code
+
+[[test]]
+name = "hle_audio"
+harness = false    # HLE mode's sound after the synthesiser against LLE mode's
+
+[[test]]
+name = "xlat_lockstep"
+harness = false        # the translator in lockstep over the recorded worlds (NGFXE_CACHE/xlat-worlds)
+
+[[test]]
+name = "dsp_amr"
+harness = false  # the DSP's AMR codec in the kernel harness against 3GPP TS 26.074 (NGFXE_ORACLE_AMR)
+
+[[test]]
+name = "session_links"
+harness = false        # the link pumps under the audit, and a client of ngfxe run: --ignored
+
+[[test]]
+name = "audit_boots"
+harness = false      # the audit over the tested builds' boots, --ignored
+
+[[test]]
+name = "internet_row"
+harness = false       # every product's internet in both content settings and a Java app over the air, --ignored
+
+[[test]]
+name = "lle_codecs"
+harness = false     # downlink speech through the DSP's decoders against the standard sequences, and the echo
+
+[[test]]
+name = "assembled_firmware"
+harness = false             # the firmware trials on the runner's machine, over the corpus

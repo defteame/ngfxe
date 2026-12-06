@@ -1,0 +1,43 @@
+{
+  "name": "ngfxe-site",
+  "version": "0.3.1",
+  "private": true,
+  "description": "ngfxe's landing site: what the project is and the ways in, a static page rendered at build time with no script",
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint --max-warnings 0 .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node ../../../../vitest-run.mjs run",
+    "kit": "node scripts/kit-rules.mjs",
+    "static": "npm run lint && npm run format:check && npm run kit",
+    "check": "npm run typecheck && npm run static && npm run test"
+  },
+  "dependencies": {
+    "@ngfxe/brand": "0.3.1",
+    "@ngfxe/theme-default": "0.3.1",
+    "@ngfxe/ui-kit": "0.3.1",
+    "@ngfxe/ui-tokens": "0.3.1",
+    "lucide-react": "1.48.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "tailwindcss": "4.3.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.3",
+    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.1",
+    "happy-dom": "20.14.5",
+    "typescript": "6.0.3",
+    "vite": "8.3.1",
+    "vitest": "5.0.2"
+  }
+}

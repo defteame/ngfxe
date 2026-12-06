@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-ip-tiku"
+description = "TIKU's own blocks: the memory controller, the pad functions, the GPRS cipher and the block beside the 2G body"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# the framework's devices, register tables and state
+[dependencies]
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-bus = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+
+[dev-dependencies]
+# the device tests' bench
+ngfxe-device-bench = { workspace = true }
+
+[lints]
+workspace = true

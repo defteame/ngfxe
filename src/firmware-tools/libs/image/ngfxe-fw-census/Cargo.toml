@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fw-census"
+description = "The library census: a fact record per DCT-4, BB5 and DCT-3 image and package, read from the firmware, and its roll-up"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-bytes = { workspace = true }   # images read as halfwords and words in their byte order (`endian::Words`)
+ngfxe-digest = { workspace = true }
+ngfxe-fw-core = { workspace = true } # CodeId, Generation, ImagePlatform
+ngfxe-fw-kb = { workspace = true }   # the designator grammar (a product named by an image or package)
+ngfxe-fw-mcu = { workspace = true }  # the identity block, the DCT-4 DSP region and its reset handler's walk
+ngfxe-isa-arm = { workspace = true } # the ARM PC-relative load and its address
+# records as JSON lines, read back by `census --check`, the roll-up and `cargo xtask gen census`
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# the kb census tables' generator pair (tests/kb_tables.rs): `generated`, the corpus root, and refusal context
+ngfxe-testkit = { workspace = true }
+anyhow = { workspace = true }

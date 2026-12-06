@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): a model page's New from firmware files card shows its actions under its status, Start
+# first (where an image of the card's version and variant is here), then Build, both outline as a flash image's Start in
+# the list, none a primary. Where that image is here, Build reads Rebuild… and asks before it replaces it. Start no
+# longer stands at the end of the build's status line.
+#
+# Fails without it: the app's Build.test.tsx (the order, Rebuild… and its question), NewPhone.test.tsx (a pre-built
+# image: Start and Rebuild…, both outline) and Variant.test.tsx (Rebuild… for the variant built, Build by name and no
+# Start for another).
+#
+# Moves in the design shots (test/shots.mjs's create scene): package-end, its actions on their own row (Start,
+# Rebuild…), Build no longer blue. The shot matrix shoots no build card with files (model-files and model-files-none
+# show the drop alone): none of its states moves. No machine or A/B output moves.

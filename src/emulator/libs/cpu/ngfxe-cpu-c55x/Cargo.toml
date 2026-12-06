@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-cpu-c55x"
+description = "The Lead3 (TI C55x) core: the three units, the address engine in both page models, interrupts, repeats, cost and cache models"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# The fault table, switchable from outside the crate for the mutation tests. Never in a product build.
+faults = []
+# The LSD1 trace writer (docs/formats/lsd1.md); ngfxe-tests' trials turn it on.
+trace = []
+# The bare harness (`BareBus`, flat stores, log-and-latch I/O, the port rules) and `Lead3::peek`/`poke`, for tests in
+# this and other crates; never shipped.
+harness = []
+
+[dependencies]
+# LSD1 traces read field by field
+ngfxe-bytes = { workspace = true }
+ngfxe-c55x-deltas = { workspace = true } # the status layout
+ngfxe-emu-core = { workspace = true }
+# the state visit's interface (`Visit`, `Visitor`, `Skip`)
+ngfxe-emu-state = { workspace = true }
+ngfxe-isa-c55x = { workspace = true }
+
+[dev-dependencies]
+# `harness` for this crate's integration tests
+ngfxe-cpu-c55x = { workspace = true, features = ["harness"] }
+# The N-version reference, the oracle of the mutation slice and the fault driver. Here, so a mutant rebuilds this
+# crate's tests and not the machine above it; a dev-dependency only (repo-policy.toml's layers). Only the fault driver
+# sets its `faults`.
+ngfxe-c55x-ref = { workspace = true, features = ["faults"] }
+# the adapter that runs this core under the reference's drivers, and the DCT-4 die's DSP side on the bare bus (`dct4`)
+# for the firmware trials
+ngfxe-c55x-kit = { workspace = true }
+# loud skips, and the boots' LSD1 traces checked against the golden's SHA-256 prefixes
+ngfxe-testkit = { workspace = true }
+
+[[test]]
+name = "smoke"
+harness = false # loud-skip trials over the dies
+
+[[test]]
+# the P unit on the dies: the critical sections, the live vectors (loud skips)
+name = "p_firmware"
+harness = false
+
+[[test]]
+# LSD1: the writer and the reader on programs built in code
+name = "trace"
+required-features = ["trace"]
+
+[[test]]
+# both fault tables' defects against the worked examples and the N-version differential
+name = "faults"
+required-features = ["faults"]
+
+[[test]]
+# the heavier differential, and the firmware's boots against their traces' golden
+name = "mutation_heavy"
+required-features = ["trace"]

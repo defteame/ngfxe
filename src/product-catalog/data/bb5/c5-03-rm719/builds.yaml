@@ -1,0 +1,123 @@
+schema: 7
+designator: "RM-719"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-719"
+    packages: 28
+    mcu_sw_versions: 5
+    first_version: "10.0.031"
+    last_version: "20.1.024"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC CARE EMEA LTA NEW"
+census_packages: 4
+
+builds:
+  - build: "dc019a828a774653eadffec543ed9cf5717f878f037c2bf12c79e9fa323280bf"
+    version: "10.0.031"
+    version_source: "sw.txt"
+    date: "04-11-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-719"
+    asic_ids:
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-719_10.0.031_prd.core.C00"
+        size: 101295805
+        sha256: "dc019a828a774653eadffec543ed9cf5717f878f037c2bf12c79e9fa323280bf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "215804140e0538459ca7469ff6d8b6cda6df7044b73237fbc399f64e7a019914"
+    packages:
+      - file: "RM-697_EMEA_10.0.031_v2.0.exe"
+        size: 251649754
+        sha256: "2180be4322bd54de88bd058d38be6ae7addf65b31ea0fc1e028b4184dc91ac22"
+  - build: "b858c19244e0999ab270fe5f2043018efd4225b112aa41a9a3bd9bcde6543501"
+    version: "11.1.024"
+    version_source: "sw.txt"
+    date: "08-12-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-719"
+    asic_ids:
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-719_11.1.024_prd.core.C00"
+        size: 101483216
+        sha256: "b858c19244e0999ab270fe5f2043018efd4225b112aa41a9a3bd9bcde6543501"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "3ae0cacee46cce241c4dc481917f93731478cfec9e42248e437b8b8d299a7618"
+    packages:
+      - file: "RM-697_EMEA_11.0.024_v5.0.exe"
+        size: 253175979
+        sha256: "a11c6df99555925ef6dbfc3b79ce00eab8f98580febcfb67c6d309b3a8ce76ff"
+  - build: "ee9e432e3eb2cfc6b5465f1aba1400478ed57d387c2beeee85cfb629f830387f"
+    version: "12.1.023"
+    version_source: "sw.txt"
+    date: "11-03-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-719"
+    asic_ids:
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-719_12.1.023_prd.core.C00"
+        size: 101704912
+        sha256: "ee9e432e3eb2cfc6b5465f1aba1400478ed57d387c2beeee85cfb629f830387f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "f6868b9640d902a8de28974b6c82bdf5e83181cf579e989d5f32c5ac99b03cea"
+    packages:
+      - file: "RM-719_LTA_12.1.023_v13.0_CARE_new.exe"
+        size: 116502742
+        sha256: "63f17c2e15f2ed53418871d4465270ecfad445f7ddf4c6b32d2fa0530c3063b2"
+  - build: "100ca91baa8a63754c19e35335590551382a768a732403922b41376fd0b2fb5e"
+    version: "20.1.024"
+    version_source: "sw.txt"
+    date: "25-05-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-719"
+    asic_ids:
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-719_20.1.024_prd.core.C00"
+        size: 109823773
+        sha256: "100ca91baa8a63754c19e35335590551382a768a732403922b41376fd0b2fb5e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "144c6f90a789ed96145dbc0332eef287a333a12197927ac5ddbc26cd1c61791a"
+    packages:
+      - file: "RM-719_LTA_20.1.024_v20.04.exe"
+        size: 92674730
+        sha256: "4b82c5149a7d805e9ad82bbd2cb077f0e6573bfbc95cac8572eab7404573eb72"

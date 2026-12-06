@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: MPL-2.0
+// The phone's controls on a phone's window (`docs/architecture/ui.md`, the shells), each an icon and a word: View (its
+// sheet, `./ViewSheet.tsx`) and Menu (the menu's sheet, with the count of notices the immersive view held), and beside
+// them the bar's toggle (`./BarToggle.tsx`). Two shapes: in the phone's bar beside its meters (`bar`: the bar's quiet
+// buttons, the toggle the bar's own), and on a sideways window, whose height the phone takes, a cluster in the stage's
+// bottom right corner under the phone's status, the toggle a cluster of its own (`cluster`), the controls fading while
+// hidden.
+
+import { EyeIcon, MenuIcon } from "lucide-react";
+import { useState } from "react";
+
+import { Button } from "@ngfxe/ui-kit/components/button";
+import { ClusterButton, ControlCluster } from "@ngfxe/ui-kit/components/control-cluster";
+import { Stow } from "@ngfxe/ui-kit/components/motion";
+import { useHeldNotices } from "@ngfxe/ui-kit/components/sonner";
+import { useAppStore } from "../../../store/context";
+import { BarToggle, useBarStowed } from "./BarToggle";
+import { HeldBadge } from "./HeldBadge";
+import { usePhoneUi } from "../PhoneUi";
+import { ViewSheet } from "./ViewSheet";
+
+export function PhoneControls({ shape = "cluster" }: { shape?: "bar" | "cluster" }) {
+  const store = useAppStore();
+  const ui = usePhoneUi();
+  const stowed = useBarStowed();
+  const [view, setView] = useState(false);
+  const { unseen } = useHeldNotices();
+  const menu = unseen > 0 ? `Menu (${String(unseen)} new ${unseen === 1 ? "notice" : "notices"})` : "Menu";
+  const openView = () => {
+    setView(true);
+  };
+  const openMenu = () => {
+    store.getState().setMenu(true);
+  };
+  const sheet = <ViewSheet open={view} onOpenChange={setView} focusStage={ui.focusStage} />;
+  const badge = unseen > 0 ? <HeldBadge n={unseen} className="-top-1 -right-1" /> : null;
+  if (shape === "bar") {
+    return (
+      <div
+        role="group"
+        aria-label="The phone's controls"
+        className="flex shrink-0 items-center gap-0.5 text-foreground"
+        data-phone-controls="bar"
+      >
+        <Button
+          variant="ghost"
+          size="bar"
+          data-stage-view=""
+          aria-haspopup="dialog"
+          aria-expanded={view}
+          onClick={openView}
+        >
+          <EyeIcon aria-hidden="true" />
+          View
+        </Button>
+        <Button variant="ghost" size="bar" aria-label={menu} data-menu-toggle="controls" onClick={openMenu}>
+          <MenuIcon aria-hidden="true" />
+          Menu
+          {badge}
+        </Button>
+        {sheet}
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-end gap-1.5">
+      <Stow shown={!stowed} away="fade" edge="right">
+        <ControlCluster
+          size="bar"
+          aria-label="The phone's controls"
+          className="pointer-events-auto"
+          data-phone-controls=""
+        >
+          <ClusterButton data-stage-view="" aria-haspopup="dialog" aria-expanded={view} onClick={openView}>
+            <EyeIcon aria-hidden="true" />
+            View
+          </ClusterButton>
+          <ClusterButton aria-label={menu} data-menu-toggle="controls" onClick={openMenu}>
+            <MenuIcon aria-hidden="true" />
+            Menu
+            {badge}
+          </ClusterButton>
+        </ControlCluster>
+      </Stow>
+      <BarToggle shape="cluster" />
+      {sheet}
+    </div>
+  );
+}

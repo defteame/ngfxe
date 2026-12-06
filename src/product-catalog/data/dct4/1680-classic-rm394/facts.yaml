@@ -1,0 +1,466 @@
+schema: 7
+
+summary:
+  designator: "RM-394"
+  aliases: []
+  model: "1680 classic"
+  names:
+    - "1680 classic"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.11"
+  pmic:
+    - "UEMCLite v3.0"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th"
+  announced: "2008-04-02"
+  released: "2008-07"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 14
+  mcu_sw_versions: 5
+  first_version: "05.61"
+  last_version: "07.65"
+  census: "joined"
+  builds: 5
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-394"
+    evidence: "[C]"
+    source: "prior:manifest row 116"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the system chapter places UPP in the \"DCT4 generation\" baseband)"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 150"
+  names:
+    - value: "Nokia 1680 classic (EU version)"
+      evidence: "[C:fw]"
+      source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 17"
+    - value: "the builds' product strings: Nokia 1680c"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RM-394 and RH-118 (1681 classic: CSTN display, no camera) = EU versions (GSM 900/1800); RM-395 = US version (GSM 850/1900); RM-490 is in the zip name only"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 17-18; prior:matrix"
+  radio:
+    value: "GSM dual band E-GSM 900 / GSM 1800; GPRS class 6"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 17-18"
+  ui_platform:
+    - value: "Series 40 (\"UI Style: S40\", \"Douglas V UI style with 3 soft keys\"), OS ISA, MIDP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rh118/SM_L3&4_v2_0 p. 18-19"
+    - value: "S40 5th"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2008-04-02"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1205731 (http://web.archive.org/web/20080405120458/http://www.nokia.com/A4136001?newsid=1205731), read 2026-10-10"
+    note: "Nokia's release: 'Nokia unveils four new devices …' (Growing Together 2008, Johannesburg): the Nokia 1680 classic; expected at the announcement: 'expected to begin shipping in the second quarter of 2008'"
+  released:
+    - value: "2008-07"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_1680_classic-2339.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's Announced field: '2008, April. Released 2008, July'; published over the second statement: GSMArena July 2008, Wikipedia June 2008 (unreferenced): GSMArena's is published, being a dated field of a phone database against an unreferenced infobox; neither is a primary source"
+    - value: "2008-06"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_1680_classic, read 2026-10-10"
+      note: "Wikipedia: Wikipedia's infobox: available '2008, 6' (no reference given)"
+  dates:
+    value: "manual Issue 1 04/2008, Issue 2 10/2008"
+    evidence: "[C:fw]"
+    source: "zip folder names"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 150"
+  main_asic:
+    - value: "UPP8M v6.11: schematic D2800 \"UPP8M_V6.11_PROD\" (read from the rendered sheet) and system chapter \"UPP8Mv6.11\""
+      evidence: "[C:fw]"
+      source: "doc:rh118/Schematics/1680classic_RM-394_schematics_v1_0 p. 1; SM_L3&4_v2_0 p. 150"
+    - value: "the \"UPP4M\" of prior:work/the matrix comes from the troubleshooting chapter's boilerplate sentence, which the 2600 classic and 2760 manuals also carry"
+      evidence: "[C:fw]"
+      source: "doc:rh118/SM_L3&4_v2_0 p. 56"
+    - value: "by the images: the containers accept the ASIC ids 3160 3161 3162 3164 3166"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM7TDMI rev4 16/32-bit RISC MCU core"
+      evidence: "[C:fw]"
+      source: "doc:rh118/SM_L3&4_v2_0 p. 150"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "RFCLK 13/26 MHz from the VCTCXO; 26 MHz oscillator beside the RF IC; 32.768 kHz crystal on UEMCLite"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 119, 157; Schematics p. 1"
+  dsp:
+    - value: "one DSP: TI Lead3 16-bit core (\"phase2+\"), with DMA controller, inside UPP8M"
+      evidence: "[C:fw]"
+      source: "doc:rh118/SM_L3&4_v2_0 p. 150"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 116)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMCLite v3.0 (D2200 \"UEMCLITE_V3.0_WD_ENA\" on the schematic); no backup battery connection"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Schematics p. 1; SM_L3&4_v2_0 p. 150"
+  companions:
+    value: "IHF amplifier TPA2010D1; LED DC/DC TK65600; the schematic reserves 6100-6199 for an FM radio block"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Schematics p. 1, 8"
+  rf:
+    value: "PMB3258 RF IC (N7600; RF block named \"HUGIN_PLUS\" on the schematic); FEM with PA and antenna switch (N7700)"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 81; Schematics p. 2"
+
+memory:
+  flash:
+    - value: "256 Mbit NOR in the combo"
+      evidence: "[C:fw]"
+      source: "doc:rh118/SM_L3&4_v2_0 p. 150; Schematics p. 1"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "32 Mbit PSRAM in the combo; UPP8M internal RAM \"4.5 MBit\""
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 150; Schematics p. 1"
+  nand_combo:
+    value: "combo S29NS256P0PBJW003 \"COMBO 256M NOR + 32M PSRAM\", D3000 (read from the rendered sheet)"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Schematics p. 1"
+    note: "no NAND"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 18"
+  user_drive:
+    value: "flash holds program code and user data; no card"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 150"
+
+parts:
+  display:
+    value: "TFT colour 128 x 160, 65536 colours (RH-118: CSTN 128 x 160), 24-pin board-to-board connector, serial LCD lines (LCDUI)"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 18, 150, 158; Schematics p. 1"
+  keypad:
+    value: "ITU-T keypad on the UPP matrix (5 x 5, 21 keys), 4-way navigation key with centre select, 3 soft keys"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 19, 150, 158"
+  camera:
+    value: "VGA camera (0.3 megapixel, socket module; none on RH-118)"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 18, 134, 136"
+  audio:
+    value: "16 mm slim MALT speaker (IHF + ringing) on TPA2010D1, earpiece, one microphone"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 18, 150; Schematics p. 8"
+  fm:
+    value: "not in the feature list"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 18"
+  bluetooth:
+    value: "not in the feature list"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 18"
+  irda:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 18"
+  usb:
+    value: "no USB data interface listed; \"Easy flash II\" connector for service"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 18, 58"
+  connector:
+    value: "\"Easy flash II\" system connector with integrated 4-pole audio jack; charger"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 18, 153"
+  vibra:
+    value: "built-in vibra"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 18"
+  lights:
+    value: "white-LED backlight on a DC/DC driver (TK65600) from the UEM DLIGHT output; \"pulsating light\" indication"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 19, 150; Schematics p. 8"
+  sensors:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh118/SM_L3&4_v2_0 p. 150"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "classified UPP4M in prior work, UPP8M v6.11 on its own schematic; a JTAG emulation bus is drawn on the baseband sheet"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Schematics p. 1; SM_L3&4_v2_0 p. 56"
+
+boards:
+  engine:
+    value: "drawings 2ns_30a; the manual text says engine module 2CP (text shared with the 2760)"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Schematics p. 10-11; SM_L3&4_v2_0 p. 149"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents read"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+
+firmware:
+  census:
+    value: "5 builds; packages that name the type: ok 14; images by role: content 320 mcu 5 ppm 158; versions 05.61 to 07.65; dates 18-04-08 to 30-04-09; decryption supported 5"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "14 packages; 5 MCU SW versions, 05.61 to 07.65"
+    evidence: "[C]"
+    source: "prior:manifest row 116"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "05.61, 05.63, 06.82, 07.60, 07.65"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3160 3161 3162 3164 3166"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:881C 0020:882C 0020:883C 0089:8981"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 5; bytes: dsp 524028; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "18 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "48 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor256-psram32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP4M (prior:manifest row 116; the matrix)"
+      finding: "UPP8M v6.11: the schematic's D2800 is labelled UPP8M_V6.11_PROD, the system chapter says UPP8Mv6.11 and 256 Mbit + 32 Mbit; 'UPP4M' occurs in one troubleshooting sentence that the 2600 classic and 2760 manuals carry word for word"
+      source: "reading:dct4: 1680 classic L3/L4 Issue 2 p. 56, 150; schematics p. 1"
+    - about: "boards.engine"
+      kind: "documents"
+      record: null
+      finding: "the text names the engine '2CP'; the drawings are 2ns_30a"
+      source: "reading:dct4"
+  questions:
+    - question: "the accepted ASIC ids of the images: UPP8M v6.11 expected, not UPP4M"
+      closes_by: "answered"
+      source: "reading:dct4"
+      answer: "answered [C:fw]: 3160 3161 3162 3164 3166 -- the list of the v6.x dies, no id of the UPP4M lists (census:dct4 ASIC ids)"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 116
+      designator: "RM-394"
+      family: "UPP4M"
+      model: "1680 classic"
+      network: "GSM"
+      main_asic: "UPP4M"
+      companion: "UEMCLite"
+      packages: 14
+      mcu_sw_versions: 5
+      first_version: "05.61"
+      last_version: "07.65"
+  documents:
+    - "doc:rh118: L3 L4 Issue 2 2008-10 (one PDF), Issue 1 2008-04, Schematics v1.0; no parts list in the archive"
+  documents_status: null
+  web: []

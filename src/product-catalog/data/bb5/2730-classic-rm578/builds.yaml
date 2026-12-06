@@ -1,0 +1,573 @@
+schema: 7
+designator: "RM-578"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-578"
+    packages: 51
+    mcu_sw_versions: 6
+    first_version: "07.60"
+    last_version: "10.47"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 62
+
+builds:
+  - build: "4e00e57b21aa4d809de4f0cb0c7b25c63233e5aa964b8beb137661773bec2e78"
+    version: "07.60"
+    version_source: "identity-block"
+    date: "07-08-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-578"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm578__07.60.mcusw"
+        size: 22645642
+        sha256: "4e00e57b21aa4d809de4f0cb0c7b25c63233e5aa964b8beb137661773bec2e78"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01560000"
+        size: 1897430
+        code_id: "12b046058cef8758c2e251181213bae8b8642e54e1a5f361f205195fe33eeba7"
+    packages:
+      - file: "rm578_CareDP_1.0_07.60.exe"
+        size: 131903095
+        sha256: "1d3b7f79882441020d7796c7e4a5cee664d4c06182bdbeaa1bfc4644ac37e450"
+      - file: "rm578_CareDP_1.3_07.60.exe"
+        size: 35837370
+        sha256: "91889b1bcae3306da1510fb84e5cbc5d3b2f110b7442bd4f05d4ca1056b5f1a4"
+      - file: "rm578_CareDP_1.40_07.60.exe"
+        size: 49583681
+        sha256: "578dc361811540b2cbf9824c5906980eda331b31646b5fd10353495c7aa74785"
+      - file: "rm578_CareDP_2.10_07.70.exe"
+        size: 75095471
+        sha256: "4f2bcf2c45e188cfe21d4d09ea1209b5f0aed4e54d0f0a5fc5489070f8af6dea"
+      - file: "rm578_CareDP_2.20_07.70.exe"
+        size: 101993810
+        sha256: "4b473275725b788d3d7082c59dd212d967fc5201c554fea974e3ec973b6b8049"
+      - file: "rm578_CareDP_2.30_07.70.exe"
+        size: 45886268
+        sha256: "bfc33853e475af8ce3fe5a309d8cee3a32a91fbccc1977c26f33c7664ce28371"
+      - file: "rm578_CareDP_2.40_07.70.exe"
+        size: 42479530
+        sha256: "39b0bdc5582417f4322cdbd5704126d16ab6369856d88adfa6d31544159c37a9"
+      - file: "rm578_CareDP_4.1_OperatorDP.exe"
+        size: 222579559
+        sha256: "b28673c4d3ee33f6ce23ec2def7d97fd146a2d479794e044acafc9b4580da5de"
+      - file: "rm578_CareDP_6.1_OperatorDP.exe"
+        size: 328831581
+        sha256: "816e4270ea5a41289124fab3e811c06eea1ec93006b9b8ae44419f4154f1d682"
+      - file: "rm578_CareDP_7.10_OperatorDP.exe"
+        size: 346869393
+        sha256: "4107f8071ba8e22e308a9a0bdeef318d20b68886d70dc1149d2ea30157bbd5db"
+      - file: "rm578_CareDP_7.14_OperatorDP.exe"
+        size: 261076077
+        sha256: "4b0dea45c5acb3ee96824bca1387ba98c850eb44365cdc1f907722353b0d7505"
+      - file: "rm578_CareDP_7.16_OperatorDP.exe"
+        size: 352288467
+        sha256: "7818e68497263af93eaa88c631e28049b456b3a45b975d768d3237645bdfcf04"
+  - build: "9da96701239e531e3b429996e11f0225d33e6cd8380dc45810debc1959641f23"
+    version: "07.70"
+    version_source: "identity-block"
+    date: "18-09-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-578"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm578__07.70.mcusw"
+        size: 22646282
+        sha256: "9da96701239e531e3b429996e11f0225d33e6cd8380dc45810debc1959641f23"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01560000"
+        size: 1897430
+        code_id: "12b046058cef8758c2e251181213bae8b8642e54e1a5f361f205195fe33eeba7"
+    packages:
+      - file: "rm578_CareDP_2.0_07.70.exe"
+        size: 141667333
+        sha256: "1c7b7f377867e011fafcbd74f6ddf3047df1c8d7c66e9c0c799b86ef2cab6d23"
+      - file: "rm578_CareDP_2.20_07.70.exe"
+        size: 101993810
+        sha256: "4b473275725b788d3d7082c59dd212d967fc5201c554fea974e3ec973b6b8049"
+      - file: "rm578_CareDP_2.30_07.70.exe"
+        size: 45886268
+        sha256: "bfc33853e475af8ce3fe5a309d8cee3a32a91fbccc1977c26f33c7664ce28371"
+      - file: "rm578_CareDP_2.40_07.70.exe"
+        size: 42479530
+        sha256: "39b0bdc5582417f4322cdbd5704126d16ab6369856d88adfa6d31544159c37a9"
+      - file: "rm578_CareDP_2.50_07.70.exe"
+        size: 37527830
+        sha256: "bf206752b010d8aaf63f5fb044db850abba735c10cc89724c81e215dfd7a28f0"
+      - file: "rm578_CareDP_2.70_07.70.exe"
+        size: 31986200
+        sha256: "3fbbbfc6b59cbfcd92f298f2f42943bb8f5723e8c744ff461b287a7c4b3807b7"
+      - file: "rm578_CareDP_4.11_OperatorDP.exe"
+        size: 44904040
+        sha256: "c20a821a2388041e3582a15942ce20d9bb12e71053cf108bb951c4cfa0d5fc25"
+      - file: "rm578_CareDP_4.1_OperatorDP.exe"
+        size: 222579559
+        sha256: "b28673c4d3ee33f6ce23ec2def7d97fd146a2d479794e044acafc9b4580da5de"
+      - file: "rm578_CareDP_6.1_OperatorDP.exe"
+        size: 328831581
+        sha256: "816e4270ea5a41289124fab3e811c06eea1ec93006b9b8ae44419f4154f1d682"
+      - file: "rm578_CareDP_6[1].3_OperatorDP.exe"
+        size: 72162569
+        sha256: "e23cdce4ed14e1036d85bfcebcf85d104d23cefc2aa833a52d2a2dc3149ba17a"
+      - file: "rm578_CareDP_7.10_OperatorDP.exe"
+        size: 346869393
+        sha256: "4107f8071ba8e22e308a9a0bdeef318d20b68886d70dc1149d2ea30157bbd5db"
+      - file: "rm578_CareDP_7.14_OperatorDP.exe"
+        size: 261076077
+        sha256: "4b0dea45c5acb3ee96824bca1387ba98c850eb44365cdc1f907722353b0d7505"
+      - file: "rm578_CareDP_7.16_OperatorDP.exe"
+        size: 352288467
+        sha256: "7818e68497263af93eaa88c631e28049b456b3a45b975d768d3237645bdfcf04"
+      - file: "rm578_CareDP_7.22_OperatorDP.exe"
+        size: 71717782
+        sha256: "9a9bbf37c77d70644d13333251592fb90c27396ddb7ba7552e84049c13945ce7"
+      - file: "rm579_CareDP_6.1_OperatorDP.exe"
+        size: 48503146
+        sha256: "4a3d91f7858fb52a72a847ed94433140dffdbaddb29888c54fc0e15383e07cb0"
+      - file: "rm579_CareDP_7.10_OperatorDP.exe"
+        size: 58243601
+        sha256: "4fe01cf16ebb6f903a5c46e4ee67679ce0fdf2f49e13c1d2b8cb7c855415e86a"
+      - file: "rm579_CareDP_7.13_OperatorDP.exe"
+        size: 56085015
+        sha256: "094c40f2e6222fecb019a999398d801ab6fdc5acfa11c34db90f0168ece83c96"
+  - build: "fde060bc834ec4716353dd1a57cc6f16bef73afc577e25d3a8c3af87b4dc3cfd"
+    version: "07.75"
+    version_source: "identity-block"
+    date: "05-07-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-578"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm578__07.75.mcusw"
+        size: 22646282
+        sha256: "fde060bc834ec4716353dd1a57cc6f16bef73afc577e25d3a8c3af87b4dc3cfd"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01560000"
+        size: 1897430
+        code_id: "12b046058cef8758c2e251181213bae8b8642e54e1a5f361f205195fe33eeba7"
+    packages:
+      - file: "rm578_CareDP_7.12_OperatorDP.exe"
+        size: 115068862
+        sha256: "688a88567cb2917b6751ff9bab8cb29e021cad7c91bf00ff430818f8a9591402"
+      - file: "rm578_CareDP_7.14_OperatorDP.exe"
+        size: 261076077
+        sha256: "4b0dea45c5acb3ee96824bca1387ba98c850eb44365cdc1f907722353b0d7505"
+      - file: "rm578_CareDP_7.15_OperatorDP.exe"
+        size: 66356506
+        sha256: "f1af220cd0f235c962991b54fa8027fc33b1ac294bfcf925e8c2ada73390f145"
+      - file: "rm578_CareDP_7.16_OperatorDP.exe"
+        size: 352288467
+        sha256: "7818e68497263af93eaa88c631e28049b456b3a45b975d768d3237645bdfcf04"
+      - file: "rm578_CareDP_7.17_OperatorDP.exe"
+        size: 51692921
+        sha256: "e714e27cbf1444655466dc5478c6bdaa575011186b157e09db3080fec23ecbdb"
+      - file: "rm578_CareDP_7.22_OperatorDP.exe"
+        size: 71717782
+        sha256: "9a9bbf37c77d70644d13333251592fb90c27396ddb7ba7552e84049c13945ce7"
+      - file: "rm578_CareDP_7.25_OperatorDP.exe"
+        size: 39044868
+        sha256: "905e87181dbe69fd7d89264661678b079ab42dc78c76ddbbef2a2bae750feac5"
+  - build: "12a15d9dc6a584679cb1d06ff53a61ca7cdb6bb06f049d7e56b468e0043c3cce"
+    version: "09.35"
+    version_source: "identity-block"
+    date: "05-11-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-578"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm578__09.35.mcusw"
+        size: 22665885
+        sha256: "12a15d9dc6a584679cb1d06ff53a61ca7cdb6bb06f049d7e56b468e0043c3cce"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01560000"
+        size: 1897482
+        code_id: "8abd1bdfff5ab96ada244a8ecadd7679fbbed3c59595757281016dd7c2a6ad58"
+    packages:
+      - file: "rm578_CareDP_4.1_OperatorDP.exe"
+        size: 222579559
+        sha256: "b28673c4d3ee33f6ce23ec2def7d97fd146a2d479794e044acafc9b4580da5de"
+      - file: "rm578_CareDP_6.1_OperatorDP.exe"
+        size: 328831581
+        sha256: "816e4270ea5a41289124fab3e811c06eea1ec93006b9b8ae44419f4154f1d682"
+  - build: "00f87cfe7c5613c7f986841015fad2b2024019bc0cc998f6d5ccb6831c65cc7f"
+    version: "09.41"
+    version_source: "identity-block"
+    date: "02-12-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-578"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm578__09.41.mcusw"
+        size: 22678384
+        sha256: "00f87cfe7c5613c7f986841015fad2b2024019bc0cc998f6d5ccb6831c65cc7f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01560000"
+        size: 1897482
+        code_id: "8abd1bdfff5ab96ada244a8ecadd7679fbbed3c59595757281016dd7c2a6ad58"
+    packages:
+      - file: "rm578_CareDP_4.0_NDT_09.41.exe"
+        size: 143505023
+        sha256: "591d7d0de900a9856c2e87a73db9ed8fc4393b33a52407389842562e492018e2"
+      - file: "rm578_CareDP_4.11_OperatorDP.exe"
+        size: 44904040
+        sha256: "c20a821a2388041e3582a15942ce20d9bb12e71053cf108bb951c4cfa0d5fc25"
+      - file: "rm578_CareDP_4.13_OperatorDP.exe"
+        size: 38066594
+        sha256: "1db80c51013a7e4acc6092c4fc345aabb32a773bc999c6ccc38481745eee2ec8"
+      - file: "rm578_CareDP_4.15_OperatorDP.exe"
+        size: 32542529
+        sha256: "b9a682926bf36eeab739efb17be00a4154241d365128680a7d41d85be2472123"
+      - file: "rm578_CareDP_4.2_OperatorDP.exe"
+        size: 39291742
+        sha256: "1fa8c2b7f114a6a0359e361b8577eebb64413c27dd4daa8658fade40c410a4a2"
+      - file: "rm578_CareDP_4.3_OperatorDP.exe"
+        size: 39291696
+        sha256: "c23a0051763734a5a6ac393d8818415cf162750be666c7ef424c80fbfcb76966"
+      - file: "rm578_CareDP_4.4_OperatorDP.exe"
+        size: 34604027
+        sha256: "8213dd76afdcfb34928ef7cb5d1c49c6672b74268b10977d9a693ad39e7984b4"
+      - file: "rm578_CareDP_4.5_OperatorDP.exe"
+        size: 42723111
+        sha256: "a3041f3e546a11382d5d982bd34286551d45eeab711c256fa420140981ddab25"
+      - file: "rm578_CareDP_4.6_OperatorDP.exe"
+        size: 40219364
+        sha256: "1fee33fa4b59c9076d166c14d0723fc3f7a377911fd9d3ce13fb90ae9e7b26ca"
+      - file: "rm578_CareDP_4.8_OperatorDP.exe"
+        size: 41342434
+        sha256: "cbcdee54666b43ea16222334ca5f50c74a1bb9bf87b8d1c8f32456af89ef8cd8"
+      - file: "rm578_CareDP_4.9_OperatorDP.exe"
+        size: 42850572
+        sha256: "33f0eff4e95366e51378a405b22728db005de17a4f22c9f5606f77659913b68e"
+      - file: "rm578_CareDP_6.1_OperatorDP.exe"
+        size: 328831581
+        sha256: "816e4270ea5a41289124fab3e811c06eea1ec93006b9b8ae44419f4154f1d682"
+      - file: "rm578_CareDP_6.2_OperatorDP.exe"
+        size: 58671930
+        sha256: "a337090f5fbc3035b280b5139e95304afe585010966af9d08273206130ed2c57"
+      - file: "rm578_CareDP_6.4_OperatorDP.exe"
+        size: 92126452
+        sha256: "0260fe5b36f5b4c02dfd46837ee6e565240b02dfc7e9cd762842019389d845a3"
+      - file: "rm578_CareDP_6.5_OperatorDP.exe"
+        size: 81021641
+        sha256: "5ea5c8612271dd558bf76ee743afd6872e0c23b5bcd13be8464d35d61c5adf87"
+      - file: "rm578_CareDP_6[1].3_OperatorDP.exe"
+        size: 72162569
+        sha256: "e23cdce4ed14e1036d85bfcebcf85d104d23cefc2aa833a52d2a2dc3149ba17a"
+      - file: "rm578_CareDP_7.10_OperatorDP.exe"
+        size: 346869393
+        sha256: "4107f8071ba8e22e308a9a0bdeef318d20b68886d70dc1149d2ea30157bbd5db"
+      - file: "rm578_CareDP_7.14_OperatorDP.exe"
+        size: 261076077
+        sha256: "4b0dea45c5acb3ee96824bca1387ba98c850eb44365cdc1f907722353b0d7505"
+      - file: "rm578_CareDP_7.16_OperatorDP.exe"
+        size: 352288467
+        sha256: "7818e68497263af93eaa88c631e28049b456b3a45b975d768d3237645bdfcf04"
+      - file: "rm579_CareDP_4.0_NDT_09.41.exe"
+        size: 31384240
+        sha256: "e99126ac657294057e3e0722c83810daae050e8adaadea57a87b75406353c7de"
+      - file: "rm579_CareDP_4.4_NDT_09.41.exe"
+        size: 29802749
+        sha256: "03a4f83a0e7345b021b1eeba9fc2c3e8a06ab389aff8158223bd7bad36e9c25b"
+      - file: "rm579_CareDP_6.1_OperatorDP.exe"
+        size: 48503146
+        sha256: "4a3d91f7858fb52a72a847ed94433140dffdbaddb29888c54fc0e15383e07cb0"
+      - file: "rm579_CareDP_7.10_OperatorDP.exe"
+        size: 58243601
+        sha256: "4fe01cf16ebb6f903a5c46e4ee67679ce0fdf2f49e13c1d2b8cb7c855415e86a"
+      - file: "rm579_CareDP_7.16_OperatorDP.exe"
+        size: 44393163
+        sha256: "d6f5686ec900f13fb69d24b70b1529d83d7fc8106b767e0b25b9cb081b01eebd"
+  - build: "bd57a20b540bf335ec5a6df759796389444ee90d6333e9433a841f380daad14e"
+    version: "10.40"
+    version_source: "identity-block"
+    date: "27-04-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-578"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm578__10.40.mcusw"
+        size: 22701891
+        sha256: "bd57a20b540bf335ec5a6df759796389444ee90d6333e9433a841f380daad14e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01560000"
+        size: 1897482
+        code_id: "d524f8b72f05445c4cd895bd93e4636df6653ee9c9676c99c62f7aa4c245c9d3"
+    packages:
+      - file: "rm578_CareDP_6.2_NDT_10.40.exe"
+        size: 48617976
+        sha256: "684ed59a699af98a4d452563631d9dedb92ebab6d5e779c5f20fea5f6758e51a"
+      - file: "rm578_CareDP_6.2_OperatorDP.exe"
+        size: 58671930
+        sha256: "a337090f5fbc3035b280b5139e95304afe585010966af9d08273206130ed2c57"
+      - file: "rm578_CareDP_6.4_OperatorDP.exe"
+        size: 92126452
+        sha256: "0260fe5b36f5b4c02dfd46837ee6e565240b02dfc7e9cd762842019389d845a3"
+      - file: "rm578_CareDP_6.5_OperatorDP.exe"
+        size: 81021641
+        sha256: "5ea5c8612271dd558bf76ee743afd6872e0c23b5bcd13be8464d35d61c5adf87"
+      - file: "rm578_CareDP_6[1].3_OperatorDP.exe"
+        size: 72162569
+        sha256: "e23cdce4ed14e1036d85bfcebcf85d104d23cefc2aa833a52d2a2dc3149ba17a"
+      - file: "rm578_CareDP_7.10_OperatorDP.exe"
+        size: 346869393
+        sha256: "4107f8071ba8e22e308a9a0bdeef318d20b68886d70dc1149d2ea30157bbd5db"
+      - file: "rm578_CareDP_7.12_OperatorDP.exe"
+        size: 115068862
+        sha256: "688a88567cb2917b6751ff9bab8cb29e021cad7c91bf00ff430818f8a9591402"
+      - file: "rm578_CareDP_7.14_OperatorDP.exe"
+        size: 261076077
+        sha256: "4b0dea45c5acb3ee96824bca1387ba98c850eb44365cdc1f907722353b0d7505"
+      - file: "rm578_CareDP_7.15_OperatorDP.exe"
+        size: 66356506
+        sha256: "f1af220cd0f235c962991b54fa8027fc33b1ac294bfcf925e8c2ada73390f145"
+      - file: "rm578_CareDP_7.16_OperatorDP.exe"
+        size: 352288467
+        sha256: "7818e68497263af93eaa88c631e28049b456b3a45b975d768d3237645bdfcf04"
+      - file: "rm578_CareDP_7.22_OperatorDP.exe"
+        size: 71717782
+        sha256: "9a9bbf37c77d70644d13333251592fb90c27396ddb7ba7552e84049c13945ce7"
+      - file: "rm579_CareDP_6.0_NDT_10.40.exe"
+        size: 36557936
+        sha256: "f03b0e243f4b38096f6bb941e44dc525136ead11057c35b905564de256b0b9d3"
+      - file: "rm579_CareDP_7.10_OperatorDP.exe"
+        size: 58243601
+        sha256: "4fe01cf16ebb6f903a5c46e4ee67679ce0fdf2f49e13c1d2b8cb7c855415e86a"
+      - file: "rm579_CareDP_7.11_OperatorDP.exe"
+        size: 31348724
+        sha256: "0e6a2c624b2d8e8068125f35924f394e50c00237c348ae9be4c2cfacb86c3362"
+      - file: "rm579_CareDP_7.13_OperatorDP.exe"
+        size: 56085015
+        sha256: "094c40f2e6222fecb019a999398d801ab6fdc5acfa11c34db90f0168ece83c96"
+      - file: "rm579_CareDP_7.16_OperatorDP.exe"
+        size: 44393163
+        sha256: "d6f5686ec900f13fb69d24b70b1529d83d7fc8106b767e0b25b9cb081b01eebd"
+      - file: "rm579_CareDP_7.17_OperatorDP.exe"
+        size: 32198745
+        sha256: "09ba6f5adf9836352b45bd7ac17fe87a0d6921c55776c9d3cbc4de158458ae5c"
+  - build: "0dfde20630896f867a01caf44c6ec41be921ea12567791eb836d254e8f9d0bf3"
+    version: "10.45"
+    version_source: "identity-block"
+    date: "05-07-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-578"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm578__10.45.mcusw"
+        size: 22702403
+        sha256: "0dfde20630896f867a01caf44c6ec41be921ea12567791eb836d254e8f9d0bf3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01560000"
+        size: 1897482
+        code_id: "d524f8b72f05445c4cd895bd93e4636df6653ee9c9676c99c62f7aa4c245c9d3"
+    packages:
+      - file: "rm578_CareDP_7.00_NDT_10.45.exe"
+        size: 143218952
+        sha256: "1360a93ccc3c546490a3e1495ceb1083698901c7fcc025ead2f5f8bbfd282bf7"
+      - file: "rm578_CareDP_7.11_NDT_10.45.exe"
+        size: 32818223
+        sha256: "cf79e996111e0c624ecb592966285f37516da4d04e24006e1abf2e0c6977d900"
+      - file: "rm578_CareDP_7.12_OperatorDP.exe"
+        size: 115068862
+        sha256: "688a88567cb2917b6751ff9bab8cb29e021cad7c91bf00ff430818f8a9591402"
+      - file: "rm578_CareDP_7.13_NDT_10.45.exe"
+        size: 79529914
+        sha256: "8d024b2e2d19f8f47ae2547f64f264dc60b18647c20a041c6f01ed5f568140d3"
+      - file: "rm578_CareDP_7.14_OperatorDP.exe"
+        size: 261076077
+        sha256: "4b0dea45c5acb3ee96824bca1387ba98c850eb44365cdc1f907722353b0d7505"
+      - file: "rm578_CareDP_7.15_OperatorDP.exe"
+        size: 66356506
+        sha256: "f1af220cd0f235c962991b54fa8027fc33b1ac294bfcf925e8c2ada73390f145"
+      - file: "rm578_CareDP_7.16_OperatorDP.exe"
+        size: 352288467
+        sha256: "7818e68497263af93eaa88c631e28049b456b3a45b975d768d3237645bdfcf04"
+      - file: "rm578_CareDP_7.17_OperatorDP.exe"
+        size: 51692921
+        sha256: "e714e27cbf1444655466dc5478c6bdaa575011186b157e09db3080fec23ecbdb"
+      - file: "rm578_CareDP_7.18_OperatorDP.exe"
+        size: 42167468
+        sha256: "71a4988b8174a988f4fb9127d7c7e9e6c7067fe24fdd303b2d2e3ef3eea7b4a7"
+      - file: "rm578_CareDP_7.19_OperatorDP.exe"
+        size: 40615753
+        sha256: "66b77da64049f534d76494a387a90d5925f970dadd24103fc5e5700c38f458a9"
+      - file: "rm578_CareDP_7.20_NDT_10.45.exe"
+        size: 29769327
+        sha256: "b806ab306b127cb58bedaf9a7903414593e5749aff79f7ab044787a8b8b957ba"
+      - file: "rm578_CareDP_7.21_NDT_10.45.exe"
+        size: 30211509
+        sha256: "4deea0113d0bdb020ce8e45dc6c623f927e581e7e7f499baf708684baa2fe68d"
+      - file: "rm578_CareDP_7.22_OperatorDP.exe"
+        size: 71717782
+        sha256: "9a9bbf37c77d70644d13333251592fb90c27396ddb7ba7552e84049c13945ce7"
+      - file: "rm578_CareDP_7.23_OperatorDP.exe"
+        size: 31586941
+        sha256: "e8760e8d189dfb714e4a9001ba20d43a8ab0ffe7653a046311352c28c2c53800"
+      - file: "rm578_CareDP_7.24_OperatorDP.exe"
+        size: 34862308
+        sha256: "38add36dc900c1f9dfc0242a08cdacde4c16282aab7d5128c5629d45ad830609"
+      - file: "rm578_CareDP_7.25_OperatorDP.exe"
+        size: 39044868
+        sha256: "905e87181dbe69fd7d89264661678b079ab42dc78c76ddbbef2a2bae750feac5"
+      - file: "rm579_CareDP_7.00_NDT_10.45.exe"
+        size: 36565048
+        sha256: "3986dfcab477d034d45c19ea38341317401952c984083485140b2b1be6006405"
+      - file: "rm579_CareDP_7.12_OperatorDP.exe"
+        size: 33361587
+        sha256: "f3c1139e0a3abfa49919f2305e1236b19e7fa0c63b0aef52e6f563cf87979919"
+      - file: "rm579_CareDP_7.13_OperatorDP.exe"
+        size: 56085015
+        sha256: "094c40f2e6222fecb019a999398d801ab6fdc5acfa11c34db90f0168ece83c96"
+      - file: "rm579_CareDP_7.14_OperatorDP.exe"
+        size: 29485196
+        sha256: "337622ab3917ecd77b65447e7d7a57d3a2a70d729f2e9f9c8efbead9d7005e53"
+      - file: "rm579_CareDP_7.15_OperatorDP.exe"
+        size: 32635847
+        sha256: "b53920ee4cd0b5e62edf34e23ce4a0139354cf5075a11661c7c75763576f859a"
+      - file: "rm579_CareDP_7.16_OperatorDP.exe"
+        size: 44393163
+        sha256: "d6f5686ec900f13fb69d24b70b1529d83d7fc8106b767e0b25b9cb081b01eebd"
+      - file: "rm579_CareDP_7.17_OperatorDP.exe"
+        size: 32198745
+        sha256: "09ba6f5adf9836352b45bd7ac17fe87a0d6921c55776c9d3cbc4de158458ae5c"
+  - build: "a83993075c762c39aa308562445154c768f55337360a42bf69dbe4c55306e6e5"
+    version: "10.46"
+    version_source: "identity-block"
+    date: "23-07-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-578"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm578__10.46.mcusw"
+        size: 22702403
+        sha256: "a83993075c762c39aa308562445154c768f55337360a42bf69dbe4c55306e6e5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01560000"
+        size: 1897482
+        code_id: "d524f8b72f05445c4cd895bd93e4636df6653ee9c9676c99c62f7aa4c245c9d3"
+    packages:
+      - file: "rm578_CareDP_7.16_OperatorDP.exe"
+        size: 352288467
+        sha256: "7818e68497263af93eaa88c631e28049b456b3a45b975d768d3237645bdfcf04"
+      - file: "rm578_CareDP_7.22_OperatorDP.exe"
+        size: 71717782
+        sha256: "9a9bbf37c77d70644d13333251592fb90c27396ddb7ba7552e84049c13945ce7"
+      - file: "rm579_CareDP_8.00_OperatorDP.exe"
+        size: 30938815
+        sha256: "89ceb9607f4ca51bd61e5027461ef0758a18e4aa5443f51d7b9e14a2961cd0e7"
+  - build: "3f6430bd707350901e24295b11cf6f3e53302fb927b0c9a25ef7fe6278e4fd35"
+    version: "10.47"
+    version_source: "identity-block"
+    date: "27-08-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-578"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm578__10.47.mcusw"
+        size: 22702403
+        sha256: "3f6430bd707350901e24295b11cf6f3e53302fb927b0c9a25ef7fe6278e4fd35"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01560000"
+        size: 1897482
+        code_id: "d524f8b72f05445c4cd895bd93e4636df6653ee9c9676c99c62f7aa4c245c9d3"
+    packages:
+      - file: "rm578_CareDP_8.00_NDT_10.47.exe"
+        size: 65756718
+        sha256: "89ea5cd7b83d1801ab0b7d96e232243cc8fa74b62aa48fa593b89548743e72fb"
+      - file: "rm578_CareDP_8.10_OperatorDP.exe"
+        size: 33337499
+        sha256: "990cad1f01c9e2b4095ff3173c637536065ca49e7662f27a036dce3dcfbb8e53"
+      - file: "rm578_CareDP_8.11_OperatorDP.exe"
+        size: 32524848
+        sha256: "f7d5e64a936c7cec189456ef557c18752b9d80297c231397a9bf8d78d87db764"

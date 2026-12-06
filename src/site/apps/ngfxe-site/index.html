@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- ngfxe's landing page: the head's lines and the body are rendered at build time (vite.config.ts, src/render.tsx).
+     A static page with no script: always dark (it has no setting to read) and at the comfortable density on every
+     device, so its words and buttons are full size. -->
+<html lang="en" data-mode="dark" data-density="comfortable">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <!--ngfxe:head-->
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="root"><!--ngfxe:page--></div>
+  </body>
+</html>

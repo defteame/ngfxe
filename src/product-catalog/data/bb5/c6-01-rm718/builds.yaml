@@ -1,0 +1,14 @@
+schema: 7
+designator: "RM-718"
+census: "no-build"
+
+library:
+  - row: null
+    designator: "RM-718"
+    packages: 32
+    mcu_sw_versions: 3
+    first_version: "012.006"
+    last_version: "014.002"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EURO MEA SEAP"
+
+builds: []

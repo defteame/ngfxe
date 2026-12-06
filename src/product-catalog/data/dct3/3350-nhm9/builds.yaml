@@ -1,0 +1,93 @@
+schema: 7
+designator: "NHM-9"
+census: "joined"
+
+library:
+  - row: null
+    designator: "NHM-9"
+    packages: 4
+    mcu_sw_versions: 3
+    first_version: "05.22"
+    last_version: "05.30"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing"
+census_packages: 3
+
+builds:
+  - build: "115bd57a0fcb0ba49a91b52d06198dc6f57c42c0807f527e822498fa7e43ea09"
+    version: "05.22"
+    version_source: "version-block"
+    date: "25-06-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-9"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "Nhm9nx05.220"
+        size: 2558712
+        sha256: "889341e061f604969585cf3e9c0cf35f15eecb3acb895e1886d10c190bc3161b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003EAC00"
+        size: 29696
+        code_id: "10538c067fc3578e2cc62a4468f50501058b12b2b31eef86e202b95958229b77"
+    packages:
+      - file: "nhm-9_v5.22.exe"
+        size: 3902916
+        sha256: "464e1361c5ce4467e771b818c859f92ea52ea4c73959594658f0b1e435006770"
+  - build: "ed62f8478a5f25f841cd5e1f883bea4ea65753a582256d8ff2ef640ef6f51640"
+    version: "05.25"
+    version_source: "version-block"
+    date: "30-11-02"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-9"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm9nx05.250"
+        size: 2558712
+        sha256: "7e76f98ff2662d2fd80364bd7bd5f08b2ba52ad619e14ba1369063c6fcdb2050"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003EAC00"
+        size: 29696
+        code_id: "10538c067fc3578e2cc62a4468f50501058b12b2b31eef86e202b95958229b77"
+    packages:
+      - file: "nhm9_525.exe"
+        size: 4019856
+        sha256: "43abc70bf8a679ca6ab4306eb6d5d381143bb4c032570df24187513e7246cb0d"
+  - build: "b0570fb0dc4281c0645ab83292a49eda6f906b41e88e2fa35f67b4587b11de06"
+    version: "05.30"
+    version_source: "version-block"
+    date: "15-03-03"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "NHM-9"
+    asic_ids: []
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "nhm9nx05.300"
+        size: 2558712
+        sha256: "e6fc1ea7354e7666f4fa7673728e640646dfd73f6b3e676e1953dff66334f41a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003EAC00"
+        size: 30208
+        code_id: "573b113f46dedbfb8bd5d4927f903c3596a0caabe548d2c443f7824e4367f0f9"
+    packages:
+      - file: "nhm9_05.30_install.EXE"
+        size: 4064453
+        sha256: "e9686c1c5171157b4308a0bdf96008ac040e866e6f5c31ca1ed993bac4e34acd"

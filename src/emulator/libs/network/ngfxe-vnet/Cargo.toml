@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-vnet"
+description = "The virtual GSM network: cell, BSC/MSC, SMSC, call control, GPRS, the host script API"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the paging group's `atoi` of an IMSI's last three digits (`cnum`)
+ngfxe-bytes.workspace = true
+ngfxe-emu-core.workspace = true
+# the state visit's interface (`Visit`, `Visitor`, `Skip`)
+ngfxe-emu-state.workspace = true
+ngfxe-gsm.workspace = true
+ngfxe-um.workspace = true
+# LLE mode's burst front end: the network is its engine (`ngfxe_bts::Engine`)
+ngfxe-bts.workspace = true
+ngfxe-ipnet.workspace = true
+# the provisioning bootstrap's MAC (`ota::prov`): HMAC-SHA1
+ngfxe-digest.workspace = true
+# the built-in sounds a call's far end plays: the set's identities (no decoder)
+ngfxe-sounds.workspace = true
+
+[dev-dependencies]
+ngfxe-testkit.workspace = true
+# `gen ts`'s pair: what the network answers, as JSON for the app (tests/web_services.rs)
+serde_json.workspace = true
+# the network's section round trip
+ngfxe-device-bench.workspace = true

@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: MPL-2.0
+// @ngfxe/core: the web core's typed client, which the app uses to run a phone. `createCore()` returns an `NgfxeCore`:
+// the core in its worker (the wasm module `cargo xtask web` builds), the desktop's native core over IPC, or
+// `options.endpoint`. The protocol's types are generated from the Rust (`cargo xtask gen ts`) and re-exported here. The
+// mock, a fake phone in the page with no wasm for tests and development, is `@ngfxe/core/mock`, so a page that never
+// asks for it never downloads it.
+
+import type { CoreOptions, NgfxeCore } from "./api.ts";
+import { Client } from "./client.ts";
+import { Factory } from "./factory/host.ts";
+import { LazyTransport, inDesktop } from "@ngfxe/host-web/transport";
+import { PROTOCOL } from "./generated/protocol.ts";
+import { workerName } from "./worker/config.ts";
+
+export type * from "./api.ts";
+export type * from "./generated/protocol.ts";
+// a skin manifest as typed data (`ngfxe.skin/5`, generated from its schema), each type named `Skin5…`
+export type * from "./generated/skin-5.ts";
+export { SKIN5 } from "./generated/skin-5.ts";
+export {
+  AUDIO_QUEUES,
+  CONFIG_ITEMS,
+  CONTENT_EXTS,
+  CONTENT_OFFERED,
+  DEFAULT_OPTIONS,
+  DESKTOP_CAPABILITIES,
+  DSP_RUNNING,
+  ENV_SCHEMA,
+  FIRMWARE_EXTS,
+  FLAG_PREFIX,
+  FLAGS,
+  FLAGS_STORED,
+  KEEP_SOUNDS_DESKTOP,
+  KEEP_SOUNDS_WEB,
+  MAX_SCALE,
+  MMS_DEFAULT_FROM,
+  MMS_PICTURE_MAX,
+  MODS,
+  OTA_APPEARS,
+  OTA_APPEARS_AT,
+  OTA_JAD_MAX,
+  OTA_JAR_MAX,
+  POP_PORT_LINE,
+  PROTOCOL,
+  SHORTCUT_NAMES,
+  SOUNDS_KEPT_MAX,
+  SOUNDS_KEPT_MIN,
+  SPEECH_CODECS,
+  WEB_CAPABILITIES,
+  WEB_DEFAULT_KEYS,
+} from "./generated/protocol.ts";
+export { BRIDGE_LINKS } from "./client.ts";
+// the event emitter both cores keep their listeners in, for an app's own core
+export { Emitter } from "./events.ts";
+export { NGFXE_REGISTRY } from "./images/ngfxe.ts";
+export { dropEntries, filesOfDrop, walkEntries, type DroppedFile } from "./files.ts";
+export { reportOf } from "./report.ts";
+export { Held, modifierOf, shortcutOf, targetOf } from "./keys.ts";
+export { dimFactor, exactSize } from "./display.ts";
+// what a browser must have for the web core (./needs.ts), checked before the core and each phone start
+export { NEEDS, WASM_PROBE, lacking, lackingWords } from "./needs.ts";
+export type { BrowserScope, Need, NeedAt } from "./needs.ts";
+// the longest queue the sound's ring holds
+export { AUDIO_QUEUE_MAX_MS } from "./audio-ring.ts";
+// the sink's output that carries the vibra motor (its speed, the buzz's envelope)
+export { MOTOR_OUTPUT } from "./motor.ts";
+export type { MessageShape, TransportStats } from "@ngfxe/host-web/transport";
+export { inDesktop } from "@ngfxe/host-web/transport";
+export {
+  base64Of,
+  base64OfBytes,
+  broughtOf,
+  kindOf,
+  lookOfKind,
+  namesSkin,
+  posesOf,
+  skinFor,
+  skinImageUrl,
+  skinRef,
+  viewKey,
+  type SkinRect,
+} from "./skins.ts";
+
+/** The core's own worker: the package's bootstrap, which the app's bundler builds with the machine module's glue, or
+ *  with `dsp: "lle"` the LLE module's (fetched only then, so a visitor on the stand-in never downloads it). Each is its
+ *  own worker entry, so the bundler emits each module as its own asset. */
+function coreWorker(
+  dsp: CoreOptions["dsp"],
+  maker: CoreOptions["xlatMaker"],
+  makers?: number,
+  ring?: boolean,
+  sounds?: string | false,
+): Worker {
+  // the worker's settings travel in its name (./worker/config.ts): the LLE translator's makers (`nomaker`: none;
+  // `noring` keeps their answers to messages on an isolated page) and the built-in sounds' folder
+  const name = workerName(dsp === "lle", {
+    maker: {
+      on: maker !== false,
+      rounds: maker === "rounds",
+      ...(maker === "warm0" ? { warmAhead: 0 as const } : {}),
+      ...(makers === undefined ? {} : { makers }),
+      ring: ring !== false,
+    },
+    sounds: soundsFolder(sounds),
+  });
+  return dsp === "lle"
+    ? new Worker(new URL("./worker-lle.ts", import.meta.url), { type: "module", name })
+    : new Worker(new URL("./worker.ts", import.meta.url), { type: "module", name });
+}
+
+/** The built-in sounds' folder (`CoreOptions.sounds`): the one named, else `sounds/` beside the page (none without a
+ *  page); `false`: none. */
+function soundsFolder(sounds: string | false | undefined): string | null {
+  if (sounds === false) {
+    return null;
+  }
+  try {
+    if (sounds !== undefined) {
+      return new URL(sounds, typeof document === "undefined" ? undefined : document.baseURI).href;
+    }
+    return typeof document === "undefined" ? null : new URL("sounds/", document.baseURI).href;
+  } catch {
+    return null;
+  }
+}
+
+/** The factory's own worker (./factory/worker.ts), started the first time a page builds a flash image from its own
+ *  files, so a page that never does never downloads the factory's module. */
+function factoryWorker(): Worker {
+  return new Worker(new URL("./factory/worker.ts", import.meta.url), {
+    type: "module",
+    name: "ngfxe-factory",
+  });
+}
+
+/** A core (module head): the one at `options.endpoint`; in the desktop app's web view, the native core over its IPC
+ *  (./desktop-transport.ts, its own chunk); else in its worker. */
+export function createCore(options: CoreOptions = {}): NgfxeCore {
+  if (options.endpoint) {
+    return new Client(options, options.endpoint, null);
+  }
+  if (inDesktop()) {
+    const load = () => import("./desktop-transport.ts").then((m) => new m.DesktopTransport());
+    return new Client(options, new LazyTransport(load, PROTOCOL), null);
+  }
+  if (options.worker) {
+    const worker = options.worker();
+    return new Client(options, worker, worker);
+  }
+  const worker = coreWorker(options.dsp, options.xlatMaker, options.xlatMakers, options.xlatRing, options.sounds);
+  return new Client(options, worker, worker, new Factory(factoryWorker));
+}

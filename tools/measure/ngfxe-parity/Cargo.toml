@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-parity"
+description = "Rust against Rust: ngfxe-ab, a branch's A/B of two ngfxe binaries on the same dies, every file compared, golden moves named"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+# A development package (never shipped, native only): its binary `ngfxe-ab` runs two `ngfxe` binaries and compares them
+# in a scratch directory; `cargo xtask parity ab` runs it in the `gate` profile.
+
+[lints]
+workspace = true
+
+[dependencies]
+# DR4T and D4SN files (`ab::tree`), trace files read in order (`ByteStream`)
+ngfxe-emu-instruments = { workspace = true }
+ngfxe-bytes = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+# a DR4T record's device (`regions`): the UPP8M's block map and the UPP node's trace window
+ngfxe-regs = { workspace = true }
+ngfxe-node-upp = { workspace = true }
+# step counts as a person writes them (`--plant`'s offset, `ngfxe-ab`'s step options)
+ngfxe-emu-spec = { workspace = true }
+serde_json = { workspace = true }
+# `ab`, Rust against Rust: the default scenario tier planned by its runner (definitions, golden, starts, judge), so the
+# A/B links no program's library; the dies' SHA-256 (a start's key)
+ngfxe-scenarios = { workspace = true }
+ngfxe-digest = { workspace = true }
+# the trials' build table, for the snapshot plans' builds (`ab::plans`), without the trials' support
+ngfxe-trial-builds = { workspace = true }
+# the cache, die resolver, job quota, checkout, the scratch's git-tree check and the moves' globs
+ngfxe-testkit = { workspace = true }

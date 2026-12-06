@@ -1,0 +1,501 @@
+schema: 7
+
+summary:
+  designator: "RM-639"
+  aliases: []
+  model: "X3-02"
+  names:
+    - "X3-02"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPUYAMA v1.13"
+  pmic:
+    - "PEARL_J"
+  dsp: "RAP DSP, its program in DSP0, MDI + LDSP [U]"
+  ui: "S40 6th"
+  announced: "2010-08-17"
+  released: "2010-Q3"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 26
+  mcu_sw_versions: 6
+  first_version: "05.30"
+  last_version: "06.05"
+  census: "joined"
+  builds: 3
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-639"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.6"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5: 'In BB5.44' in the clocking text; RapuYama v1.13 with PEARL_J"
+      evidence: "[C:fw]"
+      source: "doc:rm639/L3L4 p. 131, p. 138"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row X3-02 RM-639"
+  names:
+    value: "Nokia X3-02 (Touch and Type), product type RM-639"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm639/L3L4 p. 17; doc:rm639/L1L2 p. 1"
+    note: "[C] prior:matrix row X3-02 RM-639"
+  relations:
+    - value: "C3-01 RM-640: the same engine, EM ASIC, RF, BOB module and key-components list"
+      evidence: "[D]"
+      note: "from doc:rm639/L3L4 p. 131, doc:rm640/L3L4 p. 141"
+    - value: "the X3-02 is thinner (9.6 mm), takes a BL-4S 860 mAh and has a 5 Mpix camera without flash (no N1400 on its schematic)"
+      evidence: "[C:fw]"
+      source: "doc:rm639/L3L4 p. 17-19; doc:rm639/Sch"
+    - value: "RM-775 'X3-02.5': 1 GHz, 256 MB ROM, 128 MB RAM against 680 MHz, 128 MB, 64 MB"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3_Touch_and_Type, read 2026-10-09"
+  radio:
+    value: "WCDMA V / VIII / II / I (850/900/1900/2100), HSDPA cat 9 (10.2 Mbit/s), HSUPA cat 5 (2 Mbit/s) + GSM 850/900/1800/1900, EDGE MSC 33, 3GPP Rel. 6"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 17-18"
+  ui_platform:
+    - value: "'Series 40/SPR 9.2/Touch'"
+      evidence: "[C:fw]"
+      source: "doc:rm639/L3L4 p. 18"
+    - value: "Series 40 6th Edition with a feature-pack line"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3_Touch_and_Type, read 2026-10-09"
+  announced:
+    - value: "2010-08-17"
+      evidence: "[W]"
+      source: "http://press.nokia.com/2010/08/17/nokia-debuts-touch-and-type-design-with-the-latest-nokia-x3/ (http://web.archive.org/web/20110228214024/http://press.nokia.com/2010/08/17/nokia-debuts-touch-and-type-design-with-the-latest-nokia-x3/), read 2026-10-10"
+      note: "Nokia's release: 'Nokia debuts touch and type design with the latest Nokia X3', 'Published August 17, 2010': 'Nokia today unveils the super slim Nokia X3 Touch and Type'; published over the second statement: Nokia's release and its blog post 'Launch: Nokia X3 Touch and Type' are dated 17 August 2010; Wikipedia's 11 August is unsupported by Nokia - 2010-08-17 is shown.; expected at the announcement: 'Expected to be on sale in the third quarter'"
+    - value: "2010-08-11"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3_Touch_and_Type, read 2026-10-10"
+      note: "Wikipedia: article text 'introduced on 11 August 2010' (citing a 3g.co.uk news item)"
+  released:
+    - value: "2010-Q3"
+      evidence: "[W]"
+      source: "http://press.nokia.com/2010/10/21/nokia-reports-q3-2010-net-sales-of-eur-10-3-billion-with-non-ifrs-eps-of-eur-0-14/ (http://web.archive.org/web/20110303180238/http://press.nokia.com/2010/10/21/nokia-reports-q3-2010-net-sales-of-eur-10-3-billion-with-non-ifrs-eps-of-eur-0-14/), read 2026-10-10"
+      note: "Nokia's report: Nokia's results release of 2010-10-21: 'Nokia announced and started shipments of the Nokia X3 Touch & Type'"
+    - value: "2010-09"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3_Touch_and_Type, read 2026-10-10"
+      note: "Wikipedia: infobox 'available: September 2010' (no reference)"
+  dates:
+    - value: "L3/L4 Issue 2 2011-03 (Issue 1 2010-08 also in the archive"
+      evidence: "[C]"
+      source: "prior:matrix row X3-02 RM-639"
+    - value: "); schematics 1.0 2010-09-01; L1/L2 3.0 2011-01-14"
+      evidence: "[C:fw]"
+      source: "doc:rm639 archive file names"
+
+silicon:
+  family:
+    - value: "one node: all keys on RAPU GENIOs, the camera on RAPU's I2C port 0, the display from RAPU, TSC2004 on I2C, HS USB through ULPI, the BOB module's WLAN on SPI"
+      evidence: "[C:fw]"
+      source: "doc:rm639/L3L4 p. 141-148, p. 157; doc:rm639/Sch p. 2"
+    - value: "by the images: a cellular engine on MuxOneNAND, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 'RapuYama v1.13'; 'RAPU is the main digital baseband ASIC' (WCDMA + GSM EDGE); schematic label RAPUYAMA"
+      evidence: "[C:fw]"
+      source: "doc:rm639/L3L4 p. 131; doc:rm639/Sch p. 2"
+    - value: "matrix agrees"
+      evidence: "[C]"
+      source: "prior:matrix row X3-02 RM-639"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192102011104 6003192102021104 6003192102031104 600C192102011104 600C192102021104 600C192102031104"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "in the documents"
+    - value: "a 680 MHz CPU"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3_Touch_and_Type, read 2026-10-09"
+    - value: null
+      evidence: "[U]"
+      note: "core name"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    value: "the C3-01's scheme: 38.4 MHz from the Linko RF (crystal B7500), 32.768 kHz from N2200 (crystal B2200), SMPS Clk 2.4 MHz from RAPU to N2200; a 38.4 MHz REFOUT_EXT1 to the BOB module against the line 'BT and WLAN have a separate 38.4MHz TCXO' (conflict inside the manual)"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 131, p. 138-139, p. 146"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 3 distinct; MDI named; and a partition LDSP [U]"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 PEARL_J ('PearlJ' in the phone description); schematic PEARLJ"
+      evidence: "[C:fw]"
+      source: "doc:rm639/L3L4 p. 131; doc:rm639/Sch p. 3-4"
+    - value: "matrix agrees"
+      evidence: "[C]"
+      source: "prior:matrix row X3-02 RM-639"
+  companions:
+    - value: "no APE; TSC2004 touch controller N6000; HS-USB-OTG transceiver D3300; headset amplifier TPA6140 N2000; IHF amplifier 'Vallu' N2120; BOB1.0M-a N6300 = Broadcom BCM4329 engine + Macom MASW-009276 SP3T switch"
+      evidence: "[C:fw] [D]"
+      source: "doc:rm639/L3L4 p. 68, p. 131, p. 144-148, p. 157"
+      note: "switch named in doc:rm614/L3L4 p. 165"
+    - value: "by the images: the chip names the software spells: GAZOO RAP3 RAP3NAND RAPUYAMA RETU UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "Linko RF: Älli N7512, Aura N7509 (RF power management), Ukko PA N7510, QuBBE Z7513 (front-end module); RX-SAW Z7518; crystal B7500"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 98-99, p. 131, p. 148-149"
+
+memory:
+  flash:
+    - value: "1024 Mbit M3-NAND in the combo D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm639/L3L4 p. 18, p. 131"
+    - value: "128 MB ROM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3_Touch_and_Type, read 2026-10-09"
+  ram:
+    - value: "512 Mbit DDR in the combo"
+      evidence: "[C:fw]"
+      source: "doc:rm639/L3L4 p. 18"
+    - value: "64 MB RAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3_Touch_and_Type, read 2026-10-09"
+  nand_combo:
+    - value: "yes: '1024NAND + 512 Combo Memory' D3000 ('1024 Mbit M3-NAND Flash / 512 Mbit DDR RAM')"
+      evidence: "[C:fw]"
+      source: "doc:rm639/L3L4 p. 18, p. 131"
+    - value: "by the images: the builds write the cellular engine's MuxOneNAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "microSD; RAPU to EM ASIC to card; reader X3201"
+      evidence: "[C:fw]"
+      source: "doc:rm639/L3L4 p. 18, p. 131, p. 140"
+    - value: null
+      evidence: "[U]"
+      note: "maximum size"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read at this depth"
+
+parts:
+  display:
+    - value: "QVGA 2.4 in, 262k colours, resistive touch window above the display"
+      evidence: "[C:fw]"
+      source: "doc:rm639/L3L4 p. 17, p. 68"
+    - value: "240 x 320"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_X3_Touch_and_Type, read 2026-10-09"
+  keypad:
+    value: "touch and type: ITU-T 4 x 3 wide keymat + resistive touch; volume up / down, lock and messaging keys; all keys on RAPU GENIOs"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 17-18, p. 68, p. 142"
+  camera:
+    value: "5 Mpix full focus, directly on RAPU, I2C port 0; no flash"
+    evidence: "[C:fw] [D]"
+    source: "doc:rm639/L3L4 p. 17, p. 143"
+    note: "no N1400 on doc:rm639/Sch"
+  audio:
+    value: "PearlJ analogue audio; IHF on the boosted 'Vallu' amplifier; digital 'Knopfler' microphone; TPA6140 N2000 for the headset; 3.5 mm AV"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 18, p. 144-146"
+  fm:
+    value: "stereo FM with RDS in BOB1.0M-a"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 18, p. 131, p. 146"
+  bluetooth:
+    value: "Bluetooth 2.1 + EDR in BOB1.0M-a N6300"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 18, p. 131"
+  irda:
+    value: "none named"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 17-19"
+  usb:
+    value: "High-Speed USB 2.0 (480 Mbit/s) with OTG, transceiver D3300"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 19, p. 131, p. 141"
+  connector:
+    value: "micro USB AB X3300, 2 mm DC X4500, 3.5 mm AV X2500 (the table also gives X2500 to the SIM reader, a documentation error), battery connector X2070 ('Tabby'), microSD X3201, RF connectors X6402 / X6403, touch PWB connector X6000"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm639/L3L4 p. 18, p. 131"
+    note: "[C] prior:matrix row X3-02 RM-639"
+  vibra:
+    value: "shaft vibra M4000"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 131, p. 144"
+  lights:
+    value: "keypad LEDs on the UI PWB (sheet 'UI PWB, ITU keypad, Keypad LEDs'); the driver is not named at this depth [U] [C:fw]"
+    evidence: "[U] [C:fw]"
+    source: "doc:rm639/Sch p. 6"
+  sensors:
+    value: "IR proximity sensor (connector-PWB sheet); touch controller"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 68-69; doc:rm639/Sch p. 5"
+  battery:
+    value: "one SIM (1.8 / 3 V); BL-4S 860 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 17, p. 19, p. 140"
+  unusual:
+    value: "WLAN: 802.11 b/g/n, BOB1.0M-a (Broadcom BCM4329) as an SPI slave of RAPU"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 19, p. 157"
+    note: "touch: resistive + ITU-T keys; proximity sensor; GPS: none; TV-out: none; HSPA"
+
+boards:
+  engine:
+    value: "main PWB 3fba (schematic 3fba_30a), connector PWB 3fca (3fca_41a), UI flex 3fda (3fda_30a)"
+    evidence: "[C:fw]"
+    source: "doc:rm639/L3L4 p. 131; doc:rm639/Sch p. 1-6"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "3 builds; depth sampled: read from 4 packages staged from the full library (RM-639.rar, rm639_CareDP_4.10_OperatorDP.exe, rm639_CareDP_6.00_NDT_06.05.exe, rm639_CareDP_6.12_OperatorDP.exe); packages: listed 26 ok 2; more on its shelf that name no type: empty 1 failed 1; images by role: core 3 ppm 40 user-area 341; versions 05.32 to 06.05; dates 06-09-10 to 30-05-11; decryption none needed, plain 3; the Care packing lists' versions 05.32 06.00 06.05 (groups APAC EURO LTA)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "26 packages named for the type in the full library's listing; 6 versions by name, 05.30 to 06.05; 4 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 25 installers in 25 members, 7.37 GiB; package styles: CareDP x25; software versions by name: 6 (05.30 .. 06.05); data-package versions: 25 (1.00 .. 6.12); variants by name: OPERATORDP x17; NDT x8"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm639_CareDP_4.10_OperatorDP.exe (largest, 906 MB); rm639_CareDP_6.12_OperatorDP.exe (latest, 151 MB); rm639_CareDP_6.00_NDT_06.05.exe (variant, 148 MB)"
+  versions:
+    value: "05.32, 06.00, 06.05"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192102011104 6003192102021104 6003192102031104 600C192102011104 600C192102021104 600C192102031104 (the middle digits 192102); by build: 05.32: 0003192102011104 6003192102021104 600C192102011104 600C192102021104 600C192102031104; 06.00 to 06.05: 0003192102011104 6003192102021104 6003192102031104 600C192102011104 600C192102021104 600C192102031104"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT MuxOneNAND; the table of contents at CMT 0xA0000; partitions written (name=size): CMT ADA=7984 CMT RAP3NAND=93388 CMT UPDAPP=655360 CMT LDSP=6656 CMT DSP0=2621440 CMT MCUSW=11927552 CMT MCUSW1=14159428 CMT GENIO_INIT=11042 CMT ISA+DYNSW=3391488 CMT SWBL=1835008 CMT SUSD=262144 CMT PPM=12582912 CMT ISA-USER=69206016 CMT PMM=7864320; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat; flash algorithms XSR 1.6"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:ADA=none/v4t CMT:GENIO_INIT=none/v4 CMT:LDSP=none/v4 CMT:RAP3NAND=arm9/v5t CMT:UPDAPP=arm11/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 3 distinct programs by CodeId, 2620464 bytes; the interface the software names: MDI; a second DSP-named partition LDSP (6656 bytes): what it holds is not read"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "37-38 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_DIGIMIC_TEST ST_EAR_DATA_LOOP_TEST ST_HEADSET_AMPLIFIER_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_INTERNAL_ANTENNA_TEST ST_KELVIN_AUDIO_TEST ST_KELVIN_BATVOLTAGE_TEST ST_KELVIN_CAPACITOR_TEST ST_KELVIN_CHARGING_TEST ST_KELVIN_MISC_TEST ST_KELVIN_VIBRA_TEST ST_KELVIN_XEAR_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LED_CONTROLLER_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_RAM_IF_TEST ST_SIM_CLK_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_TOUCH_IF_TEST ST_TOUCH_STUCK_TEST ST_UEM_CBUS_IF_TEST ST_USB_CHARGER_TEST ST_USB_LOOP_TEST ST_WLAN_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "78 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+
+hardware:
+  - item: "rapuyama-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "pearl"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "rap-ldsp"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "bcm4329"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "tpa6130"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "linko"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl4s"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 26 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+    - question: "what the LDSP partition holds (5,632 bytes written in every core)"
+      closes_by: "firmware"
+      source: "census:bb5 DSP"
+  remarks:
+    value: "reading:bb5 summary: 2010; S40 6th (SPR 9.2 Touch); RAPUYAMA v1.13; none; PEARL_J; oddities: touch and type (resistive); WLAN b/g/n (BCM4329 BOB on SPI); proximity sensor; HS USB OTG; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm639/L3L4 (Issue 2 2011-03, 178 p.: general p. 17-19, touch troubleshooting p. 68-73 searched, RF p. 98-99, system module p. 131-149, BOB p. 157); doc:rm639/Sch (1.0 2010-09-01, labels); doc:rm639/L1L2 (front page); not read: Issue 1; missing: IC part codes"
+  documents_status: null
+  web: []

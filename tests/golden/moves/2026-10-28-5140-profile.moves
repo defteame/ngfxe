@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move of one die (2026-10-28): the 5140's die is laid with the whole product profile of its reference code.
+# PM record 4's items are those of the profile the 5140's package names for product code 0514552 (DP 18.0's
+# `euro.pp`), where the die had the firmware's default with item 15 alone set: six items more, 11, 13 and 31 to 1 and
+# 26, 40 and 57 to 0. MACHINE_BEHAVIOUR stays 17: no layout changed, and the die's identity refuses a snapshot or
+# replay of the old die.
+#
+# The die: fa5b15c7.. -> 451b0adc.., five bytes, record 4 sub 1's three words [C:run]: F8D10202 07FC2848 18009200 ->
+# F8D11602 07ECA808 18008200. Its first start, stage A's extraction and stage C hold. With the old die on both sides
+# the head moves nothing (SAME, 245 units).
+#
+# Only the 5140 moves [C:run]: its boot's snapshots (die identity) and its boot's and DSP leg's lines from 159.49 M
+# steps on (the phone's trace 2 steps sooner); its scenario starts, and so each scenario's command and restore line
+# (20); the four scenarios that boot (boot-idle, camera, pin-at-boot, settings-cp) and settings-persist's second phase,
+# in stdout from the same step and in stderr the poll detector's counts; settings-persist's saved NOR. Every checkpoint
+# holds. Its DR4T (6 M steps, before the phone reads its profile at 12.8 M) holds.
+
+expect boot/npl5-v0317/*.snap
+expect boot/npl5-v0317/boot.out
+expect dsp/npl5-v0317/dsp.out
+expect scenarios/starts/npl5-v0317/**
+expect scenarios/*/npl5-v0317/phase*/run.cmd
+expect scenarios/*/npl5-v0317/phase*/run.out
+expect scenarios/*/npl5-v0317/phase*/run.err
+expect scenarios/settings-persist/npl5-v0317/nor.bin

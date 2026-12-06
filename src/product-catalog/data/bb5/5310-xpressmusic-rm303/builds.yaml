@@ -1,0 +1,158 @@
+schema: 7
+designator: "RM-303"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-303"
+    packages: 35
+    mcu_sw_versions: 7
+    first_version: "03.60"
+    last_version: "10.10"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: OPERATORDP"
+census_packages: 4
+
+builds:
+  - build: "80d382bb38caa26a5b3bb6aff3200b4b172fbdab7cd5c1ede39cf3e35745b5f4"
+    version: "03.60"
+    version_source: "identity-block"
+    date: "13-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-303"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm303__03.60.mcusw"
+        size: 17502031
+        sha256: "80d382bb38caa26a5b3bb6aff3200b4b172fbdab7cd5c1ede39cf3e35745b5f4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x010E0000"
+        size: 1178664
+        code_id: "201ce01949064aa93c79cb331e58eda2a3a4019accbe59ad1ccfce67acfda328"
+    packages:
+      - file: "RM-303_DP20_1.00__sw-03.60.exe"
+        size: 39172991
+        sha256: "67c1cbc43b653eb2b59c99cd52e544cc80e8095bdcf9a5405752eb0b69106e79"
+  - build: "ec750a86241cd2a00140bdc268524ebc2faef552556ed36065d24ae48113a5f8"
+    version: "03.63"
+    version_source: "identity-block"
+    date: "24-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-303"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm303__03.63.mcusw"
+        size: 17502479
+        sha256: "ec750a86241cd2a00140bdc268524ebc2faef552556ed36065d24ae48113a5f8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x010E0000"
+        size: 1178672
+        code_id: "cd751d05492a79d61628c0741318dc52415dff3df73813a1a417c458f9aba966"
+    packages:
+      - file: "RM-304_DP20_3.10__sw-05.91.exe"
+        size: 38849713
+        sha256: "91ddb1e69ba2534cd1fe6346810903f3ef0074f90cc00e9dfe32b8ae0793c5f6"
+  - build: "614f46033ea9f7fa634fc8369f3369c73bddf24112b4ae47f08fa92f604b5c95"
+    version: "08.32"
+    version_source: "identity-block"
+    date: "23-07-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-303"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm303__08.32.mcusw"
+        size: 17878567
+        sha256: "614f46033ea9f7fa634fc8369f3369c73bddf24112b4ae47f08fa92f604b5c95"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x010E0000"
+        size: 1178668
+        code_id: "52644d3be8d15718337aedb49b558a76eb1e743c7274bdae68abf99c4153fd16"
+    packages:
+      - file: "RM-304_DP20_5.00__sw-08.32.exe"
+        size: 23031216
+        sha256: "b4939c0b06e9fc81173a8035c1c3b4e7cd47baedd73bff14370ca0d72a1776a8"
+  - build: "b4280601dee32597c7240fba70dfd6b07cb1412aedc3597405d1780986c89927"
+    version: "09.42"
+    version_source: "identity-block"
+    date: "07-11-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-303"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm303__09.42.mcusw"
+        size: 17896570
+        sha256: "b4280601dee32597c7240fba70dfd6b07cb1412aedc3597405d1780986c89927"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x010E0000"
+        size: 1178668
+        code_id: "98d343752d00c218679e6744ebe53eb9542e46963854d15e75b5fa9197c9b74b"
+    packages:
+      - file: "rm303_CareDP_8.20_10.10.exe"
+        size: 308609087
+        sha256: "7e3e80267f043a2d3fbfb74250d42cef97e8fe20124a59b1ed5c55dd76637a72"
+  - build: "a9db5fe7462f06d02a400a498c5ce88bf84852801a15f9a8ddf97b2ac7460535"
+    version: "10.10"
+    version_source: "identity-block"
+    date: "23-03-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-303"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm303__10.10.mcusw"
+        size: 17901626
+        sha256: "a9db5fe7462f06d02a400a498c5ce88bf84852801a15f9a8ddf97b2ac7460535"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x010E0000"
+        size: 1178668
+        code_id: "876291030f5e7c47d631d3748e3f08e79a1fc9d8327757640521ef7854f61637"
+    packages:
+      - file: "rm303_CareDP_8.20_10.10.exe"
+        size: 308609087
+        sha256: "7e3e80267f043a2d3fbfb74250d42cef97e8fe20124a59b1ed5c55dd76637a72"

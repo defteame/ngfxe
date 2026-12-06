@@ -1,0 +1,450 @@
+schema: 7
+
+summary:
+  designator: "NHM-9"
+  aliases: []
+  model: "3350"
+  names:
+    - "3350"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "MAD2WD1 v16 rom6"
+  pmic:
+    - "CCONT 2M"
+  dsp: "LEAD (C54x) with mask ROM, API; one uploaded run a build [C:fw]"
+  ui: null
+  announced: "2001-11"
+  released: "2001"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 4
+  mcu_sw_versions: 3
+  first_version: "05.22"
+  last_version: "05.30"
+  census: "joined"
+  builds: 3
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "NHM-9"
+    evidence: "[C:fw]"
+    source: "census:dct3 product types"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "dct3"
+      evidence: "[D]"
+      source: "census:dct3 image platform"
+      note: "the image platform generation of the product's packages (the folder)"
+    - value: "the DCT-3 image platform generation by the images: FIASCO flash files with a DCT-3 version block and ARM code"
+      evidence: "[C:fw]"
+      source: "census:dct3 method, the DCT-3 folder"
+  label:
+    value: "the baseband is called \"HDa12\"; the system chapter says its architecture \"is similar to DCT3 phones\"; \"DCT3\" also names the charger family (ELVI) and the display interface (\"HW interface is only for DCT3 display\"); \"DCT3.5\" is not printed"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 5, 47"
+  names:
+    - value: "Nokia 3350 by the manual (product column \"3350\" over module UW4 III)"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/2-nhm-2.pdf p. 7 (rendered)"
+    - value: "\"3340\" by the archive's name only"
+      evidence: "[D]"
+      source: "nhm5 (archive name)"
+  relations:
+    - value: "the manual's variants table gives the product \"3350\" for module UW4 III (module table: NHM = 9), and marks UD4, UP4 Philips, UW4 I/II and UX4 as \"5/9\" or \"6/9\" - shared between NHM-9 and NHM-5 / NHM-6"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/2-nhm-2.pdf p. 7 (rendered)"
+    - value: "the archive's name gives \"3340\" for NHM-9; \"3340\" is printed nowhere in the manual"
+      evidence: "[D]"
+      source: "nhm5 (archive name; full-text search)"
+  radio:
+    value: "dual band E-GSM 900 / GSM 1800; GSM 900 output 2 W (15 power levels), GSM 1800 1 W (16 levels)"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/2-nhm-2.pdf p. 3, 8"
+  ui_platform:
+    value: "graphical display; PCB version v11 introduces a \"dual key-pad layout (Simplex & Jack)\" - one-soft-key and two-soft-key styles on one board"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/2-nhm-2.pdf p. 8"
+  announced:
+    - value: "2001-11"
+      evidence: "[W]"
+      source: "https://gsmonline.pl/artykuly/kolejne-nowe-modele-firmy-nokia, read 2026-10-10"
+      note: "the press: gsmonline.pl, 20 Nov 2001: 3350, 6500, 8855 'zaprezentowanych na konferencji w Hong Kongu' (presented at a conference in Hong Kong), for the Asian market; expected at the announcement: telefonino.net, 21 Nov 2001: 'l'uscita del Nokia 3350 è prevista per i primi mesi del 2002' (expected early 2002)"
+    - value: "2001"
+      evidence: "[W]"
+      source: "https://www.sec.gov/Archives/edgar/data/924613/000091205702021486/a2079317z20-f.htm, read 2026-10-10"
+      note: "Nokia's report: 20-F for 2001, 'New products launched in 2001': 'Nokia 3350 GSM 900/1800 (Apac ONLY) Expression'"
+  released:
+    value: "2001"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_3350-294.php, read 2026-10-10"
+    note: "GSMArena (a phone database): Announced 2001; Released 2001; market: Asia-Pacific only"
+  dates:
+    value: "L3/L4 manual Issue 1 (2000-09, NHM-5NX), Issue 1 Amendment 1 (2001-03, NHM-5NX and NHM-6), Issue 2 dated April 2002 (adds NHM-2, NHM-5NY, NHM-9)"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/1-nhm-2.pdf p. 2-3"
+
+silicon:
+  family:
+    value: "MAD2WD1 (four baseband ASICs: CHAPS, CCONT, COBBA-GJP, MAD2WD1, all uBGA)"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 5"
+  main_asic:
+    - value: "mad2wd1 v16 rom6 f741541, code 4370687, position D300 (module UW4 III)"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/11-nhm-2.pdf p. 313"
+    - value: "blocks as listed: ARM RISC processor; DSP core with API, serial port, timer, DSP memory; BUSC; system logic - CTSI, MCUIF (contains the MCU boot ROM), DSPIF, MFI, CODER (with A5/1 and A5/2), AccIF, SCU, UIF, SIMI, PUP, Flexpool"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 28-29"
+    - value: "ball list (uBGA144): ROM1SelX (flash chip enable), RAMSelX (SRAM chip select), EEPROMSelX (used as BUTTON_CTRL), GenSDIO, GenSClk, VibraPWM; core supply VCORE, I/O supply VBB"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 29-33"
+  arm_core:
+    - value: "\"ARM RISC processor\" with a 16-bit instruction set (THUMB mode) and a 32-bit instruction set (ARM mode); the core's model number is not printed"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 28"
+    - value: "boot: the level on the GenSDIO pin selects where execution starts - low: the MAD2WD1 boot ROM, high: external memory; MBUS low at power-up starts the flash programming sequence"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 23"
+    - value: null
+      evidence: "[U]"
+      note: "endianness is not stated in the documents"
+    - value: "by the images: no MMU set-up, ARMv4T forms, big-endian: the ARM7TDMI class"
+      evidence: "[D]"
+      source: "census:dct3 MCU images"
+  clocks:
+    - value: "13 MHz system clock made by a divide-by-2 inside the HAGAR RF ASIC from the 26 MHz VCXO; MAD2WD1 gives 13 MHz to the MCU and the system logic and 13 MHz to the DSP, multiplied to 45.5 MHz (13 MHz x 7/2)"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 29"
+    - value: "32 kHz sleep clock from CCONT (crystal 32.768 kHz, B200), also the RTC's time base; VCTCXO 26 MHz G502"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 29, 37; doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/11-nhm-2.pdf p. 309, 313"
+  dsp:
+    - value: "\"TI Lead DSP core\"; API (\"Arm Port Interface memory\") for MCU-DSP communication, DSP code download, MCU interrupt handling vectors (in DSP RAM) and DSP booting"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 28"
+    - value: "part name \"mad2wd1 v16 rom6\": a ROM version in the ASIC's name; this chapter has no \"MAD memory configuration\" sentence (the 8210-class manuals give 16 kW RAM and 80 kW ROM for MAD2WD1) [C:fw] [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/11-nhm-2.pdf p. 313; doc:nsm3/L3 L4 Issue 4 2002-02/03-nsm3sys.pdf p. 35"
+    - value: "by the images: one run of C54x code in every MCU image (2 distinct, 29696-30208 bytes) -- the code the MCU uploads beside the mask ROM [D]"
+      evidence: "[C:fw] [D]"
+      source: "census:dct3 DSP code"
+  pmic:
+    - value: "ccont 2m wfd163mg64t/8, code 4370719, N201; chaps v2.0 u423v20g36t, code 4370621, N200"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/11-nhm-2.pdf p. 314, 324"
+    - value: "CCONT: regulators, SIM interface (3 V and 5 V only; regulator selected by SIMPwr from MAD2WD1), RTC on the 32 kHz clock, watchdog (counter reset to 32 s at power-up, written through WDReg; WDDisX pin disables its output); CHAPS: charging switch"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 12, 21, 27, 37"
+  companions:
+    - value: "cobba_gjp v4.1 v257jg64t/8 BGA64, code 4370793, N100"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/11-nhm-2.pdf p. 314"
+    - value: "COBBA-GJP has a serial interface to MAD2WD1, for the high-speed signalling and for PCM audio (PCMDClk, PCMSClk, PCMTX, PCMRX)"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 5-6, 27"
+    - value: "UI switch N400 (Uiswitch STTM23AV20T, TSSOP20, code 4370433): hardware driver for the LEDs, the buzzer and the vibra"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 6, 48; doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/11-nhm-2.pdf p. 314"
+    - value: "MCU reset IC D304 (ncp305sq 3.0 V, code 4340973)"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/11-nhm-2.pdf p. 313"
+    - value: "n/a"
+      evidence: "[D]"
+      note: "one MAD2WD1; no other processor in the parts lists"
+  rf:
+    value: "hagar 5 tzc6begt LFBGA80, code 4370781, N500; power amplifier 900/1800 MHz N502, code 4350259; VCO G500, code 4350249; VCTCXO 26 MHz G502"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/11-nhm-2.pdf p. 313-314, 323-324; doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 42-44"
+
+memory:
+  flash:
+    - value: "flash D301: Intel 32 Mb, code 4340997 (\"flash 2mx16 70ns 2.7v\")"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/2-nhm-2.pdf p. 7 (rendered); doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/11-nhm-2.pdf p. 313"
+    - value: "external address space 4 MB on MCUAd0-21, 8/16-bit data bus; chip select ROM1SelX; a write-protection circuit (+12 V flash input) under MAD2WD1 control guards the emulated EEPROM; no base address is printed"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 31, 34, 36-37"
+    - value: "by the images: the MCU image is written from 0x200000 (FIASCO blocks at their address less 0x200000)"
+      evidence: "[C:fw]"
+      source: "census:dct3 MCU images"
+  ram:
+    - value: "SRAM D302: Samsung 2 Mb, code 4341615 (\"sram 128kx16 70ns\", TBGA48)"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/2-nhm-2.pdf p. 7 (rendered); doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/11-nhm-2.pdf p. 313"
+    - value: "chip select RAMSelX; contents lost when the baseband voltage is off"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 31, 34"
+  eeprom:
+    value: "no EEPROM part: \"EEPROM is software emulated in the flash memory\" (EEPROM emulation software)"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 5, 34"
+  nand_combo:
+    value: "n/a"
+    evidence: "[D]"
+    note: "flash and SRAM are separate parts, D301 and D302"
+  card:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no card interface in the documents read"
+  user_drive:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no file store is described"
+
+parts:
+  display:
+    value: "LCD module GD47, 84 x 48 pixels, chip-on-glass driver (IC not named) with an 84 x 48 bit display RAM and no character ROM; serial interface with LCDCSX"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 13-14, 47"
+  keypad:
+    value: "keyboard matrix on the system/RF module (rows and columns to MAD2WD1); two key-pad layouts on PCB v11 and later (Simplex, Jack); power key to CCONT"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/2-nhm-2.pdf p. 8; doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 47"
+  camera:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  audio:
+    value: "earpiece and microphone on COBBA-GJP; buzzer driven by a PWM output of MAD2WD1 through the UI switch; 4-pole jack for audio accessories in the system connector"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 6, 48, 57"
+  fm:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  bluetooth:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  irda:
+    value: "n/a"
+    evidence: "[D]"
+    note: "no infrared section and no IrDA part in the system chapter or the parts lists read"
+  usb:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  connector:
+    value: "system connector with DC jack and desk-stand pads and a 4-pole audio jack; a 4-pole test/flash connection (X201) for after-sales and an 8-pole production flash connector (X202): MBUS, FBUS RX/TX"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 7, 22, 34, 40"
+  vibra:
+    value: "internal vibra, driven by the VibraPWM output of MAD2WD1 through the UI switch"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 6, 32, 48"
+  lights:
+    value: "display and keyboard LEDs controlled by the UI switch (LED on/off and two current sinks); PCB v11 splits the LCD and keyboard LED control"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 48; doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/2-nhm-2.pdf p. 8"
+  sensors:
+    value: "battery size and temperature to CCONT; accessory identification by a voltage on the audio jack"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 56"
+  battery:
+    value: "plug-in SIM, connector X400; 3 V and 5 V only; interface in CCONT"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 12, 21"
+  unusual:
+    value: "RTC in CCONT (time base and alarm only; calendar in MCU software)"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/3-nhm-2.pdf p. 37"
+
+boards:
+  engine:
+    value: "system/RF module UW4 III (code 0201880); also UD4, UG4, UW4 I/II, UX4 per the module table"
+    evidence: "[C:fw]"
+    source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/2-nhm-2.pdf p. 7 (rendered); doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/11-nhm-2.pdf p. 309"
+  hwid:
+    - value: "PCB UB4 versions: v08 (initial), v09 (week 37/00), v10 (week 47/00; Philips and RFMD PA, optional 4 Mb SRAM), v11 (week 16/01; SIM interface, dual key-pad layout, split LEDs), v12 (week 49/01; inverter for the 32 Mb flash of NHM-2)"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/2-nhm-2.pdf p. 8"
+    - value: "parts lists UW4 III (0201880) dated 08-11-2001 and 09-11-2001"
+      evidence: "[C:fw]"
+      source: "doc:nhm5/L3 L4 Issue 2 2002-04 NHM-2 NHM-5NX NHM-5NY NHM-6 NHM-9/11-nhm-2.pdf p. 239, 309"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "no software prerequisite tied to a hardware version in the chapters read (service bulletins not read)"
+
+firmware:
+  census:
+    value: "3 builds; depth full: every file of the DCT-3 collection was read; packages: ok 4; images by role: mcu 3 ppm 18; versions 05.22 to 05.30; dates 25-06-02 to 15-03-03; every image plain: nothing is enciphered"
+    evidence: "[C:fw]"
+    source: "census:dct3 per product type; the census of 2026-10-09"
+    note: "a build is a distinct MCU image"
+  library:
+    value: "4 packages in the DCT-3 collection; 3 versions, 05.22 to 05.30"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+  versions:
+    value: "05.22, 05.25, 05.30"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images (the version block at the fixed place 0x1FC)"
+  core:
+    value: "no build sets up an MMU (no coprocessor-15 pattern); architecture level v4t by the instruction forms: the ARM7TDMI class, probed big-endian"
+    evidence: "[D]"
+    source: "census:dct3 MCU images"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "the flash mapped at 0x200000; the MCU image runs 00200000-00470000; language packs at 0x00470000, letters A B C D E F; the market files' erase limits 00200000-005DFFFF; the market files: markets 16 packs 0"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images, language packs"
+  dsp:
+    value: "one run of C54x code in every MCU image: 2 distinct by CodeId, 29696-30208 bytes; it lies 0.79 to 0.79 of the way through the MCU image"
+    evidence: "[C:fw] [D]"
+    source: "census:dct3 DSP code (probe::c54x)"
+    note: "the run is found by its density of C54x opcodes [D]; that it is the code the MCU uploads into the DSP beside its mask ROM is the reading prior work supports [D]; the mask ROM itself is in no package"
+  product_codes:
+    value: "firmware ids in the version blocks: 9C8863D4, 9D0DD869, CBA7E8A9"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images"
+
+hardware:
+  - item: "mad2wd1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "c54x-mask-rom"
+    basis: "both"
+    from:
+      - "firmware.dsp"
+      - "silicon.dsp"
+  - item: "ccont"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cobba"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "display-mono-84x48"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts:
+    - about: "identity.names"
+      kind: "record"
+      record: "the 3340 (the hardware matrix's row and the service archive's name)"
+      finding: "the manual says 3350; \"3340\" is the archive's name only"
+      source: "reading:dct3"
+  questions:
+    - question: "the DSP's mask ROM: in no package; what the uploaded run does beside it"
+      closes_by: "hardware"
+      source: "census:dct3 DSP code"
+
+sources:
+  readings:
+    - "reading:dct3"
+    - "census:dct3"
+  record: []
+  documents:
+    - "doc:nhm5: L1/L2 manuals, L3/L4 Issue 1 (2000-09), Issue 1 Amendment 1 (2001-03), Issue 2 (2002-04, one manual for NHM-2, NHM-5NX, NHM-5NY, NHM-6, NHM-9), repair hints, schematics for NHM-5, service bulletins. Read: Issue 2 general (variants table p. 7 read from a render), system module, the parts lists' IC rows. Not read: bulletins, repair hints, the per-variant chapters 13-15, RF detail. [D] (source: nhm5)"
+  documents_status: null
+  web: []

@@ -1,0 +1,114 @@
+schema: 7
+designator: "TFE-4"
+census: "joined"
+
+library:
+  - row: 167
+    designator: "TFE-4"
+    packages: 3
+    mcu_sw_versions: 3
+    first_version: "04.65"
+    last_version: "05.16"
+    source: "prior:manifest row 167"
+census_packages: 3
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0001:277E"
+  - "0004:227E"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F2"
+
+builds:
+  - build: "674063a8441a5b9964b50be3ed42b54d1fbcbaa012d322c82b1f7145b0d56adb"
+    version: "4.65"
+    version_source: "identity-block"
+    date: "26-02-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "TFE-4"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "tfe4_3_4.650"
+        size: 5239578
+        sha256: "ac10bac80c3cb78ccd486c7081e88633889f22b98af828199c9a1e929d63855f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "61f44226bf87d427b43dbe4a940f6093d19b15ef93f96f693eb97a8aec4bb476"
+    packages:
+      - file: "tfe-4_dp_v2.6_4.65.exe"
+        size: 8215964
+        sha256: "07f63eed3a85fa6967e82266be797a4e3cf102386fe7dbca8fa305e9b9a9dcdf"
+  - build: "27a6334d36ca2ecd46a6e443f68c86fca14d8806d29f53376a1f7ea51c768021"
+    version: "4.96"
+    version_source: "identity-block"
+    date: "10-09-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "TFE-4"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "tfe4_3_4.960"
+        size: 5240054
+        sha256: "f159c473303752b44534feef1d6e0fd16dc5f6ea5b2a2b2e72eda563a6642bb3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "3fc22c0d2541f42872da71491d0a350e2565e274f32a285d80b35d32074de2d9"
+    packages:
+      - file: "tfe-4_dp_v2.8_4.96-Oct18-142204.exe"
+        size: 8218055
+        sha256: "99e337cffce2ce72a6c823b7b2c8823192718e829a735bb6f5367c4e4c81f630"
+  - build: "7f039b8ba248b3c3fc3389f5f3734263d73abf0ea78e3aefc711a5df4d4e22b1"
+    version: "5.16"
+    version_source: "identity-block"
+    date: "09-03-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "TFE-4"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "tfe4_3_5.160"
+        size: 5236918
+        sha256: "48b12517bd543b1b06b15794ffe63793dc564e92f6e01ca69e1fd0637c9e650e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 335612
+        code_id: "2019a7630cf3dea65c9af854f2874d0851ee4c69f02a8daea2fef7edcbffb728"
+    packages:
+      - file: "tfe-4_dp_v3.0_5.16.exe"
+        size: 8214905
+        sha256: "f37681e20c78a51016ccdd59e42f506afe568bc780465353b2d658db07ec271d"

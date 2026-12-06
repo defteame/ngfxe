@@ -1,0 +1,565 @@
+schema: 7
+
+summary:
+  designator: "RM-472"
+  aliases: []
+  model: "N96"
+  names:
+    - "N96"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+    - "nomadik"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPIDO YAWE V1.13"
+    - "STn8815"
+  pmic:
+    - "AVILMA 1.05C"
+    - "BETTY"
+    - "Touareg1bis STW4811"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S60 3rd FP2"
+  announced: "2008-08-26"
+  released: "2008-11-03"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 2
+  mcu_sw_versions: 2
+  first_version: "10.065"
+  last_version: "11.018"
+  census: "joined"
+  builds: 2
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-472"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms XSR 1.5"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  names:
+    - value: "Nokia N96, the variant for the Americas"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 239"
+    - value: null
+      evidence: "[U]"
+      note: "a suffix such as N96-3 is printed in none of the documents read; looked in: Iss2/L3L4, Iss1/L3L4, Sch2.0, L1L2-1.0/2.0/3.0, SB/RM-247-004_v29, SB/RM-247-008_v2"
+    - value: "the builds' product strings: N96"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "RM-247 = the primary product type of the manual (WCDMA 900/2100); RM-472 differs by WCDMA V (850) + II (1900) and six RF parts on the same designators: Z7540 WCDMA 850 duplex filter, Z7541 WCDMA 1900 duplex filter, Z7504 RX SAW GSM 900, T7580 RX balun, Z7580 RX SAW, Z7582 TX SAW"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 241"
+    - value: "RM-297 = 2G variant without WCDMA, WLAN and DVB-H (not in the firmware library)"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 231"
+  radio:
+    - value: "GSM/GPRS/EGPRS 850/900/1800/1900 + WCDMA V (850) + WCDMA II (1900) with HSDPA; 3GPP Release 5; HSDPA DL 3.6 Mbps, UL 384 kbps; EGPRS class B multislot class 32, DTM class A multislot class 11; power class 4 (2 W) GSM850/EGSM900, class 1 (1 W) DCS1800/PCS1900"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 239"
+    - value: "WCDMA 850 RX 869-894 / TX 824-849 MHz, WCDMA 1900 RX 1930-1990 / TX 1850-1910 MHz, -50..+24 dBm; EDGE850/900 +5..+27 dBm (RM-247 table: +29 dBm), EDGE1800/1900 0..+26 dBm"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 240-241"
+  ui_platform:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: "Symbian 9.3, MIDP 2.0 + CLDC 1.1 restated for RM-472"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 239"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0 Series60v3.1 Series60v3.2"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    value: "2008-08-26"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1246123 (http://web.archive.org/web/20080829004621/http://www.nokia.com/A4136001?newsid=1246123), read 2026-10-10"
+    note: "Nokia's release: 'Lights! Camera! Action! - Nokia N96 brings movies and more to North America', August 26, 2008: 'will be made available for high-speed 3G HSDPA networks widely used in the Americas'"
+  released:
+    value: "2008-11-03"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1265787 (http://web.archive.org/web/20081107011821/http://www.nokia.com/A4136001?newsid=1265787), read 2026-10-10"
+    note: "Nokia's release: 'Enticing entertainment - the Nokia N96', November 03, 2008: 'Now shipping in the United States'; market: United States"
+  dates:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: "the RM-472 difference chapter first appears in L3/L4 Issue 2, 09/2008; L1/L2 names RM-472 from version 1.0 on (only the file name of 1.0 misprints it RM-427)"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 2; doc:rm247/L1L2-1.0 p. 1"
+
+silicon:
+  family:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: a cellular engine on NOR beside an application engine on NAND whose flash algorithm is 'N8815 ALG STNFMS'"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the containers accept the ASIC-id entries 4003192101002003 4003192101011103 4003192101011105 4003192101031103 4003192101031105 400C192101002003 400C192101011103 400C192101011105 400C192101031103 400C192101031105"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "by the images: the application engine's flash algorithm is 'N8815 ALG STNFMS', its containers accept the hardware ids 008815C1 008815D0 008815D1 008815D2 008815D3"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement, SoC"
+      note: "the algorithm's name is the processor's by its token only [D]"
+  arm_core:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  dsp:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  companions:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the chip names the software spells: BCM2048 BCM2408 BETTY RAP3 RAPIDO RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: "same RF ASIC and reference designators; delta parts for bands V and II: Z7540 = WCDMA 850 duplex filter, Z7541 = WCDMA 1900 duplex filter, Z7504 = RX SAW GSM 900 (GSM850 in RM-247), T7580 RX balun WCDMA, Z7580 RX SAW WCDMA, Z7582 TX SAW WCDMA"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 241"
+    - value: null
+      evidence: "[U]"
+      note: "part codes and values of the delta parts, and whether the WCDMA PA N7540 differs: not stated; looked in: Iss2/L3L4 p. 239-243"
+
+memory:
+  flash:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  nand_combo:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the builds write the application engine's NAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  user_drive:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+
+parts:
+  display:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: "2.8\" QVGA 240 x 320 TFT restated for RM-472; TV-out cable CA-75U in its sales package"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 239-240"
+  keypad:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  camera:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: "two cameras (5 MP autofocus + front) restated for RM-472"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 239"
+  audio:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the audio drivers audio, audio_dac33, audio_tpa6130"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  fm:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  bluetooth:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: "Bluetooth 2.0 EDR restated for RM-472"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 239"
+  irda:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  usb:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  connector:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  vibra:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  lights:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  sensors:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  battery:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: "sales package: battery BL-5F, charger AC-5 and mobile charger DC-4 (RM-247 lists AC-5U)"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 240"
+  unusual:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: "WLAN and DVB-H are listed for RM-472 as for RM-247; only RM-297 lacks both"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 239; doc:rm247/L1L2-3.0 p. 1; doc:rm247/Iss2/L3L4 p. 231"
+    - value: "cable attenuation table lists WCDMA850 for the RF tuning cable CA-128RS"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 37"
+
+boards:
+  engine:
+    - value: "as RM-247"
+      evidence: "[D]"
+      note: "from: one shared document set - the L3/L4 and L1/L2 manuals cover RM-247, RM-297 and RM-472; the schematics and bulletins read are RM-247's"
+    - value: "the RF block uses the same component reference numbers as RM-247"
+      evidence: "[C:fw]"
+      source: "doc:rm247/Iss2/L3L4 p. 241"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "an own PWB/board version or HWID for RM-472: not stated; looked in: Iss2/L3L4, Iss1/L3L4, Sch2.0, L1L2-1.0/2.0/3.0, SB/RM-247-004_v29, SB/RM-247-008_v2"
+
+firmware:
+  census:
+    value: "2 builds; depth full: every package of the subset was read; packages: listed 2 ok 2; images by role: core 2 rofs 4 user-area 2; versions 10.065 to 11.018; dates 22-08-08 to 13-09-08; decryption none needed, plain 2; the Care packing lists' versions 10.065 11.018 (groups LTA_NAM)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "2 packages named for the type in the full library's listing; 2 versions by name, 10.065 to 11.018; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "library: `N96 RM-472.zip`, 0.14 GB"
+      evidence: "[C]"
+      source: "census:bb5 listing of the BB5 subset (2026-10-09, 60 entries)"
+      note: "contents (versions, variants, image roles, partitions): the census"
+  versions:
+    value: "10.065, 11.018"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from sw.txt)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 4003192101002003 4003192101011103 4003192101011105 4003192101031103 4003192101031105 400C192101002003 400C192101011103 400C192101011105 400C192101031103 400C192101031105 (the middle digits 192101); the application engine's flash algorithm 'N8815 ALG STNFMS' accepts the hardware ids 008815C1 008815D0 008815D1 008815D2 008815D3"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software reads the ARM11 performance monitor and writes its remap registers: the ARM11 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR APE NAND; the table of contents at CMT 0x80000; partitions written (name=size): CMT NOLO=19224 CMT UPDAPP=261120 CMT DSP0=1823150 CMT MCUSW=3952252 APE X-LOADER=46080 APE SOS*UPDAPP=261120 APE SOS+XZIP=36352 APE SOS+CORE=58184704 APE SOS+ROFS1=28026880 CMT SWBL=655360 CMT SUSD=1024 CMT VECTORS=1696 CMT UPDPACK=6684672; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAAPP, PRIMAPP, R&D, VARIANT; OS images: fat rofs rom.eka2; flash algorithms XSR 1.5"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): APE:SOS+XZIP=none/v5t APE:X-LOADER=arm9/v5t CMT:NOLO=none/v5t CMT:UPDAPP=arm11/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 1822122-1822174 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "13 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CMT_APE_WAKEUP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "44-45 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "33 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory accpll, aci; audio audio, audio_dac33, audio_tpa6130; clock wdog; dsp-interface mdi_rap; flash flash; the files: hw_accpll.c hw_aci.c hw_ad.c hw_audio.c hw_audio_dac33.c hw_audio_tpa6130.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_l2.c hw_mdi_rap.c hw_misc.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_bcm2048.c hw_radio_acl_csrbc5.c hw_radio_acl_tea5761.c hw_radio_bcm2048.c hw_radio_csrbc5.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0 Series60v3.1 Series60v3.2; device drivers in the ROM's listing: accelerometerldd.ldd accelerometerpdd.pdd als.ldd bc02.ldd bc02_uart0.pdd btcomm.csy custom.ldd d_display.ldd dataport.csy dvbhldd.ldd dvbhpdd.pdd ecacm.csy ecomm.ldd ecommdte.ldd ecomp.fsy ecuart.csy ei2c.ldd elocal.fsy elocd.ldd eremotefs.fsy erofs.fsy esaa.ldd euart.pdd eusbc.ldd fcmem.ldd gpio.ldd hwbuf.ldd ircomm.csy iscisimultiplexer.ldd lddtz.ldd lightldd.ldd lightpdd.pdd medemmc.pdd medint.pdd mednand.pdd medsd.pdd memoryaccess.ldd msfs.fsy msp.ldd nokiaiscdriver.ldd nokiaiscdriverextension.ldd oglldd.ldd phonetsy.tsy pipelib.ldd rebootdriver.ldd secldd.ldd sga.ldd sia.ldd spi.ldd ssp.ldd svaldd.ldd tcldd.ldd vpip.pdd wlanldd.ldd wlanpdd.pdd xbus.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+
+hardware:
+  - item: "rapido-yawe-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "stn8815"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "touareg"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm11-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "dvbh"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "nor-burst"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "nand"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "[D] (from: the documents of RM-247) read: Iss2/L3L4 chapter 9 \"Service information differences between RM-472 and RM-247\" (p. 235-244) and the shared chapters 1-7; L1L2-3.0 (shared); for the rest see RM-247's cell; MISSING for RM-472: no schematics, no bulletin, no parts list, no HWID or PWB code, no part codes of the six delta RF parts"
+  documents_status: "doc:rm247; WCDMA 850/1900 type"
+  web: []

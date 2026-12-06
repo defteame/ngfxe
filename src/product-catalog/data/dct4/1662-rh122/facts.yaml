@@ -1,0 +1,404 @@
+schema: 7
+
+summary:
+  designator: "RH-122"
+  aliases: []
+  model: "1662"
+  names:
+    - "1662"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "one DSP program a build, MDI named [C:fw]"
+  ui: "S30"
+  announced: "2008-11"
+  released: "2009-Q2"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 18
+  mcu_sw_versions: 4
+  first_version: "03.10"
+  last_version: "05.01"
+  census: "joined"
+  builds: 4
+  documents: "none"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RH-122"
+    evidence: "[C]"
+    source: "prior:manifest row 154"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "no document"
+  names:
+    value: "1662 (prior:work); the collection index names a \"1661 1662 RH-121 RH-122\" L1/L2 manual (v1.1, 2009-02-19) that is not in the zips"
+    evidence: "[C:fw]"
+    source: "listing:documents; prior:manifest row 154"
+  relations:
+    value: "RH-121 = 1661 per that index line"
+    evidence: "[C:fw]"
+    source: "listing:documents"
+  radio:
+    value: null
+    evidence: "[U]"
+    note: "no document"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "no document"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2008-11"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_1662-2912.php, read 2026-10-10"
+    note: "GSMArena (a phone database): GSMArena's Announced field: '2008, November. Released 2009, Q2'"
+  released:
+    value: "2009-Q2"
+    evidence: "[W]"
+    source: "https://www.gsmarena.com/nokia_1662-2912.php, read 2026-10-10"
+    note: "GSMArena (a phone database): GSMArena's Announced field: 'Released 2009, Q2'"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "UPP by the images: the DCT-4 image platform, containers that accept the ASIC id 2293 alone, the 25-row UPP block table, no MMU set-up"
+    evidence: "[C:fw]"
+    source: "census:dct4 image platform"
+    note: "the die is not named by any document read"
+  main_asic:
+    value: "by the images: the containers accept the ASIC ids 2293"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+    note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  dsp:
+    value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 10 parts of 2 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  keypad:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "unknown"
+
+firmware:
+  census:
+    value: "4 builds; packages that name the type: ok 24; images by role: data-file 476 mcu 4; versions 03.10 to 05.01; dates 11-02-09 to 23-09-09; decryption supported 4"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "18 packages; 4 MCU SW versions, 03.10 to 05.01"
+    evidence: "[C]"
+    source: "prior:manifest row 154"
+  versions:
+    value: "03.10, 03.70, 04.30, 05.01"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 2293"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8828 0020:88C0 0020:88DA 00EC:2227 00EC:2254 00EC:2268 00EC:22E8 00EC:22F0 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 380924-381180; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "12-14 self-tests named in a build: ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_KASUMI_TEST ST_LCD_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST ST_XTAL_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "27 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "29-30 hardware drivers named by source file in a build; by kind: audio audio, buzz; clock pll; dma dma; dsp-interface mdi; flash flash; indicators light, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+
+hardware:
+  - item: "display-colour-128x160"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "upp-2293"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the platform: no silicon is named in any document; public lists name an Infineon X-GOLD for the 1202, 1661 and 1662 (prior:work the classification) -- the image platform decides whether the type belongs to this generation folder at all"
+      closes_by: "answered"
+      source: "reading:dct4"
+      answer: "answered [C:fw]: the DCT-4 image platform -- containers that accept the ASIC id 2293 alone, the 25-row UPP block table, no MMU set-up, one DSP program a build (census:dct4 for the catalog, item 2). The name of the die stays unknown"
+  remarks:
+    value: "none possible - nothing to compare; the row must be filled from the firmware census (18 packages per prior:work)"
+    evidence: "[D]"
+    source: "prior:manifest row 154"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 154
+      designator: "RH-122"
+      family: "UPP-class (not in the matrix)"
+      model: "1662"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 18
+      mcu_sw_versions: 4
+      first_version: "03.10"
+      last_version: "05.01"
+  documents:
+    - "DOCUMENT MISSING: no archive for RH-122 / 1662 among the documents (all 446 archives scanned by name and by member name) and no other copy; the only trace is a line of listing:documents under \"3rd party watermarked files\" (listing:documents)"
+  documents_status: null
+  web: []

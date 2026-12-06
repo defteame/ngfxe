@@ -1,0 +1,111 @@
+schema: 7
+designator: "RM-10"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-10"
+    packages: 14
+    mcu_sw_versions: 12
+    first_version: "1.06100507"
+    last_version: "4.6"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA"
+census_packages: 1
+
+builds:
+  - build: "b45b509cb949015c3867029df88f919b1f0f9eba56dba62b7fbc0d492d023f3a"
+    version: "1.0533.47.15"
+    version_source: "identity-block"
+    date: "24-04-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-10"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm10_m128_h20_kz_prod_106100507_c00_combined.bin"
+        size: 34412568
+        sha256: "b45b509cb949015c3867029df88f919b1f0f9eba56dba62b7fbc0d492d023f3a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1275500
+        code_id: "0fed8420c68e058179ae24cb212f29fc16f0a9414da58b0479ab2d8cff9bca06"
+    packages:
+      - file: "RM-10_EMEA_4.6.exe"
+        size: 298767379
+        sha256: "6016320e0f89b9353c021dd00b4b8e53d65e29b8b9e1d4578eea20f544a72455"
+  - build: "8187078b8342802c5a61accd1c9e161a9b49f4ed63c57c77d4e6a20efcf2427b"
+    version: "2.0618.07.10"
+    version_source: "sw.txt"
+    date: "31-08-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-10"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm10_m128_h20_kz_prod_206180710_c00_combined.bin"
+        size: 33713474
+        sha256: "8187078b8342802c5a61accd1c9e161a9b49f4ed63c57c77d4e6a20efcf2427b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273916
+        code_id: "0eb5d402b97c5f89e3cdc1f10d1df56d7adf8a0164b7f92ba93a5fcd2e46be5d"
+    packages:
+      - file: "RM-10_EMEA_4.6.exe"
+        size: 298767379
+        sha256: "6016320e0f89b9353c021dd00b4b8e53d65e29b8b9e1d4578eea20f544a72455"
+  - build: "7b7b1ec19ed64a0e6dbe92d4c3b3a022a61c651d3f0b5c423a472b469163b89c"
+    version: "3.0633.09.04"
+    version_source: "sw.txt"
+    date: "20-11-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-10"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm10_m128_h20_kz_prod_306330904_c00_combined.bin"
+        size: 33867086
+        sha256: "7b7b1ec19ed64a0e6dbe92d4c3b3a022a61c651d3f0b5c423a472b469163b89c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273916
+        code_id: "ed37df7c2a055f7b772053fbfa7308b0ee87d4a708fc5ae8054d62054c26a565"
+    packages:
+      - file: "RM-10_EMEA_4.6.exe"
+        size: 298767379
+        sha256: "6016320e0f89b9353c021dd00b4b8e53d65e29b8b9e1d4578eea20f544a72455"

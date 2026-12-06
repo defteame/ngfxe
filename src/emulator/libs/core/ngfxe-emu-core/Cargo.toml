@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-emu-core"
+description = "Emulation core types: master time, clocks, the event queue, effects, agents, node and processor traits, seams, the pin kit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# What native builds keep and the web's machine module leaves out, to stay within its size budget
+# (`docs/architecture/apps.md#the-web-app`): `ngfxe-emu-session` turns both on natively; the web core turns neither on.
+[features]
+# LLE mode's parts in the models (a device's DSP half, the fabric), built into the web's LLE module only. Without it
+# each part is an empty type, no LLE-mode code is compiled, and LLE mode is refused.
+dsp-lle = []
+# Field names in visits (`dyn Visitor`'s `field`), for the schema writer; no snapshot byte depends on them. Without it
+# the names and their calls compile out, and the schema writer refuses.
+schema-names = []
+
+[dependencies]
+# FNV-1a-64, the fold of the build facts a visit checks
+ngfxe-digest = { workspace = true }
+# a medium read as a view through `ReadAt` (`surface::MediaView`)
+ngfxe-bytes = { workspace = true }
+# the network words the machine and its hosts share (`net_options`, `relay`, `internet`, `poc`), re-exported here
+ngfxe-net-vocab = { workspace = true }

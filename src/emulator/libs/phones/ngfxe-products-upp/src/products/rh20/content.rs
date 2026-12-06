@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What RH-20's two builds take as content (`ngfxe_desc::content`): one [`ContentCaps`] per build, measured on its die
+//! (`survey:content`). The family's shared routes, steps and limits are in [`crate::shared::content`].
+
+use ngfxe_desc::content::{
+    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsOta,
+    Transport, TransportCaps, UserStep,
+};
+use ngfxe_desc::{Ev, Fact};
+
+use crate::shared::content::*;
+
+// --- evidence --------------------------------------------------------------------------------------------------------
+
+/// Pictures and a tone written over the cable with these types, shown and played on 04.08.
+const FS_MEDIA: &str = "survey:content (pictures of the five formats and \
+                        a MIDI tone written over FBUS with these types, shown in Gallery and played on 04.08)";
+
+/// 06.34: pictures and tones over the cable not run; derived from 04.08.
+const FS_MEDIA_D: &str = "survey:content (not run on 06.34: \
+                          the same file-system server and messages as 04.08, where pictures of the five formats \
+                          and a MIDI tone written with these types were shown and played)";
+
+// --- what the person does ------------------------------------------------------------------------------------------
+
+static IR_ON: [UserStep; 1] = [UserStep {
+    text: "Turn on the phone's infrared: Menu › Settings › Connectivity › Infrared",
+    ev: Ev::c(
+        "survey:content (04.08 and 06.34: Infrared reception \
+               activated); ngfxe:tests/tests/virtual_pc.rs (12 key presses from the idle screen, \
+               before the virtual PC's discovery, on both RH-20 builds)",
+    ),
+}];
+
+static FILE_AFTER: [UserStep; 1] = [UserStep {
+    text: "The phone says \"Image received\" (04.08) or \"File received\" (06.34): Show, then Options › Save, a name \
+           and a Gallery folder",
+    ev: Ev::c(
+        "survey:content (a JPEG pushed to 04.08 and 06.34, saved into \
+               Gallery)",
+    ),
+}];
+
+// --- the transports -------------------------------------------------------------------------------------------------
+
+static TRANSPORTS: [TransportCaps; 2] = [
+    TransportCaps {
+        transport: Transport::Fbus,
+        before: &[],
+        ev: Ev::c(
+            "survey:content (the Pop-Port FBUS \
+                   cable, Levels 0-1 on both RH-20 builds)",
+        ),
+    },
+    TransportCaps {
+        transport: Transport::Irda,
+        before: &IR_ON,
+        ev: Ev::c("survey:content"),
+    },
+];
+
+// --- the routes -----------------------------------------------------------------------------------------------------
+
+/// RH-20's inbox takes a picture: a JPEG pushed with a bare name, which the phone asks where to save (offered last).
+/// The four other picture formats' inbox pushes are not measured.
+const JPEG_INBOX: Route = Route {
+    kind: ContentKind::Jpeg,
+    transport: Transport::Irda,
+    recipe: InstallRecipe::ObexInbox { mime: "image/jpeg" },
+    lands: "a Gallery folder the person picks",
+    after: &FILE_AFTER,
+    ev: Ev::c(
+        "survey:content (a JPEG pushed to 04.08 and 06.34 with a bare name, \
+         saved into Gallery)",
+    ),
+};
+
+/// 04.08: pictures, tones and a vCalendar run; the shared routes, then the inbox's picture.
+static ROUTES_0408: [Route; 20] = with_route(shared_routes!(Ev::c(FS_MEDIA), VCAL_INBOX), JPEG_INBOX);
+
+/// 06.34: the same routes, those run on 04.08 only derived.
+static ROUTES_0634: [Route; 20] = with_route(shared_routes!(Ev::d(FS_MEDIA_D), VCAL_INBOX_D), JPEG_INBOX);
+
+// --- the folders ----------------------------------------------------------------------------------------------------
+
+const PREDEF_04: &str = "survey:content (04.08: the alias table and the \
+                         folder tree read over FBUS)";
+
+const PREDEF_06: &str = "survey:content (06.34: the alias table and the \
+                         folder tree read over FBUS)";
+
+static FOLDERS_0408: [FolderCaps; 5] = [
+    folder(FsFolder::Games, GAMES, 0x0001_000D, "games", PREDEF_04),
+    folder(FsFolder::Applications, APPS, 0x0001_000C, "applications", PREDEF_04),
+    folder(FsFolder::Graphics, GRAPHICS, 0x0001_0005, "Graphics", PREDEF_04),
+    folder(FsFolder::Photos, PHOTOS, 0x0001_0003, "Images", PREDEF_04),
+    folder(FsFolder::Tones, TONES, 0x0001_0006, "Tones", PREDEF_04),
+];
+
+static FOLDERS_0634: [FolderCaps; 5] = [
+    folder(FsFolder::Games, GAMES, 0x0001_000E, "games", PREDEF_06),
+    folder(FsFolder::Applications, APPS, 0x0001_000D, "applications", PREDEF_06),
+    folder(FsFolder::Graphics, GRAPHICS, 0x0001_0006, "Graphics", PREDEF_06),
+    folder(FsFolder::Photos, PHOTOS, 0x0001_0004, "Images", PREDEF_06),
+    folder(FsFolder::Tones, TONES, 0x0001_0007, "Tones", PREDEF_06),
+];
+
+// --- the limits -----------------------------------------------------------------------------------------------------
+
+static LIMITS_0408: ContentLimits = ContentLimits {
+    file_max: Fact::c(
+        524_288,
+        "survey:content (04.08: 524,288 bytes created, 524,289 refused 0x18)",
+    ),
+    name_max: Fact::c(99, NAME_MAX),
+    name_forbidden: Fact::c("\"*/:<>?\\|", NAME_CHARS),
+    jar_max: Fact::c(
+        79_000,
+        "survey:content (04.08: the bound read; 76,000 bytes listed, 80,000 \
+         greyed)",
+    ),
+    jad_max: Fact::c(5_000, JAD_MAX),
+    data_size_max: Fact::c(20_480, "survey:content (04.08: the MIDlet-Data-Size bound read)"),
+    fbus_write_max: Fact::c(30_000, WRITE_MAX),
+};
+
+static LIMITS_0634: ContentLimits = ContentLimits {
+    file_max: Fact::c(524_288, "survey:content (06.34: the file-create bound 1 << 19 read)"),
+    name_max: Fact::c(99, NAME_MAX),
+    name_forbidden: Fact::c("\"*/:<>?\\|", NAME_CHARS),
+    jar_max: Fact::c(85_000, "survey:content (06.34: the bound read, not run)"),
+    jad_max: Fact::c(5_000, JAD_MAX),
+    data_size_max: Fact::c(32_768, "survey:content (06.34: the MIDlet-Data-Size bound read)"),
+    fbus_write_max: Fact::d(30_000, WRITE_MAX_D),
+};
+
+// --- the operator's settings over the air ----------------------------------------------------------------------------
+
+/// RH-20 takes OMA client provisioning, authenticated: announced, saved and its home page opened on both builds.
+const SETTINGS: &str = "survey:content (a document authenticated by the \
+                        network PIN or by a user PIN announced, saved and activated, and Services > Home \
+                        opened through it, on 04.08 and 06.34 in both DSP modes; an unauthenticated one \
+                        refused); survey:content (the OTA settings format \
+                        passes unannounced)";
+
+/// The operator's home page in its browser: Services' first item, once the settings are saved.
+const HOME: &str = "ngfxe:tests/scenarios/menus/rh20.toml (settings-cp on rh20-0408 and rh20-0634: the settings saved, \
+                    Menu › Services › Home opens the operator's home page) [C:run]";
+
+/// The Java platform the firmware's User-Agent names.
+const JAVA_D: &str = "the User-Agent `Profile/MIDP-1.0 Configuration/CLDC-1.0`, read in \
+                      the dies rh20-0408 and rh20-0634 [C:fw] (survey:content)";
+const JAVA: JavaPlatform = JavaPlatform {
+    profile: Fact::c("MIDP-1.0", JAVA_D),
+    configuration: Fact::c("CLDC-1.0", JAVA_D),
+};
+
+// --- the builds -----------------------------------------------------------------------------------------------------
+
+/// 6220, MCU 04.08.
+pub static RH20_0408: ContentCaps = ContentCaps {
+    id: "rh20-0408",
+    title: "Nokia 6220 (RH-20), MCU 04.08",
+    designator: "RH-20",
+    sw: sw(4, 8, "survey:content (the die rh20-0408, factory revision 3)"),
+    transports: &TRANSPORTS,
+    routes: &ROUTES_0408,
+    folders: &FOLDERS_0408,
+    limits: LIMITS_0408,
+    java: JAVA,
+    settings_ota: Fact::c(SettingsOta::ClientProvisioning, SETTINGS),
+    browser_home: Fact::c("Services › Home", HOME),
+};
+
+/// 6220, MCU 06.34.
+pub static RH20_0634: ContentCaps = ContentCaps {
+    id: "rh20-0634",
+    title: "Nokia 6220 (RH-20), MCU 06.34",
+    designator: "RH-20",
+    sw: sw(6, 34, "survey:content (the die rh20-0634, factory revision 3)"),
+    transports: &TRANSPORTS,
+    routes: &ROUTES_0634,
+    folders: &FOLDERS_0634,
+    limits: LIMITS_0634,
+    java: JAVA,
+    settings_ota: Fact::c(SettingsOta::ClientProvisioning, SETTINGS),
+    browser_home: Fact::c("Services › Home", HOME),
+};

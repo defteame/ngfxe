@@ -1,0 +1,542 @@
+schema: 7
+
+summary:
+  designator: "RM-579"
+  aliases: []
+  model: "2730 classic"
+  names:
+    - "2730 classic"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPS V3.03"
+  pmic:
+    - "AVILMAS 1.06D"
+    - "BETTY"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 5th FP1"
+  announced: "2009-05-18"
+  released: "2009-10"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 15
+  mcu_sw_versions: 3
+  first_version: "09.41"
+  last_version: "10.45"
+  census: "joined"
+  builds: 5
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    - value: "RM-579"
+      evidence: "[C:fw]"
+      source: "census:bb5 product types; the listing of the full library"
+      note: "the library's product type: its packages' names and its images name it"
+    - value: "the builds' identity field spells the type `RM-578`"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  names:
+    - value: "Nokia 2730 classic"
+      evidence: "[C:fw]"
+      source: "doc:rm578/Iss3/L3L4 p. 1"
+    - value: "TA model number 2730c-1b; marketing name '2730 classic'; nickname 'Tommy'"
+      evidence: "[C:fw]"
+      source: "doc:rm578/Iss3/L3L4 p. 17"
+    - value: "sales name '2730 Classic'"
+      evidence: "[C:fw]"
+      source: "doc:rm578/SB/SPB579 sheet \"Front\""
+  relations:
+    - value: "RM-578 (TA model 2730c-1 / 2730c China mainland): same manual and schematics; RM-579 = GSM quad-band + UMTS band II, V (including VI) (WCDMA 1900/850), RM-578 = UMTS band I, VIII (WCDMA 2100/900)"
+      evidence: "[C:fw]"
+      source: "doc:rm578/Iss3/L3L4 p. 17; doc:rm578/L1L2-2.0 p. 1"
+    - value: "differing parts: duplexers Z7540/Z7541, SAW filters Z7504/Z7580/Z7582, balun T7580; T7502 and N7540 are listed for RM-579 only"
+      evidence: "[D]"
+      note: "from: comparing the two engine-component sheets"
+    - value: "the RF sheet of the schematics carries the RM-579 part numbers (4512325, 4512024, 4511748, 4511764, 4511757)"
+      evidence: "[D]"
+      source: "doc:rm578/Sch2.0 p. 6; doc:rm578/SB/SPB579 sheet \"Components of Engine Module\"; doc:rm578/SB/SPB578 sheet \"Components of Engine Module\""
+  radio:
+    - value: "GSM 850/900/1800/1900 + WCDMA 1900/850 (UMTS band II, V including VI)"
+      evidence: "[C:fw]"
+      source: "doc:rm578/Iss3/L3L4 p. 17; doc:rm578/L1L2-2.0 p. 1"
+    - value: "data classes as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "band-II/V parts on the board: duplexers 1850-1910/1930-1990 MHz and 824-849/869-894 MHz, SAW 1960 MHz, WCDMA PA 824-915/1710-1980 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm578/SB/SPB579 sheet \"Components of Engine Module\"; doc:rm578/Iss3/L3L4 p. 18"
+  ui_platform:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    value: "2009-05-18"
+    evidence: "[D]"
+    source: "the catalog: RM-578"
+    note: "inherited from RM-578 (the 2730 classic): no announcement of this type's own found; Release from GSMArena only (Wikipedia's infobox also October 2009). RM-578 / RM-579: nothing found that dates them apart - both inherit."
+  released:
+    value: "2009-10"
+    evidence: "[D]"
+    source: "the catalog: RM-578"
+    note: "inherited from RM-578 (the 2730 classic): no release of this type's own found; Release from GSMArena only (Wikipedia's infobox also October 2009). RM-578 / RM-579: nothing found that dates them apart - both inherit."
+  dates:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "spare-part bulletin RM-579: v1 2010-07-02 ... v8 2011-11-15"
+      evidence: "[C:fw]"
+      source: "doc:rm578/SB/SPB579 sheet \"Front\""
+
+silicon:
+  family:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      source: "doc:rm578/Iss3/L3L4 p. 121; doc:rm578/Sch2.0 p. 3"
+      note: ": D2800 RAPS_V3.03-PA ; no difference stated"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101003000 010C192101003000 030C192101023000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set; : [U], not stated in any document"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "G7501 VCTCXO 38.4 MHz and B2200 32.768 kHz are in the RM-579 list too"
+      evidence: "[C:fw]"
+      source: "doc:rm578/SB/SPB579 sheet \"Components of Engine Module\""
+  dsp:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 3 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: ": N2200 AVILMAS 1.06D (4376035) + N2300 BETTY v2.1 & v2.2 (4376535), same codes in the RM-579 list"
+      evidence: "[C:fw]"
+      source: "doc:rm578/SB/SPB579 sheet \"Components of Engine Module\""
+  companions:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: ": N3200 4346715, N2301 4341339, N2000 4342145, N2002 4341354, N7541 4346537, N7590 4348579, same codes"
+      evidence: "[C:fw]"
+      source: "doc:rm578/SB/SPB579 sheet \"Components of Engine Module\""
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RAPGSM RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N7505 AHNEUS204A TFBGA144 (4380206), N7520 GSM/EDGE quad-band PA module (4355951), as RM-578"
+      evidence: "[C:fw]"
+      source: "doc:rm578/SB/SPB579 sheet \"Components of Engine Module\""
+    - value: "WCDMA PA N7540 'PW AMP WCDMA 824-915/1710-1980MHz' code 4355898, drawn RF3278E4.1"
+      evidence: "[C:fw]"
+      source: "doc:rm578/SB/SPB579 sheet \"Components of Engine Module\"; doc:rm578/Sch2.0 p. 6"
+    - value: "band parts of RM-579: Z7540 duplexer 824-849/869-894 MHz (4512325), Z7541 duplexer 1850-1910/1930-1990 MHz (4512024), Z7580 SAW 1960 MHz (4511764), Z7582 dual SAW 836.5/1880 MHz (4511748), Z7504 SAW 942.5 MHz (4511757), T7580 balun 1.9 GHz (4580063), T7502 balun 1700-1900 MHz (4580068); common Z7501 (4511597), Z7503 (4000084), G7501 38.4 MHz (4520105), N7541, N7590"
+      evidence: "[C:fw]"
+      source: "doc:rm578/SB/SPB579 sheet \"Components of Engine Module\""
+    - value: "control buses as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+
+memory:
+  flash:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  nand_combo:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  card:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  user_drive:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+
+parts:
+  display:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "same LCD codes 4850242 -> 4850818 (bulletin v8, 2011-11-15)"
+      evidence: "[C:fw]"
+      source: "doc:rm578/SB/SPB579 sheet \"Front\""
+  keypad:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  camera:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "H3300 camera module 2MP 'Gandalf' 4858034 in the RM-579 list too"
+      evidence: "[C:fw]"
+      source: "doc:rm578/SB/SPB579 sheet \"Components of Engine Module\""
+  audio:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  fm:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  bluetooth:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "N6001 4370443 -> 4370434 (bulletin v5, 2011-05-27)"
+      evidence: "[C:fw]"
+      source: "doc:rm578/SB/SPB579 sheet \"Components of Engine Module\", sheet \"Front\""
+  irda:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  usb:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  connector:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  vibra:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  lights:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  sensors:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  battery:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  unusual:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+
+boards:
+  engine:
+    - value: "as RM-578"
+      evidence: "[D]"
+      note: "from: one shared document set"
+    - value: "(same sheets, same board statements: '2ug' / '2ug_20' in the manual, '3ba_30' on the schematics) ; the only RM-579 light-swap PWB assembly is 0089051 (LTA/NAM), the code also listed for RM-578 LTA/NAM"
+      evidence: "[C:fw]"
+      source: "doc:rm578/SB/SPB579 sheet \"SWAP\"; doc:rm578/SB/SPB578 sheet \"SWAP\"; doc:rm578/Iss3/L3L4 p. 121, 123; doc:rm578/Sch2.0 p. 1-8"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID values: none stated"
+
+firmware:
+  census:
+    value: "5 builds; depth full: every package of the subset was read; packages: listed 15 ok 14; more on its shelf that name no type: empty 1; images by role: content 64 core 5 ppm 21; versions 07.70 to 10.46; dates 18-09-09 to 23-07-10; decryption none needed, plain 5; builds shared with RM-578; the Care packing lists' versions 07.70 09.41 10.40 10.45 10.46 (groups BRAZIL EURO LTA NA)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "15 packages named for the type in the full library's listing; 3 versions by name, 09.41 to 10.45; 15 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "library: `2730 RM-579.zip`, 0.54 GB"
+      evidence: "[C]"
+      source: "census:bb5 listing of the BB5 subset (2026-10-09, 60 entries)"
+      note: "contents (versions, variants, image roles, partitions): the census"
+  versions:
+    value: "07.70, 09.41, 10.40, 10.45, 10.46"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101003000 010C192101003000 030C192101023000 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x40000; partitions written (name=size): CMT NOLO=16436 CMT UPDAPP=389120 CMT DSP0=1898458 CMT MCUSW=20300768 CMT SWBL=524288 CMT SUSD=4096 CMT NOR_DATA_CF=1156 CMT PPM=9043968; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 3 distinct programs by CodeId, 1897430-1897482 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "21 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_IIC_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "66 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "raps-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "ahneus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "as RM-578 (same manual, schematics and L1/L2 files); own bulletin SB/SPB579 = Spare_Parts__2730C_RM-579_Spare_Part_bulletin.xls (v8; older Service_Bulletins__RM-579_2730_Classic_Spare_Part_bulletin_v3_ext.xls / _v4_ext.xls); the RM-579 DP_releases spreadsheets were skipped; missing: as RM-578 [C:fw]"
+  documents_status: "doc:rm578; band variant"
+  web: []

@@ -1,0 +1,451 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A flash image built natively from the person's own firmware package
+//! (`docs/guide/running-ngfxe.md#building-a-phone-image-in-the-apps`). `firmware_files` (or files picked,
+//! `PickFor::Firmware`, or a folder, `PickFor::FirmwareFolder`) are identified by their bytes on a thread
+//! (`ngfxe_emu_factory::personal::identify`: an installer is opened, never run; a package's loose files, or a folder's,
+//! as one set) and reported in the protocol's types through `ngfxe-app-factory`'s mapping, as the browser's factory
+//! module does, variants included. `build_image` then runs on its own thread: the factory's stages over the given
+//! files, passed whole (`personal::build_given`: an installer, or the set of a package's loose files or a folder's,
+//! plus the product file when given; a model the factory builds without one needs none), into the first die cache. Each
+//! stage reached goes to the page as a `build` event, and the end carries the image's key and whether it is byte for
+//! byte the build's reference image (or, without a product file, the one it pins); the die's `origin` says *built*, and
+//! the library follows. A build waits only for the files its row in the factory's table does not mark optional.
+//! `cancel_build` stops a build between stages (the stage under way ends first; reported).
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
+use std::time::Instant;
+
+use ngfxe_app_model::command::Notice;
+use ngfxe_app_proto::protocol::Event;
+use ngfxe_app_proto::support::{BuildProgress, FirmwareFile};
+use ngfxe_emu_factory::personal::{self, Built};
+use ngfxe_emu_factory::{FactoryError, FileError, Host, Progress};
+use ngfxe_host::files;
+
+use super::files::name_of;
+use super::{Core, In};
+
+/// The builds under way, each with its cancel flag.
+#[derive(Default)]
+pub(in crate::native) struct Builds {
+    jobs: BTreeMap<String, Arc<AtomicBool>>,
+}
+
+/// A factory host over a die cache on disk: reports the stages a build reaches as `build` events and checks the cancel
+/// flag between stages.
+struct CacheHost {
+    dies: PathBuf,
+    build: String,
+    me: Sender<In>,
+    cancel: Arc<AtomicBool>,
+    t0: Instant,
+}
+
+impl CacheHost {
+    fn path(&self, rel: &str) -> PathBuf {
+        files::under(&self.dies, rel)
+    }
+}
+
+impl Host for CacheHost {
+    fn firmware(&self, rel: &str) -> Result<Vec<u8>, FileError> {
+        Err(FileError::Absent(format!("{rel}: the person's files only")))
+    }
+
+    fn corpus(&self, rel: &str) -> Result<Vec<u8>, FileError> {
+        Err(FileError::Absent(format!("{rel}: the person's files only")))
+    }
+
+    fn read(&self, rel: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.path(rel)).ok()
+    }
+
+    fn write(&self, rel: &str, bytes: &[u8]) -> Result<(), String> {
+        let p = self.path(rel);
+        files::write_atomic(&p, &files::process_tmp(&p), bytes).map_err(|e| e.to_string())
+    }
+
+    fn remove(&self, rel: &str) {
+        let _ = std::fs::remove_file(self.path(rel));
+    }
+
+    fn now_ms(&self) -> u64 {
+        u64::try_from(self.t0.elapsed().as_millis()).unwrap_or(u64::MAX)
+    }
+
+    fn progress(&self, reached: Progress) {
+        let _ = self.me.send(In::Build(
+            self.build.clone(),
+            BuildProgress::Running {
+                stage: reached.words().to_owned(),
+                done: reached.done(),
+                of: Progress::STAGES,
+            },
+        ));
+    }
+
+    fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
+}
+
+/// The files under a folder given for a build, each by its path under the folder's name (`RH-20/rh_20.ini`), read: at
+/// most [`FOLDER_MAX`] files and [`FOLDER_BYTES`] bytes (an installed package holds a few hundred files, a few hundred
+/// MB at most).
+fn folder_files(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut out = Vec::new();
+    let mut total = 0u64;
+    for (rel, p) in ngfxe_app_shell::native::folders::walk(dir, &name_of(dir), FOLDER_MAX) {
+        let b = std::fs::read(&p).map_err(|e| format!("{rel}: {e}"))?;
+        total += b.len() as u64;
+        if total > FOLDER_BYTES {
+            return Err(format!("{} holds more than {} MB", dir.display(), FOLDER_BYTES >> 20));
+        }
+        out.push((rel, b));
+    }
+    Ok(out)
+}
+
+/// The most files of a folder given for a build that are read.
+const FOLDER_MAX: usize = 5_000;
+/// The most bytes of a folder given for a build that are read.
+const FOLDER_BYTES: u64 = 2 << 30;
+
+/// The files a build is given (files, and folders read whole), each by its name; a folder's by their paths under the
+/// folder's name.
+fn given(paths: &[PathBuf]) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut out = Vec::new();
+    for p in paths {
+        if p.is_dir() {
+            out.extend(folder_files(p)?);
+        } else {
+            out.push((
+                name_of(p),
+                std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?,
+            ));
+        }
+    }
+    Ok(out)
+}
+
+/// A file given for a build, identified: a folder as one set of its files.
+fn identify(p: &Path) -> FirmwareFile {
+    let name = name_of(p);
+    let read = if p.is_dir() {
+        folder_files(p).map(|files| {
+            let size = files.iter().map(|(_, b)| b.len() as u64).sum();
+            (size, personal::identify_files(&name, files))
+        })
+    } else {
+        std::fs::read(p)
+            .map(|b| {
+                (
+                    u64::try_from(b.len()).unwrap_or(u64::MAX),
+                    personal::identify(&name, &b),
+                )
+            })
+            .map_err(|e| e.to_string())
+    };
+    let (size, x) = match read {
+        Ok(x) => x,
+        Err(e) => (
+            0,
+            personal::Identified {
+                role: None,
+                builds: Vec::new(),
+                what: format!("does not read: {e}"),
+                members: Vec::new(),
+                kind: personal::FileKind::Unknown,
+            },
+        ),
+    };
+    ngfxe_app_factory::firmware_file(p.display().to_string(), name, size, x)
+}
+
+/// A build on its thread: reads the given files (a folder's whole), builds the die from them (or takes the cache's
+/// reference die) and writes its origin; returns the die and where it is, or why not (empty: cancelled). The factory
+/// takes the files whole (`personal::build_given`): the product file among them by its content, an installer that holds
+/// the build, else the set of a package's loose files or a folder's. Without a product file the die is the build's bare
+/// one (`<build>-bare`) where its product's rule lays one; else the factory refuses. A version no build registers is
+/// built the same way by its product's package rule (`ngfxe_emu_factory::unlisted`), its variant the package's.
+fn run(build: &str, variant: Option<&str>, paths: &[PathBuf], host: &CacheHost) -> Result<(Built, PathBuf), String> {
+    let files = given(paths)?;
+    // another variant than the reference: its image's id, which the factory reads the files for
+    let wanted = ngfxe_emu_factory::variant::die_id_of(build, variant);
+    let built = personal::build_given(&wanted, files, host)
+        .map_err(|e| if host.cancelled() { String::new() } else { why(&e) })?;
+    let die = host.path(&built.die);
+    // where it came from, beside it (Firmware images says it is built), unless it was there already
+    if !built.cached
+        && let Some(dir) = die.parent()
+    {
+        let _ = ngfxe_app_shell::native::folders::write_atomic(
+            &dir.join(ngfxe_app_model::store::layout::ORIGIN_FILE),
+            b"built\n",
+        );
+    }
+    Ok((built, die))
+}
+
+/// The files of `build`'s row in the factory's table that a build waits for (those not marked optional) and was not
+/// given, by name; a version no build registers by its own row (the product file optional where its product is built
+/// without one); `None` for a build that is neither.
+fn missing_files(build: &str, installer: bool, pm: bool) -> Option<Vec<String>> {
+    use ngfxe_emu_factory::support::{FileRole, table};
+    let t = table();
+    let unlisted =
+        ngfxe_emu_factory::unlisted::Unlisted::by_id(build).and_then(|u| u.support("the data package installer"));
+    let row = t
+        .models
+        .iter()
+        .chain(unlisted.iter())
+        .flat_map(|m| m.builds.iter())
+        .find(|b| b.build == build)?;
+    Some(
+        row.files
+            .iter()
+            .filter(|f| !f.optional)
+            .filter(|f| match f.role {
+                FileRole::Installer => !installer,
+                FileRole::ProductFile => !pm,
+                // a person's file, never a row's
+                FileRole::FlashFile => false,
+            })
+            .map(|f| f.name.clone())
+            .collect(),
+    )
+}
+
+/// A build's failure.
+fn why(e: &FactoryError) -> String {
+    match e {
+        FactoryError::Absent(w) => w.clone(),
+        FactoryError::Failed { stage, why } => format!("{} failed: {why}", stage.name()),
+    }
+}
+
+impl Core {
+    /// `Command::FirmwareFiles` (and the files picked): identified on a thread, told as `firmware_files`.
+    pub(super) fn firmware_files(&self, paths: Vec<PathBuf>) {
+        self.offer(paths, Vec::new());
+    }
+
+    /// Files offered for a build and dropped archives, identified on a thread: the files reported as `firmware_files`;
+    /// an archive holding an installer or a package's files reported with them, one holding none (an exported instance)
+    /// taken into the list as a drop is.
+    pub(super) fn offer(&self, paths: Vec<PathBuf>, archives: Vec<PathBuf>) {
+        let me = self.me.clone();
+        let spawned = std::thread::Builder::new()
+            .name("ngfxe-firmware-files".to_owned())
+            .spawn(move || {
+                let mut files: Vec<FirmwareFile> = paths.iter().map(PathBuf::as_path).map(identify).collect();
+                let mut others = Vec::new();
+                for a in archives {
+                    let f = identify(&a);
+                    if f.role.is_some() {
+                        files.push(f);
+                    } else {
+                        others.push(a);
+                    }
+                }
+                let _ = me.send(In::Offered(files, others));
+            });
+        if let Err(e) = spawned {
+            self.post(&Event::FirmwareFiles { files: Vec::new() });
+            self.notice(Notice::error(format!("The files were not read: {e}")));
+        }
+    }
+
+    /// `Command::FirmwareVariants`: the variants the given files offer for `build`, read on a thread, reported as
+    /// `firmware_variants`.
+    pub(super) fn firmware_variants(&self, build: &str, paths: &[String]) {
+        let me = self.me.clone();
+        let (b, paths): (String, Vec<PathBuf>) = (build.to_owned(), paths.iter().map(PathBuf::from).collect());
+        let spawned = std::thread::Builder::new()
+            .name("ngfxe-firmware-variants".to_owned())
+            .spawn(move || {
+                let r = given(&paths).and_then(|files| personal::offers(&b, &files));
+                let _ = match r {
+                    Ok(o) => me.send(In::Variants(
+                        b,
+                        o.into_iter().map(ngfxe_app_factory::offer).collect(),
+                        None,
+                    )),
+                    Err(why) => me.send(In::Variants(b, Vec::new(), Some(why))),
+                };
+            });
+        if let Err(e) = spawned {
+            self.post(&Event::FirmwareVariants {
+                build: build.to_owned(),
+                entries: Vec::new(),
+                why: Some(format!("the files were not read: {e}")),
+            });
+        }
+    }
+
+    /// `Command::BuildImage`: the build's reference variant, or the variant of slug `variant`.
+    pub(super) fn build_image(&mut self, build: &str, paths: &[String], variant: Option<&str>) {
+        let fail = |core: &Core, why: String| {
+            core.post(&Event::Build {
+                build: build.to_owned(),
+                progress: BuildProgress::Failed { why },
+            });
+        };
+        // a registered build's recipe, else a version no build registers of a modelled product (`<slug>-v<version>`),
+        // for which the person's package is read on the build's thread
+        let recipe = ngfxe_emu_factory::find(build);
+        let unlisted = ngfxe_emu_factory::unlisted::Unlisted::by_id(build).is_some();
+        if recipe.is_none() && !unlisted {
+            fail(self, format!("{build}: not a firmware this ngfxe builds"));
+            return;
+        }
+        if self.builds.jobs.contains_key(build) {
+            fail(self, "this firmware is being built already".to_owned());
+            return;
+        }
+        let Some(cache) = self.images.premade.cache() else {
+            fail(
+                self,
+                "there is no folder on this computer to keep flash images in".to_owned(),
+            );
+            return;
+        };
+        // what the build waits for: the files of its row not marked optional (a product file the factory builds without
+        // is not missing; the package is its installer, or its loose files, or a folder's); a version no build
+        // registers by its own row
+        let is_pm = |p: &String| p.to_ascii_lowercase().ends_with(".pm");
+        let (pm, installer) = (paths.iter().any(is_pm), paths.iter().any(|p| !is_pm(p)));
+        let missing: Vec<String> = match missing_files(build, installer, pm) {
+            Some(m) => m,
+            None if !installer || !pm => [
+                (!installer).then_some("the data package installer"),
+                (!pm).then_some("the Phoenix product file (.pm)"),
+            ]
+            .into_iter()
+            .flatten()
+            .map(str::to_owned)
+            .collect(),
+            None => Vec::new(),
+        };
+        if !missing.is_empty() {
+            fail(self, format!("missing: {}", missing.join("; ")));
+            return;
+        }
+        let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.builds.jobs.insert(build.to_owned(), Arc::clone(&cancel));
+        let host = CacheHost {
+            dies: cache.root().to_path_buf(),
+            build: build.to_owned(),
+            me: self.me.clone(),
+            cancel,
+            t0: Instant::now(),
+        };
+        let me = self.me.clone();
+        let b = build.to_owned();
+        let v = variant.map(str::to_owned);
+        let spawned = std::thread::Builder::new()
+            .name(format!("ngfxe-build-{build}"))
+            .spawn(move || {
+                let r = run(&b, v.as_deref(), &paths, &host);
+                let _ = me.send(In::Built(b, r));
+            });
+        if let Err(e) = spawned {
+            self.builds.jobs.remove(build);
+            fail(self, format!("the build did not start: {e}"));
+            return;
+        }
+        self.post(&Event::Build {
+            build: build.to_owned(),
+            progress: BuildProgress::Running {
+                stage: "starting".to_owned(),
+                done: 0,
+                of: Progress::STAGES,
+            },
+        });
+    }
+
+    /// `Command::CancelBuild`: asked of the build; it stops between its stages.
+    pub(super) fn cancel_build(&self, build: &str) {
+        if let Some(c) = self.builds.jobs.get(build) {
+            c.store(true, Ordering::Relaxed);
+            self.post(&Event::Build {
+                build: build.to_owned(),
+                progress: BuildProgress::Running {
+                    stage: "cancelling: the stage under way ends first".to_owned(),
+                    done: 0,
+                    of: Progress::STAGES,
+                },
+            });
+        }
+    }
+
+    /// A build's progress (its thread's line), told the page unless it is being cancelled.
+    pub(super) fn build_progress(&self, build: String, progress: BuildProgress) {
+        if self.builds.jobs.get(&build).is_some_and(|c| !c.load(Ordering::Relaxed)) {
+            self.post(&Event::Build { build, progress });
+        }
+    }
+
+    /// A build's end: the image listed and told, or why not (an empty why: it was cancelled).
+    pub(super) fn built(&mut self, build: String, r: Result<(Built, PathBuf), String>) {
+        let cancelled = self
+            .builds
+            .jobs
+            .remove(&build)
+            .is_some_and(|c| c.load(Ordering::Relaxed));
+        let progress = match r {
+            Err(_) if cancelled => BuildProgress::Cancelled,
+            Err(why) => BuildProgress::Failed { why },
+            Ok((built, die)) => {
+                let key = self.key_of_die(&die).unwrap_or_else(|| die.display().to_string());
+                self.start_scan();
+                self.library();
+                BuildProgress::Done {
+                    key,
+                    reference: built.reference,
+                }
+            }
+        };
+        self.post(&Event::Build { build, progress });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::missing_files;
+    use ngfxe_emu_factory::support::FileRole;
+
+    /// A build waits only for the files its row does not mark optional: always the installer; never the product file of
+    /// a model the factory builds from the installer alone. A product file is known by its role, whatever its name's
+    /// case (`7250I.PM`).
+    #[test]
+    fn a_build_waits_only_for_the_files_not_optional() {
+        let t = ngfxe_emu_factory::support::table();
+        let builds: Vec<_> = t.models.iter().flat_map(|m| m.builds.iter()).collect();
+        assert!(!builds.is_empty());
+        for b in builds {
+            let installer = b.files.iter().find(|f| !f.optional).map(|f| f.name.clone());
+            let pm_needed = b.files.iter().any(|f| f.role == FileRole::ProductFile && !f.optional);
+            assert_eq!(missing_files(&b.build, true, true), Some(Vec::new()), "{}", b.build);
+            assert_eq!(
+                missing_files(&b.build, false, true),
+                installer.map(|n| vec![n]),
+                "{}",
+                b.build
+            );
+            assert_eq!(
+                missing_files(&b.build, true, false).map(|m| m.is_empty()),
+                Some(!pm_needed),
+                "{}",
+                b.build
+            );
+        }
+        assert_eq!(missing_files("nosuch", false, false), None);
+    }
+}

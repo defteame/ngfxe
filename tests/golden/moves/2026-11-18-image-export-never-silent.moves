@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): *Export flash image* never fails silently, as Export phone does not: its read has 30 s,
+# then ends in words, and the page gives up a core silent for 90 s.
+#
+# Fails without it [C:run]: `export-image-bounds.ts` (web_core's
+# `an_image_export_never_hangs_whatever_stage_the_storage_holds_back`), `client.test.ts` and `exportSaid.test.ts`. No
+# machine or A/B output moves.

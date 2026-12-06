@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-xlat-c55x"
+description = "The translator's C55x front end: Lead3 bundles to the engine's IR, the guest ABI, and the dispatcher with its block cache"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-xlat = { workspace = true }
+# the profile's little-endian bytes
+ngfxe-bytes = { workspace = true }
+# a span's content hash: FNV-1a
+ngfxe-digest = { workspace = true }
+ngfxe-cpu-c55x = { workspace = true }
+ngfxe-emu-core = { workspace = true }
+ngfxe-isa-c55x = { workspace = true }
+
+[dev-dependencies]
+# the core's bare harness, which the front end's tests run the core on
+ngfxe-cpu-c55x = { workspace = true, features = ["harness"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# each field stored and loaded by the desktop executor at its place in the field table
+ngfxe-xlat-native = { workspace = true }

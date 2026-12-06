@@ -1,0 +1,247 @@
+schema: 7
+designator: "RM-543"
+census: "joined"
+
+library:
+  - row: 84
+    designator: "RM-543"
+    packages: 18
+    mcu_sw_versions: 5
+    first_version: "06.46"
+    last_version: "09.85"
+    source: "prior:manifest row 84"
+census_packages: 18
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "87d886c467b5b5b1e06ce80ae4d914cf844cfa021b6ea3e24597748fc2a1562e"
+    version: "06.46"
+    version_source: "identity-block"
+    date: "23-03-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-543"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm543__06.46.mcusw"
+        size: 12090355
+        sha256: "1df77136f01f592538416525c5b554c07c2a1a6fc8075104babc6c126e9f0a42"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "9602517b4523d4a76067f43668e1a5bccad0b100b1d047b5ccdc8ce1d846cab4"
+    packages:
+      - file: "rm543_CareDP_12.10_08.20.exe"
+        size: 39093336
+        sha256: "05e0d70ba6e6f869280ffbd584eb35651ef549849981e463f12d6812a9aac7a2"
+      - file: "rm543_CareDP_14.1_OperatorDP.exe"
+        size: 61089120
+        sha256: "61d2f3b56a4cda710824bf0b6ac4a10fa01d39b5b37d84b7116d1ca52fb887b2"
+      - file: "rm543_CareDP_15.1_OperatorDP.exe"
+        size: 79833103
+        sha256: "8caa9c26ad4795e6f8139db787ef9dbca4a5590f3a711ffcb11ae2e5f332f207"
+  - build: "e01bd6ae05de321ba6600a875d198c9b49438411255c65f0fec0693589c9ae76"
+    version: "06.75"
+    version_source: "identity-block"
+    date: "29-04-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-543"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm543__06.75.mcusw"
+        size: 12091159
+        sha256: "3e914228de392be730bfaaa59e3fc514809adcdf01b0e132b598bbad49096ba4"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "59504dd18d94551a307bdb62340188650276964a34832a0318ede509f1625ccf"
+    packages:
+      - file: "rm543_CareDP_10.0_06.75.exe"
+        size: 39759660
+        sha256: "551221663c365fa6c4d83da0516eab050fe24e324c88651c17088aade27831ec"
+      - file: "rm543_CareDP_10.10_06.75.exe"
+        size: 21569948
+        sha256: "4edcb48967f4faa5bda1035dce17a09d866f81d8ffe06ed0e80d6079532755e5"
+      - file: "rm543_CareDP_10.20_06.75.exe"
+        size: 24072424
+        sha256: "7ac4fb71f74f688ee899c2e8102c9fa4cba2b759a364935acae9bcd599b9a15f"
+      - file: "rm543_CareDP_10.30_06.75.exe"
+        size: 19240984
+        sha256: "4c26722f102097ddcfabb2fe3120ae668e4996819a6fffce708b4102db425124"
+      - file: "rm543_CareDP_12.10_08.20.exe"
+        size: 39093336
+        sha256: "05e0d70ba6e6f869280ffbd584eb35651ef549849981e463f12d6812a9aac7a2"
+      - file: "rm543_CareDP_14.1_OperatorDP.exe"
+        size: 61089120
+        sha256: "61d2f3b56a4cda710824bf0b6ac4a10fa01d39b5b37d84b7116d1ca52fb887b2"
+      - file: "rm543_CareDP_15.1_OperatorDP.exe"
+        size: 79833103
+        sha256: "8caa9c26ad4795e6f8139db787ef9dbca4a5590f3a711ffcb11ae2e5f332f207"
+  - build: "fa959fc16c66631052903bc46deda4fbac203dccdc2ec22faf8452b637194158"
+    version: "08.20"
+    version_source: "identity-block"
+    date: "30-06-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-543"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm543__08.20.mcusw"
+        size: 12124267
+        sha256: "156153c2b19ea49cf604c393dd5afaf1babf4e95a2dad9441023e0f42bf87814"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "39d6a4a5411fc4cf7a2af336edb29da46b22d8cadaf1fc2bd6e6be68991689ba"
+    packages:
+      - file: "rm543_CareDP_12.0_08.20.exe"
+        size: 46888096
+        sha256: "b44a5bb34ed82607dccbf7d9edc267199e5a44a05a651ef7573c750b53867415"
+      - file: "rm543_CareDP_12.30_08.20.exe"
+        size: 27524822
+        sha256: "fb7bed2d10394ef03ced7445f594c2d32ebe757044e81b1803111176f7123f05"
+      - file: "rm543_CareDP_14.1_OperatorDP.exe"
+        size: 61089120
+        sha256: "61d2f3b56a4cda710824bf0b6ac4a10fa01d39b5b37d84b7116d1ca52fb887b2"
+      - file: "rm543_CareDP_14.2_OperatorDP.exe"
+        size: 37137531
+        sha256: "569c4fd9b37b0a0dc0ed458acd0af9de890300bee5902550b851be2655820a92"
+      - file: "rm543_CareDP_15.1_OperatorDP.exe"
+        size: 79833103
+        sha256: "8caa9c26ad4795e6f8139db787ef9dbca4a5590f3a711ffcb11ae2e5f332f207"
+  - build: "f237c196996b7661838537c4229a03d459d9761f000ca96e5b96610a3a475b80"
+    version: "09.55"
+    version_source: "identity-block"
+    date: "12-11-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-543"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm543__09.55.mcusw"
+        size: 12119351
+        sha256: "20cb3dc79fe58a6a8c7335a7d3853f9bb462746c2f231c4e7cb242ed9cb0a88a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "7bb035f99957bea80939246cc4b3931e55e7cd1bf831b1166d3ee785c32db4b2"
+    packages:
+      - file: "rm543_CareDP_14.0_09.55.exe"
+        size: 47111007
+        sha256: "aca03ba6c46206dce3906d13de81202e96c1f181525525aba3669bdcde798462"
+      - file: "rm543_CareDP_14.2_OperatorDP.exe"
+        size: 37137531
+        sha256: "569c4fd9b37b0a0dc0ed458acd0af9de890300bee5902550b851be2655820a92"
+      - file: "rm543_CareDP_15.1_OperatorDP.exe"
+        size: 79833103
+        sha256: "8caa9c26ad4795e6f8139db787ef9dbca4a5590f3a711ffcb11ae2e5f332f207"
+      - file: "rm543_CareDP_15.8_OperatorDP.exe"
+        size: 28080454
+        sha256: "aec83e2838b9f82e7c5f87e6179b960111c9268b3586bd70b068ea17458d1451"
+      - file: "rm543_CareDP_15[1].2_OperatorDP.exe"
+        size: 32165393
+        sha256: "6e3df020d8ae6fcb68190b369cafa021b95f8f22a8596c33c7954ca1d2971ae5"
+  - build: "acb0435415f64b99b1dec809bb75c02a7fc455edca7415cb6adc1561656bc0ce"
+    version: "09.85"
+    version_source: "identity-block"
+    date: "11-03-10"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-543"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm543__09.85.mcusw"
+        size: 12119863
+        sha256: "a6c2b496f463776a5159b9c85dc781649fc13592dd0e1e527327078bed58fa28"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "bf8fd250a770b41b7b1b840b98f677bf489add77a13dbc1a4dc57ed4cdd8d7bc"
+    packages:
+      - file: "rm543_CareDP_15.0_NDT_09.85.exe"
+        size: 46952118
+        sha256: "288872f052b61bd731463c2e16dedd0a1e99efd7bf217350c3e021616f8fb4d0"
+      - file: "rm543_CareDP_15.3_OperatorDP.exe"
+        size: 20258115
+        sha256: "eac70196d1a901b6ce99a6da2aba70eb741b46fa2de39de00c70751bf7612131"
+      - file: "rm543_CareDP_15.5_OperatorDP.exe"
+        size: 21141644
+        sha256: "629204adab53fabad37b763bb72db253450852d2a8b89a88efb011d2b0b07c41"
+      - file: "rm543_CareDP_15.7_OperatorDP.exe"
+        size: 21481387
+        sha256: "51a4ad57c527f32823f1c827e2e53edb71c017b10aa6ee8de6c633dfb1d2ba0e"
+      - file: "rm543_CareDP_15.8_OperatorDP.exe"
+        size: 28080454
+        sha256: "aec83e2838b9f82e7c5f87e6179b960111c9268b3586bd70b068ea17458d1451"
+      - file: "rm543_CareDP_15.9_OperatorDP.exe"
+        size: 22089922
+        sha256: "b9ac5554f1e4e62fa54391677b87b62c0729344b5e3e0a76753f4d983ca15081"
+      - file: "rm543_CareDP_15[1].2_OperatorDP.exe"
+        size: 32165393
+        sha256: "6e3df020d8ae6fcb68190b369cafa021b95f8f22a8596c33c7954ca1d2971ae5"

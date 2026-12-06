@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-images"
+description = "Pre-built dies: the ngfxe.images/1 manifest, gzip and SHA-256 checks, the offer's model, fetching into the die cache"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Every target: the manifest, the gzip member, the checks, the die cache's layout, the offer's model: bytes and text in,
+# facts out.
+[dependencies]
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true }
+# SHA-256 (streaming) and hex
+ngfxe-digest = { workspace = true }
+# gzip member header and trailer fields
+ngfxe-bytes = { workspace = true }
+# registry indexes (ngfxe.registry/1): flash-image/1 entries read as images, an image written as one
+ngfxe-registry = { workspace = true }
+# a signature file's size, for the native fetch
+ngfxe-signing = { workspace = true }
+# the factory stamp's schema id
+ngfxe-emu-proto = { workspace = true }
+# published files are gzip members: DEFLATE and the member's CRC-32
+miniz_oxide = { workspace = true, features = ["with-alloc"] }
+crc32fast = { workspace = true, features = ["std"] }
+
+# Natively: the registry over HTTPS, the die cache and the published folder on disk.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# atomic writes (a die and its stamp in the die cache, a published folder's files); a URL's host
+ngfxe-host = { workspace = true }
+ureq = { workspace = true }
+# the HTTPS setup: roots, rustls on ring, agents, the retry
+ngfxe-http = { workspace = true }
+
+[dev-dependencies]
+# the generator's pair (tests/cases/)
+ngfxe-testkit = { workspace = true }

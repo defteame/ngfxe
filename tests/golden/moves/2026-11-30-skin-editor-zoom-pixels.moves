@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor zooms to 64:1, rules a photo's pixels from 8:1 (an SVG drawing stays
+# sharp), shows a loupe under a held finger, and says where the pointer is.
+#
+# Fails without it [C:run]: pixels.test.tsx (5 tests), 3 of viewport.test.ts's 7 and 3 of SkinEditor.test.tsx's 59,
+# among them "zooms in steps to 64:1 and fits again ...". Moves in the shot matrix: every state with the canvas's foot,
+# and the states zoomed past 4:1. Shot-matrix baselines retaken. No machine or A/B output moves.

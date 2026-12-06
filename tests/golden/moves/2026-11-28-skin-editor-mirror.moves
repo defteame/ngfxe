@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-28): the skin editor's mirror mirrors: the axis is the fit's frame of the view's outlines
+# (`model/skin-edit/axis.ts`), the links are decided at each gesture's start, a partner follows by the mirrored step,
+# and the mirror's panel says why a pair does not answer.
+#
+# Fails without it [C:run]: SkinEditor.test.tsx's "a pair that does not mirror says why, and Make the mirror links it",
+# and draw.test.ts and Canvas.test.tsx. Moves in the shot matrix: every editable skin-editor state; new states
+# skin-editor-mirror, skin-editor-mirror-unlinked and skin-editor-axis. No machine or A/B output moves.

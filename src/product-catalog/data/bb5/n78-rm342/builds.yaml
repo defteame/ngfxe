@@ -1,0 +1,144 @@
+schema: 7
+designator: "RM-342"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-342"
+    packages: 12
+    mcu_sw_versions: 3
+    first_version: "10.136"
+    last_version: "12.046"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AMERICAS"
+census_packages: 10
+
+builds:
+  - build: "c97feaa248b22960c1fc827dc2959e4132327137fc3530bed50ada4c278644ff"
+    version: "10.136"
+    version_source: "sw.txt"
+    date: "08-05-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-342"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-342_10.136_prd.core.fpsx"
+        size: 93296621
+        sha256: "c97feaa248b22960c1fc827dc2959e4132327137fc3530bed50ada4c278644ff"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748544
+        code_id: "bb811310306f3f72aa7e5d2f3f516bd5d3f226b26379ac34755d77febb50f710"
+    packages:
+      - file: "N78 RM-342/RM-342_AMERICAS_PR1.01_10.136_v2.0.exe"
+        size: 81847600
+        sha256: "ccfefecffa84dc5554ddd2b111032d04f69b5d686ef0b51b1958fe7315790c28"
+      - file: "N78 RM-342/RM-342_AMERICAS_PR1.01_10.136_v2.01.exe"
+        size: 75643857
+        sha256: "e2f6253fce9a43b2aa20551aef04a4aa863d7c9456f5329305ab78a6aea7cc17"
+      - file: "N78 RM-342/RM-342_AMERICAS_PR1.01_10.136_v2.02.exe"
+        size: 76153839
+        sha256: "fde1166f288121923d918b30dbcf7bccfc6b71c83815c88dfaf83e8ea44e2ffa"
+      - file: "N78 RM-342/RM-342_AMERICAS_PR1.01_10.136_v2.03.exe"
+        size: 75876973
+        sha256: "8554c8aa4ef046345b6b4f4663d6aef6c6597e4f44b84668b2374ee60b05d8a6"
+  - build: "1cd9cb938780a13487952495f85142472a485224ef7051e88c4acbc2fc444b20"
+    version: "11.043"
+    version_source: "sw.txt"
+    date: "21-05-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-342"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-342_11.043_prd.core.fpsx"
+        size: 88780116
+        sha256: "1cd9cb938780a13487952495f85142472a485224ef7051e88c4acbc2fc444b20"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748692
+        code_id: "3e4900ead54031146efd385d5cc81c24244abc5efcf9b3e9d2ccb9211496fbef"
+    packages:
+      - file: "N78 RM-342/RM-342_AMERICAS_11.043_v3.0.exe"
+        size: 81872083
+        sha256: "8d613dcf12d56521126a2ca50f4f8c7c7ad3c6bf4a4d236dc9bf99824bfd6d90"
+      - file: "N78 RM-342/RM-342_AMERICAS_11.043_v3.03.exe"
+        size: 92805115
+        sha256: "585f63cf3226d0f782f3c9547c89026e1377eb33b7aee5774c779b33ac1bc8b6"
+      - file: "N78 RM-342/RM-342_AMERICAS_11.043_v3.04_2.exe"
+        size: 76113232
+        sha256: "adb14e066e834e0be1360258037a6c05ccf2998613eaf588595f20a5c0a623bf"
+  - build: "cb93f88b6638e854a745943a1d0802e0b94497f25b04828ae0f3e2efe0d94af2"
+    version: "12.046"
+    version_source: "sw.txt"
+    date: "25-06-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-342"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-342_12.046_prd.core.fpsx"
+        size: 88773479
+        sha256: "cb93f88b6638e854a745943a1d0802e0b94497f25b04828ae0f3e2efe0d94af2"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1748696
+        code_id: "fe03aef3795bad3ae95463a4bcafae64e37f51643e30b19ba0aedcf6ef8cf544"
+    packages:
+      - file: "N78 RM-342/RM-342_AMERICAS_12.046_v4.0.exe"
+        size: 81952009
+        sha256: "89d5499bb12b39e08d57a3dd87647c70f1bcaf777fb2c5e2c0944b1e7ac54ae2"
+      - file: "N78 RM-342/RM-342_AMERICAS_12.046_v4.02.exe"
+        size: 84389885
+        sha256: "5d3a4e1e380eae659f92356794022c4d4b5098de694baee80ec410d454e68dbf"
+      - file: "N78 RM-342/RM-342_AMERICAS_12.046_v4.05.exe"
+        size: 75948032
+        sha256: "a9d3119756d14579f455bae5c34090d56ff5cdfe2b137ab5e30a5390e5013756"

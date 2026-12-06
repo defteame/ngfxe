@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): the running phone's Actions gains a group after Network, From the phone: a list of where
+# the phone can call, message and push to talk on the operator network, and what answers each (the echo test and music
+# on hold by their numbers, any other number, any number for messages; push to talk's echo and talker on a phone with
+# its key). The numbers are the network's own (operator-services.json, written by gen ts).
+#
+# The test that fails without it [C:run]: MenuPanel.test.tsx "follows Network: a list of the numbers to use, each with
+# its kind's icon and what answers" (1 of the 24 tests in the file it changes).
+#
+# The shots it moves, in the shot matrix [C:run: the phone screen at 390, 820, 1024, 1440 and 1920, both modes and
+# pointers, against the base commit]: every state that shows Actions, its scroller longer, so its scrollbar's thumb
+# shorter. Beside the stage (1024 px and up, either pointer) the panel opens at Actions: phone, phone-diag,
+# phone-section-actions, and phone-palette and phone-palette-results where the thumb shows through the palette's scrim;
+# at 1920 under a mouse the group itself comes into view at the panel's end. In the 820 px drawer and the phone's sheet
+# only phone-section-actions moves. The other screens' states with the panel open at Actions move as phone does. No
+# machine or A/B output moves.

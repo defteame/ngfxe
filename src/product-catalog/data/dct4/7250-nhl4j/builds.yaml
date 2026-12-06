@@ -1,0 +1,121 @@
+schema: 7
+designator: "NHL-4J"
+census: "joined"
+
+library:
+  - row: 39
+    designator: "NHL-4J"
+    packages: 5
+    mcu_sw_versions: 3
+    first_version: "03.12"
+    last_version: "03.62"
+    source: "prior:manifest row 39"
+census_packages: 5
+
+flash_ids:
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "69f208a966d81150a9a72c83f9f0c31b7bab9b1777eb88dd9d6170489bdd11dc"
+    version: "3.12"
+    version_source: "identity-block"
+    date: "14-02-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4J"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4j_03.120"
+        size: 5883011
+        sha256: "ee4c3bcc7f060dce8af82c8cd32335bfa0d6c18b0e30c5c020a5c3bd19ca0c27"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "3730664cc018cb3d074368165f6f4db40e68f04d4b0bcb41493f6c68722bbcac"
+    packages:
+      - file: "7250.php"
+        size: 39136404
+        sha256: "448e95024cc2b061ddd58aec0dc12420354c2dd4d3848ada80a7b057cb98ede3"
+      - file: "Data.php"
+        size: 30875290
+        sha256: "d14102e2b276d8e7956f76371a91cdf5d61ab48cdf9dbd75348f4cfb15a9169d"
+      - file: "nhl-4j_dp_v_1.0_mcusw3_12.exe"
+        size: 30560931
+        sha256: "eb509a90d5d67037aab9472290d9af9f1768d18ec6c68316f5557b6149a7684d"
+      - file: "nhl4j_314.exe"
+        size: 39149331
+        sha256: "4b51640532a5cef3038656c3de5de849f541e89c90172526be534ac7aac67071"
+  - build: "a2c5cdcf58cfcaf0caff8a287acc718b6966a8963453c0c997c110c577c67332"
+    version: "3.14"
+    version_source: "identity-block"
+    date: "26-03-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4J"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4j_03.140"
+        size: 5883703
+        sha256: "11bc445448ab96018fec7cc759549f2af284d4177ceda4837bb87f7f6d628eff"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "269bd5d6f43accfe3045c9370f86feb3183b053109b9801753ea940b289d1bce"
+    packages:
+      - file: "7250.php"
+        size: 39136404
+        sha256: "448e95024cc2b061ddd58aec0dc12420354c2dd4d3848ada80a7b057cb98ede3"
+      - file: "nhl4j_314.exe"
+        size: 39149331
+        sha256: "4b51640532a5cef3038656c3de5de849f541e89c90172526be534ac7aac67071"
+  - build: "7512fd6611021e1cec88a6f8a2ad39253f04e469e4babb192e068170e0dfa11a"
+    version: "3.62"
+    version_source: "identity-block"
+    date: "18-09-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-4J"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl4j_03.620"
+        size: 5780823
+        sha256: "4e4fa47e06f83d366c715b20e69372b63eb333f6507142a612060411edbdf03b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "1090dbe960fefa3eecb64c96cead35a21591dbdd99f6f431008732f0ca7327e2"
+    packages:
+      - file: "NHL-4J_dp_v_4_0_MCUSW3_62-Oct29-124839.exe"
+        size: 30518903
+        sha256: "a8e690fda7297ba120760e517c92433c8971b32ed01f433e0e73501386d0376e"

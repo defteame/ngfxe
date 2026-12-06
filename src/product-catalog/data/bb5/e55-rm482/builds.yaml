@@ -1,0 +1,82 @@
+schema: 7
+designator: "RM-482"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-482"
+    packages: 24
+    mcu_sw_versions: 5
+    first_version: "021.013"
+    last_version: "034.001"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EUROPE"
+census_packages: 2
+
+builds:
+  - build: "07d613aa0e90b8a6f7810bdcabb92e3d3175b36feea37d813c04c228ac2debc5"
+    version: "033.002"
+    version_source: "sw.txt"
+    date: "10-Feb-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-482"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm482_033.002_prd.core.fpsx"
+        size: 104077984
+        sha256: "07d613aa0e90b8a6f7810bdcabb92e3d3175b36feea37d813c04c228ac2debc5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1827008
+        code_id: "75281388dfcb75476cbcd69aa17357e78e745b9f03860bab6986fbc6083da1c1"
+    packages:
+      - file: "rm482_CareDP_4.0_EUROPE.exe"
+        size: 196544284
+        sha256: "3159833fcdf99dd3981936deb877b0a83e2106fc93d0446e82041476a59c3719"
+  - build: "c8f88821afc06e6fe09f77f6f4629fd86513b6fa1b5db0e73b6dda9026cbd025"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM482_APE_ONLY_09w23v0.040.fpsx"
+        size: 2659453
+        sha256: "c8f88821afc06e6fe09f77f6f4629fd86513b6fa1b5db0e73b6dda9026cbd025"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-482_EUROPE_034.001_v5.02.exe"
+        size: 32244767
+        sha256: "c963afb6d08671c1e1ac1dee624dfda756d2386ad1b76d3fbd0c4421c1fab429"
+      - file: "rm482_CareDP_4.0_EUROPE.exe"
+        size: 196544284
+        sha256: "3159833fcdf99dd3981936deb877b0a83e2106fc93d0446e82041476a59c3719"

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="1000" viewBox="0 0 600 1000">
+  <!-- SPDX-License-Identifier: CC0-1.0 -->
+  <!-- the demo core's two-pose phone (closed-front.svg): a drawing of the package `demo-poses`, its keys and moves where its manifest places them -->
+  <defs>
+  <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#e4e8ee"/>
+  <stop offset="0.5" stop-color="#b8bec8"/>
+  <stop offset="1" stop-color="#8d949f"/>
+  </linearGradient>
+  <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0" stop-color="#7d8490"/>
+  <stop offset="0.08" stop-color="#c9ced6"/>
+  <stop offset="0.92" stop-color="#c9ced6"/>
+  <stop offset="1" stop-color="#7d8490"/>
+  </linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#1d2229"/>
+  <stop offset="1" stop-color="#0b0d10"/>
+  </linearGradient>
+  <linearGradient id="key" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#f4f6f9"/>
+  <stop offset="1" stop-color="#cfd4db"/>
+  </linearGradient>
+  </defs>
+  <rect x="64" y="56" width="472" height="888" rx="70" fill="url(#shell)" stroke="#6f7682" stroke-width="4"/>
+  <rect x="170" y="70" width="260" height="70" rx="20" fill="#cfd4db" stroke="#9aa1ab" stroke-width="2"/>
+  <rect x="250" y="98" width="100" height="14" rx="7" fill="#8d949f"/>
+  <circle cx="270" cy="196" r="4" fill="#59606b"/>
+  <circle cx="285" cy="196" r="4" fill="#59606b"/>
+  <circle cx="300" cy="196" r="4" fill="#59606b"/>
+  <circle cx="315" cy="196" r="4" fill="#59606b"/>
+  <circle cx="330" cy="196" r="4" fill="#59606b"/>
+  <rect x="200" y="232" width="200" height="152" rx="24" fill="#d9dde3" stroke="#8d949f" stroke-width="2"/>
+  <rect x="208" y="240" width="184" height="136" rx="18" fill="url(#glass)"/>
+  <rect x="228" y="260" width="144" height="96" fill="#20262e"/>
+  <path d="M 228 260 L 300 260 L 228 320 Z" fill="#ffffff" opacity="0.06"/>
+  <rect x="58" y="400" width="22" height="64" rx="9" fill="url(#edge)" stroke="#6f7682" stroke-width="2"/>
+  <rect x="58" y="476" width="22" height="64" rx="9" fill="url(#edge)" stroke="#6f7682" stroke-width="2"/>
+  <rect x="96" y="160" width="408" height="680" rx="54" fill="none" stroke="#a3aab4" stroke-width="2"/>
+  <rect x="96" y="870" width="408" height="58" rx="29" fill="url(#edge)" stroke="#6f7682" stroke-width="3"/>
+</svg>

@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-22): the landing site calls ngfxe an emulator, not an experimental one (`words.ts`'s
+# `WORDS.description`, the page's `<meta name="description">`, and `WORDS.about[0]`, the line under the heading).
+#
+# Fails without it [C:run]: the site's `Landing.test.tsx` "says what ngfxe is under one heading", which also holds that
+# no word of the page says "experimental". The shot matrix shoots the app, not the site. No A/B output moves.

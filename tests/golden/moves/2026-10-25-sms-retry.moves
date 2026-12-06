@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-10-25): the network answers an unanswered page. What the service centre holds for a phone that
+# heard its page eight times and did not answer is marked not reachable (TS 23.040's MNRF); the phone's next contact
+# alerts the service centre, which pages again; otherwise it tries again at 30, 60 and 120 s [S]. MACHINE_BEHAVIOUR
+# 15 -> 16; `net` section version 4 (the flag, the next try, the tries: 13 octets).
+#
+# Every snapshot's `net` and `machine` sections move. In the A/B [C:run] the runs whose page goes unanswered (the
+# operator's internet on, the stand-in: settings-cp and settings-oma-refused on the 6220 04.08 and 06.34, settings-in on
+# the four 6610i builds) respond after the eight pages; the late response alerts the service centre and every message
+# comes at the same step. Each such run gains the network's two lines per page; every screen and checkpoint holds.
+
+expect boot/*/*.snap#net,machine
+expect scenarios/**/*.snap#net,machine
+expect scenarios/settings-cp/rh20-*/phase1/run.out
+expect scenarios/settings-oma-refused/rh20-*/phase1/run.out
+expect scenarios/settings-in/rm37-*/phase1/run.out

@@ -1,0 +1,158 @@
+schema: 7
+designator: "RM-509"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-509"
+    packages: 19
+    mcu_sw_versions: 3
+    first_version: "03.80"
+    last_version: "09.73"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 4
+
+builds:
+  - build: "e218e63b8247f6edd1d073eb5e407ba66f9bba51a8b3d76ccbe3ad66b362fc87"
+    version: "03.80"
+    version_source: "identity-block"
+    date: "04-11-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-509"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm509__03.80.mcusw"
+        size: 29542448
+        sha256: "e218e63b8247f6edd1d073eb5e407ba66f9bba51a8b3d76ccbe3ad66b362fc87"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "d40e3dda3cb1f8a91dd049466ce9b11224c95bec532f1230b754e6c1ea1c3c9a"
+    packages:
+      - file: "rm509_CareDP_3.11_OperatorDP.exe"
+        size: 126983455
+        sha256: "ed526e507b40fefa07efc86c93e0b3b9b6ecff1df2aef5dfd27acdbfe963ad8a"
+      - file: "rm510_CareDP_3.10_OperatorDP.exe"
+        size: 78051884
+        sha256: "cb0c4566089d8b1d7989d2b43f7e3f70800f77aa35bce78625cf8a6a8a9da8d1"
+  - build: "7fb6bfc212cbb5a1b5b4bd181249d160569ca415ddd2304ec8dbe41700922848"
+    version: "04.30"
+    version_source: "identity-block"
+    date: "11-02-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-509"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm509__04.30.mcusw"
+        size: 29615152
+        sha256: "7fb6bfc212cbb5a1b5b4bd181249d160569ca415ddd2304ec8dbe41700922848"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "ca07aa0b33b89e94529ca4a28ac88bd656e7fff659c6ed835796a88612d8e004"
+    packages:
+      - file: "rm509_CareDP_3.11_OperatorDP.exe"
+        size: 126983455
+        sha256: "ed526e507b40fefa07efc86c93e0b3b9b6ecff1df2aef5dfd27acdbfe963ad8a"
+  - build: "80618451648dd2de77e9afa16b5b38a6bbd95eef6e3c39f39307108643496cf9"
+    version: "04.35"
+    version_source: "identity-block"
+    date: "20-04-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-509"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm509__04.35.mcusw"
+        size: 29616176
+        sha256: "80618451648dd2de77e9afa16b5b38a6bbd95eef6e3c39f39307108643496cf9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "ca07aa0b33b89e94529ca4a28ac88bd656e7fff659c6ed835796a88612d8e004"
+    packages:
+      - file: "rm509_CareDP_3.11_OperatorDP.exe"
+        size: 126983455
+        sha256: "ed526e507b40fefa07efc86c93e0b3b9b6ecff1df2aef5dfd27acdbfe963ad8a"
+      - file: "rm510_CareDP_3.10_OperatorDP.exe"
+        size: 78051884
+        sha256: "cb0c4566089d8b1d7989d2b43f7e3f70800f77aa35bce78625cf8a6a8a9da8d1"
+  - build: "f548ec906770f54355bf31685b30c48782e0f2fd5cea948bcd0bcb326ce15f69"
+    version: "09.73"
+    version_source: "identity-block"
+    date: "16-08-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-509"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm509__09.73.mcusw"
+        size: 29731907
+        sha256: "f548ec906770f54355bf31685b30c48782e0f2fd5cea948bcd0bcb326ce15f69"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "2dd7419643acddd45d8fad3b963c0e3833d60b61c8f84a6759b15028d5852d21"
+    packages:
+      - file: "rm509_CareDP_3.00_NDT_09.73.exe"
+        size: 67274560
+        sha256: "4c6dd2b0f706d85c0237fe2a6c71a3c4f74c6ad79206836156cb6cbd8eef56a0"
+      - file: "rm509_CareDP_3.11_OperatorDP.exe"
+        size: 126983455
+        sha256: "ed526e507b40fefa07efc86c93e0b3b9b6ecff1df2aef5dfd27acdbfe963ad8a"
+      - file: "rm510_CareDP_3.00_NDT_09.73.exe"
+        size: 44261720
+        sha256: "048992ae276444e30779400405850dd7490dcaab07f0885ae8bfc87aed791b78"
+      - file: "rm510_CareDP_3.10_OperatorDP.exe"
+        size: 78051884
+        sha256: "cb0c4566089d8b1d7989d2b43f7e3f70800f77aa35bce78625cf8a6a8a9da8d1"

@@ -1,0 +1,5 @@
+error: a skipped field is not saved; it takes no #[wire(...)]
+ --> tests/ui/wire_on_skip.rs:7:7
+  |
+7 |     #[wire(u32)]
+  |       ^^^^

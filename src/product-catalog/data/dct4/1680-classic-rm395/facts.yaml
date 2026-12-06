@@ -1,0 +1,384 @@
+schema: 7
+
+summary:
+  designator: "RM-395"
+  aliases: []
+  model: "1680 classic"
+  names:
+    - "1680 classic"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v6.11"
+  pmic:
+    - "UEMCLite v3.0"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 5th"
+  announced: "2008-04-02"
+  released: "2008-07"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-395"
+    evidence: "[C]"
+    source: "prior:manifest row 117"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (the manual names the UPP as the DCT4-generation baseband ASIC); engine 'BB4.0 LiteV2'"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 150, p. 152"
+  names:
+    value: "Nokia 1680 classic (US version)"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 17; zip name"
+  relations:
+    value: "RM-394 = EU 1680 classic (GSM 900/1800); RM-395 = US (GSM 850/1900); RH-118 = 1681 classic (EU, CSTN display, no camera); RM-490 only in the zip name"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 1, p. 17-18"
+  radio:
+    value: "GSM 850/1900 dual band; GPRS class 6"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 17-18"
+  ui_platform:
+    - value: "Series 40 ('OS: ISA', 'UI Style: S40'), MIDP 2.0 Java"
+      evidence: "[C:fw]"
+      source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 18"
+    - value: "S40 5th"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2008-04-02"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1205731 (http://web.archive.org/web/20080405120458/http://www.nokia.com/A4136001?newsid=1205731), read 2026-10-10"
+    note: "Nokia's release: 'Nokia unveils four new devices …' (Growing Together 2008, Johannesburg): the Nokia 1680 classic; expected at the announcement: 'expected to begin shipping in the second quarter of 2008'"
+  released:
+    - value: "2008-07"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_1680_classic-2339.php, read 2026-10-10"
+      note: "GSMArena (a phone database): GSMArena's Announced field: '2008, April. Released 2008, July'; published over the second statement: GSMArena July 2008, Wikipedia June 2008 (unreferenced): GSMArena's is published, being a dated field of a phone database against an unreferenced infobox; neither is a primary source"
+    - value: "2008-06"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_1680_classic, read 2026-10-10"
+      note: "Wikipedia: Wikipedia's infobox: available '2008, 6' (no reference given)"
+  dates:
+    value: "manual Issue 1 04/2008, Issue 2 10/2008"
+    evidence: "[C:fw]"
+    source: "zip folder names"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 150"
+  main_asic:
+    value: "UPP8M v6.11, not UPP4M: the engine BOM of the EU sibling RM-394 lists D2800 'UPP8Mv6.11 production new security mode', 4377463, and the manual's baseband description bases the core on the UPP8M and names 'UPP8Mv6.11'; 'UPP4M' appears once, in a troubleshooting sentence '(UEMCLite, UPP4M, FLASH)' that the 2630 manual carries identically"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 13; doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 150, p. 56"
+  arm_core:
+    value: "ARM7TDMI rev4 16/32-bit RISC MCU core"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 150"
+  clocks:
+    value: "26 MHz reference oscillator at the RF IC (N7600), divided by 2 to 13 MHz inside the UPP; 32 kHz sleep clock/RTC in the UEMCLite"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 119, p. 150"
+  dsp:
+    - value: "one TI Lead3 16-bit DSP 'phase2+' core with DMA controller inside the UPP"
+      evidence: "[C:fw]"
+      source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 150"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 117)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMCLITE V3.0 WD ENA lead-free TFBGA120, D2200, 4376521 (RM-394 BOM); 'UEMCLITE_V3.0_WD_ENA' on the schematics"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 12; doc:rh118/Schematics/1680classic_RM-394_schematics_v1_0 p. 1"
+  companions:
+    value: "camera accelerator 'UPP HWA STV0975 56TFBGA' (N3303, 4377180); audio amplifier TPA2010D1YZF (N2150, 4349805); LED DC/DC TK65600 (N2400, 4342981); 1.8 V regulator (N3301); no Bluetooth/FM chip in the BOM"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 17-20; doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 18"
+  rf:
+    value: "'HUGIN+ PMB3258V1.1 B9C' (N7600, 4380103; 'Mjoelner' in the manual text); FEM 'RF3283E5.2 TX/RX DualBand EU GSM' (N7700, 4355027) on RM-394 — the US part of RM-395 is not listed; 26 MHz crystal B7600 (4510333)"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 10, r. 21-22; doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 81, p. 119"
+
+memory:
+  flash:
+    value: "256 Mbit NOR in the combo D3000 'COMBO 256M NOR + 32M PSRAM FBGA48', 4347980 (RM-394 BOM); '256Mbit flash' in the manual text"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 14; doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 150"
+  ram:
+    value: "32 Mbit PSRAM in the combo (BOM and manual text); the manual prints 4.5 Mbit internal RAM for the UPP8M"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 14; doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 150"
+  nand_combo:
+    value: "combo NOR 256 Mbit + PsRAM 32 Mbit; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 150"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+  user_drive:
+    value: "'user data' in the NOR flash"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 150"
+
+parts:
+  display:
+    value: "TFT 128x160, 65536 colours: 'LCD AM TFT a-Si 128 x 160 COG Bengal' 4850175 (earlier 4850174); RH-118: CSTN; 24-pin board-to-board"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Mechanical SPL' r. 21-22; doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 18, p. 150, p. 158"
+  keypad:
+    value: "bar; keymat with 4-way navigation and centre select; 5x5 matrix of 21 keys on the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 150, p. 158"
+  camera:
+    value: "VGA: 'CAMERA MOD CMOS SMIA65 VGA-SE 640x480' 4858040, through the STV0975 accelerator (not on RH-118)"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Mechanical SPL' r. 33; doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 20; doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 18"
+  audio:
+    value: "16 mm 'Slim Malt' IHF speaker on the amplifier TPA2010D1YZF (N2150); earpiece"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 17; doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 18, p. 150"
+  fm:
+    value: "none in the feature list"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 18"
+  bluetooth:
+    value: "none in the feature list"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 18"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 18"
+  usb:
+    value: "none stated for the phone"
+    evidence: "[C:fw]"
+    source: "doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 18"
+  connector:
+    value: "system connector X2002 'CONN SYST AV2.5 Easyflash Dynamo' (5469663): Easy Flash II + 2.5 mm AV; battery BL-5CA"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 33; doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 18, p. 20"
+  vibra:
+    value: "SMD vibra motor (M2000, 6801147)"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 16; doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 18"
+  lights:
+    value: "white LEDs (V2403, V2404) on the DC/DC driver TK65600 (N2400), controlled by UEMCLite DLIGHT"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 18, r. 29-30; doc:rh118/L3 L4 Issue 2 2008-10/1680classic_RM-394_395_1681c_RH-118_20SM_L3&4_v2_0 p. 150"
+  sensors:
+    value: "no hall IC in the RM-394 BOM"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Components of Engine Module' (no N2000 line)"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "prior:work and the hardware matrix file this phone under UPP4M; the BOM and the baseband description say UPP8M v6.11 with a 256 + 32 Mbit combo; the spare-part bulletin names the RM-512 (2330c) transceiver as the swap unit for the 1680c RM-394"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Components of Engine Module' r. 13; doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'SWAP' r. 16-17"
+
+boards:
+  engine:
+    value: "PWB '2ns_30a' (test and assembly drawing file names on the schematics); care BOR code 0084628 for RM-394"
+    evidence: "[C:fw]"
+    source: "doc:rh118/Schematics/1680classic_RM-394_schematics_v1_0 p. 10-11; doc:rh118/Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls sheet 'Front' r. 26"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 117"
+
+hardware:
+  - item: "upp8m-v6"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0975"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "cam-smia"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor256-psram32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP4M (prior:manifest row 117)"
+      finding: "UPP8M v6.11 (D2800, 4377463), UEMCLite V3.0, combo 256M NOR + 32M PSRAM; the only 'UPP4M' is one troubleshooting sentence that the 2630 manual carries identically"
+      source: "reading:dct4: RM-394 spare-part sheet r. 12-14; L3/L4 Issue 2 p. 150, p. 56"
+  questions:
+    - question: "the accepted ASIC ids of the images: UPP8M v6.11 expected, not UPP4M"
+      closes_by: "firmware"
+      source: "reading:dct4"
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 117
+      designator: "RM-395"
+      family: "UPP4M"
+      model: "1680 classic"
+      network: "GSM"
+      main_asic: "UPP4M"
+      companion: "UEMCLite"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rh118: L1/L2 1.0-3.0, L3/L4 Issue 1 2008-04 and Issue 2 2008-10 (one PDF each), schematics 1.0 for RM-394 (11 pages, partial text layer), 'Spare Parts/1680_Classic_RM-394_Spare_Part_bulletin.xls' (engine BOM with codes, RM-394). Read: Issue 2 p. 1, 17-20, 56, 81, 119, 150-158; schematics p. 1-2, 8, 10-11; the spreadsheet. Nothing RM-395-specific beyond the band statement. Note: the system-module chapter is shared text."
+  documents_status: null
+  web: []

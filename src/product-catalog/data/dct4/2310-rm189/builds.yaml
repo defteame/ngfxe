@@ -1,0 +1,450 @@
+schema: 7
+designator: "RM-189"
+census: "joined"
+
+library:
+  - row: 139
+    designator: "RM-189"
+    packages: 14
+    mcu_sw_versions: 10
+    first_version: "02.10"
+    last_version: "06.52"
+    source: "prior:manifest row 139"
+census_packages: 14
+
+flash_ids:
+  - "0020:8828"
+  - "0020:88C0"
+  - "0020:88DA"
+  - "00EC:2227"
+  - "00EC:2268"
+  - "00EC:22E8"
+  - "00EC:22F0"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "7c233e41be2d4f8a75cf477b0401161292c711dca072c1f211e6e7d2fa05b849"
+    version: "2.10"
+    version_source: "identity-block"
+    date: "02-05-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-189"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm189_02.100"
+        size: 1978944
+        sha256: "5deccf33a480fccf48d2a8f9269ccfab422278a8ca9c6552163b3917317ce21d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 384764
+        code_id: "d9de28b44d888aaff94599e357e614de41c9e0577e00ab1f339e66e918ccece9"
+    packages:
+      - file: "RM-189_dp_v_03_00_MCUSW3_21.exe"
+        size: 122126745
+        sha256: "a9125175abda0121bf5183cdbb8c6573ccf15b29d9dec89d96ef2dc9937fec2f"
+      - file: "RM-189_dp_v_03_02_MCUSW3_21.exe"
+        size: 122166444
+        sha256: "89410697c1ecb6bccfe1db8b095ad3aa7ccc3f4760794138a11fcc9f79fe6368"
+      - file: "RM-189_dp_v_03_04_MCUSW3_21.exe"
+        size: 122307358
+        sha256: "2194afcef9887359b71443ecca8edd25bbaca3d66e837cd367adb7e7988557cd"
+  - build: "6ed239f63dd152008addd79f4df202e7042d3ddc16bd3e6ff71201f8995c634c"
+    version: "3.10"
+    version_source: "identity-block"
+    date: "08-06-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-189"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm189_03.100"
+        size: 2009436
+        sha256: "daf8901533a74f86e000137e27c84b18cd3a1422eafed4774ab1675507c1d50f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 384764
+        code_id: "efdfe431e36691724e479cb049dacedb4a122a4b0e53cc14ba268409e693fe25"
+    packages:
+      - file: "RM-189_dp_v_02_31_MCUSW3_10.exe"
+        size: 62512193
+        sha256: "f98fe3252eadb5e4f5d5de168e67a1fc11ed08719600f15437968cd16a1e3b47"
+  - build: "fe638dcc428c1e562562fc34571dc162000f344257b9219353f14c651f7a401c"
+    version: "3.21"
+    version_source: "identity-block"
+    date: "20-07-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-189"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm189_03.210"
+        size: 2009996
+        sha256: "5c2f8d774a48d06983268426b32c8cfd4fd86af27ef6d11a0e5f2feef370f4e8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 384764
+        code_id: "591b6ac43e8026bfafde2a99f762191515ee13302dcb0f26292c3d048a0e3c3a"
+    packages:
+      - file: "RM-189_dp_v_03_00_MCUSW3_21.exe"
+        size: 122126745
+        sha256: "a9125175abda0121bf5183cdbb8c6573ccf15b29d9dec89d96ef2dc9937fec2f"
+      - file: "RM-189_dp_v_03_02_MCUSW3_21.exe"
+        size: 122166444
+        sha256: "89410697c1ecb6bccfe1db8b095ad3aa7ccc3f4760794138a11fcc9f79fe6368"
+      - file: "RM-189_dp_v_03_04_MCUSW3_21.exe"
+        size: 122307358
+        sha256: "2194afcef9887359b71443ecca8edd25bbaca3d66e837cd367adb7e7988557cd"
+  - build: "9bc5bf9890f335550c01b08fe17c2b82be10767213a6de51bcecb5de1065a084"
+    version: "3.31"
+    version_source: "identity-block"
+    date: "29-08-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-189"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm189_03.310"
+        size: 2010380
+        sha256: "577ab9f235a17b0de93319b6cf7a55d2777ba4ce823a8bf2b27d519f7ae6339b"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 384764
+        code_id: "f9ab2f5575303e2e00c9a165083534e53d3c30e1ed4930ba56bdc9d05a01dc1a"
+    packages:
+      - file: "RM-189_dp_v_05_00_MCUSW3_31.exe"
+        size: 63063031
+        sha256: "0d0d19ebb3e6075cf1c3803e433b5cb7dd6ff61bd07d5c890ee3017429cdb3a3"
+      - file: "RM-189_dp_v_05_01_MCUSW3_31.exe"
+        size: 63180365
+        sha256: "0d980af8a2281666150f8255949ee92335a52df36d8d69cfb1ebfb01af260fda"
+      - file: "RM-189_dp_v_05_02_MCUSW3_31.exe"
+        size: 63231790
+        sha256: "b45c463ec414ec020447cf2cd0a1ad2b66462375eef9ddf6921c570f40040dcc"
+  - build: "33a371b0a7a0c46b815102e0dd25b5ba73ebaba5d77699c74f837adabc65ccd8"
+    version: "5.10"
+    version_source: "identity-block"
+    date: "17-11-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-189"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm189_05.100"
+        size: 2008860
+        sha256: "d1c61c6434fccf69de3dc716eb87682b9d767ca20b666e139de6383f85453535"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 385020
+        code_id: "e4f145a53bd0878e3843a5fb664b207909d81c550d8c1acfdd47fc53f9737f85"
+    packages:
+      - file: "RM-189_dp_v_06_03_MCUSW5_10.exe"
+        size: 76617413
+        sha256: "8f92e93372f90a2c524bc9b348d7e1b66d8c0b36e8e8de6e954a276c6ef48b2c"
+      - file: "RM189_dp_v_06_01_MCUSW5_10.exe"
+        size: 76572837
+        sha256: "9cf23064de11cc74987160dac7133004e438726481c9796cd20e71b1ad7a62f6"
+  - build: "6d444af8d4b3c09554ed1dc0bb0215681afd0f3c84c9c26ae6ba5e280ae358b1"
+    version: "5.90"
+    version_source: "identity-block"
+    date: "19-04-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-189"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm189_05.900"
+        size: 2010508
+        sha256: "85af58192b96db1c16e7f8e5b597135b1a60c15cf92bcfc791506bd0b896080a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 385020
+        code_id: "1e904335f43c4e61e4f9b1b215f5a546a143a60a4d3ab1ee28046c331b7970ff"
+    packages:
+      - file: "RM-189_dp_v_09_00_MCUSW5_90.exe"
+        size: 95188954
+        sha256: "80616d387cd41d1e34c48eac0f13115e4ae300a42aefe549f177e0548938a99f"
+  - build: "7f6446d44e01d5ea887360539285838f3d519b483d70ff31448fb83282a06755"
+    version: "6.30"
+    version_source: "identity-block"
+    date: "20-06-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-189"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm189_06.300"
+        size: 2012968
+        sha256: "cfe4fb709bdec47e6936a9c336ec59b47ca6edaba5b5c3867076012f56db787e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 385020
+        code_id: "f16048e4e06822329eede7bff9e03ed06b541ad0ed6fe0d79c2e59a934711523"
+    packages:
+      - file: "RM-189_dp_v_12_50_MCUSW6_30.exe"
+        size: 105413015
+        sha256: "164d8b3f58215e3c3a1d6c872979fbba523457e92c9cfa42f96d2b435eaaa2a2"
+      - file: "RM-189_dp_v_12_60_MCUSW6_30.exe"
+        size: 8292335
+        sha256: "a721800a3d4715da46501cc2ba603a3a039a9998ad738a44f4eb159509fc7505"
+  - build: "d98814950bf62b84eb0e46e4f136d93b2d306fdd42d9fa1c06c679a33b0fb3a4"
+    version: "6.33"
+    version_source: "identity-block"
+    date: "03-09-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-189"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm189_06.330"
+        size: 1995382
+        sha256: "cdd34a8b84876673a298f71042eba34923a50321fdc23aff43f4de44c1ab2474"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 385020
+        code_id: "b071ece7a90a40cb77369d3ca1ee36e1a8a26152547a4a0549cfde0f56b64ac3"
+    packages:
+      - file: "RM-189_dp_v_14_00_SW650.exe"
+        size: 207611432
+        sha256: "bd2604501906df46d6010c0aa71ed8784b5dc9a899448271dc6785f1690577b0"
+  - build: "f162f7e04022cbc5979441ca0ff10a6e993c51e2edfc3b17451712fb60c85cdf"
+    version: "6.50"
+    version_source: "identity-block"
+    date: "30-10-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-189"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm189_06.500"
+        size: 1995478
+        sha256: "de38395dea84b6282ee5f088495a4d5748b78f27b04ed75c0c50c438b7cff641"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 385020
+        code_id: "c26b273502885976fec5b2314021c8b4582988a286d55f91310fe688a8a81aaf"
+    packages:
+      - file: "RM-189_dp_v_14_00_SW650.exe"
+        size: 207611432
+        sha256: "bd2604501906df46d6010c0aa71ed8784b5dc9a899448271dc6785f1690577b0"
+  - build: "2265d06a2cdf366dc46beff05ecaa9fc9c289ab2dd63de7dd63c28a425dc55cc"
+    version: "6.52"
+    version_source: "identity-block"
+    date: "11-12-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-189"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "1201"
+      - "2030"
+      - "2031"
+      - "2032"
+      - "2033"
+      - "2140"
+      - "2142"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm189_06.520"
+        size: 1995526
+        sha256: "18133e121237162c262335190191bc10a8b319ccf9fdd5bcccc6d08178f7324d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 385020
+        code_id: "1b99ffe2c9d139a8e5a5025e8bd9d8a06341aa67ee3e5a910662021808813130"
+    packages:
+      - file: "RM-189_dp_v_15_00.exe"
+        size: 107607648
+        sha256: "ce16c0ef64ed6056cf6151c6d05f1e4a0449b311267a22d436881652a28800af"

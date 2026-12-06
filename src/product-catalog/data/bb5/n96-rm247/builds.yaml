@@ -1,0 +1,468 @@
+schema: 7
+designator: "RM-247"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-247"
+    packages: 91
+    mcu_sw_versions: 8
+    first_version: "10.065"
+    last_version: "30.101"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: AND APAC EMEA LIGHT LTA SWAP"
+census_packages: 71
+
+builds:
+  - build: "21e47e232423c0e6c2d1d1cfdaa78829da061cbeee3c0e93d4f0fdc79bdb1ba0"
+    version: "10.065"
+    version_source: "sw.txt"
+    date: "22-08-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-247"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-247_10.065_prd.core.fpsx"
+        size: 92438966
+        sha256: "21e47e232423c0e6c2d1d1cfdaa78829da061cbeee3c0e93d4f0fdc79bdb1ba0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1822122
+        code_id: "f1c7ccd40b61d16b98c5d35066eadf91aec866bd227959fcf867e0ca49785340"
+    packages:
+      - file: "N96 RM-247/RM-247_APAC_10.065_v01.00.exe"
+        size: 97436981
+        sha256: "322a77d6823081bab7357b0679282bc31843cba428021bd1ef058ac9dafb55ba"
+      - file: "N96 RM-247/RM-247_EMEA_10.065_v01.00.exe"
+        size: 149228132
+        sha256: "5972600551aa0daa60e8cbe9885c5febc6aef0b509e03f6a29c9bba9cc8d2374"
+      - file: "N96 RM-247/RM-247_EMEA_10.065_v1.01.exe"
+        size: 83658165
+        sha256: "39a4e29e2fd48688d316081de5c078b48a590a598bcd9a54f3acc62b1be96010"
+      - file: "N96 RM-247/RM-247_EMEA_10.065_v1.03.exe"
+        size: 107609338
+        sha256: "4aa5b7dea2f6534d2788d86aaa7dbb284cf5a1b95f4b41453049b07980f048fe"
+      - file: "N96 RM-247/RM-247_EMEA_10.065_v1.05.exe"
+        size: 75974980
+        sha256: "198ec9657fc72e0c54704cbfe49d374a6e1740107fa1baddbf2178c36ddd8a63"
+      - file: "N96 RM-247/RM-247_EMEA_10.065_v1.06.exe"
+        size: 110652122
+        sha256: "694320a4e79f112cdaa0d35de5ee93bfbfdb4faa4ffcedce1ed19b0bfb46db22"
+      - file: "N96 RM-247/RM-247_EMEA_10.065_v1.07.exe"
+        size: 126161346
+        sha256: "6d2945a337ae6c6a443f62f6d4310f3b31e336b05095b13b353e51a9821b651d"
+      - file: "N96 RM-247/RM-247_EMEA_10.065_v1.08.exe"
+        size: 69713886
+        sha256: "e6e965ccbefdb90047ea598ccff75e433de150fe31c68320a6f2f79d8faf9d1b"
+      - file: "N96 RM-247/RM-247_EMEA_10.065_v1.09.exe"
+        size: 72513315
+        sha256: "a90d5e51c126dcd61854b73072523f76ecbb7209fc47f90dd54311281f7748fb"
+      - file: "N96 RM-247/RM-247_LIGHT_SWAP_AND_SWAP_10.065_v01.00.exe"
+        size: 69403426
+        sha256: "5183d5a665fd1926a4c647d31301fe8d86f175aedaa6f23b5f2e2839d621f8e5"
+      - file: "N96 RM-247/RM-247_LTA_10.065_v01.00.exe"
+        size: 68219713
+        sha256: "80198f1bc5caa52cb6ec036c911d0ced8e5d786c550296064c714ea64d427120"
+      - file: "N96 RM-247/RM-247_LTA_10.065_v1.01.exe"
+        size: 68408347
+        sha256: "fef3652788826782ad3c4784ee54042bd8bd518d8a9976444b4c47e66f98a963"
+  - build: "768985c7f2af0218aa8f4ac7111e87eef70d4babeaf21da8817b0ea165117906"
+    version: "11.018"
+    version_source: "sw.txt"
+    date: "13-09-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-247"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-247_11.018_prd.core.fpsx"
+        size: 93677384
+        sha256: "768985c7f2af0218aa8f4ac7111e87eef70d4babeaf21da8817b0ea165117906"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1822174
+        code_id: "6ae4a3ccdcef52cd0ea68c7ab919cc37389d8b53df29c1fc6b6eb8669a8d6b99"
+    packages:
+      - file: "N96 RM-247/RM-247_APAC_11.018_v02.00.exe"
+        size: 98077314
+        sha256: "86a1456b5524da05d4dc7ad2841602c6a3e79f4b415c60398d8adc8af982186e"
+      - file: "N96 RM-247/RM-247_EMEA_11.018_v02.00.exe"
+        size: 150511997
+        sha256: "b8a66b334148ba047dd76efe0e7af8418971cd1cb79ab923e5124ecbebb27d70"
+      - file: "N96 RM-247/RM-247_EMEA_11.018_v2.01.exe"
+        size: 100328769
+        sha256: "7a5ef174096db0596e748a56830f80d1ca80936442e6d27f6d2d8bc3474a6627"
+      - file: "N96 RM-247/RM-247_EMEA_11.018_v2.02.exe"
+        size: 121396146
+        sha256: "59f29112321a802ad6744bfc0ce554db6a97a00539b482d28f7a2499adb7e8d6"
+      - file: "N96 RM-247/RM-247_EMEA_11.018_v2.03.exe"
+        size: 80229808
+        sha256: "3d568c214f59b6ad54329cd81725be0f01b33796d98e5527544d411c6afc1205"
+      - file: "N96 RM-247/RM-247_EMEA_11.018_v2.05.exe"
+        size: 88886017
+        sha256: "bf15e6e1f05d64570d5d7123ba4ef5553be41c77b358532cd79251e31c3bac70"
+      - file: "N96 RM-247/RM-247_EMEA_11.018_v2.06.exe"
+        size: 71855718
+        sha256: "15990c158b2301e29256b9d87feb6803787d15bad1a0ecdba6819b3088e6071b"
+      - file: "N96 RM-247/RM-247_EMEA_11.018_v2.07.exe"
+        size: 76005662
+        sha256: "c83e861d0d9e2f771c331f27b8b40bf752c2f7575c96378fb3b7eb422f1f2781"
+      - file: "N96 RM-247/RM-247_EMEA_11.018_v2.08.exe"
+        size: 76859518
+        sha256: "dc63f4ab59f42448eaccd10cde5c0493297778e2d1cd811363a35b8e091f1b59"
+      - file: "N96 RM-247/RM-247_LTA_11.018_v02.00.exe"
+        size: 68852082
+        sha256: "f3844fa8231996df1f39f854deb4a5e36672e64adc7190a3dbc96764a2254816"
+  - build: "9f50518d13b3debc315ea189351bc0eb234b85eb38ccdec781177e2c92c549da"
+    version: "11.101"
+    version_source: "sw.txt"
+    date: "23-09-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-247"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-247_11.101_prd.core.fpsx"
+        size: 93685576
+        sha256: "9f50518d13b3debc315ea189351bc0eb234b85eb38ccdec781177e2c92c549da"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1822174
+        code_id: "6ae4a3ccdcef52cd0ea68c7ab919cc37389d8b53df29c1fc6b6eb8669a8d6b99"
+    packages:
+      - file: "N96 RM-247/RM-247_EMEA_11.101_v03.00.exe"
+        size: 150529071
+        sha256: "697a717478e67467b545dee6f5af934a63ee403143401d16644c506e0b69c112"
+      - file: "N96 RM-247/RM-247_EMEA_11.101_v3.01.exe"
+        size: 110400191
+        sha256: "c9de95145ec859a2aa4a01246d0915076f020ea5821beee2d8c709cf4f2dace1"
+      - file: "N96 RM-247/RM-247_EMEA_11.101_v3.02.exe"
+        size: 141878308
+        sha256: "7fc82c9fe3c35920eb2eef27559baeeac5d0b58a99a986835b0a0c2b1f28a059"
+      - file: "N96 RM-247/RM-247_EMEA_11.101_v3.04.exe"
+        size: 111566882
+        sha256: "be5ae9a960d7aea17b8aae7f0fb087995ed64e15d8125f05332a3d96914612b9"
+      - file: "N96 RM-247/RM-247_EMEA_11.101_v3.05.exe"
+        size: 70225107
+        sha256: "1cc0f6c9852400008ade684c1da55748c180a3162005547112e6fd5967d5e6b1"
+      - file: "N96 RM-247/RM-247_LTA_11.101_v03.00.exe"
+        size: 68850175
+        sha256: "40c1150f7543737ead843a450eb90fd5d5d23ec54ea9fb1fc46b48a759a1ef2b"
+  - build: "9288ee28e5bba9e8c7c965e358bd5644dacb4605f49c4ec16e6ea06863928f64"
+    version: "12.043"
+    version_source: "sw.txt"
+    date: "26-11-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-247"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-247_12.043_prd.core.fpsx"
+        size: 93030988
+        sha256: "9288ee28e5bba9e8c7c965e358bd5644dacb4605f49c4ec16e6ea06863928f64"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1821642
+        code_id: "2be45cec8f5fb82d5c51eedc24eaadf018c43cf0bace024fadf11cabfa83dc1b"
+    packages:
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v04.00.exe"
+        size: 146268107
+        sha256: "ba89fabf32e529b19c25fef835353b401e19a5dccc44da6fdb9560396998a64e"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v04.02.exe"
+        size: 146267824
+        sha256: "52c152959e1548511bd86bdae591ab1fdd45e33d7b0f953d25cb235faf406e07"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.01.exe"
+        size: 119893240
+        sha256: "22de309d196d0f074f7c4a8f74d898fae907e57a4a1274eb2ab9312bdb56c4f6"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.03.exe"
+        size: 116215825
+        sha256: "6ba3fe25234e69a4c8939bca7c6042c2790442422c56969a98188d961fb7c906"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.04.exe"
+        size: 85012744
+        sha256: "408c98ce83cadfd98520c3fc8776bec8a5b26adb9d36abfeda3b6b416ab04573"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.05.exe"
+        size: 98299900
+        sha256: "74414452db093cd3f8c44763c4be3d5c62e0dcc104b4c3b5980abb49c9599cf9"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.06.exe"
+        size: 70971775
+        sha256: "0cac3dae135e54e83e17b69fc86f9fcc25837f234e119d0d8e6691072b6894cb"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.07.exe"
+        size: 114329251
+        sha256: "acfc828742f50b4dd82d8b3fda088240214829e70c4fcdca464b83ae6a2b42b1"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.09.exe"
+        size: 70540754
+        sha256: "381b3646cab50478906fbb90c94367703363cc28247bc7c82ee905107ee10fe6"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.10.exe"
+        size: 85027698
+        sha256: "7e88ba6b33c36e1fe6077c9379d894a174143678dd2cb9f7aba80553270ed6b5"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.22.exe"
+        size: 72387790
+        sha256: "41991918477966e18dc58ddf495de492ea3d52cde40a2e26244d06baf78b163b"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.23.exe"
+        size: 82490768
+        sha256: "6e19011102ad6174409dda7461bb58936db439f9950f5d7285483f51401f6d45"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.24.exe"
+        size: 74026409
+        sha256: "c0e4b7d8186d50bb9438296cd16ed0c27fe2b4268ae0e73752ca1608be1ec721"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.25.exe"
+        size: 81898098
+        sha256: "f805a60bf8f3adcf49964cbfa3471f829005940ff0a368d5aa6ce2c0d55051f0"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.26.exe"
+        size: 84702008
+        sha256: "4674a3dac261b300e510d78d6eb520392bedd8c0aa2256f5419fa0b5689f6ad6"
+      - file: "N96 RM-247/RM-247_EMEA_12.043_v4.27.exe"
+        size: 77065422
+        sha256: "063fbe7a1a30ad3b4d99eca2506243d4522c2d74e4d8c8eb3f277f01ea374776"
+  - build: "fd5d79df5a3550205dce539356297dcd37e4db8faf57f74291a5cd9874c57eb1"
+    version: "20.050"
+    version_source: "sw.txt"
+    date: "20-03-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-247"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-247_20.050_prd.core.fpsx"
+        size: 101503109
+        sha256: "fd5d79df5a3550205dce539356297dcd37e4db8faf57f74291a5cd9874c57eb1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1821682
+        code_id: "85c77f73784b232f42e1588b755bbd06033b18865876ba1937abaa09f235335d"
+    packages:
+      - file: "N96 RM-247/RM-247_EMEA_20.050_v5.02.exe"
+        size: 77612410
+        sha256: "025b7cc10fdde1be492d0bb366732f26042cfde3f9420ceefbcb5c4d5da44302"
+      - file: "N96 RM-247/RM_247_EMEA_20.050_v05.00.exe"
+        size: 147979542
+        sha256: "338b6877c4bd5dbd091b6a8ff0d25965918c5f1d32a9c35f5cfaeffaaa2a6d10"
+  - build: "4ae64dd313442214e0dd909edcea0bfc575d3948f2194ac0b41b7d86a3442e8d"
+    version: "21.003"
+    version_source: "sw.txt"
+    date: "27-06-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-247"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-247_21.003_prd.core.fpsx"
+        size: 101678481
+        sha256: "4ae64dd313442214e0dd909edcea0bfc575d3948f2194ac0b41b7d86a3442e8d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1821682
+        code_id: "85c77f73784b232f42e1588b755bbd06033b18865876ba1937abaa09f235335d"
+    packages:
+      - file: "N96 RM-247/RM-247_EMEA_21.003_v6.0.exe"
+        size: 79087818
+        sha256: "bbda970cf4b901f18423f797c7f7a9973c9f59b20695b7157f604606139f73e9"
+  - build: "d321547a8bd2a27b97f56dcddcfb35d5c629965e358cda45163e39d838f31cb3"
+    version: "30.033"
+    version_source: "sw.txt"
+    date: "18-06-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-247"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-247_30.033_prd.core.fpsx"
+        size: 102058946
+        sha256: "d321547a8bd2a27b97f56dcddcfb35d5c629965e358cda45163e39d838f31cb3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1821614
+        code_id: "f19efb7926f49d789dd0015d6423e6856da3dfbad76ee9022ae6794ea1065dd4"
+    packages:
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v07.00.exe"
+        size: 148877226
+        sha256: "4100809423a8ad8b7b2ab9ccc45217625254247e272cc0f7e62dbd338f81ac7f"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v07.10.exe"
+        size: 148871928
+        sha256: "570d243002ee5ecf4e33408f984673e9cc6a0998b78168d4b653bab44befc694"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.01.exe"
+        size: 77711582
+        sha256: "9bc2338cfc0ed75adac368b718ea37df34c2c810bc9c4cabb174348d757dbea1"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.02.exe"
+        size: 87568865
+        sha256: "69f7066a0b278e98433d2787d0ed916aade49831ee1f19c06f2d06846fcfbc66"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.03.exe"
+        size: 90767308
+        sha256: "57781f0388b6c2dc520ad702b711182259096780069092bb0ca18dd2bf53deba"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.04.exe"
+        size: 85965041
+        sha256: "9fd1d1a43129236a67c5360f9aa44ae2118b7b78ec1d42dffe6f33f709717534"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.05.exe"
+        size: 78476309
+        sha256: "547a293b844651e12dac5e6353b0e55d320fdc9b978b53cef682c70574e2e7a7"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.06.exe"
+        size: 86034244
+        sha256: "caa3c16f36813d1aa12e9a0befbe67c9b0b52a82a1d49f34ad001eac39924c98"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.07.exe"
+        size: 76196094
+        sha256: "5fb48b5480aa49c349d5c12172e5b06be59eda0b2fc67308e7468113860f9e7c"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.08.exe"
+        size: 77959087
+        sha256: "11c0f659f60a97067b9484122b34b2bc7afdff18f3a2ca595623d13499ce09c0"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.09.exe"
+        size: 75752648
+        sha256: "11740f8aa3a80f46a37491e574a86fff2ab216ae67666c7ef48acaa81afcbf0d"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.11.exe"
+        size: 73543638
+        sha256: "f28c4ef14ef5281e509b0c757129c2269da5649aa3e9657ac15c9efe7bad3641"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.12.exe"
+        size: 76977344
+        sha256: "91de80dfb49ba9513ab9ab6aa995c343b845bb5e3f0d2ae021da2b1387a7faf3"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.13.exe"
+        size: 83434146
+        sha256: "f88d269572fe1abf61ac5cd47fda44d5203fc8f1f2a5e8c00254f070d2f4c2da"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.14.exe"
+        size: 87753017
+        sha256: "bbaf4bf8a88b84215bda36f248f203cabe5df84ff75bd87659fa0d0aa5c3058b"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.15.exe"
+        size: 92250941
+        sha256: "508d789261c1d176a7f75f9c1c153237f481a28f1defff6e0ac04ce2650247e4"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.16.exe"
+        size: 76753072
+        sha256: "7c6f097f865fddd80d01eb5ba036492060b120f1ee2f633f18ebf87d10f859ee"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.17.exe"
+        size: 76782526
+        sha256: "b7f3907e53d0777e2c8fef45f45ab7dc0a13097cd15448c142b11268c906346c"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.18.exe"
+        size: 96847131
+        sha256: "e15a9732f10e424aceb003475904acbda1770f792e89901849a73bae4cf9d26c"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.19.exe"
+        size: 75872605
+        sha256: "25796a250496509e8e5e421fcf7f02b8d1385066f26233f07de831173c6559a9"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.20.exe"
+        size: 79091314
+        sha256: "b4a397c67757d514d738f758c261fbbd53914c8344820045574c5359984342ad"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.21.exe"
+        size: 79011258
+        sha256: "f9826ead54180102228903fdce77c17ba3636c3dea94cf332917bda1c57decd3"
+      - file: "N96 RM-247/RM-247_EMEA_30.033_v7.22.exe"
+        size: 79489412
+        sha256: "7a472c864ec296c0f92b5711d0cb10cdcdae7c730b49f3c691a787ae344dddda"
+  - build: "e4eff6a51d3097cc4bd0d6e59e1e47387d7d50d19ee6e3d4ef6334dcef6931c0"
+    version: "30.101"
+    version_source: "sw.txt"
+    date: "23-09-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-247"
+    asic_ids:
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-247_30.101_prd.core.fpsx"
+        size: 102071746
+        sha256: "e4eff6a51d3097cc4bd0d6e59e1e47387d7d50d19ee6e3d4ef6334dcef6931c0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1821614
+        code_id: "f19efb7926f49d789dd0015d6423e6856da3dfbad76ee9022ae6794ea1065dd4"
+    packages:
+      - file: "N96 RM-247/RM-247_EMEA_30.101_v08.00.exe"
+        size: 75694618
+        sha256: "1b1dbfc71e1b8dfad8b412ee721388ecc54d81fcd075a2d7a9453a6ffdd0bde5"

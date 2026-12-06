@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-part-camera"
+description = "The camera accelerator at its host protocol, sensors and scenes, the byte-exact JPEG encoder"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-emu-core = { workspace = true }
+# the state visit's interface (`Visit`, `Visitor`, `Skip`)
+ngfxe-emu-state = { workspace = true }
+# baseline JPEG tables, quality scale, Huffman codes and bit writer
+ngfxe-jpeg = { workspace = true }
+
+[dev-dependencies]
+# the camera's state round trip
+ngfxe-device-bench = { workspace = true }
+# frame hashes in tests: FNV-1a-64
+ngfxe-digest = { workspace = true }

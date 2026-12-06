@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): a model page's uploader is headed *Import flash image*, and the empty list says "Import
+# one below.", where both said Upload.
+#
+# Fails without it: NewPhone.test.tsx and Images.test.tsx, and the e2e `images` scene, which reads the page's
+# headings. Moves in the shot matrix: the model page's shots of *New from flash image*. No machine or A/B output moves.

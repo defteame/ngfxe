@@ -1,0 +1,538 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Layer 3 on a dedicated channel: the network side of radio resource management (3GPP TS 44.018), mobility
+//! management (24.008) and the short message service (24.011) the virtual cell needs.
+//!
+//! | procedure | messages |
+//! |---|---|
+//! | location updating (24.008 s4.4) | REQUEST → \[AUTHENTICATION\] → ACCEPT, then MM INFORMATION (s4.3.6, the network's name) and CHANNEL RELEASE (44.018 s3.4.13) |
+//! | IMSI detach (24.008 s4.3.4) | the network releases |
+//! | short message to the MS | paged (44.018 s3.3.2), PAGING RESPONSE → \[AUTHENTICATION\] → the network sets SAPI 3 up (44.006 s5.4.1) → CP-DATA (RP-DATA, SMS-DELIVER) → the MS's CP-ACK and CP-DATA (RP-ACK) → CP-ACK → CHANNEL RELEASE (24.011 s5, s6) |
+//! | short message from the MS | CM SERVICE REQUEST (type 4) → \[AUTHENTICATION\] → CM SERVICE ACCEPT; the MS sets SAPI 3 up and sends CP-DATA (RP-DATA, SMS-SUBMIT) → CP-ACK, CP-DATA (RP-ACK) → its CP-ACK → CHANNEL RELEASE |
+//!
+//! Messages from the mobile carry N(SD) in bits 7..8 of the MM message type (24.007 §11.2.3.2.3), masked off here.
+
+use ngfxe_gsm::ie::{self, cstr};
+use ngfxe_gsm::l3::{PD_CC, PD_MM, PD_RR, PD_SMS, mm, rr};
+use ngfxe_gsm::lapdm::L3_MAX;
+use ngfxe_gsm::sms::{self, CP_ACK, CP_DATA, CP_ERROR, RP_ACK_MS, RP_ACK_NET, RP_DATA_MS, RP_DATA_NET, RP_ERROR_MS};
+
+use crate::{CStr, CallState, Effects, Purpose, SmsState, Vnet, Wait, inc, vlog, vout};
+
+/// The CP header: the transaction identifier (flag in bit 8: set by the side that did not originate the transaction,
+/// 24.007 s11.2.3.1.3) and PD 9.
+fn cp_header(ti: u8, ty: u8, m: &mut [u8]) -> usize {
+    m[0] = (ti << 4) | PD_SMS;
+    m[1] = ty;
+    2
+}
+
+impl Vnet {
+    /// `VNET msc: <what>`.
+    fn say(&self, fx: &mut Effects, what: &str) {
+        vlog!(self, fx, "VNET msc: {what}");
+    }
+
+    fn send0(&mut self, di: usize, l3: &[u8]) {
+        let _ = self.ded[di].l2[0].send(l3);
+    }
+
+    fn send3(&mut self, di: usize, l3: &[u8]) {
+        let _ = self.ded[di].l2[1].send(l3);
+    }
+
+    /// CHANNEL RELEASE (44.018 §9.1.7, RR cause 0, normal event) on the main signalling link; the MS then disconnects
+    /// and the channel is freed.
+    pub(crate) fn rr_release(&mut self, fx: &mut Effects, di: usize) {
+        self.send0(di, &[PD_RR, rr::CHANNEL_RELEASE, 0x00]);
+        self.ded[di].wait = Wait::Release;
+        inc(&mut self.n_release);
+        self.say(fx, "CHANNEL RELEASE");
+    }
+
+    /// 24.008 s9.2.15a: the network's name for the display.
+    fn mm_information(&mut self, fx: &mut Effects, di: usize) {
+        let mut m = [0u8; 64];
+        let mut k = 0usize;
+        m[k] = PD_MM;
+        k += 1;
+        m[k] = mm::INFORMATION;
+        k += 1;
+        k += ie::network_name(0x43, cstr(&self.cell.name_long), &mut m[k..]) as usize;
+        k += ie::network_name(0x45, cstr(&self.cell.name_short), &mut m[k..]) as usize;
+        self.send0(di, &m[..k]);
+        self.say(fx, "MM INFORMATION");
+    }
+
+    /// 24.008 s9.2.13: the LAI the MS is now registered in; no TMSI (the network keeps paging by IMSI).
+    fn lu_accept(&mut self, fx: &mut Effects, di: usize) {
+        let mut m = [0u8; 7];
+        m[0] = PD_MM;
+        m[1] = mm::LU_ACCEPT;
+        let c = &self.cell;
+        ie::lai(c.mcc, c.mnc, c.mnc3, c.lac, &mut m[2..7]);
+        self.send0(di, &m);
+        self.sub.registered = true;
+        if self.ded[di].has_imsi {
+            self.sub.imsi = self.ded[di].imsi;
+        }
+        inc(&mut self.sub.lu_count);
+        inc(&mut self.n_lu_accept);
+        self.say(fx, "LOCATION UPDATING ACCEPT");
+        self.mm_information(fx, di);
+        self.rr_release(fx, di);
+        self.ota_registered(fx); // the operator's settings, the first time
+        self.sc_alert(fx, "a location update");
+        self.page(fx); // anything held for it: page now
+    }
+
+    /// AUTHENTICATION REQUEST (24.008 §9.2.2). RAND derives from the attempt, never the host, so runs are
+    /// deterministic.
+    fn auth_request(&mut self, fx: &mut Effects, di: usize, a3a8: crate::A3A8) {
+        let seed = (self.sub.lu_count.wrapping_add(u32::from(self.ded[di].ra))) as u8;
+        let d = &mut self.ded[di];
+        for (i, r) in d.rand.iter_mut().enumerate() {
+            *r = 0xA5 ^ (i as u8).wrapping_mul(17) ^ seed;
+        }
+        let mut kc = [0u8; 8];
+        a3a8(&d.rand, &mut d.sres, &mut kc);
+        let mut m = [0u8; 19];
+        m[0] = PD_MM;
+        m[1] = mm::AUTH_REQ;
+        m[2] = 0x00; // CKSN 0
+        m[3..19].copy_from_slice(&d.rand);
+        self.send0(di, &m);
+        self.ded[di].wait = Wait::AuthResp;
+        self.say(fx, "AUTHENTICATION REQUEST");
+    }
+
+    // --- short messages (24.011) -------------------------------------------------------------------------------
+
+    /// Sends the head of the queue as an SMS-DELIVER in RP-DATA (24.011 §7.3.1.1); with no text message held, the
+    /// operator's settings' next part, if any.
+    fn sms_mt_send(&mut self, fx: &mut Effects, di: usize) {
+        let st = sms::scts(self.seconds());
+        if self.mt_n == 0 && self.ota_send(fx, di, &st) {
+            return;
+        }
+        let s = self.mt[0];
+        let mut tpdu = [0u8; 180];
+        let tl = sms::deliver(cstr(&s.from), cstr(&s.text), &st, &mut tpdu) as usize;
+        self.sms_rp_data(di, &tpdu[..tl]);
+        self.say(fx, "CP-DATA (RP-DATA, SMS-DELIVER)");
+    }
+
+    /// RP-DATA to the MS carrying `tpdu`, in CP-DATA on the network's transaction 0: the service centre as originator,
+    /// no destination (24.011 §7.3.1.1); then waits for the MS's CP-ACK.
+    pub(crate) fn sms_rp_data(&mut self, di: usize, tpdu: &[u8]) {
+        let tl = tpdu.len();
+        let mut m = [0u8; L3_MAX];
+        self.ded[di].sms_ti = 0x0; // flag 0: the network originates
+        self.ded[di].sms_mr = self.rp_ref;
+        self.rp_ref = self.rp_ref.wrapping_add(1);
+        let mut k = cp_header(self.ded[di].sms_ti, CP_DATA, &mut m);
+        let lpos = k;
+        k += 1;
+        m[k] = RP_DATA_NET;
+        k += 1;
+        m[k] = self.ded[di].sms_mr;
+        k += 1;
+        k += sms::rp_addr(cstr(&self.cell.smsc), &mut m[k..]) as usize; // originator
+        m[k] = 0x00; // destination
+        k += 1;
+        m[k] = tl as u8;
+        k += 1;
+        m[k..k + tl].copy_from_slice(tpdu);
+        k += tl;
+        m[lpos] = (k - lpos - 1) as u8;
+        self.send3(di, &m[..k]);
+        self.ded[di].sms = SmsState::MtCpAck;
+    }
+
+    /// Delivers what is held on the connection the MS set up in answer to a page.
+    fn sms_mt_start(&mut self, fx: &mut Effects, di: usize) {
+        if self.mt_n == 0 && !self.ota_held() {
+            self.rr_release(fx, di);
+            return;
+        }
+        self.ded[di].purpose = Purpose::MtSms;
+        self.ded[di].sms = SmsState::MtLink;
+        if self.ded[di].l2[1].establish() {
+            self.say(fx, "SAPI 3: SABM");
+        } else {
+            self.sms_mt_send(fx, di); // already up
+        }
+    }
+
+    /// 24.008 s9.2.5: the MM connection for the short message is accepted.
+    fn cm_service_accept(&mut self, fx: &mut Effects, di: usize) {
+        self.send0(di, &[PD_MM, mm::CM_SERV_ACCEPT]);
+        self.ded[di].sms = SmsState::MoData;
+        self.say(fx, "CM SERVICE ACCEPT");
+    }
+
+    /// Acts on the connection's purpose once the MS is known (and authenticated).
+    fn proceed(&mut self, fx: &mut Effects, di: usize) {
+        match self.ded[di].purpose {
+            Purpose::MtSms => self.sms_mt_start(fx, di),
+            Purpose::MoSms => self.cm_service_accept(fx, di),
+            Purpose::MtCall => self.cc_mt_setup(fx, di),
+            Purpose::MoCall => {
+                self.cm_service_accept(fx, di);
+                self.ded[di].sms = SmsState::Idle;
+                self.cc_mo_accepted(di);
+            }
+            Purpose::None => self.lu_accept(fx, di),
+        }
+    }
+
+    fn identify(&mut self, fx: &mut Effects, di: usize) {
+        match self.cell.auth {
+            Some(crate::Auc(a3a8)) => self.auth_request(fx, di, a3a8),
+            None => self.proceed(fx, di),
+        }
+    }
+
+    /// LOCATION UPDATING REQUEST, 24.008 s9.2.15: `[PD][MT][CKSN | LU type][LAI 5][classmark 1][MI length][MI …]`.
+    fn on_lu_request(&mut self, fx: &mut Effects, di: usize, m: &[u8]) {
+        let len = m.len();
+        if len < 11 || 10 + usize::from(m[9]) > len {
+            self.say(fx, "malformed LU REQUEST");
+            return;
+        }
+        let mut tmsi = 0u32;
+        let t = ie::mi_decode(
+            &m[10..10 + usize::from(m[9])],
+            Some(&mut self.ded[di].imsi),
+            Some(&mut tmsi),
+        );
+        self.ded[di].has_imsi = t == 1;
+        vlog!(
+            self,
+            fx,
+            "VNET msc: LOCATION UPDATING REQUEST type {}, identity {}{}",
+            m[2] & 0x0F,
+            match t {
+                1 => "IMSI ",
+                4 => "TMSI",
+                _ => "?",
+            },
+            CStr(if t == 1 { &self.ded[di].imsi } else { b"" })
+        );
+        self.ded[di].purpose = Purpose::None;
+        self.identify(fx, di);
+    }
+
+    /// The identity at `m[mi]` (LV) after a classmark 2 (LV) at `m[cm]`: PAGING RESPONSE (44.018 s9.1.25) and CM
+    /// SERVICE REQUEST (24.008 s9.2.9) both carry `[.. CKSN][classmark 2][mobile identity]`.
+    fn identity_after_classmark(&mut self, di: usize, m: &[u8], cm: usize) -> bool {
+        let len = m.len();
+        if cm >= len || cm + 1 + usize::from(m[cm]) >= len {
+            return false;
+        }
+        let mi = cm + 1 + usize::from(m[cm]);
+        if mi + 1 + usize::from(m[mi]) > len {
+            return false;
+        }
+        let mut tmsi = 0u32;
+        let v = &m[mi + 1..mi + 1 + usize::from(m[mi])];
+        self.ded[di].has_imsi = ie::mi_decode(v, Some(&mut self.ded[di].imsi), Some(&mut tmsi)) == 1;
+        true
+    }
+
+    /// PAGING RESPONSE: released unless it comes from the subscriber paged.
+    fn on_paging_response(&mut self, fx: &mut Effects, di: usize, m: &[u8]) {
+        if !self.identity_after_classmark(di, m, 3) {
+            self.say(fx, "malformed PAGING RESPONSE");
+            return;
+        }
+        let d = &self.ded[di];
+        vlog!(
+            self,
+            fx,
+            "VNET msc: PAGING RESPONSE, identity {}",
+            CStr(if d.has_imsi { &d.imsi } else { b"(not an IMSI)" })
+        );
+        if !d.has_imsi || !self.sub.registered || cstr(&d.imsi) != cstr(&self.sub.imsi) {
+            self.rr_release(fx, di);
+            return;
+        }
+        self.page_left = 0;
+        self.sc_alert(fx, "a paging response");
+        self.ded[di].purpose = if self.call.state == CallState::MtPaging {
+            Purpose::MtCall
+        } else {
+            Purpose::MtSms
+        };
+        self.identify(fx, di);
+    }
+
+    /// CM SERVICE REQUEST, 24.008 s9.2.9: `[PD][MT][CKSN | type][classmark 2][identity]`.
+    fn on_cm_service_request(&mut self, fx: &mut Effects, di: usize, m: &[u8]) {
+        if m.len() < 4 || !self.identity_after_classmark(di, m, 3) {
+            self.say(fx, "malformed CM SERVICE REQUEST");
+            return;
+        }
+        let ty = m[2] & 0x0F;
+        let d = &self.ded[di];
+        vlog!(
+            self,
+            fx,
+            "VNET msc: CM SERVICE REQUEST type {ty}, identity {}",
+            CStr(if d.has_imsi { &d.imsi } else { b"(TMSI)" })
+        );
+        let call = ty == mm::CM_SERV_CALL || ty == mm::CM_SERV_EMERGENCY;
+        if (ty != mm::CM_SERV_SMS && !call) || (call && self.call.state != CallState::Null) {
+            // 24.008 10.5.3.6: cause 32, service option not supported; 34, temporarily out of order (a call is
+            // in progress).
+            self.send0(di, &[PD_MM, mm::CM_SERV_REJECT, if call { 34 } else { 32 }]);
+            self.say(fx, "CM SERVICE REJECT");
+            self.rr_release(fx, di);
+            return;
+        }
+        self.ded[di].purpose = if call { Purpose::MoCall } else { Purpose::MoSms };
+        self.sc_alert(fx, "a CM service request");
+        self.identify(fx, di);
+    }
+
+    /// ASSIGNMENT COMPLETE on the TCH/F (44.018 §9.1.3): the connection runs there now and its old channel is freed.
+    fn on_assignment_complete(&mut self, fx: &mut Effects, di: usize) {
+        let me = di as i32;
+        self.say(fx, "ASSIGNMENT COMPLETE");
+        for i in 0..self.ded.len() {
+            let o = &self.ded[i];
+            if o.active && o.moving_to == me {
+                if self.call.ded == i as i32 {
+                    self.call.ded = me;
+                }
+                self.ded[i].moving_to = -1;
+                self.ded_free(fx, i);
+            }
+        }
+        self.cc_assigned(fx, di);
+    }
+
+    /// ASSIGNMENT FAILURE on the old channel (§9.1.4): the MS is back, and the call cannot proceed without a TCH/F.
+    fn on_assignment_failure(&mut self, fx: &mut Effects, di: usize) {
+        self.say(fx, "ASSIGNMENT FAILURE");
+        let to = self.ded[di].moving_to;
+        if to >= 0 {
+            self.ded[di].moving_to = -1;
+            let t = &mut self.ded[to as usize];
+            if t.active {
+                t.clear();
+            }
+        }
+        self.call_hangup(fx);
+    }
+
+    /// The RP layer of a CP-DATA from the MS.
+    fn on_rp_from_ms(&mut self, fx: &mut Effects, di: usize, rp: &[u8]) {
+        let len = rp.len();
+        if len < 2 {
+            return;
+        }
+        let mti = rp[0] & 7;
+        let state = self.ded[di].sms;
+        if mti == RP_ACK_MS && state == SmsState::MtRpAck {
+            // Delivered: the MS's RP-ACK, acknowledged at CP.
+            let mut m = [0u8; 2];
+            let k = cp_header(self.ded[di].sms_ti, CP_ACK, &mut m);
+            self.send3(di, &m[..k]);
+            if !self.ota_answered(fx, di, true, 0) {
+                inc(&mut self.n_sms_mt);
+                vout!(
+                    self,
+                    fx,
+                    "NET  sms delivered to the phone (from {})",
+                    CStr(&self.mt[0].from)
+                );
+                self.mt_pop();
+            }
+            self.ded[di].sms = SmsState::Idle;
+            self.rr_release(fx, di);
+            self.page(fx); // the next one, on a new page
+            return;
+        }
+        if mti == RP_ERROR_MS && state == SmsState::MtRpAck {
+            let mut m = [0u8; 2];
+            let k = cp_header(self.ded[di].sms_ti, CP_ACK, &mut m);
+            self.send3(di, &m[..k]);
+            let cause = if len >= 4 { rp[3] & 0x7F } else { 0 };
+            if !self.ota_answered(fx, di, false, cause) {
+                vout!(self, fx, "NET  sms refused by the phone (RP cause {cause}); dropped");
+                self.mt_pop();
+            }
+            self.ded[di].sms = SmsState::Idle;
+            self.rr_release(fx, di);
+            return;
+        }
+        if mti == RP_DATA_MS && state == SmsState::MoData {
+            // 24.011 s7.3.1.2: [MTI][MR][originator: 0][destination: the service centre][user data: the
+            // SMS-SUBMIT].
+            let mut smsc = [0u8; sms::ADDR_MAX + 2];
+            let mut k = 2usize;
+            if k >= len || rp[k] != 0 {
+                self.say(fx, "RP-DATA with an originator");
+                return;
+            }
+            k += 1;
+            let a = sms::addr_decode(&rp[k..], false, &mut smsc) as usize;
+            if a == 0 || k + a >= len || k + a + 1 + usize::from(rp[k + a]) > len {
+                self.say(fx, "malformed RP-DATA");
+                return;
+            }
+            k += a;
+            let sub = sms::submit_decode(&rp[k + 1..k + 1 + usize::from(rp[k])]);
+            self.ded[di].sms_mr = rp[1];
+            inc(&mut self.n_sms_mo);
+            if let Some(sub) = sub {
+                vout!(
+                    self,
+                    fx,
+                    "NET  sms from the phone to {} via {}: \"{}\"",
+                    CStr(&sub.to),
+                    CStr(&smsc),
+                    CStr(&sub.text)
+                );
+            } else {
+                vout!(
+                    self,
+                    fx,
+                    "NET  sms from the phone via {}: not an SMS-SUBMIT",
+                    CStr(&smsc)
+                );
+            }
+            // CP-ACK, then the service centre's RP-ACK in CP-DATA.
+            let ti = self.ded[di].sms_ti;
+            let mut m = [0u8; 8];
+            let k = cp_header(ti, CP_ACK, &mut m);
+            self.send3(di, &m[..k]);
+            let mut j = cp_header(ti, CP_DATA, &mut m);
+            m[j] = 2;
+            m[j + 1] = RP_ACK_NET;
+            m[j + 2] = self.ded[di].sms_mr;
+            j += 3;
+            self.send3(di, &m[..j]);
+            self.ded[di].sms = SmsState::MoCpAck;
+            self.say(fx, "CP-ACK, CP-DATA (RP-ACK)");
+            return;
+        }
+        vlog!(self, fx, "VNET msc: RP MTI {mti} in state {}, ignored", state as u32);
+    }
+
+    /// A CP message on SAPI 3 (24.011 s7.2).
+    fn on_cp(&mut self, fx: &mut Effects, di: usize, m: &[u8]) {
+        let len = m.len();
+        let ty = m[1];
+        if ty == CP_ACK {
+            match self.ded[di].sms {
+                SmsState::MtCpAck => {
+                    self.ded[di].sms = SmsState::MtRpAck;
+                    self.say(fx, "CP-ACK");
+                }
+                SmsState::MoCpAck => {
+                    self.say(fx, "CP-ACK: the short message is through");
+                    self.ded[di].sms = SmsState::Idle;
+                    self.rr_release(fx, di);
+                }
+                _ => {}
+            }
+            return;
+        }
+        if ty == CP_DATA && len >= 3 && 3 + usize::from(m[2]) <= len {
+            // The MS's transaction flag is the complement of what we answer with: on its own transaction (MO) we
+            // set the flag.
+            if self.ded[di].sms == SmsState::MoData {
+                self.ded[di].sms_ti = (m[0] >> 4) ^ 0x8;
+            }
+            self.on_rp_from_ms(fx, di, &m[3..3 + usize::from(m[2])]);
+            return;
+        }
+        if ty == CP_ERROR {
+            vout!(
+                self,
+                fx,
+                "NET  sms: CP-ERROR from the phone (cause {})",
+                if len >= 3 { m[2] } else { 0 }
+            );
+            self.ded[di].sms = SmsState::Idle;
+            self.rr_release(fx, di);
+        }
+    }
+
+    /// The link the network asked for on `sapi` is up (UA), or was refused.
+    pub(crate) fn msc_link(&mut self, fx: &mut Effects, di: usize, sapi: u8, up: bool) {
+        if sapi != 3 || self.ded[di].sms != SmsState::MtLink {
+            return;
+        }
+        if up {
+            self.sms_mt_send(fx, di);
+        } else {
+            self.say(fx, "SAPI 3 refused (DM)");
+            self.ded[di].sms = SmsState::Idle;
+            self.rr_release(fx, di);
+        }
+    }
+
+    /// An L3 message on `sapi` of `di`, in the SABM that set the link up (a connection's initial message) or after it.
+    pub(crate) fn msc_l3(&mut self, fx: &mut Effects, di: usize, sapi: u8, l3: &[u8]) {
+        if l3.len() < 2 {
+            return;
+        }
+        let pd = l3[0] & 0x0F;
+        let mt = l3[1] & 0x3F;
+        if sapi == 3 {
+            if pd == PD_SMS {
+                self.on_cp(fx, di, l3);
+            }
+            return;
+        }
+        if sapi != 0 {
+            return;
+        }
+        match pd {
+            PD_MM => match mt {
+                mm::LU_REQUEST => return self.on_lu_request(fx, di, l3),
+                mm::CM_SERV_REQ => return self.on_cm_service_request(fx, di, l3),
+                mm::AUTH_RESP => {
+                    let d = &self.ded[di];
+                    if d.wait == Wait::AuthResp && l3.len() >= 6 && l3[2..6] == d.sres {
+                        self.ded[di].wait = Wait::None;
+                        self.say(fx, "AUTHENTICATION RESPONSE: SRES matches");
+                        self.proceed(fx, di);
+                    } else {
+                        self.say(fx, "AUTHENTICATION RESPONSE: SRES wrong -- rejected");
+                        self.send0(di, &[PD_MM, mm::AUTH_REJECT]);
+                        self.rr_release(fx, di);
+                    }
+                    return;
+                }
+                mm::IMSI_DETACH_IND => {
+                    self.sub.registered = false;
+                    self.say(fx, "IMSI DETACH INDICATION");
+                    self.rr_release(fx, di);
+                    return;
+                }
+                mm::TMSI_REALLOC_CMPL => return self.say(fx, "TMSI REALLOCATION COMPLETE"),
+                _ => {}
+            },
+            PD_RR => match mt {
+                rr::CLASSMARK_CHANGE => return self.say(fx, "CLASSMARK CHANGE"),
+                rr::PAGING_RESPONSE => return self.on_paging_response(fx, di, l3),
+                rr::ASSIGNMENT_COMPLETE => return self.on_assignment_complete(fx, di),
+                rr::ASSIGNMENT_FAILURE => return self.on_assignment_failure(fx, di),
+                _ => {}
+            },
+            PD_CC => return self.cc_l3(fx, di, l3),
+            _ => {}
+        }
+        vlog!(self, fx, "VNET msc: unhandled PD {pd} MT 0x{mt:02X}");
+    }
+
+    /// The MS disconnected the main signalling link: freed once our UA has gone out.
+    pub(crate) fn msc_released(&mut self, fx: &mut Effects, di: usize) {
+        self.say(fx, "main signalling link released by the MS");
+        self.ded[di].disconnected = true;
+    }
+}

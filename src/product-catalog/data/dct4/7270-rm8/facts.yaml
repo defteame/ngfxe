@@ -1,0 +1,566 @@
+schema: 7
+
+summary:
+  designator: "RM-8"
+  aliases: []
+  model: "7270"
+  names:
+    - "7270"
+  generation: "dct4"
+  family: "tiku"
+  nodes:
+    - "tiku"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "TIKUEDGE v1.1"
+  pmic:
+    - "UEMEK v2.0"
+  dsp: "C-DSP + A-DSP (Lead3) + DCT/ME"
+  ui: "S40 2nd"
+  announced: "2004-09-09"
+  released: "2004-Q4"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 18
+  mcu_sw_versions: 4
+  first_version: "03.22"
+  last_version: "03.26"
+  census: "joined"
+  builds: 9
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/7270-rm8/lead.webp"
+    original_format: "tif"
+    view: "front"
+    pose: "open"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20051103231137/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/7270_4.zip"
+    image_url: "https://web.archive.org/web/20051103231137id_/http://www.nokia.ch:80/pool/pics/about_nokia/press/photo/phones/zip/7270_4.zip"
+    date_read: "2026-10-09"
+    sha256: "bad839bdbc9a9c1370e2d42480aa7fd7b3a0ebabfa321c319610c8a9f38fa801"
+    bytes: 4949820
+    width: 2480
+    height: 3508
+    file_sha256: "3d22752e68660ff6c11ed0f9b7853f60ceea3ca0fb09a6fed2af4e97a3898c49"
+    file_bytes: 26888
+    file_width: 848
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: front, fold open; black and red, front, fold open; Nokia press photo, from the Swiss press archive's high-resolution ZIP"
+
+identity:
+  designator:
+    - value: "RM-8"
+      evidence: "[C]"
+      source: "prior:manifest row 206"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RM47_-48`, `RM8_-9`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 TIKU BT2; flashing procedure TIKU ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT4.5"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/07-sysmod p.6"
+  names:
+    - value: "Nokia 7270"
+      evidence: "[C:fw]"
+      source: "doc:rm8/I1/02-parts p.8 'N7270 RM-8'"
+    - value: "the builds' product strings: Nokia 7270"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "'fashion' sibling of the 6170 RM-47 (same PWBs 1DN/1DS)"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/07-sysmod p.6"
+  radio:
+    value: "EGSM900/GSM1800/GSM1900; EDGE and GPRS multislot class 10 (4+1, 3+2); HR/FR/EFR/AMR"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/07-sysmod p.6-7; I2/01-gen p.11"
+  ui_platform:
+    - value: "Series 40 (Java MIDP, MMS, xHTML named; edition not stated)"
+      evidence: "[C:fw]"
+      source: "doc:rm8/I2/07-sysmod p.7"
+    - value: "S40 2nd Edition"
+      evidence: "[W]"
+      source: "prior:work TIKU"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2004-09-09"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200409/960194_5.html (http://web.archive.org/web/20051226004933/http://press.nokia.com/PR/200409/960194_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'RED. BLACK. WHITE. DISTINCTLY BOLD': 'a new fashion collection of three mobile phones, launched today at the Totally Fashion event in Shanghai' (the 7280, 7270 and 7260)"
+  released:
+    value: "2004-Q4"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200501/977727_5.html (http://web.archive.org/web/20050204123518/http://press.nokia.com/PR/200501/977727_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q4 2004 report: 'In the fourth quarter, Nokia began shipping nine new models … the Nokia 7260, Nokia 7270 and Nokia 7280' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "tiku"
+    evidence: "[C:fw]"
+  main_asic:
+    - value: "TIKUEDGE 1.1, marking F751728A C035, 288 uBGA (footprint uBGA_289), D2800, code 4375107"
+      evidence: "[C:fw]"
+      source: "doc:rm8/I1/02-parts p.16, p.32; I2/02-parts p.20, p.42, p.68; SPL v19"
+    - value: "by the images: the containers accept the ASIC ids 1051 1052"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "ARM925 (ARM9 MCU, cache, parallel LCD controller, traffic controller)"
+      evidence: "[C:fw]"
+      source: "doc:rm8/I2/07-sysmod p.15"
+    - value: "TI925T ARMv4T by family"
+      evidence: "[D]"
+      source: "survey:tiku-wd2"
+    - value: "by the images: every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 26 MHz (G7501) 4510417; 32 kHz sleep clock from the UEMEK; SDRAM clocked up to 123 MHz; CTSI 13 MHz for the SIM"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/07-sysmod p.16, p.24, p.33; SPL v19"
+  dsp:
+    - value: "A-DSP + C-DSP, both Lead3 (4 KB API RAM, 128 KB SARAM, 32 KB DARAM each); DCT and motion-estimator coprocessors on both; Corona EDGE accelerator; 4 Mbit PDRAM; 2 KB boot ROM"
+      evidence: "[C:fw]"
+      source: "doc:rm8/I2/07-sysmod p.15"
+    - value: "C-DSP + A-DSP (Lead3) + DCT/ME"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 206)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 2 DSP program slots (adsp, cdsp), interface names MADI MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMEK2V0 LF WDENA TFBGA244 (D2200) 4376371"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I1/02-parts p.15, p.32; SPL v19"
+    note: "the sysmod text says 'UEME' throughout (p.10) while its figures and glossary name the UEMEK"
+  companions:
+    value: "Zocus-C: 'CURRENT SENS LM3820' (N2080) 4341705"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I1/02-parts p.18, p.34; I2/07-sysmod p.14"
+  rf:
+    value: "HELGO86G LB TFBGA88 (N7500) 4380079 or 4380053 (interchangeable); PA RF9250E4.1 (N7700) 4355641, later RF9250E5.1 4355787; VCO 3296-3980 MHz (G7500) 4520007"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I1/02-parts p.18, p.34; RM-47 SB-012; SPL v19"
+
+memory:
+  flash:
+    - value: "two NOR dies in one package, individual chip selects: 'NOR 128M+128M 1.8/1.8V FBGA44' (D3000) 4347173 = 32 MB; the second die for user data only; schematic part printed 'K875615ETA-DI7B' with _CE1/_CE2; TIKU chip selects MMICS0X-3X, MMIRDY"
+      evidence: "[C:fw]"
+      source: "doc:rm8/I1/02-parts p.16; I2/07-sysmod p.16; Sch2.0 p.5"
+    - value: "by the images: the flash driver lists 6 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "SDRAM 4Mx16 (64 Mbit) 1.8 V FBGA60/WBGA60 (D3001) 4347245"
+      evidence: "[C:fw]"
+      source: "doc:rm8/I1/02-parts p.16, p.32; I2/07-sysmod p.14"
+    - value: "by the images: external RAM 8 MiB by TIKU's MMU section table"
+      evidence: "[C:fw]"
+      source: "census:dct4 TIKU and WD2"
+  nand_combo:
+    value: "none fitted: parts lists carry no NAND; the sysmod's '64 Mbit NAND' sentence is the 6230's text"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/02-parts p.19-20, p.41-42, p.67-68; I2/07-sysmod p.15-16"
+  card:
+    value: "none: the 'MMC' and '2nd SIM interface' lines are TIKU's feature list; no card connector in the parts lists"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/07-sysmod p.15; I2/02-parts"
+  user_drive:
+    value: "the second 128 Mbit NOR die, 'for user data only'"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/07-sysmod p.16"
+
+parts:
+  display:
+    value: "inner (LCD1, 'IZU'): 'LCD AM 132x162 COG CO GDAFD003' (I006/I010) 4850825, 128x160 shown, 65,536 colours, 31.7x38.9 mm; 8-bit parallel through TIKU's DIF (DIFDATA7:0, WRX, RDX, A0, XRES, tear line) | outer (LCD2, 'Malta 2'): 67x98 RGB CSTN COG 4k colours (I009) 4850873 → 4850927, 3-wire serial with D/C bit (XCS, SCL, SI, RESX)"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/01-gen p.11; I2/07-sysmod p.29-30; I2/02-parts p.4-6; RM-47 SB-013; SPL v19; Sch-I1 p.32"
+  keypad:
+    value: "fold; ITU-T keys wired to TIKU on the lower-block PWB: 4 columns GPIO2-5 x 5 rows GPIO8-12 through the UIF's KDI; Navi up/down/select on GPIO6/GPIO7/GPIO13; 3 soft keys; side keys power, push-to-talk/voice, volume; 2 matrix keys + the special keys at once"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/07-sysmod p.28-30; I2/01-gen p.11"
+  camera:
+    value: "VGA module 'VV6652' (660x492 active, 640x480 out, RGB565 or YUV422, 30/15 fps) on a SMIA connector X3603 (upper block); CCP differential data+clock to TIKU; control on SCL/SDA general I/O; CAMCLK, CAM ENABLE; no accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/07-sysmod p.21-23; I1/02-parts p.42"
+  audio:
+    value: "UEMEK codec; IHF via 'AF AMP 0.4W LM4890/NCP2890' (N2100) 4342429, +8 dB; UEMEK PWM for alert; FM into MIC3"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I1/02-parts p.18, p.34; I2/07-sysmod p.19, p.31"
+  fm:
+    value: "TEA5761UK V2C CSP (N6100) 4349947; stereo out to the UEMEK's MIC3; headset wires as antenna; control wires shared with CBUS (CBusClk/CBusDa) + BUSENABLE"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I1/02-parts p.18; I2/07-sysmod p.19-20"
+  bluetooth:
+    value: "none: no Bluetooth part in the parts lists or feature lists"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/01-gen p.11; I2/02-parts"
+  irda:
+    value: "CIM-50M5A (N2600) 4860183; IrTx GPIO1, IrRx GPIO0, shutdown GenIO23; SIR 9.6-115.2 kbit/s and 1.152 Mbit/s"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I1/02-parts p.18, p.34; I2/07-sysmod p.20-21"
+  usb:
+    value: "TIKU W2FC + NUT/CP2137 (N2000) 4370961, full speed; USB pins shared with FBUS (115.2 k; 'fast bus' 1.2 Mbit)"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/07-sysmod p.26-27; I1/02-parts p.18"
+  connector:
+    value: "Pop-Port ('Tomahawk'): USB, FBUS, stereo headset, ACI (HeadInt), Vout from VAUX2"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/07-sysmod p.5, p.25-27"
+  vibra:
+    value: "vibra motor 6800057 in the D-cover, UEMEK PWM"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/02-parts p.4; I2/07-sysmod p.31"
+  lights:
+    value: "LED drivers LM2795TLX x2 (D2400/D2401) 4349881 (outer-LCD LEDs 3 white; keypad 8 LEDs) and TK11851L (N2400) 4341309 (inner LCD); 8-bit PWM (DLIGHT, KLIGHT) from the UEMEK"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/07-sysmod p.30-31; I1/02-parts p.16, p.18"
+  sensors:
+    value: "fold: Hall IC SH248CSP (N2401) 4605953 + magnet; the line it drives [U] [C:fw]"
+    evidence: "[U] [C:fw]"
+    source: "doc:rm8/I1/02-parts p.18, p.34; I2/02-parts p.4"
+  battery:
+    value: "BL-4C 760 mAh Li-ion, 3 contacts (BSI 75 k; no BTEMP in the pack)"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/07-sysmod p.6, p.19"
+  unusual:
+    - value: "core supply DC/DC LM2708HTLX 1.57 V / 1.35 V (N2370) 4346045"
+      evidence: "[C:fw]"
+      source: "doc:rm8/I1/02-parts p.18; SPL v19"
+    - value: "the sysmod's FM text describes the tuner's 3-wire W/R protocol on the CBUS clock/data wires with a separate BUSENABLE"
+      evidence: "[C:fw]"
+      source: "doc:rm8/I2/07-sysmod p.20"
+
+boards:
+  engine:
+    value: "given in boards.hwid: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+  hwid:
+    value: "lower block PWB 1DN (1DN_10a), upper block 1DS (1DS_16); module codes 0202334, 0267004, 0513674 (pairing not recoverable); upper PWB HWID 1604 → 1606"
+    evidence: "[C:fw]"
+    source: "doc:rm8/I2/01-gen p.4; I2/08-schem p.1, p.7; I2/02-parts p.87"
+
+firmware:
+  census:
+    - value: "9 builds; packages that name the type: ok 19; more on its shelf that name no type: empty 1; images by role: content 122 erase-only 1 mcu 4 pmm 80 ppm 59; versions 03.211 to 03.26; dates 11-11-04 to 13-10-05; decryption supported 9; builds shared with RM-47, RM-48, RM-85, RM-9"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type; the census of 2026-10-08"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+    - value: "the full BB5 library (staged) holds 1 package byte-identical to the DCT-4 library's; the census read 1 build there (depth sampled), every one already listed here"
+      evidence: "[C:run]"
+      source: "census:bb5 image platform, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "18 packages; 4 MCU SW versions, 03.22 to 03.26"
+    evidence: "[C]"
+    source: "prior:manifest row 206"
+  record:
+    value: "the MCU images decrypt, Nokia's own checksum closing: 72 of 72 distinct TIKU MCU images of the library's GSM and WCDMA product types"
+    evidence: "[C]"
+    source: "census:dct4 decryption"
+    note: "supersedes prior work's 'enciphered, not readable' (prior:work the library by family); the census measures this product's own"
+  sw_named:
+    value: "MCU SW 3.22, 3.24, 3.25, 3.26 (data-package bulletins)"
+    evidence: "[C:fw]"
+    source: "doc:rm8/Content page of RM-8 Service Bulletins"
+  versions:
+    value: "03.22, 03.24, 03.25, 03.26, 03.211"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1051 1052"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 57 rows (SHA-256 2b3baf6bfc6db434db8bf6a4ac604aa76936004fc41e19be5009e451974846a6)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "external RAM 8 MiB by TIKU's MMU section table"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22F8 00EC:22E8"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MADI MDI; distinct programs by CodeId: adsp 9 cdsp 9; bytes: adsp 655360 cdsp 388260-388324; head (count/first byte/fill): adsp 0008/6A/20202020 cdsp 0000/6A/5e805f80"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    - value: "21 start-up self-tests named; none for NAND flash id, LPRF interface or BT wake-up (IR IF and CAMERA IF present)"
+      evidence: "[C:fw]"
+      source: "doc:rm8/I1/06-troubleshooting p.11; I2/06-troubleshooting p.13"
+    - value: "20 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+      note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "57 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "96 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "tikuedge-v1"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemek"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "zocus"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "helgo85"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "nand"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+  - item: "mmc"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-dif-parallel"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "cam-smia"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "cam-ccp-raw"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "usb-w2fc"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "usb-nut"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "battery-bl4c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "sub-display"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "ti925t"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-two-programs"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-tiku-57"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+
+open_questions:
+  conflicts:
+    - about: "identity.label"
+      kind: "record"
+      record: "generation 'DCT4' (prior:matrix)"
+      finding: "the system-module chapter: 'DCT4.5 generation baseband'"
+      source: "reading:dct4: `doc:rm8` I2/07-sysmod p. 6"
+    - about: "silicon.pmic"
+      kind: "documents"
+      record: null
+      finding: "the system-module chapter says 'UEME' in its text and 'UEMEK' in its figures and parts list; it describes a 64 Mbit NAND, an MMC and a second SIM interface that the boards do not carry (the 6230's text)"
+      source: "reading:dct4"
+  questions:
+    - question: "which line the fold's Hall switch (SH248CSP) drives"
+      closes_by: "documents"
+      source: "reading:dct4 (a page render of the schematics)"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 206
+      designator: "RM-8"
+      family: "TIKU"
+      model: "7270"
+      network: "GSM"
+      main_asic: "TIKUEDGE v1.1"
+      companion: "UEMEK v2.0"
+      packages: 18
+      mcu_sw_versions: 4
+      first_version: "03.22"
+      last_version: "03.26"
+  documents:
+    - "doc:rm8: L3/L4 Issue 1 2004-11 and Issue 2 2005-03 (gen, parts, sysmod, troubleshooting, schematics), schematics 2.0 2004-12-13 and Issue 1, bulletins, spare-parts lists v19; a second copy of 07-rm-8-sysmod.pdf"
+  documents_status: null
+  web: []

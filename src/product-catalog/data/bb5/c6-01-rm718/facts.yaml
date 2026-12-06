@@ -1,0 +1,449 @@
+schema: 7
+
+summary:
+  designator: "RM-718"
+  aliases: []
+  model: "C6-01"
+  names:
+    - "C6-01"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAPUYAMA v1.13"
+  pmic:
+    - "Gazoo"
+    - "Pearl"
+  dsp: "RAP DSP [U]: no image read"
+  ui: "Symbian^3"
+  announced: "2010-09-14"
+  released: "2010-11-04"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 32
+  mcu_sw_versions: 3
+  first_version: "012.006"
+  last_version: "014.002"
+  census: "no-build"
+  builds: null
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-718"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type, by its packages' names"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the census read no image of it (its packages are NSIS installers, which the tools do not open): its generation is the documents' (reading:bb5: RAPUYAMA v1.13)"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+  label:
+    - value: "bb5 -- RAPUYAMA engine with one Gazoo / Pearl EM ASIC on CBUS"
+      evidence: "[C:fw]"
+      source: "doc:rm601/L3L4 Issue 1 p. 191, 195"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C6-01 RM-718"
+  names:
+    value: "Nokia C6-01, type RM-718"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 17"
+  relations:
+    value: "RM-601 = the other band variant: RM-601 supports WCDMA bands I/II/IV/V/VIII, RM-718 bands I/II/IV/VIII; one manual, one schematic set, one key-components table"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 17, 191"
+  radio:
+    - value: "GSM/EDGE 850/900/1800/1900 + WCDMA bands I/II/IV/VIII (RM-718); HSDPA category 9 (10.2 Mbit/s), HSUPA category 5 (2.0 Mbit/s)"
+      evidence: "[C:fw]"
+      source: "doc:rm601/L3L4 Issue 1 p. 17"
+    - value: "the web lists HSDPA 900/1700/1900/2100"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_c6_01-3524.php, read 2026-10-09"
+  ui_platform:
+    value: "Symbian^3 ('Symbian ^3 for Nokia devices'), capacitive touch"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 17, 20"
+  announced:
+    value: "2010-09-14"
+    evidence: "[W]"
+    source: "http://press.nokia.com/2010/09/14/nokia-announces-powerful-family-of-smartphones-and-ovi-services-at-nokia-world-showcase-vision-of-location-based-future-brought-to-life-2/ (http://web.archive.org/web/20110303180134/http://press.nokia.com/2010/09/14/nokia-announces-powerful-family-of-smartphones-and-ovi-services-at-nokia-world-showcase-vision-of-location-based-future-brought-to-life-2/), read 2026-10-10"
+    note: "Nokia's release: 'Nokia announces powerful family of smartphones ... at Nokia World', 'Published September 14, 2010': 'the latest Nokia C6 (C6-01)'; expected at the announcement: 'expected to begin shipping before the end of the year'"
+  released:
+    - value: "2010-11-04"
+      evidence: "[W]"
+      source: "https://www.allaboutsymbian.com/news/item/12254_Nokia_C6-01_starts_shipping.php, read 2026-10-10"
+      note: "the press: All About Symbian, 4 November 2010, 'Nokia C6-01 starts shipping', quoting Nokia Conversations ('nokia-c6-01-starts-shipping-today'): shipments 'have now started from the Nokia depots around the world'"
+    - value: "2010-Q4"
+      evidence: "[W]"
+      source: "http://press.nokia.com/2011/01/27/nokia-q4-2010-net-sales-eur-12-7-billion-non-ifrs-eps-eur-0-22-reported-eps-eur-0-20-nokia-2010-net-sales-eur-42-4-billion-non-ifrs-eps-eur-0-61-reported-eps-eur-0-50/ (http://web.archive.org/web/20110221141017/http://press.nokia.com/2011/01/27/nokia-q4-2010-net-sales-eur-12-7-billion-non-ifrs-eps-eur-0-22-reported-eps-eur-0-20-nokia-2010-net-sales-eur-42-4-billion-non-ifrs-eps-eur-0-61-reported-eps-eur-0-50/), read 2026-10-10"
+      note: "Nokia's report: Nokia's results release of 2011-01-27: 'Nokia began shipments of two other smartphones ...: The Nokia C7 ... and the Nokia C6-01'"
+  dates:
+    value: "L3/L4 Issue 1 2010-09; schematics 2.0 of 14.09.2010 and 3.0 of 20.10.2010; L1/L2 1.0 of 2010-09-02"
+    evidence: "[C:fw]"
+    source: "doc:rm601/Schematics 3.0 p. 1"
+
+silicon:
+  family:
+    value: "one cellular / OS node RAPUYAMA (D2800) plus a multimedia processor BCM2727B ('IVE', D1400) that the manual calls a 'multimedia application processor ... used as a HW accelerator for imaging and video graphics': it has its own 19.2 MHz crystal (B1400), 256 Mbit stacked SDRAM, supplies from the EM ASIC, a Reset/RUN line from the baseband and a 'host attention' line back; MeSSI-16 carries display data from RAPUYAMA to it and CCP2 carries image data back; it owns the display (DSI), both cameras (CSI-2 and CCP, I2C control), the flash driver and the TV outputs; RAPUYAMA owns touch, keys, sensors, card (through the EM ASIC), USB, WLAN / Bluetooth / FM, GPS; whether the BCM2727B is loaded with its own software is not stated in the pages read [U] [C:fw]"
+    evidence: "[U] [C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 69, 191-192, 195, 204-207"
+  main_asic:
+    - value: "RAPUYAMA, D2800 -- 'the main digital baseband ASIC', WCDMA + GSM/EDGE, with a hardware accelerator for imaging and video; the block diagram draws it as RAPU V1.13 + YAMA with the POP4 combo on top; version suffix not printed elsewhere"
+      evidence: "[C:fw]"
+      source: "doc:rm601/L3L4 Issue 1 p. 191, 195"
+    - value: "schematic sheets titled 'RAPS, ...' while the block is labelled RAPUYAMA"
+      evidence: "[C:fw]"
+      source: "doc:rm601/Schematics 3.0 p. 3"
+    - value: "prior:matrix: RAPUYAMA (D2800)"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C6-01 RM-718"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated in this manual"
+    - value: "ARM1176 inside Rapu v1.13 by the C5-03 design block diagram"
+      evidence: "[C:fw]"
+      source: "doc:rm697/Destiny Block Diagram p. 1"
+    - value: "MCU 680 MHz by the N8-00 and C7-00 clocking schemes"
+      evidence: "[C:fw]"
+      source: "doc:rm596/L3L4 Issue 2 p. 210"
+    - value: "'ARM11 684MHz processor'"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C6-01, read 2026-10-09"
+    - value: "'680 MHz ARM 11'"
+      evidence: "[W]"
+      source: "https://m.gsmarena.com/nokia_c6_01-3524.php, read 2026-10-09"
+  clocks:
+    value: "38.4 MHz crystal B7500 at the RF (reference oscillator inside the RF ASIC), VCTCXO G7500 in the table, 32.768 kHz crystal B2200, 19.2 MHz crystal B1400 for the BCM2727B, GPS TCXO 16.368 MHz G6200; 38.4 MHz reference outputs from the RF to the BOB module and the GPS"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 191, 201-202, 216"
+  dsp:
+    - value: null
+      evidence: "[U]"
+      note: "in this manual"
+    - value: "DSP 263 MHz beside MCU 680 MHz in the N8-00 / C7-00 clocking schemes of the same RAPUYAMA v1.13"
+      evidence: "[C:fw]"
+      source: "doc:rm675/L3L4 Issue 4 p. 181"
+  pmic:
+    - value: "one EM ASIC at N2200, 'GAZOO/PEARL' in the key components; the manual's block diagram draws 'Pearl', the schematic sheets are titled 'GAZOO' and mark the IC's pin L10 (USB ID) 'PEARL ID PIN' -- one position taking either device"
+      evidence: "[C:fw]"
+      source: "doc:rm601/L3L4 Issue 1 p. 191, 195; doc:rm601/Schematics 3.0 p. 5-6"
+    - value: "prior:matrix: EM ASIC GAZOO/PEARL (N2200)"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C6-01 RM-718"
+  companions:
+    value: "BCM2727B multimedia processor 'IVE' (D1400; 'IVE3' nets on the schematic); BOB1.0M-b connectivity module; 'Linko' RF with its Aura power-management ASIC; Dynamo charging circuit BQ24156 and a USB charging circuit (the table prints BQ24156 for it too); NJOY-3 LED driver; TPA6140 headphone amplifier; Vallu IHF amplifier; Audio PLL"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 191-192, 195, 205, 208, 213"
+  rf:
+    - value: "RF ASIC 'Älli' (N7512), the transceiver of the Linko v1.A RF block, with the Aura RF power-management ASIC (N7509); PA 'UKKO' (N7510) for GSM 850/900/1800/1900 and WCDMA I, II, IV, V, VIII"
+      evidence: "[C:fw]"
+      source: "doc:rm601/L3L4 Issue 1 p. 134, 191, 195, 215-216"
+    - value: "prior:matrix: 'Alli' (N7512)"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C6-01 RM-718"
+
+memory:
+  flash:
+    value: "no NOR; the 8 Gbit M3 NAND of the POP4 combo stacked on RAPU"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 191, 200"
+  ram:
+    - value: "2 Gbit DDR in the POP4 combo"
+      evidence: "[C:fw]"
+      source: "doc:rm601/L3L4 Issue 1 p. 191, 200"
+    - value: "256 MB SDRAM"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C6-01, read 2026-10-09"
+  nand_combo:
+    - value: "D3000: combo POP4 2 Gbit DDR + 8 Gbit M3 NAND, stacked with RAPU"
+      evidence: "[C:fw]"
+      source: "doc:rm601/L3L4 Issue 1 p. 191, 200"
+    - value: "matrix same"
+      evidence: "[C]"
+      source: "prior:matrix row Nokia C6-01 RM-718"
+    - value: "1 GB NAND"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C6-01, read 2026-10-09"
+  card:
+    value: "microSD to 32 GB (connector 'Toivo', X3200), on RAPU through the EM ASIC's level shifter; a 2 GB card in the box"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 19-20, 191, 195, 200"
+  user_drive:
+    - value: "no eMMC (the memory text names only the combo and the card reader)"
+      evidence: "[C:fw]"
+      source: "doc:rm601/L3L4 Issue 1 p. 200"
+    - value: "up to 320 MB of the NAND for the user"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C6-01, read 2026-10-09"
+
+parts:
+  display:
+    value: "3.2 inch AMOLED nHD 640 x 360 ('Angus'), 16M colours, active area 39.6 x 70.4 mm, driven by the BCM2727B over DSI (reset and TE lines to it too)"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 17, 206"
+  keypad:
+    value: "no keypad: capacitive touch; menu / home key with NJOY-3 LEDs; keys direct on RAPU"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 204, 208"
+  camera:
+    value: "8 megapixel EDOF main camera ('Gambino', SMIA profile 2, CSI-2) with dual LED flash; VGA secondary camera ('Acme mini', CCP); both configured and read by the BCM2727B"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 17-18, 195, 206-207"
+  audio:
+    value: "audio in the EM ASIC; TPA6140 class-G headphone amplifier (I2C_2); Vallu boosted IHF amplifier; digital microphones on RAPU; earpiece 'Petra', IHF 'Donau'"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 192, 195, 213"
+  fm:
+    value: "FM receiver with RDS and an FM transmitter inside the BOB1.0M-b module (N6300; single-chip WL1271)"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 191, 200"
+  bluetooth:
+    - value: "in the BOB1.0M-b module (WL1271), Bluetooth 2.1 + EDR by the manual"
+      evidence: "[C:fw]"
+      source: "doc:rm601/L3L4 Issue 1 p. 17, 200"
+    - value: "3.0"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_C6-01, read 2026-10-09"
+  irda:
+    value: "none named"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 20"
+  usb:
+    value: "HS-USB-OTG transceiver D3300 (ISP1707 or FUSB2500) on ULPI, micro USB-AB connector X3300; USB charging"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 191, 195, 202"
+  connector:
+    value: "micro USB-AB, 3.5 mm AV connector (analogue TV-out), 2.0 mm 'Dynamo' charging connector, microSD, display and UI-flex board-to-board connectors"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 191-192"
+  vibra:
+    value: "vibra 'Crank' (M2100) on the EM ASIC"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 192, 195"
+  lights:
+    value: "RGB three-channel LED driver NJOY-3 for the menu / home key and the charging indicator"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 208"
+  sensors:
+    value: "3-axis accelerometer 'Ahti' (N1102) and 3-axis magnetometer (N1104) on I2C_0; proximity sensor 'Rosalong' (N1103) on a GenIO; digital ambient light sensor 'Pupumon' (V1100) on I2C_2"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 192, 205, 209-210"
+  battery:
+    value: "one SIM (connector 'Trap') through the EM ASIC; BL-5CT; RTC back-up capacitor G2200"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 20, 191-192"
+  unusual:
+    value: "second processor: Broadcom BCM2727B; touch: capacitive, Synaptics 'series 3000' multi-touch module on RAPU's I2C, GenIO123 interrupt; WLAN: 802.11 b/g/n in BOB1.0M-b (WL1271); GPS: GPSCost4.1D (N6200) on I2C_1; TV-out: analogue PAL / NTSC through the BCM2727B, no HDMI connector; FM transmitter: in BOB1.0M-b; NFC: none"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 20, 200-206"
+
+boards:
+  engine:
+    value: "System/RF module PWB 3CQ (board version 3cq_11f); UI flex module 3CP (3cp_09a); flash PWB module 3DF"
+    evidence: "[C:fw]"
+    source: "doc:rm601/L3L4 Issue 1 p. 21, 191; doc:rm601/Schematics 3.0 p. 1, 8"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "no build read: its packages are NSIS installers, which the tools do not open (packages listed 32; on its shelf empty 1); depth sampled"
+    evidence: "[C:run]"
+    source: "census:bb5 what did not open, image platform, product types"
+  library:
+    - value: "32 packages named for the type in the full library's listing; 3 versions by name, 012.006 to 014.002; 1 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 32 installers in 32 members, 6.42 GiB; package styles: region_sw_v x32; software versions by name: 3 (012.006 .. 014.002); data-package versions: 22 (1.00 .. 3.08); variants by name: EURO x22; MEA x6; SEAP x4"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-718_euro_014.002_v3.06.exe (largest, 365 MB)"
+
+hardware:
+  - item: "rapuyama-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "gazoo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "pearl"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "rap-dsp"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "wl1271"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+      - "parts.unusual"
+  - item: "usb-ulpi"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "tpa6130"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "accelerometer"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "ak8974"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "bcm2727b"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "parts.display"
+      - "silicon.companions"
+  - item: "linko"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "muxonenand"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-640x360"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "everything the images would say (the builds, the core class, the DSP programs, the layout): no image of the type was read"
+      closes_by: "census"
+      source: "census:bb5 what did not open, product types"
+  remarks:
+    value: "reading:bb5 summary: 2010; Symbian^3; RAPUYAMA v1.13; Broadcom BCM2727B (multimedia processor); Gazoo / Pearl (one position); oddities: BCM2727B owns display and cameras; AMOLED; capacitive touch; FM transmitter; no eMMC; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm601 L3/L4 Issue 1 (p. 17-21, 69, 191-216), a render of the block diagram p. 195, schematics 3.0 footers, text layer and a render of the N2200 corner of p. 5, the prior:matrix row; not read: L1/L2 1.0, schematics 2.0 beyond the footers [D]"
+  documents_status: null
+  web: []

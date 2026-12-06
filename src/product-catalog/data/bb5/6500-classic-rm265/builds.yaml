@@ -1,0 +1,215 @@
+schema: 7
+designator: "RM-265"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-265"
+    packages: 26
+    mcu_sw_versions: 1
+    first_version: "03.21"
+    last_version: "03.21"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: ALL APAC GLOBAL MINUS SIML2"
+census_packages: 2
+
+builds:
+  - build: "0aa484cadb3c1cb6e851d72571df27d07b51297278971a2785b2ead9deec6648"
+    version: "03.21"
+    version_source: "identity-block"
+    date: "31-08-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-265"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm265__03.21.mcusw"
+        size: 18626415
+        sha256: "0aa484cadb3c1cb6e851d72571df27d07b51297278971a2785b2ead9deec6648"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1493774
+        code_id: "77a6af8378446d9a83d16c6d424ea95717c39b6cc48b0b1d71ba4dc5d05f2768"
+    packages:
+      - file: "rm265_CareDP_20.0_All_minus_APAC.exe"
+        size: 430137008
+        sha256: "bfaee97638a12ee31713f367138ca6c936a37603d8d706349dd793bb39591060"
+  - build: "5eafa8c881db1d762a337f646957f44edf3d86eeed209d4ebf0cf87adc148841"
+    version: "04.80"
+    version_source: "identity-block"
+    date: "31-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-265"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm265__04.80.mcusw"
+        size: 18636226
+        sha256: "5eafa8c881db1d762a337f646957f44edf3d86eeed209d4ebf0cf87adc148841"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1492140
+        code_id: "3b3e3f1329aea36ad1fda76cd0f15dfe79c608b11c1abd50e7315b523cb9683f"
+    packages:
+      - file: "rm265_CareDP_20.0_All_minus_APAC.exe"
+        size: 430137008
+        sha256: "bfaee97638a12ee31713f367138ca6c936a37603d8d706349dd793bb39591060"
+  - build: "fe01ba8d374d3e4153a974f4352d36c4be1a3df26fa7f0ffceaa54fb70348282"
+    version: "04.84"
+    version_source: "identity-block"
+    date: "05-12-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-265"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm265__04.84.mcusw"
+        size: 18636482
+        sha256: "fe01ba8d374d3e4153a974f4352d36c4be1a3df26fa7f0ffceaa54fb70348282"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1492536
+        code_id: "403229d360579373537000c46f65e3dfe98386e095e720b92a70da2c1fda0351"
+    packages:
+      - file: "rm265_CareDP_20.0_All_minus_APAC.exe"
+        size: 430137008
+        sha256: "bfaee97638a12ee31713f367138ca6c936a37603d8d706349dd793bb39591060"
+  - build: "7c6108a0ac05f5ce9cd6aef8d83bc07030ce7e009485cf1a3c2bb61b7a2e44db"
+    version: "05.81"
+    version_source: "identity-block"
+    date: "06-02-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-265"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm265__05.81.mcusw"
+        size: 18982516
+        sha256: "7c6108a0ac05f5ce9cd6aef8d83bc07030ce7e009485cf1a3c2bb61b7a2e44db"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1493056
+        code_id: "9b77e99be3bca45d7816fd5b03e5224831af106cc27eb22da905f5163dd1cd33"
+    packages:
+      - file: "rm265_CareDP_20.0_All_minus_APAC.exe"
+        size: 430137008
+        sha256: "bfaee97638a12ee31713f367138ca6c936a37603d8d706349dd793bb39591060"
+  - build: "9ce5f57be6476678d48b89ca21fccc7dc6d6a50ecd1cab21a559b0f082f462e1"
+    version: "06.61"
+    version_source: "identity-block"
+    date: "26-03-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-265"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm265__06.61.mcusw"
+        size: 18994740
+        sha256: "9ce5f57be6476678d48b89ca21fccc7dc6d6a50ecd1cab21a559b0f082f462e1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1493472
+        code_id: "60708b6a098c92a73e3df9a6c3ebef16d2aaf8792919317a29cbfa1aa23608e7"
+    packages:
+      - file: "rm265_CareDP_20.0_All_minus_APAC.exe"
+        size: 430137008
+        sha256: "bfaee97638a12ee31713f367138ca6c936a37603d8d706349dd793bb39591060"
+  - build: "470d08fc64a3f5f886d5037955a81fc017cbeaa05a3325351810855544838b57"
+    version: "08.30"
+    version_source: "identity-block"
+    date: "03-07-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-265"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm265__08.30.mcusw"
+        size: 18989958
+        sha256: "470d08fc64a3f5f886d5037955a81fc017cbeaa05a3325351810855544838b57"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1493580
+        code_id: "d01036d222f532f5ab132f3b25d740aca240b3ff3030505a8a1deb8c1d713f12"
+    packages:
+      - file: "rm265_CareDP_20.0_All_minus_APAC.exe"
+        size: 430137008
+        sha256: "bfaee97638a12ee31713f367138ca6c936a37603d8d706349dd793bb39591060"
+  - build: "a7c70d5e981c6f9218c5a74f576d38dc6e5460aaca7fa510237d18b37a5a9ef9"
+    version: "10.50"
+    version_source: "identity-block"
+    date: "26-06-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-265"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm265__10.50.mcusw"
+        size: 19008268
+        sha256: "a7c70d5e981c6f9218c5a74f576d38dc6e5460aaca7fa510237d18b37a5a9ef9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1493678
+        code_id: "7314e72d7db117ffcac81ea603ccd0a5a65e726ff558d7e775ca935676aaa010"
+    packages:
+      - file: "rm265_CareDP_24.0_All_minus_APAC.exe"
+        size: 25314371
+        sha256: "47cbc42f60e3853fad0a917c58e92c03fbe510523f7e3ab6b77bbe2d2cc14ffb"

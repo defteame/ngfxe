@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: MPL-2.0
+// The phone's size on the stage (`../../../model/skin/size.ts`):
+// - the size control at the end of the bar under the stage, `[−] [Fit ▾] [+]`, a group named *Screen size*: a step
+//   smaller, the size's name (Fit, Real or ≈ Real, `N×`) opening its menu, a step larger; the bar's quiet controls (the
+//   kit's `bar` buttons). Folded into one button, the steps first in its menu, where the bar cannot hold it whole
+//   (`barShape`);
+// - the gestures over the stage: two fingers pinched or spread step the size, one step per threshold, eased in about
+//   the display, the phone giving a little towards them between steps (`./sizeMotion.ts`); Ctrl with the wheel, or a
+//   trackpad's pinch, steps it too (the browser's zoom kept from the stage);
+// - the real size's step the view measures from the skin's millimetres and the screen's density (the desktop app's
+//   monitor, else the browser's best guess: `../../../model/skin/density.ts`).
+//
+// A finger on a key (in its touch area, `../../../model/skin/touch.ts`) is the key's, whatever other fingers do: two
+// fingers on two keys hold both. A second finger down off the keys begins a pinch, which lets go of every held key and
+// takes the fingers that come down while it lasts; the stage keeps the page's pinch-zoom from it (the bars keep
+// theirs).
+
+import { ChevronDownIcon, MinusIcon, PlusIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
+
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuItemText,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuShortcut,
+  MenuTrigger,
+} from "@ngfxe/ui-kit/components/menu";
+import { Button } from "@ngfxe/ui-kit/components/button";
+import { Tip } from "@ngfxe/ui-kit/components/tooltip";
+import { inDesktop, monitorDpi } from "../../../core/env";
+import type { Core, WindowCommand } from "../../../core/types";
+import { densityOf, hostOf, measured, type Density } from "../../../model/skin/density";
+import { shortcutOf } from "../../../model/input/shortcuts";
+import { MAX_SCALE } from "../../../model/skin/layout";
+import type { Presenter } from "../../../model/skin/presenter";
+import { realNear, realStep, sizeWords, WHEEL_STEP, type RealStep } from "../../../model/skin/size";
+import { useApp, useAppStore } from "../../../store/context";
+import type { PhoneSession } from "../../../store/store";
+import { letGoAll, usePhoneUi, type PhoneUi } from "../PhoneUi";
+import type { SizeMotion } from "./sizeMotion";
+
+/** This screen's density, kept current: the desktop app's monitor DPI, else the browser's guess by its host (the
+ *  screen's size in CSS pixels at `dpr`). */
+export function useDensity(dpr: number): Density {
+  const monitorDpi = useApp((s) => s.monitorDpi);
+  return useMemo(() => {
+    const s = typeof screen === "undefined" ? { width: 0, height: 0 } : screen;
+    const host = typeof navigator === "undefined" ? "other" : hostOf(navigator);
+    return densityOf({ width: s.width, height: s.height, dpr }, { monitorDpi, host });
+  }, [monitorDpi, dpr]);
+}
+
+/** The desktop app's raw monitor DPI kept in the store (`@ngfxe/core/desktop`'s `monitorDpi`): asked at start and again
+ *  after a resize or a return to the front (it may be on another monitor); nothing in a browser. */
+export function useMonitorDpi(): void {
+  const store = useAppStore();
+  useEffect(() => {
+    if (!inDesktop()) return;
+    let gone = false;
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const ask = () => {
+      void monitorDpi().then((dpi) => {
+        if (!gone) store.getState().setMonitorDpi(dpi);
+      });
+    };
+    const later = () => {
+      if (t !== null) clearTimeout(t);
+      t = setTimeout(ask, 300);
+    };
+    ask();
+    window.addEventListener("resize", later);
+    window.addEventListener("focus", later);
+    return () => {
+      gone = true;
+      if (t !== null) clearTimeout(t);
+      window.removeEventListener("resize", later);
+      window.removeEventListener("focus", later);
+    };
+  }, [store]);
+}
+
+/** The real size's step for the presenter's scene on this screen (null: the skin has no measured size). */
+export function useRealStep(
+  presenter: Presenter,
+  pose: number,
+  views: readonly string[],
+  dpr: number,
+): RealStep | null {
+  const density = useDensity(dpr);
+  const perMm = useMemo(() => presenter.perMm({ pose, views }), [presenter, pose, views]);
+  return useMemo(() => (perMm === null ? null : realStep(density.perMm / perMm, measured(density))), [perMm, density]);
+}
+
+/** The gestures over the stage's area: `step` a size smaller (-1) or larger (1) (the wheel's); a pinch stepped by
+ *  `motion` from `scale`; `ui` the phone view's (held keys let go when a pinch begins). */
+export function useSizeGestures(
+  area: RefObject<HTMLElement | null>,
+  step: (dir: 1 | -1) => void,
+  core: Core,
+  ui: PhoneUi,
+  motion: SizeMotion,
+  scale: number,
+): void {
+  const latest = useRef({ step, ui, scale });
+  useEffect(() => {
+    latest.current = { step, ui, scale };
+  });
+  useEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    // the fingers down (pointer ids) and whether they pinch: a finger landing on a key presses it; a second one off the
+    // keys begins a pinch, during which no finger presses a key
+    const fingers = new Set<number>();
+    let pinching = false;
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      fingers.add(e.pointerId);
+      const onKey =
+        latest.current.ui.keyAt(e.clientX, e.clientY, Math.min(e.width || 0, e.height || 0) / 2, e.target) !== null;
+      if (!pinching && (fingers.size < 2 || onKey)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (pinching) return;
+      pinching = true;
+      letGoAll(core, latest.current.ui);
+    };
+    const up = (e: PointerEvent) => {
+      fingers.delete(e.pointerId);
+      if (fingers.size < 2) pinching = false;
+    };
+    // the pinch: the two touches' distance steps the size (`motion`), wherever they are
+    const apart = (t: TouchList) => {
+      const a = t[0];
+      const b = t[1];
+      return a && b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0;
+    };
+    const touch = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      // neither the stage scrolled nor the page zoomed by two fingers on the stage; two on keys hold them, no pinch
+      if (e.cancelable) e.preventDefault();
+      if (!pinching) return;
+      const d = apart(e.touches);
+      if (!motion.pinching) motion.begin(d, latest.current.scale, 1, MAX_SCALE);
+      else motion.follow(d);
+    };
+    // the fingers lifted (or taken from the stage): the size stays at the pinch's step, its hint let go
+    const ended = (e: TouchEvent) => {
+      if (e.touches.length >= 2 || !motion.pinching) return;
+      motion.end();
+    };
+    // Ctrl and the wheel, or a trackpad's pinch (a wheel with Ctrl): the browser's zoom kept from the stage
+    let wheeled = 0;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      wheeled -= px;
+      if (Math.abs(wheeled) < WHEEL_STEP) return;
+      latest.current.step(wheeled > 0 ? 1 : -1);
+      wheeled = 0;
+    };
+    // Safari's own pinch of the page
+    const gesture = (e: Event) => {
+      e.preventDefault();
+    };
+    el.addEventListener("pointerdown", down, { capture: true });
+    window.addEventListener("pointerup", up, { capture: true, passive: true });
+    window.addEventListener("pointercancel", up, { capture: true, passive: true });
+    el.addEventListener("touchstart", touch, { passive: false });
+    el.addEventListener("touchmove", touch, { passive: false });
+    el.addEventListener("touchend", ended, { passive: true });
+    el.addEventListener("touchcancel", ended, { passive: true });
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("gesturestart", gesture);
+    return () => {
+      el.removeEventListener("pointerdown", down, { capture: true });
+      window.removeEventListener("pointerup", up, { capture: true });
+      window.removeEventListener("pointercancel", up, { capture: true });
+      el.removeEventListener("touchstart", touch);
+      el.removeEventListener("touchmove", touch);
+      el.removeEventListener("touchend", ended);
+      el.removeEventListener("touchcancel", ended);
+      el.removeEventListener("wheel", wheel);
+      el.removeEventListener("gesturestart", gesture);
+    };
+  }, [area, core, motion]);
+}
+
+/** What the menu says of the real size where the screen's density is not measured. */
+export const APPROXIMATE = "Approximate on this screen.";
+
+/** The size control for the running phone; `compact`: folded into one button (its menu holding the steps) where the bar
+ *  has no room for it whole. */
+export function SizeControl({ phone, compact = false }: { phone: PhoneSession; compact?: boolean }) {
+  const store = useAppStore();
+  const ui = usePhoneUi();
+  const shortcuts = useApp((s) => s.shortcuts);
+  const sc = (c: WindowCommand) => shortcutOf(shortcuts, c);
+  const real = phone.measure?.real ?? null;
+  // the real size measured: the desktop app's monitor gave its DPI
+  const exact = useApp((s) => s.monitorDpi !== null);
+  const words = sizeWords(phone.size, phone.scale, real);
+  const act = () => store.getState();
+  // a menu opened by a pointer gives the keyboard back to the phone as it closes; by the keyboard, to its trigger
+  const byPointer = useRef(false);
+  const tip = (what: string, key: string | undefined) => (key === undefined ? what : `${what} (${key})`);
+  const value = phone.size === "fit" || phone.size === "real" ? phone.size : "";
+  return (
+    <div
+      role="group"
+      aria-label="Screen size"
+      data-size-control=""
+      className="flex shrink-0 items-center gap-0.5"
+      onPointerDown={() => {
+        byPointer.current = true;
+      }}
+      onKeyDown={(e) => {
+        byPointer.current = false;
+        // Escape on the closed control gives the keyboard back to the phone (an open menu takes its own first)
+        if (e.key === "Escape" && (e.target as HTMLElement).getAttribute("aria-expanded") !== "true") {
+          e.preventDefault();
+          ui.focusStage();
+        }
+      }}
+    >
+      {compact ? null : (
+        <Tip tip={tip("Smaller screen", sc("zoom-out"))}>
+          <Button
+            variant="ghost"
+            size="icon-bar"
+            aria-label="Smaller screen"
+            data-size-step="-1"
+            disabled={phone.scale <= 1}
+            onClick={(e) => {
+              act().runCommand("zoom-out");
+              // a pointer's click: the keyboard back to the phone
+              if (e.detail > 0) ui.focusStage();
+            }}
+          >
+            <MinusIcon aria-hidden="true" />
+          </Button>
+        </Tip>
+      )}
+      {/* the kit's menu: a dropdown under a pointer, an action sheet under a finger */}
+      <Menu>
+        <MenuTrigger>
+          <Button
+            variant="ghost"
+            size="bar"
+            aria-label={`Size: ${words}${phone.size === "fit" ? ` (${phone.scale}×)` : ""}`}
+            data-size-words={words}
+            data-size-compact={compact ? "" : undefined}
+          >
+            <span className="tabular-nums">{words}</span>
+            <ChevronDownIcon aria-hidden="true" />
+          </Button>
+        </MenuTrigger>
+        <MenuContent
+          title="Screen size"
+          side="top"
+          align="end"
+          onCloseAutoFocus={(e) => {
+            if (byPointer.current) {
+              e.preventDefault();
+              ui.focusStage();
+            }
+          }}
+        >
+          {compact ? (
+            <>
+              {/* folded: the steps here, first in the menu */}
+              <MenuItem
+                disabled={phone.scale >= MAX_SCALE}
+                onSelect={() => {
+                  act().runCommand("zoom-in");
+                }}
+              >
+                <PlusIcon aria-hidden="true" />
+                Larger screen
+                <MenuShortcut>{sc("zoom-in")}</MenuShortcut>
+              </MenuItem>
+              <MenuItem
+                disabled={phone.scale <= 1}
+                onSelect={() => {
+                  act().runCommand("zoom-out");
+                }}
+              >
+                <MinusIcon aria-hidden="true" />
+                Smaller screen
+                <MenuShortcut>{sc("zoom-out")}</MenuShortcut>
+              </MenuItem>
+              <MenuSeparator />
+            </>
+          ) : null}
+          <MenuRadioGroup
+            value={value}
+            onValueChange={(v) => {
+              if (v === "fit" || v === "real") act().setScale(v);
+            }}
+          >
+            {/* each size's scale beside its name; a size that is off says why on its second line */}
+            <MenuRadioItem value="fit">
+              <span className="min-w-0 flex-1">
+                Fit
+                {phone.measure ? (
+                  <span className="text-muted-foreground tabular-nums"> {`${String(phone.measure.fit)}×`}</span>
+                ) : null}
+              </span>
+              {sc("zoom-fit") === undefined ? null : <MenuShortcut>{sc("zoom-fit")}</MenuShortcut>}
+            </MenuRadioItem>
+            <MenuRadioItem value="real" disabled={real === null}>
+              {real === null ? (
+                <MenuItemText title="Real size" note="not measured" />
+              ) : (
+                <span className="min-w-0 flex-1">
+                  Real size
+                  <span className="text-muted-foreground tabular-nums">
+                    {` ${realNear(real) ? "" : "≈ "}${String(real.n)}×`}
+                  </span>
+                </span>
+              )}
+            </MenuRadioItem>
+          </MenuRadioGroup>
+          {exact ? null : (
+            <>
+              <MenuSeparator />
+              <p className="max-w-64 px-2 py-1.5 text-note text-muted-foreground" data-size-note="">
+                {APPROXIMATE}
+              </p>
+            </>
+          )}
+        </MenuContent>
+      </Menu>
+      {compact ? null : (
+        <Tip tip={tip("Larger screen", sc("zoom-in"))}>
+          <Button
+            variant="ghost"
+            size="icon-bar"
+            aria-label="Larger screen"
+            data-size-step="1"
+            disabled={phone.scale >= MAX_SCALE}
+            onClick={(e) => {
+              act().runCommand("zoom-in");
+              if (e.detail > 0) ui.focusStage();
+            }}
+          >
+            <PlusIcon aria-hidden="true" />
+          </Button>
+        </Tip>
+      )}
+    </div>
+  );
+}

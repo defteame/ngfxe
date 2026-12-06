@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+# The root's `npm run format:check` names the workspace's own files; each package checks its own (its `format:check`
+# and ignore file).
+src
+node_modules
+dist
+package-lock.json
+# Markdown follows `cargo xtask check-docs`, not Prettier
+*.md
+# Helm templates are not YAML; helm lint and kubeconform check them (cargo xtask deploy check)
+deploy/charts/*/templates
+# the release step's recorded answers, kept as recorded
+deploy/release/fixtures
+# Wrangler's settings: no trailing commas, which Prettier's JSONC would add
+deploy/workers/*/wrangler.jsonc

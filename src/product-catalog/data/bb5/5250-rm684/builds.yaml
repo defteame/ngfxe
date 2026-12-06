@@ -1,0 +1,114 @@
+schema: 7
+designator: "RM-684"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-684"
+    packages: 65
+    mcu_sw_versions: 5
+    first_version: "10.0.011"
+    last_version: "30.0.002"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC CHINA EUROPE LTA MEA"
+census_packages: 3
+
+builds:
+  - build: "ea983c4640541c555c65ddc394d58302acd7ee0ba42372bf34836e150ed2ea1e"
+    version: "10.0.011"
+    version_source: "sw.txt"
+    date: "20-07-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-684"
+    asic_ids:
+      - "4003192101011105"
+      - "4003192101021105"
+      - "4003192101051105"
+      - "400C192101011105"
+      - "400C192101021105"
+      - "400C192101031105"
+      - "400C192101051105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-684_10.0.011_prd.core.C00"
+        size: 89642179
+        sha256: "ea983c4640541c555c65ddc394d58302acd7ee0ba42372bf34836e150ed2ea1e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1794052
+        code_id: "cd1c8bde4ad6afa1b7ea895a86fd18f3e1a1317e2e3f793e0da26a4285d155ff"
+    packages:
+      - file: "RM-684_EUROPE_10.0.011_v1.0.exe"
+        size: 227434444
+        sha256: "4999504a0da436fdf330956d75997de42443dda6cc11c9d2c0925bd1b0fb75a5"
+  - build: "5609140168ef10a1545519b7bec0a8c6dfa1ae7b67445d443fe1d87828146174"
+    version: "11.0.008"
+    version_source: "sw.txt"
+    date: "18-10-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-684"
+    asic_ids:
+      - "4003192101011105"
+      - "4003192101021105"
+      - "4003192101051105"
+      - "400C192101011105"
+      - "400C192101021105"
+      - "400C192101031105"
+      - "400C192101051105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-684_11.0.008_prd.core.C00"
+        size: 89755331
+        sha256: "5609140168ef10a1545519b7bec0a8c6dfa1ae7b67445d443fe1d87828146174"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1794052
+        code_id: "c698f63d625c20633a866c6a14c73aa8657f935391aac37b52357014ed0638b7"
+    packages:
+      - file: "RM-684_LTA_11.0.008_v4.05.exe"
+        size: 289223540
+        sha256: "a4c9f348708cbb56cbf09eaffe2109df5432cb8159efcf418e2057155157de2c"
+  - build: "53087a7b74ff67ad1c327af8f53b63a842aeca45cec53e448f6d6262c473e544"
+    version: "30.0.002"
+    version_source: "sw.txt"
+    date: "02-05-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-684"
+    asic_ids:
+      - "4003192101011105"
+      - "4003192101021105"
+      - "4003192101051105"
+      - "400C192101011105"
+      - "400C192101021105"
+      - "400C192101031105"
+      - "400C192101051105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-684_30.0.002_prd.core.C00"
+        size: 92421505
+        sha256: "53087a7b74ff67ad1c327af8f53b63a842aeca45cec53e448f6d6262c473e544"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1794052
+        code_id: "38a5aa97f11b3cbcfb1194432b405eb02739dbb43d361e08d3cb9cb025a2db3f"
+    packages:
+      - file: "RM-684_EUROPE_30.0.002_v7.0.exe"
+        size: 234132215
+        sha256: "686ba2ff34e5a698821e015fedfc5648e8eb75221d9d50d404abb137008492b0"

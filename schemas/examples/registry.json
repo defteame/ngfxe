@@ -1,0 +1,456 @@
+{
+  "schema": "ngfxe.registry/1",
+  "name": "ngfxe",
+  "description": "Flash images made by ngfxe's factory, for the phones ngfxe runs.",
+  "publisher": {
+    "name": "ngfxe",
+    "url": "https://ngfxe.com"
+  },
+  "homepage": "https://ngfxe.com",
+  "terms": "https://github.com/defteame/ngfxe/blob/main/SECURITY.md#takedown-requests",
+  "takedown": "https://github.com/defteame/ngfxe/issues/new?template=takedown.yml",
+  "updated": "2026-11-03T12:00:00Z",
+  "sequence": 1793707200,
+  "producer": {
+    "name": "ngfxe",
+    "version": "0.1.0"
+  },
+  "signing": {
+    "scheme": "ed25519",
+    "key": "2c09e5e0a41fc719a4ce1f44bf4af5d9e5f33734e2d76e0a07edd3a6dbf71265"
+  },
+  "entries": [
+    {
+      "id": "nhl4jx-v0541-r3-m20",
+      "kind": "flash-image/1",
+      "title": "Nokia 7250i (NHL-4JX), V 05.41",
+      "version": "05.41",
+      "files": [
+        {
+          "role": "image",
+          "path": "files/81ea8bd2e77fe39bb05122ef961738afe9311364e3ae15f04c1a40058711ff20.nor.gz",
+          "size": 6331145,
+          "sha256": "81ea8bd2e77fe39bb05122ef961738afe9311364e3ae15f04c1a40058711ff20",
+          "type": "application/gzip",
+          "encoding": "gzip",
+          "unpacked": {
+            "size": 16777216,
+            "sha256": "0362858141d61dbd30af1582e6ae5e4510b489e658a1699a29185887c66bf7e4"
+          }
+        },
+        {
+          "role": "stamp",
+          "path": "files/d5c50bdccf36fd125a0a69bed6c780ab6bc8d94e087cff1caed4bcc894183a84.stamp.json",
+          "size": 3014,
+          "sha256": "d5c50bdccf36fd125a0a69bed6c780ab6bc8d94e087cff1caed4bcc894183a84",
+          "type": "application/json"
+        }
+      ],
+      "licence": "NOASSERTION",
+      "notice": "Nokia's firmware, offered for use with ngfxe.",
+      "added": "2026-10-22T09:16:00Z",
+      "requires": {
+        "products": [
+          "NHL-4JX"
+        ]
+      },
+      "data": {
+        "board": "nhl4jx-1040",
+        "board_title": "Nokia 7250i (NHL-4JX), HWID 1040",
+        "build": "nhl4jx-v0541",
+        "factory": 3,
+        "firmware": "05.41",
+        "firmware_date": "27-04-04",
+        "hwid": "1040",
+        "machine_behaviour": 20,
+        "made": "2026-10-22T08:16:00Z",
+        "model": "Nokia 7250i",
+        "product": "NHL-4JX"
+      }
+    },
+    {
+      "id": "npl5-v0317-r3-m20",
+      "kind": "flash-image/1",
+      "title": "Nokia 5140 (NPL-5), V 03.17",
+      "version": "03.17",
+      "files": [
+        {
+          "role": "image",
+          "path": "files/4737e9f387ed3a0bad5a0ff12d56ea5740d3cab4feb89527e2d34b4891cc1af8.nor.gz",
+          "size": 5599318,
+          "sha256": "4737e9f387ed3a0bad5a0ff12d56ea5740d3cab4feb89527e2d34b4891cc1af8",
+          "type": "application/gzip",
+          "encoding": "gzip",
+          "unpacked": {
+            "size": 16777216,
+            "sha256": "a3f76f836e75b0b4a8aade206efd543c7d28e4a27a9b6fdcbd126000252c624a"
+          }
+        },
+        {
+          "role": "stamp",
+          "path": "files/39d3db7fbeb691598f2b35b5f5cb840337b1372562538165bdb2ea70e5d95dca.stamp.json",
+          "size": 3271,
+          "sha256": "39d3db7fbeb691598f2b35b5f5cb840337b1372562538165bdb2ea70e5d95dca",
+          "type": "application/json"
+        }
+      ],
+      "licence": "NOASSERTION",
+      "notice": "Nokia's firmware, offered for use with ngfxe.",
+      "added": "2026-10-22T09:18:00Z",
+      "requires": {
+        "products": [
+          "NPL-5"
+        ]
+      },
+      "data": {
+        "board": "npl5-r1",
+        "board_title": "Nokia 5140 (NPL-5), the boards before HWID 1705",
+        "build": "npl5-v0317",
+        "factory": 3,
+        "firmware": "03.17",
+        "firmware_date": "11-01-05",
+        "hwid": null,
+        "machine_behaviour": 20,
+        "made": "2026-10-22T08:18:00Z",
+        "model": "Nokia 5140",
+        "product": "NPL-5"
+      }
+    },
+    {
+      "id": "rh20-0408-r3-m20",
+      "kind": "flash-image/1",
+      "title": "Nokia 6220 (RH-20), V 04.08",
+      "version": "04.08",
+      "files": [
+        {
+          "role": "image",
+          "path": "files/b391f4e766d8eb6c17260d838266b5572cf5dccf5f54f54735abf54d8634e9b7.nor.gz",
+          "size": 6564426,
+          "sha256": "b391f4e766d8eb6c17260d838266b5572cf5dccf5f54f54735abf54d8634e9b7",
+          "type": "application/gzip",
+          "encoding": "gzip",
+          "unpacked": {
+            "size": 16777216,
+            "sha256": "60ded4db2f7e8c373e231c94cd7194d6c472d6831d295e7525aad5bf855cb582"
+          }
+        },
+        {
+          "role": "stamp",
+          "path": "files/81a5daf00a294b119ddf4815125eb230f57c0f6050b53f56431e864ff88e2db4.stamp.json",
+          "size": 2995,
+          "sha256": "81a5daf00a294b119ddf4815125eb230f57c0f6050b53f56431e864ff88e2db4",
+          "type": "application/json"
+        }
+      ],
+      "licence": "NOASSERTION",
+      "notice": "Nokia's firmware, offered for use with ngfxe.",
+      "added": "2026-10-20T09:10:00Z",
+      "requires": {
+        "products": [
+          "RH-20"
+        ]
+      },
+      "data": {
+        "board": "rh20-0913",
+        "board_title": "Nokia 6220 (RH-20), HWID 0913 (the bench unit)",
+        "build": "rh20-0408",
+        "factory": 3,
+        "firmware": "04.08",
+        "firmware_date": "10-02-04",
+        "hwid": "0913",
+        "machine_behaviour": 20,
+        "made": "2026-10-20T08:10:00Z",
+        "model": "Nokia 6220",
+        "product": "RH-20"
+      }
+    },
+    {
+      "id": "rh20-0634-r3-m20",
+      "kind": "flash-image/1",
+      "title": "Nokia 6220 (RH-20), V 06.34",
+      "version": "06.34",
+      "files": [
+        {
+          "role": "image",
+          "path": "files/afe6989a93aa6dcfe175543cf98dd780bc0e0518eeeb99b6078d8035e71e95cd.nor.gz",
+          "size": 5842402,
+          "sha256": "afe6989a93aa6dcfe175543cf98dd780bc0e0518eeeb99b6078d8035e71e95cd",
+          "type": "application/gzip",
+          "encoding": "gzip",
+          "unpacked": {
+            "size": 16777216,
+            "sha256": "caec0db11abe39a6bfd0ab4b8dde6f585578b9ebd0ed85b1d381984ba7584ae2"
+          }
+        },
+        {
+          "role": "stamp",
+          "path": "files/5b4547368e4d28427ff526707aa46c395265790c0ca698dda8cd28d678df64fc.stamp.json",
+          "size": 3272,
+          "sha256": "5b4547368e4d28427ff526707aa46c395265790c0ca698dda8cd28d678df64fc",
+          "type": "application/json"
+        }
+      ],
+      "licence": "NOASSERTION",
+      "notice": "Nokia's firmware, offered for use with ngfxe.",
+      "added": "2026-10-20T09:11:00Z",
+      "requires": {
+        "products": [
+          "RH-20"
+        ]
+      },
+      "data": {
+        "board": "rh20-0913",
+        "board_title": "Nokia 6220 (RH-20), HWID 0913 (the bench unit)",
+        "build": "rh20-0634",
+        "factory": 3,
+        "firmware": "06.34",
+        "firmware_date": "22-06-05",
+        "hwid": "0913",
+        "machine_behaviour": 20,
+        "made": "2026-10-20T08:11:00Z",
+        "model": "Nokia 6220",
+        "product": "RH-20"
+      }
+    },
+    {
+      "id": "rh37-v0622-r3-m20",
+      "kind": "flash-image/1",
+      "title": "Nokia 3220 (RH-37), V 06.22",
+      "version": "06.22",
+      "files": [
+        {
+          "role": "image",
+          "path": "files/211ceb97740f9e73394296a397aad4f6645707a8fb4a52d96f4c32aa187ac5c7.nor.gz",
+          "size": 5966799,
+          "sha256": "211ceb97740f9e73394296a397aad4f6645707a8fb4a52d96f4c32aa187ac5c7",
+          "type": "application/gzip",
+          "encoding": "gzip",
+          "unpacked": {
+            "size": 16777216,
+            "sha256": "79fcfd8eb4dbf670c838513f2ce89f09562673cafdd69a9740695706c8649158"
+          }
+        },
+        {
+          "role": "stamp",
+          "path": "files/5be2fb9b9355b6c98efa7ce114d7384d5ed91b2eedfc5c92a2e9e76047c1a5d6.stamp.json",
+          "size": 2930,
+          "sha256": "5be2fb9b9355b6c98efa7ce114d7384d5ed91b2eedfc5c92a2e9e76047c1a5d6",
+          "type": "application/json"
+        }
+      ],
+      "licence": "NOASSERTION",
+      "notice": "Nokia's firmware, offered for use with ngfxe.",
+      "added": "2026-10-22T09:17:00Z",
+      "requires": {
+        "products": [
+          "RH-37"
+        ]
+      },
+      "data": {
+        "board": "rh37-6253",
+        "board_title": "Nokia 3220 (RH-37), HWID 6253",
+        "build": "rh37-v0622",
+        "factory": 3,
+        "firmware": "06.22",
+        "firmware_date": "30-05-05",
+        "hwid": "6253",
+        "machine_behaviour": 20,
+        "made": "2026-10-22T08:17:00Z",
+        "model": "Nokia 3220",
+        "product": "RH-37"
+      }
+    },
+    {
+      "id": "rm37-0310-r3-m20",
+      "kind": "flash-image/1",
+      "title": "Nokia 6610i (RM-37), V 03.10",
+      "version": "03.10",
+      "files": [
+        {
+          "role": "image",
+          "path": "files/625977834b7ceba426a51c231e37964ee366dc29a706c12a38c4fa124837dade.nor.gz",
+          "size": 6088669,
+          "sha256": "625977834b7ceba426a51c231e37964ee366dc29a706c12a38c4fa124837dade",
+          "type": "application/gzip",
+          "encoding": "gzip",
+          "unpacked": {
+            "size": 16777216,
+            "sha256": "6ab6d448685a0051ca947b0ed4e26764f0b13447b3cb0c3e564daa6a591b30cc"
+          }
+        },
+        {
+          "role": "stamp",
+          "path": "files/484ff8aa1958cb580c3d27bff53df818d838267637c644f86dc8af4950862c27.stamp.json",
+          "size": 3141,
+          "sha256": "484ff8aa1958cb580c3d27bff53df818d838267637c644f86dc8af4950862c27",
+          "type": "application/json"
+        }
+      ],
+      "licence": "NOASSERTION",
+      "notice": "Nokia's firmware, offered for use with ngfxe.",
+      "added": "2026-10-20T09:12:00Z",
+      "requires": {
+        "products": [
+          "RM-37"
+        ]
+      },
+      "data": {
+        "board": "rm37",
+        "board_title": "Nokia 6610i (RM-37), TB3",
+        "build": "rm37-0310",
+        "factory": 3,
+        "firmware": "03.10",
+        "firmware_date": "08-09-04",
+        "hwid": null,
+        "machine_behaviour": 20,
+        "made": "2026-10-20T08:12:00Z",
+        "model": "Nokia 6610i",
+        "product": "RM-37"
+      }
+    },
+    {
+      "id": "rm37-0410-r3-m20",
+      "kind": "flash-image/1",
+      "title": "Nokia 6610i (RM-37), V 04.10",
+      "version": "04.10",
+      "files": [
+        {
+          "role": "image",
+          "path": "files/1d790db3e95be38b04e0f7f30e8683f0cb85c5a03f16029806858e04970857d9.nor.gz",
+          "size": 6310874,
+          "sha256": "1d790db3e95be38b04e0f7f30e8683f0cb85c5a03f16029806858e04970857d9",
+          "type": "application/gzip",
+          "encoding": "gzip",
+          "unpacked": {
+            "size": 16777216,
+            "sha256": "014de91e7f95db69ec4b6dcea2b9065199acce5ef136c96bf91d80347be5d45f"
+          }
+        },
+        {
+          "role": "stamp",
+          "path": "files/d6df0e4f4245f192d97e26a5a799d91efb960437cdba22c56340c0200bc01eaf.stamp.json",
+          "size": 2941,
+          "sha256": "d6df0e4f4245f192d97e26a5a799d91efb960437cdba22c56340c0200bc01eaf",
+          "type": "application/json"
+        }
+      ],
+      "licence": "NOASSERTION",
+      "notice": "Nokia's firmware, offered for use with ngfxe.",
+      "added": "2026-10-21T09:13:00Z",
+      "requires": {
+        "products": [
+          "RM-37"
+        ]
+      },
+      "data": {
+        "board": "rm37",
+        "board_title": "Nokia 6610i (RM-37), TB3",
+        "build": "rm37-0410",
+        "factory": 3,
+        "firmware": "04.10",
+        "firmware_date": "14-12-04",
+        "hwid": null,
+        "machine_behaviour": 20,
+        "made": "2026-10-21T08:13:00Z",
+        "model": "Nokia 6610i",
+        "product": "RM-37"
+      }
+    },
+    {
+      "id": "rm37-0420-r3-m20",
+      "kind": "flash-image/1",
+      "title": "Nokia 6610i (RM-37), V 04.20",
+      "version": "04.20",
+      "files": [
+        {
+          "role": "image",
+          "path": "files/cebd424fdb2526d82819471d7d5685eb01335d8556a7069710d9d27e7b59c3dd.nor.gz",
+          "size": 7214315,
+          "sha256": "cebd424fdb2526d82819471d7d5685eb01335d8556a7069710d9d27e7b59c3dd",
+          "type": "application/gzip",
+          "encoding": "gzip",
+          "unpacked": {
+            "size": 16777216,
+            "sha256": "0246c39216f025a041bbccf17d406fd843521aaa778e70fc643816dcb1accdc1"
+          }
+        },
+        {
+          "role": "stamp",
+          "path": "files/8766e558e623989776d2f7eb1d913a87e4cc4e7d7db2ab12eb99416a2fc0dd9d.stamp.json",
+          "size": 3061,
+          "sha256": "8766e558e623989776d2f7eb1d913a87e4cc4e7d7db2ab12eb99416a2fc0dd9d",
+          "type": "application/json"
+        }
+      ],
+      "licence": "NOASSERTION",
+      "notice": "Nokia's firmware, offered for use with ngfxe.",
+      "added": "2026-10-21T09:14:00Z",
+      "requires": {
+        "products": [
+          "RM-37"
+        ]
+      },
+      "data": {
+        "board": "rm37",
+        "board_title": "Nokia 6610i (RM-37), TB3",
+        "build": "rm37-0420",
+        "factory": 3,
+        "firmware": "04.20",
+        "firmware_date": "03-03-05",
+        "hwid": null,
+        "machine_behaviour": 20,
+        "made": "2026-10-21T08:14:00Z",
+        "model": "Nokia 6610i",
+        "product": "RM-37"
+      }
+    },
+    {
+      "id": "rm37-0440-r3-m20",
+      "kind": "flash-image/1",
+      "title": "Nokia 6610i (RM-37), V 04.40",
+      "version": "04.40",
+      "files": [
+        {
+          "role": "image",
+          "path": "files/eed8727fab652d7ea39c7ccb6868b9552748b47c7440f2e7670261cd5727a696.nor.gz",
+          "size": 5483251,
+          "sha256": "eed8727fab652d7ea39c7ccb6868b9552748b47c7440f2e7670261cd5727a696",
+          "type": "application/gzip",
+          "encoding": "gzip",
+          "unpacked": {
+            "size": 16777216,
+            "sha256": "a563083be58c1137d82a2196a547025fb21952e3c038586950edcdc1c9329ddc"
+          }
+        },
+        {
+          "role": "stamp",
+          "path": "files/b075f215f32dc74211b19e40a71fcd1f6f681ebcdd76864eb5ab0cf047543796.stamp.json",
+          "size": 3030,
+          "sha256": "b075f215f32dc74211b19e40a71fcd1f6f681ebcdd76864eb5ab0cf047543796",
+          "type": "application/json"
+        }
+      ],
+      "licence": "NOASSERTION",
+      "notice": "Nokia's firmware, offered for use with ngfxe.",
+      "added": "2026-10-21T09:15:00Z",
+      "requires": {
+        "products": [
+          "RM-37"
+        ]
+      },
+      "data": {
+        "board": "rm37",
+        "board_title": "Nokia 6610i (RM-37), TB3",
+        "build": "rm37-0440",
+        "factory": 3,
+        "firmware": "04.40",
+        "firmware_date": "19-07-05",
+        "hwid": null,
+        "machine_behaviour": 20,
+        "made": "2026-10-21T08:15:00Z",
+        "model": "Nokia 6610i",
+        "product": "RM-37"
+      }
+    }
+  ]
+}

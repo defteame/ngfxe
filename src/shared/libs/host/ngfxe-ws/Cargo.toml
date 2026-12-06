@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-ws"
+description = "The server side of WebSocket (RFC 6455): the handshake key, client frames checked and joined, and a blocking reader"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Its own crate so `ngfxe bridge` and `ngfxe-gateway`'s relay share one implementation: the gateway may not depend on
+# the host links, which bring in the emulator.
+
+[lints]
+workspace = true
+
+[dependencies]
+# the handshake's SHA-1 and base64 (RFC 6455 §4.2.2)
+ngfxe-digest = { workspace = true }

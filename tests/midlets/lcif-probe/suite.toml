@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+# The lcif probe: a MIDlet that sends one datagram to the Fun Shell's joystick function over lcif and waits for one,
+# showing each step's outcome. `cargo xtask midlets` builds its JAR and JAD into <target>/midlets/lcif-probe/; it is
+# unsigned, so the phone installs it as untrusted.
+name = "lcif probe"
+vendor = "ngfxe"
+version = "1.0.0"
+configuration = "CLDC-1.1"
+profile = "MIDP-2.0"
+# the permission for cover connections
+permissions = ["javax.microedition.io.Connector.lcif"]
+midlets = [{ name = "lcif probe", class = "ngfxe.tests.lcif.LcifProbe" }]

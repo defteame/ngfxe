@@ -1,0 +1,864 @@
+schema: 7
+
+summary:
+  designator: "RH-53"
+  aliases: []
+  model: "2650"
+  names:
+    - "2650"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.6/2.10"
+  pmic:
+    - "UEMK"
+    - "UEMC"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2004-06-14"
+  released: "2004-Q3"
+  form_factor: "fold"
+  line: "entry"
+  weight_g: 97
+  size_mm: "85 x 46 x 22.9"
+  volume_cc: 77
+  display_in: null
+  battery_mah: 760
+  photos: 8
+  packages: 11
+  mcu_sw_versions: 6
+  first_version: "05.17"
+  last_version: "06.19"
+  census: "joined"
+  builds: 7
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 2650 was an affordable fold phone with a colour screen, announced by Nokia on 14 June 2004 at its Nokia
+      Connection conference, held in Helsinki and Singapore at once. Nokia launched it with the 2600 (RH-59) to widen
+      its entry-level range for buyers in new growth markets, called it its first phone of the entry category with a
+      colour display, and with it brought the fold form to that range. Its screen showed 4,096 colours, and it offered
+      multimedia messages, an XHTML browser over GPRS, Java games and applications, polyphonic ringing tones, an
+      enhanced calendar, business cards with pictures, and lights that flash for calls and messages while the phone is
+      closed. Nokia expected it in the shops in the third quarter of 2004, and began shipping it in that quarter.
+    evidence: "[W]"
+    source: "nokia-2004-06-14-g; nokia-2004-06-14-l (the first colour display); nokia-de-2650-awards (the lights); nokia-2004-10-14-b (the shipping); nokia-de-2650 (the colours)"
+  lineup:
+    value: >-
+      Nokia's report for the second quarter of 2004 counted it among three clamshells of the nine phones launched in
+      that quarter, with the 6260 (RM-25) smartphone and the 6170 (RM-47), and the summary of the launch day paired it
+      with the 2600 to take colour screens to new price points. It was a dual-band phone for GSM 900 and 1800 MHz, whose
+      service manual names Europe, Africa and Asia-Pacific as its markets; for Latin America Nokia announced and began
+      shipping the 2651 (RH-54), for GSM 850 and 1900 MHz, in the fourth quarter of 2004. Shipments of the 2650 began in
+      the third quarter of 2004, the quarter of the 3220 (RH-37) and the 6260, and by March 2005 Nokia Germany sold it
+      at a recommended 139 euros without a contract. Nokia also saw room for it in mature markets.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2004-07-15-b; nokia-2004-06-14-l; nokia-2004-06-14-g; nokia-2004-10-14-b; nokia-2005-01-27 (the 2651); nokia-de-2650-price; the catalog: identity.names, identity.radio, identity.relations"
+  design:
+    value: >-
+      A small fold of 85 x 46 x 22.9 mm, 77 cc and 97 grams, designed at Nokia's design centre in Calabasas, California,
+      by Tom Arbisi. It has no ordinary hinge: a spring behind a rectangular insert finishes the closing movement, and
+      the phone opens almost flat, to nearly 180 degrees. The ribbed outer shell carries no keys; when a call or message
+      arrives with the phone closed, lights under the keypad, which reaches round the edges, flash through in blue.
+      Inside, a rubbery key block reminded Mobile-Review of the 1100 (RH-18), and a four-way scroll key with two
+      selection keys sits below the screen; the end key also switches the phone on and off, and closing the fold ends a
+      call. The SIM card slides into a drawer on the right side, and the charger and headset sockets are on the base.
+      Nokia offered it in red, silver, brown and smoke grey, by region.
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-2650 (the size, the weight); nokia-2004-06-14-g (the weight, the colours); nokia-de-2650-awards (the designer, the lights); mobile-review-2004-10-12 (the hinge, the shell, the keys, the drawer); nokia-guide-2650 (the keys, the fold); the catalog: parts.keypad, parts.lights, parts.connector"
+  inside:
+    value: >-
+      Inside it is a DCT-4 phone built round a UPP8M processor: a lead-free version 2.6 or 2.10 on the first board,
+      1EJA, and a version 4.3 on the later 1EJM, where a UEMC power chip also took the place of the UEMK. Its radio chip
+      is a Mjoelner with a dual-band front-end module, and one package holds 64 Mbit of NOR flash and 16 Mbit of
+      pseudo-static RAM. The screen is a passive-matrix colour STN glass of 130 x 130 pixels, one of three
+      interchangeable modules; one speaker serves as both earpiece and ringer; a Hall switch tells the phone whether the
+      fold is open; and the SIM reader sits in the upper half, reached through the hinge's flexible circuit. Each of the
+      20 keys has a line of its own to the processor. Two white LEDs light the screen, two the keypad, and three blue
+      ones make its light effects. There is no camera, radio, infrared, Bluetooth, USB or Pop-Port.
+    evidence: "[C:fw]"
+    source: "the catalog: identity.label, silicon.main_asic, silicon.pmic, boards.engine, silicon.rf, memory.nand_combo, parts.display, parts.audio, parts.sensors, parts.unusual, parts.keypad, parts.lights, parts.camera, parts.fm, parts.irda, parts.bluetooth, parts.usb, parts.connector"
+  reception:
+    value: >-
+      Mobile-Review's review of 12 October 2004 found the fold unusual and the phone dearer-looking than its price: it
+      liked the near-flat opening, the ribbed shell, the bright white keypad light, the blue call light and a battery
+      that lasted about five days, and noted that the SIM card could be changed with the phone switched on. It judged
+      the screen and the four-voice polyphony weak, the ringing tone and vibration rather quiet and the browser slow,
+      and its own small survey found the open phone's look dividing opinion, girls far less taken with it than boys; it
+      expected a niche model, though a low price of about 120 to 125 dollars could bring steady sales. In 2005 the iF
+      product design jury honoured its compact form, its simple mechanism and its unbroken contour, open or closed.
+      Wikipedia, citing its designer, says its low price made it popular.
+    evidence: "[W]"
+    source: "mobile-review-2004-10-12; nokia-2005-03-31-c; nokia-de-2650-awards; wikipedia-2650"
+  after:
+    value: >-
+      Nokia's report for the third quarter of 2004 named it, as the colour-screen fold of the entry-level range, among
+      six models that began shipping that quarter. On 21 September 2005 Nokia unveiled the 2652, a fold for Europe, the
+      Middle East, Africa and Greater China that Nokia presented as a follow-up to the prize-winning 2650, with two new
+      motifs, Cell and Fleur, with dark grey and pearl white keypads, at an expected 100 euros before subsidies and
+      taxes; Nokia's report for that quarter linked the two again. The library holds seven of the 2650's builds, MCU
+      software 5.17 to 6.19, dated from September 2004 to July 2005.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2004-10-14-b; nokia-2005-09-21-b; nokia-2005-10-20; the catalog: firmware.census, firmware.versions"
+  notable:
+    - value: >-
+        Nokia called it its first phone of the entry category with a colour display; with the 2600 (RH-59) it took
+        colour screens to new price points
+      evidence: "[W]"
+      source: "nokia-2004-06-14-l"
+      note: "Nokia's words: 'It is Nokia's first color display phone in the entry category'"
+    - value: >-
+        Its fold has no ordinary hinge: a hidden spring completes the closing and the phone opens almost flat; the iF
+        jury of 2005 praised the simple mechanism and the unbroken contour
+      evidence: "[W]"
+      source: "mobile-review-2004-10-12; nokia-2005-03-31-c; nokia-de-2650-awards"
+    - value: >-
+        Its 20 keys are not a matrix: each is wired to a pin of its own on the processor and raises an interrupt when
+        pressed
+      evidence: "[C:fw]"
+      source: "the catalog: parts.keypad"
+    - value: >-
+        Its main chip changed generation in mid-life: the later 1EJM board carries a UPP8M version 4.3 and a UEMC power
+        chip in place of the first board's UPP8M version 2.6 or 2.10 and UEMK
+      evidence: "[C:fw]"
+      source: "the catalog: boards.engine, silicon.main_asic, silicon.pmic"
+    - value: >-
+        Mobile-Review found that its SIM drawer let a card be changed with the phone switched on, the phone registering
+        again once the drawer was shut, though the manual advises against it
+      evidence: "[W] [C:fw]"
+      source: "mobile-review-2004-10-12; the catalog: parts.unusual, parts.sensors"
+    - value: >-
+        With the phone closed, three blue LEDs under the keypad, which wraps round the edges, flash through the shell
+        for calls and messages
+      evidence: "[C:fw] [W]"
+      source: "the catalog: parts.lights; nokia-de-2650-awards; mobile-review-2004-10-12"
+
+spec:
+  form_factor:
+    value: "fold"
+    evidence: "[W]"
+    source: "nokia-2004-06-14-g; nokia-2004-10-14-b; nokia-2004-06-14-l (a clamshell)"
+    note: "Nokia's word; Wikipedia's article calls it a clamshell"
+  dimensions:
+    value: "85 x 46 x 22.9 mm; 77 cc"
+    evidence: "[W]"
+    source: "nokia-de-2650; mobile-review-2004-10-12; gsmarena-2004"
+    note: "closed; GSMArena gives 85 x 46 x 23 mm and 77 cc"
+  weight:
+    - value: "97 g"
+      evidence: "[W]"
+      source: "nokia-2004-06-14-g; mobile-review-2004-10-12"
+      note: "Nokia Germany gives 96.5 g with the BL-4C battery"
+    - value: "96 g"
+      evidence: "[W]"
+      source: "gsmarena-2004; wikipedia-2650"
+      note: "disagrees with Nokia's release; not published"
+  display:
+    value: "128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN), five lines of text"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-2650; mobile-review-2004-10-12 (the lines); wikipedia-2650 (CSTN); the catalog: parts.display (a 130 x 130 glass)"
+    note: "no source read gives its size in inches"
+  battery:
+    value: "BL-4C, Li-Ion, 760 mAh"
+    evidence: "[W]"
+    source: "nokia-de-2650; mobile-review-2004-10-12; wikipedia-2650"
+    note: "Nokia Germany's table of operating times prints BR-4C, its weight line BL-4C"
+  endurance:
+    value: "talk up to 3 h; standby up to 300 h"
+    evidence: "[W]"
+    source: "nokia-2004-06-14-g; nokia-de-2650; mobile-review-2004-10-12"
+    note: "Mobile-Review's sample lasted about five days in its use"
+  camera:
+    value: "none"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: parts.camera; wikipedia-2650"
+  memory:
+    value: "about 1 MB shared by contacts, messages, the gallery's images and tones, calendar notes and Java games and applications; up to 256 contacts with up to five entries each; space of its own for 50 text messages; a multimedia message up to 100 kB; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "mobile-review-2004-10-12 (about 1 MB, the messages); nokia-guide-2650 (the shared memory); nokia-de-2650 (the contacts, the text messages); the catalog: memory.card"
+    note: "Mobile-Review counts 255 names; Wikipedia gives 977 KB"
+  connectivity:
+    value: "GSM 900/1800 with GPRS (class 4, 3+1 slots), HSCSD and CSD; a headset socket and a charger socket, no Pop-Port; no infrared, no Bluetooth, no USB"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-2650; nokia-2004-06-14-g; gsmarena-2004 (no infrared); the catalog: identity.radio, parts.connector, parts.irda, parts.bluetooth, parts.usb"
+  media:
+    value: "polyphonic ringing tones in SP-MIDI, up to 4 voices; multimedia messages; an XHTML browser over WAP 1.2.1; OMA DRM 1.0; Java (MIDP 1.0) with three games installed (Bounce, Water Rapids, Soccer); light alerts; no radio"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-2650; nokia-2004-06-14-g; mobile-review-2004-10-12 (the games); nokia-guide-2650 (the light alerts); the catalog: firmware.java, parts.fm"
+  colours:
+    value: "red, silver, brown and smoke grey, by region"
+    evidence: "[W]"
+    source: "nokia-2004-06-14-g"
+    note: "Nokia's release: 'red, silver, brown and smoke gray, depending on region'; Nokia Germany offered three standard colours, and GSMArena names silver, red and brown"
+  price:
+    - value: "EUR 139, recommended retail price without a contract, in Germany"
+      evidence: "[W]"
+      source: "nokia-de-2650-price"
+      note: "Nokia Germany's page as captured on 8 March 2005; Nokia's release gives no price"
+    - value: "USD 120 to 125, expected retail price"
+      evidence: "[W]"
+      source: "mobile-review-2004-10-12"
+      note: "the review's expectation in October 2004, not Nokia's"
+  market:
+    value: "Europe, Africa and Asia-Pacific"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.names; nokia-de-2650 (the languages); nokia-2004-06-14-g"
+    note: "the service manual names the type 'Nokia 2650 (Eur/Afr/APAC)', and Nokia Germany lists its languages for Europe and Africa and for Asia-Pacific; Nokia's release aims it at buyers in fast-growing markets and sees room in mature ones; shipping from the third quarter of 2004; the 2651 (RH-54) served Latin America"
+  line:
+    value: "entry"
+    evidence: "[W]"
+    source: "nokia-2004-06-14-l; nokia-2004-06-14-g; nokia-2004-10-14-b"
+    note: "Nokia's words: 'Nokia's first color display phone in the entry category'; the release names its Entry Business Line"
+  predecessor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; Mobile-Review likens its rubbery key block to that of the 1100 (RH-18) without calling it a predecessor, and Wikipedia's infobox leaves the field empty"
+  successor:
+    value: "the 2652"
+    evidence: "[W]"
+    source: "nokia-2005-09-21-b; nokia-2005-10-20"
+    note: "Nokia's release: the 2652 'builds on the success of the award-winning Nokia 2650'; the catalog holds no product type of the 2652"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure with a source: Wikipedia's infobox gives 35 million units sold and 1 million shipped, without a reference and at odds with each other; Nokia's quarterly reports name the model without units"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no Nokia source read lists the box; Mobile-Review's sample came with the handset and the manual alone"
+
+photos:
+  - file: "dct4/2650-rh53/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "open"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/2004*/http://www.nokia.com/press/photo/view.html?imgURL=/press/photo/phones/jpeg/2650_02.jpg"
+    image_url: "https://web.archive.org/web/20051030121424id_/http://nds2.photos.nokia.com/press/photo/phones/jpeg/2650_02.jpg"
+    date_read: "2026-10-09"
+    sha256: "6c64cac0fe7357e6a087230af9f532ce6fa349126602df302aaae1866365e739"
+    bytes: 58204
+    width: 295
+    height: 881
+    file_sha256: "f0b92b39b058bea1cc886c0512789842377fb8bc9975f2da0717d10c03bdba1f"
+    file_bytes: 16504
+    file_width: 295
+    file_height: 881
+    note: "the view as the catalog's photo pass recorded it: front, fold open; white, fold opened flat, front; Nokia press photo; only a low-resolution copy is archived"
+  - file: "dct4/2650-rh53/angled-open-brown.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "brown"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20040615122234/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=2650"
+    image_url: "https://web.archive.org/web/20051030114946id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/2650_01.jpg"
+    date_read: "2026-10-12"
+    terms: "Media Use Only. Copyright © Nokia, 2004. These pictures are intended for media use only. The pictures must not be altered in any way."
+    sha256: "3076de4d254dadc7da8dd6289625f7bce58d31849d1370d667843f3e68cf7381"
+    bytes: 59928
+    width: 381
+    height: 881
+    file_sha256: "18828371ff51fd723458075cbee15b729e40eaece0aac7ce1af73d6a1b7d799c"
+    file_bytes: 15854
+    file_width: 346
+    file_height: 800
+    note: "opened flat and turned a little, white ground, the brown shell showing at its left edge; the press photo bank's low-resolution picture 2650_01 (Nokia Switzerland's pool has the same file); its high-resolution ZIP not archived"
+  - file: "dct4/2650-rh53/angled-open-silver.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20040615122234/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=2650"
+    image_url: "https://web.archive.org/web/20040824101026id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/2650_03.jpg"
+    date_read: "2026-10-12"
+    terms: "Media Use Only. Copyright © Nokia, 2004. These pictures are intended for media use only. The pictures must not be altered in any way."
+    sha256: "eee3f36c3d67e8a115c8f09a6cca992b031a30fdd7451923fc48173b6b5facd0"
+    bytes: 69062
+    width: 881
+    height: 547
+    file_sha256: "2a9bd4cb91173f5cbed2a3cc5fab89bf642823cd1389319942c46692923844a9"
+    file_bytes: 16256
+    file_width: 800
+    file_height: 497
+    note: "opened flat and lying at an angle, seen from low down at its foot, white ground; the bank's low-resolution picture 2650_03"
+  - file: "dct4/2650-rh53/front-closed-brown.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "brown"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20040615122234/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=2650"
+    image_url: "https://web.archive.org/web/20040824103645id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/2650_04.jpg"
+    date_read: "2026-10-12"
+    terms: "Media Use Only. Copyright © Nokia, 2004. These pictures are intended for media use only. The pictures must not be altered in any way."
+    sha256: "b67f8e208e03b41c2285498e689358cbedaf46b35ff12e83d675dec7874ceb4b"
+    bytes: 76296
+    width: 515
+    height: 881
+    file_sha256: "25a6f7a2f30720b7fa456cc486d8049c73b201b14847ef1deeed6dae3fde1e78"
+    file_bytes: 15338
+    file_width: 468
+    file_height: 800
+    note: "closed, the outer lid square on with the Nokia logo, white ground; the bank's low-resolution picture 2650_04, the only closed front of the 2650 found"
+  - file: "dct4/2650-rh53/left-closed-red.webp"
+    original_format: "jpg"
+    view: "left"
+    pose: "closed"
+    colour: "red"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/jpeg/*"
+    image_url: "https://web.archive.org/web/20040618184519id_/http://www.nokia.at/pool/pics/about_nokia/press/photo/phones/jpeg/05_2650_lowres.jpg"
+    date_read: "2026-10-09"
+    sha256: "6d88095eb3ffb704b0a43bfa7ebd34a7ceca5aadadd3c730ead1f673ede330ef"
+    bytes: 47843
+    width: 267
+    height: 881
+    file_sha256: "4c15d1379be472e5cc7ec30a918ef3f1c737cbce1f3067725b4df2d46dbc5f90"
+    file_bytes: 5518
+    file_width: 242
+    file_height: 800
+    note: "closed, a side square on: the two halves' red edges with the white inner faces between them, the hinge at the top; the left side by the key near the hinge; Nokia Austria's press pool, numbered as the bank's fifth picture (the bank's own copy not archived)"
+  - file: "dct4/2650-rh53/group-silver.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "silver"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060420201715/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n2650main.swf"
+    image_url: "https://web.archive.org/web/20060420201715id_/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n2650main.swf"
+    date_read: "2026-10-12"
+    sha256: "50322c4bc46e348c7e5737868914e34add7e5a5bd097aefbd9779b3e330142fd"
+    bytes: 8322
+    width: 189
+    height: 258
+    file_sha256: "e9eb36343ba8018b92d4c444f2560c69d3b9247749a35b59ecdbdb77a9b63336"
+    file_bytes: 5106
+    file_width: 189
+    file_height: 258
+    note: "an open phone in front of a closed one whose lid shows the shell's checked pattern, black ground; the silver one of the three colours of Nokia Asia's Flash presentation of the 2650 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/2650-rh53/group-red.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "red"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060420201715/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n2650main.swf"
+    image_url: "https://web.archive.org/web/20060420201715id_/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n2650main.swf"
+    date_read: "2026-10-12"
+    sha256: "b1f9ce93d017280561d2060d48efb073c60b9ea5e73193cccf4481b02b3da72c"
+    bytes: 8352
+    width: 189
+    height: 258
+    file_sha256: "333bc12512a2d254a1494d1eb5ef254342a5bc1804b7a00e879f91d97ab25623"
+    file_bytes: 5302
+    file_width: 189
+    file_height: 258
+    note: "an open phone in front of a closed one whose lid shows the shell's checked pattern, black ground; the red one of the three colours of Nokia Asia's Flash presentation of the 2650 (2006), taken out unchanged without its transparency mask"
+  - file: "dct4/2650-rh53/group-brown.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "brown"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20060420201715/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n2650main.swf"
+    image_url: "https://web.archive.org/web/20060420201715id_/http://nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/images/phones_swf/_Content/_Static_Files/n2650main.swf"
+    date_read: "2026-10-12"
+    sha256: "8e71e0eea8f52549f24c72bdcf44b661fae87b6a9f642a2e051ca091f1d1e35c"
+    bytes: 8269
+    width: 189
+    height: 258
+    file_sha256: "67d047c59d023ad14abf64b6183f439704c0016e656a731996328ff1694b49e3"
+    file_bytes: 5198
+    file_width: 189
+    file_height: 258
+    note: "an open phone in front of a closed one whose lid shows the shell's checked pattern, black ground; the brown one of the three colours of Nokia Asia's Flash presentation of the 2650 (2006), taken out unchanged without its transparency mask"
+
+identity:
+  designator:
+    value: "RH-53"
+    evidence: "[C]"
+    source: "prior:manifest row 16"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (\"DCT4 generation baseband (UEM/UPP)\", \"common baseband engine 4.0\")"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 9"
+  names:
+    - value: "Nokia 2650 (Eur/Afr/APAC)"
+      evidence: "[C:fw]"
+      source: "doc:rh53/L3 L4 Issue 1 2004-09/02-rh53_54-general p. 5-6"
+    - value: "the builds' product strings: Nokia 2650"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RH-54 = Nokia 2651 (USA, GSM 850/1900), same platform; BOM/system module 0202236 (RH-53) vs 0202294 (RH-54)"
+    evidence: "[C:fw]"
+    source: "doc:rh53/02-rh53_54-general p. 5, 10"
+  radio:
+    value: "GSM dual band E-GSM 900 / GSM 1800, GPRS"
+    evidence: "[C:fw]"
+    source: "doc:rh53/02-rh53_54-general p. 10; 08-RH53_54-sysmo p. 9"
+  ui_platform:
+    - value: "\"Jack 4.4 UI\", 4-way scroll + 2 softkeys, Java, MMS; Series label not stated"
+      evidence: "[C:fw]"
+      source: "doc:rh53/02-rh53_54-general p. 11; 08-RH53_54-sysmo p. 10-11"
+    - value: "S40 1st"
+      evidence: "[D]"
+      source: "prior:manifest row 16"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2004-06-14"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200406/948871_5.html (http://web.archive.org/web/20040616133642/http://press.nokia.com/PR/200406/948871_5.html), read 2026-10-10"
+    note: "Nokia's release: the announcement of the Nokia 2650 and Nokia 2600 (Nokia Connection 2004) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to be commercially available during the third quarter of 2004'"
+  released:
+    value: "2004-Q3"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200410/964184_5.html (http://web.archive.org/web/20041016014138/http://press.nokia.com/PR/200410/964184_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q3 2004 report: 'In the third quarter, Nokia began shipping six new models … the color-screen Nokia 2650 fold' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: "manual Issue 1 09/2004, Issue 2 06/2005"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 9; zip folder names"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 9"
+  main_asic:
+    - value: "UPP8M v2.6/2.10 lead-free, marking F751986 C035, D400, code 4377021 (original board 1eja_09a)"
+      evidence: "[C:fw]"
+      source: "doc:rh53/03-rh54_54-parts p. 17; 08-RH53_54-sysmo p. 10"
+    - value: "updated board 1ejm_02a: UPP_8M v4.3"
+      evidence: "[C:fw]"
+      source: "doc:rh53/L3 L4 Issue 2 2005-06/rh-53_54_2 p. 10"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1120 1130 1131 2142"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: "RFCLK 26 MHz from Mjoelner to UPP, divided by 2 to 13 MHz system clock; MCU/DSP PLLs x0.25..31; SLEEPCLK 32.768 kHz UEM->UPP; RFCONVCLK 13 MHz; RFBUSCLK 13 MHz; DBUSCLK 13 MHz (DSP); CBUSCLK 1 MHz (MCU, max 1.2); LCDCAMCLK 0.3/6.25/8.4 MHz; flash MemClk 40 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 10, 21"
+  dsp:
+    - value: "one DSP inside UPP (DBUS master; speech processing); C55x phase and MCU-DSP interface not stated"
+      evidence: "[C:fw]"
+      source: "doc:rh53/08-RH53_54-sysmo p. 10"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 16)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names none"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "UEMK (W-DOG ENA, TO21), D200, code 4370825 (original)"
+      evidence: "[C:fw]"
+      source: "prior:matrix: 03-rh54_54-parts p. 17; 08-RH53_54-sysmo p. 10"
+    - value: "updated board: UEMC replaces UEMK"
+      evidence: "[C:fw]"
+      source: "doc:rh53/rh-53_54_2 p. 10"
+  companions:
+    value: "none beyond UEM on CBUS/DBUS; DC/DC LED converter N303 LM3500 or TK65600 (code 4346133 / 4342981)"
+    evidence: "[C:fw]"
+    source: "doc:rh53/03-rh54_54-parts p. 18; SB-009 New HWID version 1002 p. 1"
+  rf:
+    value: "Mjoelner RF ASIC PMB3347 LFBGA80, N600, code 4380013 (later 4380061, no underfill); dual-band front-end module (PA+switch) N700 FEM GSM900/1800 code 4000011 / 4355715; VCO G600 3296-3980 MHz; 26 MHz crystal B600"
+    evidence: "[C:fw]"
+    source: "doc:rh53/03-rh54_54-parts p. 11, 18; 08-RH53_54-sysmo p. 36-38; prior:matrix"
+
+memory:
+  flash:
+    - value: "8 MB (64 Mbit) external burst NOR, 1.8 V; Issue 1 parts list: D450 FLASH 4MX16 1.8/1.8V VFBGA40 code 4347267; system chapter and Issue 2 list: combo part (see nand_combo)"
+      evidence: "[C:fw]"
+      source: "doc:rh53/08-RH53_54-sysmo p. 9-10, 28; 03-rh54_54-parts p. 17"
+    - value: "by the images: the flash driver lists 5 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "2 MB (16 Mbit) PSRAM/UtRAM in the combo package; UPP8M internal RAM not stated here"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 10, 28"
+  nand_combo:
+    value: "combo: 64 Mbit NOR + 16 Mbit UtRAM, FBGA44 (D450, updated list)"
+    evidence: "[C:fw]"
+    source: "doc:rh53/rh-53_54_2 p. 47; 08-RH53_54-sysmo p. 9"
+    note: "no NAND"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 10-11"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "none listed in the documents"
+
+parts:
+  display:
+    value: "colour CSTN passive matrix, 4096/256/8 colours, 130 x 130 (the general chapter feature list says 128x128), Nile display family, serial interface only; three interchangeable modules (Philips 4850345, LPH8779 4850841, Samsung 4850835)"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 10, 28; 02-rh53_54-general p. 11; prior:matrix: parts p. 10-12"
+  keypad:
+    value: "fold phone; 20 keys with 4-way scroll and 2 softkeys, not a matrix: each key wired to a UPP GenIO/P0/P1 pin with falling-edge interrupt; power key shared with End on UEM PwrOnX"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 10, 26-27"
+  camera:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 10-11"
+  audio:
+    value: "one speaker used as earpiece and ringer; AF amplifier N180 LM4890/NCP2890 0.4 W code 4342429; polyphonic tones"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 19, 23; 03-rh54_54-parts p. 18"
+  fm:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 10-11"
+  bluetooth:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 10-11"
+  irda:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 10-11"
+  usb:
+    value: "none; FBUS and MBUS on the production test pattern only"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 10, 33-34"
+  connector:
+    value: "charger plug and headset connector (no Pop-Port); FBUS/MBUS via test pads"
+    evidence: "[C:fw]"
+    source: "doc:rh53/02-rh53_54-general p. 12; 08-RH53_54-sysmo p. 10"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 10, 25"
+  lights:
+    value: "2 white side-firing LEDs for LCD (on the display FPC), 2 white LEDs for keymat, 3 blue LEDs for keymat light effects"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 11, 27"
+  sensors:
+    value: "fold detection: Hall switch SH248CSP (N306, code 4605953), output high when open; NTC on PWB for battery temperature; SIM-drawer presence switch on UEM SimCardDet"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 26, 28-29; 03-rh54_54-parts p. 18"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "SIM reader in the upper block reached through the hinge flex; SIM slide-in drawer; one speaker for earpiece and ringer"
+    evidence: "[C:fw]"
+    source: "doc:rh53/08-RH53_54-sysmo p. 19, 29"
+
+boards:
+  engine:
+    value: "PWB 1EJA (schematics 1eja_09a, original) and 1EJM (1ejm_02a, updated); system module 1EJA-09A code 0202236; 8-layer PWB"
+    evidence: "[C:fw]"
+    source: "doc:rh53/rh-53_54_2 p. 10, 265; 02-rh53_54-general p. 5; 08-RH53_54-sysmo p. 10; SB-016 New PWB version 1EJM p. 1"
+  hwid:
+    value: "HWID 1000 -> 1002: LED DC/DC N303 LM3500TLX 4346133 -> TK65600 4342981 with L301 change"
+    evidence: "[C:fw]"
+    source: "doc:rh53/Service Bulletins/New HWID version 1002 p. 1; prior:matrix"
+  sw_prerequisites:
+    value: "none stated for the UPP v4.3/UEMC board in the documents read; data packages MCU SW 5.17 .. 6.19 listed"
+    evidence: "[C:fw]"
+    source: "doc:rh53/Service Bulletins/Content page of RH-53 Service Bulletins p. 1"
+
+firmware:
+  census:
+    value: "7 builds; packages that name the type: ok 14; more on its shelf that name no type: empty 2 ok 2; images by role: mcu 7 pmm 177 ppm 303; versions 5.17 to 6.19; dates 05-09-04 to 04-07-05; decryption supported 7"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "11 packages; 6 MCU SW versions, 05.17 to 06.19"
+    evidence: "[C]"
+    source: "prior:manifest row 16"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "5.17, 5.19, 5.48, 6.06, 6.18, 6.19"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1120 1130 1131 2142"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000, 0x03000000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:88C0 00EC:22F0 00EC:22F2 00EC:22FA 0001:277E"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names none; distinct programs by CodeId: dsp 7; bytes: dsp 507644; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "15-16 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "375 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "uemc"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "mjoelner"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor64-utram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+
+open_questions:
+  conflicts:
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "130 x 130 (system chapter) against 128 x 128 (general chapter)"
+      source: "reading:dct4"
+    - about: "memory.nand_combo"
+      kind: "documents"
+      record: null
+      finding: "a flash-only D450 in the Issue 1 parts list; a combo 64M + 16M in the system chapter and the Issue 2 list"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 16
+      designator: "RH-53"
+      family: "UPP8M v2.x"
+      model: "2650"
+      network: "GSM"
+      main_asic: "UPP8M v2.6/2.10"
+      companion: "UEMK; UEMC"
+      packages: 11
+      mcu_sw_versions: 6
+      first_version: "05.17"
+      last_version: "06.19"
+  documents:
+    - "doc:rh53: L3 L4 Issue 1 2004-09 (general, parts, sysmo), L3 L4 Issue 2 2005-06, Service Bulletins"
+  documents_status: null
+  web:
+    - key: "nokia-2004-06-14-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia expands entry-level portfolio with the launch of Nokia 2650 phone and Nokia 2600 phone"
+      date: "2004-06-14"
+      url: "http://press.nokia.com/PR/200406/948871_5.html"
+      archived: "http://web.archive.org/web/20040616133642/http://press.nokia.com/PR/200406/948871_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-06-14-l"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "High Five: Nokia Bolsters its Mobile Phone Product Portfolio"
+      date: "2004-06-14"
+      url: "http://press.nokia.com/PR/200406/948888_5.html"
+      archived: "http://web.archive.org/web/20040616143737/http://press.nokia.com/PR/200406/948888_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-07-15-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports second-quarter net sales of EUR 6 640 million, EPS EUR 0.15"
+      date: "2004-07-15"
+      url: "http://press.nokia.com/PR/200407/952952_5.html"
+      archived: "http://web.archive.org/web/20040717044324/http://press.nokia.com/PR/200407/952952_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-10-14-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports third-quarter 2004 net sales of EUR 6 939 million, EPS EUR 0.14"
+      date: "2004-10-14"
+      url: "http://press.nokia.com/PR/200410/964184_5.html"
+      archived: "http://web.archive.org/web/20041016014138/http://press.nokia.com/PR/200410/964184_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-01-27"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports fourth-quarter 2004 net sales of EUR 9.1 billion, EPS EUR 0.23, and Nokia reports 2004 net sales of EUR 29.3 billion, EPS EUR 0.70"
+      date: "2005-01-27"
+      url: "http://press.nokia.com/PR/200501/977727_5.html"
+      archived: "http://web.archive.org/web/20050204123518/http://press.nokia.com/PR/200501/977727_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-03-31-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia wins iF product design awards 2005"
+      date: "2005-03-31"
+      url: "http://press.nokia.com/PR/200503/987106_5.html"
+      archived: "http://web.archive.org/web/20050406034310/http://press.nokia.com/PR/200503/987106_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-09-21-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia Introduces Nokia 2652, fold design for new growth markets, Major milestone reached - one billionth Nokia mobile phone sold this summer"
+      date: "2005-09-21"
+      url: "http://press.nokia.com/PR/200509/1012651_5.html"
+      archived: "http://web.archive.org/web/20051030190025/http://press.nokia.com/PR/200509/1012651_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2005-10-20"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports Q3 2005 net sales of EUR 8.4 billion and EPS EUR 0.20"
+      date: "2005-10-20"
+      url: "http://press.nokia.com/PR/200510/1016977_5.html"
+      archived: "http://web.archive.org/web/20051027024727/http://press.nokia.com/PR/200510/1016977_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-2650"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User Guide for Nokia 2650 phone, issue 1"
+      date: "2004"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_2650_UG_en.pdf"
+      archived: "http://web.archive.org/web/20040904224106/http://nds1.nokia.com:80/phones/files/guides/Nokia_2650_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-de-2650"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - 2650 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/2650/funktionen/113356.html"
+      archived: "http://web.archive.org/web/20040623194031/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/2650/funktionen/113356.html"
+      read: "2026-10-12"
+    - key: "nokia-de-2650-price"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 2650 - Preisinformation"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/2650/preisinformation/140386.html"
+      archived: "http://web.archive.org/web/20050308165231/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/2650/preisinformation/140386.html"
+      read: "2026-10-12"
+    - key: "nokia-de-2650-awards"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 2650 - Awards"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/2650/awards/159982.html"
+      archived: "http://web.archive.org/web/20050507145155/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/2650/awards/159982.html"
+      read: "2026-10-12"
+    - key: "mobile-review-2004-10-12"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Review GSM phone Nokia 2650"
+      date: "2004-10-12"
+      url: "http://www.mobile-review.com/review/nokia-2650-en.shtml"
+      archived: "http://web.archive.org/web/20041014063806/http://www.mobile-review.com:80/review/nokia-2650-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 2650 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_2650-813.php"
+      archived: "http://web.archive.org/web/20041022014739/http://www.gsmarena.com:80/nokia_2650-813.php"
+      read: "2026-10-12"
+    - key: "wikipedia-2650"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 2650"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_2650"
+      archived: null
+      read: "2026-10-12"

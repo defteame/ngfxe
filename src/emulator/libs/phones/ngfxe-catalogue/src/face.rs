@@ -1,0 +1,382 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A board's face (`docs/architecture/apps.md#phone-skins`): its id, type designator, keys ([`Board::keys`] in
+//! order, with what each is for and which are plugs), screen size, connectors, lights and sensor settings.
+//! `ngfxe skin check` and `cargo xtask skins check` fit a package to it, and every app shows it (`ngfxe-app-shell`'s
+//! `face`).
+//!
+//! The screen is read from the board's [`Board::ui_node`] by its roles ([`Role`]), never a family's types, so every
+//! family reads alike. A board whose UI node gives no screen, or whose key set is empty, has no face, and the refusal
+//! says why. The lights come in the order of the nodes' lists (`ngfxe_desc::light::board_lights`), as the machine's
+//! surface lists them.
+
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_desc::{Board, ConnectorKind, Fact, Key, Keypad, LcdView, Node, Part, Role};
+
+use crate::catalogue::Catalogue;
+
+/// What a key is for ([`BoardFace::functions`]), re-exported so a face's readers need no other crate.
+pub use ngfxe_desc::KeyFunction;
+pub use ngfxe_desc::SensorSetting;
+/// A board light ([`BoardFace::lights`]): what it is for and where it shines; re-exported likewise.
+pub use ngfxe_desc::light::{DrawnLight, Edge, Light, LightKind};
+
+/// A board's face: what a skin is fitted to and the apps show.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BoardFace {
+    /// The board's id.
+    pub id: &'static str,
+    /// Its product's designator in the catalogue it was read from; empty when no product lists the board.
+    pub product: &'static str,
+    /// Its keys' names, in key-set order: the order of the session's key ids.
+    pub keys: Vec<&'static str>,
+    /// What each key is for besides its name ([`Key::functions`]: the power key, the headset's button, the plugs; none
+    /// for most), in the same order. An app's power button and plugs find their key by it.
+    pub functions: Vec<&'static [KeyFunction]>,
+    /// Whether each key is a plug ([`Key::is_plug`]: the charger, a headset, the SIM out of its holder), in the same
+    /// order.
+    pub plugs: Vec<bool>,
+    /// Its screen's visible size, `[columns, rows]`.
+    pub lcd: [u16; 2],
+    /// Its connectors, in board order ([`Board::connectors`]): what a person may attach where, which the app's menu
+    /// items and configuration rows show.
+    pub connectors: Vec<FaceConnector>,
+    /// Its lights, in node order (`ngfxe_desc::light::board_lights`); the display and keypad lights where the nodes
+    /// list none.
+    pub lights: Vec<Light>,
+    /// The lights that the modelled accessories at its connectors ([`ngfxe_desc::AccessoryKind::Model`]) show and the
+    /// machine never drives ([`DrawnLight`]), each with its part: the app alone draws them, on a skin's view that wears
+    /// the part (the 3220's Fun Shell's twelve LEDs). [`crate::lights::check_drawn`] holds them to their rules.
+    pub drawn_lights: Vec<DrawnLight>,
+    /// What a person may set of the phone's world while it runs ([`SensorSetting`]): the 5140's compass heading and
+    /// field, its thermometer's temperature; empty without such parts.
+    pub sensors: Vec<SensorSetting>,
+}
+
+/// The settings of `board`'s world ([`BoardFace::sensors`]): the compass's where a node fits a compass, the temperature
+/// where a node's power chip has a thermometer.
+fn sensors_of(board: &Board) -> Vec<SensorSetting> {
+    let compass = board.nodes.iter().any(|n| {
+        n.parts
+            .iter()
+            .any(|p| matches!(p.fit.default_part(), Some(ngfxe_desc::PartRef::Compass(_))))
+    });
+    let thermometer = board
+        .nodes
+        .iter()
+        .flat_map(|n| n.companions.iter())
+        .any(|c| c.setup.has_thermometer());
+    let mut out = Vec::new();
+    if compass {
+        out.extend([SensorSetting::HEADING, SensorSetting::FIELD, SensorSetting::TURN]);
+    }
+    if thermometer {
+        out.push(SensorSetting::TEMPERATURE);
+    }
+    out
+}
+
+impl BoardFace {
+    /// The parts a phone of the board can wear, by id: the modelled accessories its functional-cover contacts take (the
+    /// 3220's `fun-shell`), which a skin's `wears` names.
+    pub fn parts(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.connectors
+            .iter()
+            .filter(|c| c.kind == ConnectorKind::FunctionalCover)
+            .flat_map(|c| c.options.iter().map(|a| a.id))
+    }
+}
+
+/// A connector as the face shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FaceConnector {
+    /// Its id, final once given (`pop-port`, `charger-jack`, `sim`).
+    pub id: &'static str,
+    /// What kind of socket it is.
+    pub kind: ConnectorKind,
+    /// The accessories it takes, in order.
+    pub options: Vec<FaceAccessory>,
+    /// The accessory in it when the phone is made, by id.
+    pub default: Option<&'static str>,
+}
+
+/// An accessory a connector takes, as the face shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FaceAccessory {
+    /// Its id (`charger`, `headset`, `sim-card`).
+    pub id: &'static str,
+    /// Its name for people (`Charger`).
+    pub title: &'static str,
+    /// The index, in the face's keys, of the plug key that carries it ([`crate::connectors::plug_key`]): the key a
+    /// person presses for it (`--keys charger`). `None`: none does.
+    pub key: Option<usize>,
+    /// It identifies itself on the Pop-Port's accessory line, not by a key: plugged in while the phone runs where the
+    /// phone has that line (every app phone does; `--fit pop-port=empty` on the command line).
+    pub identified: bool,
+}
+
+/// The board's connectors as the face shows them.
+fn connectors_of(board: &Board) -> Vec<FaceConnector> {
+    board
+        .connectors
+        .iter()
+        .map(|c| FaceConnector {
+            id: c.id,
+            kind: c.kind,
+            options: c
+                .options
+                .iter()
+                .map(|a| FaceAccessory {
+                    id: a.id,
+                    title: a.title,
+                    key: crate::connectors::plug_key(board, a).map(|(i, _)| i),
+                    identified: a.kind.identity().is_some(),
+                })
+                .collect(),
+            default: c.default.map(|a| a.id),
+        })
+        .collect()
+}
+
+/// A board's keypad: its key set ([`Board::keys`]), `None` when it has no key.
+#[must_use]
+pub fn keypad(board: &Board) -> Option<&'static Keypad> {
+    (!board.keys.keys.is_empty()).then_some(board.keys)
+}
+
+/// What a UI node's roles give in place of a main display with a known view ([`ui_display`]); each reader words it
+/// ([`DisplayGap::words`]).
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum DisplayGap {
+    /// No point of the node has a display role.
+    NoDisplay,
+    /// The display's role records no view.
+    NoView(&'static Part),
+    /// The display's view is unknown, and why.
+    ViewUnknown(&'static Part, &'static str),
+    /// The view's chosen candidate is out of range.
+    OutOfRange(&'static Part),
+}
+
+impl DisplayGap {
+    /// The display the gap is about, where the node fits one.
+    pub(crate) const fn part(self) -> Option<&'static Part> {
+        match self {
+            DisplayGap::NoDisplay => None,
+            DisplayGap::NoView(p) | DisplayGap::ViewUnknown(p, _) | DisplayGap::OutOfRange(p) => Some(p),
+        }
+    }
+
+    /// The gap as a clause after "board B's UI node 'n'", naming the display `display`.
+    pub(crate) fn words(self, display: &str) -> String {
+        match self {
+            DisplayGap::NoDisplay => String::from("fits no display"),
+            DisplayGap::NoView(_) => format!("shows {display} with no view recorded"),
+            DisplayGap::ViewUnknown(_, why) => format!("shows {display} with its view unknown ({why})"),
+            DisplayGap::OutOfRange(_) => format!("shows {display} with its view's chosen candidate out of range"),
+        }
+    }
+}
+
+/// The UI node's main display (its first display role) with that role's view. The face's screen and the launcher
+/// card's display modules (`crate::card`) are read from it.
+pub(crate) fn ui_display(node: &Node) -> Result<(&'static Part, LcdView), DisplayGap> {
+    let Some((part, view)) = node.roles().find_map(|(part, role)| match role {
+        Role::Display { view } => Some((part, view)),
+        _ => None,
+    }) else {
+        return Err(DisplayGap::NoDisplay);
+    };
+    match view {
+        None => Err(DisplayGap::NoView(part)),
+        Some(Fact::Unknown(why)) => Err(DisplayGap::ViewUnknown(part, why)),
+        Some(view) => view.value().map(|v| (part, v)).ok_or(DisplayGap::OutOfRange(part)),
+    }
+}
+
+/// The main display's visible size, or the gap as a clause after "board B's UI node 'n'", naming the display by its
+/// reference designator.
+fn screen(node: &Node) -> Result<[u16; 2], String> {
+    ui_display(node).map(|(_, v)| [v.cols, v.rows]).map_err(|gap| {
+        let at = gap.part().and_then(|p| p.refdes.value()).unwrap_or("its display");
+        gap.words(at)
+    })
+}
+
+/// A board's face, its product named by `catalogue` (a test's catalogue names its own boards' products).
+///
+/// # Errors
+///
+/// Why the board has no face: its UI node fits no display, or one whose view is not recorded or not known, or the
+/// board has no key (the refusal says the node "fits no keypad").
+pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardFace, String> {
+    let node = board.ui_node;
+    let (lcd, pad) = match (screen(node), keypad(board)) {
+        (Ok(lcd), Some(pad)) => (lcd, pad),
+        (screen, pad) => {
+            let why = match (screen, pad) {
+                (Err(s), None) if s == "fits no display" => String::from("fits no display and no keypad"),
+                (Err(s), None) => format!("{s}, and fits no keypad"),
+                (Err(s), Some(_)) => s,
+                (Ok(_), _) => String::from("fits no keypad"),
+            };
+            return Err(format!("no face: board {}'s UI node '{}' {why}", board.id, node.id));
+        }
+    };
+    let keys: &[Key] = pad.keys;
+    let product = catalogue
+        .products()
+        .find(|p| p.boards.iter().any(|b| core::ptr::eq(*b, board)))
+        .map_or("", |p| p.designator);
+    Ok(BoardFace {
+        id: board.id,
+        product,
+        keys: keys.iter().map(|k| k.name).collect(),
+        functions: keys.iter().map(|k| k.functions).collect(),
+        plugs: keys.iter().map(Key::is_plug).collect(),
+        lcd,
+        connectors: connectors_of(board),
+        lights: ngfxe_desc::light::board_lights(board).collect(),
+        drawn_lights: drawn_lights_of(board),
+        sensors: sensors_of(board),
+    })
+}
+
+/// The drawn lights of the modelled accessories `board`'s connectors take, in connector order.
+fn drawn_lights_of(board: &Board) -> Vec<DrawnLight> {
+    board
+        .connectors
+        .iter()
+        .flat_map(|c| c.options.iter())
+        .filter(|a| a.kind.is_model())
+        .flat_map(|a| a.drawn_lights.iter().copied())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::CATALOGUE;
+
+    /// Every registered board, of any family, has a face: its catalogue product, its key set in order with each key's
+    /// functions and plug, and its UI node's main display's view as its screen.
+    #[test]
+    fn every_registered_board_has_a_face() {
+        for b in CATALOGUE.boards() {
+            let f = board_face(&CATALOGUE, b).expect("a face");
+            assert_eq!(f.id, b.id);
+            assert_eq!(
+                Some(f.product),
+                CATALOGUE.product_of(b.id).map(|p| p.designator),
+                "{}",
+                b.id
+            );
+            let pad = keypad(b).expect("a keypad");
+            assert_eq!(f.keys, pad.keys.iter().map(|k| k.name).collect::<Vec<_>>(), "{}", b.id);
+            assert_eq!(
+                f.plugs,
+                pad.keys.iter().map(Key::is_plug).collect::<Vec<_>>(),
+                "{}",
+                b.id
+            );
+            assert_eq!(
+                f.functions,
+                pad.keys.iter().map(|k| k.functions).collect::<Vec<_>>(),
+                "{}",
+                b.id
+            );
+            let (_, view) = ui_display(b.ui_node).expect("a view");
+            assert_eq!(f.lcd, [view.cols, view.rows], "{}", b.id);
+            assert!(!f.keys.is_empty() && f.lcd[0] > 0 && f.lcd[1] > 0, "{f:?}");
+        }
+    }
+
+    /// The reference boards' faces: the plugs, the five keys that hold a function, the 128 × 128 screen, the connectors.
+    #[test]
+    fn the_reference_faces_are_the_records() {
+        let mut n = 0;
+        for b in CATALOGUE.reference().boards() {
+            n += 1;
+            let f = board_face(&CATALOGUE, b).expect("a face");
+            let plugs: Vec<&str> = f
+                .keys
+                .iter()
+                .zip(&f.plugs)
+                .filter_map(|(k, p)| p.then_some(*k))
+                .collect();
+            assert_eq!(plugs, ["charger", "headset", "simout"], "{}", b.id);
+            // five keys hold a function; the rest hold none
+            let held: Vec<(&str, &[KeyFunction])> = f
+                .keys
+                .iter()
+                .zip(&f.functions)
+                .filter(|(_, fs)| !fs.is_empty())
+                .map(|(k, fs)| (*k, *fs))
+                .collect();
+            assert_eq!(
+                held,
+                [
+                    ("power", &[KeyFunction::Power][..]),
+                    ("charger", &[KeyFunction::Charger][..]),
+                    ("headset", &[KeyFunction::Headset][..]),
+                    ("hook", &[KeyFunction::Hook][..]),
+                    ("simout", &[KeyFunction::SimOut][..]),
+                ],
+                "{}",
+                b.id
+            );
+            assert_eq!(f.lcd, [128, 128], "{}", b.id);
+            // the charger jack, the Pop-Port and the SIM holder, each taking the accessory its plug key carries; the
+            // Pop-Port also takes the five identified accessories, which no key carries
+            type Row<'a> = (&'a str, ConnectorKind, Vec<(&'a str, Option<&'a str>)>, Option<&'a str>);
+            let connectors: Vec<Row> = f
+                .connectors
+                .iter()
+                .map(|c| {
+                    (
+                        c.id,
+                        c.kind,
+                        c.options.iter().map(|o| (o.id, o.key.map(|k| f.keys[k]))).collect(),
+                        c.default,
+                    )
+                })
+                .collect();
+            assert_eq!(
+                connectors,
+                [
+                    (
+                        "charger-jack",
+                        ConnectorKind::DcJack,
+                        alloc::vec![("charger", Some("charger"))],
+                        None
+                    ),
+                    (
+                        "pop-port",
+                        ConnectorKind::PopPort,
+                        alloc::vec![
+                            ("headset", Some("headset")),
+                            ("identified-headset", None),
+                            ("loopset", None),
+                            ("handsfree", None),
+                            ("car-kit", None),
+                            ("music-stand", None)
+                        ],
+                        None
+                    ),
+                    (
+                        "sim",
+                        ConnectorKind::SimHolder,
+                        alloc::vec![("sim-card", Some("simout"))],
+                        Some("sim-card")
+                    ),
+                ],
+                "{}",
+                b.id
+            );
+        }
+        assert_eq!(n, crate::REFERENCE_BOARDS.len());
+    }
+}

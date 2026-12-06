@@ -1,0 +1,8 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The firmware studio's styles: the shared UI kit's (`@ngfxe/ui-kit/styles.css`), the studio's own tokens mapped for
+   Tailwind (`text-privacy`, …: the schema's studio extension, `@ngfxe/ui-tokens`), and the theme's values for both
+   (`@ngfxe/theme-default`: a privacy class above private, the die map's regions, in each mode). */
+@import "@ngfxe/ui-kit/styles.css";
+@import "@ngfxe/brand/styles.css";
+@import "@ngfxe/ui-tokens/contract.studio.css";
+@import "@ngfxe/theme-default/theme.css";

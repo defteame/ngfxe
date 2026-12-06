@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-xlat-wasm"
+description = "The translator's browser executor: the engine's IR as wasm modules generated at run time, over the core's memory and table"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-xlat = { workspace = true }
+# the module encoder (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT; no_std + alloc without default features)
+wasm-encoder = { workspace = true }
+
+# The browser's half (`js`, `maker_hook`): the engine's compiler, this module's memory and function table, and the
+# second worker's hook, through wasm-bindgen. Only on wasm32-unknown-unknown; other targets build the lowering and the
+# executor alone.
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+wasm-bindgen = { workspace = true }
+js-sys = { workspace = true }
+
+[dev-dependencies]
+# the ARM-shaped toy guest: proof that the lowering and the maker assume no C55x
+ngfxe-xlat-testkit = { workspace = true }

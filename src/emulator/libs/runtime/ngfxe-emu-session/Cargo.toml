@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-emu-session"
+description = "Every frontend's way into the machine: the runtime that opens, runs and commands a phone, in the protocol's values"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The web core's LLE module turns on LLE mode and its browser translator through this crate (`ngfxe-app-driver`'s
+# `dsp-lle`); natively both are always on (below).
+[features]
+# The `tiku` family, in bring-up, in no default bundle: the TIKU node crate and the catalogue's family. Selects crates,
+# never behaviour.
+tiku = ["ngfxe-assembly/tiku"]
+dsp-lle = ["ngfxe-assembly/dsp-lle"]
+xlat-wasm = ["dsp-lle", "ngfxe-assembly/xlat-wasm"]
+# The MCU's translator in the browser executor, through the web core's LLE module (the page's `?mcuxlat=off` turns it
+# off).
+mcu-xlat-wasm = ["xlat-wasm", "ngfxe-assembly/mcu-xlat-wasm"]
+
+[dependencies]
+# percent-encoding of a phone's URL octets (`internet::url_text`)
+ngfxe-bytes = { workspace = true }
+ngfxe-emu-proto = { workspace = true }
+ngfxe-emu-core = { workspace = true }
+# the option parsers (`spec`, `cnum`), the refusal and the `--dsp` request, re-exported
+ngfxe-emu-spec = { workspace = true }
+# probe configuration and the report data of the probes, --watch-pc and the outputs
+ngfxe-emu-instruments = { workspace = true }
+ngfxe-desc = { workspace = true }
+# SHA-256 keys a replay's image and inputs (`replay::sha256`); FNV-1a-64 identities
+ngfxe-digest = { workspace = true }
+# the built-in sounds' identities, which a host's answer is checked against (the hosts decode)
+ngfxe-sounds = { workspace = true }
+# the machine, through the assembly alone (the generic-machine rule): its drivers, state and the image's facts
+ngfxe-assembly = { workspace = true }
+ngfxe-emu-machine = { workspace = true }
+# the scripts the session runs, the FBUS PC end among them: on every target, since the browser's factory runs one
+ngfxe-emu-script = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+# the catalogue and resolver, with no family of its own: the assembly's family features turn its families on
+ngfxe-catalogue = { workspace = true }
+# the TIKU header's layout (`ngfxe_fw_core::tiku`), read by TIKU's opener
+ngfxe-fw-core = { workspace = true }
+ngfxe-fw-mcu = { workspace = true }
+ngfxe-fw-write = { workspace = true }
+
+# Natively the machine keeps what the web's machine module leaves out for its size budget: LLE mode (the assembly's
+# `dsp-lle`) and the field names the schema writer needs (`schema-names`: `ngfxe snapshot schema`). Every native
+# frontend runs the machine through this crate.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ngfxe-assembly = { workspace = true, features = ["dsp-lle", "xlat-native"] }
+ngfxe-emu-core = { workspace = true, features = ["schema-names"] }
+
+[dev-dependencies]
+proptest = { workspace = true }
+# seeded protocol values for the replay test's commands
+ngfxe-emu-proto = { workspace = true, features = ["testing"] }
+# the synthetic trial's program for the `--dsp`, input and surface tests
+ngfxe-emu-testkit = { workspace = true }

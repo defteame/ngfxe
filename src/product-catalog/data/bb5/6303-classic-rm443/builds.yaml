@@ -1,0 +1,316 @@
+schema: 7
+designator: "RM-443"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-443"
+    packages: 29
+    mcu_sw_versions: 7
+    first_version: "06.21"
+    last_version: "10.12"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 22
+
+builds:
+  - build: "3b19b24ed1b922588b69245a3964e7a1976f9e5955de40e36b9cfab32db940a3"
+    version: "06.20"
+    version_source: "identity-block"
+    date: "18-03-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-443"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm443__06.20.mcusw"
+        size: 25880721
+        sha256: "3b19b24ed1b922588b69245a3964e7a1976f9e5955de40e36b9cfab32db940a3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01740000"
+        size: 1623970
+        code_id: "6770f6c6eb14ebfae0fd0fa304d35547d132e3b6061699616a6cbcfd5f9e0718"
+    packages:
+      - file: "RM-443_DP20_3.30__sw-06.40.exe"
+        size: 88452476
+        sha256: "3f5a95e58825ccf9e54746330ca9ef31fc30b45cd7010b73ddf97ca81aea91cb"
+  - build: "d43e6104e663da806faf06dd379b73e4e874189f73bf3805c5bae396871e8c11"
+    version: "06.21"
+    version_source: "identity-block"
+    date: "03-04-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-443"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm443__06.21.mcusw"
+        size: 25880721
+        sha256: "d43e6104e663da806faf06dd379b73e4e874189f73bf3805c5bae396871e8c11"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01740000"
+        size: 1623970
+        code_id: "6770f6c6eb14ebfae0fd0fa304d35547d132e3b6061699616a6cbcfd5f9e0718"
+    packages:
+      - file: "RM-443_DP20_2.00__sw-06.21.exe"
+        size: 47326078
+        sha256: "2be2c8ae8475315be6c39324cb02a6d9e0a2141b54f40f0f07d8115ce15f3e3c"
+      - file: "RM-443_DP20_3.30__sw-06.40.exe"
+        size: 88452476
+        sha256: "3f5a95e58825ccf9e54746330ca9ef31fc30b45cd7010b73ddf97ca81aea91cb"
+  - build: "b67fbedbcb968bee037f766ee0a1c0d0da92d97641b8efca61f52cc9678be098"
+    version: "06.40"
+    version_source: "identity-block"
+    date: "30-04-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-443"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm443__06.40.mcusw"
+        size: 25909559
+        sha256: "b67fbedbcb968bee037f766ee0a1c0d0da92d97641b8efca61f52cc9678be098"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01740000"
+        size: 1624486
+        code_id: "0b79d8bf96717518108bc7bb74bc5ac9175de046c352bec29bf2763cadada97f"
+    packages:
+      - file: "RM-443_DP20_3.00__sw-06.40.exe"
+        size: 68225188
+        sha256: "93bdcff8b04dc088efeb0a8de4a911502f3077c2d4f6b8e39def74bfd18f1c3d"
+      - file: "rm443_CareDP_8.1_OperatorDP.exe"
+        size: 326400879
+        sha256: "511f71d9a90e7e06ffa8d336005f8e12fe40c09d37f490b4bd773ac134a321d5"
+      - file: "rm443_CareDP_9.10_OperatorDP.exe"
+        size: 317905769
+        sha256: "4b2ad24a24822b6b45090b632b7760a9e9df691eed3c8e68ac30ef90f57242e5"
+  - build: "52372e586aaff35803f84fa701ce9767b072f6f117121486efddf1fa657b0aba"
+    version: "08.55"
+    version_source: "identity-block"
+    date: "15-06-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-443"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm443__08.55.mcusw"
+        size: 25923210
+        sha256: "52372e586aaff35803f84fa701ce9767b072f6f117121486efddf1fa657b0aba"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01740000"
+        size: 1624486
+        code_id: "0b79d8bf96717518108bc7bb74bc5ac9175de046c352bec29bf2763cadada97f"
+    packages:
+      - file: "RM-443_DP20_4.00__sw-08.55.exe"
+        size: 41201364
+        sha256: "c356b9c7144857e174d6e6608e5fd4342f7f52f3bdbb989fca2e17b67532abb4"
+      - file: "rm443_CareDP_8.1_OperatorDP.exe"
+        size: 326400879
+        sha256: "511f71d9a90e7e06ffa8d336005f8e12fe40c09d37f490b4bd773ac134a321d5"
+      - file: "rm443_CareDP_9.10_OperatorDP.exe"
+        size: 317905769
+        sha256: "4b2ad24a24822b6b45090b632b7760a9e9df691eed3c8e68ac30ef90f57242e5"
+  - build: "5a8ba1a98dcbd827e713a4644cab8b987ac92c2d1750ffc186b132d88fe17ea7"
+    version: "08.90"
+    version_source: "identity-block"
+    date: "30-06-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-443"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm443__08.90.mcusw"
+        size: 25808325
+        sha256: "5a8ba1a98dcbd827e713a4644cab8b987ac92c2d1750ffc186b132d88fe17ea7"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01740000"
+        size: 1624486
+        code_id: "0b79d8bf96717518108bc7bb74bc5ac9175de046c352bec29bf2763cadada97f"
+    packages:
+      - file: "RM-443_DP20_3.30__sw-06.40.exe"
+        size: 88452476
+        sha256: "3f5a95e58825ccf9e54746330ca9ef31fc30b45cd7010b73ddf97ca81aea91cb"
+      - file: "RM-443_DP20_5.00__sw-08.90.exe"
+        size: 78700513
+        sha256: "fea115c26a83fde27ecb372bcdafa68677c862873b75efbb566bc07b2a8376bd"
+      - file: "rm443_CareDP_8.1_OperatorDP.exe"
+        size: 326400879
+        sha256: "511f71d9a90e7e06ffa8d336005f8e12fe40c09d37f490b4bd773ac134a321d5"
+      - file: "rm443_CareDP_9.10_OperatorDP.exe"
+        size: 317905769
+        sha256: "4b2ad24a24822b6b45090b632b7760a9e9df691eed3c8e68ac30ef90f57242e5"
+  - build: "6d2ed9c6b01c31f339c7fb3587a8d9c11cdf7bc200b43b2322133acf21826f4a"
+    version: "09.10"
+    version_source: "identity-block"
+    date: "25-08-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-443"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm443__09.10.mcusw"
+        size: 25808773
+        sha256: "6d2ed9c6b01c31f339c7fb3587a8d9c11cdf7bc200b43b2322133acf21826f4a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01740000"
+        size: 1624486
+        code_id: "0b79d8bf96717518108bc7bb74bc5ac9175de046c352bec29bf2763cadada97f"
+    packages:
+      - file: "RM-443_DP20_6.00__sw-09.10.exe"
+        size: 84417720
+        sha256: "3821a9cb7589588ce3ac309ab7a79cf5ad607d8ec917dbfc9429bc2271fa28dd"
+      - file: "rm443_CareDP_8.1_OperatorDP.exe"
+        size: 326400879
+        sha256: "511f71d9a90e7e06ffa8d336005f8e12fe40c09d37f490b4bd773ac134a321d5"
+      - file: "rm443_CareDP_9.10_OperatorDP.exe"
+        size: 317905769
+        sha256: "4b2ad24a24822b6b45090b632b7760a9e9df691eed3c8e68ac30ef90f57242e5"
+  - build: "643088a7acc25491de7f7949c1b2fe2c99d5da413b4f23590ee8b6204a0df597"
+    version: "10.10"
+    version_source: "identity-block"
+    date: "18-11-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-443"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm443__10.10.mcusw"
+        size: 25871294
+        sha256: "643088a7acc25491de7f7949c1b2fe2c99d5da413b4f23590ee8b6204a0df597"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01740000"
+        size: 1624666
+        code_id: "ed4bed3d14570c70049b37caea07a18aab5cb8ef509f2cc6e1a44affdf465b4c"
+    packages:
+      - file: "rm443_CareDP_8.00_NDT_10.10.exe"
+        size: 67882419
+        sha256: "16065688c43abc6b0b9769900b194212558ea11acd334beafea88e619071b309"
+      - file: "rm443_CareDP_8.2_OperatorDP.exe"
+        size: 35591174
+        sha256: "d81573ee35b4280975748a223d379070db12c3d72e9351be36da601d4f938ccc"
+      - file: "rm443_CareDP_8.3_OperatorDP.exe"
+        size: 32064654
+        sha256: "876dd92067affa7b163d6ed215577702acdc0b2fe981d18d5757ed329e4b0bbd"
+      - file: "rm443_CareDP_8.4_OperatorDP.exe"
+        size: 39305612
+        sha256: "4982905400685e6f0f47a133f0e22c6b9c4cbfe3eceb6f94e026f502a50b4f4c"
+      - file: "rm443_CareDP_8.5_OperatorDP.exe"
+        size: 47269237
+        sha256: "af6acc44969370ff4da7c96b4fd44184db6b013f648d8c65267aa1ddb931d001"
+      - file: "rm443_CareDP_9.10_OperatorDP.exe"
+        size: 317905769
+        sha256: "4b2ad24a24822b6b45090b632b7760a9e9df691eed3c8e68ac30ef90f57242e5"
+      - file: "rm443_CareDP_9.13_OperatorDP.exe"
+        size: 28197824
+        sha256: "9b51d44f7039992307b7a9ef3c572b09957969bf5063d05bfab4aa85ed998cb4"
+      - file: "rm443_CareDP_9.18_OperatorDP.exe"
+        size: 29692205
+        sha256: "b417b0ebd6eace3d6d8e0d90a353d62c6e82cabffd32918de7a11ef4297b49c2"
+  - build: "0d21604668dec3c359d068bf7e1de886e6b342ad991c91d8c9db8c719a7b1555"
+    version: "10.12"
+    version_source: "identity-block"
+    date: "08-04-10"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-443"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101013000"
+      - "030C192101033000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm443__10.12.mcusw"
+        size: 25871294
+        sha256: "0d21604668dec3c359d068bf7e1de886e6b342ad991c91d8c9db8c719a7b1555"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01740000"
+        size: 1624666
+        code_id: "ed4bed3d14570c70049b37caea07a18aab5cb8ef509f2cc6e1a44affdf465b4c"
+    packages:
+      - file: "rm443_CareDP_9.00_NDT_10.12.exe"
+        size: 44070229
+        sha256: "c54c44b667af0c55f0d155f94ca15d388034d52e6e61e9ce4824c5ce8ddb4f33"
+      - file: "rm443_CareDP_9.11_NDT_10.12.exe"
+        size: 28437209
+        sha256: "1855ee8060ba5bdbbca3adee9213cee5dcf84455dd5e6fc648a4bde9435bf35b"
+      - file: "rm443_CareDP_9.12_OperatorDP.exe"
+        size: 36007830
+        sha256: "360b2a73bd4f68358f153ebac473c40ee66823893acf4aade0d7150a44f168bb"
+      - file: "rm443_CareDP_9.14_OperatorDP.exe"
+        size: 34743002
+        sha256: "587a27f778ebdb7c356c9c7cc6951cbcf27d4721cc7606179b0b0b1c2fc66332"
+      - file: "rm443_CareDP_9.15_OperatorDP.exe"
+        size: 30218012
+        sha256: "bb32ba13ee9ffb83674c031dcb49f3f288ff4ee5a5aa240f9745ba859692054b"
+      - file: "rm443_CareDP_9.16_OperatorDP.exe"
+        size: 29653350
+        sha256: "2d131362492c0d8fea36c3c73fb3df3cb6a59a0762f0c82c5a7606c78e3b4f2d"
+      - file: "rm443_CareDP_9.17_OperatorDP.exe"
+        size: 36496646
+        sha256: "a14287c330537945d6ac8ae7ba3fa8473abfae06a80cdfca7d8a087075241683"

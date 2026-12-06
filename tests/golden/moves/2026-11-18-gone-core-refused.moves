@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): a firmware image's build asked of a core that is gone is refused at once in the core's
+# own words (`dead`), and the factory is asked nothing.
+#
+# Fails without it [C:run]: `client.test.ts` and `factory.test.ts`. No machine or A/B output moves.

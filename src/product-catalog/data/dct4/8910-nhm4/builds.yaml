@@ -1,0 +1,21 @@
+schema: 7
+designator: "NHM-4"
+census: "none"
+
+library:
+  - row: 106
+    designator: "NHM-4"
+    packages: 4
+    mcu_sw_versions: 1
+    first_version: "04.03"
+    last_version: "04.03"
+    source: "prior:manifest row 106"
+  - row: 170
+    designator: "NHM-4N"
+    packages: 1
+    mcu_sw_versions: 0
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 170"
+
+builds: []

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-10-25): the operator's client-provisioning settings mark their access point for the internet
+# (OMA ProvCont's NAPDEF parameter INTERNET in `ngfxe-vnet`'s `document_cp`: cp-netwpin 315 -> 318 octets, still three
+# messages), so the 3220's Java reaches the network through its preferred access point. MACHINE_BEHAVIOUR 14 -> 15; no
+# section's layout changes.
+#
+# The settings go only on a GPRS cell with the operator's internet (`--settings-in STEP:cp-*`) [C:run]. In the A/B,
+# settings-cp (the 6220 04.08 and 06.34, the 3220, the 5140) moves its settings line (315 -> 318), the steps after it
+# and the host's diagnostic lines in its stderr; every screen and checkpoint holds. The bump moves the snapshots'
+# `machine` section on the 7250i, 3220 and 5140.
+
+expect boot/nhl4jx-v0541/s*.snap#machine
+expect boot/npl5-v0317/s*.snap#machine
+expect boot/rh37-v0622/s*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine
+expect scenarios/starts/npl5-v0317/**/*.snap#machine
+expect scenarios/starts/rh37-v0622/**/*.snap#machine
+expect scenarios/settings-cp/*/phase1/run.out
+expect scenarios/settings-cp/*/phase1/run.err

@@ -1,0 +1,365 @@
+schema: 7
+
+summary:
+  designator: "RM-73"
+  aliases: []
+  model: "6230i"
+  names:
+    - "6230i"
+  generation: "dct4"
+  family: "tiku"
+  nodes:
+    - "tiku"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "C-DSP + A-DSP (Lead3) + DCT/ME"
+  ui: "S40 2nd"
+  announced: "2005-03-01"
+  released: "2005-04-25"
+  form_factor: "bar"
+  line: null
+  weight_g: 99
+  size_mm: "103 x 44 x 20"
+  volume_cc: 76
+  display_in: "1.7"
+  battery_mah: 850
+  photos: 10
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 15
+  documents: "none"
+
+about:
+  same_as: "RM-72"
+  inside:
+    value: >-
+      No service document of RM-73 is in the catalog, so what it knows of the type's insides comes from the 15 builds it
+      shares with RM-72: they accept the same processor ids, 1052 and 2051, map the same 16 MiB of external RAM, know
+      the same 45 flash parts and name the same 26 self-tests, Bluetooth wake-up, the camera interface and the NAND's id
+      among them. The board, the chips, the memory and the bands of RM-73 are not recorded.
+    evidence: "[C:fw]"
+    source: "the catalog: firmware.census, firmware.asic_ids, firmware.ram, firmware.flash_ids, firmware.self_tests, boards.engine, silicon.rf, memory.nand_combo, identity.radio"
+  variant:
+    value: >-
+      RM-73 is a second product type of the 6230i that the catalog knows only from the software library: each of the
+      6230i's 15 builds, MCU software 03.23 to 03.89, the last dated 7 March 2007, serves both RM-72 and RM-73, and the
+      builds name the two types together in their identity field. No source read says what makes it a type of its own,
+      whether bands, a market or an operator. Nokia's release, Nokia Germany's pages and GSMArena describe one tri-band
+      phone for 900, 1800 and 1900 MHz; the declaration of conformity in the English user guide names RM-72 alone;
+      Wikipedia says Nokia made no 850 MHz version of the 6230i for North America, which argues against a band version
+      like the 6230b (RH-28); and the catalog holds no service document, record row or announcement of RM-73.
+    evidence: "[C:fw] [W]"
+    source: "the catalog: firmware.census, firmware.versions, identity.designator, identity.relations, firmware.library; nokia-2005-03-01; nokia-de-6230i; gsmarena-2026; nokia-guide-6230i; wikipedia-6230"
+    note: "looked for in vain: a guide of Nokia's for Asia-Pacific (the archive holds no capture of Nokia_6230i_APAC_UG_en.pdf), a search of English Wikipedia for RM-73 with Nokia (no result), the Russian Wikipedia article on the 6230 and 6230i (no type designators), and Nokia's page for the United Arab Emirates (none)"
+  notable:
+    - value: >-
+        Nokia's report for 2005 named it the company's highest-revenue phone of that year
+      evidence: "[W]"
+      source: "nokia-2006-01-26"
+      note: "Nokia's report: 'the Nokia 6230i (Nokia's highest revenue generating phone in 2005)'"
+    - value: >-
+        One of Nokia's first three phones with Visual Radio, with the 7710 (RM-12) and the 3230 (RM-51), when Kiss FM
+        began Visual Radio broadcasts in March 2005
+      evidence: "[W]"
+      source: "nokia-2005-03-04"
+    - value: >-
+        Business Handset of the Year at the UK's Mobile Retailer Awards 2006, which Nokia announced on 12 July 2006
+      evidence: "[W]"
+      source: "nokia-2006-07-12"
+      note: "the release gives the ceremony in London as 'Thursday 29th May', a Monday in 2006; the day is not settled"
+    - value: >-
+        In June 2004 Mobile-Review previewed a 6230i with a 128 x 160 screen and a megapixel camera, expected that
+        autumn; the phone Nokia announced in March 2005 had a 208 x 208 screen
+      evidence: "[W]"
+      source: "mobile-review-2004-06-23; nokia-2005-03-01"
+      note: "Mobile-Review's review of April 2005 says the 6230i's specification changed greatly before its launch"
+    - value: >-
+        The library holds 15 of its builds, MCU software 03.23 to 03.89, each serving RM-72 and RM-73 alike
+      evidence: "[C:fw]"
+      source: "the catalog: firmware.census, firmware.versions"
+
+spec:
+  same_as: "RM-72"
+  connectivity:
+    value: null
+    evidence: "[U]"
+    note: "the bands of RM-73 are not recorded (its identity.radio is unknown); the builds it shares with RM-72 name Bluetooth and infrared self-tests; the 6230's builds are likewise shared with the 6230b (RH-28), its type for GSM 850, 1800 and 1900 MHz, but Wikipedia says the 6230i had no such version"
+  market:
+    value: null
+    evidence: "[U]"
+    note: "no source read names a market for RM-73; Nokia's release, its guide and Nokia Germany's pages describe the 6230i of RM-72"
+
+photos:
+  - same_as: "RM-72"
+    note: "the same model as RM-72, whose builds it shares; its photo shown"
+
+identity:
+  designator:
+    - value: "RM-73"
+      evidence: "[C:fw]"
+      source: "census:dct4 for the catalog (the designators the images name)"
+    - value: "the builds' identity field spells the type `RM72_73_-`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    value: "the DCT-4 image platform generation by the containers: C2 TIKU BT2; flashing procedure TIKU ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  names:
+    value: "the builds' product strings: Nokia 6230i"
+    evidence: "[C:fw]"
+    source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "named by the builds of RM-72, each of which serves both product types"
+    evidence: "[C:fw]"
+    source: "census:dct4 roll-up (a shared build counts under each type it serves)"
+  radio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  ui_platform:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  announced:
+    value: "2005-03-01"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200503/982678_5.html (http://web.archive.org/web/20061215210029/http://press.nokia.com/PR/200503/982678_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'Mobile Trio: Nokia strengthens mid-range portfolio with three new products': 'Nokia today unveiled three new mobile phones' (the 6230i, 6021 and 6030); expected at the announcement: 'The Nokia 6230i and the Nokia 6021 are expected to start shipping in the second quarter … of 2005'"
+  released:
+    value: "2005-04-25"
+    evidence: "[W]"
+    source: "https://www.teltarif.de/arch/2005/kw17/s16926.html, read 2026-10-10"
+    note: "the press: teltarif.de, published 2005-04-25, subtitle 'Vodafone verkauft ab sofort das Nokia 6230i'; 'Neu im Online-Shop von Vodafone ist das ... Nokia 6230i'; market: Germany (Vodafone online shop)"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+
+silicon:
+  family:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  main_asic:
+    value: "by the images: the containers accept the ASIC ids 1052 2051"
+    evidence: "[C:fw]"
+    source: "census:dct4 ASIC ids"
+    note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  dsp:
+    value: "by the images: 2 DSP program slots (adsp, cdsp), interface names MADI MDI"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+  pmic:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+
+memory:
+  flash:
+    value: "by the images: the flash driver lists 45 parts of 7 JEDEC manufacturers"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  ram:
+    value: "by the images: external RAM 16 MiB by TIKU's MMU section table"
+    evidence: "[C:fw]"
+    source: "census:dct4 TIKU and WD2"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+
+parts:
+  display:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  keypad:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no document of this product type was read and prior:manifest has no row for it: the library's images name it beside RM-72"
+
+firmware:
+  census:
+    value: "15 builds; versions 03.23 to 03.89; dates 15-03-05 to 7-Mar-07; decryption supported 15; builds shared with RM-72"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "no row of prior work: the type is not in prior:manifest"
+    evidence: "[C]"
+    source: "prior:manifest"
+  versions:
+    value: "03.23, 03.25, 03.30, 03.40, 03.46, 03.50, 03.62, 03.70, 03.72, 03.80, 03.81, 03.88, 03.89"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1052 2051; by build: 03.23 to 03.25: 1052; 03.30 to 03.89: 1052 2051"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 52 rows (SHA-256 6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "external RAM 16 MiB by TIKU's MMU section table; DSP PLL pair x19/2"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0089:8876 00EC:22F0 00EC:22F8 0062:22CC 0062:22D8 0062:22E4 0062:22F0 0062:22FC 0089:22B0 0089:22C4 0089:22D8 0089:22EC 0089:2764 0089:2778 0089:278C 0089:27A0 0089:27B4 0089:27C8 0089:27DC 0089:27F0 0089:88E4 0089:88F8 0089:890C 00EC:22E8 001F:8904 001F:8913 001F:8933 001F:8941 0089:2209 0089:2229 0089:2245 0089:2248 0089:2282 0089:2287 0089:22C5 0001:8964 0001:899C 0004:88F4 0004:8908 0001:27B1 0004:22E3 002C:8904 002C:8913 002C:8933 002C:8941"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MADI MDI; distinct programs by CodeId: adsp 15 cdsp 15; bytes: adsp 917504 cdsp 388544; head (count/first byte/fill): adsp 0008/6A/20202020 cdsp 0000/6A/5e805f80"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "26 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_NAND_FLASH_ID_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "59-60 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "ti925t"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-two-programs"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-tiku-52"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "tikuedge-v1"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+  - item: "tikuedge-v2"
+    basis: "firmware"
+    from:
+      - "firmware.asic_ids"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "what separates RM-73 from RM-72 (a market, band or operator variant): no document read names it, and the two share every build the census reads"
+      closes_by: "documents"
+      source: "census:dct4 for the catalog"
+
+sources:
+  readings:
+    - "census:dct4"
+  record: []
+  documents: []
+  documents_status: "no document of this product type in the collection was read; the type is known from the firmware library's images only"
+  web: []

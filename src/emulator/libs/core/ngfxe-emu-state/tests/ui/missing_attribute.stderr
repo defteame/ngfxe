@@ -1,0 +1,5 @@
+error: field `forgotten` has no state attribute; every field takes exactly one of #[state], #[whole], #[fact("why")] or #[skip(wiring|derived|transient|input)]
+ --> tests/ui/missing_attribute.rs:8:5
+  |
+8 |     forgotten: u32,
+  |     ^^^^^^^^^

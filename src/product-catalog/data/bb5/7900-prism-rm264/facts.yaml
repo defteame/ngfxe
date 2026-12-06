@@ -1,0 +1,490 @@
+schema: 7
+
+summary:
+  designator: "RM-264"
+  aliases: []
+  model: "7900 Prism"
+  names:
+    - "7900 Prism"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAP3GS v2.0E"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 5th"
+  announced: "2007-08-07"
+  released: "2007"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 8
+  mcu_sw_versions: 1
+  first_version: "03.40"
+  last_version: "03.40"
+  census: "joined"
+  builds: 3
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-264"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    value: "BB5 (BB5.0 clocking)"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm264/L3L4 p. 110"
+    note: "[C] prior:matrix row 7900 Prism RM-264"
+  names:
+    - value: "Nokia 7900 (Prism), product type RM-264"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm264/L3L4 p. 1, p. 17; doc:rm264/L1L2 p. 1"
+      note: "[C] prior:matrix row 7900 Prism RM-264"
+    - value: "the builds' product strings: Nokia 7900"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    value: "6500 classic RM-265: one shared schematic set with variant marks (RM-264 has RGB keypad LEDs and two RGB 'breathing' LEDs on the AV flex with an I2C driver)"
+    evidence: "[C:fw]"
+    source: "doc:rm264/Sch p. 6, p. 9-10; doc:rm264/L3L4 p. 113"
+  radio:
+    value: "WCDMA I and V + GSM/EDGE 850/900/1800/1900; EDGE and GPRS MSC 32"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 17"
+  ui_platform:
+    - value: "'Series 40'"
+      evidence: "[C:fw]"
+      source: "doc:rm264/L1L2 p. 1"
+    - value: "S40 5th Edition"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_7900_Prism, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2007-08-07"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1144515 (http://web.archive.org/web/20071012120510/http://www.nokia.com/A4136001?newsid=1144515), read 2026-10-10"
+      note: "Nokia's release: dated 'August 07, 2007': 'Nokia today unveiled the Prism collection ... the Nokia 7900 Prism and the Nokia 7500 Prism'; expected at the announcement: 'will be available in the third quarter of 2007'"
+    - value: "2007-08"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_7900_prism-2051.php (http://web.archive.org/web/20241126205456/https://www.gsmarena.com/nokia_7900_prism-2051.php), read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2007, August"
+  released:
+    - value: "2007"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1184821 (http://web.archive.org/web/20080127004624/http://www.nokia.com/A4136001?newsid=1184821), read 2026-10-10"
+      note: "Nokia's report: Q4 2007 results, 24 Jan 2008, 2007 highlights: 'the following devices were announced and began shipping during 2007': '... the Nokia 7900 Prism and the Nokia 7500 Prism'"
+    - value: "2007-11"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_7900_prism-2051.php (http://web.archive.org/web/20241126205456/https://www.gsmarena.com/nokia_7900_prism-2051.php), read 2026-10-10"
+      note: "GSMArena (a phone database): Released 2007, November"
+  dates:
+    value: "L3/L4 Issue 1 09/2007; L1/L2 2.0 2008-01-16; schematics undated"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 2; archive file names"
+
+silicon:
+  family:
+    - value: "one node: RAP3GS, camera accelerator as co-processor; media memory directly on the RAP"
+      evidence: "[C:fw]"
+      source: "doc:rm264/L3L4 p. 105, p. 112"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAP3GS v2.0, drawn RAP3GS_V2.0E"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm264/L3L4 p. 105; doc:rm264/Sch p. 19"
+      note: "[C] prior:matrix row 7900 Prism RM-264"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101003000 010C192101003000 030C192101023000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+    evidence: "[D]"
+    source: "census:bb5 SoC"
+  clocks:
+    - value: "BB5.0 clocking by the manual: 38.4 MHz RF clock from the VCTCXO, 32.768 kHz sleep clock from AVILMA N2200 (external crystal), SMPS Clk 2.4 MHz from the RAP to BETTY N2300 (held at 0 in deep sleep), BT Clk 38.4 MHz from the RF ASIC to the Bluetooth part, CLK600 from BETTY's RC oscillator at power-up (then 'RAPIDO SMPS Clk' - wording carried from another product)"
+      evidence: "[C:fw]"
+      source: "doc:rm264/L3L4 p. 110"
+    - value: null
+      evidence: "[U]"
+      note: "processor and memory clocks not stated"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 3 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    value: "N2200 AVILMA ('mainly the audio ASIC'; drawn AVILMA_1.05C) + N2300 BETTY ('basically the energy management controller'; drawn BETTY_V2.1_V2.2_LFA); power key on AVILMA PWRONX, 32.768 kHz crystal on AVILMA, SIM through AVILMA, master reset threshold in BETTY, charging under the pair; both on the RAP's CBUS"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 105, p. 109-110; doc:rm264/Sch p. 17-18"
+  companions:
+    - value: "camera accelerator D3300 ST984 (STV0984N); ADP1653; ISP1302UK; LP5521 LED drivers (RGB); TSL2563CS ALS; LP3981 for the media memory"
+      evidence: "[C:fw]"
+      source: "doc:rm264/Sch p. 2, p. 6, p. 7, p. 9, p. 10, p. 12"
+    - value: "by the images: the chip names the software spells: RAP3 RAP3G UEM"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    value: "N7505 Ahneus (AHNEUS204A); FEM N7520 (SKY77514-19); WCDMA PA N7540 (SKY77421-18); VCTCXO G7501"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 105; doc:rm264/Sch p. 22"
+
+memory:
+  flash:
+    - value: "512 Mbit NOR in combo D2802 (S72NS512PE0KJFLG / K5G1257ATM-DF75)"
+      evidence: "[C:fw]"
+      source: "doc:rm264/L3L4 p. 105; doc:rm264/Sch p. 19"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "256 Mbit DDR in the combo"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 105; doc:rm264/Sch p. 19"
+  nand_combo:
+    value: "NOR + DDR combo on the RAP + D4800 'NAND 1GB HS-MMC' soldered MMC chip (KMBGN000A) on the RAP, VSIM2 1.8 V + VSD 2.8 V"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 105, p. 112; doc:rm264/Sch p. 12"
+  card:
+    value: "none ('1GB internal memory (no memory card)')"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 17"
+  user_drive:
+    - value: "1 GB internal MMC"
+      evidence: "[C:fw]"
+      source: "doc:rm264/L1L2 p. 1"
+    - value: "920 MB user"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_7900_Prism, read 2026-10-09"
+
+parts:
+  display:
+    - value: "2 in 240x320 16M colours (active 30.24 x 40.32 mm); 'O-LED' by the L1/L2 and its exploded view; the L3/L4 text still speaks of a display backlight"
+      evidence: "[C:fw]"
+      source: "doc:rm264/L1L2 p. 1, p. 6; doc:rm264/L3L4 p. 17, p. 113"
+    - value: "OLED, Nokia's first"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_7900_Prism, read 2026-10-09"
+  keypad:
+    value: "bar; matrix on GENIO 32-42 as the 6500 classic"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 113"
+  camera:
+    value: "2.0 Mpix with LED flash through the accelerator ST984"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 17, p. 105, p. 112"
+  audio:
+    value: "AVILMA + RAP; digital microphone, earpiece, IHF; headsets via micro-USB or Bluetooth"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 114-115"
+  fm:
+    value: "none in the feature list"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 17-18"
+  bluetooth:
+    value: "BC4-ROM1 D6030, Bluetooth 2.0"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 17, p. 105; doc:rm264/Sch p. 8"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 17-18"
+  usb:
+    value: "USB 2.0 full speed on micro-USB X2080, the only connector (charging, audio); ISP1302UK"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 17, p. 105, p. 109, p. 111; doc:rm264/Sch p. 2"
+  connector:
+    value: "micro-USB only; battery X2070 Tabby"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 105, p. 109"
+  vibra:
+    value: "on AVILMA"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 114"
+  lights:
+    value: "keypad RGB LEDs (selectable colour, calibration after UI-flex swap); two RGB LEDs on the AV flex for top-cover 'breathing' effects"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 113"
+  sensors:
+    value: "ambient light sensor (TSL2563CS)"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L3L4 p. 114; doc:rm264/Sch p. 9"
+  battery:
+    - value: "one SIM, 1.8 V / 3.0 V, RAP - AVILMA N2200 - contacts, detection by the BSI line, under the battery"
+      evidence: "[C:fw]"
+      source: "doc:rm264/L3L4 p. 111"
+    - value: "battery BL-6P 850 mAh, Tabby X2070"
+      evidence: "[C:fw]"
+      source: "doc:rm264/L3L4 p. 105, p. 108"
+  unusual:
+    value: "OLED main display; soldered 1 GB HS-MMC, no card; RGB lighting effects; WLAN: none; GPS: none; touch: none; TV-out: none"
+    evidence: "[C:fw]"
+    source: "doc:rm264/L1L2 p. 1; doc:rm264/L3L4 p. 17, p. 113"
+
+boards:
+  engine:
+    - value: null
+      evidence: "[U]"
+      note: "board code not in the table"
+    - value: "the shared schematic is the 6500 classic's (main board 2dva)"
+      evidence: "[D]"
+      note: "from doc:rm265/L3L4 p. 107 and the shared sheets"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "3 builds; depth sampled: read from 1 package staged from the full library (rm264_CareDP_23.0_EUROPE.exe); packages: listed 8 ok 1; images by role: core 3 ppm 15 user-area 64; versions 04.80 to 06.61; dates 31-10-07 to 26-03-08; decryption none needed, plain 3; the Care packing lists' versions 04.80 04.84 06.61 (groups EURO)"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "8 packages named for the type in the full library's listing; one version by name, 03.40; 1 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 8 installers in 8 members, 1.86 GiB; package styles: CareDP x8; software versions by name: 0 (- .. -); data-package versions: 6 (14.0 .. 23.0); variants by name: GLOBAL x5; APAC x1; CHINA x1; EUROPE x1; MEA x1"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: rm264_CareDP_23.0_EUROPE.exe (largest, 419 MB)"
+  versions:
+    value: "04.80, 04.84, 06.61"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101003000 010C192101003000 030C192101023000 (the middle digits 192101); by build: 04.80 to 04.84: 0103192101003000 010C192101003000; 06.61: 0103192101003000 010C192101003000 030C192101023000"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x40000; partitions written (name=size): CMT NOLO=13036 CMT UPDAPP=389120 CMT DSP0=1494448 CMT MCUSW=16830944 CMT SWBL=524288 CMT SUSD=4096 CMT NOR_DATA_CF=1156 CMT PPM=6815744; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; OS images: fat; flash algorithms XSR 1.5, BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 3 distinct programs by CodeId, 1492140-1493472 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "22-23 self-tests named in a build: ST_AMB_LIGHT_SENSOR_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MASS_MEMORY_IF_TEST ST_PWR_KEY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_USB_CHARGING_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "63-64 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rap3gs-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "isp1302"
+    basis: "documents"
+    from:
+      - "parts.usb"
+      - "silicon.companions"
+  - item: "als-tsl2563"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "led-i2c"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "ahneus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "emmc"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 1 of the 8 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2007; S40 5th; RAP3GS v2.0E; none (camera co-processor STV0984); AVILMA + BETTY; oddities: OLED, 1 GB HS-MMC, RGB LEDs, no card; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm264/L3L4 (p. 1-2, 17-18, 105-116), doc:rm264/L1L2 p. 1, p. 6, doc:rm264/Sch (3 files, identical text layers; shared RM-265/RM-264 set); missing: parts list, HWID, board code"
+  documents_status: null
+  web: []

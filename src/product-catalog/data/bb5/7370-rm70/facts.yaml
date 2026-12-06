@@ -1,0 +1,483 @@
+schema: 7
+
+summary:
+  designator: "RM-70"
+  aliases: []
+  model: "7370"
+  names:
+    - "7370"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAPGSM v1.1"
+  pmic:
+    - "Retu"
+    - "Tahvo"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 3rd"
+  announced: "2005-10-19"
+  released: "2006-Q1"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 10
+  mcu_sw_versions: 7
+  first_version: "2.00"
+  last_version: "04.51"
+  census: "joined"
+  builds: 3
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-70"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 ('based on BB5.0 with a RAPGSM main processor and Retu/Tahvo energy management') - not a TIKU phone"
+      evidence: "[C:fw]"
+      source: "doc:rm70/L3L4 p. 187, p. 191"
+    - value: "prior:matrix row: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 7370 RM-70"
+  names:
+    - value: "Nokia 7370 (RM-70)"
+      evidence: "[C:fw]"
+      source: "doc:rm70/L3L4 p. 1, p. 17; prior:matrix row 7370 RM-70"
+    - value: "the builds' product strings: Nokia 7370"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    - value: "7373 RM-209: the same platform one year later with a 2 Mpix camera, a microSD slot, a DDR combo, board 1yga and Ahne 401A"
+      evidence: "[D]"
+      note: "from the rm209 cells"
+    - value: "7380 RM-111 and 7360, announced with it in the L'Amour collection, are other platforms (the 7380 is TIKU)"
+      evidence: "[D]"
+      note: "from the rm111 cells"
+  radio:
+    value: "EGSM 900 / 1800 / 1900; EDGE and GPRS multislot class 10, class B; HSCSD; no WCDMA"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 17-19"
+  ui_platform:
+    - value: "'ISA OS 8.0s Platform', Series 40 UI, Java MIDP 2.0"
+      evidence: "[C:fw]"
+      source: "doc:rm70/L3L4 p. 18"
+    - value: "Series 40 3rd Edition"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_7370, search-result summary read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.0, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2005-10-19"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200510/1016653_5.html (http://web.archive.org/web/20070102103141/http://press.nokia.com/PR/200510/1016653_5.html), read 2026-10-10"
+      note: "Nokia's release: dated 'October 19, 2005'; title 'Oh L'Amour! ... Nokia's latest fashion collection' (7360, 7370, 7380); expected at the announcement: 'expected to be available in Q1, 2006'"
+    - value: "2005-10"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_7370-1331.php (http://web.archive.org/web/20241213064530/https://www.gsmarena.com/nokia_7370-1331.php), read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2005, October"
+  released:
+    - value: "2006-Q1"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200604/1045813_5.html (http://web.archive.org/web/20060421235205/http://press.nokia.com/PR/200604/1045813_5.html), read 2026-10-10"
+      note: "Nokia's report: Q1 2006 results, 20 Apr 2006, operating highlights: 'Excellent start for new Fashion line with the L'Amour Collection: Nokia 7360, 7370 and 7380'"
+    - value: "2006-Q1"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/Nokia_7370, read 2026-10-10"
+      note: "Wikipedia: infobox 'available' field: 'Q1 2006' (no reference)"
+  dates:
+    value: "L3/L4 Issue 1 11/2005; schematics 1.0 2005-11-03 (two copies); L1/L2 4.0 2006-01-16"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 2; archive file names"
+
+silicon:
+  family:
+    - value: "one node: RAPGSM runs the modem and Series 40; it drives the display, scans the key matrix on GENIO32-42, holds the USB function controller (W2FC core), the Bluetooth UART/PCM, the SIM logic and the camera through the hardware accelerator"
+      evidence: "[C:fw]"
+      source: "doc:rm70/L3L4 p. 187, p. 191, p. 195-202; doc:rm70/Sch p. 5"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "RAPGSM, D2800: 'RAPGSM V1.1 PA uBGA289' in the parts list, RAPGSM_V1.1PA on the schematic"
+      evidence: "[C:fw] [C]"
+      source: "doc:rm70/L3L4 p. 37, p. 187; doc:rm70/Sch p. 5"
+      note: "[C] prior:matrix row 7370 RM-70"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101001101 010C192101001101"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+    evidence: "[D]"
+    source: "census:bb5 SoC"
+  clocks:
+    value: "38.4 MHz VCTCXO G7501 (RFCLK to RAPGSM; a copy to Bluetooth); 32 kHz crystal on Retu, SLEEPCLK; USB full speed 12 Mbit/s"
+    evidence: "[C:fw]"
+    source: "doc:rm70/Sch p. 8-9; doc:rm70/L3L4 p. 202"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 2 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    value: "D2200 Retu (RETU_3.02: audio, SIM interface, vibra, FM audio) + N2300 Tahvo (TAHVO_V5.2_LF: supply generation, charge control, core supply, LED current control, PWM300 for the LED driver)"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm70/L3L4 p. 187, p. 191; doc:rm70/Sch p. 3-4"
+    note: "[C] prior:matrix row 7370 RM-70"
+  companions:
+    - value: "camera hardware accelerator D3300 STV0984N (pixel correction, colour interpolation, scaling, real-time JPEG, exposure and white balance; triggers the LED-flash driver); class-D amplifier TPA2012D2 (N2101); external white-LED driver (N2301); DC/DC LM3671"
+      evidence: "[C:fw]"
+      source: "doc:rm70/L3L4 p. 37, p. 40, p. 195, p. 198; doc:rm70/Sch p. 2, p. 5"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RAPGSM RAPIDO RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N7505 AHNE301A transceiver (TFBGA144; 'Ahne'), N7520 PA / front-end module RF9282E6.3 (quad-band GSM/EDGE), VCO 3296-3980 MHz, VCTCXO 38.4 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm70/L3L4 p. 40, p. 187, p. 190-191; doc:rm70/Sch p. 8"
+    - value: "prior:matrix row names 'Ahne' without the 301A suffix"
+      evidence: "[C]"
+      source: "prior:matrix row 7370 RM-70"
+
+memory:
+  flash:
+    - value: "256 Mbit NOR inside the combo D3000"
+      evidence: "[C:fw]"
+      source: "doc:rm70/L3L4 p. 37, p. 187; doc:rm70/Sch p. 5"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "128 Mbit SDRAM inside the combo D3000"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 37, p. 187; doc:rm70/Sch p. 5"
+  nand_combo:
+    value: "one combo D3000 (FBGA133): 256 Mbit NOR + 128 Mbit SDRAM; no NAND; part number not printed"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm70/L3L4 p. 37; doc:rm70/Sch p. 5"
+    note: "[C] prior:matrix row 7370 RM-70"
+  card:
+    value: "none: no card slot in the feature list or on the schematic (the 7373 adds microSD)"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 17-19; doc:rm70/Sch p. 1"
+  user_drive:
+    value: "10 MB built-in memory"
+    evidence: "[C:fw] [W]"
+    source: "doc:rm70/L3L4 p. 19"
+    note: "[W] https://m.gsmarena.com/nokia_7370-1331.php, read 2026-10-09"
+
+parts:
+  display:
+    value: "one, on the wing (LCD) board: QVGA 240 x 320, 262,144 colours, 2.0 in; controlled by RAPGSM through series resistors; logic on VIO, driver on VAUX; 4 white backlight LEDs"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 17-18, p. 187, p. 197"
+  keypad:
+    value: "swivel phone: 5-way scroll, 2 soft keys, send / end and numeric keys on a key PWB; camera, power and volume keys on the main board; 6 x 4 matrix on RAPGSM GENIO32-37 / 39-42; swivel position by two hall ICs on GENIO44; touch: none"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 18, p. 197-198"
+  camera:
+    value: "one: 1.3 Mpix SMIA85 module (X3300), raw output only, no flash light, 8x digital zoom, behind the STV0984N accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 17-18, p. 187, p. 195"
+  audio:
+    value: "RAPGSM + Retu codec; earpiece on the wing board, two 13 mm stereo IHF speakers on a class-D amplifier TPA2012D2 (N2101), microphone; Pop-Port stereo"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 40, p. 187, p. 199-201; doc:rm70/Sch p. 2"
+  fm:
+    value: "single-chip FM stereo receiver TEA5761 (N6156; TEA5761UK), audio to Retu; Visual Radio"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 19, p. 40, p. 187, p. 194; doc:rm70/Sch p. 7"
+  bluetooth:
+    value: "single chip CSR BC4-ROM1.0RDL (N6030): 4-pin UART + 4-pin PCM + 4 control lines on RAPGSM GENIO pins, powered from VBAT, enabled by PURX"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 202; doc:rm70/Sch p. 7"
+  irda:
+    value: "none in the feature list or the system chapter"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 17-19"
+  usb:
+    value: "USB 2.0 full speed, function controller core (W2FC) inside RAPGSM, on the Pop-Port (USB D+/D- shared with FBUS)"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 194, p. 202"
+  connector:
+    value: "Pop-Port (14 pins), 2 mm charger plug, SIM, 3-blade battery connector, micro-coax harness to the wing board, 14-pad production test pattern"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 18, p. 192-194"
+  vibra:
+    value: "vibra motor M2100 on Retu's VibraP/VibraN PWM outputs"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 187, p. 201"
+  lights:
+    value: "4 display LEDs; 4 white key LEDs from an external white-LED driver (to 18 V) enabled by Tahvo's PWM300, switched by Tahvo GENOUT3"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 197-198"
+  sensors:
+    value: "two hall ICs with two magnets for the swivel"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 187, p. 198"
+  battery:
+    value: "one plug-in SIM, 1.8 / 3 V, interface split between RAPGSM and Retu; BL-4B 3.7 V 700 mAh, 3-blade connector"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 18, p. 187, p. 192, p. 195-196"
+  unusual:
+    value: "WLAN: none; GPS: none; touch: none; TV-out: none; 180-degree swivel body with two hall sensors; not a TIKU phone: its engine is RAPGSM"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 17, p. 187"
+
+boards:
+  engine:
+    value: "main board 1lua (1lua_50a) with BB, RF, Bluetooth, FM, accelerator and camera + wing board (LCD, earpiece) on a micro-coax harness + a key PWB"
+    evidence: "[C:fw]"
+    source: "doc:rm70/L3L4 p. 31, p. 45-46, p. 187; doc:rm70/Sch p. 1, p. 6"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    value: "3 builds; depth sampled: read from 2 packages staged from the full library (RM-70_DP20_6.00__sw-04.51.exe, RM-70_DP_2.00__sw-03.52.exe); packages: listed 10 ok 2; images by role: content 76 core 3 ppm 25; versions 03.52 to 04.51; dates 16-12-05 to 06-10-06; decryption none needed, plain 3; the Care packing lists' versions V 03.52 V 03.53 V 04.51"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "10 packages named for the type in the full library's listing; 7 versions by name, 2.00 to 04.51; 2 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 10 installers in 10 members, 0.20 GiB; package styles: DP20 x9; dp_v x1; software versions by name: 5 (03.51 .. 04.51); data-package versions: 9 (1.00 .. 6.00); variants by name: -"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM-70_DP_2.00__sw-03.52.exe (largest, 42 MB); RM-70_DP20_6.00__sw-04.51.exe (latest, 17 MB)"
+  versions:
+    value: "03.52, 03.53, 04.51"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101001101 010C192101001101 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x400; partitions written (name=size): CMT NOLO=10528 CMT DSP0=909216 CMT PMM_CONF=1536 CMT SBIF_CONF=1092 CMT UPDAPP=261120 CMT MCUSW=10324760 CMT RAP3=0 CMT SUSD=32768 CMT PPM=5242880; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v4t CMT:PMM_CONF=none/v4 CMT:SBIF_CONF=none/v4 CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 2 distinct programs by CodeId, 908240 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "20 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "53 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rapgsm-v1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bc4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "ahne"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.ram"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl4b"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 2 of the 10 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2005; S40 3rd; RAPGSM v1.1; none; Retu + Tahvo; oddities: swivel; STV0984N camera accelerator; no card; RAPGSM, not TIKU; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm70/L3L4 = L3/L4 Issue 1 2005-11 (226 p.: general p. 17-19, system module p. 187-205; parts rows p. 31-44 searched); doc:rm70/Sch = schematics 1.0 2005-11-03 (12 p., text layer). Not read: L1/L2 4.0. Missing: RAPGSM's core and DSP, the combo's part number"
+  documents_status: null
+  web: []

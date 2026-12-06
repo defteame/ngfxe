@@ -1,0 +1,639 @@
+schema: 7
+
+summary:
+  designator: "RM-158"
+  aliases: []
+  model: "N91"
+  names:
+    - "N91"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+    - "omap1"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "RAP3G V2.21E"
+    - "HELEN3 PS2.0"
+  pmic:
+    - "Retu 3.02"
+    - "Tahvo V5.2"
+  dsp: "RAP DSP, its program in DSP0, MDI + HELEN3's C55x (APE)"
+  ui: "S60 3rd"
+  announced: "2005-04-27"
+  released: "2006-Q2"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 16
+  mcu_sw_versions: 15
+  first_version: "7.00"
+  last_version: "51.02"
+  census: "joined"
+  builds: 8
+  depth: "full"
+  documents: "partial"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-158"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  names:
+    - value: "Nokia N91; L1/L2 manual title 'RM-43 /RM-158'"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1; doc:rm43/L1L2-3.0 p. 1"
+    - value: "designators printed for RM-158: 'N91 RM-158' (under 4 GB and again under 8 GB), 'N91-5 RM-158' (4 GB), 'N91-6 RM-158' (4 GB)"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1"
+    - value: "'N91-6/ RM-158R' on board 2AD_02, drawn together with N91-2/RM-43R (the N91 8GB board family)"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 1"
+    - value: "the L3/L4 Issue 2 raster sheet names 'N91-6' beside 'N91-2' at D2800"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Iss2/L3L4 p. 383"
+    - value: "disk size of the N91-6 is printed two ways: 4 GB in L1/L2 4.0, yet it shares the 10/2006 schematic set of the 8 GB N91-2"
+      evidence: "[D]"
+      note: "from: the two sources above"
+    - value: null
+      evidence: "[U]"
+      note: "no document read says 'RM-158 = 8 GB' outright; looked in: all documents listed"
+  relations:
+    - value: "RM-43 (N91-1 4 GB, N91-2 8 GB): the WCDMA 2100 + WLAN version; RM-158 = the GSM/EDGE-only version without WLAN"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1"
+    - value: "RM-158R (N91-6, board 2AD_02) is the sister of RM-43R (N91-2, board 1ZP_02) on shared sheets: WCDMA parts and WLAN area not assembled, another RAP version"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 1, 5, 7, 10, 12"
+  radio:
+    - value: "GSM/GPRS/EDGE 900 / 1800 / 1900 MHz only, no WCDMA"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1; doc:rm43/L1L2-3.0 p. 1"
+    - value: "on the RM-158R board the WCDMA parts are not assembled (WCDMA PA N7503, DC/DC N7504, duplexer Z7502, isolator Z7505, SAW Z7501 / Z7506, balun T7500, detector V7500 marked RM-43R-only)"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 10, 12"
+    - value: "Bluetooth yes; WLAN no ('WLAN (only RM-43)')"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1"
+    - value: null
+      evidence: "[U]"
+      note: "GPRS / EGPRS classes not restated for RM-158; looked in: L1L2-3.0, L1L2-4.0"
+  ui_platform:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: null
+      evidence: "[U]"
+      note: "nothing on OS or S60 edition in the documents that name RM-158; looked in: L1L2-3.0, L1L2-4.0, Sch-0610"
+    - value: "by the images: the OS image installs the platform stubs Series60v3.0"
+      evidence: "[C:fw]"
+      source: "census:bb5 OS and UI"
+  announced:
+    value: "2005-04-27"
+    evidence: "[D]"
+    source: "the catalog: RM-43"
+    note: "inherited from RM-43 (the N91): no announcement of this type's own found; N91 (GSM/EDGE-only variant without WLAN, called N91-5 in secondary sources): No Nokia release or dated report of its own launch found (Nokia's releases, one web search); secondary pages describe a GSM-only N91 without 3G and WLAN sold in China / Asia-Pacific. Inherits the N91's dates; identity of RM-158 with it is low confidence."
+  released:
+    value: "2006-Q2"
+    evidence: "[D]"
+    source: "the catalog: RM-43"
+    note: "inherited from RM-43 (the N91): no release of this type's own found; N91 (GSM/EDGE-only variant without WLAN, called N91-5 in secondary sources): No Nokia release or dated report of its own launch found (Nokia's releases, one web search); secondary pages describe a GSM-only N91 without 3G and WLAN sold in China / Asia-Pacific. Inherits the N91's dates; identity of RM-158 with it is low confidence."
+  dates:
+    - value: "L1/L2 1.0 28.03.2006 'RM-158 added'; 3.0 27.04.2006 (4 GB only); 4.0 22.11.2006 (4 GB and 8 GB lines)"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1, 2; doc:rm43/L1L2-3.0 p. 1, 2"
+    - value: "schematics naming N91-6/RM-158R: 1.0 30.10.2006"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 1"
+
+silicon:
+  family:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: "same two-node sheets (RAP D2800 + OMAP D4800, MESSI_CMT link, SysClk / PURX / RstX dependencies) with no variant note on the APE sheet"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 5, 6"
+    - value: "differences: the CMT ASIC is another RAP version, and the WLAN device on the APE SPI is absent"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 5, 7"
+    - value: "by the images: a cellular engine on NOR beside an application engine on NAND whose flash algorithm is 'OMAP1710 UNISTORE-II-1.2.1 ALG'"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "CMT: D2800 = 'RAP_V2.21E-PA' for the N91-6 (N91-2: RAP3G_V2.20E-PA)"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 5; doc:rm43/Iss2/L3L4 p. 383"
+    - value: null
+      evidence: "[U]"
+      note: "no parts-list row, marking or Nokia code for it; looked in: Iss1, Iss2 parts lists"
+    - value: "APE: D4800 HELEN3PS2.0_N3 as RM-43 — same sheet, no variant note"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 6"
+    - value: "by the images: the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+    - value: "by the images: the application engine's flash algorithm is 'OMAP1710 UNISTORE-II-1.2.1 ALG', its containers accept the hardware ids 17100700 17100701 17100702 17100708"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement, SoC"
+      note: "the algorithm's name is the processor's by its token only [D]"
+  arm_core:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: null
+      evidence: "[U]"
+      note: "core of the RAP V2.21E not stated"
+    - value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+      evidence: "[D]"
+      source: "census:bb5 SoC"
+  clocks:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "with WLAN not assembled the 38.4 MHz RFCLKEXT serves Bluetooth only and WLAN_CLKRQ has no source"
+      evidence: "[D]"
+      note: "from: doc:rm43/Sch-0610 p. 7"
+  dsp:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: one DSP program a build in its own partition (DSP0), 3 distinct; MDI named"
+      evidence: "[C:fw]"
+      source: "census:bb5 DSP"
+  pmic:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: "Retu N2200 RETU_3.02 and Tahvo N2300 TAHVO_V5.2_LF sheets carry no variant note"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 3, 4"
+  companions:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: "not assembled on RM-158R: N6302 (PEMD9, WLAN area) and WCDMA PA DC/DC N7504"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 12"
+    - value: "by the images: the chip names the software spells: BETTY OMAP1610 OMAP1710 RAP3 RAP3G RAPGSM RAPIDO RETU TAHVO UEM UEMC UEMCLITE UEME UEMEK UEMK VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N7500 HINKU310A + N7501 VINKU415A and GSM PA N7502 RF9292E9.2 as on the shared 10/2006 sheet; WCDMA branch not assembled (N7503, N7504, Z7501, Z7502, Z7505, Z7506, T7500, V7500 + passives are RM-43R-only); a link tying VINKU W_OUTP / W_OUTN to VREG2 exists only in N91-6/RM-158R, where the WCDMA part is not assembled"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 10, 12"
+    - value: null
+      evidence: "[U]"
+      note: "the RF parts of the 4 GB RM-158 of April 2006 are not documented"
+
+memory:
+  flash:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: "D3000 K8S6415ETB-DE7C and combo D5000 K5E1212ACM-S075 on shared sheets without variant note"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 5, 6"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: "D3001 K4M64163PK-KG75 and the DDR in D5000 on shared sheets without variant note"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 5, 6"
+  nand_combo:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: "hard disk sizes printed for RM-158: 4 GB ('N91 RM-158', 'N91-5 RM-158', 'N91-6 RM-158') and 8 GB ('N91 RM-158')"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1"
+    - value: "L1/L2 3.0 gives 4 GB for the whole manual"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-3.0 p. 1"
+    - value: "hard-disk interface sheet shared, no variant note"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 6"
+    - value: "by the images: the builds write the application engine's NAND"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  card:
+    value: "as RM-43"
+    evidence: "[D]"
+    note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive; none"
+  user_drive:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: "'about 16 MB internal memory' + hard disk 4 GB or 8 GB"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1"
+
+parts:
+  display:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: "262,144 colours, 176 x 208 stated for both types"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1"
+  keypad:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  camera:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: "2 megapixel stated for both types"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1"
+  audio:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+    - value: "by the images: the audio driver audio_aic33"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+  fm:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: "'Visual Radio' stated for both types"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1"
+  bluetooth:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: "on N91-6/RM-158R BT_RF goes directly to filter Z6302 because the WLAN parts are not assembled"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 7"
+  irda:
+    value: "as RM-43"
+    evidence: "[D]"
+    note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive; none"
+  usb:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: "USB stated for both types"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1"
+  connector:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  vibra:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  lights:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  sensors:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: null
+      evidence: "[U]"
+      note: "no difference stated"
+  battery:
+    - value: "as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+    - value: "BL-5C 970 mAh stated for both types"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1"
+  unusual:
+    - value: "WLAN: none — 'WLAN (only RM-43)'; N6300 STLC4370, N6301 RF5924 and N6302 not assembled on RM-158R"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1; doc:rm43/Sch-0610 p. 7, 12"
+    - value: "hard disk: as RM-43, 4 GB or 8 GB"
+      evidence: "[C:fw]"
+      source: "doc:rm43/L1L2-4.0 p. 1"
+    - value: "other items as RM-43"
+      evidence: "[D]"
+      note: "from: one shared document set — L1/L2 manuals titled RM-43 / RM-158 and the 2006-10 schematics titled RM-43R / RM-158R; no RM-158 parts list or L3/L4 manual in the archive"
+
+boards:
+  engine:
+    - value: "board version 2AD_02 for N91-6/RM-158R, drawn on the same sheets as 1ZP_02 (N91-2/RM-43R); parts marked as RM-43R-only are left off"
+      evidence: "[C:fw]"
+      source: "doc:rm43/Sch-0610 p. 1, 12"
+    - value: null
+      evidence: "[U]"
+      note: "the board of the RM-158 covered by L1/L2 3.0 in April 2006 (4 GB) is not documented; looked in: Iss1, Iss2, Sch-0601, L1L2-3.0"
+    - value: null
+      evidence: "[U]"
+      note: "no parts list for any RM-158 board"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID values: none printed"
+
+firmware:
+  census:
+    value: "8 builds; depth full: every package of the subset was read; packages: listed 16 ok 16; images by role: core 8 variant 36; decryption none needed, plain 8"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "16 packages named for the type in the full library's listing; 15 versions by name, 7.00 to 51.02; 16 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "library: `N91 RM-158.zip`, 0.48 GB"
+      evidence: "[C]"
+      source: "census:bb5 listing of the BB5 subset (2026-10-09, 60 entries)"
+    - value: "contents (versions, variants, image roles, partitions): the census; the installers are named 'RM-158_8GB_..._N91-6' and 'RM-158_8GB_APAC_...'"
+      evidence: "[C]"
+      source: "the zip's member names"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0003192101002000 0003192101002100 0003192101002200 0003192101012200 000C192101002000 000C192101002100 000C192101002200 000C192101012200 (the middle digits 192101); the application engine's flash algorithm 'OMAP1710 UNISTORE-II-1.2.1 ALG' accepts the hardware ids 17100700 17100701 17100702 17100708"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR APE NAND; the table of contents at CMT 0x400; partitions written (name=size): CMT NOLO=9600 CMT DSP0=1274862 CMT MCUSW=3332844 CMT ADL=43416 APE X-LOADER=8704 APE SOS+LOADER=12800 APE ADL=86016 APE SOS+XZIP=35328 APE SOS*CORE=28798976 APE SOS+ROFS=19580928 APE SOS+ROFX=512 CMT RAP3=0 CMT VECTORS=1804; security partitions named in the table, nothing else of them recorded: KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D, VARIANT; OS images: rofs rofx rom.eka2; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): APE:ADL=arm9/v4t APE:SOS+LOADER=arm9/v5t APE:SOS+ROFX=none/v4 APE:SOS+XZIP=none/v4t APE:X-LOADER=none/v5t CMT:ADL=arm9/v4t CMT:NOLO=none/v4t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 3 distinct programs by CodeId, 1273882-1273886 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "16 self-tests named in a build: ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_CMT_APE_WAKEUP_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_HOOKINT_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST ST_VIBRA_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "39 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  drivers:
+    value: "29 hardware drivers named by source file in a build; by kind: accelerator gprs, kasumi; accessory aci; audio audio_aic33; clock timers, wdog; dsp-interface mdi_rap3g; flash flash; indicators light; the files: hw_aci.c hw_ad.c hw_audio_aic33.c hw_conf_record.c hw_csm.c hw_fiq_1.c hw_flash.c hw_gdma.c hw_gprs.c hw_init.c hw_io.c hw_io_event.c hw_irq_1.c hw_kasumi.c hw_light.c hw_mdi_rap3g.c hw_misc.c hw_mmu_descriptor.c hw_mmu_translation.c hw_pmm.c hw_radio_acl_tea5761.c hw_radio_fmcl.c hw_radio_tea5761.c hw_reg.c hw_retu.c hw_tahvo.c hw_timers.c hw_version.c hw_wdog.c"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC (the probes names and parts)"
+  symbian:
+    value: "platform tokens Series60v3.0; device drivers in the ROM's listing: accelerometerldd.ldd bc02.ldd bc02_uart1.pdd btcomm.csy camldd.ldd campdd.pdd crashobserver.ldd custom.ldd d_display.ldd d_hddextapi.ldd dataport.csy ebridgeutil.ldd ecacm.csy ecomp.fsy ecuart.csy ehdd32.fsy ehwa.ldd ehwaomap.pdd elocal.fsy elocd.ldd erofs.fsy eusbc.ldd ircomm.csy iscdriver.ldd iscdriverextension.ldd iscisimultiplexer.ldd medhdd.pdd medint.pdd mednand.pdd memhdd.ldd msfs.fsy phonetsy.tsy secldd.ldd sim.tsy sosadlserver.ldd ssi.pdd stildd.ldd test.ldd usbisa.ldd wlanldd.ldd wlanpdd.pdd wlanpddumac.pdd xbus.ldd"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+    note: "the Symbian ROM is listed, not probed"
+  product_codes:
+    value: "5 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:bb5 Care manifests"
+
+hardware:
+  - item: "rap3g-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "helen3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "retu"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tahvo"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "helen3-c55x"
+    basis: "documents"
+    from:
+      - "silicon.dsp"
+  - item: "link-cmt-ape"
+    basis: "documents"
+    from:
+      - "silicon.family"
+  - item: "stlc4370"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+  - item: "hinku-vinku"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "hdd-mmc"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.user_drive"
+  - item: "nor-burst"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "nand"
+    basis: "firmware"
+    from:
+      - "firmware.layout"
+  - item: "display-colour-176x208"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "accel-kasumi"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "HELEN2 on the N91 (prior:work the hardware families; prior:matrix's row 'HELEN2ES2.0')"
+      finding: "HELEN3 / OMAP1710: both schematic sets label D4800 HELEN3PS2.0_N3 and the board photographs show an OMAP 1710 marking; the parts list prints HELEN2ES2.0"
+      source: "reading:bb5, Appendix E"
+    - about: "silicon.main_asic"
+      kind: "firmware"
+      record: "HELEN2 (prior:work the hardware families); HELEN3 (the schematics); HELEN2ES2.0 (the parts list)"
+      finding: "the application engine's flash algorithm is OMAP1710's ('OMAP1710 UNISTORE-II-1.2.1 ALG') and its containers accept the hardware ids of the other OMAP1710 phones: three readings, which die the board carries is the documents' to confirm"
+      source: "census:bb5 arrangement, SoC, against prior work and the readings"
+    - about: "identity.relations"
+      kind: "record"
+      record: "RM-158 = the N91 8 GB (prior:work, from a web source)"
+      finding: "RM-158 is the GSM-only type without WLAN ('N91-5' 4 GB; 'N91-6 / RM-158R' on the 8 GB board); the N91 8GB ('N91-2', board 1ZP) is RM-43"
+      source: "reading:bb5, Appendix E"
+  questions: []
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "READ (documents that name RM-158): L1L2-3.0 = 'L1_L2_3.0_2006-04-27__N91_RM-43_RM-158_SM_Level_1_2.pdf' (+ identical duplicate); L1L2-4.0 = 'L1_L2_4.0_2006-11-22__Service_Manual_of_RM-43_levels_1_2_.pdf'; Sch-0610 = 'Schematics_1.0_2006-10-30_RM-43R_RM-158R__Service_Schematics_for_RM-43_N91-2_levels_3_4_.pdf'; Iss2/L3L4 p. 383 (raster sheet naming N91-6) [C:fw]; the RM-43 documents listed in RM-43's cell stand in for everything else. MISSING: any L3/L4 manual, parts list or system-module text for RM-158; schematics of the 4 GB RM-158 board; Nokia code and marking of RAP V2.21E; a statement tying N91-5 / N91-6 to markets or colours; a statement of which RM-158 designator carries the 8 GB disk"
+  documents_status: "doc:rm43; the GSM-only type, no WLAN; the library's packages are named '8GB ... N91-6'"
+  web: []

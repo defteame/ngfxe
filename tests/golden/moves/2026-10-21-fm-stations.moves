@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-10-21): the FM receiver's air. Six stations of the emulator's own on the TEA5767 of the 6220,
+# 6610i, 7250i and 5140; the receiver reports them when tuned or searching, and a station sounds on the analog route.
+# MACHINE_BEHAVIOUR 11 -> 12; no section's layout changes (the read frame follows from the write registers,
+# `ngfxe-ip-upp::fmair`).
+#
+# Every TEA5767 build drives the chip alike (04.08, 06.34, 6610i 03.10, 7250i 05.41: hw_radio.c; the 5140's 3.17:
+# chw_radio.c): the presence test writes 3A AA 60 10 00 and wants the PLL word back; a search sets MUTE and SM (04.08
+# 0x01385AD2, 06.34 0x0110D564, 3.17 0x0113D440), polls RF, takes the PLL the chip stopped on and clears MUTE; the
+# level is the fourth byte's high nibble [C:fw]. While the radio plays, the power chip routes the receiver to the
+# outputs beside the DSP: the UEM's AudioCtrlR bits 13-8 clear, the UEMEK's device 2 0x16 input 7 [C:run, D]. The
+# frame's layout is the data sheet's [W]; the stations and their programmes are [S]
+# (`docs/reference/known-limitations.md`).
+#
+# Fails without it: `ngfxe-ip-upp`'s fmair tests and tests/stwire.rs's
+# `tuned_to_a_station_the_receiver_reads_it_and_reports_it`, `ngfxe-pmic-uem`'s `the_fm_route_is_the_radio_s_settings`,
+# `ngfxe-part-audio`'s `a_voice_s_latest_is_its_last_change`, and the long tier's radio-search on the five TEA5767
+# builds (new goldens in the rh20, rm37 and 5140 shards).
+#
+# No A/B run tunes to a station: the presence test's PLL is 122.8 MHz, outside the band, and every radio opens on
+# 87.5 MHz, where the air has none. Only the bump moves: the snapshots' `machine` section (`machine+140`: 11 -> 12) on
+# the 7250i, 3220 and 5140 [C:run: 6 of 221 units, that byte alone].
+
+expect boot/nhl4jx-v0541/s*.snap#machine
+expect boot/npl5-v0317/s*.snap#machine
+expect boot/rh37-v0622/s*.snap#machine
+expect scenarios/starts/nhl4jx-v0541/**/*.snap#machine
+expect scenarios/starts/npl5-v0317/**/*.snap#machine
+expect scenarios/starts/rh37-v0622/**/*.snap#machine

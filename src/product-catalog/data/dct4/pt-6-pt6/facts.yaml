@@ -1,0 +1,383 @@
+schema: 7
+
+summary:
+  designator: "PT-6"
+  aliases: []
+  model: "PT-6"
+  names:
+    - "PT-6"
+  generation: "dct4"
+  family: "wd2"
+  nodes:
+    - "wd2"
+  radio:
+    - "gsm"
+  category: "terminal"
+  main_asic: []
+  pmic: []
+  dsp: "Lead3, MDI (WD2 boot)"
+  ui: "Symbian OS 6.1 (Series60/0.9 token)"
+  announced: null
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 4
+  mcu_sw_versions: 18
+  first_version: "3.20"
+  last_version: "4.24"
+  census: "joined"
+  builds: 18
+  documents: "none"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "PT-6"
+    evidence: "[C:fw]"
+    source: "census:dct3 product types"
+    note: "the packages' names and manifests and the images' identity name it"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "census:dct3 image platform"
+      note: "the image platform generation of its packages (the folder)"
+    - value: "the DCT-4 image platform by its containers (UPP_WD2 cores)"
+      evidence: "[C:fw]"
+      source: "census:dct3 the DCT-3 folder"
+  label:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  names:
+    value: "the packages' installers title it 'Phone Data Package'; no document or image read names a marketing model"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder; reading:dct3"
+  relations:
+    value: "a camera with a GSM engine, not a handset: its packages ('Phone Data Package') carry UPP_WD2 cores with a Symbian 6.1 ROM, Bluetooth and camera settings"
+    evidence: "[C:fw] [D]"
+    source: "reading:dct3; census:dct3 the DCT-3 folder, surprises"
+  radio:
+    value: "GSM (its engine, by its packages)"
+    evidence: "[D]"
+    source: "reading:dct3"
+  ui_platform:
+    value: "by the images: platform tokens Series60/0.9 SymbianOS/6.1"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+  announced:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — the catalog names no marketing model for this type (a camera with a GSM engine); it is probably the Nokia Remote Camera, which Nokia's interim report of 14 October 2004 lists among the third quarter's announcements — not attached as a date until a source ties the name to PT-6"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — the catalog names no marketing model for this type (a camera with a GSM engine); it is probably the Nokia Remote Camera, which Nokia's interim report of 14 October 2004 lists among the third quarter's announcements — not attached as a date until a source ties the name to PT-6"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  category:
+    value: "terminal"
+    evidence: "[D]"
+    source: "the catalog: identity.relations"
+    note: "a camera with a GSM engine, not a handset"
+
+silicon:
+  family:
+    value: "WD2 by the images: UPP_WD2 cores (18 builds), the boot code's part-number test"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder, surprises"
+    note: "the die is not named by any document read"
+  main_asic:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  dsp:
+    value: "by the images: one DSP program a build, MDI named"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+  pmic:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  companions:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  rf:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+
+memory:
+  flash:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  ram:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  card:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+
+parts:
+  display:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  keypad:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  camera:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  audio:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  fm:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  irda:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  usb:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  connector:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  vibra:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  lights:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  unusual:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "no service document of this product type is in the collection (reading:dct3: known from its packages and images alone"
+
+firmware:
+  census:
+    value: "18 builds; packages: ok 4; images by role: core 18; decryption partial 18; in the DCT-3 collection, new to the DCT-4 library's census"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder, product types"
+  library:
+    value: "4 packages in the DCT-3 collection"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+  versions:
+    value: "3.20, 3.21, 3.22, 3.23, 4.00, 4.01, 4.02, 4.03, 4.10, 4.11, 4.12, 4.13, 4.14, 4.20, 4.21, 4.22, 4.23, 4.24"
+    evidence: "[C:fw]"
+    source: "census:dct3 versions"
+  asic_ids:
+    value: "the containers accept 0082 1081"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+    note: "which id is which die is not in the images"
+  core:
+    value: "the boot code reads the main id register and tests its part number against 0x920: one image for two cores; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct3 the DCT-3 folder (census:dct4's WD2 rule)"
+  ram:
+    value: "external RAM 16 MiB by the boot maps"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0001:22D1 0001:277E 0020:88BE 0089:8874 0089:8876 00EC:2250 00EC:22F0 00EC:22F2 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 1; bytes dsp 442998; head dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+  self_tests:
+    value: "23 self-tests named in a build: ST_ACTUATOR_TEST ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXTERNAL_RAM_TEST ST_KEYBOARD_STUCK_TEST ST_KEYB_LINE_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_THERMO_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_VIBRA_TEST ST_ZOCUS_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+  tasks:
+    value: "39 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+  drivers:
+    value: "24 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio; clock pll; dsp-interface mdi; flash flash; gauge zocus; indicators light, pwm, vibra; pmic uem; sim sim_intrs"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+  symbian:
+    value: "platform tokens Series60/0.9 SymbianOS/6.1; device drivers in the ROM's listing: audio.ldd bc02.ldd bc02_uart1.pdd btcomm.csy camxldd.ldd camxpdd.pdd dataport.csy dhal.ldd ecacm.csy ecomm.ldd ecuart.csy elocal.fsy enosdriver.ldd eram.fsy euart1.pdd eusbc.ldd eusbc_ts.ldd heaterldd.ldd heaterpdd.pdd helper.ldd indled.pdd indleddriver.ldd ircomm.csy irled.pdd irleddriver.ldd isa_if_driver.ldd lcd.ldd medint.pdd mmc.pdd phonetsy.tsy pirdriver.ldd pirphysdriver.pdd ramdrive.pdd stepmotor.pdd stepmotordriver.ldd"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+    note: "the Symbian ROM is listed, not probed"
+  product_codes:
+    value: "9 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct3 the DCT-3 folder"
+
+hardware:
+  - item: "arm9-wd2-by-part"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-wd2"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+
+open_questions:
+  conflicts:
+    - about: "silicon.family"
+      kind: "firmware"
+      record: "reading:dct3: 'other', a camera with a GSM engine, no platform"
+      finding: "UPP_WD2 cores (18 builds): the image says what the package is"
+      source: "census:dct3 against prior work and the readings"
+  questions:
+    - question: "what the product is and what it carries: no document of it is in the collection"
+      closes_by: "documents"
+      source: "reading:dct3"
+
+sources:
+  readings:
+    - "census:dct4"
+  record: []
+  documents: []
+  documents_status: "no service document of this product type is in the collection (reading:dct3"
+  web: []

@@ -1,0 +1,143 @@
+schema: 7
+designator: "RM-291"
+census: "joined"
+
+library:
+  - row: 125
+    designator: "RM-291"
+    packages: 9
+    mcu_sw_versions: 4
+    first_version: "03.51"
+    last_version: "06.81"
+    source: "prior:manifest row 125"
+census_packages: 9
+
+flash_ids:
+  - "00EC:22E8"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "f8bf928c94ca743b3882d7c67bdb624bdf9243c300cbe2f73a4cb6388e9af9e8"
+    version: "03.51"
+    version_source: "identity-block"
+    date: "29-12-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-291"
+    asic_ids:
+      - "3040"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm291__03.51.mcusw"
+        size: 8962905
+        sha256: "d0834461f853dfbd7122250dea7fd2d3fabe71c97eeac8cb73e0238efeaf7ce3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 519932
+        code_id: "f0fc15d523a6fb228c6dc6c7194fe182cf4bbb8d662a5f6f8c6604837a563e9e"
+    packages:
+      - file: "95615088_RM-291_dp_17[1].00_ams_sw-03.51.exe"
+        size: 42020184
+        sha256: "78f3e949ef33bc37030ce9c191a57edfe6eaff127e13b0b320a4d52e8dc40a88"
+      - file: "97375044_RM-291_dp_22[1].00_ams_sw-03.51.exe"
+        size: 43882753
+        sha256: "fc383b43fd7eb6e6972432d807a022f017791ffb2c1727b624c0b6535341e785"
+      - file: "RM-291_dp_17.00_ams_sw-03.51.exe"
+        size: 41899926
+        sha256: "e297e9289a4a272285a3dec7234a18182a81435b3dea7b537bbd793faa192097"
+      - file: "RM-291_dp_43.00_ams_sw-03.51.exe"
+        size: 48258163
+        sha256: "b56e27e697b9c771c2b46fb37a4175febd050b44604f624f5f01d1e22fc18c7e"
+  - build: "d6ec0686635fb69d4eeca0e01a98d245d1bd4a77efa351a1646d7e51bcc9f2a8"
+    version: "04.61"
+    version_source: "identity-block"
+    date: "23-04-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-291"
+    asic_ids:
+      - "3040"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm291__04.61.mcusw"
+        size: 8993625
+        sha256: "9264a70a683e0fcf904b7ab2118bdc839a744ff558d8e2d4473f1e122e230aed"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 519932
+        code_id: "00654e29e6e25d4abba2a0210ce5a3ccd5d45ecf971b517da7703fff8a701d77"
+    packages:
+      - file: "100580297_RM-291_dp_34[1].00_ams_sw-04.61.exe"
+        size: 48539982
+        sha256: "96b4ffe162c2987da1e5bda80104de505afd072f822ce851e376777a3e776213"
+      - file: "RM-291_dp_36.00_ams_sw-04.61.exe"
+        size: 49305118
+        sha256: "bf814fcd5b2b209ce74797042cf2541c7f3b3d8e6c40fa292f741a226d96f707"
+      - file: "RM-291_dp_45.00_ams_sw-04.61.exe"
+        size: 50525565
+        sha256: "f86a53c0251454c23fd5408de85521da5995b65b44d1764b91b6335286c50a4e"
+  - build: "1909ad142c0609e53596c2affdf5c23fc8e00a37f87a16718b488e6ea5beaddf"
+    version: "06.80"
+    version_source: "identity-block"
+    date: "16-11-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-291"
+    asic_ids:
+      - "3040"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm291__06.80.mcusw"
+        size: 9012647
+        sha256: "05e988ec1c87df13ede1cab96b2f498cc50ae26fdbc3c03c98ff3161c2706ee6"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 519932
+        code_id: "6978a91aaa03d6b1a9e8768b4298c937596c567b2828b0447d3046fa3254e6ea"
+    packages:
+      - file: "RM-291_dp_42.00_ams_sw-06.80.exe"
+        size: 50425015
+        sha256: "9d35770ece5c0ca41d877b61b91dc6096fa28c60a21f6a610d667555bec7971c"
+  - build: "a1cdd5566627f1603034ea85c88e4767685e2ce165ad95edb3cbf1b85ec207c8"
+    version: "06.81"
+    version_source: "identity-block"
+    date: "05-11-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-291"
+    asic_ids:
+      - "3040"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm291__06.81.mcusw"
+        size: 9013111
+        sha256: "3b8bb5b503f7deba62ccc187e74eeea3d65c2b7d358c8d0137604449c8fbce36"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 519932
+        code_id: "48b9ada880acbdd25a3a308fad86bf987f6c282e1128c163056e0a5a6af25889"
+    packages:
+      - file: "RM-291_dp_48.00_ams_sw-06.81.exe"
+        size: 50467528
+        sha256: "4c778190b4ecf8e66b757432d9572cdc99bd574c33db2334e928ecee96ba4b92"

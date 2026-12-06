@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Which landmark set a run resolves (`docs/formats/signatures.md#which-set-a-run-uses`), on the tested builds' dies:
+//!
+//! - a session given the built-in choice (`SessionInputs::builtin_signatures`) resolves its pairing's set
+//!   (`open::dct4::builtin_signatures`: `sig::DCT4`), prints the `landmarks` line with all six, and records the set's
+//!   identity (`SetDef::identity`) as its replay header's `Signatures` blob; without it, the `landmarks none` line
+//!   (naming the pairing's signature file) and no set;
+//! - `ngfxe run` without `--signatures` uses the built-in set, prints the same line and logs its identity, and
+//!   `ngfxe run --replay` of that log opens again;
+//! - `ngfxe run --no-landmarks`: the `landmarks none` line, no set in the log.
+//!
+//! Dies from `ngfxe factory`; a build without one is skipped.
+
+#![allow(clippy::print_stderr)]
+
+use std::path::Path;
+
+use ngfxe_emu_proto::api::{BlobKind, Event};
+use ngfxe_emu_proto::decode_replay;
+use ngfxe_fw_mcu::sig::DCT4;
+use ngfxe_testkit::scratch::TempDir;
+use ngfxe_testkit::trial::say;
+use ngfxe_tests::rig::Rig;
+use ngfxe_tests::session::in_process;
+
+/// The line without a set, for a DCT-4 pairing.
+const NONE: &str =
+    "landmarks none (--signatures not given; this firmware's: data/signatures/rh20.toml) -- panic interception OFF";
+
+fn landmarks_line(text: &str) -> String {
+    text.lines()
+        .find(|l| l.starts_with("landmarks "))
+        .unwrap_or("(no landmarks line)")
+        .to_owned()
+}
+
+/// Opens a session on `die`: its `landmarks` line and its replay header's landmark blob.
+fn session(test: &str, die: &Path, builtin: bool) -> (String, Option<[u8; 32]>) {
+    let mut s = ngfxe_tests::session::open(die, |_, i| i.builtin_signatures = builtin)
+        .unwrap_or_else(|e| panic!("{test}: {}", e.message().unwrap_or_default()));
+    let mut events = Vec::new();
+    s.drain_events(&mut events);
+    let text: String = events
+        .iter()
+        .filter_map(|e| match e {
+            Event::Diagnostic(d) => Some(format!("{}\n", d.line.text)),
+            _ => None,
+        })
+        .collect();
+    let blob = s
+        .replay_header()
+        .blobs
+        .iter()
+        .find(|(k, _)| *k == BlobKind::Signatures)
+        .map(|(_, h)| *h);
+    (landmarks_line(&text), blob)
+}
+
+/// The `landmarks` line of a `Rig` machine on `die`, with the built-in set and without.
+fn rig_lines(test: &str, die: &Path) -> [String; 2] {
+    let image = std::fs::read(die).expect("the die");
+    [true, false].map(|landmarks| {
+        Rig {
+            landmarks,
+            ..Rig::plain()
+        }
+        .machine(&image)
+        .unwrap_or_else(|e| panic!("{test}: the rig's machine does not assemble: {e}"))
+        .landmarks_line()
+    })
+}
+
+fn trial(build: &str) {
+    let test = format!("session_landmarks::{build}");
+    let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
+        return;
+    };
+    let die_s = die.display().to_string();
+
+    // the session, through the API
+    let (line, blob) = session(&test, &die, true);
+    assert!(
+        line.starts_with("landmarks 6/6 resolved  assert_fail=0x"),
+        "{test}: the built-in set: {line}"
+    );
+    assert_eq!(
+        blob,
+        Some(DCT4.identity()),
+        "{test}: the header records the set's identity"
+    );
+    let (none, no_blob) = session(&test, &die, false);
+    assert_eq!(none, NONE, "{test}: without a set, the `landmarks none` line");
+    assert_eq!(no_blob, None, "{test}: without a set, no landmark blob");
+
+    // the rig's `landmarks` is the session's built-in choice: the same lines with the set and without (`lle_rig`
+    // checks the rig's other fields on a program no set serves)
+    assert_eq!(
+        rig_lines(&test, &die),
+        [line.clone(), none],
+        "{test}: the rig's landmarks, with the set and without, are the session's"
+    );
+
+    // ngfxe run
+    let scratch = TempDir::new(&format!("session-landmarks-{build}")).expect("a scratch directory");
+    let dir = scratch.path();
+    let log = dir.join("run.ngrl").display().to_string();
+    let (code, out, err) = in_process(&["run", "--flash", &die_s, "--steps", "0", "--log", &log]);
+    assert_eq!(code, 0, "{test}: ngfxe run exited {code}:\n{out}\n{err}");
+    assert_eq!(
+        landmarks_line(&out),
+        line,
+        "{test}: ngfxe run's landmarks are the session's"
+    );
+    let (header, _) = decode_replay(&std::fs::read(&log).expect("the log")).expect("a replay log");
+    assert!(
+        header.blobs.contains(&(BlobKind::Signatures, DCT4.identity())),
+        "{test}: ngfxe run logs the set's identity: {:?}",
+        header.blobs
+    );
+    let (code, out, err) = in_process(&["run", "--flash", &die_s, "--replay", &log, "--steps", "0"]);
+    assert_eq!(code, 0, "{test}: ngfxe run --replay exited {code}:\n{out}\n{err}");
+    assert_eq!(landmarks_line(&out), line, "{test}: the replay resolves the same set");
+
+    // ngfxe run --no-landmarks
+    let bare = dir.join("bare.ngrl").display().to_string();
+    let (code, out, err) = in_process(&[
+        "run",
+        "--no-landmarks",
+        "--flash",
+        &die_s,
+        "--steps",
+        "0",
+        "--log",
+        &bare,
+    ]);
+    assert_eq!(code, 0, "{test}: ngfxe run --no-landmarks exited {code}:\n{out}\n{err}");
+    assert_eq!(
+        landmarks_line(&out),
+        NONE,
+        "{test}: --no-landmarks is the run without a set"
+    );
+    let (header, _) = decode_replay(&std::fs::read(&bare).expect("the log")).expect("a replay log");
+    assert!(
+        !header.blobs.iter().any(|(k, _)| *k == BlobKind::Signatures),
+        "{test}: --no-landmarks logs no set: {:?}",
+        header.blobs
+    );
+    say(&format!("{test}: {line}"));
+}
+
+#[test]
+fn rh20_0408() {
+    trial("rh20-0408");
+}
+
+#[test]
+fn rh20_0634() {
+    trial("rh20-0634");
+}
+
+#[test]
+fn rm37_0310() {
+    trial("rm37-0310");
+}
+
+#[test]
+fn rm37_0410() {
+    trial("rm37-0410");
+}
+
+#[test]
+fn rm37_0420() {
+    trial("rm37-0420");
+}
+
+#[test]
+fn rm37_0440() {
+    trial("rm37-0440");
+}

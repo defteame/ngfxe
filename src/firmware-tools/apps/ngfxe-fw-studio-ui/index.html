@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- The firmware studio's page: the core and the engine run in this tab's workers, and files never leave it.
+     No inline script (the site's CSP). -->
+<html lang="en" data-mode="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- dark unless this browser keeps another mode (public/appearance.js sets it before the first frame) -->
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="Firmware explorer for DCT-4 phones." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Firmware studio</title>
+    <script src="/appearance.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>JavaScript is needed.</noscript>
+  </body>
+</html>

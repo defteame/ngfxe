@@ -1,0 +1,14 @@
+schema: 7
+designator: "NPM-2NX"
+census: "none"
+
+library:
+  - row: 4
+    designator: "NPM-2NX"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 4"
+
+builds: []

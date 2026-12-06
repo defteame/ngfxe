@@ -1,0 +1,644 @@
+schema: 7
+designator: "RM-333"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-333"
+    packages: 90
+    mcu_sw_versions: 8
+    first_version: "1.0"
+    last_version: "31.002"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC ENO EUROPE MEA"
+census_packages: 58
+
+builds:
+  - build: "18b4d6f32274edaca65477c0ea388a49b58a40ebe951cd2d943d7cb76fd39fc8"
+    version: "10.045"
+    version_source: "sw.txt"
+    date: "10-09-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-333"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-333_10.045_prd.core.fpsx"
+        size: 98307221
+        sha256: "18b4d6f32274edaca65477c0ea388a49b58a40ebe951cd2d943d7cb76fd39fc8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819928
+        code_id: "feae87ad51938cf1212959e758222d0e5661c36b4fa4299dfc4357731b9324ea"
+    packages:
+      - file: "N85 RM-333/RM-333_EUROPE_10.045_v1.00.exe"
+        size: 163909575
+        sha256: "2b151cb61a74848d513c24fcefb33900c4524c3426fc0d455c21dc486aaadaa2"
+      - file: "N85 RM-333/RM-333_EUROPE_10.045_v1.05.exe"
+        size: 242435976
+        sha256: "7af77952922a20b8d6f485c7fa3625b8f3ee565f1c7385a368309a5674f3ae63"
+      - file: "N85 RM-333/RM-333_EUROPE_10.045_v1.06.exe"
+        size: 131928875
+        sha256: "2ffcd0ee98191a653dec374f5d30fbd55e2fba194c5c4598e508bb3ec52f0404"
+      - file: "N85 RM-333/RM-333_MEA_10.045_v1.0.exe"
+        size: 88281617
+        sha256: "6a641815926a377a3be8b9dcc6c9718b4b35b80f90a060df13a4b66963b55f3c"
+  - build: "97bd0098e97f65df18a1d81f69883666831a1946b99f846f2ec4e883135376cf"
+    version: "11.047"
+    version_source: "sw.txt"
+    date: "19-11-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-333"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-333_11.047_prd.core.fpsx"
+        size: 99369185
+        sha256: "97bd0098e97f65df18a1d81f69883666831a1946b99f846f2ec4e883135376cf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819388
+        code_id: "9f23f7d5fac450947954c3d1dc95c4eb5891502f8b67ed6e18ea76e6fb634d15"
+    packages:
+      - file: "N85 RM-333/RM-333_EUROPE_11.047_v2.0.exe"
+        size: 164757543
+        sha256: "f0391f34c656ecc8d56688e4009c05ccf54813c8c2906fad1f3514c73decf018"
+      - file: "N85 RM-333/RM-333_EUROPE_11.047_v2.18.exe"
+        size: 82779575
+        sha256: "21013410c91df9424abc7d4074d27b6fe3c794364846f3868fe9f96c80f30366"
+      - file: "N85 RM-333/RM-333_EUROPE_11.047_v2.19.exe"
+        size: 81929161
+        sha256: "f8a49e46aa5840a95549529cc3ad65550f49d0859fcd28a807a65d2cd37a94d7"
+      - file: "N85 RM-333/RM-333_EUROPE_11.047_v2.20.exe"
+        size: 88911353
+        sha256: "8343e4d9762c51ccacf924e2a8e235ce9688ca5cdfeb8338b28153f26a9d6554"
+      - file: "N85 RM-333/RM-333_EUROPE_11.047_v2.21.exe"
+        size: 106193062
+        sha256: "d580d65c0bd8e41ef9c289ea797563053ccfe3f13781a8854f0e34c10b17e512"
+      - file: "N85 RM-333/RM-333_EUROPE_11.047_v2.22.exe"
+        size: 81543323
+        sha256: "75bac75e54ff4ca80e4f7e3e15deb1c4536dff5735759b4e5b83f2ed83d213fb"
+      - file: "N85 RM-333/RM-333_EUROPE_11.047_v2.23.exe"
+        size: 86082783
+        sha256: "d3b5d83bd72bbaa7ad8ad5c6a80a07377c89f4adc4ada00416159552dc68a1b1"
+      - file: "N85 RM-333/RM-333_EUROPE_11.047_v2.24.exe"
+        size: 85903976
+        sha256: "3f3a9084cf6dacfeeac1a6d602e8cde6ad6ccabf1de4db261947f67ea2d0221f"
+      - file: "N85 RM-333/RM-333_EUROPE_11.047_v2.25.exe"
+        size: 100831258
+        sha256: "92460246adf034b2d957de2ad5e2a2a6661f5d90c8946b38d98eb8d620de08d4"
+      - file: "N85 RM-333/RM-333_EUROPE_11.047_v2.26.exe"
+        size: 85933096
+        sha256: "2e6a1dfa76dba00aa9f4ad87c3fbf07ec9bf4b205ebb0e8cda3b365a45802660"
+      - file: "N85 RM-333/RM-333_EUROPE_11.047_v2.27.exe"
+        size: 87274246
+        sha256: "8f3fdc1499f00758aad11db02ada2ac8a1f4638229e877cf96ab9f4dfd30cacb"
+      - file: "N85 RM-333/RM-333_MEA_11.047_v2.0.exe"
+        size: 88936245
+        sha256: "04bd3f3ce0ab2d197c170b41f99ad2fd3acccf04051050f82a0beae857df8b76"
+  - build: "cdf431afcc244a599357ee10af47d1500a20fc4d5d76821598518ad157ed3b6d"
+    version: "20.175"
+    version_source: "sw.txt"
+    date: "06-04-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-333"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-333_20.175_prd.core.fpsx"
+        size: 101284217
+        sha256: "cdf431afcc244a599357ee10af47d1500a20fc4d5d76821598518ad157ed3b6d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819332
+        code_id: "4bebe01a073324da91da2d7d969dea7a901c3f7d43eea0c1e9146ff4e04f8b58"
+    packages:
+      - file: "N85 RM-333/RM-333_EUROPE_20.175_v4.0.exe"
+        size: 169426837
+        sha256: "86ef9de99d88270f6adcfe6e39aec6693248d0f68823c41eacef5ac3dae36c22"
+      - file: "N85 RM-333/RM-333_EUROPE_20.175_v4.03.exe"
+        size: 125412505
+        sha256: "e57e26a9089e25e1970eb191d28d3ce0fbbbc8fc509d2a032a9070a563d61f45"
+      - file: "N85 RM-333/RM-333_EUROPE_20.175_v4.04.exe"
+        size: 595262460
+        sha256: "f985bfa1623dd8dbd3f82e5614558a72c4bb8da2beca93a04ccfae7241b8c452"
+      - file: "N85 RM-333/RM-333_EUROPE_20.175_v4.05.exe"
+        size: 82232345
+        sha256: "bdc13df15342387309917873dc261a7d2cff360c17f8a0d44a5fec813f96fec4"
+      - file: "N85 RM-333/RM-333_EUROPE_20.175_v4.06.exe"
+        size: 82915030
+        sha256: "6d154e768fbc0e57b7e8603d968c14df0a422aa45cfa381c7faaa1d2961332f5"
+      - file: "N85 RM-333/RM-333_EUROPE_20.175_v4.07.exe"
+        size: 106076212
+        sha256: "5fbe06dd2cb3b7561ca3082b13071ee20d56bae927a6583b83c04af3223c34d3"
+      - file: "N85 RM-333/RM-333_EUROPE_20.175_v4.08.exe"
+        size: 99829571
+        sha256: "c1a20f27f97e7cbd7140dcd148e6f84d7582f2a94c7637f218a54fee1cc1ae97"
+      - file: "N85 RM-333/RM-333_EUROPE_20.175_v4.09.exe"
+        size: 82024216
+        sha256: "a14ecc3cfdd70de46bdd3cd263cda7317f3a4c0a8127129a25e713d995538fbc"
+      - file: "N85 RM-333/RM-333_EUROPE_20.175_v4.10.exe"
+        size: 108171420
+        sha256: "fc5b5b66ad9f82ee70e94b26e09f974922b2bc62678dcbbbeccc1dabbd25b6b3"
+      - file: "N85 RM-333/RM-333_EUROPE_20.175_v4.11.exe"
+        size: 108886107
+        sha256: "5eb127168b3f1ce54c1a94b320dadf4f7a55ea3e531ae019235365c62f48cf42"
+      - file: "N85 RM-333/RM-333_MEA_20.175_v4.0.exe"
+        size: 93514481
+        sha256: "4ffd50228efe4a4891f63fe4f4dbf411dbf75ffbb1003be9db97d519271452a2"
+  - build: "ed92963aa223b546003c64558023e7f1a185f680862dec831c0d7111905984ac"
+    version: "30.019"
+    version_source: "sw.txt"
+    date: "11-06-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-333"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-333_30.019_prd.core.fpsx"
+        size: 105778943
+        sha256: "ed92963aa223b546003c64558023e7f1a185f680862dec831c0d7111905984ac"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "4c57f4ab95699f60ed3be90880e42a4c1836d9f2f4d1f6cf3f5db87370bc464f"
+    packages:
+      - file: "N85 RM-333/RM-333_APAC_30.019_v5.04.exe"
+        size: 86260679
+        sha256: "2106dce2235cc8bd7a3349585ba0f0aeb81f1f14bce053b2c9037e6a7b46438e"
+      - file: "N85 RM-333/RM-333_EUROPE_30.019_v5.01.exe"
+        size: 83624056
+        sha256: "e67d8a432517a19e9751f4b58c9cbe6ebf172d51abab08fe4c2f09614ef332ec"
+      - file: "N85 RM-333/RM-333_EUROPE_30.019_v5.02.exe"
+        size: 89676038
+        sha256: "ada4fbf4fb96b5bf54a15e47bd98c889d4cc3366cfc84bff20c8250c4e5cae20"
+      - file: "N85 RM-333/RM-333_EUROPE_30.019_v5.03.exe"
+        size: 85634798
+        sha256: "b57aeaf8efa52fc644900af5a2a9b604cb26fd5f6b57695cc167e6e1623d4cae"
+      - file: "N85 RM-333/RM-333_EUROPE_30.019_v5.04.exe"
+        size: 87247948
+        sha256: "da8a7f5ff2a775089a8572deb22d584b6ab31aec9f1c129400a48148820ab611"
+      - file: "N85 RM-333/RM-333_MEA_30.019_v5.01.exe"
+        size: 82026074
+        sha256: "980815208b2d2b7ce3cc49b92ec21c4cd14f37e2003f5afd314d2f07afb125b4"
+      - file: "N85 RM-333/RM-333_MEA_30.019_v5.02.exe"
+        size: 86551794
+        sha256: "6b5aa8314cb4c7c8827c48126405ec13d7b6dc06bcbe9953211ff92f8ead6152"
+  - build: "adb3ec0eca5662e0e3e56885380802b20691807b6113bb0128a2fecd12c3b67d"
+    version: "30.019"
+    version_source: "sw.txt"
+    date: "26-06-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-333"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-333_30.019_prd.core.fpsx"
+        size: 105778943
+        sha256: "adb3ec0eca5662e0e3e56885380802b20691807b6113bb0128a2fecd12c3b67d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "8071dcaf89368b2db7298897b4ec778f8cde6609e7bd33f640003998c891c69b"
+    packages:
+      - file: "N85 RM-333/RM-333_APAC_30.019_v5.0.exe"
+        size: 96612668
+        sha256: "d75d845c4562ded27913de00b3df7242f6d0a5028d948f8ccc506949442c06dd"
+      - file: "N85 RM-333/RM-333_EUROPE_30.019_v5.0.exe"
+        size: 175746243
+        sha256: "c2723630c1fd38b6474ed8492e5394e673e46e52ce6471d2d9068a227fdadb71"
+      - file: "N85 RM-333/RM-333_MEA_30.019_v5.0.exe"
+        size: 102317578
+        sha256: "aa87100a52c324ab3899e9cb5fca051b9aff7eb67b2d753a1e26ea5eeebfd9ca"
+  - build: "2fed0b59b5e0513f90ff9a71c0accf041f207ca4289db6859be33981c97288dd"
+    version: "30.101"
+    version_source: "sw.txt"
+    date: "02-09-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-333"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-333_30.101_prd.core.fpsx"
+        size: 106036498
+        sha256: "2fed0b59b5e0513f90ff9a71c0accf041f207ca4289db6859be33981c97288dd"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "4c57f4ab95699f60ed3be90880e42a4c1836d9f2f4d1f6cf3f5db87370bc464f"
+    packages:
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.0.exe"
+        size: 176097981
+        sha256: "ad1dbca4b4f2ed48cd3e6342a7f18a173ff6db5fbc6bdf4b8e8401a62e62a961"
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.01.exe"
+        size: 101007565
+        sha256: "5873f3af7135b2849d43a79b7c8e6546fa73f286bc059be4f54ee7f519bbb33c"
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.02.exe"
+        size: 85931603
+        sha256: "2d14c1a5748eb38edad957f3d8235a508f2bcd7fdf985b9d36f230269f850dd4"
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.03.exe"
+        size: 132512345
+        sha256: "b4e5051d3d63c20daffd408c3cff5fe96a4ef3dfbb8d99cd57b60bad57ce4bd9"
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.04.exe"
+        size: 87607454
+        sha256: "f5f1680545d04458ead379b5a9e7b124aaeedf50f4ef258ba6c9b3c71503e9d1"
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.05.exe"
+        size: 86401742
+        sha256: "6889abae4c16e3ba379b4efedfb36946fadcc598079038d0cbf617e075bf91f8"
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.06.exe"
+        size: 92699119
+        sha256: "16a7aec87768b19cd231153ad585700292b0aafd15f3523a783387957292c938"
+      - file: "N85 RM-333/RM-333_MEA_30.101_v6.0.exe"
+        size: 102695044
+        sha256: "f885ff92846ee65b9da8ccc6585e075afa4c8aa22970309e14f6303efaef486e"
+  - build: "6ae6c3a17f1ecd6492ab3677d0fa152f22d2224d855c95d046d1f8efcf8e1a67"
+    version: "30.201"
+    version_source: "sw.txt"
+    date: "06-10-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-333"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-333_30.201_prd.core.fpsx"
+        size: 106024210
+        sha256: "6ae6c3a17f1ecd6492ab3677d0fa152f22d2224d855c95d046d1f8efcf8e1a67"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "4c57f4ab95699f60ed3be90880e42a4c1836d9f2f4d1f6cf3f5db87370bc464f"
+    packages:
+      - file: "N85 RM-333/RM-333_EUROPE_30.201_v7.0.exe"
+        size: 86088678
+        sha256: "d5339b52860c4f77590d9565f12568523520efc4b15d3bde35b0a42e50a22f9f"
+  - build: "149b983abb8667d0491b440acf45ecef1d9be38ae0fc308d41a60702b41cb1e7"
+    version: "31.002"
+    version_source: "sw.txt"
+    date: "04-11-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-333"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-333_31.002_prd.core.fpsx"
+        size: 100139008
+        sha256: "149b983abb8667d0491b440acf45ecef1d9be38ae0fc308d41a60702b41cb1e7"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "4c57f4ab95699f60ed3be90880e42a4c1836d9f2f4d1f6cf3f5db87370bc464f"
+    packages:
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.07.exe"
+        size: 161635801
+        sha256: "2221ba4de8b431f78ce8a92e37a41b79f32e6f91f69e689393f9a8d1517dede4"
+  - build: "f76321444f459107ad83d02eb5bd19f341af5bfbdff205f4f3075c9aaa9146b9"
+    version: "31.002"
+    version_source: "sw.txt"
+    date: "04-11-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-333"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-333_31.002_prd.core.fpsx"
+        size: 106102034
+        sha256: "f76321444f459107ad83d02eb5bd19f341af5bfbdff205f4f3075c9aaa9146b9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "4c57f4ab95699f60ed3be90880e42a4c1836d9f2f4d1f6cf3f5db87370bc464f"
+    packages:
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.0.exe"
+        size: 176161070
+        sha256: "9eedf7a8f7d3a376cbbaf4ce3bf3ae970e43720993b4756b0698e27e1da30de7"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.01.exe"
+        size: 85978163
+        sha256: "2cea07d916cdcca2de8788793b6fb2d886a51b134734b76119c545eee347f72e"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.02.exe"
+        size: 114204672
+        sha256: "aa7545bb3c9e085ca42e2c43f0d396c7a7ed5a4d9652d6616fe3cce0970a07ff"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.03.exe"
+        size: 87684087
+        sha256: "fd5a40738a8a2c5ad4496b7503edc215972de76945eba276012fd7e055de2e0e"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.04.exe"
+        size: 86269215
+        sha256: "24b8f92daf2208d1e00556eae170fb9615b9a26d998d8203553dca9df63a0099"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.05.exe"
+        size: 86812451
+        sha256: "08e15561d826b673ab00d0a0391e53d94f25dee03a0a263ef6926c18d5a28bfc"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.06.exe"
+        size: 87535198
+        sha256: "c91f5a4f5b8a9823a7d48ede831a40603285fd487c805a5cbc19c8e049fdc90a"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.07.exe"
+        size: 161635801
+        sha256: "2221ba4de8b431f78ce8a92e37a41b79f32e6f91f69e689393f9a8d1517dede4"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.08.exe"
+        size: 86689351
+        sha256: "27e764da9447ac29738a4029569dc07caf1a91810c077d1d6487b40e156d7c3f"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.09.exe"
+        size: 97413510
+        sha256: "10da3582f89020aded69b0c2d07249c3518d28c65f5f79d987191d95dab9f4c9"
+      - file: "N85 RM-333/RM-333_MEA_31.002_v8.0.exe"
+        size: 102736045
+        sha256: "9e1de1fe12ee6a95196c6ecd75bf33ab007d88f0759718242c7b1ee0a465e256"
+  - build: "76a25ca48e8c801ef6ab650c14d31b6a97da0b6772d13a51cb28853965c16fcc"
+    version: "2008wk41v0.030"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm333_ENO_x_2008wk41v0.030.fpsx"
+        size: 6511685
+        sha256: "76a25ca48e8c801ef6ab650c14d31b6a97da0b6772d13a51cb28853965c16fcc"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1819428
+        code_id: "bb1ae67d34d057ac8ddbc95fc467e5ad388c32eca0c042b1a038ed701c5b3557"
+    packages:
+      - file: "N85 RM-333/RM-333_ENO_2008wk41v0.030_v1.0.exe"
+        size: 8784880
+        sha256: "4455bd626693f2ed29b9eba468335b3b52268e68dac83e481d02a754e1216a59"
+  - build: "b26e7449a6f5799f6113483a4173ac22972f04fd3ca6ff5ad7202a0eaa8ddcf2"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm333_ENO_x_2009wk20v0.A014.fpsx"
+        size: 2711297
+        sha256: "b26e7449a6f5799f6113483a4173ac22972f04fd3ca6ff5ad7202a0eaa8ddcf2"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "N85 RM-333/RM-333_APAC_30.019_v5.0.exe"
+        size: 96612668
+        sha256: "d75d845c4562ded27913de00b3df7242f6d0a5028d948f8ccc506949442c06dd"
+      - file: "N85 RM-333/RM-333_EUROPE_30.019_v5.0.exe"
+        size: 175746243
+        sha256: "c2723630c1fd38b6474ed8492e5394e673e46e52ce6471d2d9068a227fdadb71"
+      - file: "N85 RM-333/RM-333_EUROPE_30.019_v5.02.exe"
+        size: 89676038
+        sha256: "ada4fbf4fb96b5bf54a15e47bd98c889d4cc3366cfc84bff20c8250c4e5cae20"
+      - file: "N85 RM-333/RM-333_EUROPE_30.019_v5.03.exe"
+        size: 85634798
+        sha256: "b57aeaf8efa52fc644900af5a2a9b604cb26fd5f6b57695cc167e6e1623d4cae"
+      - file: "N85 RM-333/RM-333_EUROPE_30.019_v5.04.exe"
+        size: 87247948
+        sha256: "da8a7f5ff2a775089a8572deb22d584b6ab31aec9f1c129400a48148820ab611"
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.0.exe"
+        size: 176097981
+        sha256: "ad1dbca4b4f2ed48cd3e6342a7f18a173ff6db5fbc6bdf4b8e8401a62e62a961"
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.01.exe"
+        size: 101007565
+        sha256: "5873f3af7135b2849d43a79b7c8e6546fa73f286bc059be4f54ee7f519bbb33c"
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.02.exe"
+        size: 85931603
+        sha256: "2d14c1a5748eb38edad957f3d8235a508f2bcd7fdf985b9d36f230269f850dd4"
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.03.exe"
+        size: 132512345
+        sha256: "b4e5051d3d63c20daffd408c3cff5fe96a4ef3dfbb8d99cd57b60bad57ce4bd9"
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.04.exe"
+        size: 87607454
+        sha256: "f5f1680545d04458ead379b5a9e7b124aaeedf50f4ef258ba6c9b3c71503e9d1"
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.05.exe"
+        size: 86401742
+        sha256: "6889abae4c16e3ba379b4efedfb36946fadcc598079038d0cbf617e075bf91f8"
+      - file: "N85 RM-333/RM-333_EUROPE_30.101_v6.06.exe"
+        size: 92699119
+        sha256: "16a7aec87768b19cd231153ad585700292b0aafd15f3523a783387957292c938"
+      - file: "N85 RM-333/RM-333_EUROPE_30.201_v7.0.exe"
+        size: 86088678
+        sha256: "d5339b52860c4f77590d9565f12568523520efc4b15d3bde35b0a42e50a22f9f"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.0.exe"
+        size: 176161070
+        sha256: "9eedf7a8f7d3a376cbbaf4ce3bf3ae970e43720993b4756b0698e27e1da30de7"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.01.exe"
+        size: 85978163
+        sha256: "2cea07d916cdcca2de8788793b6fb2d886a51b134734b76119c545eee347f72e"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.02.exe"
+        size: 114204672
+        sha256: "aa7545bb3c9e085ca42e2c43f0d396c7a7ed5a4d9652d6616fe3cce0970a07ff"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.03.exe"
+        size: 87684087
+        sha256: "fd5a40738a8a2c5ad4496b7503edc215972de76945eba276012fd7e055de2e0e"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.04.exe"
+        size: 86269215
+        sha256: "24b8f92daf2208d1e00556eae170fb9615b9a26d998d8203553dca9df63a0099"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.05.exe"
+        size: 86812451
+        sha256: "08e15561d826b673ab00d0a0391e53d94f25dee03a0a263ef6926c18d5a28bfc"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.06.exe"
+        size: 87535198
+        sha256: "c91f5a4f5b8a9823a7d48ede831a40603285fd487c805a5cbc19c8e049fdc90a"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.07.exe"
+        size: 161635801
+        sha256: "2221ba4de8b431f78ce8a92e37a41b79f32e6f91f69e689393f9a8d1517dede4"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.08.exe"
+        size: 86689351
+        sha256: "27e764da9447ac29738a4029569dc07caf1a91810c077d1d6487b40e156d7c3f"
+      - file: "N85 RM-333/RM-333_EUROPE_31.002_v8.09.exe"
+        size: 97413510
+        sha256: "10da3582f89020aded69b0c2d07249c3518d28c65f5f79d987191d95dab9f4c9"
+      - file: "N85 RM-333/RM-333_MEA_30.019_v5.0.exe"
+        size: 102317578
+        sha256: "aa87100a52c324ab3899e9cb5fca051b9aff7eb67b2d753a1e26ea5eeebfd9ca"
+      - file: "N85 RM-333/RM-333_MEA_30.019_v5.02.exe"
+        size: 86551794
+        sha256: "6b5aa8314cb4c7c8827c48126405ec13d7b6dc06bcbe9953211ff92f8ead6152"
+      - file: "N85 RM-333/RM-333_MEA_30.101_v6.0.exe"
+        size: 102695044
+        sha256: "f885ff92846ee65b9da8ccc6585e075afa4c8aa22970309e14f6303efaef486e"
+      - file: "N85 RM-333/RM-333_MEA_31.002_v8.0.exe"
+        size: 102736045
+        sha256: "9e1de1fe12ee6a95196c6ecd75bf33ab007d88f0759718242c7b1ee0a465e256"

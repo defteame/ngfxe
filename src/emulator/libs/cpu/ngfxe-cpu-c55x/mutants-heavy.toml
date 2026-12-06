@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: MPL-2.0
+# The mutation tests' second stage over the core: the first stage's survivors (mutants.toml, missed or timed out)
+# against the heavier slice. From the workspace root, over the first stage's output directory:
+#
+#   cargo mutants -p ngfxe-cpu-c55x --config src/emulator/libs/cpu/ngfxe-cpu-c55x/mutants-heavy.toml --iterate -o DIR -j 2 \
+#     --jobserver-tasks 6
+#
+# --iterate skips what the first stage in DIR caught or found unviable. Leave CARGO_TARGET_DIR unset and put the dies
+# in NGFXE_CACHE/dies; without them the firmware checks skip loudly and prove nothing.
+
+examine_globs = [
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/unit.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/unit/**/*.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/exec.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/exec/*.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/cpu.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/regs.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/status.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/mmr.rs",
+  "src/emulator/libs/cpu/ngfxe-cpu-c55x/src/predecode.rs",
+]
+exclude_globs = ["src/emulator/libs/cpu/ngfxe-cpu-c55x/src/unit/d/tests/**"]
+
+# The second slice: the first slice whole, mutation_heavy (larger differentials, and each build's boot to main's first
+# idle against its LSD1 trace's golden) and the die trials smoke and p_firmware.
+test_package = ["ngfxe-cpu-c55x"]
+features = ["trace"]
+additional_cargo_test_args = [
+  "--lib",
+  "--test",
+  "examples",
+  "--test",
+  "a_unit",
+  "--test",
+  "addressing",
+  "--test",
+  "dual_pointer",
+  "--test",
+  "p_flow",
+  "--test",
+  "p_interrupt",
+  "--test",
+  "p_repeat",
+  "--test",
+  "p_xcc",
+  "--test",
+  "page",
+  "--test",
+  "pairs",
+  "--test",
+  "predecode",
+  "--test",
+  "processor",
+  "--test",
+  "section",
+  "--test",
+  "status",
+  "--test",
+  "stops",
+  "--test",
+  "waits",
+  "--test",
+  "soft_dual",
+  "--test",
+  "stall",
+  "--test",
+  "n_version",
+  "--test",
+  "mutation_heavy",
+  "--test",
+  "smoke",
+  "--test",
+  "p_firmware",
+  "--",
+  "--include-ignored",
+  "--test-threads",
+  "6",
+]
+additional_cargo_args = ["--config", "profile.test.debug=0", "--config", "profile.dev.debug=0"]
+minimum_test_timeout = 240

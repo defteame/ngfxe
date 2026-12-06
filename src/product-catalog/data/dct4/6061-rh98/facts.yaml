@@ -1,0 +1,491 @@
+schema: 7
+
+summary:
+  designator: "RH-98"
+  aliases: []
+  model: "6061"
+  names:
+    - "6061"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP4M v3"
+  pmic:
+    - "UEMCLite v2.2"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 2nd"
+  announced: "2005-06-13"
+  released: null
+  form_factor: "fold"
+  line: null
+  weight_g: 93
+  size_mm: "85 x 44 x 24"
+  volume_cc: 78
+  display_in: "1.8"
+  battery_mah: 760
+  photos: 7
+  packages: 3
+  mcu_sw_versions: 1
+  first_version: "03.03"
+  last_version: "03.03"
+  census: "joined"
+  builds: 2
+  documents: "sibling"
+
+about:
+  same_as: "RH-73"
+  inside:
+    value: >-
+      Only Nokia's level 1 and 2 manual covers RH-98, as one of the GSM 850/1900 types with RH-74, and the catalog reads
+      its hardware from the 6060's service manual as the same platform: a UPP4M processor, the UEMCLite version 2.2
+      power chip, the Hugin+ PMB3258 radio chip, a combo of 128 Mbit NOR and 16 Mbit PSRAM, the 1.8-inch TFT of 65,536
+      colours, a BL-5B battery of 760 mAh and the Easy Flash connector; its own board code is not documented. Its
+      builds, shared with the 6060v (RH-97), accept the processor ID 3040 alone, as do the builds of the 2610 (RH-86)
+      and the 2626 (RM-291), whose documents name a UPP4M version 4.3, which suggests, without proving, a newer
+      processor than the first 6061's version 3.
+    evidence: "[C:fw] [D]"
+    source: "the catalog: identity.relations, silicon.main_asic, silicon.pmic, silicon.rf, memory.flash, parts.display, parts.battery, parts.connector, boards.engine, firmware.asic_ids, RH-74 silicon.main_asic, RH-86 silicon.main_asic, RM-291 silicon.main_asic, open_questions.questions"
+    note: "a reading of the catalog's cells; which die answers the ID 3040 is the catalog's open question"
+  after:
+    value: >-
+      Its two builds, MCU software 3.01 of 18 September 2006 and 3.03 of 26 October 2006, are the last of the model in
+      the library, and the library's three packages for RH-98 carry 3.03 alone. No source read describes this type or
+      names what followed it.
+    evidence: "[C:fw] [C]"
+    source: "the catalog: firmware.census, firmware.versions, firmware.library"
+    note: "the builds' dates as their identity blocks spell them, day first: 18-09-06 and 26-10-06"
+  variant:
+    value: >-
+      RH-98 is the later product type of the 6061, the 6060 for GSM 850 and 1900 MHz: Nokia's level 1 and 2 service
+      manual, version 5.0 of 24 October 2006, groups it with RH-74 as the 850/1900 phone and records it as added
+      together with the 6060v (RH-97). Its builds are the 6060v's, their identity field naming RH-97 and RH-98 together,
+      and the product strings the catalog reads for it name the phone the 6061. No public source read tells it apart
+      from the first 6061, which Nokia USA was selling in the Americas by June 2006.
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.names, identity.relations, identity.radio, identity.designator, firmware.census; nokiausa-6061"
+  notable:
+    - value: >-
+        Its builds accept the processor ID 3040 alone, none of the seven IDs that the builds of the first 6061, RH-74,
+        accept
+      evidence: "[C:fw]"
+      source: "the catalog: firmware.asic_ids, RH-74 firmware.asic_ids"
+    - value: >-
+        Its builds are the 6060v's, yet the product strings the catalog reads for it name the phone the 6061
+      evidence: "[C:fw]"
+      source: "the catalog: firmware.census, identity.names, RH-97 identity.names"
+
+spec:
+  same_as: "RH-73"
+  endurance:
+    value: "talk up to 3.5 h; standby up to 16 days"
+    evidence: "[W]"
+    source: "nokiausa-6061-features"
+    note: "Nokia USA's page of the 6061 as captured in November 2005, before RH-98's builds; the model's figure, not this type's own"
+  connectivity:
+    value: "GSM 850/1900 with GPRS (class 6); a charger socket and a headset socket; the Easy Flash connector, for service, without data; no infrared, no Bluetooth, no USB"
+    evidence: "[C:fw]"
+    source: "the catalog: identity.radio, parts.connector, parts.usb, parts.irda, parts.bluetooth"
+  price:
+    value: null
+    evidence: "[U]"
+    note: "no source read gives a price of RH-98; Nokia USA's page of the 6061 of June 2006, before its builds, offered the 6061 for 0 to 119.99 dollars with a plan and rebates"
+  market:
+    value: "the Americas"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.radio, identity.names; nokiausa-6061"
+    note: "the GSM 850/1900 type; no source read names its own market or carrier; Nokia USA sold the 6061 in the Americas"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the box of RH-98; the 6060's is Nokia Germany's, with European chargers"
+
+photos:
+  - same_as: "RH-73"
+    note: "the later 850/1900 type of the 6061: the same casing as the 6060"
+
+identity:
+  designator:
+    - value: "RH-98"
+      evidence: "[C]"
+      source: "prior:manifest row 164"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RH-97_98`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4: the manual places the UPP in the DCT4 baseband generation (LiteV2 baseband, DCT4 core power design)"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+  names:
+    - value: "6061 (the L1/L2 v5.0 groups \"RH-74 & RH-98\" as the GSM 850/1900 phone and records \"6060v RH-97 & 6061 RH-74 & RH-98 added\")"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L1 L2 5.0 2006-10-24/6060_RH-73_RH-97_6061_RH-74_RH-98_SM_Level1&2 p. 1-2"
+    - value: "the builds' product strings: Nokia 6061"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RH-73 = 6060 (900/1800), RH-97 = 6060v (900/1800), RH-74 and RH-98 = 6061 (850/1900); only RH-73/RH-74 have an L3/L4 manual and schematics - RH-98's hardware cells below are read from those as the same platform"
+    evidence: "[D]"
+    source: "doc:rh73/L1 L2 5.0 2006-10-24/6060_RH-73_RH-97_6061_RH-74_RH-98_SM_Level1&2 p. 1-2; doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  radio:
+    value: "dual band GSM 850 / 1900 (RH-74 & RH-98); GPRS class 6; HR/FR/EFR/AMR"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L1 L2 5.0 2006-10-24/6060_RH-73_RH-97_6061_RH-74_RH-98_SM_Level1&2 p. 1; doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  ui_platform:
+    - value: "Series 40 (\"UI Style: S40\", \"Nokia Series 40 user interface\", Douglas V UI style, 5-way scroll); MIDP 2.0 Java, XHTML browser over WAP 1.2.1, MP3 / 16 polyphonic ringing tones"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 16"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-06-13"
+    evidence: "[D]"
+    source: "the catalog: RH-73"
+    note: "inherited from RH-73 (the 6060): no announcement of this type's own found; the GSM 850/1900 type of the 6060 (the catalog: RH-74, and RH-98 later), sold as the 6061: no announcement of its own found"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — the GSM 850/1900 type of the 6060 (the catalog: RH-74, and RH-98 later), sold as the 6061: no announcement of its own found"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP4M) with UEMCLite - confirms the \"UPP-class\" row of prior:work"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230; doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 4"
+  main_asic:
+    - value: "UPP4M_V3_UBGA173 (RH-73 schematic label); the system text lists UPP4M v3, UPP4M v4 and UPP2M v2 as the UPP types of the LiteV2 baseband"
+      evidence: "[C:fw]"
+      source: "doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 4; doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+    - value: "by the images: the containers accept the ASIC ids 3040"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "UPP4M v4 allowed by the platform text; not pinned for RH-98"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+  arm_core:
+    - value: "ARM7TDMI MCU core (+ DSP for speech processing); the text gives 4.5 Mbit internal RAM for UPP4M v3; GENIO lines for product-specific functions"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz crystal at the RF IC (RFCLK 13/26 MHz to the baseband); memory and flash bus clocked at 52 MHz; 32 kHz sleep/RTC clock in UEMCLite (no backup battery)"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230, 239"
+  dsp:
+    - value: "one DSP inside UPP4M; UEMCLite and RF over CBUS, DBUS, RFBUS"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 164)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMCLITE_V2.2_WD_ENA (RH-73 schematic label) plus a discrete power supply: two 2.78 V + 1.8 V + 1.0-1.5 V + 1.8/3.0 V BB regulators, five 2.78 V RF LDOs"
+    evidence: "[C:fw]"
+    source: "doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 4; doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+  companions:
+    value: "class-D audio amplifier TPA2010D1YZF; LED driver TK65600B-G on the UEM KDL output (keypad light also from UPP); Hall sensor"
+    evidence: "[C:fw]"
+    source: "doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 2-4"
+  rf:
+    value: "PMB3258_V1.1 (Hugin+ class) with LO/RX/modulator supplies VR1-VR5; PA/FEM RF3282E5.1 on the RH-73 schematic"
+    evidence: "[C:fw]"
+    source: "doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 5; doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 231"
+
+memory:
+  flash:
+    - value: "combo 128M NOR + 16M PSRAM (schematic label; parts list type \"8_16MB_66 TFBGA44 8Mx16/1Mx16\"): burst flash with multiplexed address/data at 52 MHz, 1.8 V"
+      evidence: "[C:fw]"
+      source: "doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 4; doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 36, 230"
+    - value: "by the images: the flash driver lists 8 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit PsRAM in the combo (16-bit data, the text calls it SRAM/SDRAM) + UPP internal RAM"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 230"
+  nand_combo:
+    value: "NOR + PsRAM combo; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 4"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "active-matrix TFT, 65,536 colours, 128x160 (1.8 inch active area); serial lines LCDSDA, LCDSCL, LCDCSX; one display only (fold without an outer display)"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15, 230; doc:rh73/L1 L2 5.0 2006-10-24/6060_RH-73_RH-97_6061_RH-74_RH-98_SM_Level1&2 p. 1; doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 2"
+    - value: "by the images: the display drivers lcd_color, lcd_color_singlegeneric, lcd_twin_uppsuez"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "fold phone; function keymat with 4-way navigation key and centre select (\"5-way scroll\"); matrix keyboard on UPP"
+      evidence: "[C:fw]"
+      source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 16, 230, 241"
+    - value: "by the images: the keypad drivers kbd_slide, kbd_timer"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  audio:
+    value: "16 mm speaker (IHF and ringing, 105 dB at 5 cm) on the TPA2010D1 amplifier, separate earpiece, one microphone"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15, 230; doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 2"
+  fm:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  usb:
+    value: "none (the easy flash connector carries no data connectivity per the feature list)"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15"
+  connector:
+    value: "Easy Flash connector + charger + headset connection on the system connector; no Pop-Port"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15, 243; doc:rh73/L1 L2 5.0 2006-10-24/6060_RH-73_RH-97_6061_RH-74_RH-98_SM_Level1&2 p. 1"
+  vibra:
+    value: "built-in vibra, UEMCLite driver"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15; doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 4"
+  lights:
+    value: "white LED backlight via DC/DC; keypad LEDs (CL480); \"pulsating light\" indicator"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 16, 43, 231"
+  sensors:
+    value: "Hall sensor (chopper-stabilised, latched output) for the fold position, output on UPP GENIO24 (parts-table type column for N2000: SH248 / HED55)"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 236; doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 4"
+  battery:
+    value: "BL-5B Li-Ion 760 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L1 L2 5.0 2006-10-24/6060_RH-73_RH-97_6061_RH-74_RH-98_SM_Level1&2 p. 1; doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 244"
+  unusual:
+    value: "fold phone with an external (stub) antenna; the platform text lists three UPP types for one \"LiteV2\" baseband"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 15, 230"
+
+boards:
+  engine:
+    value: "RH-73/74: lower block PWB 1pm_50a / 1tv_50a, upper block 1pn_50b / 1pn_50a; schematic board version 1pn_40a (RH-73); the system text names module \"1MF\"; RH-98's own board code is not documented"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L3 L4 Issue 1 2005-09 RH-73 RH-74/NOKIA_6060_RH-73_Service_Manual p. 28, 46, 48, 67, 229; doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 1"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none documented"
+
+firmware:
+  census:
+    value: "2 builds; packages that name the type: ok 3; images by role: content 149 erase-only 1 mcu 1 ppm 30; versions 3.01 to 3.03; dates 18-09-06 to 26-10-06; decryption supported 2; builds shared with RH-97"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "3 packages; 1 MCU SW version, 03.03"
+    evidence: "[C]"
+    source: "prior:manifest row 164"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.01, 3.03"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3040"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8804 0020:8826 0020:882E 0020:88C0 0089:8874 00EC:22E8 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 2; bytes: dsp 446716; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "16 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "42 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "30 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio, buzz; clock pll, wdog; display lcd_color, lcd_color_singlegeneric, lcd_twin_uppsuez; dma dma; dsp-interface mdi; flash flash; indicators light, vibra; keypad kbd_slide, kbd_timer; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "24 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp4m-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "battery-bl5b"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-twin-uppsuez"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "'6060, 6060v, 6061', no silicon (prior:manifest row 164)"
+      finding: "RH-98 = 6061 (850/1900) beside RH-74; platform UPP4M v3 + UEMCLite v2.2 + PMB3258 (from RH-73/74)"
+      source: "reading:dct4: L1/L2 5.0 p. 1-2; L3/L4 p. 230"
+  questions:
+    - question: "which die answers the ASIC id 3040: the documents name UPP4M v3 or v4.3 for the types whose builds accept it alone"
+      closes_by: "hardware"
+      source: "census:dct4 ASIC ids"
+  remarks:
+    value: "prior:manifest row 164 names RH-98 \"6060, 6060v, 6061\" with no silicon: the documents make RH-98 a 6061 (850/1900) beside RH-74, on the UPP4M v3 + UEMCLite v2.2 + PMB3258 platform; module name \"1MF\" in the text vs 1pm/1pn/1tv boards in the parts lists"
+    evidence: "[C:fw]"
+    source: "doc:rh73/L1 L2 5.0 2006-10-24/6060_RH-73_RH-97_6061_RH-74_RH-98_SM_Level1&2 p. 1-2; doc:rh73/Schematics 1.0 2005-08-04 RH-73/6060_RH-73_schematics_V1_0 p. 4"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 164
+      designator: "RH-98"
+      family: "UPP-class (not in the matrix)"
+      model: "6060, 6060v, 6061"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 3
+      mcu_sw_versions: 1
+      first_version: "03.03"
+      last_version: "03.03"
+  documents:
+    - "for RH-98: only the L1/L2 v5.0 (2006-10); L3/L4 Issue 1 (2005-09) and schematics 1.0 are for RH-73/RH-74; no bulletins (doc:rh73)"
+  documents_status: null
+  web:
+    - key: "nokiausa-6061"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6061 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6061"
+      archived: "http://web.archive.org/web/20060613191106/http://www.nokiausa.com:80/phones/6061"
+      read: "2026-10-12"
+    - key: "nokiausa-6061-features"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6061 Phone Features"
+      date: null
+      url: "http://www.nokiausa.com/phones/6061/0,7747,feat:1,00.html"
+      archived: "http://web.archive.org/web/20051124195252/http://www.nokiausa.com:80/phones/6061/0,7747,feat:1,00.html"
+      read: "2026-10-12"

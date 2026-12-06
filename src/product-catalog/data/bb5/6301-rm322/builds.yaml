@@ -1,0 +1,73 @@
+schema: 7
+designator: "RM-322"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-322"
+    packages: 7
+    mcu_sw_versions: 3
+    first_version: "04.61"
+    last_version: "09.40"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERTORDP"
+census_packages: 2
+
+builds:
+  - build: "3f378e3f6e097046b1341f964b4b663dc26948b80c00abe232b147a5884c00d6"
+    version: "05.93"
+    version_source: "identity-block"
+    date: "16-04-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-323"
+      - "RM-322"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm323__05.93.mcusw"
+        size: 18687767
+        sha256: "3f378e3f6e097046b1341f964b4b663dc26948b80c00abe232b147a5884c00d6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x011E0000"
+        size: 1170914
+        code_id: "d7aa77389274f378081bb1e4acc5d38339894d6ce776e22d9a1f82ef9f46975b"
+    packages:
+      - file: "RM-323_DP20_1.10__sw-05.93.exe"
+        size: 22029031
+        sha256: "e6048789a17e26cdc86a5082eeea397e86d4f3f7071904e0544e903313c643c2"
+  - build: "41c8d0b02fe4e195cbbb69653df305388d92dd8c4fbdd9484f8a81f10bb45803"
+    version: "09.40"
+    version_source: "identity-block"
+    date: "06-11-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-322"
+      - "RM-323"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm322__09.40.mcusw"
+        size: 18824431
+        sha256: "41c8d0b02fe4e195cbbb69653df305388d92dd8c4fbdd9484f8a81f10bb45803"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x011E0000"
+        size: 1170922
+        code_id: "421b2f05a26a4f18f91d0e0b27d6e8bc24d656fe12484dd9942d2ded985b39d2"
+    packages:
+      - file: "rm322_CareDP_5.00_NDT_09.40.exe"
+        size: 28683719
+        sha256: "c12a8857367059f18fbab0c3beec19e8df4aa249075f638f06320041df7ee7ed"

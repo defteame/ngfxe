@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-03): a skin of another schema is refused in two plain sentences, "made for an older ngfxe
+# (`ngfxe.skin/4`). This version reads `ngfxe.skin/5` only." (a newer ngfxe's and an unknown schema alike), where one
+# clause ran on after a colon. The Skins page's card and its Preview both say just that; the Preview no longer leads
+# with "this ngfxe cannot use it:".
+#
+# Fails without it: ngfxe-skin's v5 tests, ngfxe-app-shell's skinfile and skinedit tests, ngfxe-cli's skin tests,
+# ngfxe-app-driver's native_import, and the app's mockSkinCheck, session, Skins and SkinTile tests. Moves in the shot
+# matrix: the skins-library states that show the old skin's card (skins-library, -delete-old, -editor, -look, -menu,
+# -preview), and any shot of the old skin's Preview (skins-old-skin-open). No machine or A/B output moves.

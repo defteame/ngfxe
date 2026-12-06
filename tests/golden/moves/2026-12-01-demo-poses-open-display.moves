@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the two-pose demo phone's open display is two thirds of its lid wide, so the open phone
+# fits a 1440 x 900 stage at one size in both poses.
+#
+# Fails without it [C:run]: mockDemos.test.ts's stage test. Moves in the shot matrix: skin-editor-pose-open.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

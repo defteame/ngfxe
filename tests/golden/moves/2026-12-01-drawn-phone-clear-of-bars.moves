@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the drawn phone keeps 16 px from the bars and the menu. From 1024 px windows, "as large
+# as fits" keeps the drawn phone (the Generic look) 16 px from the top bar, the status bar and the menu beside the
+# stage, so its lights and glow clear them (at 1920 x 1080 it stood 4 px under the top bar); where room is short it is
+# a step smaller. A picture look keeps its size.
+#
+# Fails without it [C:run]: occluders.test.ts's "keeps clear of the bars and the menu from 1024 px windows, of nothing
+# else" and scene.test.ts's "keeps the room the stage keeps from the bars and the menu beside it". Moves in the shot
+# matrix: every state of the running drawn Demo phone (phone, phone-*, phone-lit-drawn, phone-vibra-drawn) at 1024 x
+# 768 (2x to 1x) and at 1920 x 1080 under a mouse (3x to 2x). Shot-matrix baselines retaken. No machine or A/B output
+# moves.

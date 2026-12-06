@@ -1,0 +1,630 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The shared UI kit's CSS: Tailwind CSS v4's entry, the contract, the variants, the base layer and the kit's own
+   utilities, with no token values. The token names are the contract's (`@ngfxe/ui-tokens`: `@theme inline reference`,
+   so `bg-card`, `text-body` or `h-control` read the theme), their values a theme's (`@ngfxe/theme-<id>/theme.css`,
+   with its fonts), which a page imports after this:
+
+     @import "@ngfxe/ui-kit/styles.css";
+     @import "@ngfxe/theme-default/theme.css";
+
+   A page's `<html>` carries the choices: `data-mode` (dark, light or system, resolved in the theme's CSS, so nothing
+   flashes and no inline script runs), `data-hue`, and in a development build `data-ui-theme`. Two densities, one class
+   list: the controls' tokens switch between comfortable and compact values in the theme's CSS before the first paint,
+   or where a subtree sets `data-density` (the gallery, the tests). See `docs/architecture/ui.md`. */
+
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@ngfxe/ui-tokens/contract.css";
+/* the kit's own sources, for Tailwind's scan: a page's build scans its own folder alone */
+@source "./";
+
+/* `dark:` is the mode's: dark chosen, or the system's with the system dark */
+@custom-variant dark {
+  &:where([data-mode="dark"], [data-mode="dark"] *) {
+    @slot;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &:where([data-mode="system"], [data-mode="system"] *) {
+      @slot;
+    }
+  }
+}
+
+/* the interaction states for every control: pressed (set on pointerdown so a tap shows at once; `:active` as a
+   fallback), weighted as a state's own selector (`:is()`, not `:where()`) so a press outweighs the hover it happens
+   under; selected (a chosen value); busy (working) */
+@custom-variant pressed (&:is([data-pressed], :active:not(:disabled, [aria-disabled="true"])));
+@custom-variant busy (&:where([aria-busy="true"]));
+/* the phone-shaped window (a narrow one, or a short one under a finger): dialogs dock at the bottom and menus become
+   sheets. The layout's query (`./layout.ts`'s `phone`), written as a block because the shorthand would read its comma
+   as a selector list */
+@custom-variant phone {
+  @media (max-width: 639.98px), (max-height: 499.98px) and (pointer: coarse) {
+    @slot;
+  }
+}
+/* an upright phone-shaped window: the phone variant less a phone turned on its side, whose window is wide (a toast
+   there keeps a larger window's width) */
+@custom-variant phone-upright {
+  @media (max-width: 639.98px) and (orientation: portrait),
+    (max-height: 499.98px) and (pointer: coarse) and (orientation: portrait) {
+    @slot;
+  }
+}
+/* the gallery's still states: a specimen drawn as hovered (`data-demo-state="hover"`) or keyboard-focused
+   (`"focus-visible"`), applied by a control's classes beside the real state */
+@custom-variant demo-hover (&[data-demo-state="hover"]);
+@custom-variant demo-focus (&[data-demo-state="focus-visible"]);
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  /* selected text: the one selection colour (the skin editor's marquee takes it too), the words keeping theirs */
+  ::selection {
+    background-color: var(--selection);
+  }
+
+  /* one focus ring for every control, the keyboard's only, and one line: `--focus-width` on the control's edge
+     (`--focus-offset`, over its own line, so a field's edge and the ring are never two lines), apart from a fill in
+     the ring's hue or from bare words (`--focus-offset-apart`), or inside a row or menu item (`--focus-offset-inset`),
+     where a list's edge would clip it; the `interactive` recipe and every control with its own ring read the same
+     tokens */
+  :focus-visible {
+    outline: var(--focus-width) solid var(--ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* a scrolling area that keeps the focus ring in view (`./focus-room.ts`): a focused control's scroll margin, the
+     ring's reach plus a gap */
+  [data-focus-room] :focus-visible {
+    scroll-margin: calc(var(--focus-width) + var(--focus-offset) + var(--spacing-gap));
+  }
+
+  /* menu items of every kind in dropdown and menu bar menus, action sheet rows, list rows */
+  :where(
+    [data-slot="list-row"],
+    [data-slot^="dropdown-menu-"][role^="menuitem"],
+    [data-slot^="menubar-"][role^="menuitem"],
+    [data-slot="menu-sheet-item"]
+  ):focus-visible {
+    outline-offset: var(--focus-offset-inset);
+  }
+
+  /* a touch shows at once and does only what it says: no grey flash, no double-tap zoom, no callout */
+  button,
+  a[href],
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="switch"],
+  [role="radio"],
+  [role="checkbox"],
+  label {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  /* the pointer: the arrow over every control, as on a desktop; the hand is a link's alone */
+  a[href] {
+    cursor: pointer;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  /* the themes ship no italic faces: never synthesise one */
+  html {
+    font-synthesis-style: none;
+  }
+
+  body {
+    @apply bg-background font-sans text-body text-foreground antialiased;
+    text-size-adjust: 100%;
+  }
+
+  /* an emphasis in the label's weight, upright (the type has no italic) */
+  em,
+  i,
+  cite,
+  dfn {
+    font-style: normal;
+    font-weight: var(--font-weight-medium);
+  }
+
+  /* a scrollbar: 8 px, a rounded thumb inset 2 px in the secondary words' grey, no buttons or track (Blink's and
+     WebKit's own parts, which the standard properties would turn off); elsewhere the standard thin bar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: color-mix(in oklab, var(--muted-foreground) 35%, transparent) padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+  }
+
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+    }
+  }
+
+  /* line breaks: headings balanced, a note's last line never one word (the wrap style only: whether it wraps at all
+     stays inherited, so a note in a no-wrap line never wraps) */
+  :where(h1, h2, h3, h4, h5, h6, [role="heading"]) {
+    text-wrap-style: balance;
+  }
+
+  :where(.text-note) {
+    text-wrap-style: pretty;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    @apply font-mono;
+  }
+
+  /* lucide's icons at the theme's stroke (`--icon-stroke`; an icon with its own width keeps it) and the icon token's
+     size unless a component says otherwise */
+  svg.lucide[stroke-width="2"] {
+    stroke-width: var(--icon-stroke);
+  }
+
+  svg.lucide:not([class*="size-"]) {
+    width: var(--spacing-icon);
+    height: var(--spacing-icon);
+  }
+}
+
+/* surfaces with tokens of their own for what stands on them (`@ngfxe/ui-tokens`' `SURFACES`, checked there and held
+   to this sheet by `./surfaces.test.ts`): the menu's well (its background, and secondary words, faint level and
+   selection line that keep their contrast on it; its controls' `--card`, a step lighter), and the stage (the faint
+   level a control floating on it needs). A custom property resolves where it is declared, so a token derived from one
+   declared again here is declared again too. */
+@layer base {
+  /* a floating surface's cards stand on its own fill (the popover's), set apart by their line, as in the light: a
+     card's fill under the popover's would read as a hole in the dark */
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="sheet-content"],
+  [data-slot="drawer"],
+  [data-slot="menu-sheet"],
+  [data-slot="popover-content"] {
+    --card: var(--popover);
+  }
+
+  [data-surface="well"] {
+    background-color: var(--menu-well);
+    --card: var(--menu-control);
+    --muted-foreground: var(--menu-muted);
+    --faint-foreground: var(--menu-faint);
+    --input: var(--menu-faint);
+    --status-quiet: var(--menu-faint);
+    --selected-border: var(--menu-selected-border);
+    --hover: var(--menu-hover);
+    --pressed: var(--menu-pressed);
+  }
+
+  [data-surface="stage"] {
+    --faint-foreground: var(--menu-faint);
+    --input: var(--menu-faint);
+    --status-quiet: var(--menu-faint);
+    --drawn-side-line: var(--menu-faint);
+  }
+}
+
+/* a section's label, and a menu's group heading (dropdown, menu bar, action sheet, palette), from the label tokens
+   (`--font-label`, `--label-case`, `--tracking-label`, `--text-label`) in the secondary words' colour. Pages use it
+   through `SectionLabel` (components/section-label.tsx) */
+@utility section-label {
+  font-family: var(--font-label);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  font-weight: var(--font-weight-normal);
+  letter-spacing: var(--tracking-label);
+  text-transform: var(--label-case);
+  color: var(--muted-foreground);
+}
+
+/* a list that scrolls inside a box (the palette's, a dialog's body, a menu's): where more lies past an edge, that edge
+   fades out over a row's height (not at either end), so a row cut by the box reads as continuing. The fades follow the
+   scroll (a scroll-driven animation of their depths; the mask reads only alpha); where the box does not scroll, or the
+   browser lacks such animations, the list is drawn whole. */
+@property --fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-fade-edges {
+  from {
+    --fade-top: 0px;
+    --fade-bottom: 1.5rem;
+  }
+  8% {
+    --fade-top: 1.5rem;
+  }
+  92% {
+    --fade-bottom: 1.5rem;
+  }
+  to {
+    --fade-top: 1.5rem;
+    --fade-bottom: 0px;
+  }
+}
+
+@utility scroll-fade {
+  /* what the keyboard's focus or a scroll into view brings in stands clear of the fades, its ring whole */
+  scroll-padding-block: 1.5rem;
+  /* all or nothing: without scroll-driven animations (an older Safari, Firefox) the fades would run on the document's
+     timeline at once and keep the list faded at its top, so there the list is drawn whole */
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      var(--foreground) var(--fade-top),
+      var(--foreground) calc(100% - var(--fade-bottom)),
+      transparent
+    );
+    animation-name: scroll-fade-edges;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self);
+    /* its length the scroll's, never a time (a page held still sets every animation's time to none; this one shows the
+       scroll position, not motion) */
+    animation-duration: auto !important;
+  }
+}
+
+/* a row that scrolls across inside its box (a panel's line tabs): its start and end edges fade like `scroll-fade`'s */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-fade-edges-x {
+  from {
+    --fade-start: 0px;
+    --fade-end: 1.5rem;
+  }
+  8% {
+    --fade-start: 1.5rem;
+  }
+  92% {
+    --fade-end: 1.5rem;
+  }
+  to {
+    --fade-start: 1.5rem;
+    --fade-end: 0px;
+  }
+}
+
+@utility scroll-fade-x {
+  scroll-padding-inline: 1.5rem;
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      var(--foreground) var(--fade-start),
+      var(--foreground) calc(100% - var(--fade-end)),
+      transparent
+    );
+    animation-name: scroll-fade-edges-x;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self inline);
+    animation-duration: auto !important;
+  }
+}
+
+/* a scroller's room for its scrollbar, kept whether it scrolls or not, so lists side by side end on one edge */
+@utility scroll-gutter {
+  scrollbar-gutter: stable;
+}
+
+/* no callout under a finger's long press (a row whose long press opens its menu) */
+@utility no-callout {
+  -webkit-touch-callout: none;
+}
+
+/* a greyed control at the disabled strength, its note apart (a `…-note` slot: why it is off, or its state): the note
+   keeps the secondary words at their full strength, readable (`docs/architecture/ui.md`, States: "its reason in
+   sight"); each part that neither is the note nor holds it is dimmed once, and a control with no note is dimmed whole */
+@utility dim-off {
+  &:not(:has([data-slot$="-note"])) {
+    opacity: var(--opacity-disabled);
+  }
+  &:has([data-slot$="-note"]) > :not([data-slot$="-note"], :has([data-slot$="-note"])),
+  &:has([data-slot$="-note"]) :has(> [data-slot$="-note"]) > :not([data-slot$="-note"]) {
+    opacity: var(--opacity-disabled);
+  }
+}
+
+/* the hover and pressed steps laid over a control's own fill, never in its place: a chosen row's or toggle's tint
+   stays under the pointer (`--hover`, `--pressed`: a row's, on the ground under it), and a card's step is on its own
+   fill (`--card-hover`, `--card-pressed`), the same on any surface */
+@utility overlay-hover {
+  background-image: linear-gradient(var(--hover), var(--hover));
+}
+@utility overlay-pressed {
+  background-image: linear-gradient(var(--pressed), var(--pressed));
+}
+@utility overlay-card-hover {
+  background-image: linear-gradient(var(--card-hover), var(--card-hover));
+}
+@utility overlay-card-pressed {
+  background-image: linear-gradient(var(--card-pressed), var(--card-pressed));
+}
+
+/* the chrome's hairline on one side (a bar's, a panel's, a strip's under a head): one device pixel where the screen
+   has two or more, in the floating edge's tone so it keeps its weight; drawn inside, so it takes no room */
+@utility hairline-b {
+  box-shadow: inset 0 -1px 0 var(--border);
+
+  @media (min-resolution: 2dppx) {
+    box-shadow: inset 0 -0.5px 0 var(--edge);
+  }
+}
+
+@utility hairline-t {
+  box-shadow: inset 0 1px 0 var(--border);
+
+  @media (min-resolution: 2dppx) {
+    box-shadow: inset 0 0.5px 0 var(--edge);
+  }
+}
+
+@utility hairline-l {
+  box-shadow: inset 1px 0 0 var(--border);
+
+  @media (min-resolution: 2dppx) {
+    box-shadow: inset 0.5px 0 0 var(--edge);
+  }
+}
+
+@utility hairline-r {
+  box-shadow: inset -1px 0 0 var(--border);
+
+  @media (min-resolution: 2dppx) {
+    box-shadow: inset -0.5px 0 0 var(--edge);
+  }
+}
+
+/* a toast's action: the kit's outline button (components/sonner.tsx gives the classes), with sonner's own styling
+   undone (its rule is unlayered, so a utility alone would lose to it) */
+.toaster [data-sonner-toast][data-styled="true"] [data-button][data-action] {
+  height: revert-layer;
+  padding: revert-layer;
+  border: revert-layer;
+  border-radius: revert-layer;
+  background: revert-layer;
+  color: revert-layer;
+  font-size: revert-layer;
+  line-height: revert-layer;
+  font-weight: revert-layer;
+  cursor: revert-layer;
+  outline: revert-layer;
+  box-shadow: revert-layer;
+  transition: revert-layer;
+}
+
+/* a toast that stays (components/sonner.tsx's `withTime`): its *Dismiss*, sonner's cancel, the kit's ghost button,
+   sonner's own look of it undone as the action's (its dark theme's rule outweighs the action's selector, hence the
+   list's own mark) */
+.toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-button][data-cancel] {
+  height: revert-layer;
+  padding: revert-layer;
+  border: revert-layer;
+  border-radius: revert-layer;
+  background: revert-layer;
+  color: revert-layer;
+  font-size: revert-layer;
+  line-height: revert-layer;
+  font-weight: revert-layer;
+  cursor: revert-layer;
+  outline: revert-layer;
+  box-shadow: revert-layer;
+  transition: revert-layer;
+}
+
+/* a menu's title given the focus back as its menu closes after a pointer's choice shows no ring: the focus came by
+   script from a row the pointer chose, which the browser would ring; a key brings the ring back (`./open-focus.ts`'s
+   `data-input`). Unlayered, over the controls' own ring */
+:root[data-input="pointer"] [aria-haspopup="menu"]:focus-visible {
+  outline-style: none;
+}
+
+/* every toast's close (components/sonner.tsx): the kit's ghost icon button at its top end, centred on its first line,
+   in a room kept for it at the words' end (the toast's own padding, so the words' measured height counts it and the
+   close never stands over them). Sonner's round badge over the corner is undone: its rules are unlayered and its dark
+   theme's hover weighs most, hence the button's own name in the selector */
+.toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  --toast-close: var(--spacing-control-sm);
+  --toast-close-top: calc(1rem + (var(--text-body--line-height) - var(--toast-close)) / 2);
+  /* the same room in every lane, so the words a lane measures (in the lane it stood in then) wrap as drawn */
+  padding-inline-end: calc(var(--spacing-control-sm) + 0.75rem);
+}
+
+.toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button][aria-label] {
+  position: absolute;
+  top: max(0.125rem, var(--toast-close-top));
+  inset-inline-start: auto;
+  inset-inline-end: 0.375rem;
+  transform: none;
+  width: var(--toast-close);
+  height: var(--toast-close);
+  padding: revert-layer;
+  border: revert-layer;
+  border-radius: revert-layer;
+  background: revert-layer;
+  color: revert-layer;
+  cursor: revert-layer;
+  outline: revert-layer;
+  box-shadow: revert-layer;
+  transition: revert-layer;
+}
+
+/* a toast's words, never cut: wrapped whole, the toast as tall as they are; only past most of the window's height
+   (components/sonner.tsx's `WORDS_MOST`, its padding apart) they scroll, under a wheel, a finger (its own vertical
+   pan, apart from the toast's swipe) or the keyboard (a scroller the browser lets the keyboard reach). Its
+   scrollbar's room is kept whether it scrolls or not, so the words wrap alike as measured and as drawn: a scrollbar
+   come for a pixel's rounding narrowed them a line's worth, and the line it wrapped held it there */
+.toaster [data-sonner-toast] {
+  --toast-words: calc(60dvh - 2rem);
+}
+
+.toaster [data-sonner-toast] [data-content] {
+  max-height: var(--toast-words);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-gutter: stable;
+}
+
+/* toasts in a lane (components/sonner.tsx's `toastLane`, beside the running phone, never over its keys or screens):
+   as tall as the room the lane found for their words (`--toast-room`), and as wide as it on a narrow window too
+   (sonner's own rule there sets a width from its left offset only); compact, one line in a bar's band; above a narrow
+   band's bar, a tighter padding */
+.toast-lane[data-sonner-toaster] [data-sonner-toast] {
+  --toast-words: calc(var(--toast-room) - 2rem);
+  max-height: var(--toast-room);
+  overflow: hidden;
+}
+
+.toast-lane-compact[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  --toast-words: var(--toast-room);
+  max-height: var(--toast-room);
+  min-height: var(--toast-band);
+  padding-block: 0;
+  /* the words' sides as in every lane (sonner's 16 px start, the close's room at the end), only the height the band's */
+  padding-inline: 1rem calc(var(--spacing-control-sm) + 0.75rem);
+  /* the close inside the band, whole: a step under it where the small control is the band's own height */
+  --toast-close: min(var(--spacing-control-sm), var(--toast-band) - 0.25rem);
+  --toast-close-top: calc((var(--toast-band) - var(--toast-close)) / 2);
+}
+
+.toast-lane-two[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  --toast-words: calc(var(--toast-room) - 0.75rem);
+  max-height: var(--toast-room);
+  padding-block: 0.375rem;
+  --toast-close-top: calc(0.375rem + (var(--text-body--line-height) - var(--toast-close)) / 2);
+}
+
+/* toasts on an upright phone-shaped window (`phone-upright`): sonner's own layout for a narrow window, across it under
+   the top bar or above the bottom one, which sonner switches at 600 px of its own; a class over its selectors, so they
+   win over its unlayered rules, which load after this sheet. A lane keeps its own width. A phone turned on its side
+   keeps a larger window's toast, its width and place, never one across the whole wide window */
+.toaster[data-sonner-toaster] {
+  @variant phone-upright {
+    position: fixed;
+    right: var(--mobile-offset-right);
+    left: var(--mobile-offset-left);
+    width: 100%;
+  }
+}
+
+.toaster[data-sonner-toaster][dir="rtl"] {
+  @variant phone-upright {
+    left: calc(var(--mobile-offset-left) * -1);
+  }
+}
+
+.toaster[data-sonner-toaster] [data-sonner-toast] {
+  @variant phone-upright {
+    right: 0;
+    left: 0;
+    width: calc(100% - var(--mobile-offset-left) * 2);
+  }
+}
+
+.toaster[data-sonner-toaster][data-x-position="left"] {
+  @variant phone-upright {
+    left: var(--mobile-offset-left);
+  }
+}
+
+.toaster[data-sonner-toaster][data-y-position="bottom"] {
+  @variant phone-upright {
+    bottom: var(--mobile-offset-bottom);
+  }
+}
+
+.toaster[data-sonner-toaster][data-y-position="top"] {
+  @variant phone-upright {
+    top: var(--mobile-offset-top);
+  }
+}
+
+.toaster[data-sonner-toaster][data-x-position="center"] {
+  @variant phone-upright {
+    right: var(--mobile-offset-right);
+    left: var(--mobile-offset-left);
+    transform: none;
+  }
+}
+
+.toast-lane[data-sonner-toaster] {
+  @variant phone-upright {
+    width: var(--width);
+  }
+}
+
+.toast-lane[data-sonner-toaster] [data-sonner-toast] {
+  @variant phone-upright {
+    width: 100%;
+  }
+}
+
+/* while no place is clear of the open modals, a toast already shown steps out of sight (never over a dialog's head or
+   its close) until they are gone; new notices wait meanwhile (`./components/sonner.tsx`) */
+.toaster-held[data-sonner-toaster] {
+  visibility: hidden;
+}
+
+/* under reduced motion nothing moves: no animation, transition or smooth scroll */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

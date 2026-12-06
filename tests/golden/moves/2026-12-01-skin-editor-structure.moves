@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the skin editor shows the package as a tree (its Structure panel: looks, views and what
+# the view places, each row with its actions) and the look and view shown as a breadcrumb.
+#
+# Fails without it [C:run]: Structure.test.tsx (new), and SkinEditor.test.tsx's and Properties.test.tsx's tree,
+# breadcrumb and package-details tests. Moves in the shot matrix: every skin-editor state, and the two-pose package's
+# views. Shot-matrix baselines retaken. No machine or A/B output moves.

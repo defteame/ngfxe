@@ -1,0 +1,101 @@
+schema: 7
+designator: "RM-279"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-279"
+    packages: 5
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: GLOBAL LTA"
+census_packages: 1
+
+builds:
+  - build: "85afd1e21d1f83e43b1b2671593afaeb88914d71604cc522a3ddeb87595572a7"
+    version: "04.88"
+    version_source: "identity-block"
+    date: "13-12-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-242"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm242__04.88.mcusw"
+        size: 20844119
+        sha256: "85afd1e21d1f83e43b1b2671593afaeb88914d71604cc522a3ddeb87595572a7"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x013C0000"
+        size: 1492140
+        code_id: "3b3e3f1329aea36ad1fda76cd0f15dfe79c608b11c1abd50e7315b523cb9683f"
+    packages:
+      - file: "rm279_CareDP_19.0_LTA.exe"
+        size: 77358505
+        sha256: "0c60d91983db028210a4073c9f02986f1e64de9729ea8bcca70908c0b9e44d30"
+  - build: "b9e3b547b7b427c0cd3432fbc43ab3956daed87b7c9d2391190764da4804da12"
+    version: "06.60"
+    version_source: "identity-block"
+    date: "07-03-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-242"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm242__06.60.mcusw"
+        size: 21310926
+        sha256: "b9e3b547b7b427c0cd3432fbc43ab3956daed87b7c9d2391190764da4804da12"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1493472
+        code_id: "60708b6a098c92a73e3df9a6c3ebef16d2aaf8792919317a29cbfa1aa23608e7"
+    packages:
+      - file: "rm279_CareDP_19.0_LTA.exe"
+        size: 77358505
+        sha256: "0c60d91983db028210a4073c9f02986f1e64de9729ea8bcca70908c0b9e44d30"
+  - build: "6b4822f4d81f022030010e632108febcffcd8caacaea411380fe3b7c72977897"
+    version: "07.12"
+    version_source: "identity-block"
+    date: "28-05-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-242"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm242__07.12.mcusw"
+        size: 21321998
+        sha256: "6b4822f4d81f022030010e632108febcffcd8caacaea411380fe3b7c72977897"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01480000"
+        size: 1493080
+        code_id: "96979b305f51e4f7a2a3dfb9164a2367dce7593ba1582d8f88e31aa542d605f6"
+    packages:
+      - file: "rm279_CareDP_19.0_LTA.exe"
+        size: 77358505
+        sha256: "0c60d91983db028210a4073c9f02986f1e64de9729ea8bcca70908c0b9e44d30"

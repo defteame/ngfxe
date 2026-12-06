@@ -1,0 +1,325 @@
+schema: 7
+
+summary:
+  designator: "RM-96"
+  aliases: []
+  model: "6152"
+  names:
+    - "6152"
+  generation: "dct4"
+  family: "tiku"
+  nodes:
+    - "tiku"
+  radio:
+    - "cdma"
+  category: "phone"
+  main_asic: []
+  pmic: []
+  dsp: "C-DSP + A-DSP (Lead3) + DCT/ME; CDMA L1"
+  ui: "S40 2nd"
+  announced: null
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 1
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "none"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "RM-59"
+    note: "the China-market CDMA sibling of the 6155: Nokia showed the same picture for both"
+
+identity:
+  designator:
+    value: "RM-96"
+    evidence: "[C]"
+    source: "prior:manifest row 193"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: null
+    evidence: "[U]"
+  names:
+    value: "Nokia 6152 (library package name)"
+    evidence: "[C:fw]"
+    source: "prior:manifest row 193"
+  relations:
+    value: null
+    evidence: "[U]"
+  radio:
+    value: "CDMA (prior:work)"
+    evidence: "[C:fw]"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+    - value: "S40 2nd"
+      evidence: "[R]"
+      source: "web:forum-nokia-devices"
+  announced:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — announcement: no Nokia release names it apart from the Q1 2005 report's expectation; release: no statement found in Nokia's releases and interim reports"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — announcement: no Nokia release names it apart from the Q1 2005 report's expectation; release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "tiku"
+    evidence: "[S]"
+    note: "by .nep size, prior:work TIKU"
+  main_asic:
+    value: null
+    evidence: "[U]"
+  arm_core:
+    value: null
+    evidence: "[U]"
+  clocks:
+    value: null
+    evidence: "[U]"
+  dsp:
+    - value: null
+      evidence: "[U]"
+    - value: "C-DSP + A-DSP (Lead3) + DCT/ME; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 193)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: null
+    evidence: "[U]"
+  companions:
+    value: null
+    evidence: "[U]"
+  rf:
+    value: null
+    evidence: "[U]"
+
+memory:
+  flash:
+    value: null
+    evidence: "[U]"
+  ram:
+    value: null
+    evidence: "[U]"
+  nand_combo:
+    value: null
+    evidence: "[U]"
+  card:
+    value: null
+    evidence: "[U]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    value: null
+    evidence: "[U]"
+  keypad:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  audio:
+    value: null
+    evidence: "[U]"
+  fm:
+    value: null
+    evidence: "[U]"
+  bluetooth:
+    value: null
+    evidence: "[U]"
+  irda:
+    value: null
+    evidence: "[U]"
+  usb:
+    value: null
+    evidence: "[U]"
+  connector:
+    value: null
+    evidence: "[U]"
+  vibra:
+    value: null
+    evidence: "[U]"
+  lights:
+    value: null
+    evidence: "[U]"
+  sensors:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  unusual:
+    value: null
+    evidence: "[U]"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (6152.zip, 1 package); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 1 package byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "1 package; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 193"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its TIKU image is enciphered as the GSM TIKU images are"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own; census:dct4 decrypted the images of the GSM and WCDMA product types"
+  sw_named:
+    value: null
+    evidence: "[U]"
+  self_tests:
+    value: null
+    evidence: "[U]"
+
+hardware:
+  - item: "display-colour-128x160"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "sub-display"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "no service document in the catalog's collection of documents: every hardware fact"
+      closes_by: "documents"
+      source: "reading:dct4"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 193
+      designator: "RM-96"
+      family: "TIKU"
+      model: "6152"
+      network: "CDMA"
+      main_asic: null
+      companion: null
+      packages: 1
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "MISSING: no service-document zip for the 6152 / RM-96; nothing in the hardware matrix"
+  documents_status: null
+  web: []

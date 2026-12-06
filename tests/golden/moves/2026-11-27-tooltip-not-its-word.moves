@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-27): a bar's tooltip names a control's sign only where its word is hidden. Home's Skins tool,
+# the bar's links and a running phone's Stop show sign and word on a wide window and the sign alone on a narrow one;
+# the tooltip is off while the word is in sight (the kit's `Tip` `off`, read by `useWordsShown`). No shot-matrix state
+# hovers these controls, so no shot moves [D]. Held by [C:run] HomeBar.test.tsx and ProjectLinks.test.tsx. No machine
+# or A/B output moves.

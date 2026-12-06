@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# ngfxe-pc
+
+The PC at the far end of the phone's cable and air: FBUS v2 with the Phonet session, the IrDA stack with IrOBEX, and
+PC operations as jobs. The engines are sans-IO and `no_std`. `ngfxe-pc-tcp` runs them behind a TCP socket on the wall
+clock (`ngfxe fbus`, `ngfxe irda`); the virtual PC (`ngfxe-hostlink`, the apps' model) runs them in process on guest
+time, natively and in the browser's worker. Both give the same bytes.
+
+- `io`: bytes in and out, the clock and the poll. Each operation is an `async fn` that reads as the tool's sequence.
+- `fbus`: a Phonet session over a DKU-5 cable, with the identify, phonebook and SMS requests of gnokii 0.6.31 and
+  Gammu 1.42, byte for byte.
+- `irda`: SIR framing, IrLAP, IrLMP with IAS, Tiny TP and IrOBEX: receiving what the phone pushes, pushing to it, and
+  PC Suite's folder browsing.
+- `job`: PC operations as data, run one at a time; content install plans land here. `trace` is the line sink and
+  `virtual_pc` what the virtual PC's two hosts share.
+
+The tests run the jobs against scripted phones on a test clock.
+
+## Sources
+
+The stacks are written here from the protocols' facts. [gnokii](https://github.com/pkot/gnokii) and
+[Gammu](https://github.com/gammu/gammu) (GPL-2.0) and the Linux IrDA stack were read for facts only [R], and the
+IrDA layers follow the IrDA Association's specifications ([clean room](src/lib.rs)). PC Suite's folder browsing was
+measured on the 6220's and the 6610i's six builds [C].
+
+Design: [content install](../../../../../docs/architecture/apps.md#content-install) and
+[host links](../../../../../docs/architecture/apps.md#host-links).

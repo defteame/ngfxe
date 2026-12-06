@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): the demo core (`?core=demo`) keeps its listeners in `@ngfxe/core`'s `Emitter`, as the
+# client and the mock do. A listener that throws is reported on the console once, and every other listener still hears
+# the event. With its own copy of the emitter, a throw stopped the later listeners and broke the demo core's tick or
+# command.
+#
+# Fails without it [C:run]: `mockEvents.test.ts` (`emitMmsSent` threw "a broken listener"). No machine or A/B output
+# moves.

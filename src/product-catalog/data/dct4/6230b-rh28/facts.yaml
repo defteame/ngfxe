@@ -1,0 +1,595 @@
+schema: 7
+
+summary:
+  designator: "RH-28"
+  aliases: []
+  model: "6230b"
+  names:
+    - "6230b"
+  generation: "dct4"
+  family: "tiku"
+  nodes:
+    - "tiku"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "TIKUEDGE v1.1"
+  pmic:
+    - "UEME"
+  dsp: "C-DSP + A-DSP (Lead3) + DCT/ME"
+  ui: "S40 2nd"
+  announced: "2003-10-28"
+  released: "2004-Q1"
+  form_factor: "bar"
+  line: "classic"
+  weight_g: 97
+  size_mm: "103 x 44 x 20"
+  volume_cc: 76
+  display_in: "1.5"
+  battery_mah: 850
+  photos: 6
+  packages: 2
+  mcu_sw_versions: 2
+  first_version: "04.43"
+  last_version: "05.35"
+  census: "joined"
+  builds: 11
+  documents: "full"
+
+about:
+  same_as: "RH-12"
+  inside:
+    value: >-
+      Inside it is the 6230's board with a second bill of materials: SAW filters for GSM 850 in the radio's path, an
+      aerial of its own and a user-interface board of its own, around the same Helgo 73A radio chip and, as the catalog
+      reads the documents the two types share, the rest of RH-12's parts, the TIKU EDGE processor, the UEME power chip,
+      the memory and the MultiMediaCard socket among them. Its hardware ids are not recorded. One MCU image serves it
+      and the 6230, and the builds name both product types in their identity field.
+    evidence: "[C:fw] [D]"
+    source: "the catalog: identity.relations, silicon.rf, parts.display, silicon.main_asic, silicon.pmic, memory.flash, memory.card, boards.hwid, parts.unusual, identity.designator"
+    note: "most of this type's cells read as RH-12 in the catalog, a summary of the 6230's documents that was not read again"
+  after:
+    value: >-
+      Nokia's 6230i (RM-72) of March 2005 followed the 6230, but Wikipedia says Nokia made no version of it for 850 MHz
+      for the North American market, and no source read names a successor for the 6230b. The builds it shares with the
+      6230 run to MCU software 05.50, dated 7 July 2005.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2005-03-01; wikipedia-6230; the catalog: firmware.census, firmware.versions"
+  variant:
+    value: >-
+      The 6230b was the 6230 for the Americas: the same phone for GSM 850, 1800 and 1900 MHz where RH-12 works on 900,
+      1800 and 1900, sold under the 6230's name. Nokia's release of 28 October 2003 already named both sets of bands.
+      Nokia USA listed the 6230 as coming soon in March 2004 and by December named Cingular Wireless as its carrier;
+      Wikipedia calls Cingular the main carrier of the 6230b in the United States and names Cincinnati Bell, Simmetry
+      Communications, Viaero Wireless and Telcel among the others. The catalog knows the type from the 6230's documents,
+      which give it a second bill of materials for RH-12's board, and from the library, which holds two packages of its
+      own, MCU software 04.43 and 05.35, while the 6230's eleven builds serve both types.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-10-28-f; nokiausa-6230-2004-03; nokiausa-6230-features; wikipedia-6230; the catalog: identity.radio, identity.relations, firmware.library, firmware.census"
+  notable:
+    - value: >-
+        One MCU image serves the 6230 and the 6230b alike: the builds name both product types, and the library keeps
+        only two packages of the 6230b's own
+      evidence: "[C:fw]"
+      source: "the catalog: parts.unusual, identity.designator, firmware.library"
+    - value: >-
+        Nokia USA's page of March 2004 put the stereo headset for the radio in the box; its page of December 2004 said
+        the headset was sold separately
+      evidence: "[W]"
+      source: "nokiausa-6230-2004-03; nokiausa-6230-features"
+    - value: >-
+        Wikipedia's infobox gives the type RH-28 a SAR of 0.29 W/kg, against 0.59 W/kg for the 6230 (RH-12)
+      evidence: "[W]"
+      source: "wikipedia-6230"
+      note: "the infobox's figures have no reference; Mobile-Review also gives 0.59 W/kg for the 6230"
+    - value: >-
+        Nokia USA listed it as compatible with TTY/TDD text telephones for the deaf
+      evidence: "[W]"
+      source: "nokiausa-6230-features"
+
+spec:
+  same_as: "RH-12"
+  weight:
+    value: "97 g"
+    evidence: "[W]"
+    source: "nokia-2003-10-28-f; nokiausa-6230-features"
+    note: "Nokia's release, for both versions; Nokia USA's 3.40 ounces is the same weight to a tenth of an ounce (97 g is 3.42 ounces), as its 4.10 x 1.70 x 0.79 inches round the 6230's 103 x 44 x 20 mm"
+  endurance:
+    - value: "talk up to 3 h; standby up to 12.5 days"
+      evidence: "[W]"
+      source: "nokiausa-6230-features"
+      note: "Nokia USA's figures for its Li-Ion battery of 850 mAh"
+    - value: "talk up to 5 h; standby up to 300 h"
+      evidence: "[W]"
+      source: "nokia-2003-10-28-f"
+      note: "Nokia's release, for both versions; its standby time is Nokia USA's (12.5 days are 300 hours), its talk time of 5 hours disagrees with Nokia USA's 3 hours; not published"
+  memory:
+    - value: "8 MB of memory shared by the user's files and data (a phone book of up to 1,000 entries, 150 text messages, multimedia messages up to 100 kB, Java applications up to 128 kB); a MultiMediaCard slot under the battery"
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-6230; nokia-guide-6230 (about 8 MB for the gallery, the card); the catalog: memory.nand_combo, memory.user_drive, memory.card"
+      note: "the 6230's figures; no American source read says whether a card came in the 6230b's box (Nokia Germany's 6230 came with a 32 MB card)"
+    - value: "6 MB internal"
+      evidence: "[W]"
+      source: "gsmarena-2026; wikipedia-6230"
+      note: "GSMArena and Wikipedia's infobox; they disagree with Nokia Germany's 8 MB and the guide; not published"
+  connectivity:
+    value: "GSM 850/1800/1900 with EDGE, GPRS and HSCSD; Bluetooth 1.1 with the handsfree and object push profiles; infrared; USB through the Pop-Port connector with a data cable; PC Suite and SyncML"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.radio, silicon.rf, parts.irda, parts.bluetooth, parts.usb; nokiausa-6230-features (Bluetooth 1.1 and its profiles, the data cable); nokia-2003-10-28-f (HSCSD, PC Suite, synchronisation)"
+    note: "Nokia USA's page names the bands of both versions; the catalog gives this type 850, 1800 and 1900 MHz and no 900 MHz band"
+  price:
+    value: "USD 349.99, Nokia USA's online price, October 2004"
+    evidence: "[W]"
+    source: "nokiausa-6230"
+    note: "the page shows the price with free shipping and a link to choose a carrier; it does not say whether a service plan was required"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2003-10-28-f; nokiausa-6230-features; wikipedia-6230"
+    note: "made for mobile professionals; Wikipedia: for the North American market, offered by Cingular Wireless, Cincinnati Bell, Simmetry Communications, Viaero Wireless and Telcel; Nokia USA listed it as coming soon in March 2004 and with Cingular Wireless in December 2004"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one for the version for 850 MHz; Nokia's release makes the 6230i (RM-72) the 6230's successor, but Wikipedia says Nokia made no 850 MHz version of the 6230i for North America"
+  sales_package:
+    - value: "the box without the stereo headset, which Nokia USA sold separately for the radio; its other contents not listed"
+      evidence: "[W]"
+      source: "nokiausa-6230-features"
+      note: "Nokia USA's page of December 2004"
+    - value: "a stereo headset in the box"
+      evidence: "[W]"
+      source: "nokiausa-6230-2004-03"
+      note: "Nokia USA's page of March 2004, before the phone was on sale there; it disagrees with the later page; not published"
+
+photos:
+  - same_as: "RH-12"
+    note: "the GSM 850 type of the 6230 (6230b), on the same board: the same casing"
+
+identity:
+  designator:
+    - value: "RH-28"
+      evidence: "[C]"
+      source: "prior:manifest row 198"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RH12_28_-`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 TIKU BT2; flashing procedure TIKU ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT4.5"
+    evidence: "[C:fw]"
+  names:
+    - value: "Nokia 6230b"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "the builds' product strings: Nokia 6230"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "child of RH-12 (BOM II: GSM850 SAW filters, own antenna and UI board)"
+    evidence: "[C:fw]"
+    source: "survey:tiku-wd2"
+  radio:
+    value: "GSM850/1800/1900"
+    evidence: "[C:fw]"
+    source: "doc:rh12/SM p.9, p.44"
+  ui_platform:
+    - value: "Series 40 2nd Edition"
+      evidence: "[W]"
+      source: "prior:work TIKU"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2003-10-28"
+    evidence: "[D]"
+    source: "the catalog: RH-12"
+    note: "inherited from RH-12 (the 6230): no announcement of this type's own found; the GSM 850 type of the 6230 (the catalog): no announcement or release of its own found"
+  released:
+    value: "2004-Q1"
+    evidence: "[D]"
+    source: "the catalog: RH-12"
+    note: "inherited from RH-12 (the 6230): no release of this type's own found; the GSM 850 type of the 6230 (the catalog): no announcement or release of its own found"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "tiku"
+    evidence: "[C:fw]"
+  main_asic:
+    - value: "as RH-12"
+      evidence: "[C:fw]"
+      source: "survey:tiku-wd2"
+    - value: "the die as RH-12's: TIKUEDGE v1.11, answering 0x1052 (the emulator's die tikuedge-v1.11), marked TIKUEDGE 1.1"
+      evidence: "[D]"
+      source: "Z/02-rh12-parts p. 17; Z/07-rh12-sysmod p. 16"
+      note: "the RH-28 board is RH-12's with two SAW filters, the reference oscillator and one capacitor changed (Z/02-rh12-parts p. 6-7, 24); one MCU image serves both"
+    - value: "by the images: the containers accept the ASIC ids 1051 1052"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "as RH-12"
+      evidence: "[C:fw]"
+    - value: "by the images: every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  dsp:
+    - value: "as RH-12"
+      evidence: "[D]"
+      note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+    - value: "C-DSP + A-DSP (Lead3) + DCT/ME"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 198)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 2 DSP program slots (adsp, cdsp), interface names MADI MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEME"
+    evidence: "[C:fw]"
+  companions:
+    - value: "as RH-12"
+      evidence: "[D]"
+      note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+    - value: "by the images: the gauge driver zocus"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  rf:
+    value: "HELGO73A; GSM850 SAW filters Z700 4511477, Z808 4511475"
+    evidence: "[C:fw]"
+    source: "survey:tiku-wd2"
+
+memory:
+  flash:
+    - value: "as RH-12"
+      evidence: "[D]"
+      note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+    - value: "by the images: the flash driver lists 7 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    - value: "as RH-12"
+      evidence: "[D]"
+      note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+    - value: "by the images: external RAM 8 MiB by TIKU's MMU section table"
+      evidence: "[C:fw]"
+      source: "census:dct4 TIKU and WD2"
+  nand_combo:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  card:
+    - value: "as RH-12"
+      evidence: "[D]"
+      note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+    - value: "by the images: the card driver mmc"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  user_drive:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+
+parts:
+  display:
+    - value: "as RH-12 (own UI board 0275785)"
+      evidence: "[D]"
+      note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lr38860, lcd_gen_dif"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  camera:
+    - value: "as RH-12"
+      evidence: "[D]"
+      note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+    - value: "by the images: the camera driver cam_ccp"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  audio:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  fm:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  bluetooth:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  irda:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  usb:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  connector:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  vibra:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  lights:
+    value: "as RH-12"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  sensors:
+    value: "none"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  battery:
+    value: "BL-5C"
+    evidence: "[D]"
+    note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+  unusual:
+    value: "one MCU image names both RH-12 and RH-28"
+    evidence: "[C:fw]"
+    source: "survey:tiku-wd2"
+
+boards:
+  engine:
+    value: "given in boards.hwid: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+  hwid:
+    value: null
+    evidence: "[U]"
+    source: "survey:tiku-wd2"
+    note: "the RH-12 PWB with BOM II; HWIDs"
+
+firmware:
+  census:
+    value: "11 builds; packages that name the type: ok 1; more on its shelf that name no type: empty 1; images by role: mcu 1 ppm 8; versions 03.14 to 05.50; dates 12-03-04 to 07-07-05; decryption supported 11; builds shared with RH-12"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "2 packages; 2 MCU SW versions, 04.43 to 05.35"
+    evidence: "[C]"
+    source: "prior:manifest row 198"
+  record:
+    value: "the MCU images decrypt, Nokia's own checksum closing: 72 of 72 distinct TIKU MCU images of the library's GSM and WCDMA product types"
+    evidence: "[C]"
+    source: "census:dct4 decryption"
+    note: "supersedes prior work's 'enciphered, not readable' (prior:work the library by family); the census measures this product's own"
+  sw_named:
+    value: "MCU 4.43, 5.35"
+    evidence: "[C:fw]"
+    source: "survey:tiku-wd2"
+  versions:
+    value: "03.14, 03.15, 03.17, 04.28, 04.43, 04.44, 05.24, 05.26, 05.35, 05.40, 05.50"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1051 1052; by build: 03.14 to 04.28: 1051 1052; 04.43 to 05.50: 1052"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build reads the TI925T's configuration registers in coprocessor 15 beside a full MMU set-up; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 57 rows (SHA-256 2b3baf6bfc6db434db8bf6a4ac604aa76936004fc41e19be5009e451974846a6); 52 rows (SHA-256 6dff7cbe11ef0234c6181108415543e75efd9f00b3348f2656d5a1f907ebed59)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "external RAM 8 MiB by TIKU's MMU section table; DSP PLL pair x19/2"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0089:8876 00EC:22F0 00EC:22F8 001F:8825 001F:8849 001F:8885 00EC:22E8"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MADI MDI; distinct programs by CodeId: adsp 11 cdsp 11; bytes: adsp 655360 cdsp 383004-627088; head (count/first byte/fill): adsp 0008/6A/20202020 cdsp 0000/6A/5e805f80"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    - value: "as RH-12 (one image)"
+      evidence: "[D]"
+      note: "the reading's summary of survey:tiku-wd2's reports (survey:tiku-wd2), not re-read"
+    - value: "25-26 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_MBUS_RX_TX_LOOP_TEST ST_NAND_FLASH_ID_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_PWR_KEY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+      note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "58-62 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31-36 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio; camera cam_ccp; card mmc; clock pll, timers; display lcd_color, lcd_color_lr38860, lcd_gen_dif; dma sdma; dsp-interface mdi; flash flash; gauge zocus; indicators light, pwm, vibra; pmic uem; sim sim_intrs; display makers named: SEIKO SHARP"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "15 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "tikuedge-v1"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "ueme"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "helgo73a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "zocus"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "silicon.companions"
+  - item: "sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "nand"
+    basis: "documents"
+    from:
+      - "memory.nand_combo"
+      - "memory.user_drive"
+  - item: "mmc"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "memory.card"
+      - "memory.user_drive"
+  - item: "display-dif-parallel"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "cam-ccp-raw"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "bt202-bc3"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tja4"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "usb-w2fc"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "usb-nut"
+    basis: "documents"
+    from:
+      - "parts.usb"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "display-colour-128x128"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "ti925t"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-two-programs"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-tiku-57"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "blocks-tiku-52"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lr38860"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "cam-driver-ccp"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 198
+      designator: "RH-28"
+      family: "TIKU"
+      model: "6230 / 6230b"
+      network: "GSM"
+      main_asic: "TIKUEDGE"
+      companion: "UEME"
+      packages: 2
+      mcu_sw_versions: 2
+      first_version: "04.43"
+      last_version: "05.35"
+  documents:
+    - "as RH-12"
+    - "Z = doc:rh12 :: L3 L4 Issue 1 2004-02 RH-12 RH-28 (13 chapters; PDF page numbers)"
+    - "survey:tiku-wd2 holds this phone in depth: the product (a child of RH-12: one PWB and one MCU image), TIKU EDGE, the parts, the firmware"
+  documents_status: null
+  web:
+    - key: "nokiausa-6230"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6230 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6230"
+      archived: "http://web.archive.org/web/20041009154500/http://www.nokiausa.com:80/phones/6230"
+      read: "2026-10-13"
+    - key: "nokiausa-6230-2004-03"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6230 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6230"
+      archived: "http://web.archive.org/web/20040318002333/http://www.nokiausa.com:80/phones/6230"
+      read: "2026-10-13"
+    - key: "nokiausa-6230-features"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 6230 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/6230/1,2803,feat:1,00.html"
+      archived: "http://web.archive.org/web/20041204202219/http://www.nokiausa.com/phones/6230/1,2803,feat:1,00.html"
+      read: "2026-10-13"

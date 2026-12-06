@@ -1,0 +1,32 @@
+# The tests' one build table, pinned by tests/tests/build_table.rs: the catalogue's
+# builds as the trials see them, and the builds each capability filter gives. The test prints the
+# table as it is now when this file is not it, and writes it under NGFXE_TRIAL_RECORD.
+#
+# build	id	family	product	menus	status
+build	nhl4jx-v0541	upp	NHL-4JX	rm37	verified
+build	npl5-v0317	upp	NPL-5	npl5	verified
+build	rh20-0408	upp	RH-20	rh20	verified
+build	rh20-0634	upp	RH-20	rh20	verified
+build	rh37-v0622	upp	RH-37	rh37	verified
+build	rh37-v0494	upp	RH-37		unverified
+build	rh37-v0330	upp	RH-37		unverified
+build	rm37-0310	upp	RM-37	rm37	verified
+build	rm37-0410	upp	RM-37	rm37	verified
+build	rm37-0420	upp	RM-37	rm37	verified
+build	rm37-0440	upp	RM-37	rm37	verified
+#
+# need	the capability	the builds that have it
+need	family upp	nhl4jx-v0541 npl5-v0317 rh20-0408 rh20-0634 rh37-v0622 rh37-v0494 rh37-v0330 rm37-0310 rm37-0410 rm37-0420 rm37-0440
+need	verified	nhl4jx-v0541 npl5-v0317 rh20-0408 rh20-0634 rh37-v0622 rm37-0310 rm37-0410 rm37-0420 rm37-0440
+need	trialled (verified or being brought up)	nhl4jx-v0541 npl5-v0317 rh20-0408 rh20-0634 rh37-v0622 rm37-0310 rm37-0410 rm37-0420 rm37-0440
+need	lle (the DSP program runs on the emulated Lead3)	nhl4jx-v0541 npl5-v0317 rh20-0408 rh20-0634 rh37-v0622 rh37-v0494 rh37-v0330 rm37-0310 rm37-0410 rm37-0420 rm37-0440
+need	camera (a camera module on the board)	nhl4jx-v0541 npl5-v0317 rh20-0408 rh20-0634 rh37-v0622 rh37-v0494 rh37-v0330 rm37-0310 rm37-0410 rm37-0420 rm37-0440
+need	fm (an FM receiver on the board)	nhl4jx-v0541 npl5-v0317 rh20-0408 rh20-0634 rm37-0310 rm37-0410 rm37-0420 rm37-0440
+need	radio GPRS	nhl4jx-v0541 npl5-v0317 rh20-0408 rh20-0634 rh37-v0622 rh37-v0494 rh37-v0330 rm37-0310 rm37-0410 rm37-0420 rm37-0440
+need	radio EGPRS	npl5-v0317 rh20-0408 rh20-0634 rh37-v0622 rh37-v0494 rh37-v0330
+need	menus rh20 (the 6220's)	rh20-0408 rh20-0634
+need	menus rm37 (the 6610i's)	nhl4jx-v0541 rm37-0310 rm37-0410 rm37-0420 rm37-0440
+need	the first build of each DSP program (upp)	rh20-0408 rh37-v0494 rm37-0310
+need	the first DSP generation (the MDI's first layout, every DSP program the build records)	nhl4jx-v0541 rh20-0408 rh20-0634 rm37-0310 rm37-0410 rm37-0420 rm37-0440
+need	DSP program A (upp)	rh20-0408 rh20-0634
+need	DSP program B (upp)	rm37-0310 rm37-0410 rm37-0420 rm37-0440

@@ -1,0 +1,173 @@
+schema: 7
+designator: "RM-37"
+census: "joined"
+
+library:
+  - row: 34
+    designator: "RM-37"
+    packages: 17
+    mcu_sw_versions: 5
+    first_version: "03.10"
+    last_version: "04.40"
+    source: "prior:manifest row 34"
+census_packages: 6
+
+flash_ids:
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0089:8808"
+  - "0089:8809"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "40daf36f7ba98e8e32187878619200127a69bc9815a3c9dbe8b57c4818607809"
+    version: "3.10"
+    version_source: "identity-block"
+    date: "26-03-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-37"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm-3703.100"
+        size: 6246577
+        sha256: "95b8b818e936d1e13520f2882d6aee23d9e1498183c6862eae42dadc2865e852"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "442fbe0994023db9919b1f0a3ec260876574db3620098213507d305c444ffeb4"
+    packages:
+      - file: "RM-37_DP_ver_1_0_mcusw_03_10.exe"
+        size: 29044240
+        sha256: "75ced707fecc4d7aec12475b1dacc47ceec7ecf3684d6e167396a4e521383d7f"
+      - file: "RM-37_DP_ver_4_0_mcusw_03_10.exe"
+        size: 34578032
+        sha256: "f88cd4fea7ecc0a973f18cd67d500637929203063084773557c128698a41e653"
+  - build: "e16e81d68f5e10a2b8b0d110b200b70c2bb01e7e70d1b9f4b236689f13feb039"
+    version: "4.10"
+    version_source: "identity-block"
+    date: "08-10-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-37"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm-3704.100"
+        size: 6266639
+        sha256: "ff0fc0a9387a4ce9b3cf4e63c7158f1267370388fb55e56964565b17294f1aca"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "cd967d7dc0fdbb5554bcc6b477357fe29da2ac3333d893d52ee0cc463fc54048"
+    packages:
+      - file: "RM-37_DP_ver_6_0_mcusw_04_10-Nov19-084521.exe"
+        size: 43862372
+        sha256: "91145f6124ba1b6281a9578b74e82295d7a601383d86bbe8640a699b16ba05ea"
+  - build: "4977e6fcc011f5ecb2ee192bd5e89084f9d4853ec7358909c76037ce867e510d"
+    version: "4.20"
+    version_source: "identity-block"
+    date: "20-04-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-37"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm-3704.200"
+        size: 6279405
+        sha256: "9522c61d7343338fe4558cad352ad5d976ea695b8a328be3c454105ed4fe268e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "1d9196237e2e27a98865e002eecdaffdfc5f3eb513b058e70b5be771716ba437"
+    packages:
+      - file: "48259869_RM-37_DP_ver_7_0_mcusw_04_20.exe"
+        size: 47197398
+        sha256: "4dc06278cdc2ba20bd012bfb2cd4b4bb35e0d78578f6e940c1f6024c2fa4ca1d"
+      - file: "RM-37_EMEA_APAC_8.0_4.20-4.40.exe"
+        size: 21813520
+        sha256: "ab0ad75eece092164d46695e200e0151f4bc4ad00fed289b3b143a11dcb26d24"
+  - build: "e63d05acb222a28a2cf6bdbf9f2fd1bfada358b7c1dc5f4da568f8c7dcb730ba"
+    version: "4.30"
+    version_source: "identity-block"
+    date: "09-09-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-37"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm-3704.300"
+        size: 6279405
+        sha256: "f5375b02b8456e851fac82de40f308f9a6b1593235a7423b5d184bcefe8ae491"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "8952e166a038a7684ddaac8aa2d1fb8360018cb3f88faa045d11deaaf172ada0"
+    packages:
+      - file: "RM-37_EMEA_APAC_8.0_4.20-4.40.exe"
+        size: 21813520
+        sha256: "ab0ad75eece092164d46695e200e0151f4bc4ad00fed289b3b143a11dcb26d24"
+  - build: "02c75a50292859fd9fdbd0228c2be29714b0b1f04bff2956eaad7936191fe77e"
+    version: "4.40"
+    version_source: "identity-block"
+    date: "28-10-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-37"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rm-3704.400"
+        size: 6279213
+        sha256: "bd15b129660750007db40672db914f577e87b3fd8a135d70d558617c965c105c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "89a74a2eef9e83d918d7192b1e0ff5c48acdf0ccef73f60951e7086184325a5d"
+    packages:
+      - file: "RM-37_EMEA_APAC_9.0.exe"
+        size: 14348477
+        sha256: "abef2755c46d773bbc3599062270149f5c77d41479969a085ef4fcf0ee160ca4"

@@ -1,0 +1,325 @@
+schema: 7
+designator: "RA-2"
+census: "joined"
+
+library:
+  - row: 218
+    designator: "RA-2"
+    packages: 28
+    mcu_sw_versions: 9
+    first_version: "02.35"
+    last_version: "33.35"
+    source: "prior:manifest row 218"
+census_packages: 22
+
+flash_ids: []
+
+builds:
+  - build: "d585e93033466ded8d05a6a4e6ecb016fb9e3154e98a492d4422ac7964e7c03d"
+    version: "2.35.0"
+    version_source: "identity-block"
+    date: "25-10-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RA-2"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RA2_4433.350"
+        size: 2383254
+        sha256: "379bc31164b9df45a0a2d9d85d3fb4fab7292437884f3d5b64ce87432207c6fb"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "753fb396b233c4cfa1cb06d2dd754660698d50d0a30bf52509551604ba7d249c"
+    packages:
+      - file: "9500 RA-2/RA-2_dp_apac_v_34_0_SW_04_43_03_ams.exe"
+        size: 30676691
+        sha256: "82b161e31403129a893ffd59613dd95469f146258dada82a468a52dd32c825be"
+  - build: "9e78de524561fc289861425a83347ca0874f498d28399970bb2711a17896882d"
+    version: "3.35.2"
+    version_source: "identity-block"
+    date: "27-10-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RA-2"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RA2_4441.352"
+        size: 2383270
+        sha256: "c0ab90be41866ebd228df7c29f1876a8ca3c3d1a3dff9a3cff3415ece3eea5b3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "895d8125edb28ce5ac64f4c7ebd4112e25fc84e6bc315cffdfdc9de91203c04b"
+    packages:
+      - file: "9500 RA-2/RA-2_dp_apac_v_35_0_SW_04_44_01.exe"
+        size: 30710281
+        sha256: "92aefca1f21e2ca95405259c22b43bff9a6bb8c30e7d2fcf18179c96029b9c0c"
+      - file: "9500 RA-2/RA-2_dp_emea_v_42_7_SW_04_51_04-May24-103351.exe"
+        size: 66513992
+        sha256: "0fa8d08cb5e8555c14351be20621b217e2bb265821078ae35149001bdcf0936e"
+      - file: "9500 RA-2/RA-2_dp_euro1_v_35_0_SW_04_44_01.exe"
+        size: 54865978
+        sha256: "10a7d4162ed54416a71cca73b9a77edbc2b642c1e8b65064f5e718540ca213e1"
+      - file: "9500 RA-2/RA-2_dp_euro2_v_35_0_SW_04_44_01.exe"
+        size: 18595159
+        sha256: "9f4701c4f44be3f87f81d2aad9ae927339bb99413ae06c3acdf18f6eaa5bf7a6"
+      - file: "9500 RA-2/RA-2_v_43.0_CCS_MCU_5.22_emea.exe"
+        size: 206943082
+        sha256: "a1886d779b1c3cfdbde9e33fc1ddb8325ee46b76a5288fbb65317312da06d8a6"
+  - build: "8588386877dadf686d62fcd0a60fa18f74c78da85c8661c4e53617ce9314eb80"
+    version: "3.39.0"
+    version_source: "identity-block"
+    date: "30-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RA-2"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RA2_4510.390"
+        size: 2384102
+        sha256: "367d13af7127f51bdd1e7bd357b0dcaef0a9130462a7e5bf160792d55fb98cb1"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "429817da541d44b25c64f01231674d5b12e3853a2aec8be6bebee0bd850add66"
+    packages:
+      - file: "9500 RA-2/RA-2_dp_apac_v_41_0_SW_04_51.exe"
+        size: 40961333
+        sha256: "88a6974e3d6cf3a390de0051b772d1d521cab7b48c7a3f545c73df9ecff73f9b"
+      - file: "9500 RA-2/RA-2_dp_apac_v_42_0_SW_04_51_00.exe"
+        size: 40955036
+        sha256: "3becb7933a266609760565cb3938ccc896ff3085b8ed9c811aa34b323da9e732"
+      - file: "9500 RA-2/RA-2_dp_emea_v_41_0_SW_04_51_00.exe"
+        size: 132941173
+        sha256: "f4842fc4b9cf0a061d48d318ee68d8f3b654b8fbd3c82918a3c338fce758873c"
+      - file: "9500 RA-2/RA-2_dp_emea_v_42_0_SW_04_51_00.exe"
+        size: 177149672
+        sha256: "7ee6dc1378e9ae22205e3f67b6bad7af4e906aa3f48a0c0781ba71f8df01a9a0"
+      - file: "9500 RA-2/RA-2_dp_emea_v_42_5_SW_04_51_04.exe"
+        size: 35760922
+        sha256: "a3660e98e0a4b51d28297e68e5f4f8129dac401c712d53852fce9c772ad8c48a"
+      - file: "9500 RA-2/RA-2_dp_emea_v_42_6_SW_04_51_04-May04-111653.exe"
+        size: 35761120
+        sha256: "09a566b8cf99302d56bc3d77c6375a6ffd22396303fb154d4d138404f4f9b1b2"
+      - file: "9500 RA-2/RA-2_dp_emea_v_42_7_SW_04_51_04-May24-103351.exe"
+        size: 66513992
+        sha256: "0fa8d08cb5e8555c14351be20621b217e2bb265821078ae35149001bdcf0936e"
+      - file: "9500 RA-2/RA-2_v_43.0_CCS_MCU_5.22_emea.exe"
+        size: 206943082
+        sha256: "a1886d779b1c3cfdbde9e33fc1ddb8325ee46b76a5288fbb65317312da06d8a6"
+      - file: "9500 RA-2/RA-2_v_43_MCU_SW_5_22_1.exe"
+        size: 58562444
+        sha256: "943e00e15117dc9e3320c2fa523ae8766eed32303a8b603b87a2e615c8229428"
+  - build: "b1d3a5cc15d88c6ec50f4b42fccfa18aab5a0e333ec623372a812d0b7c7f0d5f"
+    version: "3.39.01"
+    version_source: "identity-block"
+    date: "10-08-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RA-2"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RA2_4515.3901"
+        size: 2384102
+        sha256: "c89e46c9a2cf58fab0761fac31578b51c71242bc1e27e2b76004cb95b2652ab3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "25942d5351496daf7538df4c1e5a0710a9220f69c5de35e965c846b28bc32e18"
+    packages:
+      - file: "9500 RA-2/RA-2_EMEA_45.0_ccs.exe"
+        size: 74923824
+        sha256: "08471436c57544ffcb39772363e8463576354d227394b3d844356cf0ee8dd78d"
+      - file: "9500 RA-2/RA-2_v_43.6_CCS_MCU_5.22_emea.exe"
+        size: 95201851
+        sha256: "1995608c2a91c0dcb933864845ebbc78a8c1a4f2a4f6588f75ea1d6c807c98b1"
+      - file: "9500 RA-2/RA-2_v_43.7_CCS_emea.exe"
+        size: 95201295
+        sha256: "6c1dcbcda490972743240af097da9e553afdf20f209296dcc4db189066204526"
+      - file: "9500 RA-2/RA-2_v_43.9_CCS_emea.exe"
+        size: 98567091
+        sha256: "9e4bdff971106b03cd253c293995f426c87e3b5c7a52942bdf080dcb56de2f8e"
+      - file: "9500 RA-2/RA-2_v_44.0_CCS_emea.exe"
+        size: 77775736
+        sha256: "e8a495497bbe1591dbd1ec11650bcc63a69c0511496f75941ba9ea9e74b58054"
+  - build: "efd09b3c521b91e393c1a33d96f0f4884a62d1ad0efcbd6b8a4ebc14cca76cc0"
+    version: "4.49.00"
+    version_source: "identity-block"
+    date: "01-06-2005"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RA-2"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RA2_5221.4900"
+        size: 2409164
+        sha256: "3ffd2ae11bf1b106b7772187496b1c971fbb21c5261dad5219a3d2df3a73cd8c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "68b66acf43ef6b86ed71ba7cbbbec5faf6656c5f32a68ef6bd2b0305d30ec9bc"
+    packages:
+      - file: "9500 RA-2/RA-2_v_43.0_CCS_MCU_5.22_emea.exe"
+        size: 206943082
+        sha256: "a1886d779b1c3cfdbde9e33fc1ddb8325ee46b76a5288fbb65317312da06d8a6"
+      - file: "9500 RA-2/RA-2_v_43_MCU_SW_5_22_1.exe"
+        size: 58562444
+        sha256: "943e00e15117dc9e3320c2fa523ae8766eed32303a8b603b87a2e615c8229428"
+      - file: "9500 RA-2/RA-2_v_44.1_CCS_emea.exe"
+        size: 95692170
+        sha256: "8cdf080ab8213f175b2bb3026607a6a40e005de2b889d61b2b41fc02f34c1dd6"
+  - build: "766e602a47770f81362e2c030f7e079fa46a122952b96860369635244deab983"
+    version: "4.49.03"
+    version_source: "identity-block"
+    date: "01-09-2005"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RA-2"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RA2_5226.4903"
+        size: 2409164
+        sha256: "8f6e410f314c9cc252da66dc6e8528ea4db833f90fe97f5d6c6ba12cbe3e43d5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "8d590f1ca96287e8ef7f9ff769e4bab1af8e55020fd140587932dc1687b6692f"
+    packages:
+      - file: "9500 RA-2/RA-2_v_44.1_CCS_apac_mcusw5.22.6.exe"
+        size: 31958591
+        sha256: "49932790a202ad17ef85f916ebf20604c373b94b1c653c11d825023bbc2c219d"
+  - build: "e58784048f26c913b9a0d99a0c2b1dc748ea5f86e4a2fe6777696bb63b2072be"
+    version: "4.55.01"
+    version_source: "identity-block"
+    date: "06-10-2005"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RA-2"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RA2_5227.5501"
+        size: 2409508
+        sha256: "8bb2cc135d0c91651bbb0f8209896209dc27c10abdffc73c26eb9046acb6e12a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "27ca7ef9c6c416fbee50bf34c724e758cf83df34a9a858982bddb115455cc871"
+    packages:
+      - file: "9500 RA-2/RA-2_v_44.0_CCS_emea.exe"
+        size: 77775736
+        sha256: "e8a495497bbe1591dbd1ec11650bcc63a69c0511496f75941ba9ea9e74b58054"
+      - file: "9500 RA-2/RA2_522.7_1.0.exe"
+        size: 37227429
+        sha256: "5809303cd6213d7b97d71d79d179836dc82ef347191a08eaa873686b65b07856"
+  - build: "ac14a6009f0d47e158d2522144b0b7bc39f79ac3626e09872a4d25b823208526"
+    version: "4.64.40"
+    version_source: "identity-block"
+    date: "27-04-2006"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RA-2"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "RA2_6270.6440"
+        size: 2412802
+        sha256: "7718c0a4126e69d392f674f0525153f1f2523f9aac7e17f94eb922cccc02eafb"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "82ec2a1d06cb119e2228c71d21d3aeeb2265a63e22b2d431cb1857eb5474cf13"
+    packages:
+      - file: "9500 RA-2/RA-2_EMEA_45.0_ccs.exe"
+        size: 74923824
+        sha256: "08471436c57544ffcb39772363e8463576354d227394b3d844356cf0ee8dd78d"
+      - file: "9500 RA-2/RA-2_v_45.1_CCS_emea.exe"
+        size: 104913247
+        sha256: "d8924a987cd4e09cf232dd737904d1451862c2f6d725c6fbe4c28e8e259aed81"

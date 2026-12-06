@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- a use of another file's element: a request out of the page -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="200" viewBox="0 0 100 200">
+  <use xlink:href="https://example.org/keys.svg#key-5" x="10" y="10"/>
+</svg>

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the skin editor's chrome, panels and dialogs are the kit's. A row of the structure has
+# fixed parts (its state's dot, its name, a status, a ⋯ that holds every action of the row); a long name takes two
+# lines. The panels head with the kit's panel head and widen with the window; the properties' parts head with section
+# labels, and a place's letter stands inside its field. The app's bar says Home › Skins; the top row keeps one place
+# for the save state beside Undo, the check as a status dot, Built in after the title. Over the canvas the tools, the
+# snap, mirror and view buttons share a row, the zoom is one unit and a finger's latches stand at the foot; the
+# pointer's readout is in the status line. Confirmations, dialog fields and choice rows are the kit's.
+#
+# Fails without it [C:run]: 22 of SkinEditor.test.tsx's 80, 9 of Structure.test.tsx's 16, 2 of Properties.test.tsx's
+# 9, 1 of ImportOutlines.test.tsx's 3, 1 of the kit's form-row.test.tsx's 10, and the kit's search-field.test.tsx (2
+# tests). Moves in the shot matrix: every skin-editor and skin-structure state and skinTurned's, at every window, both
+# modes, both pointers. Shot-matrix baselines retaken. No machine or A/B output moves.

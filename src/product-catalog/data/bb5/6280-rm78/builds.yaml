@@ -1,0 +1,100 @@
+schema: 7
+designator: "RM-78"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-78"
+    packages: 34
+    mcu_sw_versions: 15
+    first_version: "03.36"
+    last_version: "348.0"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EMEA EUROPE GLOBAL"
+census_packages: 3
+
+builds:
+  - build: "68ae597ecde0d6fcaab10d3445d8f976ec704f8dc3012565ef41ca39eeb2b3c6"
+    version: "03.36"
+    version_source: "identity-block"
+    date: "05-12-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-78"
+      - "RM-79"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm7830003.360.mcusw"
+        size: 15221265
+        sha256: "68ae597ecde0d6fcaab10d3445d8f976ec704f8dc3012565ef41ca39eeb2b3c6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1404342
+        code_id: "52aa14650191d9addca1fa3a7ca6041d9b07b5610319847ac3ae9bc623269f94"
+    packages:
+      - file: "RM-78_dp_v_123.0_mcusw03.36.exe"
+        size: 63558892
+        sha256: "b5771d43da8dd53b52f4f0617062066eb3503e1ef62c1fb0d309f6b422fd5cc5"
+  - build: "23d61602b751dcaec0d13c93d5841027d4c2714418a03e377f3fc8c85cb00d00"
+    version: "03.81"
+    version_source: "identity-block"
+    date: "09-05-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-78"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm7830003.810.mcusw"
+        size: 15445328
+        sha256: "23d61602b751dcaec0d13c93d5841027d4c2714418a03e377f3fc8c85cb00d00"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1404544
+        code_id: "3bc94324679bc00253be340392f542f2d6a25d6408203741f69b53f022647888"
+    packages:
+      - file: "RM-78_dp_v_220.0_mcusw03.81.exe"
+        size: 147737275
+        sha256: "519d6e1870fbd931bcbfde5bd0b2f5508ed4b1ab114b0dac2475981cc9e29868"
+  - build: "0d9486c799002f157bbf758071abbbd4a80f380b1936146d40a0d6f8622efe31"
+    version: "06.43"
+    version_source: "identity-block"
+    date: "30-03-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-78"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm7830006.430.mcusw"
+        size: 16716685
+        sha256: "0d9486c799002f157bbf758071abbbd4a80f380b1936146d40a0d6f8622efe31"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1393218
+        code_id: "e41854e4573fc530f087ac97636cc432902f8b68e28a2296bf08a10e9c575490"
+    packages:
+      - file: "RM-78_CareDP_357.0_Global.exe"
+        size: 17664431
+        sha256: "6b0e9a0461b41b1775300fdce21f9d90a14b68b3db1a76db2e39f7f2eaa99a9e"

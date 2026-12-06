@@ -1,0 +1,58 @@
+schema: 7
+designator: "NMM-1"
+census: "joined"
+
+library:
+  - row: 205
+    designator: "NMM-1"
+    packages: 1
+    mcu_sw_versions: 1
+    first_version: "03.07"
+    last_version: "03.07"
+    source: "prior:manifest row 205"
+census_packages: 1
+
+flash_ids:
+  - "0001:277E"
+  - "0020:8826"
+  - "0020:88C0"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "cd0b7f325730693a21f572bd55da8baadcc5202dc3e8240a970242d53c82b6d4"
+    version: "03.07"
+    version_source: "identity-block"
+    date: "23-06-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NMM-1"
+    asic_ids:
+      - "10C6"
+      - "10CE"
+    block_table: "c9018e9a79e0548d877f1408a01def3e38061813af9cb9c93afc31e61de3eb1e"
+    images:
+      - role: "mcu"
+        name: "nmm1_03.070_bt"
+        size: 9975695
+        sha256: "785c6c46b06c9e892c04007b7403fbed6db3c7eeabbc857542677b152416e2e0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "adsp"
+        at: "0x00A00000"
+        size: 1048576
+        code_id: "64094c402588ece91ebdbe407fb34691bf3311cb8b93a03a34fa051e88211eaa"
+      - slot: "cdsp"
+        at: "0x00B00000"
+        size: 516132
+        code_id: "e61067e03d4bbeccf31e5c1dc5cdeb3ccafeb3fbbfc380be33fd0ee690c5a53b"
+    packages:
+      - file: "NMM-1_dp_v_2.0_03.07.exe"
+        size: 12065225
+        sha256: "955fd3d19851c8e6c311aec7c0324643642eed9c8b91017ba32e71d3c0d84956"

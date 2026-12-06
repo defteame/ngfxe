@@ -1,0 +1,336 @@
+schema: 7
+designator: "RM-512"
+census: "joined"
+
+library:
+  - row: 80
+    designator: "RM-512"
+    packages: 30
+    mcu_sw_versions: 6
+    first_version: "06.46"
+    last_version: "09.85"
+    source: "prior:manifest row 80"
+census_packages: 30
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "6cbdbc3d052df2df74a8ad0cc8bfff2031183de9c94d46ca67d1b7722401087f"
+    version: "06.46"
+    version_source: "identity-block"
+    date: "23-03-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-512"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm512__06.46.mcusw"
+        size: 12413645
+        sha256: "bc25047684daebd6eb99c213e7bfeae7cb94563a623e91bdf01e063531c5e529"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "975f565ff930965d0c4255cda76f7134e6941abbf4fd69a1e889beee74270f98"
+    packages:
+      - file: "rm512_CareDP_10.1_OperatorDP.exe"
+        size: 121275955
+        sha256: "d2d678e4a0d528613e750fc735dacd58df9e263c560a318ec7dfbb9dfd0c0cba"
+      - file: "rm512_CareDP_11.1_OperatorDP.exe"
+        size: 145700161
+        sha256: "65b4eef379f6651945dad6ef8cc72f9f7ff76ddbbd2f14f4147a9fbcdf238818"
+      - file: "rm512_CareDP_8.30_08.20.exe"
+        size: 50502420
+        sha256: "d5ea3902654eac32a52e12576a501133c3e29776e09ecf3239d30cb83d9ae7ab"
+  - build: "824df9afbf57c22811cbf592d749f5f703b9907d164389efe6e5465201d704f4"
+    version: "06.75"
+    version_source: "identity-block"
+    date: "29-04-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-512"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm512__06.75.mcusw"
+        size: 12414569
+        sha256: "6856096485b4c1748d56950f7bb01efc727c19d7dda28dde5e37bc625123ddf3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "3d018edf802736d20c229eec35ee847b1b2bf843cf028c097f271810163a335b"
+    packages:
+      - file: "rm512_ApprovalDP_06.75_6.10_polo.exe"
+        size: 26897307
+        sha256: "456abc185a192d6e52ff4cba3649c5cb929225b683ca57c6288b7e40433a6ce5"
+      - file: "rm512_CareDP_10.1_OperatorDP.exe"
+        size: 121275955
+        sha256: "d2d678e4a0d528613e750fc735dacd58df9e263c560a318ec7dfbb9dfd0c0cba"
+      - file: "rm512_CareDP_11.1_OperatorDP.exe"
+        size: 145700161
+        sha256: "65b4eef379f6651945dad6ef8cc72f9f7ff76ddbbd2f14f4147a9fbcdf238818"
+      - file: "rm512_CareDP_6.0_06.75.exe"
+        size: 45323939
+        sha256: "0899e48d2e99c9e612e589324605ff065cabf0c924eb39f82a68d48677ee3654"
+      - file: "rm512_CareDP_6.30_06.75.exe"
+        size: 41784313
+        sha256: "2c9608f35de2114d10efabdb47fcdff11cac0ee0f7c209ff65231dc7c6ef306b"
+      - file: "rm512_CareDP_8.30_08.20.exe"
+        size: 50502420
+        sha256: "d5ea3902654eac32a52e12576a501133c3e29776e09ecf3239d30cb83d9ae7ab"
+  - build: "5601baabe22cceb9cdf39cf5524af60efe88193fba4ee8c735de30e9c3c6b437"
+    version: "08.20"
+    version_source: "identity-block"
+    date: "30-06-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-512"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm512__08.20.mcusw"
+        size: 12454327
+        sha256: "57396679c68c53559a19ce453c0ac7f177a6cbc719ee5d6b2e7e6669f6920af4"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "ca51b41de0b09b46d8eea27cb9df2b7e903633a138694fa0e697bc63385487e9"
+    packages:
+      - file: "rm512_CareDP_10.11_OperatorDP.exe"
+        size: 39468513
+        sha256: "9d193aaa80d842a8cde72a1ef5a9a7d7cb88198dbee435be7750b122bc580dea"
+      - file: "rm512_CareDP_10.1_OperatorDP.exe"
+        size: 121275955
+        sha256: "d2d678e4a0d528613e750fc735dacd58df9e263c560a318ec7dfbb9dfd0c0cba"
+      - file: "rm512_CareDP_10.7_OperatorDP.exe"
+        size: 35833872
+        sha256: "d7d71d92810667bb3ccad122a5c587088fde06a200f7ee52af0d098884965bae"
+      - file: "rm512_CareDP_10.8_OperatorDP.exe"
+        size: 41547682
+        sha256: "2df16198392eff4e81e748d30aa0cfd98f790ac221a5c575bd78a96adeb20d3b"
+      - file: "rm512_CareDP_11.10_OperatorDP.exe"
+        size: 37568596
+        sha256: "c62ca272c5911f9bdaf5354b5f9d423ca1e220a0b2adc89378ba1708dcaab65c"
+      - file: "rm512_CareDP_11.1_OperatorDP.exe"
+        size: 145700161
+        sha256: "65b4eef379f6651945dad6ef8cc72f9f7ff76ddbbd2f14f4147a9fbcdf238818"
+      - file: "rm512_CareDP_11.2_OperatorDP.exe"
+        size: 44957273
+        sha256: "aa8d1c30858522d7bedd05052d623be5170383d4521c8db361c6537df7e8436a"
+      - file: "rm512_CareDP_8.0_08.20.exe"
+        size: 54031183
+        sha256: "67caa7348c945d2488e2bb191a5db3a351c196101c6ae74f8c41829e7226a0dd"
+      - file: "rm512_CareDP_8.10_08.20.exe"
+        size: 25742927
+        sha256: "75641320e126d7e39d9d91b1e378c5a774dd10b2705144202b6c6c21f2dc259f"
+      - file: "rm512_CareDP_8.20_08.20.exe"
+        size: 43210903
+        sha256: "ad5730a076a7ec219a8947e4097e39043f9b56d31384eb4d1a69a65e76f809f5"
+      - file: "rm512_CareDP_8.40_08.20.exe"
+        size: 25240657
+        sha256: "9a87fa190fb8a2fe90686d52c33967a7bb7ed387de99a79fbcb6569d3c04f542"
+      - file: "rm512_CareDP_8.50_08.20.exe"
+        size: 33358220
+        sha256: "e574e942e541bcbd04b4614db205be50c9d34aa0ffe4212d45647aab71ecd07c"
+      - file: "rm512_CareDP_8.60_08.20.exe"
+        size: 21090374
+        sha256: "65ce53e7230838f8a3d43385265672ec5f120eac96824dcd130a22194944ad04"
+  - build: "2e74590d2906f6577b855a398a10ab57a470e7e358ac39526f924a09fbdc6b9c"
+    version: "08.21"
+    version_source: "identity-block"
+    date: "06-07-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-512"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm512__08.21.mcusw"
+        size: 12454183
+        sha256: "21ffae3cbd581621c332a0af6bc60dc3ec44fee39bf897d37ed04f5851974d51"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "cdb9050740f26f65dc6e2351df9867d71830662520ef089a3c2228300572d127"
+    packages:
+      - file: "rm512_CareDP_10.1_OperatorDP.exe"
+        size: 121275955
+        sha256: "d2d678e4a0d528613e750fc735dacd58df9e263c560a318ec7dfbb9dfd0c0cba"
+      - file: "rm512_CareDP_10.6_OperateDP.exe"
+        size: 45216987
+        sha256: "9a8924d0179ae8421e5b0d3bb67ed8558c99c6fb748e8680e510aaf8a5f77650"
+      - file: "rm512_CareDP_11.1_OperatorDP.exe"
+        size: 145700161
+        sha256: "65b4eef379f6651945dad6ef8cc72f9f7ff76ddbbd2f14f4147a9fbcdf238818"
+  - build: "dbe5bc8c092ec8efa6c66f5fb4f0a0f87ab934fd7ef86369ad715b84a95de028"
+    version: "09.55"
+    version_source: "identity-block"
+    date: "12-11-09"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-512"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm512__09.55.mcusw"
+        size: 12447537
+        sha256: "d2e4ee20ca1547b77e47ec2eeb8fb4ec1541e4a7cc6fc697cfa4927e3bb16206"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "5daa65b9a5182fbaa3d38d16c34013b4b2b4d2ad55237493bbcf4dc6bb444f79"
+    packages:
+      - file: "rm512_CareDP_10.0_09.55.exe"
+        size: 54323282
+        sha256: "554fff4fec6aa65b9e81237eac123a75b090b21bcc91383bb80966a3c48a5a92"
+      - file: "rm512_CareDP_10.11_OperatorDP.exe"
+        size: 39468513
+        sha256: "9d193aaa80d842a8cde72a1ef5a9a7d7cb88198dbee435be7750b122bc580dea"
+      - file: "rm512_CareDP_10.6_OperateDP.exe"
+        size: 45216987
+        sha256: "9a8924d0179ae8421e5b0d3bb67ed8558c99c6fb748e8680e510aaf8a5f77650"
+      - file: "rm512_CareDP_10.7_OperatorDP.exe"
+        size: 35833872
+        sha256: "d7d71d92810667bb3ccad122a5c587088fde06a200f7ee52af0d098884965bae"
+      - file: "rm512_CareDP_10.8_OperatorDP.exe"
+        size: 41547682
+        sha256: "2df16198392eff4e81e748d30aa0cfd98f790ac221a5c575bd78a96adeb20d3b"
+      - file: "rm512_CareDP_11.12_OperatorDP.exe"
+        size: 28681024
+        sha256: "36ff2ba2fd3c4b121d1b4f025f1d03b12544b9e6a9b2556637d7903173629390"
+      - file: "rm512_CareDP_11.1_OperatorDP.exe"
+        size: 145700161
+        sha256: "65b4eef379f6651945dad6ef8cc72f9f7ff76ddbbd2f14f4147a9fbcdf238818"
+      - file: "rm512_CareDP_11.2_OperatorDP.exe"
+        size: 44957273
+        sha256: "aa8d1c30858522d7bedd05052d623be5170383d4521c8db361c6537df7e8436a"
+      - file: "rm512_CareDP_11.4_OperatorDP.exe"
+        size: 34267762
+        sha256: "d2d9109e579e084db58c7a7c20b3d96392306b24c14921901a6f4ced8ae8f8c0"
+  - build: "db4b2a4e643cdcd236394f9ae1289ef68a9b3075d4832f6fcc78723880da6d0a"
+    version: "09.85"
+    version_source: "identity-block"
+    date: "11-03-10"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-512"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+      - "3168"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm512__09.85.mcusw"
+        size: 12448065
+        sha256: "83c9431daed1b105b91cce2ddda3cd1b1666bf49a91ad5fbc38b38a705f030a0"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "aa2af913eeddecbca845487c68660beef8f5b4c9568dcb19ce6d4c7b4ef3cf0c"
+    packages:
+      - file: "rm512_CareDP_11.0_NDT_09.85.exe"
+        size: 56214363
+        sha256: "362313cf650925400067054f1aee747a45ae6e3c23966c54c097a611bc20b0a0"
+      - file: "rm512_CareDP_11.10_OperatorDP.exe"
+        size: 37568596
+        sha256: "c62ca272c5911f9bdaf5354b5f9d423ca1e220a0b2adc89378ba1708dcaab65c"
+      - file: "rm512_CareDP_11.11_OperatorDP.exe"
+        size: 27542366
+        sha256: "3b3005349cca8c8052a26bfc640d7f2e103c069943ac3f3552ed13610b3dd715"
+      - file: "rm512_CareDP_11.12_OperatorDP.exe"
+        size: 28681024
+        sha256: "36ff2ba2fd3c4b121d1b4f025f1d03b12544b9e6a9b2556637d7903173629390"
+      - file: "rm512_CareDP_11.13_OperatorDP.exe"
+        size: 20221491
+        sha256: "317c197084a9ddce7b2ddd406f6b7e45aaeb6329f6bfa725038435061324f83e"
+      - file: "rm512_CareDP_11.14_OperatorDP.exe"
+        size: 20305751
+        sha256: "895a7382dcfddbaa6d3a57ad2d0ab521d8e32c26b4fb504f583065bce42e2375"
+      - file: "rm512_CareDP_11.15_OperatorDP.exe"
+        size: 23278835
+        sha256: "05f7b6382e3156011cff24e47f0295ef9880c4663e38325bfe3f5fd7141f575a"
+      - file: "rm512_CareDP_11.16_OperatorDP.exe"
+        size: 24904285
+        sha256: "6af543ce409bbc3eb9e4d8c659ef8cd6e89310fbae2b0dfdfe6cac4acda86cd4"
+      - file: "rm512_CareDP_11.2_OperatorDP.exe"
+        size: 44957273
+        sha256: "aa8d1c30858522d7bedd05052d623be5170383d4521c8db361c6537df7e8436a"
+      - file: "rm512_CareDP_11.3_OperatorDP.exe"
+        size: 30773778
+        sha256: "318f360fb9b042bad9164a8cc04fcd64c20b9d28f181925d802e8f7999f8523c"
+      - file: "rm512_CareDP_11.4_OperatorDP.exe"
+        size: 34267762
+        sha256: "d2d9109e579e084db58c7a7c20b3d96392306b24c14921901a6f4ced8ae8f8c0"
+      - file: "rm512_CareDP_11.5_OperatorDP.exe"
+        size: 20037396
+        sha256: "03648d601a03873c2087a782a129b783ae10c2f294edd868d9a84a731cc167a2"
+      - file: "rm512_CareDP_11.6_OperatorDP.exe"
+        size: 22050790
+        sha256: "1b118e98323204443f174e738a30612f88ba9087640e6ffba16baaaf0d18e9a9"

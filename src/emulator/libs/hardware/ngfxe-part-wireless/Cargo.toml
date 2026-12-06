@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-part-wireless"
+description = "The radios beside the cellular one: an FM tuner on pins and the stations it hears, an IrDA transceiver"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the pin kit's three-wire decoder and target, section leaves, effects
+ngfxe-emu-core = { workspace = true }
+# the tuner's state visit
+ngfxe-emu-state = { workspace = true }
+# the stations' programmes: the built-in sounds' identities (no decoder)
+ngfxe-sounds = { workspace = true }

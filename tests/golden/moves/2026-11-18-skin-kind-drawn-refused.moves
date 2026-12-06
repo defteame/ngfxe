@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): a skin of the kind `drawn` (ngfxe.skin/2's word for Generic, which /4 read as `generic`)
+# is refused as any kind the format does not have. No /4 manifest of the tree named it [C: the assets' skin.json files
+# and the tests' drawn package]. No A/B output moves.

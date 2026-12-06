@@ -1,0 +1,520 @@
+schema: 7
+
+summary:
+  designator: "RM-207"
+  aliases: []
+  model: "6263"
+  names:
+    - "6263"
+  generation: "bb5"
+  family: "rap"
+  nodes:
+    - "rap"
+  radio:
+    - "gsm"
+    - "wcdma"
+  category: "phone"
+  main_asic:
+    - "RAP3GS v2.0E"
+  pmic:
+    - "AVILMA"
+    - "BETTY"
+  dsp: "RAP DSP, its program in DSP0, MDI"
+  ui: "S40 5th"
+  announced: "2007-12-05"
+  released: "2007-12-05"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 3
+  mcu_sw_versions: 2
+  first_version: "2.0"
+  last_version: "04.44"
+  census: "joined"
+  builds: 1
+  depth: "sampled"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RM-207"
+    evidence: "[C:fw]"
+    source: "census:bb5 product types; the listing of the full library"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "bb5"
+      evidence: "[D]"
+      source: "census:bb5 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census reads it per package"
+    - value: "the BB5 image platform generation by the containers: C2 BB5; flash algorithms BB5 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:bb5 method, image platform"
+  label:
+    - value: "BB5 ('In BB5.0…' clock text)"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 116"
+    - value: "prior:matrix: BB5"
+      evidence: "[C]"
+      source: "prior:matrix row 6263 RM-207"
+  names:
+    - value: "Nokia 6263, product type RM-207"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 17"
+    - value: "prior:matrix row: 6263 RM-207"
+      evidence: "[C]"
+      source: "prior:matrix row 6263 RM-207"
+    - value: "the builds' product strings: Nokia 6263"
+      evidence: "[C:fw]"
+      source: "census:bb5 versions"
+  relations:
+    value: "6267 RM-210 (not in this group): WCDMA 850/2100 instead of band IV, second (CIF) camera, main board 1ZCA (a) and a Julie accelerator N3400 instead of ST984 D3350"
+    evidence: "[C:fw] [C]"
+    source: "doc:rm207/L1L2-8.0 p. 1"
+    note: "[C] prior:matrix row 6263 RM-207"
+  radio:
+    - value: "WCDMA band IV (1700/2100, AWS) + EGSM 850/900/1800/1900, EDGE/GPRS class 11"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 17-18"
+    - value: "web: UMTS 1700/2100, for T-Mobile"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6263-2223.php, read 2026-10-09"
+  ui_platform:
+    - value: "Series 40"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L1L2-8.0 p. 1"
+    - value: "S40 5th Edition"
+      evidence: "[W]"
+      source: "https://en.wikipedia.org/wiki/List_of_Nokia_products, read 2026-10-09"
+    - value: "by the images: no Symbian image; Java MIDP 2.1, CLDC 1.1 -- Series 40 by its software"
+      evidence: "[C:fw] [D]"
+      source: "census:bb5 OS and UI"
+      note: "an image does not spell its Series 40 edition"
+  announced:
+    - value: "2007-12-05"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1173446 (http://web.archive.org/web/20080117065518/http://www.nokia.com/A4136001?newsid=1173446), read 2026-10-10"
+      note: "Nokia's release: dated 'December 05, 2007': 'Nokia today announced the new Nokia 6263 phone, now available nationwide from T-Mobile USA'"
+    - value: "2007-12"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6263-2223.php, read 2026-10-10"
+      note: "GSMArena (a phone database): Announced 2007, December"
+  released:
+    - value: "2007-12-05"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1173446 (http://web.archive.org/web/20080117065518/http://www.nokia.com/A4136001?newsid=1173446), read 2026-10-10"
+      note: "Nokia's release: same release: 'now available nationwide from T-Mobile USA'; market: United States (T-Mobile USA)"
+    - value: "2007-Q4"
+      evidence: "[W]"
+      source: "http://www.nokia.com/A4136001?newsid=1184821 (http://web.archive.org/web/20080127004624/http://www.nokia.com/A4136001?newsid=1184821), read 2026-10-10"
+      note: "Nokia's report: Q4 2007 results, 24 Jan 2008: 'For the US market, Nokia announced and began shipments of the Nokia 6263'"
+  dates:
+    value: "L3/L4 Issue 1 2007-09; schematics 1.0 2007-08-22; L1/L2 8.0 2007-12-18"
+    evidence: "[C:fw]"
+    source: "archive file names"
+
+silicon:
+  family:
+    - value: "one node: RAP 'contains functionality for both WCDMA and GSM EDGE'; the A-GPS module 'is driven by RAP'; the camera accelerator sits on the flip board"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 111, p. 123; doc:rm207/Sch207 p. 5"
+    - value: "by the images: a cellular engine on NOR, no application engine"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+      note: "the application engine is named by its flash algorithm"
+  main_asic:
+    - value: "D2800 RAP3GS; drawn RAP3GS_V2.0E-PA"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 111; doc:rm207/Sch207 p. 4"
+    - value: "prior:matrix: RAP3GS (D2800)"
+      evidence: "[C]"
+      source: "prior:matrix row 6263 RM-207"
+    - value: "by the images: the containers accept the ASIC-id entries 0103192101003000 010C192101003000"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC"
+      note: "which entry is which die is not in the images"
+  arm_core:
+    value: "by the images: the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class"
+    evidence: "[D]"
+    source: "census:bb5 SoC"
+  clocks:
+    - value: "38.4 MHz VCTCXO, 32.768 kHz sleep clock from N2200, SMPS clock 2.4 MHz RAP to N2300, BT clock 38.4 MHz from Ahneus, CLK600"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 116"
+    - value: "GPS 16.368 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rm207/Sch207 p. 5"
+  dsp:
+    value: "by the images: one DSP program a build in its own partition (DSP0), 1 distinct; MDI named"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+  pmic:
+    - value: "N2200 AVILMA (drawn AVILMA_1.05C) + N2300 BETTY (drawn BETTY_V2.1_V2.2_LFA)"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 111, p. 115; doc:rm207/Sch207 p. 3"
+    - value: "matrix agrees"
+      evidence: "[C]"
+      source: "prior:matrix row 6263 RM-207"
+  companions:
+    - value: "camera accelerator ST984 D3350 (drawn STV0984N) on the flip board; A-GPS ASIC GPS5300 N6200; headphone amplifier TPA4411 N2000; amplifier TPA2010D1 N2170"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 111; doc:rm207/Sch207 p. 2, p. 5"
+    - value: "by the images: the chip names the software spells: BETTY RAP3 RAP3G RETU TAHVO UEM VILMA"
+      evidence: "[C:fw]"
+      source: "census:bb5 SoC (probe::socnames)"
+      note: "that the board carries a named chip is derived at best: a driver that tells several chips apart names them all [D]"
+  rf:
+    - value: "N7505 Ahneus (drawn AHNEUS204A); GSM FEM N7520 (RF9283E4.2); WCDMA PA N7540 (RF3278E4.1); VCTCXO G7501"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 111; doc:rm207/Sch207 p. 6"
+    - value: "matrix agrees"
+      evidence: "[C]"
+      source: "prior:matrix row 6263 RM-207"
+
+memory:
+  flash:
+    - value: "key table: 256 Mbit NOR + 256 Mbit DRAM combo D2801 stacked with the RAP"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 111"
+    - value: "schematic: K5G1257ATM-DF75 drawn 'COMBO 32Mx16 NOR' (512 Mbit)"
+      evidence: "[C:fw]"
+      source: "doc:rm207/Sch207 p. 4"
+    - value: "table and sheet disagree; matrix took 256 Mbit"
+      evidence: "[C]"
+      source: "prior:matrix row 6263 RM-207"
+    - value: "by the images: the builds write the cellular engine's NOR"
+      evidence: "[C:fw]"
+      source: "census:bb5 arrangement"
+  ram:
+    value: "256 Mbit (table) = drawn '16Mx16 DDR DRAM'"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 111; doc:rm207/Sch207 p. 4"
+  nand_combo:
+    value: "no NAND; NOR + DDR combo stacked on the RAP"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 111"
+  card:
+    - value: "microSD, hot swap, level shifter + ESD filter, VMMC 2.85 V"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 118"
+    - value: "max 4 GB"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L1L2-8.0 p. 1"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not given in the documents or on the web page read"
+
+parts:
+  display:
+    value: "main 2.2 in 240 x 320 16M + secondary 1.36 in 128 x 160 256k, one module, 24-pin board-to-board"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 17, p. 118"
+  keypad:
+    value: "matrix rows GenIO32-35/41/42, columns GenIO36-40; media keys, camera capture, volume"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 119"
+  camera:
+    - value: "1.3 Mpix, 6x zoom (L3/L4)"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 17"
+    - value: "'2.0 Megapixel, flash and 8x zoom' in the joint L1/L2"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L1L2-8.0 p. 1"
+    - value: "documents disagree; 1.3 MP with LED flash"
+      evidence: "[W]"
+      source: "https://www.gsmarena.com/nokia_6263-2223.php, read 2026-10-09"
+  audio:
+    value: "N2200 codec; earpiece, IHF speaker, microphone; TPA4411 headphone amplifier"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 120; doc:rm207/Sch207 p. 2"
+  fm:
+    value: "FM radio with RDS in the BTHFMRDS2.0 module D6000"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 111, p. 122-123; doc:rm207/Sch207 p. 4"
+  bluetooth:
+    value: "BTHFMRDS2.0 module D6000 (drawn BTHFMRDS2.0M_ESA12), BT and FM in one module"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 111; doc:rm207/Sch207 p. 4"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 17-18"
+  usb:
+    value: "USB 2.0 full speed, mini-USB"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 117"
+  connector:
+    value: "mini-USB, AV connector, 2 mm charger, battery X2070"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 17, p. 111"
+  vibra:
+    value: "output on N2200"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 120"
+  lights:
+    value: "four LEDs on the main board and four in the display module"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 120"
+  sensors:
+    value: "hall IC N2550 for the fold; battery NTC"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 111, p. 115, p. 120"
+  battery:
+    value: "one SIM via N2200; BL-5C 1020 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 115, p. 117"
+  unusual:
+    - value: "WLAN: none; GPS: A-GPS GPS5300, emergency-call only, US"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 123"
+    - value: "touch: none; TV-out: none; fold with colour sub-display; AWS band IV"
+      evidence: "[C:fw]"
+      source: "doc:rm207/L3L4-207 p. 17"
+
+boards:
+  engine:
+    value: "main board 1ZCA (b) (schematic 1ZCA_09), top/flip board 1ZCB (1ZCB_05), media-key flex 1ZCE, camera flex 1ZCD; coax board-to-board connector"
+    evidence: "[C:fw]"
+    source: "doc:rm207/L3L4-207 p. 111; doc:rm207/Sch207 p. 1, p. 5"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "HWID"
+
+firmware:
+  census:
+    value: "1 build; depth sampled: read from 1 package staged from the full library (RM207_MCUSW_04.44_DP_2.0_NA.exe); packages: listed 3 ok 1; images by role: content 2 core 1 ppm 2; versions 04.44; dates 24-09-07; decryption none needed, plain 1; the Care packing lists' versions 04.44"
+    evidence: "[C:fw]"
+    source: "census:bb5 per product type; the census of 2026-10-09"
+    note: "a build is a distinct software image (a core); a shared build counts under each type it serves"
+  library:
+    - value: "3 packages named for the type in the full library's listing; 2 versions by name, 2.0 to 04.44; 1 of them matched by a package the census walked"
+      evidence: "[C:run] [D]"
+      source: "census:bb5 listing"
+      note: "the versions as the names spell them [D]"
+    - value: "the full library, listed: 3 installers in 3 members, 0.08 GiB; package styles: CareDP x2; dp_v x1; software versions by name: 1 (04.44 .. 04.44); data-package versions: 2 (3.0 .. 4.0); variants by name: GLOBAL x2; NA x1"
+      evidence: "[C]"
+      source: "the listing of the full BB5 library, 2026-10-09 (census:bb5 listing)"
+      note: "staged for the census: RM207_MCUSW_04.44_DP_2.0_NA.exe (largest, 30 MB)"
+  versions:
+    value: "04.44"
+    evidence: "[C:fw]"
+    source: "census:bb5 versions (versions as the images spell them; read from identity-block)"
+  asic_ids:
+    value: "the containers accept the ASIC-id entries 0103192101003000 010C192101003000 (the middle digits 192101)"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "which entry is which silicon revision is not in the images; that the application engine's ids read as OMAP or Nomadik part numbers is a reading [D]"
+  core:
+    value: "the cellular software sets up an MMU and uses the TCM region registers, nothing of the ARM11 registers: the ARM926 class; architecture level v5t or later by the instruction forms"
+    evidence: "[D]"
+    source: "census:bb5 SoC (cp15::core_class_bb5)"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "devices the blocks address: CMT NOR; the table of contents at CMT 0x40000; partitions written (name=size): CMT NOLO=11688 CMT UPDAPP=389120 CMT DSP0=1417870 CMT MCUSW=17026604 CMT SWBL=524288 CMT SUSD=4096 CMT NOR_DATA_CF=1156 CMT PPM=7077888; security partitions named in the table, nothing else of them recorded: CCC, HWC, KEYS, NPC, PAPUBKEYS, PASUBTOC, PRIMAPP, R&D; flash algorithms BB5 ALGORITHM"
+    evidence: "[C:fw]"
+    source: "census:bb5 arrangement, flash layout"
+    note: "a security partition is named only, by the census's rule; the non-security partitions' addresses are in the census's records"
+  loaders:
+    value: "loaders (engine:name=class/level): CMT:NOLO=none/v5t CMT:UPDAPP=arm9/v5t"
+    evidence: "[C:fw] [D]"
+    source: "census:bb5 SoC (probe::loadmap)"
+    note: "a security partition's row keeps its name alone; the classes are derived [D]"
+  dsp:
+    value: "one DSP partition a build (DSP0): 1 distinct programs by CodeId, 1416894 bytes; the interface the software names: MDI"
+    evidence: "[C:fw]"
+    source: "census:bb5 DSP"
+    note: "a CodeId is the SHA-256 of the partition as the file holds it, inflated where compressed in place"
+  self_tests:
+    value: "22 self-tests named in a build: ST_BACKLIGHT_TEST ST_BACKUP_BATT_TEST ST_BTEMP_TEST ST_BT_SLEEP_CLK_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_CURRENT_CONS_TEST ST_EAR_DATA_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_LPRF_AUDIO_LINES_TEST ST_LPRF_IF_TEST ST_PWR_KEY_TEST ST_SEC_CAMERA_IF_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEPCLK_FREQ_TEST ST_SLEEP_X_LOOP_TEST ST_TAHVOINT_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+    note: "2 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "64 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:bb5 SoC"
+  java:
+    value: "MIDP 2.1, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:bb5 OS and UI"
+
+hardware:
+  - item: "rap3gs-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "vilma"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "betty"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "arm926-class"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "rap-dsp"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "bthfm"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "parts.fm"
+  - item: "gps5300"
+    basis: "documents"
+    from:
+      - "parts.unusual"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "stv0984"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "ahneus"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor-burst"
+    basis: "both"
+    from:
+      - "firmware.layout"
+      - "memory.flash"
+  - item: "ddr-sdram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "minisd"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "display-colour-128x160"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "display-colour-240x320"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "the builds of the packages not staged: the census read 1 of the 3 packages the listing names for the type"
+      closes_by: "census"
+      source: "census:bb5 listing"
+  remarks:
+    value: "reading:bb5 summary: 2007; S40 5th; RAP3GS v2.0E; none; AVILMA + BETTY; oddities: A-GPS GPS5300; fold; STV0984N; NOR size disputed; confidence high"
+    evidence: "[D]"
+    source: "reading:bb5 summary"
+    note: "the reading's own summary of its row: the cells above are the facts"
+
+sources:
+  readings:
+    - "reading:bb5"
+    - "census:bb5"
+  record: []
+  documents:
+    - "read: doc:rm207/L3L4-207 (Issue 1 2007-09, 132 p.: p. 17-18, p. 111-123), doc:rm207/Sch207 (8 p., text layer), doc:rm207/L1L2-8.0 p. 1; not read: doc:rm207/L3L4-210 and Sch210 (6267); missing: HWID"
+  documents_status: null
+  web: []

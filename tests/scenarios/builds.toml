@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# What the scenarios take of each build they run on: a table per build, in the catalogue's order (products by module
+# name: nhl4jx, npl5, rh20, rh37, rm37). The build itself (identity, title, pins, status) is the catalogue's
+# (src/emulator/libs/phones/ngfxe-products-*); `ngfxe factory` makes its die from those pins, with files found through
+# the library index (`ngfxe library index`, beside the data roots, never in the tree).
+#
+# Fields:
+#   menus       the build's MENU SET: which script variant a scenario runs here (menus/<set>.toml) and its goldens'
+#               shard (tests/golden/scenarios/<family>/<set>.json). Menus differ by product, not by build (measured:
+#               every item screen hashes the same across a product's builds), and not by UI platform (RH-20 and
+#               RM-37 share one platform edition, the catalogue's `ui`, with two sets).
+#   signatures  present: the runs of every scenario but a `plain` one intercept an ASSERT or a RESET, with the
+#               built-in landmark set the firmware's pairing chooses
+#
+# FROZEN: this file gains no field (ngfxe-trial-builds checks it). A new per-build fact goes in the catalogue's
+# `BuildPins` or the tests' build table (tools/testkits/ngfxe-trial-builds/src/<family>.rs).
+
+# 7250i NHL-4JX, MCU 05.41
+[nhl4jx-v0541]
+menus      = "rm37"
+signatures = "dct4"
+
+# 5140 NPL-5, MCU 03.17
+[npl5-v0317]
+menus      = "npl5"
+signatures = "dct4"
+
+# 6220 RH-20, MCU 04.08
+[rh20-0408]
+menus      = "rh20"
+signatures = "dct4"
+
+# 6220 RH-20, MCU 06.34
+[rh20-0634]
+menus      = "rh20"
+signatures = "dct4"
+
+# 3220 RH-37, MCU 06.22
+[rh37-v0622]
+menus      = "rh37"
+signatures = "dct4"
+
+# 6610i RM-37, MCU 03.10
+[rm37-0310]
+menus      = "rm37"
+signatures = "dct4"
+
+# 6610i RM-37, MCU 04.10
+[rm37-0410]
+menus      = "rm37"
+signatures = "dct4"
+
+# 6610i RM-37, MCU 04.20
+[rm37-0420]
+menus      = "rm37"
+signatures = "dct4"
+
+# 6610i RM-37, MCU 04.40
+[rm37-0440]
+menus      = "rm37"
+signatures = "dct4"

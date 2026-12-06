@@ -1,0 +1,902 @@
+schema: 7
+
+summary:
+  designator: "RH-30"
+  aliases: []
+  model: "3200"
+  names:
+    - "3200"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+    - "UPP8M v4.2E"
+  pmic:
+    - "UEMK_EDGE"
+    - "UEMC v4.4"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2003-09-11"
+  released: null
+  form_factor: "bar"
+  line: "expression"
+  weight_g: 90
+  size_mm: "107.5 x 45.1 x 20.8"
+  volume_cc: 81
+  display_in: "1.5"
+  battery_mah: 780
+  photos: 8
+  packages: 15
+  mcu_sw_versions: 9
+  first_version: "03.08"
+  last_version: "05.34"
+  census: "joined"
+  builds: 9
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 3200 was a camera phone for young trend-setters, made public by Nokia on 11 September 2003 in São Paulo
+      and launched the next day at the Nokia Totally Board event in Seville and at an event in Bangkok. Its selling
+      point was a cover of one's own: the front and back covers are clear frames for a paper insert, which could be one
+      of the designs Nokia supplied or one its owner made from a printout, a drawing or a photo taken with the phone,
+      and the box held ten blank inserts perforated to fit the keypad. Around the covers came a CIF camera with a
+      picture editor, a 128 x 128 screen of 4,096 colours, EDGE data, a stereo FM radio, a flashlight, infrared, an
+      XHTML browser, Java, multimedia messages and polyphonic ringing tones.
+    evidence: "[W]"
+    source: "nokia-2003-09-11-c; nokia-2003-09-12; nokia-de-3200 (CIF, the colours, stereo)"
+  lineup:
+    value: >-
+      Nokia's annual report for 2003 counted it, with the 3100 (RH-19), among the expression-category phones of its
+      Broad Appeal business line, and among the year's key GSM announcements as the first camera phone it made in high
+      volume at a low price; the report for the third quarter called it Nokia's first camera phone for general consumers
+      and, with the 6200 (NPL-3) and the 6220 (RH-20), one of three EDGE phones Nokia had introduced. It came in two
+      versions: this one for GSM 900, 1800 and 1900 MHz, mainly for Europe and Asia, and the RH-31 for GSM 850, 1800 and
+      1900 MHz, mainly for the Americas; shipments were expected from the fourth quarter of 2003. In São Paulo it was
+      shown beside the CDMA 6225 (RH-27) and the TDMA 6560 (RH-25). Mobile-Review read it as the 7250i (NHL-4JX) in a
+      youthful case with slightly changed software.
+    evidence: "[W] [C:fw]"
+    source: "nokia-20f-2003; nokia-2003-10-16; nokia-2003-09-12; nokia-2003-09-11-c; mobile-review-2003-12-18; the catalog: identity.relations"
+  design:
+    value: >-
+      A bar of 107.5 x 45.1 x 20.8 mm, 81 cc and 90 grams in clear plastic: the front cover holds the paper insert under
+      the keymat, the back cover another, and both come off by hand. Below the screen sit two selection keys and a
+      four-way Navi key over a silicone keymat whose keys are grouped in pairs; the power key is on top beside the strap
+      eyelet and the infrared port, and the base carries the flashlight, the charger socket and the Pop-Port connector,
+      with the camera lens in the back. Nokia supplied designs with the phone and sold packs, such as Snowboard, Street
+      life and Urban-chic, each with a matching wallpaper and ringing tone, and its PC Suite could turn its owner's
+      photos into new inserts. Mobile-Review found that the smooth plastic scratched within days and that the paired
+      keys caused typing errors.
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-3200 (the size, the weight, the keys); nokia-guide-3200 (the covers, the connectors, the flashlight, PC Suite); mobile-review-2003-12-18 (the paired keys, the top, the plastic); nokia-2003-09-12 (the packs); the catalog: parts.keypad"
+  inside:
+    value: >-
+      Inside it is a UPP8M version 3.5 phone with a UEMK EDGE power chip and a Helgo radio chip on the main board, the
+      keys on a board of their own; from hardware id 1606 a UPP8M version 4.2E and a UEMC power chip took their place,
+      with MCU software 5.29 or 5.31. One package holds 64 Mbit of NOR flash and 4 Mbit of SRAM, in later versions 16
+      Mbit of pseudo-static RAM, beside the processor's own 8 Mbit. The CIF camera reaches the processor through an
+      STV0900 accelerator on the display's serial lines, as in the 6220 (RH-20); the screen is a passive-matrix colour
+      STN glass of 130 x 130 pixels; a TEA5767 receives FM stereo, an LM4855 stereo amplifier drives the hands-free
+      speaker and an RPM960 module the infrared link. White LEDs light the screen and the keys, and two very bright LEDs
+      make the flashlight. There is no Bluetooth and no USB.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.pmic, silicon.rf, boards.engine, boards.hwid, memory.flash, memory.ram, silicon.companions, parts.camera, parts.display, parts.fm, parts.audio, parts.irda, parts.lights, parts.bluetooth, parts.usb; the catalog: RH-31 parts.lights, RH-31 parts.unusual"
+  reception:
+    value: >-
+      Mobile-Review's review, published in English on 18 December 2003, liked the covers, which a 15-year-old neighbour
+      of the reviewer redid on his own without a template, though the cutter Nokia had planned was not in the box and
+      had to be ordered. It praised the radio's sound, the bright flashlight and the return of infrared to the 3000
+      series, and found the photos good once on a computer, but the smooth plastic scratched within days, the paired
+      keys led to mistakes and some colour themes hid the status icons. At about 300 dollars it judged the phone too
+      dear, worth 250 at most. Wikipedia reports 3.5 out of 5 from CNET for the AT&T version in April 2004 and 7 out of
+      10 from PhoneArena. In September 2004 Mobile-Review recalled it as the first of its class with an FM tuner,
+      infrared, ample memory and covers made from one's own photos, held back only by its price.
+    evidence: "[W]"
+    source: "mobile-review-2003-12-18; wikipedia-3200 (CNET, PhoneArena); mobile-review-2004-09-13 (September 2004)"
+  after:
+    value: >-
+      Mobile-Review's review of the 3220 (RH-37) in September 2004 called the 3200 its previous model and regretted that
+      the newer phone had dropped the FM radio and infrared, and GSMArena's review of the 3220 named the 3200 its
+      closest relative; Wikipedia's infobox names the 3220 as the successor, without a reference. No Nokia source read
+      names one. Nokia's annual report, filed in February 2004, listed the 3200 both among its current phones and among
+      those planned for release in 2004, and its car kits of March and June 2004 still served it. Its builds in the
+      library, MCU software 3.08 to 5.34, are dated from 11 October 2003 to 11 February 2005, and Nokia's list of the
+      latest software in mid-2007 still gave 5.34 for it.
+    evidence: "[W] [C:fw]"
+    source: "mobile-review-2004-09-13; gsmarena-review-2004-08-22; wikipedia-3200; nokia-20f-2003; nokia-2004-03-17-d; nokia-2004-06-02; the catalog: firmware.census, firmware.versions, identity.dates"
+  notable:
+    - value: >-
+        The first Nokia phone with cut-out covers: clear covers that frame a paper insert, which its owner could print,
+        draw or make from the phone's own photos
+      evidence: "[W]"
+      source: "nokia-2003-09-12; nokia-guide-3200"
+      note: "Nokia's release: 'the first Nokia phone to offer cut-out covers'"
+    - value: >-
+        Nokia called it its first camera phone for general consumers, and the first it made in high volume at a low
+        price
+      evidence: "[W]"
+      source: "nokia-2003-10-16; nokia-20f-2003; nokia-2004-01-22"
+      note: "Nokia's annual report: 'the company's first high-volume, affordable camera phone'"
+    - value: >-
+        A flashlight of two very bright LEDs sits in the base of the phone, switched on by holding the star key in
+        standby
+      evidence: "[W] [C:fw]"
+      source: "nokia-guide-3200; mobile-review-2003-12-18 (the star key); the catalog: RH-31 parts.lights"
+    - value: >-
+        Mobile-Review named it the phone with which Nokia introduced automatic volume control, the call volume rising in
+        the street and falling back indoors
+      evidence: "[W]"
+      source: "mobile-review-2003-12-18; nokia-de-3200"
+    - value: >-
+        One product type over two generations of chips: from hardware id 1606 a UPP8M version 4.2E and a UEMC power chip
+        took the place of the version 3.5 and the UEMK EDGE
+      evidence: "[C:fw]"
+      source: "the catalog: parts.unusual, boards.hwid"
+    - value: >-
+        Its camera reaches the processor as the 6220's does, through an STV0900 accelerator on the display's serial
+        lines; Mobile-Review read the whole phone as a 7250i (NHL-4JX) in a new case
+      evidence: "[C:fw] [W]"
+      source: "the catalog: silicon.companions, RH-31 parts.unusual; mobile-review-2003-12-18"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-3200 (a candybar); nokia-de-3200 (the size); the catalog: parts.keypad"
+  dimensions:
+    value: "107.5 x 45.1 x 20.8 mm; 81 cc"
+    evidence: "[W]"
+    source: "nokia-de-3200; mobile-review-2003-12-18; gsmarena-2004 (rounded to 108 x 45 x 21 mm)"
+  weight:
+    value: "90 g"
+    evidence: "[W]"
+    source: "nokia-de-3200; gsmarena-2004; mobile-review-2003-12-18"
+  display:
+    value: "1.5 in, 128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN); an active area of 27.3 x 27.3 mm; five lines of text"
+    evidence: "[W] [D] [C:fw]"
+    source: "nokia-de-3200; gsmarena-2004 (CSTN); the catalog: parts.display (a 130 x 130 glass)"
+    note: "the inches derived from Nokia's active area: a diagonal of 38.6 mm, 1.52 in; Mobile-Review measured 28 x 28 mm"
+  battery:
+    - value: "BLD-3, Li-Ion, 780 mAh"
+      evidence: "[W]"
+      source: "nokia-de-3200; nokia-guide-3200 (the BLD-3); gsmarena-2004; mobile-review-2003-12-18"
+      note: "a full charge took about two hours (Nokia's guide), a little over one and a half in Mobile-Review's test"
+    - value: "BLD-3, Li-Ion, 720 mAh"
+      evidence: "[C:fw]"
+      source: "the catalog: RM-37 parts.battery"
+      note: "the 6610i's service manual gives the BLD-3 720 mAh (780 mAh in one table), the figure the catalog's 6220 and 7250i publish; the 3200's own battery cell is unread; disagrees with Nokia Germany's 780 mAh for the 3200; not published"
+  endurance:
+    value: "talk up to 2-4 h; standby up to 6-12 days"
+    evidence: "[W]"
+    source: "nokia-de-3200; gsmarena-2004 (144-288 h)"
+    note: "Mobile-Review gave the maker's figures as 4 h and 250 h; its sample lasted three days with 45 minutes of calls and 25 of games a day"
+  camera:
+    value: "CIF, 352 x 288 pixels, JPEG, with a night mode, a 10-second self-timer and a small portrait size for contacts; a picture editor with frames and clip art; the lens in the back"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-3200; mobile-review-2003-12-18 (JPEG, the editor); nokia-guide-3200 (the lens); the catalog: parts.camera"
+  memory:
+    value: "1 MB shared by multimedia messages (up to 100 kB each), the gallery's images and tones, Java applications (up to 64 kB each) and voice recordings; contacts up to 256 entries, 50 text messages and 100 calendar notes; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-3200; gsmarena-2004; mobile-review-2003-12-18 (1 MB); the catalog: memory.card"
+    note: "Mobile-Review counted at most 250 contacts"
+  connectivity:
+    value: "GSM 900/1800/1900 with EDGE, GPRS (class 10), HSCSD and CSD; infrared; the Pop-Port connector, with the DKU-5 cable for a computer; PC Suite; no Bluetooth, no USB function"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-3200; nokia-2003-09-12; the catalog: identity.radio, parts.irda, parts.bluetooth, parts.usb"
+  media:
+    value: "stereo FM radio, with the headset as its aerial and a radio alarm; the CIF camera; polyphonic ringing tones; multimedia messages and e-mail by SMS; a voice recorder (clips up to 1 minute); Java (MIDP 1.0) with Virtual Me and Bounce; an XHTML browser (WAP 2.0) over a WAP 1.2.1 stack; a lunar calendar; a hands-free speaker; a flashlight"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-3200; mobile-review-2003-12-18 (the aerial); the catalog: firmware.java, parts.fm"
+  colours:
+    value: "clear front and back covers that show a paper cut-out design: three designs came with the phone, and design packs such as Snowboard, Street life and Urban-chic, each with a matching wallpaper and ringing tone, were sold"
+    evidence: "[W]"
+    source: "nokia-2003-09-12; nokia-de-3200 (the packs)"
+    note: "Nokia names no body colour: the covers are clear and the colour comes from the insert; Nokia's press photos show inserts, one with glitter"
+  side_keys:
+    value: "power top"
+    evidence: "[D]"
+    source: "the catalog: about.design"
+  price:
+    - value: "EUR 179, recommended retail price without a contract, in Germany"
+      evidence: "[W]"
+      source: "nokia-de-3200-price"
+      note: "Nokia Germany's page as captured on 12 March 2005; Nokia's release gives no price"
+    - value: "USD 300, retail price in December 2003"
+      evidence: "[W]"
+      source: "mobile-review-2003-12-18"
+      note: "the review's figure, not Nokia's: a price of another time, not a disagreement; it judged 250 dollars the right price"
+  market:
+    value: "Europe and Asia-Pacific"
+    evidence: "[W]"
+    source: "nokia-2003-09-12"
+    note: "for trend-setting young people; Nokia's release names the GSM 900/1800/1900 version primarily for European and Asian markets, shipping from the fourth quarter of 2003; the RH-31 served the Americas"
+  line:
+    value: "expression"
+    evidence: "[W]"
+    source: "nokia-20f-2003"
+    note: "Nokia's annual report: 'the Nokia 3100 and Nokia 3200 in the expression category'"
+  predecessor:
+    value: "the 3100 (RH-19)"
+    evidence: "[W]"
+    source: "wikipedia-3200"
+    note: "Wikipedia's infobox alone, without a reference (its text calls the 3200 an update of the 3100); Mobile-Review read the 3200 as the 7250i in a new case; no Nokia source read names a predecessor"
+  successor:
+    value: "the 3220 (RH-37)"
+    evidence: "[W]"
+    source: "mobile-review-2004-09-13; gsmarena-review-2004-08-22; wikipedia-3200"
+    note: "Mobile-Review's review of the 3220 calls the 3200 the previous model, GSMArena's its closest relative, and Wikipedia's infobox names the 3220; no Nokia source read names a successor"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Mobile-Review in 2004 wrote of the 3200's success but named its price as the brake on sales; Wikipedia says, without a reference, that it was less popular than the 3100"
+  sales_package:
+    value: "the phone, a charger, the user's guide, a stereo headset, three cut-out designs (one fitted), ten blank perforated sheets for printing new ones and a wrist strap"
+    evidence: "[W]"
+    source: "mobile-review-2003-12-18; nokia-2003-09-12 (the designs, the blanks)"
+    note: "the review's sample; the cutter Nokia had planned for the box was missing and could be ordered from Nokia"
+
+photos:
+  - file: "dct4/3200-rh30/lead.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "clear"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/*"
+    image_url: "https://web.archive.org/web/20051103014722id_/http://www.nokia.co.uk:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/n3200_high_front.zip"
+    date_read: "2026-10-09"
+    sha256: "722809082f9eb4497fdcd8b54efca04c6927b564ec7fc2bdc78f19908afed2ca"
+    bytes: 2244828
+    width: 610
+    height: 915
+    file_sha256: "bb880294f7ea49edd090d6be8649af6a17ac579254949fa0d90a120f88e0b9da"
+    file_bytes: 34896
+    file_width: 610
+    file_height: 915
+    note: "cut-out cover with a glitter insert, a game on the display, front; Nokia press photo, from the Asia-Pacific press site's high-resolution download"
+  - file: "dct4/3200-rh30/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20031005030658/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=3200"
+    image_url: "https://web.archive.org/web/20031103180022id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/3200_1_lowres.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "47735552a68a4394e961c33ed0b485396593e829123179688ac6e53cb2df92fb"
+    bytes: 63471
+    width: 539
+    height: 650
+    file_sha256: "4ec4b0e65764f0b4acbd8bd16e356bae9a5172a7ad7213a6693a330a6cb91789"
+    file_bytes: 45148
+    file_width: 539
+    file_height: 650
+    note: "three phones fanned out, white ground, each with another paper insert behind its clear covers: green with lettering, orange bricks and blue swirls; the press photo bank's low-resolution picture 3200_1 (Nokia Austria's pool has the same file); its high-resolution ZIP not archived"
+  - file: "dct4/3200-rh30/front-clear.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "clear"
+    cover: "a paper insert in green, salmon and black"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20031005030658/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=3200"
+    image_url: "https://web.archive.org/web/20030919052636id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/3200_2_lowres.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "3ceec62f625dd3b4d1b48bc3d559844a9fd0a2eee53b764a93f737800d40293a"
+    bytes: 49204
+    width: 289
+    height: 650
+    file_sha256: "87f148ab41579be1427e2ec9ca71932acf782ae4eed9097e92f72c39d7447618"
+    file_bytes: 35662
+    file_width: 289
+    file_height: 650
+    note: "front on, white ground, the standby screen on the display; the bank's low-resolution picture 3200_2 (Nokia Switzerland's pool has the same file; Nokia Asia's Flash a smaller cut-out)"
+  - file: "dct4/3200-rh30/front-clear-2.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "clear"
+    cover: "a paper insert of orange and red bricks"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20031005030658/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=3200"
+    image_url: "https://web.archive.org/web/20060522052246id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/3200_3_lowres.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "8a2e6d7b0657f80795cc36b205c5e48432f82ae728a9870a4b82a7f8aef1a7ed"
+    bytes: 54781
+    width: 289
+    height: 650
+    file_sha256: "5ddeee854a4e6452494a189974318ffb11d9161982bfd9d70bfb7f49faeb19a2"
+    file_bytes: 39326
+    file_width: 289
+    file_height: 650
+    note: "front on, white ground, the insert's pattern repeated as the display's wallpaper; the bank's low-resolution picture 3200_3 (Nokia Switzerland's pool has the same file; Nokia Asia's Flash a smaller cut-out)"
+  - file: "dct4/3200-rh30/back-clear.webp"
+    original_format: "jpg"
+    view: "back"
+    colour: "clear"
+    cover: "a paper insert of blue swirls"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20031005030658/http://www.nokia.com:80/nokia/0,8764,33325,00.html?appId=3200"
+    image_url: "https://web.archive.org/web/20031003200319id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/3200_4_lowres.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "9cbe3d51d80dc0c79dd420d345eb82f7d96f48ad9d186020743733f87019b843"
+    bytes: 53331
+    width: 295
+    height: 650
+    file_sha256: "9f256126ee810c91d3484d8118076fa33613d0cb9a6af98f40a716550a5d002c"
+    file_bytes: 39658
+    file_width: 295
+    file_height: 650
+    note: "the back square on, the camera's lens at the top, white ground; the bank's low-resolution picture 3200_4 (Nokia Switzerland's pool has the same file)"
+  - file: "dct4/3200-rh30/back-clear-2.webp"
+    original_format: "tif"
+    view: "back"
+    colour: "clear"
+    cover: "a black paper insert printed with cartoon creatures"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/*"
+    image_url: "https://web.archive.org/web/20051229093314id_/http://www.nokia-asia.com:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/n3200_high_back.zip"
+    date_read: "2026-10-12"
+    sha256: "d0af225099bd63cbfa50c29597d4992470e34e1b9c906488400bf1d1cc061293"
+    bytes: 2241240
+    width: 610
+    height: 915
+    file_sha256: "6ce989ec55a17c712e6f5eff3f06530906ebf347d53574817d864853bdbea312"
+    file_bytes: 23546
+    file_width: 533
+    file_height: 800
+    note: "the back square on, white ground, its insert lettered Nature Park like the game on the lead's display; a CMYK TIFF of the Asia-Pacific press site's high-resolution download, the back paired with the lead's front (its low-resolution JPEG a smaller copy)"
+  - file: "dct4/3200-rh30/angled-clear.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "clear"
+    cover: "a paper insert of blue swirls"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3200/_Content/_Static_Files/*"
+    image_url: "https://web.archive.org/web/20070225044429id_/http://www.nokia.com:80/BaseProject/Sites/NOKIA_MAIN_18022/CDA/Categories/Phones/PhoneModels/Nokia3200/_Content/_Static_Files/3200_mainpage_noflash.jpg"
+    date_read: "2026-10-12"
+    sha256: "280093a29c9ab15cafcd10e2e195fff2f89ef55353eb99ecb4faf8f9ca700b1c"
+    bytes: 19665
+    width: 262
+    height: 404
+    file_sha256: "a88bd50add4986f244dbad3aeb96c941cbaa8d5a5034696acfad9555ce18ff5e"
+    file_bytes: 14742
+    file_width: 262
+    file_height: 404
+    note: "the front at an angle over an orange painted corner; the main picture of Nokia's 3200 page (2005 to 2007); Nokia USA's zoom picture is the same view with its icon"
+  - file: "dct4/3200-rh30/front-clear-3.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "clear"
+    cover: "a paper insert of blue swirls"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokiausa.com/images/phn/194x320/*"
+    image_url: "https://web.archive.org/web/20041211110251id_/http://www.nokiausa.com:80/images/phn/194x320/ph_3200_phd.jpg"
+    date_read: "2026-10-12"
+    sha256: "001b673b2604fa4771cf88041037d1c032acc72cf21bf6b88aa55d29f44ba7e2"
+    bytes: 18086
+    width: 194
+    height: 320
+    file_sha256: "5caecf36087e49c3de8ee4bfb61040436f742671bdf9ee379789e33b51df5293"
+    file_bytes: 9604
+    file_width: 194
+    file_height: 320
+    note: "front on, white ground; Nokia USA's product picture of the 3200 (2004), so the Americas' RH-31, whose pictures this folder holds; Nokia Asia's Flash has the same photograph smaller with the standby screen on its display"
+
+identity:
+  designator:
+    - value: "RH-30"
+      evidence: "[C]"
+      source: "prior:manifest row 47"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RH-30/31`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (DCT-4-generation baseband per the manual)"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 4, p. 8"
+  names:
+    - value: "Nokia 3200"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/01-rh30-genl p. 3; zip name"
+    - value: "the builds' product strings: Nokia 3200"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RH-30 and RH-31 share the radio module 1AO and differ in mechanics; RM-11 (3205, CDMA) is a different engine in the same zip"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/01-rh30-genl p. 3"
+  radio:
+    value: "triple band as printed for RH-30/RH-31: GSM 850/900, 1800, 1900; GPRS, EDGE (power class E2)"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/01-rh30-genl p. 3"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "platform not named"
+    - value: "two soft keys, 4-way scroll, 130x130 4096-colour display"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/01-rh30-genl p. 7-8; 07-rh30-sysmod p. 51"
+    - value: "S40 1st"
+      evidence: "[D]"
+      source: "prior:manifest row 47"
+      note: "derived from the display class and the die"
+  announced:
+    - value: "2003-09-11"
+      evidence: "[W]"
+      source: "https://www.sec.gov/Archives/edgar/data/924613/000110465903021974/a03-3806_16k.htm, read 2026-10-10"
+      note: "Nokia's release: Nokia's release of 11 September 2003 (Sao Paulo), as enclosed in its Form 6-K: 'Nokia also debuted the tri-band GSM Nokia 3200' [SEC EDGAR, Nokia's Form 6-K]"
+    - value: "2003-09-12"
+      evidence: "[W]"
+      source: "http://press.nokia.com/PR/200309/917189_5.html (http://web.archive.org/web/20030919020953/http://press.nokia.com/PR/200309/917189_5.html), read 2026-10-10"
+      note: "Nokia's release: the 3200's own release: it 'took centre stage today' at Nokia Totally Board (Sevilla) and in Bangkok"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports. The release of 12 September 2003 describes two versions, GSM 900/1800/1900 and GSM 850/1800/1900: RH-30 and RH-31 are told apart by the default band only (the catalog) || on sale by 2003-12-05 (https://mobile-review.com/review/nokia-3200.shtml: Mobile-review review, 'Опубликовано — 5 декабря 2003 г.': 'В данный момент ... ее стоимость составляет около 300 долларов' (currently costs about $300)) — an upper bound, not the first sale, so not published"
+  dates:
+    - value: "manual Issue 1 10/2003, Issue 2 11/2004"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/01-rh30-genl p. 3"
+    - value: "latest MCU SW 5.34 (data package 17.0) in Nokia's list of mid-2007"
+      evidence: "[C:fw]"
+      source: "doc:service-bulletins/latest_softwares (2).xls sheet 'latest software' r. 24"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 8"
+  main_asic:
+    - value: "UPP8M V3.5 F751542I UBGA144 C035, D400, 4375019 (PWB 1bj_09 and 1bj_11)"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/02-rh30-parts p. 11, p. 24"
+    - value: "from HWID 1606: UPP8M V4.2E F761806 C027 UBGA144, 4377013, with MCU SW 5.29/5.31"
+      evidence: "[C:fw]"
+      source: "doc:rh30/Service Bulletins/New HWID version 1606 p. 1"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1120 1130 1131 2142 2140"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "MCU core not named here"
+    - value: "UPP holds an 8 kbyte MCU boot ROM and a 4 kbyte cache"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 37"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCTCXO (G501) through Helgo to the UPP slicer; RFBUSCLK 13 MHz, CBUSCLK 1 MHz; 32 kHz from the UEM; UPP core 1.0/1.3/1.5 V"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 8, p. 37; 02-rh30-parts p. 11"
+  dsp:
+    - value: "one DSP inside the UPP"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 7"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 47)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names none"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    - value: "UEMK_EDGE WDENA TO25 TFBGA168, D200, 4370959"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/02-rh30-parts p. 11, p. 24"
+    - value: "from HWID 1606: UEMC 4.4 LF W/DOG ENA VCORE1V5, 4376401"
+      evidence: "[C:fw]"
+      source: "doc:rh30/Service Bulletins/New HWID version 1606 p. 1"
+  companions:
+    value: "camera hardware accelerator STV0900 V3.2 6x6 BGA (D970, 4370955; on 1bj_11 code 4377033) between the UPP LCD/camera serial lines and the CIF camera (CCP/CCI); accelerator lines on UPP GenIO(26), (27), (28) and (3) as the figure labels them; FM receiver; stereo amplifier LM4855"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/02-rh30-parts p. 11, p. 24; 07-rh30-sysmod p. 31, p. 35"
+  rf:
+    value: "HELGO73A TFBGA108 (N500, 4370949); PA PF09003BN 900/1800/1900 (N700, 4350427); VCO 3296-3980 MHz (G500)"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/02-rh30-parts p. 11-12"
+
+memory:
+  flash:
+    - value: "64 Mbit (4M x16) burst NOR with multiplexed bus, read-while-write, in the combo D450: 4341531 (M-die, 1bj_09) / 4347037 (A-die, 1bj_11) 'COMBO 64M NOR + 4M SRAM FBGA44' -> 4347063 ST 'COMBO 64M NOR + 16M PSRAM TFBGA44', MCU SW 4.16 or later"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/02-rh30-parts p. 11, p. 24; 07-rh30-sysmod p. 37; doc:rh30/Service Bulletins/Combo memory changed version 3 p. 1"
+    - value: "by the images: the flash driver lists 4 parts of 2 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "4 Mbit SRAM in the combo (16 Mbit PSRAM with the ST combo) + 8 Mbit (512k x16) PDRAM inside the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 37; doc:rh30/Service Bulletins/Combo memory changed version 3 p. 1"
+  nand_combo:
+    value: "combo NOR 64 Mbit + SRAM 4 Mbit, later + PSRAM 16 Mbit; no NAND"
+    evidence: "[C:fw]"
+    source: "as flash/ram"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/01-rh30-genl p. 7-8"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described"
+
+parts:
+  display:
+    value: "130x130 passive matrix colour STN (CSTN), 12 bpp, 4096 colours; LCD module I006 4850291; 10-pin board-to-board"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 51, p. 53; 02-rh30-parts p. 6"
+  keypad:
+    value: "bar; 5x4 matrix on the UI PWB 1bk to the UPP keyboard interface: 12 digit keys, 4 navi keys, 2 soft keys, send, end, volume up/down; power key on the UEM"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 51-52"
+  camera:
+    value: "CIF camera module 352x288 (I012, 4858003 -> 4858021), CCP/CCI through the hardware accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 31; doc:rh30/Service Bulletins/New CIF camera module p. 1"
+  audio:
+    value: "IHF speaker on the stereo amplifier LM4855 (N150, 4341417; 4341659 on 1bj_11), controlled by the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/02-rh30-parts p. 12, p. 26; 07-rh30-sysmod p. 35, p. 57"
+  fm:
+    value: "stereo FM receiver TEA5767HN (N356, 4341427), controlled by the MCU"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/02-rh30-parts p. 12; 07-rh30-sysmod p. 30"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/01-rh30-genl p. 7-8"
+  irda:
+    value: "IrDA RPM960-H7 1.152 Mbit/s (N350, 4860121); interface in the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/02-rh30-parts p. 12; 07-rh30-sysmod p. 31"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 59"
+  connector:
+    value: "Pop-Port system connector with ACI + charger socket"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 21, p. 59"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/01-rh30-genl p. 7; 07-rh30-sysmod p. 51"
+  lights:
+    value: "white LEDs through a step-up DC/DC LED driver (TK11851, N300) enabled by the UEM CallLED1 output"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/07-rh30-sysmod p. 55-56; 02-rh30-parts p. 12"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "none named"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "one product type spans two UPP generations (V3.5 -> V4.2E) and two PMIC kinds (UEMK_EDGE -> UEMC) by HWID"
+    evidence: "[C:fw]"
+    source: "doc:rh30/Service Bulletins/New HWID version 1606 p. 1"
+
+boards:
+  engine:
+    value: "radio module 1AO (basic transceiver 0202020), main PWB 1bj, UI PWB 1bk; PWB 1bj_09 and 1bj_11 in Issue 2"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2004-11 RH-30 RH-31/01-rh30-genl p. 3; 07-rh30-sysmod p. 7; 02-rh30-parts p. 11, p. 24"
+  hwid:
+    value: "HWID 1601 = PWB 1bj_16 (new power switch); HWID 1605 = RoHS parts on 1bj_16; HWID 1606 = UPP8M V4.2E + UEMC, MCU SW 5.29/5.31 required"
+    evidence: "[C:fw]"
+    source: "doc:rh30/Service Bulletins/New HWID version 1601 p. 1; New RoHS compliant HWID 1605 p. 1; New HWID version 1606 p. 1"
+
+firmware:
+  census:
+    value: "9 builds; packages that name the type: ok 30; more on its shelf that name no type: empty 2 ok 6; images by role: mcu 10 ppm 627; versions a3.08 to 5.34; dates 11-10-03 to 11-02-05; decryption supported 9; builds shared with RH-31"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "15 packages; 9 MCU SW versions, 03.08 to 05.34"
+    evidence: "[C]"
+    source: "prior:manifest row 47"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "a3.08, a3.12, a3.13, 4.16, 4.17, 4.18, 5.29, 5.31, 5.34"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1120 1130 1131 2142 2140; by build: a3.08 to a3.13: 0120 0121 1120 1130 1131; 4.16 to 4.18: 0120 0121 1120 1130 1131 2142; 5.29 to 5.34: 0120 0121 1120 1130 1131 2140 2142"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000, 0x03000000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 00EC:22F0 00EC:22F2 00EC:22FA 0020:88C0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names none; distinct programs by CodeId: dsp 9; bytes: dsp 507644; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "17-19 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "162 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "upp8m-v4"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk-edge"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "uemc"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "helgo73a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "cam-vv6450"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "ir-rpm960"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor64-sram4"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP8M v3.5 / UEMK_EDGE (prior:manifest row 47)"
+      finding: "plus, from HWID 1606: UPP8M V4.2E F761806 (4377013) + UEMC 4.4 (4376401), MCU SW 5.29 / 5.31 required"
+      source: "reading:dct4: bulletin 'New HWID version 1606' p. 1"
+  questions:
+    - question: "two UPP generations under one product type: which builds accept which die (MCU SW floors 5.29 / 5.31 on the 3200)"
+      closes_by: "answered"
+      source: "reading:dct4"
+      answer: "answered [C:fw]: the accepted ASIC ids by build -- a3.08 to a3.13: 0120 0121 1120 1130 1131; 4.16 to 4.18: 0120 0121 1120 1130 1131 2142; 5.29 to 5.34: 0120 0121 1120 1130 1131 2140 2142 (census:dct4 for the catalog, item 3)"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 47
+      designator: "RH-30"
+      family: "UPP8M v3.x"
+      model: "3200"
+      network: "GSM"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMK_EDGE"
+      packages: 15
+      mcu_sw_versions: 9
+      first_version: "03.08"
+      last_version: "05.34"
+  documents:
+    - "doc:rh30: L1/L2 (two), L3 1.0, L3/L4 Issue 1 2003-10 and Issue 2 2004-11 (RH-30/RH-31), L3/L4 for RM-11 (two issues), repair hints, RM-11 schematics, 30 service bulletins (one unreadable: 'Special component handling for RH-30 version 2'). Read: genl p. 3, 7-8, sysmod p. 7-8, 31, 37, 51-52, parts p. 6, 11-12, 14, 24, 26, bulletins HWID 1601/1605/1606, combo memory v3, CIF camera."
+  documents_status: null
+  web:
+    - key: "nokia-2003-09-11-c"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia focuses on Latin America with new phones and innovative strategy"
+      date: "2003-09-11"
+      url: "http://press.nokia.com/PR/200309/917117_5.html"
+      archived: "http://web.archive.org/web/20030920050917/http://press.nokia.com/PR/200309/917117_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-09-12"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 3200 Phone Offers 'Do-It-Yourself' Personalization for Mobile Trendsetters"
+      date: "2003-09-12"
+      url: "http://press.nokia.com/PR/200309/917189_5.html"
+      archived: "http://web.archive.org/web/20030919020953/http://press.nokia.com/PR/200309/917189_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-10-16"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Strong volume growth and excellent profitability in mobile phones - Nokia meets third-quarter sales and EPS targets"
+      date: "2003-10-16"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000110465903022938/a03-4127_16k.htm"
+      archived: null
+      read: "2026-10-12"
+    - key: "nokia-2004-01-22"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia closes 2003 with excellent fourth quarter"
+      date: "2004-01-22"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000110465904001557/a04-1491_16k.htm"
+      archived: null
+      read: "2026-10-12"
+    - key: "nokia-20f-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Form 20-F, annual report for the fiscal year ended December 31, 2003"
+      date: "2004-02-06"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000104746904003423/a2127459z20-f.htm"
+      archived: null
+      read: "2026-10-12"
+    - key: "nokia-2004-03-17-d"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia Advanced Car Kit offers compatibility with a variety of mobile phones"
+      date: "2004-03-17"
+      url: "http://press.nokia.com/PR/200403/938361_5.html"
+      archived: "http://web.archive.org/web/20040411100324/http://press.nokia.com/PR/200403/938361_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-06-02"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "New Nokia Plug-In Car Handsfree easy to install and compatible with a wide variety of mobile phones"
+      date: "2004-06-02"
+      url: "http://press.nokia.com/PR/200406/947825_5.html"
+      archived: "http://web.archive.org/web/20040603194920/http://press.nokia.com/PR/200406/947825_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-3200"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User's Guide for Nokia 3200, issue 2"
+      date: "2004"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_3200_UG_en.pdf"
+      archived: "http://web.archive.org/web/20040720011033/http://nds1.nokia.com:80/phones/files/guides/Nokia_3200_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-de-3200"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - 3200 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/3200/funktionen/64558.html"
+      archived: "http://web.archive.org/web/20031003092128/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/3200/funktionen/64558.html"
+      read: "2026-10-12"
+    - key: "nokia-de-3200-price"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia Deutschland - Mobiltelefone - Nokia 3200 - Preisinformation"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/3200/preisinformation/140378.html"
+      archived: "http://web.archive.org/web/20050312043828/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/3200/preisinformation/140378.html"
+      read: "2026-10-12"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 3200 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_3200-528.php"
+      archived: "http://web.archive.org/web/20041010045014/http://www.gsmarena.com:80/nokia_3200-528.php"
+      read: "2026-10-12"
+    - key: "mobile-review-2003-12-18"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 3200"
+      date: "2003-12-18"
+      url: "http://www.mobile-review.com/review/nokia-3200-en.shtml"
+      archived: "http://web.archive.org/web/20031221154402/http://www.mobile-review.com:80/review/nokia-3200-en.shtml"
+      read: "2026-10-12"
+    - key: "mobile-review-2004-09-13"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Review GSM-phone Nokia 3220"
+      date: "2004-09-13"
+      url: "http://www.mobile-review.com/review/nokia-3220-en.shtml"
+      archived: "http://web.archive.org/web/20040915000433/http://www.mobile-review.com:80/review/nokia-3220-en.shtml"
+      read: "2026-10-11"
+    - key: "gsmarena-review-2004-08-22"
+      kind: "review"
+      publisher: "GSMArena"
+      title: "Nokia 3220 review: Game of light (page 1, from MobilMania.cz)"
+      date: "2004-08-22"
+      url: "https://www.gsmarena.com/nokia_3220-review-12.php"
+      archived: "http://web.archive.org/web/20040823205219/http://www.gsmarena.com:80/nokia_3220-review-12.php"
+      read: "2026-10-11"
+    - key: "wikipedia-3200"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 3200"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_3200"
+      archived: null
+      read: "2026-10-12"

@@ -1,0 +1,490 @@
+schema: 7
+
+summary:
+  designator: "RM-291"
+  aliases: []
+  model: "2626"
+  names:
+    - "2626"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP4M v4.3"
+    - "UPP4M v3"
+  pmic:
+    - "UEMCLite v3.0"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40"
+  announced: "2006-11-28"
+  released: "2006"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 9
+  mcu_sw_versions: 4
+  first_version: "03.51"
+  last_version: "06.81"
+  census: "joined"
+  builds: 4
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/2626-rm291/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds3.nokia.com/pressphotos/public/global/devices/2626/*"
+    image_url: "https://web.archive.org/web/20070109000252id_/http://nds3.nokia.com:80/pressphotos/public/global/devices/2626/n2626_01_hires.zip"
+    date_read: "2026-10-09"
+    sha256: "9d0035687923bb1472be621e93cceb68fd8862d7d84f6170631965156dcd27de"
+    bytes: 1542605
+    width: 2081
+    height: 3543
+    file_sha256: "0bb3a7255ab0ac0883114483d5ba1f2d43448930575ca0fe2216a503509202a3"
+    file_bytes: 25670
+    file_width: 705
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: front, with the headset; white and pink, front on with the stereo headset, white ground; Nokia press photo from the press bank's hi-res ZIP; the source is a folder: archive listing of the press-bank folder; no linking page read"
+
+identity:
+  designator:
+    value: "RM-291"
+    evidence: "[C]"
+    source: "prior:manifest row 125"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the manual describes UPP as the digital ASIC of the 'DCT4 generation' baseband)"
+    evidence: "[C:fw]"
+    source: "Z p.176"
+  names:
+    - value: "2626 (RM-291, EU version)"
+      evidence: "[C:fw]"
+      source: "Z p.17"
+    - value: "the builds' product strings: Nokia 2626"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "2610 RH-86/RH-87: identical changeable-component table; component layouts reference board 1jv_30a"
+    evidence: "[C:fw]"
+    source: "prior:matrix; Z p.33"
+  radio:
+    value: "EGSM 900/1800 dual band; GPRS class B multislot class 6; AMR/HR/FR/EFR"
+    evidence: "[C:fw]"
+    source: "Z p.17-18"
+  ui_platform:
+    - value: "Series 40 ('Nokia Series 40 User interface', 'Douglas 4 platform', '4UI-style'); MMS, IM, e-mail"
+      evidence: "[C:fw]"
+      source: "Z p.17-18"
+    - value: null
+      evidence: "[U]"
+      note: "edition"
+    - value: "S40"
+      evidence: "[S]"
+      source: "prior:manifest row 125"
+      note: "the edition is unknown"
+  announced:
+    value: "2006-11-28"
+    evidence: "[W]"
+    source: "http://www.nokia.com/press/press-releases/showpressrelease?newsid=1090467 (http://web.archive.org/web/20100301063028/http://www.nokia.com/press/press-releases/showpressrelease?newsid=1090467), read 2026-10-10"
+    note: "Nokia's release: 'Nokia announced four new mobile phones … the Nokia 6300, Nokia 6290 and the Nokia 6086 … as well as' the Nokia 2626 (Capital Market Days, Amsterdam)"
+  released:
+    value: "2006"
+    evidence: "[W]"
+    source: "http://www.nokia.com/A4136001?newsid=1099952 (http://web.archive.org/web/20070128084428/http://www.nokia.com/A4136001?newsid=1099952), read 2026-10-10"
+    note: "Nokia's report: Nokia's report of 25 January 2007, the year 2006: 'Announcement and first shipments of the Nokia 2310, Nokia 2610 and Nokia 2626'"
+  dates:
+    value: "L3/L4 manual Issue 1 dated 01/2007; schematics 1.0 2007-01-08; L1/L2 2.0 2007-01-30"
+    evidence: "[C:fw]"
+    source: "zip folders"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "Z p.176"
+  main_asic:
+    - value: "UPP4M V4.3 PROTO KFAB, 10x10 UBGA173 (parts table); schematic label D2800 'UPP4M_V4.3_KFAB'; the system-module text says 'UPP4Mv3'"
+      evidence: "[C:fw]"
+      source: "Z p.33, p.176; Z-S p.3"
+    - value: "by the images: the containers accept the ASIC ids 3040"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "none documented; parts table / schematic (V4.3) vs text (v3)"
+    evidence: "[C:fw]"
+    source: "Z p.33, p.176"
+  arm_core:
+    - value: "'16/32-bit RISC MCU core' (name not printed for the UPP4M)"
+      evidence: "[C:fw]"
+      source: "Z p.176"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz crystal B7600 at the RF IC (table label '13/26 MHz'); 32.768 kHz crystal B2200"
+    evidence: "[C:fw]"
+    source: "Z p.33, p.181; Z-S p.4-5"
+  dsp:
+    - value: "one DSP inside UPP4M (handles digital speech processing; type not named)"
+      evidence: "[C:fw]"
+      source: "Z p.176"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 125)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMCLITE V3.0 WD ENA LEADFREE TFBGA120, D2200"
+    evidence: "[C:fw]"
+    source: "Z p.33; Z-S p.3"
+  companions:
+    value: "audio amplifier TPA2010D1 N2150; analogue switch TS5A23166 N2160; white-LED DC/DC LM3500/TK65600 N2400; FM receiver TEA5760 (below); LCD filter ASIP EMIF10-LCD02F3"
+    evidence: "[C:fw]"
+    source: "Z p.33; Z-S p.2-3; prior:matrix"
+  rf:
+    value: "HUGIN + PMB3258 V1.1 N7600; FEM PF88112BS N7700 (2-band TX/RX); 26 MHz crystal"
+    evidence: "[C:fw]"
+    source: "Z p.33; Z-S p.4"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR in the combo"
+      evidence: "[C:fw]"
+      source: "Z p.33, p.176; Z-S p.3"
+    - value: "by the images: the flash driver lists 3 parts of 1 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit PSRAM in the combo; UPP4M internal RAM stated as '4.5 MBit'"
+    evidence: "[C:fw]"
+    source: "Z p.33, p.176; Z-S p.3"
+  nand_combo:
+    value: "combo D3000 'COMBO 128M NOR + 16M PSRAM FBGA44', schematic label 'K5U2817ATM-SF70' (no NAND)"
+    evidence: "[C:fw]"
+    source: "Z p.33; Z-S p.3"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    - value: "CSTN colour 128 x 128, 65536 colours, serial LCDUI bus (LCD_CLK, LCD_SDA, LCDCSX, LCD_RESETX)"
+      evidence: "[C:fw]"
+      source: "Z p.17, p.176; Z-S p.2"
+    - value: "by the images: the display drivers lcd_color, lcd_color_amazon, lcd_gen"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "ITU-T + 5-way navigation key with select, dedicated shortcut keys; UPP matrix behind an ESD filter array"
+      evidence: "[C:fw]"
+      source: "Z p.17, p.182-184"
+    - value: "by the images: the keypad driver kbd_timer"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "earpiece; built-in hands-free speaker on a separate audio amplifier (TPA2010D1); voice recorder; headset connector"
+    evidence: "[C:fw]"
+    source: "Z p.17-18, p.176; Z-S p.2"
+  fm:
+    value: "mono FM radio: TEA5760 (schematic N6100 'TEA5760_N1C') with FMCtrlDa/FMCtrlClk/FMWrEn control lines to UPP GenIOs"
+    evidence: "[C:fw]"
+    source: "Z p.17; Z-S p.3"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "'Easy flash' connector; charger plug; headset connector"
+    evidence: "[C:fw]"
+    source: "Z p.17-18; Z-S p.3"
+  vibra:
+    value: "internal vibrator"
+    evidence: "[C:fw]"
+    source: "Z p.18"
+  lights:
+    value: "white-LED backlight through DC/DC LM3500/TK65600"
+    evidence: "[C:fw]"
+    source: "Z p.33; Z-S p.2"
+  sensors:
+    value: "BSI/BTEMP"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "UPP4M (4 Mbit-class internal RAM) running Series 40 with a 128/16 Mbit combo; origin of the '4.5 MBit internal RAM' sentence that later UPP8M v6 manuals repeat"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "board 1jv_30a (layout figures; shared with RH-86/87)"
+    evidence: "[C:fw]"
+    source: "prior:matrix"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents"
+
+firmware:
+  census:
+    value: "4 builds; packages that name the type: ok 16; images by role: content 775 mcu 4 ppm 248; versions 03.51 to 06.81; dates 29-12-06 to 05-11-08; decryption supported 4"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "9 packages; 4 MCU SW versions, 03.51 to 06.81"
+    evidence: "[C]"
+    source: "prior:manifest row 125"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.51, 04.61, 06.80, 06.81"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 3040"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 00EC:22E8 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 519932; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "16 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "42 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "32 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio, buzz; clock pll, wdog; display lcd_color, lcd_color_amazon, lcd_gen; dma dma; dsp-interface mdi; flash flash; indicators light, vibra; keypad kbd_timer; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+
+hardware:
+  - item: "upp4m-v4"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "upp4m-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-color-amazon"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "documents"
+      record: null
+      finding: "parts table and schematic UPP4M V4.3; the text says 'UPP4Mv3'"
+      source: "reading:dct4"
+  questions:
+    - question: "which die answers the ASIC id 3040: the documents name UPP4M v3 or v4.3 for the types whose builds accept it alone"
+      closes_by: "hardware"
+      source: "census:dct4 ASIC ids"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 125
+      designator: "RM-291"
+      family: "UPP4M"
+      model: "2626"
+      network: "GSM"
+      main_asic: "UPP4M v4.3"
+      companion: "UEMCLite v3.0"
+      packages: 9
+      mcu_sw_versions: 4
+      first_version: "03.51"
+      last_version: "06.81"
+  documents:
+    - "Z = doc:rh86 :: L3 L4 Issue 1 1 2007-01 RM-291 / 2626 RM-291.pdf (202 pages; PDF page numbers); Z-S = same zip :: Schematics 1.0 2007-01-08 RM-291 (text layer); also L1/L2 2.0, the RH-86/87 manual and schematics, spare-part lists (xls)"
+  documents_status: "present (L1/L2, L3/L4 Issue 1, schematics); parts table without part codes"
+  web: []

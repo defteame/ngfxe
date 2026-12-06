@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fw-facade"
+description = "The firmware-tools facade: the default registry, the operations on packages, flash files, PM and dies, and the dispatcher"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = ["sevenz"]
+# archive.7z (the Care-era 7z archive.dpc); without it, 7z archives answer Unsupported{missing_feature}
+sevenz = ["ngfxe-fmt-archive/sevenz"]
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-bytes = { workspace = true }
+ngfxe-fmt-archive = { workspace = true }
+ngfxe-fmt-dp = { workspace = true }
+ngfxe-fmt-installer = { workspace = true }
+ngfxe-fmt-phoenix = { workspace = true }
+ngfxe-fmt-pm = { workspace = true }
+ngfxe-fmt-ppm = { workspace = true }
+ngfxe-fmt-symbian = { workspace = true }
+ngfxe-fw-core = { workspace = true }
+# the flash ciphers' ladders (DCT-4, TIKU, WD2) with the image facts as oracles; the PMM and die writers
+ngfxe-fw-crypt = { workspace = true }
+ngfxe-fw-kb = { workspace = true }
+ngfxe-fw-mcu = { workspace = true }
+ngfxe-fw-vfs = { workspace = true }
+ngfxe-fw-write = { workspace = true }
+# the request dispatcher speaks the protocol's forms; identify's and export's SHA-256s
+ngfxe-fw-proto = { workspace = true }
+ngfxe-digest = { workspace = true }
+# the library census: records and probes over a plaintext image
+ngfxe-fw-census = { workspace = true }
+
+[dev-dependencies]
+# synthesised dies for the dispatcher and die inspection tests
+ngfxe-testkit = { workspace = true }

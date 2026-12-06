@@ -1,0 +1,116 @@
+schema: 7
+designator: "NPM-8"
+census: "joined"
+
+library:
+  - row: 2
+    designator: "NPM-8"
+    packages: 4
+    mcu_sw_versions: 3
+    first_version: "07.14"
+    last_version: "07.64"
+    source: "prior:manifest row 2"
+census_packages: 3
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0004:227E"
+  - "0020:88DA"
+  - "0020:88DC"
+  - "0020:88DE"
+  - "0089:8872"
+  - "0089:8874"
+  - "00EC:22F2"
+
+builds:
+  - build: "129c596076ba382d3613a46e9865d90d9bcbb4af95edaf31a15110b8c32eb940"
+    version: "7.14"
+    version_source: "identity-block"
+    date: "13-12-02"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-8"
+    asic_ids:
+      - "0010"
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npm85007.140"
+        size: 6470191
+        sha256: "d76287106c94361c4b1b9eaa8756f1fb298cd20801fa105b55008c007a562ec9"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 491260
+        code_id: "fcf3341e1e62ea795e7fe24e86c75140cd7d4ef564dd91dce603022a75e86e4f"
+    packages:
+      - file: "npm8_714.exe"
+        size: 9137233
+        sha256: "5421230f06f00c8863320e80f98dc9838202692bdd00de32df38c8763921d86b"
+  - build: "77f4a96602c43674893ca71f43d9394c6888ca47495333ba7895616e8a5ce90e"
+    version: "7.58"
+    version_source: "identity-block"
+    date: "11-03-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-8"
+    asic_ids:
+      - "0010"
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npm85007.580"
+        size: 6469263
+        sha256: "8e55537aae3854a5d93469f19b65a29218a00207f4bf24325c2008228b72b69d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 491260
+        code_id: "3621e2ea64648c1e1318bfd21848e5b74b6463ca327828e04652710b643b68fb"
+    packages:
+      - file: "npm8_758.exe"
+        size: 9319508
+        sha256: "0912012e1226066855db074146cc04a073634e59d334b37645aaeed0cd5c5b3a"
+  - build: "cfbb3c4a8ebf42a854529e16a420ba749acac2426d026c7774b61b7ac38b1945"
+    version: "7.64"
+    version_source: "identity-block"
+    date: "07-11-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPM-8"
+    asic_ids:
+      - "0010"
+      - "0120"
+      - "0121"
+      - "1120"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "npm85007.640"
+        size: 6471339
+        sha256: "bd71db22db0c12f8425198fa8f852c20802f1a8b0fdf2bfa66309c57d7dbceb8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 491260
+        code_id: "ddad27cab3b202df44f3c04e7aa14fb6fbb73a73f12361e4e0a8487affc1d8e9"
+    packages:
+      - file: "NPM-8_dp_v_5.0_mcusw_7.64.exe"
+        size: 8390854
+        sha256: "5e3a6d44b7fd47f28e58f673ce19df3e8c5b51593602c43cac4282e2825d40f3"

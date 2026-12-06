@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): the shot matrix's states that came out the same as another state now show what they were
+# named for, or go, and the matrix shoots more states.
+#
+# The test that fails without it: none (the shot matrix's own journeys).
+#
+# The shots it moves, in the shot matrix:
+# - gone, each the same picture as its pair: skins-long-editor and skins-library-editor (the skin editor's flag is
+#   released, on by default: they were skins-long and skins-library); model-files-none (files=none leaves the firmware
+#   files' tab as model-files shows it);
+# - phone-logs-many (logs=N: the still page runs no ticks, so it was phone-section-logs) is phone-logs-developer: the
+#   Logs section with its developer lines shown (checks=1), and the phone-more screen's other states start with
+#   checks=1 in place of logs=200 (their pictures as before: the developer lines are hidden by default);
+# - new: home-model-hover, phone-section-actions-end, phone-tablet-menu-phone, -emulator, -view and -help,
+#   dialog-mms-no-network, dialog-ota-no-network, dialog-keymap-changed, dialog-keymap-error,
+#   dialog-stop-shutting-down.
+# No machine or A/B output moves.

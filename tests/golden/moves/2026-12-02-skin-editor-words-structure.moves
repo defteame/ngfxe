@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): the skin editor's properties and structure in plain words: units as px and mm (Scale
+# (pixels per mm), Radius (px)), the phone's names, not the face's, Still needed, No row matches, and the asks before a
+# deletion say what will be deleted.
+#
+# Moves in the shot matrix: the skin-editor and skin-structure states that show the properties or a structure ask, at
+# 1024 and 1440 (all of them also move with the hint line's words). Shot-matrix baselines retaken. No machine or A/B
+# output moves.

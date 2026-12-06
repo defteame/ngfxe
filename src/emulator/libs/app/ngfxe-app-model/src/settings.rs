@@ -1,0 +1,422 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The phone command that has the operator send its settings, as the session driver reports it: what it does and
+//! answers for the running phone ([`settings`]). It asks for every kind the phone takes or for one ([`SettingsKind`]:
+//! internet, MMS client, push-to-talk client). The network sends them in the form the phone's firmware takes (the OTA
+//! settings format, or OMA client provisioning authenticated by the network PIN), and the answer says what its screen
+//! will show and what to press. A phone that takes another form is sent nothing, and the answer says so; a phone with
+//! no network, or with the operator's internet off, is told where to turn it on in the app's words (its Configuration).
+//! The form comes from the running build's descriptor (`ngfxe_desc::content::SettingsOta`), which the driver reads
+//! through the session: this module names no descriptor and no product.
+
+use serde::{Deserialize, Serialize};
+
+use crate::command::Notice;
+
+/// Which of the operator's settings the command asks for.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum SettingsKind {
+    /// Every settings the phone takes: what the operator sends after the first registration.
+    #[default]
+    All,
+    /// The internet settings: the access point, the gateway, the browser's home page.
+    Internet,
+    /// The MMS settings: the operator's MMSC.
+    Mms,
+    /// The push-to-talk client's settings.
+    Ptt,
+}
+
+/// The form of the operator's settings the running phone's firmware takes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SettingsForm {
+    /// The OTA settings format: the internet and the MMS settings each a message of its own, with a note of its own.
+    Ota,
+    /// OMA client provisioning: one message, one note, whatever it carries.
+    ClientProvisioning,
+    /// It takes another form, which the operator does not send.
+    Another,
+    /// Nobody measured what this build takes.
+    Unmeasured,
+}
+
+/// The note a phone that takes OMA client provisioning shows when the settings arrive \[C\] (soft keys *Options* and
+/// *Exit*; *Options* lists *View*, *Save*, *Discard*; with the network PIN, *Save* answers *Settings saved and
+/// activated* at once).
+pub const NOTE_CLIENT_PROVISIONING: &str = "Connection settings received";
+
+/// The note a phone that takes the OTA settings format shows when they arrive \[C\] (soft keys *Options* and *Exit*;
+/// *Options* lists *View*, *Save*, *Discard*).
+pub const NOTE_OTA_SETTINGS: &str = "Service settings received";
+
+/// The note a phone that takes the OTA settings format shows when the MMS settings arrive \[C:run\] (*Options* lists
+/// *View*, *Save*, *Discard*).
+pub const NOTE_OTA_MMS: &str = "Multimedia settings received";
+
+/// The phone and its network when the command is given.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Asked {
+    /// Its options have a cell on the air.
+    pub cell: bool,
+    /// … with the operator's internet (GPRS: every operator network the app emulates has it; the internet beyond the
+    /// operator goes through its gateway too).
+    pub internet: bool,
+    /// The phone is registered with the network now.
+    pub registered: bool,
+    /// The network has the operator's MMSC (GPRS too).
+    pub mms: bool,
+    /// The network has the operator's push-to-talk service.
+    pub poc: bool,
+    /// The phone has a push-to-talk client.
+    pub ptt: bool,
+    /// What its firmware takes.
+    pub phone: SettingsForm,
+    /// What the command asks for.
+    pub what: SettingsKind,
+}
+
+/// The answer when the phone has no network at all.
+pub const NO_NETWORK: &str = "Nothing was sent: turn on Emulate operator network (Configuration › Network and \
+                              internet), then restart the phone.";
+
+/// The answer when the phone's network has no GPRS (a session opened without it; the app's options never open one).
+pub const NO_INTERNET: &str = "Nothing was sent: this phone's network has no GPRS. Turn on Emulate operator network \
+                               (Configuration › Network and internet), then restart the phone.";
+
+/// The answer for firmware that takes a settings form the operator does not send (no current build).
+pub const NOT_YET: &str = "Nothing was sent: the emulated operator does not send settings in this phone's format. \
+                           Enter them in the phone's own menus.";
+
+/// The answer for push-to-talk settings to a phone without the client (or whose client takes no settings the operator
+/// sends).
+pub const NO_PTT: &str = "Nothing was sent: this phone has no push-to-talk.";
+
+/// The answer for push-to-talk settings on a network without the service.
+pub const NO_PTT_SERVICE: &str = "Nothing was sent: turn on Push-to-talk service (Configuration › Network and \
+                                  internet), then restart the phone.";
+
+/// What the settings sent carry: the kind asked, or for every settings what the phone takes here.
+fn carried(a: &Asked, ptt: bool) -> &'static str {
+    match a.what {
+        SettingsKind::Internet => "internet settings",
+        SettingsKind::Mms => "multimedia settings",
+        SettingsKind::Ptt => "push-to-talk settings",
+        SettingsKind::All => match (a.mms, ptt) {
+            (true, true) => "internet, multimedia and push-to-talk settings",
+            (true, false) => "internet and multimedia settings",
+            (false, true) => "internet and push-to-talk settings",
+            (false, false) => "internet settings",
+        },
+    }
+}
+
+/// What the command does (whether the operator sends) and what it answers. A phone on the network shows its note 11 to
+/// 12.5 s after the command \[C\] (measured: the paging and two short messages, each on its own connection, in either
+/// DSP mode).
+#[must_use]
+pub fn settings(a: &Asked) -> (bool, Notice) {
+    if !a.cell {
+        return (false, Notice::error(NO_NETWORK));
+    }
+    if !a.internet || (a.what == SettingsKind::Mms && !a.mms) {
+        return (false, Notice::error(NO_INTERNET));
+    }
+    // the client's settings ride in client provisioning alone
+    let ptt = a.ptt && a.phone == SettingsForm::ClientProvisioning;
+    if a.what == SettingsKind::Ptt {
+        if !ptt {
+            return (false, Notice::error(NO_PTT));
+        }
+        if !a.poc {
+            return (false, Notice::error(NO_PTT_SERVICE));
+        }
+    }
+    let when = if a.registered {
+        ""
+    } else {
+        " once the phone is on the network"
+    };
+    let what = carried(a, ptt && a.poc);
+    let note = match a.phone {
+        SettingsForm::Another => return (false, Notice::error(NOT_YET)),
+        // whether this build's firmware takes them was never measured
+        SettingsForm::Unmeasured => {
+            return (
+                true,
+                Notice::info(format!(
+                    "The operator sends its {what}{when}: watch the phone's screen."
+                )),
+            );
+        }
+        SettingsForm::ClientProvisioning => NOTE_CLIENT_PROVISIONING,
+        SettingsForm::Ota => match a.what {
+            SettingsKind::Mms => NOTE_OTA_MMS,
+            // two notes, each answered in turn
+            SettingsKind::All if a.mms => {
+                return (
+                    true,
+                    Notice::info(format!(
+                        "The operator sends its {what}{when}: on each note, press Options, then Save."
+                    )),
+                );
+            }
+            _ => NOTE_OTA_SETTINGS,
+        },
+    };
+    (
+        true,
+        Notice::info(format!(
+            "The operator sends its {what}{when}: on \"{note}\", press Options, then Save."
+        )),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ON: Asked = Asked {
+        cell: true,
+        internet: true,
+        registered: true,
+        mms: false,
+        poc: false,
+        ptt: false,
+        phone: SettingsForm::Ota,
+        what: SettingsKind::Internet,
+    };
+
+    /// Every kind: with the MMSC the MMS settings go too (a second note where they are separate, in the OTA settings
+    /// format; one where one message carries them, in client provisioning), and the push-to-talk client's to a phone
+    /// with one, on a network with the service.
+    #[test]
+    fn every_settings_the_phone_takes() {
+        let all = Asked {
+            mms: true,
+            what: SettingsKind::All,
+            ..ON
+        };
+        let (send, n) = settings(&all);
+        assert!(send && !n.error);
+        assert_eq!(
+            n.text,
+            "The operator sends its internet and multimedia settings: on each note, press Options, then Save."
+        );
+        let cp = Asked {
+            phone: SettingsForm::ClientProvisioning,
+            ..all
+        };
+        assert_eq!(
+            settings(&cp).1.text,
+            "The operator sends its internet and multimedia settings: on \"Connection settings received\", press \
+             Options, then Save."
+        );
+        let with_client = Asked {
+            poc: true,
+            ptt: true,
+            ..cp
+        };
+        assert!(
+            settings(&with_client)
+                .1
+                .text
+                .starts_with("The operator sends its internet, multimedia and push-to-talk settings: on \"Connection")
+        );
+        // the service off, or no client: none of it said
+        for a in [
+            Asked {
+                poc: false,
+                ..with_client
+            },
+            Asked {
+                ptt: false,
+                ..with_client
+            },
+        ] {
+            assert!(
+                settings(&a)
+                    .1
+                    .text
+                    .starts_with("The operator sends its internet and multimedia settings")
+            );
+        }
+        // without the MMSC, the internet's alone: one note
+        let (_, n) = settings(&Asked { mms: false, ..all });
+        assert_eq!(
+            n.text,
+            "The operator sends its internet settings: on \"Service settings received\", press Options, then Save."
+        );
+    }
+
+    /// One kind asked: its note, the form's.
+    #[test]
+    fn one_kind_and_its_note() {
+        let (send, n) = settings(&ON);
+        assert!(send && !n.error);
+        assert_eq!(
+            n.text,
+            "The operator sends its internet settings: on \"Service settings received\", press Options, then Save."
+        );
+        let mms = Asked {
+            mms: true,
+            what: SettingsKind::Mms,
+            ..ON
+        };
+        assert_eq!(
+            settings(&mms).1.text,
+            "The operator sends its multimedia settings: on \"Multimedia settings received\", press Options, then Save."
+        );
+        let ptt = Asked {
+            poc: true,
+            ptt: true,
+            phone: SettingsForm::ClientProvisioning,
+            what: SettingsKind::Ptt,
+            ..ON
+        };
+        let (send, n) = settings(&ptt);
+        assert!(send && !n.error);
+        assert_eq!(
+            n.text,
+            "The operator sends its push-to-talk settings: on \"Connection settings received\", press Options, then \
+             Save."
+        );
+        // not on the network yet: delivered when it is
+        let (send, n) = settings(&Asked {
+            registered: false,
+            ..ON
+        });
+        assert!(
+            send && n.text.contains("once the phone is on the network"),
+            "{}",
+            n.text
+        );
+    }
+
+    /// Push-to-talk settings for a phone without the client, or on a network without the service, and MMS settings
+    /// where there is no MMSC: nothing sent, and why.
+    #[test]
+    fn what_the_phone_or_its_network_lacks_is_not_sent() {
+        let ptt = Asked {
+            poc: true,
+            ptt: true,
+            phone: SettingsForm::ClientProvisioning,
+            what: SettingsKind::Ptt,
+            ..ON
+        };
+        for (a, words) in [
+            (Asked { ptt: false, ..ptt }, NO_PTT),
+            // the OTA settings format carries no client's
+            (
+                Asked {
+                    phone: SettingsForm::Ota,
+                    ..ptt
+                },
+                NO_PTT,
+            ),
+            (Asked { poc: false, ..ptt }, NO_PTT_SERVICE),
+            (
+                Asked {
+                    mms: false,
+                    what: SettingsKind::Mms,
+                    ..ON
+                },
+                NO_INTERNET,
+            ),
+        ] {
+            let (send, n) = settings(&a);
+            assert!(!send && n.error, "{a:?}");
+            assert_eq!(n.text, words);
+        }
+    }
+
+    #[test]
+    fn a_phone_that_takes_another_form_is_sent_nothing_and_told_so() {
+        let (send, n) = settings(&Asked {
+            phone: SettingsForm::Another,
+            ..ON
+        });
+        // an action that cannot do what it says refuses, in the tone a page shows where the person looks
+        assert!(!send && n.error);
+        assert_eq!(n.text, NOT_YET);
+        for words in ["Nothing was sent", "does not send", "own menus"] {
+            assert!(n.text.contains(words), "{words}: {}", n.text);
+        }
+    }
+
+    #[test]
+    fn a_build_nobody_measured_is_sent_them_without_a_promise() {
+        let (send, n) = settings(&Asked {
+            phone: SettingsForm::Unmeasured,
+            ..ON
+        });
+        assert!(send && !n.error);
+        assert_eq!(
+            n.text,
+            "The operator sends its internet settings: watch the phone's screen."
+        );
+        assert!(!n.text.contains(NOTE_OTA_SETTINGS));
+    }
+
+    #[test]
+    fn without_the_option_nothing_is_sent_and_the_remedy_is_the_apps_own() {
+        let off = Asked { internet: false, ..ON };
+        let none = Asked {
+            cell: false,
+            internet: false,
+            ..ON
+        };
+        // a cell that is off has no internet, whatever the option says
+        let odd = Asked { cell: false, ..ON };
+        for (a, words) in [(off, NO_INTERNET), (none, NO_NETWORK), (odd, NO_NETWORK)] {
+            let (send, n) = settings(&a);
+            assert!(!send && n.error);
+            assert_eq!(n.text, words);
+            assert!(n.text.starts_with("Nothing was sent"), "{}", n.text);
+            assert!(
+                n.text.contains("Configuration \u{203a} Network and internet") && n.text.contains("restart the phone"),
+                "{}",
+                n.text
+            );
+        }
+    }
+
+    #[test]
+    fn no_answer_names_a_command_line() {
+        for phone in [
+            SettingsForm::Ota,
+            SettingsForm::ClientProvisioning,
+            SettingsForm::Another,
+            SettingsForm::Unmeasured,
+        ] {
+            for what in [
+                SettingsKind::All,
+                SettingsKind::Internet,
+                SettingsKind::Mms,
+                SettingsKind::Ptt,
+            ] {
+                for (cell, internet, registered, poc) in [
+                    (true, true, true, true),
+                    (true, true, false, false),
+                    (true, false, true, true),
+                    (false, false, false, false),
+                ] {
+                    let (_, n) = settings(&Asked {
+                        cell,
+                        internet,
+                        registered,
+                        mms: cell && internet,
+                        poc,
+                        ptt: true,
+                        phone,
+                        what,
+                    });
+                    // the remedy is the app's own (its Configuration): a command line's flag is the command line's
+                    assert!(!n.text.contains("--net") && !n.text.contains("internet="), "{}", n.text);
+                    assert!(n.text.ends_with('.'), "{}", n.text);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): the shots show what they missed. A whole page is whole; the catalog's shots hold one
+# folder and one time and no hover left by a press; the catalog, the firmware studio and the landing site shoot their
+# own controls in their states, as the shot matrix shoots the kit's.
+#
+# Fails without it: the catalog browser's test/shots.test.ts (one folder, the clock stood still), the kit's
+# Specimens.test.tsx (the box that folds), tools/browser/shot-diff.test.mjs (a picture's foot left out) and the app's
+# matrix-states.test.mjs (one control marked for its strip).
+#
+# The shots it moves:
+# - the landing site (test/site-shots.mjs): landing at 360 and 390 under either pointer, drawn past the window as laid
+#   out in it, no longer in a window as tall as the page: the foot whole and "Not affiliated with Nokia." shown; new:
+#   strip-try, strip-web-app and strip-notice at every window;
+# - the catalog browser (test/shots.mjs, --fixture): every picture's status bar (the test catalog's one folder and
+#   "Read 12:00:00 PM"); phone-sources (the folder's path); the tall views grown until nothing scrolls (phone,
+#   phone-variant, family, compare-spec): their ends shown; the views a mouse pressed no longer hovered (menu-settings,
+#   menu-details, menu-views, columns, compare-menu, products-completion, products-folded, select, facets,
+#   dialog-filter-help, phone-markers, phone-differs, phone-viewer, start-again); new: menu-settings-hover and the
+#   strips strip-settings, strip-page-link, strip-pages-menu, strip-query, strip-filters, strip-view-segment,
+#   strip-card, strip-row and strip-done;
+# - the firmware studio (test/studio-shots.mjs): new: bottom-log, bottom-diagnostics and the strips strip-settings,
+#   strip-commands, strip-open, strip-tree-row, strip-tab, strip-export and strip-go-to; and a finger's run at 600
+#   and 390;
+# - the shot matrix: the kit's gallery (390 under a finger, 1440 under a mouse), a section "A box that folds" added
+#   before More overlays, everything under it lower; new: the line tabs' strips and the box's
+#   (ks-*-tabs-trigger-*, ks-*-collapsible-what-files-can-i-use), kit-open-compact-menu-hover,
+#   kit-open-comfortable-menu-hover, kit-open-compact-palette-hover, kit-open-comfortable-palette-hover,
+#   skin-editor-splitter and skin-editor-finding-badge.
+# No machine or A/B output moves.

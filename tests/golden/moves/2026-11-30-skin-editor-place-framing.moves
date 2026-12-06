@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-30): the skin editor brings where a placed row's shape is expected into view, keeps a guide's
+# label off the marks, and draws its focus rings and rows uncut.
+#
+# Fails without it [C:run]: guideLabels.test.ts and 3 of SkinEditor.test.tsx's 69 tests, among them "Place brings
+# where the key is expected into view ...". Moves in the shot matrix: the Place and chain states, the guides, the
+# focused states, the rails, every 390 state. Shot-matrix baselines retaken. No machine or A/B output moves.

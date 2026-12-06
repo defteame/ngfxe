@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- @ngfxe/core's demo: the smallest page over the web core — a library, a phone on a canvas, its keys, its
+     sound. No inline script: the site sends `script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' …; frame-ancestors 'none'`. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- dark, as every page is: its ground and the browser's own controls, from the first frame -->
+    <meta name="color-scheme" content="dark" />
+    <title>ngfxe core demo</title>
+    <link rel="stylesheet" href="./demo.css" />
+    <script type="module" src="./demo.ts"></script>
+  </head>
+  <body>
+    <header>
+      <label>Flash images <input id="images" type="file" multiple /></label>
+      <label>A folder <input id="folder" type="file" webkitdirectory /></label>
+      <select id="rows"></select>
+      <button id="open" type="button">Start</button>
+      <button id="pause" type="button">Pause</button>
+      <button id="speed" type="button">Full speed</button>
+      <button id="shot" type="button">Screenshot</button>
+      <button id="export" type="button">Export phone</button>
+      <button id="sound" type="button">Sound</button>
+      <button id="camera" type="button">Camera</button>
+      <button id="mic" type="button">Microphone</button>
+      <button id="close" type="button">Stop</button>
+    </header>
+    <main>
+      <canvas id="lcd" tabindex="0" width="128" height="128"></canvas>
+      <pre id="status"></pre>
+    </main>
+    <ol id="log"></ol>
+  </body>
+</html>

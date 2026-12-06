@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): the keyboard's ring apart from a fill in its own hue (`docs/architecture/ui.md`'s
+# Focus): a chosen check box or radio, a switch that is on and a slider's thumb take it 2 px out, the ground between,
+# as a primary button's fill does (on the fill it only grew the mark a pixel, a focus no one saw); an empty one keeps
+# it on its edge, over its grey line. An off switch's held track a step past its hover (`--switch-pressed`); a
+# slider's thumb held by the strips' press too (`pressed:`). A row's title cut under a pointer shows its whole words
+# in the kit's tooltip, no longer the browser's own. The palette's hint drawn as its icon alone takes the bar's other
+# icons' look: no fill at rest (its field's grey there read as a hover that stuck), the ghost's hover and held steps.
+#
+# A dialog's foot a page writes as a fragment (the pattern's `footer={<>…</>}`) turned as any other on an upright
+# phone: the primary on top, the dismiss under it, a greyed primary's reason over its button (they stood Cancel on
+# top, the reason two controls from its button). An action sheet's last row rounded as the sheet's end, its ring
+# inside it whole.
+#
+# Fails without it [C:run]: focus-ring.test.tsx's filled controls apart; tokens' checks (the switch's held step past
+# its hover); lists.test.tsx's cut title's tooltip; overlays.test.tsx's fragment foot. Moves in the shot matrix: the
+# focus-key cell of the kit-states strips of a checked box, a chosen radio, a switch that is on and the slider
+# (ks-*-checkbox-checked, ks-*-radio-group-item-realtime, ks-*-switch-on, ks-*-slider-buzz-level), the held cell of
+# ks-*-switch-off and the slider, the walks' focus sheets where such a control is reached (walk-configure,
+# walk-phone-section-config, walk-new-phone), and every dialog whose foot is the pattern's fragment at 360, 390, 430
+# and 600, finger and mouse (dialog-sms, dialog-mms, dialog-ota, dialog-call, dialog-keymap-editor,
+# home-dialog-keymap-editor, instance-rename, instance-rename-long, instance-duplicate, skins-duplicate,
+# skins-duplicate-refused, skins-duplicate-replace, skins-rename, skins-long-rename, model-image-remove and the skin
+# editor's structure dialogs), an action sheet's last row focused (walk-home-theme-menu, walk-phone-view),
+# home-long-name-tip (the cut name's own tooltip), and every bar where the hint is its icon alone (phone and desktop
+# top bars at 820 to 1180, Home's bar at narrow widths, ks-*-palette-hint strips). No machine or A/B output moves.

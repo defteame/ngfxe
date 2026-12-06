@@ -1,0 +1,393 @@
+schema: 7
+
+summary:
+  designator: "RH-95"
+  aliases: []
+  model: "1112"
+  names:
+    - "1112"
+    - "1112i"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPPCosto v1.3"
+  pmic:
+    - "LITTI"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S30"
+  announced: "2006-03-30"
+  released: "2006"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "partial"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - same_as: "RH-93"
+    note: "the later engine of the 1112 / 1112i: the same casing"
+
+identity:
+  designator:
+    value: "RH-95"
+    evidence: "[C]"
+    source: "prior:manifest row 148"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 class"
+    evidence: "[D]"
+    note: "UPPCosto + UEMCLite-class PMIC as on RH-99"
+  names:
+    value: "Nokia 1112 / 1112i (the schematics file is titled for both; its pages are headed \"RH-94; RH-95\")"
+    evidence: "[C:fw]"
+    source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 1"
+  relations:
+    value: null
+    evidence: "[U]"
+    note: "RH-94 and RH-95 share the schematics; which of 1112 / 1112i and which band variant each is, is not stated"
+  radio:
+    - value: null
+      evidence: "[U]"
+      note: "not stated"
+    - value: "the RF sheet shows 942.5 MHz and 1842.5 MHz RX filters and an 897.5 MHz TX filter (the 900/1800 set)"
+      evidence: "[C:fw]"
+      source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 3"
+      note: "read from a low-resolution schematic image"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+    - value: "S30"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2006-03-30"
+    evidence: "[D]"
+    source: "the catalog: RH-93"
+    note: "inherited from RH-93 (the 1112): no announcement of this type's own found; RH-93 is also sold as the 1110i (named in Nokia's release of 19 June 2006, PR/200606/1057672) and the 1116; RH-94 and RH-95 (1112, 1112i: a later engine) have no announcement of their own on record"
+  released:
+    value: "2006"
+    evidence: "[D]"
+    source: "the catalog: RH-93"
+    note: "inherited from RH-93 (the 1112): no release of this type's own found; RH-93 is also sold as the 1110i (named in Nokia's release of 19 June 2006, PR/200606/1057672) and the 1116; RH-94 and RH-95 (1112, 1112i: a later engine) have no announcement of their own on record"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[D]"
+    note: "Costo sub-class"
+  main_asic:
+    value: "UPP symbol D7402 labelled \"UPPCOSTO_V1.3\""
+    evidence: "[C:fw]"
+    source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 2"
+    note: "read from a low-resolution schematic image; prior:work: silicon unstated; the prior:matrix row is empty"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "core; RH-99 text for the same ASIC: ARM7 Thumb"
+  clocks:
+    value: "26 MHz crystal B7402 at the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 2"
+    note: "read from a low-resolution schematic image"
+  dsp:
+    - value: null
+      evidence: "[U]"
+      note: "RH-99 text for the same ASIC: one LEAD3 core"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 148)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    - value: "UEM symbol D2901 on the sheet \"UEM, UPP and Flash\", labelled \"LITTI_V2_3E_WDENA\" (the \"LITTI\" mixed-signal ASIC of the RH-99 manual)"
+      evidence: "[C:fw]"
+      source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 2"
+      note: "read from a low-resolution schematic image"
+    - value: null
+      evidence: "[U]"
+      note: "part code"
+  companions:
+    value: "LED driver TK65600B N2400; analog switch TS5A23166 N2160; EMI filter EMIF10-1K010F2 Z2400"
+    evidence: "[C:fw]"
+    source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 1"
+    note: "read from a low-resolution schematic image"
+  rf:
+    value: "no RF IC on the RF sheet: RX and TX lines run between the UPP and a front-end module N7100 \"PF88112B...\" with SAW filters Z7100-Z7102"
+    evidence: "[C:fw]"
+    source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 3"
+    note: "read from a low-resolution schematic image"
+
+memory:
+  flash:
+    value: "\"NOR FLASH 2MX16\" (32 Mbit), D7400, part label of the K8S32..ETE-SE7C form as on RH-99"
+    evidence: "[C:fw]"
+    source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 2"
+    note: "read from a low-resolution schematic image"
+  ram:
+    value: "no external RAM on the sheet"
+    evidence: "[C:fw]"
+    source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 2"
+    note: "read from a low-resolution schematic image"
+  nand_combo:
+    value: "none"
+    evidence: "[D]"
+    note: "same sheet"
+  card:
+    value: "none"
+    evidence: "[D]"
+    note: "no card connector on the sheets"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "display connector H2400 (10-pole) with a serial LCD interface from the UPP (clock, data, chip select, reset)"
+      evidence: "[C:fw]"
+      source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 1"
+      note: "read from a low-resolution schematic image"
+    - value: null
+      evidence: "[U]"
+      note: "panel"
+  keypad:
+    value: "keyboard matrix: digits, *, #, send, two soft keys, up/down/left/right and an action key"
+    evidence: "[C:fw]"
+    source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 1"
+    note: "read from a low-resolution schematic image"
+  camera:
+    value: "none"
+    evidence: "[D]"
+    note: "nothing on the sheets"
+  audio:
+    value: "audio amplifier TPA2010D1 N2150 driving the IHF speaker B2101; microphone B2100"
+    evidence: "[C:fw]"
+    source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 1"
+    note: "read from a low-resolution schematic image"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "bottom connector with charging, Easy Flash and audio sections; system connector X2002"
+    evidence: "[C:fw]"
+    source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 1"
+    note: "read from a low-resolution schematic image"
+  vibra:
+    value: "vibra motor M2000"
+    evidence: "[C:fw]"
+    source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 1"
+    note: "read from a low-resolution schematic image"
+  lights:
+    value: "keyboard LED V2400 and LCD LED supply from the TK65600 driver"
+    evidence: "[C:fw]"
+    source: "doc:rh64/Schematics Issue 1 RH-94 RH-95/1112_1112i_Schematics p. 1"
+    note: "read from a low-resolution schematic image"
+  sensors:
+    value: "none"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "the same no-RF-IC arrangement as RH-99: Costo class, where prior:work has the silicon unstated"
+    evidence: "[D]"
+    note: "from the cells of this row"
+
+boards:
+  engine:
+    value: null
+    evidence: "[U]"
+    note: "not printed on the sheets read"
+  hwid:
+    value: null
+    evidence: "[U]"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 148"
+
+hardware:
+  - item: "uppcosto"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "uppcosto-radio"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-mono-96x68"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "silicon unstated; an empty prior:matrix row (prior:manifest row 148)"
+      finding: "the schematic image shows 'UPPCOSTO_V1.3', 'LITTI_V2_3E_WDENA', a NOR 2Mx16 and no RF IC: the Costo class"
+      source: "reading:dct4: schematics p. 1-3"
+  questions:
+    - question: "do the images carry the UPPCosto identifiers?"
+      closes_by: "firmware"
+      source: "reading:dct4"
+    - question: "the UPPCosto has no RF IC and no RF-converter path of the Hagar / Mjoelner kind: what the image drives in place of the UPP8M RF interface"
+      closes_by: "firmware"
+      source: "reading:dct4"
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 148
+      designator: "RH-95"
+      family: "unstated"
+      model: "1112 / 1112i"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rh64: only \"Schematics Issue 1 RH-94 RH-95\" (5 image-only pages); the L3/L4 Issue 5 covers RH-69/70/92/93 and not RH-94/95; no parts list, no general chapter, no bulletin - documents missing (archive listing read 2026-10-08)"
+  documents_status: null
+  web: []

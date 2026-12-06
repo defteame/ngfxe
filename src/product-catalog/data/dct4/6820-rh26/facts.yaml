@@ -1,0 +1,468 @@
+schema: 7
+
+summary:
+  designator: "RH-26"
+  aliases: []
+  model: "6820"
+  names:
+    - "6820"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMK_EDGE"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2003-10-28"
+  released: "2004-03-23"
+  form_factor: "flip"
+  line: null
+  weight_g: 100
+  size_mm: "107 x 47 x 20"
+  volume_cc: 79
+  display_in: null
+  battery_mah: 850
+  photos: 2
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "joined"
+  builds: 13
+  documents: "full"
+
+about:
+  same_as: "NHL-9"
+  variant:
+    value: >-
+      The RH-26 was the 6820 for the Americas: the same phone for the GSM 850, 1800 and 1900 MHz bands where NHL-9 works
+      on 900, 1800 and 1900, announced with it on 28 October 2003. Its own service manual, an issue dated February 2004,
+      puts it on the same TB6 system module and flip module with the same processor, power and radio chips, though its
+      parts list still names the European type's 900, 1800 and 1900 MHz power amplifier; the library holds no package of
+      its own for it, and the 6820's 13 builds name both types. AT&T Wireless sold it alone in the United States from 23
+      March 2004 at USD 349.99 before rebates, with its mMode services over its EDGE network. Nokia USA's page covered
+      both band versions, and in September 2004 it listed a 6820i with BlackBerry e-mail as coming soon. Wikipedia calls
+      the North American version the 6820b.
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-10-28-g; nokia-2004-03-23; nokiausa-6820; nokiausa-6820i; wikipedia-6800-series (the 6820b); the catalog: identity.relations, identity.radio, identity.dates, silicon.main_asic, silicon.pmic, silicon.rf, boards.engine, firmware.library, firmware.census"
+
+spec:
+  same_as: "NHL-9"
+  endurance:
+    value: "talk up to 3 h; standby up to 12 days"
+    evidence: "[W]"
+    source: "nokiausa-6820; nokiausa-6820i"
+    note: "Nokia USA's figures, the same on its pages for the 6820 and the 6820i; Nokia Germany gives talk up to 7 h and standby up to 10 days for the European type (NHL-9)"
+  connectivity:
+    value: "GSM 850/1800/1900 with EDGE and GPRS; Bluetooth 1.1, with the SIM Access Profile; infrared; the Pop-Port connector; no USB device"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.radio, parts.bluetooth, parts.irda, parts.connector, parts.usb; nokia-2004-03-23 (the bands, EDGE); nokiausa-6820 (Bluetooth 1.1 and its profiles)"
+  media:
+    value: "e-mail (POP3, IMAP4, SMTP) with settings delivered over the air; mMode Mail; multimedia messages with pictures, sound and video clips; text messages of up to 459 characters; instant messages and presence (IMPS); an XHTML browser; Java (MIDP 1.0) with five games installed; a wallet; polyphonic ringing tones (SP-MIDI, 16 voices); voice dialling, voice commands and a voice recorder; a hands-free speaker; OMA synchronisation; no radio"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-10-28-g; nokia-de-6820; nokia-guide-6820 (the voices); nokiausa-6820 (the games); the catalog: firmware.java, parts.fm; nokia-2004-03-23 (mMode Mail)"
+    note: "BlackBerry e-mail only on the later 6820i: Nokia's release says BlackBerry access was not intended or authorised for use in the United States, and AT&T Wireless's release lists mMode Mail"
+  price:
+    value: "USD 349.99, retail price before rebates"
+    evidence: "[W]"
+    source: "nokia-2004-03-23"
+    note: "AT&T Wireless's price at the start of its sales, 23 March 2004"
+  market:
+    value: "the Americas"
+    evidence: "[W]"
+    source: "nokia-2003-10-28-g; nokia-2004-03-23; nokia-2004-07-15-b"
+    note: "Nokia planned the 850/1800/1900 MHz version for the Americas; in the United States AT&T Wireless sold it alone from 23 March 2004, for mobile professionals, and Nokia offered BlackBerry e-mail for it to US operators in the second quarter of 2004"
+
+photos:
+  - same_as: "NHL-9"
+    note: "the Americas (GSM 850) type of the 6820, on the same module: the same casing"
+
+identity:
+  designator:
+    - value: "RH-26"
+      evidence: "[C]"
+      source: "prior:manifest row 61"
+      note: "prior:manifest's row; no package in the library"
+    - value: "the builds' identity field spells the type `NHL-9`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (UPP/UEMK engine)"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/02-rh26-sysmod p. 9"
+  names:
+    - value: "marketing name not stated in the manual; a 6820 variant by the zip name"
+      evidence: "[D]"
+      source: "doc:nhl9 folder \"L3 L4 Issue 1 2004-02 RH-26\"; 01-rh26-gen p. 5"
+    - value: "the builds' product strings: Nokia 6820"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "Americas (GSM 850) version of NHL-9 (6820) on the same TB6 system module"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/01-rh26-gen p. 5, 7; 02-rh26-sysmod p. 8"
+  radio:
+    value: "GSM triple band GSM 850 / GSM 1800 / GSM 1900"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/01-rh26-gen p. 5, 7, 8"
+  ui_platform:
+    - value: "Series 40 (the feature list names it)"
+      evidence: "[C:fw]"
+      source: "doc:nhl9/01-rh26-gen p. 8"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2003-10-28"
+    evidence: "[D]"
+    source: "the catalog: NHL-9"
+    note: "inherited from NHL-9 (the 6820): no announcement of this type's own found; RH-26, the Americas (GSM 850) version: its US availability; the announcement is the model's"
+  released:
+    value: "2004-03-23"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200403/939155_5.html (http://web.archive.org/web/20040326031023/http://press.nokia.com/PR/200403/939155_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's release 'New Nokia 6820 Messaging Phone Now Available Exclusively from AT&T Wireless' [the release's date as Nokia's own index of its press releases lists it]; market: the United States (AT&T Wireless)"
+  dates:
+    value: "manual Issue 1 02/2004"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/01-rh26-gen p. 5"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/02-rh26-sysmod p. 9"
+  main_asic:
+    - value: "UPP8M v3.5, marking F751542I, uBGA144, C035, D400, code 4375019 (\"UPP8Mv3\" in the block diagram)"
+      evidence: "[C:fw]"
+      source: "prior:matrix: 03-rh26-parts TB6 module list; 02-rh26-sysmod p. 9"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120 1130 1131"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCTCXO as system clock, also the Bluetooth reference; 32 kHz sleep crystal; UPP core voltage 1.053/1.35/1.57/1.8 V"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/02-rh26-sysmod p. 9, 13"
+  dsp:
+    - value: "one DSP inside UPP; phase/interface not stated"
+      evidence: "[C:fw]"
+      source: "doc:nhl9/02-rh26-sysmod p. 9"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 61)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK_EDGE (WDENA, TO25, TFBGA168), D200, code 4370959"
+    evidence: "[C:fw]"
+    source: "prior:matrix; 02-rh26-sysmod p. 9"
+  companions:
+    value: "Bluetooth single chip CSR BC02-ROM (UART on GenIO 19/20 with RTS/CTS on 21/11, PCM on GenIO 14-17, reset GenIO 8, wake-up GenIO 10/12); camera hardware accelerator STV0900 v3.2 (D970, code 4370955); flip-keyboard MCU on a 2-wire serial link; LED DC/DC LM3500 (D300); 1.8 V regulator LP2985 (N970)"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/02-rh26-sysmod p. 9, 27-28; prior:matrix"
+  rf:
+    value: "Helgo RF ASIC \"HELGO73A\" TFBGA108 (N500, code 4370949); PA listed as PF09003BN 900/1800/1900 MHz (N700, code 4350427) although the general chapter gives GSM 850/1800/1900"
+    evidence: "[C:fw]"
+    source: "prior:matrix; 01-rh26-gen p. 7"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR in the combo"
+      evidence: "[C:fw]"
+      source: "doc:nhl9/02-rh26-sysmod p. 9"
+    - value: "by the images: the flash driver lists 12 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "8 Mbit (512k x 16) PDRAM inside UPP + 16 Mbit UtRAM in the combo"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/02-rh26-sysmod p. 9, 36"
+  nand_combo:
+    value: "COMBO 128M NOR + 16M UTRAM TBGA48, D450, code 4347001"
+    evidence: "[C:fw]"
+    source: "prior:matrix"
+    note: "no NAND"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/01-rh26-gen p. 8"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "none listed in the documents"
+
+parts:
+  display:
+    - value: "passive matrix colour STN, 4096 colours, 8 bpp interface; system chapter says 128 x 128, the feature list says 130 x 130 used in applications; LCD MOD 130X130 code 4850353"
+      evidence: "[C:fw]"
+      source: "doc:nhl9/02-rh26-sysmod p. 30; 01-rh26-gen p. 8; prior:matrix"
+    - value: "by the images: the display drivers lcd_color, lcd_color_sed15g10ito"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "fold-out full keyboard: engine QWERTY keypad on the UPP keyboard interface + flip board TF6 (QWERTY and T9 domes, its own MCU, LED driver) sending key presses over a 2-wire serial interface through a 3-pin coaxial flip connector; 5-way joystick"
+      evidence: "[C:fw]"
+      source: "doc:nhl9/02-rh26-sysmod p. 28; 01-rh26-gen p. 8"
+    - value: "by the images: the keypad drivers kbd, kbd_flip, kbd_genio"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "CIF camera module (CCP/CCI) behind the hardware accelerator, code 4858003"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/02-rh26-sysmod p. 9, 27-28; prior:matrix"
+  audio:
+    value: "IHF speaker 16 mm MALT with mono amplifier LM4890/NCP2890 (shutdown on UPP GenIO 13); 8 mm PICO earpiece driven by UEMK"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/02-rh26-sysmod p. 35"
+  fm:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/01-rh26-gen p. 8"
+  bluetooth:
+    value: "CSR BC02-ROM single chip, 26 MHz reference from the VCTCXO, own 2.8 V regulator"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/02-rh26-sysmod p. 13, 27"
+  irda:
+    value: "IrDA module (CIM-50M5 per the parts list), up to 1.152 Mbit/s"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/02-rh26-sysmod p. 30; prior:matrix"
+  usb:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/01-rh26-gen p. 8"
+  connector:
+    value: "Pop-Port system connector + DC jack; 2- and 3-wire chargers; FBUS/MBUS"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/02-rh26-sysmod p. 8, 31, 36"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/01-rh26-gen p. 8"
+  lights:
+    value: "white LEDs: 3 LCD + 8 engine QWERTY/soft-key LEDs on the LM3500 step-up driver (UEMK DLight, CALLED1); flip: 4 T9 + 4 QWERTY LEDs driven by the flip MCU"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/02-rh26-sysmod p. 28-29"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "none read in the pages covered (flip detection not read)"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "a second microcontroller in the flip; Bluetooth on a UPP8M v3 engine; RTC backup cell"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/02-rh26-sysmod p. 9, 28"
+
+boards:
+  engine:
+    value: "system module TB6 (TB6_17a-equivalent configuration per the matrix), flip module TF6"
+    evidence: "[C:fw]"
+    source: "doc:nhl9/02-rh26-sysmod p. 8; prior:matrix"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents read"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "none stated"
+
+firmware:
+  census:
+    value: "13 builds; packages that name the type: ok 9; images by role: mcu 6 ppm 45; versions 3.19 to 5.30; dates 28-11-03 to 19-05-05; decryption supported 13; builds shared with NHL-9"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 61"
+  versions:
+    value: "3.19, 3.21, 3.70, 3.92, 4.22, 4.25, 4.83, 5.27, 5.28, 5.30, 5.86, 5.88, 5.90"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120 1130 1131"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000, 0x03200000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:88BE 0020:88C0 0089:8808 0089:8809 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22F8 00EC:22FA 0020:88C2"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 13; bytes: dsp 589564; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "21 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_CAMERA_IF_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "56-59 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31-32 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; clock pll, wdog; display lcd_color, lcd_color_sed15g10ito; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd, kbd_flip, kbd_genio; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "16 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk-edge"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "helgo73a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "cam-vv6450"
+    basis: "documents"
+    from:
+      - "parts.camera"
+  - item: "bt102-bc02"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-utram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-sed15g10ito"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "kbd-flip-mcu"
+    basis: "both"
+    from:
+      - "silicon.companions"
+      - "parts.keypad"
+
+open_questions:
+  conflicts:
+    - about: "identity.radio"
+      kind: "record"
+      record: "the matrix note calls it 'not an Americas 850 variant' (from the PA row, 900/1800/1900)"
+      finding: "the general chapter gives GSM 850/1800/1900 throughout"
+      source: "reading:dct4: 01-rh26-gen p. 5, 7, 8"
+    - about: "parts.display"
+      kind: "documents"
+      record: null
+      finding: "128 x 128 (system chapter) against 130 x 130 (feature list)"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 61
+      designator: "RH-26"
+      family: "UPP8M v3.x"
+      model: "6820 (variant)"
+      network: "GSM"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMK_EDGE"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:nhl9: L3 L4 Issue 1 2004-02 RH-26 (gen, sysmod; parts via the matrix)"
+  documents_status: null
+  web: []

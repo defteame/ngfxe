@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-09-29): HLE mode's sound after the synthesiser is the DSP's: RH-20's audio server stages (a
+# 23-tap FIR, a frequency-domain compressor, a 16-tap FIR, their tables read from the phone's image), v4's music path
+# on both families, and the tones at the DSP's level. Every audio set-up (F3/01) is answered with the DSP's F3/02,
+# which the MCU takes and drops. MACHINE_BEHAVIOUR 5 -> 6.
+#
+# The dialogue holds until the first set-up (the start-up beep: 14.47-14.48 M steps on RM-37, 16.32 M on 04.08,
+# 20.60 M on 06.34). The MCU's OSMO audio message then reads 05 00 (base 05 01, 25 steps earlier) and its timeline
+# moves by a few to some tens of steps; the DR4T's 6 M steps hold. The dsp section is version 8 (1,332 bytes more) in
+# every snapshot. Every verdict holds.
+
+# The boot: every point is past the first set-up. Stdout and stderr (the poll detector's lines) follow the timeline.
+expect boot/**
+
+# --dsp-log --swi-log: the DSP's F3/02 after each F3/01, then the base's records at the moved times.
+expect dsp/**
+
+# Every default-tier run's stdout and stderr move with the timeline.
+expect scenarios/*/*/phase1/run.out
+allow scenarios/*/*/phase2/run.out
+allow scenarios/*/*/phase3/run.out
+allow scenarios/*/*/phase*/run.err
+# alarm's idle-after (six builds): the network's bars and name are already up; the checked region, the softkeys, holds
+expect scenarios/alarm/*/phase1/idle-after.png
+# java-game's mark `rolled` (04.10): the level's banner a frame later (a mark, no golden)
+allow scenarios/java-game/*/phase1/rolled.png
+# settings-persist's NOR (06.34): one byte of a record the MCU writes, as in the factory's die
+allow scenarios/settings-persist/*/nor.bin
+# the starts: the booted phone's snapshot and its maker's logs
+expect scenarios/starts/**
+
+# Snapshot plans (`--long` only, so allowed).
+allow plans/**

@@ -1,0 +1,444 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! ACCIF against the recorded values: the F-UART, the IrDA handshake and data path, and the state round trips.
+//!
+//! The fabric stands in for the CTSI: it records the ACCIF's five sources and reads group 1 (the FIQ group) from them
+//! by the CTSI's routing (`GROUP1`). The CTSI's tests hold `test_fiq_routing`'s mask and poll half; its ACCIF half is
+//! here.
+
+mod support;
+
+use ngfxe_device_bench::{Bench, round_trip};
+use ngfxe_emu_core::AccessAttrs;
+use ngfxe_ip_upp::accif::{self, Accif, AccifConfig};
+use ngfxe_ip_upp::fixture;
+use support::bench;
+
+const IR_BT: u64 = 27080;
+
+/// The CTSI's routing of the ACCIF's sources into group 1: `(net, bit)`.
+const GROUP1: [(u16, u16); 5] = [
+    (0x17, 0x0001),
+    (0x16, 0x0002),
+    (0x15, 0x0004),
+    (0x14, 0x0008),
+    (0x0F, 0x0100),
+];
+
+struct T {
+    f: Bench,
+    acc: Accif,
+}
+
+fn new_accif() -> Accif {
+    Accif::new(&AccifConfig {
+        machine_hz: 26_000_000,
+        uart_hz: 26_000_000,
+        nets: fixture::wiring::ACCIF_NETS,
+    })
+}
+
+fn setup() -> T {
+    let mut f = bench("accif");
+    f.cx.now = 1000;
+    T { f, acc: new_accif() }
+}
+
+impl T {
+    fn grp1(&self) -> u16 {
+        GROUP1
+            .iter()
+            .filter(|(n, _)| self.f.fab.is_pending(*n))
+            .fold(0, |a, (_, b)| a | b)
+    }
+    /// `g_ctsi.pending[1] = 0`: the handler acks every group 1 source.
+    fn ack_grp1(&mut self) {
+        for (n, _) in GROUP1 {
+            self.f.fab.ack(n);
+        }
+    }
+    fn rd(&mut self, off: u32) -> u32 {
+        self.f.rd16(&mut self.acc, off)
+    }
+    fn wr(&mut self, off: u32, v: u32) {
+        self.f.wr16(&mut self.acc, off, v);
+    }
+    fn dma_wr(&mut self, off: u32, v: u32) {
+        self.f.attrs = AccessAttrs::DMA;
+        self.f.wr16(&mut self.acc, off, v);
+        self.f.attrs = AccessAttrs::CPU;
+    }
+    fn tick_to(&mut self, t: u64) {
+        self.f.cx.now = t;
+        self.acc.tick(&mut self.f.cx.fx, t);
+        self.f.cx.drain(&mut self.f.fab);
+    }
+}
+
+#[test]
+fn test_reset_and_pairs() {
+    let mut t = setup();
+    assert_eq!(t.rd(accif::FSSR), 0x01C0);
+    assert_eq!(t.rd(accif::FSCR), 0xFE3F);
+    assert_eq!(t.rd(accif::FBRSR), 0x200E);
+    // 0x200E = 14 + 1/8 over 16 samples, 10 bits: 2,260 UART clocks/byte
+    assert_eq!(t.acc.byte_ticks(), 2260);
+
+    t.wr(accif::FSCR, 0x0100); // clear bit 8 via FSCR
+    assert_eq!(t.rd(accif::FSSR), 0x00C0);
+    assert_eq!(t.rd(accif::FSCR) & 0x0100, 0x0100);
+    t.wr(accif::FSSR, 0x0101); // set bits 8 and 0 via FSSR
+    assert_eq!(t.rd(accif::FSSR), 0x01C1);
+    assert_eq!(t.rd(accif::FSCR) & 0x0101, 0);
+
+    // CSR/CCR (+0x3A/+0x3C), the init's `CCR <- 0x0211`
+    t.wr(0x3A, 0x0213);
+    t.wr(0x3C, 0x0211);
+    assert_eq!(t.rd(0x3A), 0x0002);
+    assert_eq!(t.rd(0x3C), 0x0211);
+
+    // any other register is storage
+    t.wr(0x3E, 0x1234);
+    assert_eq!(t.rd(0x3E), 0x1234);
+}
+
+#[test]
+fn test_tx() {
+    let mut t = setup();
+    let mut got = [0u8; 8];
+    t.wr(accif::FTXR, 0x1E0C); // at now = 1000
+    assert_eq!(t.rd(accif::FSSR) & u32::from(accif::FS_TXEMPTY), 0);
+    t.tick_to(1000 + 2 * 2260 - 1);
+    assert_eq!(t.acc.host_recv(&mut got), 0);
+    assert_eq!(t.grp1() & 0x0002, 0);
+    t.tick_to(1000 + 2 * 2260);
+    assert_eq!(t.acc.host_recv(&mut got), 2);
+    assert_eq!(got[0], 0x1E); // high byte first
+    assert_eq!(got[1], 0x0C);
+    assert_eq!(
+        t.rd(accif::FSSR) & u32::from(accif::FS_TXEMPTY),
+        u32::from(accif::FS_TXEMPTY)
+    );
+    assert_eq!(t.grp1() & 0x0002, 0x0002); // int 0x16 = group 1 bit 1
+
+    // 8-bit TX (FSSR bit 1): the high byte only
+    t.wr(accif::FSSR, u32::from(accif::FS_TX8));
+    t.f.cx.now = 20000;
+    t.wr(accif::FTXR, 0x5566);
+    t.tick_to(20000 + 2260);
+    assert_eq!(t.acc.host_recv(&mut got), 1);
+    assert_eq!(got[0], 0x55);
+    assert_eq!(t.acc.n_tx_bytes, 3);
+}
+
+#[test]
+fn test_rx() {
+    let mut t = setup();
+    let msg = [0x1Eu8, 0x00, 0x0C];
+    t.wr(accif::FSSR, u32::from(accif::FS_RX8)); // as the driver sets it
+    assert_eq!(t.acc.host_send(&msg), 3);
+
+    t.tick_to(5000);
+    assert_eq!(t.grp1() & 0x0004, 0x0004); // int 0x15, the wake-up
+    assert_eq!(t.grp1() & 0x0001, 0); // no byte yet
+    t.tick_to(5000 + 2260);
+    assert_eq!(t.grp1() & 0x0001, 0x0001); // int 0x17
+    t.ack_grp1(); // the handler acks ...
+    t.tick_to(5000 + 3 * 2260); // ... but has not read FRXR
+    assert_eq!(t.grp1() & 0x0001, 0);
+    assert_eq!(t.rd(accif::FRXR), 0x1E00);
+    t.tick_to(5000 + 3 * 2260 + 1);
+    assert_eq!(t.grp1() & 0x0001, 0x0001);
+    assert_eq!(t.rd(accif::FRXR), 0x0000);
+    t.tick_to(5000 + 5 * 2260);
+    assert_eq!(t.rd(accif::FRXR), 0x0C00);
+    assert_eq!(t.acc.host_pending(), 0);
+    assert_eq!(t.acc.n_wakes, 1); // one message, one wake
+
+    // the burst is over; the next message wakes the UART again
+    t.tick_to(5000 + 6 * 2260);
+    assert_eq!(t.acc.host_send(&msg[..1]), 1);
+    t.tick_to(5000 + 7 * 2260);
+    assert_eq!(t.acc.n_wakes, 2);
+}
+
+/// A byte left unread (it arrived before the driver was up) is overrun by the next 10 ms later, and the arrival is
+/// signalled again; a byte read in time is never overrun.
+#[test]
+fn test_rx_unread_byte() {
+    let mut t = setup();
+    let msg = [0x55u8, 0x1E, 0x00];
+    let (t0, stale) = (5000u64, 26_000_000u64 / accif::RX_STALE_DIV);
+    t.wr(accif::FSSR, u32::from(accif::FS_RX8));
+    assert_eq!(t.acc.host_send(&msg), 3);
+    t.tick_to(t0);
+    t.tick_to(t0 + 2260); // 0x55 in FRXR, 0x15 + 0x17 raised
+    assert_eq!(t.grp1() & 0x0005, 0x0005);
+    t.ack_grp1(); // the driver's init acks them
+    t.tick_to(t0 + 2260 + stale - 1); // nobody reads: nothing new
+    assert_eq!(t.grp1() & 0x0005, 0);
+    assert_eq!(t.acc.n_rx_overruns, 0);
+    t.tick_to(t0 + 2260 + stale); // the next byte overruns it
+    assert_eq!(t.grp1() & 0x0005, 0x0005); // ... and is signalled
+    assert_eq!(t.acc.n_rx_overruns, 1);
+    assert_eq!(t.rd(accif::FRXR), 0x1E00);
+    t.tick_to(t0 + 2 * 2260 + stale); // read in time: the rest flows
+    assert_eq!(t.rd(accif::FRXR), 0x0000);
+    assert_eq!(t.acc.host_pending(), 0);
+    assert_eq!(t.acc.n_rx_overruns, 1);
+    assert_eq!(t.acc.n_rx_bytes, 3);
+}
+
+/// The ACCIF half of `test_fiq_routing`: the word gone raises 0x16, a group 1 (FIQ) source, once.
+#[test]
+fn test_fiq_routing() {
+    let mut t = setup();
+    t.wr(accif::FTXR, 0x5555);
+    t.tick_to(1000 + 2 * 2260);
+    assert_eq!(t.grp1(), 0x0002);
+    assert_eq!(t.f.fab.raises(0x16), 1);
+    assert_eq!(t.f.fab.log.len(), 1, "nothing else reached the fabric");
+}
+
+/// The IR handshake (IRCSR <- 0x0400, spin on IRUSR bit 6, IRCCR <- 0x0400): the acknowledge follows the request.
+#[test]
+fn test_ir_handshake() {
+    let mut t = setup();
+    let ack = u32::from(accif::IRUS_ACK);
+    assert_eq!(t.rd(accif::IRUSR) & ack, 0); // idle
+    t.wr(accif::IRCSR, 0x0008); // another control bit: no ack
+    assert_eq!(t.rd(accif::IRUSR) & ack, 0);
+    t.wr(accif::IRCSR, u32::from(accif::IR_REQ));
+    assert_eq!(t.rd(accif::IRCSR), 0x0408);
+    assert_eq!(t.rd(accif::IRUSR) & ack, ack); // the spin ends
+    t.wr(accif::IRCCR, u32::from(accif::IR_REQ));
+    assert_eq!(t.rd(accif::IRCSR), 0x0008);
+    assert_eq!(t.rd(accif::IRUSR) & ack, 0);
+    // every other IRUSR bit stays plain storage
+    t.wr(accif::IRUSR, 0x0005);
+    assert_eq!(t.rd(accif::IRUSR), 0x0005);
+    t.wr(accif::IRCSR, u32::from(accif::IR_REQ));
+    assert_eq!(t.rd(accif::IRUSR), 0x0045);
+    assert_eq!(t.acc.n_ir_status_reads, 6); // the six reads above
+}
+
+/// A word on the TX wire and a message half in from the host, restored into a twin, finish on the twin at the same
+/// ticks with the same bytes.
+#[test]
+fn test_state_roundtrip() {
+    let mut t = setup();
+    let msg = [0x1Eu8, 0x00, 0x0C];
+    t.wr(accif::FSSR, u32::from(accif::FS_RX8));
+    assert_eq!(t.acc.host_send(&msg), 3);
+    t.tick_to(5000); // the wake-up
+    t.tick_to(5000 + 2260); // the first byte in FRXR
+    t.wr(accif::FTXR, 0x1E0C); // a word on the way out
+    let mut twin = new_accif();
+    round_trip("upp.accif", &mut t.acc, &mut twin);
+    // both run on, the same way
+    t.f.pc = 0;
+    let t0 = t.f.cx.now;
+    let (mut fa, mut fb) = ([0u32; 4], [0u32; 4]);
+    for k in 0..4u64 {
+        fa[k as usize] = t.f.rd16(&mut t.acc, accif::FRXR);
+        fb[k as usize] = t.f.rd16(&mut twin, accif::FRXR);
+        t.acc.tick(&mut t.f.cx.fx, t0 + (k + 1) * 2260);
+        twin.tick(&mut t.f.cx.fx, t0 + (k + 1) * 2260);
+        t.f.cx.drain(&mut t.f.fab);
+    }
+    assert_eq!(fa[0], 0x1E00);
+    assert_eq!(fa, fb);
+    let (mut ga, mut gb) = ([0u8; 4], [0u8; 4]);
+    let na = t.acc.host_recv(&mut ga);
+    let nb = twin.host_recv(&mut gb);
+    assert_eq!(na, 2);
+    assert_eq!(nb, na);
+    assert_eq!(ga[..na], gb[..nb]);
+    assert_eq!(twin.n_rx_reads, t.acc.n_rx_reads);
+}
+
+#[test]
+fn test_ir_tx() {
+    let mut t = setup();
+    let mut got = [0u8; 8];
+    assert_eq!(t.acc.ir_byte_ticks(), IR_BT);
+    assert!(!t.acc.ir_tx_dreq()); // nothing armed it yet
+    t.wr(accif::RBTXR, 0xFFC0); // the CPU's first word
+    assert!(t.acc.ir_tx_dreq()); // now the DMA may follow
+    assert_eq!(t.rd(accif::RBTXCR), 0x10); // one word in, none out
+    {
+        // a second word fills the holding register: the request drops until the first has left
+        t.dma_wr(accif::RBTXR, 0x0102);
+        assert!(!t.acc.ir_tx_dreq());
+        t.tick_to(1000 + 2 * IR_BT);
+        assert!(t.acc.ir_tx_dreq());
+        t.tick_to(1000 + 4 * IR_BT); // and it leaves after it
+        let mut four = [0u8; 4];
+        assert_eq!(t.acc.ir_host_recv(&mut four), 4);
+        assert_eq!(four, [0xFF, 0xC0, 0x01, 0x02]);
+        t = setup();
+        t.wr(accif::RBTXR, 0xFFC0);
+    }
+    t.tick_to(1000 + IR_BT - 1);
+    assert_eq!(t.acc.ir_host_recv(&mut got), 0);
+    t.tick_to(1000 + IR_BT);
+    assert_eq!(t.acc.ir_host_recv(&mut got), 1);
+    assert_eq!(got[0], 0xFF); // high byte first
+    t.tick_to(1000 + 2 * IR_BT);
+    assert_eq!(t.acc.ir_host_recv(&mut got), 1);
+    assert_eq!(got[0], 0xC0);
+    assert_eq!(t.rd(accif::RBTXCR), 0x11);
+    // 8-bit TX: the high byte only; SIR off (ACCIFCSR bit 1): nothing leaves
+    t.wr(accif::IRCSR, u32::from(accif::IR_TX8));
+    t.wr(accif::RBTXR, 0x7D5D);
+    t.tick_to(1000 + 4 * IR_BT);
+    assert_eq!(t.acc.ir_host_recv(&mut got), 1);
+    assert_eq!(got[0], 0x7D);
+    t.wr(accif::CSR, u32::from(accif::CS_SIROFF));
+    assert!(!t.acc.ir_tx_dreq());
+    t.wr(accif::RBTXR, 0x9696);
+    t.tick_to(1000 + 8 * IR_BT);
+    assert_eq!(t.acc.ir_host_recv(&mut got), 0);
+    assert_eq!(t.acc.ir.n_tx_dropped, 1);
+    // a TX flush pulse disarms the request until the next CPU word
+    t.wr(accif::CCR, u32::from(accif::CS_SIROFF));
+    assert!(t.acc.ir_tx_dreq());
+    t.wr(accif::RBCSR, u32::from(accif::RB_TXFLUSH | accif::RB_RXFLUSH));
+    assert!(!t.acc.ir_tx_dreq());
+    // routed to FBUS (RBCSR bits 2..1 = 3): the ring is not IR's
+    t.wr(accif::RBCSR, 0x0006);
+    t.wr(accif::RBTXR, 0x1111);
+    assert!(!t.acc.ir_tx_dreq());
+}
+
+#[test]
+fn test_ir_rx() {
+    let mut t = setup();
+    // a frame's tail: two whole words, then the EOF alone in a new word
+    let air = [0xFFu8, 0xC0, 0x01, 0x02, 0xC1];
+    t.tick_to(999); // the air is quiet
+    let now = t.f.cx.now;
+    assert_eq!(t.acc.ir_host_send(now, &air), 5);
+    t.tick_to(1000); // the first byte takes a byte
+    assert!(!t.acc.ir_rx_dreq());
+    t.tick_to(1000 + 2 * IR_BT);
+    assert!(t.acc.ir_rx_dreq()); // a word waits
+    assert_eq!(t.grp1() & 0x0008, 0x0008); // HW_AccIRRxInt1, bit 3
+    assert_eq!(t.rd(accif::RBRXCR), 0x10);
+    assert_eq!(t.rd(accif::RBRXR), 0xFFC0); // first byte high
+    assert_eq!(t.rd(accif::RBRXCR), 0x11);
+    t.tick_to(1000 + 5 * IR_BT);
+    assert_eq!(t.acc.ir.n_rx_frames, 1);
+    assert_eq!(t.grp1() & 0x0100, 0); // not while a word waits
+    assert_eq!(t.rd(accif::RBRXR), 0x0102);
+    assert!(!t.acc.ir_rx_dreq()); // the lone EOF is not there
+    t.tick_to(1000 + 5 * IR_BT + 1);
+    assert_eq!(t.grp1() & 0x0100, 0x0100); // frame end: fiq 0x0F, bit 8
+    assert_eq!(t.rd(accif::RBRXCR), 0x22); // pointers equal: drained
+
+    // an EOF that completes a word is in it, and the frame ends once it is read
+    t.ack_grp1();
+    let air2 = [0x7Eu8, 0xC1];
+    let t1 = 1000 + 6 * IR_BT;
+    t.tick_to(t1);
+    let now = t.f.cx.now;
+    assert_eq!(t.acc.ir_host_send(now, &air2), 2);
+    t.tick_to(t1 + 1);
+    assert!(!t.acc.ir_rx_dreq());
+    t.tick_to(t1 + 2 * IR_BT);
+    assert_eq!(t.grp1() & 0x0100, 0);
+    assert_eq!(t.rd(accif::RBRXR), 0x7EC1);
+    t.tick_to(t1 + 2 * IR_BT + 1);
+    assert_eq!(t.grp1() & 0x0100, 0x0100);
+    assert_eq!(t.acc.ir.n_rx_frames, 2);
+}
+
+/// With IRCSR bit 3 clear the receiver hears the phone's own LED: the self-test's 0x6969 words come back as RX
+/// entries, one HW_AccIRRxInt1 each; with SIR off, 0x9696 raises none.
+#[test]
+fn test_ir_self_test_echo() {
+    let mut t = setup();
+    t.wr(accif::IRCSR, u32::from(accif::IR_RX8));
+    t.wr(accif::IRCCR, u32::from(accif::IR_NOECHO));
+    let mut entries = 0u32;
+    let mut tt = 1000u64;
+    for _ in 0..20 {
+        // more than the ring holds
+        t.f.cx.now = tt;
+        t.wr(accif::RBTXR, 0x6969);
+        for k in 1..=2u64 {
+            t.tick_to(tt + k * IR_BT);
+            if t.grp1() & 0x0008 != 0 {
+                entries += 1;
+                t.ack_grp1();
+            }
+        }
+        tt += 3 * IR_BT;
+    }
+    assert_eq!(entries, 40);
+    assert_eq!(t.acc.ir.n_echo, 40);
+    assert!(t.acc.ir.n_rx_overflow > 0); // nobody read the ring
+    t.wr(accif::CSR, u32::from(accif::CS_SIROFF));
+    t.f.cx.now = tt;
+    t.wr(accif::RBTXR, 0x9696);
+    t.tick_to(tt + 3 * IR_BT);
+    assert_eq!(t.grp1() & 0x0008, 0);
+    // and with the echo suppressed (the open's IRCSR bit 3) nothing comes back
+    let mut t = setup();
+    t.wr(accif::RBTXR, 0x6969);
+    t.tick_to(1000 + 3 * IR_BT);
+    assert_eq!(t.acc.ir.n_echo, 0);
+    assert_eq!(t.grp1() & 0x0008, 0);
+    // a transceiver powered down by its SD line neither sends nor hears
+    let mut t = setup();
+    t.acc.ir_power(false);
+    let now = t.f.cx.now;
+    let _ = t.acc.ir_host_send(now, &[0x55]);
+    t.tick_to(1000 + 2 * IR_BT);
+    assert_eq!(t.acc.ir.n_rx_dropped, 1);
+    assert!(!t.acc.ir_rx_dreq());
+}
+
+/// The IrDA side restored mid-exchange into a twin (a word on the LED with one behind it, a received half-word, a
+/// frame end waiting for the drain) goes on the same way.
+#[test]
+fn test_ir_state_roundtrip() {
+    let mut t = setup();
+    let air = [0x11u8, 0x22, 0x33];
+    t.tick_to(999);
+    let now = t.f.cx.now;
+    assert_eq!(t.acc.ir_host_send(now, &air), 3);
+    t.tick_to(1000 + 3 * IR_BT); // 0x1122 in the ring, 0x33 half in
+    t.f.cx.now = 1000 + 3 * IR_BT;
+    t.wr(accif::RBTXR, 0xC0FF); // a word on the way out ...
+    t.dma_wr(accif::RBTXR, 0x7DC1); // ... and one behind it
+    t.acc.ir_power(true);
+    let mut twin = new_accif();
+    twin.ir_power(false); // the restore must bring it back
+    round_trip("upp.accif", &mut t.acc, &mut twin);
+    assert!(twin.ir.powered);
+    let now = t.f.cx.now;
+    let _ = t.acc.ir_host_send(now, &[0xC1]);
+    let _ = twin.ir_host_send(now, &[0xC1]);
+    let (mut wa, mut wb) = ([0u32; 3], [0u32; 3]);
+    for k in 0..3u64 {
+        let tk = 1000 + (4 + k) * IR_BT;
+        t.acc.tick(&mut t.f.cx.fx, tk);
+        twin.tick(&mut t.f.cx.fx, tk);
+        t.f.cx.drain(&mut t.f.fab);
+        t.f.pc = 0;
+        wa[k as usize] = t.f.rd16(&mut t.acc, accif::RBRXR);
+        wb[k as usize] = t.f.rd16(&mut twin, accif::RBRXR);
+    }
+    assert_eq!(wa, wb);
+    assert_eq!(wa[0], 0x1122);
+    let (mut ta, mut tb) = ([0u8; 8], [0u8; 8]);
+    let na = t.acc.ir_host_recv(&mut ta);
+    let nb = twin.ir_host_recv(&mut tb);
+    assert_eq!(na, 3); // C0 FF 7D; the C1 is on its way
+    assert_eq!(nb, na);
+    assert_eq!(ta[..na], tb[..nb]);
+    assert_eq!(twin.ir.n_rx_frames, t.acc.ir.n_rx_frames);
+    let want = (twin.ir.rx_wp << 4) | twin.ir.rx_rp;
+    assert_eq!(t.rd(accif::RBRXCR), want);
+}

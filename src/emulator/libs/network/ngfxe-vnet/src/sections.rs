@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The network's sections, as the node holding it registers and visits them: which it has ([`Vnet::sections`], in the
+//! pinned registration order) and each one's leaf and state ([`NetSection::leaf`], [`Vnet::visit_section`]). The node
+//! names them by where the network sits in it, never reaching into the network's parts.
+
+use ngfxe_emu_core::Leaf;
+use ngfxe_emu_state::{Visit, Visitor};
+
+use crate::Vnet;
+
+/// A section of the network's state; its key ([`NetSection::key`]) is its place in [`NetSection::ALL`].
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+#[repr(u8)]
+pub enum NetSection {
+    /// `net`: the cell and clock as facts, the BSS and MSC, the subscriber, the call, the service centre, the packet
+    /// side and the SGSN ([`crate::SECTION`]).
+    Net,
+    /// `net.ota`: the operator's over-the-air settings service, with the internet option on.
+    Ota,
+    /// `net.ip`: the user plane above the SGSN's GMM (session management, SNDCP, the GGSN, the operator's IP network),
+    /// with a GPRS cell.
+    Ip,
+    /// `net.inet`: the internet port's requests waiting, with the internet through the host.
+    Inet,
+    /// `net.poc`: the operator's push-to-talk service.
+    Poc,
+    /// `net.mms`: the operator's MMSC, with the internet option on.
+    Mms,
+    /// `net.relay`: the relay's links, with the internet through the host and `relay=on`.
+    Relay,
+}
+
+impl NetSection {
+    /// Every section, in the order the node registers them.
+    pub const ALL: [NetSection; 7] = [
+        NetSection::Net,
+        NetSection::Ota,
+        NetSection::Ip,
+        NetSection::Inet,
+        NetSection::Poc,
+        NetSection::Mms,
+        NetSection::Relay,
+    ];
+
+    /// Its key as the node registers it (`ngfxe_bts::Network::sections`): its place in [`NetSection::ALL`].
+    #[must_use]
+    pub const fn key(self) -> u8 {
+        self as u8
+    }
+
+    /// The section of key `key`; `None` past the last.
+    #[must_use]
+    pub fn of_key(key: u8) -> Option<NetSection> {
+        NetSection::ALL.get(usize::from(key)).copied()
+    }
+
+    /// Its leaf.
+    #[must_use]
+    pub const fn leaf(self) -> Leaf {
+        match self {
+            NetSection::Net => crate::state::SECTION,
+            NetSection::Ota => crate::ota::state::SECTION,
+            NetSection::Ip => crate::gprs::user::SECTION,
+            NetSection::Inet => ngfxe_ipnet::inet::SECTION,
+            NetSection::Poc => ngfxe_ipnet::poc::SECTION,
+            NetSection::Mms => ngfxe_ipnet::mms::SECTION,
+            NetSection::Relay => ngfxe_ipnet::relay::SECTION,
+        }
+    }
+}
+
+impl Vnet {
+    /// The sections the network has, in registration order; a network without an option saves none of that option's
+    /// sections.
+    pub fn sections(&self) -> impl Iterator<Item = NetSection> + use<> {
+        let gprs = self.cell.gprs;
+        let ip = self.user_plane.ip.services();
+        [
+            (NetSection::Net, true),
+            (NetSection::Ota, self.ota.is_some()),
+            (NetSection::Ip, gprs),
+            (NetSection::Inet, gprs && ip.internet),
+            (NetSection::Poc, gprs && ip.poc),
+            (NetSection::Mms, gprs && ip.mms),
+            (NetSection::Relay, gprs && ip.relay),
+        ]
+        .into_iter()
+        .filter_map(|(s, on)| on.then_some(s))
+    }
+
+    /// Visits section `s`'s state; a section the network lacks visits nothing.
+    pub fn visit_section(&mut self, s: NetSection, v: &mut dyn Visitor) {
+        match s {
+            NetSection::Net => self.visit(v),
+            NetSection::Ota => {
+                if let Some(o) = self.ota.as_deref_mut() {
+                    o.visit(v);
+                }
+            }
+            NetSection::Ip => self.user_plane.visit(v),
+            NetSection::Inet => self.user_plane.ip.inet.visit(v),
+            NetSection::Poc => {
+                if let Some(p) = self.user_plane.ip.poc_mut() {
+                    p.visit(v);
+                }
+            }
+            NetSection::Mms => {
+                if let Some(m) = self.user_plane.ip.mms_mut() {
+                    m.visit(v);
+                }
+            }
+            NetSection::Relay => {
+                if let Some(r) = self.user_plane.ip.relay_mut() {
+                    r.visit(v);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use super::*;
+    use crate::{Internet, NetConfig, VnetCell};
+
+    /// Every combination of the deciding options gives the pinned registration order.
+    #[test]
+    fn the_sections_are_the_registration_of_record() {
+        for gprs in [false, true] {
+            for internet in Internet::ALL {
+                for poc in [false, true] {
+                    for relay in [false, true] {
+                        let cell = VnetCell {
+                            gprs,
+                            internet,
+                            poc,
+                            relay,
+                            ..VnetCell::default()
+                        };
+                        let n = Vnet::new(&NetConfig::new(cell, 26_000_000));
+                        let on = internet != Internet::Off;
+                        let host = internet == Internet::Host;
+                        let mut want = alloc::vec!["net"];
+                        if on {
+                            want.push("net.ota");
+                        }
+                        if gprs {
+                            want.push("net.ip");
+                            if host {
+                                want.push("net.inet");
+                            }
+                            if poc && on {
+                                want.push("net.poc");
+                            }
+                            if on {
+                                want.push("net.mms");
+                            }
+                            if relay && host {
+                                want.push("net.relay");
+                            }
+                        }
+                        let got: Vec<_> = n.sections().map(|s| s.leaf().name).collect();
+                        assert_eq!(got, want, "{cell:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// A section's key is its place among them all, and names it back.
+    #[test]
+    fn a_key_names_its_section() {
+        for (k, s) in NetSection::ALL.iter().enumerate() {
+            assert_eq!((usize::from(s.key()), NetSection::of_key(s.key())), (k, Some(*s)));
+        }
+        assert_eq!(NetSection::of_key(7), None);
+    }
+
+    /// A section the network does not have visits nothing.
+    #[test]
+    fn a_section_it_has_not_is_empty() {
+        let mut n = Vnet::new(&NetConfig::new(VnetCell::default(), 26_000_000));
+        for s in [NetSection::Ota, NetSection::Poc, NetSection::Mms, NetSection::Relay] {
+            let mut w = ngfxe_emu_state::Saver::new(s.leaf().name);
+            n.visit_section(s, &mut w);
+            assert_eq!(w.finish().map(|b| b.len()), Ok(0), "{s:?}");
+        }
+    }
+}

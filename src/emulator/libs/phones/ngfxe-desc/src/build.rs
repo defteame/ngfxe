@@ -1,0 +1,560 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Level L9: the **build** (one software release of a product), the **variant** (a sales package: a product code with
+//! its language and content packs) and how far a build is trusted. A **die** is a build × variant laid on a board; its
+//! id is the build's for the product's reference variant ([`Product::reference_variant`]), else
+//! `<build id>-<variant slug>`.
+//!
+//! **Rules on the pairing, facts on the build.** A [`FirmwarePairing`] says how every build of its designator is read
+//! ([`PackageRule`], landmark set, DSP rule); a [`Build`] carries what was measured of one release, and may override
+//! those rules with evidence.
+//!
+//! **The DSP implementation is firmware data, per slot** ([`SlotPath`]): a slot runs what the session is told, else the
+//! build's override, else the pairing's rule. What can run is the die's ([`DspFacts`](crate::DspFacts)) and the
+//! catalogue's offer (`ngfxe_catalogue::dsp`).
+//!
+//! [`Product::reference_variant`]: crate::Product::reference_variant
+//! [`FirmwarePairing`]: crate::FirmwarePairing
+
+use crate::board::Board;
+use crate::content::ContentCaps;
+use crate::fact::{Ev, Fact, FactValue};
+use crate::product::{ImageRole, SwVersion};
+
+/// What a build is among a product's releases: an outlier is never "the latest".
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BuildKind {
+    /// A public release.
+    Retail,
+    /// A field-test build (a netmonitor set, an operator's trial).
+    FieldTest,
+    /// An engineering build (its version outside the retail sequence).
+    Engineering,
+}
+
+/// One image of a build: the type designator and version it carries.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ImageVersion {
+    /// Which image.
+    pub role: ImageRole,
+    /// The type designator, verbatim (`"RH-20"`).
+    pub designator: &'static str,
+    /// Its version.
+    pub version: SwVersion,
+}
+
+impl FactValue for ImageVersion {}
+
+impl ImageVersion {
+    /// A DCT-4 MCU image: its type designator (`"RH-20"`) and MCU SW `major.minor`.
+    pub const fn mcu(designator: &'static str, major: u16, minor: u16) -> Self {
+        ImageVersion {
+            role: ImageRole::Mcu,
+            designator,
+            version: SwVersion::MajorMinor { major, minor },
+        }
+    }
+}
+
+/// How a build names itself, one row per image (DCT-4: the MCU image; APE+CMT boards: the CMT's and the APE's).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BuildIdentity {
+    /// The images.
+    Images(&'static [ImageVersion]),
+}
+
+impl FactValue for BuildIdentity {}
+
+impl BuildIdentity {
+    /// The image of `role`.
+    pub fn image(&self, role: ImageRole) -> Option<&'static ImageVersion> {
+        match self {
+            BuildIdentity::Images(v) => v.iter().find(|i| i.role == role),
+        }
+    }
+
+    /// The version the image of `role` carries.
+    pub fn version(&self, role: ImageRole) -> Option<SwVersion> {
+        self.image(role).map(|i| i.version)
+    }
+}
+
+/// A sales package (Nokia's "variant", L9). A regional designator is not a variant but a product with a
+/// [`parent`](crate::Product::parent).
+#[derive(Clone, Copy, Debug)]
+pub struct Variant {
+    /// The product code (`"0510966"`), as in the product file's record `4/4` and the package's `<code>.ini`.
+    pub code: Fact<&'static str>,
+    /// Its group in the package's manifest (`"Euro G"`).
+    pub group: Fact<&'static str>,
+    /// The operator a customised package was made for; `None` for retail.
+    pub operator: Option<&'static str>,
+    /// The pack it lays per image (`(Ppm, "g")`, `(Ucp, "g")`).
+    pub packs: &'static [(ImageRole, Fact<&'static str>)],
+    /// Its packs' own version, if apart from the build's.
+    pub version: Option<SwVersion>,
+    /// How the variant is known.
+    pub ev: Ev,
+}
+
+impl Variant {
+    /// The pack it lays for the image of `role`.
+    pub fn pack(&self, role: ImageRole) -> Option<&'static str> {
+        self.packs.iter().find(|(r, _)| *r == role).and_then(|(_, f)| f.value())
+    }
+
+    /// Its slug in a die id: its product code.
+    pub fn slug(&self) -> Option<&'static str> {
+        self.code.value()
+    }
+}
+
+/// A file's size and SHA-256: how a host's library finds it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Digest {
+    /// Size in bytes.
+    pub size: u64,
+    /// SHA-256, lower-case hex.
+    pub sha256: &'static str,
+}
+
+impl FactValue for Digest {}
+
+/// A file a die is made from, by name and digest.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FilePin {
+    /// Its name as the package ships it (`"rh20_408.exe"`, `"6220.pm"`).
+    pub name: &'static str,
+    /// Its size and SHA-256.
+    pub digest: Digest,
+}
+
+impl FactValue for FilePin {}
+
+/// What a build's reference die is made from, as the factory measured it. A host finds each file by its digest, so a
+/// person's own copy may have any name.
+#[derive(Clone, Copy, Debug)]
+pub struct BuildPins {
+    /// The package: a data package installer.
+    pub package: FilePin,
+    /// The solid archive in the package holding its members (`flashfiles.dpc` in the EMEA/APAC 9.x packages).
+    pub container: Option<&'static str>,
+    /// The members the die is laid from, by image, as the package names them.
+    pub members: &'static [(ImageRole, &'static str)],
+    /// The product file (`.pm`) the permanent memory is written from. **`None` where the reference die is laid without
+    /// one** ([`PmSource::Bare`]), for a build no product file of the corpus fits (the 3220's 06.22 refuses the
+    /// corpus's `3220.pm`); that die is then the build's only one.
+    pub product_file: Option<FilePin>,
+    /// The step node's main image, decrypted: **the build's key** ([`Build::key`]). A library may hold it decrypted;
+    /// otherwise the factory decrypts it from the package.
+    pub mcu: Option<Digest>,
+    /// The board the reference die is laid on.
+    pub board: &'static Board,
+    /// How the pins are known.
+    pub ev: Ev,
+}
+
+impl BuildPins {
+    /// The member laid for the image of `role`.
+    pub fn member(&self, role: ImageRole) -> Option<&'static str> {
+        self.members.iter().find(|(r, _)| *r == role).map(|(_, m)| *m)
+    }
+}
+
+/// How far a build is trusted: from `Verified` on, a behaviour change is a golden move
+/// (`CONTRIBUTING.md#golden-moves`). SHA-256s are lower-case hex.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BuildStatus {
+    /// Being brought up: its goldens (in a shard of their own) change without a golden move; `publish` refuses its
+    /// dies.
+    Bringup {
+        /// The SHA-256 of the die its goldens were recorded on, where the factory's trial pins one.
+        die: Option<&'static str>,
+    },
+    /// Resolvable and laid by the factory, never verified: a person's own package of a modelled product.
+    Unverified,
+    /// Verified, with the die, shard and DSP its goldens were recorded on.
+    Verified {
+        /// The SHA-256 of its reference die.
+        die: &'static str,
+        /// The golden shard its trials hold (repository-relative).
+        shard: &'static str,
+        /// The SHA-256 of its die laid without a product file ([`PmSource::Bare`]), where the factory's trial pins one;
+        /// held to the same shard, and a person's die from the package alone must match it byte for byte.
+        bare_die: Option<&'static str>,
+        /// **The DSP its goldens and dies were recorded on**, per slot. Not a default: a session told nothing runs
+        /// [`Build::dsp`], else the pairing's rule. The six reference builds were recorded on the stand-in
+        /// (`All(Hle)`), every later build on the DSP's own code (`All(Lle)`); the stand-in is offered only for a build
+        /// recorded on it (`ngfxe_catalogue::support::dsp_offer`).
+        dsp: DspDefaults,
+    },
+}
+
+impl FactValue for BuildStatus {}
+
+/// The DSP implementation a slot runs; the session resolves it into its `DspChoice`.
+pub use ngfxe_emu_core::DspImpl;
+
+impl FactValue for DspImpl {}
+
+/// A DSP slot: `<node id>.<agent>`, the agent being the DSP's id on its die ([`DspFacts::id`](crate::DspFacts::id)), as
+/// in `"upp.dsp"` or `"tiku.cdsp"`. `ngfxe_catalogue::dsp::slots` resolves one against a board.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct SlotPath(pub &'static str);
+
+impl FactValue for SlotPath {}
+
+impl SlotPath {
+    /// The node's id: before the last dot (empty if none).
+    pub fn node(&self) -> &'static str {
+        self.0.rsplit_once('.').map_or("", |(n, _)| n)
+    }
+
+    /// The agent's id: after the last dot.
+    pub fn agent(&self) -> &'static str {
+        self.0.rsplit_once('.').map_or(self.0, |(_, a)| a)
+    }
+}
+
+/// A DSP implementation per slot: a pairing's rule or a build's override. A default is `Lle`, `Hle` or `Null`;
+/// `Replay` and `Shadow` are instruments, never a default (`ngfxe_catalogue::dsp::check`). **`Null` is a
+/// declaration**: the DSP's core is held in reset (the megacell's peripherals and memories stay live), so the board
+/// resolves though no core crate runs that DSP; what the phone loses is the known-limitations row `dsp-null`
+/// (`docs/reference/known-limitations.md`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum DspDefaults {
+    /// Every slot.
+    All(DspImpl),
+    /// Per slot; a slot not listed runs the pairing's rule (in a pairing's own rule: the DSP's own code).
+    PerSlot(&'static [(SlotPath, DspImpl)]),
+}
+
+impl FactValue for DspDefaults {}
+
+impl DspDefaults {
+    /// The implementation `slot` runs under these defaults, if they name it.
+    pub fn slot(&self, slot: &str) -> Option<DspImpl> {
+        match self {
+            DspDefaults::All(i) => Some(*i),
+            DspDefaults::PerSlot(v) => v.iter().find(|(p, _)| p.0 == slot).map(|(_, i)| *i),
+        }
+    }
+}
+
+/// Where a build's image holds a DSP program, as an offset into the flash the image is laid on.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct DspPlace {
+    /// Its first byte in the flash.
+    pub flash: u32,
+    /// Its length in bytes; `None` when nothing in the image bounds it.
+    pub bytes: Option<u32>,
+}
+
+impl FactValue for DspPlace {}
+
+/// A DSP program's identity: the SHA-256 of its bytes as the image holds them.
+pub use ngfxe_digest::CodeId;
+
+impl FactValue for CodeId {}
+
+/// **A DSP program's mailbox layout (the MDI)** in the API RAM, as byte offsets from the first byte of the die's API
+/// RAM window with a DSP address ([`DspWindow`](crate::DspWindow)): the m2d ring of 16-bit elements from offset 0, the
+/// d2m ring right after it, four 16-bit cursors (m2d head, m2d tail, d2m head, d2m tail, in that order \[S\]) and the
+/// two halves of the frame counter.
+///
+/// **A fact of the program, not of the die**: two builds on one die lay it out two ways, and each falls silent under
+/// the other's (measured). The machine maps [`MailboxLayout::window`]; the silicon's own size is \[U\].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct MailboxLayout {
+    /// Elements in the m2d ring.
+    pub m2d_slots: u16,
+    /// Elements in the d2m ring.
+    pub d2m_slots: u16,
+    /// Offset of the first cursor (m2d head); the other three follow, two bytes apart.
+    pub cursors: u32,
+    /// Offset of the frame counter's high half; the low half follows.
+    pub frame_counter: u32,
+    /// Bytes of API RAM the layout needs: the window the machine maps.
+    pub window: u32,
+}
+
+impl FactValue for MailboxLayout {}
+
+/// One DSP program of a build. An HLE keys what it knows on its identity (digests only: no firmware byte enters the
+/// tree). On a die whose DSP flash a register selects ([`DspFlash::Selected`](crate::DspFlash::Selected)), the place is
+/// the build's, not the die's.
+#[derive(Clone, Copy, Debug)]
+pub struct DspProgram {
+    /// The slot that runs it.
+    pub slot: SlotPath,
+    /// Where the image holds it.
+    pub place: Fact<DspPlace>,
+    /// Its identity, copied from the catalog's `builds.yaml` as a constant ([`CodeId::of_hex`]: anything but 64 hex
+    /// digits does not compile); `ngfxe-catalogue`'s `tests/product_catalog.rs` holds it to that row.
+    pub code: Fact<CodeId>,
+    /// Its mailbox layout on an MDI slot; unknown on another interface, or not read.
+    pub mailbox: Fact<MailboxLayout>,
+    /// How the program is known to be this slot's.
+    pub ev: Ev,
+}
+
+/// A landmark set's key in the tools' built-in sets (`ngfxe_fw_mcu::sig::BUILTIN`: `"dct4"`, `"dct4_uem"`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct SetKey(pub &'static str);
+
+impl FactValue for SetKey {}
+
+/// A lay procedure's id: the image platform, and the way where it has several (`"dct4"`, `"dct4-image"`). A row of
+/// `ngfxe_emu_factory::procedure`; revisions in `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ProcedureId(pub &'static str);
+
+impl FactValue for ProcedureId {}
+
+/// How a package is read.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PackageForm {
+    /// A data package: Phoenix's installer, read as data and never run, holding the product folder (the product-type
+    /// INI's flash templates, a `<code>.ini` per product code, the flash files; in a solid `.dpc` in the EMEA/APAC 9.x
+    /// packages). Its members are what Phoenix's variant resolver names (`ngfxe-fmt-dp`'s `resolve`).
+    DataPackage,
+}
+
+impl FactValue for PackageForm {}
+
+/// How the variant a die lays is chosen.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum VariantBy {
+    /// By the product code the product file (`.pm`, record `4/4`) carries.
+    ProductFile,
+}
+
+impl FactValue for VariantBy {}
+
+/// Where the product file's SW-type record (`4/15`) comes from, when the builds need one written.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SwTypeRule {
+    /// From the image's own `ST_SW_TYPE_VALIDITY_TEST` (`ngfxe-fw pm import --sw-type auto`).
+    FromImage,
+}
+
+impl FactValue for SwTypeRule {}
+
+/// What a die's permanent memory starts from. [`PackageRule::pm_sources`] lists the sources a trial has started the
+/// product's phone from.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PmSource {
+    /// A product file (`.pm`) saved from a phone by service software: its records written into the image's store, plus
+    /// what [`PackageRule::sw_type`] adds.
+    ProductFile,
+    /// No product file: only [`PackageRule::sw_type`]'s record and [`PackageRule::made`]; with neither, the area stays
+    /// erased and the phone writes its own content at first start, as a new one does. Not the tools' "virgin" set
+    /// (`ngfxe-fw pm import --virgin`), which does not start the phones.
+    Bare,
+}
+
+impl FactValue for PmSource {}
+
+/// A source a product's dies may be laid from, and the DSP implementations such a die **runs fully** with (reaches the
+/// network and meets the scenario goldens), as the trials measured. Under another, the die runs but does not reach the
+/// network.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PmSourceUse {
+    /// The source.
+    pub source: PmSource,
+    /// The DSP implementations it runs fully with.
+    pub dsp: &'static [DspImpl],
+}
+
+impl FactValue for PmSourceUse {}
+
+/// A permanent-memory record the factory **makes** for a die laid without a product file ([`PmSource::Bare`]): content
+/// the code needs at first start and does not write itself, or a setting Nokia's factory writes over the firmware's
+/// default (the 5140's product profile, whose default names the 5140b). Values are derived (from the board's model, the
+/// firmware's defaults or a documented nominal figure, each with its basis), never copied from a phone. **A phone's
+/// identity (IMEI, serial numbers), locks, certificates and keys are never made.**
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct MadeRecord {
+    /// The PM record id.
+    pub id: u16,
+    /// Its sub-index.
+    pub sub: u16,
+    /// Its payload.
+    pub payload: MadePayload,
+}
+
+/// A made record's payload, as the record holds it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum MadePayload {
+    /// 16-bit words, written big-endian.
+    Words(&'static [u16]),
+    /// Bytes as they are (an odd-length record, or one the firmware reads as bytes).
+    Bytes(&'static [u8]),
+}
+
+impl FactValue for MadeRecord {}
+
+impl FactValue for MadePayload {}
+
+impl MadeRecord {
+    /// The payload's bytes, as the record holds them.
+    pub fn bytes(&self) -> impl Iterator<Item = u8> + '_ {
+        let (words, bytes): (&[u16], &[u8]) = match self.payload {
+            MadePayload::Words(w) => (w, &[]),
+            MadePayload::Bytes(b) => (&[], b),
+        };
+        words.iter().flat_map(|w| w.to_be_bytes()).chain(bytes.iter().copied())
+    }
+
+    /// The payload's length in bytes.
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        match self.payload {
+            MadePayload::Words(w) => w.len() * 2,
+            MadePayload::Bytes(b) => b.len(),
+        }
+    }
+
+    /// Whether the payload is empty.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+/// How a package of a designator's builds is read. Members and variant are found by structure and the tools' identity,
+/// never by a file's name.
+#[derive(Clone, Copy, Debug)]
+pub struct PackageRule {
+    /// The package's form.
+    pub form: PackageForm,
+    /// How the variant is chosen.
+    pub variant: VariantBy,
+    /// The SW-type record the product file needs written, if any.
+    pub sw_type: Option<SwTypeRule>,
+    /// The sources a trial proved the phone starts from; the catalog's `firmware.product_file` says `optional` where
+    /// [`PmSource::Bare`] is listed. Unknown: a product file only, with nothing stated on what runs fully.
+    pub pm_sources: Fact<&'static [PmSourceUse]>,
+    /// The records the factory makes for a die laid without a product file, beside [`PackageRule::sw_type`]'s; empty
+    /// where the firmware writes all it needs at first start.
+    pub made: Fact<&'static [MadeRecord]>,
+    /// The lay procedure.
+    pub procedure: ProcedureId,
+    /// How the rule is known.
+    pub ev: Ev,
+}
+
+impl PackageRule {
+    /// Whether a die may be laid from `source`. An unknown fact allows a product file only.
+    pub fn lays_from(&self, source: PmSource) -> bool {
+        match self.pm_sources.value() {
+            Some(uses) => uses.iter().any(|u| u.source == source),
+            None => source == PmSource::ProductFile,
+        }
+    }
+
+    /// The DSP implementations a die laid from `source` runs fully with; `None` if the fact is unknown or does not list
+    /// the source.
+    pub fn runs_fully_with(&self, source: PmSource) -> Option<&'static [DspImpl]> {
+        self.pm_sources
+            .value()
+            .and_then(|uses| uses.iter().find(|u| u.source == source))
+            .map(|u| u.dsp)
+    }
+}
+
+/// One software release of a product (L9).
+#[derive(Clone, Copy, Debug)]
+pub struct Build {
+    /// The die id of its reference variant. The six reference builds' ids are frozen (`"rh20-0408"`); a new one is
+    /// `<product slug>-v<fragment>` (`ngfxe_catalogue::ids::build_id`: `"rh20-v0515"`).
+    pub id: &'static str,
+    /// What it is among the product's releases.
+    pub kind: BuildKind,
+    /// For people (`"6220 RH-20, MCU 04.08"`).
+    pub title: &'static str,
+    /// How it names itself.
+    pub identity: BuildIdentity,
+    /// The sales packages the library holds for it.
+    pub variants: &'static [&'static Variant],
+    /// What it takes as content, where measured.
+    pub content: Option<&'static ContentCaps>,
+    /// What its reference die is made from, where measured.
+    pub pins: Option<&'static BuildPins>,
+    /// An override of the pairing's landmark set.
+    pub landmarks: Option<SetKey>,
+    /// An override of the pairing's DSP rule, with its evidence. The six reference builds have none: they default to
+    /// their own DSP code, though recorded on the stand-in ([`BuildStatus::Verified`]'s `dsp`).
+    pub dsp: Option<DspDefaults>,
+    /// Its DSP programs, one per measured slot.
+    pub dsp_programs: &'static [DspProgram],
+    /// The accessory identities in its firmware's own Pop-Port table: an identified accessory is fitted only if listed.
+    /// `None`: not read, and none is fitted.
+    pub accessory_ids: Option<&'static crate::AccessoryTable>,
+    /// How far it is trusted.
+    pub status: BuildStatus,
+    /// How the build is known.
+    pub ev: Ev,
+}
+
+impl Build {
+    /// The version its MCU image carries.
+    pub fn mcu_version(&self) -> Option<SwVersion> {
+        self.identity.version(ImageRole::Mcu)
+    }
+
+    /// The designator its MCU image carries.
+    pub fn mcu_designator(&self) -> Option<&'static str> {
+        self.identity.image(ImageRole::Mcu).map(|i| i.designator)
+    }
+
+    /// **Its key**: the digest of its step node's main image **as plaintext** ([`BuildPins::mcu`]), the catalog's
+    /// `build:` key; never an encrypted file's digest. A version does not identify a build (92 (type, version) pairs in
+    /// the catalog name two or more); the key does, and a build under several product types has one key and an id
+    /// under each. The other nodes' images are members by (node, role).
+    pub fn key(&self) -> Option<&'static Digest> {
+        self.pins.and_then(|p| p.mcu.as_ref())
+    }
+
+    /// The SHA-256 of its reference die, where pinned (verified, or [`BuildStatus::Bringup`] with a `die`).
+    pub fn reference_die(&self) -> Option<&'static str> {
+        match self.status {
+            BuildStatus::Verified { die, .. } => Some(die),
+            BuildStatus::Bringup { die } => die,
+            BuildStatus::Unverified => None,
+        }
+    }
+
+    /// The DSP its goldens were recorded on ([`BuildStatus::Verified`]'s `dsp`); `None` if not verified (its runs take
+    /// its default).
+    pub fn recorded_dsp(&self) -> Option<DspDefaults> {
+        match self.status {
+            BuildStatus::Verified { dsp, .. } => Some(dsp),
+            BuildStatus::Bringup { .. } | BuildStatus::Unverified => None,
+        }
+    }
+
+    /// The SHA-256 of its second die, laid without a product file (`<build id>-bare`), where a verified build pins one.
+    pub fn bare_die(&self) -> Option<&'static str> {
+        match self.status {
+            BuildStatus::Verified { bare_die, .. } => bare_die,
+            BuildStatus::Bringup { .. } | BuildStatus::Unverified => None,
+        }
+    }
+
+    /// Whether its reference die, then its only die, is laid without a product file ([`BuildPins::product_file`]
+    /// `None`).
+    pub fn laid_without_product_file(&self) -> bool {
+        self.pins.is_some_and(|p| p.product_file.is_none())
+    }
+
+    /// The SHA-256 of **the die to run without a product file**: the reference die if it is laid without one, else
+    /// [`Build::bare_die`]. Every reader uses this.
+    pub fn die_without_product_file(&self) -> Option<&'static str> {
+        if self.laid_without_product_file() {
+            self.reference_die()
+        } else {
+            self.bare_die()
+        }
+    }
+}

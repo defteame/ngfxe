@@ -1,0 +1,129 @@
+schema: 7
+designator: "RM-721"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-721"
+    packages: 16
+    mcu_sw_versions: 3
+    first_version: "10.50"
+    last_version: "11.10"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: NDT OPERATORDP"
+census_packages: 5
+
+builds:
+  - build: "b0297c0ed95f5857a96e6eddcad36d6e44265dd25babca13c4d26c2a1f01b750"
+    version: "10.50"
+    version_source: "identity-block"
+    date: "07-01-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-721"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm721__10.50.mcusw"
+        size: 29946033
+        sha256: "b0297c0ed95f5857a96e6eddcad36d6e44265dd25babca13c4d26c2a1f01b750"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "e92b9f076a88934398f2f375e2d058f252439ae2d6b994b537a0148b20556b88"
+    packages:
+      - file: "rm721_CareDP_1.00_NDT_10.50.exe"
+        size: 91059672
+        sha256: "2c0e0f661d7f4b35404fde1762ea944220907886e58875e2bb29b6c7a57165e1"
+      - file: "rm721_CareDP_3.10_OperatorDP.exe"
+        size: 299950867
+        sha256: "dbbcf316faecea6c8f7074acbe375c8832dcbbbdea2297bcdb3f313c63d1b3f1"
+      - file: "rm722_CareDP_3.10_OperatorDP.exe"
+        size: 78855359
+        sha256: "e69591207541203379351f26ebbb82769a9ec33403370196585d14793e3d0a87"
+  - build: "b49a0f0d27960b6da63c2e5e54a88881e008380f57c0cf02793e0c98160e11ba"
+    version: "11.00"
+    version_source: "identity-block"
+    date: "17-03-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-721"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm721__11.00.mcusw"
+        size: 29958321
+        sha256: "b49a0f0d27960b6da63c2e5e54a88881e008380f57c0cf02793e0c98160e11ba"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "4a8b9486411746d4252e3536e15a9f6d234015d902b6bf166a6b417a72cd8e41"
+    packages:
+      - file: "rm721_CareDP_3.10_OperatorDP.exe"
+        size: 299950867
+        sha256: "dbbcf316faecea6c8f7074acbe375c8832dcbbbdea2297bcdb3f313c63d1b3f1"
+      - file: "rm722_CareDP_3.10_OperatorDP.exe"
+        size: 78855359
+        sha256: "e69591207541203379351f26ebbb82769a9ec33403370196585d14793e3d0a87"
+  - build: "2ad43bbdb252c9eb1ee7b7b24257764d51da818f29b6ffc72d3ca52a5a54e2e3"
+    version: "11.10"
+    version_source: "identity-block"
+    date: "13-05-11"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-721"
+    asic_ids:
+      - "0203192102004100"
+      - "0203192102024100"
+      - "0203192102044100"
+      - "020C192102004100"
+      - "020C192102024100"
+      - "020C192102044100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm721__11.10.mcusw"
+        size: 29961905
+        sha256: "2ad43bbdb252c9eb1ee7b7b24257764d51da818f29b6ffc72d3ca52a5a54e2e3"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x003E0000"
+        size: 2096176
+        code_id: "4a8b9486411746d4252e3536e15a9f6d234015d902b6bf166a6b417a72cd8e41"
+    packages:
+      - file: "rm721_CareDP_3.00_NDT_11.10.exe"
+        size: 109951043
+        sha256: "d897bf482acbe6f1b6bb03290ec4ec38bb3c06337c90ca0cff27a63a105777ac"
+      - file: "rm721_CareDP_3.10_OperatorDP.exe"
+        size: 299950867
+        sha256: "dbbcf316faecea6c8f7074acbe375c8832dcbbbdea2297bcdb3f313c63d1b3f1"
+      - file: "rm722_CareDP_3.00_NDT_11.10.exe"
+        size: 41885170
+        sha256: "427bb436c9f83f127f9a6c53aeebca6370600224cd4c5522801f4f397032d85a"
+      - file: "rm722_CareDP_3.10_OperatorDP.exe"
+        size: 78855359
+        sha256: "e69591207541203379351f26ebbb82769a9ec33403370196585d14793e3d0a87"

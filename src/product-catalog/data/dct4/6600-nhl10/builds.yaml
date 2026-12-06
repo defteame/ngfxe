@@ -1,0 +1,600 @@
+schema: 7
+designator: "NHL-10"
+census: "joined"
+
+library:
+  - row: 177
+    designator: "NHL-10"
+    packages: 62
+    mcu_sw_versions: 8
+    first_version: "03.42"
+    last_version: "05.53"
+    source: "prior:manifest row 177"
+census_packages: 35
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0001:277E"
+  - "0020:88BE"
+  - "0020:88DC"
+  - "0089:8872"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22FA"
+
+builds:
+  - build: "306d06c4b2fcad5f54498dffe0df79b14c0bd89a079b0d851dcceff0c2ef08a7"
+    version: "3.42.1"
+    version_source: "sw.txt"
+    date: "16-10-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL103421.C2"
+        size: 25196937
+        sha256: "28c42d6cc510305c369ebdebe98986a75808db766ebba223dcf2eba72842bfd4"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349706
+        code_id: "34d654cb45c684bf13dd4b88d8bde4075aed2465e38ce6038f4cdc3b52855ef1"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_TWN_v_3_0_MCUSW3_49_1.exe"
+        size: 30998375
+        sha256: "b4c03367cd597ba13b8af79d0fc1c4fb6daf8e0fdb3fa2107278f9d711a72b82"
+  - build: "d91d11aedf204bb2af9fef1cef16d0c65fd1ac39fc83227a06f542a9ad270acd"
+    version: "3.42.1"
+    version_source: "sw.txt"
+    date: "16-10-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL103421.C1"
+        size: 22982389
+        sha256: "7925036977b86e9ecf74e8b44e3ff80f033f4eb69a7fcf41e30ab0c5a3e50035"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349706
+        code_id: "34d654cb45c684bf13dd4b88d8bde4075aed2465e38ce6038f4cdc3b52855ef1"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_1_0_MCUSW3_42_1.exe"
+        size: 41571214
+        sha256: "b6ba69b7d32e715c4ef0e18b3f008c8ed7cdcf6af0e1163f606b4bd767420c20"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_2_0_MCUSW3_42_1.exe"
+        size: 56016071
+        sha256: "0730a8109ff7211708b78268f425be42f3c2fbf74e5d8264f46ace67c6c6d9be"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_3_03_MCUSW4_09_1 (2).exe"
+        size: 23837665
+        sha256: "ea9e588f4c67bd84da29aed1d9714031ea2511fc0aad102b4b4803aad9d73942"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_3_03_MCUSW4_09_1.exe"
+        size: 23756577
+        sha256: "295bc3ee499104b0561e24bea1fe9bad054d3c72c6c6727b4b29083d718d30eb"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_3_04_MCUSW4_09_1 (2).exe"
+        size: 21003093
+        sha256: "b623a077aed2c3474c5d90d66b01d2c81a0a135dec9160dddd9bf0825403609f"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_3_04_MCUSW4_09_1.exe"
+        size: 20205021
+        sha256: "6c691c6153eeb5f9e2f83df681ff93477a84221de125e82262c8b6c02ee719a4"
+  - build: "ec5d7cfecc581e0db4ccb48f14ca1861ffa815e371ec3e1458538eb354b71d6c"
+    version: "3.42.1"
+    version_source: "sw.txt"
+    date: "16-10-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL103421.C3"
+        size: 25332265
+        sha256: "8d8f7c32802a63ad34bdd535f123ef851a3b1ec35c91aa31737a96f14399e071"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349706
+        code_id: "34d654cb45c684bf13dd4b88d8bde4075aed2465e38ce6038f4cdc3b52855ef1"
+    packages:
+      - file: "6600 NHL-10/NHL-10_v3.42.1_dp1.0_HK_C3.exe"
+        size: 16105277
+        sha256: "f1b51b9dafdc47a9fd5304fa112695e425cf50b4c9e972200fadca5265a30760"
+  - build: "c5975c57a4708580ff635bdee7a292fc9f914da3dbc8219fab170b4036de06cb"
+    version: "3.44.1"
+    version_source: "sw.txt"
+    date: "03-11-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL103441.C1"
+        size: 22982389
+        sha256: "1ecfd7e18c781421ec8838b36429cedf343cbcfa08bc407e0aa3c7a5a81fcd6a"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349706
+        code_id: "34d654cb45c684bf13dd4b88d8bde4075aed2465e38ce6038f4cdc3b52855ef1"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_2_01_MCUSW3_44_1.exe"
+        size: 15483814
+        sha256: "f30e41b959fb1a7be67f31faf661d3d094ddb190e37427d9ad124dceb564d1a2"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_2_03_MCUSW3_44_1_O2-Genion.exe"
+        size: 15567032
+        sha256: "ebaa03e4a229ed3c71ee71c12d636f4f620e319775422003c8273b8ab53c6847"
+  - build: "29bd47bbdc43a81fb12ce93cdf3d1511c0194b2c2b2461d1d3b52f5c0c804ee2"
+    version: "3.48.0"
+    version_source: "sw.txt"
+    date: "27-11-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL10348.0C7"
+        size: 25401987
+        sha256: "6dd45d65383d39a0eda4c6b4dd124ab010dea62bc2fa8f14908d0f3ec8e69a13"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349706
+        code_id: "51556a508a88b83a74af0fd91a9d432224ff20692de52d98bf98e09fc0150c31"
+    packages:
+      - file: "6600 NHL-10/NHL10348_C7.zip"
+        size: 14685477
+        sha256: "d6f0b935bf7f5d13c5920a6ae99d33906ba3035bcd060fb010186c00e91efe6d"
+  - build: "85130aff5f6bbc7d27476aba9c34ede68dc66b24791ddaacfa74179d37e172e9"
+    version: "3.48.0"
+    version_source: "sw.txt"
+    date: "27-11-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL10348.0C4"
+        size: 25401987
+        sha256: "92bb1d1eb26c84d06bff749810874888c33c126fb920395d9c4cfd65d12dd755"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349706
+        code_id: "51556a508a88b83a74af0fd91a9d432224ff20692de52d98bf98e09fc0150c31"
+    packages:
+      - file: "6600 NHL-10/NHL10348_C4.zip"
+        size: 14684158
+        sha256: "5f7bda5cb3728c54d940ff64f4e1d7cdb78a47881d4a52907cd824b79935937c"
+  - build: "9e1a526c4c2b2766f07084e5e2d73d14356442bd432b7c6e184f51735ccf9aac"
+    version: "3.48.0"
+    version_source: "sw.txt"
+    date: "27-11-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL103480.C1"
+        size: 22982389
+        sha256: "bd37fceba7f6f6bcb25588875873431d8f0299d66f4eee5fc0fe9491dbaf4524"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349706
+        code_id: "51556a508a88b83a74af0fd91a9d432224ff20692de52d98bf98e09fc0150c31"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_2_04_MCUSW3_48_0_movistar.exe"
+        size: 15465774
+        sha256: "6df7aa027ba8dcd88fe90b76d5e0f7ee86cdce99e822a1c7d3d0ed0d4f3b946f"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_2_06_MCUSW3_48_0.exe"
+        size: 18044178
+        sha256: "e5f6163c7db4cf13d0c92b311489b134d3780b7e7327e5e797baaaddb2190c35"
+  - build: "443573d1df2d32a4b32454a4feb29031cd773ca758d258a46056105916267af7"
+    version: "3.49.1"
+    version_source: "sw.txt"
+    date: "05-12-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL103491.C1"
+        size: 22986485
+        sha256: "b2a0577c26d213660a2255e1dac0b9717afcc47a97ba35a7107d708f2b75478d"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349706
+        code_id: "51556a508a88b83a74af0fd91a9d432224ff20692de52d98bf98e09fc0150c31"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_2_07_MCUSW3_49_1.exe"
+        size: 16837952
+        sha256: "bc72e057274e4c7f624cb5c073f361caeb8cabcb7aa4ed315adfc75ef1e448d6"
+      - file: "6600 NHL-10/NHL_10_dp_EUR_v_2_10_MCUSW3_49_1 (2).exe"
+        size: 16343993
+        sha256: "39637e60c7d68ffb47fd42dadff49bfc2654ad307c4f686444e4f059de6e211a"
+      - file: "6600 NHL-10/NHL_10_dp_EUR_v_2_10_MCUSW3_49_1.exe"
+        size: 15672121
+        sha256: "297c66c8088ddaadb66328610c5a5bc53907303ea34ddb563d8c7966766be5cb"
+  - build: "c2e62342436961c8a60b6e01c225eea612c10ea2bd6dfc01a9eea1af73b58238"
+    version: "3.49.1"
+    version_source: "sw.txt"
+    date: "05-12-03"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL103491.C9"
+        size: 25205139
+        sha256: "1c8241f928e862e22776ae53ea7372bb3f07fc245af9932e7e8fbbc3c70e05b3"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349706
+        code_id: "51556a508a88b83a74af0fd91a9d432224ff20692de52d98bf98e09fc0150c31"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_TWN_v_3_0_MCUSW3_49_1.exe"
+        size: 30998375
+        sha256: "b4c03367cd597ba13b8af79d0fc1c4fb6daf8e0fdb3fa2107278f9d711a72b82"
+  - build: "018e8bd6b3152ac3e8b9a18280a7ee1b15a7fc590f5d3b4b76413f06c3790e5e"
+    version: "3.49.2"
+    version_source: "sw.txt"
+    date: "20-01-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL103492.C1"
+        size: 22986485
+        sha256: "b5fdfa32d2d17204d733e55d480b224186e0553da3d3b0221fca15c2a337ca59"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349706
+        code_id: "51556a508a88b83a74af0fd91a9d432224ff20692de52d98bf98e09fc0150c31"
+    packages:
+      - file: "6600 NHL-10/6600_dp_EUR_v2.11_MCUSW_v3.49.2.exe"
+        size: 15696560
+        sha256: "1f45eba62f6b55f13a0689919741dc285be93392c2d4107ed07be2570013b29b"
+      - file: "6600 NHL-10/NHL_10_dp_EUR_v_2_11_MCUSW3_49_2_for_Orange_UK.exe"
+        size: 16086072
+        sha256: "29de11ab1dee4c44c533fd6675f74709108983936a7a5e1b647e79b85159b3a8"
+      - file: "6600 NHL-10/NHL_10_dp_EUR_v_2_13_MCUSW3_49_2-Feb18-095335.exe"
+        size: 18120516
+        sha256: "1d19c7f8356351603fd53baace92cac8c2418d3d5b7c84bc5de76ae19eeb7ffc"
+  - build: "e24e06ccf084a29c27fa9b90f57dc31886868d9a6899fc6a1e87b73d02ab0b0c"
+    version: "4.09.1"
+    version_source: "sw.txt"
+    date: "26-02-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL104091.C7"
+        size: 25639845
+        sha256: "b22e334e8250bb963157eff294230774b46a5ec29c931bb8d24f8d6122d266a7"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349982
+        code_id: "dff1e4d621bfe7f39e70cd7f43378cfa6e86950f54a106233285d20ef81eff43"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_HK_v_3_0_MCUSW4_09_1.exe"
+        size: 16566031
+        sha256: "9f26d59c52d8b13cf73a50b87c37b5761045dba59fa488901ae39d00ca876996"
+  - build: "f0ef6084e1e44bb3bb36fc6db14e50530a6e59481a26eb82a3bf2ad848171aa6"
+    version: "4.09.1"
+    version_source: "sw.txt"
+    date: "26-02-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL104091.C1"
+        size: 23261257
+        sha256: "0224193f3260465fcda75db8edb239211c14b85da9daec48901c6f498af02248"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349982
+        code_id: "dff1e4d621bfe7f39e70cd7f43378cfa6e86950f54a106233285d20ef81eff43"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_3_0_MCUSW4_09_1 (2).exe"
+        size: 83773123
+        sha256: "2e785777bd5303b9947bd7650a02d537e5af4bb3de524fa8efe88caa153500d2"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_3_0_MCUSW4_09_1.exe"
+        size: 86077607
+        sha256: "b588d2c5d537fd4cbc8374c7a2f24e2c19572534146535e03c1214587e282417"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_4_01_MCUSW5_27_0.exe"
+        size: 98159588
+        sha256: "9a8cb8e6e609e769b521ddd5cfc923efd34bc4bc4256ef9c55a997e7312ba148"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_4_03_MCUSW5_27_0.exe"
+        size: 18184430
+        sha256: "c549cd100d47b6fcfb89f70c02e2651fbb7ea0d97ae2ceb4442f03b32e8d616d"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_4_05_MCUSW5_27_0.exe"
+        size: 42427753
+        sha256: "abcdf54137bd6f7e57f13a55019b1243118839484c78bc95115b70f9e6148090"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_5_02_MCUSW5_27_0 (2).exe"
+        size: 129746262
+        sha256: "6d268b776b439e988467ebf583bcb0d6a3d10d02f05327b260e5aad849bc7742"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_5_02_MCUSW5_27_0.exe"
+        size: 123354214
+        sha256: "b87854945e5aa5acf93ead2c9b3b18f4c08aaee5edacccef52f247c25f666886"
+  - build: "7211487e50b8117b9db4d3d0ef854d3129e5befc79f6d2a48a8a0501f4932207"
+    version: "4.17.0"
+    version_source: "sw.txt"
+    date: "23-04-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL104170.C1"
+        size: 23261257
+        sha256: "c68d7c523ea40d8c2b59bf62af3eb448d4540463656f0daa1e36dac3276ad45a"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349982
+        code_id: "dff1e4d621bfe7f39e70cd7f43378cfa6e86950f54a106233285d20ef81eff43"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_3_07_MCUSW4_09_1 (2).exe"
+        size: 17983923
+        sha256: "08ec9415c00244452930bf280066cd19fe2a17e33d096302f6facea102b8edc9"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_3_07_MCUSW4_09_1.exe"
+        size: 16789323
+        sha256: "35b608fb3a83060126466820e02db12365bd08d3c3eff3def1702e220e870766"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_4_05_MCUSW5_27_0.exe"
+        size: 42427753
+        sha256: "abcdf54137bd6f7e57f13a55019b1243118839484c78bc95115b70f9e6148090"
+  - build: "b3822eca961999922c0df52d6a8caee8c0e7028d0b831015a5ebdac46fc16f1f"
+    version: "5.27.0"
+    version_source: "sw.txt"
+    date: "28-06-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL105270.C1"
+        size: 23507317
+        sha256: "23aebdf5a1790a8c70572e06904f2102c9ab2f7fa80f0b26f6e673dfd79cb584"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349982
+        code_id: "740f9bf2ef0f6fe088b6bd6e47ce8095fe5f52357e2fdf3ceb70d8b72d309767"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_5_02_MCUSW5_27_0 (2).exe"
+        size: 129746262
+        sha256: "6d268b776b439e988467ebf583bcb0d6a3d10d02f05327b260e5aad849bc7742"
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_5_02_MCUSW5_27_0.exe"
+        size: 123354214
+        sha256: "b87854945e5aa5acf93ead2c9b3b18f4c08aaee5edacccef52f247c25f666886"
+      - file: "6600 NHL-10/NHL-10_dp_USA_v_3_0_MCUSW5_27_0.exe"
+        size: 15950271
+        sha256: "490018573514a29c432d0a1e59b5e1e8dc19cf3aa3be1eb464a35b17970e19c4"
+      - file: "6600 NHL-10/nhl-10_527.exe"
+        size: 47680787
+        sha256: "4ba8fb4bff4a86ddb7b708de769f0537ca99d7dd5e35247d44d4930ba6a7faba"
+  - build: "7271b28a01d70785fa380d56e30f02dce3be162a3e83fe2307c637cb5c536a19"
+    version: "5.53.0"
+    version_source: "sw.txt"
+    date: "03-01-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL105530.C6"
+        size: 25881799
+        sha256: "fb340845c80bc3bee09ef50802d2dd88c6ca44bbe727f3a6a0de5178a228f40d"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349982
+        code_id: "740f9bf2ef0f6fe088b6bd6e47ce8095fe5f52357e2fdf3ceb70d8b72d309767"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_CHINA_v_5_0_MCUSW5_53_0.exe"
+        size: 46686291
+        sha256: "39f171aeb9b43aa7f6ff9adfe6e604cfb38969f72bb41c83bf0833cd5cc38168"
+  - build: "9d04fdebce771d2e59b723967e3f5af498eed392555da30f6e7d7f4bc78f124f"
+    version: "5.53.0"
+    version_source: "sw.txt"
+    date: "03-01-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL105530.C7"
+        size: 25660345
+        sha256: "3d890b389d41590868b0ee138dd87678017e388e9ed0433e5d624da8ce61808e"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349982
+        code_id: "740f9bf2ef0f6fe088b6bd6e47ce8095fe5f52357e2fdf3ceb70d8b72d309767"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_CHINA_v_5_0_MCUSW5_53_0.exe"
+        size: 46686291
+        sha256: "39f171aeb9b43aa7f6ff9adfe6e604cfb38969f72bb41c83bf0833cd5cc38168"
+  - build: "a16035fd49850fddaa011724b5b345509d71315d25d239c6320a1ea756126208"
+    version: "5.53.0"
+    version_source: "sw.txt"
+    date: "03-01-05"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL105530.C4"
+        size: 25660345
+        sha256: "57c416df03482e970871b9c3e0e733077fffed178409ff6f5224707075ff607c"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349982
+        code_id: "740f9bf2ef0f6fe088b6bd6e47ce8095fe5f52357e2fdf3ceb70d8b72d309767"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_CHINA_v_5_0_MCUSW5_53_0.exe"
+        size: 46686291
+        sha256: "39f171aeb9b43aa7f6ff9adfe6e604cfb38969f72bb41c83bf0833cd5cc38168"
+  - build: "43c7abce4ce9cec9ae80dd201cbdc9f15c1651fee4a4a62276c0cd3487bf54ed"
+    version: "5.53.0"
+    version_source: "sw.txt"
+    date: "30-12-04"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-10"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL105530.C1"
+        size: 23285863
+        sha256: "12ca6e0db7edccec12c74ddf5098d5c3103affa587294f642c02165d5f53c6f1"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 349982
+        code_id: "740f9bf2ef0f6fe088b6bd6e47ce8095fe5f52357e2fdf3ceb70d8b72d309767"
+    packages:
+      - file: "6600 NHL-10/NHL-10_dp_EUR_v_5_0_MCUSW5_53_0.exe"
+        size: 27726012
+        sha256: "9fc22709f74846b92a110d3c4d7b500db4995dc503524005f25c0237c110b5d6"
+      - file: "6600 NHL-10/NHL-10_dp_USA_v_4_0_MCUSW5_53_0.exe"
+        size: 16702663
+        sha256: "c83aa18c2ce1238bf44233b0becbf26eef040d37ea6d87d4ca36a69fd5c88927"

@@ -1,0 +1,16 @@
+# The registered builds' packages' variants (tests/tests/package_variants.rs): per build with pins, what
+# `ngfxe_fw_facade::package::variants` lists of its installer — the entries, those by product code and by letter, the
+# rows (product codes), the complete entries, the lowest code of the entry the build's recipe lays (the reference
+# variant's, measured) and the first sixteen hex digits of the SHA-256 of the listing written out (the trial's
+# `listing_text`) — hash-only: no group name or file name of a package here. `no-type-file`: the package holds no
+# product-type file of its product, so it has no table to list. Re-recorded with NGFXE_TRIAL_RECORD.
+build	entries	by_code	by_letter	rows	complete	reference	listing
+nhl4jx-v0541	18	18	0	120	18	0511302	5e24ad6ff5306c80
+npl5-v0317	34	33	1	111	34	0514552	6a3e292ce353ca85
+rh20-0408	23	19	4	41	23	0510965	76996efe827fd18b
+rh20-0634	45	42	3	81	45	0510965	bf4d9951c5612edc
+rh37-v0622	no-type-file	-	-	-	-	-	-
+rm37-0310	16	16	0	84	16	0516165	75f54c27238eb2d1
+rm37-0410	52	52	0	202	52	0516165	c71699a1f9852391
+rm37-0420	60	60	0	224	60	0516165	e5396f244efe983c
+rm37-0440	62	62	0	237	62	0516165	80167f69bc4f8fa8

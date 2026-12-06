@@ -1,0 +1,25 @@
+schema: 7
+designator: "RH-17"
+census: "locked"
+
+library:
+  - row: 14
+    designator: "RH-17"
+    packages: 3
+    mcu_sw_versions: 0
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 14"
+  - row: null
+    designator: "RH-17"
+    packages: 6
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "the DCT-3 collection, the packages new to the DCT-4 library's census: census:dct3 the DCT-3 folder, product types"
+
+locked_shelves:
+  - "2280.zip (3)"
+  - "Nokia_DCT3_firmwares (6: CCL_F175V0500_2280_02[1].NFP.exe, MTN_F100V1403_2280_01[1].NFP.exe, OPT_F100V1402_2280_01[1].NFP.exe, TAT_F175V0500_2280_03[1].NFP.exe, TKI_F175V0300_2280_I1[1].NFP.exe, TLS_F100V1402_2280_01[1].NFP.exe)"
+
+builds: []

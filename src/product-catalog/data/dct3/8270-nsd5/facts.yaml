@@ -1,0 +1,369 @@
+schema: 7
+
+summary:
+  designator: "NSD-5"
+  aliases: []
+  model: "8270"
+  names:
+    - "8270"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+  radio:
+    - "cdma"
+  category: "phone"
+  main_asic:
+    - "MAD4 v14"
+  pmic:
+    - "CCONT 2M"
+  dsp: "MAD4 DSP (CDMA)"
+  ui: null
+  announced: "2002-02-12"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 2
+  mcu_sw_versions: 1
+  first_version: "6.39"
+  last_version: "6.39"
+  census: "no-build"
+  builds: null
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "NSD-5"
+    evidence: "[C]"
+    source: "reading:dct3"
+    note: "the library's product type, by its packages' names"
+  generation:
+    value: "dct3"
+    evidence: "[D]"
+    source: "census:dct3 image platform"
+    note: "the image platform generation of the product's packages (the folder); no image of it was read: by its documents and its packages' form"
+  label:
+    value: "\"DCT3\": the baseband \"consists of third generation Digital Core Technology (DCT3) design solutions\"; a reference is titled \"DCT3 MAD4 Resource Manager Specification\""
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 10, 13"
+  names:
+    value: "Nokia 8270 by the archive's name; the manual names the type NSD-5 / NSD-5FX [C:fw] [D]"
+    evidence: "[C:fw] [D]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/2-nsd5gen.pdf p. 1, 5"
+  relations:
+    value: "one designator, NSD-5FX (code 0507296; parts list code 0202013)"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/2-nsd5gen.pdf p. 5; doc:nsd5/L3 L4 Issue 1 2002-05/4-nsd5parts.pdf p. 5"
+  radio:
+    value: "single band CDMA 1900"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/2-nsd5gen.pdf p. 5; doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 7"
+  ui_platform:
+    value: "system/RF module plus a user interface module with keypad and display"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 7, 9"
+  announced:
+    value: "2002-02-12"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200202/848380_5.html (http://web.archive.org/web/20020215065825/http://press.nokia.com/PR/200202/848380_5.html), read 2026-10-10"
+    note: "Nokia's release: MEXICO CITY (February 12, 2002): 'the Nokia 8270 phone (CDMA 1900MHz) was unveiled today ... at EXPO COMM MEXICO 2002'; expected at the announcement: 'Shipments are expected to begin during the second quarter of 2002'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — Out of scope (CDMA). Nokia's 20-F for 2001 lists it among products launched 1 Jan-30 Apr 2002. No shipping statement found in the 2002 6-K reports."
+  dates:
+    value: "L3/L4 manual Issue 1 dated 05/02"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 11"
+
+silicon:
+  family:
+    value: "MAD4"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 10"
+  main_asic:
+    - value: "MAD4 V14 F741718B C05 (uBGA176, position D100, code 4375015) [C:fw] [C]"
+      evidence: "[C:fw] [C]"
+      source: "doc:nsd5/L3 L4 Issue 1 2002-05/4-nsd5parts.pdf p. 21; prior:matrix: doc:nsd5 L3 L4 Issue 1 2002-05/4-nsd5parts.pdf"
+    - value: "\"MAD4 ASIC (MCU, DSP, System Logic)\"; system logic: accessory interface, RF interface and control, clocking/timing/interrupts, sleep control, CAFE control, user interface control, reset and clock generators, test interface"
+      evidence: "[C:fw]"
+      source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 10"
+  arm_core:
+    - value: "only an \"MCU block\" for general purpose processing; the core is not named; JTAG for \"MAD4 ASIC emulation including DSP and MCU emulation\""
+      evidence: "[C:fw]"
+      source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 10-11"
+    - value: "the external memory interface is shared by the MCU and the DSP: 22 address bits, 8- and 16-bit memories; 4 Mbytes of linear address space for ROM1, ROM2 and a parallel EEPROM and 1 Mbyte for SRAM, by chip selects; the DSP uses the lower 16 address bits and a bank register for a 64K-word window; read strobe, write strobe, four chip selects"
+      evidence: "[C:fw]"
+      source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 11"
+    - value: null
+      evidence: "[U]"
+      note: "core type and endianness are not stated"
+  clocks:
+    value: "VCTCXO 19.2 MHz (G502, code 4510347) to CAFE, squared there into the 19.2 MHz system clock (CLK19M20); a PLL in CAFE makes the 9.8304 MHz CDMA clock (CLK9M83); both to MAD4"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 21-23; doc:nsd5/L3 L4 Issue 1 2002-05/4-nsd5parts.pdf p. 20-22"
+  dsp:
+    value: "the DSP in MAD4: CDMA data processing and the vocoder; it reaches external memory through the shared interface (64K-word window); type and on-chip ROM size are not printed in the pages read"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 10-11"
+  pmic:
+    - value: "CCONT 2M WFD163ME64T/8 (N302, code 4370721) and CHAPS V2.0 (N301, code 4370621)"
+      evidence: "[C]"
+      source: "prior:matrix: doc:nsd5 L3 L4 Issue 1 2002-05/4-nsd5parts.pdf; doc:nsd5/L3 L4 Issue 1 2002-05/4-nsd5parts.pdf p. 20-22"
+    - value: "power management (CCONT) module with its interface in the system chapter"
+      evidence: "[C:fw]"
+      source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 3"
+  companions:
+    - value: "\"CAFE_D ASIC for CDMA\""
+      evidence: "[C:fw]"
+      source: "doc:nsd5/L3 L4 Issue 1 2002-05/4-nsd5parts.pdf p. 21"
+    - value: "CAFE: clock squaring and CDMA clock PLL; serial data interface, TX interface (9.8304 MHz data rate) and clock/reset interface to MAD4; CDMA RX and TX interfaces to the RF"
+      evidence: "[C:fw]"
+      source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 19-27"
+    - value: "UI switch STTM23AV20T (N420, code 4370433)"
+      evidence: "[C:fw]"
+      source: "doc:nsd5/L3 L4 Issue 1 2002-05/4-nsd5parts.pdf p. 20-22"
+    - value: "n/a"
+      evidence: "[D]"
+      note: "one MAD4; no other processor in the parts list"
+  rf:
+    value: "TIF WFD165AG36T/6 BGA36 (N701) and RIF WFD175AG36T/6 BGA36 (N702); Hornet RF2357E7 PCS driver amplifier; dual synthesiser LMX2330L; mixer CMY211; VCO from 2045 MHz (G501)"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/4-nsd5parts.pdf p. 20-22"
+
+memory:
+  flash:
+    value: "FLASH 2M x 16 (32 Mbit), 100 ns, 2.7 V, uBGA (D160, code 4341281 per the matrix); holds the MCU program and the EEPROM default values [C:fw] [C]"
+    evidence: "[C:fw] [C]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 11; doc:nsd5/L3 L4 Issue 1 2002-05/4-nsd5parts.pdf p. 21; prior:matrix: doc:nsd5 L3 L4 Issue 1 2002-05/4-nsd5parts.pdf"
+  ram:
+    value: "SRAM 512K x 8 (4 Mbit), 70 ns"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/4-nsd5parts.pdf p. 21"
+  eeprom:
+    value: "EEPROM 128K x 8 (\"128k bytes\"), on serial lines EEPROMSDA / EEPROMSCLK; holds the tuning parameters"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 11-13; doc:nsd5/L3 L4 Issue 1 2002-05/4-nsd5parts.pdf p. 21"
+  nand_combo:
+    value: "n/a"
+    evidence: "[D]"
+    note: "flash, SRAM and a serial EEPROM"
+  card:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  user_drive:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+
+parts:
+  display:
+    value: null
+    evidence: "[U]"
+    note: "the UI chapter's text gives the display no resolution; a display circuit diagram is referred to (doc:nsd5/L3 L4 Issue 1 2002-05/5-nsd5ui.pdf p. 5, 7)"
+  keypad:
+    value: "keyboard matrix rows and columns on the UI connector; keyboard backlight of six LEDs"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/5-nsd5ui.pdf p. 5-6"
+  camera:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  audio:
+    value: "codec in CAFE; audio accessories section"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 4"
+  fm:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  bluetooth:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  irda:
+    value: "an IR interface section is in the system chapter (contents, p. 39); the module was not read"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 4"
+  usb:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  connector:
+    value: "FBUS, MBUS (flash download clock, testing; 9.6-57.6 kbit/s), JTAG"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 11"
+  vibra:
+    value: "vibra motor in the MAD4 submodule, driven at 11 kHz or 22 kHz from MAD4"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 10, 14"
+  lights:
+    value: "keyboard backlight: six LEDs; UI switch IC"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/5-nsd5ui.pdf p. 5; doc:nsd5/L3 L4 Issue 1 2002-05/4-nsd5parts.pdf p. 20-22"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "not read"
+  battery:
+    value: "n/a"
+    evidence: "[D]"
+    note: "CDMA; no SIM section in the system chapter"
+  unusual:
+    value: "the DSP shares the MCU's external memory bus (bank register, 64K-word window)"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 11"
+
+boards:
+  engine:
+    value: "system/RF module and UI module of NSD-5FX; parts list EDMS 6.0, code 0202013"
+    evidence: "[C:fw]"
+    source: "doc:nsd5/L3 L4 Issue 1 2002-05/4-nsd5parts.pdf p. 5; doc:nsd5/L3 L4 Issue 1 2002-05/3-nsd5sys.pdf p. 7"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "one parts list; no hardware-version bulletin in the archive"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "not looked for"
+
+firmware:
+  census:
+    value: "no build read: its packages are WinTesla supplemental packages whose images are of the 'crypted V' form or unrecognised; reading:dct3 attributes them to the type by their names and .pri files [D]"
+    evidence: "[C:run]"
+    source: "census:dct3 what did not open, the DCT-3 folder"
+  library:
+    value: "2 packages in the DCT-3 collection; one version, 6.39"
+    evidence: "[D]"
+    source: "reading:dct3 (by the files' names)"
+
+hardware:
+  - item: "mad4"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "ccont"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cafe"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "eeprom-serial"
+    basis: "documents"
+    from:
+      - "memory.eeprom"
+
+open_questions:
+  conflicts: []
+  questions:
+    - question: "what the images say: none of its packages was read"
+      closes_by: "firmware"
+      source: "census:dct3 what could not be read"
+
+sources:
+  readings:
+    - "reading:dct3"
+    - "census:dct3"
+  record: []
+  documents:
+    - "doc:nsd5: L3/L4 Issue 1 (2002-05) only. Read: system chapter (ASIC description, external memory interface, CAFE clocks), parts list IC rows, general, UI contents. Not read: IR, RF detail, schematics; several IC rows are the matrix's reading because the list's columns are displaced in the text layer [D] (source: nsd5)"
+  documents_status: null
+  web: []

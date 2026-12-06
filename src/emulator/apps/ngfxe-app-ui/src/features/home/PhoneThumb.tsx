@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: MPL-2.0
+// A phone's thumbnail: its default picture look's front picture cut to the phone's frame (`frame`, picture pixels) and
+// fitted to the box (the same file the phone view shows, so it is fetched once, lazily), on a small stage
+// (`.thumb-stage`: the stage colour and its floor; the pictures are cutouts) with a dark screen beneath its display; a
+// drawn-phone glyph on the same stage where there is no picture; a warning where the image cannot run.
+
+import { TriangleAlertIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import type { Panel, Skin, SkinView } from "../../core/types";
+import { cn } from "@ngfxe/ui-kit/utils";
+import { defaultPhoto } from "../../model/skin/shown";
+import { FramedPicture } from "../../shared/picture/FramedPicture";
+import { PhoneGlyph } from "../../shared/picture/PhoneGlyph";
+import { useCore } from "../../store/context";
+
+/** The picture's URL from the core (a file beside the page; a data URL from the demo core): `view`'s of `skin`. */
+function useSkinUrl(skin: Skin | undefined, view: SkinView | undefined): string | null {
+  const core = useCore();
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!skin || !view) return;
+    let live = true;
+    core.skinUrl(skin, view).then(
+      (u) => {
+        if (live) setUrl(u);
+      },
+      () => {
+        if (live) setUrl(null);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [core, skin, view]);
+  return skin && view ? url : null;
+}
+
+export function PhoneThumb({
+  panel,
+  ok,
+  size,
+  className,
+}: {
+  panel: Panel | undefined;
+  ok: boolean;
+  /** The box's height, CSS pixels (its width 58 % of it). */
+  size: number;
+  className?: string;
+}) {
+  // the phone's default picture (its default look's default view)
+  const shown = panel?.face ? defaultPhoto(panel.face, "") : null;
+  const url = useSkinUrl(shown?.skin, shown?.view);
+  const [failed, setFailed] = useState(false);
+  const w = Math.round(size * 0.58);
+  const photo =
+    shown && url !== null && !failed ? (
+      <FramedPicture
+        url={url}
+        frame={shown.view.frame}
+        width={w}
+        height={size}
+        size={shown.view.size}
+        screen={shown.screen}
+        lazy
+        onError={() => {
+          setFailed(true);
+        }}
+      />
+    ) : null;
+  return (
+    <div
+      className={cn(
+        // a row's thumbnail a control's corner, a card's or a page's picture a card's
+        "thumb-stage relative shrink-0 overflow-hidden",
+        size <= 48 ? "rounded-md" : "rounded-lg",
+        photo ? null : "grid place-items-center",
+        className,
+      )}
+      style={{ width: `${w}px`, height: `${size}px` }}
+      aria-hidden="true"
+    >
+      {photo ??
+        (ok ? (
+          <PhoneGlyph className="h-[78%]" />
+        ) : (
+          <TriangleAlertIcon className="size-1/3 text-destructive/80" strokeWidth={1.75} />
+        ))}
+    </div>
+  );
+}

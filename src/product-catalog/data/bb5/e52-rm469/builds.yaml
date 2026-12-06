@@ -1,0 +1,181 @@
+schema: 7
+designator: "RM-469"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-469"
+    packages: 209
+    mcu_sw_versions: 12
+    first_version: "021.013"
+    last_version: "071.004"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CHINA EUROPE MEA SEAP"
+census_packages: 4
+
+builds:
+  - build: "347e0595a6f9d2a9eb2eb5b0d284ae390a88afcacd32a1b499936ae807491ef4"
+    version: "021.013"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM469_APE_ONLY_09w23v0.068.fpsx"
+        size: 2658374
+        sha256: "347e0595a6f9d2a9eb2eb5b0d284ae390a88afcacd32a1b499936ae807491ef4"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-469_EUROPE_021.013_v1.30.exe"
+        size: 196006514
+        sha256: "53f540bb19f6f464bbfb5d0b1789ca5f8a8f7e091c2fd28ddd21d41fb4a6cd19"
+  - build: "bebb1e7df1962d49671f332a1a08954824ed80e710a7db27e426e91ead9b8170"
+    version: "054.003"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM469_APE_ONLY_ENO_09wk23v0.087.fpsx"
+        size: 2660543
+        sha256: "bebb1e7df1962d49671f332a1a08954824ed80e710a7db27e426e91ead9b8170"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-469_EUROPE_054.003_v10.00.exe"
+        size: 281328561
+        sha256: "0a2730b4ab9485388fe42c0373c49fd98319b96b28cbdf9eba12c1850fe41f37"
+  - build: "c63ed795bc00c0f1fe410bc827189f48ed2fac928686c994d6292a127f31c400"
+    version: "054.003"
+    version_source: "sw.txt"
+    date: "15-Jan-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-469"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm469_054.003_prd.core.fpsx"
+        size: 106215935
+        sha256: "c63ed795bc00c0f1fe410bc827189f48ed2fac928686c994d6292a127f31c400"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875204
+        code_id: "2743d58f5c68d6ddda759729053dbacaade9cf2f8246895c63af7fbb720eb64d"
+    packages:
+      - file: "RM-469_EUROPE_054.003_v10.00.exe"
+        size: 281328561
+        sha256: "0a2730b4ab9485388fe42c0373c49fd98319b96b28cbdf9eba12c1850fe41f37"
+  - build: "57cd2a68ca6ca7a5e4d6fed5e02daa721554062532865de3103d95eb14009a87"
+    version: "071.004"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM469_APE_ONLY_ENO_09wk23v0.091.fpsx"
+        size: 2660576
+        sha256: "57cd2a68ca6ca7a5e4d6fed5e02daa721554062532865de3103d95eb14009a87"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-469_EUROPE_071.004_v12.10.exe"
+        size: 184929716
+        sha256: "c9d6f67835891419dce10445a8ae10ed45d13597b73b32877174a2089b9f9228"
+      - file: "RM-481_EUROPE_071.004_v12.00.exe"
+        size: 108790060
+        sha256: "441b9b25c312553695c4047f1931bf471049687f59a144731b0bccdebb21f033"
+  - build: "c6dca20a6cf43712e68eb0dad45ec37ad9cac635fc6d4136f82358e2efe45475"
+    version: "071.004"
+    version_source: "sw.txt"
+    date: "09-Jun-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-469"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm469_071.004_prd.core.fpsx"
+        size: 109709583
+        sha256: "c6dca20a6cf43712e68eb0dad45ec37ad9cac635fc6d4136f82358e2efe45475"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "144c6f90a789ed96145dbc0332eef287a333a12197927ac5ddbc26cd1c61791a"
+    packages:
+      - file: "RM-469_EUROPE_071.004_v12.10.exe"
+        size: 184929716
+        sha256: "c9d6f67835891419dce10445a8ae10ed45d13597b73b32877174a2089b9f9228"

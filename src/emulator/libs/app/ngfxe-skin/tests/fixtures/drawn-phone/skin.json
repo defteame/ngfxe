@@ -1,0 +1,203 @@
+{
+  "schema": "ngfxe.skin/5",
+  "id": "drawn-phone",
+  "title": "a phone the ngfxe project drew: the tests' picture package",
+  "version": 1,
+  "author": "ngfxe (src/emulator/libs/app/ngfxe-skin/tests/drawn.rs draws it)",
+  "description": "The tests' own picture package: a fictitious phone drawn by a script on a white ground, cut out by its recipe; its original held outside the package as a built-in package's is.",
+  "fits": ["RH-20"],
+  "looks": [
+    {
+      "kind": "picture",
+      "id": "main",
+      "title": "Main",
+      "views": [
+        {
+          "side": "front",
+          "picture": {
+            "file": "main-front.webp",
+            "credit": "the ngfxe project, 2026",
+            "licence": "MPL-2.0",
+            "original": {
+              "file": "main-front-original.png",
+              "sha256": "f4fc66f7552b7a5b0d9472bd8544ca7f7925cea68841bc64160404fef75e5b82",
+              "size": [240, 560]
+            },
+            "cutout": {}
+          },
+          "frame": [14, 4, 212, 552],
+          "screens": [
+            {
+              "display": "main",
+              "rect": [56, 66, 128, 128]
+            }
+          ],
+          "keys": [
+            {
+              "key": "lsk",
+              "outline": [
+                [48, 216],
+                [98, 216],
+                [98, 238],
+                [48, 238]
+              ]
+            },
+            {
+              "key": "rsk",
+              "outline": [
+                [142, 216],
+                [192, 216],
+                [192, 238],
+                [142, 238]
+              ]
+            },
+            {
+              "key": "up",
+              "outline": [
+                [104, 214],
+                [136, 214],
+                [136, 232],
+                [104, 232]
+              ]
+            },
+            {
+              "key": "down",
+              "outline": [
+                [104, 238],
+                [136, 238],
+                [136, 256],
+                [104, 256]
+              ]
+            },
+            {
+              "key": "send",
+              "outline": [
+                [48, 244],
+                [92, 244],
+                [92, 266],
+                [48, 266]
+              ]
+            },
+            {
+              "key": "end",
+              "outline": [
+                [148, 244],
+                [192, 244],
+                [192, 266],
+                [148, 266]
+              ]
+            },
+            {
+              "key": "1",
+              "outline": [
+                [52, 284],
+                [92, 284],
+                [92, 314],
+                [52, 314]
+              ]
+            },
+            {
+              "key": "2",
+              "outline": [
+                [100, 284],
+                [140, 284],
+                [140, 314],
+                [100, 314]
+              ]
+            },
+            {
+              "key": "3",
+              "outline": [
+                [148, 284],
+                [188, 284],
+                [188, 314],
+                [148, 314]
+              ]
+            },
+            {
+              "key": "4",
+              "outline": [
+                [52, 324],
+                [92, 324],
+                [92, 354],
+                [52, 354]
+              ]
+            },
+            {
+              "key": "5",
+              "outline": [
+                [100, 324],
+                [140, 324],
+                [140, 354],
+                [100, 354]
+              ]
+            },
+            {
+              "key": "6",
+              "outline": [
+                [148, 324],
+                [188, 324],
+                [188, 354],
+                [148, 354]
+              ]
+            },
+            {
+              "key": "7",
+              "outline": [
+                [52, 364],
+                [92, 364],
+                [92, 394],
+                [52, 394]
+              ]
+            },
+            {
+              "key": "8",
+              "outline": [
+                [100, 364],
+                [140, 364],
+                [140, 394],
+                [100, 394]
+              ]
+            },
+            {
+              "key": "9",
+              "outline": [
+                [148, 364],
+                [188, 364],
+                [188, 394],
+                [148, 394]
+              ]
+            },
+            {
+              "key": "*",
+              "outline": [
+                [52, 404],
+                [92, 404],
+                [92, 434],
+                [52, 434]
+              ]
+            },
+            {
+              "key": "0",
+              "outline": [
+                [100, 404],
+                [140, 404],
+                [140, 434],
+                [100, 434]
+              ]
+            },
+            {
+              "key": "#",
+              "outline": [
+                [148, 404],
+                [188, 404],
+                [188, 434],
+                [148, 434]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

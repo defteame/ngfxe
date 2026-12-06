@@ -1,0 +1,4325 @@
+{
+ "_comment": [
+  "Expected screen hashes of tests/scenarios/scenarios.toml's checkpoints, one shard per (family, menu",
+  "set): scenario -> build -> checkpoint -> [FNV-1a 64 of the region's RGB888 pixels], a",
+  "checkpoint every build of _builds sees alike under \"*\", a build's own hashes under its id.  Written by",
+  "`ngfxe scenario accept` after a person looked at the frames of `ngfxe scenario record`; never by hand,",
+  "and never an image.  _dies: the SHA-256 of the die each build's hashes were recorded on (`ngfxe factory",
+  "build`) -- provenance: a die built by another emulator differs in its flash bytes, not its content.  A",
+  "build being brought up has its own shard (bringup/<build>.json): its goldens move as the bring-up goes,",
+  "not by a golden move.  _behaviour: the machine-behaviour number each build's hashes were accepted at (its",
+  "board's node crate's, written by accept) -- provenance too."
+ ],
+ "_builds": [
+  "nhl4jx-v0541",
+  "rm37-0310",
+  "rm37-0410",
+  "rm37-0420",
+  "rm37-0440"
+ ],
+ "_dies": {
+  "nhl4jx-v0541": "0e39c8fa1373541aef9a11a7f8f530aa7653c33190a97215ca1a238421986595",
+  "rm37-0310": "a10d7a439849daf4ac0492fb9ecb243b7ac290720b89560e35e9644be847faaf",
+  "rm37-0410": "4aa2b2c6ed7e2f67dd732b216382a904d0d409dcf7f8810df83103c9953b7ed2",
+  "rm37-0420": "6c3c11345a485e6d90b45faa91f7298c0401848a0b797d5de76f059cfec14415",
+  "rm37-0440": "c855a32a2ed7c21b6e9a05abd79c29c4593ee9684063e0468f1f631e559c36c5"
+ },
+ "_behaviour": {
+  "nhl4jx-v0541": 31,
+  "rm37-0310": 31,
+  "rm37-0410": 31,
+  "rm37-0420": 31,
+  "rm37-0440": 31
+ },
+ "accessory-plug": {
+  "rm37-0440": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-car-kit": [
+    "FA02E54F03E22EED"
+   ],
+   "idle-loopset": [
+    "EF01BD56E9806B31"
+   ],
+   "idle-unplugged": [
+    "A8B4BA13CF47CCE5"
+   ]
+  }
+ },
+ "alarm": {
+  "*": {
+   "alarm": [
+    "826A51F25A9F0F81"
+   ],
+   "alarm-back-1": [
+    "97BB2910D3E2AC9B"
+   ],
+   "alarm-back-2": [
+    "639F214ECBA9B2F5"
+   ],
+   "alarm-clock": [
+    "5B31150067726A21"
+   ],
+   "alarm-on": [
+    "FDF234523ADEB6EA"
+   ],
+   "alarm-time": [
+    "D7506DDA5589BFC6"
+   ],
+   "alarm-typed": [
+    "67BCAAC91AFE245E"
+   ],
+   "dark": [
+    "68C00EA49D512325"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-after": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-alarm-set": [
+    "6007EFD7EAA9B7F1"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "organiser": [
+    "97BB2910D3E2AC9B"
+   ],
+   "organiser-item": [
+    "639F214ECBA9B2F5"
+   ],
+   "set-clock-first": [
+    "DFDFDDE4233734B8"
+   ],
+   "switch-on": [
+    "2DFEB355E6E276E8"
+   ]
+  }
+ },
+ "boot-idle": {
+  "*": {
+   "idle": [
+    "A4CC0CE2E03213F5"
+   ]
+  }
+ },
+ "browser-gateway": {
+  "*": {
+   "about": [
+    "D69272071BFD4C6D"
+   ],
+   "about-options": [
+    "B2037D14A1643B19"
+   ],
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "home-ready": [
+    "8696513BD330FB45"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "mms-details": [
+    "6EA5E67AE3DF45B5"
+   ],
+   "mms-options": [
+    "C438F690F6E7ED83"
+   ],
+   "mms-settings": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "page": [
+    "96CABBA51EB10DFE"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "sample": [
+    "EF612E0D6C23245C"
+   ],
+   "sample-options": [
+    "B2037D14A1643B19"
+   ],
+   "services": [
+    "189E4BACB5C61AAF"
+   ],
+   "services-item": [
+    "D4CB06494FDFD4EA"
+   ],
+   "story": [
+    "F2D7E988D0FBDF31"
+   ],
+   "story-choice": [
+    "C03EAA12886DFBAD"
+   ],
+   "story-choice2": [
+    "C7BB22FD227EFBA5"
+   ],
+   "story-comment": [
+    "40C82021B63E2511"
+   ],
+   "story-options": [
+    "B2037D14A1643B19"
+   ],
+   "story-post": [
+    "99CC427C4A191F04"
+   ],
+   "thanks": [
+    "214682E0B998F850"
+   ],
+   "thanks-options": [
+    "B2037D14A1643B19"
+   ]
+  },
+  "nhl4jx-v0541": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0310": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0410": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0420": {
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ]
+  },
+  "rm37-0440": {
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ]
+  }
+ },
+ "browser-home": {
+  "*": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "mms-details": [
+    "6EA5E67AE3DF45B5"
+   ],
+   "mms-options": [
+    "C438F690F6E7ED83"
+   ],
+   "mms-settings": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "page": [
+    "96CABBA51EB10DFE"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "services": [
+    "189E4BACB5C61AAF"
+   ],
+   "services-item": [
+    "D4CB06494FDFD4EA"
+   ]
+  },
+  "nhl4jx-v0541": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0310": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0410": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0420": {
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ]
+  },
+  "rm37-0440": {
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ]
+  }
+ },
+ "business-card": {
+  "rm37-0310": {
+   "bcard-number": [
+    "EEA10892794985D8"
+   ],
+   "bcard-typed": [
+    "20A2081D5F547B55"
+   ],
+   "card": [
+    "4C1FB511607D6AD8"
+   ],
+   "card-options": [
+    "14E34E53455AEBF3"
+   ],
+   "contacts": [
+    "87791A6C8769243B"
+   ],
+   "contacts-add": [
+    "344B8BE490FFE4A6"
+   ],
+   "contacts-item": [
+    "022154341E857D79"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "name-prompt": [
+    "D76387123ECD59C3"
+   ],
+   "number-prompt": [
+    "EEA10892794985D8"
+   ],
+   "number-typed": [
+    "20A2081D5F547B55"
+   ],
+   "options-bcard": [
+    "EBBACC18D96854E1"
+   ],
+   "send-via": [
+    "F2A3B5E125164741"
+   ],
+   "via-text": [
+    "ECC8AE82966C5807"
+   ]
+  }
+ },
+ "calculator": {
+  "rm37-0310": {
+   "calc-options": [
+    "07FD2B97649F2219"
+   ],
+   "calculator": [
+    "70DE7188DBC62119"
+   ],
+   "extras": [
+    "7610F3D8A691567B"
+   ],
+   "extras-item": [
+    "6F21BDDBF47698ED"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "plus": [
+    "0E6ADDF259978DC1"
+   ],
+   "result": [
+    "DD947BCFF7884C29"
+   ],
+   "thirty": [
+    "28525276C65649ED"
+   ],
+   "twelve": [
+    "3282BB013D589691"
+   ]
+  }
+ },
+ "calendar": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "month": [
+    "C7290EFFA0205110"
+   ],
+   "month-options": [
+    "2163D1C194D3ABC4"
+   ],
+   "organiser": [
+    "97BB2910D3E2AC9B"
+   ],
+   "organiser-calendar": [
+    "D325A51D3D0CD4B4"
+   ],
+   "organiser-item": [
+    "639F214ECBA9B2F5"
+   ]
+  }
+ },
+ "calendar-reminder": {
+  "rm37-0310": {
+   "alarm-on-off": [
+    "190CF4A05296D9CE"
+   ],
+   "alarm-time": [
+    "5A687078F0536B02"
+   ],
+   "alarm-typed": [
+    "343EB3493FDDC04F"
+   ],
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "day-notes": [
+    "A99EF8C4D499914A"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "month-options": [
+    "2163D1C194D3ABC4"
+   ],
+   "note-options": [
+    "8C1DD3EB0E132E74"
+   ],
+   "note-types": [
+    "AF618F9319140A99"
+   ],
+   "note-types-reminder": [
+    "D0B72A10DECEFB80"
+   ],
+   "options-make-note": [
+    "1F6C5947D91BC576"
+   ],
+   "organiser": [
+    "97BB2910D3E2AC9B"
+   ],
+   "organiser-calendar": [
+    "D325A51D3D0CD4B4"
+   ],
+   "organiser-item": [
+    "639F214ECBA9B2F5"
+   ],
+   "remind-about": [
+    "9DF6F4566F92F65F"
+   ],
+   "remind-options": [
+    "B537148551BC1B5E"
+   ],
+   "remind-typed": [
+    "5656EEAB79CBEDFF"
+   ]
+  }
+ },
+ "call-echo-test": {
+  "*": {
+   "in-call-echo": [
+    "A725F41D710BEE5B"
+   ]
+  }
+ },
+ "call-far-end": {
+  "*": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-after": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "in-call": [
+    "A725F41D710BEE5B"
+   ],
+   "ringing": [
+    "44DCB74E04C01655"
+   ]
+  }
+ },
+ "call-hold-music": {
+  "*": {
+   "in-call-hold": [
+    "A725F41D710BEE5B"
+   ]
+  }
+ },
+ "call-in": {
+  "*": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-after": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "in-call": [
+    "A725F41D710BEE5B"
+   ],
+   "ringing": [
+    "44DCB74E04C01655"
+   ]
+  }
+ },
+ "call-missed": {
+  "rm37-0310": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "missed-list": [
+    "9DC1B0649FA5DF56"
+   ],
+   "missed-note": [
+    "D21994117417ECA8"
+   ],
+   "missed-options": [
+    "9025AEE41BB7F5AE"
+   ],
+   "ringing": [
+    "44DCB74E04C01655"
+   ]
+  }
+ },
+ "call-out": {
+  "*": {
+   "dialled": [
+    "B61094C4B75D4F95"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-after": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "in-call": [
+    "A725F41D710BEE5B"
+   ]
+  }
+ },
+ "call-received": {
+  "rm37-0310": {
+   "callreg": [
+    "7C027D9BAF210BEE"
+   ],
+   "callreg-item": [
+    "B509913AB38242E1"
+   ],
+   "callreg-received": [
+    "3FCED2A48B99BB76"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-after": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "in-call": [
+    "A725F41D710BEE5B"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "received-list": [
+    "2FF011A73823909E"
+   ],
+   "received-options": [
+    "C8B14CF12A66C972"
+   ],
+   "ringing": [
+    "44DCB74E04C01655"
+   ]
+  }
+ },
+ "call-register": {
+  "rm37-0310": {
+   "callreg": [
+    "7C027D9BAF210BEE"
+   ],
+   "callreg-costs": [
+    "A23D9E8CA6C24134"
+   ],
+   "callreg-dialled": [
+    "971594E970F82123"
+   ],
+   "callreg-duration": [
+    "91A0828A93B19ED2"
+   ],
+   "callreg-item": [
+    "B509913AB38242E1"
+   ],
+   "costs": [
+    "FC5755EE42AC9779"
+   ],
+   "dialled": [
+    "B61094C4B75D4F95"
+   ],
+   "dialled-list": [
+    "50C6EDD5E43184DE"
+   ],
+   "dialled-options": [
+    "FF7E7B8B711E59AA"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-after": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "in-call": [
+    "A725F41D710BEE5B"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ]
+  }
+ },
+ "caller-groups": {
+  "rm37-0310": {
+   "contacts-groups": [
+    "9A4813D102924989"
+   ],
+   "groups": [
+    "5561555655303657"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ]
+  }
+ },
+ "camera": {
+  "*": {
+   "camera-item": [
+    "6E38452670C27698"
+   ],
+   "camera-modes": [
+    "486B279A8E9993C2"
+   ],
+   "gallery": [
+    "EFDEB7EC0FCB4E7E"
+   ],
+   "gallery-item": [
+    "B1A52CE7E7B84985"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "photo": [
+    "66057DB8AA3F949C"
+   ],
+   "photo-open": [
+    "82E32A7F13342E2C"
+   ],
+   "photo-options": [
+    "F3A33E45B345FC36"
+   ],
+   "photos": [
+    "BF7724F6C98F0015"
+   ]
+  },
+  "nhl4jx-v0541": {
+   "folders": [
+    "C92E1326AB2428D7"
+   ],
+   "viewfinder": [
+    "F778CDF2536AF8C5"
+   ],
+   "viewfinder-after": [
+    "F778CDF2536AF8C5"
+   ]
+  },
+  "rm37-0310": {
+   "folders": [
+    "69C22936EF58BC6B"
+   ],
+   "viewfinder": [
+    "C6A882D7998046D9"
+   ],
+   "viewfinder-after": [
+    "C6A882D7998046D9"
+   ]
+  },
+  "rm37-0410": {
+   "folders": [
+    "69C22936EF58BC6B"
+   ],
+   "viewfinder": [
+    "C6A882D7998046D9"
+   ],
+   "viewfinder-after": [
+    "C6A882D7998046D9"
+   ]
+  },
+  "rm37-0420": {
+   "folders": [
+    "69C22936EF58BC6B"
+   ],
+   "viewfinder": [
+    "C6A882D7998046D9"
+   ],
+   "viewfinder-after": [
+    "C6A882D7998046D9"
+   ]
+  },
+  "rm37-0440": {
+   "folders": [
+    "69C22936EF58BC6B"
+   ],
+   "viewfinder": [
+    "C6A882D7998046D9"
+   ],
+   "viewfinder-after": [
+    "C6A882D7998046D9"
+   ]
+  }
+ },
+ "car-kit": {
+  "rm37-0440": {
+   "enhancements": [
+    "0B0E2DCB3086B482"
+   ],
+   "handsfree": [
+    "ED2025C29011A7BB"
+   ],
+   "handsfree-ignition": [
+    "1034B28925AEC646"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-car-kit": [
+    "FA02E54F03E22EED"
+   ],
+   "ignition-detector": [
+    "1E0E9F01868D4B4D"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "settings": [
+    "689080B017B0DF2B"
+   ],
+   "settings-enhancements": [
+    "38C0F61448ADE6C9"
+   ],
+   "settings-item": [
+    "E5C97C0C3D82EEE7"
+   ]
+  }
+ },
+ "charger": {
+  "*": {
+   "charging": [
+    "3D714307E78F218A"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-charging": [
+    "0DEEAFE369826882"
+   ]
+  }
+ },
+ "colour-scheme": {
+  "rm37-0310": {
+   "colours": [
+    "3DBBFB6134023870"
+   ],
+   "colours-violet": [
+    "7132FFF852AD9C5A"
+   ],
+   "display": [
+    "64858E438981C548"
+   ],
+   "display-colours": [
+    "CECE026315706FB0"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-violet": [
+    "DB0B881F7487C7AD"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "settings-display": [
+    "77B836727B9BEA7D"
+   ],
+   "settings-item": [
+    "E5C97C0C3D82EEE7"
+   ],
+   "violet-selected": [
+    "78510E7F0CCD056F"
+   ]
+  }
+ },
+ "contacts": {
+  "rm37-0310": {
+   "calling-ann": [
+    "7EC7635BEDBA1203"
+   ],
+   "card": [
+    "4C1FB511607D6AD8"
+   ],
+   "card-options": [
+    "14E34E53455AEBF3"
+   ],
+   "contacts": [
+    "87791A6C8769243B"
+   ],
+   "contacts-add": [
+    "344B8BE490FFE4A6"
+   ],
+   "contacts-item": [
+    "022154341E857D79"
+   ],
+   "contacts-key": [
+    "27D48CD811A24857"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-after": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-again": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "name-prompt": [
+    "D76387123ECD59C3"
+   ],
+   "number-prompt": [
+    "EEA10892794985D8"
+   ],
+   "number-typed": [
+    "20A2081D5F547B55"
+   ],
+   "search": [
+    "88D978845A831ADB"
+   ]
+  }
+ },
+ "countdown": {
+  "rm37-0310": {
+   "extras": [
+    "7610F3D8A691567B"
+   ],
+   "extras-countdown": [
+    "37E613CAF1A70618"
+   ],
+   "extras-item": [
+    "6F21BDDBF47698ED"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-after": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-timing": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "set-timer": [
+    "E9CD33EA8B395B8B"
+   ],
+   "time-up": [
+    "DBCC0204F4D87DE5"
+   ],
+   "timer-note": [
+    "3C8E3CA1FAE1D5F3"
+   ],
+   "timer-typed": [
+    "2E1D347771F9A6F7"
+   ]
+  }
+ },
+ "factory-settings": {
+  "rm37-0310": {
+   "code-typed": [
+    "20A2081D5F547B55"
+   ],
+   "contacts": [
+    "87791A6C8769243B"
+   ],
+   "contacts-groups": [
+    "9A4813D102924989"
+   ],
+   "contacts-item": [
+    "022154341E857D79"
+   ],
+   "groups": [
+    "5561555655303657"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-restored": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "menu-again": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "security-code": [
+    "183614EFFEAF6C49"
+   ],
+   "settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "settings-item": [
+    "E5C97C0C3D82EEE7"
+   ],
+   "settings-restore": [
+    "C50FFE437273DEB0"
+   ]
+  }
+ },
+ "gallery-picture": {
+  "*": {
+   "gallery": [
+    "EFDEB7EC0FCB4E7E"
+   ],
+   "gallery-item": [
+    "B1A52CE7E7B84985"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ]
+  },
+  "nhl4jx-v0541": {
+   "folders": [
+    "431D27DEE2CEB68A"
+   ],
+   "folders-graphics": [
+    "023CE92235B27FDF"
+   ],
+   "graphics": [
+    "378A4FC375597B09"
+   ],
+   "graphics-17": [
+    "EDC79379D947FB5D"
+   ],
+   "picture": [
+    "A79AD3A06C3FE9F8"
+   ],
+   "picture-options": [
+    "73BD871B3B6EEC02"
+   ]
+  },
+  "rm37-0310": {
+   "folders": [
+    "B6EF13A4FE9E5932"
+   ],
+   "folders-graphics": [
+    "30F4D66906E1FE1C"
+   ],
+   "graphics": [
+    "98DD4B2CEE748ED2"
+   ],
+   "picture": [
+    "BBFA959F16B08CD2"
+   ],
+   "picture-options": [
+    "C143FC6AF0AB9A21"
+   ]
+  },
+  "rm37-0410": {
+   "folders": [
+    "B6EF13A4FE9E5932"
+   ],
+   "folders-graphics": [
+    "30F4D66906E1FE1C"
+   ],
+   "graphics": [
+    "98DD4B2CEE748ED2"
+   ],
+   "picture": [
+    "BBFA959F16B08CD2"
+   ],
+   "picture-options": [
+    "C143FC6AF0AB9A21"
+   ]
+  },
+  "rm37-0420": {
+   "folders": [
+    "B6EF13A4FE9E5932"
+   ],
+   "folders-graphics": [
+    "30F4D66906E1FE1C"
+   ],
+   "graphics": [
+    "98DD4B2CEE748ED2"
+   ],
+   "picture": [
+    "BBFA959F16B08CD2"
+   ],
+   "picture-options": [
+    "C143FC6AF0AB9A21"
+   ]
+  },
+  "rm37-0440": {
+   "folders": [
+    "B6EF13A4FE9E5932"
+   ],
+   "folders-graphics": [
+    "30F4D66906E1FE1C"
+   ],
+   "graphics": [
+    "98DD4B2CEE748ED2"
+   ],
+   "picture": [
+    "BBFA959F16B08CD2"
+   ],
+   "picture-options": [
+    "C143FC6AF0AB9A21"
+   ]
+  }
+ },
+ "gallery-tone": {
+  "rm37-0310": {
+   "folders": [
+    "B6EF13A4FE9E5932"
+   ],
+   "folders-tones": [
+    "7646BC32F6E8D49C"
+   ],
+   "gallery": [
+    "EFDEB7EC0FCB4E7E"
+   ],
+   "gallery-item": [
+    "B1A52CE7E7B84985"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "player": [
+    "BDD2B4E41B9D60E6"
+   ],
+   "stopped": [
+    "48500CEC37E01CF2"
+   ],
+   "tone-options": [
+    "131430AC3BB141CD"
+   ],
+   "tones": [
+    "321B97919F4B43A9"
+   ]
+  }
+ },
+ "gallery-tones": {
+  "rm37-0310": {
+   "folders": [
+    "B6EF13A4FE9E5932"
+   ],
+   "folders-tones": [
+    "7646BC32F6E8D49C"
+   ],
+   "gallery": [
+    "EFDEB7EC0FCB4E7E"
+   ],
+   "gallery-item": [
+    "B1A52CE7E7B84985"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "playing": [
+    "DAA6E83ACE87D19D"
+   ],
+   "stopped": [
+    "48500CEC37E01CF2"
+   ],
+   "stopped-2": [
+    "ED8A187ECF86DD4E"
+   ],
+   "stopped-3": [
+    "728FA47ED2598C16"
+   ],
+   "tone-options": [
+    "131430AC3BB141CD"
+   ],
+   "tone-options-2": [
+    "A8499E7CF6007DE9"
+   ],
+   "tone-options-3": [
+    "A0FE3EBD397C0E29"
+   ],
+   "tones": [
+    "321B97919F4B43A9"
+   ],
+   "tones-2": [
+    "F35683876869469B"
+   ],
+   "tones-3": [
+    "29A91A2A167CE416"
+   ]
+  },
+  "rm37-0410": {
+   "folders": [
+    "B6EF13A4FE9E5932"
+   ],
+   "folders-tones": [
+    "7646BC32F6E8D49C"
+   ],
+   "gallery": [
+    "EFDEB7EC0FCB4E7E"
+   ],
+   "gallery-item": [
+    "B1A52CE7E7B84985"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "playing": [
+    "DAA6E83ACE87D19D"
+   ],
+   "stopped": [
+    "48500CEC37E01CF2"
+   ],
+   "stopped-2": [
+    "ED8A187ECF86DD4E"
+   ],
+   "stopped-3": [
+    "728FA47ED2598C16"
+   ],
+   "tone-options": [
+    "131430AC3BB141CD"
+   ],
+   "tone-options-2": [
+    "A8499E7CF6007DE9"
+   ],
+   "tone-options-3": [
+    "A0FE3EBD397C0E29"
+   ],
+   "tones": [
+    "321B97919F4B43A9"
+   ],
+   "tones-2": [
+    "F35683876869469B"
+   ],
+   "tones-3": [
+    "29A91A2A167CE416"
+   ]
+  },
+  "rm37-0420": {
+   "folders": [
+    "B6EF13A4FE9E5932"
+   ],
+   "folders-tones": [
+    "7646BC32F6E8D49C"
+   ],
+   "gallery": [
+    "EFDEB7EC0FCB4E7E"
+   ],
+   "gallery-item": [
+    "B1A52CE7E7B84985"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "playing": [
+    "DAA6E83ACE87D19D"
+   ],
+   "stopped": [
+    "48500CEC37E01CF2"
+   ],
+   "stopped-2": [
+    "ED8A187ECF86DD4E"
+   ],
+   "stopped-3": [
+    "728FA47ED2598C16"
+   ],
+   "tone-options": [
+    "131430AC3BB141CD"
+   ],
+   "tone-options-2": [
+    "A8499E7CF6007DE9"
+   ],
+   "tone-options-3": [
+    "A0FE3EBD397C0E29"
+   ],
+   "tones": [
+    "321B97919F4B43A9"
+   ],
+   "tones-2": [
+    "F35683876869469B"
+   ],
+   "tones-3": [
+    "29A91A2A167CE416"
+   ]
+  },
+  "rm37-0440": {
+   "folders": [
+    "B6EF13A4FE9E5932"
+   ],
+   "folders-tones": [
+    "7646BC32F6E8D49C"
+   ],
+   "gallery": [
+    "EFDEB7EC0FCB4E7E"
+   ],
+   "gallery-item": [
+    "B1A52CE7E7B84985"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "playing": [
+    "DAA6E83ACE87D19D"
+   ],
+   "stopped": [
+    "48500CEC37E01CF2"
+   ],
+   "stopped-2": [
+    "ED8A187ECF86DD4E"
+   ],
+   "stopped-3": [
+    "728FA47ED2598C16"
+   ],
+   "tone-options": [
+    "131430AC3BB141CD"
+   ],
+   "tone-options-2": [
+    "A8499E7CF6007DE9"
+   ],
+   "tone-options-3": [
+    "A0FE3EBD397C0E29"
+   ],
+   "tones": [
+    "321B97919F4B43A9"
+   ],
+   "tones-2": [
+    "F35683876869469B"
+   ],
+   "tones-3": [
+    "29A91A2A167CE416"
+   ]
+  }
+ },
+ "gallery-tones-stop": {
+  "nhl4jx-v0541": {
+   "folders": [
+    "431D27DEE2CEB68A"
+   ],
+   "folders-tones": [
+    "9B9B49CF7299C29A"
+   ],
+   "gallery": [
+    "EFDEB7EC0FCB4E7E"
+   ],
+   "gallery-item": [
+    "B1A52CE7E7B84985"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "playing": [
+    "DAA6E83ACE87D19D"
+   ],
+   "stopped": [
+    "15C3E02C575A102E"
+   ],
+   "tone-options": [
+    "2A6772B4EE2E1C1D"
+   ],
+   "tones": [
+    "8D2F65B85642AAA8"
+   ]
+  }
+ },
+ "gprs-settings": {
+  "rm37-0310": {
+   "connectivity": [
+    "2DA4FC68431DD3DD"
+   ],
+   "connectivity-gprs": [
+    "A436C15CA3343B34"
+   ],
+   "connectivity-item": [
+    "C42FADAA7568BE3D"
+   ],
+   "gprs": [
+    "0C9FCAAC7EBE1DD3"
+   ],
+   "gprs-connection": [
+    "51C3A2B2276AD6C9"
+   ],
+   "gprs-modem": [
+    "389F220A1070E811"
+   ],
+   "gprs-modem-item": [
+    "62F8BE5D0E4C4352"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ]
+  }
+ },
+ "internet-app": {
+  "*": {
+   "apps": [
+    "0DEF8EF890DB1DCC"
+   ],
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "download": [
+    "3ECAF92F983A5871"
+   ],
+   "hello": [
+    "BEFE8DF236E9D67D"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "link-options": [
+    "B2037D14A1643B19"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "mms-details": [
+    "6EA5E67AE3DF45B5"
+   ],
+   "mms-options": [
+    "C438F690F6E7ED83"
+   ],
+   "mms-settings": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "saved": [
+    "A10C0647320B7E48"
+   ],
+   "services": [
+    "189E4BACB5C61AAF"
+   ],
+   "services-goto": [
+    "58706884BFC39292"
+   ],
+   "services-item": [
+    "D4CB06494FDFD4EA"
+   ]
+  },
+  "nhl4jx-v0541": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0310": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0410": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0420": {
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ]
+  },
+  "rm37-0440": {
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ]
+  }
+ },
+ "internet-content": {
+  "rm37-0440": {
+   "deck": [
+    "EFB5C37B012444E3"
+   ],
+   "deck-html": [
+    "C23E35FBCB4CD4FF"
+   ],
+   "deck-options": [
+    "B2037D14A1643B19"
+   ],
+   "html": [
+    "4AAD270AC0E919DA"
+   ],
+   "html-end": [
+    "5914EBFF884C3E53"
+   ],
+   "mp": [
+    "11C49CDC0F8AD9B1"
+   ]
+  }
+ },
+ "internet-deck": {
+  "*": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "deck": [
+    "EFB5C37B012444E3"
+   ],
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "mms-details": [
+    "6EA5E67AE3DF45B5"
+   ],
+   "mms-options": [
+    "C438F690F6E7ED83"
+   ],
+   "mms-settings": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "services": [
+    "189E4BACB5C61AAF"
+   ],
+   "services-goto": [
+    "58706884BFC39292"
+   ],
+   "services-item": [
+    "D4CB06494FDFD4EA"
+   ]
+  },
+  "nhl4jx-v0541": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0310": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0410": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0420": {
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ]
+  },
+  "rm37-0440": {
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ]
+  }
+ },
+ "internet-deck-served": {
+  "*": {
+   "deck": [
+    "E13483D7C38F8B83"
+   ]
+  }
+ },
+ "internet-jnet": {
+  "*": {
+   "allow-socket": [
+    "E3CA20BEC4C2A70B"
+   ],
+   "allow-web": [
+    "3E36A47FF0EBF123"
+   ],
+   "apps": [
+    "979528B62F6034A6"
+   ],
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "download": [
+    "E29F6D281789B189"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "link-options": [
+    "B2037D14A1643B19"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "mms-details": [
+    "6EA5E67AE3DF45B5"
+   ],
+   "mms-options": [
+    "C438F690F6E7ED83"
+   ],
+   "mms-settings": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "results": [
+    "C887819FD20A696D"
+   ],
+   "saved": [
+    "39907F9E28378913"
+   ],
+   "services": [
+    "189E4BACB5C61AAF"
+   ],
+   "services-goto": [
+    "58706884BFC39292"
+   ],
+   "services-item": [
+    "D4CB06494FDFD4EA"
+   ]
+  },
+  "nhl4jx-v0541": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0310": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0410": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0420": {
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ]
+  },
+  "rm37-0440": {
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ]
+  }
+ },
+ "internet-late": {
+  "rm37-0440": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "mms-details": [
+    "6EA5E67AE3DF45B5"
+   ],
+   "mms-options": [
+    "C438F690F6E7ED83"
+   ],
+   "mms-settings": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "news": [
+    "79E424634DCAB8C4"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "page": [
+    "B006687A70ABB2B3"
+   ],
+   "page-options": [
+    "B2037D14A1643B19"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "services": [
+    "189E4BACB5C61AAF"
+   ],
+   "services-goto": [
+    "58706884BFC39292"
+   ],
+   "services-item": [
+    "D4CB06494FDFD4EA"
+   ]
+  }
+ },
+ "internet-late-short": {
+  "rm37-0440": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "mms-details": [
+    "6EA5E67AE3DF45B5"
+   ],
+   "mms-options": [
+    "C438F690F6E7ED83"
+   ],
+   "mms-settings": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "news": [
+    "79E424634DCAB8C4"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "page": [
+    "B006687A70ABB2B3"
+   ],
+   "page-options": [
+    "B2037D14A1643B19"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "services": [
+    "189E4BACB5C61AAF"
+   ],
+   "services-goto": [
+    "58706884BFC39292"
+   ],
+   "services-item": [
+    "D4CB06494FDFD4EA"
+   ]
+  }
+ },
+ "internet-ota": {
+  "*": {
+   "at-hello": [
+    "761CDB36EEA4143F"
+   ],
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "download": [
+    "3ECAF92F983A5871"
+   ],
+   "hello": [
+    "BEFE8DF236E9D67D"
+   ],
+   "home": [
+    "5F7DC3843256179E"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "link-options": [
+    "B2037D14A1643B19"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "mms-details": [
+    "6EA5E67AE3DF45B5"
+   ],
+   "mms-options": [
+    "C438F690F6E7ED83"
+   ],
+   "mms-settings": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "saved": [
+    "A10C0647320B7E48"
+   ],
+   "services": [
+    "189E4BACB5C61AAF"
+   ],
+   "services-item": [
+    "D4CB06494FDFD4EA"
+   ]
+  },
+  "nhl4jx-v0541": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0310": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0410": {
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ]
+  },
+  "rm37-0420": {
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ]
+  },
+  "rm37-0440": {
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ]
+  }
+ },
+ "internet-page": {
+  "rm37-0440": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "734EA561CFCD12C1"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "mms-details": [
+    "6EA5E67AE3DF45B5"
+   ],
+   "mms-options": [
+    "C438F690F6E7ED83"
+   ],
+   "mms-settings": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "news": [
+    "79E424634DCAB8C4"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "page": [
+    "B006687A70ABB2B3"
+   ],
+   "page-options": [
+    "B2037D14A1643B19"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "services": [
+    "189E4BACB5C61AAF"
+   ],
+   "services-goto": [
+    "58706884BFC39292"
+   ],
+   "services-item": [
+    "D4CB06494FDFD4EA"
+   ]
+  }
+ },
+ "internet-served": {
+  "rm37-0440": {
+   "deck": [
+    "E13483D7C38F8B83"
+   ],
+   "deck-html": [
+    "209A0147DC3C71CF"
+   ],
+   "deck-options": [
+    "B2037D14A1643B19"
+   ],
+   "html": [
+    "840239CFCC2FA925"
+   ],
+   "html-end": [
+    "DCCDDF2BC7AFFE28"
+   ],
+   "mp": [
+    "AEC7F1FF5C8F4CA2"
+   ]
+  }
+ },
+ "java-apps": {
+  "rm37-0310": {
+   "app-list": [
+    "B3E4234FAC8F8051"
+   ],
+   "app-list-converter": [
+    "81C886A8F403D4BC"
+   ],
+   "applications": [
+    "CD46736AB7544623"
+   ],
+   "applications-item": [
+    "C14F86C72AEE5F57"
+   ],
+   "converted": [
+    "4CA1712004B37BAD"
+   ],
+   "converter": [
+    "1923A3C43FA586AD"
+   ],
+   "converter-options": [
+    "78E84DAECF24B5DC"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "portfolio": [
+    "79F1E086F7A32BC1"
+   ],
+   "portfolio-options": [
+    "F4D256CD0BA736C8"
+   ]
+  }
+ },
+ "java-game": {
+  "*": {
+   "game-menu": [
+    "9E19D31216A2E4D5"
+   ],
+   "game-options": [
+    "ED4AB3BFA9754D10"
+   ],
+   "game-splash": [
+    "3075736F8A86700D"
+   ],
+   "games": [
+    "78013951DDA3213C"
+   ],
+   "games-item": [
+    "5CE7F893F4C7E9F1"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "level-1": [
+    "639D79BDF08C747C"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "paused": [
+    "FC5B270ECB197584"
+   ]
+  },
+  "nhl4jx-v0541": {
+   "game-list": [
+    "E77D379B5956F227"
+   ],
+   "game-list-2": [
+    "9100C95FE753C4C2"
+   ]
+  },
+  "rm37-0310": {
+   "game-list": [
+    "E537F8C75C50D79A"
+   ],
+   "game-list-bounce": [
+    "08F3F259070F3121"
+   ]
+  },
+  "rm37-0410": {
+   "game-list": [
+    "6DED6C59794905BD"
+   ]
+  },
+  "rm37-0420": {
+   "game-list": [
+    "E537F8C75C50D79A"
+   ],
+   "game-list-bounce": [
+    "08F3F259070F3121"
+   ]
+  },
+  "rm37-0440": {
+   "game-list": [
+    "6DED6C59794905BD"
+   ]
+  }
+ },
+ "java-game-2": {
+  "rm37-0310": {
+   "board": [
+    "334F397020780989"
+   ],
+   "board-moved": [
+    "CBA618FAC512EA0A"
+   ],
+   "game-list": [
+    "E537F8C75C50D79A"
+   ],
+   "game-menu": [
+    "C7401B4B344FA44A"
+   ],
+   "game-options": [
+    "10ED9B4EA2DAF9B4"
+   ],
+   "game-splash": [
+    "6F15A8EDBF56AFE2"
+   ],
+   "games": [
+    "78013951DDA3213C"
+   ],
+   "games-item": [
+    "5CE7F893F4C7E9F1"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "paused": [
+    "654BA4A70B4FC40B"
+   ]
+  }
+ },
+ "loopset": {
+  "rm37-0440": {
+   "default-profile": [
+    "5BAF2CFE200C6566"
+   ],
+   "enhancements": [
+    "21CEBDBC8AA95D47"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-loopset": [
+    "EF01BD56E9806B31"
+   ],
+   "loopset": [
+    "33847A8F0471A883"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "settings": [
+    "689080B017B0DF2B"
+   ],
+   "settings-enhancements": [
+    "38C0F61448ADE6C9"
+   ],
+   "settings-item": [
+    "E5C97C0C3D82EEE7"
+   ]
+  }
+ },
+ "menu-scroll": {
+  "*": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-again": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu-1": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "menu-2": [
+    "B509913AB38242E1"
+   ],
+   "menu-3": [
+    "022154341E857D79"
+   ]
+  }
+ },
+ "menu-tour": {
+  "*": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-again": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "m01": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "m01-first": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "m01-open": [
+    "6CF6B49F39CCBDD7"
+   ],
+   "m01-wrap": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "m02": [
+    "B509913AB38242E1"
+   ],
+   "m02-open": [
+    "7C027D9BAF210BEE"
+   ],
+   "m03": [
+    "022154341E857D79"
+   ],
+   "m03-open": [
+    "87791A6C8769243B"
+   ],
+   "m04": [
+    "F413B2DAD521B105"
+   ],
+   "m04-open": [
+    "D0ED1CC22D7F030A"
+   ],
+   "m05": [
+    "E5C97C0C3D82EEE7"
+   ],
+   "m05-open": [
+    "8D7A36E4732AAF57"
+   ],
+   "m06": [
+    "8CAF4EB9EBEA69A2"
+   ],
+   "m07": [
+    "6E38452670C27698"
+   ],
+   "m08": [
+    "B1A52CE7E7B84985"
+   ],
+   "m08-open": [
+    "EFDEB7EC0FCB4E7E"
+   ],
+   "m09": [
+    "639F214ECBA9B2F5"
+   ],
+   "m09-open": [
+    "97BB2910D3E2AC9B"
+   ],
+   "m10": [
+    "5CE7F893F4C7E9F1"
+   ],
+   "m10-open": [
+    "78013951DDA3213C"
+   ],
+   "m11": [
+    "C14F86C72AEE5F57"
+   ],
+   "m11-open": [
+    "CD46736AB7544623"
+   ],
+   "m12": [
+    "6F21BDDBF47698ED"
+   ],
+   "m12-open": [
+    "7610F3D8A691567B"
+   ],
+   "m13": [
+    "C42FADAA7568BE3D"
+   ],
+   "m13-open": [
+    "2DA4FC68431DD3DD"
+   ],
+   "m14": [
+    "D4CB06494FDFD4EA"
+   ],
+   "m14-open": [
+    "189E4BACB5C61AAF"
+   ],
+   "m15": [
+    "ABADBBD324E0E067"
+   ],
+   "m15-open": [
+    "E449AD7821ADFEF1"
+   ],
+   "m17": [
+    "A89CE2DF310889CE"
+   ]
+  }
+ },
+ "mms-in": {
+  "nhl4jx-v0541": {
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "mms-details": [
+    "6EA5E67AE3DF45B5"
+   ],
+   "mms-options": [
+    "C438F690F6E7ED83"
+   ],
+   "mms-received": [
+    "E7736B548792F813"
+   ],
+   "mms-settings": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "mms-shown": [
+    "16DBF3812A7949B8"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ]
+  },
+  "rm37-0440": {
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "mms-details": [
+    "6EA5E67AE3DF45B5"
+   ],
+   "mms-options": [
+    "C438F690F6E7ED83"
+   ],
+   "mms-received": [
+    "E7736B548792F813"
+   ],
+   "mms-settings": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "mms-shown": [
+    "16DBF3812A7949B8"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ]
+  }
+ },
+ "mms-out": {
+  "nhl4jx-v0541": {
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "echo-received": [
+    "E7736B548792F813"
+   ],
+   "echo-shown": [
+    "A77F008511D772D9"
+   ],
+   "editor": [
+    "7299CA12FA90C643"
+   ],
+   "editor-insert": [
+    "0FC8FA5A6B1AEE70"
+   ],
+   "editor-options": [
+    "26A117798E279CFF"
+   ],
+   "gallery": [
+    "431D27DEE2CEB68A"
+   ],
+   "gallery-graphics": [
+    "023CE92235B27FDF"
+   ],
+   "graphics": [
+    "21AA26C8D943D875"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "messages": [
+    "6CF6B49F39CCBDD7"
+   ],
+   "messages-mms": [
+    "32CCB95572A5EDDB"
+   ],
+   "mms-details": [
+    "6EA5E67AE3DF45B5"
+   ],
+   "mms-menu": [
+    "EC6E1CE81325F72E"
+   ],
+   "mms-options": [
+    "C438F690F6E7ED83"
+   ],
+   "mms-settings": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "number": [
+    "20A2081D5F547B55"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "picture-options": [
+    "CA72CE8E7213F3CE"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "send-options": [
+    "FF2C83D0A01D649F"
+   ],
+   "typed": [
+    "378CFD09EC4AB273"
+   ],
+   "with-picture": [
+    "217FC5975E28BC4F"
+   ]
+  },
+  "rm37-0440": {
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "echo-received": [
+    "E7736B548792F813"
+   ],
+   "echo-shown": [
+    "F9112CD3FC9EFB4B"
+   ],
+   "editor": [
+    "7299CA12FA90C643"
+   ],
+   "editor-insert": [
+    "0FC8FA5A6B1AEE70"
+   ],
+   "editor-options": [
+    "26A117798E279CFF"
+   ],
+   "gallery": [
+    "B6EF13A4FE9E5932"
+   ],
+   "gallery-graphics": [
+    "30F4D66906E1FE1C"
+   ],
+   "graphics": [
+    "98DD4B2CEE748ED2"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "messages": [
+    "6CF6B49F39CCBDD7"
+   ],
+   "messages-mms": [
+    "32CCB95572A5EDDB"
+   ],
+   "mms-details": [
+    "6EA5E67AE3DF45B5"
+   ],
+   "mms-menu": [
+    "EC6E1CE81325F72E"
+   ],
+   "mms-options": [
+    "C438F690F6E7ED83"
+   ],
+   "mms-settings": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "number": [
+    "20A2081D5F547B55"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "picture-options": [
+    "490D4A4FD3F1323E"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "send-options": [
+    "FF2C83D0A01D649F"
+   ],
+   "typed": [
+    "378CFD09EC4AB273"
+   ],
+   "with-picture": [
+    "217FC5975E28BC4F"
+   ]
+  }
+ },
+ "pin-at-boot": {
+  "*": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "pin-prompt": [
+    "73787D4A7337C977"
+   ],
+   "pin-typed": [
+    "20A2081D5F547B55"
+   ]
+  }
+ },
+ "power-off": {
+  "*": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "profiles": [
+    "0680CEDA62EE1691"
+   ]
+  }
+ },
+ "power-on": {
+  "*": {
+   "dark": [
+    "68C00EA49D512325"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-again": [
+    "5E0FDF4BCF8F7741"
+   ]
+  }
+ },
+ "profile-silent": {
+  "rm37-0310": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-silent": [
+    "5CF258434C7F6EE9"
+   ],
+   "idle-silent-icon": [
+    "7D102F3D91AF2C6D"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "profiles": [
+    "D0ED1CC22D7F030A"
+   ],
+   "profiles-item": [
+    "F413B2DAD521B105"
+   ],
+   "profiles-silent": [
+    "FD01F02827B5ED77"
+   ],
+   "silent-options": [
+    "B2F145026544B119"
+   ]
+  }
+ },
+ "radio": {
+  "rm37-0310": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-headset": [
+    "37F588C5F4A7C4C5"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "radio": [
+    "5F007BB89BB94D75"
+   ],
+   "radio-item": [
+    "8CAF4EB9EBEA69A2"
+   ]
+  }
+ },
+ "radio-search": {
+  "nhl4jx-v0541": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-headset": [
+    "37F588C5F4A7C4C5"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "radio": [
+    "5F007BB89BB94D75"
+   ],
+   "radio-91": [
+    "48E8C7BB65A3C171"
+   ],
+   "radio-item": [
+    "8CAF4EB9EBEA69A2"
+   ]
+  },
+  "rm37-0310": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-headset": [
+    "37F588C5F4A7C4C5"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "radio": [
+    "5F007BB89BB94D75"
+   ],
+   "radio-91": [
+    "48E8C7BB65A3C171"
+   ],
+   "radio-item": [
+    "8CAF4EB9EBEA69A2"
+   ]
+  }
+ },
+ "services": {
+  "rm37-0310": {
+   "cache-cleared": [
+    "43D33A67512A2EA5"
+   ],
+   "home-note": [
+    "2B8FB1BD0057FD57"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "services": [
+    "189E4BACB5C61AAF"
+   ],
+   "services-cache": [
+    "9BAB9A79D420CF6E"
+   ],
+   "services-cache-after": [
+    "9BAB9A79D420CF6E"
+   ],
+   "services-item": [
+    "D4CB06494FDFD4EA"
+   ]
+  }
+ },
+ "settings-in": {
+  "*": {
+   "bearer-apn": [
+    "D7686175594DF3A5"
+   ],
+   "bearer-ip": [
+    "34FCE51BF732CE3E"
+   ],
+   "connection-settings": [
+    "EB4D6E9DBC83C081"
+   ],
+   "details": [
+    "771D3BC5CF187B8D"
+   ],
+   "edit-item": [
+    "F9E8441BFB94312E"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-saved": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "options": [
+    "C438F690F6E7ED83"
+   ],
+   "received": [
+    "76E9B8BC16ECF1E3"
+   ],
+   "service-options": [
+    "189E4BACB5C61AAF"
+   ],
+   "service-settings": [
+    "1512B63557A94642"
+   ],
+   "service-settings-item": [
+    "FB13C4DE7569A5E0"
+   ],
+   "services": [
+    "D4CB06494FDFD4EA"
+   ],
+   "set-bearer": [
+    "023C23B121C2CCAF"
+   ],
+   "set-bearer-settings-item": [
+    "41D133A18727A61E"
+   ],
+   "set-homepage": [
+    "F23C2B1D14A6564A"
+   ],
+   "set-name": [
+    "BE2D9DAD9664A1DA"
+   ],
+   "set-session": [
+    "A6473701643DB42E"
+   ]
+  }
+ },
+ "settings-persist": {
+  "*": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "phone-settings": [
+    "4A72B62AC174702E"
+   ],
+   "phone-settings-item": [
+    "555EB2FCB7630155"
+   ],
+   "settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "settings-item": [
+    "E5C97C0C3D82EEE7"
+   ]
+  },
+  "nhl4jx-v0541": {
+   "after-select": [
+    "A365ACB0DE96C7A9"
+   ],
+   "back-1": [
+    "9A7631D3A0857777"
+   ],
+   "back-2": [
+    "DACFBCCA3D83055F"
+   ],
+   "deutsch": [
+    "B242E21BE9644D75"
+   ],
+   "idle-de": [
+    "C0F94B4AC86C8A35"
+   ],
+   "languages": [
+    "959A96FE6940FBBA"
+   ],
+   "menu-de": [
+    "39823C3A45F132F3"
+   ]
+  },
+  "rm37-0310": {
+   "after-select": [
+    "3B62B60D1CDB060E"
+   ],
+   "back-1": [
+    "C83124BAA5C8CE65"
+   ],
+   "back-2": [
+    "7E38D73CAF5630F3"
+   ],
+   "deutsch": [
+    "8EE887F395E1ADE9"
+   ],
+   "idle-de": [
+    "6F1B7F0A64336D79"
+   ],
+   "languages": [
+    "39008B48D8DBAB39"
+   ],
+   "menu-de": [
+    "90FF66E5CF3FB097"
+   ]
+  },
+  "rm37-0410": {
+   "after-select": [
+    "3B62B60D1CDB060E"
+   ],
+   "back-1": [
+    "C83124BAA5C8CE65"
+   ],
+   "back-2": [
+    "7E38D73CAF5630F3"
+   ],
+   "deutsch": [
+    "8EE887F395E1ADE9"
+   ],
+   "idle-de": [
+    "6F1B7F0A64336D79"
+   ],
+   "languages": [
+    "39008B48D8DBAB39"
+   ],
+   "menu-de": [
+    "90FF66E5CF3FB097"
+   ]
+  },
+  "rm37-0420": {
+   "after-select": [
+    "3B62B60D1CDB060E"
+   ],
+   "back-1": [
+    "C83124BAA5C8CE65"
+   ],
+   "back-2": [
+    "7E38D73CAF5630F3"
+   ],
+   "deutsch": [
+    "8EE887F395E1ADE9"
+   ],
+   "idle-de": [
+    "6F1B7F0A64336D79"
+   ],
+   "languages": [
+    "39008B48D8DBAB39"
+   ],
+   "menu-de": [
+    "90FF66E5CF3FB097"
+   ]
+  },
+  "rm37-0440": {
+   "after-select": [
+    "3B62B60D1CDB060E"
+   ],
+   "back-1": [
+    "C83124BAA5C8CE65"
+   ],
+   "back-2": [
+    "7E38D73CAF5630F3"
+   ],
+   "deutsch": [
+    "8EE887F395E1ADE9"
+   ],
+   "idle-de": [
+    "6F1B7F0A64336D79"
+   ],
+   "languages": [
+    "39008B48D8DBAB39"
+   ],
+   "menu-de": [
+    "90FF66E5CF3FB097"
+   ]
+  }
+ },
+ "sim-memory": {
+  "rm37-0310": {
+   "card": [
+    "5C75DAA630E8A200"
+   ],
+   "contacts": [
+    "87791A6C8769243B"
+   ],
+   "contacts-add": [
+    "344B8BE490FFE4A6"
+   ],
+   "contacts-item": [
+    "022154341E857D79"
+   ],
+   "contacts-key": [
+    "27D48CD811A24857"
+   ],
+   "contacts-settings": [
+    "4F5052C29B098D77"
+   ],
+   "contacts-sim": [
+    "87791A6C8769243B"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-after": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-again": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "memory-in-use": [
+    "219972C2A867CF5F"
+   ],
+   "memory-sim": [
+    "9F5ECCC92C04028C"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "menu-again": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "name-prompt": [
+    "D76387123ECD59C3"
+   ],
+   "number-prompt": [
+    "EEA10892794985D8"
+   ],
+   "number-typed": [
+    "20A2081D5F547B55"
+   ],
+   "search": [
+    "F7D2213A195D2FE7"
+   ],
+   "settings": [
+    "974ECE2DD2E2ABB3"
+   ],
+   "settings-sim": [
+    "D574DB5B22DEF133"
+   ]
+  }
+ },
+ "sms-delete": {
+  "rm37-0310": {
+   "delete-confirm": [
+    "EF0693328854D79A"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-after": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "inbox-empty": [
+    "35E99937A70D36BD"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "message": [
+    "2FB4A9F18AAE2245"
+   ],
+   "message-options": [
+    "09A6F1E7AC3DAC73"
+   ],
+   "messages": [
+    "6CF6B49F39CCBDD7"
+   ],
+   "received": [
+    "44120B0F87B3B7C7"
+   ],
+   "text-inbox": [
+    "0BADF61AA268BF68"
+   ],
+   "text-messages": [
+    "20BD62D97BAC48DA"
+   ]
+  }
+ },
+ "sms-in": {
+  "*": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "message": [
+    "097CF1AFD5541CC9"
+   ],
+   "received": [
+    "44120B0F87B3B7C7"
+   ]
+  }
+ },
+ "sms-out": {
+  "*": {
+   "editor": [
+    "0B9662650DBDC263"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "messages": [
+    "6CF6B49F39CCBDD7"
+   ],
+   "number": [
+    "639FEC8CA981F590"
+   ],
+   "number-typed": [
+    "20A2081D5F547B55"
+   ],
+   "options": [
+    "556045ABEDDB15BB"
+   ],
+   "text-messages": [
+    "20BD62D97BAC48DA"
+   ],
+   "typed": [
+    "DB88EE884B84D78F"
+   ]
+  }
+ },
+ "sms-reply": {
+  "rm37-0310": {
+   "editor": [
+    "0B9662650DBDC263"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "message": [
+    "2FB4A9F18AAE2245"
+   ],
+   "message-options": [
+    "09A6F1E7AC3DAC73"
+   ],
+   "number": [
+    "20A2081D5F547B55"
+   ],
+   "options-reply": [
+    "B0104B372A091649"
+   ],
+   "received": [
+    "44120B0F87B3B7C7"
+   ],
+   "send-options": [
+    "556045ABEDDB15BB"
+   ],
+   "start-reply": [
+    "F8A3F129617D1061"
+   ],
+   "typed": [
+    "DB88EE884B84D78F"
+   ]
+  }
+ },
+ "sms-templates": {
+  "rm37-0310": {
+   "edit-as": [
+    "00E8080D4CD81577"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "messages": [
+    "6CF6B49F39CCBDD7"
+   ],
+   "template": [
+    "1D108572B789A441"
+   ],
+   "template-editor": [
+    "CEF42CAA2D783BF3"
+   ],
+   "template-options": [
+    "858025655A871099"
+   ],
+   "templates": [
+    "03BF657150BF983C"
+   ],
+   "text-messages": [
+    "20BD62D97BAC48DA"
+   ],
+   "text-templates": [
+    "CC926E38BDCB13C6"
+   ]
+  }
+ },
+ "speed-dial": {
+  "rm37-0310": {
+   "activate-query": [
+    "6A414123586F656C"
+   ],
+   "ann-numbers": [
+    "2FBE676D62710EB4"
+   ],
+   "assign-number": [
+    "52CE7A1967E3564D"
+   ],
+   "calling-ann": [
+    "7EC7635BEDBA1203"
+   ],
+   "card": [
+    "4C1FB511607D6AD8"
+   ],
+   "contacts": [
+    "87791A6C8769243B"
+   ],
+   "contacts-add": [
+    "344B8BE490FFE4A6"
+   ],
+   "contacts-item": [
+    "022154341E857D79"
+   ],
+   "contacts-speed-dials": [
+    "6089CBC3E225AB59"
+   ],
+   "dial-2": [
+    "B61094C4B75D4F95"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-after": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-again": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "menu-again": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "name-prompt": [
+    "D76387123ECD59C3"
+   ],
+   "number-prompt": [
+    "EEA10892794985D8"
+   ],
+   "number-typed": [
+    "20A2081D5F547B55"
+   ],
+   "search-contacts": [
+    "EBFAD1A12F04FFCD"
+   ],
+   "speed-dial-ann": [
+    "5BA39B9895E89D79"
+   ],
+   "speed-dials": [
+    "D8424B4AD80967B8"
+   ]
+  }
+ },
+ "stopwatch": {
+  "rm37-0310": {
+   "extras": [
+    "7610F3D8A691567B"
+   ],
+   "extras-item": [
+    "6F21BDDBF47698ED"
+   ],
+   "extras-stopwatch": [
+    "D2628F89E278B5E2"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "split-ready": [
+    "CD289238FD858F0F"
+   ],
+   "stopped": [
+    "1CCB84B226A22489"
+   ],
+   "stopwatch": [
+    "90220CF7454951CF"
+   ]
+  }
+ },
+ "sweep-applications": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "item": [
+    "C14F86C72AEE5F57"
+   ],
+   "list-00": [
+    "CD46736AB7544623"
+   ],
+   "list-01": [
+    "B0D1A201BF749C5A"
+   ],
+   "list-02": [
+    "5FDFBD22DDF5690D"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "open-00": [
+    "B3E4234FAC8F8051"
+   ],
+   "open-01": [
+    "B6B140F4EE308868"
+   ],
+   "open-02": [
+    "91322F9F7CD1FB15"
+   ]
+  }
+ },
+ "sweep-call-register": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "item": [
+    "B509913AB38242E1"
+   ],
+   "list-00": [
+    "7C027D9BAF210BEE"
+   ],
+   "list-01": [
+    "3FCED2A48B99BB76"
+   ],
+   "list-02": [
+    "971594E970F82123"
+   ],
+   "list-03": [
+    "5D99FD3778DCEE44"
+   ],
+   "list-04": [
+    "91A0828A93B19ED2"
+   ],
+   "list-05": [
+    "A23D9E8CA6C24134"
+   ],
+   "list-06": [
+    "EE31FB704DC57E9E"
+   ],
+   "list-07": [
+    "0A262CC0655FC08F"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "open-03": [
+    "1E40D2F326F21D11"
+   ],
+   "open-04": [
+    "F989806A7B8B14B0"
+   ],
+   "open-05": [
+    "FC5755EE42AC9779"
+   ],
+   "open-06": [
+    "4E143711908B6162"
+   ],
+   "open-07": [
+    "5E97D368DDB03EBF"
+   ]
+  }
+ },
+ "sweep-camera": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "item": [
+    "6E38452670C27698"
+   ],
+   "list-00": [
+    "486B279A8E9993C2"
+   ],
+   "list-01": [
+    "2ABEBE2845313B46"
+   ],
+   "list-02": [
+    "42C89766808F2667"
+   ],
+   "list-03": [
+    "A9D6411389A260C4"
+   ],
+   "list-04": [
+    "ED3E8E1B07C4D2D8"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "open-00": [
+    "C6A882D7998046D9"
+   ],
+   "open-01": [
+    "DE7479E086CBAF4B"
+   ],
+   "open-02": [
+    "C9878A3C9B4C0455"
+   ],
+   "open-03": [
+    "A4C494A68C6F2A61"
+   ],
+   "open-04": [
+    "8770B3751A2B47D0"
+   ]
+  }
+ },
+ "sweep-connectivity": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "item": [
+    "C42FADAA7568BE3D"
+   ],
+   "list-00": [
+    "2DA4FC68431DD3DD"
+   ],
+   "list-01": [
+    "A436C15CA3343B34"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "open-01": [
+    "0C9FCAAC7EBE1DD3"
+   ]
+  }
+ },
+ "sweep-contacts": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "item": [
+    "022154341E857D79"
+   ],
+   "list-00": [
+    "87791A6C8769243B"
+   ],
+   "list-01": [
+    "344B8BE490FFE4A6"
+   ],
+   "list-02": [
+    "009C75537F4733D8"
+   ],
+   "list-03": [
+    "8A808394DB2CED54"
+   ],
+   "list-04": [
+    "4F5052C29B098D77"
+   ],
+   "list-05": [
+    "6089CBC3E225AB59"
+   ],
+   "list-06": [
+    "A0286AF84AC6C01E"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "open-01": [
+    "1DB0CB4C6413C7E1"
+   ],
+   "open-02": [
+    "9D9D9EBB2AC23170"
+   ],
+   "open-03": [
+    "70FCF40AFE94C277"
+   ],
+   "open-04": [
+    "974ECE2DD2E2ABB3"
+   ],
+   "open-05": [
+    "D8424B4AD80967B8"
+   ]
+  }
+ },
+ "sweep-extras": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "item": [
+    "6F21BDDBF47698ED"
+   ],
+   "list-00": [
+    "7610F3D8A691567B"
+   ],
+   "list-01": [
+    "37E613CAF1A70618"
+   ],
+   "list-02": [
+    "D2628F89E278B5E2"
+   ],
+   "list-03": [
+    "A9B4A3C2832CB799"
+   ],
+   "list-04": [
+    "806D86C2977645F8"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "open-00": [
+    "1CCB84B226A22489"
+   ],
+   "open-01": [
+    "1DB0CB4C6413C7E1"
+   ],
+   "open-02": [
+    "90220CF7454951CF"
+   ],
+   "open-03": [
+    "EEC4D5AAC8F33249"
+   ],
+   "open-04": [
+    "D340306F806AA37F"
+   ]
+  }
+ },
+ "sweep-gallery": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "item": [
+    "B1A52CE7E7B84985"
+   ],
+   "list-00": [
+    "EFDEB7EC0FCB4E7E"
+   ],
+   "list-01": [
+    "DED356A02C6DEA44"
+   ],
+   "list-02": [
+    "462C4725AD3B405D"
+   ],
+   "list-03": [
+    "592D0F1639A257C2"
+   ],
+   "list-04": [
+    "DC1F098F7EC6C6CC"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "open-00": [
+    "B6EF13A4FE9E5932"
+   ],
+   "open-01": [
+    "EEC4D5AAC8F33249"
+   ],
+   "open-02": [
+    "AB5301D09BEE18B2"
+   ],
+   "open-03": [
+    "09B7F1CAD65CC98E"
+   ],
+   "open-04": [
+    "70C082FAA00B40A5"
+   ]
+  }
+ },
+ "sweep-games": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "item": [
+    "5CE7F893F4C7E9F1"
+   ],
+   "list-00": [
+    "78013951DDA3213C"
+   ],
+   "list-01": [
+    "26C384EB4CC0C0FD"
+   ],
+   "list-02": [
+    "269A787A1ED9D221"
+   ],
+   "list-03": [
+    "10638AE21EECB737"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "open-00": [
+    "E537F8C75C50D79A"
+   ],
+   "open-01": [
+    "5D72F77FE14103C4"
+   ],
+   "open-02": [
+    "0F3ECDF5D83C728D"
+   ],
+   "open-03": [
+    "78584941CF8A9195"
+   ]
+  }
+ },
+ "sweep-messages": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "list-00": [
+    "6CF6B49F39CCBDD7"
+   ],
+   "list-01": [
+    "32CCB95572A5EDDB"
+   ],
+   "list-02": [
+    "5FB7B429DA72AC29"
+   ],
+   "list-03": [
+    "C808A6E53B8F3B57"
+   ],
+   "list-04": [
+    "60C59DDBE53C775A"
+   ],
+   "list-05": [
+    "438827AAA384A0BF"
+   ],
+   "list-06": [
+    "C0D92B5A85E011F6"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "open-00": [
+    "20BD62D97BAC48DA"
+   ],
+   "open-01": [
+    "EC6E1CE81325F72E"
+   ],
+   "open-02": [
+    "52CE7A1967E3564D"
+   ],
+   "open-03": [
+    "BDBF90827189AA33"
+   ],
+   "open-04": [
+    "6CF0F74FCD59E807"
+   ],
+   "open-05": [
+    "F614007769C48628"
+   ],
+   "open-06": [
+    "EEC4D5AAC8F33249"
+   ]
+  }
+ },
+ "sweep-organiser": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "item": [
+    "639F214ECBA9B2F5"
+   ],
+   "list-00": [
+    "97BB2910D3E2AC9B"
+   ],
+   "list-01": [
+    "D325A51D3D0CD4B4"
+   ],
+   "list-02": [
+    "7E22B6C3284B7025"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "open-00": [
+    "5B31150067726A21"
+   ],
+   "open-01": [
+    "C7290EFFA0205110"
+   ]
+  }
+ },
+ "sweep-profiles": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "item": [
+    "F413B2DAD521B105"
+   ],
+   "list-00": [
+    "D0ED1CC22D7F030A"
+   ],
+   "list-01": [
+    "FD01F02827B5ED77"
+   ],
+   "list-02": [
+    "0487633DA748DC20"
+   ],
+   "list-03": [
+    "153AF9FACA7F8BD4"
+   ],
+   "list-04": [
+    "A89F31378A4E22DB"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "open-00": [
+    "C3E68A6ECF20C2C9"
+   ],
+   "open-01": [
+    "B2F145026544B119"
+   ],
+   "open-02": [
+    "38B7E6C608E60115"
+   ],
+   "open-03": [
+    "AB99A4CB948472F5"
+   ],
+   "open-04": [
+    "CDC3F9258EEE40F9"
+   ]
+  }
+ },
+ "sweep-services": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "item": [
+    "D4CB06494FDFD4EA"
+   ],
+   "list-00": [
+    "189E4BACB5C61AAF"
+   ],
+   "list-01": [
+    "EBA3C7B7C4DBF8B8"
+   ],
+   "list-02": [
+    "0FE97423552422B1"
+   ],
+   "list-03": [
+    "1C27C141A8393807"
+   ],
+   "list-04": [
+    "FB13C4DE7569A5E0"
+   ],
+   "list-05": [
+    "58706884BFC39292"
+   ],
+   "list-06": [
+    "BD181525AC334A96"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "open-01": [
+    "5745EAB6E865B339"
+   ],
+   "open-02": [
+    "04E2F139417393CB"
+   ],
+   "open-03": [
+    "89BB34FFEE5494E1"
+   ],
+   "open-04": [
+    "1512B63557A94642"
+   ]
+  }
+ },
+ "sweep-settings": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "item": [
+    "E5C97C0C3D82EEE7"
+   ],
+   "list-00": [
+    "8D7A36E4732AAF57"
+   ],
+   "list-01": [
+    "9788D6A1C6ACA637"
+   ],
+   "list-02": [
+    "51E459633C5D2C38"
+   ],
+   "list-03": [
+    "555EB2FCB7630155"
+   ],
+   "list-04": [
+    "77B836727B9BEA7D"
+   ],
+   "list-05": [
+    "420D15A1511DC5BD"
+   ],
+   "list-06": [
+    "E1D878B24194D6AC"
+   ],
+   "list-07": [
+    "46B6C5055494AA34"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "open-00": [
+    "45B3B70980968F60"
+   ],
+   "open-02": [
+    "0CF24670D8EDFE27"
+   ],
+   "open-03": [
+    "4A72B62AC174702E"
+   ],
+   "open-04": [
+    "64858E438981C548"
+   ],
+   "open-05": [
+    "EE93E95108342E78"
+   ],
+   "open-06": [
+    "5651DEA5FDEF5C9B"
+   ],
+   "open-07": [
+    "1DB0CB4C6413C7E1"
+   ]
+  }
+ },
+ "todo": {
+  "rm37-0310": {
+   "clk-clock": [
+    "1E047EE0FB3F5352"
+   ],
+   "clk-date": [
+    "7F98C79EA1EB1AE9"
+   ],
+   "clk-date-list": [
+    "BA29BFB056EFAB5C"
+   ],
+   "clk-date-typed": [
+    "6DE1C2566F382D35"
+   ],
+   "clk-idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "clk-settings": [
+    "8D7A36E4732AAF57"
+   ],
+   "clk-time": [
+    "723544B197E27832"
+   ],
+   "clk-time-typed": [
+    "C07EDA0F233BD30B"
+   ],
+   "clk-timedate": [
+    "E143720CCF160E07"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "note-options": [
+    "BC57E3EE5EE35E7F"
+   ],
+   "organiser": [
+    "97BB2910D3E2AC9B"
+   ],
+   "organiser-item": [
+    "639F214ECBA9B2F5"
+   ],
+   "organiser-todo": [
+    "7E22B6C3284B7025"
+   ],
+   "priority": [
+    "33AFA91C0CA0C7C4"
+   ],
+   "subject": [
+    "F5A98F776C5EC29F"
+   ],
+   "subject-options": [
+    "6A1D5DF7BC01583E"
+   ],
+   "todo-empty": [
+    "DF10488F0AEEBC31"
+   ],
+   "todo-list": [
+    "E2D826578B3895B2"
+   ],
+   "todo-options": [
+    "75C862EB88772271"
+   ]
+  }
+ },
+ "voice-mailbox": {
+  "rm37-0310": {
+   "calling-mailbox": [
+    "DF72A71C372C6D0B"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-after": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "mailbox-number": [
+    "52CE7A1967E3564D"
+   ],
+   "mailbox-typed": [
+    "20A2081D5F547B55"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "messages": [
+    "6CF6B49F39CCBDD7"
+   ],
+   "messages-voice": [
+    "C808A6E53B8F3B57"
+   ],
+   "voice": [
+    "BDBF90827189AA33"
+   ],
+   "voice-listen": [
+    "899CA77D1828C3AF"
+   ],
+   "voice-number-item": [
+    "D780B026FE7853F1"
+   ],
+   "voice-set": [
+    "EC610861D9BD7026"
+   ]
+  }
+ },
+ "wallet": {
+  "rm37-0310": {
+   "cards": [
+    "C316765006D67CAE"
+   ],
+   "code-typed": [
+    "20A2081D5F547B55"
+   ],
+   "create-code": [
+    "9006CE551004EE48"
+   ],
+   "extras": [
+    "7610F3D8A691567B"
+   ],
+   "extras-item": [
+    "6F21BDDBF47698ED"
+   ],
+   "extras-wallet": [
+    "A9B4A3C2832CB799"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "BCD94C0B3A30D8A3"
+   ],
+   "verify-code": [
+    "14F848F124872560"
+   ],
+   "verify-typed": [
+    "20A2081D5F547B55"
+   ],
+   "wallet": [
+    "57D10DC5F61375AB"
+   ]
+  }
+ }
+}

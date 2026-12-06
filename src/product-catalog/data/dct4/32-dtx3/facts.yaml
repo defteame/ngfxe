@@ -1,0 +1,384 @@
+schema: 7
+
+summary:
+  designator: "DTX-3"
+  aliases: []
+  model: "32"
+  names:
+    - "32"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "terminal"
+  main_asic:
+    - "UPP8M v2.6"
+  pmic:
+    - "UEM"
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "none (terminal)"
+  announced: "2003-03-11"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 0
+  mcu_sw_versions: null
+  first_version: null
+  last_version: null
+  census: "none"
+  builds: null
+  documents: "partial"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/32-dtx3/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://nds2.photos.nokia.com/press/photo/corp_sol/*"
+    image_url: "https://web.archive.org/web/20060106173251id_/http://nds2.photos.nokia.com:80/press/photo/corp_sol/zip/Nokia_32_04_hires.zip"
+    date_read: "2026-10-09"
+    sha256: "3724431e2efb9f509301bdc43781e19ac52ee4a6afcb0c60fbcd7ed287d5896f"
+    bytes: 3262387
+    width: 3001
+    height: 3936
+    file_sha256: "63a0b75ace124ffa5f93dbd631a10f8fc61742258757455c3ab14f4d903702b1"
+    file_bytes: 25604
+    file_width: 915
+    file_height: 1200
+    note: "the view as the catalog's photo pass recorded it: front (wall terminal, top view); the whole wall terminal (the module on its transceiver) seen from the top; Nokia press photo, from a high-resolution press ZIP"
+
+identity:
+  designator:
+    value: "DTX-3"
+    evidence: "[C]"
+    source: "prior:manifest row 115"
+    note: "prior:manifest's row; no package in the library"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4"
+    evidence: "[D]"
+    note: "TME-3: UPP + UEM; matrix files it DCT4"
+  names:
+    value: "Nokia 32 PBX Connectivity Terminal = application module DTX-3 + a GSM transceiver TME-3 (EGSM 900/1800) or TME-4 (GSM 850/1900)"
+    evidence: "[C:fw]"
+    source: "Z/02-dtx-3-gen p.3"
+  relations:
+    value: "TME-3 is the Nokia 30 GSM data terminal (data module RL7), documented in 'doc:tme3'; TME-4 is its 850/1900 version"
+    evidence: "[C:fw]"
+    source: "Z/02-dtx-3-gen p.3; Z2/03-tme3-systm p.1, p.7"
+  radio:
+    value: "EGSM 900/1800 with TME-3, GSM 850/1900 with TME-4; CSD, HSCSD, GPRS multislot class 6"
+    evidence: "[C:fw]"
+    source: "Z/02-dtx-3-gen p.3, p.6"
+  ui_platform:
+    - value: "none (no display, no keypad; three indicator LEDs; AT commands over RS-232)"
+      evidence: "[C:fw]"
+      source: "Z/02-dtx-3-gen p.6; Z/03-dtx-3-systm5 p.6-7"
+    - value: "none (terminal)"
+      evidence: "[C]"
+      source: "prior:manifest row 115"
+  announced:
+    value: "2003-03-11"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200303/894892_5.html (http://web.archive.org/web/20030313232555/http://press.nokia.com/PR/200303/894892_5.html), read 2026-10-10"
+    note: "Nokia's release: Nokia's CeBIT 2003 release names the Nokia 32 among the terminals it introduces [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'planned to be available in the second quarter, 2003'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "L3/L4 manual Issue 1 dated 05/2003; schematics Issue 1 2003-04"
+    evidence: "[C:fw]"
+    source: "zip folders"
+  category:
+    value: "terminal"
+    evidence: "[D]"
+    source: "the catalog: identity.names"
+
+silicon:
+  family:
+    value: "upp (in the TME-3 transceiver), plus the application module's own MCU"
+    evidence: "[C:fw]"
+    source: "Z/03-dtx-3-systm5 p.5; Z/dtx-3-schematic p.3"
+  main_asic:
+    - value: "UPP in the TME-3 data module (not itemised in the DTX-3 documents)"
+      evidence: "[C:fw]"
+      source: "Z/03-dtx-3-systm5 p.5"
+    - value: "the TME-3 parts list gives UPP8M V2.6 F751986E C035, D300"
+      evidence: "[D]"
+      source: "prior:matrix, TME-3 row"
+  main_asic_alternatives:
+    value: "TME-3 PWB versions RB5.0 and RB6.0 (data module RL7_11 / RL7_11a)"
+    evidence: "[C:fw]"
+    source: "Z2/03-tme3-systm p.4"
+  arm_core:
+    value: null
+    evidence: "[U]"
+  clocks:
+    value: null
+    evidence: "[U]"
+    note: "in the DTX-3 documents"
+  dsp:
+    - value: "one DSP inside the TME-3's UPP; the abbreviation list defines MDI = 'MCU-DSP Interface'"
+      evidence: "[C:fw]"
+      source: "Z/03-dtx-3-systm5 p.3, p.5"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 115)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    - value: "UEM in the TME-3"
+      evidence: "[C:fw]"
+      source: "Z/03-dtx-3-systm5 p.5"
+    - value: "UEMK W-DOG ENA TO21 code 4370825 per the TME-3 parts list"
+      evidence: "[D]"
+      source: "prior:matrix"
+  companions:
+    value: "application PWB JP-6 (0201946) with its own sheets 'MCU & Memories', 'CODEC', 'DTMF and FSK', 'Trunk Interface', 'Power' - a second processor outside the transceiver; part names not captured (schematic text layer is thin)"
+    evidence: "[C:fw]"
+    source: "Z/dtx-3-schematic p.1-8; Z/04-dtx-3-parts p.5"
+  rf:
+    value: "in the TME-3: HAGAR 5 N600 4370781"
+    evidence: "[D]"
+    source: "prior:matrix, TME-3 row"
+
+memory:
+  flash:
+    - value: "in the TME-3: FLASH 2Mx16 1.8 V FBGA40 (32 Mbit) D320 4340831"
+      evidence: "[D]"
+      source: "prior:matrix, TME-3 row"
+    - value: null
+      evidence: "[U]"
+      note: "application-module memories"
+  ram:
+    value: null
+    evidence: "[U]"
+    note: "no external SRAM in the TME-3 list per the matrix"
+  nand_combo:
+    value: "none"
+    evidence: "[D]"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "Z/03-dtx-3-systm5 p.6"
+  keypad:
+    value: "none"
+    evidence: "[D]"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "analogue and PCM audio routed over the M2M system connector to the application module (line interface, codec)"
+    evidence: "[C:fw]"
+    source: "Z2/03-tme3-systm p.9; Z/dtx-3-schematic p.1"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    - value: "none"
+      evidence: "[D]"
+    - value: "RS-232 data connection"
+      evidence: "[C:fw]"
+      source: "Z/02-dtx-3-gen p.3, p.6"
+  connector:
+    value: "M2M system connector between TME-3 and the application module; RJ-11 telephone ports (trunk/extension), RS-232, power supply connector (ACW-5B), external antenna connector"
+    evidence: "[C:fw]"
+    source: "Z/02-dtx-3-gen p.3; Z/03-dtx-3-systm5 p.6"
+  vibra:
+    value: "none"
+    evidence: "[D]"
+  lights:
+    value: "three indicator LEDs on the TME-3"
+    evidence: "[C:fw]"
+    source: "Z/03-dtx-3-systm5 p.6-7"
+  sensors:
+    value: "none"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "a PBX line-interface terminal: transceiver + application board with its own MCU, codec, DTMF/FSK and trunk circuits"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "transceiver TME-3 0600344 / TME-4 0600342 (data module RL7); application PWB JP-6 0201946 (schematic set JP6_06)"
+    evidence: "[C:fw]"
+    source: "Z/04-dtx-3-parts p.3, p.5; Z/dtx-3-schematic p.1; prior:matrix"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents"
+
+firmware:
+  census:
+    value: "no package of the library names this product type and no shelf is named for its model"
+    evidence: "[C:run]"
+    source: "census:dct4 designators the images name"
+  library:
+    value: "no package in the library"
+    evidence: "[C]"
+    source: "prior:manifest row 115"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hagar"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "display-unread"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "UPP / UEM (prior:manifest row 115)"
+      finding: "the Nokia 32 is an application module (PWB JP-6 with its own MCU, codec, DTMF/FSK and trunk interface sheets) around a TME-3 or TME-4 transceiver; the UPP and the UEM belong to the transceiver"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+  record:
+    - row: 115
+      designator: "DTX-3"
+      family: "UPP (rev unstated)"
+      model: "Nokia 32 (fixed wireless terminal)"
+      network: "GSM"
+      main_asic: "UPP"
+      companion: "UEM"
+      packages: 0
+      mcu_sw_versions: null
+      first_version: null
+      last_version: null
+  documents:
+    - "Z = doc:dtx3 :: L3 L4 Issue 1 2003-05 (8 chapters) + Schematics Issue 1 2003-04; Z2 = doc:tme3 :: L3 L4 Issue 4 2003-12 (the transceiver)"
+  documents_status: "present at assembly level (no component parts list for the JP-6 board; transceiver silicon only in the TME-3 manual); no firmware in the library (Appendix A: 0 packages)"
+  web: []

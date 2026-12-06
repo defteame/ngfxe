@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): a screen drawn smaller than its pixels is filtered. Where the phone is too large for the
+# stage even at scale 1 and is drawn smaller, nearest to nearest left rows and columns of the screen out; every pixel
+# now counts. A sub display drawn smaller than its pixels is filtered the same way.
+#
+# Fails without it [C:run]: DrawnPhone.test.tsx's "is filtered where the phone is drawn smaller than its pixels";
+# SubScreen.test.tsx's "is a canvas of the display's own pixels in its place". Moves in the shot matrix: phone-turned
+# (the phone on its side, drawn smaller than scale 1) at 1024 and 600 under the mouse and a finger, and at 390 and 430
+# under the mouse, both modes; at 360 under the mouse it moves within the matrix's allowance. Every other phone shot is
+# unchanged. No machine or A/B output moves.

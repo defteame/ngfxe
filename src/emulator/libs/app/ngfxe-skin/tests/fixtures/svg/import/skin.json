@@ -1,0 +1,71 @@
+{
+  "schema": "ngfxe.skin/5",
+  "id": "svg-import",
+  "title": "A phone the import of outlines is tried on",
+  "version": 3,
+  "author": "ngfxe",
+  "description": "A fixture: a two-pose phone whose open front takes outlines from outlines.svg.",
+  "fits": ["XY-1"],
+  "looks": [
+    {
+      "kind": "picture",
+      "id": "plain",
+      "title": "Plain",
+      "views": [
+        {
+          "side": "front",
+          "pose": "open",
+          "picture": {
+            "file": "open-front.png",
+            "credit": "ngfxe, 2026",
+            "licence": "CC0-1.0",
+            "sources": [{ "url": "https://example.org/xy-1/open-front.png" }],
+            "original": { "file": "open-front-original.png", "sha256": "2222222222222222222222222222222222222222222222222222222222222222", "size": [400, 800] },
+            "cutout": {
+              "holes": [
+                [[10, 10], [14, 10], [12, 14]]
+              ]
+            }
+          },
+          "frame": [0, 0, 400, 800],
+          "scale": 4.5,
+          "screens": [{ "display": "main", "rect": [90, 90, 200, 100] }],
+          "keys": [
+            { "key": "1", "outline": [[100, 420], [160, 420], [160, 460], [100, 460]] },
+            { "key": "2", "pinned": true, "outline": [[170, 420], [230, 420], [230, 460], [170, 460]] },
+            { "key": "up", "outline": [[180, 300], [220, 300], [210, 320], [190, 320]] },
+            { "key": "down", "outline": [[190, 360], [210, 360], [220, 380], [180, 380]] },
+            { "key": "select", "outline": [[190, 330], [210, 330], [210, 350], [190, 350]] }
+          ],
+          "caps": [
+            {
+              "keys": ["up", "down"],
+              "outline": [[170, 290], [230, 290], [230, 390], [170, 390]]
+            }
+          ],
+          "lights": [
+            { "light": "keypad", "glow": 12, "outline": [[100, 600], [300, 600], [300, 620], [100, 620]] }
+          ],
+          "moves": [
+            { "to": "closed", "outline": [[100, 20], [300, 20], [300, 60], [100, 60]] }
+          ]
+        },
+        {
+          "side": "front",
+          "pose": "closed",
+          "picture": {
+            "file": "closed-front.png",
+            "credit": "ngfxe, 2026",
+            "licence": "CC0-1.0",
+            "sources": [{ "url": "https://example.org/xy-1/closed-front.png" }]
+          },
+          "frame": [0, 0, 400, 400],
+          "scale": 4.5,
+          "keys": [
+            { "key": "power", "outline": [[380, 40], [396, 40], [396, 80], [380, 80]] }
+          ]
+        }
+      ]
+    }
+  ]
+}

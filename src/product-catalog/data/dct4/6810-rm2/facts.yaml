@@ -1,0 +1,737 @@
+schema: 7
+
+summary:
+  designator: "RM-2"
+  aliases: []
+  model: "6810"
+  names:
+    - "6810"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMK_EDGE"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2003-10-28"
+  released: "2004-04"
+  form_factor: "flip"
+  line: null
+  weight_g: 122
+  size_mm: "119 x 55 x 23"
+  volume_cc: 105
+  display_in: null
+  battery_mah: 1000
+  photos: 2
+  packages: 6
+  mcu_sw_versions: 5
+  first_version: "03.30"
+  last_version: "05.29"
+  census: "joined"
+  builds: 5
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 6810 was a messaging phone for business users with a keyboard that folded out from under its cover,
+      announced by Nokia on 28 October 2003 together with the 6820 (NHL-9). Nokia's new Enterprise Solutions group
+      presented the pair the same day at its Mobile Internet Conference in Nice and at an event in Brisbane, as small
+      devices that give professionals on the move their e-mail, from work and private accounts alike, and their calendar
+      and contacts. The 6810 kept the 6800's full keyboard and FM radio and added Bluetooth, EDGE data on three GSM
+      bands, a five-way joystick, instant messages with presence, BlackBerry access to company mail and e-mail settings
+      delivered over the air. Nokia planned it for Europe in the second quarter of 2004, and it went on sale there at
+      the start of April.
+    evidence: "[W]"
+    source: "nokia-2003-10-28-g; nokia-2003-10-28; nokia-2004-04-16"
+  lineup:
+    value: >-
+      It was one of the first two devices of Enterprise Solutions, the business group Nokia introduced at the
+      conference; the 6230 (RH-12), the 7200 (RH-23), the 7700 and the 610 car kit phone (TFE-4) were announced the same
+      day. Its twin, the 6820, carried a camera in place of the radio and was planned worldwide from the first quarter
+      of 2004, in versions for Europe and Asia-Pacific and for the Americas; the 6810 was planned for Europe alone.
+      Nokia's annual report for 2003 counted it among the messaging devices of the Terminals unit with the 6800 (NHL-6)
+      and the 6820, and in November 2004 Nokia named the two among the products of Enterprise Solutions' first year.
+    evidence: "[W]"
+    source: "nokia-2003-10-28; nokia-2003-10-28-g; nokia-20f-2003; nokia-2004-11-02-f"
+  design:
+    value: >-
+      It kept the 6800's body: closed, a bar of 119 x 55 x 23 mm and 122 grams with a number keypad and two soft keys
+      below the screen, now around a five-way joystick; opened, the cover swung round to leave a full keyboard in two
+      halves either side of the screen, which turned its picture sideways. Nokia's pictures show it in silver, and they
+      and Wikipedia give its keys and the frame of its screen in gold, where the 6800 had dark blue keys.
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6810 (the size, the weight, the turned picture); nokia-2003-10-28-g (the joystick); wikipedia-6800-series (the gold); nokia-photos-2004 (the pictures); the catalog: parts.keypad"
+  inside:
+    value: >-
+      Inside it is a later DCT-4 phone than the 6800: a UPP8M version 3.5 processor, a UEMK power chip for EDGE and a
+      Honi radio chip with a power amplifier for the 900, 1800 and 1900 MHz bands, with 128 Mbit of NOR flash and 16
+      Mbit of UTRAM in one package. A CSR BC02 module gives it Bluetooth and shares control lines with the infrared port
+      through a logic gate; a TEA5767 receives the FM radio with the headset as its aerial, and a Hall switch with a
+      magnet tells the phone whether the keyboard is open. The half of the keyboard in the cover meets the main board
+      through four two-pole spring contacts, and the screen is the 6800's 130 x 130 colour STN module.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.pmic, silicon.rf, memory.flash, memory.ram, parts.bluetooth, silicon.companions, parts.unusual, parts.fm, parts.sensors, parts.keypad, parts.display; NHL-6 identity.relations (the screen's code)"
+  reception:
+    value: >-
+      Wikipedia says that few shops stocked it and that it was sold to companies as a replacement for the 6310i (NPL-1).
+      Nokia's reports of 2004 record only that it went on sale in Europe in April, while crediting the growth of
+      Enterprise Solutions in the first quarter mainly to the 6820.
+    evidence: "[W]"
+    source: "wikipedia-6800-series; nokia-2004-04-16; nokia-2004-07-15-b"
+    note: "no review of the day found: Mobile-Review, which had reviewed the 6800, has no English review of the 6810 in the web archive at its usual address"
+  after:
+    value: >-
+      Nokia went on selling the 6800 and the 6820 to a growing market for text messaging in the United States in 2004,
+      and Wikipedia says the family as a whole gave way to the E70 (RM-10), a Symbian phone with a keyboard of the same
+      kind, in May 2006, without citing a source for it.
+    evidence: "[W]"
+    source: "nokia-2004-07-15-b; wikipedia-6800-series"
+    note: "no source read names a successor of its own"
+  notable:
+    - value: >-
+        Planned for Europe alone: Nokia offered its twin, the 6820, worldwide in two band versions, but the 6810 in one,
+        for Europe
+      evidence: "[W]"
+      source: "nokia-2003-10-28-g"
+      note: "Nokia's release: 'Planned to be available in Q2/2004 in Europe'"
+    - value: >-
+        Its BlackBerry access to company e-mail was, Nokia said, not meant or authorised for use in the United States
+      evidence: "[W]"
+      source: "nokia-2003-10-28-g"
+    - value: >-
+        Its Bluetooth module and the infrared port share the processor's control lines, kept apart by a NAND logic gate
+        on the board
+      evidence: "[C:fw]"
+      source: "the catalog: silicon.companions, parts.irda, parts.unusual"
+    - value: >-
+        It brought the voice dialling, voice commands and voice recorder whose absence Mobile-Review had held against
+        the European 6800
+      evidence: "[W]"
+      source: "nokia-de-6810; mobile-review-2003-02-03"
+    - value: >-
+        The library holds five builds for it, software 3.30 to 5.29, dated 27 February 2004 to 11 April 2005
+      evidence: "[C:fw]"
+      source: "the catalog: firmware.census, firmware.versions"
+
+spec:
+  form_factor:
+    value: "flip"
+    evidence: "[W] [C:fw]"
+    source: "nokia-guide-6810; nokia-20f-2003; the catalog: parts.keypad, boards.engine"
+    note: "Nokia's guide calls the cover that opens onto the keyboard the flip, the annual report speaks of 'flip-access to a full QWERTY keyboard' for the 6800, 6810 and 6820, and the service manual names it the flip keyboard module; closed, it is a bar with a number keypad"
+  dimensions:
+    value: "119 x 55 x 23 mm; 105 cc"
+    evidence: "[W]"
+    source: "nokia-de-6810; gsmarena-2004"
+    note: "closed; the 6800's size"
+  weight:
+    value: "122 g"
+    evidence: "[W]"
+    source: "nokia-de-6810 (with the BLC-2 battery); gsmarena-2004"
+  display:
+    value: "128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN); turned through 90 degrees with the keyboard open"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6810; gsmarena-2004 (the kind); the catalog: parts.display (a 130 x 130 glass)"
+  battery:
+    value: "BLC-2, Li-Ion, 1000 mAh"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6810; gsmarena-2004; the catalog: parts.battery"
+  endurance:
+    value: "talk up to 3-6 h; standby up to 15 days"
+    evidence: "[W]"
+    source: "nokia-de-6810; gsmarena-2004"
+    note: "GSMArena gives talk up to 6 h and standby up to 360 h, the same upper ends"
+  camera:
+    value: "none built in; a camera headset on the Pop-Port connector"
+    evidence: "[C:fw]"
+    source: "the catalog: parts.camera, parts.connector"
+  memory:
+    value: "a shared memory of 3.5 MB for contacts, messages, e-mail, the gallery's pictures, tones and clips, the calendar, the to-do list and Java applications; up to 500 names in the contacts; multimedia messages up to 100 kB; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-6810; nokia-guide-6810 (the names, the messages); gsmarena-2004; the catalog: memory.card"
+  connectivity:
+    value: "GSM 900/1800/1900 with EDGE, GPRS (class 4, 3+1 slots) and HSCSD; Bluetooth; infrared; the Pop-Port connector, with the DKU-5 cable for a computer; no USB device"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-10-28-g; nokia-de-6810; gsmarena-2004 (the GPRS class); the catalog: identity.radio, parts.bluetooth, parts.irda, parts.connector, parts.usb"
+  media:
+    value: "stereo FM radio, the headset its aerial; e-mail (POP3, IMAP4, SMTP) with settings delivered over the air; BlackBerry connectivity; multimedia messages with pictures, sound and video clips; text messages of up to 459 characters; instant messages and presence (IMPS); an XHTML browser; Java (MIDP 1.0); a wallet; voice dialling, voice commands and a voice recorder; a hands-free speaker; OMA synchronisation"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2003-10-28-g; nokia-de-6810; nokia-guide-6810 (the video clips); the catalog: parts.fm, firmware.java"
+  colours:
+    value: "silver, the keys and the frame of the screen in gold"
+    evidence: "[D] [W]"
+    source: "nokia-photos-2004 (the pictures); wikipedia-6800-series"
+    note: "no Nokia text read names a colour; a reading of Nokia's two press pictures, which show one finish, agreeing with Wikipedia"
+  price:
+    value: null
+    evidence: "[U]"
+    note: "no source read gives one: Nokia's release, Nokia Germany's page, GSMArena's capture of December 2004 and Wikipedia are silent"
+  market:
+    value: "Europe"
+    evidence: "[W]"
+    source: "nokia-2003-10-28-g; nokia-2004-04-16; nokia-2004-07-15-b"
+    note: "for mobile professionals and companies; planned for Europe in the second quarter of 2004 and on sale there from the start of April 2004"
+  line:
+    value: null
+    evidence: "[U]"
+    note: "Nokia names no category for it: its release calls it a messaging device of the business range, and the annual report for 2003 places it with the Terminals unit of Enterprise Solutions"
+  predecessor:
+    value: "the 6800 (NHL-6)"
+    evidence: "[C:fw] [W]"
+    source: "the catalog: identity.relations; wikipedia-6800-series"
+    note: "the catalog's reading of the service archive, which files the 6810 as the successor of the 6800 and 6800a; Wikipedia calls it a slightly updated tri-band 6800; no Nokia release calls it a successor"
+  successor:
+    value: null
+    evidence: "[U]"
+    note: "no source read names one; Wikipedia says the whole family gave way to the E70 (RM-10) in May 2006, without a reference"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no figure in the sources read; Nokia's reports name it, without units"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the box: Nokia Germany's page for the 6810 has no list, unlike its page for the 6800, and no review was found"
+
+photos:
+  - file: "dct4/6810-rm2/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    pose: "closed"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20040803140115/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=6810"
+    image_url: "https://web.archive.org/web/20070228062710id_/http://nds2.photos.nokia.com/EUROPE_NOKIA_COM_3/r2/press/photo/phones/jpeg/6810_lowres.jpg"
+    date_read: "2026-10-09"
+    terms: "Media Use Only. Copyright © Nokia, 2004. These pictures are intended for media use only. The pictures must not be altered in any way."
+    sha256: "d2173c5ca952cdc40d9a5ce6d78723fc216e097351b5c702c16c5293f2b82b09"
+    bytes: 139007
+    width: 446
+    height: 670
+    file_sha256: "ed1b372aa9648607cfcf49f0dd0eecd8c21eaeb74889ed4e84a1b82b2a705daa"
+    file_bytes: 26486
+    file_width: 446
+    file_height: 670
+    note: "front, keyboard closed; Nokia press photo; only a low-resolution copy is archived"
+  - file: "dct4/6810-rm2/angled-open-silver.webp"
+    original_format: "jpg"
+    view: "angled"
+    pose: "open"
+    colour: "silver"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20040603151717/http://www.nokia.com:80/nokia/1,8764,33325,00.html?appId=6810"
+    image_url: "https://web.archive.org/web/20040203220843id_/http://nds2.photos.nokia.com:80/press/photo/phones/jpeg/6810_2_lowres.jpg"
+    date_read: "2026-10-12"
+    terms: "Press Use Only. Copyright © Nokia, 2004. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "d953975c9654c637ae8ca23ba9f9aa515f5c6e62e2af4d14a120da386c7b86a3"
+    bytes: 180977
+    width: 900
+    height: 409
+    file_sha256: "a4882f2b329adb9b2e29e7f215a5786ea28a2f6ac6381574693f7669cb2c96d8"
+    file_bytes: 34356
+    file_width: 800
+    file_height: 364
+    note: "the keyboard fully open and the screen turned across it, seen at an angle, gold keys, white ground; the press photo bank's second picture of the 6810, low resolution (its ZIP not archived)"
+
+identity:
+  designator:
+    value: "RM-2"
+    evidence: "[C]"
+    source: "prior:manifest row 59"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (\"DCT4 based Gemini/Edge\" RF, UPP/UEM baseband)"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 8"
+  names:
+    - value: "6810"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/02-rm2-parts p. 9; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/01-rm2-gen p. 5"
+    - value: "the builds' product strings: Nokia 6810"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "successor of 6800 NHL-6 / 6800a NSB-9 (same zip, separate manuals; those use UPP8M V2.2 only, SB-013 NHL-6)"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/Service Bulletins/Important information of UPP p. 1"
+  radio:
+    value: "tri-band EGSM 900 / GSM 1800 / GSM 1900; GPRS, HSCSD, EDGE (8-PSK power class E2)"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/01-rm2-gen p. 5, 8; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 8"
+  ui_platform:
+    - value: "Series 40 (named in the general chapter), 130x130 colour, fold-out full keyboard"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/01-rm2-gen p. 9"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2003-10-28"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200310/922397_5.html (http://web.archive.org/web/20031031194515/http://press.nokia.com/PR/200310/922397_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia extends mobile messaging offering with introduction of two new devices' (the 6810 and the 6820) [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to be available in Europe during the second quarter of 2004'"
+  released:
+    value: "2004-04"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200404/941736_5.html (http://web.archive.org/web/20040507231945/http://press.nokia.com/PR/200404/941736_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q1 2004 report (16 April 2004): 'The Nokia 6810 messaging device also began selling in Europe at the beginning of April' [the release's date as Nokia's own index of its press releases lists it]; market: Europe"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP8M v3.x)"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/02-rm2-parts p. 20"
+  main_asic:
+    - value: "UPP8M V3.5 LF C035 173GPH (PBGA_N173), code 4371105 (D2800); block diagram label \"UPP8Mv3\""
+      evidence: "[C:fw]"
+      source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/02-rm2-parts p. 20; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 42"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120 1130 1131"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: null
+    evidence: "[U]"
+    note: "none documented for RM-2"
+  arm_core:
+    - value: "MCU + DSP in UPP"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 7"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 26 MHz (also clocks the Bluetooth module); 32 kHz sleep crystal; SIM 1.083/3.25 MHz"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 8, 15, 20, 32, 42"
+  dsp:
+    - value: "one DSP inside UPP8M; UEMK-edge over CBUS/DBUS; RF (Honi) over RFBus"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 8-10"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 59)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK_EDGE WDENA TO25 TFBGA168, code 4370959 (D2200)"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/02-rm2-parts p. 20; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 7, 9"
+  companions:
+    value: "Bluetooth module (see bluetooth); FM receiver TEA5767; IHF amplifier (block diagram label LM4890; parts list N2150 = AF amplifier LM4855ITLX, 4341617); LED driver DC/DC LM3500/TK65600 (D2400, 4342981); dual NAND gate (D2600, 434B480) gating the IR shut-down from BT reset (GenIO 8) and BT wake-up (GenIO 10); BT regulator MAS9161 (N6031)"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 20, 37, 41; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/02-rm2-parts p. 20, 23"
+  rf:
+    value: "HONI56F LFBGA88, code 437B207 (N7500), an EDGE-capable RF IC with integrated 900/1800 LNAs; PA PF09003BN 900/1800/1900 MHz (N7700, 4350427); SHF VCO 3420-3980 MHz"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/02-rm2-parts p. 23; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 8"
+
+memory:
+  flash:
+    - value: "combo 128M NOR + 16M UTRAM FBGA44 (8Mx16 / 1Mx16), code 4347043 (D3000)"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/02-rm2-parts p. 20; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 20"
+    - value: "by the images: the flash driver lists 12 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit UTRAM in the combo + UPP internal RAM"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 20"
+  nand_combo:
+    value: "NOR + UTRAM combo; no NAND memory (the \"NAND\" on the block diagram is the logic gate)"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 20, 41"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 20"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    - value: "130x130 passive-matrix colour STN, 4096 colours (\"8bpp\"), active area 30.8 x 30.8 mm; LCD module 130x130, code 4850265 (the same module code as the 3300)"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/01-rm2-gen p. 9; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 48; prior:matrix"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10, lcd_color_x4"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "ITU-T keypad plus a fold-out full alphanumeric (QWERTY) keyboard: T9 half and half of the letters in flip module TF9 (four 2-pole pogo connectors), the rest on the engine; 5-way joystick; side volume keys"
+      evidence: "[C:fw]"
+      source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/01-rm2-gen p. 9; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 7, 20, 38-39"
+    - value: "by the images: the keypad drivers kbd, kbd_flip, kbd_genio"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none (camera headset accessory)"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/01-rm2-gen p. 7"
+  audio:
+    value: "8 mm PICO earpiece (5140247) on UEM; IHF speaker through the audio amplifier (FM can play on IHF); stereo headset on Pop-Port"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 50"
+  fm:
+    value: "TEA5767HN (N6100, 4341427) on the main PWB, headset as antenna"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/02-rm2-parts p. 23; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 7, 20"
+  bluetooth:
+    value: "CSR BC02-ROM module, part BC213143A-17-RK-E4, code 4370975 (N6030): UART on UPP GenIO 19 (BTUARTRx) / 20 (BTUARTTx) with CTS GenIO 11 and RTS GenIO 21; PCM audio on GenIO 14 (PCMClk) / 15 (PCMTx) / 16 (PCMRx) / 17 (PCMSync); BTRstX GenIO 8; BTHostWakeup GenIO 12; BTWakeup GenIO 10; clocked from the 26 MHz VCTCXO"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 42; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/02-rm2-parts p. 23"
+  irda:
+    value: "IR module CIM-50M5A (N2600, 4860183) on the UPP IR interface, 9600 bit/s to 1.152 Mbit/s; shut-down gated by the dual NAND from the BT lines"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 41; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/02-rm2-parts p. 23"
+  usb:
+    value: "none on board (DKU-5 cable accessory)"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/01-rm2-gen p. 7"
+  connector:
+    value: "Pop-Port system connector (4-wire stereo audio, ACI, FBUS) + DC jack; pads for cradle charging"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 7, 43"
+  vibra:
+    value: "internal vibra on UEM PWM"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 21, 32"
+  lights:
+    value: "white LEDs via a DC/DC LED driver for display and keyboards"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 20, 24, 29"
+  sensors:
+    value: "Hall switch TLE4917 (N2401, 4341087) + magnet for flip position, read on the UEM KEYB1 ADC input (polled every 140 ms)"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 38, 41; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/02-rm2-parts p. 23"
+  battery:
+    value: "BLC-2 Li-Ion 1000 mAh"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 7, 45"
+  unusual:
+    value: "flip position sensed through a UEM ADC channel rather than a GPIO; IR and BT share GenIO lines through a NAND gate"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 41"
+
+boards:
+  engine:
+    value: "system module / main PWB 1CL; flip keyboard module TF9"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 7"
+  hwid:
+    value: "none documented for RM-2 (HWID 1801/1804 bulletin is NHL-6); RM-2 data package bulletins rm2-002...009"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/Service Bulletins/Content page of RM-2 Service Bulletins p. 1; doc:nhl6/Service Bulletins/HWID versions 1801 & 1804 p. 1"
+
+firmware:
+  census:
+    value: "5 builds; packages that name the type: ok 5; more on its shelf that name no type: ok 1; images by role: mcu 5 ppm 161; versions 3.30 to 5.29; dates 27-02-04 to 11-04-05; decryption supported 5"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "6 packages; 5 MCU SW versions, 03.30 to 05.29"
+    evidence: "[C]"
+    source: "prior:manifest row 59"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.30, 4.24, 4.25, 5.28, 5.29"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120 1130 1131"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 24 rows (SHA-256 17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000, 0x03200000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:88BE 0020:88C0 0089:8808 0089:8809 0089:8874 0089:8876 00EC:22F0 00EC:22F2 00EC:22F8 00EC:22FA 0020:88C2"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 5; bytes: dsp 589564; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "21 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_BT_WAKEUP_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_KEYBOARD_STUCK_TEST ST_LPRF_AUDIO_LINES_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "56-59 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "35-36 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll, wdog; display lcd_color, lcd_color_lds172, lcd_color_sed15g10, lcd_color_x4; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd, kbd_flip, kbd_genio; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "44 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk-edge"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "honi"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "bt102-bc02"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "bt202-bc3"
+    basis: "documents"
+    from:
+      - "parts.bluetooth"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "silicon.companions"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "hall-sensor"
+    basis: "documents"
+    from:
+      - "parts.sensors"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "battery-blc2"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-utram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-24"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-x4"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "parts.audio"
+      kind: "documents"
+      record: null
+      finding: "block diagram LM4890, parts list LM4855"
+      source: "reading:dct4"
+  questions: []
+  remarks:
+    value: "audio amplifier: block diagram label LM4890 vs parts list LM4855ITLX (N2150) and the \"UPP - LM4855\" figure on p. 37; none with prior:work/the matrix (UPP8M v3.5, UEMK_EDGE)"
+    evidence: "[C:fw]"
+    source: "doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/07-rm2-sysmod p. 20, 37; doc:nhl6/L3 L4 Issue 1 2004-04 RM-2/02-rm2-parts p. 23"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 59
+      designator: "RM-2"
+      family: "UPP8M v3.x"
+      model: "6810"
+      network: "GSM"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMK_EDGE"
+      packages: 6
+      mcu_sw_versions: 5
+      first_version: "03.30"
+      last_version: "05.29"
+  documents:
+    - "L3/L4 Issue 1 (2004-04) for RM-2 complete; L1/L2 2.0; 40 bulletins (NHL-6 and RM-2 mixed; \"Keymats for RM-2\", its text not extracted) (doc:nhl6)"
+  documents_status: null
+  web:
+    - key: "nokia-2003-10-28-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia extends mobile messaging offering with introduction of two new devices"
+      date: "2003-10-28"
+      url: "http://press.nokia.com/PR/200310/922397_5.html"
+      archived: "http://web.archive.org/web/20031031194515/http://press.nokia.com/PR/200310/922397_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-10-28"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia Mobile Internet Conference 2003: Envisioning a mobile services mass market"
+      date: "2003-10-28"
+      url: "http://press.nokia.com/PR/200310/922362_5.html"
+      archived: "http://web.archive.org/web/20031029033734/http://press.nokia.com/PR/200310/922362_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-04-16"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia first quarter 2004 net sales decline 2% to EUR 6.6 billion with continued good profitability and reported EPS (diluted) EUR 0.17"
+      date: "2004-04-16"
+      url: "http://press.nokia.com/PR/200404/941736_5.html"
+      archived: "http://web.archive.org/web/20040507231945/http://press.nokia.com/PR/200404/941736_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-07-15-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia reports second-quarter net sales of EUR 6 640 million, EPS EUR 0.15"
+      date: "2004-07-15"
+      url: "http://press.nokia.com/PR/200407/952952_5.html"
+      archived: "http://web.archive.org/web/20040717044324/http://press.nokia.com/PR/200407/952952_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2004-11-02-f"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia's Enterprise Solutions group accelerates growth in first year of operation"
+      date: "2004-11-02"
+      url: "http://press.nokia.com/PR/200411/966971_5.html"
+      archived: "http://web.archive.org/web/20041103132050/http://press.nokia.com/PR/200411/966971_5.html"
+      read: "2026-10-10"
+    - key: "nokia-20f-2003"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Form 20-F, annual report for the fiscal year ended December 31, 2003"
+      date: "2004-02-06"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000104746904003423/a2127459z20-f.htm"
+      archived: null
+      read: "2026-10-10"
+    - key: "nokia-de-6810"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - 6810 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/6810/funktionen/71060.html"
+      archived: "http://web.archive.org/web/20031121142008/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/6810/funktionen/71060.html"
+      read: "2026-10-12"
+    - key: "nokia-guide-6810"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "User Guide for Nokia 6810"
+      date: "2004"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_6810_UG_en.pdf"
+      archived: "http://web.archive.org/web/20040719194134/http://nds1.nokia.com:80/phones/files/guides/Nokia_6810_UG_en.pdf"
+      read: "2026-10-12"
+    - key: "nokia-photos-2004"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia Press Photos: Nokia 6810 Messaging Device"
+      date: null
+      url: "http://www.nokia.com/nokia/1,8764,33325,00.html?appId=6810"
+      archived: "http://web.archive.org/web/20040803140115/http://www.nokia.com/nokia/1,8764,33325,00.html?appId=6810"
+      read: "2026-10-12"
+    - key: "mobile-review-2003-02-03"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Mobile-review.com Review Nokia 6800"
+      date: "2003-02-03"
+      url: "http://www.mobile-review.com/review/nokia-6800-en.shtml"
+      archived: "http://web.archive.org/web/20040217102851/http://www.mobile-review.com/review/nokia-6800-en.shtml"
+      read: "2026-10-12"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 6810 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_6810-564.php"
+      archived: "http://web.archive.org/web/20041204153414/http://www.gsmarena.com/nokia_6810-564.php"
+      read: "2026-10-12"
+    - key: "wikipedia-6800-series"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 6800 series"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_6800_series"
+      archived: null
+      read: "2026-10-12"

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A follow-up to 2026-10-14-mfi-fsm-event.moves (2026-10-19): the 30-minute soaks' pins as that move left the machine.
+# The DSP's v7 at every RX FSM event moves the MCU's timing, so over 30 guest minutes the MCU's L1 sees its band scans
+# and `PN_ALIVE` probes at moved times, and on four builds one probe fewer or one scan more falls in the soak's span.
+# The soaks (`tests/tests/lle_soak.rs`, the long tier's `lle-soaks`) are outside the A/B's legs.
+#
+# The pins in `tests/src/builds/upp.rs`'s `Soak`, old -> new [C:run: the 24 soak trials, byte-identical on two heads]:
+# - `probes_soak` (soak lle): RH-20 06.34 15 -> 14; RM-37 04.10 18 -> 17; RM-37 04.20 18 -> 17 (04.08 19, 03.10 17,
+#   04.40 18 hold).
+# - `rows_soak` (soak shadow): RH-20 04.08's `ALL_RSSI_RESULTS` [27, 27, 27, 0, 0, 0, 0, 0, 0] -> [28, 28, 28, 0, 0, 0,
+#   0, 0, 0]; RH-20 06.34's `PN_ALIVE answer` [15, 15, 15, ...] -> [14, 14, 14, ...] and `ALL_RSSI_RESULTS` [31, 31,
+#   31, ...] -> [32, 32, 32, ...]; RM-37 04.10's and 04.20's `PN_ALIVE answer` [18, 18, 18, ...] -> [17, 17, 17, ...]
+#   (`family_b_soak(27, 18)` -> `family_b_soak(27, 17)`). Every other row and every `extras_soak` holds.
+#
+# A bisect pins it to that move [C:run]: the soaks pass up to its parent and fail with these counts from it on, before
+# and after the INTM move (2026-10-15). MACHINE_BEHAVIOUR stays 11. No A/B output moves.

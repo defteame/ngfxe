@@ -1,0 +1,113 @@
+schema: 7
+designator: "RM-491"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-491"
+    packages: 48
+    mcu_sw_versions: 3
+    first_version: "021.013"
+    last_version: "031.022"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EUROPE LTA MEA SEAP"
+census_packages: 2
+
+builds:
+  - build: "9f9495a46946db9bf8316cf10714000860073759e974374ca937fafc01710191"
+    version: "021.013"
+    version_source: "sw.txt"
+    date: "02-Jul-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-491"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm491_021.013_prd.core.fpsx"
+        size: 96981525
+        sha256: "9f9495a46946db9bf8316cf10714000860073759e974374ca937fafc01710191"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1805112
+        code_id: "03802d17ce69d49dfe4683709781e699d6499eaef1a70dd41cd9fc7b0eefa2f6"
+    packages:
+      - file: "RM-491_EUROPE_021.013_v1.03.exe"
+        size: 169345522
+        sha256: "cfc1297a8fb8a83bb604de04026f053127cbcdc35872986015d82611a6d538ae"
+  - build: "3975ac56d97351ef4a5ca1ac61254fe9818c92262fb81fa2beaefd67e6b4fa6f"
+    version: "031.022"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM491ENO_A_10w20v0.010.fpsx"
+        size: 2716947
+        sha256: "3975ac56d97351ef4a5ca1ac61254fe9818c92262fb81fa2beaefd67e6b4fa6f"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-491_EUROPE_031.022_v4.01.exe"
+        size: 195200357
+        sha256: "83c082c09eaba08bb8ca958a783254b879e3c32a24837a2b50ec3486e61620d2"
+  - build: "35eec82e4f184c7d4fb7d7c5462bdb1dfe32caf50995d997ac4da90ce6e276b1"
+    version: "031.022"
+    version_source: "sw.txt"
+    date: "06-Apr-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-491"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm491_031.022_prd.core.fpsx"
+        size: 100246502
+        sha256: "35eec82e4f184c7d4fb7d7c5462bdb1dfe32caf50995d997ac4da90ce6e276b1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1827232
+        code_id: "0cb3984ed3272b1b019a786c6bddf8b8e7c752c959766d5ae6d31f878c4dd2bc"
+    packages:
+      - file: "RM-491_EUROPE_031.022_v4.01.exe"
+        size: 195200357
+        sha256: "83c082c09eaba08bb8ca958a783254b879e3c32a24837a2b50ec3486e61620d2"

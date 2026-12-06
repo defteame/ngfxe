@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: MPL-2.0
+// @vitest-environment node
+// Where the landing page's links go (`targets.ts`): each environment of `deploy/env/` read as the build reads it (the
+// origin its file names as `app`, or the preview's app for local), the environment chosen by the build's mode or
+// `NGFXE_ENV`, and a hosted file without its app, or a value that is no origin, refused.
+
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import { DESKTOP_DOWNLOAD, LICENCE, OTHER_DOWNLOADS, REPOSITORY, WINDOWS_PORTABLE } from "./release";
+import { appOf, ENVS, envOf, LOCAL_APP, targetsFor, type Env } from "./targets";
+
+/** An environment's file as the build reads it. */
+function envFile(env: Env): unknown {
+  return JSON.parse(readFileSync(new URL(`../../../../../deploy/env/${env}.json`, import.meta.url), "utf8"));
+}
+
+describe("the landing page's links", () => {
+  it("go to each environment's app, Try it to its 6220, and the same downloads and source everywhere", () => {
+    for (const env of ENVS) {
+      const t = targetsFor(env, envFile(env));
+      const app = appOf(env, envFile(env));
+      expect(t).toEqual({
+        env,
+        app,
+        tryIt: `${app}try/6220`,
+        desktop: "https://github.com/defteame/ngfxe/releases/latest/download/ngfxe-windows-x64-portable.zip",
+        otherDownloads: "https://github.com/defteame/ngfxe/releases/latest",
+        source: "https://github.com/defteame/ngfxe",
+        licence: "https://github.com/defteame/ngfxe/blob/main/LICENSE",
+      });
+    }
+    // what each environment's file says: the hosted apps' own origins, and locally the preview's app
+    expect(targetsFor("dev", envFile("dev")).tryIt).toBe("https://app-dev.ngfxe.com/try/6220");
+    expect(targetsFor("prod", envFile("prod")).tryIt).toBe("https://app.ngfxe.com/try/6220");
+    expect(targetsFor("prod", envFile("prod")).app).toBe("https://app.ngfxe.com/");
+    expect(targetsFor("local", envFile("local")).tryIt).toBe("http://127.0.0.1:8431/app/try/6220");
+  });
+
+  it("take the app's origin an environment's file names; the local one's, where it names none, the preview's", () => {
+    expect(appOf("prod", { app: "https://app.example.org" })).toBe("https://app.example.org/");
+    expect(appOf("local", { app: "http://127.0.0.1:9000" })).toBe("http://127.0.0.1:9000/");
+    expect(appOf("local", { schema: "ngfxe.env/1" })).toBe(LOCAL_APP);
+    expect(LOCAL_APP).toBe("http://127.0.0.1:8431/app/");
+    expect(targetsFor("prod", { app: "https://app.example.org" }).tryIt).toBe("https://app.example.org/try/6220");
+    // a hosted environment names its app, as an origin
+    expect(() => appOf("dev", { schema: "ngfxe.env/1" })).toThrow(/names no app/);
+    for (const bad of [
+      42,
+      "app.example.org",
+      "ftp://app.example.org",
+      "https://app.example.org/app/",
+      "https://app.example.org/?x=1",
+      "https://app.example.org/#x",
+      "https://a@b",
+    ]) {
+      expect(() => appOf("prod", { app: bad })).toThrow(/app/);
+    }
+  });
+
+  it("are built for the mode's environment, else NGFXE_ENV's, else the local one", () => {
+    expect(envOf("dev", undefined)).toBe("dev");
+    expect(envOf("prod", "dev")).toBe("prod");
+    expect(envOf("production", "prod")).toBe("prod");
+    expect(envOf("development", undefined)).toBe("local");
+    expect(envOf("production", "")).toBe("local");
+    expect(() => envOf("production", "staging")).toThrow(/local, dev or prod/);
+  });
+
+  it("name the releases' files as the desktop app's release publishes them", () => {
+    expect(REPOSITORY).toBe("https://github.com/defteame/ngfxe");
+    expect(WINDOWS_PORTABLE).toBe("ngfxe-windows-x64-portable.zip");
+    expect(DESKTOP_DOWNLOAD).toBe(`${REPOSITORY}/releases/latest/download/${WINDOWS_PORTABLE}`);
+    expect(OTHER_DOWNLOADS).toBe(`${REPOSITORY}/releases/latest`);
+    expect(LICENCE).toBe(`${REPOSITORY}/blob/main/LICENSE`);
+  });
+});

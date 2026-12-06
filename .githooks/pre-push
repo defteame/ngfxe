@@ -1,0 +1,22 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+# The pre-push hook: the guard over every commit being pushed, the backstop behind the pre-commit hook; never bypass it
+# with --no-verify. The repository holds no Git LFS file (the high-resolution sources are held outside it, in
+# ngfxe-originals; every committed picture is ordinary git), so nothing is uploaded beside the push, and the guard
+# refuses a push that carries a Git LFS pointer.
+set -eu
+runs() { [ -n "$1" ] && "$1" --version >/dev/null 2>&1; }
+cargo=""
+if [ -n "${NGFXE_CARGO:-}" ]; then
+  runs "$NGFXE_CARGO" || { echo "pre-push: NGFXE_CARGO is set but does not run" >&2; exit 1; }
+  cargo="$NGFXE_CARGO"
+else
+  for c in "$(command -v cargo 2>/dev/null || true)" "${USERPROFILE:+$USERPROFILE/.cargo/bin/cargo.exe}" "${HOME:+$HOME/.cargo/bin/cargo}"; do
+    if runs "$c"; then cargo="$c"; break; fi
+  done
+  [ -n "$cargo" ] || { echo "pre-push: no runnable cargo (set NGFXE_CARGO); refusing to push" >&2; exit 1; }
+fi
+# git's `<local ref> <local sha> <remote ref> <remote sha>` lines, read once and handed to the guard
+refs=$(cat)
+[ -n "$refs" ] || exit 0
+printf '%s\n' "$refs" | "$cargo" xtask guard --push

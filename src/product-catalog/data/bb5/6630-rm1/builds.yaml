@@ -1,0 +1,555 @@
+schema: 7
+designator: "RM-1"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-1"
+    packages: 91
+    mcu_sw_versions: 18
+    first_version: "2.04358"
+    last_version: "12.04"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EURO EUROO JAPAN KK ME UPDATE13 VODA"
+census_packages: 22
+
+builds:
+  - build: "2e0371d5de316245cff405a97339af37060b9281f31d31a2cc2835996cc9b46a"
+    version: "2.37.41"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "000C192101002000"
+      - "000C192101002100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_3.0445111_B4.C0R"
+        size: 21128600
+        sha256: "2e0371d5de316245cff405a97339af37060b9281f31d31a2cc2835996cc9b46a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1246026
+        code_id: "7979370338f270d0b6fb37aeac4a73f82220a2c382ef64c6721090d876686ee3"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_3.0_MCUSW3.0445111_EURO.exe"
+        size: 33841880
+        sha256: "8cb2cbd68467dc10d8c622f32d34e5a5a12d0a13110befad48dcd7dcbe087e13"
+  - build: "2e3c36c64ec4f8556a68dacd4feac74a0d1f7c8cd8aa20f18cdc745f897a5520"
+    version: "2.37.41"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "000C192101002000"
+      - "000C192101002100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_3.0445110_B4.C0R"
+        size: 21127064
+        sha256: "2e3c36c64ec4f8556a68dacd4feac74a0d1f7c8cd8aa20f18cdc745f897a5520"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1246026
+        code_id: "7979370338f270d0b6fb37aeac4a73f82220a2c382ef64c6721090d876686ee3"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_2.0_MCUSW3.0445110_APAC.exe"
+        size: 31968554
+        sha256: "fba2c97bc0daebc5695d8b7f4d489d9a5fb8002b353a45de709f952d75bccf93"
+      - file: "6630 RM-1/RM-1_dp_v_4.0_MCUSW3.0445110_EURO.exe"
+        size: 32523094
+        sha256: "81308d73f16c1c11778cddb62503d5061d50ee70c321ea76076f4410a16a1af6"
+  - build: "e2f2827f44da1625e1cce11241e0d532e232399339b20931e6b0cf3a46106c55"
+    version: "2.39.15"
+    version_source: "sw.txt"
+    date: "11-11-04"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-1"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "000C192101002000"
+      - "000C192101002100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_2.043915_B4.C0R"
+        size: 21041311
+        sha256: "e2f2827f44da1625e1cce11241e0d532e232399339b20931e6b0cf3a46106c55"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1246026
+        code_id: "2d346c27e6ef9aaae3894a3a463617597bad4e25c39fae2529265d1d8396d63b"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_1.0_MCUSW2.0439129_EURO.exe"
+        size: 124356173
+        sha256: "3554296712586d28e0f4be97f75e69f7517813476e1815a8d49d75e78c3155f7"
+      - file: "6630 RM-1/RM-1_dp_v_1.0_MCUSW2.043915_APAC.exe"
+        size: 29803634
+        sha256: "55d7d176f0bd251b49fe35da41a439bd5dfb82cd4fc1591a36d2566fd96e87be"
+      - file: "6630 RM-1/RM-1_dp_v_2.0_MCUSW2.043915_EURO.exe"
+        size: 188205266
+        sha256: "a4ef4af196a58eda85da532e79b440e5da33e0d2c2ef72a09465bd19971635a6"
+  - build: "129d0db9f8ad2b1a52f77faa8d6170da6801a996ff365ba3451867a4a1ee64bf"
+    version: "2.39.129"
+    version_source: "sw.txt"
+    date: "27-10-04"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-1"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "000C192101002000"
+      - "000C192101002100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_2.0439129_B4.C0R"
+        size: 21029279
+        sha256: "129d0db9f8ad2b1a52f77faa8d6170da6801a996ff365ba3451867a4a1ee64bf"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1246026
+        code_id: "dca6b24b361ccd1f89974c74743119d1997edfd33a8786b9e1fef04495de7ddd"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_1.0_MCUSW2.0439129_EURO.exe"
+        size: 124356173
+        sha256: "3554296712586d28e0f4be97f75e69f7517813476e1815a8d49d75e78c3155f7"
+      - file: "6630 RM-1/RM-1_dp_v_2.0_MCUSW2.043915_EURO.exe"
+        size: 188205266
+        sha256: "a4ef4af196a58eda85da532e79b440e5da33e0d2c2ef72a09465bd19971635a6"
+  - build: "0c091a644f2a17434f26addfeb38024fe3adfa5ae26b20ab5dc6b7e6e9bdccf9"
+    version: "2.39.146"
+    version_source: "sw.txt"
+    date: "15-11-04"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-1"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "000C192101002000"
+      - "000C192101002100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_2.0439146_B4.C0R"
+        size: 21047986
+        sha256: "0c091a644f2a17434f26addfeb38024fe3adfa5ae26b20ab5dc6b7e6e9bdccf9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1246026
+        code_id: "2d346c27e6ef9aaae3894a3a463617597bad4e25c39fae2529265d1d8396d63b"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_1.0_MCUSW2.0439146_VODA_KK_JAPAN.exe"
+        size: 22893546
+        sha256: "9455c383b4dc299f8153616b6f7fc3acdb8ea0fd1c46b422b93c592b6658591d"
+  - build: "95d6f128b84ce9d730f08a15350d64bb606f7d9503d817d5da9e073b0aada6e6"
+    version: "2.39.148"
+    version_source: "sw.txt"
+    date: "29-11-04"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-1"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "000C192101002000"
+      - "000C192101002100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_2.0439148_B4.C0R"
+        size: 21051186
+        sha256: "95d6f128b84ce9d730f08a15350d64bb606f7d9503d817d5da9e073b0aada6e6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1246026
+        code_id: "969dc011ea3458a3d233992bc28f73a97febdc30a6006a8b52e4c0ed6d2951ed"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_2.0_MCUSW2.0439148_VODA_KK_JAPAN.exe"
+        size: 22907812
+        sha256: "047aa20966a9838183300b707d9762f3f5c5412e1ba17bf0efa77186bcafb30d"
+  - build: "7aba562b7250dd5e007f67be887f082a358ab073bf2327d9795e9b4d8b72fbed"
+    version: "2.39.151"
+    version_source: "sw.txt"
+    date: "19-11-04"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-1"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "000C192101002000"
+      - "000C192101002100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_2.0439151_B4.C0R"
+        size: 21041311
+        sha256: "7aba562b7250dd5e007f67be887f082a358ab073bf2327d9795e9b4d8b72fbed"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1246026
+        code_id: "2d346c27e6ef9aaae3894a3a463617597bad4e25c39fae2529265d1d8396d63b"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_1.0_MCUSW2.0439151_VODA_UK-Dec08-153119.exe"
+        size: 22264949
+        sha256: "e4ce2c9f4de88b2c757faa793766933daca8598e4dc5775c8cfd75898ccf2660"
+  - build: "735b83dccd07f7c53daaa44d8e4af190bdc32e02c9bee4dcf11d68fa6cb74b43"
+    version: "3.45.113"
+    version_source: "sw.txt"
+    date: "04-01-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-1"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "000C192101002000"
+      - "000C192101002100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_3.0445113_B4.C0R"
+        size: 21129624
+        sha256: "735b83dccd07f7c53daaa44d8e4af190bdc32e02c9bee4dcf11d68fa6cb74b43"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1246026
+        code_id: "7979370338f270d0b6fb37aeac4a73f82220a2c382ef64c6721090d876686ee3"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_3.0_MCUSW3.0445113_APAC.exe"
+        size: 30373721
+        sha256: "78336f6483663a6213eebb39967ed3e2e56cf8d88b04ee0b909f105060348c48"
+      - file: "6630 RM-1/RM-1_dp_v_5.0_MCUSW3.0445113_EURO.exe"
+        size: 116701598
+        sha256: "f0bd51e8415813ba2d86ab599800e2ae6c25ef236f6fe53b796e6b108734f16a"
+  - build: "9db648fb6eaf8f09bb2d6c159822979dc6f0ac97d249375c6068bd90c46cba53"
+    version: "4.03.18"
+    version_source: "sw.txt"
+    date: "04-03-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-1"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_4.050318_B4.C0R"
+        size: 21330150
+        sha256: "9db648fb6eaf8f09bb2d6c159822979dc6f0ac97d249375c6068bd90c46cba53"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "af7c1b9533ad85e5457ffbfa194c7289724b2cbcc67e2d4234a78960847841b0"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_6.0_MCUSW4.050318_EURO.exe"
+        size: 26217448
+        sha256: "1f5d413c0e06de051f31eaa3c7026f59c729dcc51f2321b737729eea85d51b8f"
+  - build: "4e494e6e48972d548537404be8994374314e13e32d2d2c4a202925c12dfbf13e"
+    version: "4.03.38"
+    version_source: "sw.txt"
+    date: "25-04-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-1"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_4.050338_B4.C0R"
+        size: 21233856
+        sha256: "4e494e6e48972d548537404be8994374314e13e32d2d2c4a202925c12dfbf13e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "96ee344ab556ddb1bd9b088aa8383dcf487364174280547546342e6d2f12f8d6"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_7.00_MCUSW4.050338_EURO.exe"
+        size: 160625353
+        sha256: "05abe0a6da4c9c1686050ae20c29a23311833a1834bfb30789631a913734e18b"
+  - build: "cdbc72b8511d407484684afa86175817d759080d8e01660ec954f7cceff2989a"
+    version: "4.03.40"
+    version_source: "sw.txt"
+    date: "24-05-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-1"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_4.050340_B4.C0R"
+        size: 21234176
+        sha256: "cdbc72b8511d407484684afa86175817d759080d8e01660ec954f7cceff2989a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "96ee344ab556ddb1bd9b088aa8383dcf487364174280547546342e6d2f12f8d6"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_8.00_MCUSW4.050340_EURO.exe"
+        size: 26774811
+        sha256: "94c3c92b5d62d7b30387d45fd0a4bc04f881e3a3bc680b4bce7081f89ebf91ac"
+  - build: "32b9a94c40fd0efadd639c135c30c2827f423617992d63845048c3516361c0f2"
+    version: "04.33"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "000C192101002000"
+      - "000C192101002100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_2.04358_B4_RD.SOS"
+        size: 17208591
+        sha256: "32b9a94c40fd0efadd639c135c30c2827f423617992d63845048c3516361c0f2"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_1.0_MCUSW2.04358_B4_update13_09.exe"
+        size: 102183784
+        sha256: "23fae5b4c21451fede3d4323ecdb1873cb5e3190fc8f96a6771dd0edc393d629"
+  - build: "8f7c3953fd6bccccd521d1cf78a2fe21628ece6c6fc75dcf3128a39ac521913b"
+    version: "04.33"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "000C192101002000"
+      - "000C192101002100"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_2.04358_B4_RD.C00"
+        size: 21680026
+        sha256: "8f7c3953fd6bccccd521d1cf78a2fe21628ece6c6fc75dcf3128a39ac521913b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1246026
+        code_id: "581be3cb817240ab7e565a61af952086926b302f49d55e0422a399e3cc1a2550"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_1.0_MCUSW2.04358_B4_update13_09.exe"
+        size: 102183784
+        sha256: "23fae5b4c21451fede3d4323ecdb1873cb5e3190fc8f96a6771dd0edc393d629"
+  - build: "d66321a6271a4b50c878baaf90900027bfabded461f882fce7d99879a6a677e4"
+    version: "5.03.08"
+    version_source: "sw.txt"
+    date: "17-08-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-1"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_5.050308_B4.C0R"
+        size: 21238512
+        sha256: "d66321a6271a4b50c878baaf90900027bfabded461f882fce7d99879a6a677e4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "7d63bf86799641ae60b4f94815e94b594a8656df9b2a84ea2e5b8f3edb866892"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_5.00_MCUSW5.050308_APAC.exe"
+        size: 30655553
+        sha256: "4f87df1ba6d604fdd4f8a917db39ed2be92279369927f4f00472de16d0cf503b"
+      - file: "6630 RM-1/RM-1_dp_v_9.00_MCUSW5.050308_EURO.exe"
+        size: 163675259
+        sha256: "5dc52cf58c84c0f25f94cebb90c855d32a79870271988cedc75596258b3d1078"
+  - build: "f22b3c2a1ed51613c21f1b411f07e363a80217ef4a319f1690338e5a6076b946"
+    version: "5.03.21"
+    version_source: "sw.txt"
+    date: "28-8-05"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-1"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_5.050321_B4.C0R"
+        size: 21263235
+        sha256: "f22b3c2a1ed51613c21f1b411f07e363a80217ef4a319f1690338e5a6076b946"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "7d63bf86799641ae60b4f94815e94b594a8656df9b2a84ea2e5b8f3edb866892"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_10.00_MCUSW5.050321_EURO.exe"
+        size: 27818071
+        sha256: "928128cc8a3e4d3c3c5b32b207e139a338a64662e35bf02feb4d3da4d203b087"
+  - build: "043ac528c861d798adaa09453258b875488f43ce93b88a13dbc83b20b4f043ef"
+    version: "6.03.08"
+    version_source: "sw.txt"
+    date: "13-02-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-1"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_6.050308_B4.C0R"
+        size: 21271563
+        sha256: "043ac528c861d798adaa09453258b875488f43ce93b88a13dbc83b20b4f043ef"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "81adedff8850eb8507fea2f3c53f2b0a72fdfc82d5181e2c0dd0ba0822ca80b3"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_11.00_MCUSW6.050308_EURO.exe"
+        size: 104348771
+        sha256: "db93e55ef9cbbc0b1ddd5cc9c42a74518336a8b47dc0f4aa16fa65065b0fd0ed"
+      - file: "6630 RM-1/RM-1_dp_v_6.00_MCUSW6.050308_APAC.exe"
+        size: 58228814
+        sha256: "3082cb9cf27adeea4cd41f8aaa4084668b65bff15aa970bd3209b2673828bf7d"
+  - build: "5fa64f072c060646cde277560bc2c6bb11cddbcef75b1a5d04e7be212b4cae3a"
+    version: "6.03.40"
+    version_source: "sw.txt"
+    date: "29-09-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-1"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM1_6.050340_B4.C0R"
+        size: 21271435
+        sha256: "5fa64f072c060646cde277560bc2c6bb11cddbcef75b1a5d04e7be212b4cae3a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1377098
+        code_id: "81adedff8850eb8507fea2f3c53f2b0a72fdfc82d5181e2c0dd0ba0822ca80b3"
+    packages:
+      - file: "6630 RM-1/RM-1_dp_v_12.00_MCUSW6.050340_EURO (2).exe"
+        size: 104342119
+        sha256: "77c2c6d66b65f56a9f3cfc9f6c722b2161893edd540e084164a06417036bd546"
+      - file: "6630 RM-1/RM-1_dp_v_7.00_MCUSW6.050340_APAC.exe"
+        size: 33862940
+        sha256: "558b3dc7b1d1bb575914ca6ebcd0c0a1cc6bec665789033836d9c2b1ddd2a3ea"

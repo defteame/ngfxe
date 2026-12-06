@@ -1,0 +1,36 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# ngfxe-site
+
+ngfxe's landing page. It shows the wordmark on a Nokia 6220 outline, what ngfxe is, and the ways in: Try it now (a
+Nokia 6220 in the web app at once), Web app, Get the desktop app (the newest release's portable zip for Windows, with a
+link to the other downloads) and Source on GitHub. At the foot, below the phone, are the licence, the notices and the
+note that ngfxe is not affiliated with Nokia. It is built with React and the shared UI kit and rendered to HTML at
+build time: the page runs no script, loads nothing from another site and keeps no cookie.
+
+| Part | Files |
+|---|---|
+| the words | `src/words.ts` |
+| where the links go: the app's address in each environment, Try it's path | `src/targets.ts` |
+| the repository, its licence and the release files the downloads name | `src/release.ts` |
+| the page and its styles | `src/Landing.tsx`, `src/render.tsx`, `src/styles.css` |
+| the phone's outline behind the page | `src/Outline.tsx` |
+| the build: one environment's page, the icons, the access link page where a site is gated, ngfxe's schemas | `vite.config.ts` |
+
+A build is for one environment, `local`, `dev` or `prod`, whose file in `deploy/env/` says where the app is:
+
+```sh
+npm run build -w ngfxe-site -- --mode dev     # or NGFXE_ENV=dev; dist/ is the site
+npm run dev -w ngfxe-site                     # the local environment's page on http://127.0.0.1:5175/
+```
+
+`cargo xtask web` builds it for the local environment into the build's `site/` folder, which the root's
+`npm run preview` serves beside the app; `npm run check` runs its type check, lints and tests.
+
+The site also serves ngfxe's schemas where each `$id` says: the build copies the repository's `schemas/*.schema.json`
+(the registry's index and a skin's manifest, not the examples beside them) unchanged under `schemas/`, and fails on a
+schema whose `$id` names another place. Its `_headers` serve them as JSON Schema, readable from any origin
+(`ngfxe-site-policy`'s `SITE_PATH_HEADERS`).
+
+The outline is drawn from geometry measured on the grey look's front picture of the 6220's skin in the assets, so no
+pixel of the picture ships. The name on its screen is ngfxe's wordmark (`@ngfxe/brand`, whose README credits its font).

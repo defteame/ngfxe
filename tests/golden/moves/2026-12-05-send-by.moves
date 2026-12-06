@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): the install queue's Send by. Where the phone takes content by more than one way, the
+# queue's head chooses the way before anything is sent (Cable, Infrared, or each file's own first way), kept with the
+# phone in its settings; the queue takes it for the items to come, an item whose kind the way does not take going by
+# the first way that does, its row saying so; with infrared, the head says the step on the phone first. The face
+# carries the ways its build takes content by; the demo board's are the cable and infrared.
+#
+# Fails without it: the app model's content_module test (new items take the way, the queued keep theirs) and its
+# config test (every option in the table), the web protocol's generated file (gen ts --check), the app's
+# InstallPanel.test.tsx and ConfigForm.test.tsx.
+#
+# Expected to move in the shot matrix: phone-install-queue, its head's Send by row at its default (Best for each file);
+# new, phone-install-queue-infrared (Infrared chosen, the step on the phone under it) and
+# phone-install-queue-other-way (a waiting business card's row: infrared doesn't take its kind, it goes by cable). No
+# machine or A/B output moves.

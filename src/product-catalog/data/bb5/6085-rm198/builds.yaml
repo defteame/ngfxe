@@ -1,0 +1,127 @@
+schema: 7
+designator: "RM-198"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-198"
+    packages: 42
+    mcu_sw_versions: 10
+    first_version: "7.00"
+    last_version: "13.01"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC BTR EMEA ENOSW LTA NA US"
+census_packages: 2
+
+builds:
+  - build: "29e71b2b9f6bd4061fb7193b3eaa5e6ecb62af5ddcfa8c34e614038a80d840a6"
+    version: "03.70"
+    version_source: "identity-block"
+    date: "03-11-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-198"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm198b403.70.mcusw.bin"
+        size: 15070360
+        sha256: "29e71b2b9f6bd4061fb7193b3eaa5e6ecb62af5ddcfa8c34e614038a80d840a6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002A0000"
+        size: 1113134
+        code_id: "5c1f1eb4570daaaefa453116f466c8651dee70cf9356098a17b4ec5e7ab0655d"
+    packages:
+      - file: "RM-198_13.00.exe"
+        size: 57608829
+        sha256: "498bce05a3963e28898d565fbb01d1200192c220babb12b6071d00bec16ffd8e"
+  - build: "e53f6fa6f0ca1aba9e55dc1b16c7636209e8de12de7e481f69e76270620d175a"
+    version: "04.11"
+    version_source: "identity-block"
+    date: "11-01-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-198"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm198b404.11.mcusw.bin"
+        size: 15130494
+        sha256: "e53f6fa6f0ca1aba9e55dc1b16c7636209e8de12de7e481f69e76270620d175a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002A0000"
+        size: 1113134
+        code_id: "92466e347273b7e6766ebb60b6707e23b6100ff42779c3e6aa473e91a4245bcb"
+    packages:
+      - file: "RM-198_13.00.exe"
+        size: 57608829
+        sha256: "498bce05a3963e28898d565fbb01d1200192c220babb12b6071d00bec16ffd8e"
+  - build: "a9bab73e1d9725055dcc7356fd96560a2ca69280ca0a5a9c4c006f3cabef076d"
+    version: "04.22"
+    version_source: "identity-block"
+    date: "01-03-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-198"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm198b404.22.mcusw.bin"
+        size: 15140286
+        sha256: "a9bab73e1d9725055dcc7356fd96560a2ca69280ca0a5a9c4c006f3cabef076d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002A0000"
+        size: 1113134
+        code_id: "a68053f9072053d88474a06e164c082511079b91eaa1853165d7f6c1439bfe00"
+    packages:
+      - file: "RM-198_13.00.exe"
+        size: 57608829
+        sha256: "498bce05a3963e28898d565fbb01d1200192c220babb12b6071d00bec16ffd8e"
+  - build: "f6f939c6b23b0203cf82d2e4ef4041116d36296a4a1475e88271762619793f90"
+    version: "05.03"
+    version_source: "identity-block"
+    date: "09-08-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-198"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm198__05.03.mcusw.bin"
+        size: 15155793
+        sha256: "f6f939c6b23b0203cf82d2e4ef4041116d36296a4a1475e88271762619793f90"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x002A0000"
+        size: 1113134
+        code_id: "7b95d7956fadcce5e3218d1ba4d1706fa2af349aea204ca99bc6eac6577aa7dd"
+    packages:
+      - file: "rm198_CareDP_19.9_NA_LTA.exe"
+        size: 14481320
+        sha256: "befd1c91c2e604921085aaa2662e6a45a18612c6ee8a1f26dd8d4d9d03e021ea"

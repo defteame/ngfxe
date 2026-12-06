@@ -1,0 +1,14 @@
+schema: 7
+designator: "NSD-5"
+census: "no-build"
+
+library:
+  - row: null
+    designator: "NSD-5"
+    packages: 2
+    mcu_sw_versions: 1
+    first_version: "6.39"
+    last_version: "6.39"
+    source: "the DCT-3 collection (316 files), walked whole: census:dct3 listing; the files by their names (reading:dct3)"
+
+builds: []

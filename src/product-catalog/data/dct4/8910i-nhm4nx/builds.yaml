@@ -1,0 +1,14 @@
+schema: 7
+designator: "NHM-4NX"
+census: "none"
+
+library:
+  - row: 107
+    designator: "NHM-4NX"
+    packages: 2
+    mcu_sw_versions: 1
+    first_version: "05.31"
+    last_version: "05.31"
+    source: "prior:manifest row 107"
+
+builds: []

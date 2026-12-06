@@ -1,0 +1,487 @@
+schema: 7
+
+summary:
+  designator: "NPC-1"
+  aliases: []
+  model: "3320"
+  names:
+    - "3320"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "tdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP v2.3"
+  pmic:
+    - "UEM v4.4"
+  dsp: "Lead3 ph2+, MDI [U]; TDMA L1"
+  ui: "S30"
+  announced: "2001-03-20"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 3
+  mcu_sw_versions: 3
+  first_version: "03.04"
+  last_version: "04.00"
+  census: "joined"
+  builds: 3
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/3320-npc1/lead.webp"
+    original_format: "jpg"
+    view: "front"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com.br/images/arq_img/alta/*"
+    image_url: "https://web.archive.org/web/20010907122500id_/http://www.nokia.com.br:80/images/arq_img/alta/3320.JPG"
+    date_read: "2026-10-09"
+    sha256: "f7786645b07fa224ffdd509bbf280414b27bdfa25cdb7797041054e2e64bbfd5"
+    bytes: 180340
+    width: 330
+    height: 744
+    file_sha256: "a77a6be5c9f81c4d9be33158e2d3ff6dce65d851fdb694d7af01cb9f5616a9d8"
+    file_bytes: 34894
+    file_width: 330
+    file_height: 744
+    note: "dark blue, front; from Nokia Brazil's own site image archive (its high-resolution folder); no press photo is archived"
+
+identity:
+  designator:
+    value: "NPC-1"
+    evidence: "[C]"
+    source: "prior:manifest row 110"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4"
+    evidence: "[D]"
+    note: "UPP + UEM pair, CBUS/DBUS; the label is not printed in the pages read"
+  names:
+    value: "3320"
+    evidence: "[C:fw]"
+    source: "Z/02Gen p.4"
+  relations:
+    value: "TDMA Safari-RF family with the 3360 NPW-1, 3520 RH-21, 3560 RH-14 (same Safari RF ASIC code 4370777)"
+    evidence: "[D]"
+    source: "prior:matrix"
+  radio:
+    value: "TDMA 800 single band + AMPS"
+    evidence: "[C:fw]"
+    source: "Z/02Gen p.4, p.8"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named"
+    - value: "'jack style' UI, two soft keys, monochrome 84x48"
+      evidence: "[C:fw]"
+      source: "Z/03Sys p.8, p.15"
+    - value: "S30"
+      evidence: "[D]"
+      source: "prior:manifest row 110"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2001-03-20"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200103/813053_5.html (http://web.archive.org/web/20011214010311/http://press.nokia.com/PR/200103/813053_5.html), read 2026-10-10"
+    note: "Nokia's release: 'LAS VEGAS (March 20, 2001) … Nokia today introduced the new Nokia model 3360 … and Nokia model 3320' [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "L3/L4 manual Issue 1 dated 10/2001"
+    evidence: "[C:fw]"
+    source: "Z/04Parts p.1"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "Z/03Sys p.14"
+  main_asic:
+    - value: "UPP V2.3, marking F741809C C05, UBGA144, D400, code 4370811"
+      evidence: "[C:fw]"
+      source: "Z/04Parts p.6"
+    - value: "text names the ASIC 'UPPv4M' with a RAM size of 4M"
+      evidence: "[C:fw]"
+      source: "Z/03Sys p.14"
+      note: "so the part printed 'uPP v2.3' is the UPP4M"
+    - value: "by the images: the containers accept the ASIC ids 0010 0011 1010 1015 1021"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "none documented"
+    evidence: "[D]"
+    source: "the parts lists, schematics and bulletins cited in main_asic; none of them names an alternative"
+  arm_core:
+    value: "by the images: every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 19.44 MHz G790 4510307; CBUS 1.08 MHz TDMA (1.0 MHz GSM in the shared text); DBUS programmable; sleep crystal 32.768 kHz B200 4510219; RTC back-up"
+    evidence: "[C:fw]"
+    source: "Z/04Parts p.6; Z/03Sys p.8, p.13"
+  dsp:
+    - value: "one DSP inside UPP (DSPSS; type not named); DBUS (UEM-DSP), CBUS (UEM-MCU)"
+      evidence: "[C:fw]"
+      source: "Z/03Sys p.13-14"
+    - value: "Lead3 ph2+, MDI [U]; TDMA L1"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 110)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEM V4.4 W-DOG ENA TO09H TFBGA168, D200, code 4370805"
+    evidence: "[C:fw]"
+    source: "Z/04Parts p.6"
+  companions:
+    value: "none beyond UEM"
+    evidence: "[C:fw]"
+    source: "Z/03Sys p.11"
+  rf:
+    value: "SAFARI(+AF8)_T2 (a807eegt) N801 4370777; RF amp MRFIC0916 N750 4340233; upconverter OM5968 N900; PA 3.5 V N901 4350311; power detector module N930"
+    evidence: "[C:fw]"
+    source: "Z/04Parts p.6; prior:matrix"
+
+memory:
+  flash:
+    - value: "32 Mbit flash (text), 'IC, flash mem.' D450 4341209 (size not printed in the parts list); burst read, VPP 12 V acceleration"
+      evidence: "[C:fw]"
+      source: "Z/03Sys p.15; Z/04Parts p.6"
+    - value: "by the images: the flash driver lists 9 parts of 4 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "no external RAM; UPP internal RAM 4 Mbit"
+    evidence: "[C:fw]"
+    source: "Z/03Sys p.14"
+  nand_combo:
+    value: "none"
+    evidence: "[D]"
+    note: "no combo and no NAND part in the parts list / schematic cited in flash and ram"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    - value: "monochrome 'GD46' 84x48 full dot matrix with COG driver, suppliers Seiko Epson and Philips; internal voltage booster; control signals from UPP"
+      evidence: "[C:fw]"
+      source: "Z/03Sys p.15"
+    - value: "by the images: the display drivers lcd_om6211, lcd_sed15a5"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    value: "ITU-T 12 keys + Send/End + scroll + two soft keys in the UPP matrix (Jack style, no side volume keys); power key in the IR window on top, to UEM PWRONX"
+    evidence: "[C:fw]"
+    source: "Z/03Sys p.15-16"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "13 mm earpiece (Philips Speaker Systems); buzzer (Star, 2-5 kHz, UEM PWM); no IHF"
+    evidence: "[C:fw]"
+    source: "Z/03Sys p.14, p.18"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    - value: "none"
+      evidence: "[D] [C:fw]"
+      source: "Z/03Sys p.12"
+      note: "the VIO regulator text lists 'bluetooth' among its loads - shared text"
+    - value: "by the images: the bluetooth driver ollie"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  irda:
+    value: "IR module 'Irm1020' (Vishay-type transceiver per the text), IrDA 1.2, up to 1.152 Mbit/s; UEM path to 115.2 kbit/s; shutdown from UPP via level shifter"
+    evidence: "[C:fw]"
+    source: "Z/04Parts p.6; Z/03Sys p.14, p.22"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "system connector for accessories (HeadInt/UEMINT detection); production test interface; no external antenna connection"
+    evidence: "[C:fw]"
+    source: "Z/03Sys p.8, p.20-21"
+  vibra:
+    value: "yes, on the D-cover (Namiki), UEM PWM"
+    evidence: "[C:fw]"
+    source: "Z/03Sys p.17"
+  lights:
+    value: "10 green LEDs (Osram LGM470): 6 keyboard + 4 display, UEM Klight/Dlight PWM"
+    evidence: "[C:fw]"
+    source: "Z/03Sys p.16-17"
+  sensors:
+    value: "BSI/BTEMP; VCTCXO temperature"
+    evidence: "[C:fw]"
+    source: "Z/03Sys p.26"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "earliest issue in the batch (10/2001); the only 84x48 display in the batch"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "engine module / PWB 'WS8' (PWB 9854507, 108x40.84x1.15)"
+    evidence: "[C:fw]"
+    source: "Z/03Sys p.8; Z/04Parts p.7"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents"
+
+firmware:
+  census:
+    - value: "3 builds; packages that name the type: ok 4; images by role: loader 52 mcu 3 ppm 9; versions 03.04 to 04.00; dates 26-08-02 to 14-01-2003; decryption supported 3"
+      evidence: "[C:fw]"
+      source: "census:dct4 per product type; the census of 2026-10-08"
+      note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+    - value: "the DCT-3 collection holds 3 packages byte-identical to the DCT-4 library's; the census read 2 builds there (depth full), every one already listed here"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "3 packages; 3 MCU SW versions, 03.04 to 04.00"
+    evidence: "[C]"
+    source: "prior:manifest row 110"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "03.04, 03.08, 04.00"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0010 0011 1010 1015 1021; by build: 03.04 to 03.08: 0010 0011 1010 1015; 04.00: 0010 0011 1010 1015 1021"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "every build sets up an MMU through coprocessor 15 (25 distinct operations: id and cache-type reads, the control register, the translation-table base, the domain register, fault registers, cache and TLB operations); what core runs that code, and whether it is reached, is not read; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0001:22D1 0004:227E 0020:88DA 0020:88DC 0020:88DE 0089:8872 0089:8874 0089:8876"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 3; bytes: dsp 257788-261884; head (count/first byte/fill): dsp 00B7/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "19 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_EAR_DATA_LOOP_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PPM_VALIDITY_TEST ST_PSN_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_UPP_REGISTER_VER_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "39 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "33 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz; bluetooth ollie; clock pll; display lcd_om6211, lcd_sed15a5; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  product_codes:
+    value: "42 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp4m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uem"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "display-mono-84x48"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor32"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "upp-core-with-mmu-setup"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-head-00b7"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-om6211"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-sed15a5"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "bt-driver-ollie"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "family 'UPP v2.3/2.4 (TDMA/low)' (prior:manifest)"
+      finding: "the part printed 'UPP V2.3 / V2.4 F741809C', code 4370811, is named UPPv4M (RAM size 4M) in all three system-module chapters: prior work's family is the UPP4M family"
+      source: "reading:dct4"
+    - about: "silicon.arm_core"
+      kind: "firmware"
+      record: "ARM7TDMI, big-endian, for every UPP die (prior:work the families)"
+      finding: "every build of this product type sets up an MMU through coprocessor 15 -- the main id and cache-type registers read, the control register, the translation-table base, the domain register and a c15 register written; its builds carry no linker region table. What core runs that code, and whether it is reached, is not read [U]"
+      source: "census:dct4 core, against prior work"
+  questions:
+    - question: "what core runs the MMU set-up of these builds, and is the code reached: an ARM7TDMI has no system-control coprocessor"
+      closes_by: "hardware"
+      source: "census:dct4 core"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 110
+      designator: "NPC-1"
+      family: "UPP v2.3/2.4 (TDMA/low)"
+      model: "3320"
+      network: "TDMA"
+      main_asic: "UPP v2.3"
+      companion: "UEM v4.4"
+      packages: 3
+      mcu_sw_versions: 3
+      first_version: "03.04"
+      last_version: "04.00"
+  documents:
+    - "Z = doc:npc1 :: L3 L4 Issue 1 2001-10 (11 chapters incl. schematics)"
+  documents_status: "present (L3/L4 Issue 1); no L1/L2, no service bulletins"
+  web: []

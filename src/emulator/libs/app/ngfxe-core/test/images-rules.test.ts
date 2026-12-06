@@ -1,0 +1,319 @@
+// SPDX-License-Identifier: MPL-2.0
+// The pre-built images' twin held to the Rust: every case `cargo xtask gen ts` wrote from ngfxe-images
+// (../src/generated/images-cases.json) run through ../src/images/rules.ts, which must give each answer, messages
+// included; and planted wrong cases, which the same comparisons must refuse, so a twin that drifted cannot pass by
+// comparing nothing.
+
+import { describe, expect, it } from "vitest";
+
+import raw from "../src/generated/images-cases.json" with { type: "json" };
+import { NGFXE_REGISTRY } from "../src/images/ngfxe.ts";
+import * as rules from "../src/images/rules.ts";
+
+interface ManifestCase {
+  name: string;
+  text: string;
+  error: string | null;
+  prefix?: boolean;
+  images?: number;
+}
+interface RowCase {
+  row: rules.Row;
+  revision: string;
+  firmware: string;
+  state: string;
+  note: string | null;
+  fits: boolean;
+  action: rules.Action;
+}
+interface CatalogueCase {
+  name: string;
+  manifest: string;
+  local: Record<string, rules.Local>;
+  groups: { title: string; model: string; product: string; rows: RowCase[] }[];
+  summary: string;
+}
+interface Cases {
+  this: rules.This;
+  manifests: ManifestCase[];
+  fits: { factory: number; machine_behaviour: number; fit: rules.Fit; note: string | null; fits: boolean }[];
+  catalogues: CatalogueCase[];
+  // the entries as serde writes them (an absent stamp, encoding or date left out): read by the twin's reader
+  stamps: { name: string; image: unknown; stamp: string; error: string | null; prefix: boolean }[];
+  opens: { name: string; image: unknown; got: string; die: string | null; error: string | null }[];
+  sizes: { n: number; text: string }[];
+  progress: { done: number; total: number; text: string }[];
+  paths: { image: unknown; die: string; stamp: string; partial: string }[];
+  sources: { text: string; kind: "http" | "folder" | "error"; manifest: string | null; error: string | null }[];
+  resolves: { manifest: string; reference: string; url: string | null; error: string | null }[];
+  listings: ListingCase[];
+  registry: string;
+}
+interface ListingCase {
+  name: string;
+  text: string;
+  parts: { url: string; text: string }[];
+  version: string;
+  error: string | null;
+  prefix?: boolean;
+  made?: string;
+  images?: Record<string, unknown>[];
+  skipped?: string[];
+  registry?: Record<string, unknown> | null;
+}
+
+const cases = raw as unknown as Cases;
+const bytes = (s: string): Uint8Array => new TextEncoder().encode(s);
+const unbase64 = (s: string): Uint8Array => new Uint8Array(Buffer.from(s, "base64"));
+
+/** A refusal against the case's: equal, or — the parser's own words — starting with it. */
+function sameWords(got: string | null, want: string | null, prefix: boolean | undefined): void {
+  if (want === null || !prefix) {
+    expect(got).toBe(want);
+  } else {
+    expect(got).not.toBeNull();
+    expect(got?.startsWith(want), `${got} starts with ${want}`).toBe(true);
+  }
+}
+
+/** The twin's reading of a manifest case. */
+function manifestCase(c: ManifestCase): void {
+  let error: string | null = null;
+  let m: rules.Manifest | null = null;
+  try {
+    m = rules.readManifest(bytes(c.text));
+  } catch (e) {
+    expect(e).toBeInstanceOf(rules.ManifestError);
+    error = (e as Error).message;
+  }
+  sameWords(error, c.error, c.prefix);
+  if (c.error === null) {
+    expect(m?.images.length).toBe(c.images);
+  }
+}
+
+/** An image as serde writes it (empty dates and notes, a null stamp or encoding left out), with its mirrors. */
+function imageJson(img: rules.Image): Record<string, unknown> {
+  const remote = (r: rules.Remote) => ({
+    url: r.url,
+    ...(r.encoding === null ? {} : { encoding: r.encoding }),
+    size: r.size,
+    sha256: r.sha256,
+  });
+  return {
+    id: img.id,
+    build: img.build,
+    product: img.product,
+    model: img.model,
+    firmware: img.firmware,
+    ...(img.firmware_date === "" ? {} : { firmware_date: img.firmware_date }),
+    board: img.board,
+    ...(img.board_title === "" ? {} : { board_title: img.board_title }),
+    hwid: img.hwid,
+    factory: img.factory,
+    machine_behaviour: img.machine_behaviour,
+    made: img.made,
+    image: img.image,
+    file: remote(img.file),
+    ...(img.stamp === null ? {} : { stamp: remote(img.stamp) }),
+    ...(img.notes === "" ? {} : { notes: img.notes }),
+    mirrors: img.file.mirrors ?? [],
+    stamp_mirrors: img.stamp === null ? null : (img.stamp.mirrors ?? []),
+  };
+}
+
+/** The twin's reading of a listing case: the index, its parts, what it offers. */
+async function listingCase(c: ListingCase): Promise<void> {
+  let l: rules.Listing | null = null;
+  let error: string | null = null;
+  try {
+    l = rules.readListing(bytes(c.text), c.version);
+  } catch (e) {
+    error = (e as Error).message;
+  }
+  sameWords(error, c.error, c.prefix);
+  if (l === null) {
+    return;
+  }
+  for (const p of rules.partsOf(l)) {
+    const text = c.parts.find((x) => x.url === p.url)?.text;
+    const said =
+      text === undefined
+        ? `the registry's part \`${p.url}\`: not there`
+        : await rules.addPart(l, p, bytes(text), c.version);
+    if (said !== null) {
+      l.skipped.push(said);
+    }
+  }
+  const index = l.index;
+  expect({
+    made: l.manifest.made,
+    images: l.manifest.images.map(imageJson),
+    skipped: l.skipped,
+    registry:
+      index === null
+        ? null
+        : {
+            name: index.name,
+            sequence: index.sequence,
+            terms: index.terms,
+            takedown: index.takedown,
+            homepage: index.homepage,
+            publisher: index.publisher?.name ?? null,
+            signing: index.signing?.key ?? null,
+            parts: rules.partsOf(l).map((p) => p.url),
+          },
+  }).toEqual({ made: c.made, images: c.images, skipped: c.skipped, registry: c.registry });
+}
+
+function manifestOf(name: string): rules.Manifest {
+  const c = cases.manifests.find((m) => m.name === name);
+  if (!c) {
+    throw new Error(`no manifest case ${name}`);
+  }
+  return rules.readManifest(bytes(c.text));
+}
+
+/** The twin's offer of an offer case. */
+function catalogueCase(c: CatalogueCase): void {
+  const m = manifestOf(c.manifest);
+  const groups = rules.offer(m, cases.this, (img) => c.local[img.id] ?? { kind: "absent" });
+  expect(
+    groups.map((g) => ({
+      title: rules.title(g),
+      model: g.model,
+      product: g.product,
+      rows: g.rows.map((r) => ({
+        row: r,
+        revision: rules.revision(r),
+        firmware: rules.firmwareText(r),
+        state: rules.state(r),
+        note: rules.note(r),
+        fits: rules.fits(r),
+        action: rules.action(r),
+      })),
+    })),
+  ).toEqual(c.groups);
+  expect(rules.summary(groups)).toBe(c.summary);
+}
+
+describe("the ready-made images' rules, held to ngfxe-images by its cases", () => {
+  it("has cases of every kind", () => {
+    for (const k of ["manifests", "fits", "catalogues", "stamps", "opens", "sizes", "progress", "paths"] as const) {
+      expect(cases[k].length, k).toBeGreaterThan(0);
+    }
+    expect(cases.manifests.filter((c) => c.error !== null).length).toBeGreaterThan(30);
+  });
+
+  for (const c of cases.manifests) {
+    it(`reads a manifest as the Rust does: ${c.name}`, () => manifestCase(c));
+  }
+
+  it("judges every fit as the Rust does", () => {
+    for (const c of cases.fits) {
+      const m = manifestOf("one image");
+      const img = { ...m.images[0], factory: c.factory, machine_behaviour: c.machine_behaviour } as rules.Image;
+      const r = rules.rowOf(img, cases.this, { kind: "absent" });
+      expect({ fit: r.fit, note: rules.note(r), fits: rules.fits(r) }).toEqual({
+        fit: c.fit,
+        note: c.note,
+        fits: c.fits,
+      });
+    }
+  });
+
+  for (const c of cases.catalogues) {
+    it(`groups and orders a catalogue as the Rust does: ${c.name}`, () => catalogueCase(c));
+  }
+
+  for (const c of cases.stamps) {
+    it(`checks a stamp as the Rust does: ${c.name}`, async () => {
+      sameWords(await rules.checkStamp(rules.readImage(c.image), bytes(c.stamp)), c.error, c.prefix);
+    });
+  }
+
+  for (const c of cases.opens) {
+    it(`opens what came down as the Rust does: ${c.name}`, async () => {
+      const r = await rules.openImage(rules.readImage(c.image), unbase64(c.got));
+      if ("die" in r) {
+        expect(c.error).toBeNull();
+        expect(await rules.sha256Hex(r.die)).toBe(c.die);
+      } else {
+        expect(r.error).toBe(c.error);
+      }
+    });
+  }
+
+  it("says sizes and progress as the Rust does", () => {
+    for (const c of cases.sizes) {
+      expect(rules.sizeText(c.n)).toBe(c.text);
+    }
+    for (const c of cases.progress) {
+      expect(rules.progressText(c.done, c.total)).toBe(c.text);
+    }
+  });
+
+  it("puts a die, its stamp and its partial file where the Rust does", () => {
+    for (const c of cases.paths) {
+      const img = rules.readImage(c.image);
+      expect([rules.imageDie(img), rules.imageStamp(img), rules.partialOf(img)]).toEqual([c.die, c.stamp, c.partial]);
+    }
+  });
+
+  it("finds a manifest and resolves its references as the Rust does", () => {
+    for (const c of cases.sources) {
+      const s = rules.sourceOf(c.text);
+      expect({ text: c.text, ...s }).toEqual({
+        text: c.text,
+        kind: c.kind,
+        ...(c.kind === "http" ? { manifest: c.manifest } : {}),
+        ...(c.kind === "error" ? { error: c.error } : {}),
+      });
+    }
+    for (const c of cases.resolves) {
+      const r = rules.resolve(c.manifest, c.reference);
+      expect(r).toEqual(c.error === null ? { url: c.url } : { error: c.error });
+    }
+  });
+
+  it("names ngfxe's public registry as the Rust does", () => {
+    expect(NGFXE_REGISTRY).toBe(cases.registry);
+  });
+
+  it("reads a registry's index, its parts and its flash images as the Rust does, words included", async () => {
+    expect(cases.listings.length).toBeGreaterThan(5);
+    expect(cases.listings.some((c) => c.error === null && (c.skipped?.length ?? 0) > 10)).toBe(true);
+    for (const c of cases.listings) {
+      await listingCase(c);
+    }
+  });
+
+  it("refuses planted wrong cases: the comparisons compare", async () => {
+    const refused = cases.manifests.find((c) => c.error !== null && !c.prefix);
+    const read = cases.manifests.find((c) => c.error === null);
+    const catalogue = cases.catalogues.find((c) => c.groups.length > 1);
+    const stamp = cases.stamps.find((c) => c.error !== null && !c.prefix);
+    if (!refused || !read || !catalogue || !stamp) {
+      throw new Error("the cases lack what the planted ones are made from");
+    }
+    expect(() => manifestCase({ ...refused, error: `${refused.error} (planted)` })).toThrow();
+    expect(() => manifestCase({ ...read, error: "the manifest's fields: planted" })).toThrow();
+    const reordered = structuredClone(catalogue);
+    reordered.groups.reverse();
+    expect(() => catalogueCase(reordered)).toThrow();
+    const reworded = structuredClone(catalogue);
+    const row = reworded.groups[0]?.rows[0];
+    if (row) {
+      row.state = "planted";
+    }
+    expect(() => catalogueCase(reworded)).toThrow();
+    const got = await rules.checkStamp(rules.readImage(stamp.image), bytes(stamp.stamp));
+    expect(() => sameWords(got, `${stamp.error} (planted)`, false)).toThrow();
+    const listed = cases.listings.find((c) => (c.skipped?.length ?? 0) > 3);
+    if (!listed?.skipped) {
+      throw new Error("the cases lack a listing with skips");
+    }
+    await expect(listingCase({ ...listed, skipped: [...listed.skipped].reverse() })).rejects.toThrow();
+    await expect(listingCase({ ...listed, images: [] })).rejects.toThrow();
+  });
+});

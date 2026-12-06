@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-02): the Feel row shows no note on a device that cannot vibrate, and on an iPhone says only
+# where the key's tick comes; the buzz is on screen and heard already.
+#
+# Fails without it: ConfigForm.test.tsx's Feel row test. Moves in the shot matrix: the configure and new-phone shots
+# that show the Feel row or what follows it (configure-feel, configure-looks, new-phone-looks). No machine or A/B
+# output moves.

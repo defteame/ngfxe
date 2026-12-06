@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: MPL-2.0
+# The mutation tests' scoped cargo-mutants run over the N-version reference (mutation testing on both sides). From the
+# workspace root, with cargo-mutants (MIT; a host tool installed apart, never a dependency or vendored):
+#
+#   cargo mutants -p ngfxe-c55x-ref --config tools/c55x/ngfxe-c55x-ref/mutants.toml --baseline skip --timeout 60 \
+#     -j 2 --jobserver-tasks 6 -o DIR
+#
+# CARGO_TARGET_DIR unset: each job builds in its own copy of the tree. cargo-mutants' baseline tests the mutated package
+# alone, which lacks the core's test targets the slice names (n_version, examples, addressing): run the slice unmutated
+# first (`cargo test -p ngfxe-c55x-ref -p ngfxe-cpu-c55x` with the arguments below) and skip the baseline, the test
+# timeout given (60 s: the unmutated slice takes some 10). The core's run is
+# src/emulator/libs/cpu/ngfxe-cpu-c55x/mutants.toml.
+
+# The semantic modules: the executable specification (the machine, the rows' semantics, addressing, the arithmetic,
+# the status and MMR tables, the phase log) and the reference's own decoder (the pattern reading, the packets). Not
+# the differential's drivers and generators (diff), the encoder the tests and generators use, the shared vocabulary
+# or the re-typed table (data).
+examine_globs = [
+  "tools/c55x/ngfxe-c55x-ref/src/model/**/*.rs",
+  "tools/c55x/ngfxe-c55x-ref/src/decode.rs",
+  "tools/c55x/ngfxe-c55x-ref/src/pattern.rs",
+]
+
+# The fixed test slice every mutant runs: the reference's own suites (SPRU375G's and SPRU371F's valued examples, the
+# sequencer, addressing, its decoder against its table, the delta register, its coverage and its drivers; the fault
+# table's negative controls, the `faults` feature being on through the core's dev-dependency; the soft-dual packets,
+# whose name the core's own suite shares) and the N-version differential against the core, the decode, row and program
+# differentials and the mode matrices at the fast tier's seeds and sizes (the core's n_version, ignored in the ordinary
+# runs; the core's own `examples` and `addressing` share the names and run too).
+test_package = ["ngfxe-c55x-ref", "ngfxe-cpu-c55x"]
+additional_cargo_test_args = [
+  "--test",
+  "examples",
+  "--test",
+  "sequencer",
+  "--test",
+  "addressing",
+  "--test",
+  "decode_rows",
+  "--test",
+  "register",
+  "--test",
+  "coverage",
+  "--test",
+  "drivers",
+  "--test",
+  "fault_controls",
+  "--test",
+  "soft_dual",
+  "--test",
+  "n_version",
+  "--",
+  "--include-ignored",
+  "--test-threads",
+  "4",
+  # the core's own addressing matrix (the name's other package): 6 s a mutant, and it never runs the reference
+  "--skip",
+  "the_dual_modes_across_c54cm_arms_circular_and_both_page_models",
+]
+# no debug info: the linker's share of each mutant's rebuild (the tests run the same)
+additional_cargo_args = ["--config", "profile.test.debug=0", "--config", "profile.dev.debug=0"]
+# a mutant that loops forever meets this floor at least (the baseline's time sets the rest)
+minimum_test_timeout = 60

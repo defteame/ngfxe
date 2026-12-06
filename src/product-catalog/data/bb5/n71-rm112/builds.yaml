@@ -1,0 +1,98 @@
+schema: 7
+designator: "RM-112"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-112"
+    packages: 5
+    mcu_sw_versions: 2
+    first_version: "03.01"
+    last_version: "4.0642.5.05"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CHINA DATA PACKAGE PHONE PR"
+census_packages: 2
+
+builds:
+  - build: "45f5259033f95117f00318beb9cd00c77e3a4462fbde1009e978a52931ffdf05"
+    version: "3.0620.5.25"
+    version_source: "sw.txt"
+    date: "04-07-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-112"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "3.0620.5.25_cc.fpsx"
+        size: 41312265
+        sha256: "45f5259033f95117f00318beb9cd00c77e3a4462fbde1009e978a52931ffdf05"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273882
+        code_id: "8f7dc00db37e7285cf0c805e66dbffe566a62a6839e41598d99ae3a2a714ec6d"
+    packages:
+      - file: "N71 RM-112/RM-112_Phone_Data_Package_China.exe"
+        size: 38348345
+        sha256: "3ee763fe87b1681aface3db6944e5b62b8d19b62446d0c42db56fb36afa9474b"
+  - build: "befe97be40397f7f0853ee8492050f56d5a173d6aefc09fecea5fb1809e66b34"
+    version: "4.0642.5.05"
+    version_source: "sw.txt"
+    date: "28-11-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-112"
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N71_4.0642.5.05_western_C00_cc.fpsx"
+        size: 39765149
+        sha256: "befe97be40397f7f0853ee8492050f56d5a173d6aefc09fecea5fb1809e66b34"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "8d03a25b4b93ca8fd31b1c7b4d599d18ae4d213418ccd0d441e637172edc42fb"
+    packages:
+      - file: "N71 RM-112/RM-112_China_PR_dp_v03.00_SW4.0642.5.05.exe"
+        size: 41410584
+        sha256: "30b3fdef22aeab12bac8c60461fffe38141d0fa674473be4901c3a14fec41067"
+  - build: "e4c7910a2d8279d549456a397968ec5d740174734fbeab2d120b6edd0ecebee5"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101012200"
+      - "000C192101012200"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm112_05wk33v39.cmt"
+        size: 4732845
+        sha256: "e4c7910a2d8279d549456a397968ec5d740174734fbeab2d120b6edd0ecebee5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00020000"
+        size: 1273886
+        code_id: "8d03a25b4b93ca8fd31b1c7b4d599d18ae4d213418ccd0d441e637172edc42fb"
+    packages:
+      - file: "N71 RM-112/RM-112_China_PR_dp_v03.00_SW4.0642.5.05.exe"
+        size: 41410584
+        sha256: "30b3fdef22aeab12bac8c60461fffe38141d0fa674473be4901c3a14fec41067"

@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The variants a person's files offer: a package's table of variants per build it holds, and the list a host's
+//! picker shows.
+
+use ngfxe_catalogue::CATALOGUE;
+use ngfxe_desc::PmSource;
+use ngfxe_fw_core::ctx::DefaultCtx;
+
+use super::identify::{base, installer_builds, is_product_file};
+use crate::inputs::open_package;
+use crate::unlisted::Unlisted;
+
+/// The variants of a package a person gives: per registered build it holds, the package's table
+/// ([`ngfxe_fw_facade::package::variants`], by the product's designator) and the entry that is the product's reference
+/// variant ([`crate::variant::reference_entry`]); then per build no product lists, its table and the entry holding the
+/// product's reference code. Empty for a file that is no installer of a build the factory makes, or a package without
+/// its product-type file.
+#[must_use]
+pub fn variants(name: &str, bytes: &[u8]) -> Vec<Offered> {
+    let name = base(name);
+    let registered = installer_builds(name, bytes).into_iter().filter_map(|id| {
+        let (product, build) = CATALOGUE.build(&id)?;
+        let entries = package_variants(name, bytes, product.designator).ok()?;
+        let reference = crate::variant::reference_entry(product, build, &entries);
+        Some(Offered {
+            build: id,
+            entries,
+            reference,
+        })
+    });
+    let unlisted = crate::unlisted::in_installer(name, bytes).into_iter().filter_map(|u| {
+        let (u, _, entries) = crate::unlisted::table(name, bytes, &u.id(), None).ok()?;
+        let reference = u.reference_entry(&entries);
+        Some(Offered {
+            build: u.id(),
+            entries,
+            reference,
+        })
+    });
+    registered.chain(unlisted).collect()
+}
+
+/// A build's variants in a package ([`variants`]).
+#[derive(Clone, Debug)]
+pub struct Offered {
+    /// The build's id.
+    pub build: String,
+    /// The package's table: its entries.
+    pub entries: Vec<ngfxe_fw_facade::package::PackageVariant>,
+    /// The reference variant's entry, by index.
+    pub reference: Option<usize>,
+}
+
+/// The table of variants of the package `bytes` named `name` for the product `designator`.
+pub(super) fn package_variants(
+    name: &str,
+    bytes: &[u8],
+    designator: &str,
+) -> Result<Vec<ngfxe_fw_facade::package::PackageVariant>, String> {
+    let (s, root) = open_package(name, bytes)?;
+    let d = DefaultCtx::default();
+    ngfxe_fw_facade::package::variants(&s, root, designator, &d.ctx())
+        .map_err(|e| format!("{name}: its table of variants: {e}"))
+}
+
+/// A variant the files given offer for a build: one entry of the list a person chooses from (the package's table's, by
+/// product codes, or a set's, by its packs' letters), named as the factory names its die.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Offer {
+    /// Its slug in a die id (`0510960`, `pack-e`); `None` for an entry with neither a code nor a letter.
+    pub slug: Option<String>,
+    /// Its lowest product code.
+    pub code: Option<String>,
+    /// Its rows: each product code and the group its file names, ascending.
+    pub rows: Vec<ngfxe_fw_facade::package::VariantRow>,
+    /// Its language pack's letter.
+    pub letter: Option<String>,
+    /// Its languages, in the pack's order, with the tools' table's names for them.
+    pub languages: Vec<ngfxe_fw_facade::package::LanguageFacts>,
+    /// It is the product's reference variant, the one ngfxe's tests run.
+    pub reference: bool,
+    /// The id of its die laid from the product file (`rh20-0634`, `rh20-0634-0510960`).
+    pub die: String,
+    /// The files given hold every file it flashes.
+    pub complete: bool,
+    /// Which of the list's three groups it is of ([`OfferKind`]).
+    pub kind: OfferKind,
+}
+
+/// The group of the list a variant is of: its content and its rows' groups say which.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OfferKind {
+    /// A retail edition: its content pack is the one its language pack's letter names (`Euro E`, `APAC S`); the
+    /// replacement units' and country editions' rows that lay the same files are folded into it.
+    Standard,
+    /// A retail edition every row of which names a country (`Country Variant …`).
+    Country,
+    /// An operator's or a retailer's edition, with its own content (`ucp_VOD_C`): the operator's pictures, tones and
+    /// applications, not its settings.
+    Operator,
+}
+
+/// The kind of an entry whose content file is `content`, its language pack's letter `letter`, its rows' groups
+/// `groups` ([`OfferKind`]): an operator's where the content's id (`crate::set::content_id`) is not the letter.
+fn kind_of(content: Option<&str>, letter: Option<&str>, groups: &[Option<String>]) -> OfferKind {
+    let retail = content
+        .and_then(crate::set::content_id)
+        .zip(letter)
+        .is_some_and(|(c, l)| c.eq_ignore_ascii_case(l));
+    if !retail {
+        return OfferKind::Operator;
+    }
+    let country = |g: &Option<String>| {
+        g.as_deref()
+            .is_some_and(|g| g.to_ascii_lowercase().starts_with("country variant"))
+    };
+    if !groups.is_empty() && groups.iter().all(country) {
+        OfferKind::Country
+    } else {
+        OfferKind::Standard
+    }
+}
+
+impl Offer {
+    /// Its group (`Euro E`): its lowest code's.
+    #[must_use]
+    pub fn group(&self) -> Option<&str> {
+        self.rows.first().and_then(|r| r.group.as_deref())
+    }
+}
+
+/// The variants `files` offer for `build` (a registered build's id, or one no product lists), the files as
+/// [`build_given`](super::build_given) takes them: from an installer among them that holds the build, its package's
+/// table ([`variants`]); else from their set, its packs ([`crate::set::variants`]). The reference variant is marked.
+///
+/// # Errors
+/// A build this ngfxe does not make; files that hold neither its table nor its main image with a language pack (an
+/// installer whose package names no variant, RH-37's).
+pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, String> {
+    if CATALOGUE.build(build).is_none() && Unlisted::by_id(build).is_none() {
+        return Err(format!("{build}: not a firmware this ngfxe builds"));
+    }
+    let rest: Vec<(String, Vec<u8>)> = files.iter().filter(|(n, b)| !is_product_file(n, b)).cloned().collect();
+    for (name, bytes) in &rest {
+        let Some(o) = variants(name, bytes).into_iter().find(|o| o.build == build) else {
+            continue;
+        };
+        return Ok(o
+            .entries
+            .iter()
+            .enumerate()
+            .map(|(i, e)| {
+                let reference = o.reference == Some(i);
+                let slug = ngfxe_catalogue::ids::variant_slug(e.code.as_deref(), e.letter.as_deref());
+                Offer {
+                    die: if reference {
+                        String::from(build)
+                    } else {
+                        ngfxe_catalogue::ids::variant_die_id(build, slug.as_deref(), PmSource::ProductFile)
+                    },
+                    slug,
+                    code: e.code.clone(),
+                    rows: e.rows.clone(),
+                    letter: e.letter.clone(),
+                    languages: e.languages.clone(),
+                    reference,
+                    complete: e.complete,
+                    kind: kind_of(
+                        e.content.as_deref(),
+                        e.letter.as_deref(),
+                        &e.rows.iter().map(|r| r.group.clone()).collect::<Vec<_>>(),
+                    ),
+                }
+            })
+            .collect());
+    }
+    let set = ngfxe_fw_facade::set::Set::open(rest).map_err(|e| format!("the files given: {e}"))?;
+    let found = crate::set::found(&set);
+    let f = found
+        .iter()
+        .find(|f| f.builds.iter().any(|(_, b)| b.id == build) || f.unlisted.is_some_and(|u| u.id() == build))
+        .ok_or_else(|| {
+            // an installer whose package names no variant (no product-type file: RH-37's) comes here too
+            format!(
+                "{build}: no variant among these files (no package's table names one, no language pack of it is here)"
+            )
+        })?;
+    Ok(crate::set::variants(&set, f)
+        .into_iter()
+        .map(|v| {
+            let languages = v
+                .languages(&set)
+                .iter()
+                .map(|n| {
+                    let row = ngfxe_fw_facade::window::pack_language(n);
+                    ngfxe_fw_facade::package::LanguageFacts {
+                        name: n.clone(),
+                        id: row.map_or(0, |r| r.id),
+                        tag: row.map(|r| String::from(r.tag)),
+                        english: row.map(|r| String::from(r.english)),
+                        own: row.map(|r| String::from(r.own)),
+                    }
+                })
+                .collect();
+            let code = v.code();
+            let content = v.content.and_then(|c| set.members.get(c)).map(|m| m.name.clone());
+            let kind = kind_of(content.as_deref(), Some(&v.id), std::slice::from_ref(&v.group));
+            Offer {
+                kind,
+                die: if v.reference {
+                    String::from(build)
+                } else {
+                    ngfxe_catalogue::ids::variant_die_id(build, v.slug.as_deref(), PmSource::ProductFile)
+                },
+                rows: code
+                    .iter()
+                    .map(|c| ngfxe_fw_facade::package::VariantRow {
+                        code: c.clone(),
+                        group: v.group.clone(),
+                    })
+                    .collect(),
+                code,
+                slug: v.slug,
+                letter: Some(v.id),
+                languages,
+                reference: v.reference,
+                complete: v.content.is_some(),
+            }
+        })
+        .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An offered variant's kind: operator where its content is not its letter's, country where every row names a
+    /// country edition, else standard.
+    #[test]
+    fn an_offer_s_kind_is_its_content_s_and_its_rows_groups() {
+        let g = |v: &[&str]| v.iter().map(|x| Some((*x).to_owned())).collect::<Vec<_>>();
+        assert_eq!(
+            kind_of(
+                Some("rh2040_06.34.ucp_e"),
+                Some("E"),
+                &g(&["Euro E", "SWAP Euro E", "CTV Estonia"])
+            ),
+            OfferKind::Standard,
+            "a retail content, an operator's row folded in"
+        );
+        assert_eq!(
+            kind_of(Some("rh2040_06.34.ucp_VOD_C"), Some("C"), &g(&["Vodafone UK"])),
+            OfferKind::Operator,
+            "an operator's own content"
+        );
+        assert_eq!(
+            kind_of(
+                Some("rh2040_06.34.ucp_a"),
+                Some("A"),
+                &g(&["Country Variant Finland", "Country Variant Sweden"])
+            ),
+            OfferKind::Country,
+            "every row a country edition's"
+        );
+        assert_eq!(
+            kind_of(
+                Some("rh2040_06.34.ucp_a"),
+                Some("A"),
+                &g(&["Euro A", "Country Variant Finland"])
+            ),
+            OfferKind::Standard,
+            "a country edition's row beside a retail one's"
+        );
+        assert_eq!(
+            kind_of(Some("rh2040_06.34.ucp_i"), Some("I"), &[]),
+            OfferKind::Standard,
+            "a pack by its letter"
+        );
+        assert_eq!(
+            kind_of(None, Some("I"), &[]),
+            OfferKind::Operator,
+            "no content: not retail"
+        );
+    }
+}

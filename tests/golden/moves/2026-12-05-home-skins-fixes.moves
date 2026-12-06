@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): Home's, a model's and the Skins pages' fixes from the visual review, and the phone
+# window's way Home.
+#
+# What changes:
+# - Home's bar has Privacy among its links, after Skin editor, as the other pages' bars do. The pages' bar names its
+#   tools (Skin editor's word, Guide, Privacy, the website, GitHub) wherever it has room, at every width and under
+#   either pointer, and the words are the first to give way where it has none, then the website and the source (into
+#   the Settings menu), the environment's badges, Guide (into the menu too), never Skin editor; while the words
+#   show, a page's title in the bar keeps its room. A phone-shaped window (upright or turned) has no keyboard tools
+#   (the palette's hint, the key map's button). The bar spans the window on every page (ui.md says so).
+# - The status bar of Home, a model's page and the Skins page stands only while it has something to say (the core's
+#   news, Loading…, an error, a development build's diagnostics mark), at every window and in both densities; the
+#   page's column keeps its bottom padding (clear of the home indicator) meanwhile.
+# - On a phone turned on its side (844 x 390) Home, a model's page and the Skins page lead with their content: a
+#   tighter column (gap 16 px, padding 12 px) and a model's head with a 72 px picture.
+# - Home's privacy notice is one plain sentence that never folds (no chevron, nothing kept of a fold): "ngfxe runs
+#   entirely in this browser; a server is used only for the phone's internet, flash image downloads and anonymous
+#   counts you turn on.", naming only what the page can send (no gateway: not the phone's internet; no counts offered:
+#   not the counts). It and the firmware files' help ("What files can I use?") stop at the prose measure on a wide
+#   window, their lines wrapped pretty.
+# - The start, Try it and access pages' cards are one width, 576 px (Try it's was 512, the access page's 338).
+# - A model card's chevron no longer moves on hover, its colour rises; a model's picture tile keeps a hairline ring
+#   (Home's cards and a model's head).
+# - The palette has no Refresh. A phone instance deleted is said once, after the core answers.
+# - The phone window's menu sheet has ← Home at its head in place of the red Stop (asking as Stop asks).
+# - Skins: New skin… is a ghost with its word (New under 432 px), offers a name from the phone it fits, and says why
+#   Create waits at its foot (a name, a photo); Duplicate says why it waits, or what Replace overwrites, at its foot,
+#   and ends the core's refusals with a full stop; the Preview's picture fits the dialog's room (turned: the whole
+#   phone; at a phone's width the looks in sight under it); a card's actions keep their words without icons in a
+#   gallery under 24 rem, one row; an empty tile's stage has no floor; dialogs keep their top as they grow.
+# - Storage: Close is the secondary, Remove leftovers… and Open folder ghosts, its words agree in number.
+# - Configure and a new phone's form: the photo's note under the look it explains on a narrow form (the buttons'
+#   wrapping row as it was); the world controls align; Configure's Cancel and Save are a pair, one row on an upright
+#   phone while Save can go (with the kit's SheetFooter `pair`); a new phone's Reset to defaults has its reason beside
+#   it while it waits, "Already the defaults".
+# - The configuration's PC tools section says what it is for at its top, a muted note: "For PC programs that talk to
+#   a Nokia by its cable or infrared, such as Gammu or gnokii. Give a link a port, then point the program at it." The
+#   host's address hint stays under its fields.
+# - Words: the banner's x on its first line; "Home Screen" kept whole; an instance name's limit said at 80
+#   characters; Reset asks as Delete does; the files' help's installer and product file lines; the quick guide's Keys
+#   part under a finger; the skin editor flag's description without asterisks; keymap.ini's header (the pinned hash
+#   moves); Try it's and the access page's errors in a callout, the access page with Reload.
+#
+# Fails without it: HomeBar.test.tsx (the words' give-way, the title kept, no keyboard tools turned), ProjectLinks.test
+# (names shown by default), HomeStatusLine.test.tsx (turned), Home.test.tsx (Privacy on Home's bar, the card's chevron,
+# Configure's pair, the Look row, Reset's words, the name's limit), store.test.ts (a deletion said once),
+# paletteCommands.test (no Refresh), shells.test.tsx (the sheet's ← Home), Skins.test.tsx (New skin and Duplicate's
+# foot notes, the refusal's full stop), SkinCard.test.tsx, text.test.ts, StorageDialog.test, Installable.test,
+# ModelPicture.test, Privacy.test, packageForms/packageFiles tests, quickGuide tests, keymap.rs's pin, page.test (the
+# access page's Reload), tryIt tests.
+#
+# The shots it moves in the shot matrix, both modes and pointers:
+# - Home's bar, every state that shows it: home*, palette-*, instance-*, home-dialog-* (where the bar shows),
+#   model-*, new-phone*, configure*, skins*, skin-editor*: Privacy on Home's bar at every width; the tools' words
+#   at 600, 820, 1024 and 1180 px and turned where the bar has room (and Skin editor's word gone where it does not);
+#   no palette hint or key map button turned; at 360 and 390 px Skin editor in sight, the source (GitHub) away into
+#   the Settings menu where the bar has no room for it (home-theme-menu shows it there).
+# - The Settings menu on Home, a model's page and the Skins page has no Skin editor… (the bar's Skin editor is in
+#   sight at every width; the palette's Skin editor opens it too): home-theme-menu at every window, one item shorter.
+# - turned: home, home-*, model-images, model-files, model-files-help, model-*, skins, skins-* (the column, the status
+#   bar gone, a model's head), the Skins dialogs (skins-duplicate-refused and skins-duplicate-replace scrolled to the
+#   id, skins-library-new and skins-library-new-colours with the foot's note), skins-preview, skins-library-preview and
+#   skins-long-preview (the whole phone).
+# - home, home-diag, home-long-name, home-retired, home-tip, home-unrunnable, home-model-hover and every Home state
+#   showing the notice or Start new, at every window: the notice its one sentence, no chevron, at the prose measure; the
+#   picture tiles' ring; home-model-hover's chevron. Gone: home-banner-collapsed (the notice's folded form).
+# - model-files-help: the accepted files' lines at the prose measure from 1180 px; model-files: its file names and
+#   revisions (round 1).
+# - try-failed and pass-start: the card's width (576 px) at 820 px and wider, the error in a callout, Reload.
+# - palette-empty, palette-results: no Refresh.
+# - home-storage, home-storage-wrong: the foot and the heads' actions.
+# - Every Home state with Phone instances at 360, 390 and 430 px: its head on one line, Import phone instance… as its
+#   short word Import… beside the label.
+# - home-install-ios (Home Screen), instance-rename-long (the limit's help), instance-reset (its title and the name's
+#   line); a Home state with the banner (its x on its first line).
+# - skins, skins-mine, skins-draft, skins-library, skins-long, skins-library-look, skins-empty at 360 and 390 px: the
+#   cards' actions without icons, one row; My skins' New skin… a ghost with its word, its ways in (New, Import…,
+#   Import folder…) without icons under 432 px, the main no longer scrolling sideways at 360; empty tiles' stage.
+# - skins-library-new, skins-library-new-colours: the offered name, the photo's help, the foot's note.
+# - skins-duplicate (unchanged but for the dialog's top), skins-duplicate-refused (the full stop),
+#   skins-duplicate-replace (the full stop, the foot's note).
+# - skins-preview, skins-library-preview, skins-long-preview at 360, 390 and 430 px: a smaller picture, the looks in
+#   sight.
+# - configure-looks, new-phone-looks at 360 to 600 px and phone-config-looks at every width (the panel's narrow form):
+#   the photo's note under the look, before the buttons.
+# - The status bar gone while quiet, every window, both densities: home, home-empty, home-unrunnable,
+#   home-model-hover, home-long-name, home-long-name-tip, home-retired, home-tip, home-library,
+#   home-instance-menu, home-theme-menu, home-storage*, home-notices-none, instance-*, palette-*, model-images,
+#   model-files, model-files-help, model-not-here, model-library, model-image-menu, model-image-remove, skins and
+#   every skins-* state whose page shows at its foot (the page reaching the window's foot); the states whose bar
+#   says something keep it (home-delete-failed, model-downloading, home-diag with its mark, any state shot while
+#   Loading…).
+# - new-phone and every new-phone-* state: "Already the defaults" beside Reset to defaults in the Configuration head.
+# - configure* at 360, 390, 430 and 600 px: Cancel and Save one row (with the kit's pair).
+# - configure-pc, new-phone-pc and phone-config-pc at every window, turned included: PC tools' note at its top, the
+#   section's rows one note lower.
+# - compass-ask: Turn at the row's end, wrapping (round 1).
+# - home-dialog-guide, home-dialog-guide-end and dialog-guide under a finger: the Keys part's words.
+# - home-dialog-keymap-editor, dialog-keymap-editor: the map's header.
+# - phone-sheet-full and phone-sheet-more at 360, 390 and 430 px and turned: ← Home at the sheet's head, no Stop.
+# - phone-stop-problem and dialog-stop-shutting-down at every window, turned most: why Stop is asked again (a snapshot
+#   not saved) and the shutting down stand over the choices, outside their scroll, never scrolled away by the focused
+#   default.
+# Not moving: starting, start-failed, the running phone's own bar and stage.
+# No machine or A/B output moves.

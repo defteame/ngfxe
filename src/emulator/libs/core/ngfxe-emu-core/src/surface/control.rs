@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The control side's types: what [`PhoneIo`](super::PhoneIo)'s `&mut self` methods take and give besides an
+//! [`Input`](super::Input), and the network's host-script events, which the assembly gives the world (never a node).
+//! Plain data that names no chip.
+
+use alloc::string::String;
+use alloc::vec::Vec;
+
+/// What a host port is, as a host drives it ([`HostPort`]).
+#[non_exhaustive]
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum PortKind {
+    /// A serial line with no flow control: the host puts bytes on the phone's receive line, a few ahead of its
+    /// receiver, and takes whatever left its transmit pin (the FBUS cable, the air in front of an IrDA transceiver).
+    Uart,
+}
+
+/// One of a node's host ports, where a host link plugs in (each board `LinkId` names one).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HostPort {
+    /// Its name on its node (`"fbus"`, `"ir"`).
+    pub name: &'static str,
+    /// What it is.
+    pub kind: PortKind,
+}
+
+/// What an event of the network's host script does ([`HostEvent`]).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum HostKind {
+    /// A short message for the phone.
+    Sms,
+    /// A call for the phone.
+    Call,
+    /// The far end clears the call.
+    Hangup,
+    /// The operator sends the phone its internet settings.
+    Settings,
+}
+
+/// An event of the network's host script (`--sms-in`, `--call-in`, `--hangup`, a session's command), done by the
+/// world's network at the network pump's next point from step `at` on.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HostEvent<'a> {
+    /// The step from which it is due.
+    pub at: u64,
+    /// What.
+    pub kind: HostKind,
+    /// The sender's or caller's number.
+    pub from: &'a str,
+    /// The message's text, or the settings format's name.
+    pub text: &'a str,
+}
+
+/// The RTC's backup domain (the `--rtc` file): the counter and the three registers the power chip keeps beside it,
+/// saved with a kept phone's media.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct RtcBackup {
+    /// The counter: days × 86,400 + the time of day.
+    pub seconds: u64,
+    /// The alarm's minutes.
+    pub mar: u8,
+    /// The alarm's hours.
+    pub har: u8,
+    /// The calibration.
+    pub cal: u8,
+}
+
+/// What a camera sees: its built-in test card, or a picture the host supplied.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum CameraScene {
+    /// The built-in test card (`pattern`).
+    Pattern,
+    /// A picture the host supplied, its pixels RGB888 row by row.
+    Picture {
+        /// Its name.
+        name: String,
+        /// Its width, pixels.
+        width: u32,
+        /// Its height, pixels.
+        height: u32,
+        /// Its pixels.
+        rgb: Vec<u8>,
+    },
+}
+
+impl CameraScene {
+    /// Its name as the camera's report prints it.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        match self {
+            CameraScene::Pattern => "pattern",
+            CameraScene::Picture { name, .. } => name,
+        }
+    }
+
+    /// A picture, or `None` when `rgb` does not hold `width × height` pixels.
+    #[must_use]
+    pub fn picture(name: &str, width: u32, height: u32, rgb: Vec<u8>) -> Option<CameraScene> {
+        (rgb.len() as u64 == u64::from(width) * u64::from(height) * 3).then(|| CameraScene::Picture {
+            name: String::from(name),
+            width,
+            height,
+            rgb,
+        })
+    }
+}
+
+/// A switch a node's run takes between steps ([`PhoneIo::set_switch`](super::PhoneIo::set_switch)): an instrument's,
+/// or a debugging aid's that changes what the processor does.
+#[non_exhaustive]
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Switch {
+    /// A rewind ring is armed (`--rewind`): the node reports each failure the ring rewinds before (an assertion, an
+    /// unplanned reset, an abort) as `Diag::Rewind`, in order among its lines.
+    RewindTriggers(bool),
+    /// \[debug\] `--swi-nop`: a software interrupt completes with nothing entered.
+    SwiNop,
+    /// \[debug\] `--abort-at STEP[:fetch]`: the bus refuses the processor's first data access (or, `fetch`, its first
+    /// instruction fetch) at or after `step`.
+    AbortAt {
+        /// The step.
+        step: u64,
+        /// The fetch, not a data access.
+        fetch: bool,
+    },
+    /// \[debug\] The audit's negative control (`ngfxe-bench --audit-control N`): the node reports its next device
+    /// phase `late` steps later than it falls, which a sampled audit must find.
+    DueLate(u64),
+}
+
+/// Which part of its report a node is asked for ([`PhoneIo::report`](super::PhoneIo::report)); the session places each
+/// among its own lines.
+#[non_exhaustive]
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum ReportAsk<'a> {
+    /// At the build: what the node is built of (board, memory, processor, companion, display, camera).
+    Built {
+        /// The memory chip's identity triple, as printed.
+        jedec: [u32; 3],
+        /// The user's triple replaced the board's.
+        jedec_given: bool,
+        /// The camera's scene, by name.
+        scene: &'a str,
+    },
+    /// At the build: the supply the run starts on.
+    Supply,
+    /// At the build: the SIM holder.
+    Sim,
+    /// At the build: what the microphone hears: the sound `file` names, or (`None`) the host's, live.
+    Microphone {
+        /// The sound's file, as given.
+        file: Option<&'a str>,
+    },
+    /// At the build: the processor's blocks, watchdog, interrupt delivery and sleep clock's event, as built.
+    Chipset,
+    /// At the build: the trace window the firmware writes to, or its absence.
+    TraceWindow,
+    /// At the end: the outputs' report, then the sound's (the session first ticks the outputs and renders the sound to
+    /// the end).
+    Outputs,
+    /// At the end: the supply at the end, the power history, the processor's aborts.
+    Power,
+    /// At the end: the run's counters (`steps` …), the watched pc, then each model's report in its fixed order and the
+    /// probes' tables. The watchdog's kind and the interrupt delivery are reported as built.
+    Run {
+        /// The most rows a probe table shows.
+        top: u32,
+    },
+    /// At the end: the boot guard's folds.
+    Folds,
+    /// At the end, last, when asked for: the coverage table (what the run touched that nothing models) as section
+    /// `coverage`, the report as its lines and every row as value `rows` (for `--coverage-out`).
+    Coverage,
+}
+
+/// A value a report section shows a structured renderer, beside its lines.
+#[non_exhaustive]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum ReportValue {
+    /// A count or unsigned quantity.
+    U64(u64),
+    /// A flag.
+    Bool(bool),
+    /// Text.
+    Text(String),
+}
+
+/// One section of a node's report.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ReportSection {
+    /// Its name, the section's first word (`steps`, `outputs`, …).
+    pub name: &'static str,
+    /// Its lines in order, without newlines.
+    pub lines: Vec<String>,
+    /// Its named values, for a structured renderer.
+    pub values: Vec<(String, ReportValue)>,
+}
+
+impl ReportSection {
+    /// A section of `lines` with no values.
+    #[must_use]
+    pub fn of(name: &'static str, lines: Vec<String>) -> ReportSection {
+        ReportSection {
+            name,
+            lines,
+            values: Vec::new(),
+        }
+    }
+}

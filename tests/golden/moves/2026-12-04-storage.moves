@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): what ngfxe keeps here moves from Home's status bar to *Settings › Storage…*. The status
+# bar of Home, a model's page and the Skins page no longer shows the storage line ("… of … used · Export what you want
+# to keep"); it says the core's news alone, else nothing. The Settings menu gains *Storage…* before *Skins…*, after a
+# rule that now stands whether or not a page's own items follow, and the command palette gains *Storage*.
+#
+# Fails without it: Home.test.tsx's status line, ThemeMenu.test.tsx's items after the rule, paletteCommands.test.ts's
+# page commands, and e2e.mjs's image removal (it read the line). Moves in the shot matrix, compared on the home and
+# instance screens: home, home-diag, home-banner-collapsed, home-instance-menu, home-long-name, home-theme-menu,
+# home-empty, home-unrunnable, the home-dialog states where the bar shows beside the dialog, the instance states, and
+# palette-empty and palette-results. Moves by the same change, not compared: the model, model-none,
+# model-downloading, new-phone, configure and skins states (the same bar), and phone-theme-menu (the menu's new item).
+# New in it: home-storage, home-storage-leftovers, home-storage-clear and home-storage-wrong. No machine or A/B output
+# moves.

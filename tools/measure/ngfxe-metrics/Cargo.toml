@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-metrics"
+description = "The metric checker: every published number with its rule, the rule proved able to fail, the number measured and judged"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+# A development package (never shipped, native only): one binary, started by `cargo xtask metrics`, whose report the
+# fast tier's `metrics --self-test` and the default tier's `metrics --gate` read back.
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+# the entry rule and MCU checksum as the tools and emulator read them; an image's digest
+ngfxe-fw-mcu = { workspace = true }
+ngfxe-digest = { workspace = true }
+# the MMIO table's big-endian rows
+ngfxe-bytes = { workspace = true }
+# the corpus root and its SHA256SUMS reader, whether a skip fails, the report xtask reads back
+ngfxe-testkit = { workspace = true }
+# a run's record (`--json`, target/validate/metrics.json)
+serde_json = { workspace = true }

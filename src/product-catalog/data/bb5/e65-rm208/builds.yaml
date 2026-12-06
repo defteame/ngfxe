@@ -1,0 +1,85 @@
+schema: 7
+designator: "RM-208"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-208"
+    packages: 48
+    mcu_sw_versions: 10
+    first_version: "1.0633.18.01"
+    last_version: "4.0633.74.00"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA LTA"
+census_packages: 2
+
+builds:
+  - build: "911772424a5ebd7d35efaea6fc1cb16ebf610abae99bab00d1136cf72c06f811"
+    version: "2.0633.65.01"
+    version_source: "sw.txt"
+    date: "03-10-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-208"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+      - "0103192101003000"
+      - "010C192101003000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm208_m128_h20_ka_prod_206336501_c00_combined.bin"
+        size: 43558708
+        sha256: "911772424a5ebd7d35efaea6fc1cb16ebf610abae99bab00d1136cf72c06f811"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395198
+        code_id: "faaf2f2a8dc7832c2e26e5d5308717c8e67f8b17599fc67ace54041af77072d5"
+    packages:
+      - file: "RM-208_EMEA_2.0633.65.01_v4.04.exe"
+        size: 290942301
+        sha256: "d1c608279a62e05d85652dbfdf3edff6ebd5f017aaf6d4cad4f84ef8a2f7a8a9"
+  - build: "cfa86858d19b23265b8ed51085f8da528c1a81e2bdf04c074994c03d61e5516e"
+    version: "3.0633.69.00"
+    version_source: "sw.txt"
+    date: "06-02-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-208"
+    asic_ids:
+      - "0003192101002000"
+      - "0003192101002100"
+      - "0003192101002200"
+      - "000C192101002000"
+      - "000C192101002100"
+      - "000C192101002200"
+      - "0103192101003000"
+      - "010C192101003000"
+      - "010C192101013000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm208_m128_h20_ka_prod_306336900_c00_combined.bin"
+        size: 43593570
+        sha256: "cfa86858d19b23265b8ed51085f8da528c1a81e2bdf04c074994c03d61e5516e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395198
+        code_id: "d3bda8a88d2f7b7caac952bda38db405481345738a566b63fe2d440f0496f607"
+    packages:
+      - file: "RM-208_emea_3.0633.69.00_v8.01.exe"
+        size: 47026451
+        sha256: "7eed003067bc0bfe413d57bb0de9d6995e58cd7364418017aa50c9e95fc7b6d3"

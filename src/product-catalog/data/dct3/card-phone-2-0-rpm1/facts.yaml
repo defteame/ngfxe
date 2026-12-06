@@ -1,0 +1,430 @@
+schema: 7
+
+summary:
+  designator: "RPM-1"
+  aliases: []
+  model: "Card Phone 2.0"
+  names:
+    - "Card Phone 2.0"
+  generation: "dct3"
+  family: "mad"
+  nodes:
+    - "mad"
+  radio:
+    - "gsm"
+  category: "terminal"
+  main_asic:
+    - "MAD2WD1 v9"
+  pmic:
+    - "CCONT 2I"
+  dsp: "LEAD (C54x) with mask ROM, API; one uploaded run a build [C:fw]"
+  ui: null
+  announced: "1999-06-21"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 0
+  packages: 1
+  mcu_sw_versions: 1
+  first_version: "6.11"
+  last_version: "6.11"
+  census: "joined"
+  builds: 1
+  depth: "full"
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos: []
+
+identity:
+  designator:
+    value: "RPM-1"
+    evidence: "[C:fw]"
+    source: "census:dct3 product types"
+    note: "the library's product type: its packages' names and its images name it"
+  generation:
+    - value: "dct3"
+      evidence: "[D]"
+      source: "census:dct3 image platform"
+      note: "the image platform generation of the product's packages (the folder)"
+    - value: "the DCT-3 image platform generation by the images: FIASCO flash files with a DCT-3 version block and ARM code"
+      evidence: "[C:fw]"
+      source: "census:dct3 method, the DCT-3 folder"
+  label:
+    - value: "glossary: \"DCT3 - Digital Core Technology, 3rd generation\"; \"MAD2PR1 - modified MAD2 asic, pin count 144 instead of 176\"; \"MAD2WD1 - MCU+ASIC+DSP with HSCSD specific changes\""
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 7"
+    - value: "\"DCT3.5\" is printed: MAD2WD1 is \"based on MAD2PR1, 144 pin DCT3.5 version MAD\""
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 30"
+  names:
+    value: "Nokia Card Phone 2.0 by the archive's name; the manual names the type RPM-1 [C:fw] [D]"
+    evidence: "[C:fw] [D]"
+    source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 7-8"
+  relations:
+    value: "one type; the glossary lists two PC Card interface ASICs: \"SMART\" for \"Powder\" (an earlier product) and \"Sulo\" for RPM-1"
+    evidence: "[C:fw]"
+    source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 7"
+  radio:
+    value: "dual band GSM 900 / DCS 1800 (CRFU3 with a GSM mixer and a DCS1800 LNA); HSCSD"
+    evidence: "[C:fw]"
+    source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 4, 7, 30"
+  ui_platform:
+    value: "none: no keyboard, LCD or vibra (MAD2WD1's keyboard and LCD pins are listed as unconnected, \"no keyboard nor LCD in RPM-1\"); the host computer is the user interface"
+    evidence: "[C:fw]"
+    source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 71"
+  announced:
+    value: "1999-06-21"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/199906/776767_5.html (http://web.archive.org/web/20011121175021/http://press.nokia.com/PR/199906/776767_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia introduces the world's first high-speed data terminal for wireless networks' (June 21, 1999); launched at CommunicAsia '99; expected at the announcement: 'will be commercially available during the fourth quarter of 1999'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — Out of scope (PC-card terminal). Nokia's 1999 Annual Report lists it among 1999 launches. No shipping statement found."
+  dates:
+    value: "L3/L4 manual Issue 1 dated 12/99"
+    evidence: "[C:fw]"
+    source: "rpm1"
+  category:
+    value: "terminal"
+    evidence: "[D]"
+    source: "the catalog: identity.names"
+    note: "a PC Card phone"
+
+silicon:
+  family:
+    value: "MAD2WD1"
+    evidence: "[C:fw]"
+    source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 9, 30"
+  main_asic:
+    - value: "Mad2wd1 v9 f731635a c07, uBGA144, code 4370593"
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 81, 30"
+    - value: "\"consists of MCU, system logic and DSP\"; a member of the MAD family \"specially designed for HSCSD, GSM/DCS solutions\""
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 30"
+  arm_core:
+    - value: "\"MCU core\" only - the core is not named in the pages read"
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 30-31"
+    - value: null
+      evidence: "[U]"
+      note: "ARM core model and endianness are not stated"
+    - value: "by the images: no MMU set-up, ARMv4T forms, big-endian: the ARM7TDMI class"
+      evidence: "[D]"
+      source: "census:dct3 MCU images"
+  clocks:
+    - value: "13 MHz base clock from the VCTCXO (13.000 MHz, code 4511063), sliced to a square wave inside MAD2WD1 and passed to COBBA_GJP; MAD2WD1 makes 26 MHz for the MCU core and 78 MHz for the DSP core from it"
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 31, 80"
+    - value: "32.768 kHz sleep clock from CCONT; SIM clock 1.083, 1.625 or 3.25 MHz from MAD2WD1; the Sulo ASIC takes the same 13 MHz"
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 30-31"
+  dsp:
+    - value: "\"DSP core\" inside MAD2WD1, clocked at 78 MHz; not named further in the pages read"
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 30-31"
+    - value: "by the images: one run of C54x code in every MCU image (1 distinct, 53248 bytes) -- the code the MCU uploads beside the mask ROM [D]"
+      evidence: "[C:fw] [D]"
+      source: "census:dct3 DSP code"
+  pmic:
+    - value: "Ccont2i wfd163kg64t/8, code 4370467; power-up reset CCONTPURX released 62 ms after power-up; SIM level conversion"
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 81, 30-31"
+    - value: "no CHAPS: the card is fed from the PC Card slot's Vcc (tantalum capacitor bank) [C:fw] [D]"
+      evidence: "[C:fw] [D]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 10, 81"
+  companions:
+    - value: "Cobba_gjp v4.1 v257bg64t/8, code 4370643 (\"DCT3 RF-interface and audio codec ASIC\")"
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 81, 7"
+    - value: "\"Sulo\" - the PC Card (PCMCIA) interface ASIC: an 8-bit PCMCIA I/O device with COR, CSR and ESR registers; its CIS is loaded at start-up from a serial EEPROM (\"IC, EEPROM\", code 4340653); it gates its outputs to MAD2WD1 and COBBA while CCONTPURX is active and routes PCM audio for the headset"
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 11, 20, 26, 29, 31, 81"
+    - value: "none as a processor; the Sulo ASIC is the card's second logic device and the host's view of it"
+      evidence: "[D]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 11, 20"
+  rf:
+    value: "SUMMA v2 wfd167ct48t (RX, TX, AGC, 13 MHz mixer, power control), code 4370351; CRFU3 \"rf asic gsm/pcn\", code 4370483; dual synthesiser LMX2331L; power amplifiers 4.8 V 3.8 W (code 4350211) and 4.8 V 2 W (4350209); VCO 1950-2073 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 80-81, 4"
+
+memory:
+  flash:
+    - value: "FLASH 16 Mbit (1M x 16), 110 ns, CSP; \"IC, flash mem.\", code 4340585; its parameter blocks are used \"instead of separate EEPROM memory\" for the non-volatile data"
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 30, 81"
+    - value: "by the images: the MCU image is written from 0x200000 (FIASCO blocks at their address less 0x200000)"
+      evidence: "[C:fw]"
+      source: "census:dct3 MCU images"
+  ram:
+    value: "SRAM 2 Mbit (128k x 16), 70 ns, TSOP(II)-44; \"IC, SRAM\", code 4340655"
+    evidence: "[C:fw]"
+    source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 30, 81"
+  eeprom:
+    - value: "no EEPROM for the phone's own data: flash parameter blocks (\"EEPROM emulation\")"
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 30, 23"
+    - value: "one serial EEPROM, but for the PC Card CIS, read by the Sulo ASIC (code 4340653)"
+      evidence: "[C:fw]"
+      source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 20, 26, 81"
+  nand_combo:
+    value: "n/a"
+    evidence: "[D]"
+    note: "flash, SRAM, a CIS EEPROM"
+  card:
+    value: "n/a"
+    evidence: "[D]"
+    note: "the product is itself a PC Card"
+  user_drive:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+
+parts:
+  display:
+    value: "n/a"
+    evidence: "[C:fw]"
+    source: "no LCD in RPM-1; doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 71"
+  keypad:
+    value: "n/a"
+    evidence: "[C:fw]"
+    source: "no keyboard in RPM-1; doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 71"
+  camera:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  audio:
+    value: "a headset connector (headset HDC-6D) with HookDet/HeadDet detection; PCM audio routed by Sulo to the host or to COBBA"
+    evidence: "[C:fw]"
+    source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 29-30"
+  fm:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  bluetooth:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  irda:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  usb:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  connector:
+    value: "68-pin PC Card connector with two pin-outs: the standard PC Card '97 one (8-bit I/O device; \"generic\" modem mode or \"Nokia\" mode with deep sleep) and a non-PCMCIA (\"vertical\") one that brings MBUS, FBUS, PCM serial I/O, flow control and RESET to the connector (selected by grounding pin 62); headset connector; removable antenna"
+    evidence: "[C:fw]"
+    source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 8, 11-12, 20"
+  vibra:
+    value: "n/a"
+    evidence: "[C:fw]"
+    source: "no vibra in RPM-1; doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 71"
+  lights:
+    value: "n/a"
+    evidence: "[D]"
+    note: "none in the documents read"
+  sensors:
+    value: "card temperature by an NTC read through CCONT (per the matrix)"
+    evidence: "[C]"
+    source: "prior:matrix: doc:rpm1 L3 L4 Issue 1 1999-12/03sysmod.pdf"
+  battery:
+    value: "SIM reader in the card; 3 V or 5 V, level conversion in CCONT, clock from MAD2WD1"
+    evidence: "[C:fw]"
+    source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 8, 17-18, 31"
+  unusual:
+    value: "three resets reach MAD2WD1 (the PC Card RESET, CCONTPURX, and bit 7 of the card's Configuration Option Register); sleep mode only in PCMCIA mode with Nokia's host driver"
+    evidence: "[C:fw]"
+    source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 31"
+
+boards:
+  engine:
+    value: "one system module (PCB GX9 per the matrix); extension box with antenna insert and headset connector, code 9477002 [C:fw] [C]"
+    evidence: "[C:fw] [C]"
+    source: "doc:rpm1/L3 L4 Issue 1 1999-12/03sysmod.pdf p. 8, 11; prior:matrix: same archive"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "one parts list; no hardware-version bulletin in the archive"
+  sw_prerequisites:
+    value: null
+    evidence: "[U]"
+    note: "not looked for"
+
+firmware:
+  census:
+    value: "1 build; depth full: every file of the DCT-3 collection was read; packages: ok 1; images by role: mcu 1; versions 6.11; dates 27-06-01; every image plain: nothing is enciphered"
+    evidence: "[C:fw]"
+    source: "census:dct3 per product type; the census of 2026-10-09"
+    note: "a build is a distinct MCU image"
+  library:
+    value: "1 package in the DCT-3 collection; one version, 6.11"
+    evidence: "[C:run]"
+    source: "census:dct3 listing"
+  versions:
+    value: "6.11"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images (the version block found by its grammar in the data)"
+  core:
+    value: "no build sets up an MMU (no coprocessor-15 pattern); architecture level v4t by the instruction forms: the ARM7TDMI class, probed big-endian"
+    evidence: "[D]"
+    source: "census:dct3 MCU images"
+    note: "the sites are read in the images; the class is derived"
+  layout:
+    value: "the flash mapped at 0x200000; the MCU image runs 00200000-00326400; the market files: markets 1 packs 1"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images, language packs"
+  dsp:
+    value: "one run of C54x code in every MCU image: 1 distinct by CodeId, 53248 bytes; it lies 0.82 to 0.82 of the way through the MCU image"
+    evidence: "[C:fw] [D]"
+    source: "census:dct3 DSP code (probe::c54x)"
+    note: "the run is found by its density of C54x opcodes [D]; that it is the code the MCU uploads into the DSP beside its mask ROM is the reading prior work supports [D]; the mask ROM itself is in no package"
+  product_codes:
+    value: "firmware ids in the version blocks: 9D717745"
+    evidence: "[C:fw]"
+    source: "census:dct3 MCU images"
+
+hardware:
+  - item: "mad2wd1"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "c54x-mask-rom"
+    basis: "both"
+    from:
+      - "firmware.dsp"
+      - "silicon.dsp"
+  - item: "ccont"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cobba"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "crfu-summa"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "nor16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+  - item: "eeprom-serial"
+    basis: "documents"
+    from:
+      - "memory.eeprom"
+
+open_questions:
+  conflicts:
+    - about: "identity.label"
+      kind: "record"
+      record: "no Nokia document uses the term 'DCT3.5' (prior:work the hardware families)"
+      finding: "'DCT3.5' is printed in this product's manual (and the 7190's): the label goes with the single board and the serial COBBA and CCONT links"
+      source: "reading:dct3"
+  questions:
+    - question: "the DSP's mask ROM: in no package; what the uploaded run does beside it"
+      closes_by: "hardware"
+      source: "census:dct3 DSP code"
+
+sources:
+  readings:
+    - "reading:dct3"
+    - "census:dct3"
+  record: []
+  documents:
+    - "doc:rpm1: L3/L4 Issue 1 (1999-12), schematics, component finder, repair hints. Read: system module (glossary, PC Card interface, modes, MAD2WD1, memories, clocking, unconnected pins, parts list). Not read: RF chapter detail, troubleshooting [D] (source: rpm1)"
+  documents_status: null
+  web: []

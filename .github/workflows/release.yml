@@ -1,0 +1,593 @@
+# SPDX-License-Identifier: MPL-2.0
+# release: on a `v*` tag, which only maintainers can push (a ruleset). One version for the whole product: the tag's
+# X.Y.Z (`cargo xtask release version`).
+# Each deployable changed since the previous release (`release previous`) is built from the tag; the rest are reused:
+# the gateway's image is retagged by digest and its chart repackaged (Argo CD moves to it and restarts nothing), the
+# app and site are left as deployed, and the desktop files are attached again when the previous release has them all
+# (`release downloads`).
+# The app is never rebuilt: prod gets dev's kept build of this commit, or the plan stops and says why
+# (deploy/release/dev-build.mjs). Once that build has expired, dispatch dev with `app: rebuild` to build main's head.
+# Secrets: package writes only in `gateway publish`, past deploy/publish/guard.mjs (a release only from this workflow's
+# run of its own tag); prod's Workers token only in `release` jobs. The GitHub Release comes last, after `gateway
+# landed` saw prod's Argo CD run this gateway (ten minutes at most; its token reads that one application), from a job
+# with `contents: write` that runs no build tool. The desktop programs keep fixed names (each portable zip, and an
+# installer where xtask's `desktop::INSTALLERS` says).
+# xtask is built once, by `tools`, which holds no secret; every job holding a token or key runs that build and
+# compiles nothing. Off until vars.NGFXE_ACTIONS and vars.NGFXE_PUBLISH are both `on`.
+name: release
+
+on:
+  push:
+    tags:
+      - v*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tools:
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      previous: ${{ steps.version.outputs.previous }}
+      downloads: ${{ steps.version.outputs.downloads }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - name: xtask, built here -- a job that holds a token or a key runs it and compiles nothing
+        run: |
+          cargo build --locked --quiet -p xtask
+          mkdir -p "$RUNNER_TEMP/xtask"
+          cp target/debug/xtask "$RUNNER_TEMP/xtask/xtask"
+      - name: the release's version, the release it compares with, and the files it attaches
+        id: version
+        run: |
+          v=$("$RUNNER_TEMP/xtask/xtask" release version)
+          {
+            echo "version=$v"
+            echo "previous=$("$RUNNER_TEMP/xtask/xtask" release previous --version "$v")"
+            echo "downloads=$("$RUNNER_TEMP/xtask/xtask" release downloads | tr '\n' ' ')"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask/xtask
+          retention-days: 1
+
+  plan:
+    needs: tools
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      gateway: ${{ steps.affected.outputs.gateway }}
+      app: ${{ steps.affected.outputs.app }}
+      site: ${{ steps.affected.outputs.site }}
+      desktop: ${{ steps.desktop.outputs.desktop }}
+      app-run: ${{ steps.dev.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask
+      - name: what the change since touched
+        id: affected
+        env:
+          PREVIOUS: ${{ needs.tools.outputs.previous }}
+        run: |
+          chmod +x "$RUNNER_TEMP/xtask/xtask"
+          "$RUNNER_TEMP/xtask/xtask" affected --base "${PREVIOUS:-none}" --outputs >> "$GITHUB_OUTPUT"
+      - name: the desktop programs built anew where the release below lacks a file this one attaches
+        id: desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.tools.outputs.previous }}
+          DOWNLOADS: ${{ needs.tools.outputs.downloads }}
+          TOUCHED: ${{ steps.affected.outputs.desktop }}
+        run: |
+          build="$TOUCHED"
+          if [ "$build" != true ] && [ -n "$PREVIOUS" ]; then
+            have=$(gh release view "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+            for f in $DOWNLOADS; do
+              if ! printf '%s\n' "$have" | grep -qxF "$f"; then
+                echo "$PREVIOUS has no $f: the desktop programs are built anew"
+                build=true
+              fi
+            done
+          fi
+          echo "desktop=${build:-false}" >> "$GITHUB_OUTPUT"
+      - name: dev's build of this commit's app -- built, deployed and kept by dev -- or the release stops, its way through said (deploy/release/dev-build.mjs; prod gets what dev ran)
+        id: dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDED: ${{ steps.affected.outputs.app == 'true' || steps.desktop.outputs.desktop == 'true' }}
+        run: |
+          dir="$RUNNER_TEMP/dev-runs"
+          mkdir -p "$dir"
+          if [ "$NEEDED" = true ]; then
+            # dev's newest runs on main: the walk's bound, one page of the API's
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/dev.yml/runs?branch=main&per_page=100" > "$dir/runs.json"
+            # each run's commit: this one, or one it descends from with the app unchanged since (`same`; going back, the
+            # first change met makes it and every older one `changed`), or another (`other`)
+            changed=""
+            for sha in $(node deploy/release/dev-build.mjs shas --dir "$dir"); do
+              if [ "$sha" = "$GITHUB_SHA" ]; then v=same
+              elif ! git merge-base --is-ancestor "$sha" "$GITHUB_SHA" 2>/dev/null; then v=other
+              elif [ -n "$changed" ]; then v=changed
+              elif "$RUNNER_TEMP/xtask/xtask" affected --base "$sha" --outputs | grep -qx 'app=false'; then v=same
+              else v=changed; changed=1
+              fi
+              echo "$sha $v" >> "$dir/commits.txt"
+            done
+            # the runs of this commit's app: their jobs and their artifacts
+            for id in $(node deploy/release/dev-build.mjs candidates --dir "$dir"); do
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" > "$dir/jobs-$id.json"
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?per_page=100" > "$dir/artifacts-$id.json"
+            done
+          fi
+          node deploy/release/dev-build.mjs choose --dir "$dir" --sha "$GITHUB_SHA" --needed "$NEEDED" --output "$GITHUB_OUTPUT"
+      - name: the release's notes
+        env:
+          VERSION: ${{ needs.tools.outputs.version }}
+          PREVIOUS: ${{ needs.tools.outputs.previous }}
+          TOUCHED: >-
+            gateway=${{ steps.affected.outputs.gateway }} app=${{ steps.affected.outputs.app }}
+            site=${{ steps.affected.outputs.site }} desktop=${{ steps.desktop.outputs.desktop }}
+        run: |
+          built=""; kept=""
+          for t in $TOUCHED; do
+            case "$t" in
+              *=true) built="$built,${t%%=*}" ;;
+              *) kept="$kept,${t%%=*}" ;;
+            esac
+          done
+          mkdir -p "$RUNNER_TEMP/notes"
+          "$RUNNER_TEMP/xtask/xtask" release notes --version "$VERSION" --previous "$PREVIOUS" --built "$built" \
+            --kept "$kept" \
+            > "$RUNNER_TEMP/notes/notes.md"
+          cat "$RUNNER_TEMP/notes/notes.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes
+          retention-days: 7
+
+  gateway:
+    needs: plan
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.outputs.gateway == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - name: the gateway's image, built from the tag and its tests
+        run: cargo xtask gateway image --port 18801 --tag ngfxe-gateway:build
+      - name: the image as an archive, for the publish job
+        run: docker save ngfxe-gateway:build -o "$RUNNER_TEMP/gateway.tar"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gateway-image
+          path: ${{ runner.temp }}/gateway.tar
+          retention-days: 7
+
+  gateway-publish:
+    name: gateway publish
+    needs: [tools, plan, gateway]
+    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.result == 'success' && (needs.gateway.result == 'success' || (needs.gateway.result == 'skipped' && needs.tools.outputs.previous != ''))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.gateway.result == 'success'
+        with:
+          name: gateway-image
+          path: ${{ runner.temp }}/in
+      - name: the image and its chart at the release's version (built, or the previous release's relabelled), past the publish guard
+        id: publish
+        env:
+          VERSION: ${{ needs.tools.outputs.version }}
+          PREVIOUS: ${{ needs.tools.outputs.previous }}
+          BUILT: ${{ needs.gateway.result }}
+          OWNER: ${{ github.repository_owner }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "$BUILT" = success ]; then
+            deploy/publish/gateway.sh build "$RUNNER_TEMP/in/gateway.tar"
+          else
+            deploy/publish/gateway.sh relabel "${PREVIOUS#v}"
+          fi
+
+  gateway-landed:
+    name: gateway landed
+    needs: [tools, gateway-publish]
+    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.gateway-publish.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: deploy/argocd
+      - name: Argo CD runs the gateway this run published (prod's application; ten minutes at most)
+        env:
+          NGFXE_ARGOCD: ${{ vars.NGFXE_ARGOCD }}
+          NGFXE_ARGOCD_APP: ${{ vars.NGFXE_ARGOCD_APP }}
+          ARGOCD_TOKEN: ${{ secrets.ARGOCD_TOKEN }}
+          ARGOCD_ACCESS_ID: ${{ secrets.ARGOCD_ACCESS_ID }}
+          ARGOCD_ACCESS_SECRET: ${{ secrets.ARGOCD_ACCESS_SECRET }}
+          VERSION: ${{ needs.tools.outputs.version }}
+          DIGEST: ${{ needs.gateway-publish.outputs.digest }}
+          ENVIRONMENT: prod
+        run: node deploy/argocd/wait.mjs
+
+  app-from-dev:
+    name: app from dev
+    needs: plan
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && (needs.plan.outputs.app == 'true' || needs.plan.outputs.desktop == 'true') && needs.plan.outputs.app-run != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: dev's build of this commit (prod gets what dev ran)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-build
+          path: ${{ runner.temp }}/web
+          run-id: ${{ needs.plan.outputs.app-run }}
+          github-token: ${{ github.token }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-build
+          path: ${{ runner.temp }}/web
+          retention-days: 90
+
+  app-site:
+    name: app site
+    needs: [plan, app-from-dev]
+    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.result == 'success' && needs.plan.outputs.app == 'true' && needs.app-from-dev.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-build
+          path: ${{ runner.temp }}/web
+      - name: prod's site -- the app at the root, the studio at /studio/, prod's environment's files over them
+        run: cargo xtask app stage --env prod --from "$RUNNER_TEMP/web" --out "$RUNNER_TEMP/app"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-prod
+          path: ${{ runner.temp }}/app
+          retention-days: 7
+
+  app:
+    name: app deploy
+    needs: [plan, app-site]
+    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.app-site.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-prod
+          path: ${{ runner.temp }}/app
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: wrangler, pinned with its whole tree
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix deploy/workers
+      - name: deployed to prod's app Worker (its token; prod's images pointer)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WORKER: ${{ vars.NGFXE_APP_WORKER }}
+        run: >-
+          deploy/workers/node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/app/wrangler.jsonc" --name "$WORKER"
+          --var MANIFEST:manifest.json
+
+  catalogue:
+    name: app catalogue
+    needs: [tools, plan]
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask
+      - name: prod's images catalogue, from the tag's listings and the images' index (the xtask `tools` built)
+        env:
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NGFXE_S3_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}
+          NGFXE_S3_SECRET_ACCESS_KEY: ${{ secrets.NGFXE_S3_SECRET_ACCESS_KEY }}
+          # signs the registry's index (never printed): ngfxe's current signing key, this environment's secret
+          NGFXE_REGISTRY_KEY: ${{ secrets.NGFXE_REGISTRY_KEY }}
+        run: |
+          chmod +x "$RUNNER_TEMP/xtask/xtask"
+          "$RUNNER_TEMP/xtask/xtask" images catalogue --env prod \
+            --files "https://$ACCOUNT.r2.cloudflarestorage.com/ngfxe-files" \
+            --index "https://$ACCOUNT.eu.r2.cloudflarestorage.com/ngfxe-ci/index"
+
+  site-build:
+    needs: plan
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.outputs.site == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: the site, built from the tag for prod (its buttons from deploy/env/prod.json), the default UI theme alone
+        env:
+          NGFXE_ENV: prod
+          NGFXE_UI_THEMES: default
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build -w ngfxe-site
+          mkdir -p "$RUNNER_TEMP/site"
+          cp -R src/site/apps/ngfxe-site/dist "$RUNNER_TEMP/site/site"
+          cp deploy/workers/site/_headers "$RUNNER_TEMP/site/site/_headers"
+          cp deploy/workers/site/wrangler.jsonc "$RUNNER_TEMP/site/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-prod
+          path: ${{ runner.temp }}/site
+          retention-days: 7
+
+  site:
+    name: site deploy
+    needs: [plan, site-build]
+    if: vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.site-build.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-prod
+          path: ${{ runner.temp }}/site
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: wrangler, pinned with its whole tree
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix deploy/workers
+      - name: deployed to prod's site Worker (its token)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WORKER: ${{ vars.NGFXE_SITE_WORKER }}
+        run: deploy/workers/node_modules/.bin/wrangler deploy --config "$RUNNER_TEMP/site/wrangler.jsonc" --name "$WORKER"
+
+  desktop:
+    needs: [tools, plan, app-from-dev]
+    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.result == 'success' && needs.plan.outputs.desktop == 'true' && needs.app-from-dev.result == 'success'
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: the web workspace's packages (their licences, for the programs' notices)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: the app build the release ships, where the programs embed it from (no hidden file -- an artifact keeps none -- and the programs need none)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-build
+          path: target/web
+      - name: the desktop programs, each checked to carry its page, and their downloads at the release's version
+        env:
+          VERSION: ${{ needs.tools.outputs.version }}
+        shell: bash
+        run: cargo xtask desktop --bundle --no-web --version "$VERSION"
+      - name: the release's downloads, each `release downloads` names (one missing fails the job)
+        env:
+          DOWNLOADS: ${{ needs.tools.outputs.downloads }}
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/downloads"
+          for f in $DOWNLOADS; do
+            cp "target/desktop-packages/$f" "$RUNNER_TEMP/downloads/"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop
+          path: ${{ runner.temp }}/downloads
+          if-no-files-found: error
+          retention-days: 7
+
+  update-manifest:
+    name: desktop update manifest
+    needs: [tools, plan, desktop]
+    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.result == 'success' && (needs.desktop.result == 'success' || needs.tools.outputs.previous != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/satellites
+        with:
+          assets-key: ${{ secrets.NGFXE_ASSETS_KEY }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xtask
+          path: ${{ runner.temp }}/xtask
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.desktop.result == 'success'
+        with:
+          name: desktop
+          path: ${{ runner.temp }}/desktop
+      - name: the desktop files' update manifest (each file's name, size and SHA-256, the release's version), signed (the xtask `tools` built)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.tools.outputs.version }}
+          PREVIOUS: ${{ needs.tools.outputs.previous }}
+          DESKTOP: ${{ needs.desktop.result }}
+          DOWNLOADS: ${{ needs.tools.outputs.downloads }}
+          # signs the update manifest (never printed): ngfxe's current signing key, this environment's secret
+          NGFXE_REGISTRY_KEY: ${{ secrets.NGFXE_REGISTRY_KEY }}
+        run: |
+          # the files the release attaches: built here, or the previous release's attached again
+          if [ "$DESKTOP" != success ]; then
+            mkdir -p "$RUNNER_TEMP/desktop"
+            for f in $DOWNLOADS; do
+              gh release download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --pattern "$f" --dir "$RUNNER_TEMP/desktop"
+            done
+          fi
+          chmod +x "$RUNNER_TEMP/xtask/xtask"
+          "$RUNNER_TEMP/xtask/xtask" release update-manifest --version "$VERSION" --dir "$RUNNER_TEMP/desktop"
+          mkdir -p "$RUNNER_TEMP/update-manifest"
+          cp "$RUNNER_TEMP/desktop/ngfxe-update.json" "$RUNNER_TEMP/desktop/ngfxe-update.json.sig" "$RUNNER_TEMP/update-manifest/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-manifest
+          path: ${{ runner.temp }}/update-manifest
+          if-no-files-found: error
+          retention-days: 7
+
+  # Runs only once every deployable the plan marks changed was built and deployed. Each build's job is among the needs
+  # as well as its deploy's, so a failed build stops the Release instead of passing as a skipped deploy; a skip is
+  # allowed only where the plan marks the deployable unchanged. The gateway landed, the images offer and the update
+  # manifest are always needed.
+  github-release:
+    name: github release
+    needs:
+      [
+        tools,
+        plan,
+        gateway,
+        gateway-publish,
+        gateway-landed,
+        app-from-dev,
+        app-site,
+        app,
+        catalogue,
+        site-build,
+        site,
+        desktop,
+        update-manifest,
+      ]
+    if: always() && vars.NGFXE_ACTIONS == 'on' && vars.NGFXE_PUBLISH == 'on' && needs.plan.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && needs.gateway-landed.result == 'success' && needs.catalogue.result == 'success' && needs.update-manifest.result == 'success' && (needs.plan.outputs.gateway != 'true' || needs.gateway.result == 'success') && (needs.plan.outputs.app != 'true' || needs.app.result == 'success') && (needs.plan.outputs.site != 'true' || needs.site.result == 'success') && (needs.plan.outputs.desktop != 'true' || needs.desktop.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.desktop.result == 'success'
+        with:
+          name: desktop
+          path: ${{ runner.temp }}/desktop
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.update-manifest.result == 'success'
+        with:
+          name: update-manifest
+          path: ${{ runner.temp }}/update-manifest
+      - name: the release (made, or the one its tag has edited), its notes, and the desktop programs (built, or the previous release's attached again), with their signed update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.tools.outputs.version }}
+          PREVIOUS: ${{ needs.tools.outputs.previous }}
+          DESKTOP: ${{ needs.desktop.result }}
+          DOWNLOADS: ${{ needs.tools.outputs.downloads }}
+        run: |
+          notes="$RUNNER_TEMP/notes/notes.md"
+          # The tag's release may exist already: made with the tag on GitHub's page, or by a run of this tag before
+          # (a rerun after a failure). It is edited then, never made twice; a draft is published; none is ever made.
+          if found=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>&1); then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "ngfxe $VERSION" --notes-file "$notes" \
+              --draft=false --prerelease=false
+          elif [[ "$found" == *"release not found"* ]]; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "ngfxe $VERSION" \
+              --notes-file "$notes"
+          else
+            echo "$found" >&2
+            exit 1
+          fi
+          if [ "$DESKTOP" != success ] && [ -n "$PREVIOUS" ]; then
+            mkdir -p "$RUNNER_TEMP/desktop"
+            for f in $DOWNLOADS; do
+              gh release download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --pattern "$f" --dir "$RUNNER_TEMP/desktop"
+            done
+          fi
+          if [ -d "$RUNNER_TEMP/desktop" ]; then
+            # the files' signed update manifest beside them (the update-manifest job's): what a program checks an update
+            # against, a release without one offering none
+            if [ -d "$RUNNER_TEMP/update-manifest" ]; then
+              cp "$RUNNER_TEMP"/update-manifest/* "$RUNNER_TEMP/desktop/"
+            fi
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP"/desktop/*
+          fi

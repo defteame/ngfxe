@@ -1,0 +1,481 @@
+schema: 7
+
+summary:
+  designator: "RM-225"
+  aliases: []
+  model: "6030b"
+  names:
+    - "6030b"
+    - "6030"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP4M v3"
+  pmic:
+    - "UEMCLite v3.0"
+    - "UEMCLite v2.2"
+  dsp: "Lead3 ph2+, MDI [U]"
+  ui: "S40 2nd"
+  announced: "2005-03-01"
+  released: null
+  form_factor: "bar"
+  line: "classic"
+  weight_g: 90
+  size_mm: "104 x 44 x 18"
+  volume_cc: 75
+  display_in: "1.5"
+  battery_mah: 900
+  photos: 11
+  packages: 3
+  mcu_sw_versions: 3
+  first_version: "05.24"
+  last_version: "05.27"
+  census: "joined"
+  builds: 3
+  documents: "partial"
+
+about:
+  same_as: "RM-74"
+  inside:
+    value: >-
+      Its schematics show the 6030's main chip, a UPP4M version 3, with a UEMCLite version 3.0 power chip, a Hugin radio
+      chip and a BGY504 front-end module, one package of 128 Mbit of NOR flash and 16 Mbit of pseudo-static RAM, a
+      TEA5761 FM receiver and a TK65600B converter for the white LEDs, on board 1mf 58. The catalog holds no manual,
+      parts list or bulletin of RM-225 itself: Nokia's bulletins for RM-74 put hardware id 0701 on board 1MF 58 in
+      September 2006, and 0910 on 1MF 61, where a TEA5760 receives FM.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.pmic, silicon.rf, memory.flash, memory.ram, silicon.companions, parts.lights, boards.engine, boards.hwid, parts.fm"
+  after:
+    value: >-
+      Its three builds, MCU software 5.24, 5.25 and 5.27, are dated from 16 August 2006 to 14 February 2007, the first
+      also serving RM-75. In May 2007 Nokia USA still offered the 6030 through ten operators, among them Cingular and
+      T-Mobile, and listed RM-225 with RM-75 on its certification page. No source names what followed this type;
+      Wikipedia's infobox names the 6070 (RM-166) as the 6030's successor.
+    evidence: "[C:fw] [W]"
+    source: "the catalog: firmware.census, firmware.versions, RM-75 firmware.census, RM-75 firmware.versions; nokiausa-6030-2007; nokiausa-6030-fcc; wikipedia-6030"
+  variant:
+    value: >-
+      RM-225 was a later type of the 6030, for the Americas. Its schematics, version 1.0 of 9 August 2006, are drawn for
+      board 1mf 58 and show a UEMCLite version 3.0 power chip and one package of 128 Mbit of NOR flash and 16 Mbit of
+      pseudo-static RAM, where the schematics of RM-74 and RM-75 show version 2.2 and 64 Mbit. Its builds name the phone
+      the Nokia 6030b, the name the catalog's library gives it, while Nokia USA's certification page of 2007 lists it as
+      a Nokia 6030, type RM-225 with the FCC identifier QTLRM-225, and Nokia's American guide gives the name 6030b to
+      RM-75. Nokia USA then sold the 6030 for GSM 850 and 1900 MHz alone; the type's own bands are not in its documents,
+      whose signal sheet is drawn for GSM 900. No announcement of its own was found.
+    evidence: "[C:fw] [W] [D]"
+    source: "the catalog: identity.dates, boards.engine, silicon.pmic, memory.flash, identity.names, identity.radio, identity.announced; nokiausa-6030-fcc; nokiausa-6030-2007; nokia-guide-6030-us"
+    note: "for the Americas: a reading, not a document; Nokia USA certified the type with the FCC and sold the 6030 for 850 and 1900 MHz alone"
+  notable:
+    - value: >-
+        One model on two engines in the catalog's documents: the schematics of RM-225 show a UEMCLite version 3.0 and
+        128 Mbit of flash where those of RM-74 and RM-75 show version 2.2 and 64 Mbit
+      evidence: "[C:fw]"
+      source: "the catalog: parts.unusual"
+    - value: >-
+        Its builds call it the Nokia 6030b, while Nokia USA's certification page calls RM-225 a Nokia 6030 and Nokia's
+        American guide gives the name 6030b to RM-75
+      evidence: "[C:fw] [W]"
+      source: "the catalog: identity.names; nokiausa-6030-fcc; nokia-guide-6030-us"
+    - value: >-
+        Certified by the FCC as QTLRM-225, with the same SAR figures as RM-75: 0.91 W/kg at the ear and 0.74 W/kg on the
+        body
+      evidence: "[W]"
+      source: "nokiausa-6030-fcc"
+
+spec:
+  same_as: "RM-74"
+  battery:
+    - value: "BL-5C, Li-Ion, 900 mAh"
+      evidence: "[W] [C:fw]"
+      source: "nokia-com-6030-factsheet; the catalog: parts.connector (the BL-5C)"
+      note: "the 6030's data sheet; the catalog's cell, from the RM-74 manual and the RM-225 schematics, names the BL-5C"
+    - value: "Li-Ion, 850 mAh"
+      evidence: "[W]"
+      source: "nokiausa-6030-2007"
+      note: "Nokia USA's extended Li-Ion battery, on its page of May 2007; disagrees with the BL-5C's 900 mAh in Nokia's data sheet and American guide; not published"
+  memory:
+    value: "a phone book of up to 500 entries, in memory shared with the calendar, the gallery, Java games and applications and messages; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokiausa-6030-2007; the catalog: memory.card"
+  connectivity:
+    value: "GSM 850/1900 with GPRS; no Bluetooth; TTY/TDD with a phone adapter"
+    evidence: "[W] [D] [C:fw]"
+    source: "nokiausa-6030-2007; nokiausa-6030-fcc; the catalog: identity.radio, parts.bluetooth"
+    note: "the bands are Nokia USA's for the 6030 it sold in May 2007, whose certification page lists RM-225; the catalog's documents of RM-225 give none, its schematics' signal sheet being drawn for GSM 900"
+  price:
+    value: null
+    evidence: "[U]"
+    note: "no source read gives a price of RM-225; CNET's 19.99 dollars with Cingular is of March 2006, before its schematics"
+  market:
+    value: "the Americas"
+    evidence: "[W] [D]"
+    source: "nokiausa-6030-2007; nokiausa-6030-fcc"
+    note: "Nokia USA's page of May 2007 named Cellular One, Centennial Wireless, Cingular, Corr Wireless, EDGE Wireless, Simmetry Communications, SunCom Wireless, T-Mobile, Viaero Wireless and i wireless; a reading, as for the bands"
+  sales_package:
+    value: null
+    evidence: "[U]"
+    note: "no source read lists the box of RM-225; Nokia's data sheet gives the European 6030's"
+
+photos:
+  - same_as: "RM-74"
+    note: "the later 6030 on another board: the same casing"
+
+identity:
+  designator:
+    - value: "RM-225"
+      evidence: "[C]"
+      source: "prior:manifest row 162"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RM225`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (UPP4M + UEMCLite engine)"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 2"
+  names:
+    - value: "6030b"
+      evidence: "[C]"
+      note: "'6030b' is the library's name (prior:work); its schematics are headed 'RM-225' with the footer '6030'"
+    - value: "Nokia 6030 (service schematics headed 'RM-225', footer '6030 | Board version: 1mf_58'); prior:work names it 6030b"
+      evidence: "[C:fw]"
+      source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 1"
+    - value: "the builds' product strings: Nokia 6030b"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "RM-74 = 6030 EU (GSM 900/1800), RM-75 = 6031 — boards 1mf_51a / 1ny_52b; RM-225 = later 6030 on board 1mf_58 with a different PMIC version and memory"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 1-2; doc:rm74/Schematics 3.0 2005-09-20 RM-74 RM-75/RM-74_RM-75_schematics_V3_0 p. 1-2; doc:rm74/L3 L4 Issue 2 2005-11 RM-74/…RM-74_Iss_2 L3 p. 17"
+  radio:
+    - value: null
+      evidence: "[U]"
+      note: "for RM-225 (the signal-overview sheet is drawn for GSM900)"
+    - value: "RM-74: GSM 900/1800, GPRS class B multislot 6"
+      evidence: "[C:fw]"
+      source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 5; doc:rm74/L3 L4 Issue 2 2005-11 RM-74/…RM-74_Iss_2 L3 p. 17"
+  ui_platform:
+    - value: "Series 40 per the RM-74 manual ('OS: ISA', 'UI Style: S40'), MIDP 2.0 Java, MMS 1.2"
+      evidence: "[C:fw]"
+      source: "doc:rm74/L3 L4 Issue 2 2005-11 RM-74/…RM-74_Iss_2 L3 p. 18"
+    - value: "S40 2nd"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2005-03-01"
+    evidence: "[D]"
+    source: "the catalog: RM-74"
+    note: "inherited from RM-74 (the 6030): no announcement of this type's own found; RM-225, the 6030b (its own schematics, the catalog): no announcement or release of its own found"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — RM-225, the 6030b (its own schematics, the catalog): no announcement or release of its own found"
+  dates:
+    value: "schematics 1.0 09.08.2006, made with Phoenix 2006.20.9.148"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 1"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 2"
+  main_asic:
+    - value: "UPP4M V3, UBGA173: symbol 'UPP4M_V3_UBGA173' (D2800)"
+      evidence: "[C:fw]"
+      source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 2"
+    - value: "by the images: the containers accept the ASIC ids 1130 1131 2031 2140 2141 2142 2143"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: "[U] on the schematics (ARM7TDMI rev4 for the UPP4Mv3 per the 6060 manual's baseband text) [D]"
+      evidence: "[U] [D]"
+    - value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz crystal B7600 at the RF IC (TSTVCXO test point)"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 4-6"
+  dsp:
+    - value: "inside the UPP4M"
+      evidence: "[D]"
+      source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 2"
+    - value: "Lead3 ph2+, MDI [U]"
+      evidence: "[D] [U]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 162)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMCLite V3.0: symbol 'UEMCLITE_V3.0_WD_ENA' (D2200); the RM-74/RM-75 boards carry 'UEMCLITE_V2.2_WD_ENA'"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 2; doc:rm74/Schematics 3.0 2005-09-20 RM-74 RM-75/RM-74_RM-75_schematics_V3_0 p. 2"
+  companions:
+    value: "FM receiver TEA5761UK (N6156); LED DC/DC TK65600B"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 2-3"
+  rf:
+    value: "'HUGIN' PMB3258 V1.1 (N7600); front-end module BGY504V4.1 (N7700)"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 4"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR in the combo D3000 ('COMBO 128M NOR 16M PSRAM'); the RM-74/RM-75 boards carry a 64M NOR + 16M PSRAM combo"
+      evidence: "[C:fw]"
+      source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 2; doc:rm74/Schematics 3.0 2005-09-20 RM-74 RM-75/RM-74_RM-75_schematics_V3_0 p. 2"
+    - value: "by the images: the flash driver lists 7 parts of 3 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "16 Mbit PSRAM in the combo"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 2"
+  nand_combo:
+    value: "combo NOR 128 Mbit + PSRAM 16 Mbit; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 2"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm74/L3 L4 Issue 2 2005-11 RM-74/…RM-74_Iss_2 L3 p. 17"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    - value: "CSTN 128x128, 65,536 colours (RM-74 manual)"
+      evidence: "[C:fw]"
+      source: "doc:rm74/L3 L4 Issue 2 2005-11 RM-74/…RM-74_Iss_2 L3 p. 17"
+    - value: "by the images: the display drivers lcd_color, lcd_color_amazon"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "bar, ITU-T (sheet 'UI, Keyboard & Audio')"
+      evidence: "[C:fw]"
+      source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 1, p. 3"
+    - value: "by the images: the keypad driver kbd_timer"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm74/L3 L4 Issue 2 2005-11 RM-74/…RM-74_Iss_2 L3 p. 17-18"
+  audio:
+    value: "integrated hands-free speaker; 16 polyphonic tones (RM-74 manual)"
+    evidence: "[C:fw]"
+    source: "doc:rm74/L3 L4 Issue 2 2005-11 RM-74/…RM-74_Iss_2 L3 p. 18-19"
+  fm:
+    - value: "mono FM radio: TEA5761UK_N3D (N6156)"
+      evidence: "[C:fw]"
+      source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 2; doc:rm74/L3 L4 Issue 2 2005-11 RM-74/…RM-74_Iss_2 L3 p. 17"
+    - value: "on the later PWB 1MF_61 (bulletin for RM-74) the receiver becomes a TEA5760 N1C at N6100"
+      evidence: "[C:fw]"
+      source: "doc:rm74/Service Bulletins/New PWB version (1MF_61) p. 1-2"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm74/L3 L4 Issue 2 2005-11 RM-74/…RM-74_Iss_2 L3 p. 17-18"
+  irda:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm74/L3 L4 Issue 2 2005-11 RM-74/…RM-74_Iss_2 L3 p. 17-18"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rm74/L3 L4 Issue 2 2005-11 RM-74/…RM-74_Iss_2 L3 p. 17-18"
+  connector:
+    value: "Easy Flash connector; system connector X2002; battery BL-5C"
+    evidence: "[C:fw]"
+    source: "doc:rm74/L3 L4 Issue 2 2005-11 RM-74/…RM-74_Iss_2 L3 p. 19, p. 29; doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 2"
+  vibra:
+    value: "internal vibrator (RM-74 manual)"
+    evidence: "[C:fw]"
+    source: "doc:rm74/L3 L4 Issue 2 2005-11 RM-74/…RM-74_Iss_2 L3 p. 17"
+  lights:
+    value: "white-LED DC/DC TK65600B"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 3"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "none named"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "same model name on two engines: RM-74 (UEMCLite V2.2, 64 + 16 Mbit) and RM-225 (UEMCLite V3.0, 128 + 16 Mbit)"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 2; doc:rm74/Schematics 3.0 2005-09-20 RM-74 RM-75/RM-74_RM-75_schematics_V3_0 p. 2"
+
+boards:
+  engine:
+    value: "board version 1mf_58 (RM-225); RM-74/RM-75: 1mf_51a / 1ny_52b"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Schematics 1.0 2006-08-09 RM-225/…6030_RM-225_schematics_v1_0 p. 1; doc:rm74/Schematics 3.0 2005-09-20 RM-74 RM-75/RM-74_RM-75_schematics_V3_0 p. 1"
+  hwid:
+    value: "bulletins issued for RM-74: PWB 1MF_51 -> 1MF_58 = HWID 0701 (11.09.2006); 1MF_58 -> 1MF_61 = HWID 0910 with a new FM circuit, 'FM RECEIVER TEA5760 N1C' (N6100, 4373489) replacing the TEA5761UK (N6156, 4346093), MCU SW 5.11 or later required"
+    evidence: "[C:fw]"
+    source: "doc:rm74/Service Bulletins/New PWB version (1MF_58) p. 1; New PWB version (1MF_61) p. 1-2"
+
+firmware:
+  census:
+    value: "3 builds; packages that name the type: ok 3; images by role: content 75 erase-only 1 mcu 3 ppm 12; versions 5.24 to 5.27; dates 16-08-06 to 14-02-07; decryption supported 3"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "3 packages; 3 MCU SW versions, 05.24 to 05.27"
+    evidence: "[C]"
+    source: "prior:manifest row 162"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "5.24, 5.25, 5.27"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 1130 1131 2031 2140 2141 2142 2143"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "none: no build read carries a region table with hardware rows"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0020:8826 0020:882E 0020:88C0 0089:8809 0089:8874 00EC:22F8 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 3; bytes: dsp 446716; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "17 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "42 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "31 hardware drivers named by source file in a build; by kind: accelerator gprs; audio audio, buzz; clock pll, wdog; display lcd_color, lcd_color_amazon; dma dma; dsp-interface mdi; flash flash; indicators light, vibra; keypad kbd_timer; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 2.0, CLDC 1.1"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "2 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp4m-v3"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemclite"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hugin"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5761"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor64-psram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "lcd-color-amazon"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "record"
+      record: "not in the matrix (prior:manifest row 162)"
+      finding: "UPP4M V3 + UEMCLite V3.0 + combo 128M NOR + 16M PSRAM + TEA5761UK, board 1mf_58"
+      source: "reading:dct4: RM-225 schematics p. 1-4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 162
+      designator: "RM-225"
+      family: "UPP-class (not in the matrix)"
+      model: "6030b"
+      network: "GSM"
+      main_asic: null
+      companion: null
+      packages: 3
+      mcu_sw_versions: 3
+      first_version: "05.24"
+      last_version: "05.27"
+  documents:
+    - "doc:rm74: for RM-225 only 'Schematics 1.0 2006-08-09 RM-225' (6 pages, text layer). Row filled from it (p. 1-6), from the RM-74/RM-75 schematics 3.0 (p. 1-5) and, for the user-visible features, from the RM-74 L3/L4 Issue 2 2005-11 (p. 17-20, 29). DOCUMENT MISSING: no manual, parts list or bulletin for RM-225."
+  documents_status: null
+  web: []

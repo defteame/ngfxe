@@ -1,0 +1,618 @@
+// SPDX-License-Identifier: MPL-2.0
+// e2e.mjs's scenes of a phone's single owner and its refused kept state: two pages on one phone (the second's Start
+// asks, *Take it over here* stops the first, which then writes nothing; a closed tab lets the second start; two pages
+// opened at once run it once); and the origin's quota refusing the kept state's writes (the DevTools'
+// `Storage.overrideQuotaForOrigin`) while the phone runs and before it starts. The pages, the die's phone and the
+// downloads are the harness's (`h`); the driving is drive.mjs's.
+import { createHash } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
+
+import { openPage, sleep, until } from "../../../../../tools/browser/cdp.mjs";
+import { click, phoneMenu, powerOn, showPhone, state, stop, zipNames, pressTaken, startTaken } from "./drive.mjs";
+import { committedIn, zipEntry } from "./kept.mjs";
+
+/** Every notice the core gives the page, kept as it comes (a preloaded script: each `notice` event of the core's
+ *  worker, shown as the page's notice or as a toast). */
+export const TOASTS = `(() => {
+  const said = [];
+  window.__said = () => said.slice();
+  const W = window.Worker;
+  window.Worker = class extends W {
+    constructor(...a) {
+      super(...a);
+      this.addEventListener("message", (m) => {
+        const e = m.data?.event;
+        if (e?.type === "notice") said.push(String(e.text ?? ""));
+      });
+    }
+  };
+})();`;
+
+/** The notices a page was given. */
+export const toasts = (p) => p.eval("window.__said ? window.__said() : []");
+
+/** How long one read of `zipWait`'s failure words waits for the page, ms. */
+const FACT_MS = 5000;
+
+/** The menu's items as the page shows them: each one's words. */
+const MENU_ITEMS = `[...document.querySelectorAll('[role="menuitem"]')].map((m) => m.textContent)`;
+
+/** The file of the next `.zip` download (`dl.wait`). A wait that ends without one says, after its own words (the
+ *  downloads the browser began: `begun:`), what the page had then: its notices (`toasts`), its menu's items, its errors
+ *  (`errors`) and its last state, so a zip the page never asked for is told from one the harness missed. Each read
+ *  waits `factMs` at most; a passing wait reads none. */
+export async function zipWait(p, dl, errors, { factMs = FACT_MS } = {}) {
+  try {
+    return await dl.wait(".zip");
+  } catch (e) {
+    const read = async (f) => {
+      let timer;
+      try {
+        return await Promise.race([
+          f(),
+          new Promise((ok) => {
+            timer = setTimeout(ok, factMs, `no answer in ${String(factMs)} ms`);
+          }),
+        ]);
+      } catch (x) {
+        return `not read: ${String(x?.message ?? x)}`;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    const said = await read(() => toasts(p));
+    const menu = await read(() => p.eval(MENU_ITEMS));
+    const last = await read(() => state(p));
+    throw new Error(
+      `${String(e?.message ?? e)}; toasts ${JSON.stringify(said)}; menu ${JSON.stringify(menu)}; errors ${JSON.stringify(errors)}; state ${String(JSON.stringify(last)).slice(0, 1500)}`,
+      { cause: e },
+    );
+  }
+}
+
+/** `wait`, its failure reported with what the page showed and its phone's counters. */
+async function told(p, wait) {
+  try {
+    return await wait;
+  } catch (e) {
+    const s = await state(p).catch(() => null);
+    const said = await toasts(p).catch(() => []);
+    throw new Error(
+      `${String(e.message ?? e)}; toasts ${JSON.stringify(said)}; phone ${JSON.stringify(s?.phone?.state ?? null)}; stats ${JSON.stringify({ persists: s?.core?.stats?.persists, blocks: s?.core?.stats?.blocks })}`,
+      { cause: e },
+    );
+  }
+}
+
+/** One look at the folder before B's first commit: `before` and `after` are B's commit counter either side of the read,
+ *  `same` whether the folder is as B left it. A sample only where the counter read 0 both sides (a look across B's
+ *  first commit is neither A's write nor a pass); null once the counter moved. */
+export function steadySample(before, after, same) {
+  return before >= 1 || after >= 1 ? null : same;
+}
+
+/** How many looks the steady stretch needs for its verdict: a run counts 17 to 20 in either store (a look every 500 ms
+ *  until B's first commit), so 5 is well under that and well over none. Fewer means B committed too soon after its
+ *  start to show anything of A. */
+export const STEADY_FLOOR = 5;
+
+/** The steady stretch's verdict over its counted `samples`: A wrote nothing (every look found the folder as B left it,
+ *  over `floor` looks at least); else why not, in words. */
+export function steadyVerdict(samples, floor = STEADY_FLOOR) {
+  const changed = samples.filter((x) => !x).length;
+  if (changed > 0)
+    return { ok: false, words: `${changed} of ${samples.length} looks found the folder changed: A wrote` };
+  if (samples.length < floor) {
+    return {
+      ok: false,
+      words: `only ${samples.length} looks before B's first commit, ${floor} at least: nothing shown`,
+    };
+  }
+  return { ok: true, words: `${samples.length} looks, the folder as B left it` };
+}
+
+/** How many changed looks a failing run reports (`changedLook`): the first few say which files moved, when, and what A
+ *  saw of itself then; more repeat it. */
+export const CHANGES_SHOWN = 3;
+
+/** Which files of a phone folder differ between two readings (each file's reading by path: size and time, or size and
+ *  SHA-256; `null` where none): every file either reading names, so one made or removed since B's start is named too,
+ *  each with its reading at B's start (`at_b`) and at the look (`now`). Readings alike name none. */
+export function folderChanges(atB, now) {
+  const changed = {};
+  for (const path of [...new Set([...Object.keys(atB), ...Object.keys(now)])].sort()) {
+    const [x, y] = [atB[path] ?? null, now[path] ?? null];
+    if (JSON.stringify(x) !== JSON.stringify(y)) changed[path] = { at_b: x, now: y };
+  }
+  return changed;
+}
+
+/** One changed look, as a failing run reports it: its number, the time since *Take it over here* (`ms`), B's commit
+ *  counter, the files changed since B's start (`folderChanges`), and `a`: whether A was told, whether its phone was
+ *  still open, and its state. */
+export function changedLook({ look, ms, commits, atB, now, a }) {
+  return { look, ms_after_take_over: ms, b_commits: commits, changed: folderChanges(atB, now), a };
+}
+
+/** What a take-over's result says of its changed looks: nothing where there were none (a passing run's result
+ *  unchanged), else the looks, `steady_changes`. */
+export function changesShown(looks) {
+  return looks.length > 0 ? { steady_changes: looks } : {};
+}
+
+/** How many of `texts` hold `part`. */
+const count = (texts, part) => texts.filter((t) => t.includes(part)).length;
+
+/** What a person is told of a phone's single tab and its kept state, word for word: every such notice and the dialog's
+ *  words are these and nothing else. */
+const WORDS = [
+  /^This phone was taken over in another tab\.$/,
+  /^This phone is open in another tab: take it over from Home, or close it there\.$/,
+  /^The phone's state could not be kept \(.+\)\. Save a snapshot to keep this moment\.$/,
+  /^The phone's state is kept again\.$/,
+  /^This phone's state can't be kept here \(.+\): it runs, but nothing it does will be kept\. Save a snapshot to keep a moment: it comes as a download\.$/,
+  /^This phone's state is kept from now on\.$/,
+];
+
+/** Whether every notice of `texts` about a phone's tab or its kept state is one of [`WORDS`]. */
+const plain = (texts) => texts.filter((t) => /kept|another tab/.test(t)).every((t) => WORDS.some((w) => w.test(t)));
+
+/** The take-over dialog's words: its title and its line, word for word. */
+const DIALOG = [
+  "This phone is open in another tab",
+  "Taking it over stops it in the other tab. If that tab is closing, the phone starts here on its own.",
+];
+
+const sha256 = (b) => createHash("sha256").update(b).digest("hex");
+
+/** The kept files of a phone folder as the page reads them from the origin's storage (no handle asked): each one's
+ *  size and time, `null` where there is none. */
+function files(p, folder) {
+  return p.eval(`(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("ngfxe");
+    const out = {};
+    for (const path of ["media/upp.nor", "die.j0", "die.j1", "rtc.txt"]) {
+      try {
+        let d = root;
+        const parts = (${JSON.stringify(folder)} + "/" + path).split("/");
+        for (const x of parts.slice(0, -1)) d = await d.getDirectoryHandle(x);
+        const f = await (await d.getFileHandle(parts.at(-1))).getFile();
+        out[path] = { size: f.size, at: f.lastModified };
+      } catch {
+        out[path] = null;
+      }
+    }
+    return out;
+  })()`);
+}
+
+/** The kept files of a phone folder in whichever storage the page uses: in OPFS as `files` reads them; in IndexedDB (no
+ *  journal: its die is put whole) each file's size and SHA-256 through the core (`window.__ngfxe.hash`). */
+async function keptFiles(p, folder, idb) {
+  if (!idb) return files(p, folder);
+  const out = {};
+  for (const path of ["media/upp.nor", "rtc.txt"]) {
+    out[path] = await p.eval(`window.__ngfxe.hash(${JSON.stringify(`${folder}/${path}`)})`).catch(() => null);
+  }
+  return out;
+}
+
+/** Every file of a phone folder at any depth, as the page reads it from the origin's storage: each one's size and time
+ *  by path. Used only to report a failing take-over's changed look (`changedLook`), so a file absent at B's start is
+ *  named too; the verdict reads the kept files (`keptFiles`). */
+function listing(p, folder) {
+  return p.eval(`(async () => {
+    let d = await (await navigator.storage.getDirectory()).getDirectoryHandle("ngfxe");
+    for (const x of ${JSON.stringify(folder)}.split("/")) d = await d.getDirectoryHandle(x);
+    const out = {};
+    const walk = async (dir, at) => {
+      for await (const [name, h] of dir.entries()) {
+        if (h.kind === "directory") await walk(h, at + name + "/");
+        else {
+          const f = await h.getFile();
+          out[at + name] = { size: f.size, at: f.lastModified };
+        }
+      }
+    };
+    await walk(d, "");
+    return out;
+  })()`);
+}
+
+/** Whether two readings of a folder's kept files ([`keptFiles`]) say the same of each file: its size and time (OPFS)
+ *  or its size and SHA-256 (IndexedDB). */
+function same(a, b) {
+  return Object.keys(b).every((k) => {
+    const [x, y] = [a[k], b[k]];
+    if (x === null || y === null) return x === y;
+    return x.size === y.size && (x.sha256 ?? x.at) === (y.sha256 ?? y.at);
+  });
+}
+
+/** The app opened in another page of browser `b` at `at`, its toasts kept; returns once its Home is listed. */
+async function openApp(b, at, errors) {
+  const log = (l) => {
+    if (l.startsWith("exception") || l.startsWith("console.error")) errors.push(l);
+  };
+  const p = await openPage(b.cdp, "about:blank", log, { windowErrors: true });
+  await p.send("Page.addScriptToEvaluateOnNewDocument", { source: TOASTS });
+  await p.send("Page.navigate", { url: at });
+  await until(
+    async () => {
+      const s = await state(p);
+      return s && s.phase === "ready" && !s.model.scanning ? s : null;
+    },
+    120000,
+    "the app's Home in another page",
+  );
+  return p;
+}
+
+/** A page's running phone past its first commit of the kept state: its state. */
+const committed = (p, n = 1) =>
+  until(
+    async () => {
+      const s = await state(p);
+      return s?.phone.state === "running" && (s.core.stats?.persists ?? 0) >= n ? s : null;
+    },
+    120000,
+    "a commit of the running phone's state",
+  );
+
+/** Presses the phone instance `name`'s Start on Home as a person does: where it stands still and is what is at its
+ *  centre (a page just opened moves its cards while its skins load), checked to have taken (`pressTaken`). */
+async function startCard(p, name) {
+  await showPhone(p, name);
+  await pressTaken(p, "button", `Start ${name}`, { what: `${name}'s Start`, taken: startTaken, refusal: true });
+}
+
+/** Sets the origin's quota (`bytes`) or lifts it (`null`): the browser itself refuses what passes it. */
+async function quota(p, origin, bytes) {
+  await p.send("Storage.overrideQuotaForOrigin", bytes === null ? { origin } : { origin, quotaSize: bytes });
+}
+
+/** The origin's storage in use, bytes. */
+async function usage(p, origin) {
+  return (await p.send("Storage.getUsageAndQuota", { origin })).usage;
+}
+
+export function ownerScenes(h) {
+  /** `owner-take-over`: page A runs the phone; page B's Start asks (the phone is open in another tab); *Take it over
+   *  here*: A's phone stops at once, A is told, and A writes nothing more (the die and the journal as B left them at
+   *  its start, until B's first commit); A's Export (its tab brought to the front again, the card's menu and item
+   *  pressed through `phoneMenu`) reads the folder's committed state; B runs it. */
+  async function takeOver() {
+    const { b, p: a, errors } = await h.page({ preload: TOASTS });
+    const dl = await h.downloads(b);
+    try {
+      const made = await h.importDie(a);
+      const runA = await powerOn(a, 1);
+      const folder = runA.phone.folder.replace(/^this browser's /, "");
+      await committed(a);
+      const pb = await openApp(b, h.at, errors);
+      const name = (await state(pb)).phones.find((x) => x.key === made.key)?.name;
+      await startCard(pb, name);
+      const asked = await until(async () => ((await state(pb))?.dialog === "held" ? true : null), 30000, "B asked");
+      const words = await pb.eval(`document.querySelector("[data-held-ask]")?.textContent ?? ""`);
+      const tookOver = Date.now();
+      await pressTaken(pb, "[data-held-ask] button", "Take it over here", {
+        what: "Take it over here",
+        taken: (s) => s?.dialog !== "held" || null,
+      });
+      const aStopped = await until(
+        async () => {
+          const s = await state(a);
+          return s && !s.phone.open ? s : null;
+        },
+        30000,
+        "A's phone stopped",
+      );
+      const runB = await until(
+        async () => {
+          const s = await state(pb);
+          return s?.phone.state === "running" ? s : null;
+        },
+        90000,
+        "B's phone running",
+      );
+      // from B's start until its first commit: the folder's die and journal as B left them (A writes nothing)
+      const idb = String(runA.storage ?? "").includes("IndexedDB");
+      const atB = await keptFiles(pb, folder, idb);
+      // what a changed look is held to, for its report only: in OPFS the whole folder, so a file made since B's start
+      // is named too; in IndexedDB the kept files' readings (the core lists no folder there; it hashes a named file)
+      const read = (fixed) => (idb ? fixed : listing(pb, folder).catch(() => fixed));
+      const allAtB = await read(atB);
+      const steady = [];
+      const shown = [];
+      const commits = async () => (await state(pb))?.core.stats?.persists ?? 0;
+      for (;;) {
+        const before = await commits();
+        const now = await keptFiles(pb, folder, idb);
+        const sample = steadySample(before, await commits(), same(now, atB));
+        if (sample === null) break;
+        steady.push(sample);
+        if (sample === false && shown.length < CHANGES_SHOWN) {
+          const ms = Date.now() - tookOver;
+          const [all, aState, aSaid] = [
+            await read(now),
+            await state(a).catch(() => null),
+            await toasts(a).catch(() => null),
+          ];
+          shown.push(
+            changedLook({
+              look: steady.length,
+              ms,
+              commits: before,
+              atB: allAtB,
+              now: all,
+              a: {
+                said_taken_over: aSaid === null ? null : count(aSaid, "This phone was taken over in another tab"),
+                phone_open: aState?.phone?.open ?? null,
+                phone_state: aState?.phone?.state ?? null,
+              },
+            }),
+          );
+        }
+        await sleep(500);
+        if (steady.length > 60) break;
+      }
+      // A's Export, from its Home: the folder's committed state (B's, as it stands)
+      await showPhone(a, name).catch(async (e) => {
+        const s = await state(a);
+        throw new Error(
+          `${String(e.message)}; A: route ${s?.route}, phones ${JSON.stringify(s?.phones?.map((x) => [x.key, x.name, x.why]))}, phone ${JSON.stringify(s?.phone ?? null).slice(0, 300)}`,
+          { cause: e },
+        );
+      });
+      // A's tab in front again, as a person goes back to it: a page behind another draws no frames (its menu's motion
+      // waits on them); its card's menu and the item are pressed where each stands still, checked to have taken
+      await b.cdp.send("Target.activateTarget", { targetId: a.targetId });
+      await until(() => a.eval(`document.visibilityState === "visible" || null`), 10000, "A's tab in front");
+      await phoneMenu(a, name, "Export phone instance");
+      const zip = readFileSync(await zipWait(a, dl, errors));
+      const zipDie = zipEntry(zip, "media/upp.nor");
+      const now = idb
+        ? { committed: (await keptFiles(pb, folder, true))["media/upp.nor"]?.sha256 ?? null }
+        : await committedIn(pb, folder);
+      const aSaid = await toasts(a);
+      const verdict = steadyVerdict(steady);
+      const checks = {
+        asked: asked === true && words.includes("This phone is open in another tab"),
+        a_stopped: !aStopped.phone.open,
+        a_told: count(aSaid, "This phone was taken over in another tab") === 1,
+        b_runs: runB.phone.state === "running",
+        a_writes_nothing: verdict.ok,
+        a_export_committed: zipDie !== null && sha256(zipDie) === now.committed,
+        export_has_no_journal: !(zipNames(zip) ?? []).some((e) => /die\.j[01]$/.test(e.name)),
+        plain_words: DIALOG.every((d) => words.includes(d)) && plain(aSaid),
+        no_errors: errors.length === 0,
+      };
+      return {
+        ok: Object.values(checks).every(Boolean),
+        checks,
+        storage: runA.storage,
+        steady: verdict.words,
+        ...changesShown(shown),
+        files_at_b: atB,
+        said: aSaid,
+        errors,
+      };
+    } finally {
+      dl.remove();
+      await b.close();
+    }
+  }
+
+  /** `owner-wait`: page A runs the phone; page B's Start asks; A's tab closes: B's phone starts by itself, without
+   *  *Take it over here*, within the wait (from A's close to B's phone running). */
+  async function waitForTab() {
+    const { b, p: a, errors } = await h.page({ preload: TOASTS });
+    try {
+      const made = await h.importDie(a);
+      await powerOn(a, 1);
+      await committed(a);
+      const pb = await openApp(b, h.at, errors);
+      const name = (await state(pb)).phones.find((x) => x.key === made.key)?.name;
+      await startCard(pb, name);
+      await until(async () => ((await state(pb))?.dialog === "held" ? true : null), 30000, "B asked");
+      const t0 = Date.now();
+      await b.cdp.send("Target.closeTarget", { targetId: a.targetId });
+      const runB = await until(
+        async () => {
+          const s = await state(pb);
+          return s?.phone.state === "running" ? s : null;
+        },
+        60000,
+        "B's phone running by itself",
+      );
+      const ms = Date.now() - t0;
+      const checks = {
+        b_runs: runB.phone.state === "running",
+        within_the_wait: ms < 30000,
+        no_take_over: runB.dialog !== "held",
+        no_errors: errors.length === 0,
+      };
+      return { ok: Object.values(checks).every(Boolean), checks, close_to_running_ms: ms, errors };
+    } finally {
+      await b.close();
+    }
+  }
+
+  /** `owner-restored`: the phone made, then two pages opened at once on its `?power=` address (as a browser's tabs
+   *  restored together): one runs and keeps it; the other is told it is open in another tab and runs nothing. */
+  async function restored() {
+    const { b, p: first, errors } = await h.page({ preload: TOASTS });
+    try {
+      const made = await h.importDie(first);
+      const at = `${h.at}${h.at.includes("?") ? "&" : "?"}power=${encodeURIComponent(made.key)}`;
+      const [p1, p2] = await Promise.all([openApp(b, at, errors), openApp(b, at, errors)]);
+      // one runs it; the other is refused, or asks, within the core's wait and a little more
+      const settled = await until(
+        async () => {
+          const [s1, s2] = [await state(p1), await state(p2)];
+          const runs = [s1, s2].filter((s) => s?.phone.state === "running");
+          const other = [s1, s2].find((s) => s?.phone.state !== "running");
+          const told =
+            other !== undefined && (other.dialog === "held" || JSON.stringify(other).includes("open in another tab"));
+          return runs.length === 1 && told ? { s1, s2 } : null;
+        },
+        90000,
+        "one page running the phone, the other told",
+      );
+      const runner = settled.s1.phone.state === "running" ? p1 : p2;
+      await committed(runner);
+      const [after1, after2] = [await state(p1), await state(p2)];
+      const checks = {
+        one_runs: [after1, after2].filter((s) => s.phone.state === "running").length === 1,
+        it_keeps: (await state(runner)).core.stats.persists >= 1,
+        no_errors: errors.length === 0,
+      };
+      return {
+        ok: Object.values(checks).every(Boolean),
+        checks,
+        states: [after1.phone.state, after2.phone.state],
+        dialogs: [after1.dialog, after2.dialog],
+        errors,
+      };
+    } finally {
+      await b.close();
+    }
+  }
+
+  /** `kept-refused`: the running phone's commits refused by the origin's quota (the browser's own refusal), in
+   *  IndexedDB, whose die is put whole each commit (OPFS journal records go into room its files already have, which no
+   *  quota takes back; the unit tests cover its cut commits): one notice, quiet retries; with the quota lifted the next
+   *  commit is kept, reported once, and the state moves on; then a reload and Export from Home: the committed state, no
+   *  journal. */
+  async function refused() {
+    const { b, p, errors } = await h.page({ preload: TOASTS });
+    const dl = await h.downloads(b);
+    const origin = new URL(h.at).origin;
+    try {
+      const made = await h.importDie(p);
+      const run = await powerOn(p, 1);
+      const folder = run.phone.folder.replace(/^this browser's /, "");
+      // the quota passed before the first commit, which carries the boot's own writes: a record the journal has no room
+      // for yet (a write within a file's room is never refused, whatever the quota)
+      const idb = String(run.storage ?? "").includes("IndexedDB");
+      // the state the folder holds: OPFS's die with its journal's newest record over it, IndexedDB's die record
+      const held = async () =>
+        idb
+          ? { committed: (await keptFiles(p, folder, true))["media/upp.nor"]?.sha256 ?? null, newest: null }
+          : committedIn(p, folder);
+      const before = await held();
+      await quota(p, origin, (await usage(p, origin)) + 16 * 1024);
+      // a refusal reported, then quiet for at least two more periodic attempts (10 s, then 20 s)
+      await told(
+        p,
+        until(async () => (count(await toasts(p), "could not be kept") >= 1 ? true : null), 60000, "the refusal"),
+      );
+      await sleep(32000);
+      const during = await toasts(p);
+      await quota(p, origin, null);
+      await until(async () => (count(await toasts(p), "is kept again") >= 1 ? true : null), 200000, "kept again");
+      const again = await held();
+      const said = await toasts(p);
+      // reload, then Export from Home
+      await stop(p);
+      await until(async () => (await state(p))?.closing === false, 150000, "the stopped phone's files written");
+      const kept = await held();
+      await p.reload();
+      await until(
+        async () => {
+          const s = await state(p);
+          return s && s.phase === "ready" && !s.model.scanning ? s : null;
+        },
+        120000,
+        "Home after the reload",
+      );
+      const name = (await state(p)).phones.find((x) => x.key === made.key)?.name;
+      await phoneMenu(p, name, "Export phone instance");
+      const zip = readFileSync(await zipWait(p, dl, errors));
+      const zipDie = zipEntry(zip, "media/upp.nor");
+      const checks = {
+        refused_said_once: count(during, "could not be kept") === 1 && count(during, "Save a snapshot") >= 1,
+        not_kept_again_while_refused: count(during, "is kept again") === 0,
+        kept_again_said_once: count(said, "is kept again") === 1,
+        // the commit after the quota went holds what the refused ones carried: the state moved on (OPFS: a newer
+        // record over the state before)
+        record_after: idb
+          ? again.committed !== null && again.committed !== before.committed
+          : again.newest !== null && (before.newest === null || again.newest > before.newest),
+        export_committed: zipDie !== null && sha256(zipDie) === kept.committed,
+        export_has_no_journal: !(zipNames(zip) ?? []).some((e) => /die\.j[01]$/.test(e.name)),
+        plain_words: plain(said),
+        no_errors: errors.length === 0,
+      };
+      return { ok: Object.values(checks).every(Boolean), checks, said, before, again, kept, errors };
+    } finally {
+      await quota(p, origin, null).catch(() => {});
+      dl.remove();
+      await b.close();
+    }
+  }
+
+  /** `kept-unopened`: the origin's quota passed before the phone starts, so its keep cannot open: the phone runs
+   *  anyway, the bar's mark up while it lasts, reported once; a snapshot comes as a download; with the quota lifted the
+   *  keep opens by itself (the mark gone, "kept from now on" reported once) and the state is kept. */
+  async function unopened() {
+    const { b, p, errors } = await h.page({ preload: TOASTS });
+    const dl = await h.downloads(b);
+    const origin = new URL(h.at).origin;
+    try {
+      const made = await h.importDie(p);
+      await quota(p, origin, (await usage(p, origin)) + 64 * 1024);
+      const name = (await state(p)).phones.find((x) => x.key === made.key)?.name;
+      const run = await powerOn(p, 1, name);
+      const mark = () => p.eval(`document.querySelector("[data-not-kept]")?.getAttribute("title") ?? null`);
+      const marked = await until(mark, 30000, "the bar's mark");
+      await sleep(20000);
+      const still = await mark();
+      const said = await toasts(p);
+      // a snapshot: a download, whatever the storage
+      await click(p, '[role="menuitem"]', "Emulator");
+      await click(p, '[role="menuitem"]', "Save snapshot");
+      const snap = await dl.wait(".snap");
+      const snapBytes = statSync(snap).size;
+      await quota(p, origin, null);
+      await told(
+        p,
+        until(async () => (count(await toasts(p), "kept from now on") >= 1 ? true : null), 60000, "kept again"),
+      );
+      const gone = await until(async () => ((await mark()) === null ? true : null), 15000, "the mark gone");
+      const kept = await committed(p, 1);
+      const after = await toasts(p);
+      const checks = {
+        runs: run.phone.state === "running",
+        marked: marked !== null && marked.includes("Save a snapshot") && still !== null,
+        said_once: count(said, "can't be kept here") === 1,
+        snapshot_downloaded: snapBytes > 0,
+        kept_from_now_on_once: count(after, "kept from now on") === 1,
+        mark_gone: gone === true,
+        kept_after: kept.core.stats.persists >= 1,
+        plain_words: plain(after),
+        no_errors: errors.length === 0,
+      };
+      return {
+        ok: Object.values(checks).every(Boolean),
+        checks,
+        said: after,
+        mark: marked,
+        snapshot: snapBytes,
+        errors,
+      };
+    } finally {
+      await quota(p, origin, null).catch(() => {});
+      dl.remove();
+      await b.close();
+    }
+  }
+
+  return {
+    "owner-take-over": takeOver,
+    "owner-wait": waitForTab,
+    "owner-restored": restored,
+    "kept-refused": refused,
+    "kept-unopened": unopened,
+  };
+}

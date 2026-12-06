@@ -1,0 +1,75 @@
+schema: 7
+designator: "RM-429"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-429"
+    packages: 8
+    mcu_sw_versions: 8
+    first_version: "02.0"
+    last_version: "03.56"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 1
+
+builds:
+  - build: "a4a02ab24e29a6474a272ba8383f8c08aa93e28f45d0f010bc595d7fa9f73af6"
+    version: "03.53"
+    version_source: "identity-block"
+    date: "24-07-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-429"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "0303192101023000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm429__03.53.mcusw"
+        size: 16858571
+        sha256: "a4a02ab24e29a6474a272ba8383f8c08aa93e28f45d0f010bc595d7fa9f73af6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1416682
+        code_id: "e4b5471ed37509ac91053cb0d6baf5b80d004f6cafee8207217ffad9bc04c5c0"
+    packages:
+      - file: "3160a_02.0_sw03.56.exe"
+        size: 82896793
+        sha256: "1c572311983974276fad11d709d19ace3b76fa11884cc3e060d4bb4c1e579956"
+  - build: "ef79e1e97bda34397ff939db6e1165058448d1eaaecd70401be756221090977e"
+    version: "03.56"
+    version_source: "identity-block"
+    date: "07-10-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-429"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+      - "0303192101023000"
+      - "030C192101023000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm429__03.56.mcusw"
+        size: 16862110
+        sha256: "ef79e1e97bda34397ff939db6e1165058448d1eaaecd70401be756221090977e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01380000"
+        size: 1416682
+        code_id: "e4b5471ed37509ac91053cb0d6baf5b80d004f6cafee8207217ffad9bc04c5c0"
+    packages:
+      - file: "3160a_02.0_sw03.56.exe"
+        size: 82896793
+        sha256: "1c572311983974276fad11d709d19ace3b76fa11884cc3e060d4bb4c1e579956"

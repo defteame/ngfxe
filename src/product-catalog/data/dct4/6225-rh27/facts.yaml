@@ -1,0 +1,433 @@
+schema: 7
+
+summary:
+  designator: "RH-27"
+  aliases: []
+  model: "6225"
+  names:
+    - "6225"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S40 1st"
+  announced: "2003-09-11"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 27
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/6225-rh27/lead.webp"
+    original_format: "tif"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/"
+    image_url: "https://web.archive.org/web/20051229101541id_/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/n6225_front_white_high.zip"
+    date_read: "2026-10-09"
+    sha256: "895872a6f6c3124a93d926dd902a42924e94b5be478883b52c97c476cbae4e4b"
+    bytes: 2320108
+    width: 620
+    height: 930
+    file_sha256: "24e3c19c60885b92edbd96027070721cdb673bbd8e8123f4614191ab50095fa0"
+    file_bytes: 21320
+    file_width: 620
+    file_height: 930
+    note: "the view as the catalog's photo pass recorded it: front, slightly tilted; white/silver with dark red sides, front, slightly tilted; Nokia press photo, from the Asia-Pacific press site's high-resolution download; the source is a folder: Nokia Asia-Pacific press downloads folder; no listing page captured"
+
+identity:
+  designator:
+    value: "RH-27"
+    evidence: "[C]"
+    source: "prior:manifest row 57"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/9rh27bb p. 4; 14rh27sys p. 4"
+  names:
+    value: "Nokia 6225"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/2rh27gen p. 3"
+  relations:
+    value: "none; power diagram titled 'Lancelot', baseband described as based on the DCT4 'Apollo' engine"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/9rh27bb p. 4-5"
+  radio:
+    value: "CDMA tri-mode: 1900/800 MHz CDMA + 800 AMPS, 1XRTT; GPS (E-911)"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/2rh27gen p. 3-4"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "platform not named"
+    - value: "128x128 colour display, changeable fonts"
+      evidence: "[C:fw]"
+      source: "doc:rh27/L3 L4 Issue 1 2003-11/2rh27gen p. 3"
+    - value: "S40 1st"
+      evidence: "[W]"
+      source: "Wikipedia, 'List of Nokia products' (read 2026-10-08)"
+  announced:
+    value: "2003-09-11"
+    evidence: "[W]"
+    source: "https://www.sec.gov/Archives/edgar/data/924613/000110465903021974/a03-3806_16k.htm, read 2026-10-10"
+    note: "Nokia's release: Nokia's release of 11 September 2003 (Sao Paulo), as enclosed in its Form 6-K: 'Nokia introduced its first CDMA camera phone, the Nokia 6225' [SEC EDGAR, Nokia's Form 6-K]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "manual Issue 1 11/2003 (parts chapter footer: Amendment 12/2003)"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/9rh27bb p. 4"
+
+silicon:
+  family:
+    value: "upp (CDMA)"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/9rh27bb p. 4"
+  main_asic:
+    - value: "UPP8M V3.5 F751542I UBGA144 C035, D400, 4375019"
+      evidence: "[C:fw]"
+      source: "doc:rh27/L3 L4 Issue 1 2003-11/3rh27parts p. 25"
+    - value: "the system module chapter says that RH-27 uses 'UPP8Mv2.4' (text shared with the RH-25 manual)"
+      evidence: "[C:fw]"
+      source: "doc:rh27/L3 L4 Issue 1 2003-11/14rh27sys p. 7"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "core not named"
+  clocks:
+    value: "19.2 MHz VCTCXO (G503, 4510435); 32 kHz crystal (B200); GPS TCXO 16.368 MHz (B002)"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/3rh27parts p. 25; 9rh27bb p. 4"
+  dsp:
+    - value: "one DSP inside the UPP; separate GPS baseband ASIC"
+      evidence: "[C:fw]"
+      source: "doc:rh27/L3 L4 Issue 1 2003-11/9rh27bb p. 4; 3rh27parts p. 25"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 57)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMK W-Dog ENA TO21 TFBGA168, D200, 4370825"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/3rh27parts p. 25"
+  companions:
+    - value: "camera hardware accelerator STV0900 V4.0 6x6 BGA (D970, 4371103); GPS: TWL5001 GPS BB ASIC V1.2 (D051, 4370947) + GPS RX TRF5101 PG2.1 (N001, 4370953); FM receiver; LM4855 amplifier"
+      evidence: "[C:fw]"
+      source: "doc:rh27/L3 L4 Issue 1 2003-11/3rh27parts p. 25"
+    - value: "Nokia's later soldering table lists D051 as 'TWL5001 GPS BB ASIC V2.0 UBGA143', 4371001"
+      evidence: "[C:fw]"
+      source: "doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RH-27.zip/Soldering_Profiles_APR_RH-27_6225_leaded.xls sheet 'RH-27' (D051 row)"
+  rf:
+    value: "BatmanD RX RFIC (N701, 4370851); RobinD converter (N601, 4370857); Alfred LNA/mixer (N750, 4375161); Hornet RF2357 (N602); Tomcat RF2356 (N603); PLL LMX2310U (N507); PAs RF9209 CDMA800 (N801) and Nimbus RF9318 CDMA1900 (N802)"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/3rh27parts p. 25"
+
+memory:
+  flash:
+    - value: "128 Mbit NOR in the combo D450 'Combo 128M NOR + 8M SRAM TBGA48' 4341501"
+      evidence: "[C:fw]"
+      source: "doc:rh27/L3 L4 Issue 1 2003-11/3rh27parts p. 25; 9rh27bb p. 4"
+    - value: "the system module chapter says '64-Mbit Flash/4-Mbit SRAM combo' (shared text)"
+      evidence: "[C:fw]"
+      source: "doc:rh27/L3 L4 Issue 1 2003-11/14rh27sys p. 4, p. 13"
+  ram:
+    value: "8 Mbit SRAM in the combo + 8 Mbit inside the UPP"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/3rh27parts p. 25; 14rh27sys p. 13"
+  nand_combo:
+    value: "combo NOR 128 Mbit + SRAM 8 Mbit (4341501) in the manual; the later soldering table lists D450 'COMBO 128M NOR + 16M UTRAM FBGA44', 4347029; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/3rh27parts p. 25; doc:service-bulletins/BGA Support/OK APR 5000 profiles/Soldering Profile APR-5000 for RH-27.zip/Soldering_Profiles_APR_RH-27_6225_leaded.xls sheet 'RH-27' (D450 row)"
+  card:
+    value: "none; R-UIM (SIM connector X386)"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/2rh27gen p. 3; 3rh27parts p. 26"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not described"
+
+parts:
+  display:
+    value: "128x128 colour (CSTN 130x130, 12-bit, 4096 colours in the system chapter); LCD module 4850291"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/2rh27gen p. 3; 14rh27sys p. 12; 3rh27parts p. 4"
+  keypad:
+    value: "bar, ITU-T; keymat with five individual keys for multiple key pressing"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/14rh27sys p. 4, p. 21"
+  camera:
+    value: "integrated VGA camera module (4858023, connector X970) through the STV0900 accelerator"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/2rh27gen p. 3; 3rh27parts p. 4, p. 25-26; 9rh27bb p. 22"
+  audio:
+    value: "stereo amplifier LM4855 (N150, 4341417), speaker for MIDI ringing tones"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/3rh27parts p. 25; 14rh27sys p. 15-16"
+  fm:
+    - value: "integrated FM radio: TEA5767HN (N356, 4341427) on board; a dedicated FM chapter exists"
+      evidence: "[C:fw]"
+      source: "doc:rh27/L3 L4 Issue 1 2003-11/2rh27gen p. 3; 3rh27parts p. 25"
+    - value: "the system chapter says 'as an accessory' (shared text)"
+      evidence: "[C:fw]"
+      source: "doc:rh27/L3 L4 Issue 1 2003-11/14rh27sys p. 4"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/2rh27gen p. 3"
+  irda:
+    value: "IrDA 1.3 module 1.152 Mbit/s (N350, 4860181)"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/3rh27parts p. 25"
+  usb:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/14rh27sys p. 19"
+  connector:
+    value: "14-pin Tomahawk system connector (X101, 5460061) with ACI; battery BLD-3 780 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/14rh27sys p. 19; 3rh27parts p. 26; 9rh27bb p. 4"
+  vibra:
+    value: "internal vibra"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/2rh27gen p. 3"
+  lights:
+    value: "LEDs for the LCD and eight for the keypad through a DC/DC LED driver (TK11851, N300)"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/9rh27bb p. 21; 3rh27parts p. 25"
+  sensors:
+    value: null
+    evidence: "[U]"
+    note: "none named"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "camera + FM + GPS + IR on a CDMA DCT-4 engine; the system module chapter is largely the RH-25 text and contradicts the parts list"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/14rh27sys p. 4, p. 7"
+
+boards:
+  engine:
+    value: "parts list 'RH-27 (6225) EDMS Issue 8.14 Code: 0202094'; PWB assy 0202094"
+    evidence: "[C:fw]"
+    source: "doc:rh27/L3 L4 Issue 1 2003-11/3rh27parts p. 9; 2rh27gen p. 4"
+  hwid:
+    value: "given in boards.engine: the reading has one cell for the boards and their hardware ids"
+    evidence: "[D]"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (6225.zip, 27 packages); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 2 packages byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "27 packages; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 57"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its UPP image decrypts end to end"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "ruim"
+    basis: "documents"
+    from:
+      - "memory.card"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+  - item: "gps-twl5001"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "lm4855"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-utram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.companions"
+      kind: "record"
+      record: "consistent with prior work"
+      finding: "later parts in Nokia's soldering table: GPS ASIC TWL5001 V2.0 (4371001), combo 128M NOR + 16M UTRAM (4347029)"
+      source: "reading:dct4: soldering table"
+    - about: "silicon.main_asic"
+      kind: "documents"
+      record: null
+      finding: "the system-module chapter is the RH-25 text (UPP8Mv2.4, 64 + 4 Mbit combo, FM as an accessory) against the parts list (UPP8M V3.5, 128 + 8 Mbit, TEA5767HN on board)"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 57
+      designator: "RH-27"
+      family: "UPP8M v3.x"
+      model: "6225"
+      network: "CDMA"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMK"
+      packages: 27
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "doc:rh27: L1/L2 1.0 2004-10, L3/L4 Issue 1 2003-11 (15 chapters incl. GPS and FM radio), schematics Issue 2 2004-12. Read: gen p. 3-5, sys p. 4-7, 12-19, bb p. 4-5, 21-22, parts p. 4, 9, 25-26. No service bulletins."
+  documents_status: null
+  web: []

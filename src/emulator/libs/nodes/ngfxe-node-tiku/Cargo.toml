@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-node-tiku"
+description = "The TIKU node: the TIKU line's SoC composition"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the builder's signature, build types and time base; the traits the node implements
+ngfxe-emu-core = { workspace = true }
+# the state visit's interface (`Visit`, `Visitor`, `Skip`)
+ngfxe-emu-state = { workspace = true }
+# the view, the stores, the device set
+ngfxe-emu-bus = { workspace = true }
+# the poll detector, DR4T records, probes and the coverage table on the MCU's bus
+ngfxe-emu-instruments = { workspace = true }
+# the board and node the builder resolved
+ngfxe-desc = { workspace = true }
+# the MCU: the TI925T
+ngfxe-cpu-arm = { workspace = true }
+# the DSPs' bus, configuration and interrupt lines
+ngfxe-cpu-c55x = { workspace = true }
+# the 2G body's blocks in TIKU's revisions, the PDA generation's, TIKU's own and the DSP pages
+ngfxe-ip-upp = { workspace = true }
+ngfxe-ip-wd2 = { workspace = true }
+ngfxe-ip-tiku = { workspace = true }
+ngfxe-ip-lead3 = { workspace = true }
+# the two DSPs, each a Lead3 agent over the node's bus
+ngfxe-subsys-lead3 = { workspace = true }
+# memories, the trace window, the power chip, the current gauge, the FM tuner, the IrDA transceiver, the panel
+ngfxe-part-display = { workspace = true }
+ngfxe-part-mem = { workspace = true }
+# the built-in test card behind the T=0 engine
+ngfxe-part-sim = { workspace = true }
+ngfxe-part-trace = { workspace = true }
+ngfxe-pmic-uem = { workspace = true }
+ngfxe-part-power = { workspace = true }
+ngfxe-part-wireless = { workspace = true }
+# the A-DSP's sound to the host
+ngfxe-part-audio = { workspace = true }
+
+[features]
+# LLE mode's half: the DSP cores. Without it the node builds with both cores held in reset.
+dsp-lle = ["ngfxe-subsys-lead3/dsp-lle", "ngfxe-emu-core/dsp-lle"]
+
+[dev-dependencies]
+# a registered board's resolved node, from the family crate (not the catalogue's feature)
+ngfxe-products-tiku = { workspace = true }

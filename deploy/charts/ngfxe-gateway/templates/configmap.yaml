@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# The gateway's configuration (its variables; the gate's from a Secret when gate.secretName names one).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "ngfxe-gateway.labels" . | nindent 4 }}
+data:
+  {{- include "ngfxe-gateway.config" . | nindent 2 }}

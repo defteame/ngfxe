@@ -1,0 +1,1446 @@
+// SPDX-License-Identifier: MPL-2.0
+// The app's state (Zustand): the launcher's model as the core last sent it, the row chosen and the options shown for
+// it, the running phone as the view shows it, the dialogs, the theme. Every change the person makes goes through an
+// action here, and every answer of the core comes back as an event this store takes; components only read and call. The
+// core and the page's side effects (downloads, the audio context, the file pickers, stored preferences) are given to
+// the store, so a test drives it with the mock core and fakes. The domains come in as slices spread into this store:
+// the pre-built images' offer (`./premade.ts`), the phones (`./phones.ts`), the live camera and microphone
+// (`./live.ts`), the install queue (`./content.ts`), the multimedia messages (`./mms.ts`), *Try it* (`./tryIt.ts`), the
+// privacy notice (`./privacy.ts`) and the UI (`./ui.ts`).
+//
+// The DSP is each phone's own (LLE, the phone's DSP code on the core's LLE module, by default; or HLE), changed On
+// restart: starting a phone of the other DSP starts the core's other module first (`Core.setDsp`), and the page's
+// preference (`ngfxe.dsp`) follows the phone last started. In LLE mode each sound the phone makes is also kept whole,
+// in machine time (the core's `sound-lle-*.wav`), offered to save rather than saved at once (`sounds`). Power on never
+// waits without a word: a phone kept under another machine behaviour is asked about (keep it, or start afresh: `dialog:
+// "kept"`), and a wait for the browser's camera or microphone prompt is said and can be cancelled.
+
+import { createStore } from "zustand/vanilla";
+
+import type {
+  Core,
+  Face,
+  Library,
+  Look,
+  PhoneCommand,
+  PhoneOptions,
+  PickFor,
+  RestartFrom,
+  Support,
+} from "../core/types";
+import { dspAllowed, firmwareOf } from "../model/library/models";
+import { imageFileName } from "../model/library/imageName";
+import { isTake } from "../model/options/dsp";
+import { takeAt } from "../model/status/takeWords";
+import { keptSounds, soundsKeptOf } from "../model/options/soundsKept";
+import { hostCan } from "./can";
+import { AUDIO_QUEUE_KEY, audioQueueOf, PAGE_DEFAULT } from "./audioQueue";
+import { checkOptions, defaultOptions } from "../model/options/options";
+import { errorText } from "../shared/lib/text";
+import { contentSlice } from "./content";
+import { phonesSlice } from "./phones";
+import { clampScale } from "../model/skin/layout";
+import {
+  chosen,
+  nextScale,
+  optionsSize,
+  sameMeasure,
+  sameSize,
+  shownScale,
+  type Size,
+  sizeKey,
+  sizeOf,
+  sizeText,
+} from "../model/skin/size";
+import { shownSkin } from "../model/skin/shown";
+import { poseWords, shownPose } from "../model/skin/views";
+import { HUE_KEY, MODE_KEY, readAppearance } from "@ngfxe/ui-kit/theme";
+import { VibraMotor } from "../model/feel/motor";
+import { LightsHub, signals } from "../model/lights/lights";
+import { RELEASE_STAGE, stageByDefault } from "../model/stage/rule";
+import type { ThemeStage } from "@ngfxe/ui-tokens/theme";
+import { drawnAsLights } from "../model/status/wave";
+import { emptyStatus, failed } from "../model/status/status";
+import { relayBanner } from "../model/status/relayWords";
+import { liveSlice } from "./live";
+import { logSlice } from "./log";
+import type { PickWhat } from "../core/files";
+import { isSkinFile } from "../model/input/dropRoute";
+import { mmsSlice } from "./mms";
+import { premadeSlice } from "./premade";
+import { privacySlice } from "./privacy";
+import { tryItSlice } from "./tryIt";
+import { COUNTS_KEY } from "./counts";
+import { keptAfter, keyPressed, onLine, popPortSteps } from "../model/options/plugs";
+import { failed as failedSaves, listed, startedOrStopped, takenOver } from "../model/options/saved";
+import { feelSlice, followMotor, followVibra } from "./feel";
+import { runWindowCommand } from "./windowCommands";
+import { freeWithin, heldElsewhere, lockOfKey, takeOver } from "../core/owner";
+import { DSP_KEY } from "../core/dsp";
+import { skinsSlice } from "./skins";
+import { uiSlice } from "./ui";
+import { diag, diagNow } from "../shared/lib/diag";
+import type { AppState, AppStore, Deps, Message, PhoneSession, PlayingSound, Stage } from "./state";
+
+/** How long a Start waits for a phone another tab holds to be let go (a tab that ended), ms: the core's own wait
+ *  (`ngfxe-app-driver`'s `web/owner.rs`). */
+const HELD_WAIT_MS = 30_000;
+
+export type { PickWhat };
+
+/** The state's types (`./state.ts`), where the store's readers take them. */
+export type {
+  AppState,
+  AppStore,
+  Deps,
+  DownloadLine,
+  KeptAsk,
+  KeyLogLine,
+  Message,
+  PhoneSession,
+  PlayingSound,
+  SoundTake,
+  Stage,
+} from "./state";
+
+/** Each picker as the host's own dialog asks for it (`host_dialogs`). */
+const PICK_FOR: Record<PickWhat, PickFor> = {
+  images: "images",
+  folder: "folder",
+  instance: "instance",
+  camera: "camera",
+  mic: "mic",
+  snapshot: "snapshot",
+  content: "content",
+  skin: "skin",
+  "skin-folder": "skin_folder",
+};
+
+/** The UI slice's names (`./ui.ts`), where the store's readers take them. */
+export {
+  BAR_KEY,
+  DEVELOPER_KEY,
+  DEVELOPER_SECTION,
+  DITHER_AMOUNT_KEY,
+  DITHER_KIND_KEY,
+  ditherGainOf,
+  ditherInUse,
+  groupOf,
+  IMMERSIVE_KEY,
+  MEDIA_GROUP,
+  MENU_SECTIONS,
+  menuOpenOf,
+  menuSections,
+  menuShown,
+  NO_SECTION,
+  sectionOf,
+  stripShown,
+  type DialogName,
+  type MenuAt,
+  type MenuSection,
+  type MenuState,
+} from "./ui";
+/** The colour mode and the hue presets: the origin's, which the firmware studio's page shares
+ *  (`@ngfxe/ui-kit/theme`). */
+export { HUES, type Hue, type Mode } from "@ngfxe/ui-kit/theme";
+/** The phone's stage, in the menus' order: **Minimal** (the plain backdrop and the floor), **Screen light** (stored
+ *  as `dynamic`: a light behind the phone whose colours follow its screen) and **Phone lights** (`lights`: the light
+ *  of the phone's own lights, offered where its face lists a light that signals). The default is the phone's
+ *  ([`stageFor`]); a person's own choice is kept per model. */
+export const STAGES = ["minimal", "dynamic", "lights"] as const satisfies readonly Stage[];
+
+/** The stage's settings offered: the three while a phone whose face lists a light that signals runs, else Minimal and
+ *  Screen light. */
+export function offeredStages(s: Pick<AppState, "phone">): readonly Stage[] {
+  return s.phone !== null && signals(s.phone.face.lights) ? STAGES : TWO_STAGES;
+}
+
+const TWO_STAGES: readonly Stage[] = ["minimal", "dynamic"];
+
+/** Where the whole app's choice of stage is kept, per browser. */
+export const STAGE_KEY = "ngfxe.stage";
+
+/** Where a choice of stage made while a phone of the model `product` runs is kept, per browser. */
+export function stageKey(product: string): string {
+  return `${STAGE_KEY}.model.${product}`;
+}
+
+/** A kept stage read back: one of the three, else no choice (`null`: nothing kept, or a retired setting). */
+export function keptStage(v: string | null): Stage | null {
+  return v === "minimal" || v === "dynamic" || v === "lights" ? v : null;
+}
+
+/**
+ * The stage a phone of the model `product` shows (`lights`: its face lists a light that signals), with the running
+ * theme's rule (`rule`) giving its default. A person's own choice wins:
+ *
+ * 1. their choice for that model (`stageKey`), made while one ran; Phone lights only where it has lights that signal;
+ * 2. else their choice for the whole app (`STAGE_KEY`, made with no phone running or before the stage had its third
+ *    setting): Minimal everywhere (it outranks every phone's default); Screen light where the phone's default is
+ *    Minimal, never in place of a default of Phone lights (a choice made before that setting existed says nothing of
+ *    it);
+ * 3. else the phone's default by the theme's rule (`../model/stage/rule.ts`): the theme's default stage, but Phone
+ *    lights on the products it names where the face has lights that signal (Minimal where not).
+ *
+ * With no phone (`product` null, `lights` false) it is the whole app's choice, else the theme's default.
+ */
+export function stageFor(
+  prefs: (key: string) => string | null,
+  product: string | null,
+  lights: boolean,
+  rule: ThemeStage = RELEASE_STAGE,
+): Stage {
+  const own = product === null ? null : keptStage(prefs(stageKey(product)));
+  if (own !== null && (own !== "lights" || lights)) return own;
+  const byDefault = stageByDefault(rule, product, lights);
+  const all = keptStage(prefs(STAGE_KEY));
+  if (all === "minimal") return "minimal";
+  if (all === "dynamic" && byDefault === "minimal") return "dynamic";
+  return byDefault;
+}
+
+/** How many lines of the session's log are kept (the failure view shows the last 30). */
+export const LOG_TAIL = 400;
+/** How many of the links' own lines are kept. */
+const LINK_TAIL = 32;
+
+/** `old` and `more` after it, their last `n` lines (made once: no copy of the whole kept first). */
+export function tailOf(old: readonly string[], more: readonly string[], n: number): string[] {
+  if (more.length >= n) return more.slice(-n);
+  const room = n - more.length;
+  return [...(old.length > room ? old.slice(-room) : old), ...more];
+}
+
+/** A host link's own line (`FBUS client 127.0.0.1:5555 connected at step N`), not a frame (`<<`, `>>`). */
+export function isLinkLine(l: string): boolean {
+  return (l.startsWith("FBUS ") || l.startsWith("IR ")) && !l.includes(" << ") && !l.includes(" >> ");
+}
+/** How long a notice stays on the hint line, milliseconds. */
+export const NOTICE_MS = 6000;
+/** The phone's commands whose answer is a core notice saying what will happen: the network's (a text message, a
+ *  multimedia message, a call, a hang-up, the operator's settings, a suite offered over the air, answered once the
+ *  network has it at the machine's next stop). Their answer is a toast as well as the hint line's, since the person
+ *  who just gave the command looks for it (`../app/Toasts.tsx`). */
+const ANSWERED: ReadonlySet<PhoneCommand["cmd"]> = new Set([
+  "sms",
+  "mms_in",
+  "call",
+  "hangup",
+  "settings",
+  "ota_offer",
+]);
+/** How long after one of those commands its answer comes, at most, milliseconds: the core answers while it takes the
+ *  command, so its notice is the next one the page hears. */
+const ANSWER_MS = 1500;
+
+/** How long a notice stands on the hint line, and as a toast where it answers a command: six seconds, or as long as
+ *  its words take to read (60 ms a character; the settings' answers are 180 to 260). */
+export function noticeMs(text: string, answers: boolean): number {
+  return answers ? Math.max(NOTICE_MS, 60 * text.length) : NOTICE_MS;
+}
+/** The key log's length. */
+const KEY_LOG = 64;
+/** How many of the files handed to the browser are remembered (the test drivers read them). */
+const DOWNLOADS_KEPT = 16;
+
+/** The options a row's phone runs with: its own, else the library's defaults. */
+function optionsFor(lib: Library | null, key: string): PhoneOptions {
+  const own = lib?.options.find(([k]) => k === key)?.[1];
+  return { ...(own ?? lib?.defaults ?? defaultOptions()) };
+}
+
+/** A row's machine panel. */
+export function panelOf(lib: Library | null, key: string | null) {
+  if (key === null) return undefined;
+  return lib?.panels.find(([k]) => k === key)?.[1];
+}
+
+/** Whether a person is editing the store's draft: a phone's Configure sheet open, or a new phone's dialog configuring. */
+export function editingDraft(s: Pick<AppState, "sheet" | "flow">): boolean {
+  return s.sheet?.kind === "configure" || s.flow.configuring;
+}
+
+/** The phone or firmware image to act on: the one chosen if it is still listed, else the first firmware image that
+ *  can run, else the first phone that can, else the first listed. The choice is the page's own; the core keeps none. */
+function reconcile(lib: Library, selected: string | null): string | null {
+  const keys = [...lib.images.map((i) => i.key), ...lib.phones.map((p) => p.key)];
+  if (selected !== null && selected !== "" && keys.includes(selected)) return selected;
+  return lib.images.find((i) => i.why == null)?.key ?? lib.phones.find((p) => p.why == null)?.key ?? keys[0] ?? null;
+}
+
+/** A phone's or a firmware image's name, for people: the phone's own, else the image's model and firmware (as *New
+ *  phone* names one), else its key. */
+export function nameOf(lib: Library | null, key: string, support: Support | null): string {
+  const phone = lib?.phones.find((p) => p.key === key);
+  if (phone) return phone.name;
+  const image = lib?.images.find((i) => i.key === key);
+  return image ? `${image.model} ${firmwareOf(support, image.build, image.firmware)}` : key;
+}
+
+/** The whole app's stage as kept: what [`stageFor`] gives with no phone running, by `rule` (the release's: the default
+ *  theme's). */
+export function stageOf(v: string | null, rule: ThemeStage = RELEASE_STAGE): Stage {
+  return stageFor((k) => (k === STAGE_KEY ? v : null), null, false, rule);
+}
+
+/** Whether a phone shows a photo for its look and its skin's reference (`shownSkin`'s choice). */
+function photoShown(face: Face, look: Look, ref: string): boolean {
+  return shownSkin(face, look, ref).presenter.kind === "picture";
+}
+
+/** What a settled listing says of the list a person sees (the phones, the images' keys, the options), to tell a
+ *  listing that changed it from one that only says it again. */
+export function listingMark(lib: Library): string {
+  return JSON.stringify([lib.phones, lib.images.map((i) => i.key), lib.options]);
+}
+
+export function createAppStore(core: Core, deps: Deps): AppStore {
+  let noticeId = 0;
+  /** Until when a notice is the answer to one of the [`ANSWERED`] commands (0: no command waits for one). */
+  let answerUntil = 0;
+  let sessions = 0;
+  /** A Power on waits for the live camera and microphone: a second click meanwhile is not another. */
+  let powering = false;
+  /** Counts the Power ons: one given up (`cancelPowerOn`) is known by its number when its wait ends. */
+  let powerTurn = 0;
+  /** What the launcher says once a closed phone's files are written. */
+  let closedWords: Message | null = null;
+  /** The list's last settled listing (`listingMark`), and whether a read for an outside change is on its way: its
+   *  listing is no change of this tab's to tell the other tabs (`Deps.library`). */
+  let listedMark: string | null = null;
+  let readForOutside = false;
+  /** Closes this page asked of the core whose `closed` has not come back yet: one that comes unasked is another
+   *  tab's doing (it took the phone over). */
+  let closesAsked = 0;
+  /** The page's context the core plays the phone's sound to, once a phone was given it where the page plays the
+   *  sound (`page_audio`); `soundHeld` follows it, and a context that replaces it is given to the core in turn. */
+  let heard: AudioContext | null = null;
+  /** What the page last said of its sound (`Deps.onAudio`). */
+  let told: { context: AudioContext; held: boolean } | null = null;
+  /** The sound kept whole playing (`playSound`), and the plays asked for: an older one's answer is let go. */
+  let heardTake: PlayingSound | null = null;
+  let playTurn = 0;
+  /** The phone's output the core's sound goes through on `context` (lowered while a sound kept whole plays), where
+   *  the page plays the sound. */
+  const outputOf = (s: AppState, context: AudioContext): AudioNode | undefined =>
+    hostCan(s, "page_audio") ? deps.audioOutput?.(context) : undefined;
+  const store = createStore<AppState>()((set, get) => {
+    /** The running phone's model, its type designator (`RH-37`): its row's in the library, a phone's or an image's. */
+    const productNow = (): string | null => {
+      const p = get().phone;
+      const lib = get().library;
+      if (p === null) return null;
+      const product =
+        lib?.phones.find((x) => x.key === p.key)?.product ?? lib?.images.find((x) => x.key === p.key)?.product;
+      return product === undefined || product === "" ? null : product;
+    };
+
+    /** The running theme's stage rule (`Deps.stageRule`; the release's where the page gives none). */
+    const stageRule = (): ThemeStage => deps.stageRule?.() ?? RELEASE_STAGE;
+
+    /** The stage the running phone shows ([`stageFor`]): by its model, its face's lights and the theme's rule. */
+    const stageNow = (): Stage => {
+      const p = get().phone;
+      return stageFor((k) => deps.prefs.get(k), productNow(), p !== null && signals(p.face.lights), stageRule());
+    };
+
+    /** Changes the running phone, if there is one. */
+    const patchPhone = (patch: Partial<PhoneSession>) => {
+      const p = get().phone;
+      if (!p) return;
+      set({ phone: { ...p, ...patch } });
+      // a face known: the stage its phone shows (its lights, its model's choice)
+      if (patch.face !== undefined) set({ stage: stageNow() });
+    };
+
+    /** A running phone's options changed by the view (its look, its views): kept by the core in the phone's folder
+     *  and in the page's copy of them (the library's row, which the next Power on reads, since the core lists the
+     *  library again only when it changes; and the launcher's draft where the phone is the one chosen). */
+    const remembered = (key: string, options: PhoneOptions, patch: Partial<PhoneOptions>) => {
+      core.remember(key, options);
+      const lib = get().library;
+      if (lib) {
+        set({
+          library: {
+            ...lib,
+            options: [...lib.options.filter(([k]) => k !== key), [key, { ...options }] as [string, PhoneOptions]],
+          },
+        });
+      }
+      if (get().selected === key) set({ draft: { ...get().draft, ...patch } });
+    };
+
+    // The session's log as the core sends it, taken in once a frame: at full speed the machine sends many `log` events
+    // a frame, each an update of the running phone's view, and under a burst the page fell behind until React gave up
+    // (#185). The lines wait here, bounded as the log is, and go into the store in one change at the next frame
+    // (`Deps.frame`); a change of the phone's state takes them first (a failure's view shows the lines before it), and
+    // a new session forgets the last one's.
+    let logWaiting: string[] = [];
+    let linksWaiting: string[] = [];
+    let logQueued = false;
+    const takeLog = () => {
+      logQueued = false;
+      // the Logs section's book took each line as it came: its view is told now, once
+      get().logBook.flush();
+      if (logWaiting.length === 0) return;
+      const lines = logWaiting.length > LOG_TAIL ? logWaiting.slice(-LOG_TAIL) : logWaiting;
+      const links = linksWaiting;
+      logWaiting = [];
+      linksWaiting = [];
+      const p = get().phone;
+      if (!p) return;
+      patchPhone({
+        log: tailOf(p.log, lines, LOG_TAIL),
+        ...(links.length > 0 ? { links: tailOf(p.links, links, LINK_TAIL) } : {}),
+      });
+    };
+    /** The images the library listed when an import of images began (null: none under way). */
+    let importBase: Set<string> | null = null;
+    const forgetLog = () => {
+      logWaiting = [];
+      linksWaiting = [];
+      get().logBook.clear();
+    };
+
+    const subscribe = () => {
+      // the page's theme changed: the stage by its rule again (a choice of the person's still wins: `stageFor`)
+      deps.onTheme?.(() => {
+        set({ stage: stageNow() });
+      });
+      // the list kept current with no Refresh (`Deps.library`): read again where it may have changed outside this tab
+      // (never under a running phone), and a change of this tab's own told to the origin's other tabs
+      deps.library?.onOutside(() => {
+        const s = get();
+        if (s.phase !== "ready" || s.phone !== null) return;
+        readForOutside = true;
+        s.refresh();
+      });
+      core.on("library", (listing) => {
+        // a settled listing that changed the list, which this tab did not read for an outside change: this tab's own
+        // import, delete, rename or save, which the other tabs read in turn
+        if (!listing.busy) {
+          const mark = listingMark(listing);
+          if (readForOutside) readForOutside = false;
+          else if (listedMark !== null && mark !== listedMark) deps.library?.changed();
+          listedMark = mark;
+        }
+        // a Save the core has not listed yet shown over its listing, until one carries it (`../model/options/saved.ts`)
+        const saves = listed(get().savesWaiting, listing);
+        const lib = saves.lib;
+        for (const [key, how] of saves.ended) diag.saves.push({ at: diagNow(), key, how });
+        const selected = reconcile(lib, get().selected);
+        // the options a row chosen anew brings, unless a person is editing the draft (a phone's Configure sheet, a new
+        // phone's dialog): a library that lands then (a scan done, a row's key changed) never takes back their choices
+        const row = selected !== get().selected && !editingDraft(get()) ? selected : null;
+        // one change: a slice watching the store sees a row chosen with its options (a link's go over them)
+        set({
+          library: lib,
+          savesWaiting: saves.of,
+          scanning: lib.busy,
+          selected,
+          ...(row !== null ? { draft: optionsFor(lib, row) } : {}),
+        });
+        notePhones(lib);
+        // the library after a close: the phone's files are written
+        if (get().closing) set({ closing: false, message: closedWords });
+      });
+      core.on("report", (report) => {
+        // the images an import of images brought: those the library lists now that it did not before (the library
+        // comes before the report)
+        const base = importBase;
+        importBase = null;
+        const lastImport =
+          base === null
+            ? get().lastImport
+            : {
+                added: (get().library?.images ?? []).map((i) => i.key).filter((k) => !base.has(k)),
+                report,
+              };
+        set({ report, scanning: false, lastImport });
+      });
+      core.on("opened", ({ face, folder }) => {
+        get().lights.open(face.lights);
+        get().wave.open(drawnAsLights(face.drawn_lights ?? []));
+        patchPhone({ face, folder });
+      });
+      // the phone's lights: told to the hub's listeners, never a render (`../model/lights/lights.ts`)
+      core.on("lights", (r) => {
+        get().lights.publish(r);
+      });
+      core.on("status", (status) => {
+        const p = get().phone;
+        patchPhone({ status });
+        // an identified accessory pulled out: noticed at the phone's next key press (a plug's is none)
+        if (p?.popPortPulled === true && keyPressed(p.face, status)) patchPhone({ popPortPulled: false });
+        // the phone's use of its camera and microphone: asked for, or let go a while after (`./live.ts`)
+        get().usesSaid({ camera: status.camera_in_use, mic: status.mic_in_use });
+        // the plugs the phone is left with, kept as they change, so its next start from its memory puts them back
+        // (`../model/options/plugs.ts`)
+        const kept = p ? keptAfter(p.face, p.status, status, p.options) : null;
+        if (p && kept !== null) {
+          const options = { ...p.options, ...kept };
+          patchPhone({ options });
+          remembered(p.key, options, kept);
+        }
+      });
+      core.on("state", (state) => {
+        takeLog();
+        // closed by the core unasked — another tab took the phone over (its notice says so): Home again, nothing of
+        // it left here
+        // a phone running again: every close asked before has come back
+        if (state === "running") closesAsked = 0;
+        if (state === "closed" && closesAsked > 0) {
+          closesAsked--;
+        } else if (state === "closed" && get().phone) {
+          core.focusLost();
+          // a Save of the phone waiting for its listing ends here: the other tab starts the phone with its own options
+          // and writes them, so the next listing stands, whatever it carries
+          const gone = get().phone?.key ?? "";
+          const taken = takenOver(get().savesWaiting, gone, get().library);
+          if (taken.ended) diag.saves.push({ at: diagNow(), key: gone, how: "elsewhere" });
+          set({
+            phone: null,
+            dialog: null,
+            route: "home",
+            stage: stageFor((k) => deps.prefs.get(k), null, false, stageRule()),
+            pending: { options: {}, dsp: null },
+            savesWaiting: taken.of,
+            library: taken.lib,
+          });
+          get().detachLive();
+          get().forgetContent();
+          get().forgetMms();
+          return;
+        }
+        patchPhone({ state });
+      });
+      core.on("notice", (n) => {
+        get().showNotice(n);
+        // the core could not keep a phone's options (its notice names the phone): that phone's waiting Save ends, said,
+        // and the library shows what the core last listed for it; an error of anything else ends no Save
+        const key = n.options_not_kept;
+        if (n.error && key != null) {
+          const f = failedSaves(get().savesWaiting, key, get().library);
+          if (f.ended) {
+            diag.saves.push({ at: diagNow(), key, how: "failed" });
+            set({ savesWaiting: f.of, library: f.lib });
+            const name = get().library?.phones.find((p) => p.key === key)?.name ?? key;
+            get().say(`Options not kept for ${name}: ${n.text}`, true);
+          }
+        }
+      });
+      // the way to the site's gateway: a changed access code, or a page older than the gateway, raise the banner too
+      core.on("gateway", (g) => {
+        set({ gateway: g });
+        const banner = relayBanner(g.health);
+        if (banner !== null) get().setBanner(banner);
+      });
+      core.on("log", (lines) => {
+        if (!get().phone) return;
+        // every line into the Logs section's book (a count each; its view told at the next frame), the page's own
+        // tail bounded below
+        const book = get().logBook;
+        const now = deps.now();
+        for (const l of lines) {
+          book.add(l, now);
+          logWaiting.push(l);
+          if (isLinkLine(l)) linksWaiting.push(l);
+        }
+        // bounded while it waits (a page with no frames — hidden — keeps the log's tail, not every line)
+        if (logWaiting.length > 2 * LOG_TAIL) logWaiting = logWaiting.slice(-LOG_TAIL);
+        if (linksWaiting.length > 2 * LINK_TAIL) linksWaiting = linksWaiting.slice(-LINK_TAIL);
+        if (!logQueued) {
+          logQueued = true;
+          deps.frame(takeLog);
+        }
+      });
+      core.on("rewind", (r) => {
+        takeLog();
+        patchPhone({ rewind: r });
+      });
+      core.on("download", (d) => {
+        // a sound kept whole (LLE mode) is offered, not saved at once: one comes with every tune
+        if (isTake(d.name)) {
+          const count = soundsKeptOf(get().phone);
+          // none kept (*Keep captured sounds* off): one closed as it was turned off is not offered
+          if (count === 0) return;
+          const seconds = Math.max(0, d.blob.size - 44) / 2 / 16_000;
+          const at = takeAt(d.name) ?? deps.now();
+          const k = keptSounds([...get().sounds, { name: d.name, blob: d.blob, seconds, saved: false, at }], count);
+          set({ sounds: k.sounds, soundsLetGo: get().soundsLetGo + k.letGo });
+          // the row of the one playing gone (the oldest let go): it stops
+          const on = get().playing;
+          if (on && !get().sounds.some((x) => x.name === on.name)) get().stopSound();
+          return;
+        }
+        deps.save(d);
+        set({ downloads: [...get().downloads, { name: d.name, size: d.blob.size }].slice(-DOWNLOADS_KEPT) });
+      });
+      core.on("imported", ({ purpose, path }) => {
+        const patch: Partial<PhoneOptions> | null =
+          purpose === "camera" ? { camera: "file", camera_file: path } : purpose === "mic" ? { mic_file: path } : null;
+        if (patch === null) return;
+        // the running phone's configuration (On restart: the restart bar), else the options being edited
+        if (get().phone) get().changeRunning(patch);
+        else get().setDraft(patch);
+      });
+      core.on("keymap", (info) => {
+        set({ keymap: info, shortcuts: core.shortcuts() });
+      });
+      // what the camera sees, small, while previews are wanted (`wantPreview`)
+      core.on("cameraPreview", (preview) => {
+        if (get().phone) set({ preview });
+      });
+      core.on("dead", (why) => {
+        if (get().closing) set({ closing: false });
+        const p = get().phone;
+        if (p && !failed(p.state)) patchPhone({ state: { panicked: why } });
+      });
+    };
+
+    /** The phones the page has seen: those its library listed once its first scan had ended, then each made or brought
+     *  in since. */
+    const seenPhones = new Set<string>();
+    let phonesSettled = false;
+    let storageAsked = false;
+    /** Asks the browser to keep the page's storage, once a visit, at the first phone made or brought in (never on
+     *  load), where it has not promised already (`persisted`; a refusal given before is answered at once, unasked).
+     *  Its answer, whenever it comes (Firefox asks the person; nothing waits for it), is `info.persisted`. */
+    const askStorage = () => {
+      if (storageAsked || !core.askStorage || get().info?.persisted !== false) return;
+      storageAsked = true;
+      void core.askStorage().then((persisted) => {
+        const now = get().info;
+        if (now && persisted !== null) set({ info: { ...now, persisted } });
+      });
+    };
+    /** A library listed: a phone in it the page had not seen is one made or brought in. */
+    const notePhones = (lib: Library) => {
+      const keys = lib.phones.map((p) => p.key);
+      const fresh = phonesSettled && keys.some((k) => !seenPhones.has(k));
+      for (const k of keys) seenPhones.add(k);
+      if (!lib.busy) phonesSettled = true;
+      if (fresh) askStorage();
+    };
+
+    /** Opens the phone the store just set up; a refusal becomes the failure view's. */
+    const openIt = async (key: string, options: PhoneOptions, from?: RestartFrom) => {
+      try {
+        const face = await core.open(key, options, from);
+        patchPhone({ face });
+        set({ message: null });
+      } catch (e) {
+        const p = get().phone;
+        if (p?.key === key && !failed(p.state)) patchPhone({ state: { refused: [errorText(e)] } });
+      }
+    };
+
+    const kept = readAppearance(
+      (key) => deps.prefs.get(key),
+      (key, value) => {
+        deps.prefs.set(key, value);
+      },
+    );
+    const stage = deps.prefs.get(STAGE_KEY);
+    return {
+      ...premadeSlice(core, set, get),
+      ...phonesSlice(core, set, get),
+      ...contentSlice(core, set, get),
+      ...mmsSlice(core, set, get, (d) => {
+        deps.save(d);
+      }),
+      ...tryItSlice(core, set, get, deps.prefs),
+      ...privacySlice(deps.prefs),
+      ...logSlice(set, get, deps),
+      ...uiSlice(set, get, core, deps.prefs),
+      ...skinsSlice(core, set, get),
+      phase: "starting",
+      startError: null,
+      info: null,
+      gateway: null,
+      library: null,
+      scanning: true,
+      selected: null,
+      draft: defaultOptions(),
+      message: null,
+      report: null,
+      lastImport: null,
+      phone: null,
+      closing: false,
+      notice: null,
+      keymap: null,
+      shortcuts: [],
+      monitorDpi: null,
+      // dark-first: a new visitor gets the dark mode; light and the system's are offered
+      mode: kept.mode,
+      counts: deps.prefs.get(COUNTS_KEY) === "on",
+      hue: kept.hue,
+      stage: stageOf(stage, stageRule()),
+      lights: new LightsHub(),
+      wave: new LightsHub(),
+      vibra: new VibraMotor(),
+      audioQueue: audioQueueOf(deps.prefs.get(AUDIO_QUEUE_KEY), PAGE_DEFAULT),
+      soundHeld: false,
+      keyLog: [],
+      downloads: [],
+      dsp: core.dsp(),
+      dspBusy: false,
+      sounds: [],
+      soundsLetGo: 0,
+      playing: null,
+      keptAsk: null,
+      heldAsk: null,
+      waiting: null,
+
+      async start() {
+        try {
+          const info = await core.ready();
+          subscribe();
+          const lib = await core.library();
+          // the list as the tab first sees it: the ground its own changes are told against
+          if (!lib.busy) listedMark = listingMark(lib);
+          const selected = reconcile(lib, null);
+          set({
+            info,
+            library: lib,
+            scanning: lib.busy,
+            selected,
+            draft: selected === null ? { ...lib.defaults } : optionsFor(lib, selected),
+            shortcuts: core.shortcuts(),
+            phase: "ready",
+            // a host that installs nothing (its `ready` says so) offers no install
+            content: { ...get().content, available: get().content.available && info.capabilities.includes("content") },
+            // the DSP as the core runs it now (a host that keeps the choice, `host_dsp`: its own)
+            dsp: core.dsp(),
+            // the sound's queue: a host that keeps its own says it (the desktop's, off unless chosen)
+            ...(info.audioQueue === null ? {} : { audioQueue: audioQueueOf(info.audioQueue, 0) }),
+          });
+          notePhones(lib);
+          set({ keymap: await core.keymap() });
+          // the host's own cameras and microphones, listed for the choices (`host_capture`: no prompt to ask)
+          if (hostCan(get(), "host_capture")) {
+            void get().listLive("camera");
+            void get().listLive("mic");
+          }
+        } catch (e) {
+          set({ phase: "failed", startError: errorText(e), scanning: false });
+        }
+      },
+
+      refresh() {
+        set({ scanning: true, message: null });
+        core.refresh();
+        // the host's cameras and microphones listed again (one plugged in since)
+        if (hostCan(get(), "host_capture")) {
+          void get().listLive("camera");
+          void get().listLive("mic");
+        }
+      },
+
+      select(key) {
+        if (key === get().selected) return;
+        set({ selected: key, draft: optionsFor(get().library, key), dialog: null });
+      },
+
+      setDraft(patch) {
+        set({ draft: { ...get().draft, ...patch } });
+      },
+
+      pick(what) {
+        // the host's own dialog where it has them: what is picked is imported by its path (the images it brings noted
+        // as an import's are)
+        if (hostCan(get(), "host_dialogs") && core.pick) {
+          if (what === "images" || what === "folder" || what === "instance") {
+            importBase = new Set((get().library?.images ?? []).map((i) => i.key));
+          }
+          if (what === "snapshot" && !get().phone) {
+            get().say("Start a phone first to load a snapshot", true);
+            return;
+          }
+          core.pick(PICK_FOR[what]);
+          return;
+        }
+        deps.pick(what);
+      },
+
+      openFolder(key) {
+        core.openFolder?.(key);
+      },
+
+      importFiles(given, purpose) {
+        let files = given;
+        // a skin goes to the skins' own import whatever picker chose it, as a drop's does (`dropRoute.ts`); the import
+        // of images would leave it out
+        if (purpose === "images") {
+          const skins = files.filter((f) => isSkinFile(f.path));
+          if (skins.length > 0) {
+            get().importFiles(skins, "skins");
+            files = files.filter((f) => !skins.includes(f));
+          }
+        }
+        if (files.length === 0) return;
+        if (purpose === "images") {
+          importBase = new Set((get().library?.images ?? []).map((i) => i.key));
+          set({ scanning: true, message: null, lastImport: null });
+        }
+        if (purpose === "snapshot" && !get().phone) {
+          get().say("Start a phone first to load a snapshot", true);
+          return;
+        }
+        core.importFiles(files, purpose);
+      },
+
+      remove(key) {
+        set({ scanning: true, selected: get().selected === key ? null : get().selected });
+        core.remove(key);
+      },
+
+      reset(key) {
+        set({ dialog: null, scanning: true });
+        core.reset(key);
+        get().say("The phone will start afresh from its flash image.");
+      },
+
+      async exportPhone(key) {
+        // the zip arrives as the core's `download`; a refusal is said once (words the core said of it already, in its
+        // notice, are not said again)
+        const said = new Set<string>();
+        const off = core.on("notice", (n) => {
+          if (n.error) said.add(n.text);
+        });
+        try {
+          await core.exportPhone(key);
+        } catch (e) {
+          const text = errorText(e);
+          if (said.has(text)) return;
+          if (get().phone) get().showNotice({ text, error: true });
+          else get().say(text, true);
+        } finally {
+          off();
+        }
+      },
+
+      async exportImage(key) {
+        const image = get().library?.images.find((i) => i.key === key);
+        // a refusal said once, as Export phone's (`exportPhone`)
+        const said = new Set<string>();
+        const off = core.on("notice", (n) => {
+          if (n.error) said.add(n.text);
+        });
+        try {
+          const firmware = image ? firmwareOf(get().support, image.build, image.firmware) : "";
+          await core.exportImage(key, imageFileName(image, key, firmware));
+        } catch (e) {
+          const text = errorText(e);
+          if (!said.has(text)) get().say(text, true);
+        } finally {
+          off();
+        }
+      },
+
+      async powerOn(key, keep = false, from, owned = false) {
+        const k = key ?? get().selected;
+        if (k === null || get().phone) return;
+        // a Power on waiting for the browser's prompt says so again, never nothing
+        if (powering) {
+          const w = get().waiting;
+          if (w !== null) get().say(w);
+          return;
+        }
+        if (get().dspBusy) {
+          get().say("Wait: the DSP is switching");
+          return;
+        }
+        // a browser that cannot show a running phone (its screen is handed to the core's worker): said, with which
+        // feature and from which versions, and nothing started
+        const lacks = core.phoneLacks?.() ?? null;
+        if (lacks !== null) {
+          get().say(lacks, true);
+          return;
+        }
+        if (k !== get().selected) get().select(k);
+        const s = get();
+        const panel = panelOf(s.library, k);
+        if (!panel?.face || panel.why !== null) {
+          s.say(
+            panel?.why != null ? `This flash image cannot run: ${panel.why}.` : "That flash image cannot run",
+            true,
+          );
+          return;
+        }
+        const wrong = checkOptions(s.draft);
+        if (wrong !== null) {
+          s.say(wrong, true);
+          return;
+        }
+        // never the stand-in for a program it has not admitted: the image's build's default first
+        const allowed = dspAllowed(s, k, s.dsp);
+        if (allowed !== s.dsp && core.setDsp) {
+          await s.setDsp(allowed);
+          if (get().dsp !== allowed) return;
+        }
+        // kept under another machine behaviour: asked first — keep it as it is, or start it afresh
+        const other = s.library?.kept_behaviours.find(([kk]) => kk === k);
+        if (!keep && other !== undefined && panel.kept) {
+          set({
+            keptAsk: { key: k, behaviour: other[1], ours: s.library?.machine_behaviour ?? 0 },
+            dialog: "kept",
+          });
+          return;
+        }
+        // another tab of this browser runs it: asked first (taken over here, or not); started unasked if that tab lets
+        // it go within the wait (a tab that ended)
+        const lock = owned ? null : lockOfKey(k);
+        if (lock !== null && (await heldElsewhere(lock))) {
+          set({ heldAsk: { key: k, lock, keep, from }, dialog: "held" });
+          void freeWithin(lock, HELD_WAIT_MS, () => get().heldAsk?.key !== k).then((free) => {
+            if (free && get().heldAsk?.key === k) {
+              set({ heldAsk: null, dialog: null });
+              void get().powerOn(k, keep, from, true);
+            }
+          });
+          return;
+        }
+        const options = { ...s.draft };
+        const context = deps.audio();
+        if (context) {
+          core
+            .attachAudio(context, s.audioQueue, outputOf(s, context))
+            .then((sink) => deps.haptics?.sink(sink))
+            .catch((e: unknown) => {
+              console.warn("ngfxe: no sound:", e);
+            });
+          // the page's sound held back or let through, as the page says (`deps.onAudio`, below)
+          if (hostCan(s, "page_audio")) {
+            heard = context;
+            set({
+              soundHeld:
+                told?.context === context ? told.held : context.state !== "running" && context.state !== "closed",
+            });
+          }
+        }
+        // the host's own camera and microphone (`host_capture`): named to the core before the phone opens, no prompt
+        const hostLive = hostCan(s, "host_capture") && (options.camera === "live" || options.mic_file === "live");
+        if (hostLive) {
+          const liveWrong = await s.attachLive();
+          if (liveWrong !== null) {
+            s.say(liveWrong, true);
+            return;
+          }
+        }
+        // this device's camera and microphone, live: given to the core before the phone opens; the browser may ask the
+        // person first, so the wait is said and can be given up (never a Power on that does nothing)
+        if (!hostLive && (options.camera === "live" || options.mic_file === "live")) {
+          powering = true;
+          const turn = ++powerTurn;
+          const which =
+            options.camera === "live" && options.mic_file === "live"
+              ? "camera and microphone"
+              : options.camera === "live"
+                ? "camera"
+                : "microphone";
+          const waiting = `Allow your ${which} in the browser's prompt to start`;
+          set({ waiting, message: { text: waiting, error: false } });
+          const liveWrong = await s.attachLive().finally(() => {
+            if (turn === powerTurn) {
+              powering = false;
+              set({ waiting: null });
+            }
+          });
+          if (turn !== powerTurn) {
+            // given up meanwhile: what the browser gave at last is let go
+            get().detachLive();
+            return;
+          }
+          if (liveWrong !== null) {
+            s.say(liveWrong, true);
+            return;
+          }
+        }
+        const name = nameOf(s.library, k, s.support);
+        s.forgetContent();
+        s.forgetMms();
+        forgetLog();
+        set({
+          message: { text: `Starting ${name}…`, error: false },
+          notice: null,
+          dialog: null,
+          phone: {
+            key: k,
+            options,
+            started: { camera: options.camera, mic_file: options.mic_file },
+            face: panel.face,
+            folder: "",
+            status: emptyStatus(),
+            state: "opening",
+            log: [],
+            links: [],
+            rewind: null,
+            // the options' size until the view has measured the stage (its first frame is laid out at the size's)
+            scale: options.scale === 0 ? 1 : clampScale(options.scale),
+            size: options.scale === 0 ? "fit" : { n: clampScale(options.scale), above: false },
+            measure: null,
+            photo: photoShown(panel.face, options.look, options.skin),
+            session: ++sessions,
+          },
+        });
+        await openIt(k, options, from);
+      },
+
+      async restart(from, change) {
+        const p = get().phone;
+        if (!p) return;
+        closesAsked++;
+        core.closePhone();
+        get().forgetContent();
+        // another DSP: the core's other module, between the close and the open (*Restart now*)
+        if (change?.dsp !== undefined && change.dsp !== get().dsp && core.setDsp) {
+          set({ phone: { ...p, state: "opening" }, dspBusy: true });
+          try {
+            await core.setDsp(change.dsp);
+            deps.prefs.set(DSP_KEY, change.dsp);
+            set({ dsp: change.dsp, dspBusy: false, info: await core.ready(), gateway: null });
+          } catch (e) {
+            set({ dsp: core.dsp(), dspBusy: false });
+            get().showNotice({ text: `The DSP was not switched: ${errorText(e)}`, error: true });
+          }
+        }
+        const options = change?.options ?? p.options;
+        forgetLog();
+        set({
+          dialog: null,
+          notice: null,
+          phone: {
+            ...p,
+            started: { camera: options.camera, mic_file: options.mic_file },
+            status: emptyStatus(),
+            state: "opening",
+            log: [],
+            links: [],
+            rewind: null,
+            session: ++sessions,
+            options,
+            photo: photoShown(p.face, options.look, options.skin),
+          },
+        });
+        await openIt(p.key, options, from);
+      },
+
+      async answerHeld(take) {
+        const ask = get().heldAsk;
+        set({ heldAsk: null, dialog: null });
+        if (!take || ask === null) return;
+        await takeOver(ask.lock);
+        await get().powerOn(ask.key, ask.keep, ask.from, true);
+      },
+
+      async answerKept(keep) {
+        const ask = get().keptAsk;
+        set({ keptAsk: null, dialog: null });
+        if (!ask) return;
+        if (keep) {
+          await get().powerOn(ask.key, true);
+          return;
+        }
+        // reset: the kept state goes, then the phone starts afresh once the list says so
+        const key = ask.key;
+        await new Promise<void>((ok) => {
+          const off = core.on("library", (lib) => {
+            const panel = lib.panels.find(([k]) => k === key)?.[1];
+            if (panel?.kept !== true) {
+              off();
+              ok();
+            }
+          });
+          get().reset(key);
+        });
+        await get().powerOn(key, true);
+      },
+
+      cancelPowerOn() {
+        if (!powering) return;
+        powerTurn++;
+        powering = false;
+        set({ waiting: null });
+        get().detachLive();
+        get().say("Not started");
+      },
+
+      async setDsp(dsp) {
+        const s = get();
+        if (dsp === s.dsp && !s.dspBusy) {
+          deps.prefs.set(DSP_KEY, dsp);
+          return;
+        }
+        if (s.phone) {
+          s.say("Stop the phone first", true);
+          return;
+        }
+        // the core's worker is started again: a pre-built image coming down would be cut (it resumes, but say so first)
+        if (Object.values(s.images.transfers).some((t) => t.kind === "running")) {
+          s.say("Wait for the download to finish", true);
+          return;
+        }
+        if (s.dspBusy || !core.setDsp) {
+          if (!core.setDsp) s.say("This emulator runs one DSP only", true);
+          return;
+        }
+        // a host that keeps the choice runs either DSP itself (`host_dsp`): nothing to download
+        const kept = hostCan(s, "host_dsp");
+        set({
+          dspBusy: true,
+          message: {
+            text: kept
+              ? `Switching to ${dsp === "lle" ? "LLE" : "HLE"}…`
+              : dsp === "lle"
+                ? "Loading LLE (about 1.8 MB the first time)…"
+                : "Loading HLE…",
+            error: false,
+          },
+        });
+        try {
+          await core.setDsp(dsp);
+          deps.prefs.set(DSP_KEY, dsp);
+          // kept where the host keeps it (the desktop's dsp.toml)
+          if (kept) core.keepDsp?.(dsp);
+          const info = await core.ready();
+          set({
+            dsp,
+            dspBusy: false,
+            info,
+            message: { text: dsp === "lle" ? "DSP: LLE" : "DSP: HLE", error: false },
+          });
+          set({ keymap: await core.keymap() });
+          // the new core has its own registry's listing to make
+          if (get().images.shown) void get().listImages();
+        } catch (e) {
+          set({
+            dsp: core.dsp(),
+            dspBusy: false,
+            message: { text: `The DSP was not switched: ${errorText(e)}`, error: true },
+          });
+        }
+      },
+
+      saveSound(name) {
+        const t = get().sounds.find((x) => x.name === name);
+        if (!t) return;
+        deps.save({ name: t.name, blob: t.blob });
+        set({ sounds: get().sounds.map((x) => (x.name === name ? { ...x, saved: true } : x)) });
+      },
+
+      playSound(name) {
+        const t = get().sounds.find((x) => x.name === name);
+        if (!t || !deps.playSound) return;
+        get().stopSound();
+        const turn = ++playTurn;
+        // said at once (the sound is read first): its row shows Stop
+        set({ playing: { name, seconds: t.seconds, started: deps.now() } });
+        deps.playSound(t.blob).then(
+          (h) => {
+            if (turn !== playTurn) {
+              h.stop();
+              return;
+            }
+            heardTake = h;
+            set({ playing: { name, seconds: h.seconds, started: deps.now() } });
+            void h.ended.then(() => {
+              if (turn !== playTurn) return;
+              heardTake = null;
+              set({ playing: null });
+            });
+          },
+          (e: unknown) => {
+            if (turn !== playTurn) return;
+            set({ playing: null });
+            get().say(`${name} did not play: ${errorText(e)}`, true);
+          },
+        );
+      },
+
+      stopSound() {
+        ++playTurn;
+        const h = heardTake;
+        heardTake = null;
+        h?.stop();
+        if (get().playing !== null) set({ playing: null });
+      },
+
+      stop(force = false, note, deleting = false) {
+        const p = get().phone;
+        if (!p) return;
+        // asked first: what stopping does said, a snapshot and the firmware's own switching off offered; a phone
+        // stopped by a failure goes at once
+        if (!force && !failed(p.state)) {
+          set({ ask: { kind: "stop", key: p.key }, stopProblem: null });
+          return;
+        }
+        set({ ask: null, stopProblem: null });
+        get().closePhone(note, deleting);
+        // Home, whichever page it was started from: its *Saved* lists the phone, with the stopped line; a model's page
+        // keeps what it showed, a click away
+        set({ route: "home", pending: { options: {}, dsp: null } });
+      },
+
+      closePhone(note, deleting = false) {
+        const p = get().phone;
+        if (!p) return;
+        core.focusLost();
+        // the phone stops at once; its files are written after (a snapshot or a screenshot just taken among them), and
+        // the core lists the library again when they are: said until then (a page reloaded meanwhile loses them)
+        const name = get().library?.phones.find((x) => x.key === p.key)?.name ?? null;
+        closedWords = {
+          text: deleting
+            ? `Stopped: deleting ${name ?? "the phone instance"}…`
+            : p.options.keep_state
+              ? `Stopped: ${name ?? "the phone"} is saved`
+              : `Stopped: ${name ?? "the phone"} keeps no memory`,
+          error: false,
+        };
+        if (note !== undefined) closedWords = { text: `${closedWords.text}. ${note}`, error: true };
+        set({
+          phone: null,
+          dialog: null,
+          notice: null,
+          closing: true,
+          // a Save of the phone waiting for its listing ends at the close's (`../model/options/saved.ts`)
+          savesWaiting: startedOrStopped(get().savesWaiting, p.key),
+          // no phone: the whole app's stage
+          stage: stageFor((k) => deps.prefs.get(k), null, false, stageRule()),
+          message: {
+            text: deleting ? "Deleting…" : "Stopping…",
+            error: false,
+          },
+        });
+        closesAsked++;
+        core.closePhone();
+        get().detachLive();
+        get().forgetContent();
+        get().forgetMms();
+      },
+
+      phoneCommand(c) {
+        const p = get().phone;
+        if (!p || failed(p.state)) return;
+        // what the menus show at once, before the machine's report comes back, and what a toggle is decided from
+        // (`runCommand`): no status sent before the core took the command takes it back (the core's client holds the
+        // pace asked for until its reports catch up: `@ngfxe/core`'s `pace.ts`)
+        if (c.cmd === "pause" || c.cmd === "resume") patchPhone({ status: { ...p.status, paused: c.cmd === "pause" } });
+        if (c.cmd === "full_speed") patchPhone({ status: { ...p.status, fast: c.on } });
+        if (ANSWERED.has(c.cmd)) answerUntil = deps.now() + ANSWER_MS;
+        core.command(c);
+      },
+
+      choosePopPort(want) {
+        const p = get().phone;
+        const port = p?.face.connectors.find((c) => c.kind === "pop-port");
+        if (!p || port === undefined) return;
+        const line = onLine(p.face, p.status);
+        const steps = popPortSteps(p.face, p.status, want);
+        for (const accessory of steps) get().phoneCommand({ cmd: "plug", connector: port.id, accessory });
+        // the identified accessory on the line pulled out (nothing or the basic headset in its place): the phone notices
+        // at its next key press
+        if (line !== "" && steps.includes(line)) patchPhone({ popPortPulled: true });
+        else if (steps.length > 0) patchPhone({ popPortPulled: false });
+      },
+
+      runCommand(c) {
+        runWindowCommand(get(), c);
+      },
+
+      setScale(scale, options = false) {
+        const p = get().phone;
+        if (!p) return;
+        // before the stage is measured: the scale shown stands for the fit
+        const fit = p.measure?.fit ?? p.scale;
+        const size: Size = scale === "fit" || scale === "real" ? scale : chosen(scale, fit);
+        if (options) get().forgetSizes(p.key);
+        else deps.prefs.set(sizeKey(p.key, p.measure?.tall ?? true), sizeText(size));
+        patchPhone({ size, scale: shownScale(size, fit, p.measure?.real ?? null) });
+      },
+
+      placeScale(m, grow) {
+        const p = get().phone;
+        if (!p) return;
+        // first laid out, or turned: the size kept for this orientation, else the options'
+        const turned = p.measure?.tall !== m.tall;
+        const size = turned
+          ? (sizeOf(deps.prefs.get(sizeKey(p.key, m.tall))) ?? optionsSize(p.options.scale, m.fit))
+          : p.size;
+        const scale = nextScale(p.scale, shownScale(size, m.fit, m.real), grow || turned);
+        if (p.measure !== null && sameMeasure(p.measure, m) && sameSize(size, p.size) && scale === p.scale) return;
+        patchPhone({ measure: m, size, scale });
+      },
+
+      forgetSizes(key) {
+        for (const tall of [true, false])
+          if (deps.prefs.get(sizeKey(key, tall))) deps.prefs.set(sizeKey(key, tall), "");
+      },
+
+      setMonitorDpi(dpi) {
+        if (get().monitorDpi !== dpi) set({ monitorDpi: dpi });
+      },
+
+      setLook(look, skin) {
+        const p = get().phone;
+        if (!p) return;
+        const options = { ...p.options, look, skin };
+        patchPhone({ options, photo: photoShown(p.face, look, skin) });
+        // kept in the phone's options (the next Power on shows it so), and in the options the launcher shows
+        remembered(p.key, options, { look, skin });
+      },
+
+      setViews(views, said) {
+        const p = get().phone;
+        if (!p) return;
+        const options = { ...p.options, views: [...views] };
+        patchPhone({ options });
+        remembered(p.key, options, { views: [...views] });
+        if (said !== undefined) get().showNotice({ text: said, error: false });
+      },
+
+      setPose(pose) {
+        const p = get().phone;
+        const to = p?.face.poses[pose];
+        if (!p || to === undefined || shownPose(p) === pose) return;
+        patchPhone({ pose });
+        get().showNotice({ text: poseWords(to), error: false });
+      },
+
+      photoFailed() {
+        patchPhone({ photo: false });
+      },
+
+      viewFailed(view, title) {
+        const p = get().phone;
+        if (!p || p.lostViews?.includes(view) === true) return;
+        patchPhone({ lostViews: [...(p.lostViews ?? []), view] });
+        get().showNotice({
+          text: `${title} not loaded`,
+          error: true,
+        });
+      },
+
+      setMode(m) {
+        deps.prefs.set(MODE_KEY, m);
+        set({ mode: m });
+      },
+      setCounts(on) {
+        deps.prefs.set(COUNTS_KEY, on ? "on" : "off");
+        set({ counts: on });
+      },
+
+      setHue(a) {
+        deps.prefs.set(HUE_KEY, a);
+        set({ hue: a });
+      },
+
+      setStage(s) {
+        // kept for the running phone's model, else for the whole app
+        const product = productNow();
+        deps.prefs.set(product === null ? STAGE_KEY : stageKey(product), s);
+        set({ stage: stageNow() });
+      },
+
+      setAudioQueue(q) {
+        if (q === get().audioQueue) return;
+        // the browser keeps its own; a host that keeps one (the desktop's `audio.toml`) keeps it from the command
+        if (get().info?.audioQueue == null) deps.prefs.set(AUDIO_QUEUE_KEY, String(q));
+        set({ audioQueue: q });
+        core.setAudioQueue(q);
+      },
+
+      say(text, error = false) {
+        set({ message: { text, error } });
+      },
+
+      copyText(text, what) {
+        const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
+        if (clipboard === undefined) {
+          get().showNotice({ text: "Not copied: this browser has no clipboard access here", error: true });
+          return;
+        }
+        void clipboard.writeText(text).then(
+          () => {
+            get().showNotice({ text: `${what} copied`, error: false });
+          },
+          (e: unknown) => {
+            get().showNotice({ text: `Not copied: ${errorText(e)}`, error: true });
+          },
+        );
+      },
+      showNotice(n) {
+        diag.notices.push({ at: diagNow(), text: n.text, error: n.error });
+        // Stop's snapshot failing: its dialog says so, once
+        if (n.error && get().stopSaving) return;
+        // a phone or an image not deleted: the deletion waiting for the core says why, once, in its own name
+        if (n.not_deleted) return;
+        if (!get().phone) {
+          get().say(n.text, n.error);
+          return;
+        }
+        noticeId++;
+        const answers = deps.now() <= answerUntil;
+        answerUntil = 0;
+        set({ notice: { ...n, id: noticeId, until: deps.now() + noticeMs(n.text, answers), answers } });
+      },
+
+      clearNotice(id) {
+        if (get().notice?.id === id) set({ notice: null });
+      },
+
+      reloadKeymap() {
+        core.reloadKeymap();
+      },
+
+      async saveKeymap(text) {
+        const info = await core.saveKeymap(text);
+        set({ keymap: info, shortcuts: core.shortcuts() });
+        return info;
+      },
+
+      noteKey(line) {
+        set({ keyLog: [...get().keyLog, line].slice(-KEY_LOG) });
+      },
+
+      ...liveSlice(set, get, core, deps),
+      ...feelSlice(set, get, deps),
+    };
+  });
+  // the page's sound as it changes: held back or let through; a new context (the page replaced one that could not play
+  // again, as on iOS back from the background) given to the core, its sound's worklet made on it with the queue as
+  // chosen, and to the live microphone, which shares it
+  deps.onAudio?.((context, held) => {
+    told = { context, held };
+    if (heard === null) return;
+    const s = store.getState();
+    if (context !== heard) {
+      heard = context;
+      core
+        .attachAudio(context, s.audioQueue, outputOf(s, context))
+        .then((sink) => deps.haptics?.sink(sink))
+        .catch((e: unknown) => {
+          console.warn("ngfxe: no sound:", e);
+        });
+      s.moveLiveSound(context);
+    }
+    store.setState({ soundHeld: held });
+  });
+  // a model's page left (Home, the skins): the files given for its builds are let go, so its cards go with them, and a
+  // build again starts from its installer given again
+  store.subscribe((s, before) => {
+    if (before.route === "model" && s.route !== "model") s.letGoFiles();
+  });
+  // the vibra motor as the page shows it, from the status's report
+  followMotor(store);
+  // the device's vibration and the buzz with the phone's vibra, as its sound is heard where the page plays it (the
+  // buzz kept ready while an on is on the sound's way)
+  if (deps.haptics)
+    followVibra(
+      store,
+      deps.haptics,
+      (f) => core.onVibraHeard(f),
+      (f) => core.onVibraAhead(f),
+    );
+  return store;
+}

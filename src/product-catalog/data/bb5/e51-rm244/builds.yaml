@@ -1,0 +1,53 @@
+schema: 7
+designator: "RM-244"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-244"
+    packages: 93
+    mcu_sw_versions: 8
+    first_version: "100.34.20"
+    last_version: "410.34.001"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA LTA SWAP"
+census_packages: 1
+
+builds:
+  - build: "e533a525af35728eafb5d53a6815ce61c6e8829527f6cc93fe4c50606f4fcda8"
+    version: "410.34.001"
+    version_source: "sw.txt"
+    date: "22-02-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-244"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm244_41034001_prd.c00"
+        size: 56131243
+        sha256: "e533a525af35728eafb5d53a6815ce61c6e8829527f6cc93fe4c50606f4fcda8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750560
+        code_id: "326d2196b86fae8558d9fc084b7321398c19b64c4b8d80674e243647b224fa29"
+    packages:
+      - file: "RM-244_EMEA_410.34.001_v5.0.exe"
+        size: 336301679
+        sha256: "cb6b3c03e13f9d6325a3f9fdd03d10f926200c511720b11d96e7bda075a9b996"

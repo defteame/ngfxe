@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The content caps of a build as a frontend finds them: by the image identity's designator and version spelling, over
+//! the enabled families: the builds whose caps were measured (the six tested builds, the 7250i's 5.41, the 3220's
+//! 06.22), and nothing else.
+
+#[test]
+fn a_build_is_found_by_its_identity_s_spelling() {
+    for (designator, version, id) in [
+        ("RH-20", "a4.08", "rh20-0408"),
+        ("RH-20", "6.34", "rh20-0634"),
+        ("RM-37", "3.10", "rm37-0310"),
+        ("RM-37", "04.10", "rm37-0410"),
+        ("RM-37", "4.20", "rm37-0420"),
+        ("RM-37", "4.40", "rm37-0440"),
+        ("NHL-4JX", "5.41", "nhl4jx-v0541"),
+        ("RH-37", "06.22", "rh37-v0622"),
+    ] {
+        let c = ngfxe_catalogue::content_caps(designator, version)
+            .unwrap_or_else(|| panic!("{designator} {version}: no content caps"));
+        assert_eq!(c.id, id);
+    }
+    assert!(
+        ngfxe_catalogue::content_caps("RH-20", "5.02").is_none(),
+        "a build nobody measured"
+    );
+    assert!(ngfxe_catalogue::content_caps("RM-37", "not a version").is_none());
+    assert!(ngfxe_catalogue::content_caps("NHM-2", "4.08").is_none());
+    assert!(
+        ngfxe_catalogue::content_caps("RH-37", "4.94").is_none(),
+        "a 3220 build nobody measured"
+    );
+}
+
+/// The caps serialise (`ngfxe-desc`'s `serde` feature), so a family's caps can be shipped as data: each build's id,
+/// designator, version, routes and limits, each fact with its tag and citation.
+#[test]
+fn the_caps_serialise() {
+    for c in ngfxe_catalogue::caps::all() {
+        let v = serde_json::to_value(c).expect("serialises");
+        assert_eq!(v["id"], c.id);
+        assert_eq!(v["designator"], c.designator);
+        assert!(
+            v["routes"].as_array().is_some_and(|r| r.len() == c.routes.len()),
+            "{}",
+            c.id
+        );
+        assert!(v["sw"]["Known"][1]["tag"] == "C", "{}: {}", c.id, v["sw"]);
+        assert!(
+            v["sw"]["Known"][1]["cite"]
+                .as_str()
+                .is_some_and(|s| s.contains("survey:")),
+            "{}",
+            c.id
+        );
+    }
+}
+
+/// The flat index and the catalogue agree: each registered build's caps are the ones its identity finds both ways.
+#[test]
+fn the_index_is_the_catalogue_s() {
+    let mut n = 0;
+    for (_, b) in ngfxe_catalogue::CATALOGUE.builds() {
+        let Some(c) = b.content else { continue };
+        let version = ngfxe_catalogue::support::version_text(b.mcu_version().unwrap());
+        let designator = b.mcu_designator().unwrap();
+        let by_catalogue = ngfxe_catalogue::CATALOGUE.content_caps(designator, &version).unwrap();
+        let by_index = ngfxe_catalogue::content_caps(designator, &version).unwrap();
+        assert!(std::ptr::eq(by_catalogue, c) && std::ptr::eq(by_index, c), "{}", b.id);
+        n += 1;
+    }
+    assert_eq!(n, ngfxe_catalogue::caps::all().count());
+}
+
+/// The JSON `s` without its member `"key":{…}` (an object; strings in it hold no unbalanced brace that matters, quotes
+/// and escapes are followed).
+fn without_member(s: &str, key: &str) -> String {
+    let head = format!(",\"{key}\":{{");
+    let Some(at) = s.find(&head) else {
+        return s.to_owned();
+    };
+    let (mut depth, mut in_str, mut esc) = (0u32, false, false);
+    for (i, c) in s[at + head.len() - 1..].char_indices() {
+        match (in_str, esc, c) {
+            (true, true, _) => esc = false,
+            (true, false, '\\') => esc = true,
+            (true, false, '"') => in_str = false,
+            (false, _, '"') => in_str = true,
+            (false, _, '{') => depth += 1,
+            (false, _, '}') => {
+                depth -= 1;
+                if depth == 0 {
+                    let end = at + head.len() - 1 + i + 1;
+                    return format!("{}{}", &s[..at], &s[end..]);
+                }
+            }
+            _ => {}
+        }
+    }
+    s.to_owned()
+}
+
+/// The six tested builds' and the 7250i's caps serialise to pinned JSON (each build's length and FNV-1a fingerprint,
+/// the evidence's citations included), so a field added, renamed or moved, or a value changed, shows here. `java` (each
+/// build's Java platform) is taken out before the pin and checked on its own: MIDP-1.0 and CLDC-1.0 on all seven, each
+/// tagged `C`; so is `browser_home` (the way to the operator's home page): Services › Home on all seven, tagged `C`.
+#[test]
+fn the_seven_builds_caps_serialise_as_they_did() {
+    for (id, len, fnv) in [
+        ("rh20-0408", 0x2500, 0xAA03_DDD7_88E6_CC2C),
+        ("rh20-0634", 0x26AB, 0x2928_0438_7118_6B2A),
+        ("rm37-0310", 0x2365, 0xE9D0_BCEA_41F9_B210),
+        ("rm37-0410", 0x2563, 0x322E_595A_5300_4778),
+        ("rm37-0420", 0x2563, 0x3575_B7C4_6CAF_D758),
+        ("rm37-0440", 0x2563, 0x2F3C_7FC7_4B8C_274C),
+        ("nhl4jx-v0541", 0x266A, 0xCDFE_5503_9B80_3B5B),
+    ] {
+        let c = ngfxe_catalogue::caps::by_id(id).unwrap_or_else(|| panic!("{id}: its caps"));
+        let full = serde_json::to_string(c).expect("serialises");
+        let v: serde_json::Value = serde_json::from_str(&full).expect("JSON");
+        for part in ["profile", "configuration"] {
+            let known = &v["java"][part]["Known"];
+            let want = if part == "profile" { "MIDP-1.0" } else { "CLDC-1.0" };
+            assert!(
+                known[0] == want && known[1]["tag"] == "C",
+                "{id}: java {part}: {}",
+                v["java"]
+            );
+        }
+        let home = &v["browser_home"]["Known"];
+        assert!(
+            home[0] == "Services › Home" && home[1]["tag"] == "C",
+            "{id}: browser_home: {}",
+            v["browser_home"]
+        );
+        let s = without_member(&without_member(&full, "java"), "browser_home");
+        assert!(!s.contains("\"java\""), "{id}: the java member taken out");
+        assert!(
+            !s.contains("\"browser_home\""),
+            "{id}: the browser_home member taken out"
+        );
+        assert_eq!(
+            (s.len(), ngfxe_digest::fnv::fnv1a64_of(s.as_bytes())),
+            (len, fnv),
+            "{id}: its caps serialise otherwise than pinned:
+{s}"
+        );
+    }
+}

@@ -1,0 +1,39 @@
+# The PMM geometry of every corpus image (tests/tests/pm_readings.rs): a SHA-256 prefix of the reader's reading
+# (ngfxe-fmt-pm: devices, category ranges, every record type), whether the writer's (the reference import's rules over
+# ngfxe-fw-mcu's directory) resolves, whether the two agree, and the verdict against the directory census
+# (tests/golden/pmm-directory-census.tsv). Hash-only. Re-record with NGFXE_TRIAL_RECORD.
+image	reader	writer	agree	census
+3100-RH19-03.10.bin	c2d90b18ddad9a52	none	neither	census-no-geometry
+3100-RH19-03.51.bin	a5a718c6c95e2645	found	same	census-same
+3100b-RH50-03.03.bin	764f7a8052bb338a	none	neither	census-no-geometry
+6020-RM30-03.52.bin	6817e0805a750a70	found	same	census-none-fourth-category
+6200-03.11.bin	18fb426dd7b7a532	none	neither	census-none
+6200-04.22.bin	18fb426dd7b7a532	none	neither	census-none
+6230-RH12-03.14.ENCRYPTED.bin	18fb426dd7b7a532	none	neither	census-none
+6230-RH12-03.15.ENCRYPTED.bin	18fb426dd7b7a532	none	neither	census-none
+6610-04.74.bin	18fb426dd7b7a532	none	neither	census-none
+6610-05.52.bin	18fb426dd7b7a532	none	neither	census-none
+6610i-RM37-03.10.bin	6212c6d2a459b7e9	found	same	census-same
+6820-NHL9-03.70.bin	84eb79900287fe98	found	same	census-none-fourth-category
+7210-04.74.bin	18fb426dd7b7a532	none	neither	census-none
+7210-05.52.bin	18fb426dd7b7a532	none	neither	census-none
+7250-03.12.bin	18fb426dd7b7a532	none	neither	census-none
+7250-03.62.bin	001e437bc7656854	none	neither	census-no-geometry
+7250i-04.22.bin	00854167652f0e61	found	same	census-same
+7250i-05.30.bin	6212c6d2a459b7e9	found	same	census-same
+dec_0408.bin	8f33e47668482df4	found	same	census-same
+dec_0634.bin	eb1ebd31a62027f1	found	same	census-same
+rh20-04.07.bin	7df46d6ce0852949	found	same	census-same
+rh20-04.08.bin	8f33e47668482df4	found	same	census-same
+rh20-05.15.bin	58b9b247d05abb02	found	same	census-same
+rh20-06.29.bin	eb1ebd31a62027f1	found	same	census-same
+rh20-06.34.bin	eb1ebd31a62027f1	found	same	census-same
+rh30-03.08.bin	98951d5d2fc91099	found	same	census-directory-same
+rh30-03.12.bin	4eab39b26954e6b4	found	same	census-same
+rh30-03.13.bin	4eab39b26954e6b4	found	same	census-same
+rh30-04.16.bin	e12081364d3b1c72	found	same	census-same
+rh30-04.17.bin	e12081364d3b1c72	found	same	census-same
+rh30-04.18.bin	e12081364d3b1c72	found	same	census-same
+rh30-05.29.bin	2bdb3327609af76c	found	same	census-same
+rh30-05.31.bin	2bdb3327609af76c	found	same	census-same
+rh30-05.34.bin	b36ee6be0da773ed	found	same	census-same

@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The PC module's portable work (tested natively): the install flow ([`crate::content::flow`]) and `ngfxe-pc`'s
+//! engines, one per link, on the machine's guest time; what the browser's virtual PC (`ngfxe-web-pc`, its own wasm
+//! module) exports to its worker, and what the desktop's core runs natively. It lives here because the PC module's
+//! binary, an app, can be no one's dependency.
+//!
+//! Once a slice the worker's glue hands it what the machine module's far ends saw ([`Seen`]: whether the PC holds each
+//! link's cable, the phone's bytes there, the notes on its waiting work, a restore) with the guest time, and takes back
+//! its bytes for the phone and the links it wants ([`PcModule::exchange`]). The engines run as the native virtual PC's
+//! do (`ngfxe_hostlink::virtual_pc`; shared code in `ngfxe_pc::virtual_pc`): made when a job first needs one, with the
+//! same seed; ticked with guest time and given the phone's bytes only while holding the cable; a job interrupted by a
+//! restore stopped with the same reason; its steps in the same words.
+
+use std::time::Duration;
+
+use crate::content::cable::{Exchanged, PcIdent, Seen};
+use crate::content::flow::{Flow, FlowOptions, PcPort};
+use crate::content::{ContentFile, ContentView, QueueCmd};
+use ngfxe_desc::content::Transport as Link;
+use ngfxe_pc::virtual_pc::{RESTORED, SEED};
+use ngfxe_pc::{Job, JobId, Pc, Transport, Update};
+
+/// The links in the machine module's order: FBUS 0, IrDA 1.
+pub const LINKS: [Transport; 2] = [Transport::Fbus, Transport::Irda];
+
+/// A link's index here (the machine module's order).
+const fn index(t: Transport) -> usize {
+    match t {
+        Transport::Fbus => 0,
+        Transport::Irda => 1,
+    }
+}
+
+/// The engines, one per link, made when a job first needs one; the links the board has.
+#[derive(Debug)]
+struct Engines {
+    pcs: [Option<Pc>; 2],
+    now: Duration,
+    links: [bool; 2],
+}
+
+impl PcPort for Engines {
+    fn run(&mut self, job: Job) -> Result<JobId, String> {
+        let t = job.transport();
+        let k = index(t);
+        if !self.links[k] {
+            return Err(format!("this phone has no {} link", t.name()));
+        }
+        let now = self.now;
+        let pc = self.pcs[k].get_or_insert_with(|| Pc::new(t, now, SEED));
+        pc.push(job)
+            .map_err(|j| format!("the {} link cannot take {}", t.name(), j.what()))
+    }
+}
+
+/// The PC module.
+#[derive(Debug)]
+pub struct PcModule {
+    flow: Flow,
+    engines: Engines,
+    /// The steps not handed back yet.
+    lines: Vec<String>,
+    /// The machine's step at the last exchange (the lines say it).
+    steps: u64,
+    /// The jobs given outside the flow ([`PcModule::job`]) not ended yet: their ends are said too.
+    own: Vec<(Transport, JobId)>,
+}
+
+impl PcModule {
+    /// The PC module for `phone`: its content caps found by its identity over the enabled families
+    /// (`ngfxe_catalogue::content_caps`; none: every item refused), the routes over its board's links.
+    #[must_use]
+    pub fn new(phone: &PcIdent) -> PcModule {
+        let caps = ngfxe_catalogue::content_caps(&phone.product, &phone.version);
+        let links = [Link::Fbus, Link::Irda]
+            .into_iter()
+            .zip(phone.links)
+            .filter_map(|(l, has)| has.then_some(l))
+            .collect();
+        PcModule {
+            flow: Flow::with(
+                caps,
+                FlowOptions {
+                    links,
+                    ..FlowOptions::default()
+                },
+            ),
+            engines: Engines {
+                pcs: [None, None],
+                now: Duration::ZERO,
+                links: phone.links,
+            },
+            lines: Vec::new(),
+            steps: 0,
+            own: Vec::new(),
+        }
+    }
+
+    /// Files dropped or picked (a JAD and its JAR together): checked, planned, queued; returns their items' ids. The
+    /// flow's lines about them go to the log with the next exchange.
+    pub fn add(&mut self, files: Vec<ContentFile>) -> Vec<u32> {
+        self.flow.add(files)
+    }
+
+    /// A job of its own outside the flow (the driver's test: `tests/tests/virtual_pc.rs`) on its link's engine; returns
+    /// its number. Its steps and end go to the log with the exchanges, worded like the flow's jobs.
+    ///
+    /// # Errors
+    ///
+    /// Why not: the board has no such link; the link cannot take the job.
+    pub fn job(&mut self, job: Job) -> Result<JobId, String> {
+        let t = job.transport();
+        let id = self.engines.run(job)?;
+        self.own.push((t, id));
+        Ok(id)
+    }
+
+    /// A command of the page's: a route chosen, an item sent again or removed, the finished ones cleared.
+    pub fn command(&mut self, c: QueueCmd) {
+        self.flow.command(c);
+    }
+
+    /// One slice's exchange: the machine's guest time and step and what each link's far end saw in; the PC's bytes, the
+    /// links it wants and the step lines out.
+    pub fn exchange(&mut self, guest: Duration, steps: u64, seen: &[Seen; 2]) -> Exchanged {
+        // the guest time went back: a snapshot was loaded (its restore says so too, `Seen::replugged`)
+        let back = guest < self.engines.now;
+        self.engines.now = guest;
+        self.steps = steps;
+        let mut ups: Vec<(Transport, Update)> = Vec::new();
+        for (k, s) in seen.iter().enumerate() {
+            let Some(pc) = self.engines.pcs[k].as_mut() else {
+                continue;
+            };
+            for n in &s.notes {
+                pc.note_waiting(n);
+            }
+            if (s.replugged || back) && pc.running().is_some() {
+                pc.stop_running(RESTORED);
+            }
+            if s.held {
+                // the native order: the clock first, then the phone's bytes of the slice
+                pc.tick(guest);
+                if !s.bytes.is_empty() {
+                    pc.input(guest, &s.bytes);
+                }
+            }
+            let mut u = Vec::new();
+            pc.drain(&mut u);
+            ups.extend(u.into_iter().map(|u| (LINKS[k], u)));
+        }
+        self.updates(&ups);
+        self.flow.pump(&mut self.engines);
+        let mut x = Exchanged::default();
+        ups.clear();
+        for (k, s) in seen.iter().enumerate() {
+            let Some(pc) = self.engines.pcs[k].as_mut() else {
+                continue;
+            };
+            if s.held {
+                x.out[k] = pc.output(guest);
+            }
+            x.want[k] = pc.busy() || pc.has_output();
+            // what a job just started said (queued, started) goes with the slice it started in
+            let mut u = Vec::new();
+            pc.drain(&mut u);
+            ups.extend(u.into_iter().map(|u| (LINKS[k], u)));
+        }
+        self.updates(&ups);
+        self.take_flow_lines();
+        x.lines = core::mem::take(&mut self.lines);
+        x
+    }
+
+    /// The jobs' updates to the log's lines and to the flow.
+    fn updates(&mut self, ups: &[(Transport, Update)]) {
+        for (t, u) in ups {
+            self.note(*t, u);
+            self.flow.update(*t, u);
+        }
+    }
+
+    /// A job's step as the native session thread logs it (`PC        step N FBUS job #1: …`,
+    /// `ngfxe_pc::virtual_pc::line`): its start, steps and failure, and a standalone job's end.
+    fn note(&mut self, t: Transport, u: &Update) {
+        let own_end = match u {
+            Update::Finished { id, .. } => self
+                .own
+                .iter()
+                .position(|o| *o == (t, *id))
+                .map(|k| self.own.swap_remove(k))
+                .is_some(),
+            _ => false,
+        };
+        if own_end
+            || matches!(
+                u,
+                Update::Started { .. } | Update::Note { .. } | Update::Finished { result: Err(_), .. }
+            )
+        {
+            self.lines.push(ngfxe_pc::virtual_pc::line(self.steps, t, u));
+        }
+    }
+
+    /// The flow's lines, each with the step (`INSTALL   step N …`, as the desktop logs them).
+    fn take_flow_lines(&mut self) {
+        let steps = self.steps;
+        self.lines.extend(
+            self.flow
+                .take_lines()
+                .into_iter()
+                .map(|l| format!("INSTALL   step {steps} {l}")),
+        );
+    }
+
+    /// The queue as the page shows it, when it changed since the last call.
+    pub fn view_changed(&mut self) -> Option<ContentView> {
+        self.flow.take_changed().then(|| self.flow.view())
+    }
+
+    /// The queue as it stands.
+    #[must_use]
+    pub fn view(&self) -> ContentView {
+        self.flow.view()
+    }
+
+    /// Whether an item waits or is being installed: the PC wants its exchanges.
+    #[must_use]
+    pub fn busy(&self) -> bool {
+        self.flow.busy() || self.engines.pcs.iter().flatten().any(|pc| pc.busy() || pc.has_output())
+    }
+}

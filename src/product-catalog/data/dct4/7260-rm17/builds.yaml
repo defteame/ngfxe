@@ -1,0 +1,248 @@
+schema: 7
+designator: "RM-17"
+census: "joined"
+
+library:
+  - row: 62
+    designator: "RM-17"
+    packages: 15
+    mcu_sw_versions: 8
+    first_version: "03.31"
+    last_version: "05.90"
+    source: "prior:manifest row 62"
+census_packages: 7
+
+flash_ids:
+  - "0020:8804"
+  - "0020:8826"
+  - "0020:882E"
+  - "0020:88C2"
+  - "0089:8809"
+  - "00EC:22E8"
+  - "00EC:22F8"
+
+builds:
+  - build: "b31ddd62e4da7c9b097c360ecf36b4cd85c6dba1835919bde5687e6d26d53ad6"
+    version: "03.36"
+    version_source: "identity-block"
+    date: "27-08-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-17"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm17__03.360"
+        size: 8096129
+        sha256: "f0e8ab9a001c683678b33df29940a46b7f83dd84861e315dfdc2dc21bd50e412"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "6d4771f4946dcf56cc6a7308b493146c9926a1e978c04be76be989ff8c7a6888"
+    packages:
+      - file: "RM-17dp_v_1.00_mcu03.36.exe"
+        size: 62475144
+        sha256: "ba4343ff70b721619e07a0ad3501e0c3848ba4c02049ce3297e6665e52ba6d61"
+  - build: "0e85cf74c8454363b66e49a0c432fc62c584ccf69f3de9e66efa16461b00f926"
+    version: "04.31"
+    version_source: "identity-block"
+    date: "01-12-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-17"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm17__04.310"
+        size: 8250581
+        sha256: "5dcd25c2fe24712fbe3d13cc734c1a062188e76c044bba2a1a0a30d69f9ee62f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "271e988588e50b7291c4f4b495566e1ae75d7f908ff8d1821c5d32a8f7a2d6ea"
+    packages:
+      - file: "RM-17dp_v_2.00__mcu04.31.exe"
+        size: 14944548
+        sha256: "41bec68806f1eb2c624f9e487d2a6402bf9a02a6ba3579ed56685ab8c6f67e6a"
+  - build: "37bd0572e276986e8a6f7c65ac7676ab97b3d0438ef4f241f7cae1246029fc25"
+    version: "04.81"
+    version_source: "identity-block"
+    date: "21-03-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-17"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm17__04.810"
+        size: 8251673
+        sha256: "4f2e0688f359d860af9222a8f14f853ea5451ee48c765f52f6e751996a5bf434"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "773cf35010ff7c4563a048e8c980778ae76687f09a33c5fafcb68bff0cca71a5"
+    packages:
+      - file: "RM-17dp_v_3.00_mcu04.81.exe"
+        size: 12358837
+        sha256: "491fd7b58b14101b21de80cf6850b962bf618af45622ab87abb8e18e84edbdd7"
+  - build: "96f9247bcbce066d8742789e9bb4ca9142c3a7062f0aeccf610d44676c60b64b"
+    version: "04.91"
+    version_source: "identity-block"
+    date: "30-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-17"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm17__04.910"
+        size: 8254233
+        sha256: "7110e5f6a479922c0d3baec6ac82a2a3a487c51c3d32ee73e39c95b1e6a756df"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594172
+        code_id: "353d7751e4337ebece31ed7429cec6b6929d2e015c939b6ff7acbd88f35231cd"
+    packages:
+      - file: "RM-17dp_v_4.00__mcu04.91.exe"
+        size: 19663516
+        sha256: "fa871372a87ac5499a6bfbede7e51162e597e8294a52b750011087826f37eeb9"
+  - build: "ef78dfa39a78d83bd68426977bdc26f7bb2b14b9ca63c919676d312a04057e45"
+    version: "05.10"
+    version_source: "identity-block"
+    date: "07-09-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-17"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm17__05.100"
+        size: 8397983
+        sha256: "2a963e6bbe591e5df04aabcc22b8ff2065af39e0782217b8d9144614698f8fe5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596220
+        code_id: "2f5208620e639043657b4e5c64429b4390b722368c4effeda8047b6f0f5144e2"
+    packages:
+      - file: "RM-17dp_v_5.00_mcu05.10.exe"
+        size: 20295941
+        sha256: "665a3f85bb5031e26ef243d8b173154db160f11962e84c9b1efbf8059637a5d7"
+  - build: "6b0a87d221cfc39a70ab6428febab65f9afdba880e3108a40c192876f7e9fb29"
+    version: "05.50"
+    version_source: "identity-block"
+    date: "19-12-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-17"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm17__05.500"
+        size: 8420917
+        sha256: "64b7487be7a91aad73377acd42a9104f40e000b38d75ebcb0080d7a92083ba1d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "bed7b950c727fe14049768b2af9560b2737950c30f9de4c704c32e5e98741b72"
+    packages:
+      - file: "RM-17dp_v_6.00_mcu05.50.exe"
+        size: 20473338
+        sha256: "79da1441ebc20b3123f4dedc44c868dbcc2651660faceb00bdf62b69413cffa6"
+  - build: "2d4c96418a9b54d7f107ff77c8fcccf7f7cc8ae194fea0d336071ae88ece8b0d"
+    version: "05.90"
+    version_source: "identity-block"
+    date: "09-05-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-17"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm17__05.900"
+        size: 8423453
+        sha256: "be191319c7e65ace3eb00983568e5bf164f2bc021f77d284d7c47d8ce5b6afa3"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "dadd3971a965e75c92ac175ba2059f71fded4f38c59dd2807cac6399e6abb298"
+    packages:
+      - file: "RM-17dp_v_7.00_mcu05.90.exe"
+        size: 20716002
+        sha256: "e99ae18ac7b580ee1721ea56989838bc8f2c9712bb29ca8998bfe539194abb12"

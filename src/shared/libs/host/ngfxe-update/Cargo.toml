@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-update"
+description = "The desktop programs' own updates: a signed GitHub release downloaded, checked and swapped in at a restart"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Used by both desktop programs (the emulator's desktop app and the firmware studio), so it sits in the shared host
+# services, which the tools track may reach (repo-policy.toml [layers.tracks]). Native only.
+
+[lints]
+workspace = true
+
+[features]
+# TypeScript types for the pages (`cargo xtask gen ts`). Off in every shipped build; the crate's own tests turn it on.
+ts = ["dep:ts-rs"]
+
+[dependencies]
+# the release JSON and the settings file
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true }
+# the download's SHA-256
+ngfxe-digest = { workspace = true }
+# the portable copy's data folder and marker, atomic writes, the writable-folder probe
+ngfxe-host = { workspace = true }
+# update manifests signed by ngfxe's key, checked against the built-in keys
+ngfxe-signing = { workspace = true }
+# GitHub's API and files over HTTPS, set up by ngfxe-http
+ureq = { workspace = true }
+ngfxe-http = { workspace = true }
+# the release's portable zip
+zip = { workspace = true }
+# a link out of a program's window (Tauri's `Url` type)
+url = { workspace = true }
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+# scratch folders outside every git tree, and `generated`
+ngfxe-testkit = { workspace = true }
+# the generator's pair (tests/typescript.rs)
+ngfxe-update = { workspace = true, features = ["ts"] }
+# test zips, by the same writer as the release's
+ngfxe-zip = { workspace = true }

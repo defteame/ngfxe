@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The host's own file dialogs (`Capability::HostDialogs`): what the core asks its shell when the page asks for a
+//! picker (`Command::Pick`) or *Export phone instance* asks where to write its zip. The shell shows the system's dialog
+//! (`ngfxe-desktop`: `rfd`, its window the parent); a test answers from a script. The core asks on its own thread, so a
+//! dialog left open never holds the phone.
+//!
+//! The dialogs' titles and filters are the desktop app's words for its files.
+
+use std::path::{Path, PathBuf};
+
+use ngfxe_app_proto::protocol::PickFor;
+
+/// What a dialog picks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Pick {
+    /// One file.
+    File,
+    /// Files, one or more.
+    Files,
+    /// A folder.
+    Folder,
+    /// Where to write a file, this name proposed.
+    Save(String),
+}
+
+/// A dialog the core asks its shell for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ask {
+    /// Its title.
+    pub title: String,
+    /// What it picks.
+    pub pick: Pick,
+    /// Its filters, the first shown first: a name and the extensions (`*`: any file).
+    pub filters: Vec<(String, Vec<String>)>,
+    /// The folder it starts in, when there is one to suggest.
+    pub dir: Option<PathBuf>,
+}
+
+impl Ask {
+    fn new(title: &str, pick: Pick) -> Ask {
+        Ask {
+            title: title.to_owned(),
+            pick,
+            filters: Vec::new(),
+            dir: None,
+        }
+    }
+
+    fn filter(mut self, name: &str, exts: &[&str]) -> Ask {
+        self.filters
+            .push((name.to_owned(), exts.iter().map(|e| (*e).to_owned()).collect()));
+        self
+    }
+
+    /// With "All files" last.
+    fn any(self) -> Ask {
+        self.filter("All files", &["*"])
+    }
+
+    /// The dialog for a page's picker (its words and filters).
+    #[must_use]
+    pub fn of(what: PickFor, dir: Option<PathBuf>) -> Ask {
+        let a = match what {
+            PickFor::Images => Ask::new("Import flash images", Pick::Files)
+                .filter("Flash images", &["nor", "fls", "bin", "img"])
+                .any(),
+            PickFor::Folder => Ask::new("Import a folder", Pick::Folder),
+            PickFor::Instance => Ask::new("Import phone instance", Pick::File)
+                .filter("Zip archives", &["zip"])
+                .any(),
+            PickFor::Camera => Ask::new("Camera input: a picture file", Pick::File)
+                .filter("Pictures", &["png", "bmp", "ppm"])
+                .any(),
+            PickFor::Mic => Ask::new("Microphone input: a WAV file", Pick::File)
+                .filter("Mono 16-bit PCM WAV", &["wav"])
+                .any(),
+            PickFor::Snapshot => Ask::new("Load a snapshot", Pick::File)
+                .filter("Snapshots", &["snap"])
+                .any(),
+            PickFor::Content => Ask::new("Install on the phone", Pick::Files)
+                .filter(
+                    "Phone content",
+                    &ngfxe_app_model::content::offered().collect::<Vec<_>>(),
+                )
+                .any(),
+            PickFor::Skin => Ask::new("Import skin", Pick::File)
+                .filter("Skin files", &["ngfxe-skin", "json"])
+                .any(),
+            PickFor::SkinFolder => Ask::new("Import skin folder", Pick::Folder),
+            // *New phone › Build from your firmware*: the forms a build takes (the factory's table,
+            // `ngfxe_catalogue::support::FORMS`: the installer, or a .zip, .7z or .rar of it or of its files); a
+            // package's flash files have no fixed name, so every file is shown first
+            PickFor::Firmware => Ask::new("Firmware files", Pick::Files)
+                .any()
+                .filter("Firmware files", &["exe", "zip", "7z", "rar", "pm"]),
+            PickFor::FirmwareFolder => Ask::new("Firmware folder", Pick::Folder),
+        };
+        Ask { dir, ..a }
+    }
+
+    /// The dialog for *Export flash image…*: where its file goes, `name` proposed.
+    #[must_use]
+    pub fn export_image(name: &str) -> Ask {
+        Ask::new("Export flash image", Pick::Save(name.to_owned()))
+            .filter("Flash images", &["nor"])
+            .any()
+    }
+
+    /// The dialog for a skin's *Export*: where its `.ngfxe-skin` goes, `name` proposed.
+    #[must_use]
+    pub fn export_skin(name: &str) -> Ask {
+        Ask::new("Export skin", Pick::Save(name.to_owned())).filter("Skin files", &["ngfxe-skin"])
+    }
+
+    /// The dialog for *Export phone instance…*: where its zip goes, `name` proposed.
+    #[must_use]
+    pub fn export(name: &str) -> Ask {
+        Ask::new("Export phone instance", Pick::Save(name.to_owned())).filter("Zip archives", &["zip"])
+    }
+}
+
+/// The shell's dialogs.
+pub trait Dialogs: Send + Sync + 'static {
+    /// Shows `ask` and returns what the person chose: the paths picked, or the one to write (none: cancelled). Called
+    /// on one of the core's threads; it may block until the dialog closes.
+    fn ask(&self, ask: &Ask) -> Vec<PathBuf>;
+
+    /// Opens a folder in the system's file manager (*Open folder*): the shell's to do, so a test's shell sees the
+    /// request rather than a window opening.
+    fn open_folder(&self, dir: &Path) {
+        crate::native::folders::open_path(&dir.display().to_string());
+    }
+}
+
+/// No dialogs (a host without a window): every one given up at once, and no folder opened.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoDialogs;
+
+impl Dialogs for NoDialogs {
+    fn ask(&self, _ask: &Ask) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
+    fn open_folder(&self, _dir: &Path) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_picker_asks_for_its_kind_with_its_filters() {
+        let a = Ask::of(PickFor::Images, None);
+        assert_eq!(a.pick, Pick::Files);
+        assert_eq!(a.filters[0].1, ["nor", "fls", "bin", "img"]);
+        assert_eq!(a.filters.last().map(|f| f.0.as_str()), Some("All files"));
+        assert_eq!(Ask::of(PickFor::Folder, None).pick, Pick::Folder);
+        // an exported instance's zip: a file, the zips first
+        let i = Ask::of(PickFor::Instance, None);
+        assert_eq!(i.pick, Pick::File);
+        assert_eq!(i.filters[0].1, ["zip"]);
+        assert_eq!(Ask::of(PickFor::SkinFolder, None).pick, Pick::Folder);
+        assert!(Ask::of(PickFor::Content, None).filters[0].1.iter().any(|e| e == "jar"));
+        let s = Ask::of(PickFor::Snapshot, Some(PathBuf::from("p/snapshots")));
+        assert_eq!(s.dir, Some(PathBuf::from("p/snapshots")));
+        assert_eq!(Ask::export("p.zip").pick, Pick::Save("p.zip".to_owned()));
+        let e = Ask::export_image("AB-12 V 04.08.nor");
+        assert_eq!(e.pick, Pick::Save("AB-12 V 04.08.nor".to_owned()));
+        assert_eq!(e.filters[0].1, ["nor"]);
+        assert!(NoDialogs.ask(&a).is_empty());
+    }
+}

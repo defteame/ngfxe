@@ -1,0 +1,492 @@
+schema: 7
+
+summary:
+  designator: "RH-21"
+  aliases: []
+  model: "3520"
+  names:
+    - "3520"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "tdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI; TDMA L1"
+  ui: "S40 1st (96x65)"
+  announced: "2003-01-09"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 2
+  mcu_sw_versions: 1
+  first_version: "02.09"
+  last_version: "02.09"
+  census: "joined"
+  builds: 3
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/3520-rh21/lead.webp"
+    original_format: "jpg"
+    view: "angled"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia.com.br/BaseProject/Sites/Nokia_Brasil_28064/CDA/Categories/Celulares/Modelos/Nokia3520/*"
+    image_url: "https://web.archive.org/web/20060227042445id_/http://www.nokia.com.br:80/BaseProject/Sites/Nokia_Brasil_28064/CDA/Categories/Celulares/Modelos/Nokia3520/_Content/_Static_Files/hd_cel_celu_mode_3520_main.jpg"
+    date_read: "2026-10-09"
+    sha256: "4a1e2bbaff687bdf0148d20e7ab3757fe87c7b0da4300205c75e80b9577e8696"
+    bytes: 84710
+    width: 220
+    height: 400
+    file_sha256: "5709efd6ff726967004ca1112adf75c434de7d97abe47fb170bd338777ad7c45"
+    file_bytes: 12460
+    file_width: 220
+    file_height: 400
+    note: "silver, angled front, the display reads NOKIA 3520, red and white page ground; Nokia Brazil's own site picture; tiny, no press photo archived"
+
+identity:
+  designator:
+    - value: "RH-21"
+      evidence: "[C]"
+      source: "prior:manifest row 20"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `RH-14`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (the text places UEM and the UPP in the 'DCT4' engine)"
+    evidence: "[C:fw]"
+    source: "Z/8-rh21-sysmod p.7, p.10"
+  names:
+    value: "3520"
+    evidence: "[C:fw]"
+    source: "Z/2-rh21-gen p.5, p.7"
+  relations:
+    value: "baseband shared with the 3560 RH-14 (dual-band TDMA 800/1900): the system-module text describes the 3560 and 3520 baseband together; the parts chapter lists a dual-band PWB 0202068 next to the single-band PWB 0202092"
+    evidence: "[C:fw]"
+    source: "Z/8-rh21-sysmod p.7; Z/3-rh21-parts p.8, p.10"
+  radio:
+    - value: "TDMA 800 single band + AMPS"
+      evidence: "[C:fw]"
+      source: "Z/2-rh21-gen p.5, p.7"
+    - value: "TDMA 1900 only on the dual-band sibling"
+      evidence: "[C:fw]"
+      source: "Z/7-rh21-trouble p.24"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named"
+    - value: "'Jack III style' keyboard with two soft keys, colour 96x65 display"
+      evidence: "[C:fw]"
+      source: "Z/8-rh21-sysmod p.5, p.11"
+    - value: "S40 1st (96x65)"
+      evidence: "[D]"
+      source: "prior:manifest row 20"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2003-01-09"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200301/887537_5.html (http://web.archive.org/web/20030111094340/http://press.nokia.com/PR/200301/887537_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia unveils world's first TDMA handsets with full-color displays': the Nokia 3560 and 3520 [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "L3/L4 manual Issue 1 05/2003, Issue 2 07/2004"
+    evidence: "[C:fw]"
+    source: "Z/2-rh21-gen p.1"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "Z/8-rh21-sysmod p.7, p.10"
+  main_asic:
+    - value: "UPP8M V2.2, marking F751986B C035, UBGA144, D400, code 4370873 (matrix)"
+      evidence: "[C:fw]"
+      source: "Z/3-rh21-parts p.20; prior:matrix"
+    - value: "text: 'UPP8M', RAM size 8M"
+      evidence: "[C:fw]"
+      source: "Z/8-rh21-sysmod p.10"
+    - value: "by the images: the containers accept the ASIC ids 0120 0121 1120 1124 1126 1130 2140 2141 2142"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  main_asic_alternatives:
+    value: "none documented"
+    evidence: "[D]"
+    source: "the parts lists, schematics and bulletins cited in main_asic; none of them names an alternative"
+  arm_core:
+    value: "by the images: no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives)"
+    evidence: "[D]"
+    source: "census:dct4 core"
+  clocks:
+    value: "VCTCXO 19.44 MHz G790 (RFClk 19.44 MHz to baseband); CBUS 1.08 MHz TDMA (1.0 MHz GSM in the shared text); DBUS programmable; sleep crystal 32.768 kHz B200"
+    evidence: "[C:fw]"
+    source: "Z/3-rh21-parts p.20; Z/8-rh21-sysmod p.9, p.20; Z/7-rh21-trouble p.8, p.35"
+  dsp:
+    - value: "one DSP inside UPP (DSPSS; type not named); DBUS (UEM-DSP), CBUS (UEM-MCU)"
+      evidence: "[C:fw]"
+      source: "Z/8-rh21-sysmod p.9-10"
+    - value: "Lead3 ph2+, MDI; TDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 20)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK W-DOG ENA TO21 TFBGA168, D200, code 4370825 (matrix); 6 BB + 7 RF regulators, CHACON charging block, 11-channel ADC"
+    evidence: "[C:fw]"
+    source: "Z/3-rh21-parts p.20; Z/8-rh21-sysmod p.7-10; prior:matrix"
+  companions:
+    value: "white LED driver LM2795BLX D320 4341425 (shared display/keyboard driver, enabled from UEM, PWM-dimmable)"
+    evidence: "[C:fw]"
+    source: "Z/3-rh21-parts p.20; Z/8-rh21-sysmod p.11-12; prior:matrix"
+  rf:
+    value: "Safari_T2 (A807HEGT) N801 4370777; RF cascode amp BGA416 LNA N750; upconverter OM5968 N900; PA RF9200 TDMA 800 N901 4350311; VCTCXO 19.44 MHz G790 4510307"
+    evidence: "[C:fw]"
+    source: "Z/3-rh21-parts p.20; prior:matrix"
+
+memory:
+  flash:
+    - value: "NOR flash 4Mx16 1.8/1.8 V (64 Mbit) TBGA48, D450, code 4341529; VPP 12 V acceleration"
+      evidence: "[C:fw]"
+      source: "Z/3-rh21-parts p.20; Z/8-rh21-sysmod p.10; prior:matrix"
+    - value: "by the images: the flash driver lists 14 parts of 5 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "no external RAM; UPP internal RAM 8 Mbit"
+    evidence: "[C:fw]"
+    source: "Z/8-rh21-sysmod p.10"
+  nand_combo:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "Z/3-rh21-parts p.20"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    - value: "colour 'GD51' 96x65 full dot-matrix graphical display (colour depth not stated); serial control from UPP; Color Display/UI assembly 4850277"
+      evidence: "[C:fw]"
+      source: "Z/8-rh21-sysmod p.11; Z/3-rh21-parts p.8"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds171, lcd_color_s6b33a3, lcd_color_sed15g14"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  keypad:
+    - value: "ITU-T 12 keys + talk/end + scroll key + two selection keys (Jack III style) in the UPP matrix; power key to UEM PWONX; separate power keymat 9452966"
+      evidence: "[C:fw]"
+      source: "Z/2-rh21-gen p.5; Z/8-rh21-sysmod p.11; Z/3-rh21-parts p.9"
+    - value: "by the images: the keypad driver kbd"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "13 mm earpiece; MIDI speaker = 13 mm 'SALT' speaker 5140243 in the D-cover, driven by a discrete AF amplifier LM4890 0.4 W N180 4341221; buzzer and vibra PWM from UEM"
+    evidence: "[C:fw]"
+    source: "Z/8-rh21-sysmod p.10, p.12; Z/3-rh21-parts p.9, p.20; prior:matrix"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    - value: "none in the parts list"
+      evidence: "[D]"
+    - value: "the regulator text still names an IR module on Vflash1 (text shared with other models)"
+      evidence: "[C:fw]"
+      source: "Z/8-rh21-sysmod p.8"
+  usb:
+    value: "none"
+    evidence: "[D]"
+  connector:
+    value: "DCT4 system connector (4-wire differential audio XMICN/XMICP/XEARN/XEARP, HeadInt/HookInt accessory detection, charging from plug and desk-stand chargers); system connector assembly 5409209"
+    evidence: "[C:fw]"
+    source: "Z/8-rh21-sysmod p.15-16; Z/3-rh21-parts p.9"
+  vibra:
+    value: "yes, on the D-cover, UEM PWM; vibra motor assembly 6800069"
+    evidence: "[C:fw]"
+    source: "Z/8-rh21-sysmod p.12; Z/3-rh21-parts p.9"
+  lights:
+    value: "white LEDs (TBSF): 2 keyboard + 2 display through the shared LED driver LM2795"
+    evidence: "[C:fw]"
+    source: "Z/8-rh21-sysmod p.11-12"
+  sensors:
+    value: "PA and VCTCXO temperature to UEM ADC; BSI/BTEMP"
+    evidence: "[C:fw]"
+    source: "Z/8-rh21-sysmod p.9, p.20-21"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "colour display on a 96x65 (Series-30-class) panel; MIDI speaker with its own amplifier in a TDMA phone"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "PWB single band, module code 0202092 (EDMS Issue 2.10)"
+    evidence: "[C:fw]"
+    source: "Z/3-rh21-parts p.8, p.10"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents"
+
+firmware:
+  census:
+    value: "3 builds; packages that name the type: ok 7; more on its shelf that name no type: ok 1; images by role: loader 42 mcu 3 ppm 6; versions 01.02 to 03.18; dates 04-14-03 to 03-24-04; decryption partial 3; builds shared with RH-14"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "2 packages; 1 MCU SW version, 02.09"
+    evidence: "[C]"
+    source: "prior:manifest row 20"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "01.02, 02.09, 03.18"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 0121 1120 1124 1126 1130 2140 2141 2142; by build: 01.02 to 02.09: 0120 0121 1120 1124; 03.18: 0120 0121 1120 1124 1126 1130 2140 2141 2142"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "no MMU set-up: the builds never write the control register together with a translation-table base or a domain register (the class a core without a system-control coprocessor gives); architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0001:22D1 0004:227E 0020:88BE 0020:88DA 0020:88DC 0020:88DE 0089:8872 0089:8874 0089:8876 00EC:22F0 00EC:22F2 0020:88C0 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 3; bytes: dsp 392956; head (count/first byte/fill): dsp 006B/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "11-12 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_EAR_DATA_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_LCD_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_RF_CHIP_ID_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  tasks:
+    value: "38-39 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "30-32 hardware drivers named by source file in a build; by kind: audio audio, buzz; clock pll; display lcd_color, lcd_color_lds171, lcd_color_s6b33a3, lcd_color_sed15g14; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; keypad kbd; pmic uem"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "63 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "tdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "display-colour-96x65"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-head-006b"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds171"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-s6b33a3"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g14"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 20
+      designator: "RH-21"
+      family: "UPP8M v2.x"
+      model: "3520"
+      network: "TDMA"
+      main_asic: "UPP8M v2.2"
+      companion: "UEMK"
+      packages: 2
+      mcu_sw_versions: 1
+      first_version: "02.09"
+      last_version: "02.09"
+  documents:
+    - "Z = doc:rh21 :: L3 L4 Issue 2 2004-07 (9 chapters; Issue 1 2003-05 also present and consulted for the general chapter)"
+  documents_status: "present (L3/L4 Issues 1 and 2); no L1/L2, no service bulletins"
+  web: []

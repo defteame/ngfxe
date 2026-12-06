@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the phone view's Actions › Install installs the phone's content alone. *Install a skin…*
+# goes, and the section's words name the content alone (`CONTENT_INSTALLABLE`); skins come from the skins page and the
+# configuration's Look and feel. The command palette's skin entry stays, and a dropped `.ngfxe-skin` file still goes to
+# the skins import.
+#
+# Fails without it [C:run]: content.test.tsx's Install section. Moves in the shot matrix: `phone-section-actions` at
+# every size and pointer. Shot-matrix baselines retaken. No machine or A/B output moves.

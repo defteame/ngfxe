@@ -1,0 +1,573 @@
+schema: 7
+designator: "NHL-8"
+census: "joined"
+
+library:
+  - row: 175
+    designator: "NHL-8"
+    packages: 46
+    mcu_sw_versions: 11
+    first_version: "02.16"
+    last_version: "05.08"
+    source: "prior:manifest row 175"
+census_packages: 25
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0089:8874"
+  - "0089:8876"
+
+builds:
+  - build: "aa7061b6a53710fd500844217f8f4f92bb487d79750a21206ef99611fd1502cd"
+    version: "2.16"
+    version_source: "sw.txt"
+    date: "19-12-2002"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83021.6C3"
+        size: 18527527
+        sha256: "982c470b2ed9c684e6964a3ff768b148d9e2b4d1e8c3c2514c4aafaf9e7c2553"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348172
+        code_id: "ac9b39be18265a8f7bdf1dd59ba7f444ca7b27f95fb4c06ff00ad1b117c70cb4"
+    packages:
+      - file: "3650 NHL-8/NHL-8_dp_v1.01_2.16_MCUSW_E35.exe"
+        size: 13035804
+        sha256: "7e97727f4e6b522712fc34a82390000766423ec2ab6a8359639fef8ce0fb4d4a"
+  - build: "292063b3bfd080561bd9837b611e5452727db06abfd6872991b1d605897cb4e5"
+    version: "2.20"
+    version_source: "sw.txt"
+    date: "09-01-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83022.0C3"
+        size: 18593145
+        sha256: "14a9951b5b6ead292b7b0a7bcc9e38c1af1e29e57ddbffa317e241ef5cae5138"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348172
+        code_id: "ac9b39be18265a8f7bdf1dd59ba7f444ca7b27f95fb4c06ff00ad1b117c70cb4"
+    packages:
+      - file: "3650 NHL-8/NHL-8_dp_v1.00_C3_2.20_MCUSW_E37.exe"
+        size: 13081392
+        sha256: "5c398e94abf35f1d79289307176d8a6e206ad889ada914530d463a5b56841926"
+  - build: "cc591d8fcf96c077840437150dbdd3e69e982f184488cb7057b01cef8337923f"
+    version: "2.20"
+    version_source: "sw.txt"
+    date: "09-01-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83022.0C4"
+        size: 18687463
+        sha256: "65fe67c054a27b843a7a5d64f0f2691c6b006428b4738bad2db90d3401cf9acd"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348172
+        code_id: "ac9b39be18265a8f7bdf1dd59ba7f444ca7b27f95fb4c06ff00ad1b117c70cb4"
+    packages:
+      - file: "3650 NHL-8/NHL-8_dp_v1.00_C4_2.20_MCUSW_E37.exe"
+        size: 13119958
+        sha256: "a51dd47078cf0d7a67880a94832f7fdd90679e076bfbe78fdd7e7cc21fba787a"
+  - build: "666f5cbb31510b128e90827a7293f0cb62c7a1629097ce539696b94ca5e98ce5"
+    version: "2.27"
+    version_source: "sw.txt"
+    date: "20-02-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83022.7C3"
+        size: 18593145
+        sha256: "e8a10ef7b15a86e9bf04a9b382922d17d9c595f47aedcea7f89973c6ecc43843"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348172
+        code_id: "ac9b39be18265a8f7bdf1dd59ba7f444ca7b27f95fb4c06ff00ad1b117c70cb4"
+    packages:
+      - file: "3650 NHL-8/NHL-8_dp102_mcu227HK.exe"
+        size: 13372027
+        sha256: "c8651ece42af5def1883df3b37caccbc242349eb3e1d2656707d5e13162e1bf8"
+  - build: "a46e291faecdb59c409e4c2f9b4181f1b9506be1488717a93dcf31232d391ced"
+    version: "2.27"
+    version_source: "sw.txt"
+    date: "20-02-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83022.7C4"
+        size: 18687463
+        sha256: "9d5f081bfbb42572f62a606aa9590e17362770ec833a44151336cc8942fb30dd"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348172
+        code_id: "ac9b39be18265a8f7bdf1dd59ba7f444ca7b27f95fb4c06ff00ad1b117c70cb4"
+    packages:
+      - file: "3650 NHL-8/NHL-8_dp102_mcu227CH.exe"
+        size: 13406338
+        sha256: "8e3bcbd25a93a2d078180fb15760ee348d98a9a569e17fbb900ad32cecf31af6"
+  - build: "0b8d8fd62a919be3187d113003c93b7dc48d2656d364511462fea0ff83f80352"
+    version: "2.41"
+    version_source: "sw.txt"
+    date: "17-01-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83024.1C1"
+        size: 18885345
+        sha256: "6d04accc11c5017036646b01bb545268f887c33a6f92f9a2d2c1b2b121fd6f1a"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348172
+        code_id: "ac9b39be18265a8f7bdf1dd59ba7f444ca7b27f95fb4c06ff00ad1b117c70cb4"
+    packages:
+      - file: "3650 NHL-8/nhl8_241.zip"
+        size: 38980422
+        sha256: "e5fdcc3f611b165baccc5d7049eba3a6311e7a59f18df4b99ea76f3a7db35abe"
+  - build: "6980d9d8bc3bebaf62b069540f1796d2ba044dbc5e9a8d6bfe2cdf4c14f1c636"
+    version: "2.50"
+    version_source: "sw.txt"
+    date: "13-02-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83025.0C1"
+        size: 18877143
+        sha256: "a23796b354409f35403dcd029a567fba4b02c941c6ddaf0fca7ca4b43de5332c"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348172
+        code_id: "283085037dfc6b609a152bd04acec243b6db036eeda9f1156bdfaed5ab789544"
+    packages:
+      - file: "3650 NHL-8/NHL-8_v2.50.exe"
+        size: 72424960
+        sha256: "d2c07dfa05a5bba2783a2b4281e87ae49bf937733a336925d03134e03638785a"
+      - file: "3650 NHL-8/nhl8_250.exe"
+        size: 24530654
+        sha256: "7867fb515b3fbcbb08657def84e161197001df6066ff9b921426639a47a9dbe8"
+  - build: "314ac1f899e3ccb2f00e780bd1fd463f6a70cb92fa7625f13093416b26d6fd87"
+    version: "3.15"
+    version_source: "sw.txt"
+    date: "09-05-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83031.5C3"
+        size: 19963913
+        sha256: "97224f13139a8166a8dbfa2cdd7ddbc826205d99c8a3af2cfc988d5ed71c2d96"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348214
+        code_id: "77e19a99679d6d52835b1b2c512caaf2fe7adfcbb961249a6c6a8f63d389a5a0"
+    packages:
+      - file: "3650 NHL-8/NHL-8_dp_v1.01_C3_3.15_MCUSW_WE51.exe"
+        size: 14149000
+        sha256: "d899104e9e7701eb1dfa3234a79e441578bf7951a400d72da2fa3a939d024624"
+  - build: "a70aeb420fed8650ab6882872c2ce77a9b9fcd31e139f91d79c197d3985af63e"
+    version: "3.15"
+    version_source: "sw.txt"
+    date: "09-05-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83031.5C9"
+        size: 20013125
+        sha256: "1a17e113bdb079e9959fe4350dc6c4cabafc484a8df6a55a3deddde6500baf4d"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348214
+        code_id: "77e19a99679d6d52835b1b2c512caaf2fe7adfcbb961249a6c6a8f63d389a5a0"
+    packages:
+      - file: "3650 NHL-8/NHL-8_dp_v1.01_C9_3.15_MCUSW_WE51.exe"
+        size: 14177739
+        sha256: "fc88a7eb0ffa8834b820d223d839bc6546c4767b96db09420744bcb6bab7addc"
+  - build: "c7e50905fd2b629e3284872ca3db2a9b9c9d10f236fe7ce575a607f20b74af89"
+    version: "3.15"
+    version_source: "sw.txt"
+    date: "09-05-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83031.5C4"
+        size: 20058231
+        sha256: "669c8ae2bf366f15342e9c1f5c018e7efa8426a3b03f6e3ff3e158bebdecd4ea"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348214
+        code_id: "77e19a99679d6d52835b1b2c512caaf2fe7adfcbb961249a6c6a8f63d389a5a0"
+    packages:
+      - file: "3650 NHL-8/NHL-8_dp_v1.00_C4_3.15_MCUSW_WE51.exe"
+        size: 14185328
+        sha256: "a98b7ad37b99c8e7f70ec0ac5753fa24c92b2b0b89ae23af091c2e837c384b7f"
+  - build: "f7f598ba38f63650bbfbe845c0c580a6c1ec5db4260176b4805866ca200c90f2"
+    version: "3.16"
+    version_source: "sw.txt"
+    date: "20-05-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1080"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83031.6C1"
+        size: 18881249
+        sha256: "18f0e9de54d591e05eb89b1088d6dd5c88f6d06b33524ee18a2790ec3cc411b9"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348214
+        code_id: "77e19a99679d6d52835b1b2c512caaf2fe7adfcbb961249a6c6a8f63d389a5a0"
+    packages:
+      - file: "3650 NHL-8/NHL-8_dp_v1.01_C1_3.16_MCUSW_WE53.exe"
+        size: 74799148
+        sha256: "149731c71a6f79cc25e8e167a78519dcb6523bc020984362fc0d16d9b0fe0d39"
+  - build: "bd23e1064b7957aafe96f67d04ca43b08b34ba5b4721266dd754f9d2908b88f1"
+    version: "4.13"
+    version_source: "sw.txt"
+    date: "20-08-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83041.3C5"
+        size: 18950939
+        sha256: "c17629eb3e6b2470a455e5ef609ee1d96cf22c7f074f2139d9bd826e0fb5e3d6"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348548
+        code_id: "e57103cf354aeab2c634b1e47d6cf477c7857c478321e1ef41c9994ab222a8b5"
+    packages:
+      - file: "3650 NHL-8/NHL-8_dp_v3.00_C5_US_4.13_MCUSW_RD7.5.exe"
+        size: 20812335
+        sha256: "0efe49df17efc3b9bf6655332c8f4b970ddabab92b85225939b922a7e3221eda"
+      - file: "3650 NHL-8/NHL-8_dp_v4.00_C5_3650_US_4.13_MCUSW_RD7.5.exe"
+        size: 20861032
+        sha256: "6ef2953b6f364aa872d2f10d0c406fa4efd2dc1b7037e72b9a733823c41984d5"
+  - build: "ef45f479873db39388f2073b91597211397380edf81330e269bf0d683f6315ca"
+    version: "4.13"
+    version_source: "sw.txt"
+    date: "20-08-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83041.3C1"
+        size: 18950939
+        sha256: "0b6d1f43dea0fb5f7e3a8dad98176030c0c25a0e3869a16da760fe420c51b209"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348548
+        code_id: "e57103cf354aeab2c634b1e47d6cf477c7857c478321e1ef41c9994ab222a8b5"
+    packages:
+      - file: "3650 NHL-8/NHL-8_dp_v1.00_C1_Eu_Af_4.13_MCUSW_RD7.5-Nov29-140518.exe"
+        size: 36157906
+        sha256: "4318a684c66630e4faf61b039506f0648695e011d4784a0841d00f09e762d0b4"
+      - file: "3650 NHL-8/NHL-8_dp_v3.00_C1_APAC_4.13_MCUSW_RD7.5.exe"
+        size: 15354115
+        sha256: "d11af3aad1ede1d491257d7b7d51220669d7a67c83791c91a421c82e2a02b7dc"
+  - build: "70e6e4c6f00cfc68f336b02ab55268a1268b63eade0c8387458d07c75abeed63"
+    version: "4.17"
+    version_source: "sw.txt"
+    date: "30-01-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83041.7C1"
+        size: 18950939
+        sha256: "274889da580f6236d56c9a2e12fbc136e9f6879a259a35a3efd2f0e3d0644209"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348548
+        code_id: "8d3797c2ebb1d5b8b271fa31ea78bc78cb5041d5b3126d2143d8efe983a88b37"
+    packages:
+      - file: "3650 NHL-8/NHL-8_dp_v1.00_3650_APAC_4.17.exe"
+        size: 15355182
+        sha256: "55a8e4cc8c3f7b7500ae35a905a1ad88a08134c5fab054e9002244ca9f5f9fd4"
+      - file: "3650 NHL-8/NHL-8_dp_v1.00_C1_Eu_Af_4.17_MCUSW_RD7.8-Jun22-144847.exe"
+        size: 36298475
+        sha256: "c499368bec26a008cad0f62c11d286ba02203c8412e783911569de4bf751ffcf"
+  - build: "57d9fcbb140e5a42cd0643420028aa331179b2fd6b54488f20102340ffb3b1e9"
+    version: "4.57"
+    version_source: "sw.txt"
+    date: "21-10-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83045.7C1"
+        size: 18877121
+        sha256: "23fe01be6588d0232109ce7eea006c96e47330a60ce03a011283570d3c0a8be1"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348548
+        code_id: "f8e97fd1fc4e73a1678ce577bb79f814fccbd37b2fadf4d9d5e99fee05affc12"
+    packages:
+      - file: "3660 NHL-8/3660_nhl8x_457_eu_af.exe"
+        size: 36932911
+        sha256: "b9e5fbd6e3c2efe4440defb5b33ee89318d3d062c6ec494f893801c867863587"
+      - file: "3660 NHL-8/NHL-8_dp_v2.00_C1_3660_APAC_4.57_MCUSW_RD17.exe"
+        size: 15245994
+        sha256: "13abc91ac3d132a1523c0e8dbd46c260014e771510de87d89bd948a7453ea99e"
+  - build: "133c45a564e23373deb849ad6f7b03ed29bf98f9dd114a717a3d45bb69c28fa1"
+    version: "4.59"
+    version_source: "sw.txt"
+    date: "19-11-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83045.9C4"
+        size: 20320673
+        sha256: "0a2cc6fe66487234dea3edd71d17806b836a124510b213aedc0bb2a3f92fea29"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348548
+        code_id: "f8e97fd1fc4e73a1678ce577bb79f814fccbd37b2fadf4d9d5e99fee05affc12"
+    packages:
+      - file: "3660 NHL-8/NHL-8_dp_v1.00_C2_C3_C4_3660_Chinese_4.59_MCUSW_RD17.1.exe"
+        size: 25747541
+        sha256: "f24bf89fff1d14458cac9843a5edc4650dbc83e818259072c50f743bc1e2b2ef"
+  - build: "8493b488080d38539932df25c6a273d2c7e8a3a4d3258cb012483e7d7fa44caf"
+    version: "4.59"
+    version_source: "sw.txt"
+    date: "19-11-2003"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83045.9C3"
+        size: 20222249
+        sha256: "a639adc14765836b034be5a4e8b3b33a29e7c2edddc927e25c703453fdbb132e"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348548
+        code_id: "f8e97fd1fc4e73a1678ce577bb79f814fccbd37b2fadf4d9d5e99fee05affc12"
+    packages:
+      - file: "3660 NHL-8/NHL-8_dp_v1.00_C2_C3_C4_3660_Chinese_4.59_MCUSW_RD17.1.exe"
+        size: 25747541
+        sha256: "f24bf89fff1d14458cac9843a5edc4650dbc83e818259072c50f743bc1e2b2ef"
+  - build: "0c3bba26baa3346aa023518718550fcfe0610c12ff3096fab2427f8f44188e8e"
+    version: "5.08"
+    version_source: "sw.txt"
+    date: "04-03-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83050.8C1"
+        size: 18893525
+        sha256: "48b392144d3948d8e03cac247d60cbd35e2ec66f62b0e7079ec60d8cf08b5001"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348910
+        code_id: "cafd22e2fdce1821191d03bc7dcd5ea1e8c827ebe971e8c912e605f61cd42fa5"
+    packages:
+      - file: "3660 NHL-8/NHL-8_dp_v1.00_C1_3660_APAC_5.08_MCUSW_RD22.3.exe"
+        size: 15311395
+        sha256: "fdc44086732f6dd73db9185c8b83c3ff41704c7866fc504cf08a5bcc2ee94337"
+      - file: "3660 NHL-8/NHL-8_dp_v1.00_C1_3660_Eu_Af_5.08_MCUSW_RD22.3-May31-121731.exe"
+        size: 37070176
+        sha256: "66124985c5ac7f9c60e5130557da2081683ebf045861109e21553db463dc0ec9"
+      - file: "3660 NHL-8/nhl8x_508_apac.exe"
+        size: 15314944
+        sha256: "7fc1a8c1d720caceaf901c0abefdc405098dcca9a011cb4dbf7687701e2f0fd1"
+  - build: "df24ba656bce3b7a4044003b112a2f57165de4d4f14f2a3dfcc1366a2aeb7373"
+    version: "5.08"
+    version_source: "sw.txt"
+    date: "04-03-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "NHL-8"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "NHL83050.8C5"
+        size: 18893525
+        sha256: "8847f2d74dd8380604460bd5bd9ce8da1050254c60eb7b6493c3e81358c38647"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 348910
+        code_id: "cafd22e2fdce1821191d03bc7dcd5ea1e8c827ebe971e8c912e605f61cd42fa5"
+    packages:
+      - file: "3660 NHL-8/NHL-8_dp_v2.00_C5_3660_US_5.08_MCUSW_RD22.3.exe"
+        size: 17364353
+        sha256: "cca5d90ba40c65a8a48f07af176182a8e58e99fe8f87a0b401d4c2a02c77b5dc"

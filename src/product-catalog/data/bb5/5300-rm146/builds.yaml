@@ -1,0 +1,134 @@
+schema: 7
+designator: "RM-146"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-146"
+    packages: 24
+    mcu_sw_versions: 9
+    first_version: "03.50"
+    last_version: "07.20"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 3
+
+builds:
+  - build: "5058784e3238f70ea77911cc6555d7ceabfe499d7736c5b4d97e90173f8ce204"
+    version: "03.50"
+    version_source: "identity-block"
+    date: "14-09-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-146"
+      - "RM-147"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm146__03.50.mcusw"
+        size: 14914369
+        sha256: "5058784e3238f70ea77911cc6555d7ceabfe499d7736c5b4d97e90173f8ce204"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "9ea68b548c863f819ef900db525c8d17c77fb48f428c62b5a8c826cff07ae30c"
+    packages:
+      - file: "RM-146_DP20_1.00__sw-03.50.exe"
+        size: 401845185
+        sha256: "7f2735f82f45e0047ad4e4007720230d76a88c421ba74d2ad84ce6a34e177185"
+      - file: "RM-147_DP20_1.00__sw-03.50.exe"
+        size: 31621349
+        sha256: "3a3c592bd9ebc3f31df88c7d50b4418212a472376344caf11e9f7c31f45badc6"
+  - build: "5586df41cfd80058822f8c941d2f9a13a64a7038061bd05a6fc628ee0d17e79f"
+    version: "03.51"
+    version_source: "identity-block"
+    date: "20-09-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-146"
+      - "RM-147"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm146__03.51.mcusw"
+        size: 14914369
+        sha256: "5586df41cfd80058822f8c941d2f9a13a64a7038061bd05a6fc628ee0d17e79f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "9ea68b548c863f819ef900db525c8d17c77fb48f428c62b5a8c826cff07ae30c"
+    packages:
+      - file: "RM-146_DP20_1.00__sw-03.50.exe"
+        size: 401845185
+        sha256: "7f2735f82f45e0047ad4e4007720230d76a88c421ba74d2ad84ce6a34e177185"
+  - build: "c198f6e4a77d0bf175299eae46490d6b6a6c66747ba11b5077296b95538da622"
+    version: "03.92"
+    version_source: "identity-block"
+    date: "13-10-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-146"
+      - "RM-147"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm146__03.92.mcusw"
+        size: 14921857
+        sha256: "c198f6e4a77d0bf175299eae46490d6b6a6c66747ba11b5077296b95538da622"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "9ea68b548c863f819ef900db525c8d17c77fb48f428c62b5a8c826cff07ae30c"
+    packages:
+      - file: "RM-147_DP20_1.00__sw-03.50.exe"
+        size: 31621349
+        sha256: "3a3c592bd9ebc3f31df88c7d50b4418212a472376344caf11e9f7c31f45badc6"
+  - build: "4e92bace7dba67818d34b7350959d1ed599af0fb97e7f7e0ad3643bb30f38b55"
+    version: "07.00"
+    version_source: "identity-block"
+    date: "19-08-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-146"
+      - "RM-147"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm146__07.00.mcusw"
+        size: 15267472
+        sha256: "4e92bace7dba67818d34b7350959d1ed599af0fb97e7f7e0ad3643bb30f38b55"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "27dacfa892361cdad1eba9d693c852d5a1f2669777d984a0d73a97f4126c38e4"
+    packages:
+      - file: "RM-147_DP20_3.00__sw-07.00.exe"
+        size: 15686855
+        sha256: "834b0cdd3262a465352467dd1acaaca5d7d4e167a600a1b743c9e62c13c9bb48"

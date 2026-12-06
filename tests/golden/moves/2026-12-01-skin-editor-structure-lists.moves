@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the Structure panel locks a list, marks the selection's mirror partner, moves a look by a
+# drag, and wraps a row's words.
+#
+# Fails without it [C:run]: Structure.test.tsx's list locked and hidden from its row. Moves in the shot matrix: the
+# states with the lists in sight. Shot-matrix baselines retaken. No machine or A/B output moves.

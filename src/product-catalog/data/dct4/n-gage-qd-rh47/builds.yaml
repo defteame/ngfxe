@@ -1,0 +1,141 @@
+schema: 7
+designator: "RH-47"
+census: "joined"
+
+library:
+  - row: 186
+    designator: "RH-47"
+    packages: 6
+    mcu_sw_versions: 4
+    first_version: "03.10"
+    last_version: "04.26"
+    source: "prior:manifest row 186"
+census_packages: 6
+
+flash_ids:
+  - "0001:227E"
+  - "0001:22D1"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+
+builds:
+  - build: "046615324d7aca53cc6c4bacfb64f5bdbdf8107d66066b0d3de8b7d54fbd3b33"
+    version: "3.10"
+    version_source: "sw.txt"
+    date: "28-05-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-47"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH47_POS_310.C5"
+        size: 17630563
+        sha256: "b0629f6139b48d2a69072fd34792b41db9d12cc4520aadb2b9eb815d25ebc802"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 461670
+        code_id: "c521844e9b4e57c3ff9eb035d1f4abfffd10160e92c4037a4fe882d862206ced"
+    packages:
+      - file: "N-GageQD RH-47/RH-47_dp_v_18_3_MCUSW4_00.exe"
+        size: 15891847
+        sha256: "d9fc9dff79abff1cb6d6ea620542adda869d28b4e97f40a833b816cb9af6102d"
+      - file: "N-GageQD RH-47/RH-47_dp_v_21_1_MCUSW4_10.exe"
+        size: 12452129
+        sha256: "65c3a74326c756c88b0ad7e6e936ab4ddf0f1c903d101c2e54a14720fb68afad"
+      - file: "N-GageQD RH-47/RH-47_dp_v_21_2_MCUSW4_10.exe"
+        size: 16880594
+        sha256: "c680e9e93577100471c24a208f7774674ba45e8363654d56ca470b503d9a9f94"
+  - build: "78fdc16cee491c265e015f8541b5a69157783bc5b539eafa0cd4150dd8cc6ea7"
+    version: "4.00"
+    version_source: "sw.txt"
+    date: "11-06-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-47"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH47_400.C5"
+        size: 17610063
+        sha256: "1ea3f41f6690d17274a92d0b81a1afba3c313ee416feb145c2b71c123004ba65"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 461668
+        code_id: "52102ce82fbc070acbbf6d287eab7a7d7709eb2099d6bd0ccc7eb3875ee809f4"
+    packages:
+      - file: "N-GageQD RH-47/RH-47_dp_v_18_0_MCUSW4_00.exe"
+        size: 14345942
+        sha256: "3a22a2c611b7c2b7e73cc1ddccfeba15ec6361b0bba8b031d1139627306f8f26"
+  - build: "47474ae352b25a0f3a9d31fe010d7054ca255615b377debfeb1f4a2a60db53a6"
+    version: "04.10"
+    version_source: "sw.txt"
+    date: "19-07-2004"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-47"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH47_410.C5"
+        size: 17614159
+        sha256: "8c70288488dd112091183965561dffcb72f215a03ee75020a1af182cc6461e08"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 461668
+        code_id: "52102ce82fbc070acbbf6d287eab7a7d7709eb2099d6bd0ccc7eb3875ee809f4"
+    packages:
+      - file: "N-GageQD RH-47/RH-47_dp_v_21_0_MCUSW4_10.exe"
+        size: 14294134
+        sha256: "03fe820056cdbf2f6eab1a29271376e47da1a56eeaa92955661626c2c3d59111"
+  - build: "2e21525c653433d64f867025163366c7bb788f0f4f1858adf4853f850911dbe1"
+    version: "4.26"
+    version_source: "sw.txt"
+    date: "20-01-2005"
+    variant: null
+    status: null
+    decrypt: "partial"
+    designators:
+      - "RH-47"
+    asic_ids:
+      - "0082"
+      - "1081"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RH47_426.C5"
+        size: 17618265
+        sha256: "7595664a6eeb24625d3ccb78ac6feb823f8c175b9be6396aa1d919153732ccea"
+        decrypt: "partial"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x0000A000"
+        size: 461668
+        code_id: "52102ce82fbc070acbbf6d287eab7a7d7709eb2099d6bd0ccc7eb3875ee809f4"
+    packages:
+      - file: "N-GageQD RH-47/RH-47_dp_v_26_0_MCUSW4_26.exe"
+        size: 12814404
+        sha256: "94fce27ad97e45abf03dee7ebfb9f0fcb45a526da736f984ea7514e823ba7c9a"

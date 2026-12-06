@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-01): the skin editor's structure keeps a focused control's ring in view and gives a panel
+# opened over the canvas the focus; under a finger the package part takes two fifths of the panel at most.
+#
+# Fails without it [C:run]: Structure.test.tsx's menu of the view part closed onto its row, and its focus rooms;
+# SkinEditor.test.tsx's panels at 820 and the finger's package part. Moves in the shot matrix: every skin-editor state.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

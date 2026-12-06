@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-emu-bus"
+description = "Stores, per-master views in each master's byte order, page tables, the Device trait, register tables, faults, write watches"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-emu-core = { workspace = true }
+
+[dev-dependencies]
+ngfxe-emu-state = { workspace = true }
+# a bus with no device behind it, for the views' tests
+ngfxe-device-bench = { workspace = true }

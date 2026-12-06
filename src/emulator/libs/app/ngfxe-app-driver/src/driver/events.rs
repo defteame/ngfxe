@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The session's events as the driver answers them: replay log records, snapshots and screenshots into the folder, the
+//! rewind ring's capture, the links' bytes, a restore, the live inputs, the internet's requests, and light changes
+//! (into the envelope the page's report is made of, `super::lights`).
+
+use ngfxe_app_model::command::Notice;
+use ngfxe_emu_proto::api::Event;
+use ngfxe_emu_proto::payload::{HostPoint, InputKind, PowerKind, ShotCause, SnapshotCause};
+use ngfxe_hostlink::Endpoint;
+use ngfxe_hostlink::frontend::{self};
+
+use super::host::{Host, Job, JobStore};
+use super::{PageEvent, Phone};
+use crate::dsp;
+
+/// Whether `e` is the firmware trace transport's message-port traffic ([`super::TRACE_PORTS`]) and the host leaves it
+/// out of the log (`keep_ports` false: the browser's default).
+fn trace_left_out(e: &Event, keep_ports: bool) -> bool {
+    !keep_ports && e.trace_port().is_some_and(|p| super::TRACE_PORTS.contains(&p))
+}
+
+impl<E: Endpoint> Phone<E> {
+    /// A multimedia message the phone sent: its parts kept in the phone's folder (`mms/<time>-<number>/`), the message
+    /// shown to the page (texts, pictures as `data:` URLs), and the answer naming where it went.
+    fn mms_sent<H: Host>(
+        &mut self,
+        h: &mut H,
+        id: u32,
+        to: Vec<String>,
+        subject: String,
+        parts: Vec<ngfxe_emu_proto::payload::MmsPart>,
+    ) {
+        use ngfxe_app_model::mms;
+        let folder = self.stamped(h, mms::SENT_DIR, "sent", &format!("-{id}"));
+        let names = mms::part_names(&parts);
+        let mut views = Vec::new();
+        for (p, name) in parts.into_iter().zip(names) {
+            let media = p
+                .content_type
+                .split(';')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_ascii_lowercase();
+            views.push(ngfxe_app_proto::protocol::MmsPartView {
+                content_type: p.content_type.clone(),
+                name: name.clone(),
+                size: p.data.len() as u32,
+                text: media
+                    .starts_with("text/")
+                    .then(|| String::from_utf8_lossy(&p.data).into_owned()),
+                data_url: media
+                    .starts_with("image/")
+                    .then(|| ngfxe_app_model::data_url::encode(&media, &p.data)),
+            });
+            h.job(Job::Write {
+                path: format!("{folder}/{name}"),
+                bytes: p.data,
+            });
+        }
+        h.post(PageEvent::MmsSent {
+            id,
+            to: to.clone(),
+            subject,
+            folder,
+            parts: views,
+        });
+        Self::notice(h, mms::sent_notice(id, &to));
+    }
+
+    pub(super) fn drain<H: Host>(&mut self, h: &mut H) {
+        let mut events = core::mem::take(&mut self.events);
+        events.clear();
+        self.s.drain_events(&mut events);
+        self.handle_events(h, core::mem::take(&mut events));
+        self.events = events;
+    }
+
+    pub(super) fn handle_events<H: Host>(&mut self, h: &mut H, events: Vec<Event>) {
+        let mut lines = Vec::new();
+        for e in events {
+            // the trace transport's message-port traffic is left out where the host asks (the browser's log,
+            // `Phone::trace_ports_logged`)
+            if !trace_left_out(&e, self.trace_ports) {
+                for l in e.lines() {
+                    lines.push(l.text.clone());
+                }
+            }
+            match e {
+                Event::Replay(r) => {
+                    if let Ok(b) = ngfxe_emu_proto::encode_replay_record(&r) {
+                        h.job(Job::Replay(b));
+                    }
+                }
+                Event::Snapshot(t) => match t.cause {
+                    SnapshotCause::Command => {
+                        // LLE mode's are marked with their mode: each restores in its own
+                        let prefix = if dsp::lle(&self.dsp) { "snap-lle" } else { "snap" };
+                        let path = self.stamped(h, ngfxe_app_model::folder::SNAPSHOTS_DIR, prefix, ".snap");
+                        // its name, when the person gave one, written after it; "Snapshot saved" is the keeper's to
+                        // say, once the file is written (`Job::Snapshot`)
+                        let name = self.book.saved(path.clone());
+                        h.job(Job::Snapshot {
+                            path: path.clone(),
+                            bytes: t.bytes.clone(),
+                            name,
+                        });
+                        // the person cannot reach the browser's storage: the file also goes to the page at once, as a
+                        // screenshot does
+                        h.download(ngfxe_app_model::store::layout::name_of(&path), t.bytes);
+                        lines.push(format!("snapshot  step {} -> {path} (the window)", t.step));
+                    }
+                    SnapshotCause::Point(_) | SnapshotCause::End => {
+                        if let Some(path) = frontend::snapshot_file(self.s.options(), &t.cause, t.step) {
+                            h.job(Job::Write { path, bytes: t.bytes });
+                        }
+                    }
+                    SnapshotCause::Rewind => {}
+                },
+                Event::Screenshot(shot) if shot.cause == ShotCause::Command => {
+                    let (w, hh) = (u32::from(shot.width), u32::from(shot.height));
+                    let scale = self.shot_scale.clamp(1, ngfxe_host::png::MAX_SCALE);
+                    match ngfxe_host::png::encode_rgb(&shot.rgb, w, hh, scale) {
+                        Some(png) => {
+                            let path = self.stamped(h, ngfxe_app_model::folder::SCREENSHOTS_DIR, "screen", ".png");
+                            h.job(Job::Write {
+                                path: path.clone(),
+                                bytes: png.clone(),
+                            });
+                            h.download(ngfxe_app_model::store::layout::name_of(&path), png);
+                            Self::notice(h, Notice::info(format!("Screenshot: {path}")));
+                        }
+                        None => Self::notice(h, Notice::error("Screenshot not saved")),
+                    }
+                }
+                Event::Rewind(r) => {
+                    // the capture's file and the lines are every frontend's; the file is written by the keeper
+                    let jobs = JobStore::default();
+                    let said = frontend::rewind_failure(&mut self.rewind_written, &jobs, self.s.options(), &r);
+                    lines.extend(said.lines);
+                    for j in jobs.take() {
+                        h.job(j);
+                    }
+                    if let (Some(c), Some(p)) = (&r.capture, said.written) {
+                        h.post(PageEvent::Rewind {
+                            step: c.step,
+                            path: p.clone(),
+                        });
+                        Self::notice(
+                            h,
+                            Notice::error(format!(
+                                "The phone failed ({}) at step {}: the rewind capture from step {} is {p}",
+                                r.what, r.step, c.step
+                            )),
+                        );
+                    }
+                }
+                Event::Host(HostPoint::LinksEnd) => {
+                    lines.extend(self.links.end(self.s.options().outputs.quiet));
+                }
+                Event::LinkBytes { .. } => {
+                    let _ = self.links.event(&e, &mut lines);
+                }
+                Event::Restored { .. } => {
+                    let _ = self.links.event(&e, &mut lines);
+                    // the lights as the restore left them: the next report says them
+                    self.lights.restart(&self.s.lights(), self.s.steps());
+                    self.input.forget();
+                    h.audio_flush();
+                    self.anchor(h);
+                    // a sound kept whole ends where the machine went back
+                    self.close_take(h);
+                    // the phone's use of its camera and microphone seen afresh: the machine's time moved
+                    if let Some(u) = self.uses.as_mut() {
+                        u.restart();
+                    }
+                }
+                Event::Power(p) if p.kind == PowerKind::Off => self.persist(h, "power-off"),
+                // the phone's camera took the live frame it had: the page's next, please
+                Event::Need(InputKind::CameraScene) => self.live.need_frame(h),
+                // the phone starts listening: it hears the microphone from now on
+                Event::Need(InputKind::Mic) => h.mic_flush(),
+                Event::LiveInput { sha256, input } => self.live.keep(h, &sha256, &input),
+                Event::Lights(changes) => {
+                    for c in &changes {
+                        self.lights.change(c);
+                    }
+                }
+                Event::InternetRequest(r) => self.net.internet_ask(h, *r),
+                Event::RelayAsk(a) => self.net.relay_ask(h, *a),
+                Event::MmsSent { id, to, subject, parts } => self.mms_sent(h, id, to, subject, parts),
+                Event::SoundRequest { sha256 } => self.sound_ask(h, sha256),
+                // what the network made of a suite offered over the air: said, and kept where the person's was taken
+                Event::OtaOffered(a) => self.ota_answered(h, &a),
+                _ => {}
+            }
+        }
+        self.log(h, lines);
+    }
+}

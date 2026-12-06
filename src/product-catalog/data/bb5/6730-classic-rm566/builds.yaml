@@ -1,0 +1,117 @@
+schema: 7
+designator: "RM-566"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-566"
+    packages: 28
+    mcu_sw_versions: 6
+    first_version: "021.008"
+    last_version: "031.023"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CHINA EURO MEA PRD SEAP"
+census_packages: 2
+
+builds:
+  - build: "70e0786c394da1d524cd94c42dd85c47f47d6ff77028d44febc9454f0f7eed82"
+    version: "031.022"
+    version_source: "sw.txt"
+    date: "28-Mar-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-566"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm566_031.022_prd.core.fpsx"
+        size: 95673599
+        sha256: "70e0786c394da1d524cd94c42dd85c47f47d6ff77028d44febc9454f0f7eed82"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1827232
+        code_id: "5a7573acaf282f51afb1fab696e0bb5ae31c45e370725659e42f8c3bf1421892"
+    packages:
+      - file: "rm566_CareDP_5.0_EURO.exe"
+        size: 147252794
+        sha256: "f7744ffeb4ddf9e29316973905d52dc5d7d9e769e35a7003594b961ac06c0cff"
+  - build: "77a6518aaa7fdce7e419f3b813a99d1df37654c1a7c7d07171880095a8a7f3f5"
+    version: "031.023"
+    version_source: "sw.txt"
+    date: "31-Mar-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-566"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm566_031.023_prd.core.fpsx"
+        size: 95676671
+        sha256: "77a6518aaa7fdce7e419f3b813a99d1df37654c1a7c7d07171880095a8a7f3f5"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1827232
+        code_id: "5a7573acaf282f51afb1fab696e0bb5ae31c45e370725659e42f8c3bf1421892"
+    packages:
+      - file: "RM-566_CHINA_031.023_v5.01.exe"
+        size: 91068365
+        sha256: "261bfb320f6cf5351846762ca52a738514aa5c34dbe8b04a11fbb13dbbbe6398"
+  - build: "c33a33c1c0448d3c64e6c6569cca5b26bbf0e58acefb148833cc44ded66d3591"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM566_APE_ONLY_ENO_09w26_v0.024.fpsx"
+        size: 2394780
+        sha256: "c33a33c1c0448d3c64e6c6569cca5b26bbf0e58acefb148833cc44ded66d3591"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-566_CHINA_031.023_v5.01.exe"
+        size: 91068365
+        sha256: "261bfb320f6cf5351846762ca52a738514aa5c34dbe8b04a11fbb13dbbbe6398"
+      - file: "rm566_CareDP_5.0_EURO.exe"
+        size: 147252794
+        sha256: "f7744ffeb4ddf9e29316973905d52dc5d7d9e769e35a7003594b961ac06c0cff"

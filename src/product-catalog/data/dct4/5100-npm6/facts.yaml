@@ -1,0 +1,990 @@
+schema: 7
+
+summary:
+  designator: "NPM-6"
+  aliases: []
+  model: "5100"
+  names:
+    - "5100"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "gsm"
+  category: "phone"
+  main_asic:
+    - "UPP8M v2.2"
+    - "UPP8M v2.6/2.10"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI"
+  ui: "S40 1st"
+  announced: "2002-11-04"
+  released: "2003-Q1"
+  form_factor: "bar"
+  line: "active"
+  weight_g: 104
+  size_mm: "108.5 x 49.5 x 22"
+  volume_cc: 89
+  display_in: null
+  battery_mah: 720
+  photos: 14
+  packages: 7
+  mcu_sw_versions: 4
+  first_version: "03.05"
+  last_version: "83.05"
+  census: "joined"
+  builds: 4
+  documents: "full"
+
+about:
+  overview:
+    value: >-
+      The Nokia 5100 was a tri-band phone with a colour screen for people with an active outdoor life, announced by
+      Nokia on 4 November 2002. Its casing was made to take splashes, dust and knocks, with a rubbery grip and top and
+      bottom Xpress-on shells its owner could swap, and it carried tools for being outdoors: a flashlight, a
+      thermometer, a calorie counter, a sound meter, a countdown timer and a stopwatch, with the call volume following
+      the noise around it. Beside them it had multimedia messages, Java, polyphonic ringing tones, GPRS, a stereo FM
+      radio and a loudspeaker for hands-free calls, and Nokia's Camera Headset could add pictures to its messages. Nokia
+      planned to start shipping it worldwide in the first quarter of 2003.
+    evidence: "[W]"
+    source: "nokia-2002-11-04-j"
+  lineup:
+    value: >-
+      Nokia put it in its active category, which the 5210 (NSM-5) had opened a year before, on 19 November 2001. It was
+      one of five phones and a messaging device that Nokia announced on 4 November 2002 at its Mobile Internet
+      Conference in Munich, with the 7250 (NHL-4J), the 6100 (NPL-2), the 8910i (NHM-4NX), the 2100 (NAM-2) and the 6800
+      (NHL-6). A fortnight later, at COMDEX in Las Vegas, Nokia showed it to the Americas as the first handset built
+      around an active lifestyle, before the FCC had authorised it; in August 2003 Nokia's American site still listed it
+      as coming soon. Its three bands reached networks in Europe, Africa, Asia and both Americas. Nokia's report for the
+      first quarter of 2003 counted it among eight new models that began shipping in that quarter, and in May 2003 Nokia
+      named it among the MMS phones sold in Russia.
+    evidence: "[W]"
+    source: "nokia-2001-11-19-h; nokia-2002-11-04-g; nokia-2002-11-18-j; nokia-usa-5100; nokia-de-5100 (the networks); nokia-2003-04-17; nokia-2003-05-12"
+  design:
+    value: >-
+      A bar of 108.5 x 49.5 x 22 mm and 104 grams in a rubber-coated casing. The top and bottom Xpress-on shells were
+      its owner's to change, and with them and the key mat in place the inner module was kept from splashes and dust; a
+      rubber flap at the bottom covered the charger socket and the Pop-Port connector. The keys rose from the casing
+      without gaps, around a four-way scroll key and two soft keys, and two LEDs at the top made the flashlight, lit by
+      holding the scroll key up. Nokia meant it for people who do sport or spend their time outdoors; Mobile-Review read
+      its colour zones as sporty and its buyers as young. By the review's account it came in dark grey or green, and
+      Nokia sold Xpress-on shells for it in blue, red, orange and dark green.
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-5100 (the size, the weight, the key mat); nokia-guide-5100 (the flap, the flashlight); mobile-review-2003-02-18 (the keys, the LEDs, the colours); nokia-de-5100-cover (the shells); the catalog: parts.keypad, parts.lights, parts.connector"
+  inside:
+    value: >-
+      Inside it is a UPP8M version 2.2 phone, later built with the interchangeable version 2.6 or 2.10, with a UEMK
+      power chip, a Helga radio chip and an RF9219 power amplifier for its three bands. NPM-6 keeps its software in a 64
+      Mbit NOR flash beside a 4 Mbit SRAM, where NPM-6X has one combo package holding both; from hardware id 1006 a
+      flash in a smaller package needed software 5.20 or later. A TEA5767 receiver makes the FM radio, with the headset
+      lead as its aerial, an LM4855 amplifier drives the loudspeaker and the stereo headset, and a CIM-50M5 module the
+      infrared link; there is no camera, no Bluetooth and no memory card. The keypad sits on a board of its own, joined
+      by spring contacts, and the thermometer reads a temperature sensor on that board.
+    evidence: "[C:fw]"
+    source: "the catalog: silicon.main_asic, silicon.pmic, silicon.rf, memory.flash, memory.ram, memory.nand_combo, boards.hwid, boards.sw_prerequisites, parts.fm, parts.audio, parts.irda, parts.camera, parts.bluetooth, memory.card, parts.keypad; the catalog: NPM-6X parts.sensors"
+  reception:
+    value: >-
+      Mobile-Review's review of 18 February 2003, of a sample before sale, saw it as a blend of the 6250 (NHM-3) and the
+      5210 (NSM-5) for the young and for sport. It found the gapless keys stiff to press and the power key too small,
+      the screen like that of Nokia's other Series 40 colour phones, the thermometer right to within a few degrees about
+      20 minutes after the phone was switched on, the loudspeaker loud enough for hands-free calls, and the vibrating
+      alert damped by the soft casing; it expected the phone in March 2003 at about 300 to 310 US dollars. In its report
+      for the first quarter of 2003 Nokia said that demand for its eight new models, the 5100 among them, had been good.
+    evidence: "[W]"
+    source: "mobile-review-2003-02-18; nokia-2003-04-17"
+  after:
+    value: >-
+      Wikipedia names the 5140 as its successor. Nokia announced the 5140 (NPL-5) in New York on 12 November 2003 as a
+      sports-inspired phone for the active lifestyle: its first GSM phone with push-to-talk, with a VGA camera, a
+      digital compass, a fitness coach, a flashlight, an FM radio and a casing resistant to dust, bumps and splashes, in
+      one version for Europe and Asia and another, NPL-4, for the Americas. Its release does not mention the 5100.
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-5100; nokia-2003-11-12-b; the catalog: NPL-4 identity.relations"
+  notable:
+    - value: >-
+        At COMDEX in November 2002 Nokia presented it as the first phone made for active lifestyles, although its own
+        5210 (NSM-5) had opened the active category a year before
+      evidence: "[W]"
+      source: "nokia-2002-11-18-j; nokia-2001-11-19-h"
+      note: "Nokia's release of 18 November 2002: 'the first wireless handset designed for active lifestyles'"
+    - value: >-
+        The FM radio needs the headset plugged in even when it plays through the loudspeaker: the headset lead is the
+        radio's aerial
+      evidence: "[W] [C:fw]"
+      source: "nokia-2002-11-04-j; nokia-de-5100; the catalog: parts.fm"
+    - value: >-
+        Its calorie counter, sound meter and thermometer gave only rough values; the thermometer reads a sensor on the
+        keypad board and took about 20 minutes after switching on to show the real temperature
+      evidence: "[W] [C:fw]"
+      source: "nokia-2002-11-04-j; mobile-review-2003-02-18 (the 20 minutes); the catalog: NPM-6X parts.sensors"
+    - value: >-
+        One service manual for two product types: NPM-6 with a separate 64 Mbit flash and 4 Mbit SRAM, NPM-6X with the
+        two in one combo package
+      evidence: "[C:fw]"
+      source: "the catalog: identity.relations, memory.nand_combo"
+    - value: >-
+        In this project's emulator its software 5.20, run on the board of the 6610i (RM-37), recognised the LDS172
+        display panel and painted all 16,384 cells of its 128 x 128 view
+      evidence: "[C:run]"
+      source: "the catalog: parts.display"
+
+spec:
+  form_factor:
+    value: "bar"
+    evidence: "[W] [C:fw]"
+    source: "wikipedia-5100 (a candybar); the catalog: NPM-6X parts.keypad (a bar)"
+  dimensions:
+    - value: "108.5 x 49.5 x 22 mm; 89 cc"
+      evidence: "[W]"
+      source: "nokia-de-5100; mobile-review-2003-02-18 (the size)"
+    - value: "108 x 49 x 22 mm; 89 cc"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "the same size cut to whole millimetres; disagrees with Nokia's half millimetres; not published"
+  weight:
+    value: "104 g"
+    evidence: "[W]"
+    source: "nokia-2002-11-04-j; nokia-de-5100 (with the BL-4C battery); gsmarena-2004; mobile-review-2003-02-18"
+  display:
+    - value: "128 x 128 pixels, 4,096 colours, passive-matrix colour (CSTN), white backlight; five lines of text in the message view"
+      evidence: "[W] [C:fw]"
+      source: "nokia-de-5100; gsmarena-2004 (the kind, the backlight); the catalog: parts.display"
+    - value: "128 x 129 pixels, 4,096 colours"
+      evidence: "[W]"
+      source: "mobile-review-2003-02-18"
+      note: "the review's figure, likely a misprint; disagrees with Nokia's 128 x 128; not published"
+  battery:
+    value: "BL-4C, Li-Ion, 720 mAh"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-5100; mobile-review-2003-02-18; gsmarena-2004 (Li-Ion, 720 mAh); the catalog: NPM-6X parts.connector (the service manual's BL-4C, 720 mAh)"
+  endurance:
+    - value: "talk up to 2-5 h, or up to 1 h 45 min to 3 h 45 min on the loudspeaker; standby up to 150-300 h, or up to 20 h with the radio playing through the HDS-3 stereo headset; charging 1 h 30 min with the ACP-12E"
+      evidence: "[W]"
+      source: "nokia-2002-11-04-j; nokia-de-5100; gsmarena-2004 (the same talk and standby times)"
+    - value: "talk up to 5 h; standby up to 10 days"
+      evidence: "[W]"
+      source: "nokia-usa-5100"
+      note: "Nokia's American page of August 2003; its standby time disagrees with the release's 300 h, which is published first"
+    - value: "talk up to 2.5-5 h; standby up to 150-300 h"
+      evidence: "[W]"
+      source: "mobile-review-2003-02-18"
+      note: "the review's account of the maker's figures; its lower talk time disagrees with Nokia's 2 h; not published"
+  camera:
+    value: "none built in; the Nokia Camera Headset HS-1C, on the Pop-Port connector, took pictures for multimedia messages"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-j; nokia-2002-11-04-g (the HS-1C); the catalog: parts.camera"
+  memory:
+    value: "a pool of 725 kB for multimedia messages (up to 45 kB each), the gallery's tones and pictures and Java applications (up to 64 kB each to download); shared memory for up to 300 names, 150 text messages, 250 calendar notes and 30 to-do items; no memory card"
+    evidence: "[W] [C:fw]"
+    source: "nokia-de-5100; nokia-guide-5100 (the 300 names, the 45 kB); gsmarena-2004; the catalog: memory.card"
+  connectivity:
+    - value: "E-GSM 900, GSM 1800 and GSM 1900; GPRS (multislot class 6, class B) and HSCSD at up to 43.2 kbit/s; infrared (IrDA, up to 1.152 Mbit/s); a data cable on the Pop-Port connector; no Bluetooth, no USB device"
+      evidence: "[W] [C:fw]"
+      source: "nokia-2002-11-04-j; nokia-de-5100 (HSCSD, the cable); the catalog: identity.radio, parts.irda, parts.connector, parts.bluetooth, parts.usb"
+    - value: "GPRS class 4 (3+1 slots); data at 24-36 kbit/s"
+      evidence: "[W]"
+      source: "gsmarena-2004"
+      note: "disagrees with the service manual's multislot class 6; not published"
+  media:
+    value: "stereo FM radio with 20 stored stations, the headset lead as its aerial; polyphonic (MIDI) ringing tones, 21 polyphonic and 10 monophonic built in; multimedia messages; Java (MIDP 1.0) with Bounce, Sky Diver and Triple Pop; a WAP 1.2.1 browser; a loudspeaker for hands-free calls; colour wallpapers"
+    evidence: "[W] [C:fw]"
+    source: "nokia-2002-11-04-j; nokia-de-5100; nokia-guide-5100 (the 20 stations); the catalog: firmware.java, parts.fm"
+  colours:
+    value: "dark grey or green as sold; Xpress-on shells in Blue (SKR-337), Red (SKR-338), Orange (SKR-339) and Dark Green (SKR-340)"
+    evidence: "[W]"
+    source: "mobile-review-2003-02-18 (the colours as sold); nokia-de-5100-cover (the shells, in Nokia's names)"
+    note: "Nokia's own names for the colours as sold were not found; the review calls them Dark Grey and Green"
+  price:
+    value: "USD 300 to 310, expected retail price"
+    evidence: "[W]"
+    source: "mobile-review-2003-02-18"
+    note: "Nokia's releases give no price; the review's expectation, not Nokia's"
+  market:
+    value: "people with an active, sporty or outdoor life, young people above all by Mobile-Review's reading; shipments worldwide from the first quarter of 2003, for networks in Europe, Africa, Asia and the Americas"
+    evidence: "[W]"
+    source: "nokia-2002-11-04-j; nokia-de-5100 (the networks); mobile-review-2003-02-18 (the young)"
+  line:
+    value: "active"
+    evidence: "[W]"
+    source: "nokia-2002-11-04-j; nokia-2001-11-19-h (the category opened with the 5210)"
+    note: "Nokia's release: 'a new product to its active category, the Nokia 5100 phone'"
+  predecessor:
+    value: "the 5210 (NSM-5)"
+    evidence: "[W]"
+    source: "wikipedia-5100"
+    note: "Wikipedia's infobox, without a reference; Nokia's release of 19 November 2001 has the 5210 opening the active category and Mobile-Review compared the two, but no Nokia source read calls one the other's predecessor"
+  successor:
+    value: "the 5140 (NPL-5)"
+    evidence: "[W]"
+    source: "wikipedia-5100"
+    note: "Wikipedia's infobox, without a reference; Nokia's release of the 5140 (12 November 2003) does not name the 5100; NPL-4 is the 5140's type for the Americas"
+  sales:
+    value: null
+    evidence: "[U]"
+    note: "no units in the sources read; Nokia's report for the first quarter of 2003 names it among eight new models that began shipping, without figures (the catalog: identity.released)"
+  sales_package:
+    value: "the phone, a charger, the user's guide and a mono portable hands-free headset"
+    evidence: "[W]"
+    source: "mobile-review-2003-02-18"
+    note: "the review's sample, before sale"
+
+photos:
+  - file: "dct4/5100-npm6/lead.webp"
+    original_format: "tif"
+    view: "front"
+    colour: "orange"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/20050318173943/http://www.nokia.de/de/6/29498.data/5100_05_high.tif"
+    image_url: "https://web.archive.org/web/20050318173943id_/http://www.nokia.de/de/6/29498.data/5100_05_high.tif"
+    date_read: "2026-10-09"
+    sha256: "df1894c00576ceb9624da7ae9e04a2b3d7a44dc7ba29f9201aacef9d4d4db21a"
+    bytes: 2759528
+    width: 580
+    height: 1181
+    file_sha256: "40272275cb02a26b5d89d0a0bd3cc0a4840acf837417caca7fa30b9e5dabf26f"
+    file_bytes: 56268
+    file_width: 580
+    file_height: 1181
+    note: "orange shell, front; Nokia press photo, from Nokia Germany's press picture archive; the shell is one sold separately (Orange, SKR-339): it stays the lead as the largest front of the 5100 found, the colours of the box, dark grey and green, pictured only at 417 x 850 (front-dark-grey, front-green)"
+  - file: "dct4/5100-npm6/front-dark-grey.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "dark grey"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030714120716/http://www.nokia.com/nokia/0,8764,33325,00.html?appId=5100"
+    image_url: "http://web.archive.org/web/20030607200437id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/5100_1.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "a9827af6a7d8e8bebf5902ac29ba7bcb55199f178918f7a733dc0b47e34dec70"
+    bytes: 270899
+    width: 417
+    height: 850
+    file_sha256: "dada66effb9067277ffca3bd8200304108dddf2b4110dc4c516ac48b6a7e9122"
+    file_bytes: 29302
+    file_width: 392
+    file_height: 800
+    note: "front on, white ground, the shell Mobile-Review calls dark grey; the press photo bank's low-resolution picture 5100_1 (Nokia Germany's press archive has a smaller copy)"
+  - file: "dct4/5100-npm6/front-green.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "green"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030714120716/http://www.nokia.com/nokia/0,8764,33325,00.html?appId=5100"
+    image_url: "http://web.archive.org/web/20030303000805id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/5100_2.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "13fcc0285f6a89948de6227cb7e79574ebcea102837d5e49f3a8349bfe09b854"
+    bytes: 275135
+    width: 417
+    height: 850
+    file_sha256: "3d969766214b4f81f88c044e197a3909914c1795883290f430d2e95985c83a15"
+    file_bytes: 28852
+    file_width: 392
+    file_height: 800
+    note: "front on, white ground, the shell Mobile-Review calls green; the bank's picture 5100_2 (Nokia Germany's press archive has a smaller copy)"
+  - file: "dct4/5100-npm6/front-blue.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030714120716/http://www.nokia.com/nokia/0,8764,33325,00.html?appId=5100"
+    image_url: "http://web.archive.org/web/20021112104616id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/5100_3.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "d2f2db017da7420a4e14933915108ad7643b7f7094dacce24929780f2d02a61e"
+    bytes: 316778
+    width: 417
+    height: 850
+    file_sha256: "b5c4bd269bd471531c546bb72b8248ce2669540f2e678576b3c3c45ea242eb6a"
+    file_bytes: 33538
+    file_width: 392
+    file_height: 800
+    note: "front on, white ground; the bank's picture 5100_3"
+  - file: "dct4/5100-npm6/front-red.webp"
+    original_format: "jpg"
+    view: "front"
+    colour: "red"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20050318165026/http://www.nokia.de:80/de/10/29502.data.jpg"
+    image_url: "http://web.archive.org/web/20050318165026id_/http://www.nokia.de:80/de/10/29502.data.jpg"
+    date_read: "2026-10-11"
+    sha256: "e56d0afee84037ed9cbd5c51dacb17f67cdea626b40a43408dcf274e0074f5c1"
+    bytes: 30363
+    width: 278
+    height: 567
+    file_sha256: "a8bf38cc753480d3fd67754da0f2fc5aa182f162b5990eef5898fce50c725b72"
+    file_bytes: 18240
+    file_width: 278
+    file_height: 567
+    note: "front on, white ground; the only red picture found: a small rendition from Nokia Germany's press archive, whose gallery page was not archived"
+  - file: "dct4/5100-npm6/top-blue.webp"
+    original_format: "jpg"
+    view: "top"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030714120716/http://www.nokia.com/nokia/0,8764,33325,00.html?appId=5100"
+    image_url: "http://web.archive.org/web/20021108112238id_/http://nds1.nokia.com:80/press/photo/phones/jpeg/5100_5.jpg"
+    date_read: "2026-10-11"
+    terms: "Press Use Only. Copyright © Nokia, 2003. These pictures are intended for press use only. The pictures must not be altered in any way."
+    sha256: "10b24571816d120ff5eeefe1dc1086a9fd80dad45c7613225b039f9f5e106c31"
+    bytes: 274687
+    width: 850
+    height: 478
+    file_sha256: "1934592d51394b3e57fca80de8e06c37f9727dcf406eaa50b24464fd05d2c5fc"
+    file_bytes: 18964
+    file_width: 800
+    file_height: 450
+    note: "the top edge square on: the power key, the flashlight's two lights and the strap's eyelets; the bank's picture 5100_5"
+  - file: "dct4/5100-npm6/angled-blue.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "blue"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20041027025537/http://www.nokiausa.com/about/mediaessentials/1,,pid:181,00.html"
+    image_url: "http://web.archive.org/web/20051103184532id_/http://www.nokiausa.com:80/images/about/Nokia_5100_hi-res1.zip"
+    date_read: "2026-10-11"
+    sha256: "234cdd067781cbc20f899e6744f6c3e2302980c173546f7fafa33007944cdaa7"
+    bytes: 1634677
+    width: 1324
+    height: 2000
+    file_sha256: "e41e2bae2c620da38b4b92e7e3a9bcccb41b9f2c8015be1919f398a0ccae60ad"
+    file_bytes: 34208
+    file_width: 530
+    file_height: 800
+    note: "the front at an angle, white ground; the JPEG of Nokia USA's high-resolution press ZIP; the press photo bank's 5100_4 is a smaller copy"
+  - file: "dct4/5100-npm6/group.webp"
+    original_format: "jpg"
+    view: "group"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20021106213419/http://nds1.nokia.com:80/press/photo/hot/jpeg/5100_hottopics_low.jpg"
+    image_url: "http://web.archive.org/web/20021106213419id_/http://nds1.nokia.com:80/press/photo/hot/jpeg/5100_hottopics_low.jpg"
+    date_read: "2026-10-11"
+    sha256: "408eebc77b62e8520580bc582ca2fffda5044cd8a018cf851113fe1c168d6b82"
+    bytes: 371940
+    width: 850
+    height: 433
+    file_sha256: "b35ef2e82c25adb38b9c44aeace2bd852cb6a006056535e386ae9d7a866a6c87"
+    file_bytes: 51310
+    file_width: 800
+    file_height: 408
+    note: "six shells' fronts side by side, white ground: orange, dark grey, blue, green, red and dark green; the press photo bank's hot-topics picture"
+  - file: "dct4/5100-npm6/angled-green.webp"
+    original_format: "jpg"
+    view: "angled"
+    colour: "green"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030112045942/http://nds1.nokia.com:80/pics/phones/phone_models/5100_mainpage_s1.jpg"
+    image_url: "http://web.archive.org/web/20030112045942id_/http://nds1.nokia.com:80/pics/phones/phone_models/5100_mainpage_s1.jpg"
+    date_read: "2026-10-12"
+    sha256: "f7333862c98deab3b04afc4f526d9f42cdebd769395582565913e6d66ea99c03"
+    bytes: 17348
+    width: 262
+    height: 404
+    file_sha256: "f4397f538b965f37e1814cf7e824a452acc76ff41105e6bb0c4c85f6ceebf3bd"
+    file_bytes: 13458
+    file_width: 262
+    file_height: 404
+    note: "the front at an angle in the green shell, over a patterned corner; the main picture of Nokia's 5100 page (2002 to 2006, the same file on Nokia UK's and Nokia Asia's pages)"
+  - file: "dct4/5100-npm6/group-blue.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "blue"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20041115025514/http://www.nokiausa.com:80/images/phn/194x320/ph_5100_phd.jpg"
+    image_url: "http://web.archive.org/web/20041115025514id_/http://www.nokiausa.com:80/images/phn/194x320/ph_5100_phd.jpg"
+    date_read: "2026-10-12"
+    sha256: "e0e325bf3004af66f2259c1545ddf1da72d05cf1df65a5cef0910b42659a3aa2"
+    bytes: 17732
+    width: 194
+    height: 320
+    file_sha256: "925ed60330beda5b8c2561d23d7312b7be57b64e9136dabc70edc54ee808df82"
+    file_bytes: 9012
+    file_width: 194
+    file_height: 320
+    note: "the front beside a side with the volume keys, turned a little, white ground; Nokia USA's product picture of the 5100 (2004); the only side of the 5100 found"
+  - file: "dct4/5100-npm6/group-blue-2.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "blue"
+    cover: "Xpress-on shell (SKR-337)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030131173435/http://nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_337_pop.jpg"
+    image_url: "http://web.archive.org/web/20030131173435id_/http://nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_337_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "2f4e915a347ae47e2dc467e5a9e5d150e428de19a16b8b502a53ae3acd1dd72d"
+    bytes: 25775
+    width: 350
+    height: 303
+    file_sha256: "8056f1b5877f0c617677d4f60b6fe694034ee09ec7fe3cb68c3f8c7f60ad70c9"
+    file_bytes: 13086
+    file_width: 350
+    file_height: 303
+    note: "the front and the back side by side in the shell, white ground; the shell's picture on Nokia's accessory pages (2003)"
+  - file: "dct4/5100-npm6/group-red.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "red"
+    cover: "Xpress-on shell (SKR-338)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030706012930/http://nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_338_pop.jpg"
+    image_url: "http://web.archive.org/web/20030706012930id_/http://nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_338_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "d694e15d0ba7ae8f4ca3b23bb5a17a40106ffcf24619f2784ecf415aba93710c"
+    bytes: 27032
+    width: 350
+    height: 303
+    file_sha256: "97a13648238fa989d9b934fc7a32fad67594549d2fee6544f6ef192bfb358a7a"
+    file_bytes: 13456
+    file_width: 350
+    file_height: 303
+    note: "the front and the back side by side in the shell, white ground; the shell's picture on Nokia's accessory pages (2003)"
+  - file: "dct4/5100-npm6/group-orange.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "orange"
+    cover: "Xpress-on shell (SKR-339)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20040520023515/http://www.nokia-asia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_339_pop.jpg"
+    image_url: "http://web.archive.org/web/20040520023515id_/http://www.nokia-asia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_339_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "7d530462d8ef8774962fd2879d736451ee61c049a6320b72c7bf083a10fcd77b"
+    bytes: 28536
+    width: 350
+    height: 303
+    file_sha256: "b4d608f50f35bf4388fdf78c7e4c683960591b18fbe548dfa5553174b60283ad"
+    file_bytes: 14254
+    file_width: 350
+    file_height: 303
+    note: "the front and the back side by side in the shell, white ground; the shell's picture on Nokia Asia's accessory pages (2004)"
+  - file: "dct4/5100-npm6/group-dark-green.webp"
+    original_format: "jpg"
+    view: "group"
+    colour: "dark green"
+    cover: "Xpress-on shell (SKR-340)"
+    kind: "picture from Nokia's site"
+    confidence: "high"
+    source_url: "http://web.archive.org/web/20030820133251/http://www.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_340_pop.jpg"
+    image_url: "http://web.archive.org/web/20030820133251id_/http://www.nokia.com:80/pics/phones/phone_models/enhancements/popups/enhancements_skr_340_pop.jpg"
+    date_read: "2026-10-12"
+    sha256: "eb25f46e18499aad666b1860746fe7abbc4833019692a1d93f5537a308fa2fe6"
+    bytes: 22743
+    width: 350
+    height: 303
+    file_sha256: "2dad070f0d33aad4f87afbf1e9a9a960ec8bfaf5edeafce5042810027d8ca046"
+    file_bytes: 12436
+    file_width: 350
+    file_height: 303
+    note: "the front and the back side by side in the shell, white ground; the shell's picture on Nokia's accessory pages (2003)"
+
+identity:
+  designator:
+    - value: "NPM-6"
+      evidence: "[C]"
+      source: "prior:manifest row 26"
+      note: "the library's product type (prior:manifest)"
+    - value: "the builds' identity field spells the type `NPM-6`, `NPM-6X`"
+      evidence: "[C:fw]"
+      source: "census:dct4 designators the images name"
+  generation:
+    - value: "dct4"
+      evidence: "[D]"
+      source: "prior:manifest; census:dct4 image platform"
+      note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+    - value: "the DCT-4 image platform generation by the containers: C2 DCT4; flashing procedure DCT4 ALGORITHM"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+  label:
+    value: "DCT-4 (UPP/UEM engine; UEMK \"4.4\")"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 10-11; 02-npm6_6x-parts p. 9"
+  names:
+    - value: "Nokia 5100"
+      evidence: "[C:fw]"
+      source: "doc:npm6/L1 L2 1.0 2003-02-14 manual title; L3 L4 Issue 2 2003-06/01-npm6_6x-gen p. 3"
+    - value: "the builds' product strings: Nokia 5100"
+      evidence: "[C:fw]"
+      source: "census:dct4 method (the probe identity)"
+  relations:
+    value: "NPM-6X is the sibling in the same manual (transceiver code 0509351/0202158 vs NPM-6 0202004); NPM-6X uses a combo memory instead of discrete flash + SRAM"
+    evidence: "[C:fw]"
+    source: "doc:npm6/01-npm6_6x-gen p. 3; 07-npm6_6x-sys p. 12"
+  radio:
+    value: "GSM triple band E-GSM 900 / GSM 1800 / GSM 1900; GPRS class B multislot class 6"
+    evidence: "[C:fw]"
+    source: "doc:npm6/01-npm6_6x-gen p. 3, 6, 8"
+  ui_platform:
+    - value: "\"Jack IV style UI with two soft keys\"; Series label not stated"
+      evidence: "[C:fw]"
+      source: "doc:npm6/01-npm6_6x-gen p. 7"
+    - value: "S40 1st"
+      evidence: "[D]"
+      source: "prior:manifest row 26"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2002-11-04"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200211/880065_5.html (http://web.archive.org/web/20021106125033/http://press.nokia.com/PR/200211/880065_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Nokia today introduced a new product to its active category, the Nokia 5100 phone' [the release's date as Nokia's own index of its press releases lists it]"
+  released:
+    value: "2003-Q1"
+    evidence: "[W]"
+    source: "https://www.sec.gov/Archives/edgar/data/924613/000110465903006667/j9599_6k.htm, read 2026-10-10"
+    note: "Nokia's report: Nokia's Q1 2003 report, as enclosed in its Form 6-K: 'shipments of eight new models, including … the Nokia 5100' [SEC EDGAR, Nokia's Form 6-K]"
+  dates:
+    value: "manual Issue 1 01/2003, Issue 2 06/2003"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 8"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 10"
+  main_asic:
+    - value: "UPP8M v2.2, marking F751986B C035, uBGA144, D400, code 4370873; later interchangeable UPP8M v2.6/2.10 F751986 C035, code 4370931 (SB-018)"
+      evidence: "[C:fw]"
+      source: "doc:npm6/02-npm6_6x-parts p. 9; Service Bulletins/UPP (D400) changed p. 1"
+    - value: "by the images: the containers accept the ASIC ids 0120 1120"
+      evidence: "[C:fw]"
+      source: "census:dct4 ASIC ids"
+      note: "which id is which die is not in the images"
+  arm_core:
+    - value: null
+      evidence: "[U]"
+      note: "not stated"
+    - value: "UPP has a 2 kbyte MCU boot ROM and a 64-byte cache"
+      evidence: "[C:fw]"
+      source: "doc:npm6/07-npm6_6x-sys p. 35"
+    - value: "by the images: the earliest builds hold the TI925T's whole MMU set-up, the later builds none of it"
+      evidence: "[D]"
+      source: "census:dct4 core"
+  clocks:
+    value: "26 MHz VCTCXO (G501) via the RF ASIC to the UPP slicer; RFBUSCLK 13 MHz, DBUSCLK 13 MHz, CBUSCLK 1 MHz, LCDCLK max 6.5 MHz, SIMCLK max 3.25 MHz; 32 kHz sleep clock from UEM; MCU and DSP on a PLL"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 10, 35; 02-npm6_6x-parts p. 9"
+  dsp:
+    - value: "one DSP inside UPP (DBUS for DSP, CBUS for MCU; speech processing in the DSP); phase/interface not stated"
+      evidence: "[C:fw]"
+      source: "doc:npm6/07-npm6_6x-sys p. 12"
+    - value: "Lead3 ph2+, MDI"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 26)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+    - value: "by the images: 1 DSP program slot (dsp), interface names MDI"
+      evidence: "[C:fw]"
+      source: "census:dct4 DSP programs"
+  pmic:
+    value: "UEMK \"4.4\" (W-DOG ENA, TO21, TFBGA168), D200, code 4370825; block diagram labels it \"UEM v4\""
+    evidence: "[C:fw]"
+    source: "doc:npm6/02-npm6_6x-parts p. 9; 07-npm6_6x-sys p. 11"
+  companions:
+    value: "FM receiver TEA5767HN on UPP GenIO 3/8/11/12 (N356, code 4341427); external accessory regulator LP3985 2.8 V (N100); DC/DC TK11851 (N300); IrDA module on the UPP IR interface"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 30; 02-npm6_6x-parts p. 10"
+  rf:
+    value: "RF ASIC \"HLGA618A\" TFBGA108 (N500, code 4370895; the text calls the RF ASIC \"Helga\"); PA RF9219 900/1800/1900 (N700, code 4350383); VCO 3420-3980 MHz G500; VCTCXO 26 MHz G501"
+    evidence: "[C:fw]"
+    source: "doc:npm6/02-npm6_6x-parts p. 9-10; 07-npm6_6x-sys p. 35, 49"
+
+memory:
+  flash:
+    - value: "64 Mbit external NOR (printed as \"4096 x 16bit\"), includes the EEPROM emulation; D450 FLASH 4MX16 1.8/1.8V TBGA48 code 4341529 (HWID 1001: 4341431; HWID 1006: shrink FBGA44 code 4347023)"
+      evidence: "[C:fw]"
+      source: "doc:npm6/07-npm6_6x-sys p. 11, 35; 02-npm6_6x-parts p. 9; Service Bulletins/New HWID version 1006 p. 1; prior:matrix: SB-015"
+    - value: "by the images: the flash driver lists 10 parts of 5 JEDEC manufacturers"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+  ram:
+    value: "8 Mbit (printed as \"512 x 16bit\") PDRAM inside UPP + external 4 Mbit SRAM D452 \"SRAM 512KX8 1.8V TBGA48\" code 4341423"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 11-12, 35; 02-npm6_6x-parts p. 9"
+  nand_combo:
+    value: "NPM-6: discrete pair, no combo; NPM-6X: COMBO 64M NOR + 4M SRAM TBGA48 code 4341531"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 12; 02-npm6_6x-parts p. 16"
+  card:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:npm6/01-npm6_6x-gen p. 7-8"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "none listed in the documents"
+
+parts:
+  display:
+    - value: "passive colour STN, serial interface (SDA/SCLK up to 6.5 MHz, CSX, RESX) on a 10-pin board-to-board connector with LED supply; resolution not stated in the chapters read"
+      evidence: "[C:fw]"
+      source: "doc:npm6/07-npm6_6x-sys p. 11, 19"
+    - value: "by the images: the display drivers lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4"
+      evidence: "[C:fw]"
+      source: "census:dct4 flash, names and platform"
+    - value: "by a run: on the 6610i's board the 5.20 build recognised the LDS172 panel model and painted all 16,384 cells of its 128 x 128 view"
+      evidence: "[C:run]"
+      source: "survey:dossiers"
+  keypad:
+    value: "ITU-T keypad with two soft keys on a separate UI PWB (KU4) joined by spring connectors"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 8; 01-npm6_6x-gen p. 7"
+  camera:
+    value: "none in the phone (camera headset HS-1C is an accessory)"
+    evidence: "[C:fw]"
+    source: "doc:npm6/01-npm6_6x-gen p. 7; 08-npm6_6x-accs p. 14"
+  audio:
+    value: "IHF speaker in the C-cover; stereo/mono audio amplifier LM4855 (N150, code 4341345, later LM4855ITLX 4341417) for IHF and stereo headset; earpiece and microphone on UEM"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 11, 33; 02-npm6_6x-parts p. 10; prior:matrix: SB-013"
+  fm:
+    value: "FM stereo receiver TEA5767 (N356), tuned over UPP GenIO serial lines, headset lead as antenna"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 30, 33; 02-npm6_6x-parts p. 10"
+  bluetooth:
+    value: "none listed"
+    evidence: "[C:fw]"
+    source: "doc:npm6/01-npm6_6x-gen p. 7-8"
+  irda:
+    value: "IrDA module CIM-50M5 (N350, code 486C004), 9600 bit/s .. 1.152 Mbit/s, on the UPP IR interface"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 30; 02-npm6_6x-parts p. 10"
+  usb:
+    value: "no USB device in the parts list; Pop-Port pins 5-7 are named USB Vbus / D+ / D- shared with FBUS"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 21; 02-npm6_6x-parts p. 9-10"
+  connector:
+    value: "Pop-Port (Tomahawk) 14-contact bottom connector with ACI and Vout accessory supply + separate DC charging jack; FBUS on the system connector, MBUS on test pads"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 12, 20-21; 01-npm6_6x-gen p. 8"
+  vibra:
+    value: "internal vibra, PWM from UEM"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 8, 12; 01-npm6_6x-gen p. 7"
+  lights:
+    value: "display and keyboard LEDs on a boosted LED supply (VLED 7.2-8.4 V, white LED driver); flashlight LEDs"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 11, 17, 19; 01-npm6_6x-gen p. 8"
+  sensors:
+    value: "NTC on the system board for battery temperature (R115 47k); rechargeable RTC backup cell G300"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 29-30; 02-npm6_6x-parts p. 9-10"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "flashlight; rubberised splash/dust-protected mechanics; RTC backup battery; FM radio and IrDA together on a UPP8M v2 engine"
+    evidence: "[C:fw]"
+    source: "doc:npm6/01-npm6_6x-gen p. 7-8; 07-npm6_6x-sys p. 11"
+
+boards:
+  engine:
+    value: "system module (radio PWB) AK4, UI PWB KU4; radio module code 0201898 (NPM-6)"
+    evidence: "[C:fw]"
+    source: "doc:npm6/07-npm6_6x-sys p. 8; 01-npm6_6x-gen p. 3"
+  hwid:
+    value: "HWID 1001 -> 1002: flash D450 4341431 -> 4341529; HWID 1005 -> 1006: flash -> 4347023 (FBGA44 shrink)"
+    evidence: "[C:fw]"
+    source: "doc:npm6/Service Bulletins/Flash memory changed (HWID 1001 - HWID 1002) p. 1; New HWID version 1006 p. 1; prior:matrix"
+  sw_prerequisites:
+    value: "MCU SW 5.20 or later needed with flash 4347023 (HWID 1006)"
+    evidence: "[C:fw]"
+    source: "prior:matrix: SB-020 p. 1; New data package v7.0 (MCU SW 5.20) p. 2"
+
+firmware:
+  census:
+    value: "4 builds; packages that name the type: ok 8; more on its shelf that name no type: ok 2; images by role: loader 81 mcu 3 ppm 108; versions 3.05 to 5.20; dates 21-02-03 to 03-11-03; decryption supported 4; builds shared with NPM-6U, NPM-6X"
+    evidence: "[C:fw]"
+    source: "census:dct4 per product type; the census of 2026-10-08"
+    note: "a build is a distinct plaintext; a shared build counts under each type it serves"
+  library:
+    value: "7 packages; 4 MCU SW versions, 03.05 to 83.05"
+    evidence: "[C]"
+    source: "prior:manifest row 26"
+  record:
+    value: "the family's MCU images are readable by the tools: 598 distinct DCT-4 MCU images in the library, the banner read in 597"
+    evidence: "[C]"
+    source: "prior:manifest by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+  versions:
+    value: "3.05, X3.06, 4.05, 5.20"
+    evidence: "[C:fw]"
+    source: "census:dct4 versions (versions as the images spell them)"
+  asic_ids:
+    value: "the containers accept 0120 1120"
+    evidence: "[C:fw]"
+    source: "census:dct4 accepted ASIC ids"
+    note: "the list is evidence of the dies a build was released for, not of one die"
+  core:
+    value: "the earliest builds hold the TI925T's whole MMU set-up, the later builds none of it; architecture level v4t by the instruction forms"
+    evidence: "[D]"
+    source: "census:dct4 core"
+    note: "the sites are read in the images; the class is derived"
+  block_table:
+    value: "the linker's hardware block address table: 25 rows (SHA-256 24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def)"
+    evidence: "[C:fw]"
+    source: "census:dct4 block table"
+  ram:
+    value: "RAM areas end at 0x000C0000 (the linker table's page-aligned rows)"
+    evidence: "[C:fw]"
+    source: "census:dct4 RAM marks"
+  flash_ids:
+    value: "the flash driver's table of parts (JEDEC manufacturer:device): 0001:227E 0004:227E 0020:88BE 0089:8874 0089:8876 00EC:22F0 00EC:22F2 0020:88DC 0020:88C0 00EC:22FA"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "the parts the builds know, not the part a board carries"
+  layout:
+    value: "by the 5.20 build's MCU container: MCU span 5,361,988 B; the language-pack window 0x01580000 to 0x016AFFFF (the 6610i's and the 7250's builds have it at 0x01800000); its erase areas end in two permanent-memory areas, 0x016B0000 to 0x017EFFFF and 0x01EB0000 to 0x01FEFFFF"
+    evidence: "[C:run]"
+    source: "survey:dossiers (`ngfxe-fw identify` on the containers)"
+  dsp:
+    value: "interface names MDI; distinct programs by CodeId: dsp 4; bytes: dsp 392956-458492; head (count/first byte/fill): dsp 00FE/6A/20202020"
+    evidence: "[C:fw]"
+    source: "census:dct4 DSP programs"
+    note: "a CodeId is the SHA-256 of the program as the image holds it"
+  self_tests:
+    value: "22 self-tests named in a build: ST_AUX_DA_LOOP_TEST ST_BACKUP_BATT_TEST ST_EAR_DATA_LOOP_TEST ST_EXT_RAM_ADDR_BUS_TEST ST_EXT_RAM_DATA_BUS_TEST ST_FLASH_CHECKSUM_TEST ST_IR_IF_TEST ST_IR_LOOP_TEST ST_KEYBOARD_STUCK_TEST ST_MBUS_RX_TX_LOOP_TEST ST_PA_TEMP_TEST ST_PPM_VALIDITY_TEST ST_RADIO_TEST ST_RF_CHIP_ID_TEST ST_SIM_CLK_LOOP_TEST ST_SIM_IO_CTRL_LOOP_TEST ST_SLEEP_X_LOOP_TEST ST_TX_IDP_LOOP_TEST ST_TX_IQ_DP_LOOP_TEST ST_UEM_CBUS_IF_TEST ST_WARRANTY_TEST"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+    note: "1 more, on a per-handset security area, counted and not named here"
+  tasks:
+    value: "48-51 OS tasks named in a build"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  drivers:
+    value: "32-34 hardware drivers named by source file in a build; by kind: accelerator gprs; accessory aci; audio audio, buzz, lm4851; clock pll; display lcd_color, lcd_color_lds172, lcd_color_sed15g10ito, lcd_color_x4; dma dma; dsp-interface mdi; flash flash; indicators light, pwm, vibra; pmic uem; sim sim"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform (the probes names and parts)"
+  java:
+    value: "MIDP 1.0, CLDC 1.0"
+    evidence: "[C:fw]"
+    source: "census:dct4 flash, names and platform"
+  product_codes:
+    value: "135 product codes in the packages' manifests"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog"
+
+hardware:
+  - item: "upp8m-v2"
+    basis: "both"
+    from:
+      - "firmware.asic_ids"
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "hlga618a"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
+  - item: "lm4855"
+    basis: "both"
+    from:
+      - "firmware.drivers"
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "prior-work"
+    from:
+      - "parts.display"
+  - item: "nor64"
+    basis: "documents"
+    from:
+      - "memory.flash"
+      - "memory.nand_combo"
+  - item: "sram"
+    basis: "documents"
+    from:
+      - "memory.ram"
+      - "memory.nand_combo"
+  - item: "arm7tdmi-be32"
+    basis: "firmware"
+    from:
+      - "firmware.core"
+  - item: "lead3-one-program"
+    basis: "firmware"
+    from:
+      - "firmware.dsp"
+  - item: "blocks-upp-25"
+    basis: "firmware"
+    from:
+      - "firmware.block_table"
+  - item: "lcd-color-lds172"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-sed15g10ito"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+  - item: "lcd-color-x4"
+    basis: "firmware"
+    from:
+      - "firmware.drivers"
+
+open_questions:
+  conflicts: []
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 26
+      designator: "NPM-6"
+      family: "UPP8M v2.x"
+      model: "5100"
+      network: "GSM"
+      main_asic: "UPP8M v2.2"
+      companion: "UEMK v4.4"
+      packages: 7
+      mcu_sw_versions: 4
+      first_version: "03.05"
+      last_version: "83.05"
+  documents:
+    - "doc:npm6: L3 L4 Issue 2 2003-06 (gen, parts, sys), Service Bulletins"
+  documents_status: null
+  web:
+    - key: "nokia-2001-11-19-h"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia unveils a new active category for mobile phones"
+      date: "2001-11-19"
+      url: "http://press.nokia.com/PR/200111/840891_5.html"
+      archived: "http://web.archive.org/web/20011125110356/http://press.nokia.com/PR/200111/840891_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-04-j"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia introduces a world-phone to its active category"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880065_5.html"
+      archived: "http://web.archive.org/web/20021106125033/http://press.nokia.com/PR/200211/880065_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-04-g"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia launches 9 new products at Nokia Mobile Internet Conference in Munich"
+      date: "2002-11-04"
+      url: "http://press.nokia.com/PR/200211/880058_5.html"
+      archived: "http://web.archive.org/web/20021106125109/http://press.nokia.com/PR/200211/880058_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2002-11-18-j"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia demonstrates leadership in mobility at COMDEX Fall 2002"
+      date: "2002-11-18"
+      url: "http://press.nokia.com/PR/200211/882037_5.html"
+      archived: "http://web.archive.org/web/20021120141735/http://press.nokia.com/PR/200211/882037_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-05-12"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia brings mobile multimedia messaging to Russia's regions with MTS"
+      date: "2003-05-12"
+      url: "http://press.nokia.com/PR/200305/903256_5.html"
+      archived: "http://web.archive.org/web/20030819021603/http://press.nokia.com/PR/200305/903256_5.html"
+      read: "2026-10-10"
+    - key: "nokia-2003-11-12-b"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Action, not just words: Nokia introduces push-to-talk for the active lifestyle"
+      date: "2003-11-12"
+      url: "http://press.nokia.com/PR/200311/924744_5.html"
+      archived: "http://web.archive.org/web/20031206093146/http://press.nokia.com/PR/200311/924744_5.html"
+      read: "2026-10-10"
+    - key: "nokia-guide-5100"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia 5100 User's Guide (9355124, issue 2 EN)"
+      date: "2003"
+      url: "http://nds1.nokia.com/phones/files/guides/Nokia_5100_UG_en1.pdf"
+      archived: "http://web.archive.org/web/20031002115754/http://nds1.nokia.com:80/phones/files/guides/Nokia_5100_UG_en1.pdf"
+      read: "2026-10-11"
+    - key: "nokia-de-5100"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 5100 - Funktionen"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/5100/funktionen/3698.html"
+      archived: "http://web.archive.org/web/20030609203729/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/5100/funktionen/3698.html"
+      read: "2026-10-11"
+    - key: "nokia-de-5100-cover"
+      kind: "nokia"
+      publisher: "Nokia Germany"
+      title: "Nokia - Mobiltelefone - Nokia 5100 - Zubehör - Cover"
+      date: null
+      url: "http://www.nokia.de/de/mobiltelefone/modelluebersicht/5100/zubehoer/3684.html"
+      archived: "http://web.archive.org/web/20030609205404/http://www.nokia.de:80/de/mobiltelefone/modelluebersicht/5100/zubehoer/3684.html"
+      read: "2026-10-11"
+    - key: "nokia-usa-5100"
+      kind: "nokia"
+      publisher: "Nokia USA"
+      title: "Nokia 5100 Phone"
+      date: null
+      url: "http://www.nokiausa.com/phones/5100"
+      archived: "http://web.archive.org/web/20030801080904/http://www.nokiausa.com:80/phones/5100"
+      read: "2026-10-11"
+    - key: "mobile-review-2003-02-18"
+      kind: "review"
+      publisher: "Mobile-Review.com"
+      title: "Review Nokia 5100"
+      date: "2003-02-18"
+      url: "http://www.mobile-review.com/review/nokia-5100-en.shtml"
+      archived: "http://web.archive.org/web/20030419123710/http://www.mobile-review.com:80/review/nokia-5100-en.shtml"
+      read: "2026-10-11"
+    - key: "gsmarena-2004"
+      kind: "database"
+      publisher: "GSMArena"
+      title: "Nokia 5100 - Full phone specifications"
+      date: null
+      url: "https://www.gsmarena.com/nokia_5100-367.php"
+      archived: "http://web.archive.org/web/20041009235422/http://www.gsmarena.com:80/nokia_5100-367.php"
+      read: "2026-10-11"
+    - key: "wikipedia-5100"
+      kind: "encyclopedia"
+      publisher: "Wikipedia"
+      title: "Nokia 5100"
+      date: null
+      url: "https://en.wikipedia.org/wiki/Nokia_5100"
+      archived: null
+      read: "2026-10-11"
+    - key: "nokia-2003-04-17"
+      kind: "nokia"
+      publisher: "Nokia"
+      title: "Nokia achieves excellent profitability in the first quarter and mobile phone volumes grow faster than market"
+      date: "2003-04-17"
+      url: "https://www.sec.gov/Archives/edgar/data/924613/000110465903006667/j9599_6k.htm"
+      archived: null
+      read: "2026-10-10"

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): Monolith is the only theme. The second theme package is gone with its fonts, and so is
+# the choice between themes a development build offered: its group in the Settings menu, its row in a phone's View
+# sheet, its switch in the kit's gallery, and the credits' line on the other theme's fonts. A development build still
+# offers the density in the Settings menu (it registers its one theme, which marks it one).
+#
+# Fails without it [C:run]: appearance.test.ts's menu groups (no look group; the density in a development build),
+# CreditsDialog.test.tsx's lettering line (the one theme's fonts), barHeights.test.ts (each density, one theme),
+# tokens.test.ts's fonts and vite.test.ts's themes (the default alone). Moves in the shot matrix: in a development
+# build's shots alone, home-theme-menu and phone-theme-menu (the Settings menu without its first group) and the kit
+# (no theme switch in its head); phone-view-look is no state any more. A release build's shots do not move. No
+# machine or A/B output moves.

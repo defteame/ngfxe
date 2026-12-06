@@ -1,0 +1,220 @@
+schema: 7
+designator: "NPL-5"
+census: "joined"
+
+library:
+  - row: 54
+    designator: "NPL-5"
+    packages: 25
+    mcu_sw_versions: 5
+    first_version: "03.10"
+    last_version: "03.17"
+    source: "prior:manifest row 54"
+census_packages: 16
+
+flash_ids:
+  - "0020:8826"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F8"
+
+builds:
+  - build: "2cc71d0cc4b19867f1210aa7b771709694f86e066418e9ca05400595dabdcb3f"
+    version: "3.10"
+    version_source: "identity-block"
+    date: "14-06-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-5"
+      - "NPL-4"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "npl4_npl5_50pra3.100"
+        size: 8249553
+        sha256: "45773c67f780bc0292a7007cb0c285ff9adb17000bdfea99467c63678bdb5625"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "f2437a2accefca5930b7ac04542389b19ca44820a424626bdf0c5987b4321afd"
+    packages:
+      - file: "NPL-4_v_9_0_US_mcusw_3_10.exe"
+        size: 11084125
+        sha256: "f759ec59f231cc22d16e1e3e89debfc1758325e310efd76315edd58321363f50"
+      - file: "NPL-5_v_11_0_APAC_mcusw_3_10.exe"
+        size: 27902068
+        sha256: "eecc668a0d7cbb47d7e04143ffbf46d431ea784f6fd374203614dbe77ab44391"
+      - file: "NPL-5_v_12_0_EURO_mcusw_3_10.exe"
+        size: 28359410
+        sha256: "89244afbf46f4f20dc741e21baadec31e9a69b06a596148a316455cb54163359"
+      - file: "NPL-5_v_9_0_EURO_mcusw_3_10.exe"
+        size: 23472813
+        sha256: "b0a091f1d329093f0e4f6680b8472185274cbbc265e61ac6c1d1da85f73ae464"
+  - build: "3af22adda38b5f6c8f758ca23ebbdf7cc920284082b0a19f18d53dfae6c233cf"
+    version: "3.13"
+    version_source: "identity-block"
+    date: "03-09-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-5"
+      - "NPL-4"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "npl4_npl5_50pra3.130"
+        size: 8253041
+        sha256: "23db903d6e7bcadf2d8161bcf733e9f1ca61dd1394003cf7ba0a2daffe0659de"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "04e0da458dd7850ba1c268591b7b146a918e87230f7cdcc8e3fca689df229eb6"
+    packages:
+      - file: "NPL-5_v_14_0_APAC_mcusw_3_13.exe"
+        size: 21702018
+        sha256: "71d1bee1a061b2116c014c7cbb7ca20e38644066583ee39ed758f4ad1a338d8b"
+      - file: "NPL-5_v_15_0_EURO_mcusw_3_13-Oct14-143124.exe"
+        size: 37343978
+        sha256: "e51b82f0010ab9b09efbbbaa2cec8149c7537da51f87e6f654fec9296942546d"
+      - file: "NPL-5_v_2_0_LTA_mcusw_3_15.exe"
+        size: 21344876
+        sha256: "e2ccd9560b99c086bf131f9bec4994a364997fcade1e471e01a6123bfcfe894f"
+  - build: "b0a738934054363ad095bc5cda944e9541c8e263e5abf78d5d8b246349d3bee9"
+    version: "3.15"
+    version_source: "identity-block"
+    date: "22-10-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-5"
+      - "NPL-4"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "npl4_npl5_50pra3.150"
+        size: 8229161
+        sha256: "b2b8c5ad584586029761f08331585a6d86b25a860077f88d5eb3b30f9d64d4ac"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "ebb21c05adfb5e523991ce117502c125cc8f26cd48d9d7260467440a94a1e4a8"
+    packages:
+      - file: "NPL-4_v_13_0_US_mcusw_3_15.exe"
+        size: 13826986
+        sha256: "04e0ca10401e99f3cdead373670129fdeb33f3a7b6d6d889c1b8ece10de54395"
+      - file: "NPL-5_v15_APAC_mcusw3_15.exe"
+        size: 22156234
+        sha256: "d7eb392f94f20299e3aa25d1c3d07688d1ee4b86e108e235e87ea6b02e80f7ea"
+      - file: "NPL-5_v_15_0_APAC_mcusw_3_15.exe"
+        size: 21901312
+        sha256: "1b489e505d1510a1babc2c38ede2ac227bf5621446b918fa72dd02b80d40af7b"
+      - file: "NPL-5_v_16_0_EURO_mcusw_3_15.exe"
+        size: 41541396
+        sha256: "b79d8560c67eed15d0f1af96bdfa99c1c2ae55aeab3353d4a6ef79759e679484"
+      - file: "NPL-5_v_17_0_EURO_mcusw_3_15-Jan12-131159.exe"
+        size: 45853155
+        sha256: "ae90d043fc95a7dda2373f68155ff054dfe27ea251b924d877d39975061d6a7e"
+      - file: "NPL-5_v_2_0_LTA_mcusw_3_15.exe"
+        size: 21344876
+        sha256: "e2ccd9560b99c086bf131f9bec4994a364997fcade1e471e01a6123bfcfe894f"
+  - build: "af2903a2fc4045dfc37ba0600ccaf4e03d91f61c1aa04a0d664be93bc3ac13b6"
+    version: "3.16"
+    version_source: "identity-block"
+    date: "17-11-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-5"
+      - "NPL-4"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "npl4_npl5_50pra3.160"
+        size: 8229425
+        sha256: "9d3ee94ce07e921635c49f348b10944947bc9da36b0409719af7ae36bfed340e"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "2e517f2736b893b82013fd9c0e98a2e865c8bf8f065a24181e4bc31e45144026"
+    packages:
+      - file: "NPL-4_v_14_0_US_mcusw_3_16.exe"
+        size: 13829567
+        sha256: "94fdae586d32657fc4cdbc68e1caed60cfd2febe7bc48e732dbcc993fd74736e"
+  - build: "690dd5c5b12aed7b78f33dc610640cfceb4e10aae893d89939c2b11fc3f0891b"
+    version: "3.17"
+    version_source: "identity-block"
+    date: "17-02-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NPL-5"
+      - "NPL-4"
+    asic_ids:
+      - "0120"
+      - "1120"
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2142"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "npl4_npl5_50pra3.170"
+        size: 8230083
+        sha256: "1f6583a9680f4a53daea9b10cdfa0f6e03b0313f11e82ef0394a045c2b6f5776"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 589564
+        code_id: "e1ce2c512230d5d8fac7c46009fb44efdd2ceb9b384a9f42d862505c14656375"
+    packages:
+      - file: "50737842_NPL-5_v_4_0_LTA_mcusw_3_17.exe"
+        size: 14052423
+        sha256: "79190cd307ad2dc2046155998bc0c5b0e87059c23f690a2b35a74ccc8f94ac61"
+      - file: "NPL-5_v_16_0_APAC_mcusw_3_17.exe"
+        size: 22160963
+        sha256: "248f9ea1ea9b1eb6bd4e52d60965c2ddb415ff262336b8c7b739b6e6a21a6b4a"
+      - file: "NPL-5_v_18_0_EURO_mcusw_3_17-Apr22-105316.exe"
+        size: 50089464
+        sha256: "7a24b420ab4d7263c48bc725182a3a8558e3c60148e6431338514974d8a84f89"

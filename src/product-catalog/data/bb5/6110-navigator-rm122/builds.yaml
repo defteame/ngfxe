@@ -1,0 +1,215 @@
+schema: 7
+designator: "RM-122"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-122"
+    packages: 26
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA LTA"
+census_packages: 2
+
+builds:
+  - build: "500c513dc83990a307534331ce5ecadd4a1dcb5b0865a28c2ae6a0738725b79f"
+    version: "03.58"
+    version_source: "sw.txt"
+    date: "20-06-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-122"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm122_03.58_prd_core.fpsx"
+        size: 61060191
+        sha256: "500c513dc83990a307534331ce5ecadd4a1dcb5b0865a28c2ae6a0738725b79f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1446172
+        code_id: "9994fc4edd46a2ef92e091e36ec19633b9ee53b0ac56d60662302650941edb97"
+    packages:
+      - file: "rm122_CareDP_15.0_EMEA.exe"
+        size: 221750949
+        sha256: "c19d8903039d78ae359f4ee8d626b96ceb9c4a1ff5cb44f402773b75162767a2"
+  - build: "aa96d588a80a66fc60f1695dc2d7231592937ed39feaac216358e0538d0c0366"
+    version: "04.22"
+    version_source: "sw.txt"
+    date: "05-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-122"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm122_04.22_prd_core.fpsx"
+        size: 61107314
+        sha256: "aa96d588a80a66fc60f1695dc2d7231592937ed39feaac216358e0538d0c0366"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1446140
+        code_id: "19c19a3fb56152c6b066c77af04cf0e9045b3dcc8d1f84a96582eedd80491863"
+    packages:
+      - file: "rm122_CareDP_15.0_EMEA.exe"
+        size: 221750949
+        sha256: "c19d8903039d78ae359f4ee8d626b96ceb9c4a1ff5cb44f402773b75162767a2"
+  - build: "1b710b5d1d64f66598a2050687b3d2090d9ede96b81c146efa3c8b5b1e26e456"
+    version: "05.11"
+    version_source: "sw.txt"
+    date: "21-04-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-122"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm122_05.11_prd_core.fpsx"
+        size: 61246162
+        sha256: "1b710b5d1d64f66598a2050687b3d2090d9ede96b81c146efa3c8b5b1e26e456"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1446112
+        code_id: "a018e82b65df30f40471ca4b2b65cbe99689c0a7b8ff5ab4f42c1dd2b63525c9"
+    packages:
+      - file: "rm122_CareDP_15.0_EMEA.exe"
+        size: 221750949
+        sha256: "c19d8903039d78ae359f4ee8d626b96ceb9c4a1ff5cb44f402773b75162767a2"
+  - build: "009e772af057d708a83331974b819ee0e72e10226534e37ac1c97a77dde3dde9"
+    version: "06.02"
+    version_source: "sw.txt"
+    date: "03-04-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-122"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "4003192101031105"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm122_06.02_prd_core.fpsx"
+        size: 61253842
+        sha256: "009e772af057d708a83331974b819ee0e72e10226534e37ac1c97a77dde3dde9"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1445948
+        code_id: "02f46f295746c58086e007b98d573ef21ef53fe096d8c1f8f3f92432769e2acd"
+    packages:
+      - file: "rm122_CareDP_17.0_EMEA (2).exe"
+        size: 75319638
+        sha256: "840ca1eb507891f985973cda45fd8db8c68f4b56c3c629b8a3487b762c47bac8"
+  - build: "1baeaaa06d2a2ef54728ce05d8a3418c2ee81c19a8475d491053402db6fc2048"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101011105"
+      - "4003192101021103"
+      - "4003192101021105"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101011105"
+      - "400C192101021103"
+      - "400C192101021105"
+      - "400C192101031103"
+      - "400C192101031105"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm122_ENO_x_2008wk15v0.010.fpsx"
+        size: 5401697
+        sha256: "1baeaaa06d2a2ef54728ce05d8a3418c2ee81c19a8475d491053402db6fc2048"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1446112
+        code_id: "a0e04307404ea33fb6828997562e6c963db307c8034c6fc6619b8c97c1fb1454"
+    packages:
+      - file: "rm122_CareDP_15.0_EMEA.exe"
+        size: 221750949
+        sha256: "c19d8903039d78ae359f4ee8d626b96ceb9c4a1ff5cb44f402773b75162767a2"

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-03): on a narrow window the skin editor's canvas keeps a usable room. The properties shown over
+# the canvas send the structure to its rail while they stand there (the canvas was a strip between them: the phone
+# tiny, Snap, Mirror and View stacked, the foot cut under the panel); the foot and a look's no-picture words stay clear
+# of a panel over the canvas; the findings drawer lets the picture fit below it where that leaves it larger; a dialog's
+# body keeps a focused control's ring in view.
+#
+# Fails without it: SkinEditor.test.tsx (820 px panels), CanvasBars.test.tsx (the drawer's room), overlays.test.tsx
+# (the dialog body's focus room). Moves in the shot matrix: the skin editor's states with the properties over the
+# canvas and with the findings open at 820, and the structure's picture dialogs where a control rests at the body's
+# foot. No machine or A/B output moves.

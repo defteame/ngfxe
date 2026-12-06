@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! LLE mode's radio join: what the MFI's receive path hears, and where its transmit samples go. With no network it
+//! hears the Lead3 subsystem's noise floor (`ngfxe_subsys_lead3::rx`). With the network on it hears the cell's air
+//! ([`CellAir`]), and the transmit samples go to the network's receiver. The network is the world's, handed to the node
+//! as the radio layer's port (`ngfxe_bts::Network`).
+//!
+//! # The cell's air
+//!
+//! The burst front end (`ngfxe_bts::Bts`, section `net.air`) is pushed a frame at a time at the network's due time and
+//! heard at each window sample instant (`Bts::hear`), at the carrier and gain the RF die is set to
+//! (`ngfxe_part_rf::Helgo::tuned`, `Helgo::gain`). The node hears the running block's samples before anything changes
+//! them (a frame pushed, an RX FSM entry, a DSP write reaching the die or the FSM), so each sample sees the die and the
+//! air as at its instant. A completed block goes into the MFI's FIFO.
+//!
+//! The level \[S, calibrated\]: a signal of P dBm at the antenna through the receive chain's gain G dB
+//! ([`ngfxe_part_rf::helgo::gain_db`]; 0 dB before the FSM has sent a gain word) has an amplitude of
+//! `REF_AMP · 10^((P + G − CAL_DBM) / 20)` LSB ([`cell_format`]); the noise floor goes through the same gain.
+//!
+//! The transmit side ([`CellTx`]) collects the window's samples and hands them to the network's receiver in
+//! [`TX_FORMAT`] when the window closes.
+
+use ngfxe_bts::{AirConfig, Bts, Hearing, Layout};
+use ngfxe_emu_state::Visit;
+use ngfxe_gsm::band;
+use ngfxe_ip_upp::mfi::BLOCK_SAMPLES;
+use ngfxe_part_rf::helgo::Band;
+use ngfxe_subsys_lead3::rx::FORMAT;
+use ngfxe_um::iq::IqFormat;
+
+// --- the cell's air --------------------------------------------------------------------------------------
+
+/// The join's section leaf (LLE mode with the network on): `mfi.cell`, flat on a one-node board.
+pub const CELL_SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("mfi.cell", CELL_STATE_VERSION);
+/// Its version.
+pub const CELL_STATE_VERSION: u32 = 2;
+
+/// The receive chain's calibration \[S, calibrated\]: antenna power plus chain gain, dBm, at which a GMSK signal has
+/// [`REF_AMP`] LSB. At it, the DSP's idle measurement (`RSSI_RESULTS`, the bars) reads the default cell's configured
+/// −62 dBm on RM-37's builds. The factory's receive tuning (`ngfxe-products-upp`'s `shared::tuning::LEVEL`) was
+/// measured at this value; `tests/rx_tuning.rs` fails when it moves.
+pub const CAL_DBM: i16 = -57;
+/// The amplitude at [`CAL_DBM`], LSB ([`FORMAT`]'s).
+pub const REF_AMP: i32 = 16;
+
+/// The RF die's tune for ARFCN `arfcn` \[S\]: GSM900 for 0–124 and 975–1023, DCS1800 for 512–885 ([`band`]); `None`
+/// outside them. The network's options take GSM900's 1–124 (`CellOptions::arfcn`).
+#[must_use]
+pub const fn cell_carrier(arfcn: u16) -> Option<(Band, u16)> {
+    if band::GSM900.holds(arfcn) {
+        Some((Band::Gsm900, arfcn))
+    } else if band::DCS1800.holds(arfcn) {
+        Some((Band::Dcs1800, arfcn))
+    } else {
+        None
+    }
+}
+
+/// The receive path's format through a chain of `gain_db` dB: the reference moved down by the gain.
+#[must_use]
+pub const fn cell_format(gain_db: i32) -> IqFormat {
+    let g = if gain_db < -200 {
+        -200
+    } else if gain_db > 200 {
+        200
+    } else {
+        gain_db
+    };
+    IqFormat {
+        osr: FORMAT.osr,
+        bits: FORMAT.bits,
+        ref_dbm: CAL_DBM - g as i16,
+        ref_amp: REF_AMP,
+    }
+}
+
+/// The transmit samples' format for the network's receiver (`ngfxe_ip_upp::mfi::tx`). The level is the DSP's own
+/// waveform's (an envelope of about 89 LSB \[C: RM-37 03.10, RH-20 04.08\]); the receiver does not read it.
+pub const TX_FORMAT: IqFormat = IqFormat {
+    osr: 4,
+    bits: 8,
+    ref_dbm: 0,
+    ref_amp: 89,
+};
+
+/// The transmit samples the join keeps \[S\]: more than the longest window the six builds open (656 quarter bits, a
+/// normal burst).
+pub const TX_WORDS: usize = 768;
+
+/// The join's transmit side. Part of [`CELL_SECTION`].
+#[derive(Visit, Clone, Debug, PartialEq, Eq)]
+pub struct CellTx {
+    /// The running window's samples (the first [`CellTx::n`]).
+    #[whole]
+    pub words: [u16; TX_WORDS],
+    /// How many.
+    #[state]
+    pub n: u16,
+    /// Samples past [`TX_WORDS`] a window: sent, not kept.
+    #[state]
+    pub n_unkept: u64,
+    /// Bursts handed to the network's receiver.
+    #[state]
+    pub n_bursts: u64,
+}
+
+impl Default for CellTx {
+    fn default() -> CellTx {
+        CellTx {
+            words: [0; TX_WORDS],
+            n: 0,
+            n_unkept: 0,
+            n_bursts: 0,
+        }
+    }
+}
+
+impl CellTx {
+    /// A sample the MFI took.
+    pub fn push(&mut self, w: u16) {
+        match self.words.get_mut(usize::from(self.n)) {
+            Some(x) => {
+                *x = w;
+                self.n += 1;
+            }
+            None => self.n_unkept = self.n_unkept.wrapping_add(1),
+        }
+    }
+}
+
+/// The join's receive side: the running block's samples heard so far, and counts of what was heard.
+#[derive(Visit, Clone, Debug, PartialEq, Eq, Default)]
+pub struct CellRx {
+    /// The running block's samples heard so far: I then Q, a word each.
+    #[whole]
+    pub staged: [u16; 2 * BLOCK_SAMPLES],
+    /// How many.
+    #[state]
+    pub n_staged: u16,
+    /// The MFI's window count the staged samples belong to.
+    #[state]
+    pub window: u64,
+    /// Samples heard of the cell's bursts.
+    #[state]
+    pub n_burst: u64,
+    /// Samples heard on a carrier nobody transmits on (the die tuned elsewhere, or nothing on the air yet).
+    #[state]
+    pub n_quiet: u64,
+    /// Samples heard outside the frame on the air (the noise floor; a model defect if ever counted).
+    #[state]
+    pub n_outside: u64,
+    /// Samples heard with the die's gain unknown (0 dB: no gain word since its reset).
+    #[state]
+    pub n_no_gain: u64,
+    /// Blocks handed to the MFI.
+    #[state]
+    pub n_blocks: u64,
+}
+
+impl CellRx {
+    /// Counts what a hearing held.
+    pub fn count(&mut self, h: Hearing, no_gain: bool) {
+        self.n_burst = self.n_burst.wrapping_add(u64::from(h.burst));
+        self.n_quiet = self.n_quiet.wrapping_add(u64::from(h.quiet));
+        self.n_outside = self.n_outside.wrapping_add(u64::from(h.outside));
+        if no_gain {
+            let n = u64::from(h.burst) + u64::from(h.quiet) + u64::from(h.outside);
+            self.n_no_gain = self.n_no_gain.wrapping_add(n);
+        }
+    }
+}
+
+/// The cell's air joined to the MFI: the burst front end and the join's state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CellAir {
+    /// The burst front end (section `net.air`, `ngfxe_bts::state`).
+    pub bts: Bts,
+    /// The join (section [`CELL_SECTION`]).
+    pub rx: CellRx,
+    /// The join's transmit side (section [`CELL_SECTION`], after [`CellAir::rx`]).
+    pub tx: CellTx,
+}
+
+impl CellAir {
+    /// The air of a cell laid out as `layout`, with the network options' `cfg` (`ber`, `seed`, `speech`); nothing on
+    /// the air until the first push.
+    #[must_use]
+    pub fn new(layout: &Layout, cfg: &AirConfig) -> CellAir {
+        CellAir {
+            bts: Bts::new(layout, cfg),
+            rx: CellRx::default(),
+            tx: CellTx::default(),
+        }
+    }
+
+    /// The report line.
+    ///
+    /// # Errors
+    ///
+    /// The writer's.
+    pub fn report(&self, f: &mut impl core::fmt::Write) -> core::fmt::Result {
+        let s = self.bts.stats();
+        let r = &self.rx;
+        writeln!(
+            f,
+            "mfi.cell  the cell's air: {} frame(s) pushed, {} block(s) and {} dummy burst(s) on the air; heard {} \
+             sample(s) of its bursts, {} of a quiet carrier, {} outside the frame on the air, {} with no gain word; {} \
+             block(s) to the MFI",
+            s.frames, s.dl_blocks, s.dl_dummy, r.n_burst, r.n_quiet, r.n_outside, r.n_no_gain, r.n_blocks
+        )?;
+        writeln!(
+            f,
+            "mfi.cell  the uplink: {} burst(s) to the network's receiver; {} heard, {} lost; {} access burst(s) to the \
+             RACH ({} of 11 bits, {} of another colour), {} block(s) taken, {} failed their check; the last: {:?}",
+            self.tx.n_bursts,
+            s.ul_bursts,
+            s.ul_lost,
+            s.rach,
+            s.rach_11,
+            s.rach_colour,
+            s.ul_blocks,
+            s.ul_bad,
+            self.bts.last_uplink()
+        )?;
+        if s.dl_facch != 0 || s.dl_speech != 0 || s.ul_speech != 0 || s.ul_speech_bad != 0 {
+            writeln!(
+                f,
+                "mfi.cell  the TCH/F: {} FACCH block(s) and {} speech frame(s) down; {} speech frame(s) up taken, {} \
+                 failed their check",
+                s.dl_facch, s.dl_speech, s.ul_speech, s.ul_speech_bad
+            )?;
+        }
+        if s.dl_pdch_cs != 0 || s.ul_pdch_cs != 0 {
+            // The PDCH's blocks in CS-2 to CS-4 (`--net cs=`)
+            writeln!(
+                f,
+                "mfi.cell  the PDCH: {} block(s) down and {} up in CS-2 to CS-4",
+                s.dl_pdch_cs, s.ul_pdch_cs
+            )?;
+        }
+        Ok(())
+    }
+}

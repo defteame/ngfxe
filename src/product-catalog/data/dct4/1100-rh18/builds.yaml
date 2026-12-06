@@ -1,0 +1,364 @@
+schema: 7
+designator: "RH-18"
+census: "joined"
+
+library:
+  - row: 129
+    designator: "RH-18"
+    packages: 16
+    mcu_sw_versions: 11
+    first_version: "03.44"
+    last_version: "08.11"
+    source: "prior:manifest row 129"
+census_packages: 14
+
+flash_ids:
+  - "0001:22D1"
+  - "0020:8823"
+  - "0020:8828"
+  - "0020:88DA"
+  - "0020:88DE"
+  - "00EC:2227"
+
+builds:
+  - build: "f5aaab2196410d9b7233ab6da00d229df86aef99a84216a61baa9e52b388874b"
+    version: "5.60"
+    version_source: "identity-block"
+    date: "14-07-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-18"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh18_05.600"
+        size: 1508406
+        sha256: "02e898b67ef91521c300a205624bfc66522dedf71acdcc41a5406fe14ee65c5a"
+        decrypt: "supported"
+      - role: "mcu"
+        name: "rh18_05.600"
+        size: 1508406
+        sha256: "8de3c433fc9b2a50e6c17f26cf20022cfb0a65a85607fb2a52ec87878ee3e9d2"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 348156
+        code_id: "1289da555cba325a18e0bd11b2ab259b407f49af205d45c3b45dd235f33e633c"
+    packages:
+      - file: "RH-18_dp_v_21_00_MCUSW5_60.exe"
+        size: 14655550
+        sha256: "b5a9b6fcfc8ce45c3d1a1f704b5f0f8e9d63076616fd8935d6c2a5b59755e8ac"
+      - file: "RH-18_dp_v_22_00_MCUSW5_60.exe"
+        size: 14655472
+        sha256: "82eecdc01aafcb22228702320d6748bdaaed2c5699f27cd5c9da611c9bb84eff"
+  - build: "2cc8b4591a8e1ebfe7e8c3385cf54a55f0d9813bac40e417aafb85e362aac8b6"
+    version: "5.62"
+    version_source: "identity-block"
+    date: "25-10-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-18"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh18_05.620"
+        size: 1508608
+        sha256: "e69773eda3fc57cd3b1361984a35716703f8d40a16968b7dad6e5734665b239a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 348156
+        code_id: "9bba0c6a142625b99cea86cfe4427de224ae045aca946878ed9073ed252698e3"
+    packages:
+      - file: "RH-18_dp_v_23_00_MCUSW5_62.exe"
+        size: 12870121
+        sha256: "ec98e576db41a2ee5dd2e9a9d67abcddec0c8ce2fb39cc40a76e0b5b0e63a7d7"
+      - file: "RH-18_dp_v_23_04_MCUSW5_62.exe"
+        size: 13138689
+        sha256: "583cfba63a8980a06cd100d9fbc5012548334b855ef62ca71546ed45daba138a"
+  - build: "bd967884248b2b02d9e4c18c55b22c2e852ff391dc1712b4a83f2261153a0b36"
+    version: "6.64"
+    version_source: "identity-block"
+    date: "08-04-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-18"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh18_06.640"
+        size: 1518440
+        sha256: "a572d0e83aa1edc4521b480c7fa38cdd8bd57a1bdbf6cea56f0720ff2950574a"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 348156
+        code_id: "8c38b8a54a4f672220fa31fdd4bf1632669c299efa249f7fe27cb92d889663e7"
+    packages:
+      - file: "RH-18_dp_v_24_10_MCUSW6_64-May18-085308.exe"
+        size: 13887624
+        sha256: "c0baa3bec7aa77376111d8ee6c9cf504b1e5baf8847262263de8668125ff789a"
+      - file: "RH-18_dp_v_24_30_MCUSW6_64.exe"
+        size: 14361579
+        sha256: "11ed6a258a7939bf80a0e44858b2b27421a47e44d2d73244ab127b9c8165024b"
+  - build: "410cf3789b3de8ce74b2dce8e83633c7b5c9aad855c53067fcba245c1ca175b2"
+    version: "7.34"
+    version_source: "identity-block"
+    date: "20-10-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-18"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh18_07.340"
+        size: 1527054
+        sha256: "7d49e41e4c6d728354b5138e56bacb05fb171d82278e972f6bb38f3aeacca044"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 348156
+        code_id: "6a02141f5cf9f747d56851fa840a04eca8bbc0b6e4b7493d4b53ca2916fcabea"
+    packages:
+      - file: "RH-18_dp_v_27_00_MCUSW7_34.exe"
+        size: 15024218
+        sha256: "a8caa6f7faefa05057842ea9c6178af8c5074bd1ce339e0af27aea7267cc72e9"
+  - build: "62204a9808475296e283e818f1438e7dad2f1122b0e6f1afa4052bfe5c4eb0db"
+    version: "7.36"
+    version_source: "identity-block"
+    date: "21-11-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-18"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh18_07.360"
+        size: 1527086
+        sha256: "69915ef7359bd85119f875a1d05d73a89fa52eda2065ccb8cac59ac870f06c7c"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 348156
+        code_id: "0cf8d1a94b3d6b39a284a06b3d3b50d0997e81afc26051f6c0ff536b63a070ed"
+    packages:
+      - file: "59096246_RH-18_dp_v_28_00_MCUSW7_36.exe"
+        size: 15026664
+        sha256: "b05f7353d16ac22ec5c11f91358353f0625f528ae72c05e7b1002c3551995559"
+  - build: "1d154cbf1337e35e2e5d3ec5c842bcf1d9c3a99ee10c071be98b4e1f4c60b49e"
+    version: "8.11"
+    version_source: "identity-block"
+    date: "19-06-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-18"
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh18_08.110"
+        size: 1528414
+        sha256: "25fe6b2f0940eaf69cdd871eb36bef3378721d1f3f843c01d6a50f076679fe79"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 348156
+        code_id: "55798cd4a5812532bbebbd193e5f37f329c357a71173b6aaf52086345a30bdad"
+    packages:
+      - file: "76030454_RH-18_dp_v_35_00_MCUSW8_11.exe"
+        size: 15080307
+        sha256: "d8a62e0c5024f43cf8f73396972fe85770becafca4a9fb38bc42a2755848fd87"
+  - build: "063f377ba6b9d75ade6f89409effb15120f0c9055a2b5f2051381d9e9b57e2f4"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh18_04.350"
+        size: 1527094
+        sha256: "063f377ba6b9d75ade6f89409effb15120f0c9055a2b5f2051381d9e9b57e2f4"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "RH-18_dp_v_19_00_MCUSW4_35-Jun08-154635.exe"
+        size: 12765954
+        sha256: "f239d9ad749eaa1cfb226257aac9e576d29fe1df3132f8ac58bdc50c2da20865"
+  - build: "21c4d52e734c15282f75fc755b99de365e88284af1734f83b3c415fbaa1cb287"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh18_04.250"
+        size: 1527410
+        sha256: "21c4d52e734c15282f75fc755b99de365e88284af1734f83b3c415fbaa1cb287"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "rh18_425.exe"
+        size: 12766259
+        sha256: "06d458ae148214eb4ed1b1072f8f28259408dcae82bd09646615744bb49ed7c9"
+  - build: "5d973f4ac94c86c6601a483a4027880680d0d558029764072af918c0d62387cc"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh18_04.150"
+        size: 1526034
+        sha256: "5d973f4ac94c86c6601a483a4027880680d0d558029764072af918c0d62387cc"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "rh18_415.exe"
+        size: 12757012
+        sha256: "b37dea4778a2be9d99c625e2ec8d2bcdcb62c3d66eb92c43470a27c9122ed5e2"
+  - build: "74769680f8275656cdc64addd489938f6b73118113a7c14c70fda0c0597b1477"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh18_03.450"
+        size: 1521420
+        sha256: "74769680f8275656cdc64addd489938f6b73118113a7c14c70fda0c0597b1477"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "RH-18_dp_v_16_00_MCUSW3_45.exe"
+        size: 12691426
+        sha256: "01a1836f2742216ed302077c721c0a7060216f5ec13a31bf486a4a427aac5f3b"
+  - build: "bfd7bb9992537002aca7c9de3e3338e5278069b3f91b7f4295aca65b3f5ba4b5"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "refused"
+    designators: []
+    asic_ids:
+      - "0120"
+      - "0121"
+      - "1021"
+      - "1120"
+      - "1201"
+      - "2201"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh18_03.440"
+        size: 1523648
+        sha256: "bfd7bb9992537002aca7c9de3e3338e5278069b3f91b7f4295aca65b3f5ba4b5"
+        decrypt: "refused"
+    dsp_programs: []
+    packages:
+      - file: "RH-18_dp_v_15_00_MCUSW3_44-Dec11-153038.exe"
+        size: 12693474
+        sha256: "d52a6e60655faa067a64fef5431a62b60f7c0d0ab2e8a8d1b576762c0bef7968"

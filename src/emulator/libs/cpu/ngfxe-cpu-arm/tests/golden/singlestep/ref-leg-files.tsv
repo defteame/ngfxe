@@ -1,0 +1,46 @@
+file	excluded	vectors_90k	failed_90k	r15_normalised_90k	vectors_2250k	failed_2250k	r15_normalised_2250k
+arm_b_bl	no	2000	0	0	50000	0	0
+arm_bx	no	2000	0	235	50000	0	5936
+arm_cdp	no	2000	0	0	50000	0	0
+arm_data_proc_immediate	no	2000	0	35	50000	0	756
+arm_data_proc_immediate_shift	no	2000	0	30	50000	0	780
+arm_data_proc_register_shift	no	2000	0	38	50000	0	719
+arm_ldm_stm	yes	2000	27		50000	569	
+arm_ldr_str_immediate_offset	yes	2000	58		50000	1376	
+arm_ldr_str_register_offset	yes	2000	55		50000	1351	
+arm_ldrh_strh	yes	2000	47		50000	1156	
+arm_ldrsb_ldrsh	yes	2000	45		50000	1114	
+arm_mcr_mrc	no	2000	0	0	50000	0	0
+arm_mrs	yes	2000	214		50000	4694	
+arm_msr_imm	yes	2000	176		50000	4246	
+arm_msr_reg	yes	2000	671		50000	17158	
+arm_mul_mla	yes	2000	335		50000	7621	
+arm_mull_mlal	yes	2000	418		50000	10448	
+arm_stc_ldc	no	2000	0	0	50000	0	0
+arm_swi	no	2000	0	0	50000	0	0
+arm_swp	yes	2000	203		50000	4444	
+thumb_add_cmp_mov_hi	no	2000	0	0	50000	0	0
+thumb_add_sp_or_pc	no	2000	0	0	50000	0	0
+thumb_add_sub	no	2000	0	0	50000	0	0
+thumb_add_sub_sp	no	2000	0	0	50000	0	0
+thumb_b	no	2000	0	0	50000	0	0
+thumb_bcc	no	2000	0	0	50000	0	0
+thumb_bl_blx_prefix	no	2000	0	0	50000	0	0
+thumb_bl_suffix	no	2000	0	0	50000	0	0
+thumb_bx	yes	2000	971		50000	25102	
+thumb_data_proc	yes	2000	59		50000	1588	
+thumb_ldm_stm	no	2000	0	2	50000	0	50
+thumb_ldr_pc_rel	no	2000	0	0	50000	0	0
+thumb_ldr_str_imm_offset	no	2000	0	0	50000	0	0
+thumb_ldr_str_reg_offset	no	2000	0	0	50000	0	0
+thumb_ldr_str_sp_rel	no	2000	0	0	50000	0	0
+thumb_ldrb_strb_imm_offset	no	2000	0	0	50000	0	0
+thumb_ldrh_strh_imm_offset	no	2000	0	0	50000	0	0
+thumb_ldrh_strh_reg_offset	no	2000	0	0	50000	0	0
+thumb_ldrsb_strb_reg_offset	no	2000	0	0	50000	0	0
+thumb_ldrsh_ldrsb_reg_offset	no	2000	0	0	50000	0	0
+thumb_lsl_lsr_asr	no	2000	0	0	50000	0	0
+thumb_mov_cmp_add_sub	no	2000	0	0	50000	0	0
+thumb_push_pop	no	2000	0	2	50000	0	26
+thumb_swi	no	2000	0	0	50000	0	0
+thumb_undefined_bcc	yes	2000	2000		50000	50000	

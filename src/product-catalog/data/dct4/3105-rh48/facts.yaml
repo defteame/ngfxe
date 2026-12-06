@@ -1,0 +1,405 @@
+schema: 7
+
+summary:
+  designator: "RH-48"
+  aliases: []
+  model: "3105"
+  names:
+    - "3105"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.01B2"
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S40 1st"
+  announced: "2003-09-13"
+  released: null
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 37
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/3105-rh48/lead.webp"
+    original_format: "tif"
+    view: "angled"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/*"
+    image_url: "https://web.archive.org/web/20051103014658id_/http://www.nokia.co.uk:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/n3105_high_bluef.zip"
+    date_read: "2026-10-09"
+    sha256: "b477b2cdde21cb434bad9de2eb712aaa1296fe5262bfbd598d8d080fa6464020"
+    bytes: 2804336
+    width: 610
+    height: 915
+    file_sha256: "02063685ce90d58377e4e5b485a4744d850c0bfb7bb2ce2f8d094b187f39e650"
+    file_bytes: 33820
+    file_width: 610
+    file_height: 915
+    note: "blue cover, angled front; Nokia press photo, from the Asia-Pacific press site's high-resolution download"
+
+identity:
+  designator:
+    value: "RH-48"
+    evidence: "[C]"
+    source: "prior:manifest row 45"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (the general chapter calls it a 'DCT4' CDMA 800 transceiver)"
+    evidence: "[C:fw]"
+    source: "Z/2rh48gen p.3"
+  names:
+    value: "3105"
+    evidence: "[C:fw]"
+    source: "Z/2rh48gen p.3"
+  relations:
+    value: "uses the Jedi/Yoda/Alfred CDMA RF set of the RH-3 family and the UPP8M V3.x + 128M/8M combo class of the GSM 6220"
+    evidence: "[D]"
+    source: "prior:matrix"
+  radio:
+    value: "CDMA 800 single band, IS-95 and IS-2000"
+    evidence: "[C:fw]"
+    source: "Z/2rh48gen p.3-4"
+  ui_platform:
+    - value: null
+      evidence: "[U]"
+      note: "not named"
+    - value: "128x128 4096-colour display, 4-way scroll, two soft keys"
+      evidence: "[C:fw]"
+      source: "Z/2rh48gen p.3; Z/10rh48sysmod p.10"
+    - value: "S40 1st"
+      evidence: "[D]"
+      source: "prior:manifest row 45"
+      note: "derived from the display class and the die"
+  announced:
+    value: "2003-09-13"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200309/917297_5.html (http://web.archive.org/web/20030919021345/http://press.nokia.com/PR/200309/917297_5.html), read 2026-10-10"
+    note: "Nokia's release: 'Making its debut at a regional event held in Bangkok, the Nokia 3105' [the release's date as Nokia's own index of its press releases lists it]; expected at the announcement: 'expected to be commercially available in Asia Pacific markets during the fourth quarter of 2003'"
+  released:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — release: no statement found in Nokia's releases and interim reports"
+  dates:
+    value: "L3/L4 manual Issue 1 dated 11/2003; L1/L2 1.0 2004-10-25"
+    evidence: "[C:fw]"
+    source: "Z/2rh48gen p.1; zip folders"
+
+silicon:
+  family:
+    value: "upp"
+    evidence: "[C:fw]"
+    source: "Z/10rh48sysmod p.9"
+  main_asic:
+    - value: "parts list: UPP8M V3.01B2, marking F751542A, D400, code 4375017"
+      evidence: "[C:fw]"
+      source: "Z/3rh48parts p.19; prior:matrix"
+    - value: "the system module text says 'UPP8Mv3.5', RAM size 8 Mbit"
+      evidence: "[C:fw]"
+      source: "Z/10rh48sysmod p.9"
+      note: "the two chapters disagree"
+  main_asic_alternatives:
+    value: "none documented beyond the parts-list / text disagreement"
+    evidence: "[D]"
+    source: "the parts lists, schematics and bulletins cited in main_asic; none of them names an alternative"
+  arm_core:
+    value: null
+    evidence: "[U]"
+    note: "not stated"
+  clocks:
+    value: "VCTCXO 19.2 MHz G500 4510435 (buffered to UPP); DBUS 9.6 MHz; CBUS 1.2 MHz in CDMA; sleep crystal 32.768 kHz B200"
+    evidence: "[C:fw]"
+    source: "Z/3rh48parts p.19; Z/10rh48sysmod p.6, p.21"
+  dsp:
+    - value: "one DSP inside UPP (type not named); MIDI and alerting tones are generated by the DSP and the UEM codec; DBUS/CBUS to UEM"
+      evidence: "[C:fw]"
+      source: "Z/10rh48sysmod p.6, p.12"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 45)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMK W-DOG ENA TO21 TFBGA168, D200, code 4370825"
+    evidence: "[C:fw]"
+    source: "Z/3rh48parts p.19; prior:matrix"
+  companions:
+    value: "LED step-up converter LM3500 / TK65600; regulator LP3985 2.8 V"
+    evidence: "[C:fw]"
+    source: "Z/3rh48parts p.19; Z/10rh48sysmod p.11"
+  rf:
+    value: "Jedi TX RFIC N601 4370941; Yoda DIG-V1 RX IF IC N700 4370937; Alfred LNA/mixer N901 4370863; PA CX77145 CDMA 800 N803 4350405; VCTCXO 19.2 MHz"
+    evidence: "[C:fw]"
+    source: "Z/3rh48parts p.19; prior:matrix"
+
+memory:
+  flash:
+    value: "128 Mbit muxed burst multi-bank NOR (8M x 16) in the combo"
+    evidence: "[C:fw]"
+    source: "Z/10rh48sysmod p.10"
+  ram:
+    value: "8 Mbit muxed fCMOS SRAM in the combo + UPP internal RAM 8 Mbit"
+    evidence: "[C:fw]"
+    source: "Z/10rh48sysmod p.9-10"
+  nand_combo:
+    value: "combo 128M NOR + 8M SRAM TBGA48, D450, code 4341501 (no NAND)"
+    evidence: "[C:fw]"
+    source: "Z/3rh48parts p.19; prior:matrix"
+  card:
+    value: "none"
+    evidence: "[D]"
+  user_drive:
+    value: null
+    evidence: "[U]"
+
+parts:
+  display:
+    value: "128x128 colour, 4096 colours; LCD module assembly 9498012"
+    evidence: "[C:fw]"
+    source: "Z/2rh48gen p.3; Z/10rh48sysmod p.10; Z/3rh48parts p.3"
+  keypad:
+    value: "ITU-T 12 keys + 4-way scroll + two soft keys in the UPP matrix; power key on top to UEM"
+    evidence: "[C:fw]"
+    source: "Z/10rh48sysmod p.10"
+  camera:
+    value: "none"
+    evidence: "[D]"
+  audio:
+    value: "13 mm earpiece; MIDI speaker fed from UEM XEAR through audio amplifier LM4890ITLX (0.4 W); polyphonic MIDI ring tones"
+    evidence: "[C:fw]"
+    source: "Z/10rh48sysmod p.6, p.11-12; Z/3rh48parts p.19; Z/2rh48gen p.3"
+  fm:
+    value: "none"
+    evidence: "[D]"
+  bluetooth:
+    value: "none"
+    evidence: "[D]"
+  irda:
+    value: "none"
+    evidence: "[D]"
+  usb:
+    value: "Tomahawk connector with optional USB lines shared with FBUS (USB D-/Fbus TX, D+/Fbus RX); no USB IC in the parts list"
+    evidence: "[C:fw]"
+    source: "Z/10rh48sysmod p.13-15"
+  connector:
+    value: "Tomahawk bottom connector (14-pole system connector + charging socket; charging, mono audio, power out, ACI, FBUS); 6-pole SIM connector listed"
+    evidence: "[C:fw]"
+    source: "Z/10rh48sysmod p.13-15; Z/3rh48parts p.19"
+  vibra:
+    value: "yes (1.3 V 80 mA, 6800057), UEM PWM"
+    evidence: "[C:fw]"
+    source: "Z/10rh48sysmod p.11; Z/3rh48parts p.4"
+  lights:
+    value: "6 white keyboard LEDs + display LEDs in the LCD module; UEM Klight PWM through a step-up converter with constant-current source"
+    evidence: "[C:fw]"
+    source: "Z/10rh48sysmod p.10-11"
+  sensors:
+    value: "BSI/BTEMP; PA temperature"
+    evidence: "[D]"
+  battery:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+  unusual:
+    value: "CDMA handset on the UPP8M v3 + 128M NOR/8M SRAM combo of the release-target class; text and parts list disagree on the UPP revision"
+    evidence: "[D]"
+    note: "the reading's summary of the row's cells"
+
+boards:
+  engine:
+    value: "PWB code 0202161 (EDMS Issue 10.0)"
+    evidence: "[C:fw]"
+    source: "Z/3rh48parts p.3; prior:matrix"
+  hwid:
+    value: null
+    evidence: "[U]"
+    note: "none in the documents"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (3105.zip, 37 packages); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 1 file that opens to nothing (a download cut short, not in the DCT-4 library by its digest) and 1 package byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "37 packages; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 45"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its UPP image decrypts end to end"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "core-smps"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "audio-amp"
+    basis: "documents"
+    from:
+      - "parts.audio"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "silicon.companions"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-sram8"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "silicon.main_asic"
+      kind: "documents"
+      record: null
+      finding: "parts list UPP8M V3.01B2 (F751542A, 4375017); the system-module text says UPP8Mv3.5"
+      source: "reading:dct4"
+  questions: []
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 45
+      designator: "RH-48"
+      family: "UPP8M v3.x"
+      model: "3105"
+      network: "CDMA"
+      main_asic: "UPP8M v3.01B2"
+      companion: "UEMK"
+      packages: 37
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "Z = doc:rh48 :: L3 L4 Issue 1 2003-11 (11 chapters); L1/L2 1.0 2004-10-25 also present"
+  documents_status: "present (L1/L2 and L3/L4 Issue 1); no service bulletins"
+  web: []

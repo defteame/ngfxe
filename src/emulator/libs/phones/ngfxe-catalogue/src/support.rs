@@ -1,0 +1,970 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What this ngfxe runs and builds, per model and hardware revision
+//! (`docs/architecture/phones-as-data.md#the-catalogue`): the models, their boards, whether this build models each, and
+//! each registered build the factory makes from a person's firmware package, with the package's files. A family being
+//! brought up has no row: a person is offered only what boots. The desktop's core sends the table to the page as it
+//! is; `cargo xtask gen ts` writes it for the browser (`@ngfxe/core`'s `generated/firmware.json`) with no factory,
+//! session or translator. `ngfxe_app_proto::support` is the protocol's view of it, field for field.
+//!
+//! **The package's files**: the data package installer (an InstallShield set in its PE overlay; in the EMEA/APAC 9.x
+//! packages a solid `.dpc` inside it), from which the MCU image is decrypted, and the Phoenix product file (`.pm`) the
+//! permanent memory is written from. The product file is optional where the package rule lists `PmSource::Bare`
+//! (set by the factory's tests).
+
+use alloc::borrow::ToOwned;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
+
+use ngfxe_desc::{
+    Board, Build, BuildPins, DspImpl, FamilyStatus, FirmwarePairing, ImageRole, PackageRule, PmSource, Product,
+    SwVersion,
+};
+use serde::Serialize;
+
+use crate::catalogue::Catalogue;
+
+/// What a file is for in a build.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FileRole {
+    /// The data package installer.
+    Installer,
+    /// The Phoenix product file (`.pm`).
+    ProductFile,
+    /// One of a package's files given loose (a main image's flash file, a pack, a manifest, or a folder or archive of
+    /// them), which a build takes with the rest of its set. Never a row of the table.
+    FlashFile,
+}
+
+/// A file a build needs, as its package names it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct PackageFile {
+    /// What it is for.
+    pub role: FileRole,
+    /// Its name (`rh20_408.exe`, `6220.pm`).
+    pub name: String,
+    /// What it is, in a word or two after its name (`installer`, `product file`).
+    pub what: String,
+    /// Its format, for people.
+    pub format: String,
+    /// The build is also made without it (omitted when false): a product file where the factory lays the product's
+    /// dies without one. The factory then makes the permanent memory, and the phone sets itself up at first start.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    pub optional: bool,
+}
+
+/// A firmware version the factory builds an image of.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct BuildSupport {
+    /// The build (`rh20-0408`).
+    pub build: String,
+    /// The firmware, for people (`V 04.08`).
+    pub firmware: String,
+    /// The boards it runs on (the catalogue's pairing, those this build models).
+    pub boards: Vec<String>,
+    /// The files it is built from.
+    pub files: Vec<PackageFile>,
+    /// The SHA-256 of the die its golden tests run.
+    pub die: String,
+    /// The images it makes: the reference image first, then the one without a product file where the package rule lays
+    /// one.
+    pub dies: Vec<DieSupport>,
+    /// What a launcher offers to run its DSP, by name (`lle`, `hle`), the default first ([`dsp_offer`]). The stand-in
+    /// is offered only where the build was recorded on it; any other image runs only the DSP's own code.
+    pub dsp: Vec<String>,
+    /// How far the emulator's tests know it ([`Trial`]): omitted for a build with a pinned die; [`Trial::NotTested`]
+    /// for a version no build registers ([`unlisted_model`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trial: Option<Trial>,
+}
+
+/// How far the emulator's tests know an image. The mark shows wherever the image does (a build's card, the build's end,
+/// the list of images, the phone's page, the command line); an image installs whether tested or not. One rule, by die
+/// id alone ([`trial`]): a build's main image is its key, and a variant is what is laid beside it.
+///
+/// | the die | its mark |
+/// |---|---|
+/// | a registered build's reference variant (`rh20-0634`, `rh20-0634-bare`), from any form | none: the tests run it |
+/// | another variant of a registered build (`rh20-0634-0510960`; `rh20-0634-pack-e`, a `.rar` of 06.34 among them) | [`Trial::NotTrialled`] |
+/// | a main image no build is keyed by (`rh20-v0515`, `rh20-v0515-0510960-bare`), or a registered build with no pinned die | [`Trial::NotTested`], whatever its variant |
+///
+/// A `.rar` of 06.34 with pack E (`rh20-0634-pack-e`) is the second row, though its die is the installer's Euro E die
+/// byte for byte (the factory's long row).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Trial {
+    /// An untested variant: a tested build's main image, byte for byte, with another variant's language pack and
+    /// content; built through the factory's checks but not run by the tests.
+    NotTrialled,
+    /// An untested version: phone software no build registers (its main image no build's key), built through the
+    /// factory's checks by its product's package rule.
+    NotTested,
+}
+
+/// The mark of die `die` (`<build>[-<variant>][-bare]`) in [`crate::CATALOGUE`], by [`Trial`]'s table.
+#[must_use]
+pub fn trial(die: &str) -> Option<Trial> {
+    let d = crate::ids::read_die_id(die);
+    let of_record = crate::CATALOGUE
+        .build(d.build)
+        .is_some_and(|(_, b)| b.reference_die().is_some());
+    if of_record {
+        d.variant.map(|_| Trial::NotTrialled)
+    } else {
+        Some(Trial::NotTested)
+    }
+}
+
+/// An image a build makes: its reference image, or the one laid without a product file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct DieSupport {
+    /// Its die id (`rh20-0408`, `rh20-0408-bare`: [`crate::ids::die_id`]): the build its factory stamp names.
+    pub id: String,
+    /// The SHA-256 of the die the tests run, hex; empty where the build pins none.
+    pub sha256: String,
+    /// Its permanent memory is laid from a product file; else the factory makes its starting content and the phone sets
+    /// itself up at first start.
+    pub product_file: bool,
+    /// The DSP implementations it runs fully with (it reaches the network and meets the scenario goldens), by name, as
+    /// the tests measured them (`PackageRule::pm_sources`); `None` where nothing is stated.
+    pub runs_fully_with: Option<Vec<String>>,
+}
+
+/// A form a firmware package comes in, as the table sends it ([`Form`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct FormSupport {
+    /// Its id (`installer`, `zip`, `7z`, …).
+    pub id: String,
+    /// The factory builds a phone from a package in this form.
+    pub taken: bool,
+    /// What it is ([`Form::words`]).
+    pub words: String,
+    /// The file endings it goes by ([`Form::names`]).
+    pub names: Vec<String>,
+    /// What a build takes from it, where its words say only what it is ([`Form::holds`]).
+    pub holds: Option<String>,
+    /// Where it is not taken: what to do instead ([`Form::instead`]).
+    pub instead: Option<String>,
+    /// Example file names of this form ([`Form::examples`]).
+    pub examples: Vec<String>,
+}
+
+/// A form a firmware package comes in, with its text for a page: what it is, its endings, what a build takes from it,
+/// and, where the factory does not take it, what to do instead.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Form {
+    /// Its id.
+    pub id: &'static str,
+    /// The factory builds a phone from a package in this form (a test builds from it; see [`FORMS`]).
+    pub taken: bool,
+    /// What it is, in plain words; a page shows its endings beside them.
+    pub words: &'static str,
+    /// The file endings it goes by (none: it has no one ending).
+    pub names: &'static [&'static str],
+    /// What a build takes from it, where `words` says only what it is (an archive).
+    pub holds: Option<&'static str>,
+    /// What to do instead, where it is not taken (a page names its other tab after it).
+    pub instead: Option<&'static str>,
+    /// File names of this form in the packages people have, for a page to show (a firmware library \[C\]). Examples
+    /// only: a file is known by its content, never its name.
+    pub examples: &'static [&'static str],
+}
+
+/// What an archive the factory opens holds for a build: either form beside it (the installer, the package's files
+/// unpacked).
+const ARCHIVE_HOLDS: &str = "of either";
+
+/// The forms a firmware package comes in and whether the factory builds from each. A file is identified by its content
+/// (`personal::identify`), never its name.
+///
+/// - **Taken** where a test in `tests/tests/factory.rs` builds the build's pinned dies byte for byte from that form:
+///   the long rows `built_from_form` (the installer inside a `.zip`; the unpacked flash files in a `.zip`, a `.7z` and
+///   a RAR 4 `.rar`, its main image stored and its packs coded; the installer in a RAR 5 `.rar`), the long rows
+///   `built_from_set` (the flash files given loose, the die laid without a product file; an unpacked folder with the
+///   product file, the reference die), and every factory test (the installer itself).
+/// - **Not taken**: an update package (language or content packs only, no phone software); a whole memory image read
+///   from a phone (a firmware image, not a package).
+pub const FORMS: [Form; 7] = [
+    Form {
+        id: "installer",
+        taken: true,
+        words: "The data package installer (.exe), usually tens of MB. ngfxe never runs or installs it: it extracts \
+                the file and takes only what it needs.",
+        names: &[".exe"],
+        holds: None,
+        instead: None,
+        examples: &[
+            "RH-20_DP_ver_14_0_mcusw_06_34.exe",
+            "NPL-5_v_4_0_LTA_mcusw_3_17.exe",
+            "RH-37dp_v_10.00_mcu06.22.exe",
+        ],
+    },
+    Form {
+        id: "zip",
+        taken: true,
+        words: "An archive",
+        names: &[".zip"],
+        holds: Some(ARCHIVE_HOLDS),
+        instead: None,
+        examples: &[],
+    },
+    Form {
+        id: "7z",
+        taken: true,
+        words: "An archive",
+        names: &[".7z"],
+        holds: Some(ARCHIVE_HOLDS),
+        instead: None,
+        examples: &[],
+    },
+    Form {
+        id: "rar",
+        taken: true,
+        words: "An archive",
+        names: &[".rar"],
+        holds: Some(ARCHIVE_HOLDS),
+        instead: None,
+        examples: &[],
+    },
+    Form {
+        id: "folder-or-flash-files",
+        taken: true,
+        words: "The unpacked files, or a folder of them.",
+        names: &[],
+        holds: None,
+        instead: None,
+        examples: &["rh2040pra04.080", "rh2040_04.08a", "rh2040_04.08.ucp_a"],
+    },
+    Form {
+        id: "update-package",
+        taken: false,
+        words: "An update package",
+        names: &[],
+        holds: None,
+        instead: Some("add the full package"),
+        examples: &[],
+    },
+    Form {
+        id: "flash-image",
+        taken: false,
+        words: "A flash image",
+        names: &[],
+        holds: None,
+        instead: Some("use"),
+        examples: &[],
+    },
+];
+
+/// A hardware revision of a model.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct RevisionSupport {
+    /// The board's id.
+    pub board: String,
+    /// Its name for people (`HWID 0901`).
+    pub name: String,
+    /// The catalogue's title.
+    pub title: String,
+    /// This build models it.
+    pub runs: bool,
+    /// Why not, for people (`… isn't emulated`); the resolver's reason is [`crate::modelled()`]'s.
+    pub why: Option<String>,
+}
+
+/// A model.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ModelSupport {
+    /// The type designator.
+    pub product: String,
+    /// The marketing name.
+    pub model: String,
+    /// Its default look (`package/look`, a built-in picture look), empty where it has none.
+    pub skin: String,
+    /// Its hardware revisions.
+    pub revisions: Vec<RevisionSupport>,
+    /// The firmware versions the factory builds.
+    pub builds: Vec<BuildSupport>,
+}
+
+/// The table.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Support {
+    /// The models the emulator runs, by name.
+    pub models: Vec<ModelSupport>,
+    /// The forms a firmware package comes in, and whether the factory builds from each ([`FORMS`]).
+    pub forms: Vec<FormSupport>,
+}
+
+/// A version for people in the `MM.mm` form, as the factory's recipes and the bulletins spell it: `04.08`.
+#[must_use]
+pub fn version_text(v: SwVersion) -> String {
+    match v {
+        SwVersion::MajorMinor { major, minor } => format!("{major:02}.{minor:02}"),
+    }
+}
+
+/// A revision for people: its HWID (`HWID 0901`) or its range (`HWID 0901..0903`), else its id.
+#[must_use]
+pub fn revision_name(b: &Board) -> String {
+    b.hwid.value().map_or_else(|| b.id.to_owned(), |h| format!("HWID {h}"))
+}
+
+/// The installer `name` as a row names it: its payload in a solid `.dpc` where `dpc`, else in its PE overlay.
+fn installer_file(name: &str, dpc: bool) -> PackageFile {
+    PackageFile {
+        role: FileRole::Installer,
+        name: name.to_owned(),
+        what: "installer".to_owned(),
+        format: if dpc {
+            "a Windows installer (.exe): an InstallShield set, its payload in a solid .dpc".to_owned()
+        } else {
+            "a Windows installer (.exe): an InstallShield set in its PE overlay".to_owned()
+        },
+        optional: false,
+    }
+}
+
+/// The product file `name` as a row names it, `optional` where a die is laid without one too.
+fn product_file(name: &str, optional: bool) -> PackageFile {
+    PackageFile {
+        role: FileRole::ProductFile,
+        name: name.to_owned(),
+        what: "product file".to_owned(),
+        format: "a Phoenix product file (.pm): the product's permanent memory".to_owned(),
+        optional,
+    }
+}
+
+/// The files of a build's package: the installer, and the product file its pins name, if any
+/// (`BuildPins::product_file`), optional where `rule` lays a die without one.
+fn files(pins: &BuildPins, rule: Option<&PackageRule>) -> Vec<PackageFile> {
+    let no_product_file = rule.is_some_and(|r| r.lays_from(PmSource::Bare));
+    let installer = installer_file(pins.package.name, pins.container.is_some());
+    let product_file = pins.product_file.map(|f| product_file(f.name, no_product_file));
+    core::iter::once(installer).chain(product_file).collect()
+}
+
+/// `p`'s row of the table: its designator, first marketing name, default look, `revisions` and the `builds` the
+/// factory makes of it.
+fn model_row(p: &Product, revisions: Vec<RevisionSupport>, builds: Vec<BuildSupport>) -> ModelSupport {
+    ModelSupport {
+        product: p.designator.to_owned(),
+        model: p.model_name().to_owned(),
+        skin: p.default_skin.unwrap_or_default().to_owned(),
+        revisions,
+        builds,
+    }
+}
+
+/// A build the factory makes from a person's package: one with pins and an MCU version.
+fn factory_build(catalogue: &Catalogue, p: &Product, b: &Build, runs_on: &[String]) -> Option<BuildSupport> {
+    let pins = b.pins?;
+    let firmware = version_text(b.mcu_version()?);
+    let rule = p.package_of(b).map(|(_, rule)| rule);
+    Some(BuildSupport {
+        build: b.id.to_owned(),
+        firmware: format!("V {firmware}"),
+        boards: runs_on.to_vec(),
+        files: files(pins, rule),
+        die: b.reference_die().unwrap_or_default().to_owned(),
+        dies: dies(b, rule),
+        dsp: dsp_offer(catalogue, Some(b), p.pairing_of(b), pins.board),
+        trial: b.reference_die().is_none().then_some(Trial::NotTested),
+    })
+}
+
+/// What a launcher offers to run the DSP of an image of `build` (`None`: an image no registered build names), judged by
+/// `pairing` on `board` (`docs/architecture/processors-and-dsp.md#which-runs-by-default`), by name, the default first:
+/// the build's override, else the pairing's rule (`dsp::default_of`); then the DSP's own code where a core crate runs
+/// every slot's kind; then what a verified build's goldens were recorded on (`dsp::recorded_of`): `["lle", "hle"]` for
+/// the six tested builds. The stand-in is offered only where a build was recorded on it, which the catalogue records
+/// only for a program the stand-in admits (`tests/dsp.rs` holds those to its layouts). So an image of any other program
+/// (the 7250i's 5.41, or a build no product lists) is offered only the DSP's own code, and `ngfxe run` refuses
+/// `--dsp hle` on it.
+#[must_use]
+pub fn dsp_offer(
+    catalogue: &Catalogue,
+    build: Option<&Build>,
+    pairing: Option<&FirmwarePairing>,
+    board: &Board,
+) -> Vec<String> {
+    let caps = catalogue.capabilities();
+    let slots = crate::dsp::slots(board);
+    let mut out: Vec<String> = Vec::new();
+    let mut add = |d: DspImpl| {
+        if !out.iter().any(|x| x == d.name()) {
+            out.push(d.name().to_owned());
+        }
+    };
+    for s in &slots {
+        add(crate::dsp::default_of(s, build, pairing));
+    }
+    let lle = !slots.is_empty()
+        && slots.iter().all(|s| {
+            s.dsp
+                .kind
+                .value()
+                .is_some_and(|k| crate::dsp::dsp_core_runs(caps, k).is_ok())
+        });
+    if lle {
+        add(DspImpl::Lle);
+    }
+    for s in &slots {
+        add(crate::dsp::recorded_of(s, build, pairing));
+    }
+    out
+}
+
+/// The images `b` makes: from a product file (the reference source, which every rule takes), and without one where
+/// `rule` lays a die so. A build whose pins name no product file makes one image, its reference die laid without one
+/// (`Build::die_without_product_file`).
+fn dies(b: &Build, rule: Option<&PackageRule>) -> Vec<DieSupport> {
+    if b.laid_without_product_file() {
+        return vec![DieSupport {
+            id: b.id.to_owned(),
+            sha256: b.die_without_product_file().unwrap_or_default().to_owned(),
+            product_file: false,
+            runs_fully_with: rule
+                .and_then(|r| r.runs_fully_with(PmSource::Bare))
+                .map(|d| d.iter().map(|x| DspImpl::name(*x).to_owned()).collect()),
+        }];
+    }
+    [PmSource::ProductFile, PmSource::Bare]
+        .into_iter()
+        .filter(|&source| source == crate::ids::REFERENCE_SOURCE || rule.is_some_and(|r| r.lays_from(source)))
+        .map(|source| DieSupport {
+            id: crate::ids::die_id(b.id, source),
+            sha256: match source {
+                PmSource::ProductFile => b.reference_die(),
+                PmSource::Bare => b.die_without_product_file(),
+            }
+            .unwrap_or_default()
+            .to_owned(),
+            product_file: source == PmSource::ProductFile,
+            runs_fully_with: rule
+                .and_then(|r| r.runs_fully_with(source))
+                .map(|d| d.iter().map(|x| DspImpl::name(*x).to_owned()).collect()),
+        })
+        .collect()
+}
+
+/// The table over `catalogue`: every product with a board its families model (none of a family being brought up), its
+/// revisions, and the builds the factory makes of it (those whose package a step of one of its families lays).
+#[must_use]
+pub fn table_of(catalogue: &Catalogue) -> Support {
+    let mut models = Vec::new();
+    let offered = catalogue
+        .families
+        .iter()
+        .filter(|f| f.status != FamilyStatus::Bringup)
+        .flat_map(|f| f.products);
+    for p in offered {
+        let revisions = revisions_of(catalogue, p);
+        if !revisions.iter().any(|r| r.runs) {
+            continue;
+        }
+        let runs_on = runs_on(p, &revisions);
+        // the factory makes a build only where a step of an enabled family lays its own pairing's package rule
+        // (`Capabilities::procedures`)
+        let laid = |b: &Build| {
+            p.package_of(b)
+                .is_none_or(|(_, rule)| catalogue.capabilities().procedure(rule.procedure))
+        };
+        let builds = p
+            .builds
+            .iter()
+            .filter(|b| laid(b))
+            .filter_map(|b| factory_build(catalogue, p, b, &runs_on))
+            .collect();
+        models.push(model_row(p, revisions, builds));
+    }
+    models.sort_by(|a, b| a.model.cmp(&b.model));
+    let forms = FORMS
+        .iter()
+        .map(|f| FormSupport {
+            id: f.id.to_owned(),
+            taken: f.taken,
+            words: f.words.to_owned(),
+            names: f.names.iter().map(|&n| n.to_owned()).collect(),
+            holds: f.holds.map(str::to_owned),
+            instead: f.instead.map(str::to_owned),
+            examples: f.examples.iter().map(|&n| n.to_owned()).collect(),
+        })
+        .collect();
+    Support { models, forms }
+}
+
+/// The table over the enabled families ([`crate::CATALOGUE`]).
+#[must_use]
+pub fn table() -> Support {
+    table_of(&crate::CATALOGUE)
+}
+
+/// A product's hardware revisions as the table lists them: each board, and whether this build models it.
+fn revisions_of(catalogue: &Catalogue, p: &Product) -> Vec<RevisionSupport> {
+    p.boards
+        .iter()
+        .map(|b| {
+            let runs = catalogue.modelled(b).is_ok();
+            RevisionSupport {
+                board: b.id.to_owned(),
+                name: revision_name(b),
+                title: b.title.to_owned(),
+                runs,
+                why: (!runs).then(|| format!("{} isn't emulated", b.title)),
+            }
+        })
+        .collect()
+}
+
+/// The boards `p`'s own pairings run its builds on, among the revisions this build models (never another product's: a
+/// twin's pairing names its parent's designator).
+fn runs_on(p: &Product, revisions: &[RevisionSupport]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for b in p.pairings.iter().flat_map(|f| f.boards.iter()) {
+        if revisions.iter().any(|r| r.runs && r.board == b.id) && !out.iter().any(|x| x == b.id) {
+            out.push(b.id.to_owned());
+        }
+    }
+    out
+}
+
+/// The package rule by which `product`'s version `version`, which **no build registers**, is read through `pairing`:
+/// where no build `product` shares ([`Product::shared_builds`]) has that version, the pairing reads a package and
+/// accepts an MCU image, and `catalogue` models a board of `product`. The factory builds such a package by this rule
+/// (`ngfxe_emu_factory::unlisted::Unlisted`); its table row is [`unlisted_model`].
+#[must_use]
+pub fn unlisted_rule(
+    catalogue: &Catalogue,
+    product: &Product,
+    pairing: &FirmwarePairing,
+    version: SwVersion,
+) -> Option<&'static PackageRule> {
+    let rule = pairing.package?;
+    pairing.designator(ImageRole::Mcu)?;
+    if product.shared_builds().any(|b| b.mcu_version() == Some(version)) {
+        return None;
+    }
+    product
+        .boards
+        .iter()
+        .any(|b| catalogue.modelled(b).is_ok())
+        .then_some(rule)
+}
+
+/// The name the pins of `product`'s builds ([`Product::shared_builds`]) give its product file, where one does; a
+/// version no build registers takes it by that name. Where none does (the 3220's `RH-37` and the 5140's `NPL-5` builds
+/// are laid without one), [`unlisted_model`] describes it (`the RH-37 product file (.pm)`) and the factory's recipe
+/// names it by the product's slug (`rh37.pm`).
+#[must_use]
+pub fn pinned_product_file(product: &Product) -> Option<&'static str> {
+    product
+        .shared_builds()
+        .find_map(|b| b.pins.and_then(|p| p.product_file).map(|f| f.name))
+}
+
+/// The table row of a version of `product` that **no build registers**, read by `pairing` ([`unlisted_rule`]): its
+/// model with that build alone, so a host that found it among a person's files (`ngfxe_emu_factory::unlisted`) shows a
+/// card as for a registered build. The row has its id (`rh20-v0515`, [`crate::ids::build_id`]), its firmware, the
+/// boards the product's pairings run its builds on, its files (`package` in the installer's place, and a product file
+/// named as [`pinned_product_file`] says, optional where the rule lays a die without one), no pinned die, its images by
+/// die id, the DSP offer of an image no registered build names (its own code alone) and [`Trial::NotTested`]. `None`
+/// where it is no such build, or no board of the product's pairings is modelled.
+#[must_use]
+pub fn unlisted_model(
+    catalogue: &Catalogue,
+    product: &Product,
+    pairing: &FirmwarePairing,
+    version: SwVersion,
+    package: &str,
+) -> Option<ModelSupport> {
+    let rule = unlisted_rule(catalogue, product, pairing, version)?;
+    let revisions = revisions_of(catalogue, product);
+    let runs_on = runs_on(product, &revisions);
+    let board = runs_on.first().and_then(|b| catalogue.board(b))?;
+    let firmware = version_text(version);
+    let id = crate::ids::build_id(product.designator, version);
+    let designator = product.designator;
+    let pm_name =
+        pinned_product_file(product).map_or_else(|| format!("the {designator} product file (.pm)"), str::to_owned);
+    // a package no build pins: whether its payload sits in a `.dpc` is unknown, so it is named as an overlay's
+    let files = vec![
+        installer_file(package, false),
+        product_file(&pm_name, rule.lays_from(PmSource::Bare)),
+    ];
+    let dies = [PmSource::ProductFile, PmSource::Bare]
+        .into_iter()
+        .filter(|&source| rule.lays_from(source))
+        .map(|source| DieSupport {
+            id: crate::ids::die_id(&id, source),
+            sha256: String::new(),
+            product_file: source == PmSource::ProductFile,
+            runs_fully_with: None,
+        })
+        .collect();
+    let build = BuildSupport {
+        build: id,
+        firmware: format!("V {firmware}"),
+        boards: runs_on,
+        files,
+        die: String::new(),
+        dies,
+        dsp: dsp_offer(catalogue, None, Some(pairing), board),
+        trial: Some(Trial::NotTested),
+    };
+    Some(model_row(product, revisions, vec![build]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every registered build with pins is a firmware of a listed model, titled by its product and version; each listed
+    /// model runs on at least one revision.
+    #[test]
+    fn the_registered_builds_are_the_tables_builds() {
+        let t = table();
+        for (p, b) in crate::CATALOGUE.builds() {
+            let Some(pins) = b.pins else { continue };
+            let firmware = version_text(b.mcu_version().unwrap());
+            assert!(
+                b.title.contains(p.designator) && b.title.contains(&firmware),
+                "{}",
+                b.id
+            );
+            let m = t
+                .models
+                .iter()
+                .find(|m| m.product == p.designator)
+                .unwrap_or_else(|| panic!("{}: its model is listed", b.id));
+            let s = m.builds.iter().find(|s| s.build == b.id).unwrap();
+            assert!(!s.boards.is_empty(), "{}: runs on a revision", b.id);
+            assert_eq!(Some(s.die.as_str()), b.reference_die());
+            assert_eq!(s.firmware, format!("V {firmware}"));
+            let rule = p.package_of(b).map(|(_, rule)| rule);
+            // pins with no product file: the installer alone, and one image laid without it, with what the rule states
+            // of that source
+            let Some(product_file) = pins.product_file else {
+                assert_eq!(
+                    s.files
+                        .iter()
+                        .map(|f| (f.role, f.name.as_str(), f.optional))
+                        .collect::<Vec<_>>(),
+                    [(FileRole::Installer, pins.package.name, false)],
+                    "{}",
+                    b.id
+                );
+                let stated = rule
+                    .and_then(|r| r.runs_fully_with(PmSource::Bare))
+                    .map(|x| x.iter().map(|i| i.name().to_owned()).collect::<Vec<_>>());
+                assert_eq!(
+                    s.dies
+                        .iter()
+                        .map(|d| (
+                            d.id.as_str(),
+                            d.sha256.as_str(),
+                            d.product_file,
+                            d.runs_fully_with.clone()
+                        ))
+                        .collect::<Vec<_>>(),
+                    [(b.id, s.die.as_str(), false, stated)],
+                    "{}",
+                    b.id
+                );
+                continue;
+            };
+            assert_eq!(s.files.len(), 2);
+            assert_eq!(
+                (s.files[0].name.as_str(), s.files[1].name.as_str()),
+                (pins.package.name, product_file.name)
+            );
+            assert_eq!(
+                (s.files[0].role, s.files[1].role),
+                (FileRole::Installer, FileRole::ProductFile)
+            );
+            // the installer is always needed; the product file is optional exactly where the package rule lays a die
+            // without one
+            let lays_bare = p
+                .pairings
+                .iter()
+                .filter_map(|x| x.package)
+                .any(|r| r.lays_from(PmSource::Bare));
+            assert!(!s.files[0].optional, "{}", b.id);
+            assert_eq!(s.files[1].optional, lays_bare, "{}", b.id);
+            assert_eq!(
+                s.files[1].format, "a Phoenix product file (.pm): the product's permanent memory",
+                "{}",
+                b.id
+            );
+            // its images: the reference from the product file, then the one without it where the rule lays one, each by
+            // die id and pinned digest with what it runs fully with
+            let want: Vec<(String, String, bool)> = [(PmSource::ProductFile, b.reference_die())]
+                .into_iter()
+                .chain(lays_bare.then_some((PmSource::Bare, b.bare_die())))
+                .map(|(source, sha)| {
+                    (
+                        crate::ids::die_id(b.id, source),
+                        sha.unwrap_or_default().to_owned(),
+                        source == PmSource::ProductFile,
+                    )
+                })
+                .collect();
+            let got: Vec<(String, String, bool)> = s
+                .dies
+                .iter()
+                .map(|d| (d.id.clone(), d.sha256.clone(), d.product_file))
+                .collect();
+            assert_eq!(got, want, "{}", b.id);
+            assert_eq!(s.dies[0].sha256, s.die, "{}", b.id);
+            for d in &s.dies {
+                let (_, source) = crate::ids::parse_die_id(&d.id);
+                let stated = rule
+                    .and_then(|r| r.runs_fully_with(source))
+                    .map(|x| x.iter().map(|i| i.name()).collect::<Vec<_>>());
+                assert_eq!(
+                    d.runs_fully_with
+                        .as_ref()
+                        .map(|x| x.iter().map(String::as_str).collect::<Vec<_>>()),
+                    stated,
+                    "{}",
+                    d.id
+                );
+                assert!(!d.sha256.is_empty(), "{}: a pinned digest", d.id);
+            }
+        }
+        // each model its product's look, or none (the built-in Generic skin); the reference boards' products have a
+        // picture each
+        for m in &t.models {
+            assert!(m.revisions.iter().any(|r| r.runs), "{}", m.product);
+            // a revision this build does not run says so for people, by its title; one it runs, nothing
+            for r in &m.revisions {
+                let want = (!r.runs).then(|| format!("{} isn't emulated", r.title));
+                assert_eq!(r.why, want, "{}", r.board);
+            }
+            let p = crate::CATALOGUE
+                .products()
+                .find(|p| p.designator == m.product)
+                .expect("a registered product");
+            assert_eq!(m.skin, p.default_skin.unwrap_or_default(), "{}", m.product);
+        }
+        for b in crate::CATALOGUE.reference().boards() {
+            let p = crate::CATALOGUE.product_of(b.id).expect("its product");
+            let m = t.models.iter().find(|m| m.product == p.designator).expect("listed");
+            assert!(!m.skin.is_empty(), "{}: a picture", m.product);
+        }
+    }
+
+    /// The table lists [`FORMS`] in order, each once: the installer and a `.rar` (`ngfxe-fmt-archive`'s reader)
+    /// taken, an update package not.
+    #[test]
+    fn the_forms_are_listed_once_each() {
+        let t = table();
+        let ids: Vec<&str> = t.forms.iter().map(|f| f.id.as_str()).collect();
+        assert_eq!(ids, FORMS.iter().map(|f| f.id).collect::<Vec<_>>());
+        let mut once = ids.clone();
+        once.sort_unstable();
+        once.dedup();
+        assert_eq!(once.len(), ids.len());
+        let taken = |id: &str| t.forms.iter().find(|f| f.id == id).map(|f| f.taken);
+        assert_eq!(taken("installer"), Some(true));
+        assert_eq!(taken("rar"), Some(true));
+        assert_eq!(taken("update-package"), Some(false));
+        // every form says what it is; one not taken says what to do instead, a taken one does not; an archive says what
+        // a build takes from it
+        for f in &t.forms {
+            assert!(f.words.len() > 8, "{}: its words", f.id);
+            assert_eq!(
+                f.instead.is_some(),
+                !f.taken,
+                "{}: what to do instead where not taken",
+                f.id
+            );
+        }
+        let zip = t.forms.iter().find(|f| f.id == "zip").expect("listed");
+        assert_eq!(zip.names, [".zip"]);
+        assert_eq!(zip.holds.as_deref(), Some("of either"));
+    }
+
+    /// What a launcher offers: every build's default first, the DSP's own code where a core runs it, and the stand-in
+    /// only where the build was recorded on it. The six tested builds offer both, their own code first; a build
+    /// recorded on the DSP's own code is offered it alone.
+    #[test]
+    fn a_launcher_is_offered_the_stand_in_only_where_the_build_was_recorded_on_it() {
+        let t = table();
+        for (p, b) in crate::CATALOGUE.builds() {
+            let Some(row) = t.models.iter().flat_map(|m| m.builds.iter()).find(|x| x.build == b.id) else {
+                continue;
+            };
+            let board = b.pins.map(|x| x.board).expect("a listed build has pins");
+            let slots = crate::dsp::slots(board);
+            let default = crate::dsp::default_of(&slots[0], Some(b), p.pairing_of(b));
+            let recorded = crate::dsp::recorded_of(&slots[0], Some(b), p.pairing_of(b));
+            assert_eq!(row.dsp.first().map(String::as_str), Some(default.name()), "{}", b.id);
+            assert_eq!(
+                row.dsp.iter().any(|d| d == "hle"),
+                default == DspImpl::Hle || recorded == DspImpl::Hle,
+                "{}: the stand-in offered only where the build was recorded on it",
+                b.id
+            );
+            assert!(row.dsp.iter().any(|d| d == "lle"), "{}: the DSP's own code", b.id);
+        }
+        let view = crate::CATALOGUE.reference();
+        for (_, b) in view.builds() {
+            let row = t.models.iter().flat_map(|m| m.builds.iter()).find(|x| x.build == b.id);
+            assert_eq!(
+                row.map(|r| r.dsp.clone()),
+                Some(vec!["lle".to_owned(), "hle".to_owned()]),
+                "{}",
+                b.id
+            );
+        }
+        // an image no registered build names, judged by a pairing on its board: no recorded program, so its own code
+        // alone, as `ngfxe run` refuses `--dsp hle` on it
+        for (p, f) in view.pairings() {
+            for board in f.boards {
+                assert_eq!(
+                    dsp_offer(&crate::CATALOGUE, None, Some(f), board),
+                    ["lle"],
+                    "{}",
+                    p.designator
+                );
+            }
+        }
+    }
+
+    /// `optional` is in the table's JSON only where set.
+    #[test]
+    fn the_optional_flag_is_written_only_where_set() {
+        let row = |optional| PackageFile {
+            role: FileRole::ProductFile,
+            name: "x.pm".to_owned(),
+            what: "w".to_owned(),
+            format: "f".to_owned(),
+            optional,
+        };
+        let json = |f: &PackageFile| serde_json::to_string(f).unwrap_or_default();
+        assert_eq!(
+            json(&row(false)),
+            r#"{"role":"product_file","name":"x.pm","what":"w","format":"f"}"#
+        );
+        assert_eq!(
+            json(&row(true)),
+            r#"{"role":"product_file","name":"x.pm","what":"w","format":"f","optional":true}"#
+        );
+    }
+
+    /// The mark by die id ([`Trial`]'s table): none for a registered build's reference variant (with or without a
+    /// product file), *untested variant* for its other variants (by product code or pack letter), *untested version*
+    /// for a build with no pinned die, whatever its variant. The table's rows carry it only where a build has no pinned
+    /// die.
+    #[test]
+    fn a_die_s_mark_is_its_build_s_and_its_variant_s() {
+        let t = table();
+        let mut verified = 0;
+        for (_, b) in crate::CATALOGUE.builds() {
+            let Some(_) = b.reference_die() else {
+                assert_eq!(trial(b.id), Some(Trial::NotTested), "{}: no die of record", b.id);
+                continue;
+            };
+            verified += 1;
+            for source in [PmSource::ProductFile, PmSource::Bare] {
+                assert_eq!(trial(&crate::ids::die_id(b.id, source)), None, "{}", b.id);
+                for slug in ["0510960", "pack-e"] {
+                    let id = crate::ids::variant_die_id(b.id, Some(slug), source);
+                    assert_eq!(trial(&id), Some(Trial::NotTrialled), "{id}");
+                }
+            }
+        }
+        assert!(verified >= 6, "the builds of record: {verified}");
+        for id in [
+            "rh20-v0515",
+            "rh20-v0515-bare",
+            "rh20-v0515-0510960",
+            "rh20-v0515-pack-e-bare",
+            "zz99-v0100",
+        ] {
+            assert_eq!(trial(id), Some(Trial::NotTested), "{id}");
+        }
+        for b in t.models.iter().flat_map(|m| m.builds.iter()) {
+            let of_record = crate::CATALOGUE
+                .build(&b.build)
+                .and_then(|(_, x)| x.reference_die())
+                .is_some();
+            assert_eq!(b.trial.is_none(), of_record, "{}", b.build);
+        }
+        let json = serde_json::to_string(&Trial::NotTested).unwrap_or_default();
+        assert_eq!(json, r#""not_tested""#);
+    }
+
+    /// A version no build registers gets its model's row with that build alone: its id by the grammar, the package
+    /// given and a product file optional where the rule lays a die without one (named by the pins, else described), its
+    /// images by die id with no pinned digest, the DSP offer of an unnamed image, *untested version*; none for a
+    /// registered version.
+    #[test]
+    fn an_unlisted_version_s_row_is_its_model_s_with_it_alone() {
+        let t = table();
+        let mut n = 0;
+        let mut unpinned = 0;
+        for p in crate::CATALOGUE.products() {
+            let Some(listed) = t.models.iter().find(|m| m.product == p.designator) else {
+                continue;
+            };
+            let v = SwVersion::MajorMinor { major: 99, minor: 98 };
+            let Some((f, m)) = p
+                .pairings
+                .iter()
+                .find_map(|f| Some((f, unlisted_model(&crate::CATALOGUE, p, f, v, "mine.exe")?)))
+            else {
+                continue;
+            };
+            assert!(unlisted_rule(&crate::CATALOGUE, p, f, v).is_some(), "{}", p.designator);
+            n += 1;
+            assert_eq!(
+                (&m.product, &m.model, &m.revisions),
+                (&listed.product, &listed.model, &listed.revisions)
+            );
+            let [b] = m.builds.as_slice() else {
+                panic!("{}: one build", p.designator)
+            };
+            let id = crate::ids::build_id(p.designator, v);
+            assert_eq!((b.build.as_str(), b.firmware.as_str()), (id.as_str(), "V 99.98"));
+            assert_eq!((b.die.as_str(), b.trial), ("", Some(Trial::NotTested)));
+            assert_eq!(
+                b.files.first().map(|f| (f.role, f.name.as_str())),
+                Some((FileRole::Installer, "mine.exe"))
+            );
+            let bare = p
+                .pairings
+                .iter()
+                .filter_map(|f| f.package)
+                .any(|r| r.lays_from(PmSource::Bare));
+            assert_eq!(
+                b.files.get(1).map(|f| (f.role, f.optional)),
+                Some((FileRole::ProductFile, bare))
+            );
+            // the product file by the name the builds' pins give it; where they name none, described
+            let named = pinned_product_file(p).map_or_else(
+                || {
+                    unpinned += 1;
+                    format!("the {} product file (.pm)", p.designator)
+                },
+                str::to_owned,
+            );
+            assert_eq!(b.files.get(1).map(|f| f.name.as_str()), Some(named.as_str()));
+            let ids: Vec<&str> = b.dies.iter().map(|d| d.id.as_str()).collect();
+            let want_bare = crate::ids::die_id(&id, PmSource::Bare);
+            assert_eq!(ids.contains(&want_bare.as_str()), bare, "{ids:?}");
+            assert!(b.dies.iter().all(|d| d.sha256.is_empty()));
+            assert!(!b.dsp.is_empty() && !b.boards.is_empty(), "{}", b.build);
+            // a registered build's version has its own row
+            if let Some(v) = p.builds.iter().find_map(|x| x.mcu_version()) {
+                assert!(unlisted_model(&crate::CATALOGUE, p, f, v, "mine.exe").is_none());
+                assert!(unlisted_rule(&crate::CATALOGUE, p, f, v).is_none());
+            }
+        }
+        assert!(n >= 2, "the products a person's package of builds: {n}");
+        assert!(unpinned >= 1, "a product whose builds pin no product file: {unpinned}");
+    }
+}

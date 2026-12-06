@@ -1,0 +1,421 @@
+schema: 7
+
+summary:
+  designator: "RM-11"
+  aliases: []
+  model: "3205"
+  names:
+    - "3205"
+  generation: "dct4"
+  family: "upp"
+  nodes:
+    - "upp"
+  radio:
+    - "cdma"
+    - "amps"
+  category: "phone"
+  main_asic:
+    - "UPP8M v3.5"
+  pmic:
+    - "UEMK"
+  dsp: "Lead3 ph2+, MDI; CDMA L1"
+  ui: "S40 1st"
+  announced: null
+  released: "2004-Q2"
+  form_factor: null
+  line: null
+  weight_g: null
+  size_mm: null
+  volume_cc: null
+  display_in: null
+  battery_mah: null
+  photos: 1
+  packages: 18
+  mcu_sw_versions: 0
+  first_version: null
+  last_version: null
+  census: "locked"
+  builds: null
+  documents: "full"
+
+about:
+  overview:
+    value: null
+    evidence: "[U]"
+  lineup:
+    value: null
+    evidence: "[U]"
+  design:
+    value: null
+    evidence: "[U]"
+  inside:
+    value: null
+    evidence: "[U]"
+  reception:
+    value: null
+    evidence: "[U]"
+  after:
+    value: null
+    evidence: "[U]"
+  notable: []
+
+spec:
+  form_factor:
+    value: null
+    evidence: "[U]"
+  dimensions:
+    value: null
+    evidence: "[U]"
+  weight:
+    value: null
+    evidence: "[U]"
+  display:
+    value: null
+    evidence: "[U]"
+  battery:
+    value: null
+    evidence: "[U]"
+  endurance:
+    value: null
+    evidence: "[U]"
+  camera:
+    value: null
+    evidence: "[U]"
+  memory:
+    value: null
+    evidence: "[U]"
+  connectivity:
+    value: null
+    evidence: "[U]"
+  media:
+    value: null
+    evidence: "[U]"
+  colours:
+    value: null
+    evidence: "[U]"
+  price:
+    value: null
+    evidence: "[U]"
+  market:
+    value: null
+    evidence: "[U]"
+  line:
+    value: null
+    evidence: "[U]"
+  predecessor:
+    value: null
+    evidence: "[U]"
+  successor:
+    value: null
+    evidence: "[U]"
+  sales:
+    value: null
+    evidence: "[U]"
+  sales_package:
+    value: null
+    evidence: "[U]"
+
+photos:
+  - file: "dct4/3205-rm11/lead.webp"
+    original_format: "tif"
+    view: "front"
+    kind: "Nokia press photo"
+    confidence: "high"
+    source_url: "https://web.archive.org/web/*/http://www.nokia-asia.com/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/*"
+    image_url: "https://web.archive.org/web/20051103024151id_/http://www.nokia.co.uk:80/BaseProject/Sites/APAC_18024/CDA/Categories/Home/downloads/photos/_Content/_Static_Files/n3205_front_signage_high_res.zip"
+    date_read: "2026-10-09"
+    sha256: "6fbe0ab5122e91dc7f5f5f3b4b1eddff3ade7c60d815969a2fada64b181e7547"
+    bytes: 3777864
+    width: 755
+    height: 1604
+    file_sha256: "314865d14ddee9f0eb683857ec9a0693e80a4998203f67897be946f91f125e6a"
+    file_bytes: 61952
+    file_width: 565
+    file_height: 1200
+    note: "green cut-out cover, front, the display reads NOKIA 3205 CDMA; Nokia press photo, from the Asia-Pacific press site's high-resolution download"
+
+identity:
+  designator:
+    value: "RM-11"
+    evidence: "[C]"
+    source: "prior:manifest row 49"
+    note: "the library's product type (prior:manifest)"
+  generation:
+    value: "dct4"
+    evidence: "[D]"
+    source: "prior:manifest; census:dct4 image platform"
+    note: "the image platform generation of the product's packages (the folder); the census confirms it per package"
+  label:
+    value: "DCT-4 (\"DCT4 generation baseband (UEM/UPP)\")"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 4"
+  names:
+    value: "3205 (the zip name also carries \"3205N\"; no separate 3205N document)"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/02rm11gen p. 3; prior:matrix"
+  relations:
+    value: "CDMA counterpart of the GSM 3200 RH-30/RH-31 (same zip, separate manuals); GPS engine as on 3586i RH-44"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 4; prior:matrix"
+  radio:
+    value: "CDMA tri-mode: CDMA 800 / CDMA 1900 (1XRTT) + AMPS 800; GPS (E-911)"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/02rm11gen p. 3; doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 4"
+  ui_platform:
+    - value: "not named; 128x128 colour UI, MIDI ringing tones, large-font keymat for the visually impaired"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/02rm11gen p. 3"
+    - value: "S40 1st"
+      evidence: "[D]"
+      source: "prior:manifest row 49"
+      note: "derived from the display class and the die"
+  announced:
+    value: null
+    evidence: "[U]"
+    note: "no source found that states it — Nokia's CTIA 2004 release of 22 March 2004 (PR/200403/939033) shows it 'for the first time in North America': an earlier announcement elsewhere is likely and not read"
+  released:
+    value: "2004-Q2"
+    evidence: "[W]"
+    source: "http://press.nokia.com/PR/200407/952952_5.html (http://web.archive.org/web/20040717044324/http://press.nokia.com/PR/200407/952952_5.html), read 2026-10-10"
+    note: "Nokia's report: Nokia's Q2 2004 report: 'five phone models - the Nokia 3120, Nokia 3205, … - began shipping in the second quarter' [the release's date as Nokia's own index of its press releases lists it]"
+  dates:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+silicon:
+  family:
+    value: "upp (UPP8M v3.x, CDMA) + GPS engine node"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/03rm11parts p. 18"
+  main_asic:
+    value: "UPP8M V3.5 C035 12x12 UBGA144, marking F751542I, code 4375019 (D400)"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/03rm11parts p. 18; doc:rh30/L3 L4 Issue 1 2004-02 RM-11/03rm11parts p. 25"
+  main_asic_alternatives:
+    value: null
+    evidence: "[U]"
+    note: "none documented for RM-11"
+  arm_core:
+    value: "MCU + DSP in UPP8M (\"both processors control sleep\"), 8 Mbit internal RAM"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 6, 14"
+  clocks:
+    value: "19.2 MHz from the RF ASIC to UPP (VCTCXO G503, 4510435); 32 kHz sleep clock; FM reference 32 kHz from UPP CTSI (GenIO3); GPS TCXO 16.368 MHz"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 6, 8, 19; doc:rh30/L3 L4 Issue 2 2005-09 RM-11/08rm11bb p. 59; prior:matrix"
+  dsp:
+    - value: "one DSP inside UPP8M; GPS engine = TWL5001 GPS baseband ASIC V2.0 UBGA143 (D051, 4370947; V1.2 in Issue 1) + TRF5101 GPS RF (N001, 4370953), a separate processor node (GE/CE interface, SPI named in the troubleshooting chart)"
+      evidence: "[C:fw]"
+      source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/03rm11parts p. 18; doc:rh30/L3 L4 Issue 2 2005-09 RM-11/08rm11bb p. 58-59"
+    - value: "Lead3 ph2+, MDI; CDMA L1"
+      evidence: "[D]"
+      source: "prior:work the MCU-DSP interface by family, by die class (prior:manifest row 49)"
+      note: "the arrangement and the MCU-DSP interface prior work gives the die class; no service document names the interface"
+  pmic:
+    value: "UEMK W-DOG ENA TO21 TFBGA168, code 4370825 (D200)"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/03rm11parts p. 18; doc:rh30/L3 L4 Issue 1 2004-02 RM-11/03rm11parts p. 25"
+  companions:
+    value: "camera HW accelerator STV0900 V4.0 6x6 BGA (D970, 4371103); stereo audio amplifier LM4855ITLX (N150, 4341417): EN = GenIO(14), CLK = GenIO(15), DATA = GenIO(16), 32-step volume, 8 output modes; FM receiver TEA5767; LED/flashlight DC/DC TK11851 (N300, 4341309); PWM/LDO regulator NCP1501 (N270); 1.8 V regulator VDIG for the camera"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 1 2004-02 RM-11/03rm11parts p. 25; doc:rh30/L3 L4 Issue 2 2005-09 RM-11/03rm11parts p. 18, 20; doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 12, 17, 19-20"
+  rf:
+    value: "BATMAND receiver UFBGA84 (N701, 4370851); ROBIND SSB up-converter (N601, 4370857); Alfred LNA/mixer VQFN-24 (N750, 4375161); Hornet RF2357E7 PCS driver (N602, 4370887); Tomcat RF2356E4 (N603, 4370885); PAs RF9209E6.7 CDMA800 (N801, 4350343) and RF9318 \"NIMBUS\" CDMA1900 (N802, 4350377); synthesiser LMX2310U (N507, 4341395)"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 1 2004-02 RM-11/03rm11parts p. 25; doc:rh30/L3 L4 Issue 2 2005-09 RM-11/03rm11parts p. 18, 20"
+
+memory:
+  flash:
+    value: "parts list: combo 128M NOR + 16M UTRAM FBGA44, code 4347029 (D450); the system chapter describes a 128 Mbit burst flash + 8 Mbit SRAM combo"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/03rm11parts p. 18; doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 5, 14"
+  ram:
+    value: "in the combo (16 Mbit UTRAM per the parts list, 8 Mbit SRAM per the system chapter) + UPP internal 8 Mbit"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 14"
+  nand_combo:
+    value: "NOR + UTRAM/SRAM combo; no NAND"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/03rm11parts p. 18"
+  card:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 4"
+  user_drive:
+    value: null
+    evidence: "[U]"
+    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+
+parts:
+  display:
+    value: "CSTN 130x130 full-dot matrix, 12-bit (4096 colours), one-pixel border, active 128x128 (27.6 x 27.6 mm); LCD module code 4850291"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 4, 13; prior:matrix"
+  keypad:
+    value: "ESD-proof keymat (9791359) on a UI board, five individual keys for multiple key pressing, large-font keys"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 4; doc:rh30/L3 L4 Issue 2 2005-09 RM-11/02rm11gen p. 3-4"
+  camera:
+    value: "VGA camera module 640x480 (5.6 um pixels) through the STV0900 HW accelerator: CCP/CCI on the camera side, the UPP LCD/camera serial lines (LCDCamTxDa, LCDCamClk, CamRxDa, CamCSX) and GenIO(26-28) on the baseband side"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 19-20"
+  audio:
+    value: "\"SALT\" speaker for MIDI/IHF through the LM4855 (100 dB at 5 cm), earpiece on UEM, stereo headset through Pop-Port; UEM XEAR and FM L/R feed the amplifier"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 4, 17-18"
+  fm:
+    value: "TEA5767HN LQFP40 (N356, 4341427): FMClk = GenIO(3) 32 kHz, FMCtrlDa = GenIO(12), FMCtrlClk = GenIO(11), FMWrEn = GenIO(8); IF 225 kHz"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 19; prior:matrix"
+  bluetooth:
+    value: "none"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 4, 7"
+  irda:
+    value: "IR transceiver \"IRDA 1.3 1.152 Mbit/s\", code 4860181 (N350), on the UPP IrDA interface: SIR up to 115.2 kbit/s, MIR up to 1.152 Mbit/s"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 1 2004-02 RM-11/03rm11parts p. 25; doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 18"
+  usb:
+    value: "none on board; Pop-Port pins carry USB Vbus/D+/D- shared with FBUS (DKU-5 cable \"similar to USB\")"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/08rm11bb p. 34, 38; doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 21"
+  connector:
+    value: "14-pin Pop-Port bottom connector (charging socket + system connector: ACI, 4-wire stereo audio, differential mic, FBUS)"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 17, 21"
+  vibra:
+    value: "internal vibra, spring contacts"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 18"
+  lights:
+    value: "white LEDs: 6 keymat + 2 LCD backlight from the TK11851 step-up driver; flashlight LED on the same driver, controlled by the UEM"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 4, 12, 20"
+  sensors:
+    value: "GPS receiver; battery NTC/BSI"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 9-10"
+  battery:
+    value: "BLD-3 Li-Ion 780 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/02rm11gen p. 4; doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 9"
+  unusual:
+    value: "flashlight; GPS co-processor; FM + camera + IR on a CDMA DCT-4"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/02rm11gen p. 3"
+
+boards:
+  engine:
+    value: "PWB module code 0202246 (PDM Version 1 in Issue 1, PDM Version 011 in Issue 2)"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/03rm11parts p. 2, 9"
+  hwid:
+    value: "none for RM-11 (the HWID 1601/1605/1606 bulletins in the zip are RH-30 ones: UPP8M V3.5 + UEMK Edge -> UPP8M V4.2E 4377013 + UEMC 4.4 4376401 at HWID 1606, MCU SW 5.29/5.31)"
+    evidence: "[C:fw]"
+    source: "doc:rh30/Service Bulletins/New HWID version 1606 p. 1"
+
+firmware:
+  census:
+    - value: "no build read: the packages lie on a locked shelf (3205.zip, 18 packages); nothing inside them was read"
+      evidence: "[C:run]"
+      source: "census:dct4 out-of-scope packages"
+      note: "the shelf is matched to the product type by its model number [D]"
+    - value: "the DCT-3 collection holds 1 package byte-identical to the DCT-4 library's"
+      evidence: "[C:run]"
+      source: "census:dct3 the DCT-3 folder, product types"
+      note: "a package is new where no package of the DCT-4 library has its SHA-256; a CDMA NFP archive is filed by the model its name spells (reading:dct3)"
+  library:
+    value: "18 packages; no MCU SW version read by the manifest"
+    evidence: "[C]"
+    source: "prior:manifest row 49"
+    note: "CDMA packages are NFPs whose versions the manifest does not read"
+  record:
+    value: "a CDMA NFP package, which the tools open; its UPP image decrypts end to end"
+    evidence: "[C]"
+    source: "prior:work the library by family"
+    note: "a statement of prior work about the family's images; the census measures this product's own"
+
+hardware:
+  - item: "upp8m-v3"
+    basis: "documents"
+    from:
+      - "silicon.main_asic"
+  - item: "uemk"
+    basis: "documents"
+    from:
+      - "silicon.pmic"
+  - item: "cdma-rf"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "pa-fem"
+    basis: "documents"
+    from:
+      - "silicon.rf"
+  - item: "stv0900"
+    basis: "documents"
+    from:
+      - "parts.camera"
+      - "silicon.companions"
+  - item: "tea5767"
+    basis: "documents"
+    from:
+      - "parts.fm"
+      - "silicon.companions"
+  - item: "lm4855"
+    basis: "documents"
+    from:
+      - "parts.audio"
+      - "silicon.companions"
+  - item: "led-driver"
+    basis: "documents"
+    from:
+      - "parts.lights"
+      - "silicon.companions"
+  - item: "battery-bld3"
+    basis: "documents"
+    from:
+      - "parts.battery"
+  - item: "display-colour-128x128"
+    basis: "documents"
+    from:
+      - "parts.display"
+  - item: "combo-nor128-utram16"
+    basis: "documents"
+    from:
+      - "memory.flash"
+
+open_questions:
+  conflicts:
+    - about: "memory.nand_combo"
+      kind: "documents"
+      record: null
+      finding: "parts list 128M NOR + 16M UTRAM, system chapter 128 Mbit + 8 Mbit SRAM"
+      source: "reading:dct4"
+  questions: []
+  remarks:
+    value: "memory: parts list \"128M NOR + 16M UTRAM\" (4347029) vs system chapter \"128 Mbit flash / 8 Mbit SRAM\"; prior:work/matrix agree with the parts list values (UPP8M v3.5, UEMK)"
+    evidence: "[C:fw]"
+    source: "doc:rh30/L3 L4 Issue 2 2005-09 RM-11/03rm11parts p. 18; doc:rh30/L3 L4 Issue 2 2005-09 RM-11/12rm11sys p. 14"
+
+sources:
+  readings:
+    - "reading:dct4"
+    - "census:dct4"
+  record:
+    - row: 49
+      designator: "RM-11"
+      family: "UPP8M v3.x"
+      model: "3205"
+      network: "CDMA"
+      main_asic: "UPP8M v3.5"
+      companion: "UEMK"
+      packages: 18
+      mcu_sw_versions: 0
+      first_version: null
+      last_version: null
+  documents:
+    - "RM-11 L3/L4 Issue 1 (2004-02) and Issue 2 (2005-09) complete incl. BB, RF, GPS, FM chapters; schematics Issue 2; L1/L2 4.0; bulletins in the zip are RH-30 only (doc:rh30)"
+  documents_status: null
+  web: []

@@ -1,0 +1,167 @@
+schema: 7
+designator: "RM-164"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-164"
+    packages: 18
+    mcu_sw_versions: 2
+    first_version: "4.04"
+    last_version: "6.0"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: GLOBAL"
+census_packages: 2
+
+builds:
+  - build: "1e5f974df8e1ea1bbbbb15b36544ffdec389dc376172825f717c7accf04b910f"
+    version: "03.52"
+    version_source: "identity-block"
+    date: "24-05-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-164"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm164__03.52.mcusw"
+        size: 13179287
+        sha256: "1e5f974df8e1ea1bbbbb15b36544ffdec389dc376172825f717c7accf04b910f"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 910302
+        code_id: "9cafe7196e81136546a9bfef863b1bff270a09d413d1b3998d44d0c5ad04e9a2"
+    packages:
+      - file: "8600_CARE_6.0_SW4.04.exe"
+        size: 43504041
+        sha256: "5d1a3c95ce32ee7b00c6da5d9a74c24a3fc3ab280a6a2bf2069f9a78b9c4566b"
+      - file: "RM-164_CareDP_5.4_GLOBAL.exe"
+        size: 86307441
+        sha256: "5f06f0c80cf55624baddfd6bc828fa56e8f9b8865cf4ac9f72c7e1bff21c2782"
+  - build: "ce77fdd26c61d630792a679bd4903e507aaccc6fef5215c78f2680fc81665bd1"
+    version: "03.52.01"
+    version_source: "identity-block"
+    date: "18-06-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-164"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm164__03.52.01.mcusw"
+        size: 13162436
+        sha256: "ce77fdd26c61d630792a679bd4903e507aaccc6fef5215c78f2680fc81665bd1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 910302
+        code_id: "9cafe7196e81136546a9bfef863b1bff270a09d413d1b3998d44d0c5ad04e9a2"
+    packages:
+      - file: "8600_CARE_6.0_SW4.04.exe"
+        size: 43504041
+        sha256: "5d1a3c95ce32ee7b00c6da5d9a74c24a3fc3ab280a6a2bf2069f9a78b9c4566b"
+      - file: "RM-164_CareDP_5.4_GLOBAL.exe"
+        size: 86307441
+        sha256: "5f06f0c80cf55624baddfd6bc828fa56e8f9b8865cf4ac9f72c7e1bff21c2782"
+  - build: "1d83729cb268b4b4a7db05e2736d91ff140a1390d70e56c1311886db7a7a6e0c"
+    version: "04.00"
+    version_source: "identity-block"
+    date: "06-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-164"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm164__04.00.mcusw"
+        size: 13177348
+        sha256: "1d83729cb268b4b4a7db05e2736d91ff140a1390d70e56c1311886db7a7a6e0c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 910302
+        code_id: "9cafe7196e81136546a9bfef863b1bff270a09d413d1b3998d44d0c5ad04e9a2"
+    packages:
+      - file: "8600_CARE_6.0_SW4.04.exe"
+        size: 43504041
+        sha256: "5d1a3c95ce32ee7b00c6da5d9a74c24a3fc3ab280a6a2bf2069f9a78b9c4566b"
+      - file: "RM-164_CareDP_5.4_GLOBAL.exe"
+        size: 86307441
+        sha256: "5f06f0c80cf55624baddfd6bc828fa56e8f9b8865cf4ac9f72c7e1bff21c2782"
+  - build: "c9b2af4d489dff93aeae7e9705b967f97798cf97db7957120745cad53ad6df19"
+    version: "04.02"
+    version_source: "identity-block"
+    date: "06-11-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-164"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm164__04.02.mcusw"
+        size: 13177348
+        sha256: "c9b2af4d489dff93aeae7e9705b967f97798cf97db7957120745cad53ad6df19"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 910302
+        code_id: "9cafe7196e81136546a9bfef863b1bff270a09d413d1b3998d44d0c5ad04e9a2"
+    packages:
+      - file: "8600_CARE_6.0_SW4.04.exe"
+        size: 43504041
+        sha256: "5d1a3c95ce32ee7b00c6da5d9a74c24a3fc3ab280a6a2bf2069f9a78b9c4566b"
+      - file: "RM-164_CareDP_5.4_GLOBAL.exe"
+        size: 86307441
+        sha256: "5f06f0c80cf55624baddfd6bc828fa56e8f9b8865cf4ac9f72c7e1bff21c2782"
+  - build: "e437d292f0815038cde04433b5a471444c3fee21c3d879f0a405181baec498e0"
+    version: "04.04"
+    version_source: "identity-block"
+    date: "05-11-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-164"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm164__04.04.mcusw"
+        size: 13177604
+        sha256: "e437d292f0815038cde04433b5a471444c3fee21c3d879f0a405181baec498e0"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 910302
+        code_id: "9cafe7196e81136546a9bfef863b1bff270a09d413d1b3998d44d0c5ad04e9a2"
+    packages:
+      - file: "8600_CARE_6.0_SW4.04.exe"
+        size: 43504041
+        sha256: "5d1a3c95ce32ee7b00c6da5d9a74c24a3fc3ab280a6a2bf2069f9a78b9c4566b"

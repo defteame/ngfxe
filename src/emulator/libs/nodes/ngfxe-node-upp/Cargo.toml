@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-node-upp"
+description = "The UPP node: SoC blocks, companion and attached parts composed statically; nets, power, reset, boot ROM"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# LLE mode's crates: agent 1, the megacell's blocks, LLE parts in the models and the DSP translator over the fabric.
+# Natively the assembly's `dsp-lle` turns it on; the web's machine module leaves it out and names the two crates' items
+# through empty stand-ins (`src/lle/crates.rs`), and its LLE module has it.
+dsp-lle = ["ngfxe-subsys-lead3/dsp-lle", "dep:ngfxe-xlat", "dep:ngfxe-xlat-c55x", "ngfxe-emu-core/dsp-lle"]
+# LLE mode's translator, native: the desktop executor (Cranelift), and the MCU's translator (`src/mcu_xlat.rs`, on by
+# default; `mcu-xlat` turns it off). Turned on through the assembly's `xlat-native`. Nothing on wasm32.
+xlat-native = ["dsp-lle", "dep:ngfxe-xlat-native", "dep:ngfxe-xlat-arm"]
+# LLE mode's translator in the browser: the run-time wasm executor, through the assembly's `xlat-wasm`.
+xlat-wasm = ["dsp-lle", "dep:ngfxe-xlat-wasm"]
+# The MCU's translator in the browser executor, on by default (the page's `?mcuxlat=off` turns it off). The web core's
+# LLE module and the bench's wasm module turn it on.
+mcu-xlat-wasm = ["xlat-wasm", "dep:ngfxe-xlat-arm"]
+
+[dependencies]
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-bus = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+# the instruments the node calls at their places in the step (`docs/architecture/machine.md#the-step`)
+ngfxe-emu-instruments = { workspace = true }
+ngfxe-cpu-arm = { workspace = true }
+# the reset branch's target (`boot_state`), decoded as the image tools decode it
+ngfxe-isa-arm = { workspace = true }
+# the Lead3's bus trait, which the fabric's DSP views implement
+ngfxe-cpu-c55x = { workspace = true }
+ngfxe-ip-upp = { workspace = true }
+# the UPP8M's block map (`node::BLOCKS`), shared with the tools
+ngfxe-regs = { workspace = true }
+ngfxe-pmic-uem = { workspace = true }
+ngfxe-part-mem = { workspace = true }
+ngfxe-part-display = { workspace = true }
+ngfxe-part-camera = { workspace = true }
+ngfxe-part-audio = { workspace = true }
+ngfxe-part-power = { workspace = true }
+# the 3220's functional cover, fitted when the phone is made
+ngfxe-part-input = { workspace = true }
+# the 5140's compass, a MagIC on the CBUS
+ngfxe-part-sensor = { workspace = true }
+ngfxe-part-sim = { workspace = true }
+# the firmware's trace window on the board's chip select (`node::OSMO`)
+ngfxe-part-trace = { workspace = true }
+# the FM tuner on the GenIO pins (`tea5767`) and the stations it hears
+ngfxe-part-wireless = { workspace = true }
+ngfxe-dsp = { workspace = true }
+ngfxe-dsp-hle-mdi = { workspace = true }
+# the MDI mailbox codec: the window's layout from the DSP program's descriptor, its rings, the tap
+ngfxe-mdi = { workspace = true }
+# CodeId of the DSP program the stand-in is asked about (`slot::hle_knows`); FNV-1a-64 pins in tests
+ngfxe-digest = { workspace = true }
+# the Lead3 subsystem: LLE mode's agent 1 (a stand-in without `dsp-lle`)
+ngfxe-subsys-lead3 = { workspace = true }
+# the megacell's blocks (the RHEA bridge, the pages, the DMA), in every build: without LLE mode none is made, so they
+# cost nothing
+ngfxe-ip-lead3 = { workspace = true }
+# LLE mode's Lead3 translator over the fabric (src/lle/crates/xlat.rs)
+ngfxe-xlat = { workspace = true, optional = true }
+ngfxe-xlat-c55x = { workspace = true, optional = true }
+# the MCU's translator: the ARM7TDMI front end and its dispatcher (src/mcu_xlat.rs)
+ngfxe-xlat-arm = { workspace = true, optional = true }
+# the network the node is handed (`ngfxe_bts::Network`) and LLE mode's burst front end: the cell's air, pushed at the
+# network's due time and heard through the RF path; the far end's plan (src/sounds.rs)
+ngfxe-bts = { workspace = true }
+# the built-in sounds a station, a call's far end and the microphone play by default: identities and the host's store
+ngfxe-sounds = { workspace = true }
+# LLE mode's radio join (src/lle/air.rs): the samples and their formats
+ngfxe-um = { workspace = true }
+# the cell's carrier in its band (45.005's bands)
+ngfxe-gsm = { workspace = true }
+# LLE mode's RF die on the SCU's bus (src/lle/rf.rs), `Absent` without `dsp-lle`
+ngfxe-part-rf = { workspace = true }
+ngfxe-desc = { workspace = true }
+
+# `build.rs` names the MCU translator's build (`cfg(mcu_xlat)`) by the same conditions as these two tables
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# the translator's desktop executor
+ngfxe-xlat-native = { workspace = true, optional = true }
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+# the translator's browser executor
+ngfxe-xlat-wasm = { workspace = true, optional = true }
+
+[dev-dependencies]
+# the registered boards: every UPP board the catalogue resolves builds, and the composition tests' nodes
+ngfxe-catalogue = { workspace = true, features = ["upp"] }
+# the Lead3's encoder, for the tests' DSP programs built in code
+ngfxe-isa-c55x = { workspace = true }
+# the core's bare harness, for the RHEA test
+ngfxe-cpu-c55x = { workspace = true, features = ["harness"] }
+# `dsp-lle` for this crate's tests
+ngfxe-node-upp = { workspace = true, features = ["dsp-lle"] }
+# the synthesiser's song made in code, played by tests/midi_stop.rs
+ngfxe-dsp-hle-mdi = { workspace = true, features = ["fixture"] }
+# the device tests' bench and fabrics (the scratch blocks' census, the SIM UART, the ports)
+ngfxe-device-bench = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# the browser maker's side natively (`XlatMaker`'s routing unit tests)
+ngfxe-xlat-wasm = { workspace = true }

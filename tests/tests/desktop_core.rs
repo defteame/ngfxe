@@ -1,0 +1,1574 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The desktop app's core natively (`docs/architecture/apps.md#the-desktop-app`): `ngfxe-app-driver`'s `native` layer
+//! driven by the protocol's JSON, without Tauri or a web view, over a scratch folder's roots, with the sound off.
+//!
+//! The host's services need no firmware and run in every fast tier. The tests on a die or the firmware roots run in the
+//! default tier (`--ignored`); the factory builds from a person's package or folder, and of an unlisted version, run in
+//! the long tier. Each skips loudly without its die (`NGFXE_CACHE`, `ngfxe_testkit::corpus::die_or_why`) or roots.
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use std::collections::VecDeque;
+
+use ngfxe_app_driver::native::{Ask, Dialogs, NativeCore, Options, Outlet, Pick, Roots, Window};
+use ngfxe_app_proto::protocol::Capability;
+use ngfxe_app_proto::protocol::PROTOCOL;
+use ngfxe_app_proto::protocol::envelope::desktop::{FRAME_HEADER, FRAME_TAG, blob_parts};
+use ngfxe_testkit::scratch::TempDir;
+use ngfxe_testkit::trial::say;
+use ngfxe_tests::skip::skip;
+use serde_json::{Value, json};
+
+use ngfxe_tests::library;
+
+/// What the core sent: an event (the envelope's `event`), a frame, or an event with its bytes.
+enum Said {
+    Event(Value),
+    Frame(Vec<u8>),
+    Blob(Value, Vec<u8>),
+}
+
+struct Tap(Mutex<Sender<Said>>);
+
+impl Outlet for Tap {
+    fn event(&self, envelope: String) {
+        let v: Value = serde_json::from_str(&envelope).expect("an envelope is JSON");
+        assert_eq!(v["protocol"], PROTOCOL, "{envelope}");
+        let _ = self.0.lock().unwrap().send(Said::Event(v["event"].clone()));
+    }
+    fn frame(&self, message: Vec<u8>) {
+        let said = if let Some((envelope, bytes)) = blob_parts(&message) {
+            let v: Value = serde_json::from_str(envelope).expect("a blob's envelope");
+            Said::Blob(v["event"].clone(), bytes.to_vec())
+        } else {
+            Said::Frame(message)
+        };
+        let _ = self.0.lock().unwrap().send(said);
+    }
+}
+
+/// The shell's window: how many times the core closed it.
+#[derive(Default)]
+struct Closes(std::sync::atomic::AtomicUsize);
+
+impl Window for Closes {
+    fn close(&self) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+impl Closes {
+    fn count(&self) -> usize {
+        self.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+/// The shell's dialogs, scripted: each answer in turn (what was asked kept).
+#[derive(Default)]
+struct Script {
+    answers: Mutex<VecDeque<Vec<PathBuf>>>,
+    asked: Mutex<Vec<Ask>>,
+}
+
+impl Script {
+    fn answer(&self, paths: Vec<PathBuf>) {
+        self.answers.lock().unwrap().push_back(paths);
+    }
+}
+
+impl Dialogs for Script {
+    fn ask(&self, ask: &Ask) -> Vec<PathBuf> {
+        self.asked.lock().unwrap().push(ask.clone());
+        self.answers.lock().unwrap().pop_front().unwrap_or_default()
+    }
+}
+
+/// The page's side: the core, what it sent, the frames counted.
+struct Page {
+    core: NativeCore,
+    rx: Receiver<Said>,
+    frames: usize,
+    last_frame: Vec<u8>,
+    notices: Vec<String>,
+    /// The display's size last told.
+    display: Option<Value>,
+    /// The bytes beside the last blob message.
+    blob: Vec<u8>,
+    /// The shell's window: its closes.
+    window: Arc<Closes>,
+}
+
+impl Page {
+    fn send(&self, command: Value) {
+        self.core
+            .post(json!({ "protocol": PROTOCOL, "command": command }).to_string());
+    }
+
+    /// The next event `pick` takes, within `limit` (frames and other events counted on the way).
+    fn until(&mut self, what: &str, limit: Duration, pick: impl Fn(&Value) -> bool) -> Value {
+        let t = Instant::now();
+        loop {
+            let left = limit.saturating_sub(t.elapsed());
+            match self.rx.recv_timeout(left) {
+                Ok(Said::Frame(m)) => {
+                    assert_eq!(m[0], FRAME_TAG);
+                    self.frames += 1;
+                    self.last_frame = m;
+                }
+                Ok(Said::Blob(e, bytes)) => {
+                    if pick(&e) {
+                        self.blob = bytes;
+                        return e;
+                    }
+                }
+                Ok(Said::Event(e)) => {
+                    if e["type"] == "display" {
+                        self.display = Some(e.clone());
+                    }
+                    if e["type"] == "notice" {
+                        self.notices.push(e["text"].as_str().unwrap_or("").to_owned());
+                    }
+                    if e["type"] == "state" && e["state"].get("refused").is_some() {
+                        panic!("{what}: the phone was refused: {}", e["state"]);
+                    }
+                    if pick(&e) {
+                        return e;
+                    }
+                }
+                Err(_) => panic!(
+                    "{what}: nothing within {} s (notices: {:?})",
+                    limit.as_secs(),
+                    self.notices
+                ),
+            }
+        }
+    }
+
+    fn typed(&mut self, ty: &str, limit: Duration) -> Value {
+        self.until(ty, limit, |e| e["type"] == ty)
+    }
+}
+
+/// A synthetic image a phone can run: an RH-20's identity block over the spin image.
+fn runnable() -> Vec<u8> {
+    let mut img = ngfxe_testkit::synth::mcu::spin(0x4000);
+    ngfxe_testkit::synth::mcu::stamp(&mut img, &["V 04.08\n23-09-26\nRH-20\n(test)"]);
+    img
+}
+
+/// A core over `d`'s roots, `die` its recent image (the caches empty), the shell's dialogs scripted.
+fn start_with(d: &Path, die: Option<&Path>, dialogs: Option<Arc<Script>>) -> Page {
+    let roots = Roots::under(d);
+    std::fs::create_dir_all(&roots.config).unwrap();
+    std::fs::create_dir_all(&roots.caches[0]).unwrap();
+    if let Some(die) = die {
+        let mut recent = ngfxe_app_model::recent::Recent::default();
+        recent.add(&die.display().to_string(), cfg!(windows));
+        std::fs::write(roots.gui_toml(), recent.to_toml()).unwrap();
+    }
+    let (tx, rx) = channel();
+    let mut options = Options::new(roots, false);
+    if let Some(s) = dialogs {
+        options.dialogs = s;
+    }
+    let window = Arc::new(Closes::default());
+    options.window = Arc::clone(&window) as Arc<dyn Window>;
+    let core = NativeCore::start(options, Arc::new(Tap(Mutex::new(tx)))).unwrap();
+    Page {
+        core,
+        rx,
+        frames: 0,
+        last_frame: Vec::new(),
+        notices: Vec::new(),
+        display: None,
+        blob: Vec::new(),
+        window,
+    }
+}
+
+const T: Duration = Duration::from_secs(120);
+
+/// How far an LLE session runs at full speed before it closes: past the DSP's boot to the code the translator makes
+/// blocks of. [C] on the 04.08 die from its kept state: no block by 150 M steps, a profile by 220 M; 300 M leaves room.
+const LLE_STEPS: u64 = 300_000_000;
+
+/// Powers the row on (`from`, `dsp`) and waits until it runs: its face.
+fn power_on(p: &mut Page, key: &str, options: &Value, from: Value, dsp: &str) -> Value {
+    p.send(json!({ "type": "open", "key": key, "options": options, "from": from, "dsp": dsp }));
+    let opened = p.typed("opened", T);
+    p.until("running", T, |e| e["type"] == "state" && e["state"] == "running");
+    opened["face"].clone()
+}
+
+/// Runs the phone at full speed until its machine passed `steps`.
+fn run_to(p: &mut Page, steps: u64) {
+    p.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
+    p.until("steps", Duration::from_secs(600), |e| {
+        e["type"] == "status" && e["steps"].as_u64().is_some_and(|s| s >= steps)
+    });
+    p.send(json!({ "type": "phone", "cmd": "full_speed", "on": false }));
+}
+
+fn close(p: &mut Page) {
+    p.send(json!({ "type": "phone", "cmd": "close" }));
+    p.until("closed", T, |e| e["type"] == "state" && e["state"] == "closed");
+    // the library after a close: the phone's files are on disk
+    p.typed("library", T);
+}
+
+/// A phone run from the protocol on RH-20 04.08: `ready` with the desktop's capabilities, the key map and the library;
+/// HLE power-on, frames at 1 × with the display's size at its scale, full speed, the live sources, a key, a snapshot
+/// and an export; closed with its folder written; again from the snapshot, then in LLE mode, which only the log's
+/// `DSP` line reports. Closing the window while it runs asks the page; the page's `close_window` closes it once.
+#[test]
+#[ignore = "a firmware test: the default tier's (cargo xtask validate --tier default)"]
+fn the_native_core_runs_a_phone_from_the_protocol_over_the_desktops_folders() {
+    let name = "the_native_core_runs_a_phone_from_the_protocol_over_the_desktops_folders";
+    let Some(die) = ngfxe_tests::die_or_skip(name, "rh20-0408") else {
+        return;
+    };
+    let scratch = TempDir::new("desktop-core-run").expect("a scratch directory");
+    let d = scratch.path();
+    let script = Arc::new(Script::default());
+    let mut p = start_with(d, Some(&die), Some(Arc::clone(&script)));
+    // no phone runs: the window closes at once
+    assert!(!p.core.close_asked(), "no phone: nothing to ask");
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    let ready = p.typed("ready", T);
+    let caps: Vec<Value> = Capability::DESKTOP
+        .iter()
+        .map(|c| serde_json::to_value(c).unwrap())
+        .collect();
+    assert_eq!(ready["capabilities"], Value::Array(caps));
+    assert!(ready["host"].as_str().unwrap().contains("desktop"), "{ready}");
+    p.typed("keys", T);
+    let lib = p.until("the library, identified", T, |e| {
+        e["type"] == "library" && e["busy"] == false
+    });
+    let key = first_key(&lib);
+    let image = row(&lib, &key).expect("the image's card");
+    assert!(image["why"].is_null(), "it can run: {image}");
+    assert_eq!(image["source"], "file", "an image listed by its path");
+    let mut options = lib["options"][0][1].clone();
+    options["keep_state"] = json!(true);
+    // the display, attached: its size told at the scale
+    p.send(json!({ "type": "display", "scale": 2, "dim": true }));
+    p.typed("display", T);
+    let face = power_on(&mut p, &key, &options, json!("kept"), "hle");
+    let (w, h) = (face["lcd_w"].as_u64().unwrap(), face["lcd_h"].as_u64().unwrap());
+    let shown = p.display.clone().expect("the display's size was told");
+    assert_eq!(
+        (shown["width"].as_u64(), shown["scale"].as_u64()),
+        (Some(w * 2), Some(2))
+    );
+    run_to(&mut p, 150_000_000);
+    assert!(p.frames > 1, "frames: {}", p.frames);
+    live_sources(&mut p);
+    let m = &p.last_frame;
+    let (fw, fh) = (
+        u64::from(u16::from_le_bytes([m[2], m[3]])),
+        u64::from(u16::from_le_bytes([m[4], m[5]])),
+    );
+    assert_eq!((fw, fh), (w, h), "a frame is the LCD at 1 x");
+    assert_eq!(m.len() as u64, FRAME_HEADER as u64 + w * h * 4);
+    assert!(
+        m[FRAME_HEADER..].chunks(4).any(|px| px[..3] != [0, 0, 0]),
+        "the screen shows something"
+    );
+    // a key: its press and release reach the machine (the status names it held)
+    p.send(json!({ "type": "phone", "cmd": "press", "key": 0, "down": true }));
+    p.until("a key held", T, |e| {
+        e["type"] == "status" && e["keys_down"].as_u64().is_some_and(|k| k != 0)
+    });
+    p.send(json!({ "type": "phone", "cmd": "press", "key": null, "down": false }));
+    p.send(json!({ "type": "phone", "cmd": "save_snapshot" }));
+    p.until("the snapshot", T, |e| {
+        e["type"] == "notice" && e["text"].as_str().is_some_and(|t| t.starts_with("Snapshot saved"))
+    });
+    // Export: the phone's folder as a zip where the scripted save dialog says
+    let zip = d.join("out").join("the phone.zip");
+    script.answer(vec![zip.clone()]);
+    p.send(json!({ "type": "export", "key": "" }));
+    let saved = p.typed("saved", T);
+    assert_eq!(saved["path"], json!(zip.display().to_string()), "{saved}");
+    let bytes = std::fs::read(&zip).unwrap();
+    let text = String::from_utf8_lossy(&bytes);
+    for part in ["/media/upp.nor", "/rtc.txt", "/snapshots/snap-"] {
+        assert!(text.contains(part), "{part} in the zip");
+    }
+    assert!(matches!(script.asked.lock().unwrap().last().map(|a| &a.pick), Some(Pick::Save(n)) if n.ends_with(".zip")));
+    close(&mut p);
+    let phones: Vec<PathBuf> = std::fs::read_dir(d.join("data").join("phones"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    assert_eq!(phones.len(), 1, "{phones:?}");
+    let f = &phones[0];
+    for file in [
+        "media/upp.nor",
+        "rtc.txt",
+        "machine.txt",
+        "options.toml",
+        "session.log",
+        "replays/1/session.ngrl",
+    ] {
+        assert!(f.join(file).is_file(), "{file} in {}", f.display());
+    }
+    assert!(std::fs::read_to_string(f.join("session.log")).unwrap().lines().count() > 1);
+    let snaps: Vec<_> = std::fs::read_dir(f.join("snapshots"))
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with("snap-"))
+        .collect();
+    assert_eq!(snaps.len(), 1);
+    // again from that snapshot, then in LLE mode from the kept state
+    power_on(&mut p, &key, &options, json!("newest_snapshot"), "hle");
+    close(&mut p);
+    assert!(
+        !f.join("dsp-xlat.xlp").exists(),
+        "the stand-in keeps no translator profile"
+    );
+    power_on(&mut p, &key, &options, json!("kept"), "lle");
+    // the log, not a notice, reports the mode (the driver's `say_dsp`)
+    assert!(
+        !p.notices.iter().any(|n| n.starts_with("DSP")),
+        "no notice says the DSP: {:?}",
+        p.notices
+    );
+    // the close button while the phone runs is held until the page answers
+    assert!(p.core.close_asked(), "a phone runs: the close is held");
+    p.typed("close_asked", T);
+    assert_eq!(p.window.count(), 0, "the window stays until the page answers");
+    close(&mut p);
+    assert!(!p.core.close_asked(), "stopped: nothing more to ask");
+    let log = std::fs::read_to_string(f.join("session.log")).unwrap();
+    assert!(
+        log.lines()
+            .any(|l| l.starts_with("DSP") && l.contains("--dsp lle: the phone's own DSP code")),
+        "the phone's own DSP code is said by the LLE session's log, its DSP line: {log}"
+    );
+    p.send(json!({ "type": "close_window" }));
+    let t = Instant::now();
+    while p.window.count() == 0 && t.elapsed() < T {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(p.window.count(), 1, "the page's answer closes the window");
+    p.core.stop();
+}
+
+/// The 5140's face lists its settings (heading, field, turn, temperature) with their sensor ids and ranges. A `sensor`
+/// command by name reaches the session as `Command::Sensor`; one out of range, or naming a missing setting, is refused
+/// with a notice and sends nothing.
+#[test]
+#[ignore = "a firmware test: the default tier's (cargo xtask validate --tier default)"]
+fn the_phones_world_is_set_from_the_protocol() {
+    let name = "the_phones_world_is_set_from_the_protocol";
+    let Some(die) = ngfxe_tests::die_or_skip(name, "npl5-v0317") else {
+        return;
+    };
+    let scratch = TempDir::new("desktop-core-world").expect("a scratch directory");
+    let d = scratch.path();
+    let mut p = start_with(d, Some(&die), None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    p.typed("keys", T);
+    let lib = p.until("the library, identified", T, |e| {
+        e["type"] == "library" && e["busy"] == false
+    });
+    let key = first_key(&lib);
+    let mut options = lib["options"][0][1].clone();
+    options["keep_state"] = json!(true);
+    let face = power_on(&mut p, &key, &options, json!("kept"), "lle");
+    let sensors: Vec<(String, u64, i64, i64)> = face["sensors"]
+        .as_array()
+        .expect("the 5140's face lists its settings")
+        .iter()
+        .map(|s| {
+            (
+                s["name"].as_str().unwrap().to_owned(),
+                s["id"].as_u64().unwrap(),
+                s["min"].as_i64().unwrap(),
+                s["max"].as_i64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        sensors,
+        [
+            ("heading".to_owned(), 0x100, 0, 3599),
+            ("field".to_owned(), 0x101, 0, 1000),
+            ("turn".to_owned(), 0x102, -3600, 3600),
+            ("temperature".to_owned(), 0x103, -400, 1250),
+        ]
+    );
+    run_to(&mut p, 20_000_000);
+    p.send(json!({ "type": "phone", "cmd": "sensor", "name": "temperature", "value": 370 }));
+    p.send(json!({ "type": "phone", "cmd": "sensor", "name": "heading", "value": 900 }));
+    p.send(json!({ "type": "phone", "cmd": "sensor", "name": "temperature", "value": 2000 }));
+    p.until("the range refused", T, |e| {
+        e["type"] == "notice" && e["text"].as_str().is_some_and(|t| t.contains("goes from -400 to 1250"))
+    });
+    p.send(json!({ "type": "phone", "cmd": "sensor", "name": "humidity", "value": 1 }));
+    p.until("the name refused", T, |e| {
+        e["type"] == "notice" && e["text"].as_str().is_some_and(|t| t.contains("has no humidity to set"))
+    });
+    run_to(&mut p, 40_000_000);
+    close(&mut p);
+    let phones: Vec<PathBuf> = std::fs::read_dir(d.join("data").join("phones"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    let log = std::fs::read(phones[0].join("replays").join("1").join("session.ngrl")).expect("the replay log");
+    let (_, records) = ngfxe_emu_proto::decode_replay(&log).expect("a log");
+    let sensed: Vec<(u16, i32)> = records
+        .iter()
+        .filter_map(|r| match &r.entry {
+            ngfxe_emu_proto::api::ReplayEntry::Command(ngfxe_emu_proto::api::Command::Sensor { id, value }) => {
+                Some((id.0, *value))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        sensed,
+        [(0x103, 370), (0x100, 900)],
+        "the two in range, in order, and nothing else"
+    );
+    p.core.stop();
+}
+
+/// An LLE session keeps the DSP translator's profile in its phone's folder and exported zip, and per DSP program; the
+/// next LLE session, and a new phone's first session from the same image, start warm from it (the log names the entry
+/// count). A test of its own: the translator makes blocks only once the phone idles (`LLE_STEPS`).
+#[test]
+#[ignore = "a firmware test: the default tier's (cargo xtask validate --tier default)"]
+fn an_lle_session_keeps_the_translators_profile_and_the_next_starts_warm_from_it() {
+    let name = "an_lle_session_keeps_the_translators_profile_and_the_next_starts_warm_from_it";
+    let Some(die) = ngfxe_tests::die_or_skip(name, "rh20-0408") else {
+        return;
+    };
+    let scratch = TempDir::new("desktop-core-xlat").expect("a scratch directory");
+    let d = scratch.path();
+    let script = Arc::new(Script::default());
+    let mut p = start_with(d, Some(&die), Some(Arc::clone(&script)));
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let lib = p.until("the library, identified", T, |e| {
+        e["type"] == "library" && e["busy"] == false
+    });
+    let key = first_key(&lib);
+    let mut options = lib["options"][0][1].clone();
+    options["keep_state"] = json!(true);
+    power_on(&mut p, &key, &options, json!("kept"), "lle");
+    run_to(&mut p, LLE_STEPS);
+    close(&mut p);
+    let phones: Vec<PathBuf> = std::fs::read_dir(d.join("data").join("phones"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    assert_eq!(phones.len(), 1, "{phones:?}");
+    let f = &phones[0];
+    let profile = std::fs::read(f.join("dsp-xlat.xlp")).expect("the translator's profile in the phone's folder");
+    let entries = ngfxe_app_shell::dsp::profile_entries(&profile).expect("an XLP profile");
+    assert!(entries > 0, "the profile holds the blocks made: {entries}");
+    let zip = d.join("out").join("the lle phone.zip");
+    script.answer(vec![zip.clone()]);
+    p.send(json!({ "type": "export", "key": key }));
+    p.typed("saved", T);
+    assert!(
+        String::from_utf8_lossy(&std::fs::read(&zip).unwrap()).contains("/dsp-xlat.xlp"),
+        "the profile in Export phone's zip"
+    );
+    // the next session starts warm
+    power_on(&mut p, &key, &options, json!("kept"), "lle");
+    run_to(&mut p, 20_000_000);
+    close(&mut p);
+    let log = std::fs::read_to_string(f.join("session.log")).unwrap();
+    let warm = format!("the warm start: a profile of {entries} entries hot from the start");
+    assert!(
+        log.contains(&warm),
+        "the second LLE session's warm start ({warm}) in its log"
+    );
+    let programs: Vec<PathBuf> = std::fs::read_dir(d.join("data").join("dsp-xlat"))
+        .expect("the profiles kept by DSP program")
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    assert_eq!(programs.len(), 1, "one program's: {programs:?}");
+    let kept = std::fs::read(f.join("dsp-xlat.xlp")).unwrap();
+    assert_eq!(
+        std::fs::read(&programs[0]).unwrap(),
+        kept,
+        "the program's profile is the phone's"
+    );
+    let n = ngfxe_app_shell::dsp::profile_entries(&kept).unwrap();
+    // a new phone from the same image starts warm from the program's profile
+    p.send(json!({ "type": "make_phone", "image": key, "name": "Second phone", "options": options, "dsp": "lle" }));
+    let (second, _) = made(&mut p);
+    power_on(&mut p, &second, &options, json!("kept"), "lle");
+    run_to(&mut p, 20_000_000);
+    close(&mut p);
+    let folder = std::fs::read_dir(d.join("data").join("phones"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|q| q != f)
+        .expect("the new phone's folder");
+    let log = std::fs::read_to_string(folder.join("session.log")).unwrap();
+    let warm = format!("the warm start: a profile of {n} entries hot from the start");
+    assert!(
+        log.contains(&warm),
+        "the new phone's first session warm from its program's profile ({warm}) in its log"
+    );
+    p.core.stop();
+}
+
+/// The only live camera the test opens: OBS Studio's virtual camera, a software picture.
+const LIVE_CAMERA: &str = "OBS Virtual Camera";
+
+/// The only live microphone the test opens: VB-Audio's virtual cable. "Virtual" in a driver's name is not enough: a
+/// headset's or a remote player's microphone relayed to the host comes through a virtual driver too.
+const LIVE_MIC: &str = "CABLE Output (VB-Audio Virtual Cable)";
+
+/// Whether the listed device `listed` is `name`: that name alone or followed only by the audio system's suffix (cpal's
+/// ` [Microphone]`, ` via …`), never a device whose name merely starts with it.
+fn is_named(listed: &str, name: &str) -> bool {
+    listed
+        .strip_prefix(name)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(" [") || rest.starts_with(" via "))
+}
+
+/// [`LIVE_CAMERA`] and [`LIVE_MIC`] as the host's `devices` answer lists them, each `None` where no device has that
+/// name.
+fn named_sources(dev: &Value) -> (Option<String>, Option<String>) {
+    let find = |list: &str, name: &str| {
+        dev[list]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .find(|d| is_named(d, name))
+            .map(str::to_owned)
+    };
+    (find("cameras", LIVE_CAMERA), find("mics", LIVE_MIC))
+}
+
+/// Opens [`LIVE_CAMERA`] and [`LIVE_MIC`] by name while the phone runs (`host_capture`), never a real device: each
+/// shows in the status, then is let go. A host without one skips it; one that will not open (busy, refused) is
+/// reported and passes.
+fn live_sources(p: &mut Page) {
+    p.send(json!({ "type": "devices" }));
+    let dev = p.typed("devices", T);
+    let refused = |e: &Value| e["type"] == "notice" && e["text"].as_str().is_some_and(|t| t.contains("cannot be used"));
+    let (cam, mic) = named_sources(&dev);
+    match cam {
+        None => say(&format!(
+            "desktop_core: the live camera skipped: this host lists no {LIVE_CAMERA} (no other camera is opened)"
+        )),
+        Some(cam) => {
+            p.send(json!({ "type": "live_camera", "name": cam }));
+            let e = p.until("the live camera", T, |e| {
+                (e["type"] == "status" && e["live_camera"] == json!(cam)) || refused(e)
+            });
+            if e["type"] == "status" {
+                p.until("a live frame taken", T, |e| {
+                    e["type"] == "stats" && e["live_frames"].as_u64().is_some_and(|n| n > 0)
+                });
+                p.send(json!({ "type": "live_camera", "name": null }));
+                p.until("the camera let go", T, |e| {
+                    e["type"] == "status" && e["live_camera"].is_null()
+                });
+                say(&format!(
+                    "desktop_core: the live camera {cam} seen live, its frames taken"
+                ));
+            } else {
+                say(&format!(
+                    "desktop_core: the live camera {cam} did not open: {}",
+                    e["text"]
+                ));
+            }
+        }
+    }
+    match mic {
+        None => say(&format!(
+            "desktop_core: the live microphone skipped: this host lists no {LIVE_MIC} (no other microphone is opened)"
+        )),
+        Some(mic) => {
+            p.send(json!({ "type": "live_mic", "name": mic }));
+            let e = p.until("the live microphone", T, |e| {
+                (e["type"] == "status" && e["live_mic"] == json!(mic)) || refused(e)
+            });
+            p.send(json!({ "type": "live_mic", "name": null }));
+            say(&format!(
+                "desktop_core: the live microphone {mic}: {}",
+                if e["type"] == "status" {
+                    "heard live"
+                } else {
+                    "did not open"
+                }
+            ));
+        }
+    }
+}
+
+/// Only the named virtual devices are live sources, whatever real cameras and microphones the host lists; a device
+/// whose name merely starts with theirs does not count.
+#[test]
+fn the_live_sources_are_the_named_virtual_devices_alone() {
+    let host = json!({
+        "cameras": ["Meta Quest 3", "MX Brio", "OBS Virtual Camera", "Logi C270 HD WebCam"],
+        "mics": [
+            "Microphone (Virtual Desktop Audio) [Microphone]",
+            "Microphone (USB Audio) [Microphone]",
+            "CABLE Output (VB-Audio Virtual Cable) [Microphone]",
+        ],
+    });
+    assert_eq!(
+        named_sources(&host),
+        (
+            Some("OBS Virtual Camera".to_owned()),
+            Some("CABLE Output (VB-Audio Virtual Cable) [Microphone]".to_owned())
+        )
+    );
+    let real_only = json!({
+        "cameras": ["Meta Quest 3", "MX Brio"],
+        "mics": ["Microphone (Virtual Desktop Audio) [Microphone]", "Headset Microphone (Oculus Virtual Audio Device)"],
+    });
+    assert_eq!(named_sources(&real_only), (None, None));
+    assert_eq!(named_sources(&json!({ "cameras": [], "mics": [] })), (None, None));
+    let near_names = json!({
+        "cameras": ["OBS Virtual Camera 2"],
+        "mics": ["CABLE Output (VB-Audio Virtual Cable) 16ch [Microphone]"],
+    });
+    assert_eq!(named_sources(&near_names), (None, None));
+    assert!(is_named("CABLE Output (VB-Audio Virtual Cable) via Virtual", LIVE_MIC));
+    assert!(is_named(LIVE_CAMERA, LIVE_CAMERA));
+}
+
+/// The library once its images are identified (not busy).
+fn identified(p: &mut Page) -> Value {
+    p.until("the library, identified", T, |e| {
+        e["type"] == "library" && e["busy"] == false
+    })
+}
+
+/// The card of the firmware image listed under `key`.
+fn row<'a>(lib: &'a Value, key: &str) -> Option<&'a Value> {
+    lib["images"].as_array()?.iter().find(|e| e["key"] == key)
+}
+
+/// The key of the first panel listed.
+fn first_key(lib: &Value) -> String {
+    lib["panels"][0][0].as_str().expect("a listed key").to_owned()
+}
+
+/// Copies the tests' drawn skin (`ngfxe-skin`'s `tests/fixtures/drawn-phone/`) as an importable skin with id `id`: its
+/// manifest, picture (a lossless WebP cutout) and readme; its original stays outside, as a built-in skin's does.
+fn skin_copy(to: &Path, id: &str) -> PathBuf {
+    let from = ngfxe_testkit::corpus::repo_root().join("src/emulator/libs/app/ngfxe-skin/tests/fixtures/drawn-phone");
+    let dir = to.join(id);
+    std::fs::create_dir_all(&dir).unwrap();
+    let json = std::fs::read_to_string(from.join("skin.json"))
+        .unwrap()
+        .replace("\"id\": \"drawn-phone\"", &format!("\"id\": \"{id}\""));
+    std::fs::write(dir.join("skin.json"), json).unwrap();
+    for f in ["main-front.webp", "README.md"] {
+        std::fs::copy(from.join(f), dir.join(f)).unwrap();
+    }
+    dir
+}
+
+/// The host's services behind the shell's dialogs and drops, with no firmware (a scripted `Dialogs` answers): images
+/// and folders imported by path; a skin folder dropped, its picture served as a blob and other files refused, then
+/// deleted; the DSP choice kept in `dsp.toml` for the next core; devices listed, none opened; Export without a folder
+/// and content with no phone refused.
+#[test]
+fn the_hosts_own_services_take_files_by_their_paths() {
+    let scratch = TempDir::new("desktop-core-host").expect("a scratch directory");
+    let d = scratch.path();
+    let script = Arc::new(Script::default());
+    let mut p = start_with(d, None, Some(Arc::clone(&script)));
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    let ready = p.typed("ready", T);
+    for cap in [
+        "host_dialogs",
+        "host_capture",
+        "host_dsp",
+        "image_server",
+        "tcp_links",
+        "export",
+        "content",
+    ] {
+        assert!(
+            ready["capabilities"].as_array().unwrap().contains(&json!(cap)),
+            "{cap}: {ready}"
+        );
+    }
+    // the DSP choice from dsp.toml (none yet: the phone's own DSP code)
+    assert_eq!(ready["dsp"], "lle");
+    identified(&mut p);
+
+    // an image picked in the host's dialog, listed by its path
+    let img = d.join("pick").join("an image.nor");
+    std::fs::create_dir_all(img.parent().unwrap()).unwrap();
+    std::fs::write(&img, runnable()).unwrap();
+    script.answer(vec![img.clone()]);
+    p.send(json!({ "type": "pick", "what": "images" }));
+    let report = p.typed("import_report", T);
+    assert_eq!(report["images"], 1, "{report}");
+    let lib = identified(&mut p);
+    let key = img.display().to_string();
+    assert_eq!(
+        row(&lib, &key).map(|r| r["source"].clone()),
+        Some(json!("file")),
+        "listed by its path: {lib}"
+    );
+    assert_eq!(script.asked.lock().unwrap()[0].pick, Pick::Files);
+
+    // a folder picked: a die cache's folder (its die listed by its path) and a phone folder (copied in)
+    let src = d.join("elsewhere");
+    let cache_die = src.join("zz-u2").join("r3").join("final.nor");
+    std::fs::create_dir_all(cache_die.parent().unwrap()).unwrap();
+    std::fs::write(&cache_die, runnable()).unwrap();
+    std::fs::create_dir_all(src.join("zz-u2").join("work")).unwrap();
+    std::fs::write(src.join("zz-u2").join("work").join("log.txt"), b"factory").unwrap();
+    let phone = src.join("phones").join("my-phone");
+    std::fs::create_dir_all(phone.join("media")).unwrap();
+    std::fs::write(phone.join("media").join("upp.nor"), vec![0u8; 4096]).unwrap();
+    std::fs::write(phone.join("rtc.txt"), b"rtc").unwrap();
+    script.answer(vec![src.clone()]);
+    p.send(json!({ "type": "pick", "what": "folder" }));
+    let report = p.typed("import_report", T);
+    assert_eq!(
+        (&report["images"], &report["phones"]),
+        (&json!(1), &json!(1)),
+        "{report}"
+    );
+    let kept = d.join("data").join("phones").join("my-phone");
+    assert!(kept.join("media").join("upp.nor").is_file() && kept.join("rtc.txt").is_file());
+    let lib = identified(&mut p);
+    assert!(
+        row(&lib, &cache_die.display().to_string()).is_some(),
+        "the cache's die: {lib}"
+    );
+
+    // a skin folder dropped: imported into the configuration folder's skins/
+    let skin = skin_copy(&d.join("skins-src"), "test-u2-front");
+    p.send(json!({ "type": "drop", "paths": [skin.display().to_string()] }));
+    let report = p.typed("import_report", T);
+    assert!(
+        report["notes"][0].as_str().unwrap().contains("Imported \u{201c}"),
+        "{report}"
+    );
+    assert!(
+        d.join("config")
+            .join("skins")
+            .join("test-u2-front")
+            .join("skin.json")
+            .is_file()
+    );
+    // its picture, checked against its manifest, as a blob message
+    p.send(json!({ "type": "skin_file", "id": "test-u2-front", "file": "main-front.webp" }));
+    let e = p.until("the picture", T, |e| e["type"] == "skin_file");
+    assert_eq!(e["error"], Value::Null, "{e}");
+    assert_eq!(p.blob, std::fs::read(skin.join("main-front.webp")).unwrap());
+    // the manifest and the original (held outside the package) are not the picture
+    for file in ["skin.json", "main-front-original.png"] {
+        p.send(json!({ "type": "skin_file", "id": "test-u2-front", "file": file }));
+        let e = p.until("a refusal", T, |e| e["type"] == "skin_file");
+        assert!(e["error"].as_str().unwrap().contains("is not the skin"), "{file}: {e}");
+    }
+    p.send(json!({ "type": "remove", "key": "skin:test-u2-front" }));
+    let report = p.typed("import_report", T);
+    assert!(report["notes"][0].as_str().unwrap().contains("removed"), "{report}");
+
+    // a DSP choice against the default (the stand-in), kept in dsp.toml for the next core
+    p.send(json!({ "type": "dsp", "dsp": "hle" }));
+    // the host's cameras and microphones listed, none opened, and which of them `live_sources` would open
+    p.send(json!({ "type": "devices" }));
+    let e = p.typed("devices", T);
+    assert!(e["cameras"].is_array() && e["mics"].is_array(), "{e}");
+    let (cam, mic) = named_sources(&e);
+    say(&format!(
+        "desktop_core: this host lists {} camera(s) and {} microphone(s); the live sources would open {} and {}",
+        e["cameras"].as_array().map_or(0, Vec::len),
+        e["mics"].as_array().map_or(0, Vec::len),
+        cam.map_or_else(
+            || format!("no camera (no {LIVE_CAMERA})"),
+            |c| format!("the camera {c}")
+        ),
+        mic.map_or_else(
+            || format!("no microphone (no {LIVE_MIC})"),
+            |m| format!("the microphone {m}")
+        ),
+    ));
+    assert!(
+        std::fs::read_to_string(d.join("config").join("dsp.toml"))
+            .unwrap()
+            .contains("dsp = \"hle\""),
+        "kept in dsp.toml"
+    );
+    // Export of a row without a folder fails with no dialog
+    p.send(json!({ "type": "export", "key": key }));
+    p.until("Export's refusal", T, |e| {
+        e["type"] == "failed" && e["message"].as_str().is_some_and(|t| t.starts_with("Export:"))
+    });
+    // content with no phone running is refused
+    let tone = d.join("tone.mid");
+    std::fs::write(&tone, b"MThd\0\0\0\x06\0\0\0\x01\0\x60").unwrap();
+    p.send(json!({ "type": "drop", "paths": [tone.display().to_string()] }));
+    p.until("content with no phone", T, |e| {
+        e["type"] == "notice"
+            && e["text"]
+                .as_str()
+                .is_some_and(|t| t == "tone.mid not installed: start a phone first")
+    });
+    p.core.stop();
+
+    let mut q = start_with(d, None, None);
+    q.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    // the kept choice wins over the default
+    assert_eq!(q.typed("ready", T)["dsp"], "hle");
+    q.core.stop();
+}
+
+/// With no phone running, the page holds the window's close (`hold_close`, a skin draft unsaved): a close asks the
+/// page and waits for its `close_window`; released, a close asks nothing.
+#[test]
+fn the_page_holds_the_windows_close_while_it_has_a_draft_to_keep() {
+    let scratch = TempDir::new("desktop-core-hold").expect("a scratch directory");
+    let mut p = start_with(scratch.path(), None, None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    assert!(!p.core.close_asked(), "no phone, nothing held: nothing to ask");
+    p.send(json!({ "type": "hold_close", "hold": true }));
+    // held once the core's thread takes the command
+    let t = Instant::now();
+    while !p.core.close_asked() {
+        assert!(t.elapsed() < T, "the hold was never taken");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    p.typed("close_asked", T);
+    assert_eq!(p.window.count(), 0, "the window stays until the page answers");
+    // the page's answer once its draft is saved: the hold released, the window closed once
+    p.send(json!({ "type": "hold_close", "hold": false }));
+    p.send(json!({ "type": "close_window" }));
+    let t = Instant::now();
+    while p.window.count() == 0 && t.elapsed() < T {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(p.window.count(), 1, "the page's answer closes the window");
+    assert!(!p.core.close_asked(), "let go: nothing more to ask");
+    p.core.stop();
+}
+
+/// Publishes a synthetic die (no firmware, `t0.07`, as in desktop_premade) into `dir` and returns its id.
+fn published_die(dir: &Path, build: &str) -> String {
+    use ngfxe_tests::premade::{self, PublishedAs};
+    let die = premade::mcu_image(0x4000, &["V t0.07\n25-09-26\nRH-20\n(test)"]);
+    let release = PublishedAs {
+        firmware: "t0.07",
+        made: "2026-09-30T12:00:00Z",
+        ..PublishedAs::default()
+    };
+    premade::publish_as(dir, build, &release, &die)
+}
+
+/// Pre-built images through the native core (`image_server`): ngfxe's registry off at first (nothing asked, the
+/// banner offered); a folder added as a registry and kept in `registries.toml`; ngfxe's turned on; a download ends
+/// with the row its die became, the die in the die cache and listed. Skips when `NGFXE_IMAGE_SERVER` fixes the server.
+#[test]
+fn the_pre_made_images_come_from_the_hosts_own_server() {
+    let scratch = TempDir::new("desktop-core-premade").expect("a scratch directory");
+    let d = scratch.path();
+    let id = published_die(&d.join("pub"), "zz-u2-premade");
+    let mut p = start_with(d, None, None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    identified(&mut p);
+    // no server named yet (unless the environment names one), the registry off
+    p.send(json!({ "type": "catalog", "server": "" }));
+    let c = p.typed("catalog", T);
+    if c["fixed"] == true {
+        p.core.stop();
+        return skip(
+            "the_pre_made_images_come_from_the_hosts_own_server",
+            "NGFXE_IMAGE_SERVER is set: the server cannot be named here",
+        );
+    }
+    assert_eq!(
+        (c["off"].clone(), c["banner"].clone(), c["error"].clone()),
+        (json!(true), json!(true), Value::Null),
+        "{c}"
+    );
+    let server = d.join("pub").display().to_string();
+    p.send(json!({ "type": "catalog", "server": server }));
+    let c = p.until("the catalogue", T, |e| {
+        e["type"] == "catalog" && e["error"].is_null() && e["off"].is_null()
+    });
+    assert_eq!(
+        (c["server"].clone(), c["banner"].clone()),
+        (json!(server), json!(true)),
+        "{c}"
+    );
+    p.send(json!({ "type": "catalog", "server": "", "enabled": true }));
+    let c = p.until("the catalogue", T, |e| e["type"] == "catalog" && e["error"].is_null());
+    assert_eq!(
+        (c["server"].clone(), c["banner"].clone()),
+        (json!(server), Value::Null),
+        "{c}"
+    );
+    let first = &c["groups"][0]["rows"][0];
+    assert_eq!(
+        (first["id"].clone(), first["action"].clone()),
+        (json!(id), json!("download")),
+        "{c}"
+    );
+    assert!(
+        std::fs::read_to_string(d.join("config").join("registries.toml"))
+            .unwrap()
+            .contains("pub")
+    );
+    p.send(json!({ "type": "fetch_image", "id": id, "replace": false }));
+    let done = p.until("the download's end", T, |e| {
+        e["type"] == "image" && e["transfer"]["kind"] != "running"
+    });
+    assert_eq!(done["transfer"]["kind"], "done", "{done}");
+    let key = done["transfer"]["key"].as_str().unwrap().to_owned();
+    let die = d.join("dies").join("zz-u2-premade").join("r3").join("final.nor");
+    assert!(die.is_file(), "where the factory puts it");
+    // the index asked for at once, as the page does after a download: the row offers Power on for the row the die
+    // became, not Download again, even before the install's scan lists it
+    p.send(json!({ "type": "catalog", "server": "" }));
+    let c = p.typed("catalog", T);
+    let again = &c["groups"][0]["rows"][0];
+    assert_eq!(
+        (again["action"].clone(), again["key"].clone()),
+        (json!("power_on"), json!(key)),
+        "{c}"
+    );
+    // the install's scan may have sent the library while the index was awaited: ask again
+    p.send(json!({ "type": "refresh" }));
+    let lib = identified(&mut p);
+    assert!(row(&lib, &key).is_some(), "the row it became: {key} in {lib}");
+    p.core.stop();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// phones, firmware images, snapshots and configuration at the protocol (the desktop half of the web app's
+// fresh-profile journey)
+
+/// The phone card keyed `key` in a model.
+fn card<'a>(lib: &'a Value, key: &str) -> Option<&'a Value> {
+    lib["phones"].as_array()?.iter().find(|e| e["key"] == key)
+}
+
+/// The library, asked for again, once its phones are as `pick` wants them.
+fn phones_when(p: &mut Page, what: &str, pick: impl Fn(&Value) -> bool) -> Value {
+    p.send(json!({ "type": "refresh" }));
+    p.until(what, T, |e| e["type"] == "library" && e["busy"] == false && pick(e))
+}
+
+/// The phone a `made` event names, and the library asked for again until it lists that phone.
+fn made(p: &mut Page) -> (String, Value) {
+    let key = p.typed("made", T)["key"].as_str().unwrap().to_owned();
+    let lib = phones_when(p, "the new phone listed", |e| card(e, &key).is_some());
+    (key, lib)
+}
+
+/// With no server in the environment and none on in `registries.toml`, the desktop's image source is the local images
+/// folder (the data folder's `images/`, a published folder).
+#[test]
+fn the_local_images_folder_is_the_desktops_image_source_by_default() {
+    let scratch = TempDir::new("desktop-core-local-images").expect("a scratch directory");
+    let d = scratch.path();
+    let id = published_die(&d.join("data").join("images"), "zz-w2-local");
+    let mut p = start_with(d, None, None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    identified(&mut p);
+    p.send(json!({ "type": "catalog", "server": "" }));
+    let c = p.typed("catalog", T);
+    if c["fixed"] == true {
+        p.core.stop();
+        return skip(
+            "the_local_images_folder_is_the_desktops_image_source_by_default",
+            "NGFXE_IMAGE_SERVER is set: it wins over the local images folder",
+        );
+    }
+    assert!(c["error"].is_null(), "{c}");
+    assert_eq!(c["server"], json!(d.join("data").join("images").display().to_string()));
+    assert_eq!(c["groups"][0]["rows"][0]["id"], json!(id), "{c}");
+    p.core.stop();
+}
+
+/// A phone made from a firmware image, named, started and snapshotted by name; a Live change (screen size) kept at
+/// once and an On-restart one (battery) at the next start; snapshots listed newest first, one restored; renamed,
+/// duplicated with its snapshots, the copy deleted.
+#[test]
+#[ignore = "a firmware test: the default tier's (cargo xtask validate --tier default)"]
+fn the_phones_their_snapshots_and_configuration_over_the_protocol() {
+    let name = "the_phones_their_snapshots_and_configuration_over_the_protocol";
+    let Some(die) = ngfxe_tests::die_or_skip(name, "rh20-0408") else {
+        return;
+    };
+    let scratch = TempDir::new("desktop-core-w2").expect("a scratch directory");
+    let d = scratch.path();
+    let mut p = start_with(d, Some(&die), None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    let ready = p.typed("ready", T);
+    assert!(
+        ready["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("build_images")),
+        "{ready}"
+    );
+    let lib = identified(&mut p);
+    let image = lib["images"][0].clone();
+    assert_eq!(
+        (image["product"].clone(), image["why"].clone()),
+        (json!("RH-20"), Value::Null),
+        "{image}"
+    );
+    let image_key = image["key"].as_str().unwrap().to_owned();
+    // the firmware table is the factory's
+    p.send(json!({ "type": "firmware" }));
+    let table = p.typed("firmware", T);
+    let model = table["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["product"] == "RH-20")
+        .expect("RH-20 in the table")
+        .clone();
+    assert!(
+        model["builds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b["build"] == "rh20-0408"),
+        "{model}"
+    );
+    let mut options = lib["defaults"].clone();
+    options["keep_state"] = json!(true);
+    p.send(json!({ "type": "make_phone", "image": image_key, "name": "Desk phone", "options": options, "dsp": "hle" }));
+    let (key, lib) = made(&mut p);
+    let c = card(&lib, &key).unwrap();
+    assert_eq!(
+        (
+            c["name"].clone(),
+            c["memory"].clone(),
+            c["image"].clone(),
+            c["lle"].clone()
+        ),
+        (json!("Desk phone"), json!(false), json!(image_key), json!(false)),
+        "{c}"
+    );
+    let folder = d.join("data").join("phones").join(key.trim_start_matches("phone:"));
+    assert!(
+        std::fs::read_to_string(folder.join("phone.toml"))
+            .unwrap()
+            .contains("Desk phone"),
+        "its record"
+    );
+    power_on(&mut p, &key, &options, json!("kept"), "hle");
+    run_to(&mut p, 60_000_000);
+    p.send(json!({ "type": "phone", "cmd": "save_snapshot", "name": "At sixty million" }));
+    let listed = p.until("the snapshot listed by its name", T, |e| {
+        e["type"] == "snapshots"
+            && e["list"]
+                .as_array()
+                .is_some_and(|l| l.iter().any(|s| s["name"] == "At sixty million"))
+    });
+    let snap = listed["list"][0]["file"].as_str().unwrap().to_owned();
+    let mut live = options.clone();
+    live["scale"] = json!(2);
+    p.send(json!({ "type": "remember", "key": key, "options": live }));
+    close(&mut p);
+    assert!(
+        std::fs::read_to_string(folder.join("options.toml"))
+            .unwrap()
+            .contains("scale = 2"),
+        "the Live change kept"
+    );
+    let mut restart = live.clone();
+    restart["battery"] = json!("cell");
+    restart["battery_percent"] = json!(35);
+    p.send(json!({ "type": "remember", "key": key, "options": restart }));
+    power_on(&mut p, &key, &restart, json!("kept"), "hle");
+    let st = p.until("the battery a cell", T, |e| {
+        e["type"] == "status" && e["battery_cell"] == true
+    });
+    assert_eq!(st["battery_permille"], json!(350), "{st}");
+    close(&mut p);
+    // a snapshot restores onto the die its session started from (`startdie`) under the options it was taken with
+    p.send(json!({ "type": "snapshots", "key": key }));
+    let s = p.typed("snapshots", T);
+    assert_eq!(s["list"][0]["name"], json!("At sixty million"), "{s}");
+    p.send(json!({ "type": "remember", "key": key, "options": live }));
+    power_on(&mut p, &key, &live, json!({ "snapshot": snap }), "hle");
+    run_to(&mut p, 61_000_000);
+    close(&mut p);
+    let lib = phones_when(&mut p, "the phone with its memory", |e| {
+        card(e, &key).is_some_and(|c| c["memory"] == true)
+    });
+    assert_eq!(card(&lib, &key).unwrap()["snapshots"], json!(1));
+    p.send(json!({ "type": "edit_phone", "key": key, "name": "Desk phone 2", "dsp": null }));
+    phones_when(&mut p, "the phone renamed", |e| {
+        card(e, &key).is_some_and(|c| c["name"] == "Desk phone 2")
+    });
+    p.send(json!({ "type": "copy_phone", "key": key, "name": "Copy of the desk phone" }));
+    let (copy, lib) = made(&mut p);
+    let c = card(&lib, &copy).unwrap();
+    assert_eq!(
+        (c["name"].clone(), c["snapshots"].clone()),
+        (json!("Copy of the desk phone"), json!(1)),
+        "{c}"
+    );
+    p.send(json!({ "type": "remove", "key": copy }));
+    phones_when(&mut p, "the copy gone", |e| {
+        card(e, &copy).is_none() && card(e, &key).is_some()
+    });
+    p.core.stop();
+}
+
+/// The first recipe's installer and product file from the data roots, and its build, or why not.
+fn package() -> Result<(PathBuf, PathBuf, String), String> {
+    use ngfxe_testkit::{Corpus, Root};
+    library::held()?;
+    let r = &library::recipes()[0];
+    let open = |root: Root| match Corpus::open(root) {
+        Ok(Some(c)) => Ok(c),
+        Ok(None) => Err(format!("{root} is not set")),
+        Err(e) => Err(e.to_string()),
+    };
+    let (f, c) = (open(Root::Firmwares)?, open(Root::Corpus)?);
+    let pm = r.pm.as_deref().ok_or("the first recipe names no product file")?;
+    if !f.has(&r.installer) || !c.has(pm) {
+        return Err(format!("the roots lack {} or {pm}", r.installer));
+    }
+    Ok((f.path(&r.installer), c.path(pm), r.build.clone()))
+}
+
+/// A person's package identified by content: the installer (opened, never run) and the product file, and a third file
+/// as neither.
+#[test]
+#[ignore = "a firmware test: the default tier's (cargo xtask validate --tier default)"]
+fn a_persons_package_is_identified() {
+    let name = "a_persons_package_is_identified";
+    let (installer, pm, build) = match package() {
+        Ok(x) => x,
+        Err(e) => return skip(name, &e),
+    };
+    let scratch = TempDir::new("desktop-core-identify").expect("a scratch directory");
+    let d = scratch.path();
+    let other = d.join("notes.txt");
+    std::fs::write(&other, "not firmware").unwrap();
+    let mut p = start_with(d, None, None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let paths: Vec<String> = [&installer, &pm, &other]
+        .iter()
+        .map(|x| x.display().to_string())
+        .collect();
+    p.send(json!({ "type": "firmware_files", "paths": paths }));
+    let e = p.typed("firmware_files", T);
+    let f = &e["files"];
+    assert_eq!(
+        (f[0]["role"].clone(), f[1]["role"].clone(), f[2]["role"].clone()),
+        (json!("installer"), json!("product_file"), Value::Null),
+        "{e}"
+    );
+    assert!(f[0]["builds"].as_array().unwrap().contains(&json!(build)), "{e}");
+    assert!(f[1]["builds"].as_array().unwrap().contains(&json!(build)), "{e}");
+    assert!(f[0]["size"].as_u64().unwrap() > 1_000_000, "{e}");
+    p.core.stop();
+}
+
+/// Lays the first recipe's package from its installer as loose flash files and as a folder: the scratch, the loose
+/// files, the folder and the build, or why not.
+fn loose_package(name: &str) -> Result<(TempDir, Vec<PathBuf>, PathBuf, String), String> {
+    use ngfxe_testkit::{Corpus, Root};
+    library::held()?;
+    let r = &library::recipes()[0];
+    let f = match Corpus::open(Root::Firmwares) {
+        Ok(Some(c)) => c,
+        Ok(None) => return Err(format!("{} is not set", Root::Firmwares)),
+        Err(e) => return Err(e.to_string()),
+    };
+    if !f.has(&r.installer) {
+        return Err(format!("the roots lack {}", r.installer));
+    }
+    let installer = std::fs::read(f.path(&r.installer)).map_err(|e| e.to_string())?;
+    let d = TempDir::new(&format!("desktop-core-{name}"))?;
+    let (loose, folder) = ngfxe_tests::loose::lay(r, &installer, &d.path().join("given"))?;
+    Ok((d, loose, folder, r.build.clone()))
+}
+
+/// Loose flash files and an unpacked folder are identified by content (each file one of the package's, the folder one
+/// set); dropped on the window, they go to the build, never to the list.
+#[test]
+#[ignore = "a firmware test: the default tier's (cargo xtask validate --tier default)"]
+fn a_persons_loose_files_and_folder_are_identified() {
+    let name = "a_persons_loose_files_and_folder_are_identified";
+    let (scratch, loose, folder, build) = match loose_package("loose") {
+        Ok(x) => x,
+        Err(e) => return skip(name, &e),
+    };
+    let d = scratch.path();
+    let mut p = start_with(d, None, None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let paths: Vec<String> = loose.iter().chain([&folder]).map(|x| x.display().to_string()).collect();
+    p.send(json!({ "type": "firmware_files", "paths": paths }));
+    let e = p.typed("firmware_files", T);
+    let f = e["files"].as_array().unwrap();
+    assert_eq!(f.len(), 4, "{e}");
+    for (x, kind) in f.iter().zip(["main_image", "content_pack", "language_pack"]) {
+        assert_eq!(x["role"], "flash_file", "{e}");
+        assert_eq!(x["members"][0]["kind"], kind, "{e}");
+        assert!(x["builds"].as_array().unwrap().contains(&json!(build)), "{e}");
+    }
+    // the folder: one set, its three flash files and its manifests among its members
+    let set = &f[3];
+    assert_eq!(set["role"], "flash_file", "{e}");
+    assert!(set["builds"].as_array().unwrap().contains(&json!(build)), "{e}");
+    assert!(set["members"].as_array().unwrap().len() >= 3, "{e}");
+    let drop: Vec<String> = [&loose[0], &folder].iter().map(|x| x.display().to_string()).collect();
+    p.send(json!({ "type": "drop", "paths": drop }));
+    let dropped = p.typed("firmware_files", T);
+    assert_eq!(
+        dropped["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x["role"].clone())
+            .collect::<Vec<_>>(),
+        [json!("flash_file"), json!("flash_file")],
+        "{dropped}"
+    );
+    say(&format!(
+        "{name}: {build}'s loose files and its folder identified, a drop sent to the build"
+    ));
+    p.core.stop();
+}
+
+/// A firmware image built from a person's unpacked folder, passed whole by its path: the die laid without a product
+/// file is the one the build pins (`reference`).
+#[test]
+#[ignore = "a factory build: the long tier's (cargo xtask validate --tier long)"]
+fn a_firmware_image_is_built_from_a_persons_folder() {
+    let name = "a_firmware_image_is_built_from_a_persons_folder";
+    let (scratch, _, folder, build) = match loose_package("folder") {
+        Ok(x) => x,
+        Err(e) => return skip(name, &e),
+    };
+    let d = scratch.path();
+    let mut p = start_with(d, None, None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    identified(&mut p);
+    p.send(json!({ "type": "build_image", "build": build, "paths": [folder.display().to_string()] }));
+    let end = p.until("the build's end", Duration::from_secs(3600), |e| {
+        e["type"] == "build" && e["progress"]["kind"] != "running"
+    });
+    assert_eq!(end["progress"]["kind"], "done", "{end}");
+    assert_eq!(end["progress"]["reference"], true, "{end}");
+    let one = ngfxe_catalogue::CATALOGUE
+        .build(&build)
+        .is_some_and(|(_, b)| b.laid_without_product_file());
+    let id = if one {
+        build.clone()
+    } else {
+        ngfxe_catalogue::ids::die_id(&build, ngfxe_desc::PmSource::Bare)
+    };
+    // the key is the die's path on this host, its folder named by the die id
+    assert!(
+        end["progress"]["key"]
+            .as_str()
+            .is_some_and(|k| k.replace('\\', "/").contains(&format!("/{id}/"))),
+        "{end}"
+    );
+    say(&format!("{name}: {id} built from the folder, the die the build pins"));
+    p.core.stop();
+}
+
+/// The build and variant the variant tests use: 06.34's Euro E, by its lowest product code.
+const VARIANT: (&str, &str) = ("rh20-0634", "0510960");
+
+/// The installer of the build `b`, from the firmware root.
+fn installer_of(b: &str) -> Result<PathBuf, String> {
+    use ngfxe_testkit::{Corpus, Root};
+    library::held()?;
+    let r = library::recipes()
+        .into_iter()
+        .find(|r| r.build == b)
+        .ok_or_else(|| format!("{b}: no recipe"))?;
+    let f = match Corpus::open(Root::Firmwares) {
+        Ok(Some(c)) => c,
+        Ok(None) => return Err(format!("{} is not set", Root::Firmwares)),
+        Err(e) => return Err(e.to_string()),
+    };
+    if !f.has(&r.installer) {
+        return Err(format!("the roots lack {}", r.installer));
+    }
+    Ok(f.path(&r.installer))
+}
+
+/// `firmware_variants` of an installer answers with its variant table: one reference variant, whose die is the build's;
+/// Euro E by its lowest product code, its die `<build>-<code>`, its languages spelled out; each entry's kind one of the
+/// three groups.
+#[test]
+#[ignore = "a firmware test: the default tier's (cargo xtask validate --tier default)"]
+fn a_packages_variants_are_listed() {
+    let name = "a_packages_variants_are_listed";
+    let (b, code) = VARIANT;
+    let installer = match installer_of(b) {
+        Ok(x) => x,
+        Err(e) => return skip(name, &e),
+    };
+    let scratch = TempDir::new("desktop-core-variants").expect("a scratch directory");
+    let d = scratch.path();
+    let mut p = start_with(d, None, None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    p.send(json!({ "type": "firmware_variants", "build": b, "paths": [installer.display().to_string()] }));
+    let e = p.typed("firmware_variants", T);
+    assert_eq!(e["build"], b, "{e}");
+    assert!(e.get("why").is_none(), "{e}");
+    let entries = e["entries"].as_array().expect("entries");
+    let reference: Vec<&Value> = entries.iter().filter(|x| x["reference"] == true).collect();
+    assert_eq!(reference.len(), 1, "{e}");
+    assert_eq!(reference[0]["die"], b, "{e}");
+    let chosen = entries
+        .iter()
+        .find(|x| x["code"] == code)
+        .unwrap_or_else(|| panic!("no entry {code}: {e}"));
+    assert_eq!(
+        (
+            &chosen["slug"],
+            &chosen["die"],
+            &chosen["letter"],
+            &chosen["group"],
+            &chosen["reference"]
+        ),
+        (
+            &json!(code),
+            &json!(format!("{b}-{code}")),
+            &json!("E"),
+            &json!("Euro E"),
+            &json!(false)
+        ),
+        "{chosen}"
+    );
+    let languages = chosen["languages"].as_array().expect("languages");
+    assert!(
+        !languages.is_empty() && languages.iter().any(|l| l["english"].is_string()),
+        "{chosen}"
+    );
+    let kinds: Vec<&str> = entries
+        .iter()
+        .map(|x| x.get("kind").and_then(Value::as_str).unwrap_or("standard"))
+        .collect();
+    assert!(
+        kinds.iter().all(|k| ["standard", "country", "operator"].contains(k)),
+        "{kinds:?}"
+    );
+    let count = |k: &str| kinds.iter().filter(|x| **x == k).count();
+    say(&format!(
+        "{name}: {b}'s {} variants listed ({} standard, {} country, {} operator), {code} as {}",
+        entries.len(),
+        count("standard"),
+        count("country"),
+        count("operator"),
+        chosen["die"]
+    ));
+    p.core.stop();
+}
+
+/// `build_image` of 06.34's installer with Euro E's code as `variant` builds the die `rh20-0634-0510960-bare`, not the
+/// tested image (`reference: false`), listed with the variant's name as an untested variant.
+#[test]
+#[ignore = "a factory build: the default tier's (cargo xtask validate --tier default)"]
+fn a_variant_is_built_on_the_desktop() {
+    let name = "a_variant_is_built_on_the_desktop";
+    let (b, code) = VARIANT;
+    let installer = match installer_of(b) {
+        Ok(x) => x,
+        Err(e) => return skip(name, &e),
+    };
+    let scratch = TempDir::new("desktop-core-variant").expect("a scratch directory");
+    let d = scratch.path();
+    let mut p = start_with(d, None, None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    identified(&mut p);
+    let paths = [installer.display().to_string()];
+    p.send(json!({ "type": "build_image", "build": b, "paths": paths, "variant": code }));
+    let end = p.until("the build's end", Duration::from_secs(3600), |e| {
+        e["type"] == "build" && e["progress"]["kind"] != "running"
+    });
+    assert_eq!(end["progress"]["kind"], "done", "{end}");
+    assert_eq!(end["progress"]["reference"], false, "{end}");
+    let id = format!("{b}-{code}-bare");
+    let key = end["progress"]["key"].as_str().expect("a key").to_owned();
+    assert!(key.replace('\\', "/").contains(&format!("/{id}/")), "{end}");
+    let lib = p.until("the variant's image listed", T, |e| {
+        e["type"] == "library" && e["busy"] == false && row(e, &key).is_some()
+    });
+    let img = row(&lib, &key).expect("its card");
+    assert_eq!(img["build"], json!(id), "{img}");
+    assert_eq!(
+        img["variant"],
+        json!({ "name": "Euro E", "trial": "not_trialled" }),
+        "{img}"
+    );
+    say(&format!("{name}: {id} built, listed as Euro E, an untested variant"));
+    p.core.stop();
+}
+
+/// RH-20's MCU 05.15 installer (DP 10.0), a version no build registers, and the registered RH-20 builds' product file
+/// (as in the factory's `unregistered` test), from the data roots, or why not.
+fn unlisted_package() -> Result<(PathBuf, PathBuf), String> {
+    use ngfxe_testkit::{Corpus, Root};
+    let open = |root: Root| match Corpus::open(root) {
+        Ok(Some(c)) => Ok(c),
+        Ok(None) => Err(format!("{root} is not set")),
+        Err(e) => Err(e.to_string()),
+    };
+    let (f, c) = (open(Root::Firmwares)?, open(Root::Corpus)?);
+    let (installer, pm) = ("6220 RH-20/RH-20_DP_ver_10_0_mcusw_05_15.exe", "4-pm-files/6220.pm");
+    if !f.has(installer) || !c.has(pm) {
+        return Err(format!("the roots lack {installer} or {pm}"));
+    }
+    Ok((f.path(installer), c.path(pm)))
+}
+
+/// A version no build registers (RH-20 05.15) is identified as unlisted and untested, its product file optional, and
+/// its Euro E built even with `6220.pm`, whose code is Euro G's (a product file fills only the store): the die
+/// `rh20-v0515-0510960`, not the tested image, listed as Euro E, untested.
+#[test]
+#[ignore = "a factory build: the long tier's (cargo xtask validate --tier long)"]
+fn a_version_no_build_registers_is_built_on_the_desktop() {
+    let name = "a_version_no_build_registers_is_built_on_the_desktop";
+    let (installer, pm) = match unlisted_package() {
+        Ok(x) => x,
+        Err(e) => return skip(name, &e),
+    };
+    let (b, code) = ("rh20-v0515", "0510960");
+    let scratch = TempDir::new("desktop-core-unlisted").expect("a scratch directory");
+    let d = scratch.path();
+    let mut p = start_with(d, None, None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    identified(&mut p);
+    let paths: Vec<String> = [&installer, &pm].iter().map(|x| x.display().to_string()).collect();
+    p.send(json!({ "type": "firmware_files", "paths": paths }));
+    let e = p.typed("firmware_files", T);
+    let f = &e["files"][0];
+    assert_eq!((&f["role"], &f["builds"]), (&json!("installer"), &json!([b])), "{e}");
+    let row = &f["unlisted"][0]["builds"][0];
+    assert_eq!((&row["build"], &row["trial"]), (&json!(b), &json!("not_tested")), "{e}");
+    assert_eq!(row["files"][1]["optional"], json!(true), "{e}");
+    assert_eq!(f["unlisted"][0]["product"], json!("RH-20"), "{e}");
+    p.send(json!({ "type": "firmware_variants", "build": b, "paths": [installer.display().to_string()] }));
+    let v = p.typed("firmware_variants", T);
+    let entries = v["entries"].as_array().expect("entries");
+    let reference: Vec<&Value> = entries.iter().filter(|x| x["reference"] == true).collect();
+    assert_eq!(reference.len(), 1, "{v}");
+    assert_eq!(reference[0]["die"], b, "{v}");
+    assert!(entries.iter().any(|x| x["code"] == code), "{v}");
+    p.send(json!({ "type": "build_image", "build": b, "paths": paths, "variant": code }));
+    let end = p.until("the build's end", Duration::from_secs(3600), |e| {
+        e["type"] == "build" && e["progress"]["kind"] != "running"
+    });
+    assert_eq!(end["progress"]["kind"], "done", "{end}");
+    assert_eq!(end["progress"]["reference"], false, "{end}");
+    let id = format!("{b}-{code}");
+    let key = end["progress"]["key"].as_str().expect("a key").to_owned();
+    assert!(key.replace('\\', "/").contains(&format!("/{id}/")), "{end}");
+    let lib = p.until("its image listed", T, |e| {
+        e["type"] == "library" && e["busy"] == false && row_of(e, &key).is_some()
+    });
+    let img = row_of(&lib, &key).expect("its card");
+    assert_eq!(img["build"], json!(id), "{img}");
+    assert_eq!(
+        img["variant"],
+        json!({ "name": "Euro E", "trial": "not_tested" }),
+        "{img}"
+    );
+    say(&format!("{name}: {id} built, listed as Euro E, not tested"));
+    p.core.stop();
+}
+
+/// [`row`], under another name where a test's own `row` shadows it.
+fn row_of<'a>(lib: &'a Value, key: &str) -> Option<&'a Value> {
+    row(lib, key)
+}
+
+/// A firmware image built from a person's package: its stages reported, the reference die in the die cache with its
+/// origin (`built`), listed as a built image; a phone made of it runs.
+#[test]
+#[ignore = "a factory build: the long tier's (cargo xtask validate --tier long)"]
+fn a_firmware_image_is_built_from_a_persons_package() {
+    let name = "a_firmware_image_is_built_from_a_persons_package";
+    let (installer, pm, build) = match package() {
+        Ok(x) => x,
+        Err(e) => return skip(name, &e),
+    };
+    let scratch = TempDir::new("desktop-core-build").expect("a scratch directory");
+    let d = scratch.path();
+    let mut p = start_with(d, None, None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    identified(&mut p);
+    let paths: Vec<String> = [&installer, &pm].iter().map(|x| x.display().to_string()).collect();
+    p.send(json!({ "type": "build_image", "build": build, "paths": paths }));
+    let first = p.until("the build's first stage", T, |e| {
+        e["type"] == "build" && e["progress"]["kind"] == "running"
+    });
+    assert_eq!(first["build"], json!(build), "{first}");
+    let end = p.until("the build's end", Duration::from_secs(3600), |e| {
+        e["type"] == "build" && e["progress"]["kind"] != "running"
+    });
+    assert_eq!(end["progress"]["kind"], "done", "{end}");
+    assert_eq!(end["progress"]["reference"], true, "{end}");
+    let dir = d.join("dies").join(build).join("r3");
+    assert!(dir.join("final.nor").is_file());
+    assert_eq!(std::fs::read_to_string(dir.join("origin")).unwrap().trim(), "built");
+    let lib = p.until("the built image listed", T, |e| {
+        e["type"] == "library"
+            && e["busy"] == false
+            && e["images"]
+                .as_array()
+                .is_some_and(|l| l.iter().any(|i| i["source"] == "built"))
+    });
+    let img = lib["images"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["source"] == "built")
+        .unwrap()
+        .clone();
+    let options = lib["defaults"].clone();
+    p.send(
+        json!({ "type": "make_phone", "image": img["key"], "name": "Built phone", "options": options, "dsp": "hle" }),
+    );
+    let phone = p.typed("made", T)["key"].as_str().unwrap().to_owned();
+    power_on(&mut p, &phone, &options, json!("kept"), "hle");
+    run_to(&mut p, 30_000_000);
+    close(&mut p);
+    say(&format!(
+        "{name}: built {}, the reference die; a phone made of it ran",
+        img["key"]
+    ));
+    p.core.stop();
+}

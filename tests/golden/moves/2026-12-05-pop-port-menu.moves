@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-05): the Phone menu's Pop-Port is one choice of its own, and an Actions row under the pointer
+# names its key in the status bar only while it is there.
+#
+# - Where the menus have submenus (the desktop's menu bar under a mouse): Phone › Pop-Port, beside Connectors, what is
+#   in at its right; in it None and what the port takes, the one in force chosen. Connectors keeps the charger, the SIM
+#   card and the headset's button.
+# - Where they have none (a tablet's menus, a narrow window's): one row, "Pop-Port: None…", which opens Actions at its
+#   Connectors, where the choice stands. The tablet's Phone menu is a row shorter than before the one choice, so it
+#   fits a 1440 by 900 window again.
+# - An Actions row that goes with the pointer still on it (another section shown) takes its key's name out of the
+#   status bar: no lone "Charger: plug in or out" left under the panel.
+#
+# Fails without it: commands.test.ts, PhoneView.test.tsx and MenuPanel.test.tsx. No machine or A/B output moves.
+#
+# The shots it moves, in the shot matrix, one state a line:
+# - phone-menubar-phone (the screen phone-more's menu bar, Pop-Port its own submenu row)
+# - phone-menubar-connectors (no Pop-Port items in it)
+# - phone-tablet-menu-phone (one Pop-Port row; 1024 to 1920 under a finger)
+# - config-pop-port-pulled (820 under a mouse: no key's name left in the status bar)
+# - phone-developer (the same)

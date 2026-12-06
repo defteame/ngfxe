@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-29): the skin editor says a shape taken out by its step ("Delete key 1"), never "reshaped".
+#
+# Fails without it [C:run]: Canvas.test.tsx's "says a Delete by its step ..." and SkinEditor.test.tsx's "says a key
+# taken out by its step ...". No shot moves (the canvas's live region). No machine or A/B output moves.

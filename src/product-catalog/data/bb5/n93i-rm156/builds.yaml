@@ -1,0 +1,136 @@
+schema: 7
+designator: "RM-156"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-156"
+    packages: 24
+    mcu_sw_versions: 4
+    first_version: "10.0.025"
+    last_version: "30.0.013"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC BLACK EMEA EUROPE MEA SWAP US"
+census_packages: 7
+
+builds:
+  - build: "5e78c66f3ca637ee62908c69ac22b3f37030d16204e235adafe801e9c0307924"
+    version: "10.0.025"
+    version_source: "sw.txt"
+    date: "16-12-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-156"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM156PE100025.C0"
+        size: 49488796
+        sha256: "5e78c66f3ca637ee62908c69ac22b3f37030d16204e235adafe801e9c0307924"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "355b5df50b292ef08fefafc0a0402b81936285a0c9a94e2eb7ba35ae8ce2a7ce"
+    packages:
+      - file: "N93i RM-156/RM-156_europe_10.0.025_v1.0.exe"
+        size: 73306485
+        sha256: "188be0ea8db27359b864969e186f55bc1ca2562f76dbcecc3ee0d901137cc7c5"
+      - file: "N93i RM-156/RM-156_mea_10.0.025_v1.0.exe"
+        size: 63423963
+        sha256: "5d39c30400d7160165ecfd0bccd0b768b9abc7821022b26a45dc16f199989123"
+  - build: "7536f76269384956eb9ce5f11615b58582357341980475fa735c9b0a3d90fa0e"
+    version: "11.0.009"
+    version_source: "sw.txt"
+    date: "13-02-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-156"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM156PE110009.C0"
+        size: 49493916
+        sha256: "7536f76269384956eb9ce5f11615b58582357341980475fa735c9b0a3d90fa0e"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "355b5df50b292ef08fefafc0a0402b81936285a0c9a94e2eb7ba35ae8ce2a7ce"
+    packages:
+      - file: "N93i RM-156/RM-156_apac_us_11.0.009_v2.0.exe"
+        size: 148567382
+        sha256: "1790dbcafe6c01afaa40dc75f4072c19fac232c5eeca59a1e776118bda050948"
+      - file: "N93i RM-156/RM-156_emea_11.0.009_v2.0.exe"
+        size: 135002866
+        sha256: "3be6fc9397c93dd234c2e9e6fa7c7cd731116ff1aa3fedfa13402c7b44c4bbee"
+  - build: "1eaf584a7535ba7dc41221aa054509a07673b482f81186c036f002dda22910e4"
+    version: "20.0.084"
+    version_source: "sw.txt"
+    date: "04-06-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-156"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM156PE200084.C0"
+        size: 49973371
+        sha256: "1eaf584a7535ba7dc41221aa054509a07673b482f81186c036f002dda22910e4"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "9eae0d62cc1388eb9f412858eb4ebe79494bde8362d17a1d610647a445446661"
+    packages:
+      - file: "N93i RM-156/RM-156_black_emea_swap_20.0.084_v3.0.exe"
+        size: 47514432
+        sha256: "4c552e0e8f82dc15164a9f33fde548d9ff838d672b739ab326c29307bf0c278b"
+      - file: "N93i RM-156/RM-156_emea_20.0.084_v3.0.exe"
+        size: 136668643
+        sha256: "9afbff38ea64c92ff36c50190581a00ad120af24c75298423c13a5f4a73e0d92"
+  - build: "3796067b44c43384d282b1c6c43ed7fe5dfac97924f4a8c54dfc93a9678532b8"
+    version: "30.0.013"
+    version_source: "sw.txt"
+    date: "07-09-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-156"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM156PE300013.C0"
+        size: 50826007
+        sha256: "3796067b44c43384d282b1c6c43ed7fe5dfac97924f4a8c54dfc93a9678532b8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1395036
+        code_id: "9eae0d62cc1388eb9f412858eb4ebe79494bde8362d17a1d610647a445446661"
+    packages:
+      - file: "N93i RM-156/RM-156_emea_30.0.013_v4.0.exe"
+        size: 142203242
+        sha256: "1c21e4112bbfae718b6a31f7a2216d5b41cfe6147a99a31046b474d86f756f86"

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-web-factory"
+description = "The browser's factory: a person's firmware files identified and built into a flash image, in a separate wasm module"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# The factory module on wasm32 (`ngfxe_web_factory_bg.wasm`, `profile.wasm-machine`;
+# docs/architecture/apps.md#the-web-app), with its LLE twin `ngfxe_web_factory_lle_bg.wasm`. Natively the binary only
+# says what it is; the portable half (`module`) is tested natively.
+[[bin]]
+name = "ngfxe-web-factory"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+# LLE mode, for builds whose factory boots the DSP's own code (`ngfxe_emu_factory::runs_here`): `cargo xtask web`
+# builds the module again with it, and the factory's worker loads that one for such a build alone. The DSP code is
+# interpreted there: the browser translator made a 7250i build no faster in Chrome and the module 220 kB brotli larger
+# [C].
+[features]
+dsp-lle = ["ngfxe-emu-session/dsp-lle"]
+
+# The factory and the session its stages run; no GUI crate, no PC; LLE mode only with `dsp-lle` (`cargo xtask web`
+# checks both modules' graphs).
+[dependencies]
+ngfxe-emu-factory = { workspace = true }
+# the factory's answers in the protocol's types, as the desktop's core maps them
+ngfxe-app-factory = { workspace = true }
+# named here for `dsp-lle` alone
+ngfxe-emu-session = { workspace = true }
+serde_json = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+js-sys = { workspace = true }
+web-sys = { workspace = true, features = ["console"] }

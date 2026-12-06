@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: MPL-2.0
+// The phone's status in words (`./status.ts`): the status card's rows, the connectors' states, the screen's dimming.
+
+import { describe, expect, it } from "vitest";
+
+import {
+  barsOf,
+  clockText,
+  dimFactor,
+  emptyStatus,
+  failureText,
+  keyDown,
+  plugState,
+  stateName,
+  statusRows,
+} from "./status";
+import { statusLine } from "../options/internet";
+
+describe("the internet's status", () => {
+  it("says what the host fetched, as the desktop says it (ngfxe_app_model::internet's cases)", () => {
+    const v = { through: "this computer", as_served: false, requests: 1, answered: 1, octets: 593, last_error: null };
+    expect(statusLine(v)).toBe("1 request, 593 B through this computer");
+    // how the pages came and what still waits are left out: the line says what went through, and the last error
+    expect(statusLine({ ...v, as_served: true, requests: 2 })).toBe("2 requests, 593 B through this computer");
+    const w = { ...v, requests: 3, octets: 11_234, last_error: "no such site: nowhere.test" };
+    expect(statusLine(w)).toBe("3 requests, 11.2 KB through this computer; error: no such site: nowhere.test");
+    const rows = statusRows({ ...emptyStatus(), internet: w });
+    expect(rows.at(-1)).toEqual({ label: "Internet", value: statusLine(w), tone: "warn" });
+    expect(statusRows(emptyStatus()).some((r) => r.label === "Internet")).toBe(false);
+    // the site's gateway while it fails: said beside the line, gone once it works
+    const ok = { ...v, requests: 1, answered: 1 };
+    const down = statusRows({ ...emptyStatus(), internet: ok }, { state: "unavailable", seconds: 20 });
+    expect(down.at(-1)).toEqual({
+      label: "Internet",
+      value: `${statusLine(ok)}; No gateway`,
+      tone: "warn",
+    });
+    const back = statusRows({ ...emptyStatus(), internet: ok }, { state: "working" });
+    expect(back.at(-1)).toEqual({ label: "Internet", value: statusLine(ok), tone: "text" });
+  });
+
+  it("says ngfxe's gateway in a browser, as the web core says it (ngfxe_app_model::internet::THROUGH_RELAY)", () => {
+    const v = { through: "ngfxe's gateway", as_served: true, requests: 1, answered: 1, octets: 593, last_error: null };
+    expect(statusLine(v)).toBe("1 request, 593 B through ngfxe's gateway");
+    expect(statusLine(v)).not.toContain("this computer");
+  });
+});
+
+describe("the status card", () => {
+  it("reads as the core's", () => {
+    const s = {
+      ...emptyStatus(),
+      powered: true,
+      display_light: 100,
+      vbat_mv: 3950,
+      net: "registered" as const,
+      net_dbm: -62,
+      net_name: "Test cell",
+      guest_ms: 61_000,
+      steps: 1_234_567,
+    };
+    const rows = statusRows(s);
+    expect(rows.map((r) => [r.label, r.value])).toEqual([
+      ["Power", "On"],
+      ["Screen light", "100 %"],
+      ["Keypad light", "Off"],
+      ["Vibra", "Off"],
+      ["Sound", "Silent"],
+      ["Battery", "Full (3.95 V, never drains)"],
+      ["Network", "Test cell"],
+      ["Call", "None"],
+      ["Speed", "Realtime"],
+      ["Machine time", "00:01:01"],
+      ["Steps", "1,234,567"],
+    ]);
+    expect(rows[6]?.bars).toBe(4);
+    expect(statusRows({ ...s, speed_pct: 73 })[8]).toMatchObject({ value: "73 % of real time", tone: "warn" });
+    expect(statusRows({ ...s, speed_pct: 73, fast: true })[8]?.value).toBe("Unlimited (73 %)");
+    expect(statusRows({ ...s, paused: true })[8]?.value).toBe("Paused");
+    expect(statusRows({ ...s, battery_cell: true, battery_permille: 805, charger: true })[5]?.value).toBe(
+      "80.5 %, charger in",
+    );
+    expect(statusRows({ ...s, vbat_mv: 4005, charging: true })[5]).toMatchObject({
+      value: "Full (4.00 V, never drains), charging",
+      tone: "on",
+    });
+    expect(statusRows({ ...s, net: "off" })[6]).toMatchObject({ value: "Off", tone: "dim" });
+    expect(statusRows({ ...s, net: "searching" })[6]).toMatchObject({ value: "Searching…", bars: 0 });
+    expect(statusRows({ ...s, call: "ringing", call_peer: "+1555" })[7]?.value).toBe("Ringing: +1555");
+    expect(statusRows({ ...s, vibra: true, vibra_level: 9 })[3]).toMatchObject({
+      value: "Running (level 9)",
+      tone: "warn",
+    });
+    expect(statusRows({ ...s, sound: true, sound_hz: 1000 })[4]?.value).toBe("Tone 1000 Hz");
+  });
+
+  it("counts bars as the core does", () => {
+    expect([-60, -70, -71, -85, -95, -100, -101].map(barsOf)).toEqual([4, 4, 3, 2, 1, 1, 0]);
+  });
+
+  it("writes the machine's time", () => {
+    expect(clockText(0)).toBe("00:00:00");
+    expect(clockText(3_723_999)).toBe("01:02:03");
+  });
+});
+
+describe("the connectors", () => {
+  it("say their state in the configuration's words, in sentence case", () => {
+    const s = { ...emptyStatus(), powered: true, charger: true, charging: true, sim: "in" as const };
+    expect(plugState(s, "charger")).toEqual({ on: true, words: "Charging" });
+    expect(plugState({ ...s, charging: false }, "charger")?.words).toBe("Plugged in");
+    expect(plugState({ ...s, charger: false, charging: false }, "charger")).toEqual({ on: false, words: "Unplugged" });
+    expect(plugState(s, "headset")).toEqual({ on: false, words: "Unplugged" });
+    expect(plugState(s, "hook")).toEqual({ on: false, words: "No headset" });
+    expect(plugState({ ...s, headset: true, hook: true }, "hook")).toEqual({ on: true, words: "Held down" });
+    expect(plugState({ ...s, headset: true }, "hook")).toEqual({ on: false, words: "Up" });
+    // the headset's button with the identified headset in, no basic one: it takes the basic one only
+    expect(plugState(s, "hook", true)).toEqual({ on: false, words: "Basic headset only" });
+    expect(plugState({ ...s, headset: true }, "hook", true)).toEqual({ on: false, words: "Up" });
+    expect(plugState(s, "simout")).toEqual({ on: true, words: "Inserted" });
+    expect(plugState({ ...s, sim: "out" }, "simout")?.words).toBe("Removed");
+    expect(plugState({ ...s, sim: "none" }, "simout")?.words).toBe("None");
+    expect(plugState(s, "5")).toBeUndefined();
+  });
+
+  it("dims the screen as the core's rendering does", () => {
+    expect(dimFactor(true, 100)).toBe(100);
+    expect(dimFactor(true, 0)).toBe(40);
+    expect(dimFactor(false, 100)).toBe(40);
+    expect(dimFactor(true, 50)).toBe(70);
+  });
+
+  it("reads the keys down, a bit per key", () => {
+    const s = { ...emptyStatus(), keys_down: 2 ** 10 + 1 };
+    expect(keyDown(s, 0)).toBe(true);
+    expect(keyDown(s, 10)).toBe(true);
+    expect(keyDown(s, 9)).toBe(false);
+    expect(keyDown({ ...s, keys_down: 2 ** 40 }, 40)).toBe(true);
+    expect(keyDown({ ...s, keys_down: 2 ** 40 }, 41)).toBe(false);
+    expect(keyDown(s, 64)).toBe(false);
+  });
+});
+
+describe("a failed session", () => {
+  it("has a title and its words", () => {
+    expect(failureText("running")).toBeUndefined();
+    expect(failureText({ refused: ["a", "b"] })).toEqual({ title: "The phone did not start", why: "a\nb" });
+    expect(failureText({ panicked: "x" })?.title).toBe("The emulator failed");
+    expect(failureText({ broken: "y" })?.title).toBe("The phone stopped working");
+    expect(failureText({ ended: "z" })?.title).toBe("Run ended");
+    expect(stateName("running")).toBe("running");
+    expect(stateName({ ended: "z" })).toBe("failed: Run ended: z");
+  });
+});

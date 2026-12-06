@@ -1,0 +1,130 @@
+schema: 7
+designator: "RM-100"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-100"
+    packages: 5
+    mcu_sw_versions: 4
+    first_version: "2.0641.0.0.6"
+    last_version: "5.0748.2.0.4"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: APAC EMEA"
+census_packages: 5
+
+builds:
+  - build: "b1e4e740de4dd234e20d05d3c01837d3f5d75533495bc6efa85b1fe5212b01a7"
+    version: "2.0641.0.0.6"
+    version_source: "sw.txt"
+    date: "17-10-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-100"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N92_2.0641.0.0.6_western_C00_PRD_cc.fpsx"
+        size: 44840087
+        sha256: "b1e4e740de4dd234e20d05d3c01837d3f5d75533495bc6efa85b1fe5212b01a7"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "33cb414a09e6ba59eccb0d880a2973287631e779f11c316fc4aeb8d0fb09ee2f"
+    packages:
+      - file: "N92 RM-100/RM-100_APAC_2.0641.0.0.6_v1.0.exe"
+        size: 44451823
+        sha256: "ac6924f9a6587c8e1703ac26dbd65307ffd34e57bca18ecac0e9190e2a9daa8a"
+  - build: "9ef33382f9c753d7ccc0b625ae61d4602eb4b7600ed247e653f054029b768c4b"
+    version: "2.0646.0.0.2"
+    version_source: "sw.txt"
+    date: "23-11-2006"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-100"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N92_2.0646.0.0.2_western_C00_PRD_cc.fpsx"
+        size: 44840599
+        sha256: "9ef33382f9c753d7ccc0b625ae61d4602eb4b7600ed247e653f054029b768c4b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278098
+        code_id: "33cb414a09e6ba59eccb0d880a2973287631e779f11c316fc4aeb8d0fb09ee2f"
+    packages:
+      - file: "N92 RM-100/RM-100_APAC_2.0646.0.0.2_v2.0.exe"
+        size: 44454072
+        sha256: "ae99758c0d52af68844d200936ac92b2e35fdce4128c015438e46bb9fbe0455a"
+  - build: "88aff377186029e3b410c249f3a10858ccd211bf65ea3f28413bd948f8218413"
+    version: "2.0708.1.0.16"
+    version_source: "sw.txt"
+    date: "01-03-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-100"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N92_2.0708.1.0.16_western_C00_PRD_cc.fpsx"
+        size: 46844030
+        sha256: "88aff377186029e3b410c249f3a10858ccd211bf65ea3f28413bd948f8218413"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "9683011e84a73321c2ba026e20ec38a1e06510b09ab27aba3f86b415bd5e7966"
+    packages:
+      - file: "N92 RM-100/RM-100_EMEA_2.0708.1.0.16_v3.0.exe"
+        size: 86218394
+        sha256: "7b5dbbd8016c4112745373bf47e8e340d9c7715fdc4b38d4fcf2b32932bd2e28"
+      - file: "N92 RM-100/RM-100_EMEA_2.0708.1.0.16_v3.01.exe"
+        size: 45881604
+        sha256: "f44b2a5e7b27113ec4f6fa09fe040d9c29dfe1a0936e9fd8d01fbdcb3e2e7286"
+  - build: "8076dcef59c58bcf9b92cf89179f1db4e1d5808e978ccb2e49e84ee6ac3b0a49"
+    version: "5.0748.2.0.4"
+    version_source: "sw.txt"
+    date: "27-11-2007"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-100"
+    asic_ids:
+      - "0103192101003000"
+      - "010C192101003000"
+    block_table: null
+    images:
+      - role: "core"
+        name: "N92_5.0748.2.0.4_western_C00_PRD_cc.fpsx"
+        size: 46970140
+        sha256: "8076dcef59c58bcf9b92cf89179f1db4e1d5808e978ccb2e49e84ee6ac3b0a49"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1278148
+        code_id: "eae171f4e10c6372fde0fe87470350088f2efd73250a81f0a64866f4b0b6245a"
+    packages:
+      - file: "N92 RM-100/RM-100_EMEA_5.0748.2.0.4_v4.0.exe"
+        size: 91845917
+        sha256: "63547503d7fa0834c7241e60973f972c57bab812c16c20ac1c3692cbd35c298b"

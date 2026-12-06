@@ -1,0 +1,17 @@
+schema: 7
+designator: "RH-27"
+census: "locked"
+
+library:
+  - row: 57
+    designator: "RH-27"
+    packages: 27
+    mcu_sw_versions: 0
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 57"
+
+locked_shelves:
+  - "6225.zip (27)"
+
+builds: []

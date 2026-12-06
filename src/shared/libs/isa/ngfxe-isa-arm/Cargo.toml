@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-isa-arm"
+description = "ARM and Thumb decode tables and disassembler, with no emulator dependency"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+# the decoder tables' SHA-256 pins
+ngfxe-digest = { workspace = true }
+# the cache root the reference tables are compared from
+ngfxe-testkit = { workspace = true }

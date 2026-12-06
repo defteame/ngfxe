@@ -1,0 +1,366 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# The machine
+
+How ngfxe runs one phone: its processors, devices, clock and saved state. The machine names no chip: a phone's
+hardware comes in as nodes built by their own crates. Its layers are in [the overview](overview.md#the-layers), its
+cores in [processors and the DSP](processors-and-dsp.md).
+
+| Crate | Holds |
+|---|---|
+| `ngfxe-emu-core` | time, events, effects, the node and processor traits, the surface and inspector seams, the pin kit |
+| `ngfxe-emu-bus` | stores, views, devices |
+| `ngfxe-emu-machine` | the step, snapshots |
+| `ngfxe-emu-state` | sections, the snapshot file, the rewind ring |
+| `ngfxe-emu-session`, `ngfxe-emu-proto` | the session frontends drive, and its protocol |
+
+They keep no global state and leave the host to the host crates ([the host boundary](overview.md#host-boundary)). The machine computes in
+integers: floats appear only in report lines, and the root `clippy.toml` bans the float functions whose results differ
+between platforms. The session reaches a concrete machine only through `ngfxe-assembly` ([the generic-machine rule](overview.md#generic-machine-rule)).
+
+## Nodes, agents and links
+
+A node is one SoC's fabric (stores, views, devices, nets) and the processors on it. An agent is the node's
+record of one processor: its bus master, clock domain, local time and gate (why it is stopped). The traits, in
+`ngfxe-emu-core`:
+
+- `Node`, and `StepNode` for the node that carries the step clock (its agent 0, the MCU, is the step agent);
+- `Processor`, with `RunOn<B>` for the hot run over a bus `B`;
+- `Timed`, for a model with timed behaviour.
+
+`ngfxe-assembly` builds `Machine<N: StepNode>` from a resolved board, with an enum over the node crates, so dispatch is
+one `match` per call and the CPU-to-bus path stays monomorphic. Every registered board is one node, built with
+`Machine::stepped`. A board of several nodes (`Machine::new`) is built, saved and shown, but not run.
+
+A view is one bus master's address map over the node's stores (`ngfxe-emu-bus`): a region table
+(`DecodeGeometry`) and the master's byte order as its type (`View<Be32>`, `View<Le>`). A store holds bytes, never
+values, so masters of either byte order share one store with no address swizzled. The UPP node builds every view
+big-endian, with 64 regions below 256 MiB; every node crate names its views' order (`cargo xtask check-view-orders`).
+
+## Time
+
+Time is `Time`, a `u64` count of master ticks. The board supplies its time base (`TimeBase`): a master frequency
+and a step frequency that divides it. On the UPP boards the master is 2.34 GHz and the step is the 26 MHz system
+clock, 90 ticks a step (`ngfxe_ip_upp::clock::TIME_BASE`), so every clock of those boards (13, 26, 117, 130 MHz) and
+GSM's quarter-bit and frame are whole numbers of ticks.
+
+- The public step (`Steps`) is one tick of the ungated reference clock; `steps` and `now` advance together, through
+  sleep and power-off too. On the UPP boards the MCU executes one instruction per step while its clock runs, an
+  emulator convention [S]; the TIKU node's MCU runs on a clock domain of its own (123.5 MHz [S]), every instruction
+  that starts before the step's end.
+- Clock domains are exact ratios (`ClockDomain`): a clock that divides no master, such as the 32,768 Hz sleep
+  clock, is `num / den` ticks a cycle, so no error accumulates.
+
+## The step
+
+`Machine::run` runs steps in a fixed order, numbered 1 to 21 in `ngfxe-emu-machine`'s `src/step.rs` (the `StepNode`
+docs map each item to a method):
+
+| Items | What happens |
+|---|---|
+| 1–3 | the step's top: the run may stop (its budget, a snapshot point, a rewind capture) |
+| 4 | switched off: no instruction; the machine jumps to the next possible wake |
+| 5 | the plain batch, when allowed |
+| 6–16 | the step agent: clock gate, observers, one instruction, the count + 1, interrupt delivery (FIQ before IRQ) |
+| 16b | every other running agent (a DSP, or two), by index, from its local time to the step's boundary |
+| 17 | the runner's cadences, `now` not yet advanced |
+| 18 | `now + 1`, then the device phase |
+| 19–20 | the next plain horizon; the tail: watchdog starvation, power-off, a software reset, a model's stop |
+| 21 | the sleep skip |
+
+An interrupt an instruction raises is delivered at item 16 of the same step; one a cadence or the device phase raises
+is delivered after the next step's instruction. The cadences (`Cadence`), in order:
+
+1. the inputs due now;
+2. the host links, every 1 ms;
+3. the outputs and sound, every 10 ms;
+4. a scenario's poll, every 262,144 steps;
+5. the interactive session's frame, every 1/60 s;
+6. an FBUS script, every 256 steps;
+7. the network's host script, every 4,096 steps;
+8. a screenshot.
+
+### The fast variants
+
+- The plain batch runs many MCU steps in one node call.
+- The sleep skip jumps over steps while the MCU's clock is stopped, nothing was touched and every agent is gated.
+- The switched-off jump passes the steps until a wake.
+
+All three stop at the one horizon (`src/horizon.rs`): the earliest of every cadence, point, capture and the budget.
+Audit mode (`Audit::Full`, `Audit::Sampled`) checks each skip against the work it replaced, and `tests/event_order.rs`
+checks the order item by item.
+
+## Timed models and events
+
+A timed model implements `Timed`: `next_due` is the earliest time it may change anything, and `advance` brings it to
+`now`. All its timed behaviour is in the due function and an idle tick changes nothing, so skipping the quiet
+window between dues is exact. The device phase runs all or nothing: when `now` reaches the earliest due, or a device
+was touched, every timed model ticks in the node's fixed order, then the due events fire. A device access, a write to a
+watched shared store and a cadence that reaches a model each end the quiet window.
+
+Events live in one queue (`EventQueue`) sorted by `(deadline, seq)`, where `seq` counts posts, so ties fire in the
+order posted on every host. A pending event names a stable callback id (`CallbackId`), never a function, so a snapshot
+saves the queue as data.
+
+## Effects
+
+Inside a device access a model gets `&mut self` and `&mut Effects`, nothing else: it may change its own state and
+queue work, but never reach the bus, another device, a line or the scheduler. So the borrow checker proves that a
+device never re-enters the machine (`ngfxe-emu-core`'s `src/effects.rs`).
+
+- Queued, then applied: raises, lowers and scheduler posts wait until the outermost access returns; the drain
+  (`Ctx::drain`) applies them in order.
+- A raise or a lower is a command, not a level: a source raised twice is raised twice.
+- Bus changes (`BusChange`: a flash chip switching its window between array and command mode) apply first.
+- Outside an access (a tick, a scheduler callback, a reset) code acts at once.
+
+## Ports
+
+Where one part calls another synchronously on the hardware, the caller takes a port: a split borrow of the other
+part, called at exactly that point. A query port returns an answer (a battery's voltage); a signal port notifies (a
+pin changed); what the callee raises joins the same `Effects`. The calling model defines the port as a trait and the
+node wraps the concrete model (`ngfxe-dsp`'s `VoicePort`; `AirL2`, the radio's port to the network).
+
+An unbound peer takes one of three forms, by what the port asks of it:
+
+- `()`, where every method of the port has a default: `impl Port for () {}`, its doc line saying what an unbound
+  port does (the CTSI's ports, the UEM's `UemPorts`).
+- A named unit struct `NoX`, where the port has methods without a default: the null answers are written once,
+  under a name that says what is missing (`ngfxe-ip-upp`'s `pup::NoBoard`, `scu::NoDie`, `mfi::NoTarget`; the ARM
+  core's `NoMmu`).
+- An uninhabited `enum NoX {}`, where only the peer's type is needed and no value of it ever exists: a peer held as
+  an `Option` that stays `None` (`ngfxe-ip-upp`'s `uif::NoPanel` and `uif::NoCamera`, as in `UifPorts::none()`). Each
+  method is `match *self {}`.
+
+The pin kit (`ngfxe-emu-core`'s `src/pins.rs`) carries a bus on a block's pins. A part implements a target once,
+as transactions (the three-wire bus's frames); a decoder that knows the pins by their role turns their edges into those
+transactions. So the node can place a part behind any block's pins: the TEA5767 FM tuner sits behind the UPP's GenIO
+pins and TIKU's PDA GPIO alike. A decoder's bit state is a section of its own.
+
+## The host side
+
+The machine never touches the host. What crosses to the outside is data the session carries:
+
+- through the node's `PhoneIo` (`ngfxe-emu-core`'s `src/surface.rs`): keys, plugs and sensors at the inputs cadence,
+  and the cable's and the infrared's bytes at the 1 ms cadence ([host links](apps.md#host-links));
+- through [the world](#the-world): calls and short messages at the network's cadence, and web requests and answers as
+  plain data, every answer logged ([the phone's internet](apps.md#the-phones-internet)).
+
+The session (`ngfxe-emu-session`) is host-free and `Send` ([the Send rule](overview.md#send-rule)). Every command enters through
+its scripted twin's slot, so a session driven by hand replays as a scripted run.
+
+## The world
+
+The world is what lies outside the phone: the virtual operator (`ngfxe-vnet`: one cell and, behind it, just enough
+BSC, MSC, SMSC and SGSN), and behind the GGSN the operator's IP network (`ngfxe-ipnet`). It is no node, and `PhoneIo`
+carries none of it: a node only declares the radio the network binds (`SurfaceParts::NETWORK`).
+
+- The assembly builds it (`ngfxe-assembly`'s `world`) from `WorldOptions` (the cell, or none on the air with
+  `--net off`, and the host's script) and the node's knobs it takes, before the node. With `--net off` the network is
+  still built and saves its sections; the radio just hears none of it.
+- The node holds one port of it for the machine's life: the radio layer's `ngfxe_bts::Network`. The node calls it
+  at its own positions in the step (HLE mode's DSP through `AirL2` inside the MCU's mailbox writes, LLE mode's burst
+  front end through `Engine` in the device phase) and names no network crate (the `nodes` layer never reaches `world`).
+  A node whose radio binds no network (the TIKU node) takes none.
+- Its state is saved where the node registers it: the sections `net` and, with their options, `net.ota`, `net.ip`,
+  `net.inet`, `net.poc`, `net.mms` and `net.relay`.
+- The host reaches it through the assembly (`ngfxe-assembly`'s `World`): the host's script and the network's pump
+  at the step's item 17, the internet port, the relay, the push-to-talk link, the MMSC, a suite offered over the air,
+  and the network as a person sees it (`AnyNode::network`). On a node without a network every call refuses, as a
+  phone with no network would.
+
+## An option, from flag to node
+
+An option crosses five layers on its way to the models. Each value has one home for its check, its default and its
+place in the options' identity:
+
+| Layer | Where | What it owns |
+|---|---|---|
+| the spelling | `ngfxe-args` (the command line); `ngfxe-app-model`'s `PhoneOptions::apply` (an app's phone) | the flags and a phone's choices, written into `SessionOptions` as the command line spells them; what needs no image is refused here |
+| the options | `ngfxe-emu-proto`'s `SessionOptions` | every value's default, the caps a value is judged against, the encoding the replay log's header pins |
+| the open | `ngfxe-emu-session`'s `open` | what needs the image or the board: a `--dsp` mode the build does not run, `--keys` against the keypad, the late options judged with `ngfxe-emu-spec`'s grammar |
+| the knobs | the session's `upp_options`; the assembly's `NodeKnobs::of_line` | the node's options (`UppOptions`, `TikuOptions`); the run's knobs every node takes (`RunKnobs`, `ngfxe-emu-instruments`); what the machine asks of every node (`NodeBuildOptions`); the world's options (`WorldOptions`) |
+| the node | its crate's builder | its models' configurations (`<Block>Config`, [the descriptor rule](overview.md#descriptor-rule)) |
+
+The identity has one formatter, the assembly's `options_text`. The session prints a session's options through it
+(`identity_text`) and replaces the hash the assembly made; a machine built without a session (a trial, the bench)
+keeps the assembly's own. The DSP mode folds into the hash outside the text (the session's `identity.rs`), so a
+snapshot of another mode is refused by its mode's name.
+
+A value written on both sides of a layer boundary, because neither side may name the other, is held equal where
+both are seen: the probes' and the rewind ring's caps and the poll detector's threshold by `const` assertions in the
+session (`probes.rs`, `open.rs`), the probes' defaults and the network options' names by the session's tests (the
+[copy rule](overview.md#copy-rule)).
+
+## State and saves
+
+### Sections
+
+Every model saves through `Visit` (`#[derive(Visit)]` or by hand) into one named, versioned section. A node
+composes local names from its models' leaves (`ctsi`, `mcu.arm`, `dsp.c55x`), and the machine puts the node's id in
+front (the 6230's `tiku.…`), except where a node keeps a format of record: the UPP boards keep the names their saved
+files already use, the SoC's blocks and its companion under `upp.` (`upp.ctsi`, `upp.uem`) and everything else flat
+(`ctx`, `cpu`, `lead3`), as `ngfxe-node-upp`'s `src/sections.rs` lists them. The machine's own sections (`runner`, a
+scenario's) go where the node says: on the UPP boards before `cpu`, elsewhere after the node's.
+
+The saved buffer is a section count, then each section's name, version, length and payload, little-endian
+(`ngfxe-emu-state`'s `src/registry.rs`). A load refuses an unknown, missing or duplicated section, or another version,
+before it touches a model; each model must then read its section to the last byte.
+
+### Snapshots
+
+A snapshot (D4SN, `src/d4sn.rs`) is a 64-byte header and that buffer. The header holds four identities (the machine's
+configuration, the firmware, the options that shape the machine, the die), the tick and the step count. A snapshot
+whose identities differ from the running machine's is refused before anything is touched.
+
+| Version | For |
+|---|---|
+| 2 | the HLE machine |
+| 3 | every other machine; adds a `machine` section: the node table (each agent's master, rate and gate) and an identity list (the header's identities, the DSP implementation, the behaviour number) |
+| 4 | a machine with more than one medium (the 6230's NOR and NAND): the `machine` section adds a row per medium (its slot, source, length and digest); an older build refuses the file at its header |
+
+Snapshots are taken at a step's top. `Machine::load` checks everything first: a refusal keeps the running machine, and
+a load resets the step's caches. The rewind ring (`ngfxe_emu_state::Rewind`) keeps whole-machine captures in memory,
+in the bytes a file holds.
+
+### Options and replay logs
+
+The replay log (magic `NGRL`, format 17, `REPLAY_FORMAT`; formats 10 to 17 are read) opens with a header in
+[postcard](https://github.com/jamesmunns/postcard) (a compact binary encoding of Rust data). The header pins the
+options (`SessionOptions`), the SHA-256 of each start medium and host blob, the real-time clock's state and the
+behaviour number. Then comes one record per command, keyed `(epoch, step)`; a snapshot load adds one to the epoch. The
+options have a format of their own inside the header (7, `OPTIONS_FORMAT`; 6 in log format 10), and a build writes
+the oldest format that holds the value. `ngfxe run --replay LOG` reproduces an interactive session exactly.
+
+### Media
+
+A machine's media are a list, each node's own (`PhoneIo::media`, read off its parts' roles by `ngfxe-desc`'s
+`media::of`), named `node.slot`: a UPP board's NOR is `upp.nor`; the 6230's NOR and NAND are `tiku.nor` and
+`tiku.nand`. A die is a set of files sharing a stem: `--flash` names the image's medium, and each other medium is
+the file beside it named by its slot (`final.nor`, `final.nand`). A medium with no file beside the image is laid
+erased, and the run says so. The replay log pins each medium by its SHA-256, so a replay with another file, or none,
+is refused by the medium's name.
+
+### Versions and the behaviour number
+
+A section of another version is refused, never migrated. A section may be optional, so that a snapshot without it
+still restores: a scenario's section, and the Pop-Port's accessory line (`accline`), which a snapshot of a phone made
+without the line lacks; the node then makes the line as a phone made with it would have it, nothing on it.
+
+Each node crate declares its machines' behaviour number (`BEHAVIOUR`), raised with every
+[golden move](../../CONTRIBUTING.md#golden-moves) of its machines; the assembly answers a line's and a board's
+(`behaviour`, `board_behaviour`). The number is folded in wherever a result must match the machine that made it:
+
+- the factory keys every die by its board's number, and rebuilds a die of another;
+- a snapshot (version 3 or 4) and a replay log's header carry it, and a run of another behaviour is refused or
+  reported;
+- a published image's id names it.
+
+The session's `MACHINE_BEHAVIOUR` is the UPP node's, for readers with no board in hand. `cargo xtask images` reads the
+constant's own line, never these tables. A bump adds its row below, in the commit that raises the number, with the
+moves file that recorded it.
+
+#### The UPP node's numbers
+
+`ngfxe-node-upp`'s `BEHAVIOUR`. A row names a die only where a die moved.
+
+| Number | What changed | Move |
+|---|---|---|
+| 1 | the first machine, at parity with [the reference implementation](overview.md#the-reference-implementation), the earlier emulator it was ported from (2026-09-24) | — |
+| 2 | the DSP stand-in reports a stopped song's end, so the MIDI player opens the next tune | [`2026-09-25-gallery-tones`](../../tests/golden/moves/2026-09-25-gallery-tones.moves) |
+| 3 | a stopped song falls silent at once: the notes the synthesiser sent ahead are withdrawn | [`2026-09-27-midi-stop`](../../tests/golden/moves/2026-09-27-midi-stop.moves) |
+| 4 | the stand-in's MIDI synthesiser renders the phone's own instruments and samples as the DSP's code does (`dsp` section version 6) | [`2026-09-28-midi-soundbank`](../../tests/golden/moves/2026-09-28-midi-soundbank.moves) |
+| 5 | the stand-in's speech server (voice tags, recording, playback, voice dialling) answers as the DSP's code does (`dsp` version 7) | [`2026-09-29-hle-speech`](../../tests/golden/moves/2026-09-29-hle-speech.moves) |
+| 6 | the stand-in's audio chain after the synthesiser is the DSP's: filters, compressor, music path, the tones' level (`dsp` version 8) | [`2026-09-29-hle-audio-chain`](../../tests/golden/moves/2026-09-29-hle-audio-chain.moves) |
+| 7 | the GPRS user plane: a PDP context, with the operator's IP network behind the GGSN; more layer-1 answers in the stand-in (section `net.ip`; `dsp` version 9) | [`2026-09-30-gprs-user-plane`](../../tests/golden/moves/2026-09-30-gprs-user-plane.moves) |
+| 8 | the late downlink: the stand-in drops configurations waiting for their start time when one applies at once; the network's downlink assignments as a real one's (`net.ip` version 3) | [`2026-09-30-late-downlink`](../../tests/golden/moves/2026-09-30-late-downlink.moves) |
+| 9 | the machine's own names: the default cell "ngfxe Test Net", the built-in SIM's provider name, the infrared peer's nickname; the 6220's and the 6610i's six dies moved | [`2026-10-08-test-net-name`](../../tests/golden/moves/2026-10-08-test-net-name.moves) |
+| 10 | LLE mode's radio: the MFI's receive state machine raises its events to the DSP; the 7250i's die moved | [`2026-10-14-mfi-fsm-event`](../../tests/golden/moves/2026-10-14-mfi-fsm-event.moves) |
+| 11 | LLE mode: the Lead3 takes a change of INTM five packets on, and the MFI's transmit state machine raises its events to the DSP; the 7250i's two dies moved | [`2026-10-15-intm-latency`](../../tests/golden/moves/2026-10-15-intm-latency.moves) |
+| 12 | the FM radio's air: six stations of the emulator's own on every phone with a TEA5767 | [`2026-10-21-fm-stations`](../../tests/golden/moves/2026-10-21-fm-stations.moves) |
+| 13 | a `--mic` sound is heard from the moment the microphone's path comes on | [`2026-10-23-mic-from-path`](../../tests/golden/moves/2026-10-23-mic-from-path.moves) |
+| 14 | the built-in sounds: a call's far end by its number, the stations' music, the microphone's default sample | [`tests/golden/moves/`](../../tests/golden/moves/), of 2026-10-24 |
+| 15 | the operator's provisioning settings mark their access point for the internet, so the 3220's Java reaches the network through it | [`2026-10-25-cp-internet`](../../tests/golden/moves/2026-10-25-cp-internet.moves) |
+| 16 | a message for a phone that did not answer its page is marked not reachable and paged again at the phone's next contact (`net` version 4) | [`2026-10-25-sms-retry`](../../tests/golden/moves/2026-10-25-sms-retry.moves) |
+| 17 | the codec interface's frame sync rises one word slot after a frame's end, so the later DSP generation's audio start no longer loses the MFI's requests; the 5140's die moved | [`2026-10-26-codec-sync`](../../tests/golden/moves/2026-10-26-codec-sync.moves) |
+| 18 | a call's far end and the microphone's default sample are asked of the host ahead, so the far end starts at the call's activation | [`2026-10-30-far-end-ahead`](../../tests/golden/moves/2026-10-30-far-end-ahead.moves) |
+| 19 | a basic headset on a ready Pop-Port reaches the phone | [`2026-11-01-headset-line`](../../tests/golden/moves/2026-11-01-headset-line.moves) |
+| 20 | the built-in sounds cut to three pieces of music and the project's own test patterns | [`2026-11-01-three-pieces`](../../tests/golden/moves/2026-11-01-three-pieces.moves) |
+| 21 | the 3220's Left and Right keys on their port lines latch and clear as the hardware's | [`2026-11-03-3220-side-keys`](../../tests/golden/moves/2026-11-03-3220-side-keys.moves) |
+| 22 | the boot ROM's discovery mode leaves the saved state and the report (`runner` version 2) | [`2026-11-13-bootrom-discovery`](../../tests/golden/moves/2026-11-13-bootrom-discovery.moves) |
+| 23 | the operator's own pages come from the gateway's page renderer, in the markup the browser's `Accept` asks for | [`2026-11-13-operator-pages`](../../tests/golden/moves/2026-11-13-operator-pages.moves) |
+| 24 | the operator's network names 25 character sets by their numbers, where it named four or five | [`2026-11-13-charset-names`](../../tests/golden/moves/2026-11-13-charset-names.moves) |
+| 25 | the FM receiver modelled once: the TEA5767 is `ngfxe-part-wireless`'s tuner behind the pin kit's three-wire decoder (`upp.stwire` version 2; sections `tea5767`, `three_wire`) | [`2026-11-13-fm-tuner-part`](../../tests/golden/moves/2026-11-13-fm-tuner-part.moves) |
+| 26 | the operator's welcome after the first registration is every settings the phone takes, in its form: the internet's and the MMS settings, and the push-to-talk client's on the 5140 | [`2026-12-01-welcome-per-phone`](../../tests/golden/moves/2026-12-01-welcome-per-phone.moves) |
+| 27 | the downlink's acknowledged mode: a block the phone reports missing goes again, and a resource request ends the uplink TBF the phone left (`net` version 5) | [`2026-12-01-downlink-arq`](../../tests/golden/moves/2026-12-01-downlink-arq.moves) |
+| 28 | a camera transfer restarted on a frame not yet read whole is due at once, so a DMA resends the held frame without waiting for the sensor's next one | [`2026-12-01-camera-held-frame`](../../tests/golden/moves/2026-12-01-camera-held-frame.moves) |
+| 29 | an MMS message's `Date` counts from 1970, as the MMS format does: a message at the default epoch is dated 2026-01-01, not 1996 | [`2026-12-02-mms-date`](../../tests/golden/moves/2026-12-02-mms-date.moves) |
+| 30 | a new downlink TBF waits until the phone has left the last one's T3192: assigned there, the 6220 kept the old TBF's final ack and its page was lost until TCP sent it again; with pages converted, the operator's gateway passes a Java app's descriptor and archive whatever the browser's `Accept` names, so the 5140 and the 3220 download apps; the operator's TCP takes its first round trip from the handshake and keeps its retransmission timer running while data is outstanding, its timeout never shorter than the initial 4 s (RFC 6298; the 6220 in LLE mode acknowledges a page's first segment up to 3.3 s after it went), so a slow page is not sent twice and a segment lost after a partial ACK goes again in time | [`2026-12-04-downlink-t3193`](../../tests/golden/moves/2026-12-04-downlink-t3193.moves) |
+| 31 | the network's own name is "ngfxe" (it was "ngfxe Test Net"), as its short name and the SIM's provider name already were: the phone keeps it in its permanent memory, so the dies, the boots and the starts move, and the idle and settings screens show it; with pages converted, a Java app's HTTP request (no browser `Accept-Charset` and not a picture's types, or over WSP its own `Accept`) gets its answer as served, not made into a page | [`2026-12-04-network-name`](../../tests/golden/moves/2026-12-04-network-name.moves) |
+
+#### The TIKU node's numbers
+
+`ngfxe-node-tiku`'s `BEHAVIOUR`, raised with every change of a TIKU machine's behaviour while the family is brought
+up. No golden runs on a TIKU build, so a bump has a moves file only where it shares the UPP node's.
+
+| Number | What changed |
+|---|---|
+| 1 | the first machine: the firmware to its scheduler, the DSP cores held |
+| 2 | the two DSPs' sides of the fabric, their memories and views, and their cores on their own code |
+| 3 | the panel, the keys, the SIM, the loop tests' wiring, the codec interface and the display transfer: the idle screen |
+| 4 | the A-DSP's mail interrupts the MCU, the DSPs see the MCU's SDRAM, the A-DSP's sound reaches the host: the start-up tune, no reset after the idle screen |
+| 5 | the direct keys on the keypad's port lines: the menus opened and moved through |
+| 6 | the boot ROM's discovery mode leaves the saved state, with the UPP node's 22 ([`2026-11-13-bootrom-discovery`](../../tests/golden/moves/2026-11-13-bootrom-discovery.moves)) |
+
+## Determinism
+
+The same image, die, options and inputs give the same bytes anywhere: integer arithmetic, exact clock ratios, ordered
+events, no host time or randomness below the host crates, every host input logged with its step, and one thread for
+the machine. The translators compile on other threads, but when a block arrives never changes the state
+(`tests/tests/xlat_schedules.rs`).
+
+## Run-ahead
+
+### Why
+
+In LLE mode the step runs the Lead3 DSP millions of times a guest second, a few instructions each time, yet mostly only
+the DSP works, and long stretches of its code touch nothing anyone else sees. Run-ahead lets a processor run past
+step boundaries to the next event that matters, with every observable byte as if it had stopped at each boundary.
+
+### The rule
+
+A step is pure when the DSP did nothing anything else could observe in it (no I/O access but to a quiet port, no
+write to memory another master or device reaches, nothing printed or raised) and nothing is due at its end. Running the
+DSP through consecutive pure steps in one run is exact. The step in which an event happens is taken whole; the next
+device phase's due, the machine's horizon and the MCU waking bound a run before it starts.
+
+With two DSPs, one runs past a step's end only while the other is gated; while both run, each stops at every
+step's boundary, by index. A gated DSP wakes only where a crossing run has ended anyway. The node supplies the MCU's
+gate as a predicate (`StepNode::step_agent_runs`); a core asks its bus whether to yield or cross through one trait
+(`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two DSPs to it.
+
+### Where it lives
+
+| Lever | Where |
+|---|---|
+| the DSP-only batch: many DSP steps in one node call while the MCU sleeps | `ngfxe-node-upp`'s `src/dsp_batch.rs` |
+| run-ahead: the core asks the bus at each step's edge whether to cross it | `Lead3::run_ahead`, `StepCrossing::cross_step` |
+| the wait-loop skip: a DSP loop that only reads, fast-forwarded | `ngfxe-cpu-c55x`'s `src/spin.rs` |
+| a repeated `NOP`, a loop on a steady port: passed as time | `ngfxe-cpu-c55x`'s `src/nopwait.rs`, `src/pollwait.rs` |
+| quiet ports and device phases: not events | `ngfxe-node-upp`'s `src/quiet.rs`, `src/phases.rs` |
+| the MCU's idle loop, run virtually | `ngfxe-node-upp`'s `src/mcu_wait.rs` |
+| the MCU lead: the MCU first over its pure stretch, then the DSP | `ngfxe-node-upp`'s `src/mcu_lead.rs` |
+| an MCU delay loop in closed form | `ngfxe-cpu-arm`'s `src/mgba/count.rs` |
+| translated blocks inside these runs | [the code translator](processors-and-dsp.md#the-code-translator) |
+
+HLE mode does not run ahead: its DSP is a model in the device phase, not a core.
+
+### How it stays exact
+
+- None of it is state, and a snapshot is taken only at a step's top, which every run ends before.
+- Each lever can be turned off, so a trial can compare: most by a speed switch (`speed`, in `ngfxe-node-upp`'s
+  `src/surface.rs`), on as built and set by the host through `SessionInputs::speed`; the repeated-`NOP` and poll waits
+  by the trials' knob (`UppNode::nop_wait_knob`); the DSP's translator by `SessionInputs::dsp_interpret`.
+- The trials compare machines: `tests/tests/lle_batch.rs`, `tests/tests/lle_interleave.rs` and `ngfxe-node-upp`'s
+  `tests/lle/` run the levers on and off from one state, and the snapshots must be byte-identical at every point.
+  Audit mode compares each batch with as many general steps.

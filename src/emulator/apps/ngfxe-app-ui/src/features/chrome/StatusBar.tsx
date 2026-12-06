@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: MPL-2.0
+// The shell's status bar: 32 px, or the small control's height where taller (40 px in the comfortable density; one
+// source, `../../shared/layout/barHeights.ts`), plus the bottom and side safe areas where the page is laid out under
+// the system's bars. What stands at its end (the frame's `bottomEnd`, a stage's controls) shares its ground
+// (`./StatusBarEnd.tsx`).
+
+import type { ReactNode, Ref } from "react";
+
+import { cn } from "@ngfxe/ui-kit/utils";
+import { BAR_HEIGHT } from "../../shared/layout/barHeights";
+
+/** The bar's ground, its own and its end's: height, edge, the page's ground, the home indicator's room. */
+export const BAR_GROUND = cn(
+  BAR_HEIGHT.status,
+  "flex shrink-0 items-center bg-background pt-0.5 pb-[env(safe-area-inset-bottom,0px)] text-note text-muted-foreground hairline-t select-none",
+);
+
+/** The status bar; `joined`: something stands at its end (`StatusBarEnd`), which keeps the window's edge. Its first
+ *  words start where the top bar's wordmark does. `away`: it has nothing to say, so it is out of sight and takes no
+ *  room, its words still read by assistive technology (a live region that is there before its words come says them). */
+export function StatusBar({
+  children,
+  className,
+  ref,
+  joined = false,
+  away = false,
+}: {
+  children: ReactNode;
+  className?: string;
+  ref?: Ref<HTMLElement>;
+  joined?: boolean;
+  away?: boolean;
+}) {
+  return (
+    <footer
+      ref={ref}
+      className={cn(
+        away
+          ? "sr-only"
+          : [
+              BAR_GROUND,
+              "gap-3",
+              "pl-[max(0.75rem,calc(env(safe-area-inset-left,0px)+0.25rem))]",
+              joined ? "pr-0.5" : "pr-[max(0.75rem,env(safe-area-inset-right,0px))]",
+            ],
+        className,
+      )}
+      data-status-bar-away={away ? "" : undefined}
+      data-status-bar=""
+    >
+      {children}
+    </footer>
+  );
+}

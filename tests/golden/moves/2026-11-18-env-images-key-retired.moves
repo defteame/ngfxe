@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-18): env.json names its registry by `registry` alone. The reader, its check, the page's reader
+# and the generated `EnvFile` pass over an `images` key as any unknown key, and a file with no `registry` reads ngfxe's
+# public registry (and its `connect-src`). A registry on another site keeps its check and its words.
+#
+# Fails without it [C:run]: ngfxe-app-model's
+# `env::tests::a_build_with_no_environment_reads_ngfxes_public_registry_and_its_policy_allows_it` and the web app's
+# `env.test.ts` "names the registry". No machine or A/B output moves.

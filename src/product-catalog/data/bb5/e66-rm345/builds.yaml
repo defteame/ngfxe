@@ -1,0 +1,55 @@
+schema: 7
+designator: "RM-345"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-345"
+    packages: 4
+    mcu_sw_versions: 4
+    first_version: "110.07.126"
+    last_version: "400.21.013"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: EN LTA NAM"
+census_packages: 1
+
+builds:
+  - build: "f7f998b66277b532932e92fde39d5b3a884f85ad4687de5a7036c6ce2ae7e538"
+    version: "400.21.013"
+    version_source: "sw.txt"
+    date: "24-10-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-343"
+    asic_ids:
+      - "0003192101002003"
+      - "0003192101011103"
+      - "000C192101002003"
+      - "000C192101011103"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm343_400.21.013_prd.c00"
+        size: 69990154
+        sha256: "f7f998b66277b532932e92fde39d5b3a884f85ad4687de5a7036c6ce2ae7e538"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00400000"
+        size: 1750592
+        code_id: "8e097731b0ad17982cd509404bb964d338ccf6cff9e3c73ed53b7cda351bd980"
+    packages:
+      - file: "RM-345_LTA_400.21.013_v7.0.exe"
+        size: 104942292
+        sha256: "a57bc433ac0d3785fb6752bc3f35d0dd33ee4a6539b9d8fb136233003303801f"

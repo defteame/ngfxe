@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-19): before any key-map text is read, a phone opens with the map the page is told, the web's
+# built-in bindings (`KeyBindings::web_default`: `keymap.ini` and `keymap-web.ini`'s `[keys.web]`). Escape, F11 and F12
+# press nothing, before a text is read as after; the red key stays on F4 and NumpadSubtract, the charger on C, the
+# power key on P. Without it `KeyMap::builtin()` bound Escape (the red key), F11 (the charger) and F12 (the power key).
+#
+# Fails without it [C:run]: `ngfxe-app-shell`'s `before_any_text_a_phone_opens_with_the_map_the_page_is_told`. No
+# machine or A/B output moves.

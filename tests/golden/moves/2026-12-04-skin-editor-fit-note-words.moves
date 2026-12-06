@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): the skin editor's fit notes name keys, lights and displays as words in a sentence. The
+# keys' note read "Grey has no place for Headset button, Charger, Headset or SIM card"; it now reads "Grey has no place
+# for the headset button, charger, headset or SIM card" (each key's title in lower case but for an acronym). A light or
+# display is said by its name for people ("the keypad light", "the Fun Shell's lights", "the outer screen"), not by its
+# id.
+#
+# Moves in the shot matrix: skin-editor-findings at 820, 1024, 1180, 1440 and 1920, both modes, both pointers.
+# Shot-matrix baselines retaken. No machine or A/B output moves.

@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-04): a running phone's top bar starts, after the wordmark, with the way Home the other pages'
+# bars have: ← Home, with no title (the phone's name stands once, in the bar's middle), then a rule and the menus. Home
+# asks as Stop asked (Stop's dialog; a failed phone at once); the bar's Stop button is gone. Stop's dialog given up
+# (Cancel, Escape) gives the keyboard back to what asked, or to the bar's Home where that is gone (the Phone menu's
+# Stop…, the palette's). The links (Privacy, the website, the source) stand at the bars' right between rules: where Stop
+# stood on a running phone's bar, after Skin editor on Home's (the rule after them gone on a phone-sized page). Where a
+# running phone's bar has no room it gives way by measure (Home's word, the palette's hint, Overrides, the environment's
+# name, Privacy), so it no longer runs past its end under about 710 px. The Skins page's New skin… with its sign alone
+# keeps an icon button's width.
+#
+# Fails without it: shells.test.tsx (the way Home first and alone, Home asking and stopping, the keyboard back to Home
+# from each way Stop is asked, a failed phone at once, the links where Stop stood, the give-way's order),
+# HomeBar.test.tsx (the links beside the tools), ProjectLinks.test.tsx (the rules either side), Skins.test.tsx (New
+# skin…'s width), StopDialog.test.tsx and live.test.tsx (Stop's dialog asked by Home).
+#
+# The shots it moves [C:run: the shot matrix against the base commit, both modes and pointers; the running phone's
+# screens phone, phone-dialogs, phone-failed, start-failed, starting and phone-relay at 390, 820, 1024 and 1440 px;
+# Home's home, home-empty, home-unrunnable, instance, model, model-none, model-downloading, new-phone and configure at
+# 360, 390, 820, 1024 and 1440 px; again on the combine's newer base, phone and phone-dialogs at 1440 px and skins at
+# 360 and 390 px]: only the top bar's band, but for the open menus of phone-menubar-*, which stand further right, and My
+# skins' head. Every running phone's state with the top bar (820 px and wider): phone, phone-diag, phone-palette*,
+# phone-section-*, phone-config-*, phone-menu-collapsed, phone-menubar-* (under a mouse), phone-view, phone-theme-menu,
+# phone-toast, phone-keymap, phone-failed, phone-relay and every dialog-* but dialog-credits and dialog-diagnostics at
+# 820 px, whose dialog covers the bar. Every state of Home's bar at every window: home*, palette-*, instance-*, model-*,
+# new-phone* and configure*, but at 360 and 390 px the ones whose sheet or dialog covers the bar (configure*,
+# new-phone*, home-dialog-diagnostics, home-dialog-keymap-editor, instance-snapshots) and home-dialog-diagnostics at 820
+# and 1024 px. The skins states at 360 and 390 px (the links at the bar's right; New skin… with its sign alone wider
+# under a finger, where the matrix's own target check found it 42 x 44 px in 32 shots of the base and in none after),
+# but where a preview or the New skin dialog covers the bar: skins-preview, skins-library-preview, skins-long-preview
+# and skins-library-new at 360 px, skins-library-preview and skins-long-preview at 390 px; at 390 px under a finger
+# skins-duplicate-replace's page stands 5 px lower under its sheet. Not moving: the phone's window (390 px and the other
+# phone-shaped windows, turned included: no top bar, so phone-sheet-full and phone-bar-collapsed), phone-immersive (its
+# bar slid away), starting and start-failed. By the same bars, not run: the running phone's phone-lit*, phone-keys*,
+# phone-vibra*, config-sensors*, compass-ask and sounds-* at 820 px and wider; the skins* states from 600 px and the
+# skin editor's skin-editor* and skin-structure-* (Home's bar: the links at its right). No machine or A/B output moves.

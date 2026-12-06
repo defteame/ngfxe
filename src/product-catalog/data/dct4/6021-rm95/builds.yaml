@@ -1,0 +1,249 @@
+schema: 7
+designator: "RM-95"
+census: "joined"
+
+library: []
+census_packages: 7
+
+flash_ids:
+  - "0020:8804"
+  - "0020:8826"
+  - "0020:882E"
+  - "0089:8809"
+  - "00EC:22E8"
+  - "00EC:22F8"
+
+builds:
+  - build: "427c97ea82bb624f985560da02e03a110e809639e476288f422e95d12ff92ce7"
+    version: "03.83"
+    version_source: "identity-block"
+    date: "21-03-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-94"
+      - "RM-95"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm94__03.830"
+        size: 8710237
+        sha256: "eea1f269b3bd8fb35f83660c2d619767e7f00681232b1c5119dfec74a43e2f09"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594428
+        code_id: "a490452fe378f37e3f5bd46bda6d22bf5b6486a85eb952dc368b42765c082985"
+    packages:
+      - file: "RM-94dp_v_1.00__mcu03.83.exe"
+        size: 20100528
+        sha256: "e069676c3b6bc27fb6980f399c6919ce684ed190e916139aa6c22fa5e3055794"
+  - build: "f796d367f19784f33812e8c3e64d35dede5d17f04ba3b49fc283246a7a53c3ee"
+    version: "03.93"
+    version_source: "identity-block"
+    date: "30-06-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-94"
+      - "RM-95"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: "17f493006fc46df4b0ce992f83fd4eddeb0435aca716f1d5c7aae1ffd0eb5254"
+    images:
+      - role: "mcu"
+        name: "rm94__03.930"
+        size: 8713341
+        sha256: "ba544d418737084bf049be0c1a3abc60b2215df9f1976813c3f390b4b0383c92"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 594428
+        code_id: "bb512415e9ad80ab3f1ecdec1713b863767b40b2020ee58c9351612497d1f0aa"
+    packages:
+      - file: "RM-94dp_v_2.00_mcu03.93.exe"
+        size: 23558322
+        sha256: "cb4a41d69e67da099259456023ed2f1aa3325ff1fb5a08f54e1a6f56c6798453"
+  - build: "8ad1bae29f7d7ac89edc7fca465ea81256a76cce1d73597e16fe915e0224c0db"
+    version: "04.10"
+    version_source: "identity-block"
+    date: "07-09-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-94"
+      - "RM-95"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm94__04.100"
+        size: 8815269
+        sha256: "ab656994aa554d7de98b86950da45249d4435fa809e6e22323a601c6e0da00ce"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596220
+        code_id: "9e8e818d53a7306985eec28b03eb9aed79f1ebeea2f3dcb7919b3262ae4a1076"
+    packages:
+      - file: "RM-94dp_v_3.00_mcu04.10.exe"
+        size: 23343518
+        sha256: "9925954ba2c2379d1905ef394440ae402d5413ed0d4b5ca21213f3e4dd7e1423"
+  - build: "3dcc71a576919fa9c9d508bfc3cc91c970a8980c08cf43656a75fd030ad032f6"
+    version: "04.50"
+    version_source: "identity-block"
+    date: "19-12-05"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-94"
+      - "RM-95"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm94__04.500"
+        size: 8827899
+        sha256: "f4e164f179bdb68155204ee7538aade38eea99bfdc1cf2f855bca60e32176477"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "7293f9b98b77757b9168e15e134fa1e547c2afa24e474489518ef45fef75f635"
+    packages:
+      - file: "RM-94dp_v_4.00_mcu04.50.exe"
+        size: 24098762
+        sha256: "a99ee7609029cb65329858bae60d6959d005d0b10696e70c59cc4287fcae1529"
+  - build: "ab55f207314a09e014a196bb7120b5bb9106eb8e33c11e12b0bf6ff09b9a7a86"
+    version: "04.80"
+    version_source: "identity-block"
+    date: "23-03-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-94"
+      - "RM-95"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm94__04.800"
+        size: 8830139
+        sha256: "eeaed3f3f659662fb400e8e7655d41c66a9d13d9547436a5d5cc858ab8853368"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "e91a3e5f7782b7cc288115938a991681d121062663e0988f23a37420c40b83a5"
+    packages:
+      - file: "72033435_RM-94dp_v_4[1].10__mcu04.50.exe"
+        size: 14303617
+        sha256: "05637ce421c10c683ed781c3dbe0299335a7038c9e424bfa1e2575cf8de61b7f"
+  - build: "c43af143ec910a9fd42012a31df08744be9ff55f464f7cbe720aac95859af586"
+    version: "04.90"
+    version_source: "identity-block"
+    date: "09-05-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-94"
+      - "RM-95"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm94__04.900"
+        size: 8830111
+        sha256: "ce1fae9b9cacf93fc199c0d0b3404712dc0df1b4a249d3316592b714a551ad92"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "ee958f4cde53f044cf4820a018ec9288f8683412eb20308910bd41e6c0abea17"
+    packages:
+      - file: "RM-94dp_v_5.00_mcu04.90.exe"
+        size: 25441044
+        sha256: "574979d669921e76f1b0c825903a84f1facb2e0d64ab4e2c90b27a3a7d2b92a4"
+  - build: "5cffe8ac1b032b01d5eaaca8081ddf2f27827747fdaeb39eb8ab519d16018f44"
+    version: "05.22"
+    version_source: "identity-block"
+    date: "23-05-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-94"
+      - "RM-95"
+    asic_ids:
+      - "1130"
+      - "1131"
+      - "2140"
+      - "2141"
+      - "2142"
+      - "2143"
+      - "3160"
+      - "3161"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm94__05.220"
+        size: 8833827
+        sha256: "373fa39f92f7902c0c4e2d0bd54c3a196673a856dca00cb3df441a2744dce225"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 596476
+        code_id: "50f0a3a9fb5ffc858b99280058e0ded406c5d40544deaab67202ca080c298a3f"
+    packages:
+      - file: "101753088_RM-94dp_v_6[1].00_mcu05.22.exe"
+        size: 26559552
+        sha256: "20594359f47598f73e0ea71a65647379619406b230a8738f26b141e9f79a4cea"

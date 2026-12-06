@@ -1,0 +1,140 @@
+schema: 7
+designator: "RH-4"
+census: "joined"
+
+library:
+  - row: 29
+    designator: "RH-4"
+    packages: 4
+    mcu_sw_versions: 4
+    first_version: "03.20"
+    last_version: "05.30"
+    source: "prior:manifest row 29"
+census_packages: 4
+
+flash_ids:
+  - "0001:227E"
+  - "0001:277E"
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0089:8808"
+  - "0089:8809"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+
+builds:
+  - build: "d641dfec2de4dd2737b04f38299ba84ad3af576345d133e90108abfc55526018"
+    version: "03.20"
+    version_source: "identity-block"
+    date: "13-07-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-4"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh4_2903.200"
+        size: 6554229
+        sha256: "d0f032aa0fe26b956f49212c9c58ae666de7c3535215e44aec094e754d232082"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "f34f462d11cfd5b760279fbb6878a377998ed9ba9079dd5539bf90916f912d3b"
+    packages:
+      - file: "6108_dp_prod_v_1_00_mcusw3_20.exe"
+        size: 23933116
+        sha256: "cbd3fa7cd0fd3fd885fa012cd2e6e9a59f559708ee3c669c53bc610c36744adb"
+  - build: "37e2995ff51e63da346defb045488c28987657cea666c829e959f210dce79f64"
+    version: "04.02"
+    version_source: "identity-block"
+    date: "23-09-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-4"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh4_3904.020"
+        size: 6533135
+        sha256: "d89a178960a83e37ce666a5eff352ed46586673155bc35cb6e382d12807d904f"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "60ab1e7f8c7579dbb8802e0ec1cee72f89f4f210b93881339caaef2279247405"
+    packages:
+      - file: "rh4_402.exe"
+        size: 23917900
+        sha256: "310b3ab2dbb4ab695b0f2ac6cd8b93431d8fd69410228ee5a6a132ea50e9152d"
+  - build: "ceb871d1e9684cfa20e3de50c7f54b1f8f8e78314d1fcf1cfefefafd1a249dab"
+    version: "05.04"
+    version_source: "identity-block"
+    date: "18-02-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-4"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh4_0805.040"
+        size: 6628435
+        sha256: "f254d21be87d07b63dde2b42a88a9e540bc68508031b612e8a916bc8ffece7ed"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "fbbb8e60836719972cba154a36461277ad75cf7338784d98d7635917dfe5469a"
+    packages:
+      - file: "RH-4_dp_prod_v_5_10_mcusw5_04.exe"
+        size: 28694613
+        sha256: "f26afc2cb700caec39c04ee909dea70fa6f5270b6b1fa18a7d39bc4cc3a479d1"
+  - build: "13a11fda6121e93f5af070e00eadbb087a39fd17f4f2eb759c8e56bca6eba295"
+    version: "05.30"
+    version_source: "identity-block"
+    date: "06-12-04"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-4"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "rh4__05.300"
+        size: 6602911
+        sha256: "874d21776749b14b6d8f63a998f9f8bb8539350f37081789e606e14ba695f748"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "f50dd7dd289e35d2ce85cdd5ae8f9db5cc3a70c6826e5dd8df9a91d4c03929b0"
+    packages:
+      - file: "RH-4dp_v_6.00_mcu05.30.exe"
+        size: 16783877
+        sha256: "727b943d83577bb6396844d393105b9b841f69b7d736c61a902cb278b5ff7781"

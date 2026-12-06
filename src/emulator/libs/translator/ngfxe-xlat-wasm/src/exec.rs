@@ -1,0 +1,1194 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The executor: [`ngfxe_xlat::exec::Executor`] over wasm modules generated at run time. It lowers each block
+//! ([`crate::lower`]), gathers blocks into modules ([`WasmOptions::batch`]), hands each module to a [`Host`] and calls
+//! a block through the core's function table.
+//!
+//! **While a block waits for its module** the safe executor runs it ([`Waiting::Safe`], the default: 0.77 times the
+//! interpreter's speed). [`Waiting::Interpret`] declines it instead, which made five times the blocks on the FR call
+//! (the translator makes a block at every bundle the interpreter stops at). Either way the results are the
+//! interpreter's.
+//!
+//! A chain point's exit carries the point, and the run calls the successor through the table where its link holds
+//! ([`Lowering::chain`](crate::lower::Lowering::chain)); links within one group function are followed in its code
+//! ([`WasmOptions::in_function`]). A bundle whose fetch misses the Lead3's instruction cache fills it through the
+//! module's `fill` import and runs on (`ngfxe_xlat::ir::Inst::Fill`). Blocks may be made on a second worker
+//! ([`Host::maker`], [`crate::maker`]); a making it can no longer answer comes back as [`Made::Lost`] and is made again
+//! later. Hot blocks are lowered again into group functions of their own ([`WasmOptions::regroup_after`]).
+
+use alloc::boxed::Box;
+use alloc::vec::Vec;
+use core::marker::PhantomData;
+
+use ngfxe_xlat::exec::abi::{chain_exit, chain_point};
+use ngfxe_xlat::exec::{self as xe, Caps, Ctx, Executor, HeldLink, Job, Link, Made, Safe};
+use ngfxe_xlat::field::W;
+use ngfxe_xlat::guest::{Block as _, Guest};
+use ngfxe_xlat::ir::Func;
+use ngfxe_xlat::wire::Wire;
+use wasm_encoder::Function;
+
+use crate::lower::{CELL_CHECKS, Cell, Frag, GroupBlock, Lowering, frag, lower_group, module, module_named};
+
+/// JavaScriptCore's `maximumOMGCandidateCost`: a function whose code passes this many bytes never leaves its baseline
+/// tier for the optimising one (WebKit's `BBQJIT` and `WasmOperations`' tier-up checks, Safari 26).
+pub const JSC_OMG_LIMIT: usize = 100_000;
+
+/// The default [`WasmOptions::group_bytes`]: under [`JSC_OMG_LIMIT`] with room for a group's own code (its `br_table`,
+/// a label a block).
+pub const GROUP_BYTES: u32 = 96_000;
+
+/// The default [`WasmOptions::regroup_after`]: about 15 guest seconds of a call in JavaScriptCore, by when its hot
+/// code is made.
+pub const REGROUP_AFTER: u64 = 15_000_000;
+
+/// The most bytes a block's case and a chain point's link add to a group function (`crate::lower::lower_group`).
+const CASE_BYTES: usize = 24;
+const LINK_BYTES: usize = 40;
+
+/// What a host did with a module ([`Host::submit`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Submit {
+    /// Compiled and instantiated: its first block's table index (the others follow), or why not.
+    Done(Result<u32, &'static str>),
+    /// Compiling elsewhere (a promise, another worker): the ticket [`Host::poll`] will name.
+    Later(u32),
+}
+
+/// The engine a module is compiled and run by, for guest `G`'s blocks.
+pub trait Host<G: Guest> {
+    /// Compiles and instantiates `module` of `n` blocks and returns the table base its element segment fills (the
+    /// module's `x.base`).
+    ///
+    /// # Errors
+    /// Why the module was not compiled or instantiated (the blocks then stay with the interpreter).
+    fn instantiate(&mut self, module: &[u8], n: u32) -> Result<u32, &'static str>;
+
+    /// Hands `module` over to be compiled: done now ([`Host::instantiate`], the default) or later.
+    fn submit(&mut self, module: Vec<u8>, n: u32) -> Submit {
+        Submit::Done(self.instantiate(&module, n))
+    }
+
+    /// A module handed over earlier that is now instantiated: its ticket and base (or why not); `None` while none is.
+    fn poll(&mut self) -> Option<(u32, Result<u32, &'static str>)> {
+        None
+    }
+
+    /// Runs block `entry` of the function at table index `index` over `ctx`. Returns its exit site, a chain point
+    /// above its 16 bits ([`ngfxe_xlat::exec::abi::chain_exit`]), and above bit 32 the slot of the block that left plus
+    /// one (links followed in the function's code may have moved the run on).
+    fn call(&mut self, index: u32, entry: u32, ctx: &mut Ctx<'_, G>) -> i64;
+
+    /// Seconds by the host's clock (the statistics' times; 0 without one).
+    fn now(&self) -> f64 {
+        0.0
+    }
+
+    /// Whether a worker beside this one makes blocks ([`crate::maker`]). None by default.
+    fn maker(&self) -> bool {
+        false
+    }
+
+    /// Whether a making on the second worker may ask for a further round ([`Caps::rounds_away`]). False by default: the
+    /// core's worker takes answers only between slices, so a round costs a slice.
+    fn maker_rounds(&self) -> bool {
+        false
+    }
+
+    /// The host's count of a warm start's makings ahead of their first meeting ([`Caps::warm_ahead`]); `None` by
+    /// default (the dispatcher's option).
+    fn maker_warm_ahead(&self) -> Option<u32> {
+        None
+    }
+
+    /// Hands making `id`'s job ([`crate::maker::job`]) to the maker: whether it took it. Refused by default.
+    fn make(&mut self, id: u64, job: Vec<u8>) -> bool {
+        let _ = (id, job);
+        false
+    }
+
+    /// A making's id and answer ([`crate::maker::Maker::make`]; empty where its worker stopped); `None` while none is
+    /// back.
+    fn made(&mut self) -> Option<(u64, Vec<u8>)> {
+        None
+    }
+}
+
+/// What a block waiting for its module does when entered.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Waiting {
+    /// Declined: the interpreter runs its bundles ([`Executor::ready`] false).
+    Interpret,
+    /// Run by the safe executor.
+    #[default]
+    Safe,
+}
+
+/// How the executor works.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WasmOptions {
+    /// Blocks a module holds: a batch is compiled when this many wait (1: a module a block, at once).
+    pub batch: u32,
+    /// A waiting block entered this many times has its batch compiled however small (0: only full batches and
+    /// [`WasmExec::flush`]).
+    pub flush_after: u32,
+    /// What a waiting block does when entered.
+    pub waiting: Waiting,
+    /// How blocks are lowered.
+    pub lowering: Lowering,
+    /// The most bytes of code in a group function (under [`JSC_OMG_LIMIT`]); 0: a function a block. The engines count
+    /// calls toward their optimising tier per function, so a group's blocks share one count.
+    pub group_bytes: u32,
+    /// A diagnostic: a name section in each module (`x<n>`, functions `m<n>s<slot>k<blocks>`) for engines' profilers.
+    pub names: bool,
+    /// Links between blocks of one function followed in its code, reading each link's [`Cell`] (no call and no return
+    /// to the run); a batch's blocks are grouped by the links among them. With
+    /// [`Lowering::chain`](crate::lower::Lowering::chain).
+    pub in_function: bool,
+    /// How many of a warm start's makings may be in flight ahead of their first meeting (`Caps::warm_ahead`), unless
+    /// the host names a count ([`Host::maker_warm_ahead`]). `Some(0)`: none (they would queue before the run's own);
+    /// `None`: the dispatcher's option.
+    pub warm_ahead: Option<u32>,
+    /// Hot blocks placed together again (with [`WasmOptions::in_function`]): after this many block entries, the blocks
+    /// holding [`WasmOptions::regroup_share`] of them go into new group functions, a chain's blocks together. A batch
+    /// mixes hot and cold blocks, so this keeps hot code dense. Again after four times as many entries, up to
+    /// [`WasmOptions::regroup_rounds`] placements. 0: never (lowered code is then not kept).
+    pub regroup_after: u64,
+    /// The share of the entries counted the blocks placed again hold, per mille ([`WasmOptions::regroup_after`]).
+    pub regroup_share: u32,
+    /// How many placements ([`WasmOptions::regroup_after`]).
+    pub regroup_rounds: u32,
+}
+
+impl Default for WasmOptions {
+    fn default() -> WasmOptions {
+        // modules of 64, blocks grouped under JavaScriptCore's limit: measured faster than a function a block in
+        // modules of 16, in JavaScriptCore and V8
+        WasmOptions {
+            batch: 64,
+            flush_after: 16,
+            waiting: Waiting::Safe,
+            lowering: Lowering::default(),
+            group_bytes: GROUP_BYTES,
+            names: false,
+            in_function: true,
+            warm_ahead: Some(0),
+            regroup_after: REGROUP_AFTER,
+            regroup_share: 990,
+            regroup_rounds: 1,
+        }
+    }
+}
+
+/// **A compiled block's code**: its slot in the executor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Code(u32);
+
+/// Where a module's block lands: its slot, its function's index in the module, its entry in that function.
+type Place = (u32, u32, u32);
+
+/// A block's state.
+enum Slot {
+    /// Waiting for its module: its safe code or its IR until first entered, and its entries.
+    Waiting {
+        safe: Option<xe::Code>,
+        ir: Option<Box<Func>>,
+        entries: u32,
+    },
+    /// In the table: the function's index, the block's entry in it.
+    Ready(u32, u32),
+    /// Its module failed: the interpreter (or its safe code) runs it.
+    Failed(Option<xe::Code>),
+}
+
+/// A link's checks as a cell holds them ([`Cell::checks`]), when a group function's code can make them: at most
+/// [`CELL_CHECKS`] (a link may make more, which the executor's run then follows), each of a register no wider than 32
+/// bits, on a mask within its width, whose four bytes from its offset lie in the register file.
+fn cell_checks<G: Guest>(h: &HeldLink) -> Option<[[u32; 4]; CELL_CHECKS]> {
+    // a link that checks the instruction cache's blocks, a tripwire's age as the run made it, or the step's edge (into
+    // a block that reaches the I/O space): the executor's run follows it -- the group function's link routine, on every
+    // hop in a function, makes none of these
+    if usize::from(h.n) > CELL_CHECKS
+        || h.nf != 0
+        || h.edge_need != 0
+        || h.checks[..usize::from(h.n)]
+            .iter()
+            .any(|c| G::age_index(c.field).is_some())
+    {
+        return None;
+    }
+    let mut out = [[0u32; 4]; CELL_CHECKS];
+    for (o, c) in out.iter_mut().zip(&h.checks[..usize::from(h.n)]) {
+        let i = G::info(c.field);
+        if i.w == W::B64 {
+            return None;
+        }
+        let bits = i.w.bits();
+        let off = i.offset;
+        if i.frame || (bits < 32 && u64::from(c.mask) >> bits != 0) || off + 4 > size_of::<G::Regs>() {
+            return None;
+        }
+        *o = [off as u32, c.mask, c.value, u32::from(c.ne)];
+    }
+    Some(out)
+}
+
+/// What the executor did.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Stats {
+    /// Blocks lowered.
+    pub blocks: u64,
+    /// Modules handed to the host.
+    pub modules: u64,
+    /// Functions in them (a block each, or groups).
+    pub functions: u64,
+    /// Their bytes.
+    pub bytes: u64,
+    /// Modules that failed (their blocks left to the interpreter).
+    pub failed: u64,
+    /// Seconds lowering and encoding (the host's clock).
+    pub lower_s: f64,
+    /// Seconds in the host's compile and instantiation, as this executor waited for them.
+    pub compile_s: f64,
+    /// Entries of waiting blocks: declined, or run by the safe executor.
+    pub waited: u64,
+    /// The largest function, in blocks.
+    pub largest: u32,
+    /// Blocks whose code alone passes JavaScriptCore's optimising tier's size limit ([`JSC_OMG_LIMIT`]).
+    pub oversize: u64,
+    /// Links written into their cells for a function's code to follow (the successor in the same function).
+    pub in_function: u64,
+    /// Links set that a function's code cannot follow (the successor in another function, or checks of another form).
+    pub across: u64,
+    /// Links the executor's run followed between its calls (those across functions, or that a function's code could
+    /// not follow).
+    pub run_hops: u64,
+    /// Blocks the executor's run went on to from the dispatcher's entry records (the run loop's lookup).
+    pub lookups: u64,
+    /// Makings handed to the maker on the second worker.
+    pub jobs: u64,
+    /// Their jobs' bytes.
+    pub job_bytes: u64,
+    /// Answers taken back with a block (lowered there).
+    pub away_blocks: u64,
+    /// Answers taken back with a failure or a further round.
+    pub away_other: u64,
+    /// Makings lost (the maker gone), made again later.
+    pub away_lost: u64,
+    /// The answers' bytes.
+    pub answer_bytes: u64,
+    /// Seconds encoding the jobs and reading the answers here (the host's clock).
+    pub wire_s: f64,
+    /// Waiting blocks whose safe code was made at their first entry (`WasmExec::make_safe`).
+    pub lazy_safe: u64,
+    /// The hot blocks' placements ([`WasmOptions::regroup_after`]).
+    pub regroups: u64,
+    /// The blocks they placed.
+    pub regrouped: u64,
+    /// The functions they made.
+    pub regroup_functions: u64,
+    /// Their modules' bytes.
+    pub regroup_bytes: u64,
+    /// The links set in a function's code after the last one.
+    pub regroup_links: u64,
+    /// The links among the blocks the last one placed, and those of them a function's code can follow
+    /// ([`Cell`]'s form).
+    pub regroup_among: u64,
+    /// See [`Stats::regroup_among`].
+    pub regroup_formable: u64,
+}
+
+/// The wasm executor of guest `G`'s blocks over host `H`.
+pub struct WasmExec<G: Guest, H: Host<G>> {
+    /// The host.
+    pub host: H,
+    /// The options.
+    pub opts: WasmOptions,
+    /// The counts.
+    pub stats: Stats,
+    slots: Vec<Slot>,
+    /// The blocks waiting for a module.
+    queue: Vec<Queued>,
+    /// Modules compiling elsewhere: their tickets, their blocks' places, and whether they place hot blocks again.
+    later: Vec<(u32, Vec<Place>, bool)>,
+    safe: Safe,
+    /// Each block's links (with [`Lowering::chain`](crate::lower::Lowering::chain)): one a chain point, each its
+    /// successor's slot and the link as held; and each block's budget counter (`Func::unit`).
+    links: Vec<Vec<Option<(u32, HeldLink)>>>,
+    units: Vec<u8>,
+    /// Each block's cells (with [`WasmOptions::in_function`]): one a chain point, at an address its function's code
+    /// names (a boxed slice's: it never moves).
+    cells: Vec<Box<[Cell]>>,
+    /// Each block's variant as links into it name it (`Link::target`; 0: none yet), for the frame's `last` when a
+    /// function's code followed links (a variant changes only with the links' generation).
+    refs: Vec<u64>,
+    /// The reasons read back from the maker's answers.
+    reasons: ngfxe_xlat::wire::Reasons,
+    /// Each block's code as lowered once and its chain points' exit sites, kept to place it again
+    /// ([`WasmOptions::regroup_after`]; `None`/empty when not kept).
+    kept: Vec<Option<Frag>>,
+    sites: Vec<Vec<u16>>,
+    /// Each block's entries by the executor's run since the last placement, the entries counted in all, the count the
+    /// next placement waits for, and the placements made.
+    heat: Vec<u32>,
+    counted: u64,
+    next_regroup: u64,
+    regroups: u32,
+    /// Whether the blocks' code is kept and their entries counted: until the last placement (then let go).
+    keeping: bool,
+    guest: PhantomData<G>,
+}
+
+/// A block waiting for its module: its slot, its code lowered (the maker's) or its IR to lower, its chain points' exit
+/// sites.
+struct Queued {
+    slot: u32,
+    code: Lowered,
+    chains: Vec<u16>,
+}
+
+/// A waiting block's code.
+enum Lowered {
+    /// Its IR, lowered when its module is made.
+    Ir(Func),
+    /// Lowered once already (on the second worker).
+    Frag(Frag),
+}
+
+impl<G: Guest, H: Host<G>> WasmExec<G, H> {
+    /// An executor over `host`.
+    pub fn new(host: H, opts: WasmOptions) -> WasmExec<G, H> {
+        WasmExec {
+            host,
+            opts: WasmOptions {
+                batch: opts.batch.max(1),
+                ..opts
+            },
+            stats: Stats::default(),
+            slots: Vec::new(),
+            queue: Vec::new(),
+            later: Vec::new(),
+            safe: Safe::new(),
+            links: Vec::new(),
+            units: Vec::new(),
+            cells: Vec::new(),
+            refs: Vec::new(),
+            reasons: ngfxe_xlat::wire::Reasons::default(),
+            kept: Vec::new(),
+            sites: Vec::new(),
+            heat: Vec::new(),
+            counted: 0,
+            next_regroup: opts.regroup_after,
+            regroups: 0,
+            keeping: opts.regroup_after != 0 && opts.regroup_rounds != 0 && opts.in_function && opts.lowering.chain,
+            guest: PhantomData,
+        }
+    }
+
+    /// Whether hot blocks are still to be placed together again ([`WasmOptions::regroup_after`]): the blocks' code kept
+    /// and their entries counted until the last placement.
+    fn regrouping(&self) -> bool {
+        self.keeping
+    }
+
+    /// Two links a chain point ([`Caps::link_ways`]; with [`Lowering::chain`](crate::lower::Lowering::chain)); a
+    /// function's code follows the first alone.
+    fn ways(&self) -> usize {
+        2
+    }
+
+    /// Whether links are followed in the functions' code.
+    fn in_function(&self) -> bool {
+        self.opts.in_function && self.opts.lowering.chain
+    }
+
+    /// Hands every waiting block to the host as one module (or several of [`WasmOptions::batch`] at most).
+    pub fn flush(&mut self) {
+        while !self.queue.is_empty() {
+            let n = self.queue.len().min(self.opts.batch as usize);
+            let batch: Vec<Queued> = self.queue.drain(..n).collect();
+            self.submit(batch);
+        }
+    }
+
+    /// Blocks waiting for a module, here or elsewhere.
+    #[must_use]
+    pub fn waiting(&self) -> usize {
+        self.queue.len() + self.later.iter().filter(|l| !l.2).map(|l| l.1.len()).sum::<usize>()
+    }
+
+    /// Takes in the modules the host finished elsewhere.
+    pub fn poll(&mut self) {
+        while !self.later.is_empty() {
+            let Some((ticket, r)) = self.host.poll() else { break };
+            if let Some(i) = self.later.iter().position(|l| l.0 == ticket) {
+                let (_, places, moved) = self.later.swap_remove(i);
+                if moved {
+                    self.place_again(&places, r);
+                } else {
+                    self.place(&places, r);
+                }
+            }
+        }
+    }
+
+    /// A batch's blocks in group order: blocks joined by the links set among them kept together (each set from its
+    /// first block, following the links breadth-first), sets in the order the batch met them.
+    fn by_links(&self, batch: &mut Vec<Queued>) {
+        let n = batch.len();
+        let at = |s: u32| batch.iter().position(|b| b.slot == s);
+        // the links among the batch's blocks, both ways
+        let mut next: Vec<Vec<usize>> = alloc::vec![Vec::new(); n];
+        for (i, q) in batch.iter().enumerate() {
+            for (to, _) in self.links.get(q.slot as usize).into_iter().flatten().flatten() {
+                if let Some(j) = at(*to)
+                    && j != i
+                {
+                    next[i].push(j);
+                    next[j].push(i);
+                }
+            }
+        }
+        if next.iter().all(Vec::is_empty) {
+            return;
+        }
+        let mut order: Vec<usize> = Vec::with_capacity(n);
+        let mut seen = alloc::vec![false; n];
+        for start in 0..n {
+            if seen[start] {
+                continue;
+            }
+            seen[start] = true;
+            let first = order.len();
+            order.push(start);
+            let mut k = first;
+            while k < order.len() {
+                let i = order[k];
+                k += 1;
+                for &j in &next[i] {
+                    if !seen[j] {
+                        seen[j] = true;
+                        order.push(j);
+                    }
+                }
+            }
+        }
+        let mut old: Vec<Option<Queued>> = batch.drain(..).map(Some).collect();
+        batch.extend(order.into_iter().filter_map(|i| old[i].take()));
+    }
+
+    fn submit(&mut self, mut batch: Vec<Queued>) {
+        let t0 = self.host.now();
+        let lowering = self.opts.lowering;
+        if self.in_function() {
+            self.by_links(&mut batch);
+        }
+        let mut frags: Vec<Frag> = Vec::with_capacity(batch.len());
+        let mut slots: Vec<u32> = Vec::with_capacity(batch.len());
+        let mut chains: Vec<Vec<u16>> = Vec::with_capacity(batch.len());
+        for q in batch {
+            frags.push(match q.code {
+                Lowered::Ir(f) => frag::<G>(&f, lowering),
+                Lowered::Frag(f) => f,
+            });
+            slots.push(q.slot);
+            chains.push(q.chains);
+        }
+        let refs: Vec<&Frag> = frags.iter().collect();
+        let (bytes, places, n) = self.module_of(&slots, &refs, &chains);
+        // kept to be placed again
+        if self.regrouping() {
+            for ((s, f), ch) in slots.iter().zip(frags).zip(chains) {
+                if let Some(k) = self.kept.get_mut(*s as usize) {
+                    *k = Some(f);
+                }
+                if let Some(c) = self.sites.get_mut(*s as usize) {
+                    *c = ch;
+                }
+            }
+        }
+        self.stats.lower_s += self.host.now() - t0;
+        self.stats.modules += 1;
+        self.stats.functions += u64::from(n);
+        self.stats.bytes += bytes.len() as u64;
+        let t1 = self.host.now();
+        let s = self.host.submit(bytes, n);
+        self.stats.compile_s += self.host.now() - t1;
+        match s {
+            Submit::Done(r) => self.place(&places, r),
+            Submit::Later(ticket) => self.later.push((ticket, places, false)),
+        }
+    }
+
+    /// A module of the blocks `slots` in this order (code `frags`, chain points' exit sites `chains`), grouped under
+    /// [`WasmOptions::group_bytes`]: its bytes, where each block lands, and its functions.
+    fn module_of(&mut self, slots: &[u32], frags: &[&Frag], chains: &[Vec<u16>]) -> (Vec<u8>, Vec<Place>, u32) {
+        let lowering = self.opts.lowering;
+        let linked = self.in_function();
+        // each block's chain points' exits and cells, for its function's code
+        let cells: Vec<Vec<(i64, u32)>> = slots
+            .iter()
+            .zip(chains)
+            .map(|(s, ch)| {
+                if !linked {
+                    return Vec::new();
+                }
+                let c = self.cells.get(*s as usize);
+                ch.iter()
+                    .enumerate()
+                    .filter_map(|(p, site)| {
+                        // on wasm32 a pointer is its offset in the core's memory
+                        let at = core::ptr::from_ref(c?.get(p)?) as usize;
+                        Some((chain_exit(*site, p), at as u32))
+                    })
+                    .collect()
+            })
+            .collect();
+        // the groups: consecutive blocks while their code fits the budget (a block over it alone)
+        let cap = self.opts.group_bytes as usize;
+        let mut groups: Vec<core::ops::Range<usize>> = Vec::new();
+        let mut start = 0;
+        let mut size = 0;
+        for (i, f) in frags.iter().enumerate() {
+            let b = f.len() + CASE_BYTES + LINK_BYTES * cells[i].len();
+            if b > JSC_OMG_LIMIT {
+                self.stats.oversize += 1;
+            }
+            if i > start && (cap == 0 || size + b > cap) {
+                groups.push(start..i);
+                start = i;
+                size = 0;
+            }
+            size += b;
+        }
+        if start < frags.len() {
+            groups.push(start..frags.len());
+        }
+        let mut places: Vec<Place> = Vec::with_capacity(slots.len());
+        let mut bodies: Vec<Function> = Vec::with_capacity(groups.len());
+        for (g, r) in groups.iter().enumerate() {
+            for (e, i) in r.clone().enumerate() {
+                places.push((slots[i], g as u32, e as u32));
+            }
+            let blocks: Vec<GroupBlock<'_>> = r
+                .clone()
+                .map(|i| GroupBlock {
+                    frag: frags[i],
+                    slot: slots[i],
+                    cells: &cells[i],
+                })
+                .collect();
+            bodies.push(lower_group::<G>(&blocks, g as u32, lowering));
+            self.stats.largest = self.stats.largest.max(r.len() as u32);
+        }
+        let bytes = if self.opts.names {
+            let m = self.stats.modules;
+            let names: Vec<alloc::string::String> = groups
+                .iter()
+                .map(|r| alloc::format!("m{m}s{}k{}", slots[r.start], r.len()))
+                .collect();
+            module_named(&bodies, Some((&alloc::format!("x{m}"), &names)))
+        } else {
+            module(&bodies)
+        };
+        (bytes, places, bodies.len() as u32)
+    }
+
+    /// Places the hot blocks together again in a module of their own ([`WasmOptions::regroup_after`]).
+    fn regroup(&mut self) {
+        self.regroups += 1;
+        // the next placement after four times as many entries
+        let next = self
+            .opts
+            .regroup_after
+            .saturating_mul(4u64.saturating_pow(self.regroups));
+        self.next_regroup = if self.regroups < self.opts.regroup_rounds {
+            self.counted.saturating_add(next)
+        } else {
+            u64::MAX
+        };
+        let t0 = self.host.now();
+        let n = self.slots.len();
+        let placeable = |s: usize, me: &Self| {
+            matches!(me.slots.get(s), Some(Slot::Ready(..))) && me.kept.get(s).is_some_and(Option::is_some)
+        };
+        let heat = |s: usize, me: &Self| me.heat.get(s).copied().unwrap_or(0);
+        let mut by_heat: Vec<usize> = (0..n).filter(|&s| heat(s, self) > 0 && placeable(s, self)).collect();
+        by_heat.sort_by_key(|&s| (core::cmp::Reverse(heat(s, self)), s));
+        let total: u64 = by_heat.iter().map(|&s| u64::from(heat(s, self))).sum();
+        let want = total.saturating_mul(u64::from(self.opts.regroup_share.min(1000))) / 1000;
+        let mut hot = alloc::vec![false; n];
+        let mut acc = 0u64;
+        let mut seeds: Vec<usize> = Vec::new();
+        for &s in &by_heat {
+            if acc >= want {
+                break;
+            }
+            hot[s] = true;
+            seeds.push(s);
+            acc += u64::from(heat(s, self));
+        }
+        // the blocks a hot block's links in a function's code lead to: entered there, not counted
+        let ways = self.ways();
+        let mut stack = seeds.clone();
+        while let Some(s) = stack.pop() {
+            for (p, cell) in self.cells.get(s).into_iter().flatten().enumerate() {
+                if cell.generation == 0 {
+                    continue;
+                }
+                if let Some(Some((to, _))) = self.links.get(s).and_then(|v| v.get(p * ways)) {
+                    let to = *to as usize;
+                    if to < n && !hot[to] && placeable(to, self) {
+                        hot[to] = true;
+                        stack.push(to);
+                    }
+                }
+            }
+        }
+        // the order: from the hottest not placed yet, the blocks its links join, breadth-first, both ways
+        let mut next: Vec<Vec<usize>> = alloc::vec![Vec::new(); n];
+        for s in (0..n).filter(|&s| hot[s]) {
+            for (to, _) in self.links.get(s).into_iter().flatten().flatten() {
+                let to = *to as usize;
+                if to < n && hot[to] && to != s {
+                    next[s].push(to);
+                    next[to].push(s);
+                }
+            }
+        }
+        let mut order: Vec<usize> = Vec::new();
+        let mut seen = alloc::vec![false; n];
+        let starts: Vec<usize> = seeds.iter().copied().chain((0..n).filter(|&s| hot[s])).collect();
+        for st in starts {
+            if seen[st] {
+                continue;
+            }
+            seen[st] = true;
+            let first = order.len();
+            order.push(st);
+            let mut k = first;
+            while k < order.len() {
+                let i = order[k];
+                k += 1;
+                for &j in &next[i] {
+                    if !seen[j] {
+                        seen[j] = true;
+                        order.push(j);
+                    }
+                }
+            }
+        }
+        for h in &mut self.heat {
+            *h = 0;
+        }
+        if order.is_empty() {
+            if self.next_regroup == u64::MAX {
+                self.keeping = false;
+                self.kept = Vec::new();
+                self.sites = Vec::new();
+                self.heat = Vec::new();
+            }
+            return;
+        }
+        let slots: Vec<u32> = order.iter().map(|&s| s as u32).collect();
+        let kept = core::mem::take(&mut self.kept);
+        let sites = core::mem::take(&mut self.sites);
+        let frags: Vec<&Frag> = order.iter().filter_map(|&s| kept[s].as_ref()).collect();
+        let chains: Vec<Vec<u16>> = order.iter().map(|&s| sites[s].clone()).collect();
+        let (bytes, places, nf) = self.module_of(&slots, &frags, &chains);
+        drop(frags);
+        self.kept = kept;
+        self.sites = sites;
+        self.stats.regroups += 1;
+        self.stats.regrouped += slots.len() as u64;
+        self.stats.regroup_functions += u64::from(nf);
+        self.stats.regroup_bytes += bytes.len() as u64;
+        // after the last placement the blocks' code and their counts are let go
+        if self.next_regroup == u64::MAX {
+            self.keeping = false;
+            self.kept = Vec::new();
+            self.sites = Vec::new();
+            self.heat = Vec::new();
+        }
+        self.stats.lower_s += self.host.now() - t0;
+        let t1 = self.host.now();
+        let r = self.host.submit(bytes, nf);
+        self.stats.compile_s += self.host.now() - t1;
+        match r {
+            Submit::Done(r) => self.place_again(&places, r),
+            Submit::Later(ticket) => self.later.push((ticket, places, true)),
+        }
+    }
+
+    /// Moves a placement's blocks ([`WasmExec::regroup`]) to their new table indices unless its module failed, then
+    /// writes every block's cells again.
+    fn place_again(&mut self, places: &[Place], r: Result<u32, &'static str>) {
+        let Ok(base) = r else {
+            self.stats.failed += 1;
+            return;
+        };
+        for &(s, func, entry) in places {
+            if let Some(slot @ Slot::Ready(..)) = self.slots.get_mut(s as usize) {
+                *slot = Slot::Ready(base + func, entry);
+            }
+        }
+        let (a, b) = (self.stats.in_function, self.stats.across);
+        for s in 0..self.slots.len() {
+            if matches!(self.slots[s], Slot::Ready(..)) {
+                for p in 0..self.links.get(s).map_or(0, Vec::len) / self.ways() {
+                    self.write_cell(s, p);
+                }
+            }
+        }
+        self.stats.regroup_links = self.stats.in_function - a;
+        (self.stats.in_function, self.stats.across) = (a, b);
+        // the links among the blocks placed, and those a function's code can follow
+        let mut placed = alloc::vec![false; self.slots.len()];
+        for &(s, _, _) in places {
+            if let Some(p) = placed.get_mut(s as usize) {
+                *p = true;
+            }
+        }
+        let (mut among, mut formable) = (0, 0);
+        let ways = self.ways();
+        for &(s, _, _) in places {
+            for (to, h) in self.links.get(s as usize).into_iter().flatten().step_by(ways).flatten() {
+                if placed.get(*to as usize).copied().unwrap_or(false) {
+                    among += 1;
+                    formable += u64::from(cell_checks::<G>(h).is_some());
+                }
+            }
+        }
+        self.stats.regroup_among = among;
+        self.stats.regroup_formable = formable;
+    }
+
+    /// Places a module's blocks at their table indices (`base` + the function's index) and entries, or marks them
+    /// failed; their cells are written again (a successor may now share their function).
+    fn place(&mut self, places: &[Place], r: Result<u32, &'static str>) {
+        if r.is_err() {
+            self.stats.failed += 1;
+        }
+        for &(s, func, entry) in places {
+            let Some(slot) = self.slots.get_mut(s as usize) else {
+                continue;
+            };
+            *slot = match r {
+                Ok(base) => Slot::Ready(base + func, entry),
+                Err(_) => Slot::Failed(match core::mem::replace(slot, Slot::Ready(0, 0)) {
+                    Slot::Waiting { safe: Some(c), .. } => Some(c),
+                    // its safe code not made yet (`WasmExec::make_safe`): made now, the interpreter's stand-in from here
+                    Slot::Waiting { ir: Some(f), .. } => Some(Executor::<G>::compile(&mut self.safe, &f)),
+                    Slot::Waiting { .. } | Slot::Ready(..) => None,
+                    Slot::Failed(safe) => safe,
+                }),
+            };
+        }
+        if r.is_ok() && self.in_function() {
+            for &(s, _, _) in places {
+                for p in 0..self.links.get(s as usize).map_or(0, Vec::len) / self.ways() {
+                    self.write_cell(s as usize, p);
+                }
+            }
+        }
+    }
+
+    /// The cell of block `i`'s chain point `p`: followed in the code when the successor is in the block's function and
+    /// its checks fit a cell, else a generation of 0.
+    fn write_cell(&mut self, i: usize, p: usize) {
+        let same = |a: Option<&Slot>, b: Option<&Slot>| match (a, b) {
+            (Some(Slot::Ready(fa, _)), Some(&Slot::Ready(fb, case))) if *fa == fb => Some(case),
+            _ => None,
+        };
+        let held = self
+            .links
+            .get(i)
+            .and_then(|v| v.get(p * self.ways()))
+            .cloned()
+            .flatten();
+        let new = held.and_then(|(to, h)| {
+            let case = same(self.slots.get(i), self.slots.get(to as usize))?;
+            let checks = cell_checks::<G>(&h)?;
+            Some(Cell {
+                generation: h.generation,
+                need: u64::from(h.need),
+                link: u64::from(h.link),
+                delta: h.delta.map(i64::from),
+                case,
+                entry: u32::from(h.entry),
+                counter: G::info(G::COUNTERS[usize::from(self.units.get(i).copied().unwrap_or(0))]).offset as u32,
+                checks,
+            })
+        });
+        let Some(cell) = self.cells.get_mut(i).and_then(|c| c.get_mut(p)) else {
+            return;
+        };
+        match new {
+            Some(c) => {
+                *cell = c;
+                self.stats.in_function += 1;
+            }
+            None => {
+                cell.generation = 0;
+                self.stats.across += 1;
+            }
+        }
+    }
+}
+
+impl<G: Guest, H: Host<G>> WasmExec<G, H> {
+    /// Makes a waiting block's safe code at its first entry. Most blocks are never entered before their module is in,
+    /// so this saves the core's worker making it for each.
+    fn make_safe(&mut self, i: usize) {
+        let Some(Slot::Waiting { safe, ir, .. }) = self.slots.get_mut(i) else {
+            return;
+        };
+        if safe.is_some() {
+            return;
+        }
+        let Some(f) = ir.take() else {
+            return;
+        };
+        let t0 = self.host.now();
+        *safe = Some(Executor::<G>::compile(&mut self.safe, &f));
+        self.stats.lower_s += self.host.now() - t0;
+        self.stats.lazy_safe += 1;
+    }
+
+    /// Block `f`'s slot, waiting for its module: its code `lowered` already (the maker's) or its IR lowered when the
+    /// module is made.
+    fn enqueue(&mut self, f: &Func, lowered: Option<Frag>) -> Code {
+        let t0 = self.host.now();
+        let stand_in = self.opts.waiting == Waiting::Safe;
+        // a waiting block's safe code made at its first entry (`WasmExec::make_safe`): its IR kept until then
+        let (safe, ir) = if stand_in {
+            (None, Some(Box::new(f.clone())))
+        } else {
+            (None, None)
+        };
+        self.stats.lower_s += self.host.now() - t0;
+        self.stats.blocks += 1;
+        let h = self.slots.len() as u32;
+        self.slots.push(Slot::Waiting { safe, ir, entries: 0 });
+        let n = if self.opts.lowering.chain { f.chains.len() } else { 0 };
+        self.links.push(alloc::vec![None; n * self.ways()]);
+        self.cells.push(if self.in_function() {
+            alloc::vec![Cell::default(); n].into_boxed_slice()
+        } else {
+            Box::default()
+        });
+        self.units.push(f.unit);
+        self.refs.push(0);
+        if self.regrouping() {
+            self.kept.push(None);
+            self.sites.push(Vec::new());
+            self.heat.push(0);
+        }
+        self.queue.push(Queued {
+            slot: h,
+            code: match lowered {
+                Some(fr) => Lowered::Frag(fr),
+                None => Lowered::Ir(f.clone()),
+            },
+            chains: f.chains.clone(),
+        });
+        if self.queue.len() >= self.opts.batch as usize {
+            self.flush();
+        }
+        Code(h)
+    }
+}
+
+impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
+    type Code = Code;
+
+    /// Resume points always (the lowering's segmented body), two links a chain point, and makings on the second worker
+    /// when the host has one ([`Host::maker_rounds`], [`Host::maker_warm_ahead`]).
+    fn caps(&self) -> Caps {
+        let maker = self.host.maker();
+        Caps {
+            resumes: true,
+            chains: self.opts.lowering.chain,
+            link_ways: self.ways() as u8,
+            makes_away: maker,
+            makes_from_copies: maker,
+            rounds_away: self.host.maker_rounds(),
+            warm_ahead: self.host.maker_warm_ahead().or(self.opts.warm_ahead),
+            ..Caps::PLAIN
+        }
+    }
+
+    fn compile(&mut self, f: &Func) -> Code {
+        self.enqueue(f, None)
+    }
+
+    /// Never a closure: a making goes to the maker as its copies ([`Executor::make_copied`]).
+    fn make_away(&mut self, id: u64, job: Job<G::Block>) -> bool {
+        let _ = (id, job);
+        false
+    }
+
+    /// The making's job to the maker ([`crate::maker::job`]): the lowering, then the copies.
+    fn make_copied(&mut self, id: u64, copied: G::Copied, job: Job<G::Block>) -> bool {
+        drop(job);
+        let t0 = self.host.now();
+        let mut bytes = Vec::new();
+        crate::maker::job::<G>(self.opts.lowering, &copied, &mut bytes);
+        self.stats.wire_s += self.host.now() - t0;
+        let n = bytes.len() as u64;
+        if !self.host.make(id, bytes) {
+            return false;
+        }
+        self.stats.jobs += 1;
+        self.stats.job_bytes += n;
+        true
+    }
+
+    /// The maker's answers: a block slotted with its code lowered there; a making lost made again later
+    /// ([`Made::Lost`]).
+    fn made(&mut self, out: &mut Vec<xe::MadeBack<G::Block, Code>>) {
+        while let Some((id, bytes)) = self.host.made() {
+            let t0 = self.host.now();
+            self.stats.answer_bytes += bytes.len() as u64;
+            let got = if bytes.is_empty() {
+                None
+            } else {
+                crate::maker::answer::<G>(&bytes, &mut self.reasons).ok()
+            };
+            self.stats.wire_s += self.host.now() - t0;
+            match got {
+                Some((Made::Block(b, hash), lowered)) => {
+                    self.stats.away_blocks += 1;
+                    let code = self.enqueue(b.func(), lowered);
+                    out.push((id, Made::Block(b, hash), Some(code)));
+                }
+                Some((m, _)) => {
+                    self.stats.away_other += 1;
+                    out.push((id, m, None));
+                }
+                None => {
+                    self.stats.away_lost += 1;
+                    out.push((id, Made::Lost, None));
+                }
+            }
+        }
+    }
+
+    fn ready(&mut self, code: &Code) -> bool {
+        if !self.later.is_empty() {
+            self.poll();
+        }
+        let flush_after = self.opts.flush_after;
+        let waiting = self.opts.waiting;
+        match self.slots.get_mut(code.0 as usize) {
+            Some(Slot::Ready(..)) => true,
+            Some(Slot::Waiting { entries, .. }) => {
+                *entries += 1;
+                self.stats.waited += 1;
+                if flush_after != 0 && *entries >= flush_after && self.queue.iter().any(|q| q.slot == code.0) {
+                    self.flush();
+                    if matches!(self.slots.get(code.0 as usize), Some(Slot::Ready(..))) {
+                        return true;
+                    }
+                }
+                if waiting == Waiting::Safe {
+                    self.make_safe(code.0 as usize);
+                }
+                waiting == Waiting::Safe
+            }
+            Some(Slot::Failed(safe)) => safe.is_some(),
+            None => false,
+        }
+    }
+
+    fn run(&mut self, code: &Code, ctx: &mut Ctx<'_, G>) -> u16 {
+        // the hot blocks placed together again, between blocks
+        if self.counted >= self.next_regroup && self.regrouping() {
+            self.regroup();
+        }
+        let count = self.regrouping();
+        match self.slots.get(code.0 as usize) {
+            Some(&Slot::Ready(index, entry)) => {
+                // a chain point's link, when it holds, the successor's code called next
+                let (mut i, mut index, mut entry) = (code.0 as usize, index, entry);
+                loop {
+                    if count {
+                        if let Some(h) = self.heat.get_mut(i) {
+                            *h = h.saturating_add(1);
+                        }
+                        self.counted += 1;
+                    }
+                    let r = self.host.call(index, entry, ctx);
+                    // the block that left (links followed in the function's code may have taken the run on), named in
+                    // the frame as a link names it
+                    let last = (r >> 32) as u32;
+                    if last != 0 {
+                        let s = (last - 1) as usize;
+                        if s != i {
+                            ctx.frame.head.last = self.refs.get(s).copied().unwrap_or(0);
+                        }
+                        i = s;
+                    }
+                    let (site, point) = chain_point(r);
+                    if point == 0 {
+                        return site;
+                    }
+                    // the first of the point's links that holds, its ways read once a hop
+                    let ways = self.ways();
+                    let unit = self.units.get(i).copied().unwrap_or(0);
+                    let generation = ctx.frame.head.link_gen;
+                    let held = self.links.get(i).and_then(|v| v.get((point - 1) * ways..point * ways));
+                    let mut next = None;
+                    // the ways set at this generation (the run loop's lookup only where every one is) -- every way seen
+                    // where none held, so the lookup's test is the full one
+                    let mut set = held.is_some();
+                    for w in held.into_iter().flatten() {
+                        let Some((to, l)) = w else {
+                            set = false;
+                            continue;
+                        };
+                        if l.generation != generation {
+                            set = false;
+                            continue;
+                        }
+                        let to = *to as usize;
+                        let Some(&Slot::Ready(ti, te)) = self.slots.get(to) else {
+                            continue;
+                        };
+                        // it holds -- or, past the step's edge into a block that reaches the I/O space, it holds once
+                        // the step is crossed here, as the dispatcher would between runs
+                        if !l.follows::<G>(ctx.regs, ctx.frame, &mut *ctx.ports, unit) {
+                            continue;
+                        }
+                        l.enter(&mut ctx.frame.head);
+                        next = Some((to, ti, te));
+                        break;
+                    }
+                    let n = match next {
+                        Some(n) => {
+                            self.stats.run_hops += 1;
+                            n
+                        }
+                        // the run loop's lookup over the dispatcher's entry records: a block in the table
+                        None => {
+                            let slots = &self.slots;
+                            let Some(h) = ctx.lookup.filter(|_| set).and_then(|lk| {
+                                lk.next(site, ctx.regs, ctx.frame, &mut |h| {
+                                    matches!(
+                                        h.checked_sub(1).and_then(|s| slots.get(usize::try_from(s).ok()?)),
+                                        Some(Slot::Ready(..))
+                                    )
+                                })
+                            }) else {
+                                return site;
+                            };
+                            let to = usize::try_from(h - 1).unwrap_or(usize::MAX);
+                            let Some(&Slot::Ready(ti, te)) = self.slots.get(to) else {
+                                unreachable!("a block the lookup found ready is in the table")
+                            };
+                            self.stats.lookups += 1;
+                            (to, ti, te)
+                        }
+                    };
+                    (i, index, entry) = n;
+                }
+            }
+            Some(Slot::Waiting { safe: Some(c), .. } | Slot::Failed(Some(c))) => {
+                Executor::<G>::run(&mut self.safe, c, ctx)
+            }
+            // entered while waiting before `ready` made its safe code (never: the dispatcher asks `ready` first) — made
+            // now
+            Some(Slot::Waiting { ir: Some(_), .. }) => {
+                self.make_safe(code.0 as usize);
+                match self.slots.get(code.0 as usize) {
+                    Some(Slot::Waiting { safe: Some(c), .. }) => Executor::<G>::run(&mut self.safe, c, ctx),
+                    _ => 0,
+                }
+            }
+            // never entered: `ready` said no (the dispatcher declines a block that is not ready); site 0, "not this
+            // variant", if it were
+            _ => 0,
+        }
+    }
+
+    /// A block's slot plus one (the run loop's lookup's handle).
+    fn handle(&self, code: &Code) -> u64 {
+        u64::from(code.0) + 1
+    }
+
+    /// Sets way `way` of block `code`'s chain point `point` to `link` (a waiting successor is followed once in the
+    /// table); the first way's cell is written for the function's code, which follows that way alone.
+    fn set_link(&mut self, code: &Code, point: usize, way: usize, link: Option<Link<'_, Code>>) {
+        let ways = self.ways();
+        if way >= ways {
+            return;
+        }
+        let i = code.0 as usize;
+        if let Some(l) = &link
+            && let Some(r) = self.refs.get_mut(l.to.0 as usize)
+        {
+            *r = l.target;
+        }
+        if let Some(slot) = self.links.get_mut(i).and_then(|v| v.get_mut(point * ways + way)) {
+            *slot = link.map(|l| (l.to.0, HeldLink::of(&l)));
+            if way == 0 && self.in_function() {
+                self.write_cell(i, point);
+            }
+        }
+    }
+
+    /// The counts ([`Stats`]).
+    fn report(&self, out: &mut dyn core::fmt::Write) -> core::fmt::Result {
+        let s = &self.stats;
+        writeln!(
+            out,
+            "xlat      wasm: {} block(s) lowered into {} module(s) of {} function(s) ({} bytes, the largest {} \
+             block(s)), {} failed, {} over JavaScriptCore's optimising limit; {:.3} s lowering, {:.3} s in the \
+             engine's compile; {} entries while waiting ({} still waiting; {} safe stand-in(s) made at a first entry); \
+             links set {} time(s) in a function's code, {} across functions; {} link(s) followed by the run, {} block(s) \
+             it went on to from the entry records",
+            s.blocks,
+            s.modules,
+            s.functions,
+            s.bytes,
+            s.largest,
+            s.failed,
+            s.oversize,
+            s.lower_s,
+            s.compile_s,
+            s.waited,
+            self.waiting(),
+            s.lazy_safe,
+            s.in_function,
+            s.across,
+            s.run_hops,
+            s.lookups
+        )?;
+        if s.regroups != 0 {
+            writeln!(
+                out,
+                "xlat      wasm: hot blocks placed together again: {} time(s), {} block(s) into {} \
+                 function(s) ({} bytes); {} link(s) in a function's code after the last, of {} among the blocks it placed \
+                 ({} of the cells' form); {} entries counted by the run",
+                s.regroups,
+                s.regrouped,
+                s.regroup_functions,
+                s.regroup_bytes,
+                s.regroup_links,
+                s.regroup_among,
+                s.regroup_formable,
+                self.counted
+            )?;
+        }
+        if s.jobs != 0 || self.host.maker() {
+            writeln!(
+                out,
+                "xlat      wasm: blocks made on the second worker: {} making(s) handed over ({} \
+                 bytes), {} block(s) back lowered there, {} failure(s) or further round(s), {} lost; {} bytes of \
+                 answers; {:.3} s on the wire here",
+                s.jobs, s.job_bytes, s.away_blocks, s.away_other, s.away_lost, s.answer_bytes, s.wire_s
+            )?;
+        }
+        Ok(())
+    }
+}

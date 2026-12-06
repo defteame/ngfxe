@@ -1,0 +1,93 @@
+schema: 7
+designator: "RH-98"
+census: "joined"
+
+library:
+  - row: 164
+    designator: "RH-98"
+    packages: 3
+    mcu_sw_versions: 1
+    first_version: "03.03"
+    last_version: "03.03"
+    source: "prior:manifest row 164"
+census_packages: 6
+
+flash_ids:
+  - "0020:8804"
+  - "0020:8826"
+  - "0020:882E"
+  - "0020:88C0"
+  - "0089:8874"
+  - "00EC:22E8"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "75ede19c9843ed9c7c9552f54d5fc4efc0eef617ba402ff9ed90eb3b19b76c36"
+    version: "3.01"
+    version_source: "identity-block"
+    date: "18-09-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-97"
+      - "RH-98"
+    asic_ids:
+      - "3040"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh97_98__3.010"
+        size: 7783321
+        sha256: "4e8a5fdc4459bfd69c4a769252babc0d006e7addf2b8ee2bf09079f63fc42f55"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 446716
+        code_id: "5eda1e8ec47bbafbcb622d11c4e8301dcb2af4019f7e07ec3b14767789adf919"
+    packages:
+      - file: "RH-97_dp_12.00_AMS_sw-3.01.exe"
+        size: 30615629
+        sha256: "b0f47c7e4093a9e98045c521b9a552ad99c3ded99f104bce192ebb944bf56808"
+  - build: "d242e00d21544512150caff16d882855bf7484d77d75a076356647974f078a1d"
+    version: "3.03"
+    version_source: "identity-block"
+    date: "26-10-06"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RH-97"
+      - "RH-98"
+    asic_ids:
+      - "3040"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rh97_98__3.030"
+        size: 7783425
+        sha256: "24b130181fe9818c16a6b8ff6482ee583ccb13bdf3c93c1fba9eb54111da8bcd"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 446716
+        code_id: "b7a6d02475eaaeab348c96f7d592ccbfcc7e80633031cef795710681e1e955cb"
+    packages:
+      - file: "90962707_RH-97_dp_20[1].00_AMS_EU_sw-3.03.exe"
+        size: 31420344
+        sha256: "236b0fdd0a7128439ffb0e3eba9a8a027c9fd83d5efa05a3114149fe3b976c81"
+      - file: "RH-97_dp_21.00_AMS_LTA_sw-3.03.exe"
+        size: 32320743
+        sha256: "907119058efaf41158f4e96a68fcdc3d3cb4f1f6a679181ffb6bbd56874b5184"
+      - file: "RH-98_dp_16.00_AMS_sw-3.03.exe"
+        size: 32058063
+        sha256: "77299e79de8244c4f728a8ff27e817cbe512779a882d6b7651daae3361cf4e76"
+      - file: "RH-98_dp_19.00_ams_sw-3.03.exe"
+        size: 32059429
+        sha256: "0705435b708f173622af3c37ea1ae070569d088c8ba07badb06f246e65a08fa5"
+      - file: "RH-98_dp_22.00_ams_sw-3.03.exe"
+        size: 32054422
+        sha256: "02538172c5ab67f04c3b7d51f3ca6293bdd4dca39dee74bf0e22089dc5741e0d"

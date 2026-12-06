@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: MPL-2.0
+// The page's key listeners: codes to the core, `preventDefault()` for bound keys and shortcuts, window commands,
+// nothing to the phone while a text field has the keyboard (its key-up still goes), and every held key let go on blur
+// and when hidden.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { running, started, type Harness } from "../test/harness";
+import { installKeys } from "./keyListeners";
+
+let h: Harness;
+let uninstall: () => void;
+
+beforeEach(async () => {
+  h = await started();
+  await h.store.getState().powerOn();
+  await running(h);
+  uninstall = installKeys(h.store, h.core, window);
+});
+
+afterEach(() => {
+  uninstall();
+  h.store.getState().closePhone();
+  h.core.dispose();
+  document.body.innerHTML = "";
+});
+
+function key(target: EventTarget, code: string, down: boolean, init: KeyboardEventInit = {}): KeyboardEvent {
+  const e = new KeyboardEvent(down ? "keydown" : "keyup", { code, bubbles: true, cancelable: true, ...init });
+  target.dispatchEvent(e);
+  return e;
+}
+
+describe("the page's keys", () => {
+  it("forward NumpadMultiply to the phone's * and keep it from the browser", () => {
+    const kb = vi.spyOn(h.core, "keyboard");
+    const down = key(document.body, "NumpadMultiply", true);
+    expect(kb).toHaveBeenLastCalledWith({ code: "NumpadMultiply", down: true, repeat: false, textFocus: false });
+    expect(down.defaultPrevented).toBe(true);
+    const star = h.store.getState().phone?.face.names.indexOf("*") ?? -1;
+    expect(Math.floor(Number(h.store.getState().phone?.status.keys_down) / 2 ** star) % 2).toBe(1);
+    const up = key(document.body, "NumpadMultiply", false);
+    expect(up.defaultPrevented).toBe(true);
+    expect(h.store.getState().keyLog.at(-2)).toMatchObject({ code: "NumpadMultiply", route: "phone", action: "phone" });
+  });
+
+  it("open the command palette with Ctrl K or ⌘K, never pressing the phone's K and kept from the browser", () => {
+    const kb = vi.spyOn(h.core, "keyboard");
+    const ctrl = key(document.body, "KeyK", true, { ctrlKey: true });
+    expect(ctrl.defaultPrevented).toBe(true);
+    expect(kb).not.toHaveBeenCalledWith(expect.objectContaining({ code: "KeyK", down: true }));
+    expect(h.store.getState().palette).toBe(true);
+    expect(h.store.getState().keyLog.at(-1)).toMatchObject({ code: "KeyK", action: "palette" });
+    key(document.body, "KeyK", false);
+    key(document.body, "KeyK", true, { metaKey: true });
+    expect(h.store.getState().palette).toBe(false);
+    key(document.body, "KeyK", false);
+    // with a dialog open the key is the dialog's
+    h.store.getState().openDialog("about");
+    key(document.body, "KeyK", true, { ctrlKey: true });
+    expect(h.store.getState().palette).toBe(false);
+    expect(h.store.getState().keyLog.at(-1)?.action).not.toBe("palette");
+    key(document.body, "KeyK", false);
+    h.store.getState().closeDialog();
+  });
+
+  it("leave an unbound key to the browser", () => {
+    const e = key(document.body, "F7", true);
+    expect(e.defaultPrevented).toBe(false);
+    key(document.body, "F7", false);
+  });
+
+  it("carry the OS's repeat flag (the core drops the repeat)", () => {
+    const kb = vi.spyOn(h.core, "keyboard");
+    key(document.body, "Digit5", true);
+    key(document.body, "Digit5", true, { repeat: true });
+    expect(kb).toHaveBeenLastCalledWith({ code: "Digit5", down: true, repeat: true, textFocus: false });
+    key(document.body, "Digit5", false);
+  });
+
+  it("run the web's shortcuts: Alt+Shift+P pauses, Ctrl+Space too", () => {
+    key(document.body, "AltLeft", true);
+    key(document.body, "ShiftLeft", true);
+    const p = key(document.body, "KeyP", true);
+    expect(p.defaultPrevented).toBe(true);
+    expect(h.store.getState().phone?.status.paused).toBe(true);
+    expect(h.store.getState().keyLog.at(-1)).toMatchObject({ code: "KeyP", action: "shortcut pause" });
+    key(document.body, "KeyP", false);
+    key(document.body, "ShiftLeft", false);
+    key(document.body, "AltLeft", false);
+    key(document.body, "ControlLeft", true);
+    key(document.body, "Space", true);
+    expect(h.store.getState().phone?.status.paused).toBe(false);
+    key(document.body, "Space", false);
+    key(document.body, "ControlLeft", false);
+  });
+
+  it("give a text field its typing, and still let a key go", () => {
+    const input = document.createElement("input");
+    document.body.append(input);
+    input.focus();
+    const kb = vi.spyOn(h.core, "keyboard");
+    const down = key(input, "Digit5", true);
+    expect(down.defaultPrevented).toBe(false);
+    expect(kb).not.toHaveBeenCalled();
+    key(input, "Digit5", false);
+    expect(kb).toHaveBeenCalledWith({ code: "Digit5", down: false, repeat: false, textFocus: false });
+  });
+
+  it("ask only the shortcuts while a button has the keyboard", () => {
+    const b = document.createElement("button");
+    document.body.append(b);
+    b.focus();
+    const kb = vi.spyOn(h.core, "keyboard");
+    const enter = key(b, "Enter", true);
+    expect(kb).toHaveBeenLastCalledWith({ code: "Enter", down: true, repeat: false, textFocus: true });
+    expect(enter.defaultPrevented).toBe(false);
+    key(b, "Enter", false);
+  });
+
+  it("leave a bound key to a focused button, its press and its release (the phone holds no press for it)", () => {
+    const b = document.createElement("button");
+    document.body.append(b);
+    b.focus();
+    expect(key(b, "Digit5", true).defaultPrevented).toBe(false);
+    expect(key(b, "Digit5", false).defaultPrevented).toBe(false);
+    expect(h.store.getState().phone?.status.keys_down).toBe(0);
+  });
+
+  it("leave Space to the page on a phone without select (the six's keys): a focused button's press and release", () => {
+    expect(h.store.getState().phone?.face.names).not.toContain("select");
+    const b = document.createElement("button");
+    document.body.append(b);
+    b.focus();
+    expect(key(b, "Space", true).defaultPrevented).toBe(false);
+    // the button acts on Space's key-up: the phone holds no press for it, so it is the button's
+    expect(key(b, "Space", false).defaultPrevented).toBe(false);
+    b.blur();
+    expect(key(document.body, "Space", true).defaultPrevented).toBe(false);
+    expect(key(document.body, "Space", false).defaultPrevented).toBe(false);
+    expect(h.store.getState().phone?.status.keys_down).toBe(0);
+  });
+
+  it("press select with Space on a phone that has it (the 3220's keys), and leave a focused button its Space", async () => {
+    uninstall();
+    const s = await started({ tickMs: 20, select: true });
+    await s.store.getState().powerOn();
+    await running(s);
+    uninstall = installKeys(s.store, s.core, window);
+    try {
+      const select = s.store.getState().phone?.face.names.indexOf("select") ?? -1;
+      expect(select).toBeGreaterThanOrEqual(0);
+      const down = key(document.body, "Space", true);
+      expect(down.defaultPrevented).toBe(true);
+      expect(Math.floor(Number(s.store.getState().phone?.status.keys_down) / 2 ** select) % 2).toBe(1);
+      expect(key(document.body, "Space", false).defaultPrevented).toBe(true);
+      expect(s.store.getState().keyLog.at(-2)).toMatchObject({ code: "Space", route: "phone", action: "phone" });
+      // a focused button keeps its Space, its press and its release
+      const b = document.createElement("button");
+      document.body.append(b);
+      b.focus();
+      expect(key(b, "Space", true).defaultPrevented).toBe(false);
+      expect(key(b, "Space", false).defaultPrevented).toBe(false);
+    } finally {
+      s.store.getState().closePhone();
+      s.core.dispose();
+    }
+  });
+
+  it("let every held key go on blur, and write the kept state when hidden — never at pagehide", () => {
+    const lost = vi.spyOn(h.core, "focusLost");
+    const cmd = vi.spyOn(h.core, "command");
+    key(document.body, "Digit5", true);
+    window.dispatchEvent(new Event("blur"));
+    expect(lost).toHaveBeenCalledTimes(1);
+    expect(h.store.getState().phone?.status.keys_down).toBe(0);
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(lost).toHaveBeenCalledTimes(2);
+    expect(cmd).toHaveBeenCalledWith({ cmd: "persist" });
+    Object.defineProperty(document, "hidden", { value: false, configurable: true });
+    // left, the page ends its core and asks nothing of it (./leave.ts)
+    const asked = cmd.mock.calls.length;
+    window.dispatchEvent(new Event("pagehide"));
+    expect(cmd).toHaveBeenCalledTimes(asked);
+  });
+
+  it("do nothing without a phone", () => {
+    h.store.getState().closePhone();
+    const kb = vi.spyOn(h.core, "keyboard");
+    const e = key(document.body, "Digit5", true);
+    expect(kb).not.toHaveBeenCalled();
+    expect(e.defaultPrevented).toBe(false);
+  });
+});

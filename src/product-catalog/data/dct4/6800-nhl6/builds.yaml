@@ -1,0 +1,86 @@
+schema: 7
+designator: "NHL-6"
+census: "joined"
+
+library:
+  - row: 35
+    designator: "NHL-6"
+    packages: 5
+    mcu_sw_versions: 2
+    first_version: "03.14"
+    last_version: "05.46"
+    source: "prior:manifest row 35"
+census_packages: 3
+
+flash_ids:
+  - "0020:88BE"
+  - "0020:88C0"
+  - "0089:8874"
+  - "0089:8876"
+  - "00EC:22F0"
+  - "00EC:22F2"
+  - "00EC:22F8"
+  - "00EC:22FA"
+
+builds:
+  - build: "d71c4b765e6d6d18b64c7d2c690ff82f8640b83498f97c5b9768ef5eabdd3ffd"
+    version: "3.14"
+    version_source: "identity-block"
+    date: "08-04-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-6"
+      - "NHL-6U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl6_1503.140"
+        size: 6077767
+        sha256: "662d34002de92c47d635ae858c754f807ad0f3c281ce3485740c35978dbf8f2d"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "befd9e43a6a47cd044cf299fd87e414db11834e98eab994e0c96e21acc56ca31"
+    packages:
+      - file: "NHL-6_dp_v_1_0_MCUSW3_14a.exe"
+        size: 27964537
+        sha256: "312bc5324e7c69730954c33ab020fb7bfbd7b070d8e33c4154f514e92c2b9310"
+      - file: "nhl6_314.exe"
+        size: 27976994
+        sha256: "c72b0c0ac9b2991221fa0c8ae36c58771f31058ce518411ff9d39f9e932d5522"
+  - build: "81989db896ba4d6c0cacd1c0ec2b793b981892ce876a98718669c6b3f39d2ea0"
+    version: "5.46"
+    version_source: "identity-block"
+    date: "15-12-03"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "NHL-6"
+      - "NHL-6U"
+    asic_ids:
+      - "0120"
+      - "1120"
+    block_table: "24a34be69cc2d5eb30c74a0052695285bc325104be34d02b27c973a2cc6e4def"
+    images:
+      - role: "mcu"
+        name: "nhl6_5105.460"
+        size: 6482033
+        sha256: "74c407a59f4ce4084accc4e4a1ef67e10de24cacf525dc481b8d6229619246d5"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 392956
+        code_id: "2e90ba150d2c2af30114f4417b1bce5d35ab8bbcbc062dcfccf146ae2acd0532"
+    packages:
+      - file: "nhl6_546.exe"
+        size: 27947137
+        sha256: "c7b47d5a7b92f181ee1b7c734fb1a8ac53f2c34a10a5a13507ccfb7e2428f4b8"

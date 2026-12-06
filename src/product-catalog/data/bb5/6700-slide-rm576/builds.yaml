@@ -1,0 +1,150 @@
+schema: 7
+designator: "RM-576"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-576"
+    packages: 121
+    mcu_sw_versions: 10
+    first_version: "032.005"
+    last_version: "071.004"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: CHINA DTAG EUROPE INDIA MEA SEAP"
+census_packages: 3
+
+builds:
+  - build: "8b918932fcf702eeebd6b82d009791bb7f6f43306df288d0db0e75d3c925be1c"
+    version: "032.005"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM576_ENO_10w07_vA.022.fpsx"
+        size: 2386596
+        sha256: "8b918932fcf702eeebd6b82d009791bb7f6f43306df288d0db0e75d3c925be1c"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-576_EUROPE_032.005_v1.06.exe"
+        size: 338458104
+        sha256: "a8378574735b9a8f7b1d3fa4019535ea34f5b3ab7fd563d6aca69bcd95bd25cb"
+  - build: "7eaa949be39c08e4dbb909e7c9332dddbd0b3d67057bbaf2e0e3e07199dde351"
+    version: "032.005"
+    version_source: "sw.txt"
+    date: "25-Feb-2010"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-576"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm576_032.005_prd.core.fpsx"
+        size: 87678642
+        sha256: "7eaa949be39c08e4dbb909e7c9332dddbd0b3d67057bbaf2e0e3e07199dde351"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1827232
+        code_id: "0cb3984ed3272b1b019a786c6bddf8b8e7c752c959766d5ae6d31f878c4dd2bc"
+    packages:
+      - file: "RM-576_EUROPE_032.005_v1.06.exe"
+        size: 338458104
+        sha256: "a8378574735b9a8f7b1d3fa4019535ea34f5b3ab7fd563d6aca69bcd95bd25cb"
+  - build: "3f06dbbe418782fec68df8750311df936c7950e16a3039cef6468b0b8dba9046"
+    version: "071.004"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM576_ENO_11w02v0.049_APE.fpsx"
+        size: 2390706
+        sha256: "3f06dbbe418782fec68df8750311df936c7950e16a3039cef6468b0b8dba9046"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "RM-576_SEAP_CHINA_071.004_v6.0.exe"
+        size: 290575014
+        sha256: "1837657caff2f85522a08b3afb18b02f8d4f3262d9e2f062085e1bfc3c1ffacb"
+      - file: "RM-577_AMERICAS_071.004_v5.0.exe"
+        size: 124356743
+        sha256: "0acee4592c319fba6415f5f2e9afb8e4b0273c82dba6a426a9f72c66a11a38f1"
+  - build: "c9a0326e0ddd1c0a1c4b63f9efed2a4a7b54fd36a8b25430dc99d7b7db46126c"
+    version: "071.004"
+    version_source: "sw.txt"
+    date: "09-Jun-2011"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-576"
+    asic_ids:
+      - "4003192102001104"
+      - "400C192102001104"
+      - "6003192102001104"
+      - "6003192102011104"
+      - "6003192102021104"
+      - "6003192102031104"
+      - "600C192102001104"
+      - "600C192102011104"
+      - "600C192102021104"
+      - "600C192102031104"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm576_071.004_prd.core.fpsx"
+        size: 92724284
+        sha256: "c9a0326e0ddd1c0a1c4b63f9efed2a4a7b54fd36a8b25430dc99d7b7db46126c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x008E0000"
+        size: 1875740
+        code_id: "144c6f90a789ed96145dbc0332eef287a333a12197927ac5ddbc26cd1c61791a"
+    packages:
+      - file: "RM-576_SEAP_CHINA_071.004_v6.0.exe"
+        size: 290575014
+        sha256: "1837657caff2f85522a08b3afb18b02f8d4f3262d9e2f062085e1bfc3c1ffacb"

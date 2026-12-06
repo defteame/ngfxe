@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-emu-instruments"
+description = "Observers: the poll detector, landmarks, probes, boot-guard folds, DR4T traces, the coverage table"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# DR4T header and record fields
+ngfxe-bytes = { workspace = true }
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-bus = { workspace = true }
+# the boot guard's folds and the flash check's SHA-256
+ngfxe-digest = { workspace = true }
+
+[dev-dependencies]
+ngfxe-emu-state = { workspace = true }

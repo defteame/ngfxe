@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: MPL-2.0
+# The UEM driver's two tables in each MCU facts input, as ngfxe_fw_mcu::uem::locate finds them over the MCU span with
+# the built-in set ngfxe_fw_mcu::sig::DCT4_UEM (src/sig/sets/dct4_uem.rs, generated from
+# tests/support/recipes/dct4_uem.rs; the same set as when the rows were recorded). Hash-only: `rows37` is the first 16
+# hex digits of the SHA-256 of the first 37 rows in the word form ("%08X" joined by '|'), `boot_h16` of the power-on
+# table ("%08X=%04X" joined by '|'), `full` of "<layout>|<bound or ->|0x<bits load>|0x<uem_bits>|0x<boot load>|0x<boot
+# table>|<every row>|<boot>" (tests/corpus.rs `uem_texts`). The row keyed by the reference's tag holds the same hashes
+# of the reference implementation's two constant tables, the 37 descriptor rows and the power-on table, printed by an
+# out-of-tree probe on the reference build. The input rows were produced by an out-of-tree reading independent of the
+# Rust (the same windows matched as masked patterns, the loads decoded by hand); see the crate README.
+input	status	layout	bound	rows	boot	rows37	boot_h16	full
+reference	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	-
+corpus:2-firmware/decrypted-siblings/3100-RH19-03.10.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	1f99e9a83c50c807
+corpus:2-firmware/decrypted-siblings/3100-RH19-03.51.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	e9c18e379fca6459
+corpus:2-firmware/decrypted-siblings/3100b-RH50-03.03.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	957a76d694f9972f
+corpus:2-firmware/decrypted-siblings/6020-RM30-03.52.bin	OK	byte	66	66	16	7470d457d1729264	632ee32c89f676fd	dc339574e63527be
+corpus:2-firmware/decrypted-siblings/6200-03.11.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	8349d02d968c4bd7
+corpus:2-firmware/decrypted-siblings/6200-04.22.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	2b180268ff148057
+corpus:2-firmware/decrypted-siblings/6230-RH12-03.14.ENCRYPTED.bin	NoBitsLoad	-	-	-	-	-	-	-
+corpus:2-firmware/decrypted-siblings/6230-RH12-03.15.ENCRYPTED.bin	NoBitsLoad	-	-	-	-	-	-	-
+corpus:2-firmware/decrypted-siblings/6610-04.74.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	d6ba1fc10ad70850
+corpus:2-firmware/decrypted-siblings/6610-05.52.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	b547b979eabd1935
+corpus:2-firmware/decrypted-siblings/6610i-RM37-03.10.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	f75650988b2dd6e9
+corpus:2-firmware/decrypted-siblings/6820-NHL9-03.70.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	32e76c82b85a45df
+corpus:2-firmware/decrypted-siblings/7210-04.74.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	d6ba1fc10ad70850
+corpus:2-firmware/decrypted-siblings/7210-05.52.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	b547b979eabd1935
+corpus:2-firmware/decrypted-siblings/7250-03.12.bin	NoBitsLoad	-	-	-	-	-	-	-
+corpus:2-firmware/decrypted-siblings/7250-03.62.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	108be423e81b3951
+corpus:2-firmware/decrypted-siblings/7250i-04.22.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	6e4c064f7ba175a3
+corpus:2-firmware/decrypted-siblings/7250i-05.30.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	7d37093a48c3f192
+corpus:2-firmware/decrypted-siblings/rh20-04.07.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	a80f2f55cd86cf0e
+corpus:2-firmware/decrypted-siblings/rh20-04.08.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	823d4000822c38db
+corpus:2-firmware/decrypted-siblings/rh20-05.15.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	9b05d2eb6f577a97
+corpus:2-firmware/decrypted-siblings/rh20-06.29.bin	OK	byte	66	66	15	7470d457d1729264	bc2bfb956a5d6b6e	633c72e20382c034
+corpus:2-firmware/decrypted-siblings/rh20-06.34.bin	OK	byte	66	66	15	7470d457d1729264	bc2bfb956a5d6b6e	442cd46e2a1d30ee
+corpus:2-firmware/decrypted-siblings/rh30-03.08.bin	OK	word	-	37	15	7470d457d1729264	716c61f9d645a79f	30db439c698058f6
+corpus:2-firmware/decrypted-siblings/rh30-03.12.bin	OK	word	-	37	15	7470d457d1729264	716c61f9d645a79f	5867c5067daeddd9
+corpus:2-firmware/decrypted-siblings/rh30-03.13.bin	OK	word	-	37	15	7470d457d1729264	716c61f9d645a79f	ee40520057f5e152
+corpus:2-firmware/decrypted-siblings/rh30-04.16.bin	OK	word	-	37	15	7470d457d1729264	716c61f9d645a79f	c982f26235ea6460
+corpus:2-firmware/decrypted-siblings/rh30-04.17.bin	OK	word	-	37	15	7470d457d1729264	716c61f9d645a79f	9fed4752db3cd464
+corpus:2-firmware/decrypted-siblings/rh30-04.18.bin	OK	word	-	37	15	7470d457d1729264	716c61f9d645a79f	0724def39916b329
+corpus:2-firmware/decrypted-siblings/rh30-05.29.bin	OK	byte	-	39	16	7470d457d1729264	dd8b2720ae8ef894	4e72276500c061db
+corpus:2-firmware/decrypted-siblings/rh30-05.31.bin	OK	byte	-	39	16	7470d457d1729264	dd8b2720ae8ef894	b0de225070c3b878
+corpus:2-firmware/decrypted-siblings/rh30-05.34.bin	OK	byte	-	39	16	7470d457d1729264	dd8b2720ae8ef894	8e83e47db02bf365
+corpus:2-firmware/decrypted/dec_0408.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	823d4000822c38db
+corpus:2-firmware/decrypted/dec_0634.bin	OK	byte	66	66	15	7470d457d1729264	bc2bfb956a5d6b6e	442cd46e2a1d30ee
+dies:rh20-0408/r3/final.nor	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	823d4000822c38db
+dies:rh20-0634/r3/final.nor	OK	byte	66	66	15	7470d457d1729264	bc2bfb956a5d6b6e	442cd46e2a1d30ee
+dies:rm37-0310/r3/final.nor	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	f75650988b2dd6e9
+dies:rm37-0410/r3/final.nor	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	b1d600629f397606
+dies:rm37-0420/r3/final.nor	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	c8b10895b3506005
+dies:rm37-0440/r3/final.nor	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	86062c4ba6aade4b
+dies:rh20-0634/r3/work/ppm.win	NoBitsLoad	-	-	-	-	-	-	-
+dies:rm37-0440/r3/work/mcu.bin	OK	word	37	37	15	7470d457d1729264	716c61f9d645a79f	86062c4ba6aade4b

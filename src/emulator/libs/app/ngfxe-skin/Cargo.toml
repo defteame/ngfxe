@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-skin"
+description = "Phone skins: the ngfxe.skin/5 format and checks, outlines, hit-testing, the .ngfxe-skin zip, and the package-making tools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Picture decoding and writing, for the skin tools (through `make`) and the desktop (a person's TIFF skin shown as a
+# PNG). Off in the web core's modules, which must not carry the decoders.
+picture = ["dep:zune-jpeg", "dep:zune-core", "dep:png", "dep:image-webp"]
+# Making a package: a view's picture cut out of its original by its recipe (`cutout`) and key outlines fitted to the
+# picture's edges (`fit`). Only the skin tools turn it on (`ngfxe skin`, `cargo xtask skins`).
+make = ["picture"]
+
+# Host-free (`docs/architecture/apps.md#phone-skins`): bytes in, packages and words out; the apps read the files.
+[dependencies]
+# `skin.json` read into a `Value` by hand (no serde derive, for the web module's size); canonical text escaping
+serde_json = { workspace = true }
+# picture identities: SHA-256
+ngfxe-digest = { workspace = true }
+# picture header and ICC profile fields (TIFF byte order too); an SVG picture's embedded base64, read as a browser does
+ngfxe-bytes = { workspace = true }
+# every transcendental call (the converter, the fit, the sRGB curve), pure Rust and the same on every build
+libm = { workspace = true }
+# the .ngfxe-skin zip, read on the package's rules and written deflated when smaller
+ngfxe-zip = { workspace = true }
+# SVG pictures held to the static profile on every build, and outlines read from a drawing
+quick-xml = { workspace = true }
+# `picture`: JPEG, PNG (most of a person's own skins) and WebP (a skin's lossless cutout with alpha); TIFF and its ICC
+# profile are read here
+zune-jpeg = { workspace = true, optional = true }
+zune-core = { workspace = true, optional = true }
+png = { workspace = true, optional = true }
+image-webp = { workspace = true, optional = true }
+
+[dev-dependencies]
+# the generator's pair (tests/typescript.rs): the format's types from its schema
+ngfxe-testkit = { workspace = true }
+
+# making a package: a drawn picture package decoded, cut out and written, cutouts checked against original and recipe,
+# outlines fitted to pictures drawn here
+[[test]]
+name = "drawn"
+required-features = ["make"]
+
+[[test]]
+name = "fit"
+required-features = ["make"]
+
+# every built-in keypad symmetric in its plane (`fit::symmetry`)
+[[test]]
+name = "symmetry"
+required-features = ["make"]

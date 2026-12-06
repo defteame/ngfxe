@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MPL-2.0
+# How to ask for a flash image's removal from the hosted site's registry (SECURITY.md's "Takedown requests"): a GitHub
+# issue form, no e-mail address. The assets' files, the product catalog's pictures among them, have that repository's
+# form.
+name: Takedown request
+description: Ask for a flash image the hosted site's registry offers, which you hold the rights to, to be removed.
+title: "Takedown: "
+labels: ["takedown"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form if you hold the rights to a flash image that ngfxe's hosted site's registry offers, or act for
+        whoever does, and want it removed. The image is taken off the site, and you are answered here. A picture or an
+        archived file of ngfxe-assets has that repository's form.
+  - type: input
+    id: image
+    attributes:
+      label: The image
+      description: The phone and its firmware's version, as the site's model page lists it.
+      placeholder: Nokia 6220, 04.08
+    validations:
+      required: true
+  - type: input
+    id: holder
+    attributes:
+      label: Whose it is
+      description: The rights holder, and whether you are the holder or act for it.
+    validations:
+      required: true
+  - type: textarea
+    id: basis
+    attributes:
+      label: Why it should be removed
+      description: The rights you hold in the image, and anything else the project should know.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: I hold the rights to this image, or am authorised to act for whoever does.
+          required: true

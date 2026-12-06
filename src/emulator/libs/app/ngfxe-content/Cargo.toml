@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-content"
+description = "Content for the phone: kinds sniffed from bytes, bounded parsers, the match with a build's content caps, install plans"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Content made in code for tests here and in other crates (`fixture`); never in a product.
+fixture = ["dep:miniz_oxide", "dep:ngfxe-digest"]
+
+[dependencies]
+# the build's content caps: the routes, folders and limits a plan follows
+ngfxe-desc = { workspace = true }
+# picture and MIDI header fields
+ngfxe-bytes = { workspace = true }
+# JARs read on a JAR's limits, strict names and exact form
+ngfxe-zip = { workspace = true }
+# the Phonet file system's messages a plan's jobs send
+ngfxe-phonet = { workspace = true }
+# the virtual PC's jobs a plan runs as
+ngfxe-pc = { workspace = true }
+# the fixture's PNG: its deflated IDAT and chunk CRC-32s
+miniz_oxide = { workspace = true, optional = true }
+ngfxe-digest = { workspace = true, optional = true }
+
+# The plans' tests over the registered builds' caps are in tests/tests/ (they read the catalogue, out of this crate's
+# layer).
+
+[dev-dependencies]
+# a hand-built entry's CRC-32
+ngfxe-digest = { workspace = true }
+# `fixture` for this crate's tests
+ngfxe-content = { workspace = true, features = ["fixture"] }

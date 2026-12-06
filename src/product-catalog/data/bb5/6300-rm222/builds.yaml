@@ -1,0 +1,102 @@
+schema: 7
+designator: "RM-222"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-222"
+    packages: 6
+    mcu_sw_versions: 3
+    first_version: "04.20"
+    last_version: "05.00"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]"
+census_packages: 3
+
+builds:
+  - build: "2c2fcaffabe04d9db82e91f777d61186586fa2f3d5137b41173da2f506622230"
+    version: "04.20"
+    version_source: "identity-block"
+    date: "05-12-06"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-217"
+      - "RM-222"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm217__04.20.mcusw"
+        size: 14859637
+        sha256: "2c2fcaffabe04d9db82e91f777d61186586fa2f3d5137b41173da2f506622230"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "89f1762caff983faa90c85e38ae20fc0de3832912607e21488cb1e8ed530f60e"
+    packages:
+      - file: "RM-217_DP20_1.00__sw-04.20.exe"
+        size: 19047033
+        sha256: "995ccf55e21dcf8ffcdab84027330b7a372a9b5a3ce457ba7d64189fa57b826e"
+  - build: "4d9b124d5f72771441ab48eca00c4876785b85ac984a4bc44eec24eb6d3b21b8"
+    version: "05.00"
+    version_source: "identity-block"
+    date: "27-04-07"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-217"
+      - "RM-222"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm217__05.00.mcusw"
+        size: 15093906
+        sha256: "4d9b124d5f72771441ab48eca00c4876785b85ac984a4bc44eec24eb6d3b21b8"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "507779ce80050e6f3b4d44f1d0040b74fb901941b6b37bd6773b834e43331fba"
+    packages:
+      - file: "RM-222_DP20_2.00__sw-05.00.exe"
+        size: 20127527
+        sha256: "5c4f878767465c929b41abc9fb7edfa65f975b62cdbf06168ffcc2edf74b11ce"
+  - build: "14889c5d1f822bee750a60c183416ff953eaef682d360483a6956288846b1b15"
+    version: "57.20"
+    version_source: "identity-block"
+    date: "23-10-08"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-217"
+      - "RM-222"
+    asic_ids:
+      - "0103192101001101"
+      - "010C192101001101"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm217__57.20.mcusw"
+        size: 15191473
+        sha256: "14889c5d1f822bee750a60c183416ff953eaef682d360483a6956288846b1b15"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00200000"
+        size: 1113134
+        code_id: "27dacfa892361cdad1eba9d693c852d5a1f2669777d984a0d73a97f4126c38e4"
+    packages:
+      - file: "RM-217_DP20_1.00__sw-57.20.exe"
+        size: 19031608
+        sha256: "ff195c019118ba2bc12fa25d64efe720cdea6208441197cfd074ff72fba973af"

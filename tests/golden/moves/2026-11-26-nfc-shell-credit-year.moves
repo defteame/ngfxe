@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-11-26): the 3220's NFC Shell views are credited with their own year, 2005 [C: each original's
+# EXIF `DateTime`], their terms recorded as not known.
+#
+# The generated skin-cases.json moves (`year` 2004 -> 2005); `cargo xtask gen ts --check` and
+# `the_skin_cases_are_current` fail without it [C:run]. No shot or A/B output moves.

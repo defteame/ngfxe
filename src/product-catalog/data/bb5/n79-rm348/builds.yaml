@@ -1,0 +1,529 @@
+schema: 7
+designator: "RM-348"
+census: "joined"
+
+library:
+  - row: null
+    designator: "RM-348"
+    packages: 74
+    mcu_sw_versions: 9
+    first_version: "1.0"
+    last_version: "32.001"
+    source: "the full library's listing (305 archives, 2026-10-09; nothing opened): census:bb5 listing; the versions as the packages' names spell them [D]; variant groups by name: ENO EUROPE LVRURC3 MEA SWAP"
+census_packages: 39
+
+builds:
+  - build: "4f0f3e7d7f8ff56611958b3335ee703c49ebdf83a247b2b60015d58dfb2c382d"
+    version: "LvRuRC3"
+    version_source: "package"
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "rm348_ENO_x_LvRuRC3.fpsx"
+        size: 6474309
+        sha256: "4f0f3e7d7f8ff56611958b3335ee703c49ebdf83a247b2b60015d58dfb2c382d"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1818332
+        code_id: "b56892826e4d09264d8920b199f3a5180086648b8f1aa05d25798cd3b6dd19aa"
+    packages:
+      - file: "N79 RM-348/RM-348_ENO_LvRuRC3_v1.0.exe"
+        size: 8733521
+        sha256: "7e9a08e3c86334750210a018f138e4a40d2b3a7bdaa8eb8d79f58dd43196ffdd"
+  - build: "aebd3cb762f74ec30b41cabbbfc8ce340ff1483817fc5afd5031851e867446c1"
+    version: "10.045"
+    version_source: "sw.txt"
+    date: "10-09-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-348"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-348_10.045_prd.core.fpsx"
+        size: 102129586
+        sha256: "aebd3cb762f74ec30b41cabbbfc8ce340ff1483817fc5afd5031851e867446c1"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1818332
+        code_id: "a09435b4e5eb92dee310728486748edfe702d1d702a45be50af77a09b9db863d"
+    packages:
+      - file: "N79 RM-348/RM-348_EUROPE_10.045_v1.0.exe"
+        size: 171717438
+        sha256: "e30856d47b3c4f616b032a5c2959f576c99b2db6093c6a728e3eb3bdda294d36"
+      - file: "N79 RM-348/RM-348_EUROPE_10.045_v1.01.exe"
+        size: 132509522
+        sha256: "d6a05edfee511e4678d65654d71f18f532f73f596c91432862719e7442d75c76"
+      - file: "N79 RM-348/RM-348_MEA_10.045_v1.0.exe"
+        size: 88025858
+        sha256: "8288ad6b669fae9d92ca0a2bfcb70e68c6b960e46b9336fea74e345ec0330cc0"
+      - file: "N79 RM-348/RM-348_SWAP_10.045_v1.0.exe"
+        size: 76722906
+        sha256: "1b2c492858a5d38ed0dfa3a6f9d511a32af9a59b3c053eae7da9f09fb571e905"
+  - build: "ba050cc373ab129f00546dcb8d00256c2fe524c2d2094d13872b58e718c8d9ea"
+    version: "10.046"
+    version_source: "sw.txt"
+    date: "07-10-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-348"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-348_10.046_prd.core.fpsx"
+        size: 102110111
+        sha256: "ba050cc373ab129f00546dcb8d00256c2fe524c2d2094d13872b58e718c8d9ea"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1818332
+        code_id: "a09435b4e5eb92dee310728486748edfe702d1d702a45be50af77a09b9db863d"
+    packages:
+      - file: "N79 RM-348/RM-348_EUROPE_10.046_v2.0.exe"
+        size: 171718229
+        sha256: "229ede7b0f38d7d2c417d0c555b3eb4210fd3e2ef5907ca127805b62f3c069ce"
+      - file: "N79 RM-348/RM-348_EUROPE_10.046_v2.03.exe"
+        size: 125376499
+        sha256: "5e2182201a5e59b5a2069a58ea1818dbb79f586ef595e992deb2fef1ee01f469"
+      - file: "N79 RM-348/RM-348_MEA_10.046_v2.0.exe"
+        size: 88021649
+        sha256: "eaff07b796da70c59e99a2c5542ab62b52d3b610950d46df2e80c57225161868"
+      - file: "N79 RM-348/RM-348_MEA_10.046_v2.02.exe"
+        size: 74805599
+        sha256: "67a503a7bfa30607f2e3d4756e1d0cdc62408e906a36c5e74b4e2803e06c866e"
+      - file: "N79 RM-348/RM-348_MEA_10.046_v2.03.exe"
+        size: 75746517
+        sha256: "a3b7060620c73ae24afdc18eeb71f62117677ea290600762fcba677832136270"
+  - build: "3bb77fa1b97069f22493f61044df44bf7d6811710038545c5ed48b3ab78a855c"
+    version: "11.049"
+    version_source: "sw.txt"
+    date: "25-11-2008"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-348"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-348_11.049_prd.core.fpsx"
+        size: 103618084
+        sha256: "3bb77fa1b97069f22493f61044df44bf7d6811710038545c5ed48b3ab78a855c"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817796
+        code_id: "d40c5e06954a7477941cd68fb1bc97e37cd5424037caf0484e7c8f5d4400046c"
+    packages:
+      - file: "N79 RM-348/RM-348_EUROPE_11.049_v3.0.exe"
+        size: 172156698
+        sha256: "ba997368eed7d9859b4a81e9e67ac45f6ed3f4a760048e6989d36707a0f975e7"
+      - file: "N79 RM-348/RM-348_MEA_11.049_v3.0.exe"
+        size: 88511497
+        sha256: "65b4e335c4923b19c82a1639dfe09fdef1ed3673b3a9d9674021914a7ad3ce27"
+  - build: "3da4a9eeb86ac4da4db5a371356f04b6d52f9d1936286339fdf1c00d0d28fcc6"
+    version: "20.175"
+    version_source: "sw.txt"
+    date: "06-04-09"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-348"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-348_20.175_prd.core.fpsx"
+        size: 103964215
+        sha256: "3da4a9eeb86ac4da4db5a371356f04b6d52f9d1936286339fdf1c00d0d28fcc6"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817744
+        code_id: "a04d78af29a8080ce91b74a31783af060469a6e84421f2eee0a405b544cfb372"
+    packages:
+      - file: "N79 RM-348/RM-348_EUROPE_20.175_v5.0.exe"
+        size: 175880540
+        sha256: "36a7c67052423ca8ee6b286cf4cf42816e39e862ee5f6f74a0f869cd288a01e9"
+      - file: "N79 RM-348/RM-348_EUROPE_20.175_v5.05.exe"
+        size: 87285071
+        sha256: "0232fd00aa6fa7c8ba3cc6003ffd05aef97dadceab7069845ffe091ae74b174c"
+      - file: "N79 RM-348/RM-348_EUROPE_20.175_v5.07.exe"
+        size: 83010873
+        sha256: "9dca2ebb586376fea65a8a491372d1dcc0e5e9ab3249195a0fbad304a9d3ea53"
+      - file: "N79 RM-348/RM-348_EUROPE_20.175_v5.09.exe"
+        size: 82529983
+        sha256: "2a1687cb66be4d8e39d70d4bb3863c49cd7c272bf7bfd5faf085dae47bbeaac7"
+      - file: "N79 RM-348/RM-348_EUROPE_20.175_v5.10.exe"
+        size: 81895650
+        sha256: "a3a452262d5662b3b3267a40cd3dc4560904b93e4148818047f4f46669f9e557"
+      - file: "N79 RM-348/RM-348_MEA_20.175_v5.0.exe"
+        size: 91339112
+        sha256: "53d1d11bd24f7565fbbc29cb76a56d88343e1ab9b0f498569ee1fd44381f1fee"
+  - build: "1445d909569751d0065001b903320ac303367053b89fc0fe5a5ff56dc2ce817b"
+    version: "30.019"
+    version_source: "sw.txt"
+    date: "11-06-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-348"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-348_30.019_prd.core.fpsx"
+        size: 108330989
+        sha256: "1445d909569751d0065001b903320ac303367053b89fc0fe5a5ff56dc2ce817b"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817760
+        code_id: "12ca90313454ddadff07ad2336d0a4d1867fe7d64bab8eb5a88b0cda43251e96"
+    packages:
+      - file: "N79 RM-348/RM-348_EUROPE_30.019_v6.0.exe"
+        size: 180689899
+        sha256: "5f857a5cf14e92b905f27c60eca3340be889d8f584046e4a0381467fc3fd81cb"
+      - file: "N79 RM-348/RM-348_MEA_30.019_v6.0.exe"
+        size: 100204620
+        sha256: "405d3d56229cad752389235c018c017a6ad8cde2ee736163ab5330d6eaa45c06"
+      - file: "N79 RM-348/RM-348_MEA_30.019_v6.04.exe"
+        size: 82582046
+        sha256: "6ce713275801e202f87fe3d120724f2ab4cc3b859afc88303fff39a052001227"
+      - file: "N79 RM-348/RM-348_MEA_30.019_v6.05.exe"
+        size: 82877716
+        sha256: "7c61ce50a88c6683f7ce33ccc9fe7c1263348169bdd795d79de8f7cee4a2cd2b"
+  - build: "f3c6e466f2eca107b0d5b94ffc1f78fef31a0e006a317389676d1d111e48ae20"
+    version: "31.002"
+    version_source: "sw.txt"
+    date: "25-08-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-348"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-348_31.002_prd.core.fpsx"
+        size: 108595200
+        sha256: "f3c6e466f2eca107b0d5b94ffc1f78fef31a0e006a317389676d1d111e48ae20"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817760
+        code_id: "12ca90313454ddadff07ad2336d0a4d1867fe7d64bab8eb5a88b0cda43251e96"
+    packages:
+      - file: "N79 RM-348/RM-348_EUROPE_31.002_v7.0.exe"
+        size: 180674436
+        sha256: "b477288ea2057dca1c93ecd3007cec751027f70555758db3b892f724b190dc43"
+      - file: "N79 RM-348/RM-348_EUROPE_31.002_v7.01.exe"
+        size: 91839849
+        sha256: "1b090b289f61bbf2c147162faa5471ba954c433a8aa2895b3c066c15818ae858"
+      - file: "N79 RM-348/RM-348_EUROPE_31.002_v7.02.exe"
+        size: 84440101
+        sha256: "85832ad64a88ea0c1a5a4b7cc0f1058490821aa7ef5f4f5f7552e2aea502ff0e"
+      - file: "N79 RM-348/RM-348_MEA_31.002_v7.0.exe"
+        size: 100706532
+        sha256: "ad9eb0904ab0870311e0c374a4111b268df6379f40b9487d5d16060bf308ce4a"
+  - build: "5db0fae2fb8d3c4fc9e76f5369bb06bd3798b348895cdfbe7fd9cc4945d3d797"
+    version: "31.101"
+    version_source: "sw.txt"
+    date: "08-10-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-348"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-348_31.101_prd.core.fpsx"
+        size: 108595200
+        sha256: "5db0fae2fb8d3c4fc9e76f5369bb06bd3798b348895cdfbe7fd9cc4945d3d797"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817760
+        code_id: "12ca90313454ddadff07ad2336d0a4d1867fe7d64bab8eb5a88b0cda43251e96"
+    packages:
+      - file: "N79 RM-348/RM-348_EUROPE_31.101_v8.0.exe"
+        size: 84039926
+        sha256: "69c43659ea11dc610d40b79d3bba1a63447edb144f9830c44076b6416ba3efd1"
+  - build: "bc9bc4dc64cd4b25e2caa6b3dcb405eb5d967dcb1a28976ab2ba4deed45cfe0a"
+    version: "32.001"
+    version_source: "sw.txt"
+    date: "25-10-2009"
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators:
+      - "RM-348"
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "RM-348_32.001_prd.core.fpsx"
+        size: 108595712
+        sha256: "bc9bc4dc64cd4b25e2caa6b3dcb405eb5d967dcb1a28976ab2ba4deed45cfe0a"
+        decrypt: "plain"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x00800000"
+        size: 1817760
+        code_id: "12ca90313454ddadff07ad2336d0a4d1867fe7d64bab8eb5a88b0cda43251e96"
+    packages:
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.0.exe"
+        size: 180682522
+        sha256: "701fe137f7b704c7e47f7a21e3c6a6a109cb3449cd4315a9cd19a1f3c9085cbe"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.01.exe"
+        size: 83770665
+        sha256: "ba0eb5d03c35158fed5616ddd02cdc6f76aebfe06ca751585f6b2095bf567471"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.02.exe"
+        size: 84718840
+        sha256: "1cf3b0395db1808decd191b3ede2f46b0ead788aa69ea3fa9e5c8deb5746be44"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.03.exe"
+        size: 84350831
+        sha256: "fd06b99051b243f298c79ef98d801aae4520f36a10b8bb04ef0b2518c1a23a3c"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.04.exe"
+        size: 83795553
+        sha256: "7b2c36970e0edeaf68c2a00993d7e9a503b078df3f1cab38cec34fa8404eab0d"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.05.exe"
+        size: 85512165
+        sha256: "eddf8742b720475e20a2c02fac2bc7a699d72927e295a87011a8f8f3f350a6d9"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.06.exe"
+        size: 85512189
+        sha256: "2e91ac4739e6c3a41f5ff9044353532c2b614dbc62994b1767abbc7ce7fcc6f7"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.07.exe"
+        size: 91812371
+        sha256: "1554dd917bc6032d99b0471cac660f0d834fa45fc21abbbdbfe6da647751f8d7"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.08.exe"
+        size: 84019877
+        sha256: "ad08ba070d84250b9056357bdfbe2c097e92d257132807631e0cb92222590d83"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.09.exe"
+        size: 84024067
+        sha256: "b8dee2200d5e3b5944b2c65300332c60d1ece13e982eee3b78e40abb4c398461"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.10.exe"
+        size: 86398390
+        sha256: "49ed68582f1e9f575ed6e72fde74c8884ee12edf7aad0d523f42740e3e4d7321"
+      - file: "N79 RM-348/RM-348_MEA_32.001_v9.0.exe"
+        size: 100699373
+        sha256: "d97a5c965ade97b07df5e7b57264fccd09fe6b4055c7b6fdf839a33349f7d963"
+  - build: "e147da98fdfdece137e4e138a9ef4ccb54228e76428b19831c8bbb8648251913"
+    version: null
+    version_source: null
+    date: null
+    variant: null
+    status: null
+    decrypt: "plain"
+    designators: []
+    asic_ids:
+      - "0003192101002003"
+      - "000C192101002003"
+      - "4003192101002003"
+      - "4003192101011103"
+      - "4003192101021103"
+      - "4003192101031103"
+      - "4003192101051103"
+      - "400C192101002003"
+      - "400C192101011103"
+      - "400C192101021103"
+      - "400C192101031103"
+      - "400C192101051103"
+    block_table: null
+    images:
+      - role: "core"
+        name: "vivien_eno_imaker_ape_only.fpsx"
+        size: 2714831
+        sha256: "e147da98fdfdece137e4e138a9ef4ccb54228e76428b19831c8bbb8648251913"
+        decrypt: "plain"
+    dsp_programs: []
+    packages:
+      - file: "N79 RM-348/RM-348_EUROPE_30.019_v6.0.exe"
+        size: 180689899
+        sha256: "5f857a5cf14e92b905f27c60eca3340be889d8f584046e4a0381467fc3fd81cb"
+      - file: "N79 RM-348/RM-348_EUROPE_31.002_v7.0.exe"
+        size: 180674436
+        sha256: "b477288ea2057dca1c93ecd3007cec751027f70555758db3b892f724b190dc43"
+      - file: "N79 RM-348/RM-348_EUROPE_31.002_v7.01.exe"
+        size: 91839849
+        sha256: "1b090b289f61bbf2c147162faa5471ba954c433a8aa2895b3c066c15818ae858"
+      - file: "N79 RM-348/RM-348_EUROPE_31.002_v7.02.exe"
+        size: 84440101
+        sha256: "85832ad64a88ea0c1a5a4b7cc0f1058490821aa7ef5f4f5f7552e2aea502ff0e"
+      - file: "N79 RM-348/RM-348_EUROPE_31.101_v8.0.exe"
+        size: 84039926
+        sha256: "69c43659ea11dc610d40b79d3bba1a63447edb144f9830c44076b6416ba3efd1"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.0.exe"
+        size: 180682522
+        sha256: "701fe137f7b704c7e47f7a21e3c6a6a109cb3449cd4315a9cd19a1f3c9085cbe"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.01.exe"
+        size: 83770665
+        sha256: "ba0eb5d03c35158fed5616ddd02cdc6f76aebfe06ca751585f6b2095bf567471"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.02.exe"
+        size: 84718840
+        sha256: "1cf3b0395db1808decd191b3ede2f46b0ead788aa69ea3fa9e5c8deb5746be44"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.03.exe"
+        size: 84350831
+        sha256: "fd06b99051b243f298c79ef98d801aae4520f36a10b8bb04ef0b2518c1a23a3c"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.04.exe"
+        size: 83795553
+        sha256: "7b2c36970e0edeaf68c2a00993d7e9a503b078df3f1cab38cec34fa8404eab0d"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.05.exe"
+        size: 85512165
+        sha256: "eddf8742b720475e20a2c02fac2bc7a699d72927e295a87011a8f8f3f350a6d9"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.06.exe"
+        size: 85512189
+        sha256: "2e91ac4739e6c3a41f5ff9044353532c2b614dbc62994b1767abbc7ce7fcc6f7"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.07.exe"
+        size: 91812371
+        sha256: "1554dd917bc6032d99b0471cac660f0d834fa45fc21abbbdbfe6da647751f8d7"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.08.exe"
+        size: 84019877
+        sha256: "ad08ba070d84250b9056357bdfbe2c097e92d257132807631e0cb92222590d83"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.09.exe"
+        size: 84024067
+        sha256: "b8dee2200d5e3b5944b2c65300332c60d1ece13e982eee3b78e40abb4c398461"
+      - file: "N79 RM-348/RM-348_EUROPE_32.001_v9.10.exe"
+        size: 86398390
+        sha256: "49ed68582f1e9f575ed6e72fde74c8884ee12edf7aad0d523f42740e3e4d7321"
+      - file: "N79 RM-348/RM-348_MEA_30.019_v6.0.exe"
+        size: 100204620
+        sha256: "405d3d56229cad752389235c018c017a6ad8cde2ee736163ab5330d6eaa45c06"
+      - file: "N79 RM-348/RM-348_MEA_30.019_v6.04.exe"
+        size: 82582046
+        sha256: "6ce713275801e202f87fe3d120724f2ab4cc3b859afc88303fff39a052001227"
+      - file: "N79 RM-348/RM-348_MEA_30.019_v6.05.exe"
+        size: 82877716
+        sha256: "7c61ce50a88c6683f7ce33ccc9fe7c1263348169bdd795d79de8f7cee4a2cd2b"
+      - file: "N79 RM-348/RM-348_MEA_31.002_v7.0.exe"
+        size: 100706532
+        sha256: "ad9eb0904ab0870311e0c374a4111b268df6379f40b9487d5d16060bf308ce4a"
+      - file: "N79 RM-348/RM-348_MEA_32.001_v9.0.exe"
+        size: 100699373
+        sha256: "d97a5c965ade97b07df5e7b57264fccd09fe6b4055c7b6fdf839a33349f7d963"

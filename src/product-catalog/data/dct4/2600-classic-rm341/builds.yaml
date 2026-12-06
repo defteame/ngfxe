@@ -1,0 +1,94 @@
+schema: 7
+designator: "RM-341"
+census: "joined"
+
+library:
+  - row: 86
+    designator: "RM-341"
+    packages: 0
+    mcu_sw_versions: null
+    first_version: null
+    last_version: null
+    source: "prior:manifest row 86"
+census_packages: 5
+
+flash_ids:
+  - "0020:881C"
+  - "0020:882C"
+  - "0020:883C"
+  - "0089:8981"
+
+builds:
+  - build: "ccbcf618653c2d94d6f28b63b54b4e6b38c09df17dc30c47c319f4b096bd6cdc"
+    version: "05.21"
+    version_source: "identity-block"
+    date: "18-12-07"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-340"
+      - "RM-341"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm340__05.21.mcusw"
+        size: 11214989
+        sha256: "eb2400ab621e702902656d31033455713155fc756999d3048ec1d3ca4d06db56"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "4d6a193ba72696ee572733775e6c5cedfbfd066c442ee1d0f923976859fea73a"
+    packages:
+      - file: "RM-340_dp_02.45_ams_sw-05.21.exe"
+        size: 77076724
+        sha256: "4aed440c0cfd47ff240cd27ad3e3607a5863bce5174ef50d91ffb4900ee1be0e"
+      - file: "RM-340_dp_02_02_ams_sw-05_21.exe"
+        size: 54203079
+        sha256: "9e53289a261bf8ccbd17ae2b18aa097c55fa38eba2371fb9fcfb55708c597c27"
+      - file: "RM-340_dp_06.20__sw-05.21.exe"
+        size: 18222387
+        sha256: "9169b3bd3f764df90b5074bbaf5122ddeaa2906e4cfe5f0f2e6e30587df2b4a3"
+  - build: "90964df5189aef0660f4ab08039dcfea3128b450b33ae356284d328947ae2fd9"
+    version: "05.22"
+    version_source: "identity-block"
+    date: "31-01-08"
+    variant: null
+    status: null
+    decrypt: "supported"
+    designators:
+      - "RM-340"
+      - "RM-341"
+    asic_ids:
+      - "3160"
+      - "3161"
+      - "3162"
+      - "3164"
+      - "3166"
+    block_table: null
+    images:
+      - role: "mcu"
+        name: "rm340__05.22.mcusw"
+        size: 11215977
+        sha256: "87ea4498f3439a15818f84592fa381db49046444a7e2b1657bcb77bb1f9427e8"
+        decrypt: "supported"
+    dsp_programs:
+      - slot: "dsp"
+        at: "0x01000104"
+        size: 524028
+        code_id: "50b6e51a90b9964a79d40b76453da10c2b8acabb2ac2e8409534dca435ea5885"
+    packages:
+      - file: "RM-340_dp_02.10_ams_sw-05.22.exe"
+        size: 54718412
+        sha256: "e8675223d439d6a72ffb6eac88e4d368a909489b06efd26f655f11b117d20a8c"
+      - file: "RM-340_dp_02.30_ams_sw-05.22.exe"
+        size: 70037787
+        sha256: "585e4208fd3a733c0c52e25870843f3fae118adf82d90d5ecf69c09a3156e83d"
